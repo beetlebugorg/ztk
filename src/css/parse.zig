@@ -124,6 +124,11 @@ pub const Prop = enum {
     height,
     max_width,
     max_height,
+    overflow,
+    overflow_x,
+    overflow_y,
+    grid_template_columns,
+    grid_template_rows,
     custom,
 };
 
@@ -260,6 +265,11 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "row-gap", .row_gap },
     .{ "column-gap", .column_gap },
     .{ "flex", .flex },
+    .{ "overflow", .overflow },
+    .{ "overflow-x", .overflow_x },
+    .{ "overflow-y", .overflow_y },
+    .{ "grid-template-columns", .grid_template_columns },
+    .{ "grid-template-rows", .grid_template_rows },
     .{ "flex-grow", .flex_grow },
     .{ "flex-shrink", .flex_shrink },
     .{ "flex-basis", .flex_basis },

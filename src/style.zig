@@ -30,6 +30,7 @@ const Widget = widget_mod.Widget;
 const Token = @import("css/token.zig").Token;
 const css_support = @import("css/support.zig");
 const flex_solve = @import("flex_solve.zig");
+const grid_solve = @import("grid_solve.zig");
 
 pub const Origin = enum(u8) { base, theme, platform, option_db, ttk, app, widget };
 
@@ -137,7 +138,37 @@ pub const Flex = struct {
     height: i32 = -1,
     max_width: i32 = -1,
     max_height: i32 = -1,
+    /// `overflow-x` and `overflow-y` (docs/flex.md). A flex container
+    /// with `scroll` or `auto` on an axis scrolls its items on it.
+    overflow: [2]Overflow = .{ .visible, .visible },
+    /// The lengths in percent.
+    pct: Pct = .{},
+    /// `display: grid`, and the tracks of `grid-template-columns` and
+    /// `grid-template-rows` (docs/flex.md).
+    grid: bool = false,
+    columns: grid_solve.Tracks = .{},
+    rows: grid_solve.Tracks = .{},
 };
+
+/// The lengths of the flex layout in percent of the content box of the
+/// container, as fractions, or -1 for a length in pixels (docs/flex.md).
+/// A width, a margin, and a column gap take the width of the box; a
+/// height and a row gap take its height; a basis takes its main size.
+pub const Pct = struct {
+    width: f32 = -1,
+    height: f32 = -1,
+    min_width: f32 = -1,
+    min_height: f32 = -1,
+    max_width: f32 = -1,
+    max_height: f32 = -1,
+    basis: f32 = -1,
+    margin: [4]f32 = .{ -1, -1, -1, -1 },
+    row_gap: f32 = -1,
+    column_gap: f32 = -1,
+};
+
+/// The value of `overflow`, `overflow-x`, and `overflow-y`.
+pub const Overflow = enum { visible, hidden, clip, scroll, auto };
 
 /// The most stops of a gradient: 8 colors and the two added ends.
 pub const max_grad_stops = 10;
@@ -305,7 +336,10 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
         .display => {
             f.display = src.display;
             f.none = src.none;
+            f.grid = src.grid;
         },
+        .grid_template_columns => f.columns = src.columns,
+        .grid_template_rows => f.rows = src.rows,
         .flex_direction => f.direction = src.direction,
         .flex_wrap => f.wrap = src.wrap,
         .flex_flow => {
@@ -319,27 +353,69 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
         .gap => {
             f.row_gap = src.row_gap;
             f.column_gap = src.column_gap;
+            f.pct.row_gap = src.pct.row_gap;
+            f.pct.column_gap = src.pct.column_gap;
         },
-        .row_gap => f.row_gap = src.row_gap,
-        .column_gap => f.column_gap = src.column_gap,
+        .row_gap => {
+            f.row_gap = src.row_gap;
+            f.pct.row_gap = src.pct.row_gap;
+        },
+        .column_gap => {
+            f.column_gap = src.column_gap;
+            f.pct.column_gap = src.pct.column_gap;
+        },
         .flex => {
             f.grow = src.grow;
             f.shrink = src.shrink;
             f.basis = src.basis;
+            f.pct.basis = src.pct.basis;
         },
         .flex_grow => f.grow = src.grow,
         .flex_shrink => f.shrink = src.shrink,
-        .flex_basis => f.basis = src.basis,
+        .flex_basis => {
+            f.basis = src.basis;
+            f.pct.basis = src.pct.basis;
+        },
         .order => f.order = src.order,
-        .margin => f.margin = src.margin,
-        .margin_top => f.margin.top = src.margin.top,
-        .margin_right => f.margin.right = src.margin.right,
-        .margin_bottom => f.margin.bottom = src.margin.bottom,
-        .margin_left => f.margin.left = src.margin.left,
-        .width => f.width = src.width,
-        .height => f.height = src.height,
-        .max_width => f.max_width = src.max_width,
-        .max_height => f.max_height = src.max_height,
+        .margin => {
+            f.margin = src.margin;
+            f.pct.margin = src.pct.margin;
+        },
+        .margin_top => {
+            f.margin.top = src.margin.top;
+            f.pct.margin[0] = src.pct.margin[0];
+        },
+        .margin_right => {
+            f.margin.right = src.margin.right;
+            f.pct.margin[1] = src.pct.margin[1];
+        },
+        .margin_bottom => {
+            f.margin.bottom = src.margin.bottom;
+            f.pct.margin[2] = src.pct.margin[2];
+        },
+        .margin_left => {
+            f.margin.left = src.margin.left;
+            f.pct.margin[3] = src.pct.margin[3];
+        },
+        .width => {
+            f.width = src.width;
+            f.pct.width = src.pct.width;
+        },
+        .height => {
+            f.height = src.height;
+            f.pct.height = src.pct.height;
+        },
+        .max_width => {
+            f.max_width = src.max_width;
+            f.pct.max_width = src.pct.max_width;
+        },
+        .max_height => {
+            f.max_height = src.max_height;
+            f.pct.max_height = src.pct.max_height;
+        },
+        .overflow => f.overflow = src.overflow,
+        .overflow_x => f.overflow[0] = src.overflow[0],
+        .overflow_y => f.overflow[1] = src.overflow[1],
         else => {},
     }
 }
@@ -1320,8 +1396,14 @@ const Ctx = struct {
                     st.flare = src.flare;
                     st.flare_off = src.flare_off;
                 },
-                .min_width => st.min_width = src.min_width,
-                .min_height => st.min_height = src.min_height,
+                .min_width => {
+                    st.min_width = src.min_width;
+                    st.flex.pct.min_width = src.flex.pct.min_width;
+                },
+                .min_height => {
+                    st.min_height = src.min_height;
+                    st.flex.pct.min_height = src.flex.pct.min_height;
+                },
                 .transition => st.transition = src.transition,
                 .animation => st.animation = src.animation,
                 .caret_color => st.caret_color = src.caret_color,
@@ -1329,7 +1411,7 @@ const Ctx = struct {
                 .text_align => st.text_align = src.text_align,
                 .text_overflow => st.text_overflow = src.text_overflow,
                 .backdrop => st.backdrop = src.backdrop,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1500,10 +1582,12 @@ const Ctx = struct {
                 st.border_width[side] = @max(c.lengthPx(l, em), 0);
             },
             .min_width => if (c.single(v)) |l| {
-                st.min_width = num.pxRound(@max(c.lengthPx(l, em), 0));
+                st.flex.pct.min_width = if (l.unit == .percent) @max(l.value / 100, 0) else -1;
+                st.min_width = if (l.unit == .percent) 0 else num.pxRound(@max(c.lengthPx(l, em), 0));
             },
             .min_height => if (c.single(v)) |l| {
-                st.min_height = num.pxRound(@max(c.lengthPx(l, em), 0));
+                st.flex.pct.min_height = if (l.unit == .percent) @max(l.value / 100, 0) else -1;
+                st.min_height = if (l.unit == .percent) 0 else num.pxRound(@max(c.lengthPx(l, em), 0));
             },
             .transition => c.applyTransition(st, v),
             .animation => c.applyAnimation(st, v),
@@ -1531,7 +1615,7 @@ const Ctx = struct {
                     if (std.meta.stringToEnum(scene.Material, t[0].ident)) |m| st.backdrop = m;
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
     }
@@ -1572,6 +1656,13 @@ const Ctx = struct {
             .display => if (ident(v)) |n| {
                 f.display = std.ascii.eqlIgnoreCase(n, "flex");
                 f.none = std.ascii.eqlIgnoreCase(n, "none");
+                f.grid = std.ascii.eqlIgnoreCase(n, "grid");
+            },
+            .grid_template_columns => if (c.tracks(v, em)) |ts| {
+                f.columns = ts;
+            },
+            .grid_template_rows => if (c.tracks(v, em)) |ts| {
+                f.rows = ts;
             },
             .flex_direction => if (ident(v)) |n| if (flexWord(flex_solve.Direction, n)) |x| {
                 f.direction = x;
@@ -1608,22 +1699,34 @@ const Ctx = struct {
             },
             .gap => {
                 var out: [2]i32 = undefined;
+                var pc: [2]f32 = undefined;
                 var k: usize = 0;
                 for (trim(v)) |tk| {
                     if (tk == .whitespace) continue;
                     if (k == 2) return;
-                    out[k] = @max(c.flexLength(tk, em) orelse return, 0);
+                    pc[k] = percent(tk) orelse -1;
+                    out[k] = if (pc[k] >= 0) 0 else @max(c.flexLength(tk, em) orelse return, 0);
                     k += 1;
                 }
                 if (k == 0) return;
                 f.row_gap = out[0];
                 f.column_gap = if (k == 2) out[1] else out[0];
+                f.pct.row_gap = pc[0];
+                f.pct.column_gap = if (k == 2) pc[1] else pc[0];
             },
-            .row_gap => if (c.lengthOr(v, em, &.{"normal"})) |n| {
+            .row_gap => if (onePercent(v)) |p| {
+                f.row_gap = 0;
+                f.pct.row_gap = p;
+            } else if (c.lengthOr(v, em, &.{"normal"})) |n| {
                 f.row_gap = @max(n, 0);
+                f.pct.row_gap = -1;
             },
-            .column_gap => if (c.lengthOr(v, em, &.{"normal"})) |n| {
+            .column_gap => if (onePercent(v)) |p| {
+                f.column_gap = 0;
+                f.pct.column_gap = p;
+            } else if (c.lengthOr(v, em, &.{"normal"})) |n| {
                 f.column_gap = @max(n, 0);
+                f.pct.column_gap = -1;
             },
             .flex => c.applyFlexShorthand(f, v, em),
             .flex_grow => if (number(v)) |n| {
@@ -1632,8 +1735,12 @@ const Ctx = struct {
             .flex_shrink => if (number(v)) |n| {
                 if (n >= 0) f.shrink = n;
             },
-            .flex_basis => if (c.lengthOr(v, em, &.{ "auto", "content" })) |n| {
+            .flex_basis => if (onePercent(v)) |p| {
+                f.basis = -1;
+                f.pct.basis = p;
+            } else if (c.lengthOr(v, em, &.{ "auto", "content" })) |n| {
                 f.basis = n;
+                f.pct.basis = -1;
             },
             .order => if (number(v)) |n| {
                 if (n == @trunc(n)) f.order = @intFromFloat(num.clampF(n, -1_000_000, 1_000_000));
@@ -1641,37 +1748,159 @@ const Ctx = struct {
             .margin => {
                 const sides = css_value.parseSides(v) orelse return;
                 var m: [4]i32 = undefined;
-                for (sides, &m) |l, *o| {
-                    if (l.unit == .percent) return;
-                    o.* = num.pxRound(c.lengthPx(l, em));
+                for (sides, &m, &f.pct.margin) |l, *o, *pc| {
+                    pc.* = if (l.unit == .percent) l.value / 100 else -1;
+                    o.* = if (l.unit == .percent) 0 else num.pxRound(c.lengthPx(l, em));
                 }
                 f.margin = .{ .top = m[0], .right = m[1], .bottom = m[2], .left = m[3] };
             },
             .margin_top, .margin_right, .margin_bottom, .margin_left => {
                 const t = trim(v);
                 if (t.len != 1) return;
-                const n = c.flexLength(t[0], em) orelse return;
-                switch (prop) {
-                    .margin_top => f.margin.top = n,
-                    .margin_right => f.margin.right = n,
-                    .margin_bottom => f.margin.bottom = n,
+                const pc = percent(t[0]) orelse -1;
+                const n = if (pc >= 0) 0 else c.flexLength(t[0], em) orelse return;
+                const side: usize = switch (prop) {
+                    .margin_top => 0,
+                    .margin_right => 1,
+                    .margin_bottom => 2,
+                    else => 3,
+                };
+                f.pct.margin[side] = pc;
+                switch (side) {
+                    0 => f.margin.top = n,
+                    1 => f.margin.right = n,
+                    2 => f.margin.bottom = n,
                     else => f.margin.left = n,
                 }
             },
-            .width => if (c.lengthOr(v, em, &.{"auto"})) |n| {
-                f.width = n;
+            .width => c.sizeOrPercent(v, em, &.{"auto"}, &f.width, &f.pct.width),
+            .height => c.sizeOrPercent(v, em, &.{"auto"}, &f.height, &f.pct.height),
+            .max_width => c.sizeOrPercent(v, em, &.{"none"}, &f.max_width, &f.pct.max_width),
+            .max_height => c.sizeOrPercent(v, em, &.{"none"}, &f.max_height, &f.pct.max_height),
+            // One word sets both axes; two words are x, then y.
+            .overflow => {
+                var out: [2]Overflow = undefined;
+                var k: usize = 0;
+                for (trim(v)) |tk| switch (tk) {
+                    .whitespace => {},
+                    .ident => |n| {
+                        if (k == 2) return;
+                        out[k] = overflowWord(n) orelse return;
+                        k += 1;
+                    },
+                    else => return,
+                };
+                if (k == 0) return;
+                f.overflow = .{ out[0], if (k == 2) out[1] else out[0] };
             },
-            .height => if (c.lengthOr(v, em, &.{"auto"})) |n| {
-                f.height = n;
-            },
-            .max_width => if (c.lengthOr(v, em, &.{"none"})) |n| {
-                f.max_width = n;
-            },
-            .max_height => if (c.lengthOr(v, em, &.{"none"})) |n| {
-                f.max_height = n;
+            .overflow_x, .overflow_y => if (ident(v)) |n| if (overflowWord(n)) |o| {
+                f.overflow[if (prop == .overflow_x) 0 else 1] = o;
             },
             else => {},
         }
+    }
+
+    /// The tracks of `grid-template-columns` or `grid-template-rows`:
+    /// `none`, or lengths, percents, `fr`, and `auto`, with
+    /// `repeat(N, TRACK ...)`. Null for a value outside that subset.
+    fn tracks(c: Ctx, v: []const Token, em: f32) ?grid_solve.Tracks {
+        var ts: grid_solve.Tracks = .{};
+        const t = trim(v);
+        if (t.len == 1 and t[0] == .ident and std.ascii.eqlIgnoreCase(t[0].ident, "none")) return ts;
+        var i: usize = 0;
+        while (i < t.len) : (i += 1) {
+            const tk = t[i];
+            switch (tk) {
+                .whitespace => {},
+                .function => |name| {
+                    if (!std.ascii.eqlIgnoreCase(name, "repeat")) return null;
+                    // repeat(N, TRACK ...)
+                    var j = i + 1;
+                    var count: ?usize = null;
+                    var first: usize = ts.len;
+                    while (j < t.len and t[j] != .rparen) : (j += 1) switch (t[j]) {
+                        .whitespace => {},
+                        .comma => if (count == null) return null,
+                        .number => |n| {
+                            if (count != null or n < 1 or n != @trunc(n) or n > grid_solve.max_tracks) return null;
+                            count = @intFromFloat(n);
+                            first = ts.len;
+                        },
+                        else => {
+                            if (count == null) return null;
+                            if (ts.len == grid_solve.max_tracks) return null;
+                            ts.t[ts.len] = c.track(t[j], em) orelse return null;
+                            ts.len += 1;
+                        },
+                    };
+                    if (j >= t.len) return null;
+                    const n = count orelse return null;
+                    const one = ts.len - first;
+                    if (one == 0) return null;
+                    var k: usize = 1;
+                    while (k < n) : (k += 1) for (0..one) |x| {
+                        if (ts.len == grid_solve.max_tracks) return null;
+                        ts.t[ts.len] = ts.t[first + x];
+                        ts.len += 1;
+                    };
+                    i = j;
+                },
+                else => {
+                    if (ts.len == grid_solve.max_tracks) return null;
+                    ts.t[ts.len] = c.track(tk, em) orelse return null;
+                    ts.len += 1;
+                },
+            }
+        }
+        return ts;
+    }
+
+    fn track(c: Ctx, tk: Token, em: f32) ?grid_solve.Track {
+        switch (tk) {
+            .ident => |n| {
+                for ([_][]const u8{ "auto", "min-content", "max-content" }) |k| if (std.ascii.eqlIgnoreCase(n, k)) return .{ .kind = .auto };
+                return null;
+            },
+            .dimension => |d| if (std.ascii.eqlIgnoreCase(d.unit, "fr")) {
+                if (d.value < 0) return null;
+                return .{ .kind = .fr, .v = d.value };
+            },
+            else => {},
+        }
+        if (percent(tk)) |p| return .{ .kind = .pct, .v = p };
+        const n = c.flexLength(tk, em) orelse return null;
+        return .{ .kind = .px, .v = @floatFromInt(@max(n, 0)) };
+    }
+
+    /// A length, -1 for a keyword of `kw`, or a percent (with the length -1).
+    fn sizeOrPercent(c: Ctx, v: []const Token, em: f32, kw: []const []const u8, len: *i32, pc: *f32) void {
+        if (onePercent(v)) |p| {
+            len.* = -1;
+            pc.* = p;
+        } else if (c.lengthOr(v, em, kw)) |n| {
+            len.* = n;
+            pc.* = -1;
+        }
+    }
+
+    /// The fraction of a token in percent, 0 or more, or null.
+    fn percent(tk: Token) ?f32 {
+        return switch (tk) {
+            .percentage => |p| @max(p / 100, 0),
+            .dimension => |d| if (std.mem.eql(u8, d.unit, "%")) @max(d.value / 100, 0) else null,
+            else => null,
+        };
+    }
+
+    fn onePercent(v: []const Token) ?f32 {
+        const t = trim(v);
+        if (t.len != 1) return null;
+        return percent(t[0]);
+    }
+
+    fn overflowWord(n: []const u8) ?Overflow {
+        inline for (@typeInfo(Overflow).@"enum".field_names, 0..) |fd, i| if (std.ascii.eqlIgnoreCase(n, fd)) return @fromBackingInt(@intCast(i));
+        return null;
     }
 
     /// `flex: none | auto | <grow> <shrink>? || <basis>`. One number
@@ -1686,11 +1915,13 @@ const Ctx = struct {
                 f.shrink = 1;
             } else return;
             f.basis = -1;
+            f.pct.basis = -1;
             return;
         }
         var nums: [2]f32 = .{ 0, 1 };
         var n_nums: usize = 0;
         var basis: ?i32 = null;
+        var basis_pct: f32 = -1;
         for (trim(v)) |tk| switch (tk) {
             .whitespace => {},
             .number => |n| {
@@ -1709,13 +1940,17 @@ const Ctx = struct {
             },
             else => {
                 if (basis != null) return;
-                basis = @max(c.flexLength(tk, em) orelse return, 0);
+                if (percent(tk)) |p| {
+                    basis_pct = p;
+                    basis = -1;
+                } else basis = @max(c.flexLength(tk, em) orelse return, 0);
             },
         };
         if (n_nums == 0 and basis == null) return;
         f.grow = if (n_nums > 0) nums[0] else 1;
         f.shrink = if (n_nums > 1) nums[1] else 1;
         f.basis = basis orelse 0;
+        f.pct.basis = basis_pct;
     }
 
     fn single(c: Ctx, v: []const Token) ?css_value.Length {

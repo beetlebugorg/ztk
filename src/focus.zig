@@ -92,6 +92,8 @@ pub fn set(app: *App, w: ?*Widget) void {
     if (f.current == w) return;
     const old = f.current;
     f.current = w;
+    // A flex container with `overflow` scrolls the new focus into view.
+    if (w) |n| if (n.alive()) @import("flex.zig").reveal(n);
     // Each toplevel keeps its last focus widget, for `focus -lastfor`.
     if (w) |n| if (n.alive()) {
         app.wmOf(n.toplevel()).focus_last = n;

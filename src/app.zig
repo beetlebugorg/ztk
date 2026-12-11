@@ -10,6 +10,7 @@ const themes = @import("themes/themes.zig");
 const TkLook = @import("ttk/style.zig").Tk;
 const num = @import("base/num.zig");
 const compact = @import("compact.zig");
+const flex_mod = @import("flex.zig");
 const scriptpaths = @import("scriptpaths.zig");
 const ztcl = @import("ztcl");
 const widget = @import("widget.zig");
@@ -1341,8 +1342,10 @@ pub const App = struct {
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();
         // A child toplevel has its own window and its own scene.
+        // A flex container with `overflow` keeps its items strictly in its box.
+        const strict = w.class.clips_children or flex_mod.clips(w);
         for (w.children.items) |c| if (!c.isToplevel()) {
-            const cov = if (w.class.clips_children) 0 else reach(c);
+            const cov = if (strict) 0 else reach(c);
             if (cov == 0) {
                 try app.paintNode(c, b);
                 continue;
@@ -1351,8 +1354,9 @@ pub const App = struct {
             defer b.popClip();
             try app.paintNode(c, b);
         };
-        if (!w.class.clips_children) try app.raiseOutlines(w, b, outer);
+        if (!strict) try app.raiseOutlines(w, b, outer);
         if (w.class.overlay) |f| try f(w, b);
+        if (w.container_data != null) try flex_mod.paintThumbs(w, b);
     }
 
     /// The focus outline of a child goes outside its box, and a sibling

@@ -88,7 +88,8 @@ label .page.foot -text Footer
 
 | Property | Values | On |
 |---|---|---|
-| `display` | `flex`, `block` (no flex layout) | the container |
+| `display` | `flex`, `grid` ([Grid](#grid)), `block` (no flex layout) | the container |
+| `overflow`, `overflow-x`, `overflow-y` | `visible`, `hidden`, `clip`, `scroll`, `auto` ([Scroll](#scroll)) | the container |
 | `display` | `none`: the item takes no space and is not mapped | an item |
 | `flex-direction` | `row`, `row-reverse`, `column`, `column-reverse` | the container |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | the container |
@@ -96,18 +97,20 @@ label .page.foot -text Footer
 | `justify-content` | `flex-start`, `flex-end`, `center`, `space-between`, `space-around`, `space-evenly` | the container |
 | `align-items` | `stretch`, `flex-start`, `flex-end`, `center` | the container |
 | `align-content` | `stretch` and the values of `justify-content` | the container |
-| `gap`, `row-gap`, `column-gap` | lengths | the container |
+| `gap`, `row-gap`, `column-gap` | lengths or percents | the container |
 | `padding` | one to four lengths | the container |
 | `flex` | `none`, `auto`, or `GROW SHRINK BASIS` | the item |
 | `flex-grow`, `flex-shrink` | a number of 0 or more | the item |
-| `flex-basis` | `auto` or a length | the item |
+| `flex-basis` | `auto`, a length, or a percent | the item |
 | `align-self` | `auto` and the values of `align-items` | the item |
 | `order` | an integer | the item |
-| `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | lengths | the item |
-| `width`, `height` | `auto` or a length | the item |
-| `min-width`, `min-height`, `max-width`, `max-height` | a length, or `none` for a max | the item |
+| `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | lengths or percents | the item |
+| `width`, `height` | `auto`, a length, or a percent | the item |
+| `min-width`, `min-height`, `max-width`, `max-height` | a length or a percent, or `none` for a max | the item |
 
-`start` is the same as `flex-start`, and `end` is the same as `flex-end`. No property of the table inherits. The lengths are `px`, `pt`, `em`, and `rem`. `width` and `height` apply only in a flex layout.
+`start` is the same as `flex-start`, and `end` is the same as `flex-end`. No property of the table inherits. The lengths are `px`, `pt`, `em`, and `rem`. `width` and `height` apply only in a flex or a grid layout.
+
+A percent is a part of the content box of the container: its size less its border, its padding, and the `-padding` of `flex container`. `width`, `min-width`, `max-width`, each margin, and `column-gap` take the width. `height`, `min-height`, `max-height`, and `row-gap` take the height. `flex-basis` takes the size on the main axis. The requested size of the container counts a size in percent as `auto`, and a margin or a gap in percent as 0, as CSS does when the size of the box is not known yet.
 
 ### Precedence
 
@@ -123,6 +126,7 @@ label .page.foot -text Footer
 - The default minimum size of an item is 0, so an item can shrink below its requested size. Use `flex-shrink: 0`, `-shrink 0`, or a `min-width` to keep a size.
 - A wrapping container gets its lines from its width, and its requested height is the height of those lines. The layout pass measures it again when its width is known, so its parent gives it the room of each line. In a column container the same is true of the height and the width. `flex propagate WINDOW 0` keeps a size that the script sets, as `pack propagate` does.
 - An item that does not fit in the box of its container keeps its size, and it is not mapped.
+- In a container that scrolls on its main axis, an item does not shrink below its content size, or below its `height` (or `width`) when that is smaller: the automatic minimum size of CSS. The items then go past the end of the box, and the container scrolls them.
 - A resize of the container lays out the items again, and each item gets `<Configure>`.
 - Each length is in logical pixels, so a layout is the same at each scale of the screen.
 
@@ -150,6 +154,57 @@ The benchmark makes the window of `bench/flex-resize.tcl`: rows of a toolbar, a 
 
 The layout of 1,000 items is under 0.6 ms at p99 in both runs. The frame of a real window is the CPU draw and the copy to the X server, with the same time for flex and grid. On X11 with 5,000 widgets, the frame time grows during a long run with both managers (`FRAMES=60` gives a p50 near 290 ms), so the table has 10 frames. At 5,000 widgets the layout of flex costs more than the layout of grid. The wrap of the cards changes on most frames, and each stretched label gets a new width. Grid gives a size of 0 to the rows that do not fit, so their cards get no layout.
 
+## Scroll
+
+A container with `overflow-y: scroll` or `auto` (or `overflow-x` for a row) scrolls its items when they do not fit. The items move, and the layout of the items does not run again: a step of a scroll costs the move of the items and a paint.
+
+<!-- widget: flex-scroll; resize: 220x160-480x400; shot: update -->
+```tcl
+wm title . "Scroll"
+ztk::style add {
+    Frame.list { display: flex; flex-direction: column; overflow-y: auto; gap: 4px; padding: 8px; }
+    Frame.list > Label { padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+}
+frame .list
+ztk::class .list add list
+pack .list -fill both -expand 1
+for {set i 1} {$i <= 40} {incr i} {
+    label .list.row$i -text "Row $i" -anchor w
+}
+```
+
+- `visible`, the default, is the clip of Tk: a child shows only in the box of its parent. `clip` is the same, and a shadow or a focus outline of an item does not go past the box. `hidden` also clips, and only a script scrolls the container. `scroll` and `auto` scroll with the wheel, a finger, and the keys.
+- As in CSS, `visible` beside an axis that scrolls is `auto`, and `clip` beside it is `hidden`. `overflow` with two words sets the x axis, then the y axis.
+- The wheel over an item with no binding of `<MouseWheel>` scrolls the first container from the item up that can move in that way: an inner container takes the wheel until it is at its end, and then its parent takes it. A step of the wheel is 48 logical pixels, with the ease of the other views. Shift with the wheel scrolls the x axis. The pixels of a touchpad move the content at once.
+- A finger drags the content, and it glides on after a fast lift.
+- `Up`, `Down`, `Prior`, and `Next` with no binding scroll the container around the focus, or under the pointer when no widget has the focus: 48 pixels, or 90% of the box.
+- When the focus goes to a widget in a container that scrolls, the container scrolls the widget into view. `flex see WINDOW` does the same from a script.
+- `flex scroll WINDOW` gives the offsets of the container, x then y. `flex scroll WINDOW X Y` sets them; the next layout keeps them inside the content.
+- A thin thumb in the color of the text of the container shows while it scrolls and for 0.9 seconds after, and then fades, as the overlay scrollbar of the theme does. It shows the place of the view; a drag of it does not scroll.
+
+## Grid
+
+A container with `display: grid` puts its items in the cells of a grid, by rows, in the order of creation and then by `order`. Each item takes one cell.
+
+```css
+Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px; }
+```
+
+| Property | Values |
+|---|---|
+| `grid-template-columns`, `grid-template-rows` | `none`, or tracks: a length, a percent, `Nfr`, or `auto`, and `repeat(N, TRACK ...)` |
+| `gap`, `row-gap`, `column-gap` | lengths or percents |
+| `align-items`, `align-self` | `stretch` (the default), `start`, `center`, `end`: the place in the height of the cell |
+
+- A track in pixels has its size, and a track in percent takes its part of the content box. An `auto` track gets the largest item in it: its `width` or `height`, or its requested size, with its margins. The `fr` tracks share the space that is left, and an `fr` track never gets less than its largest item.
+- With no `fr` track on an axis, the `auto` tracks share the space that is left, as `align-content: normal` stretches them in CSS.
+- With no `grid-template-columns`, the grid has one column. The rows after the rows of the template are `auto`.
+- An item fills its cell less its margins, unless it has a `width` or a `height`.
+- The requested size of the container is the tracks at the size of their items, with the gaps. A percent track counts as `auto` in it.
+- `overflow` scrolls a grid as it scrolls a flex container.
+
+These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-column`, `grid-row`, `grid-area`, and `grid-template-areas` (an item takes one cell, in order), `grid-auto-rows`, `grid-auto-columns`, and `grid-auto-flow`, `minmax()`, `fit-content()`, named lines, `justify-items`, `subgrid`, and `inline-grid`.
+
 ## Limits
 
-These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, percentages, right-to-left rows, and the `min-content` minimum size. CSS grid (`display: grid`) and media queries on the size of the window are planned. [Styling and themes](styling.md) has the other properties of the stylesheet.
+These parts of CSS flexbox are not in ztk: `baseline` alignment, `margin: auto`, right-to-left rows, and the `min-content` minimum size outside a container that scrolls. A percent in `padding` gives a diagnostic. [Styling and themes](styling.md) has the other properties of the stylesheet, and media queries on the size of the window.
