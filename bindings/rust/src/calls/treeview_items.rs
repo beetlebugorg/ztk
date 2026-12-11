@@ -296,6 +296,198 @@ impl Widget {
         let h = handle(u, self)?;
         check(u, unsafe { ztk_treeview_yview_scroll(u, h, i64::from(number), what.c()) })
     }
+
+    /// The selected cells of a treeview, as a Tcl list of item and column pairs (cellselection).
+    pub fn treeview_cellselection(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_cellselection(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The cell of a treeview with the focus, as an item and a column, or an empty text (cellfocus).
+    pub fn treeview_cellfocus(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_cellfocus(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The items under a parent whose values match a pattern, as a Tcl list (search).
+    pub fn treeview_search(&self, parent: &str, pattern: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let parent = keep.arg(parent);
+        let pattern = keep.arg(pattern);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_search(u, h, parent, pattern, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Sorts the children of a parent item of a treeview (sort).
+    pub fn treeview_sort(&self, parent: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let parent = keep.arg(parent);
+        check(u, unsafe { ztk_treeview_sort(u, h, parent) })
+    }
+
+    /// The item after an item in the order of the display of a treeview, or an empty text (after).
+    pub fn treeview_after(&self, item: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_after(u, h, item, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The item before an item in the order of the display of a treeview, or an empty text (before).
+    pub fn treeview_before(&self, item: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_before(u, h, item, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The items from first to last in the order of the display of a treeview, as a Tcl list (range).
+    pub fn treeview_range(&self, first: &str, last: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let first = keep.arg(first);
+        let last = keep.arg(last);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_range(u, h, first, last, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The count of the children of an item of a treeview (size).
+    pub fn treeview_size(&self, item: &str) -> Result<i64> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_size(u, h, item, &mut out) })?;
+        Ok(out)
+    }
+
+    /// True when an item of a treeview has a row in the display (visible).
+    pub fn treeview_visible(&self, item: &str) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out = false;
+        check(u, unsafe { ztk_treeview_visible(u, h, item, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The count of the parents of an item of a treeview (depth).
+    pub fn treeview_depth(&self, item: &str) -> Result<i64> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out = 0i64;
+        check(u, unsafe { ztk_treeview_depth(u, h, item, &mut out) })?;
+        Ok(out)
+    }
+
+    /// True when an item of a treeview has children (haschildren).
+    pub fn treeview_haschildren(&self, item: &str) -> Result<bool> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let mut out = false;
+        check(u, unsafe { ztk_treeview_haschildren(u, h, item, &mut out) })?;
+        Ok(out)
+    }
+
+    /// The detached items of a treeview, as a Tcl list (detached).
+    pub fn treeview_detached(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_detached(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The id of the item at an index among the children of an item of a treeview (identifier).
+    pub fn treeview_identifier(&self, item: &str, index: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        let index = keep.arg(index);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_identifier(u, h, item, index, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Opens the items of a Tcl list of a treeview (expand).
+    pub fn treeview_expand(&self, items: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let items = keep.arg(items);
+        check(u, unsafe { ztk_treeview_expand(u, h, items) })
+    }
+
+    /// Closes the items of a Tcl list of a treeview (collapse).
+    pub fn treeview_collapse(&self, items: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let items = keep.arg(items);
+        check(u, unsafe { ztk_treeview_collapse(u, h, items) })
+    }
+
+    /// Hides the items of a Tcl list of a treeview (hide).
+    pub fn treeview_hide(&self, items: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let items = keep.arg(items);
+        check(u, unsafe { ztk_treeview_hide(u, h, items) })
+    }
+
+    /// Shows the hidden items of a Tcl list of a treeview again (unhide).
+    pub fn treeview_unhide(&self, items: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let items = keep.arg(items);
+        check(u, unsafe { ztk_treeview_unhide(u, h, items) })
+    }
+
+    /// The item and the column of a treeview under the pointer (current).
+    pub fn treeview_current(&self) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_treeview_current(u, h, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
 }
 
 extern "C" {
@@ -325,4 +517,22 @@ extern "C" {
     fn ztk_treeview_xview_scroll(ui: *mut ZtkUi, w: u64, number: i64, what: c_int) -> c_int;
     fn ztk_treeview_yview_moveto(ui: *mut ZtkUi, w: u64, fraction: f64) -> c_int;
     fn ztk_treeview_yview_scroll(ui: *mut ZtkUi, w: u64, number: i64, what: c_int) -> c_int;
+    fn ztk_treeview_cellselection(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_cellfocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_search(ui: *mut ZtkUi, w: u64, parent: *const c_char, pattern: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_sort(ui: *mut ZtkUi, w: u64, parent: *const c_char) -> c_int;
+    fn ztk_treeview_after(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_before(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_range(ui: *mut ZtkUi, w: u64, first: *const c_char, last: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_size(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut i64) -> c_int;
+    fn ztk_treeview_visible(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut bool) -> c_int;
+    fn ztk_treeview_depth(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut i64) -> c_int;
+    fn ztk_treeview_haschildren(ui: *mut ZtkUi, w: u64, item: *const c_char, out: *mut bool) -> c_int;
+    fn ztk_treeview_detached(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_identifier(ui: *mut ZtkUi, w: u64, item: *const c_char, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_treeview_expand(ui: *mut ZtkUi, w: u64, items: *const c_char) -> c_int;
+    fn ztk_treeview_collapse(ui: *mut ZtkUi, w: u64, items: *const c_char) -> c_int;
+    fn ztk_treeview_hide(ui: *mut ZtkUi, w: u64, items: *const c_char) -> c_int;
+    fn ztk_treeview_unhide(ui: *mut ZtkUi, w: u64, items: *const c_char) -> c_int;
+    fn ztk_treeview_current(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
 }

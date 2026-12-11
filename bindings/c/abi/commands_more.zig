@@ -22,6 +22,103 @@ pub fn font_loadPairs(ui: *Ui, o: *const ztk_font_load_options, ws: *Words) ztk.
     if (o.family) |s| try ws.pair("-family", try words.own(ui, s));
 }
 
+export fn ztk_canvas_layer_create(ui: *Ui, w: u64, name: [*:0]const u8) c_int {
+    canvas_layer_createRun(ui, w, name) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_layer_createRun(ui: *Ui, w: u64, name: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "layer" });
+    try out.add(.{ .str = "create" });
+    try out.add(try words.own(ui, name));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_text_locale(ui: *Ui, w: u64, index: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = text_localeRun(ui, w, index) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn text_localeRun(ui: *Ui, w: u64, index: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "locale" });
+    try out.add(try words.own(ui, index));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_image_transparency_get(ui: *Ui, name: [*:0]const u8, x: i64, y: i64, out: *bool) c_int {
+    out.* = image_transparency_getRun(ui, name, x, y) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_transparency_getRun(ui: *Ui, name: [*:0]const u8, x: i64, y: i64) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "transparency" });
+    try out.add(.{ .str = "get" });
+    try out.add(.{ .int = x });
+    try out.add(.{ .int = y });
+    return ztk.abi.parseBool(try ui.runText(out.items())) orelse error.Refused;
+}
+
+export fn ztk_image_redither(ui: *Ui, name: [*:0]const u8) c_int {
+    image_reditherRun(ui, name) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn image_reditherRun(ui: *Ui, name: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try words.own(ui, name));
+    try out.add(.{ .str = "redither" });
+    try ui.run(out.items());
+}
+
+export fn ztk_tk_documents(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
+    const r = tk_documentsRun(ui) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn tk_documentsRun(ui: *Ui) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(.{ .str = "tk" });
+    try out.add(.{ .str = "documents" });
+    return ui.runText(out.items());
+}
+
+export fn ztk_canvas_rulers(ui: *Ui, w: u64) c_int {
+    canvas_rulersRun(ui, w) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_rulersRun(ui: *Ui, w: u64) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "rulers" });
+    try out.add(try path(ui, w));
+    try ui.run(out.items());
+}
+
+export fn ztk_canvas_drag(ui: *Ui, w: u64, item: [*:0]const u8) c_int {
+    canvas_dragRun(ui, w, item) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn canvas_dragRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(.{ .str = "ztk::canvas" });
+    try out.add(.{ .str = "drag" });
+    try out.add(try path(ui, w));
+    try out.add(try words.own(ui, item));
+    try ui.run(out.items());
+}
+
 export fn ztk_image_types(ui: *Ui, out: *[*]const u8, out_len: *usize) c_int {
     const r = image_typesRun(ui) catch |e| return ui.fail(e);
     out.* = r.ptr;

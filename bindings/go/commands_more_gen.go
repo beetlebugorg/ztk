@@ -10,6 +10,9 @@ package ztk
 #include <stdlib.h>
 #include "ztk.h"
 #include "ztkgo.h"
+static ztk_go_str ztk_go_text_locale(ztk_ui *ui, ztk_widget w, const char *index) { ztk_go_str r; r.rc = ztk_text_locale(ui, w, index, &r.p, &r.n); return r; }
+static ztk_go_bool ztk_go_image_transparency_get(ztk_ui *ui, const char *name, int64_t x, int64_t y) { ztk_go_bool r; r.rc = ztk_image_transparency_get(ui, name, x, y, &r.v); return r; }
+static ztk_go_str ztk_go_tk_documents(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_tk_documents(ui, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_image_types(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_image_types(ui, &r.p, &r.n); return r; }
 static ztk_go_bool ztk_go_image_inuse(ztk_ui *ui, const char *image) { ztk_go_bool r; r.rc = ztk_image_inuse(ui, image, &r.v); return r; }
 static ztk_go_str ztk_go_font_names(ztk_ui *ui) { ztk_go_str r; r.rc = ztk_font_names(ui, &r.p, &r.n); return r; }
@@ -37,6 +40,114 @@ func (o FontLoad) c(u *App) (*C.ztk_font_load_options, error) {
 		c.family = ps.str(*o.Family)
 	}
 	return c, nil
+}
+
+// CanvasLayerCreate makes a named layer of a canvas, with its own order, visibility, and lock (layer create).
+func (w Widget) CanvasLayerCreate(name string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_canvas_layer_create, uint64(h), uint64(uintptr(unsafe.Pointer(nameC))))
+	}
+	err = u.check(C.ztk_canvas_layer_create(u.abi(), h, nameC))
+	return err
+}
+
+// TextLocale the locale of the text at an index of a text widget (locale).
+func (w Widget) TextLocale(index string) (string, error) {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return "", err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	indexC := u.sc.str(index)
+	if u.prep != nil {
+		return "", u.queueResult(op_text_locale_result, 2, uint64(h), uint64(uintptr(unsafe.Pointer(indexC))))
+	}
+	r := C.ztk_go_text_locale(u.abi(), h, indexC)
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// ImageTransparencyGet true when the pixel at x y of a photo is transparent (IMAGENAME transparency get).
+func (u *App) ImageTransparencyGet(name string, x int, y int) (bool, error) {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.prep != nil {
+		return false, u.queueResult(op_image_transparency_get_result, 1, uint64(uintptr(unsafe.Pointer(nameC))), uint64(int64(x)), uint64(int64(y)))
+	}
+	r := C.ztk_go_image_transparency_get(u.abi(), nameC, C.int64_t(x), C.int64_t(y))
+	err = u.check(r.rc)
+	return bool(r.v), err
+}
+
+// ImageRedither dithers a photo again. It does nothing in ztk (IMAGENAME redither).
+func (u *App) ImageRedither(name string) error {
+	var err error
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	nameC := u.sc.str(name)
+	if u.bat != nil {
+		return u.queue(op_image_redither, uint64(uintptr(unsafe.Pointer(nameC))))
+	}
+	err = u.check(C.ztk_image_redither(u.abi(), nameC))
+	return err
+}
+
+// TkDocuments the documents folder of the user (tk documents).
+func (u *App) TkDocuments() (string, error) {
+	var err error
+	if u.prep != nil {
+		return "", u.queueResult(op_tk_documents_result, 2)
+	}
+	r := C.ztk_go_tk_documents(u.abi())
+	if err = u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// CanvasRulers shows rulers at the top and at the left of a canvas (ztk::canvas rulers).
+func (w Widget) CanvasRulers() error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	if u.bat != nil {
+		return u.queue(op_canvas_rulers, uint64(h))
+	}
+	err = u.check(C.ztk_canvas_rulers(u.abi(), h))
+	return err
+}
+
+// CanvasDrag lets the mouse drag the items of a tag or an id of a canvas (ztk::canvas drag).
+func (w Widget) CanvasDrag(item string) error {
+	u := w.ui
+	h, err := u.handle(w)
+	if err != nil {
+		return err
+	}
+	m := u.sc.mark()
+	defer u.sc.pop(m)
+	itemC := u.sc.str(item)
+	if u.bat != nil {
+		return u.queue(op_canvas_drag, uint64(h), uint64(uintptr(unsafe.Pointer(itemC))))
+	}
+	err = u.check(C.ztk_canvas_drag(u.abi(), h, itemC))
+	return err
 }
 
 // ImageTypes the kinds of the images, such as photo, as a list (image types).

@@ -30,6 +30,43 @@ impl FontLoad {
 }
 
 impl Widget {
+    /// Makes a named layer of a canvas, with its own order, visibility, and lock (layer create).
+    pub fn canvas_layer_create(&self, name: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_canvas_layer_create(u, h, name) })
+    }
+
+    /// The locale of the text at an index of a text widget (locale).
+    pub fn text_locale(&self, index: &str) -> Result<String> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let index = keep.arg(index);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_text_locale(u, h, index, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// Shows rulers at the top and at the left of a canvas (ztk::canvas rulers).
+    pub fn canvas_rulers(&self) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        check(u, unsafe { ztk_canvas_rulers(u, h) })
+    }
+
+    /// Lets the mouse drag the items of a tag or an id of a canvas (ztk::canvas drag).
+    pub fn canvas_drag(&self, item: &str) -> Result<()> {
+        let u = ui(self);
+        let h = handle(u, self)?;
+        let mut keep = Keep::new();
+        let item = keep.arg(item);
+        check(u, unsafe { ztk_canvas_drag(u, h, item) })
+    }
+
     /// The grab of the widget: none, local, or global (grab status).
     pub fn grab_status(&self) -> Result<String> {
         let u = ui(self);
@@ -58,6 +95,33 @@ impl Widget {
 }
 
 impl Ztk {
+    /// True when the pixel at x y of a photo is transparent (IMAGENAME transparency get).
+    pub fn image_transparency_get(&self, name: &str, x: i32, y: i32) -> Result<bool> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        let mut out = false;
+        check(u, unsafe { ztk_image_transparency_get(u, name, i64::from(x), i64::from(y), &mut out) })?;
+        Ok(out)
+    }
+
+    /// Dithers a photo again. It does nothing in ztk (IMAGENAME redither).
+    pub fn image_redither(&self, name: &str) -> Result<()> {
+        let u = ui_of(self.interp);
+        let mut keep = Keep::new();
+        let name = keep.arg(name);
+        check(u, unsafe { ztk_image_redither(u, name) })
+    }
+
+    /// The documents folder of the user (tk documents).
+    pub fn tk_documents(&self) -> Result<String> {
+        let u = ui_of(self.interp);
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_tk_documents(u, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The kinds of the images, such as photo, as a list (image types).
     pub fn image_types(&self) -> Result<String> {
         let u = ui_of(self.interp);
@@ -169,6 +233,13 @@ impl Ztk {
 }
 
 extern "C" {
+    fn ztk_canvas_layer_create(ui: *mut ZtkUi, w: u64, name: *const c_char) -> c_int;
+    fn ztk_text_locale(ui: *mut ZtkUi, w: u64, index: *const c_char, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_image_transparency_get(ui: *mut ZtkUi, name: *const c_char, x: i64, y: i64, out: *mut bool) -> c_int;
+    fn ztk_image_redither(ui: *mut ZtkUi, name: *const c_char) -> c_int;
+    fn ztk_tk_documents(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_canvas_rulers(ui: *mut ZtkUi, w: u64) -> c_int;
+    fn ztk_canvas_drag(ui: *mut ZtkUi, w: u64, item: *const c_char) -> c_int;
     fn ztk_image_types(ui: *mut ZtkUi, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_image_inuse(ui: *mut ZtkUi, image: *const c_char, out: *mut bool) -> c_int;
     fn ztk_font_load(ui: *mut ZtkUi, file: *const c_char, o: *const CFontLoad) -> c_int;

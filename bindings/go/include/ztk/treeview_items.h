@@ -107,6 +107,67 @@ int ztk_treeview_yview_moveto(ztk_ui *ui, ztk_widget w, double fraction);
  * scroll). */
 int ztk_treeview_yview_scroll(ztk_ui *ui, ztk_widget w, int64_t number, int what);
 
+/* The selected cells of a treeview, as a Tcl list of item and column pairs
+ * (cellselection). */
+int ztk_treeview_cellselection(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* The cell of a treeview with the focus, as an item and a column, or an
+ * empty text (cellfocus). */
+int ztk_treeview_cellfocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* The items under a parent whose values match a pattern, as a Tcl list
+ * (search). */
+int ztk_treeview_search(ztk_ui *ui, ztk_widget w, const char *parent, const char *pattern, const char **out, size_t *out_len);
+
+/* Sorts the children of a parent item of a treeview (sort). */
+int ztk_treeview_sort(ztk_ui *ui, ztk_widget w, const char *parent);
+
+/* The item after an item in the order of the display of a treeview, or an
+ * empty text (after). */
+int ztk_treeview_after(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
+
+/* The item before an item in the order of the display of a treeview, or an
+ * empty text (before). */
+int ztk_treeview_before(ztk_ui *ui, ztk_widget w, const char *item, const char **out, size_t *out_len);
+
+/* The items from first to last in the order of the display of a treeview,
+ * as a Tcl list (range). */
+int ztk_treeview_range(ztk_ui *ui, ztk_widget w, const char *first, const char *last, const char **out, size_t *out_len);
+
+/* The count of the children of an item of a treeview (size). */
+int ztk_treeview_size(ztk_ui *ui, ztk_widget w, const char *item, int64_t *out);
+
+/* True when an item of a treeview has a row in the display (visible). */
+int ztk_treeview_visible(ztk_ui *ui, ztk_widget w, const char *item, bool *out);
+
+/* The count of the parents of an item of a treeview (depth). */
+int ztk_treeview_depth(ztk_ui *ui, ztk_widget w, const char *item, int64_t *out);
+
+/* True when an item of a treeview has children (haschildren). */
+int ztk_treeview_haschildren(ztk_ui *ui, ztk_widget w, const char *item, bool *out);
+
+/* The detached items of a treeview, as a Tcl list (detached). */
+int ztk_treeview_detached(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
+/* The id of the item at an index among the children of an item of a
+ * treeview (identifier). */
+int ztk_treeview_identifier(ztk_ui *ui, ztk_widget w, const char *item, const char *index, const char **out, size_t *out_len);
+
+/* Opens the items of a Tcl list of a treeview (expand). */
+int ztk_treeview_expand(ztk_ui *ui, ztk_widget w, const char *items);
+
+/* Closes the items of a Tcl list of a treeview (collapse). */
+int ztk_treeview_collapse(ztk_ui *ui, ztk_widget w, const char *items);
+
+/* Hides the items of a Tcl list of a treeview (hide). */
+int ztk_treeview_hide(ztk_ui *ui, ztk_widget w, const char *items);
+
+/* Shows the hidden items of a Tcl list of a treeview again (unhide). */
+int ztk_treeview_unhide(ztk_ui *ui, ztk_widget w, const char *items);
+
+/* The item and the column of a treeview under the pointer (current). */
+int ztk_treeview_current(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+
 #ifdef __cplusplus
 }
 #endif

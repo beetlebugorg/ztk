@@ -404,3 +404,254 @@ fn treeview_yview_scrollRun(ui: *Ui, w: u64, number: i64, what: c_int) ztk.abi.E
     try out.add(.{ .str = @tagName(std.enums.fromInt(ztk.ScrollUnit, what) orelse return error.BadArgument) });
     try ui.runWidget(w, out.items());
 }
+
+export fn ztk_treeview_cellselection(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_cellselectionRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_cellselectionRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "cellselection" });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_cellfocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_cellfocusRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_cellfocusRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "cellfocus" });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_search(ui: *Ui, w: u64, parent: [*:0]const u8, pattern: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_searchRun(ui, w, parent, pattern) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_searchRun(ui: *Ui, w: u64, parent: [*:0]const u8, pattern: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "search" });
+    try out.add(try words.own(ui, parent));
+    try out.add(try words.own(ui, pattern));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_sort(ui: *Ui, w: u64, parent: [*:0]const u8) c_int {
+    treeview_sortRun(ui, w, parent) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_sortRun(ui: *Ui, w: u64, parent: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "sort" });
+    try out.add(try words.own(ui, parent));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_after(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_afterRun(ui, w, item) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_afterRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "after" });
+    try out.add(try words.own(ui, item));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_before(ui: *Ui, w: u64, item: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_beforeRun(ui, w, item) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_beforeRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "before" });
+    try out.add(try words.own(ui, item));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_range(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_rangeRun(ui, w, first, last) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_rangeRun(ui: *Ui, w: u64, first: [*:0]const u8, last: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "range" });
+    try out.add(try words.own(ui, first));
+    try out.add(try words.own(ui, last));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_size(ui: *Ui, w: u64, item: [*:0]const u8, out: *i64) c_int {
+    out.* = treeview_sizeRun(ui, w, item) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_sizeRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!i64 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "size" });
+    try out.add(try words.own(ui, item));
+    return root.parseInt(try ui.runWidgetText(w, out.items()));
+}
+
+export fn ztk_treeview_visible(ui: *Ui, w: u64, item: [*:0]const u8, out: *bool) c_int {
+    out.* = treeview_visibleRun(ui, w, item) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_visibleRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "visible" });
+    try out.add(try words.own(ui, item));
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_treeview_depth(ui: *Ui, w: u64, item: [*:0]const u8, out: *i64) c_int {
+    out.* = treeview_depthRun(ui, w, item) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_depthRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!i64 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "depth" });
+    try out.add(try words.own(ui, item));
+    return root.parseInt(try ui.runWidgetText(w, out.items()));
+}
+
+export fn ztk_treeview_haschildren(ui: *Ui, w: u64, item: [*:0]const u8, out: *bool) c_int {
+    out.* = treeview_haschildrenRun(ui, w, item) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_haschildrenRun(ui: *Ui, w: u64, item: [*:0]const u8) ztk.abi.Error!bool {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "haschildren" });
+    try out.add(try words.own(ui, item));
+    return ztk.abi.parseBool(try ui.runWidgetText(w, out.items())) orelse error.Refused;
+}
+
+export fn ztk_treeview_detached(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_detachedRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_detachedRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "detached" });
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_identifier(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_identifierRun(ui, w, item, index) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_identifierRun(ui: *Ui, w: u64, item: [*:0]const u8, index: [*:0]const u8) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "identifier" });
+    try out.add(try words.own(ui, item));
+    try out.add(try words.own(ui, index));
+    return ui.runWidgetText(w, out.items());
+}
+
+export fn ztk_treeview_expand(ui: *Ui, w: u64, items: [*:0]const u8) c_int {
+    treeview_expandRun(ui, w, items) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_expandRun(ui: *Ui, w: u64, items: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "expand" });
+    try out.add(try words.own(ui, items));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_collapse(ui: *Ui, w: u64, items: [*:0]const u8) c_int {
+    treeview_collapseRun(ui, w, items) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_collapseRun(ui: *Ui, w: u64, items: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "collapse" });
+    try out.add(try words.own(ui, items));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_hide(ui: *Ui, w: u64, items: [*:0]const u8) c_int {
+    treeview_hideRun(ui, w, items) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_hideRun(ui: *Ui, w: u64, items: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "hide" });
+    try out.add(try words.own(ui, items));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_unhide(ui: *Ui, w: u64, items: [*:0]const u8) c_int {
+    treeview_unhideRun(ui, w, items) catch |e| return ui.fail(e);
+    return 0;
+}
+
+fn treeview_unhideRun(ui: *Ui, w: u64, items: [*:0]const u8) ztk.abi.Error!void {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "unhide" });
+    try out.add(try words.own(ui, items));
+    try ui.runWidget(w, out.items());
+}
+
+export fn ztk_treeview_current(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize) c_int {
+    const r = treeview_currentRun(ui, w) catch |e| return ui.fail(e);
+    out.* = r.ptr;
+    out_len.* = r.len;
+    return 0;
+}
+
+fn treeview_currentRun(ui: *Ui, w: u64) ztk.abi.Error![]const u8 {
+    var out: Words = .{};
+    try out.add(try path(ui, w));
+    try out.add(.{ .str = "current" });
+    return ui.runWidgetText(w, out.items());
+}

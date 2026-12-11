@@ -18,6 +18,30 @@ typedef struct {
     const char *family;
 } ztk_font_load_options;
 
+/* Makes a named layer of a canvas, with its own order, visibility, and lock
+ * (layer create). */
+int ztk_canvas_layer_create(ztk_ui *ui, ztk_widget w, const char *name);
+
+/* The locale of the text at an index of a text widget (locale). */
+int ztk_text_locale(ztk_ui *ui, ztk_widget w, const char *index, const char **out, size_t *out_len);
+
+/* True when the pixel at x y of a photo is transparent (IMAGENAME
+ * transparency get). */
+int ztk_image_transparency_get(ztk_ui *ui, const char *name, int64_t x, int64_t y, bool *out);
+
+/* Dithers a photo again. It does nothing in ztk (IMAGENAME redither). */
+int ztk_image_redither(ztk_ui *ui, const char *name);
+
+/* The documents folder of the user (tk documents). */
+int ztk_tk_documents(ztk_ui *ui, const char **out, size_t *out_len);
+
+/* Shows rulers at the top and at the left of a canvas (ztk::canvas rulers). */
+int ztk_canvas_rulers(ztk_ui *ui, ztk_widget w);
+
+/* Lets the mouse drag the items of a tag or an id of a canvas (ztk::canvas
+ * drag). */
+int ztk_canvas_drag(ztk_ui *ui, ztk_widget w, const char *item);
+
 /* The kinds of the images, such as photo, as a list (image types). */
 int ztk_image_types(ztk_ui *ui, const char **out, size_t *out_len);
 

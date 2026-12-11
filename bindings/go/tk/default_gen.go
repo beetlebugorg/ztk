@@ -213,6 +213,9 @@ var (
 	TkTouchscreen             = ztk.TkTouchscreen
 	TkInactive                = ztk.TkInactive
 	TkUseinputmethods         = ztk.TkUseinputmethods
+	ImageTransparencyGet      = ztk.ImageTransparencyGet
+	ImageRedither             = ztk.ImageRedither
+	TkDocuments               = ztk.TkDocuments
 	ImageTypes                = ztk.ImageTypes
 	ImageInuse                = ztk.ImageInuse
 	NewFontLoad               = ztk.NewFontLoad
