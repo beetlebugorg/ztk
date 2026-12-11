@@ -2852,6 +2852,11 @@ pub const Wayland = struct {
             }
             const mods = v.exportModifiers(want.mods, &w.gpu_mods);
             w.gpu_mod_count = mods.len;
+            if (renderDebug()) {
+                std.debug.print("ztk: the XBGR8888 modifiers that {s} can make:", .{v.deviceName()});
+                for (mods) |m| std.debug.print(" {x}", .{m});
+                std.debug.print("\n", .{});
+            }
             if (!v.canExport()) {
                 cpuNote("{s} has no dma-buf export", .{v.deviceName()});
             } else if (mods.len == 0) {
