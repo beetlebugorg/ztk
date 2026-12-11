@@ -1202,7 +1202,12 @@ command canvas {
             .lo lower 2
             .lo find all
         } {2 1}
-        error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {NONE}
+        error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
+        example {
+            canvas .lo3
+            .lo3 create oval 0 0 1 1
+            .lo3 lower 1 99
+        } {} -tcl 9.1
         error {canvas .lo3; .lo3 lower} {wrong # args: should be ".lo3 lower tagOrId ?belowThis?"} {NONE}
     }
 
@@ -1442,7 +1447,12 @@ command canvas {
             .ra raise 1
             .ra find all
         } {2 1}
-        error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {NONE}
+        error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
+        example {
+            canvas .ra3
+            .ra3 create oval 0 0 1 1
+            .ra3 raise 1 99
+        } {} -tcl 9.1
         error {canvas .ra3; .ra3 raise} {wrong # args: should be ".ra3 raise tagOrId ?aboveThis?"} {NONE}
     }
 
@@ -1518,7 +1528,8 @@ command canvas {
             .sn scan mark 0 0
             .sn scan dragto 10 10 1
         } {}
-        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be mark or dragto} {NONE}
+        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be mark or dragto} {NONE} -tcl 8.6
+        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be dragto or mark} {NONE} -tcl 9.1
     }
 
     subcommand select {

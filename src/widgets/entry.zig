@@ -69,6 +69,7 @@ pub const specs = [_]Spec{
     .{ .name = "-invalidcommand", .db_name = "invalidCommand", .db_class = "InvalidCommand", .type = .script, .allow_empty = true },
     .{ .name = "-invcmd", .type = .synonym, .target = "-invalidcommand" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
+    .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
     .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
@@ -87,8 +88,8 @@ pub const specs = [_]Spec{
 
 /// The options of ztk after the options of Tk, with the names of Tk 8.7.
 pub const addition_specs = [_]Spec{
-    .{ .name = "-placeholder", .db_name = "placeHolder", .db_class = "PlaceHolder", .type = .string, .allow_empty = true, .extra = true },
-    .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3", .extra = true },
+    .{ .name = "-placeholder", .db_name = "placeHolder", .db_class = "PlaceHolder", .type = .string, .allow_empty = true, .extra = true, .listed9 = true },
+    .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3", .extra = true, .listed9 = true },
 };
 
 /// The spell check of ztk (ztk#1080), for an entry and a ttk::entry: the
@@ -961,6 +962,9 @@ fn kind(w: *const Widget) []const u8 {
 pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const d = dataOf(w);
     const text = try it.str(v);
+    // Tk 9 reads the empty index as before the start, the first character
+    // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0).
+    if (text.len == 0 and it.tcl9() and !w.class.ttk) return 0;
     if (std.mem.eql(u8, text, "end")) return d.edit.len();
     if (std.mem.eql(u8, text, "insert")) return d.edit.caret;
     if (std.mem.eql(u8, text, "anchor")) return @min(d.edit.anchor, d.edit.len());
@@ -1453,7 +1457,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             d.view.jump(d.scan_pos - 10 * @as(f64, @floatFromInt(x - d.scan_x)));
             scroll.report(w, &d.view, "-xscrollcommand");
             changed(w);
-        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", opt, "bad scan option \"{s}\": must be mark or dragto", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", opt, "bad scan option \"{s}\": must be {s}", .{opt, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "validate")) {

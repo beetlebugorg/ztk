@@ -83,12 +83,13 @@ pub const specs = [_]Spec{
     .{ .name = "-insertontime", .db_name = "insertOnTime", .db_class = "OnTime", .type = .int, .default = "600" },
     .{ .name = "-insertunfocussed", .db_name = "insertUnfocussed", .db_class = "InsertUnfocussed", .type = .word, .default = "none", .words = &unfocussed_words },
     .{ .name = "-insertwidth", .db_name = "insertWidth", .db_class = "InsertWidth", .type = .pixels, .default = "2" },
+    .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
     .{ .name = "-maxundo", .db_name = "maxUndo", .db_class = "MaxUndo", .type = .int, .default = "0" },
     .{ .name = "-padx", .db_name = "padX", .db_class = "Pad", .type = .pixels, .default = "1" },
     .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "1" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
-    .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .allow_empty = true },
+    .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .allow_empty = true, .empty8 = true },
     .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000" },
     .{ .name = "-setgrid", .db_name = "setGrid", .db_class = "SetGrid", .type = .boolean, .default = "0" },
     .{ .name = "-spacing1", .db_name = "spacing1", .db_class = "Spacing", .type = .pixels, .default = "0" },
@@ -125,6 +126,7 @@ pub const class: widget.Class = .{
     .event = texttag.tagEvent,
     .subcommand = subcommand,
     .bad_option_list = "bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, mark, peer, pendingsync, replace, scan, search, see, sync, tag, window, xview, or yview",
+    .bad_option_list9 = "bbox, cget, compare, configure, count, debug, delete, dlineinfo, dump, edit, get, image, index, insert, locale, mark, peer, pendingsync, replace, scan, search, see, sync, tag, window, xview, or yview",
 };
 
 /// The state that the peers of a text share.
@@ -446,7 +448,11 @@ pub fn selToWidget(w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
             const i = options.index(w, pr[1]);
             const t = sel.text[@backingInt(o)];
             var norm: []const u8 = t;
-            if (options.parseValue(w, it, specs[i], t, &norm)) |v| {
+            // An empty border width of `sel` empties the option, also in
+            // Tk 9, where a script cannot set it empty.
+            if (pr[0] == .borderwidth and t.len == 0) {
+                try options.store(w, i, t, .{ .text = t });
+            } else if (options.parseValue(w, it, specs[i], t, &norm)) |v| {
                 try options.store(w, i, norm, v);
             } else |e| switch (e) {
                 error.OutOfMemory => return e,
@@ -1144,7 +1150,7 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     }
     const op = try it.str(argv[2]);
     const mark = prefix(op, "mark");
-    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});
+    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     if (mark and argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
     if (mark) {
         d.scan_xy = xy;
@@ -1279,7 +1285,7 @@ fn cmdCount(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value 
     var out: std.ArrayList(Value) = .empty;
     for (argv[2 .. argv.len - 2]) |o| {
         const s = try it.str(o);
-        const which = unique(&count_names, s) orelse return it.fail("bad option \"{s}\" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels", .{s});
+        const which = unique(&count_names, s) orelse return it.fail("bad option \"{s}\"{s} must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels", .{ s, if (it.tcl9()) ":" else "" });
         if (which == 6) {
             // `-update` brings the heights of the range up to date first.
             textview.measureRange(w, @min(p.line, z.line), @max(p.line, z.line));
@@ -1459,6 +1465,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);
     if (eq(u8, sub, "pendingsync")) return try textsync.cmdPending(w, it, argv);
+    // `locale index` of Tk 9.1: the locale of the text at the index. ztk
+    // has no -locale of a tag, and Tk 9.1 gives the empty string when
+    // no tag sets one (TkTextIndexLocale of generic/tkTextDisp.c).
+    if (eq(u8, sub, "locale") and it.tcl9()) {
+        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} locale index\"", .{w.path});
+        _ = try getIndex(w, it, argv[2]);
+        return Value.empty;
+    }
     if (eq(u8, sub, "window")) return try textembed.cmdEmbed(w, it, argv, .window);
     if (eq(u8, sub, "image")) return try textembed.cmdEmbed(w, it, argv, .image);
     if (eq(u8, sub, "peer")) return try cmdPeer(w, it, argv);

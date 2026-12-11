@@ -159,6 +159,24 @@ command toplevel {
             .background3 cget -background
         } {} -note {An empty value draws no background and no border.}
     }
+    option -backgroundimage {
+        value IMAGE
+        type image
+        default {}
+        dbname backgroundImage
+        dbclass BackgroundImage
+        tcl 9.1
+        summary {An image in the background, in Tcl 9.1 mode.}
+        description {
+            The image shows inside the highlight ring and the border, over the background color: at the center and cut to the area, or tiled from the top left with `-tile`. An empty value shows no image. `-bgimg` is the same option. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            image create photo bgpic -width 4 -height 4
+            toplevel .bgimage -backgroundimage bgpic
+            list [.bgimage cget -bgimg] [image inuse bgpic]
+        } {bgpic 1}
+        error {toplevel .bgimage2 -backgroundimage nosuchimage} {image "nosuchimage" does not exist} {TK LOOKUP IMAGE nosuchimage} -tcl 9.1
+    }
     option -colormap {
         value TEXT
         type string
@@ -341,6 +359,23 @@ command toplevel {
         error {toplevel .visual2; .visual2 configure -visual best} {can't modify -visual option after widget is created} {TK FRAME CREATE_ONLY}
         error {toplevel .visual3 -visual pseudocolor} {couldn't find an appropriate visual} {TK VISUAL INAPPROPRIATE}
         error {toplevel .visual4 -visual weird} {unknown or ambiguous visual name "weird": class must be best, directcolor, grayscale, greyscale, pseudocolor, staticcolor, staticgray, staticgrey, truecolor, or default} {TK LOOKUP VISUAL weird}
+    }
+    option -tile {
+        value BOOLEAN
+        type boolean
+        default 0
+        dbname tile
+        dbclass Tile
+        tcl 9.1
+        summary {Whether the background image repeats, in Tcl 9.1 mode.}
+        description {
+            With a true value, copies of `-backgroundimage` fill the area inside the border, from the top left. With a false value, the image shows one time at the center. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            toplevel .tile -tile yes
+            .tile cget -tile
+        } 1
+        error {toplevel .tile2 -tile maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -width {
         value DISTANCE

@@ -51,7 +51,7 @@ pub const specs = [_]Spec{
     .{ .name = "-lmargin1", .type = .pixels, .allow_empty = true },
     .{ .name = "-lmargin2", .type = .pixels, .allow_empty = true },
     .{ .name = "-lmargincolor", .type = .color, .allow_empty = true },
-    .{ .name = "-offset", .type = .pixels, .allow_empty = true },
+    .{ .name = "-offset", .type = .pixels, .allow_empty = true, .neg_ok = true },
     .{ .name = "-overstrike", .type = .boolean, .allow_empty = true },
     .{ .name = "-overstrikefg", .type = .color, .allow_empty = true },
     .{ .name = "-relief", .type = .relief, .allow_empty = true },
@@ -89,7 +89,7 @@ pub fn checkTabs(w: *const Widget, it: *ztcl.Interp, s: []const u8) ztcl.Error!v
         }
         // After a distance, a word that starts with a letter is an
         // alignment, and any other word is a bad distance.
-        if (!prev_pixels or word.len == 0 or !std.ascii.isAlphabetic(word[0])) return options.failCode(it, "TK VALUE PIXELS", null, "bad screen distance \"{s}\"", .{word});
+        if (!prev_pixels or word.len == 0 or !std.ascii.isAlphabetic(word[0])) return options.failPixels(it, "TK VALUE PIXELS", word, false);
         var ok = false;
         for (tab_words) |tw| if (word.len > 0 and std.mem.startsWith(u8, tw, word)) {
             ok = true;
@@ -114,7 +114,8 @@ pub fn setOption(w: *Widget, it: *ztcl.Interp, tag: *Tag, i: usize, s: []const u
     const parsed = try options.parseValue(w, it, specs[i], s, &norm);
     if (i == @backingInt(tags_mod.Opt.tabs) and s.len > 0) try checkTabs(w, it, s);
     const gpa = w.app.gpa;
-    const copy = try gpa.dupe(u8, s);
+    // Tk 9 keeps a boolean of a tag as 0 or 1.
+    const copy = try gpa.dupe(u8, if (it.tcl9() and parsed == .boolean) norm else s);
     gpa.free(tag.text[i]);
     tag.text[i] = copy;
     tag.value[i] = if (s.len == 0) .none else switch (parsed) {
@@ -264,7 +265,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             return .{ .str = try a.dupe(u8, tag.text[i]) };
         },
         3 => {
-            if (args.len < 1) return it.fail("wrong # args: should be \"{s} tag configure tagName ?-option? ?value? ?-option value ...?\"", .{path});
+            if (args.len < 1) return it.fail("wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
             const tag = try d.buf.tags.ensure(gpa, try it.str(args[0]));
             if (args.len == 1) {
                 const vals = try a.alloc(Value, specs.len);

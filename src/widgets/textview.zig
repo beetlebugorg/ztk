@@ -514,7 +514,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
         // A count of pixels is a screen distance, such as 1.3i. ztk
         // accepts a fraction of a unit or a page, for a touchpad.
         const n: f64 = if (unit == .pixels)
-            @floatFromInt(options.parsePixels(std.mem.trim(u8, t, " "), w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t}))
+            @floatFromInt(options.parsePixels(std.mem.trim(u8, t, " "), w.app.scaling) orelse return options.failPixels(it, null, t, false))
         else
             std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
         if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});

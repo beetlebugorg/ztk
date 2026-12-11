@@ -263,7 +263,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         var ref: ?*ItemT = null;
         if (args.len == 2) {
             const r = try matching(w, it, args[1]);
-            if (r.len == 0) return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+            if (r.len == 0) {
+                // Tk 9 does nothing, with no error (CANV_RAISE and
+                // CANV_LOWER of generic/tkCanvas.c at core-9-1-0).
+                if (it.tcl9()) return Value.empty;
+                return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+            }
             ref = if (up) r[r.len - 1] else r[0];
         }
         const layers = @import("layers.zig");
@@ -329,7 +334,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             setOrigin(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)), true);
             return Value.empty;
         }
-        return it.fail("bad scan option \"{s}\": must be mark or dragto", .{op});
+        return it.fail("bad scan option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     }
     if (std.mem.eql(u8, sub, "focus")) {
         if (args.len > 1) return it.fail("wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});

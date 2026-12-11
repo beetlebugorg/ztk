@@ -323,7 +323,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
 
 pub fn dist(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
     const t = try it.str(v);
-    return items.parseDist(t, w.app.scaling) orelse it.fail("bad screen distance \"{s}\"", .{t});
+    return items.parseDist(t, w.app.scaling) orelse @import("../options.zig").failPixels(it, null, t, false);
 }
 
 /// The top item nearest to a point within the halo. With `before`, the

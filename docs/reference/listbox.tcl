@@ -269,6 +269,40 @@ command listbox {
         } right
         error {listbox .justify2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
     }
+    option -inactiveselectbackground {
+        value COLOR
+        type color
+        default {}
+        dbname inactiveSelectBackground
+        dbclass Foreground
+        tcl 9.1
+        summary {The background color of the selected items when the listbox has no focus, in Tcl 9.1 mode.}
+        description {
+            When the listbox does not have the focus and `-inactiveselectbackground` is not empty, the selected items get `-inactiveselectbackground`, and `-inactiveselectforeground` when it is not empty. An empty value keeps the colors of the selection. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            listbox .inactiveselectbackground -inactiveselectbackground #110022
+            .inactiveselectbackground cget -inactiveselectbackground
+        } #110022
+        error {listbox .inactiveselectbackground2 -inactiveselectbackground bogus} {unknown color name "bogus"} {TK LOOKUP COLOR bogus} -tcl 9.1
+    }
+    option -inactiveselectforeground {
+        value COLOR
+        type color
+        default {}
+        dbname inactiveSelectForeground
+        dbclass Background
+        tcl 9.1
+        summary {The text color of the selected items when the listbox has no focus, in Tcl 9.1 mode.}
+        description {
+            When the listbox does not have the focus and `-inactiveselectbackground` is not empty, the selected items get `-inactiveselectbackground`, and `-inactiveselectforeground` when it is not empty. An empty value keeps the colors of the selection. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            listbox .inactiveselectforeground -inactiveselectforeground #110022
+            .inactiveselectforeground cget -inactiveselectforeground
+        } #110022
+        error {listbox .inactiveselectforeground2 -inactiveselectforeground bogus} {unknown color name "bogus"} {TK LOOKUP COLOR bogus} -tcl 9.1
+    }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-height 4 -width 12 -borderwidth 4} -note {The modern theme draws each relief but `flat` with the same border.}
         value RELIEF

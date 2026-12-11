@@ -47,7 +47,7 @@ pub const specs = [_]Spec{
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
     .{ .name = "-visual", .db_name = "visual", .db_class = "Visual", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
-};
+} ++ @import("frame.zig").bgimage_specs;
 
 /// The class of a toplevel other than ".".
 pub const class: widget.Class = .{ .command = "toplevel", .tk_class = "Toplevel", .role = "window", .is_toplevel = true, .specs = &specs, .init = init, .teardown = teardown, .deinit = freeTop, .configured = configured, .measure = measure, .paint = paintBox, .extra_insets = barInsets };
@@ -63,6 +63,7 @@ fn barInsets(w: *widget.Widget) geom.Insets {
 
 fn paintBox(w: *widget.Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, anim.shown(w.app, w));
+    try @import("frame.zig").paintBgImage(w, b);
 }
 
 fn measure(w: *widget.Widget) geom.Size {

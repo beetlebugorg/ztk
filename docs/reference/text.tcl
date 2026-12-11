@@ -385,6 +385,23 @@ command text {
         error {text .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {text .insertwidth2 -insertwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
+    option -locale {
+        value LOCALE
+        type locale
+        default C
+        dbname locale
+        dbclass Locale
+        tcl 9.1
+        summary {The locale of the text, in Tcl 9.1 mode.}
+        description {
+            A language of 2 or 3 letters, with an optional script, region, and variant, or `C`. The value keeps the canonical form of Tk 9.1: `AB_cd.utf8` is `ab_CD`, `ca_es_valencia` is `ca_ES@valencia`, and `POSIX` is `C`. ztk stores the locale and does not change the text with it. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            text .locale -locale ABC_de.utf8
+            .locale cget -locale
+        } abc_DE
+        error {text .locale2 -locale x} {Invalid locale} NONE -tcl 9.1
+    }
     option -maxundo {
         value N
         type integer
@@ -835,7 +852,8 @@ command text {
             .co2 insert end "a\nb\nc"
             .co2 count -chars -lines 1.0 end
         } {6 3}
-        error {text .co3; .co3 count -bogus 1.0 2.0} {bad option "-bogus" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels} {NONE}
+        error {text .co3; .co3 count -bogus 1.0 2.0} {bad option "-bogus" must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels} {NONE} -tcl 8.6
+        error {text .co3; .co3 count -bogus 1.0 2.0} {bad option "-bogus": must be -chars, -displaychars, -displayindices, -displaylines, -indices, -lines, -update, -xpixels, or -ypixels} {NONE} -tcl 9.1
     }
 
     subcommand debug {
@@ -1047,6 +1065,24 @@ command text {
         error {text .in3; .in3 insert} {wrong # args: should be ".in3 insert index chars ?tagList chars tagList ...?"} {NONE}
     }
 
+    subcommand locale {
+        synopsis {PATHNAME locale INDEX}
+        tcl 9.1
+        summary {Gives the locale of the text at an index, in Tcl 9.1 mode.}
+        description {
+            Gives the locale that a tag sets at INDEX. ztk has no `-locale` of a tag, so the result is an empty string, as in Tk 9.1 for text with no such tag. Tk 9 has this subcommand, so it exists only in Tcl 9.1 mode.
+        }
+        returns {An empty string.}
+        see {{text configure}}
+        example {
+            text .lc
+            .lc insert end "hello"
+            .lc locale 1.0
+        } {}
+        error {text .lc2; .lc2 locale} {wrong # args: should be ".lc2 locale index"} {NONE} -tcl 9.1
+        error {text .lc3; .lc3 locale bogus} {bad text index "bogus"} {NONE} -tcl 9.1
+    }
+
     subcommand mark {
         synopsis {PATHNAME mark gravity MARK ?DIRECTION?}
         synopsis {PATHNAME mark names}
@@ -1161,7 +1197,8 @@ command text {
             .sn scan mark 0 0
             .sn scan dragto 0 10
         } {}
-        error {text .sn2; .sn2 scan bogus 0 0} {bad scan option "bogus": must be mark or dragto} {NONE}
+        error {text .sn2; .sn2 scan bogus 0 0} {bad scan option "bogus": must be mark or dragto} {NONE} -tcl 8.6
+        error {text .sn2; .sn2 scan bogus 0 0} {bad scan option "bogus": must be dragto or mark} {NONE} -tcl 9.1
     }
 
     subcommand search {

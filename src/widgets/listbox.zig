@@ -73,6 +73,8 @@ pub const specs = [_]Spec{
     .{ .name = "-highlightcolor", .db_name = "highlightColor", .db_class = "HighlightColor", .type = .color, .default = "#000000" },
     .{ .name = "-highlightthickness", .db_name = "highlightThickness", .db_class = "HighlightThickness", .type = .pixels, .default = "1" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
+    .{ .name = "-inactiveselectbackground", .db_name = "inactiveSelectBackground", .db_class = "Foreground", .type = .color, .allow_empty = true, .tk9 = true },
+    .{ .name = "-inactiveselectforeground", .db_name = "inactiveSelectForeground", .db_class = "Background", .type = .color, .allow_empty = true, .tk9 = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
     .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0" },
@@ -719,7 +721,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = if (item.opts) |o| try a.dupe(u8, o.text[k]) else "" };
     }
     if (std.mem.eql(u8, sub, "itemconfigure")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} itemconfigure index ?-option? ?value? ?-option value ...?\"", .{w.path});
+        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} itemconfigure index {s}\"", .{ w.path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
         const item = try itemAt(w, it, argv[2]);
         return try itemConfigure(w, it, item, argv[3..]);
     }
@@ -741,7 +743,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             d.vy.jump(d.mark_pos[1] - 10 * @as(f64, @floatFromInt(y - d.mark[1])));
             report(w);
             repaint(w);
-        } else return it.fail("bad option \"{s}\": must be mark or dragto", .{op});
+        } else return it.fail("bad option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "see")) {
@@ -1008,6 +1010,12 @@ fn paintListbox(w: *Widget, b: *scene.Builder) anyerror!void {
     var sel_fg = ss.color;
     if (optColor(w, "-selectbackground")) |col| sel_bg = col;
     if (optColor(w, "-selectforeground")) |col| sel_fg = col;
+    // Tk 9: with no focus, a set -inactiveselectbackground gives the
+    // colors of the selection (DisplayListbox of generic/tkListbox.c).
+    if (!w.state.focus and w.app.it.tcl9()) if (optColor(w, "-inactiveselectbackground")) |col| {
+        sel_bg = col;
+        if (optColor(w, "-inactiveselectforeground")) |fg| sel_fg = fg;
+    };
     var text_color = st.color;
     if (w.state.disabled) if (optColor(w, "-disabledforeground")) |col| {
         text_color = col;
