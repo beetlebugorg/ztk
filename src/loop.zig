@@ -497,11 +497,12 @@ fn dropWait(l: *Loop, id: u64) void {
     };
 }
 
-/// Adds or removes the write trace of a wait.
+/// Adds or removes the trace of a wait: a write or an unset ends it, as
+/// in Tcl_VwaitObjCmd (TCL_TRACE_WRITES | TCL_TRACE_UNSETS).
 fn waitTrace(it: *ztcl.Interp, verb: []const u8, name: []const u8, id: u64) ztcl.Error!void {
     const a = it.alloc();
     const script = try std.fmt.allocPrint(a, "::ztk::priv::vwait {d}", .{id});
-    const words = [_]Value{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = try a.dupe(u8, name) }, .{ .str = "write" }, .{ .str = script } };
+    const words = [_]Value{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = try a.dupe(u8, name) }, .{ .str = "write unset" }, .{ .str = script } };
     _ = try App.of(it).callTrace(&words);
 }
 

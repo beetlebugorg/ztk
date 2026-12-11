@@ -121,6 +121,13 @@ test "loop: vwait runs timers until the variable is written" {
     try t.expectEqualStrings("", try h.eval("trace info variable done"));
 }
 
+test "loop: vwait ends at an unset of the variable, as in Tcl" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("0", try h.eval("set w(1) 1; after 20 {unset w(1)}; vwait w(1); info exists w(1)"));
+}
+
 test "loop: vwait with nothing to wait for" {
     var h: Harness = undefined;
     try h.init();
