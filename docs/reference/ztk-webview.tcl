@@ -69,7 +69,7 @@ command ztk::webview {
         .w url
     } about:blank -note {The headless backend shows a placeholder, so the page does not run here.}
     example {winfo class [ztk::webview .cls]} Webview
-    error {ztk::webview .x -engine foo} {ztk::webview: bad engine "foo": must be system or chromium} {ZTK WEBVIEW ENGINE}
+    error {ztk::webview .x -engine foo} {ztk::webview: bad engine "foo": must be system, chromium, or webkit} {ZTK WEBVIEW ENGINE}
     error {ztk::webview .y -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     error {ztk::webview} {wrong # args: should be "ztk::webview pathName ?-option value ...?"} {TCL WRONGARGS}
     event <<WebviewLoaded>> {A page finished its load. `%d` is the URL.}
@@ -145,18 +145,19 @@ command ztk::webview {
         default system
         dbname engine
         dbclass Engine
-        values {system chromium}
+        values {system chromium webkit}
         choice system {The web view of the system.}
         choice chromium {The Chromium engine, the package of `ztk get chromium`, with the grant `chromium` of the embedder (`ztk --allow chromium`).}
+        choice webkit {WebKit: the web view of the system on Linux, macOS, and iOS. On the other platforms the widget uses the web view of the system, and `PATHNAME engine -reason` gives the reason.}
         summary {The engine that shows the page.}
         description {
-            Read at the create of the widget. When Chromium cannot run, the widget uses the web view of the system, and `PATHNAME engine -reason` gives the reason.
+            Read at the create of the widget. When Chromium cannot run, or WebKit is not the web view of the system, the widget uses the web view of the system, and `PATHNAME engine -reason` gives the reason.
         }
         example {
             ztk::webview .en -engine chromium
             .en cget -engine
         } chromium
-        error {ztk::webview .en2 -engine foo} {ztk::webview: bad engine "foo": must be system or chromium} {ZTK WEBVIEW ENGINE}
+        error {ztk::webview .en2 -engine foo} {ztk::webview: bad engine "foo": must be system, chromium, or webkit} {ZTK WEBVIEW ENGINE}
     }
     option -height {
         value HEIGHT

@@ -349,10 +349,12 @@ fn created(w: *Widget) ztcl.Error!void {
     const d = data(w);
     const app = w.app;
     if (!app.webview_allowed) return app.it.failCode("ZTK WEBVIEW GRANT", "ztk::webview: the web view needs a grant of the embedder (ztk --allow webview)", .{});
-    // `-engine chromium` falls back to the web view of the system, and
-    // `.w engine -reason` gives the reason (ztk#1871).
-    const want = engine.kindOf(text(w, "-engine")) orelse return app.it.failCode("ZTK WEBVIEW ENGINE", "ztk::webview: bad engine \"{s}\": must be system or chromium", .{text(w, "-engine")});
+    // `-engine chromium` and `-engine webkit` fall back to the web view of
+    // the system, and `.w engine -reason` gives the reason (ztk#1871,
+    // ztk#2033).
+    const want = engine.wantOf(text(w, "-engine")) orelse return app.it.failCode("ZTK WEBVIEW ENGINE", "ztk::webview: bad engine \"{s}\": must be system, chromium, or webkit", .{text(w, "-engine")});
     if (want == .chromium and !app.chromium_allowed) d.fallback = "the Chromium engine needs a grant of the embedder (ztk --allow chromium)";
+    if (want == .webkit and !engine.system_is_webkit) d.fallback = engine.no_webkit;
     // The headless backend shows the placeholder, unless a test asks for
     // the engine (tests/webview.sh).
     const headless = std.mem.eql(u8, app.platform.vtable.name, "headless");
@@ -907,7 +909,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try a.dupe(u8, d.title.items) };
     }
     if (eq(u8, sub, "engine")) {
-        // `.w engine -reason`: why Chromium does not run, or "".
+        // `.w engine -reason`: why the engine of `-engine` does not run,
+        // or "".
         if (argv.len == 3 and eq(u8, try it.str(argv[2]), "-reason")) return .{ .str = try a.dupe(u8, d.fallback) };
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} engine ?-reason?\"", .{w.path});
         return .{ .str = if (d.placeholder) "none" else engine.name(d.kind) };

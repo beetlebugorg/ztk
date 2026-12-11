@@ -1,6 +1,7 @@
 # The project of the browser example. Run it from this folder:
-#   ztk run
+#   ztk run                    (WebKit)
 #   ztk run -engine chromium   (after ztk get chromium)
+# or from the folder above: ztk run browser -engine chromium
 format   1
 kind     app
 name     browser
