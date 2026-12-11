@@ -461,7 +461,7 @@ fn glue(w: *Writer, comptime G: type) !void {
                 .widget => try w.print("    try out.add(try path(ui, {s}));\n", .{n}),
                 .enumeration => try w.print("    try out.add(.{{ .str = @tagName(std.enums.fromInt(ztk.{s}, {s}) orelse return error.BadArgument) }});\n", .{ comptime shortName(Child(FT)), n }),
                 .callback => if (c.once)
-                    try w.print("    try out.add(try ui.callbackOnce({s}, {s}_data, {s}));\n", .{ n, n, if (comptime onWidget(c)) "w" else "0" })
+                    try w.print("    try out.add(try ui.callbackOnceOf(ztk.{s}, {s}, {s}_data, {s}));\n", .{ comptime common.evType(FT), n, n, if (comptime onWidget(c)) "w" else "0" })
                 else
                     try w.print("    try out.add(try ui.callbackOf(ztk.{s}, {s}, {s}_data, {s}));\n", .{ comptime common.evType(FT), n, n, if (comptime onWidget(c)) "w" else "0" }),
             }

@@ -332,9 +332,16 @@ pub const Ui = struct {
     /// A script that calls `f` one time and then deletes its command,
     /// which frees the callback: the script of `after`.
     pub fn callbackOnce(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
-        const v = try ui.callbackOf(api_types.Press, f, data, h);
+        return ui.callbackOnceOf(api_types.Press, f, data, h);
+    }
+
+    /// The script of `callbackOnce` for a callback of the event `E`: the
+    /// command gets the words of `E`, and the rename names the command only.
+    pub fn callbackOnceOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
+        const v = try ui.callbackOf(E, f, data, h);
         if (v.str.len == 0) return v;
-        return .{ .str = try std.fmt.allocPrint(ui.app.it.alloc(), "{s}; rename {s} {{}}", .{ v.str, v.str }) };
+        const name = v.str[0 .. v.str.len - api_event.suffix(E).len];
+        return .{ .str = try std.fmt.allocPrint(ui.app.it.alloc(), "{s}; rename {s} {{}}", .{ v.str, name }) };
     }
 
     /// Sets what a screen reader says about the widget of `h`.
