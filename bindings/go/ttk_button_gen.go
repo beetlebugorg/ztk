@@ -9,6 +9,7 @@ package ztk
 #include "ztk.h"
 #include "ztkgo.h"
 static ztk_go_str ztk_go_ttk_button_get_default(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_button_get_default(ui, w, &r.p, &r.n); return r; }
+static ztk_go_int ztk_go_ttk_button_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_ttk_button_get_justify(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_ttk_button_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_button_get_takefocus(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ttk_button_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_button_get_text(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_ttk_button_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_button_get_underline(ui, w, &r.v); return r; }
@@ -30,6 +31,7 @@ type TtkButtonOptions struct {
 	A11y         A11y
 	Command      func(Widget)
 	Default      *string
+	Justify      Justify
 	Takefocus    *string
 	Text         *string
 	Textvariable *Var[string]
@@ -60,6 +62,10 @@ func (o TtkButtonOptions) c(u *App) *C.ztk_ttk_button_options {
 	}
 	if o.Default != nil {
 		c.default_ = ps.str(*o.Default)
+	}
+	if i, ok := o.Justify.index(); ok {
+		c.set_justify = true
+		c.justify = C.int(i)
 	}
 	if o.Takefocus != nil {
 		c.takefocus = ps.str(*o.Takefocus)
@@ -152,6 +158,18 @@ func (x TtkButton) GetDefault() (string, error) {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetJustify gives the option justify (ztk_ttk_button_get_justify).
+func (x TtkButton) GetJustify() (Justify, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_ttk_button_get_justify(u.abi(), a)
+	err = u.check(r.rc)
+	return justifyOf(int(r.v)), err
 }
 
 // GetTakefocus gives the option takefocus (ztk_ttk_button_get_takefocus).

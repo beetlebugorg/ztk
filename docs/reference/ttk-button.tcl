@@ -425,7 +425,11 @@ command ttk::button {
         example {
             ttk::button .tbcf3
             llength [.tbcf3 configure]
-        } 14
+        } 14 -tcl 8.6
+        example {
+            ttk::button .tbcf6
+            llength [.tbcf6 configure]
+        } 15 -tcl 9.1
         error {ttk::button .tbcf4; .tbcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::button .tbcf5; .tbcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

@@ -68,6 +68,8 @@ pub const Spec = struct {
     word_name: []const u8 = "",
     /// An empty string is a valid value.
     allow_empty: bool = false,
+    /// True: the empty value is allowed in Tcl 9 only.
+    allow_empty9: bool = false,
     /// A `pixels` option keeps the text of the script, as an option of
     /// Tk that has no pixel field does.
     keep_text: bool = false,
@@ -368,7 +370,7 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
 /// normalized text in `norm`.
 pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec: Spec, text: []const u8, norm: *[]const u8) ztcl.Error!Parsed {
     norm.* = text;
-    if (text.len == 0 and spec.allow_empty and spec.type != .synonym) return .{ .text = text };
+    if (text.len == 0 and (spec.allow_empty or (spec.allow_empty9 and it.tcl9())) and spec.type != .synonym) return .{ .text = text };
     if (spec.check) |f| try f(w, it, text);
     switch (spec.type) {
         .string, .variable, .script => return .{ .text = text },

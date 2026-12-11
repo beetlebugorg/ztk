@@ -403,8 +403,10 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, st);
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
-    const anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
-    const justify: options.Justify = if (ju == .justify) ju.justify else .center;
+    // An empty `-anchor` or `-justify` of a ttk widget (Tk 9.1) takes the
+    // place of the ttk label element: west and left.
+    const anchor: options.Anchor = if (an == .anchor) an.anchor else if (w.class.ttk) .w else .center;
+    const justify: options.Justify = if (ju == .justify) ju.justify else if (w.class.ttk) .left else .center;
     try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
 }
 

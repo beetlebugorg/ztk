@@ -16,6 +16,7 @@ pub struct TtkButtonOptions {
     pub a11y: A11y,
     pub command: Option<Command>,
     pub default_: Option<String>,
+    pub justify: Option<Justify>,
     pub takefocus: Option<String>,
     pub text: Option<String>,
     pub textvariable: Option<Var<String>>,
@@ -38,6 +39,8 @@ struct CTtkButtonOptions {
     command: CCallback,
     command_data: *mut c_void,
     default_: *const c_char,
+    set_justify: bool,
+    justify: c_int,
     takefocus: *const c_char,
     text: *const c_char,
     textvariable: u64,
@@ -62,6 +65,8 @@ impl TtkButtonOptions {
             command,
             command_data,
             default_: keep.opt(&self.default_),
+            set_justify: self.justify.is_some(),
+            justify: self.justify.map_or(0, |v| v.c()),
             takefocus: keep.opt(&self.takefocus),
             text: keep.opt(&self.text),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
@@ -116,6 +121,15 @@ impl TtkButton {
         let mut n = 0usize;
         check(u, unsafe { ztk_ttk_button_get_default(u, a, &mut out, &mut n) })?;
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
+    /// The option `justify` (`ztk_ttk_button_get_justify`).
+    pub fn get_justify(&self) -> Result<Justify> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: c_int = 0;
+        check(u, unsafe { ztk_ttk_button_get_justify(u, a, &mut out) })?;
+        Justify::from_c(out)
     }
 
     /// The option `takefocus` (`ztk_ttk_button_get_takefocus`).
@@ -232,6 +246,7 @@ extern "C" {
     fn ztk_ttk_button_create(ui: *mut ZtkUi, parent: u64, opts: *const CTtkButtonOptions, out: *mut u64) -> c_int;
     fn ztk_ttk_button_set(ui: *mut ZtkUi, w: u64, opts: *const CTtkButtonOptions) -> c_int;
     fn ztk_ttk_button_get_default(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_ttk_button_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_ttk_button_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_button_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_button_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;

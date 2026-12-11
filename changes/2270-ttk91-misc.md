@@ -1,0 +1,1 @@
+- `ttk::button` has the `-justify` option of Tk 9.1. In Tcl 9, `ttk::label` gives an empty `-anchor` and `-justify` by default, and `ttk::style theme styles ?THEME?` lists the styles of a theme.

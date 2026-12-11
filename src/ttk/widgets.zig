@@ -66,6 +66,9 @@ pub const text_specs = [_]Spec{
 const button_specs = options.withHidden(&([_]Spec{
     s("-command", "command", "Command", .script, ""),
     .{ .name = "-default", .db_name = "default", .db_class = "Default", .type = .word, .default = "normal", .words = &default_words },
+    // `-justify` of Tk 9.1; in Tcl 8.6 it stays hidden, with the place of
+    // the classic button.
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "center", .default9 = "", .allow_empty9 = true, .tk9 = true },
     takefocus,
 } ++ text_specs ++ tail), &button.specs);
 
@@ -96,8 +99,9 @@ const label_specs = options.withHidden(&([_]Spec{
     s("-font", "font", "Font", .font, ""),
     s("-borderwidth", "borderWidth", "BorderWidth", .pixels, ""),
     s("-relief", "relief", "Relief", .relief, ""),
-    s("-anchor", "anchor", "Anchor", .anchor, "w"),
-    s("-justify", "justify", "Justify", .justify, "left"),
+    // Tk 9.1 gives an empty default: the style picks the place.
+    .{ .name = "-anchor", .db_name = "anchor", .db_class = "Anchor", .type = .anchor, .default = "w", .default9 = "", .allow_empty9 = true },
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true },
     s("-wraplength", "wrapLength", "WrapLength", .pixels, ""),
     takefocus_none,
 } ++ text_specs ++ tail), &label.specs);

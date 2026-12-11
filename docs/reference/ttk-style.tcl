@@ -105,9 +105,10 @@ command ttk::style {
         synopsis {ttk::style theme names}
         synopsis {ttk::style theme use ?THEME?}
         synopsis {ttk::style theme create THEME ?-parent PARENT? ?-settings SCRIPT?}
+        synopsis {ttk::style theme styles ?THEME?}
         summary {Lists, changes, and makes the themes.}
         description {
-            `names` gives the name of each theme: `clam`, `alt`, `default`, and `classic` of Tk, `ember`, the other themes of ztk, and `modern`, and the themes of the script. `use` with no THEME gives the current theme: `ember` at the start, the default look of ztk. With THEME, it makes THEME the theme of each themed widget.
+            `names` gives the name of each theme: `clam`, `alt`, `default`, and `classic` of Tk, `ember`, the other themes of ztk, and `modern`, and the themes of the script. `use` with no THEME gives the current theme: `ember` at the start, the default look of ztk. With THEME, it makes THEME the theme of each themed widget. `styles` (Tcl 9.1) gives the styles that THEME and its parents set or lay out, of the current theme with no THEME.
 
             `create` makes a new theme with the styles of PARENT, or of the theme `default` with no PARENT. `settings THEME SCRIPT` runs SCRIPT with THEME as the current theme of the `ttk::style` commands, so a `configure` in it changes the styles of THEME.
         }
@@ -122,9 +123,13 @@ command ttk::style {
             ttk::style theme use default
             set fg
         } green
-        error {ttk::style theme use nosuch} {theme "nosuch" doesn't exist} NONE
+        error {ttk::style theme use nosuch} {theme "nosuch" doesn't exist} NONE -tcl 8.6
+        error {ttk::style theme use nosuch} {theme "nosuch" does not exist} NONE -tcl 9.1
+        example {expr {"TButton" in [ttk::style theme styles default]}} 1 -tcl 9.1
+        error {ttk::style theme styles nosuch} {theme "nosuch" does not exist} NONE -tcl 9.1
         error {ttk::style theme create default} {Theme default already exists} NONE
-        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} NONE
+        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} NONE -tcl 8.6
+        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, styles, or use} NONE -tcl 9.1
     }
     subcommand element {
         synopsis {ttk::style element names}

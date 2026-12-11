@@ -669,6 +669,7 @@
        ["ztk::accessible", "a11y", "A11y", "A11y", "a11y_name, a11y_description", "A11y", "A11y"],
        ["-command", "command", "Command", "?Callback(Press)", "ztk_callback, command_data", "func(Widget)", "Option<Command>"],
        ["-default", "default_", "Default", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-justify", "justify", "Justify", "?Justify", "int, set_justify", "Justify", "Option<Justify>"],
        ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-text", "text", "Text", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-textvariable", "textvariable", "Textvariable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
