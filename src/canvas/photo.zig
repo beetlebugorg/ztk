@@ -13,6 +13,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
+const options = @import("../options.zig");
 const anim = @import("../anim.zig");
 const scene = @import("../scene.zig");
 const Widget = widget.Widget;
@@ -60,7 +61,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const app = w.app;
     const name = try it.str(args[0]);
     @import("../tkicons.zig").ensure(app, name);
-    const photo = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
+    const photo = app.images.find(name) orelse return it.fail("image \"{s}\" {s}", .{ name, options.notExist(it) });
     const sub: u32 = if (npos >= 2) try factor(it, args[1]) else 1;
     const zoom: u32 = if (npos >= 3) try factor(it, args[2]) else 1;
     const d = dataOf(w);

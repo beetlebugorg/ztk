@@ -329,7 +329,7 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
                 e.border_mode = @fromBackingInt(@intCast(k));
             },
             2, 8 => {
-                const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+                const v: ?i32 = if (text.len == 0) null else options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false);
                 if (found.?.idx == 2) e.height = v else e.width = v;
             },
             3 => {
@@ -347,7 +347,7 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             6 => e.relx = try parseDouble(it, text),
             7 => e.rely = try parseDouble(it, text),
             9, 10 => {
-                const v = options.parsePixels(text, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+                const v = options.parsePixels(text, app.scaling) orelse return options.failPixels(it, null, text, false);
                 if (found.?.idx == 9) e.x = v else e.y = v;
             },
             else => unreachable,

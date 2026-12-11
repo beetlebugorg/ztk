@@ -355,3 +355,23 @@ test "listbox: -width and -height at the edge of 64 bits give a limited size" {
     try t.expectEqualStrings("a b c", try h.eval(".l get 0 end"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "listbox: the indexes and the messages of Tk 9.1 in Tcl 9.1 mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("listbox .l; .l insert end a b c d e");
+    // The expected texts are from wish 9.1.0.
+    const cases = [_][2][]const u8{
+        .{ ".l index end-1", "4" },
+        .{ ".l index 1+2", "3" },
+        .{ ".l index 30", "5" },
+        .{ "catch {.l index x} m; set m", "bad listbox index \"x\": must be active, anchor, end, @x,y, or an index" },
+        .{ "frame .f; catch {.f configure -width 3x} m; set m", "expected screen distance but got \"3x\"" },
+        .{ "catch {.l configure -height 3x} m; set m", "expected integer but got \"3x\"" },
+        .{ "catch {image delete nope; image width nope} m; set m", "image \"nope\" does not exist" },
+        .{ "catch {font actual {}} m; set m", "font \"\" does not exist" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+}

@@ -343,7 +343,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             const p = try it.str(argv[2]);
             if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
             const t = std.mem.trim(u8, try it.str(argv[3]), " ");
-            const fpx = options.parseFPixels(t, app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{t});
+            const fpx = options.parseFPixels(t, app.scaling) orelse return options.failPixels(it, null, t, false);
             if (which == .fpixels) return .{ .double = fpx };
             return .{ .int = options.parsePixels(t, app.scaling).? };
         },
@@ -383,7 +383,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 }
                 // An id is a number, as a window id of X11.
                 if (parseId(id) == null) return it.fail("expected integer but got \"{s}\"", .{id});
-                return it.fail("window id \"{s}\" doesn't exist in this application", .{id});
+                return it.fail("window id \"{s}\" {s} in this application", .{ id, options.notExist(it) });
             }
             const n = parseId(id) orelse return it.fail("expected integer but got \"{s}\"", .{id});
             const nm = app.atoms.name(n) orelse return it.fail("no atom exists with id \"{s}\"", .{id});

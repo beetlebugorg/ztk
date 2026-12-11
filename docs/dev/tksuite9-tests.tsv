@@ -263,7 +263,7 @@ bind.test	pass	bind-22.20
 bind.test	pass	bind-22.21	
 bind.test	pass	bind-22.22	
 bind.test	pass	bind-22.23	
-bind.test	fail	bind-22.24	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.24	
 bind.test	pass	bind-22.25	
 bind.test	pass	bind-22.26	
 bind.test	pass	bind-22.27	
@@ -281,7 +281,7 @@ bind.test	pass	bind-22.37
 bind.test	pass	bind-22.38	
 bind.test	pass	bind-22.39	
 bind.test	pass	bind-22.40	
-bind.test	fail	bind-22.41	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.41	
 bind.test	pass	bind-22.42	
 bind.test	pass	bind-22.43	
 bind.test	pass	bind-22.44	
@@ -313,7 +313,7 @@ bind.test	pass	bind-22.69
 bind.test	pass	bind-22.70	
 bind.test	pass	bind-22.71	
 bind.test	pass	bind-22.72	
-bind.test	fail	bind-22.73	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.73	
 bind.test	pass	bind-22.74	
 bind.test	pass	bind-22.75	
 bind.test	pass	bind-22.76	
@@ -321,7 +321,7 @@ bind.test	pass	bind-22.77
 bind.test	pass	bind-22.78	
 bind.test	pass	bind-22.79	
 bind.test	pass	bind-22.80	
-bind.test	fail	bind-22.81	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.81	
 bind.test	pass	bind-22.82	
 bind.test	pass	bind-22.83	
 bind.test	pass	bind-22.84	
@@ -364,7 +364,7 @@ bind.test	pass	bind-22.120
 bind.test	pass	bind-22.121	
 bind.test	pass	bind-22.122	
 bind.test	pass	bind-22.123	
-bind.test	fail	bind-22.124	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.124	
 bind.test	pass	bind-22.125	
 bind.test	pass	bind-22.126	
 bind.test	pass	bind-22.127	
@@ -379,7 +379,7 @@ bind.test	pass	bind-22.135
 bind.test	pass	bind-22.136	
 bind.test	pass	bind-22.137	
 bind.test	pass	bind-22.138	
-bind.test	fail	bind-22.139	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.139	
 bind.test	pass	bind-22.140	
 bind.test	pass	bind-22.141	
 bind.test	pass	bind-22.142	
@@ -391,7 +391,7 @@ bind.test	pass	bind-22.147
 bind.test	pass	bind-22.148	
 bind.test	pass	bind-22.149	
 bind.test	pass	bind-22.150	
-bind.test	fail	bind-22.151	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+bind.test	pass	bind-22.151	
 bind.test	pass	bind-22.152	
 bind.test	pass	bind-22.153	
 bind.test	pass	bind-22.154	
@@ -697,13 +697,13 @@ button.test	pass	button-1.30
 button.test	pass	button-1.31	
 button.test	pass	button-1.32	
 button.test	pass	button-1.33	
-button.test	fail	button-1.34	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.34	
 button.test	pass	button-1.35	
-button.test	fail	button-1.36	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.36	
 button.test	pass	button-1.37	
-button.test	fail	button-1.38	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.38	
 button.test	pass	button-1.39	
-button.test	fail	button-1.40	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.40	
 button.test	pass	button-1.41	
 button.test	pass	button-1.42	
 button.test	pass	button-1.43	
@@ -721,13 +721,13 @@ button.test	pass	button-1.54
 button.test	pass	button-1.55	
 button.test	pass	button-1.56	
 button.test	pass	button-1.57	
-button.test	fail	button-1.58	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.58	
 button.test	pass	button-1.59	
-button.test	fail	button-1.60	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.60	
 button.test	pass	button-1.61	
-button.test	fail	button-1.62	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.62	
 button.test	pass	button-1.63	
-button.test	fail	button-1.64	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.64	
 button.test	pass	button-1.65	
 button.test	pass	button-1.66	
 button.test	pass	button-1.67	
@@ -767,13 +767,13 @@ button.test	pass	button-1.100
 button.test	pass	button-1.101	
 button.test	pass	button-1.102	
 button.test	pass	button-1.103	
-button.test	fail	button-1.104	code 1/1: font "" doesn't exist | want: font "" does not exist
+button.test	pass	button-1.104	
 button.test	pass	button-1.105	
-button.test	fail	button-1.106	code 1/1: font "" doesn't exist | want: font "" does not exist
+button.test	pass	button-1.106	
 button.test	pass	button-1.107	
-button.test	fail	button-1.108	code 1/1: font "" doesn't exist | want: font "" does not exist
+button.test	pass	button-1.108	
 button.test	pass	button-1.109	
-button.test	fail	button-1.110	code 1/1: font "" doesn't exist | want: font "" does not exist
+button.test	pass	button-1.110	
 button.test	pass	button-1.111	
 button.test	pass	button-1.112	
 button.test	pass	button-1.113	
@@ -807,21 +807,21 @@ button.test	pass	button-1.140
 button.test	pass	button-1.141	
 button.test	pass	button-1.142	
 button.test	pass	button-1.143	
-button.test	fail	button-1.144	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.144	
 button.test	pass	button-1.145	
-button.test	fail	button-1.146	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.146	
 button.test	pass	button-1.147	
-button.test	fail	button-1.148	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.148	
 button.test	pass	button-1.149	
-button.test	fail	button-1.150	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+button.test	pass	button-1.150	
 button.test	skip	button-1.151	testImageType
-button.test	fail	button-1.152	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.152	
 button.test	skip	button-1.153	testImageType
-button.test	fail	button-1.154	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.154	
 button.test	skip	button-1.155	testImageType
-button.test	fail	button-1.156	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.156	
 button.test	skip	button-1.157	testImageType
-button.test	fail	button-1.158	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.158	
 button.test	pass	button-1.159	
 button.test	pass	button-1.160	
 button.test	pass	button-1.161	
@@ -847,21 +847,21 @@ button.test	fail	button-1.180	code 1/1: bad relief "1.5": must be flat, groove, 
 button.test	pass	button-1.181	
 button.test	fail	button-1.182	code 1/1: bad relief "1.5": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "1.5": must be flat, groove, raised, ridge, solid, sunken, or ""
 button.test	pass	button-1.183	
-button.test	fail	button-1.184	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.184	
 button.test	pass	button-1.185	
-button.test	fail	button-1.186	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.186	
 button.test	pass	button-1.187	
-button.test	fail	button-1.188	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.188	
 button.test	pass	button-1.189	
-button.test	fail	button-1.190	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.190	
 button.test	pass	button-1.191	
-button.test	fail	button-1.192	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.192	
 button.test	pass	button-1.193	
-button.test	fail	button-1.194	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.194	
 button.test	pass	button-1.195	
-button.test	fail	button-1.196	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.196	
 button.test	pass	button-1.197	
-button.test	fail	button-1.198	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+button.test	pass	button-1.198	
 button.test	pass	button-1.199	
 button.test	pass	button-1.200	
 button.test	pass	button-1.201	
@@ -879,9 +879,9 @@ button.test	pass	button-1.212
 button.test	pass	button-1.213	
 button.test	pass	button-1.214	
 button.test	skip	button-1.215	testImageType
-button.test	fail	button-1.216	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.216	
 button.test	skip	button-1.217	testImageType
-button.test	fail	button-1.218	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.218	
 button.test	pass	button-1.219	
 button.test	pass	button-1.220	
 button.test	pass	button-1.221	
@@ -903,9 +903,9 @@ button.test	pass	button-1.236
 button.test	pass	button-1.237	
 button.test	pass	button-1.238	
 button.test	skip	button-1.239	testImageType
-button.test	fail	button-1.240	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.240	
 button.test	skip	button-1.241	testImageType
-button.test	fail	button-1.242	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-1.242	
 button.test	pass	button-1.243	
 button.test	fail	button-1.244	code 1/1: expected integer but got "3p" | want: bad index "3p": must be integer?[+-]integer?, end?[+-]integer?, or ""
 button.test	pass	button-1.245	
@@ -926,13 +926,13 @@ button.test	pass	button-1.259
 button.test	pass	button-1.260	
 button.test	pass	button-1.261	
 button.test	pass	button-1.262	
-button.test	fail	button-1.263	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+button.test	pass	button-1.263	
 button.test	pass	button-1.264	
-button.test	fail	button-1.265	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+button.test	pass	button-1.265	
 button.test	pass	button-1.266	
-button.test	fail	button-1.267	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+button.test	pass	button-1.267	
 button.test	pass	button-1.268	
-button.test	fail	button-1.269	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+button.test	pass	button-1.269	
 button.test	pass	button-1.270	
 button.test	pass	button-1.271	
 button.test	fail	button-1.272	code 1/0,2: unknown option "-textangle" | want: 10.5
@@ -1025,7 +1025,7 @@ button.test	pass	button-5.7
 button.test	pass	button-5.8	
 button.test	pass	button-5.9	
 button.test	pass	button-5.10	
-button.test	fail	button-5.11	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+button.test	pass	button-5.11	
 button.test	pass	button-5.12	
 button.test	pass	button-5.13	
 button.test	pass	button-5.14	
@@ -1034,8 +1034,8 @@ button.test	pass	button-5.16
 button.test	fail	button-5.17	code 2/0,2: expected integer but got "1i"     (processing -width option)     invoked from within ".b configure -width 1i" | want: expected integer but got "1i"     (processing "-width" option)     invoked from within ".b configure -width 1i"
 button.test	pass	button-5.18	
 button.test	fail	button-5.19	code 2/0,2: expected integer but got "0.5c"     (processing -height option)     invoked from within ".b configure -height 0.5c" | want: expected integer but got "0.5c"     (processing "-height" option)     invoked from within ".b configure -height 0.5c"
-button.test	fail	button-5.20	code 1/1: bad screen distance "abc" | want: expected screen distance but got "abc"
-button.test	fail	button-5.21	code 2/0,2: bad screen distance "abc"     (processing -width option)     invoked from within ".b configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".b configure -width abc"
+button.test	pass	button-5.20	
+button.test	fail	button-5.21	code 2/0,2: expected screen distance but got "abc"     (processing -width option)     invoked from within ".b configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".b configure -width abc"
 button.test	skip	button-5.22	testImageType
 button.test	skip	button-5.23	testImageType
 button.test	skip	button-5.24	fonts
@@ -1081,13 +1081,13 @@ button.test	pass	button-15.3
 canvImg.test	pass	canvImg-1.1	
 canvImg.test	fail	canvImg-1.2	code 1/1: bad anchor position "gorp": must be n, ne, e, se, s, sw, w, nw, or center | want: bad anchor "gorp": must be n, ne, e, se, s, sw, w, nw, or center
 canvImg.test	skip	canvImg-1.3	testImageType
-canvImg.test	fail	canvImg-1.4	code 1/1: image "unknown" doesn't exist | want: image "unknown" does not exist
+canvImg.test	pass	canvImg-1.4	
 canvImg.test	skip	canvImg-1.5	testImageType
 canvImg.test	pass	canvImg-2.1	
 canvImg.test	pass	canvImg-2.2	
 canvImg.test	pass	canvImg-2.3	
-canvImg.test	fail	canvImg-2.4	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
-canvImg.test	fail	canvImg-2.5	code 1/1: bad screen distance "qrs" | want: expected screen distance but got "qrs"
+canvImg.test	pass	canvImg-2.4	
+canvImg.test	pass	canvImg-2.5	
 canvImg.test	skip	canvImg-2.6	testImageType
 canvImg.test	skip	canvImg-3.1	testImageType
 canvImg.test	skip	canvImg-3.2	testImageType
@@ -1190,25 +1190,25 @@ canvRect.test	pass	canvRect-1.6
 canvRect.test	pass	canvRect-1.7	
 canvRect.test	pass	canvRect-1.8	
 canvRect.test	pass	canvRect-1.9	
-canvRect.test	fail	canvRect-1.10	code 1/1: bad screen distance "abc" | want: expected screen distance but got "abc"
+canvRect.test	pass	canvRect-1.10	
 canvRect.test	pass	canvRect-2.1	
 canvRect.test	pass	canvRect-2.2	
-canvRect.test	fail	canvRect-2.3	code 1/1: bad screen distance "x" | want: expected screen distance but got "x"
-canvRect.test	fail	canvRect-2.4	code 1/1: bad screen distance "y" | want: expected screen distance but got "y"
-canvRect.test	fail	canvRect-2.5	code 1/1: bad screen distance "z" | want: expected screen distance but got "z"
-canvRect.test	fail	canvRect-2.6	code 1/1: bad screen distance "q" | want: expected screen distance but got "q"
+canvRect.test	pass	canvRect-2.3	
+canvRect.test	pass	canvRect-2.4	
+canvRect.test	pass	canvRect-2.5	
+canvRect.test	pass	canvRect-2.6	
 canvRect.test	pass	canvRect-2.7	
 canvRect.test	pass	canvRect-2.8	
 canvRect.test	pass	canvRect-3.1	
-canvRect.test	fail	canvRect-3.2	code 1/1: bad screen distance "a" | want: expected screen distance but got "a"
-canvRect.test	fail	canvRect-3.3	code 1/1: bad screen distance "b" | want: expected screen distance but got "b"
-canvRect.test	fail	canvRect-3.4	code 1/1: bad screen distance "c" | want: expected screen distance but got "c"
-canvRect.test	fail	canvRect-3.5	code 1/1: bad screen distance "d" | want: expected screen distance but got "d"
+canvRect.test	pass	canvRect-3.2	
+canvRect.test	pass	canvRect-3.3	
+canvRect.test	pass	canvRect-3.4	
+canvRect.test	pass	canvRect-3.5	
 canvRect.test	pass	canvRect-3.6	
 canvRect.test	pass	canvRect-3.7	
-canvRect.test	fail	canvRect-4.1	code 1/1: bad screen distance "abc" | want: expected screen distance but got "abc"
+canvRect.test	pass	canvRect-4.1	
 canvRect.test	pass	canvRect-4.2	
-canvRect.test	fail	canvRect-4.3	code 1/1: bad screen distance "-5" | want: expected screen distance but got "-5"
+canvRect.test	pass	canvRect-4.3	
 canvRect.test	pass	canvRect-4.4	
 canvRect.test	pass	canvRect-5.1.1	
 canvRect.test	skip	canvRect-5.1.2	win32
@@ -1240,7 +1240,7 @@ canvText.test	pass	canvText-1.3
 canvText.test	pass	canvasText-1.4	
 canvText.test	pass	canvText-1.5	
 canvText.test	pass	canvText-1.6	
-canvText.test	fail	canvasText-1.7	code 1/1: font "" doesn't exist | want: font "" does not exist
+canvText.test	pass	canvasText-1.7	
 canvText.test	pass	canvText-1.8	
 canvText.test	pass	canvasText-1.9	
 canvText.test	pass	canvText-1.10	
@@ -1248,19 +1248,19 @@ canvText.test	pass	canvasText-1.11
 canvText.test	pass	canvText-1.12	
 canvText.test	fail	canvasText-1.13	code 1/1: expected integer but got "xyz" | want: bad index "xyz": must be integer?[+-]integer?, end?[+-]integer?, or ""
 canvText.test	pass	canvText-1.14	
-canvText.test	fail	canvasText-1.15	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+canvText.test	pass	canvasText-1.15	
 canvText.test	pass	canvText-1.16	
 canvText.test	pass	canvasText-1.17	
 canvText.test	pass	canvasText-1.18	
 canvText.test	pass	canvasText-1.19	
 canvText.test	pass	canvText-2.1	
-canvText.test	fail	canvText-2.2	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
-canvText.test	fail	canvText-2.3	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+canvText.test	pass	canvText-2.2	
+canvText.test	pass	canvText-2.3	
 canvText.test	pass	canvText-2.4	
 canvText.test	pass	canvText-2.5	
 canvText.test	pass	canvText-3.1	
-canvText.test	fail	canvText-3.2	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
-canvText.test	fail	canvText-3.3	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+canvText.test	pass	canvText-3.2	
+canvText.test	pass	canvText-3.3	
 canvText.test	pass	canvText-3.4	
 canvText.test	pass	canvText-3.5	
 canvText.test	pass	canvText-3.6	
@@ -1342,9 +1342,9 @@ canvas.test	pass	canvas-1.2
 canvas.test	pass	canvas-1.3	
 canvas.test	pass	canvas-1.4	
 canvas.test	pass	canvas-1.5	
-canvas.test	fail	canvas-1.6	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+canvas.test	pass	canvas-1.6	
 canvas.test	fail	canvas-1.7	code 0/0,2: 1 | want: 1.3
-canvas.test	fail	canvas-1.8	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+canvas.test	pass	canvas-1.8	
 canvas.test	pass	canvas-1.9	
 canvas.test	pass	canvas-1.10	
 canvas.test	pass	canvas-1.11	
@@ -1352,34 +1352,34 @@ canvas.test	pass	canvas-1.12
 canvas.test	pass	canvas-1.13	
 canvas.test	pass	canvas-1.14	
 canvas.test	fail	canvas-1.15	code 0/0,2: 2 | want: 2.1
-canvas.test	fail	canvas-1.16	code 1/1: bad screen distance "x42" | want: expected screen distance but got "x42"
+canvas.test	pass	canvas-1.16	
 canvas.test	pass	canvas-1.17	
 canvas.test	pass	canvas-1.18	
 canvas.test	pass	canvas-1.19	
 canvas.test	pass	canvas-1.20	
 canvas.test	pass	canvas-1.21	
-canvas.test	fail	canvas-1.22	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+canvas.test	pass	canvas-1.22	
 canvas.test	pass	canvas-1.23	
 canvas.test	pass	canvas-1.24	
 canvas.test	fail	canvas-1.25	code 0/0,2: 1 | want: 1.3
-canvas.test	fail	canvas-1.26	code 1/1: bad screen distance "2.6x" | want: expected screen distance but got "2.6x"
+canvas.test	pass	canvas-1.26	
 canvas.test	pass	canvas-1.27	
 canvas.test	pass	canvas-1.28	
 canvas.test	pass	canvas-1.29	
 canvas.test	pass	canvas-1.30	
 canvas.test	fail	canvas-1.31	code 0/0,2: 1 | want: 1.3
-canvas.test	fail	canvas-1.32	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+canvas.test	pass	canvas-1.32	
 canvas.test	pass	canvas-1.33	
 canvas.test	fail	canvas-1.34	code 1/1: bad relief "r": must be flat, groove, raised, ridge, solid, or sunken | want: ambiguous relief "r": must be flat, groove, raised, ridge, solid, or sunken
 canvas.test	pass	canvas-1.35	
 canvas.test	pass	canvas-1.36	
 canvas.test	fail	canvas-1.37	code 0/0,2: 1 | want: 1.3
-canvas.test	fail	canvas-1.38	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+canvas.test	pass	canvas-1.38	
 canvas.test	pass	canvas-1.39	
 canvas.test	pass	canvas-1.40	
 canvas.test	pass	canvas-1.41	
 canvas.test	pass	canvas-1.42	
-canvas.test	fail	canvas-1.43	code 1/1: bad screen distance "xyz" | want: expected screen distance but got "xyz"
+canvas.test	pass	canvas-1.43	
 canvas.test	pass	canvas-1.44	
 canvas.test	pass	canvas-1.45	
 canvas.test	pass	canvas-1.46	
@@ -1499,7 +1499,20 @@ canvas.test	pass	canvas-23.1
 canvas.test	pass	canvas-23.2	
 canvas.test	pass	canvas-23.3	
 canvas.test	fail	canvas-32.1	code 0/0,2: -150.0 -20.0 -25.0 0.0 | want: 0.0
-choosedir.test	blocked	*	14: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+choosedir.test	pass	choosedir-1.1	
+choosedir.test	pass	choosedir-1.2	
+choosedir.test	pass	choosedir-1.3	
+choosedir.test	pass	choosedir-1.4	
+choosedir.test	pass	choosedir-1.5.1	
+choosedir.test	skip	choosedir-1.5.2	aqua
+choosedir.test	pass	choosedir-1.6	
+choosedir.test	pass	choosedir-2.1	
+choosedir.test	pass	choosedir-3.1	
+choosedir.test	pass	choosedir-3.2	
+choosedir.test	pass	choosedir-4.1	
+choosedir.test	pass	choosedir-4.2	
+choosedir.test	pass	choosedir-4.3	
+choosedir.test	pass	choosedir-5.1	
 clipboard.test	pass	clipboard-1.1	
 clipboard.test	pass	clipboard-1.2	
 clipboard.test	pass	clipboard-1.3	
@@ -1541,80 +1554,95 @@ clipboard.test	pass	clipboard-7.17
 clipboard.test	pass	clipboard-7.18	
 clipboard.test	pass	clipboard-7.19	
 clipboard.test	pass	clipboard-7.20	
-clrpick.test	blocked	*	16: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
-cluster.test	fail	cluster-1.0	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 
-cluster.test	fail	cluster-1.1	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 0
-cluster.test	fail	cluster-1.2	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 0
-cluster.test	fail	cluster-1.3	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 2
-cluster.test	fail	cluster-1.4	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 2
-cluster.test	fail	cluster-1.5	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 0
-cluster.test	fail	cluster-1.6	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 
-cluster.test	fail	cluster-1.7	code 1/0,2: invalid command name "::tk::startOfCluster" | want: 0
-cluster.test	fail	cluster-2.0	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 0
-cluster.test	fail	cluster-2.1	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 2
-cluster.test	fail	cluster-2.2	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 2
-cluster.test	fail	cluster-2.3	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 
-cluster.test	fail	cluster-2.4	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 
-cluster.test	fail	cluster-2.5	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 2
-cluster.test	fail	cluster-2.6	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 0
-cluster.test	fail	cluster-2.7	code 1/0,2: invalid command name "::tk::endOfCluster" | want: 2
-cluster.test	fail	cluster-3.0	code 1/0,2: invalid command name "::tk::endOfWord" | want: 2
-cluster.test	fail	cluster-3.1	code 1/0,2: invalid command name "::tk::endOfWord" | want: 2
-cluster.test	fail	cluster-3.2	code 1/0,2: invalid command name "::tk::endOfWord" | want: 2
-cluster.test	fail	cluster-3.3	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-3.4	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-3.5	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-3.6	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-3.7	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-3.8	code 1/0,2: invalid command name "::tk::endOfWord" | want: 2
-cluster.test	fail	cluster-3.9	code 1/0,2: invalid command name "::tk::endOfWord" | want: 
-cluster.test	fail	cluster-4.0	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 
-cluster.test	fail	cluster-4.1	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 
-cluster.test	fail	cluster-4.2	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 0
-cluster.test	fail	cluster-4.3	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 0
-cluster.test	fail	cluster-4.4	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 0
-cluster.test	fail	cluster-4.5	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 3
-cluster.test	fail	cluster-4.6	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 3
-cluster.test	fail	cluster-4.7	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 3
-cluster.test	fail	cluster-4.8	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 
-cluster.test	fail	cluster-4.9	code 1/0,2: invalid command name "::tk::startOfPreviousWord" | want: 0
-cluster.test	fail	cluster-5.0	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 3
-cluster.test	fail	cluster-5.1	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 3
-cluster.test	fail	cluster-5.2	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 3
-cluster.test	fail	cluster-5.3	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 3
-cluster.test	fail	cluster-5.4	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-5.5	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-5.6	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-5.7	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-5.8	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 3
-cluster.test	fail	cluster-5.9	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-6.0	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 
-cluster.test	fail	cluster-6.1	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 
-cluster.test	fail	cluster-6.2	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 
-cluster.test	fail	cluster-6.3	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 2
-cluster.test	fail	cluster-6.4	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 3
-cluster.test	fail	cluster-6.5	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 3
-cluster.test	fail	cluster-6.6	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 3
-cluster.test	fail	cluster-6.7	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 3
-cluster.test	fail	cluster-6.8	code 1/0,2: invalid command name "::tk::wordBreakBefore" | want: 
-cluster.test	fail	cluster-6.9	code 1/0,2: invalid command name "::tk::startOfNextWord" | want: 
-cluster.test	fail	cluster-7.0	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 2
-cluster.test	fail	cluster-7.1	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 2
-cluster.test	fail	cluster-7.2	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 2
-cluster.test	fail	cluster-7.3	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 3
-cluster.test	fail	cluster-7.4	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 
-cluster.test	fail	cluster-7.5	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 
-cluster.test	fail	cluster-7.6	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 
-cluster.test	fail	cluster-7.7	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 
-cluster.test	fail	cluster-7.8	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 2
-cluster.test	fail	cluster-7.9	code 1/0,2: invalid command name "::tk::wordBreakAfter" | want: 
-cluster.test	fail	cluster-8.0	code 1/1: invalid command name "::tk::startOfCluster" | want: wrong # args: should be "::tk::startOfCluster str start ?locale?"
-cluster.test	fail	cluster-8.1	code 1/1: invalid command name "::tk::endOfCluster" | want: wrong # args: should be "::tk::endOfCluster str start ?locale?"
-cluster.test	fail	cluster-8.2	code 1/1: invalid command name "::tk::startOfPreviousWord" | want: wrong # args: should be "::tk::startOfPreviousWord str start ?locale?"
-cluster.test	fail	cluster-8.3	code 1/1: invalid command name "::tk::startOfNextWord" | want: wrong # args: should be "::tk::startOfNextWord str start ?locale?"
-cluster.test	fail	cluster-8.4	code 1/1: invalid command name "::tk::endOfWord" | want: wrong # args: should be "::tk::endOfWord str start ?locale?"
-cluster.test	fail	cluster-8.5	code 1/1: invalid command name "::tk::wordBreakBefore" | want: wrong # args: should be "::tk::wordBreakBefore str start ?locale?"
-cluster.test	fail	cluster-8.6	code 1/1: invalid command name "::tk::wordBreakAfter" | want: wrong # args: should be "::tk::wordBreakAfter str start ?locale?"
+clrpick.test	pass	clrpick-1.1	
+clrpick.test	pass	clrpick-1.2	
+clrpick.test	pass	clrpick-1.2.1	
+clrpick.test	pass	clrpick-1.2.2	
+clrpick.test	pass	clrpick-1.3	
+clrpick.test	pass	clrpick-1.4	
+clrpick.test	pass	clrpick-1.5	
+clrpick.test	pass	clrpick-1.6	
+clrpick.test	pass	clrpick-1.7	
+clrpick.test	pass	clrpick-2.1	
+clrpick.test	pass	clrpick-2.2	
+clrpick.test	pass	clrpick-2.3	
+clrpick.test	pass	clrpick-2.4	
+clrpick.test	pass	clrpick-3.1	
+clrpick.test	pass	clrpick-3.2	
+clrpick.test	pass	clrpick-4.1	
+cluster.test	pass	cluster-1.0	
+cluster.test	pass	cluster-1.1	
+cluster.test	skip	cluster-1.2	needsICU
+cluster.test	skip	cluster-1.3	needsICU
+cluster.test	skip	cluster-1.4	needsICU
+cluster.test	skip	cluster-1.5	needsICU
+cluster.test	pass	cluster-1.6	
+cluster.test	skip	cluster-1.7	needsICU
+cluster.test	pass	cluster-2.0	
+cluster.test	skip	cluster-2.1	needsICU
+cluster.test	skip	cluster-2.2	needsICU
+cluster.test	pass	cluster-2.3	
+cluster.test	pass	cluster-2.4	
+cluster.test	skip	cluster-2.5	needsICU
+cluster.test	pass	cluster-2.6	
+cluster.test	skip	cluster-2.7	needsICU
+cluster.test	pass	cluster-3.0	
+cluster.test	pass	cluster-3.1	
+cluster.test	pass	cluster-3.2	
+cluster.test	pass	cluster-3.3	
+cluster.test	pass	cluster-3.4	
+cluster.test	pass	cluster-3.5	
+cluster.test	pass	cluster-3.6	
+cluster.test	pass	cluster-3.7	
+cluster.test	pass	cluster-3.8	
+cluster.test	pass	cluster-3.9	
+cluster.test	pass	cluster-4.0	
+cluster.test	pass	cluster-4.1	
+cluster.test	pass	cluster-4.2	
+cluster.test	pass	cluster-4.3	
+cluster.test	pass	cluster-4.4	
+cluster.test	pass	cluster-4.5	
+cluster.test	pass	cluster-4.6	
+cluster.test	pass	cluster-4.7	
+cluster.test	pass	cluster-4.8	
+cluster.test	pass	cluster-4.9	
+cluster.test	pass	cluster-5.0	
+cluster.test	pass	cluster-5.1	
+cluster.test	pass	cluster-5.2	
+cluster.test	pass	cluster-5.3	
+cluster.test	pass	cluster-5.4	
+cluster.test	pass	cluster-5.5	
+cluster.test	pass	cluster-5.6	
+cluster.test	pass	cluster-5.7	
+cluster.test	pass	cluster-5.8	
+cluster.test	pass	cluster-5.9	
+cluster.test	pass	cluster-6.0	
+cluster.test	pass	cluster-6.1	
+cluster.test	pass	cluster-6.2	
+cluster.test	pass	cluster-6.3	
+cluster.test	pass	cluster-6.4	
+cluster.test	pass	cluster-6.5	
+cluster.test	pass	cluster-6.6	
+cluster.test	pass	cluster-6.7	
+cluster.test	pass	cluster-6.8	
+cluster.test	pass	cluster-6.9	
+cluster.test	pass	cluster-7.0	
+cluster.test	pass	cluster-7.1	
+cluster.test	pass	cluster-7.2	
+cluster.test	pass	cluster-7.3	
+cluster.test	pass	cluster-7.4	
+cluster.test	pass	cluster-7.5	
+cluster.test	pass	cluster-7.6	
+cluster.test	pass	cluster-7.7	
+cluster.test	pass	cluster-7.8	
+cluster.test	pass	cluster-7.9	
+cluster.test	pass	cluster-8.0	
+cluster.test	pass	cluster-8.1	
+cluster.test	pass	cluster-8.2	
+cluster.test	pass	cluster-8.3	
+cluster.test	pass	cluster-8.4	
+cluster.test	pass	cluster-8.5	
+cluster.test	pass	cluster-8.6	
 cmds.test	pass	cmds-1.1	
 cmds.test	pass	cmds-1.2	
 cmds.test	pass	cmds-1.3	
@@ -1984,7 +2012,12 @@ cursor.test	skip	cursor-7.6	win
 cursor.test	skip	cursor-7.7	win
 cursor.test	skip	cursor-7.8	win
 cursor.test	skip	cursor-7.9	win
-dialog.test	blocked	*	6: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+dialog.test	pass	dialog-1.1	
+dialog.test	pass	dialog-1.2	
+dialog.test	pass	dialog-1.3	
+dialog.test	pass	dialog-2.1	
+dialog.test	pass	dialog-2.2	
+dialog.test	pass	dialog-2.3	
 embed.test	pass	embed-1.1	
 embed.test	pass	embed-1.2	
 embed.test	pass	embed-1.3	
@@ -1992,11 +2025,420 @@ embed.test	skip	embed-1.4.win	win
 embed.test	skip	embed-1.5.win	win
 embed.test	pass	embed-1.4.macOrUnix	
 embed.test	pass	embed-1.5.macOrUnix	
-entry.test	blocked	*	304: import from testutils domain "entry" failed: variable "tcl_platform" already exists
+entry.test	pass	entry-1.1	
+entry.test	pass	entry-1.2	
+entry.test	pass	entry-1.3	
+entry.test	pass	entry-1.4	
+entry.test	pass	entry-1.5	
+entry.test	pass	entry-1.6	
+entry.test	fail	entry-1.7	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.8	
+entry.test	pass	entry-1.9	
+entry.test	pass	entry-1.10	
+entry.test	pass	entry-1.11	
+entry.test	pass	entry-1.12	
+entry.test	pass	entry-1.13	
+entry.test	pass	entry-1.14	
+entry.test	pass	entry-1.15	
+entry.test	pass	entry-1.16	
+entry.test	pass	entry-1.17	
+entry.test	pass	entry-1.18	
+entry.test	pass	entry-1.19	
+entry.test	pass	entry-1.20	
+entry.test	pass	entry-1.21	
+entry.test	pass	entry-1.22	
+entry.test	pass	entry-1.23	
+entry.test	pass	entry-1.24	
+entry.test	pass	entry-1.25	
+entry.test	pass	entry-1.26	
+entry.test	pass	entry-1.27	
+entry.test	fail	entry-1.28	code 0/1: 0 | want: expected screen distance but got "-2"
+entry.test	pass	entry-1.29	
+entry.test	pass	entry-1.30	
+entry.test	pass	entry-1.31	
+entry.test	fail	entry-1.32	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.33	
+entry.test	pass	entry-1.34	
+entry.test	pass	entry-1.35	
+entry.test	pass	entry-1.36	
+entry.test	pass	entry-1.37	
+entry.test	pass	entry-1.38	
+entry.test	pass	entry-1.39	
+entry.test	pass	entry-1.40	
+entry.test	pass	entry-1.41	
+entry.test	pass	entry-1.42	
+entry.test	pass	entry-1.43	
+entry.test	pass	entry-1.44	
+entry.test	pass	entry-1.45	
+entry.test	pass	entry-1.46	
+entry.test	fail	entry-1.47	code 0/0,2: 1 | want: 1.3
+entry.test	pass	entry-1.48	
+entry.test	pass	entry-1.49	
+entry.test	pass	entry-1.50	
+entry.test	pass	entry-1.51	
+entry.test	pass	entry-1.52	
+entry.test	pass	entry-1.53	
+entry.test	pass	entry-1.54	
+entry.test	pass	entry-1.55	
+entry.test	pass	entry-1.56	
+entry.test	pass	entry-1.57	
+entry.test	pass	entry-1.58	
+entry.test	pass	entry-1.59	
+entry.test	pass	entry-1.60	
+entry.test	pass	entry-2.1	
+entry.test	pass	entry-2.2	
+entry.test	pass	entry-2.3	
+entry.test	pass	entry-2.4	
+entry.test	pass	entry-2.4.1	
+entry.test	pass	entry-2.5	
+entry.test	pass	entry-3.1	
+entry.test	pass	entry-3.2	
+entry.test	pass	entry-3.3	
+entry.test	pass	entry-3.4	
+entry.test	pass	entry-3.5	
+entry.test	skip	entry-3.6	fonts
+entry.test	skip	entry-3.7	fonts
+entry.test	skip	entry-3.8	fonts
+entry.test	pass	entry-3.9	
+entry.test	skip	entry-3.10	fonts
+entry.test	pass	entry-3.11	
+entry.test	pass	entry-3.12	
+entry.test	pass	entry-3.13	
+entry.test	pass	entry-3.14	
+entry.test	fail	entry-3.15	code 0/0,2: 36 | want: 39
+entry.test	pass	entry-3.16	
+entry.test	pass	entry-3.17	
+entry.test	pass	entry-3.18	
+entry.test	pass	entry-3.19	
+entry.test	pass	entry-3.20	
+entry.test	pass	entry-3.21	
+entry.test	pass	entry-3.22	
+entry.test	pass	entry-3.23	
+entry.test	pass	entry-3.24	
+entry.test	pass	entry-3.25	
+entry.test	pass	entry-3.26	
+entry.test	pass	entry-3.26a	
+entry.test	pass	entry-3.27	
+entry.test	pass	entry-3.28	
+entry.test	pass	entry-3.29	
+entry.test	pass	entry-3.30	
+entry.test	pass	entry-3.31	
+entry.test	pass	entry-3.32	
+entry.test	pass	entry-3.33	
+entry.test	pass	entry-3.34	
+entry.test	pass	entry-3.35	
+entry.test	pass	entry-3.36	
+entry.test	pass	entry-3.37	
+entry.test	pass	entry-3.38	
+entry.test	pass	entry-3.39	
+entry.test	pass	entry-3.40	
+entry.test	pass	entry-3.40a	
+entry.test	pass	entry-3.41	
+entry.test	pass	entry-3.42	
+entry.test	pass	entry-3.43	
+entry.test	fail	entry-3.44	code 1/1: bad scan option "foobar": must be mark or dragto | want: bad scan option "foobar": must be dragto or mark
+entry.test	pass	entry-3.45	
+entry.test	skip	entry-3.46	fonts
+entry.test	pass	entry-3.47	
+entry.test	pass	entry-3.48	
+entry.test	pass	entry-3.49	
+entry.test	pass	entry-3.50	
+entry.test	pass	entry-3.50.1	
+entry.test	pass	entry-3.51	
+entry.test	pass	entry-3.52	
+entry.test	pass	entry-3.53	
+entry.test	pass	entry-3.54	
+entry.test	pass	entry-3.55	
+entry.test	pass	entry-3.56	
+entry.test	pass	entry-3.57	
+entry.test	pass	entry-3.58	
+entry.test	pass	entry-3.59	
+entry.test	pass	entry-3.60	
+entry.test	pass	entry-3.61	
+entry.test	pass	entry-3.62	
+entry.test	pass	entry-3.63	
+entry.test	pass	entry-3.64	
+entry.test	pass	entry-3.64a	
+entry.test	pass	entry-3.64b	
+entry.test	pass	entry-3.65	
+entry.test	pass	entry-3.66	
+entry.test	pass	entry-3.67	
+entry.test	pass	entry-3.68	
+entry.test	pass	entry-3.69	
+entry.test	pass	entry-3.70	
+entry.test	fail	entry-3.71	code 1/1: wrong # args: should be ".e xview scroll number units|pages" | want: wrong # args: should be ".e xview scroll number pages|units"
+entry.test	fail	entry-3.72	code 1/1: expected integer but got "gorp" | want: expected floating-point number but got "gorp"
+entry.test	pass	entry-3.73	
+entry.test	pass	entry-3.74	
+entry.test	pass	entry-3.75	
+entry.test	pass	entry-3.76	
+entry.test	fail	entry-3.77	code 1/1: bad argument "foobars": must be units or pages | want: bad argument "foobars": must be pages or units
+entry.test	pass	entry-3.78	
+entry.test	fail	entry-3.79	code 1/0,2: bad entry index "" | want: 0
+entry.test	pass	entry-3.80	
+entry.test	pass	entry-3.86	
+entry.test	pass	entry-3.82	
+entry.test	pass	entry-4.1	
+entry.test	pass	entry-5.1	
+entry.test	pass	entry-5.2	
+entry.test	pass	entry-5.3	
+entry.test	pass	entry-5.4	
+entry.test	pass	entry-5.5	
+entry.test	pass	entry-5.6	
+entry.test	pass	entry-5.6.1	
+entry.test	pass	entry-5.7	
+entry.test	skip	entry-5.8	fonts
+entry.test	skip	entry-5.9	fonts
+entry.test	skip	entry-5.10	fonts
+entry.test	pass	entry-5.11	
+entry.test	fail	entry-5.12	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab
+entry.test	fail	entry-5.13	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab_CD
+entry.test	fail	entry-5.14	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C abc_DE
+entry.test	fail	entry-5.15	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ab_Trad_DE
+entry.test	fail	entry-5.16	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C ca_ES@valencia
+entry.test	fail	entry-5.17	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C qps@ploc
+entry.test	fail	entry-5.18	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C qps@ploca
+entry.test	fail	entry-5.19	code 1/0,2: unknown option "-locale" | want: -locale locale Locale C prg_001
+entry.test	skip	entry-6.1	fonts
+entry.test	skip	entry-6.2	fonts
+entry.test	skip	entry-6.3	fonts
+entry.test	pass	entry-6.4	
+entry.test	pass	entry-6.5	
+entry.test	skip	entry-6.6	fonts
+entry.test	skip	entry-6.7	fonts
+entry.test	skip	entry-6.8	fonts
+entry.test	skip	entry-6.9	fonts
+entry.test	skip	entry-6.10	fonts
+entry.test	skip	entry-6.11	win
+entry.test	skip	entry-6.12	fonts
+entry.test	pass	entry-7.1	
+entry.test	pass	entry-7.2	
+entry.test	pass	entry-7.3	
+entry.test	pass	entry-7.4	
+entry.test	pass	entry-7.5	
+entry.test	pass	entry-7.6	
+entry.test	pass	entry-7.7	
+entry.test	pass	entry-7.8	
+entry.test	pass	entry-7.9	
+entry.test	pass	entry-7.10	
+entry.test	skip	entry-7.11	fonts
+entry.test	pass	entry-8.1	
+entry.test	fail	entry-8.2	code 1/0,2: bad entry index "" | want: cde cde {0.000000 1.000000}
+entry.test	pass	entry-8.3	
+entry.test	pass	entry-8.4	
+entry.test	pass	entry-8.5	
+entry.test	pass	entry-8.6	
+entry.test	pass	entry-8.7	
+entry.test	pass	entry-8.8	
+entry.test	pass	entry-8.9	
+entry.test	pass	entry-8.10	
+entry.test	pass	entry-8.11	
+entry.test	pass	entry-8.12	
+entry.test	pass	entry-8.13	
+entry.test	pass	entry-8.14	
+entry.test	pass	entry-8.15	
+entry.test	pass	entry-8.16	
+entry.test	pass	entry-8.17	
+entry.test	pass	entry-8.18	
+entry.test	pass	entry-9.1	
+entry.test	skip	entry-10.1	fonts
+entry.test	pass	entry-10.2	
+entry.test	pass	entry-10.3	
+entry.test	pass	entry-10.4	
+entry.test	pass	entry-10.5	
+entry.test	pass	entry-10.6	
+entry.test	pass	entry-10.7	
+entry.test	pass	entry-10.8	
+entry.test	pass	entry-11.1	
+entry.test	pass	entry-11.2	
+entry.test	pass	entry-12.1	
+entry.test	pass	entry-13.1	
+entry.test	pass	entry-13.2	
+entry.test	pass	entry-13.3	
+entry.test	pass	entry-13.4	
+entry.test	pass	entry-13.5	
+entry.test	pass	entry-13.6	
+entry.test	pass	entry-13.7	
+entry.test	pass	entry-13.8	
+entry.test	pass	entry-13.9	
+entry.test	pass	entry-13.10	
+entry.test	skip	entry-13.11	aquaOrWin32
+entry.test	pass	entry-13.12	
+entry.test	pass	entry-13.12.1	
+entry.test	skip	entry-13.13	win
+entry.test	skip	entry-13.14	win
+entry.test	skip	entry-13.14.1	win
+entry.test	pass	entry-13.15	
+entry.test	skip	entry-13.16	fonts
+entry.test	skip	entry-13.17	fonts
+entry.test	skip	entry-13.18	fonts
+entry.test	skip	entry-13.19	fonts
+entry.test	skip	entry-13.20	fonts
+entry.test	pass	entry-13.21	
+entry.test	pass	entry-13.22	
+entry.test	fail	entry-13.23	code 1/0,2: bad entry index "" | want: 0
+entry.test	pass	entry-13.24	
+entry.test	pass	entry-13.25	
+entry.test	skip	entry-13.26	fonts
+entry.test	pass	entry-14.1	
+entry.test	pass	entry-14.2	
+entry.test	pass	entry-14.3	
+entry.test	pass	entry-15.1	
+entry.test	skip	entry-16.1	fonts
+entry.test	skip	entry-16.2	fonts
+entry.test	skip	entry-16.3	win
+entry.test	pass	entry-16.4	
+entry.test	pass	entry-17.1	
+entry.test	pass	entry-17.2	
+entry.test	pass	entry-17.3	
+entry.test	pass	entry-17.4	
+entry.test	pass	entry-18.1	
+entry.test	pass	entry-19.1	
+entry.test	pass	entry-19.2	
+entry.test	pass	entry-19.3	
+entry.test	pass	entry-19.4	
+entry.test	pass	entry-19.5	
+entry.test	pass	entry-19.6	
+entry.test	pass	entry-19.7	
+entry.test	pass	entry-19.8	
+entry.test	pass	entry-19.9	
+entry.test	pass	entry-19.10	
+entry.test	pass	entry-19.11	
+entry.test	pass	entry-19.12	
+entry.test	pass	entry-19.13	
+entry.test	pass	entry-19.14	
+entry.test	pass	entry-19.15	
+entry.test	pass	entry-19.16	
+entry.test	pass	entry-19.17	
+entry.test	pass	entry-19.18	
+entry.test	pass	entry-19.19	
+entry.test	pass	entry-19.20	
+entry.test	pass	entry-19.21	
+entry.test	pass	entry-20.1	
+entry.test	pass	entry-20.2	
+entry.test	pass	entry-20.3	
+entry.test	pass	entry-20.4	
+entry.test	pass	entry-20.5	
+entry.test	pass	entry-20.6	
+entry.test	pass	entry-20.7	
+entry.test	pass	entry-21.1	
+entry.test	pass	entry-22.1	
+entry.test	pass	entry-22.2	
+entry.test	pass	entry-23.1	
+entry.test	pass	entry-24.1	
+entry.test	pass	entry-25.1	
+entry.test	pass	entry-25.2	
+entry.test	pass	entry-25.3	
 event.test	pass	event-1.1	
 event.test	pass	event-1.2	
 event.test	blocked	*	38: timeout
-filebox.test	blocked	*	107: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+filebox.test	pass	fileDialog-0.1	
+filebox.test	pass	fileDialog-0.2	
+filebox.test	skip	fileDialog-0.3	aqua
+filebox.test	pass	filebox-1.1.1-0	
+filebox.test	skip	filebox-1.1.2-0	aqua
+filebox.test	pass	filebox-1.2-0-defaultextension	
+filebox.test	pass	filebox-1.2-0-filetypes	
+filebox.test	pass	filebox-1.2-0-initialdir	
+filebox.test	pass	filebox-1.2-0-initialfile	
+filebox.test	pass	filebox-1.2-0-multiple	
+filebox.test	pass	filebox-1.2-0-parent	
+filebox.test	pass	filebox-1.2-0-title	
+filebox.test	pass	filebox-1.2-0-typevariable	
+filebox.test	pass	filebox-1.3.1-0	
+filebox.test	skip	filebox-1.3.2-0	aqua
+filebox.test	pass	filebox-1.4-0	
+filebox.test	pass	filebox-1.5-0	
+filebox.test	pass	filebox-1.6-0	
+filebox.test	pass	filebox-2.1-0	
+filebox.test	pass	filebox-2.2-0	
+filebox.test	pass	filebox-2.3-0	
+filebox.test	pass	filebox-2.4-0	
+filebox.test	pass	filebox-2.5-0	
+filebox.test	pass	filebox-2.6-0	
+filebox.test	pass	fileDialog-2.7-0	
+filebox.test	pass	filebox-3.1-0	
+filebox.test	pass	filebox-3.2-0	
+filebox.test	pass	filebox-3.3-0	
+filebox.test	pass	filebox-3.4-0	
+filebox.test	pass	filebox-3.5-0	
+filebox.test	pass	filebox-4.1.1-0	
+filebox.test	skip	filebox-4.1.2-0	aqua
+filebox.test	pass	filebox-4.2-0-confirmoverwrite	
+filebox.test	pass	filebox-4.2-0-defaultextension	
+filebox.test	pass	filebox-4.2-0-filetypes	
+filebox.test	pass	filebox-4.2-0-initialdir	
+filebox.test	pass	filebox-4.2-0-initialfile	
+filebox.test	pass	filebox-4.2-0-parent	
+filebox.test	pass	filebox-4.2-0-title	
+filebox.test	pass	filebox-4.2-0-typevariable	
+filebox.test	pass	filebox-4.3.1-0	
+filebox.test	skip	filebox-4.3.2-0	aqua
+filebox.test	pass	filebox-4.4-0	
+filebox.test	pass	filebox-4.5-0	
+filebox.test	pass	filebox-4.6-0	
+filebox.test	pass	filebox-5.1-0	
+filebox.test	pass	filebox-5.2-0	
+filebox.test	pass	filebox-5.3-0	
+filebox.test	pass	filebox-5.4-0	
+filebox.test	pass	filebox-5.5-0	
+filebox.test	pass	filebox-5.6-0	
+filebox.test	pass	filebox-6.1-0	
+filebox.test	pass	filebox-6.2-0	
+filebox.test	pass	filebox-6.3-0	
+filebox.test	fail	filebox-7.1-0	code 0/0,2:  | want: *NOTREADABLE*
+filebox.test	pass	filebox-7.2-0	
+filebox.test	pass	filebox-1.1.1-1	
+filebox.test	skip	filebox-1.1.2-1	aqua
+filebox.test	pass	filebox-1.2-1-defaultextension	
+filebox.test	pass	filebox-1.2-1-filetypes	
+filebox.test	pass	filebox-1.2-1-initialdir	
+filebox.test	pass	filebox-1.2-1-initialfile	
+filebox.test	pass	filebox-1.2-1-multiple	
+filebox.test	pass	filebox-1.2-1-parent	
+filebox.test	pass	filebox-1.2-1-title	
+filebox.test	pass	filebox-1.2-1-typevariable	
+filebox.test	pass	filebox-1.3.1-1	
+filebox.test	skip	filebox-1.3.2-1	aqua
+filebox.test	pass	filebox-1.4-1	
+filebox.test	pass	filebox-1.5-1	
+filebox.test	pass	filebox-1.6-1	
+filebox.test	pass	filebox-2.1-1	
+filebox.test	pass	filebox-2.2-1	
+filebox.test	pass	filebox-2.3-1	
+filebox.test	pass	filebox-2.4-1	
+filebox.test	pass	filebox-2.5-1	
+filebox.test	pass	filebox-2.6-1	
+filebox.test	pass	fileDialog-2.7-1	
+filebox.test	pass	filebox-3.1-1	
+filebox.test	pass	filebox-3.2-1	
+filebox.test	pass	filebox-3.3-1	
+filebox.test	pass	filebox-3.4-1	
+filebox.test	pass	filebox-3.5-1	
+filebox.test	pass	filebox-4.1.1-1	
+filebox.test	skip	filebox-4.1.2-1	aqua
+filebox.test	pass	filebox-4.2-1-confirmoverwrite	
+filebox.test	pass	filebox-4.2-1-defaultextension	
+filebox.test	pass	filebox-4.2-1-filetypes	
+filebox.test	pass	filebox-4.2-1-initialdir	
+filebox.test	pass	filebox-4.2-1-initialfile	
+filebox.test	pass	filebox-4.2-1-parent	
+filebox.test	pass	filebox-4.2-1-title	
+filebox.test	pass	filebox-4.2-1-typevariable	
+filebox.test	pass	filebox-4.3.1-1	
+filebox.test	skip	filebox-4.3.2-1	aqua
+filebox.test	pass	filebox-4.4-1	
+filebox.test	pass	filebox-4.5-1	
+filebox.test	pass	filebox-4.6-1	
+filebox.test	pass	filebox-5.1-1	
+filebox.test	pass	filebox-5.2-1	
+filebox.test	pass	filebox-5.3-1	
+filebox.test	pass	filebox-5.4-1	
+filebox.test	pass	filebox-5.5-1	
+filebox.test	pass	filebox-5.6-1	
+filebox.test	pass	filebox-6.1-1	
+filebox.test	pass	filebox-6.2-1	
+filebox.test	pass	filebox-6.3-1	
 focus.test	pass	focus-1.1	
 focus.test	skip	focus-1.2	altDisplay
 focus.test	pass	focus-1.3	
@@ -2098,7 +2540,7 @@ focusTcl.test	pass	focusTcl-5.9
 focusTcl.test	pass	focusTcl-5.10	
 focusTcl.test	pass	focusTcl-5.11	
 font.test	pass	font-1.1	
-font.test	fail	font-2.1	code 0/0,2: {named font "wiggles" doesn't exist} {can't invoke "font" command: application has been destroyed} | want: {named font "wiggles" does not exist} {cannot invoke "font" command: application has been destroyed}
+font.test	fail	font-2.1	code 0/0,2: {named font "wiggles" does not exist} {can't invoke "font" command: application has been destroyed} | want: {named font "wiggles" does not exist} {cannot invoke "font" command: application has been destroyed}
 font.test	pass	font-3.1	
 font.test	pass	font-3.2	
 font.test	pass	font-4.1	
@@ -2107,7 +2549,7 @@ font.test	fail	font-4.3	code 1/1: wrong # args: should be "font actual font ?-di
 font.test	pass	font-4.4	
 font.test	pass	font-4.5	
 font.test	fail	font-4.6	code 1/1: wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?" | want: wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"
-font.test	fail	font-4.7	code 1/1: font "{xyz" doesn't exist | want: font "{xyz" does not exist
+font.test	pass	font-4.7	
 font.test	pass	font-4.8	
 font.test	pass	font-4.9	
 font.test	skip	font-4.10	win
@@ -2118,8 +2560,8 @@ font.test	pass	font-4.14
 font.test	pass	font-4.15	
 font.test	skip	font-4.16	win
 font.test	pass	font-5.1	
-font.test	fail	font-5.2	code 1/1: named font "xyz" doesn't exist | want: named font "xyz" does not exist
-font.test	fail	font-5.3	code 1/1: named font "xyz" doesn't exist | want: named font "xyz" does not exist
+font.test	pass	font-5.2	
+font.test	pass	font-5.3	
 font.test	pass	font-5.4	
 font.test	pass	font-5.5	
 font.test	pass	font-5.6	
@@ -2134,8 +2576,8 @@ font.test	pass	font-6.7
 font.test	pass	font-7.1	
 font.test	pass	font-7.2	
 font.test	pass	font-7.3	
-font.test	fail	font-7.4	code 1/1: named font "xyz" doesn't exist | want: named font "xyz" does not exist
-font.test	fail	font-7.5	code 1/1: named font "xyz" doesn't exist | want: named font "xyz" does not exist
+font.test	pass	font-7.4	
+font.test	pass	font-7.5	
 font.test	pass	font-7.6	
 font.test	pass	font-7.7	
 font.test	pass	font-8.1	
@@ -2145,7 +2587,7 @@ font.test	pass	font-8.4
 font.test	pass	font-9.1	
 font.test	pass	font-9.2	
 font.test	pass	font-9.3	
-font.test	fail	font-9.4	code 1/1: font "{xyz" doesn't exist | want: font "{xyz" does not exist
+font.test	pass	font-9.4	
 font.test	pass	font-9.5	
 font.test	pass	font-9.6	
 font.test	pass	font-9.7	
@@ -2155,7 +2597,7 @@ font.test	pass	font-10.2
 font.test	fail	font-10.3	code 1/1: wrong # args: should be "font metrics font ?-displayof window? ?option?" | want: wrong # args: should be "font metrics font ?-displayof window? ?-option?"
 font.test	fail	font-10.4	code 1/1: wrong # args: should be "font metrics font ?-displayof window? ?option?" | want: wrong # args: should be "font metrics font ?-displayof window? ?-option?"
 font.test	fail	font-10.5	code 1/1: bad metric "abc": must be -ascent, -descent, -linespace, or -fixed | want: bad metric "abc": must be -ascent, -descent, -fixed, or -linespace
-font.test	fail	font-10.6	code 1/1: font "{xyz" doesn't exist | want: font "{xyz" does not exist
+font.test	pass	font-10.6	
 font.test	pass	font-10.7	
 font.test	fail	font-10.8	code 1/1: bad metric "-xyz": must be -ascent, -descent, -linespace, or -fixed | want: bad metric "-xyz": must be -ascent, -descent, -fixed, or -linespace
 font.test	pass	font-10.9	
@@ -2180,7 +2622,7 @@ font.test	pass	font-15.6
 font.test	pass	font-15.7	
 font.test	skip	font-15.8	win
 font.test	pass	font-15.9	
-font.test	fail	font-15.10	code 1/1: font "{xyz" doesn't exist | want: font "{xyz" does not exist
+font.test	pass	font-15.10	
 font.test	pass	font-15.11	
 font.test	pass	font-15.12	
 font.test	pass	font-15.13	
@@ -2355,8 +2797,8 @@ font.test	pass	font-38.3
 font.test	pass	font-38.4	
 font.test	pass	font-38.5	
 font.test	pass	font-38.6	
-font.test	fail	font-38.7	code 1/1: font "{xyz" doesn't exist | want: font "{xyz" does not exist
-font.test	fail	font-38.8	code 1/1: font "" doesn't exist | want: font "" does not exist
+font.test	pass	font-38.7	
+font.test	pass	font-38.8	
 font.test	pass	font-38.9	
 font.test	pass	font-38.10	
 font.test	pass	font-38.11	
@@ -2390,7 +2832,25 @@ font.test	pass	font-46.5
 font.test	pass	font-47.1	
 font.test	pass	font-47.2	
 font.test	pass	font-47.3	
-fontchooser.test	blocked	*	19: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+fontchooser.test	pass	fontchooser-1.1	
+fontchooser.test	pass	fontchooser-1.2	
+fontchooser.test	pass	fontchooser-1.3	
+fontchooser.test	pass	fontchooser-1.4	
+fontchooser.test	pass	fontchooser-1.5	
+fontchooser.test	pass	fontchooser-1.6	
+fontchooser.test	pass	fontchooser-1.7	
+fontchooser.test	pass	fontchooser-1.8	
+fontchooser.test	pass	fontchooser-1.9	
+fontchooser.test	fail	fontchooser-2.0	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: Hello
+fontchooser.test	fail	fontchooser-2.1	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: ÐÑÐ¸Ð²ÐµÑ
+fontchooser.test	fail	fontchooser-3.0	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: .
+fontchooser.test	pass	fontchooser-3.1	
+fontchooser.test	pass	fontchooser-4.0	
+fontchooser.test	fail	fontchooser-4.1	code 0/0,2: 0 | want: 1
+fontchooser.test	fail	fontchooser-4.2	code 0/0,2: 0 | want: 1
+fontchooser.test	fail	fontchooser-4.3	code 0/0,2: 0 | want: 1
+fontchooser.test	fail	fontchooser-4.4	code 0/0,2:  | want: 14 bold
+fontchooser.test	pass	fontchooser-5.1	
 frame.test	pass	frame-1.1	
 frame.test	pass	frame-1.2	
 frame.test	pass	frame-1.3	
@@ -2406,30 +2866,30 @@ frame.test	pass	frame-1.12
 frame.test	pass	frame-1.13	
 frame.test	pass	frame-1.14	
 frame.test	pass	frame-1.15	
-frame.test	fail	frame-1.16	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.16	
 frame.test	pass	frame-1.17	
 frame.test	pass	frame-1.18	
 frame.test	fail	frame-1.19	code 0/0,2: 1 | want: 1.3
-frame.test	fail	frame-1.20	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.20	
 frame.test	pass	frame-1.21	
 frame.test	pass	frame-1.22	
 frame.test	pass	frame-1.23	
-frame.test	fail	frame-1.24	code 1/1: bad screen distance "not_a_number" | want: expected screen distance but got "not_a_number"
+frame.test	pass	frame-1.24	
 frame.test	pass	frame-1.25	
 frame.test	pass	frame-1.26	
 frame.test	pass	frame-1.27	
 frame.test	pass	frame-1.28	
 frame.test	pass	frame-1.29	
-frame.test	fail	frame-1.30	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.30	
 frame.test	pass	frame-1.31	
-frame.test	fail	frame-1.32	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.32	
 frame.test	pass	frame-1.33	
-frame.test	fail	frame-1.34	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.34	
 frame.test	pass	frame-1.35	
 frame.test	pass	frame-1.36	
 frame.test	pass	frame-1.37	
 frame.test	pass	frame-1.38	
-frame.test	fail	frame-1.39	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-1.39	
 frame.test	pass	frame-2.1	
 frame.test	pass	frame-2.2	
 frame.test	pass	frame-2.3	
@@ -2452,27 +2912,27 @@ frame.test	pass	frame-2.19
 frame.test	pass	frame-2.20	
 frame.test	pass	frame-2.21	
 frame.test	pass	frame-2.22	
-frame.test	fail	frame-2.23	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.23	
 frame.test	pass	frame-2.24	
 frame.test	pass	frame-2.25	
 frame.test	fail	frame-2.26	code 0/0,2: 1 | want: 1.3
-frame.test	fail	frame-2.27	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.27	
 frame.test	pass	frame-2.28	
 frame.test	pass	frame-2.29	
 frame.test	pass	frame-2.30	
-frame.test	fail	frame-2.31	code 1/1: bad screen distance "not_a_number" | want: expected screen distance but got "not_a_number"
+frame.test	pass	frame-2.31	
 frame.test	pass	frame-2.32	
 frame.test	pass	frame-2.33	
 frame.test	pass	frame-2.34	
-frame.test	fail	frame-2.35	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.35	
 frame.test	pass	frame-2.36	
-frame.test	fail	frame-2.37	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.37	
 frame.test	pass	frame-2.38	
-frame.test	fail	frame-2.39	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.39	
 frame.test	pass	frame-2.40	
 frame.test	pass	frame-2.41	
 frame.test	pass	frame-2.42	
-frame.test	fail	frame-2.43	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-2.43	
 frame.test	pass	frame-3.1	
 frame.test	fail	frame-3.1.1	code 1/1: value for "-class" missing | want: wrong # args: should be "frame pathName ?-option value ...?"
 frame.test	fail	frame-3.1.2	code 1/1: value for "-class" missing | want: wrong # args: should be "toplevel pathName ?-option value ...?"
@@ -2542,11 +3002,11 @@ frame.test	pass	frame-13.9
 frame.test	pass	frame-13.10	
 frame.test	pass	frame-13.11	
 frame.test	pass	frame-13.12	
-frame.test	fail	frame-13.13	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.13	
 frame.test	pass	frame-13.14	
 frame.test	pass	frame-13.15	
 frame.test	fail	frame-13.16	code 0/0,2: 1 | want: 1.3
-frame.test	fail	frame-13.17	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.17	
 frame.test	pass	frame-13.18	
 frame.test	pass	frame-13.19	
 frame.test	pass	frame-13.20	
@@ -2555,25 +3015,25 @@ frame.test	pass	frame-13.22
 frame.test	pass	frame-13.23	
 frame.test	pass	frame-13.24	
 frame.test	pass	frame-13.25	
-frame.test	fail	frame-13.26	code 1/1: bad screen distance "not_a_number" | want: expected screen distance but got "not_a_number"
+frame.test	pass	frame-13.26	
 frame.test	pass	frame-13.27	
 frame.test	pass	frame-13.28	
 frame.test	pass	frame-13.29	
 frame.test	pass	frame-13.30	
 frame.test	pass	frame-13.31	
-frame.test	fail	frame-13.32	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.32	
 frame.test	pass	frame-13.33	
 frame.test	pass	frame-13.34	
 frame.test	pass	frame-13.35	
-frame.test	fail	frame-13.36	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.36	
 frame.test	pass	frame-13.37	
-frame.test	fail	frame-13.38	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.38	
 frame.test	pass	frame-13.39	
 frame.test	pass	frame-13.40	
 frame.test	pass	frame-13.41	
 frame.test	pass	frame-13.42	
 frame.test	pass	frame-13.43	
-frame.test	fail	frame-13.44	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+frame.test	pass	frame-13.44	
 frame.test	pass	frame-14.1	
 frame.test	pass	frame-14.2	
 frame.test	pass	frame-14.3	
@@ -2698,8 +3158,8 @@ grid.test	pass	grid-5.3
 grid.test	pass	grid-5.4	
 grid.test	fail	grid-6.1	code 1/1: wrong # args: should be "grid location master x y" | want: wrong # args: should be "grid location window x y"
 grid.test	pass	grid-6.2	
-grid.test	fail	grid-6.3	code 1/1: bad screen distance "x" | want: expected screen distance but got "x"
-grid.test	fail	grid-6.4	code 1/1: bad screen distance "y" | want: expected screen distance but got "y"
+grid.test	pass	grid-6.3	
+grid.test	pass	grid-6.4	
 grid.test	pass	grid-6.5	
 grid.test	pass	grid-6.6	
 grid.test	pass	grid-6.7	
@@ -2737,13 +3197,13 @@ grid.test	pass	grid-10.4
 grid.test	pass	grid-10.5	
 grid.test	pass	grid-10.6	
 grid.test	pass	grid-10.7	
-grid.test	fail	grid-10.8	code 1/1: bad screen distance "foo" | want: expected screen distance but got "foo"
-grid.test	fail	grid-10.9	code 1/1: bad screen distance "foo" | want: expected screen distance but got "foo"
+grid.test	pass	grid-10.8	
+grid.test	pass	grid-10.9	
 grid.test	pass	grid-10.10	
 grid.test	pass	grid-10.11	
 grid.test	pass	grid-10.12	
 grid.test	pass	grid-10.13	
-grid.test	fail	grid-10.14	code 1/1: bad screen distance "foo" | want: expected screen distance but got "foo"
+grid.test	pass	grid-10.14	
 grid.test	pass	grid-10.15	
 grid.test	pass	grid-10.16	
 grid.test	pass	grid-10.17	
@@ -2848,7 +3308,7 @@ grid.test	pass	grid-21.7
 grid.test	pass	grid-22.1	
 grid.test	pass	grid-22.2	
 grid.test	pass	grid-22.3	
-grid.test	fail	grid-22.3.1	code 0/0,2: -in  -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
+grid.test	fail	grid-22.3.1	code 0/0,2: -in À -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns | want: -in .a -column 0 -row 0 -columnspan 2 -rowspan 2 -ipadx 0 -ipady 0 -padx {3 5} -pady {4 7} -sticky ns
 grid.test	pass	grid-22.4	
 grid.test	pass	grid-22.5	
 grid.test	pass	grid-23	
@@ -2863,7 +3323,7 @@ grid.test	pass	grid-24.8
 image.test	pass	image-1.1	
 image.test	pass	image-1.2	
 image.test	pass	image-1.3	
-image.test	fail	image-1.4	code 1/1: image type "bad_type" doesn't exist | want: image type "bad_type" does not exist
+image.test	pass	image-1.4	
 image.test	skip	image-1.5	testImageType
 image.test	skip	image-1.6	testImageType
 image.test	skip	image-1.7	testImageType
@@ -2879,26 +3339,26 @@ image.test	skip	image-2.3	testImageType
 image.test	skip	image-2.4	testImageType
 image.test	pass	image-3.1	
 image.test	pass	image-3.2	
-image.test	fail	image-3.3	code 1/1: image "foo" doesn't exist | want: image "foo" does not exist
+image.test	pass	image-3.3	
 image.test	skip	image-3.4	testImageType
 image.test	pass	image-4.1	
 image.test	skip	image-4.2	testImageType
 image.test	pass	image-4.3	
 image.test	pass	image-5.1	
 image.test	pass	image-5.2	
-image.test	fail	image-5.3	code 1/1: image "foo" doesn't exist | want: image "foo" does not exist
+image.test	pass	image-5.3	
 image.test	skip	image-5.4	testImageType
 image.test	skip	image-5.5	testImageType
 image.test	skip	image-6.1	testImageType
 image.test	fail	image-6.2	code 0/0,2: bitmap icon photo | want: bitmap*photo test
 image.test	pass	image-7.1	
 image.test	pass	image-7.2	
-image.test	fail	image-7.3	code 1/1: image "foo" doesn't exist | want: image "foo" does not exist
+image.test	pass	image-7.3	
 image.test	skip	image-7.4	testImageType
 image.test	skip	image-8.1	testImageType
 image.test	skip	image-9.1	testImageType
 image.test	skip	image-9.2	testImageType
-image.test	fail	image-10.1	code 1/1: image "bad_name" doesn't exist | want: image "bad_name" does not exist
+image.test	pass	image-10.1	
 image.test	skip	image-10.2	testImageType
 image.test	skip	image-11.1	testImageType
 image.test	skip	image-11.2	testImageType
@@ -3118,7 +3578,7 @@ imgPhoto.test	pass	imgPhoto-4.8
 imgPhoto.test	pass	imgPhoto-4.9	
 imgPhoto.test	pass	imgPhoto-4.10	
 imgPhoto.test	pass	imgPhoto-4.11	
-imgPhoto.test	fail	imgPhoto-4.12	code 1/1: image "blah" doesn't exist or is not a photo image | want: image "blah" does not exist or is not a photo image
+imgPhoto.test	pass	imgPhoto-4.12	
 imgPhoto.test	pass	imgPhoto-4.13	
 imgPhoto.test	pass	imgPhoto-4.14	
 imgPhoto.test	pass	imgPhoto-4.15	
@@ -3231,13 +3691,13 @@ imgPhoto.test	pass	imgPhoto-7.2
 imgPhoto.test	pass	imgPhoto-7.3	
 imgPhoto.test	pass	imgPhoto-8.1	
 imgPhoto.test	pass	imgPhoto-8.2	
-imgPhoto.test	fail	imgPhoto-8.3	code 1/1: image "photo2" doesn't exist or is not a photo image | want: image "photo2" does not exist or is not a photo image
+imgPhoto.test	pass	imgPhoto-8.3	
 imgPhoto.test	pass	imgPhoto-9.1	
 imgPhoto.test	pass	imgPhoto-10.1	
 imgPhoto.test	pass	imgPhoto-10.2	
 imgPhoto.test	pass	imgPhoto-10.3	
 imgPhoto.test	pass	imgPhoto-10.4	
-imgPhoto.test	fail	imgPhoto-11.1	code 1/1: image "i1" doesn't exist or is not a photo image | want: image "i1" does not exist or is not a photo image
+imgPhoto.test	pass	imgPhoto-11.1	
 imgPhoto.test	pass	imgPhoto-12.1	
 imgPhoto.test	pass	imgPhoto-12.2	
 imgPhoto.test	pass	imgPhoto-12.3	
@@ -3359,11 +3819,11 @@ listbox.test	pass	listbox-1.2
 listbox.test	pass	listbox-1.3	
 listbox.test	pass	listbox-1.4	
 listbox.test	pass	listbox-1.5	
-listbox.test	fail	listbox-1.6	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+listbox.test	pass	listbox-1.6	
 listbox.test	pass	listbox-1.7	
 listbox.test	pass	listbox-1.8	
 listbox.test	fail	listbox-1.9	code 0/0,2: 1 1 | want: 1.3 1.3
-listbox.test	fail	listbox-1.10	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+listbox.test	pass	listbox-1.10	
 listbox.test	pass	listbox-1.11	
 listbox.test	pass	listbox-1.12	
 listbox.test	pass	listbox-1.13	
@@ -3382,7 +3842,7 @@ listbox.test	pass	listbox-1.26
 listbox.test	pass	listbox-1.27	
 listbox.test	pass	listbox-1.28	
 listbox.test	pass	listbox-1.29	
-listbox.test	fail	listbox-1.30	code 1/1: bad screen distance "bogus" | want: expected screen distance but got "bogus"
+listbox.test	pass	listbox-1.30	
 listbox.test	fail	listbox-1.31	code 0/1: 0 0 | want: expected screen distance but got "-2"
 listbox.test	pass	listbox-1.32.1	
 listbox.test	pass	listbox-1.32.2	
@@ -3391,7 +3851,7 @@ listbox.test	pass	listbox-1.34
 listbox.test	pass	listbox-1.35	
 listbox.test	pass	listbox-1.36	
 listbox.test	fail	listbox-1.37	code 0/0,2: 1 1 | want: 1.3 1.3
-listbox.test	fail	listbox-1.38	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+listbox.test	pass	listbox-1.38	
 listbox.test	pass	listbox-1.39	
 listbox.test	pass	listbox-1.40	
 listbox.test	pass	listbox-1.41	
@@ -3418,14 +3878,14 @@ listbox.test	pass	listbox-2.5
 listbox.test	pass	listbox-3.1	
 listbox.test	pass	listbox-3.2	
 listbox.test	pass	listbox-3.3	
-listbox.test	fail	listbox-3.4	code 1/1: bad listbox index "fooey": must be active, anchor, end, @x,y, or a number | want: bad listbox index "fooey": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.4	
 listbox.test	pass	listbox-3.5	
-listbox.test	fail	listbox-3.6	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 0
+listbox.test	pass	listbox-3.6	
 listbox.test	pass	listbox-3.7	
 listbox.test	pass	listbox-3.8	
 listbox.test	pass	listbox-3.9	
 listbox.test	pass	listbox-3.10	
-listbox.test	fail	listbox-3.11	code 1/1: bad listbox index "fooey": must be active, anchor, end, @x,y, or a number | want: bad listbox index "fooey": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.11	
 listbox.test	pass	listbox-3.12	
 listbox.test	pass	listbox-3.13	
 listbox.test	skip	listbox-3.14	fonts
@@ -3448,26 +3908,26 @@ listbox.test	pass	listbox-3.28
 listbox.test	pass	listbox-3.29	
 listbox.test	pass	listbox-3.30	
 listbox.test	pass	listbox-3.31	
-listbox.test	fail	listbox-3.32	code 1/1: bad listbox index "badIndex": must be active, anchor, end, @x,y, or a number | want: bad listbox index "badIndex": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-3.33	code 1/1: bad listbox index "123ab": must be active, anchor, end, @x,y, or a number | want: bad listbox index "123ab": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.32	
+listbox.test	pass	listbox-3.33	
 listbox.test	pass	listbox-3.34	
 listbox.test	pass	listbox-3.35	
-listbox.test	fail	listbox-3.36	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: el3 el4 el5 el6 el7
-listbox.test	fail	listbox-3.37	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: el0 el1 el2 el3 el4 el5 el6 el7
+listbox.test	pass	listbox-3.36	
+listbox.test	pass	listbox-3.37	
 listbox.test	pass	listbox-3.38	
 listbox.test	pass	listbox-3.39	
 listbox.test	pass	listbox-3.40	
 listbox.test	pass	listbox-3.41	
 listbox.test	pass	listbox-3.42	
 listbox.test	pass	listbox-3.43	
-listbox.test	fail	listbox-3.44	code 1/1: bad listbox index "2.4": must be active, anchor, end, @x,y, or a number | want: bad listbox index "2.4": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-3.45	code 1/1: bad listbox index "bogus": must be active, anchor, end, @x,y, or a number | want: bad listbox index "bogus": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.44	
+listbox.test	pass	listbox-3.45	
 listbox.test	pass	listbox-3.46	
 listbox.test	pass	listbox-3.47	
 listbox.test	pass	listbox-3.48	
-listbox.test	fail	listbox-3.49	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 
-listbox.test	fail	listbox-3.50	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 
-listbox.test	fail	listbox-3.51	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: el0 el1 el2 el3
+listbox.test	pass	listbox-3.49	
+listbox.test	pass	listbox-3.50	
+listbox.test	pass	listbox-3.51	
 listbox.test	pass	listbox-3.52	
 listbox.test	pass	listbox-3.53	
 listbox.test	pass	listbox-3.54	
@@ -3475,13 +3935,13 @@ listbox.test	pass	listbox-3.55
 listbox.test	pass	listbox-3.56	
 listbox.test	pass	listbox-3.57	
 listbox.test	pass	listbox-3.58	
-listbox.test	fail	listbox-3.59	code 1/1: bad listbox index "@": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.59	
 listbox.test	pass	listbox-3.60	
-listbox.test	fail	listbox-3.61	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 1
+listbox.test	pass	listbox-3.61	
 listbox.test	pass	listbox-3.62	
-listbox.test	fail	listbox-3.63	code 0/0,2: 34 | want: 18
+listbox.test	pass	listbox-3.63	
 listbox.test	pass	listbox-3.64	
-listbox.test	fail	listbox-3.65	code 1/1: bad listbox index "badIndex": must be active, anchor, end, @x,y, or a number | want: bad listbox index "badIndex": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.65	
 listbox.test	pass	listbox-3.66	
 listbox.test	pass	listbox-3.67	
 listbox.test	pass	listbox-3.68	
@@ -3498,30 +3958,30 @@ listbox.test	skip	listbox-3.78	fonts
 listbox.test	fail	listbox-3.79	code 1/1: bad option "foo": must be mark or dragto | want: bad option "foo": must be dragto or mark
 listbox.test	pass	listbox-3.80	
 listbox.test	pass	listbox-3.81	
-listbox.test	fail	listbox-3.82	code 1/1: bad listbox index "gorp": must be active, anchor, end, @x,y, or a number | want: bad listbox index "gorp": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.82	
 listbox.test	pass	listbox-3.83	
 listbox.test	pass	listbox-3.84	
 listbox.test	pass	listbox-3.85	
 listbox.test	pass	listbox-3.86	
 listbox.test	pass	listbox-3.87	
 listbox.test	pass	listbox-3.88	
-listbox.test	fail	listbox-3.89	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 0
+listbox.test	pass	listbox-3.89	
 listbox.test	pass	listbox-3.90	
 listbox.test	pass	listbox-3.91	
 listbox.test	pass	listbox-3.92	
 listbox.test	pass	listbox-3.93	
 listbox.test	pass	listbox-3.94	
-listbox.test	fail	listbox-3.95	code 1/1: bad listbox index "bogus": must be active, anchor, end, @x,y, or a number | want: bad listbox index "bogus": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-3.96	code 1/1: bad listbox index "lousy": must be active, anchor, end, @x,y, or a number | want: bad listbox index "lousy": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.95	
+listbox.test	pass	listbox-3.96	
 listbox.test	pass	listbox-3.97	
 listbox.test	pass	listbox-3.98	
-listbox.test	fail	listbox-3.99	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 0
+listbox.test	pass	listbox-3.99	
 listbox.test	pass	listbox-3.100	
 listbox.test	pass	listbox-3.101	
 listbox.test	pass	listbox-3.102	
 listbox.test	pass	listbox-3.103	
 listbox.test	pass	listbox-3.104	
-listbox.test	fail	listbox-3.105	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 0
+listbox.test	pass	listbox-3.105	
 listbox.test	pass	listbox-3.106	
 listbox.test	pass	listbox-3.107	
 listbox.test	pass	listbox-3.108	
@@ -3543,7 +4003,7 @@ listbox.test	pass	listbox-3.123
 listbox.test	pass	listbox-3.124	
 listbox.test	pass	listbox-3.125	
 listbox.test	pass	listbox-3.126	
-listbox.test	fail	listbox-3.127	code 1/1: bad listbox index "foo": must be active, anchor, end, @x,y, or a number | want: bad listbox index "foo": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-3.127	
 listbox.test	pass	listbox-3.128	
 listbox.test	pass	listbox-3.129	
 listbox.test	pass	listbox-3.130	
@@ -3623,24 +4083,24 @@ listbox.test	skip	listbox-9.2	fonts
 listbox.test	pass	listbox-10.1	
 listbox.test	pass	listbox-10.2	
 listbox.test	pass	listbox-10.3	
-listbox.test	fail	listbox-10.4	code 1/1: bad listbox index "a": must be active, anchor, end, @x,y, or a number | want: bad listbox index "a": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-10.4	
 listbox.test	pass	listbox-10.5	
 listbox.test	pass	listbox-10.6	
 listbox.test	pass	listbox-10.7	
-listbox.test	fail	listbox-10.8	code 1/1: bad listbox index "@": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-10.9	code 1/1: bad listbox index "@foo": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@foo": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-10.10	code 1/1: bad listbox index "@1x3": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@1x3": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-10.11	code 1/1: bad listbox index "@1,": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@1,": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-10.12	code 1/1: bad listbox index "@1,foo": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@1,foo": must be active, anchor, end, @x,y, or an index
-listbox.test	fail	listbox-10.13	code 1/1: bad listbox index "@1,2x": must be active, anchor, end, @x,y, or a number | want: bad listbox index "@1,2x": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-10.8	
+listbox.test	pass	listbox-10.9	
+listbox.test	pass	listbox-10.10	
+listbox.test	pass	listbox-10.11	
+listbox.test	pass	listbox-10.12	
+listbox.test	pass	listbox-10.13	
 listbox.test	skip	listbox-10.14	fonts
-listbox.test	fail	listbox-10.15	code 1/1: bad listbox index "1xy": must be active, anchor, end, @x,y, or a number | want: bad listbox index "1xy": must be active, anchor, end, @x,y, or an index
+listbox.test	pass	listbox-10.15	
 listbox.test	pass	listbox-10.16	
-listbox.test	fail	listbox-10.17	code 0/0,2: 20 | want: 12
+listbox.test	pass	listbox-10.17	
 listbox.test	pass	listbox-10.18	
-listbox.test	fail	listbox-10.19	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 1
-listbox.test	fail	listbox-10.20	code 0/0,2: 1 | want: 0
-listbox.test	fail	listbox-11.1	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 3 0
+listbox.test	pass	listbox-10.19	
+listbox.test	pass	listbox-10.20	
+listbox.test	pass	listbox-11.1	
 listbox.test	pass	listbox-11.2	
 listbox.test	pass	listbox-11.3	
 listbox.test	pass	listbox-11.4	
@@ -3659,8 +4119,8 @@ listbox.test	skip	listbox-14.4	fonts
 listbox.test	pass	listbox-15.1	
 listbox.test	pass	listbox-15.2	
 listbox.test	pass	listbox-15.3	
-listbox.test	fail	listbox-15.4	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 
-listbox.test	fail	listbox-15.5	code 1/0,2: bad listbox index "": must be active, anchor, end, @x,y, or a number | want: 0 1 2 3
+listbox.test	pass	listbox-15.4	
+listbox.test	pass	listbox-15.5	
 listbox.test	pass	listbox-15.6	
 listbox.test	pass	listbox-15.7	
 listbox.test	pass	listbox-15.8	
@@ -3734,10 +4194,10 @@ listbox.test	pass	listbox-31.1
 listbox.test	pass	listbox-31.2	
 listbox.test	pass	listbox-32.1	
 listbox.test	pass	listbox-32.2	
-main.test	skip	main-1.1	stdio
-main.test	skip	main-2.1	stdio
-main.test	skip	main-2.2	stdio
-main.test	skip	main-2.3	stdio
+main.test	pass	main-1.1	
+main.test	pass	main-2.1	
+main.test	pass	main-2.2	
+main.test	pass	main-2.3	
 main.test	skip	main-3.1	expr:unix !withXft
 main.test	pass	main-3.2	
 main.test	pass	main-3.3	
@@ -3758,7 +4218,7 @@ menu.test	pass	menu-1.14
 menu.test	pass	menu-2.1	
 menu.test	pass	menu-2.2	
 menu.test	pass	menu-2.3	
-menu.test	fail	menu-2.4	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+menu.test	pass	menu-2.4	
 menu.test	pass	menu-2.5	
 menu.test	pass	menu-2.6	
 menu.test	fail	menu-2.6a	code 1/0,2: unknown option "-activerelief" | want: sunken
@@ -3768,7 +4228,7 @@ menu.test	pass	menu-2.8
 menu.test	pass	menu-2.9	
 menu.test	pass	menu-2.10	
 menu.test	pass	menu-2.11	
-menu.test	fail	menu-2.12	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+menu.test	pass	menu-2.12	
 menu.test	pass	menu-2.13	
 menu.test	pass	menu-2.14	
 menu.test	pass	menu-2.15	
@@ -3884,11 +4344,11 @@ menu.test	pass	menu-2.124
 menu.test	pass	menu-2.125	
 menu.test	pass	menu-2.126	
 menu.test	pass	menu-2.127	
-menu.test	fail	menu-2.128	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
-menu.test	fail	menu-2.129	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+menu.test	pass	menu-2.128	
+menu.test	pass	menu-2.129	
 menu.test	pass	menu-2.130	
-menu.test	fail	menu-2.131	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
-menu.test	fail	menu-2.132	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+menu.test	pass	menu-2.131	
+menu.test	pass	menu-2.132	
 menu.test	pass	menu-2.133	
 menu.test	pass	menu-2.134	
 menu.test	pass	menu-2.135	
@@ -3947,8 +4407,8 @@ menu.test	pass	menu-2.187
 menu.test	pass	menu-2.188	
 menu.test	pass	menu-2.189	
 menu.test	pass	menu-2.190	
-menu.test	fail	menu-2.191	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
-menu.test	fail	menu-2.192	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+menu.test	pass	menu-2.191	
+menu.test	pass	menu-2.192	
 menu.test	pass	menu-2.193	
 menu.test	pass	menu-2.194	
 menu.test	pass	menu-2.195	
@@ -4368,13 +4828,13 @@ menubut.test	pass	menubutton-1.6
 menubut.test	pass	menubutton-1.7	
 menubut.test	pass	menubutton-1.8	
 menubut.test	pass	menubutton-1.9	
-menubut.test	fail	menubutton-1.10	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+menubut.test	pass	menubutton-1.10	
 menubut.test	pass	menubutton-1.11	
 menubut.test	pass	menubutton-1.12	
 menubut.test	pass	menubutton-1.13	
 menubut.test	pass	menubutton-1.14	
 menubut.test	fail	menubutton-1.15	code 0/0,2: 1 | want: 1.3
-menubut.test	fail	menubutton-1.16	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+menubut.test	pass	menubutton-1.16	
 menubut.test	pass	menubutton-1.17	
 menubut.test	pass	menubutton-1.18	
 menubut.test	pass	menubutton-1.19	
@@ -4393,18 +4853,18 @@ menubut.test	pass	menubutton-1.31
 menubut.test	pass	menubutton-1.32	
 menubut.test	pass	menubutton-1.33	
 menubut.test	pass	menubutton-1.34	
-menubut.test	fail	menubutton-1.35	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+menubut.test	pass	menubutton-1.35	
 menubut.test	skip	menubutton-1.36	testImageType
-menubut.test	fail	menubutton-1.37	code 1/1: image "bogus" doesn't exist | want: image "bogus" does not exist
+menubut.test	pass	menubutton-1.37	
 menubut.test	pass	menubutton-1.38	
 menubut.test	pass	menubutton-1.39	
 menubut.test	pass	menubutton-1.40	
 menubut.test	pass	menubutton-1.41	
 menubut.test	pass	menubutton-1.42	
 menubut.test	pass	menubutton-1.43	
-menubut.test	fail	menubutton-1.44	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+menubut.test	pass	menubutton-1.44	
 menubut.test	pass	menubutton-1.45	
-menubut.test	fail	menubutton-1.46	code 1/1: bad screen distance "420x" | want: expected screen distance but got "420x"
+menubut.test	pass	menubutton-1.46	
 menubut.test	pass	menubutton-1.47	
 menubut.test	pass	menubutton-1.48	
 menubut.test	pass	menubutton-1.49	
@@ -4417,7 +4877,7 @@ menubut.test	fail	menubutton-1.55	code 1/1: expected integer but got "3p" | want
 menubut.test	pass	menubutton-1.56	
 menubut.test	pass	menubutton-1.57	
 menubut.test	pass	menubutton-1.58	
-menubut.test	fail	menubutton-1.59	code 1/1: bad screen distance "6x" | want: expected screen distance but got "6x"
+menubut.test	pass	menubutton-1.59	
 menubut.test	pass	menubutton-2.1	
 menubut.test	pass	menubutton-2.2	
 menubut.test	pass	menubutton-2.3	
@@ -4438,8 +4898,8 @@ menubut.test	pass	menubutton-4.1
 menubut.test	fail	menubutton-4.2	code 2/0,2: expected integer but got "1i"     (processing -width option)     invoked from within ".mb1 configure -width 1i" | want: expected integer but got "1i"     (processing "-width" option)     invoked from within ".mb1 configure -width 1i"
 menubut.test	pass	menubutton-4.3	
 menubut.test	fail	menubutton-4.4	code 2/0,2: expected integer but got "0.5c"     (processing -height option)     invoked from within ".mb1 configure -height 0.5c" | want: expected integer but got "0.5c"     (processing "-height" option)     invoked from within ".mb1 configure -height 0.5c"
-menubut.test	fail	menubutton-4.5	code 1/1: bad screen distance "abc" | want: expected screen distance but got "abc"
-menubut.test	fail	menubutton-4.6	code 2/0,2: bad screen distance "abc"     (processing -width option)     invoked from within ".mb1 configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".mb1 configure -width abc"
+menubut.test	pass	menubutton-4.5	
+menubut.test	fail	menubutton-4.6	code 2/0,2: expected screen distance but got "abc"     (processing -width option)     invoked from within ".mb1 configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".mb1 configure -width abc"
 menubut.test	skip	menubutton-4.7	testImageType
 menubut.test	skip	menubutton-4.8	testImageType
 menubut.test	skip	menubutton-4.9	nonPortable
@@ -4472,17 +4932,17 @@ message.test	pass	message-1.4
 message.test	pass	message-1.5	
 message.test	pass	message-1.6	
 message.test	pass	message-1.7	
-message.test	fail	message-1.8	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+message.test	pass	message-1.8	
 message.test	pass	message-1.9	
 message.test	pass	message-1.10	
 message.test	fail	message-1.11	code 0/0,2: 1 | want: 1.3
-message.test	fail	message-1.12	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+message.test	pass	message-1.12	
 message.test	pass	message-1.13	
 message.test	pass	message-1.14	
 message.test	pass	message-1.15	
 message.test	pass	message-1.16	
 message.test	pass	message-1.17	
-message.test	fail	message-1.18	code 1/1: font "" doesn't exist | want: font "" does not exist
+message.test	pass	message-1.18	
 message.test	pass	message-1.19	
 message.test	pass	message-1.20	
 message.test	pass	message-1.21	
@@ -4490,19 +4950,19 @@ message.test	pass	message-1.22
 message.test	pass	message-1.23	
 message.test	pass	message-1.24	
 message.test	pass	message-1.25	
-message.test	fail	message-1.26	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+message.test	pass	message-1.26	
 message.test	pass	message-1.27	
 message.test	pass	message-1.28	
 message.test	pass	message-1.29	
-message.test	fail	message-1.30	code 1/1: bad screen distance "420x" | want: expected screen distance or "" but got "420x"
+message.test	fail	message-1.30	code 1/1: expected screen distance but got "420x" | want: expected screen distance or "" but got "420x"
 message.test	pass	message-1.31	
-message.test	fail	message-1.32	code 1/1: bad screen distance "420x" | want: expected screen distance or "" but got "420x"
+message.test	fail	message-1.32	code 1/1: expected screen distance but got "420x" | want: expected screen distance or "" but got "420x"
 message.test	pass	message-1.33	
 message.test	pass	message-1.34	
 message.test	pass	message-1.35	
 message.test	pass	message-1.36	
 message.test	pass	message-1.37	
-message.test	fail	message-1.38	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+message.test	pass	message-1.38	
 message.test	fail	message-1.39	code 0/1: -2 -2 0 0 -2 | want: expected screen distance or "" but got "-2"
 message.test	pass	message-2.1	
 message.test	pass	message-2.2	
@@ -4518,7 +4978,69 @@ message.test	pass	message-3.6
 message.test	pass	message-3.7	
 message.test	pass	message-4.1	
 message.test	pass	message-4.2	
-msgbox.test	blocked	*	63: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+msgbox.test	pass	msgbox-1.1.1	
+msgbox.test	skip	msgbox-1.1.2	aqua
+msgbox.test	pass	msgbox-1.2.1	
+msgbox.test	skip	msgbox-1.2.2	aqua
+msgbox.test	pass	msgbox-1.3	
+msgbox.test	pass	msgbox-1.4	
+msgbox.test	pass	msgbox-1.5	
+msgbox.test	pass	msgbox-1.6	
+msgbox.test	pass	msgbox-1.7	
+msgbox.test	pass	msgbox-1.8	
+msgbox.test	pass	msgbox-1.9	
+msgbox.test	pass	msgbox-1.10	
+msgbox.test	pass	msgbox-1.11	
+msgbox.test	pass	msgbox-1.13	
+msgbox.test	pass	msgbox-1.14	
+msgbox.test	pass	msgbox-1.16	
+msgbox.test	pass	msgbox-1.18	
+msgbox.test	pass	msgbox-1.19	
+msgbox.test	pass	msgbox-2.1	
+msgbox.test	pass	msgbox-2.2	
+msgbox.test	pass	msgbox-2.3	
+msgbox.test	pass	msgbox-2.4	
+msgbox.test	pass	msgbox-2.5	
+msgbox.test	pass	msgbox-2.6	
+msgbox.test	pass	msgbox-2.7	
+msgbox.test	pass	msgbox-2.8	
+msgbox.test	pass	msgbox-2.9	
+msgbox.test	pass	msgbox-2.10	
+msgbox.test	pass	msgbox-2.11	
+msgbox.test	pass	msgbox-2.12	
+msgbox.test	pass	msgbox-2.13	
+msgbox.test	pass	msgbox-2.14	
+msgbox.test	pass	msgbox-2.15	
+msgbox.test	pass	msgbox-2.16	
+msgbox.test	pass	msgbox-2.17	
+msgbox.test	pass	msgbox-2.18	
+msgbox.test	pass	msgbox-2.19	
+msgbox.test	pass	msgbox-2.20	
+msgbox.test	pass	msgbox-2.21	
+msgbox.test	pass	msgbox-2.22	
+msgbox.test	pass	msgbox-2.23	
+msgbox.test	pass	msgbox-2.24	
+msgbox.test	pass	msgbox-2.25	
+msgbox.test	pass	msgbox-2.26	
+msgbox.test	pass	msgbox-2.27	
+msgbox.test	pass	msgbox-2.28	
+msgbox.test	pass	msgbox-2.29	
+msgbox.test	pass	msgbox-2.30	
+msgbox.test	pass	msgbox-2.31	
+msgbox.test	pass	msgbox-2.32	
+msgbox.test	pass	msgbox-2.33	
+msgbox.test	pass	msgbox-2.34	
+msgbox.test	pass	msgbox-2.35	
+msgbox.test	pass	msgbox-2.36	
+msgbox.test	pass	msgbox-2.37	
+msgbox.test	pass	msgbox-2.38	
+msgbox.test	pass	msgbox-2.39	
+msgbox.test	pass	msgbox-2.40	
+msgbox.test	pass	msgbox-2.41	
+msgbox.test	pass	msgbox-2.42	
+msgbox.test	pass	msgbox-2.43	
+msgbox.test	pass	msgbox-3.1	
+msgbox.test	pass	msgbox-3.2	
 obj.test	pass	obj-1.1	
 obj.test	pass	obj-2.1	
 obj.test	pass	obj-3.1	
@@ -4848,17 +5370,17 @@ packgrid.test	pass	packgrid-4.2
 panedwindow.test	pass	panedwindow-1.1	
 panedwindow.test	pass	panedwindow-1.2	
 panedwindow.test	pass	panedwindow-1.3	
-panedwindow.test	fail	panedwindow-1.4	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.4	
 panedwindow.test	pass	panedwindow-1.5	
 panedwindow.test	pass	panedwindow-1.6	
 panedwindow.test	fail	panedwindow-1.7	code 0/0,2: 1 1 | want: 1.3 1.3
-panedwindow.test	fail	panedwindow-1.8	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.8	
 panedwindow.test	pass	panedwindow-1.9	
 panedwindow.test	pass	panedwindow-1.10	
 panedwindow.test	pass	panedwindow-1.11	
-panedwindow.test	fail	panedwindow-1.12	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.12	
 panedwindow.test	pass	panedwindow-1.13	
-panedwindow.test	fail	panedwindow-1.14	code 1/1: bad screen distance "badValue" | want: expected screen distance or "" but got "badValue"
+panedwindow.test	pass	panedwindow-1.14	
 panedwindow.test	pass	panedwindow-1.15	
 panedwindow.test	pass	panedwindow-1.16	
 panedwindow.test	pass	panedwindow-1.17	
@@ -4866,7 +5388,7 @@ panedwindow.test	pass	panedwindow-1.18
 panedwindow.test	pass	panedwindow-1.19	
 panedwindow.test	pass	panedwindow-1.20	
 panedwindow.test	pass	panedwindow-1.21	
-panedwindow.test	fail	panedwindow-1.22	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.22	
 panedwindow.test	pass	panedwindow-1.23	
 panedwindow.test	fail	panedwindow-1.24	code 1/1: bad relief "1.5": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "1.5": must be flat, groove, raised, ridge, solid, sunken, or ""
 panedwindow.test	pass	panedwindow-1.25	
@@ -4874,15 +5396,15 @@ panedwindow.test	pass	panedwindow-1.26
 panedwindow.test	pass	panedwindow-1.27	
 panedwindow.test	pass	panedwindow-1.28	
 panedwindow.test	fail	panedwindow-1.29	code 0/0,2: 1 1 | want: 1.3 1.3
-panedwindow.test	fail	panedwindow-1.30	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.30	
 panedwindow.test	pass	panedwindow-1.31	
 panedwindow.test	pass	panedwindow-1.32	
 panedwindow.test	pass	panedwindow-1.33	
-panedwindow.test	fail	panedwindow-1.34	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.34	
 panedwindow.test	pass	panedwindow-1.35	
 panedwindow.test	pass	panedwindow-1.36	
 panedwindow.test	pass	panedwindow-1.37	
-panedwindow.test	fail	panedwindow-1.38	code 1/1: bad screen distance "badValue" | want: expected screen distance or "" but got "badValue"
+panedwindow.test	pass	panedwindow-1.38	
 panedwindow.test	pass	panedwindow-1.39	
 panedwindow.test	pass	panedwindow-1.40	
 panedwindow.test	pass	panedwindow-1.41	
@@ -5284,7 +5806,7 @@ pkgconfig.test	fail	pkgconfig-2.5	code 0/0,2: invalid command name "::tk::pkgcon
 place.test	pass	place-1.1	
 place.test	pass	place-1.2	
 place.test	pass	place-1.3	
-place.test	fail	place-2.1	code 1/1: bad screen distance "abcd" | want: expected screen distance or "" but got "abcd"
+place.test	fail	place-2.1	code 1/1: expected screen distance but got "abcd" | want: expected screen distance or "" but got "abcd"
 place.test	pass	place-2.2	
 place.test	pass	place-2.3	
 place.test	fail	place-3.1	code 1/1: expected floating-point number but got "abcd" | want: expected floating-point number or "" but got "abcd"
@@ -5300,7 +5822,7 @@ place.test	fail	place-4.7	code 1/1: can't put .t.f3 inside .t.f1, would cause ma
 place.test	fail	place-5.1	code 1/1: expected floating-point number but got "abcd" | want: expected floating-point number or "" but got "abcd"
 place.test	pass	place-5.2	
 place.test	pass	place-5.3	
-place.test	fail	place-6.1	code 1/1: bad screen distance "abcd" | want: expected screen distance or "" but got "abcd"
+place.test	fail	place-6.1	code 1/1: expected screen distance but got "abcd" | want: expected screen distance or "" but got "abcd"
 place.test	pass	place-6.2	
 place.test	pass	place-6.3	
 place.test	pass	place-7.1	
@@ -5451,13 +5973,13 @@ scale.test	pass	scale-1.2
 scale.test	pass	scale-1.3	
 scale.test	pass	scale-1.4	
 scale.test	pass	scale-1.5	
-scale.test	fail	scale-1.6	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.6	
 scale.test	pass	scale-1.7	
 scale.test	pass	scale-1.8	
 scale.test	pass	scale-1.9	
 scale.test	pass	scale-1.10	
 scale.test	fail	scale-1.11	code 0/0,2: 1 | want: 1.3
-scale.test	fail	scale-1.12	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.12	
 scale.test	pass	scale-1.13	
 scale.test	pass	scale-1.15	
 scale.test	pass	scale-1.16	
@@ -5475,10 +5997,10 @@ scale.test	pass	scale-1.28
 scale.test	pass	scale-1.29	
 scale.test	pass	scale-1.30	
 scale.test	pass	scale-1.31	
-scale.test	fail	scale-1.32	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.32	
 scale.test	pass	scale-1.33	
 scale.test	pass	scale-1.35	
-scale.test	fail	scale-1.36	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.36	
 scale.test	pass	scale-1.37	
 scale.test	pass	scale-1.38	
 scale.test	pass	scale-1.39	
@@ -5493,7 +6015,7 @@ scale.test	pass	scale-1.48
 scale.test	pass	scale-1.49	
 scale.test	pass	scale-1.50	
 scale.test	pass	scale-1.51	
-scale.test	fail	scale-1.52	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.52	
 scale.test	pass	scale-1.53	
 scale.test	pass	scale-1.54	
 scale.test	pass	scale-1.55	
@@ -5508,7 +6030,7 @@ scale.test	pass	scale-1.65
 scale.test	pass	scale-1.66	
 scale.test	pass	scale-1.67	
 scale.test	pass	scale-1.69	
-scale.test	fail	scale-1.70	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scale.test	pass	scale-1.70	
 scale.test	pass	scale-2.1	
 scale.test	pass	scale-2.2	
 scale.test	pass	scale-2.3	
@@ -5661,14 +6183,14 @@ scrollbar.test	pass	scrollbar-1.4
 scrollbar.test	pass	scrollbar-1.5	
 scrollbar.test	pass	scrollbar-1.6	
 scrollbar.test	pass	scrollbar-1.7	
-scrollbar.test	fail	scrollbar-1.8	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scrollbar.test	pass	scrollbar-1.8	
 scrollbar.test	pass	scrollbar-1.9	
 scrollbar.test	pass	scrollbar-1.10	
 scrollbar.test	fail	scrollbar-1.11	code 0/0,2: 1 | want: 1.3
-scrollbar.test	fail	scrollbar-1.12	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scrollbar.test	pass	scrollbar-1.12	
 scrollbar.test	pass	scrollbar-1.13	
 scrollbar.test	pass	scrollbar-1.14	
-scrollbar.test	fail	scrollbar-1.15	code 1/1: bad screen distance "badValue" | want: expected screen distance or "" but got "badValue"
+scrollbar.test	fail	scrollbar-1.15	code 1/1: expected screen distance but got "badValue" | want: expected screen distance or "" but got "badValue"
 scrollbar.test	pass	scrollbar-1.16	
 scrollbar.test	pass	scrollbar-1.17	
 scrollbar.test	pass	scrollbar-1.18	
@@ -5693,7 +6215,7 @@ scrollbar.test	pass	scrollbar-1.36
 scrollbar.test	pass	scrollbar-1.37	
 scrollbar.test	pass	scrollbar-1.38	
 scrollbar.test	pass	scrollbar-1.39	
-scrollbar.test	fail	scrollbar-1.40	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+scrollbar.test	pass	scrollbar-1.40	
 scrollbar.test	pass	scrollbar-2.1	
 scrollbar.test	pass	scrollbar-2.2	
 scrollbar.test	pass	scrollbar-2.3	
@@ -5822,7 +6344,117 @@ scrollbar.test	fail	scrollbar-10.2	code 0/0,2: 1.4 | want: 1.3
 scrollbar.test	fail	scrollbar-10.3	code 0/0,2: 1.0 | want: 1.3
 scrollbar.test	pass	scrollbar-11.1	
 scrollbar.test	pass	scrollbar-11.2	
-select.test	blocked	*	111: import from testutils domain "select" failed: variable "tcl_platform" already exists
+select.test	pass	select-1.1	
+select.test	pass	select-1.2	
+select.test	pass	select-1.3	
+select.test	pass	select-1.4.1	
+select.test	skip	select-1.4.2	win
+select.test	pass	select-1.5	
+select.test	pass	select-1.6.1	
+select.test	skip	select-1.6.2	win
+select.test	pass	select-1.7.1	
+select.test	skip	select-1.7.2	win
+select.test	pass	select-1.8	
+select.test	pass	select-2.1	
+select.test	pass	select-2.2	
+select.test	pass	select-2.3	
+select.test	skip	select-2.4	win
+select.test	skip	select-2.5	win
+select.test	skip	select-2.6	win
+select.test	pass	select-2.7	
+select.test	pass	select-3.1	
+select.test	pass	select-3.2	
+select.test	pass	select-3.3	
+select.test	pass	select-3.4	
+select.test	pass	select-3.5	
+select.test	pass	select-3.6	
+select.test	pass	select-3.7	
+select.test	pass	select-3.8	
+select.test	pass	select-3.9	
+select.test	skip	select-3.10	altDisplay
+select.test	skip	select-3.11	altDisplay
+select.test	pass	select-4.1	
+select.test	pass	select-4.2	
+select.test	pass	select-4.3	
+select.test	pass	select-4.4	
+select.test	skip	select-4.5	altDisplay
+select.test	skip	select-4.6	altDisplay
+select.test	pass	select-5.1	
+select.test	pass	select-5.2	
+select.test	pass	select-5.3	
+select.test	pass	select-5.4	
+select.test	pass	select-5.5	
+select.test	pass	select-5.6	
+select.test	pass	select-5.7	
+select.test	pass	select-5.8	
+select.test	pass	select-5.9	
+select.test	pass	select-5.10	
+select.test	skip	select-5.11	altDisplay
+select.test	skip	select-5.12	altDisplay
+select.test	skip	select-5.13	altDisplay
+select.test	skip	select-5.14	altDisplay
+select.test	pass	select-5.15	
+select.test	pass	select-6.1	
+select.test	pass	select-6.2	
+select.test	pass	select-6.3	
+select.test	pass	select-6.4	
+select.test	pass	select-6.5	
+select.test	pass	select-6.6	
+select.test	pass	select-6.7	
+select.test	pass	select-6.8	
+select.test	pass	select-6.9	
+select.test	pass	select-6.10	
+select.test	pass	select-6.11	
+select.test	pass	select-6.12	
+select.test	pass	select-6.13	
+select.test	pass	select-6.14	
+select.test	pass	select-6.15	
+select.test	pass	select-6.16	
+select.test	pass	select-6.17	
+select.test	pass	select-6.18	
+select.test	pass	select-6.19	
+select.test	pass	select-6.20	
+select.test	pass	select-6.21	
+select.test	pass	select-6.22	
+select.test	pass	select-6.23	
+select.test	pass	select-6.24	
+select.test	pass	select-6.25	
+select.test	pass	select-6.26	
+select.test	pass	select-6.27	
+select.test	pass	select-6.28	
+select.test	pass	select-6.29	
+select.test	pass	select-6.30	
+select.test	pass	select-6.31	
+select.test	pass	select-6.32	
+select.test	pass	select-6.33	
+select.test	pass	select-6.34	
+select.test	pass	select-6.35	
+select.test	pass	select-6.36	
+select.test	pass	select-6.37	
+select.test	pass	select-6.38	
+select.test	pass	select-6.39	
+select.test	skip	select-7.1	nonPortable
+select.test	pass	select-8.1	
+select.test	pass	select-9.1	
+select.test	pass	select-9.2	
+select.test	pass	select-9.3	
+select.test	pass	select-9.4	
+select.test	pass	select-9.5	
+select.test	pass	select-10.1	
+select.test	pass	select-10.2	
+select.test	pass	select-10.3	
+select.test	pass	select-10.4	
+select.test	pass	select-10.5	
+select.test	pass	select-10.6	
+select.test	pass	select-11.1	
+select.test	pass	select-12.1	
+select.test	pass	select-12.2	
+select.test	pass	select-12.3	
+select.test	pass	select-12.4	
+select.test	pass	select-12.5	
+select.test	pass	select-12.6	
+select.test	pass	select-13.1	
+select.test	skip	select-14.1	cliboardManagerPresent
 send.test	skip	send-1.1	testsend
 send.test	skip	send-1.2	testsend
 send.test	skip	send-1.3	testsend
@@ -5900,7 +6532,327 @@ send.test	skip	send-15.1	testsend
 send.test	pass	send-16.1	
 send.test	pass	send-16.2	
 send.test	pass	send-17.1	
-spinbox.test	blocked	*	321: import from testutils domain "entry" failed: variable "tcl_platform" already exists
+spinbox.test	pass	spinbox-1.1	
+spinbox.test	pass	spinbox-1.2	
+spinbox.test	pass	spinbox-1.3	
+spinbox.test	pass	spinbox-1.4	
+spinbox.test	pass	spinbox-1.5	
+spinbox.test	pass	spinbox-1.6	
+spinbox.test	pass	spinbox-1.7	
+spinbox.test	pass	spinbox-1.8	
+spinbox.test	fail	spinbox-1.9	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.10	
+spinbox.test	pass	spinbox-1.11	
+spinbox.test	pass	spinbox-1.12	
+spinbox.test	pass	spinbox-1.13	
+spinbox.test	pass	spinbox-1.14	
+spinbox.test	pass	spinbox-1.15	
+spinbox.test	pass	spinbox-1.16	
+spinbox.test	pass	spinbox-1.17	
+spinbox.test	pass	spinbox-1.18	
+spinbox.test	pass	spinbox-1.19	
+spinbox.test	pass	spinbox-1.20	
+spinbox.test	pass	spinbox-1.21	
+spinbox.test	pass	spinbox-1.22	
+spinbox.test	pass	spinbox-1.23	
+spinbox.test	pass	spinbox-1.24	
+spinbox.test	pass	spinbox-1.25	
+spinbox.test	pass	spinbox-1.26	
+spinbox.test	pass	spinbox-1.27	
+spinbox.test	pass	spinbox-1.28	
+spinbox.test	pass	spinbox-1.29	
+spinbox.test	pass	spinbox-1.30	
+spinbox.test	pass	spinbox-1.31	
+spinbox.test	pass	spinbox-1.32	
+spinbox.test	pass	spinbox-1.33	
+spinbox.test	pass	spinbox-1.34	
+spinbox.test	pass	spinbox-1.35	
+spinbox.test	pass	spinbox-1.36	
+spinbox.test	pass	spinbox-1.37	
+spinbox.test	pass	spinbox-1.38	
+spinbox.test	pass	spinbox-1.39	
+spinbox.test	fail	spinbox-1.40	code 0/1: 0 | want: expected screen distance but got "-2"
+spinbox.test	pass	spinbox-1.41	
+spinbox.test	pass	spinbox-1.42	
+spinbox.test	pass	spinbox-1.43	
+spinbox.test	pass	spinbox-1.44	
+spinbox.test	fail	spinbox-1.45	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.46	
+spinbox.test	pass	spinbox-1.47	
+spinbox.test	pass	spinbox-1.48	
+spinbox.test	pass	spinbox-1.49	
+spinbox.test	pass	spinbox-1.50	
+spinbox.test	pass	spinbox-1.51	
+spinbox.test	pass	spinbox-1.52	
+spinbox.test	pass	spinbox-1.53	
+spinbox.test	pass	spinbox-1.54	
+spinbox.test	pass	spinbox-1.55	
+spinbox.test	pass	spinbox-1.56	
+spinbox.test	pass	spinbox-1.57	
+spinbox.test	pass	spinbox-1.58	
+spinbox.test	pass	spinbox-1.59	
+spinbox.test	pass	spinbox-1.60	
+spinbox.test	pass	spinbox-1.61	
+spinbox.test	pass	spinbox-1.62	
+spinbox.test	pass	spinbox-1.63	
+spinbox.test	pass	spinbox-1.64	
+spinbox.test	fail	spinbox-1.65	code 0/0,2: 1 | want: 1.3
+spinbox.test	pass	spinbox-1.66	
+spinbox.test	pass	spinbox-1.67	
+spinbox.test	pass	spinbox-1.68	
+spinbox.test	pass	spinbox-1.69	
+spinbox.test	pass	spinbox-1.70	
+spinbox.test	pass	spinbox-1.71	
+spinbox.test	pass	spinbox-1.72	
+spinbox.test	pass	spinbox-1.73	
+spinbox.test	pass	spinbox-1.74	
+spinbox.test	pass	spinbox-1.75	
+spinbox.test	pass	spinbox-1.76	
+spinbox.test	pass	spinbox-1.77	
+spinbox.test	pass	spinbox-1.78	
+spinbox.test	pass	spinbox-1.79	
+spinbox.test	pass	spinbox-1.80	
+spinbox.test	pass	spinbox-1.81	
+spinbox.test	pass	spinbox-1.82	
+spinbox.test	pass	spinbox-1.83	
+spinbox.test	pass	spinbox-1.84	
+spinbox.test	pass	spinbox-1.85	
+spinbox.test	pass	spinbox-2.1	
+spinbox.test	pass	spinbox-2.2	
+spinbox.test	pass	spinbox-2.3	
+spinbox.test	pass	spinbox-2.4	
+spinbox.test	pass	spinbox-2.4.1	
+spinbox.test	pass	spinbox-2.5	
+spinbox.test	pass	spinbox-3.1	
+spinbox.test	pass	spinbox-3.2	
+spinbox.test	pass	spinbox-3.3	
+spinbox.test	pass	spinbox-3.4	
+spinbox.test	pass	spinbox-3.5	
+spinbox.test	skip	spinbox-3.6	fonts
+spinbox.test	skip	spinbox-3.7	fonts
+spinbox.test	skip	spinbox-3.8	fonts
+spinbox.test	pass	spinbox-3.9	
+spinbox.test	skip	spinbox-3.10	fonts
+spinbox.test	pass	spinbox-3.11	
+spinbox.test	pass	spinbox-3.12	
+spinbox.test	pass	spinbox-3.13	
+spinbox.test	pass	spinbox-3.14	
+spinbox.test	fail	spinbox-3.15	code 0/0,2: 49 | want: 52
+spinbox.test	pass	spinbox-3.16	
+spinbox.test	pass	spinbox-3.17	
+spinbox.test	pass	spinbox-3.18	
+spinbox.test	pass	spinbox-3.19	
+spinbox.test	pass	spinbox-3.20	
+spinbox.test	pass	spinbox-3.21	
+spinbox.test	pass	spinbox-3.22	
+spinbox.test	pass	spinbox-3.23	
+spinbox.test	pass	spinbox-3.24	
+spinbox.test	pass	spinbox-3.25	
+spinbox.test	pass	spinbox-3.26	
+spinbox.test	pass	spinbox-3.26.1	
+spinbox.test	pass	spinbox-3.27	
+spinbox.test	pass	spinbox-3.28	
+spinbox.test	pass	spinbox-3.29	
+spinbox.test	pass	spinbox-3.30	
+spinbox.test	pass	spinbox-3.31	
+spinbox.test	pass	spinbox-3.32	
+spinbox.test	pass	spinbox-3.33	
+spinbox.test	pass	spinbox-3.34	
+spinbox.test	pass	spinbox-3.35	
+spinbox.test	pass	spinbox-3.36	
+spinbox.test	pass	spinbox-3.37	
+spinbox.test	pass	spinbox-3.38	
+spinbox.test	pass	spinbox-3.39	
+spinbox.test	pass	spinbox-3.40	
+spinbox.test	pass	spinbox-3.40.1	
+spinbox.test	pass	spinbox-3.41	
+spinbox.test	pass	spinbox-3.42	
+spinbox.test	pass	spinbox-3.43	
+spinbox.test	fail	spinbox-3.44	code 1/1: bad scan option "foobar": must be mark or dragto | want: bad scan option "foobar": must be dragto or mark
+spinbox.test	pass	spinbox-3.45	
+spinbox.test	skip	spinbox-3.46	fonts
+spinbox.test	pass	spinbox-3.47	
+spinbox.test	pass	spinbox-3.48	
+spinbox.test	pass	spinbox-3.49	
+spinbox.test	pass	spinbox-3.50	
+spinbox.test	pass	spinbox-3.50.1	
+spinbox.test	pass	spinbox-3.51	
+spinbox.test	pass	spinbox-3.52	
+spinbox.test	pass	spinbox-3.53	
+spinbox.test	pass	spinbox-3.54	
+spinbox.test	pass	spinbox-3.55	
+spinbox.test	pass	spinbox-3.56	
+spinbox.test	pass	spinbox-3.57	
+spinbox.test	pass	spinbox-3.58	
+spinbox.test	pass	spinbox-3.59	
+spinbox.test	pass	spinbox-3.60	
+spinbox.test	pass	spinbox-3.61	
+spinbox.test	pass	spinbox-3.62	
+spinbox.test	pass	spinbox-3.63	
+spinbox.test	pass	spinbox-3.64	
+spinbox.test	pass	spinbox-3.64.1	
+spinbox.test	pass	spinbox-3.64.2	
+spinbox.test	pass	spinbox-3.65	
+spinbox.test	pass	spinbox-3.66	
+spinbox.test	pass	spinbox-3.67	
+spinbox.test	pass	spinbox-3.68	
+spinbox.test	pass	spinbox-3.69	
+spinbox.test	pass	spinbox-3.70	
+spinbox.test	fail	spinbox-3.71	code 1/1: wrong # args: should be ".e xview scroll number units|pages" | want: wrong # args: should be ".e xview scroll number pages|units"
+spinbox.test	fail	spinbox-3.72	code 1/1: expected integer but got "gorp" | want: expected floating-point number but got "gorp"
+spinbox.test	pass	spinbox-3.73	
+spinbox.test	pass	spinbox-3.74	
+spinbox.test	pass	spinbox-3.75	
+spinbox.test	pass	spinbox-3.76	
+spinbox.test	fail	spinbox-3.77	code 1/1: bad argument "foobars": must be units or pages | want: bad argument "foobars": must be pages or units
+spinbox.test	pass	spinbox-3.78	
+spinbox.test	fail	spinbox-3.79	code 1/0,2: bad spinbox index "" | want: 0
+spinbox.test	pass	spinbox-3.80	
+spinbox.test	pass	spinbox-3.81	
+spinbox.test	pass	spinbox-3.82	
+spinbox.test	pass	spinbox-5.1	
+spinbox.test	pass	spinbox-5.2	
+spinbox.test	pass	spinbox-5.3	
+spinbox.test	pass	spinbox-5.4	
+spinbox.test	pass	spinbox-5.5	
+spinbox.test	pass	spinbox-5.6	
+spinbox.test	pass	spinbox-5.6.1	
+spinbox.test	pass	spinbox-5.7	
+spinbox.test	skip	spinbox-5.8	fonts
+spinbox.test	skip	spinbox-5.9	fonts
+spinbox.test	skip	spinbox-5.10	fonts
+spinbox.test	pass	spinbox-5.11	
+spinbox.test	fail	spinbox-5.12	code 1/0,2: -to value must be greater than -from value | want: 0 1971.0 2016.0 1971.0 2016.0 1971.0 2016.0
+spinbox.test	skip	spinbox-6.1	fonts
+spinbox.test	skip	spinbox-6.2	fonts
+spinbox.test	skip	spinbox-6.3	fonts
+spinbox.test	pass	spinbox-6.4	
+spinbox.test	pass	spinbox-6.5	
+spinbox.test	skip	spinbox-6.6	fonts
+spinbox.test	skip	spinbox-6.7	fonts
+spinbox.test	skip	spinbox-6.8	fonts
+spinbox.test	skip	spinbox-6.9	fonts
+spinbox.test	pass	spinbox-7.1	
+spinbox.test	pass	spinbox-7.2	
+spinbox.test	pass	spinbox-7.3	
+spinbox.test	pass	spinbox-7.4	
+spinbox.test	pass	spinbox-7.5	
+spinbox.test	pass	spinbox-7.6	
+spinbox.test	pass	spinbox-7.7	
+spinbox.test	pass	spinbox-7.8	
+spinbox.test	pass	spinbox-7.9	
+spinbox.test	pass	spinbox-7.10	
+spinbox.test	skip	spinbox-7.11	fonts
+spinbox.test	pass	spinbox-8.1	
+spinbox.test	fail	spinbox-8.2	code 1/0,2: bad spinbox index "" | want: cde cde {0.000000 1.000000}
+spinbox.test	pass	spinbox-8.3	
+spinbox.test	pass	spinbox-8.4	
+spinbox.test	pass	spinbox-8.5	
+spinbox.test	pass	spinbox-8.6	
+spinbox.test	pass	spinbox-8.7	
+spinbox.test	pass	spinbox-8.8	
+spinbox.test	pass	spinbox-8.9	
+spinbox.test	pass	spinbox-8.10	
+spinbox.test	pass	spinbox-8.11	
+spinbox.test	pass	spinbox-8.12	
+spinbox.test	pass	spinbox-8.13	
+spinbox.test	pass	spinbox-8.14	
+spinbox.test	pass	spinbox-8.15	
+spinbox.test	pass	spinbox-8.16	
+spinbox.test	pass	spinbox-8.17	
+spinbox.test	pass	spinbox-8.18	
+spinbox.test	pass	spinbox-9.1	
+spinbox.test	skip	spinbox-10.1	fonts
+spinbox.test	pass	spinbox-10.2	
+spinbox.test	pass	spinbox-10.3	
+spinbox.test	pass	spinbox-10.4	
+spinbox.test	pass	spinbox-10.5	
+spinbox.test	pass	spinbox-10.6	
+spinbox.test	pass	spinbox-10.7	
+spinbox.test	pass	spinbox-10.8	
+spinbox.test	pass	spinbox-11.1	
+spinbox.test	pass	spinbox-11.2	
+spinbox.test	pass	spinbox-12.1	
+spinbox.test	pass	spinbox-13.1	
+spinbox.test	pass	spinbox-13.2	
+spinbox.test	pass	spinbox-13.3	
+spinbox.test	pass	spinbox-13.4	
+spinbox.test	pass	spinbox-13.5	
+spinbox.test	pass	spinbox-13.6	
+spinbox.test	pass	spinbox-13.7	
+spinbox.test	pass	spinbox-13.8	
+spinbox.test	pass	spinbox-13.9	
+spinbox.test	pass	spinbox-13.10	
+spinbox.test	skip	spinbox-13.11	aquaOrWin32
+spinbox.test	pass	spinbox-13.12	
+spinbox.test	pass	spinbox-13.12.1	
+spinbox.test	skip	spinbox-13.13	win
+spinbox.test	skip	spinbox-13.14	win
+spinbox.test	skip	spinbox-13.14.1	win
+spinbox.test	pass	spinbox-13.15	
+spinbox.test	skip	spinbox-13.16	fonts
+spinbox.test	skip	spinbox-13.17	fonts
+spinbox.test	skip	spinbox-13.18	fonts
+spinbox.test	skip	spinbox-13.19	fonts
+spinbox.test	skip	spinbox-13.20	fonts
+spinbox.test	pass	spinbox-13.21	
+spinbox.test	pass	spinbox-13.22	
+spinbox.test	fail	spinbox-13.23	code 1/0,2: bad spinbox index "" | want: 0
+spinbox.test	pass	spinbox-13.24	
+spinbox.test	pass	spinbox-13.25	
+spinbox.test	pass	spinbox-14.1	
+spinbox.test	pass	spinbox-14.3	
+spinbox.test	pass	spinbox-15.1	
+spinbox.test	skip	spinbox-16.1	fonts
+spinbox.test	pass	spinbox-16.2	
+spinbox.test	pass	spinbox-17.1	
+spinbox.test	pass	spinbox-17.2	
+spinbox.test	pass	spinbox-17.3	
+spinbox.test	pass	spinbox-17.4	
+spinbox.test	pass	spinbox-18.1	
+spinbox.test	pass	spinbox-19.1	
+spinbox.test	pass	spinbox-19.2	
+spinbox.test	pass	spinbox-19.3	
+spinbox.test	pass	spinbox-19.4	
+spinbox.test	pass	spinbox-19.5	
+spinbox.test	pass	spinbox-19.6	
+spinbox.test	pass	spinbox-19.7	
+spinbox.test	pass	spinbox-19.8	
+spinbox.test	pass	spinbox-19.9	
+spinbox.test	pass	spinbox-19.10	
+spinbox.test	pass	spinbox-19.11	
+spinbox.test	pass	spinbox-19.12	
+spinbox.test	pass	spinbox-19.13	
+spinbox.test	pass	spinbox-19.14	
+spinbox.test	pass	spinbox-19.15	
+spinbox.test	pass	spinbox-19.16	
+spinbox.test	pass	spinbox-19.17	
+spinbox.test	pass	spinbox-19.18	
+spinbox.test	pass	spinbox-19.19	
+spinbox.test	pass	spinbox-19.20	
+spinbox.test	pass	spinbox-19.21	
+spinbox.test	pass	spinbox-20.1	
+spinbox.test	pass	spinbox-20.2	
+spinbox.test	pass	spinbox-20.3	
+spinbox.test	pass	spinbox-20.4	
+spinbox.test	pass	spinbox-20.5	
+spinbox.test	pass	spinbox-20.6	
+spinbox.test	pass	spinbox-20.7	
+spinbox.test	pass	spinbox-20.8	
+spinbox.test	pass	spinbox-20.9	
+spinbox.test	pass	spinbox-20.10	
+spinbox.test	pass	spinbox-20.11	
+spinbox.test	pass	spinbox-20.12	
+spinbox.test	pass	spinbox-21.1	
+spinbox.test	pass	spinbox-22.1	
+spinbox.test	pass	spinbox-22.2	
+spinbox.test	pass	spinbox-22.3	
+spinbox.test	pass	spinbox-23.1	
+spinbox.test	pass	spinbox-24.1	
+spinbox.test	pass	spinbox-25.1	
+spinbox.test	fail	spinbox-25.3	code 0/0,2: {A sample } { text} | want: {A sample } text
+spinbox.test	skip	spinbox-26.1	decimalCommaLocale
+spinbox.test	pass	spinbox-26.2	
 systray.test	fail	systray-1	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
 systray.test	fail	systray-2	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: missing required option "-image"
 systray.test	fail	systray-3	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: missing required option "-image"
@@ -5938,7 +6890,11 @@ testutils.test	skip	testutils-4.1	testutils
 testutils.test	skip	testutils-4.2	testutils
 testutils.test	skip	testutils-4.3	testutils
 testutils.test	skip	testutils-4.4	testutils
-testutils.test	blocked	*	5: import from testutils domain "timing" failed: variable "tcl_platform" already exists
+testutils.test	skip	dt-1.1	testutils
+testutils.test	skip	dt-1.2	testutils
+testutils.test	skip	dt-1.3	testutils
+testutils.test	skip	dt-1.4	testutils
+testutils.test	skip	progress-1.1	testutils
 text.test	pass	text-1.1	
 text.test	pass	text-1.1b	
 text.test	pass	text-1.2	
@@ -6210,7 +7166,7 @@ text.test	pass	text-14.7
 text.test	pass	text-14.8	
 text.test	pass	text-14.9	
 text.test	pass	text-14.10	
-text.test	fail	text-14.11	code 1/1: bad screen distance "foo" | want: expected screen distance but got "foo"
+text.test	fail	text-14.11	code 1/1: expected screen distance or "" but got "foo" | want: expected screen distance but got "foo"
 text.test	pass	text-14.12	
 text.test	pass	text-14.13	
 text.test	pass	text-14.14	
@@ -6772,7 +7728,406 @@ textBTree.test	pass	btree-18.6
 textBTree.test	pass	btree-18.7	
 textBTree.test	pass	btree-18.8	
 textBTree.test	pass	btree-18.9	
-textDisp.test	blocked	*	400: import from testutils domain "scroll" failed: variable "tcl_platform" already exists
+textDisp.test	pass	textDisp-0.1	
+textDisp.test	pass	textDisp-0.2	
+textDisp.test	pass	textDisp-0.3	
+textDisp.test	pass	textDisp-0.4	
+textDisp.test	pass	textDisp-0.5	
+textDisp.test	pass	textDisp-1.1	
+textDisp.test	pass	textDisp-1.2	
+textDisp.test	pass	textDisp-2.1	
+textDisp.test	pass	textDisp-2.2	
+textDisp.test	pass	textDisp-2.3	
+textDisp.test	pass	textDisp-2.4	
+textDisp.test	pass	textDisp-2.5	
+textDisp.test	pass	textDisp-2.6	
+textDisp.test	skip	textDisp-2.7	win32
+textDisp.test	pass	textDisp-2.8	
+textDisp.test	pass	textDisp-2.9	
+textDisp.test	pass	textDisp-2.10	
+textDisp.test	pass	textDisp-2.11	
+textDisp.test	pass	textDisp-2.12	
+textDisp.test	pass	textDisp-2.13	
+textDisp.test	pass	textDisp-2.14	
+textDisp.test	pass	textDisp-2.15	
+textDisp.test	pass	textDisp-2.16	
+textDisp.test	pass	textDisp-2.17	
+textDisp.test	pass	textDisp-2.18	
+textDisp.test	pass	textDisp-2.19	
+textDisp.test	pass	textDisp-2.20	
+textDisp.test	pass	textDisp-2.21	
+textDisp.test	pass	textDisp-2.22	
+textDisp.test	pass	textDisp-2.23	
+textDisp.test	pass	textDisp-2.24	
+textDisp.test	pass	textDisp-2.25	
+textDisp.test	pass	textDisp-2.26	
+textDisp.test	pass	textDisp-2.27	
+textDisp.test	pass	textDisp-2.28	
+textDisp.test	pass	textDisp-2.29	
+textDisp.test	pass	textDisp-2.30	
+textDisp.test	pass	textDisp-3.1	
+textDisp.test	pass	textDisp-4.1	
+textDisp.test	pass	textDisp-4.2	
+textDisp.test	pass	textDisp-4.3	
+textDisp.test	pass	textDisp-4.4	
+textDisp.test	pass	textDisp-4.5	
+textDisp.test	pass	textDisp-4.6	
+textDisp.test	pass	textDisp-4.7	
+textDisp.test	pass	textDisp-4.8	
+textDisp.test	pass	textDisp-4.9	
+textDisp.test	pass	textDisp-4.10	
+textDisp.test	pass	textDisp-4.11	
+textDisp.test	pass	textDisp-4.12	
+textDisp.test	pass	textDisp-4.13	
+textDisp.test	pass	textDisp-4.14	
+textDisp.test	pass	textDisp-4.15	
+textDisp.test	pass	textDisp-4.16	
+textDisp.test	pass	textDisp-4.17	
+textDisp.test	pass	textDisp-4.18	
+textDisp.test	pass	textDisp-4.19	
+textDisp.test	pass	textDisp-4.20	
+textDisp.test	pass	textDisp-4.21	
+textDisp.test	pass	textDisp-4.22	
+textDisp.test	pass	textDisp-4.23	
+textDisp.test	pass	textDisp-5.1	
+textDisp.test	pass	textDisp-5.2	
+textDisp.test	pass	textDisp-6.1	
+textDisp.test	pass	textDisp-6.2	
+textDisp.test	pass	textDisp-6.3	
+textDisp.test	pass	textDisp-6.4	
+textDisp.test	pass	textDisp-6.5	
+textDisp.test	pass	textDisp-6.6	
+textDisp.test	pass	textDisp-6.7	
+textDisp.test	pass	textDisp-6.8	
+textDisp.test	pass	textDisp-6.9	
+textDisp.test	skip	textDisp-6.10	aqua
+textDisp.test	pass	textDisp-7.1	
+textDisp.test	pass	textDisp-7.2	
+textDisp.test	pass	textDisp-7.3	
+textDisp.test	pass	textDisp-7.4	
+textDisp.test	pass	textDisp-7.5	
+textDisp.test	pass	textDisp-7.6	
+textDisp.test	pass	textDisp-7.7	
+textDisp.test	pass	textDisp-7.8	
+textDisp.test	pass	textDisp-8.1	
+textDisp.test	pass	textDisp-8.2	
+textDisp.test	pass	textDisp-8.3	
+textDisp.test	pass	textDisp-8.4	
+textDisp.test	pass	textDisp-8.5	
+textDisp.test	pass	textDisp-8.6	
+textDisp.test	pass	textDisp-8.7	
+textDisp.test	pass	textDisp-8.8	
+textDisp.test	pass	textDisp-8.9	
+textDisp.test	pass	textDisp-8.10	
+textDisp.test	pass	textDisp-8.11	
+textDisp.test	pass	textDisp-8.12	
+textDisp.test	pass	textDisp-8.13	
+textDisp.test	pass	textDisp-9.1	
+textDisp.test	pass	textDisp-9.2	
+textDisp.test	pass	textDisp-9.3	
+textDisp.test	pass	textDisp-9.4	
+textDisp.test	pass	textDisp-9.5	
+textDisp.test	pass	textDisp-9.6	
+textDisp.test	pass	textDisp-9.7	
+textDisp.test	pass	textDisp-9.8	
+textDisp.test	pass	textDisp-9.9	
+textDisp.test	pass	textDisp-9.10	
+textDisp.test	pass	textDisp-9.11	
+textDisp.test	pass	textDisp-9.12	
+textDisp.test	pass	textDisp-9.13	
+textDisp.test	pass	textDisp-9.14	
+textDisp.test	pass	textDisp-10.1	
+textDisp.test	pass	textDisp-10.2	
+textDisp.test	pass	textDisp-11.1	
+textDisp.test	pass	textDisp-11.2	
+textDisp.test	pass	textDisp-11.3	
+textDisp.test	pass	textDisp-11.4	
+textDisp.test	pass	textDisp-11.5	
+textDisp.test	pass	textDisp-11.6	
+textDisp.test	pass	textDisp-11.7	
+textDisp.test	pass	textDisp-11.8	
+textDisp.test	pass	textDisp-11.9	
+textDisp.test	pass	textDisp-11.10	
+textDisp.test	pass	textDisp-11.11	
+textDisp.test	pass	textDisp-11.12	
+textDisp.test	pass	textDisp-11.13	
+textDisp.test	pass	textDisp-11.14	
+textDisp.test	pass	textDisp-11.15	
+textDisp.test	pass	textDisp-11.16	
+textDisp.test	pass	textDisp-11.17	
+textDisp.test	pass	textDisp-11.18	
+textDisp.test	pass	textDisp-11.19	
+textDisp.test	pass	textDisp-11.20	
+textDisp.test	pass	textDisp-11.21	
+textDisp.test	pass	textDisp-11.22	
+textDisp.test	pass	textDisp-12.1	
+textDisp.test	pass	textDisp-12.2	
+textDisp.test	pass	textDisp-12.3	
+textDisp.test	pass	textDisp-12.4	
+textDisp.test	pass	textDisp-12.5	
+textDisp.test	pass	textDisp-13.1	
+textDisp.test	pass	textDisp-13.2	
+textDisp.test	pass	textDisp-13.3	
+textDisp.test	pass	textDisp-13.4	
+textDisp.test	pass	textDisp-13.5	
+textDisp.test	pass	textDisp-13.6	
+textDisp.test	pass	textDisp-13.7	
+textDisp.test	pass	textDisp-13.8	
+textDisp.test	pass	textDisp-13.9	
+textDisp.test	pass	textDisp-13.10	
+textDisp.test	pass	textDisp-13.11	
+textDisp.test	pass	textDisp-14.1	
+textDisp.test	pass	textDisp-14.2	
+textDisp.test	pass	textDisp-14.3	
+textDisp.test	pass	textDisp-14.4	
+textDisp.test	pass	textDisp-14.5	
+textDisp.test	pass	textDisp-14.6	
+textDisp.test	pass	textDisp-14.7	
+textDisp.test	pass	textDisp-14.8	
+textDisp.test	pass	textDisp-14.9	
+textDisp.test	fail	textDisp-14.10	code 0/0,2: 1 {wrong # args: should be ".t xview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t xview scroll number pages|pixels|units"}
+textDisp.test	fail	textDisp-14.11	code 0/0,2: 1 {wrong # args: should be ".t xview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t xview scroll number pages|pixels|units"}
+textDisp.test	fail	textDisp-14.12	code 0/0,2: 1 {expected integer but got "gorp"} | want: 1 {expected floating-point number but got "gorp"}
+textDisp.test	pass	textDisp-14.13	
+textDisp.test	pass	textDisp-14.14	
+textDisp.test	fail	textDisp-14.15	code 0/0,2: 1 {bad argument "globs": must be units, pages, or pixels} | want: 1 {bad argument "globs": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-14.16	
+textDisp.test	pass	textDisp-15.1	
+textDisp.test	pass	textDisp-15.2	
+textDisp.test	pass	textDisp-15.3	
+textDisp.test	pass	textDisp-15.4	
+textDisp.test	pass	textDisp-15.5	
+textDisp.test	pass	textDisp-15.6	
+textDisp.test	pass	textDisp-15.7	
+textDisp.test	pass	textDisp-15.8	
+textDisp.test	pass	textDisp-16.1	
+textDisp.test	pass	textDisp-16.2	
+textDisp.test	pass	textDisp-16.3	
+textDisp.test	pass	textDisp-16.4	
+textDisp.test	pass	textDisp-16.5	
+textDisp.test	pass	textDisp-16.6	
+textDisp.test	pass	textDisp-16.7	
+textDisp.test	pass	textDisp-16.8	
+textDisp.test	pass	textDisp-16.9	
+textDisp.test	pass	textDisp-16.10	
+textDisp.test	pass	textDisp-16.11	
+textDisp.test	pass	textDisp-16.12	
+textDisp.test	pass	textDisp-16.13	
+textDisp.test	pass	textDisp-16.14	
+textDisp.test	pass	textDisp-16.15	
+textDisp.test	pass	textDisp-16.16	
+textDisp.test	pass	textDisp-16.17	
+textDisp.test	pass	textDisp-16.18	
+textDisp.test	fail	textDisp-16.19	code 0/0,2: 1 {wrong # args: should be ".t yview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t yview scroll number pages|pixels|units"}
+textDisp.test	fail	textDisp-16.20	code 0/0,2: 1 {wrong # args: should be ".t yview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t yview scroll number pages|pixels|units"}
+textDisp.test	fail	textDisp-16.21	code 0/0,2: 1 {bad argument "bogus": must be units, pages, or pixels} | want: 1 {bad argument "bogus": must be pages, pixels, or units}
+textDisp.test	fail	textDisp-16.21.2	code 0/0,2: 1 {expected integer but got "bogus"} | want: 1 {expected floating-point number but got "bogus"}
+textDisp.test	pass	textDisp-16.22	
+textDisp.test	fail	textDisp-16.22.1	code 0/0,2: 1 {ambiguous argument "p": must be units, pages, or pixels} | want: 1 {ambiguous argument "p": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-16.23	
+textDisp.test	pass	textDisp-16.24	
+textDisp.test	pass	textDisp-16.25	
+textDisp.test	pass	textDisp-16.26	
+textDisp.test	pass	textDisp-16.27	
+textDisp.test	pass	textDisp-16.28	
+textDisp.test	pass	textDisp-16.29	
+textDisp.test	pass	textDisp-16.30	
+textDisp.test	pass	textDisp-16.31	
+textDisp.test	fail	textDisp-16.32	code 0/0,2: 1 {bad argument "bogoids": must be units, pages, or pixels} | want: 1 {bad argument "bogoids": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-16.33	
+textDisp.test	pass	textDisp-16.34	
+textDisp.test	pass	textDisp-16.35	
+textDisp.test	pass	textDisp-16.36	
+textDisp.test	pass	textDisp-16.37	
+textDisp.test	fail	textDisp-16.38	code 0/0,2: 1 {bad screen distance "1.3blah"} | want: 1 {expected screen distance but got "1.3blah"}
+textDisp.test	pass	textDisp-16.39	
+textDisp.test	pass	textDisp-16.40	
+textDisp.test	skip	textDisp-16.41	win32
+textDisp.test	pass	textDisp-16.42	
+textDisp.test	pass	textDisp-16.43	
+textDisp.test	pass	textDisp-16.44	
+textDisp.test	pass	textDisp-17.1	
+textDisp.test	pass	textDisp-17.2	
+textDisp.test	pass	textDisp-17.3	
+textDisp.test	pass	textDisp-17.4	
+textDisp.test	fail	textDisp-17.5	code 0/0,2: 1 {bad scan option "stupid": must be mark or dragto} | want: 1 {bad scan option "stupid": must be dragto or mark}
+textDisp.test	pass	textDisp-17.6	
+textDisp.test	pass	textDisp-17.7	
+textDisp.test	pass	textDisp-17.8	
+textDisp.test	pass	textDisp-17.9	
+textDisp.test	pass	textDisp-17.10	
+textDisp.test	pass	textDisp-18.1	
+textDisp.test	pass	textDisp-18.2	
+textDisp.test	pass	textDisp-18.3	
+textDisp.test	pass	textDisp-18.4	
+textDisp.test	pass	textDisp-18.5	
+textDisp.test	pass	textDisp-18.6	
+textDisp.test	pass	textDisp-18.7	
+textDisp.test	pass	textDisp-18.8	
+textDisp.test	pass	textDisp-19.1	
+textDisp.test	pass	textDisp-19.2	
+textDisp.test	pass	textDisp-19.3	
+textDisp.test	pass	textDisp-19.4	
+textDisp.test	pass	textDisp-19.5	
+textDisp.test	pass	textDisp-19.6	
+textDisp.test	pass	textDisp-19.7	
+textDisp.test	pass	textDisp-19.8	
+textDisp.test	pass	textDisp-19.9	
+textDisp.test	pass	textDisp-19.10	
+textDisp.test	pass	textDisp-19.10.1	
+textDisp.test	pass	textDisp-19.11	
+textDisp.test	pass	textDisp-19.11.2	
+textDisp.test	pass	textDisp-19.11.3	
+textDisp.test	pass	textDisp-19.11.4	
+textDisp.test	pass	textDisp-19.11.5	
+textDisp.test	pass	textDisp-19.11.5.1	
+textDisp.test	pass	textDisp-19.11.6	
+textDisp.test	pass	textDisp-19.11.7	
+textDisp.test	pass	textDisp-19.11.8	
+textDisp.test	pass	textDisp-19.11.9	
+textDisp.test	pass	textDisp-19.11.10	
+textDisp.test	pass	textDisp-19.11.11	
+textDisp.test	pass	textDisp-19.11.12	
+textDisp.test	pass	textDisp-19.11.13	
+textDisp.test	pass	textDisp-19.11.14	
+textDisp.test	pass	textDisp-19.11.15	
+textDisp.test	pass	textDisp-19.11.15a	
+textDisp.test	pass	textDisp-19.11.16	
+textDisp.test	pass	textDisp-19.11.17	
+textDisp.test	pass	textDisp-19.11.18	
+textDisp.test	pass	textDisp-19.11.19	
+textDisp.test	pass	textDisp-19.11.20	
+textDisp.test	pass	textDisp-19.11.21	
+textDisp.test	pass	textDisp-19.11.22	
+textDisp.test	pass	textDisp-19.11.23	
+textDisp.test	pass	textDisp-19.11.24	
+textDisp.test	pass	textDisp-19.12	
+textDisp.test	pass	textDisp-19.13	
+textDisp.test	pass	textDisp-19.14	
+textDisp.test	pass	textDisp-19.15	
+textDisp.test	pass	textDisp-19.16	
+textDisp.test	pass	textDisp-19.17	
+textDisp.test	pass	textDisp-19.18	
+textDisp.test	pass	textDisp-19.19	
+textDisp.test	pass	textDisp-20.1	
+textDisp.test	pass	textDisp-20.2	
+textDisp.test	pass	textDisp-20.3	
+textDisp.test	pass	textDisp-20.4	
+textDisp.test	pass	textDisp-20.5	
+textDisp.test	pass	textDisp-21.1	
+textDisp.test	pass	textDisp-21.2	
+textDisp.test	pass	textDisp-21.3	
+textDisp.test	pass	textDisp-21.4	
+textDisp.test	pass	textDisp-22.1	
+textDisp.test	pass	textDisp-22.2	
+textDisp.test	pass	textDisp-22.3	
+textDisp.test	pass	textDisp-22.4	
+textDisp.test	pass	textDisp-22.5	
+textDisp.test	pass	textDisp-22.6	
+textDisp.test	pass	textDisp-22.7	
+textDisp.test	pass	textDisp-22.8	
+textDisp.test	pass	textDisp-22.9	
+textDisp.test	pass	textDisp-22.10	
+textDisp.test	pass	textDisp-22.11	
+textDisp.test	pass	textDisp-23.1	
+textDisp.test	pass	textDisp-23.2	
+textDisp.test	pass	textDisp-23.3	
+textDisp.test	pass	textDisp-23.4	
+textDisp.test	pass	textDisp-23.5	
+textDisp.test	pass	textDisp-23.6	
+textDisp.test	pass	textDisp-23.7	
+textDisp.test	pass	textDisp-24.1	
+textDisp.test	pass	textDisp-24.2	
+textDisp.test	pass	textDisp-24.3	
+textDisp.test	pass	textDisp-24.4	
+textDisp.test	pass	textDisp-24.5	
+textDisp.test	pass	textDisp-24.6	
+textDisp.test	pass	textDisp-24.7	
+textDisp.test	pass	textDisp-24.8	
+textDisp.test	pass	textDisp-24.9	
+textDisp.test	pass	textDisp-24.10	
+textDisp.test	pass	textDisp-24.11	
+textDisp.test	pass	textDisp-24.12	
+textDisp.test	pass	textDisp-24.13	
+textDisp.test	pass	textDisp-24.14	
+textDisp.test	pass	textDisp-24.15	
+textDisp.test	pass	textDisp-24.16	
+textDisp.test	pass	textDisp-24.17	
+textDisp.test	pass	textDisp-24.18	
+textDisp.test	pass	textDisp-24.19	
+textDisp.test	pass	textDisp-24.20	
+textDisp.test	pass	textDisp-24.21	
+textDisp.test	pass	textDisp-24.22	
+textDisp.test	pass	textDisp-24.23	
+textDisp.test	pass	textDisp-24.24	
+textDisp.test	pass	textDisp-24.25	
+textDisp.test	pass	textDisp-25.1	
+textDisp.test	skip	textDisp-25.2	nonPortable
+textDisp.test	pass	textDisp-26.1	
+textDisp.test	pass	textDisp-26.1.2	
+textDisp.test	pass	textDisp-26.2	
+textDisp.test	pass	textDisp-26.3	
+textDisp.test	pass	textDisp-26.4	
+textDisp.test	pass	textDisp-26.5	
+textDisp.test	pass	textDisp-26.6	
+textDisp.test	pass	textDisp-26.7	
+textDisp.test	pass	textDisp-26.8	
+textDisp.test	pass	textDisp-26.9	
+textDisp.test	pass	textDisp-26.10	
+textDisp.test	pass	textDisp-26.11	
+textDisp.test	pass	textDisp-26.12	
+textDisp.test	pass	textDisp-26.13	
+textDisp.test	pass	textDisp-26.13.2	
+textDisp.test	pass	textDisp-26.14	
+textDisp.test	pass	textDisp-26.14.2	
+textDisp.test	pass	textDisp-27.1	
+textDisp.test	pass	textDisp-27.1.1	
+textDisp.test	pass	textDisp-27.2	
+textDisp.test	pass	textDisp-27.3	
+textDisp.test	pass	textDisp-27.4	
+textDisp.test	pass	textDisp-27.5	
+textDisp.test	pass	textDisp-27.6	
+textDisp.test	pass	textDisp-27.7	
+textDisp.test	pass	textDisp-27.7.1	
+textDisp.test	pass	textDisp-27.7.2	
+textDisp.test	pass	textDisp-27.8	
+textDisp.test	pass	textDisp-27.9	
+textDisp.test	pass	textDisp-27.10	
+textDisp.test	pass	textDisp-27.11	
+textDisp.test	pass	textDisp-28.1	
+textDisp.test	pass	textDisp-29.1	
+textDisp.test	pass	textDisp-29.2	
+textDisp.test	pass	textDisp-29.2.1	
+textDisp.test	pass	textDisp-29.2.2	
+textDisp.test	pass	textDisp-29.2.3	
+textDisp.test	pass	textDisp-29.2.4	
+textDisp.test	pass	textDisp-29.2.5	
+textDisp.test	pass	textDisp-29.3	
+textDisp.test	pass	textDisp-30.1	
+textDisp.test	pass	textDisp-30.2	
+textDisp.test	pass	textDisp-31.1	
+textDisp.test	pass	textDisp-31.2	
+textDisp.test	pass	textDisp-31.3	
+textDisp.test	pass	textDisp-31.4	
+textDisp.test	pass	textDisp-31.5	
+textDisp.test	pass	textDisp-31.6	
+textDisp.test	pass	textDisp-31.7	
+textDisp.test	pass	textDisp-32.0	
+textDisp.test	pass	textDisp-32.1	
+textDisp.test	pass	textDisp-32.2	
+textDisp.test	pass	textDisp-32.3	
+textDisp.test	pass	textDisp-32.4	
+textDisp.test	pass	textDisp-33.0	
+textDisp.test	pass	textDisp-33.1	
+textDisp.test	pass	textDisp-33.2	
+textDisp.test	pass	textDisp-33.3	
+textDisp.test	pass	textDisp-33.4	
+textDisp.test	skip	textDisp-33.5	win
+textDisp.test	pass	textDisp-34.1	
+textDisp.test	pass	textDisp-35.1	
+textDisp.test	skip	textDisp-36.1	knownBug
+textDisp.test	pass	textDisp-37.1	
+textDisp.test	pass	textDisp-37.2	
 textImage.test	pass	textImage-1.1	
 textImage.test	pass	textImage-1.2	
 textImage.test	pass	textImage-1.3	
@@ -6799,7 +8154,196 @@ textImage.test	pass	textImage-4.1
 textImage.test	pass	textImage-4.2	
 textImage.test	skip	textImage-4.3	fonts
 textImage.test	pass	textImage-5.1	
-textIndex.test	blocked	*	190: import from testutils domain "text" failed: variable "tcl_platform" already exists
+textIndex.test	skip	textIndex-1.1	testtext
+textIndex.test	skip	textIndex-1.2	testtext
+textIndex.test	skip	textIndex-1.3	testtext
+textIndex.test	skip	textIndex-1.4	testtext
+textIndex.test	skip	textIndex-1.5	testtext
+textIndex.test	skip	textIndex-1.6	testtext
+textIndex.test	skip	textIndex-1.7	testtext
+textIndex.test	skip	textIndex-1.8	testtext
+textIndex.test	skip	textIndex-1.9	testtext
+textIndex.test	skip	textIndex-1.10	testtext
+textIndex.test	skip	textIndex-1.11	testtext
+textIndex.test	skip	textIndex-1.12	testtext
+textIndex.test	skip	textIndex-1.13	testtext
+textIndex.test	skip	textIndex-1.14	testtext
+textIndex.test	skip	textIndex-1.15	testtext
+textIndex.test	skip	textIndex-1.16	testtext
+textIndex.test	skip	textIndex-1.17	testtext
+textIndex.test	skip	textIndex-1.18	testtext
+textIndex.test	pass	textIndex-2.1	
+textIndex.test	pass	textIndex-2.2	
+textIndex.test	pass	textIndex-2.3	
+textIndex.test	pass	textIndex-2.4	
+textIndex.test	pass	textIndex-2.5	
+textIndex.test	pass	textIndex-2.6	
+textIndex.test	pass	textIndex-2.7	
+textIndex.test	pass	textIndex-2.8	
+textIndex.test	pass	textIndex-2.9	
+textIndex.test	pass	textIndex-2.10	
+textIndex.test	pass	textIndex-2.11	
+textIndex.test	pass	textIndex-2.12	
+textIndex.test	pass	textIndex-2.13	
+textIndex.test	pass	textIndex-2.14	
+textIndex.test	pass	textIndex-3.1	
+textIndex.test	skip	textIndex-3.2	knownBug
+textIndex.test	pass	textIndex-3.3	
+textIndex.test	skip	textIndex-3.4	knownBug
+textIndex.test	pass	textIndex-3.5	
+textIndex.test	skip	textIndex-3.6	knownBug
+textIndex.test	pass	textIndex-4.1	
+textIndex.test	pass	textIndex-4.2	
+textIndex.test	pass	textIndex-4.3	
+textIndex.test	pass	textIndex-4.4	
+textIndex.test	pass	textIndex-4.5	
+textIndex.test	pass	textIndex-4.6	
+textIndex.test	pass	textIndex-4.7	
+textIndex.test	pass	textIndex-4.8	
+textIndex.test	skip	textIndex-5.1	fonts
+textIndex.test	skip	textIndex-5.2	fonts
+textIndex.test	skip	textIndex-5.3	fonts
+textIndex.test	skip	textIndex-5.4	fonts
+textIndex.test	skip	textIndex-5.5	fonts
+textIndex.test	skip	textIndex-5.6	fonts
+textIndex.test	skip	textIndex-5.7	fonts
+textIndex.test	skip	textIndex-5.8	fonts
+textIndex.test	pass	textIndex-6.1	
+textIndex.test	pass	textIndex-6.2	
+textIndex.test	pass	textIndex-6.3	
+textIndex.test	pass	textIndex-6.4	
+textIndex.test	pass	textIndex-6.5	
+textIndex.test	pass	textIndex-7.1	
+textIndex.test	pass	textIndex-7.2	
+textIndex.test	pass	textIndex-7.3	
+textIndex.test	pass	textIndex-8.1	
+textIndex.test	pass	textIndex-8.2	
+textIndex.test	pass	textIndex-8.3	
+textIndex.test	pass	textIndex-8.4	
+textIndex.test	pass	textIndex-8.5	
+textIndex.test	pass	textIndex-8.6	
+textIndex.test	pass	textIndex-9.1	
+textIndex.test	pass	textIndex-9.2	
+textIndex.test	pass	textIndex-9.3	
+textIndex.test	pass	textIndex-9.4	
+textIndex.test	pass	textIndex-9.5	
+textIndex.test	pass	textIndex-10.1	
+textIndex.test	pass	textIndex-10.2	
+textIndex.test	pass	textIndex-10.3	
+textIndex.test	pass	textIndex-10.4	
+textIndex.test	pass	textIndex-10.5	
+textIndex.test	pass	textIndex-10.6	
+textIndex.test	pass	textIndex-10.7	
+textIndex.test	pass	textIndex-10.8	
+textIndex.test	pass	textIndex-10.9	
+textIndex.test	pass	textIndex-10.10	
+textIndex.test	skip	textIndex-11.1	testtext
+textIndex.test	skip	textIndex-11.2	testtext
+textIndex.test	skip	textIndex-11.3	testtext
+textIndex.test	skip	textIndex-11.4	testtext
+textIndex.test	skip	textIndex-11.5	testtext
+textIndex.test	skip	textIndex-11.6	testtext
+textIndex.test	skip	textIndex-11.7	testtext
+textIndex.test	pass	textIndex-12.1	
+textIndex.test	pass	textIndex-12.2	
+textIndex.test	pass	textIndex-12.3	
+textIndex.test	pass	textIndex-12.4	
+textIndex.test	pass	textIndex-12.5	
+textIndex.test	pass	textIndex-12.6	
+textIndex.test	pass	textIndex-12.7	
+textIndex.test	pass	textIndex-12.8	
+textIndex.test	pass	textIndex-12.9	
+textIndex.test	pass	textIndex-12.10	
+textIndex.test	pass	textIndex-12.11	
+textIndex.test	pass	textIndex-12.12	
+textIndex.test	pass	textIndex-12.13	
+textIndex.test	pass	textIndex-12.14	
+textIndex.test	skip	textIndex-13.1	testtext
+textIndex.test	skip	textIndex-13.2	testtext
+textIndex.test	skip	textIndex-13.3	testtext
+textIndex.test	skip	textIndex-13.4	testtext
+textIndex.test	skip	textIndex-13.5	testtext
+textIndex.test	skip	textIndex-13.6	testtext
+textIndex.test	pass	textIndex-14.1	
+textIndex.test	pass	textIndex-14.2	
+textIndex.test	pass	textIndex-14.3	
+textIndex.test	pass	textIndex-14.4	
+textIndex.test	pass	textIndex-14.5	
+textIndex.test	pass	textIndex-14.6	
+textIndex.test	pass	textIndex-14.7	
+textIndex.test	pass	textIndex-14.8	
+textIndex.test	pass	textIndex-14.9	
+textIndex.test	pass	textIndex-14.10	
+textIndex.test	pass	textIndex-14.11	
+textIndex.test	pass	textIndex-14.12	
+textIndex.test	pass	textIndex-14.13	
+textIndex.test	pass	textIndex-14.14	
+textIndex.test	pass	textIndex-14.15	
+textIndex.test	pass	textIndex-14.16	
+textIndex.test	pass	textIndex-14.17	
+textIndex.test	pass	textIndex-15.1	
+textIndex.test	pass	textIndex-15.2	
+textIndex.test	pass	textIndex-15.3	
+textIndex.test	pass	textIndex-15.4	
+textIndex.test	pass	textIndex-15.5	
+textIndex.test	pass	textIndex-15.6	
+textIndex.test	pass	textIndex-15.7	
+textIndex.test	pass	textIndex-15.8	
+textIndex.test	pass	textIndex-15.9	
+textIndex.test	pass	textIndex-15.10	
+textIndex.test	pass	textIndex-15.11	
+textIndex.test	pass	textIndex-15.12	
+textIndex.test	pass	textIndex-15.13	
+textIndex.test	pass	textIndex-15.14	
+textIndex.test	pass	textIndex-15.15	
+textIndex.test	pass	textIndex-16.1	
+textIndex.test	pass	textIndex-16.2	
+textIndex.test	pass	textIndex-17.1	
+textIndex.test	pass	textIndex-18.1	
+textIndex.test	pass	textIndex-19.1	
+textIndex.test	pass	textIndex-19.2	
+textIndex.test	pass	textIndex-19.3	
+textIndex.test	pass	textIndex-19.4	
+textIndex.test	pass	textIndex-19.5	
+textIndex.test	pass	textIndex-19.6	
+textIndex.test	pass	textIndex-19.7	
+textIndex.test	pass	textIndex-19.8	
+textIndex.test	pass	textIndex-19.9	
+textIndex.test	pass	textIndex-19.10	
+textIndex.test	pass	textIndex-19.11	
+textIndex.test	pass	textIndex-19.12	
+textIndex.test	pass	textIndex-19.12.1	
+textIndex.test	pass	textIndex-19.12.2	
+textIndex.test	pass	textIndex-19.13	
+textIndex.test	pass	textIndex-19.14	
+textIndex.test	pass	textIndex-21.4	
+textIndex.test	pass	textIndex-21.5	
+textIndex.test	pass	textIndex-21.6	
+textIndex.test	pass	textIndex-21.7	
+textIndex.test	pass	textIndex-21.8	
+textIndex.test	pass	textIndex-21.9	
+textIndex.test	pass	textIndex-21.10	
+textIndex.test	pass	textIndex-21.11	
+textIndex.test	pass	textIndex-21.12	
+textIndex.test	pass	textIndex-21.13	
+textIndex.test	pass	textIndex-21.14	
+textIndex.test	pass	textIndex-22.5	
+textIndex.test	pass	textIndex-22.6	
+textIndex.test	pass	textIndex-22.7	
+textIndex.test	pass	textIndex-22.8	
+textIndex.test	pass	textIndex-22.9	
+textIndex.test	pass	textIndex-22.10	
+textIndex.test	pass	textIndex-22.11	
+textIndex.test	pass	textIndex-22.12	
+textIndex.test	pass	textIndex-22.13	
+textIndex.test	pass	textIndex-22.14	
+textIndex.test	pass	textIndex-22.15	
+textIndex.test	pass	textIndex-22.16	
+textIndex.test	pass	textIndex-23.1	
+textIndex.test	pass	textIndex-24.1	
+textIndex.test	pass	textIndex-25.1	
+textIndex.test	pass	textIndex-26.1	
+textIndex.test	pass	textIndex-26.2	
 textMark.test	pass	textMark-1.1	
 textMark.test	pass	textMark-1.2	
 textMark.test	pass	textMark-1.3	
@@ -6851,7 +8395,7 @@ textTag.test	pass	textTag-1.2
 textTag.test	pass	textTag-1.3	
 textTag.test	pass	textTag-1.4	
 textTag.test	pass	textTag-1.5	
-textTag.test	fail	textTag-1.6	code 1/1: bad screen distance "46q" | want: expected screen distance or "" but got "46q"
+textTag.test	pass	textTag-1.6	
 textTag.test	pass	textTag-1.7	
 textTag.test	pass	textTag-1.8	
 textTag.test	pass	textTag-1.9	
@@ -6860,13 +8404,13 @@ textTag.test	pass	textTag-1.11
 textTag.test	pass	textTag-1.12	
 textTag.test	fail	textTag-1.13	code 0/0,2: {bad justification "middle": must be left, right, or center} {-justify {} {} {} right} | want: {bad justification "middle": must be left, right, center, or ""} {-justify {} {} {} right}
 textTag.test	pass	textTag-1.14	
-textTag.test	fail	textTag-1.15	code 1/1: bad screen distance "bad" | want: expected screen distance or "" but got "bad"
+textTag.test	pass	textTag-1.15	
 textTag.test	pass	textTag-1.16	
-textTag.test	fail	textTag-1.17	code 1/1: bad screen distance "bad" | want: expected screen distance or "" but got "bad"
+textTag.test	pass	textTag-1.17	
 textTag.test	pass	textTag-1.17a	
 textTag.test	pass	textTag-1.17b	
 textTag.test	pass	textTag-1.18	
-textTag.test	fail	textTag-1.19	code 1/1: bad screen distance "100xyz" | want: expected screen distance or "" but got "100xyz"
+textTag.test	pass	textTag-1.19	
 textTag.test	fail	textTag-1.20	code 0/0,2: on | want: 1
 textTag.test	fail	textTag-1.21	code 1/1: expected boolean value but got "stupid" | want: expected boolean value or "" but got "stupid"
 textTag.test	pass	textTag-1.21a	
@@ -6874,7 +8418,7 @@ textTag.test	pass	textTag-1.21b
 textTag.test	pass	textTag-1.22	
 textTag.test	fail	textTag-1.23	code 1/1: bad relief "stupid": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "stupid": must be flat, groove, raised, ridge, solid, sunken, or ""
 textTag.test	pass	textTag-1.24	
-textTag.test	fail	textTag-1.25	code 1/1: bad screen distance "bad" | want: expected screen distance or "" but got "bad"
+textTag.test	pass	textTag-1.25	
 textTag.test	pass	textTag-1.25a	
 textTag.test	pass	textTag-1.25b	
 textTag.test	pass	textTag-1.25c	
@@ -6882,11 +8426,11 @@ textTag.test	pass	textTag-1.25d
 textTag.test	pass	textTag-1.25e	
 textTag.test	pass	textTag-1.25f	
 textTag.test	pass	textTag-1.26	
-textTag.test	fail	textTag-1.27	code 1/1: bad screen distance "bad" | want: expected screen distance or "" but got "bad"
+textTag.test	pass	textTag-1.27	
 textTag.test	pass	textTag-1.28	
-textTag.test	fail	textTag-1.29	code 0/0,2: {bad screen distance "bad"} {-spacing1 {} {} {} {}} {-spacing2 {} {} {} {}} {-spacing3 {} {} {} 5} | want: {expected screen distance or "" but got "bad"} {-spacing1 {} {} {} {}} {-spacing2 {} {} {} {}} {-spacing3 {} {} {} 5}
+textTag.test	pass	textTag-1.29	
 textTag.test	pass	textTag-1.30	
-textTag.test	fail	textTag-1.31	code 1/1: bad screen distance "bad" | want: expected screen distance or "" but got "bad"
+textTag.test	pass	textTag-1.31	
 textTag.test	pass	textTag-1.32	
 textTag.test	pass	textTag-1.33	
 textTag.test	fail	textTag-1.34	code 0/0,2: no | want: 0
@@ -6936,17 +8480,17 @@ textTag.test	pass	textTag-5.8
 textTag.test	fail	textTag-5.9	code 0/0,2: {bad justification "bogus": must be left, right, or center} {-justify {} {} {} {}} | want: {bad justification "bogus": must be left, right, center, or ""} {-justify {} {} {} {}}
 textTag.test	fail	textTag-5.10	code 1/1: bad justification "fill": must be left, right, or center | want: bad justification "fill": must be left, right, center, or ""
 textTag.test	pass	textTag-5.11	
-textTag.test	fail	textTag-5.12	code 1/1: bad screen distance "1.0q" | want: expected screen distance or "" but got "1.0q"
+textTag.test	pass	textTag-5.12	
 textTag.test	pass	textTag-5.13	
-textTag.test	fail	textTag-5.14	code 1/1: bad screen distance "2.0x" | want: expected screen distance or "" but got "2.0x"
-textTag.test	fail	textTag-5.15	code 1/1: bad screen distance "gorp" | want: expected screen distance or "" but got "gorp"
+textTag.test	pass	textTag-5.14	
+textTag.test	pass	textTag-5.15	
 textTag.test	pass	textTag-5.15a	
-textTag.test	fail	textTag-5.16	code 1/1: bad screen distance "140.1.1" | want: expected screen distance or "" but got "140.1.1"
+textTag.test	pass	textTag-5.16	
 textTag.test	pass	textTag-5.16a	
 textTag.test	pass	textTag-5.17	
-textTag.test	fail	textTag-5.18	code 1/1: bad screen distance "2.0x" | want: expected screen distance or "" but got "2.0x"
-textTag.test	fail	textTag-5.19	code 1/1: bad screen distance "lousy" | want: expected screen distance or "" but got "lousy"
-textTag.test	fail	textTag-5.20	code 1/1: bad screen distance "4.2.3" | want: expected screen distance or "" but got "4.2.3"
+textTag.test	pass	textTag-5.18	
+textTag.test	pass	textTag-5.19	
+textTag.test	pass	textTag-5.20	
 textTag.test	pass	textTag-5.21	
 textTag.test	pass	textTag-5.22	
 textTag.test	pass	textTag-5.23	
@@ -7023,7 +8567,118 @@ textTag.test	pass	textTag-16.6
 textTag.test	pass	textTag-16.7	
 textTag.test	pass	textTag-17.1	
 textTag.test	pass	textTag-18.1	
-textWind.test	blocked	*	112: import from testutils domain "text" failed: variable "tcl_platform" already exists
+textWind.test	pass	textWind-1.1	
+textWind.test	pass	textWind-1.2	
+textWind.test	pass	textWind-1.3	
+textWind.test	pass	textWind-1.4	
+textWind.test	pass	textWind-1.5	
+textWind.test	pass	textWind-1.6	
+textWind.test	pass	textWind-2.1	
+textWind.test	pass	textWind-2.2	
+textWind.test	pass	textWind-2.3	
+textWind.test	pass	textWind-2.4	
+textWind.test	pass	textWind-2.5	
+textWind.test	pass	textWind-2.6	
+textWind.test	pass	textWind-2.7	
+textWind.test	pass	textWind-2.8	
+textWind.test	pass	textWind-2.9	
+textWind.test	pass	textWind-2.10	
+textWind.test	pass	textWind-2.11	
+textWind.test	pass	textWind-2.12	
+textWind.test	pass	textWind-2.13	
+textWind.test	pass	textWind-2.14	
+textWind.test	pass	textWind-2.15	
+textWind.test	pass	textWind-2.16	
+textWind.test	fail	textWind-2.17	code 0/0,2: 0 {} {{-align {} {} center center} {-create {} {} {} {}} {-padx {} {} 0 0} {-pady {} {} 0 0} {-stretch {} {} 0 0} {-window {} {} {} {}}} | want: 0 {} {{-align {} {} center center} {-create {} {} {} {}} {-padx {} {} 0 {}} {-pady {} {} 0 {}} {-stretch {} {} 0 0} {-window {} {} {} {}}}
+textWind.test	pass	textWind-2.18	
+textWind.test	pass	textWind-2.19	
+textWind.test	pass	textWind-2.20	
+textWind.test	pass	textWind-2.21	
+textWind.test	pass	textWind-2.22	
+textWind.test	pass	textWind-2.23	
+textWind.test	pass	textWind-2.24	
+textWind.test	pass	textWind-2.25	
+textWind.test	pass	textWind-3.1	
+textWind.test	pass	textWind-3.2	
+textWind.test	pass	textWind-3.3	
+textWind.test	pass	textWind-3.4	
+textWind.test	pass	textWind-3.5	
+textWind.test	pass	textWind-3.6	
+textWind.test	pass	textWind-3.7	
+textWind.test	pass	textWind-3.8	
+textWind.test	pass	textWind-3.9	
+textWind.test	pass	textWind-3.10	
+textWind.test	pass	textWind-3.11	
+textWind.test	pass	textWind-4.1	
+textWind.test	pass	textWind-4.2	
+textWind.test	pass	textWind-4.3	
+textWind.test	pass	textWind-4.4	
+textWind.test	pass	textWind-4.5	
+textWind.test	pass	textWind-4.6	
+textWind.test	pass	textWind-5.1	
+textWind.test	pass	textWind-5.2	
+textWind.test	pass	textWind-5.3	
+textWind.test	pass	textWind-5.4	
+textWind.test	pass	textWind-5.5	
+textWind.test	pass	textWind-6.1	
+textWind.test	pass	textWind-7.1	
+textWind.test	pass	textWind-7.2	
+textWind.test	pass	textWind-8.1	
+textWind.test	pass	textWind-8.2	
+textWind.test	pass	textWind-9.1	
+textWind.test	pass	textWind-10.1	
+textWind.test	pass	textWind-10.2	
+textWind.test	pass	textWind-10.3	
+textWind.test	pass	textWind-10.4	
+textWind.test	pass	textWind-10.5	
+textWind.test	pass	textWind-10.6	
+textWind.test	pass	textWind-10.7	
+textWind.test	pass	textWind-10.8	
+textWind.test	pass	textWind-10.9	
+textWind.test	pass	textWind-10.10	
+textWind.test	pass	textWind-10.11	
+textWind.test	pass	textWind-10.12	
+textWind.test	pass	textWind-10.13	
+textWind.test	pass	textWind-10.14	
+textWind.test	pass	textWind-10.15	
+textWind.test	pass	textWind-11.1	
+textWind.test	pass	textWind-11.2	
+textWind.test	pass	textWind-11.3	
+textWind.test	pass	textWind-11.4	
+textWind.test	pass	textWind-11.5	
+textWind.test	pass	textWind-12.1	
+textWind.test	pass	textWind-13.1	
+textWind.test	pass	textWind-13.2	
+textWind.test	pass	textWind-13.3	
+textWind.test	pass	textWind-13.4	
+textWind.test	pass	textWind-13.5	
+textWind.test	pass	textWind-13.6	
+textWind.test	pass	textWind-13.7	
+textWind.test	pass	textWind-13.8	
+textWind.test	pass	textWind-13.9	
+textWind.test	pass	textWind-14.1	
+textWind.test	pass	textWind-14.2	
+textWind.test	pass	textWind-14.3	
+textWind.test	pass	textWind-14.4	
+textWind.test	pass	textWind-15.1	
+textWind.test	pass	textWind-15.2	
+textWind.test	pass	textWind-16.1	
+textWind.test	pass	textWind-16.2	
+textWind.test	pass	textWind-16.3	
+textWind.test	pass	textWind-16.4	
+textWind.test	pass	textWind-17.1	
+textWind.test	pass	textWind-17.2	
+textWind.test	pass	textWind-17.3	
+textWind.test	pass	textWind-17.4	
+textWind.test	pass	textWind-17.5	
+textWind.test	pass	textWind-17.6	
+textWind.test	pass	textWind-17.7	
+textWind.test	pass	textWind-17.8	
+textWind.test	pass	textWind-17.9	
+textWind.test	pass	textWind-17.10	
+textWind.test	pass	textWind-18.1	
+textWind.test	pass	textWind-18.2	
+textWind.test	pass	textWind-18.3	
 tk.test	pass	tk-1.1	
 tk.test	skip	tk-1.2	aquaOrWin32
 tk.test	pass	tk-2.1	
@@ -7130,7 +8785,7 @@ unixEmbed.test	pass	unixEmbed-10.1
 unixEmbed.test	pass	unixEmbed-10.2	
 unixEmbed.test	pass	unixEmbed-11.1	
 unixEmbed.test	skip	unixEmbed-11.2	testpressbutton
-unixFont.test	fail	unixfont-1.1	code 0/0,2: 1 {font "" doesn't exist} | want: 1 {font "" does not exist}
+unixFont.test	pass	unixfont-1.1	
 unixFont.test	skip	unixfont-1.2	haveFixedFamilyFont
 unixFont.test	pass	unixfont-2.1	
 unixFont.test	skip	unixfont-2.2	hasTimesNew
@@ -7300,7 +8955,25 @@ unixMenu.test	pass	unixMenu-25.18
 unixMenu.test	pass	unixMenu-25.19	
 unixMenu.test	pass	unixMenu-25.20	
 unixMenu.test	pass	unixMenu-26.1	
-unixSelect.test	blocked	*	19: import from testutils domain "select" failed: variable "tcl_platform" already exists
+unixSelect.test	pass	unixSelect-1.1	
+unixSelect.test	pass	unixSelect-1.2	
+unixSelect.test	pass	unixSelect-1.3	
+unixSelect.test	pass	unixSelect-1.4	
+unixSelect.test	pass	unixSelect-1.5	
+unixSelect.test	pass	unixSelect-1.6	
+unixSelect.test	pass	unixSelect-1.7	
+unixSelect.test	pass	unixSelect-1.8	
+unixSelect.test	pass	unixSelect-1.9	
+unixSelect.test	pass	unixSelect-1.10	
+unixSelect.test	pass	unixSelect-1.11	
+unixSelect.test	pass	unixSelect-1.12	
+unixSelect.test	pass	unixSelect-1.13	
+unixSelect.test	pass	unixSelect-1.14	
+unixSelect.test	pass	unixSelect-1.15	
+unixSelect.test	pass	unixSelect-1.16	
+unixSelect.test	pass	unixSelect-1.17	
+unixSelect.test	pass	unixSelect-1.18	
+unixSelect.test	pass	unixSelect-1.19	
 unixWm.test	pass	unixWm-1.1	
 unixWm.test	pass	unixWm-1.2	
 unixWm.test	pass	unixWm-1.3	
@@ -7597,9 +9270,9 @@ util.test	pass	util-1.10
 util.test	fail	util-1.11	code 1/1: bad argument "zips": must be units or pages | want: bad argument "zips": must be pages or units
 util.test	pass	util-1.12	
 visual.test	pass	visual-1.1	
-visual.test	skip	visual-1.2	haveOtherVisual
-visual.test	skip	visual-1.3	haveOtherVisual
-visual.test	skip	visual-1.4	haveOtherVisual
+visual.test	skip	visual-1.2	nonPortable
+visual.test	pass	visual-1.3	
+visual.test	pass	visual-1.4	
 visual.test	pass	visual-1.5	
 visual.test	skip	visual-2.1	nonPortable
 visual.test	skip	visual-2.2	nonPortable
@@ -7623,7 +9296,7 @@ visual.test	pass	visual-3.2
 visual.test	pass	visual-3.3	
 visual.test	pass	visual-3.4	
 visual.test	pass	visual-3.5	
-visual.test	skip	visual-4.1	haveOtherVisual
+visual.test	skip	visual-4.1	nonPortable
 visual.test	pass	visual-4.2	
 visual.test	pass	visual-4.3	
 visual.test	pass	visual-5.1	
@@ -7635,7 +9308,7 @@ visual.test	skip	visual-7.4	defaultPseudocolor8
 visual.test	skip	visual-7.5	defaultPseudocolor8
 visual.test	skip	visual-7.6	defaultPseudocolor8
 visual.test	pass	visual-8.1	
-visual.test	skip	visual-8.2	haveOtherVisual
+visual.test	pass	visual-8.2	
 visual.test	skip	visual-9.1	have32bitsVisual
 visual_bb.test	skip	1.1	userInteraction
 winButton.test	skip	winbutton-1.1	testImageType
@@ -7655,7 +9328,72 @@ winClipboard.test	skip	winClipboard-1.5	win
 winClipboard.test	skip	winClipboard-1.6	win
 winClipboard.test	skip	winClipboard-2.1	win
 winClipboard.test	skip	winClipboard-2.2	win
-winDialog.test	blocked	*	66: import from testutils domain "dialog" failed: variable "tcl_platform" already exists
+winDialog.test	skip	winDialog-1.1	testwinevent
+winDialog.test	skip	winDialog-1.2	testwinevent
+winDialog.test	skip	winDialog-1.3	testwinevent
+winDialog.test	skip	winDialog-1.4	testwinevent
+winDialog.test	skip	winDialog-1.5	testwinevent
+winDialog.test	skip	winDialog-1.6	testwinevent
+winDialog.test	skip	winDialog-1.7	testwinevent
+winDialog.test	skip	winDialog-2.1	emptyTest
+winDialog.test	skip	winDialog-3.1	nt
+winDialog.test	skip	winDialog-4.1	nt
+winDialog.test	skip	winDialog-5.1	nt
+winDialog.test	skip	winDialog-5.2	nt
+winDialog.test	skip	winDialog-5.3	nt
+winDialog.test	skip	winDialog-5.4	nt
+winDialog.test	skip	winDialog-5.5	nt
+winDialog.test	skip	winDialog-5.6	nt
+winDialog.test	skip	winDialog-5.7	nt
+winDialog.test	skip	winDialog-5.7.1	nt
+winDialog.test	skip	winDialog-5.7.2	nt
+winDialog.test	skip	winDialog-5.7.3	nt
+winDialog.test	skip	winDialog-5.7.4	nt
+winDialog.test	skip	winDialog-5.7.5	nt
+winDialog.test	skip	winDialog-5.7.6	nt
+winDialog.test	skip	winDialog-5.7.7	nt
+winDialog.test	skip	winDialog-5.7.8	nt
+winDialog.test	skip	winDialog-5.8	nt
+winDialog.test	skip	winDialog-5.9	nt
+winDialog.test	skip	winDialog-5.10	nt
+winDialog.test	skip	winDialog-5.11	nt
+winDialog.test	skip	winDialog-5.12.4	nt
+winDialog.test	skip	winDialog-5.12.5	nt
+winDialog.test	skip	winDialog-5.12.6	nt
+winDialog.test	skip	winDialog-5.12.8	nt
+winDialog.test	skip	winDialog-5.12.9	nt
+winDialog.test	skip	winDialog-5.12.10	nt
+winDialog.test	skip	winDialog-5.12.11	nt
+winDialog.test	skip	winDialog-5.13	nt
+winDialog.test	skip	winDialog-5.16	nt
+winDialog.test	skip	winDialog-5.17	nt
+winDialog.test	skip	winDialog-5.18	nt
+winDialog.test	skip	winDialog-5.19	nt
+winDialog.test	skip	winDialog-5.20	nt
+winDialog.test	skip	winDialog-5.21	nt
+winDialog.test	skip	winDialog-5.22	nt
+winDialog.test	skip	winDialog-5.23	nt
+winDialog.test	skip	winDialog-5.24	nt
+winDialog.test	skip	winDialog-5.25	nt
+winDialog.test	skip	winDialog-6.1	emptyTest
+winDialog.test	skip	winDialog-7.1	emptyTest
+winDialog.test	skip	winDialog-8.1	emptyTest
+winDialog.test	skip	winDialog-9.1	nt
+winDialog.test	skip	winDialog-9.2	nt
+winDialog.test	skip	winDialog-9.3	nt
+winDialog.test	skip	winDialog-9.4	nt
+winDialog.test	skip	winDialog-9.5	nt
+winDialog.test	skip	winDialog-9.6	nt
+winDialog.test	skip	winDialog-9.7	nt
+winDialog.test	skip	winDialog-10.1	nt
+winDialog.test	skip	winDialog-10.2	nt
+winDialog.test	skip	winDialog-10.3	nt
+winDialog.test	skip	winDialog-10.4	nt
+winDialog.test	skip	winDialog-10.5	nt
+winDialog.test	skip	winDialog-10.6	nt
+winDialog.test	skip	winDialog-10.7	nt
+winDialog.test	skip	winDialog-10.8	nt
+winDialog.test	skip	winDialog-10.9	nt
 winFont.test	skip	winfont-1.1	win
 winFont.test	skip	winfont-1.2	win
 winFont.test	skip	winfont-2.1	win
@@ -7993,7 +9731,7 @@ winfo.test	pass	winfo-7.2
 winfo.test	pass	winfo-7.3	
 winfo.test	pass	winfo-7.4	
 winfo.test	pass	winfo-7.5	
-winfo.test	fail	winfo-7.6	code 1/1: window id "224" doesn't exist in this application | want: window id "224" does not exist in this application
+winfo.test	pass	winfo-7.6	
 winfo.test	pass	winfo-7.7	
 winfo.test	skip	winfo-7.8	testwrapper
 winfo.test	pass	winfo-8.1	
@@ -8357,7 +10095,50 @@ ttk/combobox.test	pass	combobox-3
 ttk/combobox.test	pass	combobox-1890211	
 ttk/combobox.test	fail	combobox-4.1	code 1/0,2: bad command "style": must be bbox, cget, configure, current, delete, get, icursor, identify, index, insert, instate, selection, state, set,  | want: {} TCombobox TCombobox
 ttk/combobox.test	fail	combobox-4.2	code 1/0,2: bad command "style": must be bbox, cget, configure, current, delete, get, icursor, identify, index, insert, instate, selection, state, set,  | want: customStyle.TCombobox customStyle.TCombobox TCombobox
-ttk/entry.test	blocked	*	44: import from testutils domain "entry" failed: variable "tcl_platform" already exists
+ttk/entry.test	pass	entry-1.1	
+ttk/entry.test	pass	entry-1.2	
+ttk/entry.test	pass	entry-1.3	
+ttk/entry.test	pass	entry-1.4	
+ttk/entry.test	pass	entry-1.5	
+ttk/entry.test	pass	entry-1.6	
+ttk/entry.test	pass	entry-1.7	
+ttk/entry.test	pass	entry-1.8	
+ttk/entry.test	pass	entry-1.done	
+ttk/entry.test	pass	entry-2.1	
+ttk/entry.test	pass	entry-2.1.1	
+ttk/entry.test	pass	entry-2.2	
+ttk/entry.test	pass	entry-3.0	
+ttk/entry.test	pass	entry-3.1	
+ttk/entry.test	pass	entry-3.2	
+ttk/entry.test	pass	entry-3.3	
+ttk/entry.test	pass	entry-3.4	
+ttk/entry.test	pass	entry-3.5	
+ttk/entry.test	pass	entry-3.6	
+ttk/entry.test	pass	entry-3.last	
+ttk/entry.test	pass	entry-4.0	
+ttk/entry.test	pass	entry-4.1	
+ttk/entry.test	pass	entry-4.2	
+ttk/entry.test	pass	entry-4.3	
+ttk/entry.test	pass	entry-4.4	
+ttk/entry.test	pass	entry-4.5	
+ttk/entry.test	pass	entry-4.6	
+ttk/entry.test	pass	entry-4.7	
+ttk/entry.test	pass	entry-5.1	
+ttk/entry.test	pass	entry-6.1	
+ttk/entry.test	pass	entry-6.2	
+ttk/entry.test	pass	entry-7.1	
+ttk/entry.test	pass	entry-8.1	
+ttk/entry.test	pass	entry-8.2	
+ttk/entry.test	pass	entry-8.2a	
+ttk/entry.test	pass	entry-9.1	
+ttk/entry.test	pass	entry-10.1	
+ttk/entry.test	pass	entry-10.2	
+ttk/entry.test	pass	entry-10.3	
+ttk/entry.test	pass	entry-11.1	
+ttk/entry.test	pass	entry-11.2	
+ttk/entry.test	fail	entry-12.1	code 1/0,2: bad command "style": must be bbox, cget, configure, delete, get, icursor, identify, index, insert, instate, selection, state, validate, or x | want: {} TEntry TEntry
+ttk/entry.test	fail	entry-12.2	code 1/0,2: bad command "style": must be bbox, cget, configure, delete, get, icursor, identify, index, insert, instate, selection, state, validate, or x | want: customStyle.TEntry customStyle.TEntry TEntry
+ttk/entry.test	skip	entry-13.1	win
 ttk/image.test	fail	image-1.1	code 1/1: image "badimage" doesn't exist | want: image "badimage" does not exist
 ttk/image.test	pass	image-1.2	
 ttk/image.test	pass	image-2.0	
@@ -9403,7 +11184,38 @@ ttk/ttk.test	fail	ttk::label-1.7	code 1/0,2: unknown option "-textangle" | want:
 ttk/ttk.test	fail	ttk::label-1.8	code 1/0,2: unknown option "-textangle" | want: 0
 ttk/ttk.test	fail	ttk::label-1.9	code 1/0,2: unknown option "-textangle" | want: 359.9
 ttk/ttk.test	fail	ttk::label-1.10	code 1/0,2: unknown option "-textangle" | want: 
-ttk/validate.test	blocked	*	32: import from testutils domain "entry" failed: variable "tcl_platform" already exists
+ttk/validate.test	pass	validate-0.0	
+ttk/validate.test	pass	validate-0.1	
+ttk/validate.test	pass	validate-1.1	
+ttk/validate.test	pass	validate-1.2	
+ttk/validate.test	pass	validate-1.3	
+ttk/validate.test	pass	validate-1.4	
+ttk/validate.test	pass	validate-1.5	
+ttk/validate.test	pass	validate-1.6	
+ttk/validate.test	pass	validate-1.7	
+ttk/validate.test	pass	validate-1.8	
+ttk/validate.test	pass	validate-1.9	
+ttk/validate.test	pass	validate-1.10	
+ttk/validate.test	pass	validate-1.11	
+ttk/validate.test	pass	validate-1.12	
+ttk/validate.test	pass	validate-1.13	
+ttk/validate.test	pass	validate-1.14	
+ttk/validate.test	pass	validate-1.15	
+ttk/validate.test	pass	validate-1.16	
+ttk/validate.test	skip	validate-1.17	coreEntry
+ttk/validate.test	skip	validate-1.18	coreEntry
+ttk/validate.test	skip	validate-1.19	coreEntry
+ttk/validate.test	skip	validate-1.20	coreEntry
+ttk/validate.test	pass	validate-2.1	
+ttk/validate.test	pass	validate-2.2	
+ttk/validate.test	pass	validate-3.0	
+ttk/validate.test	pass	validate-3.1	
+ttk/validate.test	pass	validate-3.2	
+ttk/validate.test	pass	validate-3.3	
+ttk/validate.test	pass	validate-3.4	
+ttk/validate.test	skip	validate-3.5	NA
+ttk/validate.test	skip	validate-3.6	NA
+ttk/validate.test	pass	validate-3.last	
 ttk/vsapi.test	skip	vsapi-1.1	vista
 ttk/vsapi.test	skip	vsapi-1.2	vista
 ttk/vsapi.test	skip	vsapi-1.3	vista

@@ -35,6 +35,47 @@ if {![info exists ::tk_strictMotif]} { set ::tk_strictMotif 0 }
 
 namespace eval ::tk {}
 
+# The word and cluster commands of Tk 9 (library/tk.tcl and
+# generic/tkIcu.c of Tk 9.1.0): the entry and the spinbox bindings call
+# them. Tk without ICU defines them as procs, as here: a word boundary
+# comes from the tcl_* word procs, and a cluster is one character. An
+# index below 0 is -1, and a result below 0 is the empty string.
+if {[string match 9.* [info tclversion]]} {
+    foreach {name base} {
+        endOfWord tcl_endOfWord startOfNextWord tcl_startOfNextWord
+        startOfPreviousWord tcl_startOfPreviousWord
+        wordBreakBefore tcl_wordBreakBefore wordBreakAfter tcl_wordBreakAfter
+    } {
+        proc ::tk::$name {str start {locale {}}} [string map [list BASE $base] {
+            if {$start < 0} {set start -1}
+            set r [BASE $str $start]
+            if {$r < 0} {return ""}
+            return $r
+        }]
+    }
+    unset name base
+    # The index of a cluster: a number, end, or end-N.
+    proc ::tk::ClusterIndex {str start} {
+        set last [expr {[string length $str] - 1}]
+        if {$start eq "end"} {return $last}
+        if {[string match end-* $start]} {return [expr {$last - [string range $start 4 end]}]}
+        return $start
+    }
+    proc ::tk::endOfCluster {str start {locale {}}} {
+        if {$start < 0} {return 0}
+        set start [ClusterIndex $str $start]
+        if {$start >= [string length $str]} {return ""}
+        return [expr {$start + 1}]
+    }
+    proc ::tk::startOfCluster {str start {locale {}}} {
+        if {$start < 0} {return ""}
+        set start [ClusterIndex $str $start]
+        if {$start >= [string length $str]} {return [string length $str]}
+        if {$start < 0} {return ""}
+        return $start
+    }
+}
+
 # `tk::build-info ?option?` of Tk 9 (TIP 599, tkWindow.c): with no
 # option, the release and the marks of the build; with patchlevel or
 # version, that part; with another name, 1 when the build has that
