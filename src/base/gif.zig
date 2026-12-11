@@ -123,11 +123,37 @@ pub fn decodeGif(gpa: std.mem.Allocator, bytes: []const u8) !Image {
 /// The errors of FileReadGIF of tkImgGIF.c, one for each message of Tk.
 pub const GifError = error{ Header, Size, Truncated, ColorMap, Premature, NoData, ExtCode, Ext, Dims, Malformed, TooLarge, OutOfMemory };
 
+/// The metadata of a frame of a GIF, as FileReadGIF of Tk 9 gives it
+/// (generic/tkImgGIF.c at core-9-1-0): the last comment of the file,
+/// the graphic control block of the frame, and the region of the frame
+/// when it is smaller than the image. `comment` is from the gpa of the
+/// decode, and the caller frees it.
+pub const Meta = struct {
+    comment: ?[]u8 = null,
+    /// The frame has a graphic control block.
+    control: bool = false,
+    /// In 1/100 s.
+    delay: u16 = 0,
+    /// 0 to 7; 1 to 3 have names.
+    disposal: u3 = 0,
+    user: bool = false,
+    region: ?[4]u16 = null,
+};
+
 /// The frame `index` of a GIF, as FileReadGIF of Tk reads it: the image
 /// has the size of the logical screen, and the frame lies at its place
 /// on it, with clear pixels around it. The frames before it are read
 /// and dropped. The caller frees `pixels` with `gpa`.
 pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) GifError!Image {
+    return decodeGifMeta(gpa, bytes, index, null);
+}
+
+/// decodeGifFrame, with the metadata of the frame in `meta`.
+pub fn decodeGifMeta(gpa: std.mem.Allocator, bytes: []const u8, index: u32, meta: ?*Meta) GifError!Image {
+    errdefer if (meta) |m| if (m.comment) |c| {
+        gpa.free(c);
+        m.comment = null;
+    };
     if (bytes.len < 10 or !isGif(bytes)) return error.Header;
     var r: Reader = .{ .b = bytes, .pos = 6 };
     const sw = r.u16le() catch unreachable;
@@ -144,7 +170,7 @@ pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) Gif
             0x3b => return error.NoData,
             0x21 => {
                 const label = r.byte() catch return error.ExtCode;
-                extension(&r, label, &transparent) catch return error.Ext;
+                extension(gpa, &r, label, &transparent, meta) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.Ext;
             },
             0x2c => {
                 if (r.pos + 9 > r.b.len) return error.Dims;
@@ -164,6 +190,7 @@ pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) Gif
                         r.pos = @min(r.pos + n, r.b.len);
                     }
                     transparent = null;
+                    if (meta) |m| m.control = false;
                     continue;
                 }
                 // The limit of Tk: a photo of more than 4 GB has no memory.
@@ -182,6 +209,27 @@ pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) Gif
                     const src = frame.pixels[y * frame.width * 4 ..][0 .. n * 4];
                     @memcpy(out[((fy + y) * sw + fx) * 4 ..][0 .. n * 4], src);
                 }
+                if (meta) |m| {
+                    if (frame.width != sw or frame.height != sh) m.region = .{ @intCast(fx), @intCast(fy), @intCast(frame.width), @intCast(frame.height) };
+                    // Tk reads on to the end for the comments after the
+                    // frame. A control block there is not of the frame.
+                    const frame_meta = m.*;
+                    var tail = r;
+                    var none: ?u8 = null;
+                    while (true) {
+                        const t = tail.byte() catch break;
+                        if (t != 0x21) break;
+                        const label = tail.byte() catch break;
+                        extension(gpa, &tail, label, &none, m) catch |e| {
+                            if (e == error.OutOfMemory) return error.OutOfMemory;
+                            break;
+                        };
+                    }
+                    m.control = frame_meta.control;
+                    m.delay = frame_meta.delay;
+                    m.disposal = frame_meta.disposal;
+                    m.user = frame_meta.user;
+                }
                 return .{ .width = sw, .height = sh, .pixels = out };
             },
             // Tk passes over a byte that starts no block.
@@ -190,12 +238,33 @@ pub fn decodeGifFrame(gpa: std.mem.Allocator, bytes: []const u8, index: u32) Gif
     }
 }
 
-/// An extension block: the transparent index of a graphic control block.
-fn extension(r: *Reader, label: u8, transparent: *?u8) !void {
+/// An extension block: the transparent index of a graphic control
+/// block, and with `meta` its other fields and the text of a comment.
+fn extension(gpa: std.mem.Allocator, r: *Reader, label: u8, transparent: *?u8, meta: ?*Meta) !void {
     if (label == 0xf9) {
         const n = try r.byte();
         const blk = try r.take(n);
         if (n >= 4 and blk[0] & 1 != 0) transparent.* = blk[3];
+        if (meta) |m| if (n >= 4) {
+            m.control = true;
+            m.disposal = @intCast((blk[0] & 0x1c) >> 2);
+            m.user = blk[0] & 2 != 0;
+            m.delay = std.mem.readInt(u16, blk[1..3], .little);
+        };
+    } else if (label == 0xfe and meta != null) {
+        var text: std.ArrayListUnmanaged(u8) = .empty;
+        errdefer text.deinit(gpa);
+        while (true) {
+            const n = try r.byte();
+            if (n == 0) break;
+            try text.appendSlice(gpa, try r.take(n));
+        }
+        const m = meta.?;
+        // An empty comment keeps the comment before it, as in Tk.
+        if (text.items.len == 0) return;
+        if (m.comment) |c| gpa.free(c);
+        m.comment = try text.toOwnedSlice(gpa);
+        return;
     }
     try r.skipBlocks();
 }
@@ -395,6 +464,8 @@ pub const Picture = struct {
     /// The index of a clear pixel, in a graphic control block of GIF89a.
     /// Null writes GIF87a with no block.
     transparent: ?u8,
+    /// The text of a comment block, which makes the file GIF89a.
+    comment: ?[]const u8 = null,
 };
 
 /// The bytes of a GIF file of one image.
@@ -405,13 +476,24 @@ pub fn encode(gpa: std.mem.Allocator, pic: Picture) ![]u8 {
     var bits: u3 = 1;
     while ((@as(usize, 1) << (@as(u4, bits) + 1)) < pic.palette.len) bits += 1;
     const size = @as(usize, 1) << (@as(u4, bits) + 1);
-    try out.appendSlice(gpa, if (pic.transparent != null) "GIF89a" else "GIF87a");
+    try out.appendSlice(gpa, if (pic.transparent != null or pic.comment != null) "GIF89a" else "GIF87a");
     try put16(gpa, &out, pic.width);
     try put16(gpa, &out, pic.height);
     // A global table; the color resolution has the size of the table.
     try out.append(gpa, 0x80 | (@as(u8, bits) << 4) | bits);
     try out.appendSlice(gpa, &.{ 0, 0 });
     for (0..size) |i| try out.appendSlice(gpa, &(if (i < pic.palette.len) pic.palette[i] else [3]u8{ 255, 255, 255 }));
+    if (pic.comment) |c| {
+        try out.appendSlice(gpa, &.{ 0x21, 0xfe });
+        var rest = c;
+        while (rest.len > 0) {
+            const n = @min(rest.len, 255);
+            try out.append(gpa, @intCast(n));
+            try out.appendSlice(gpa, rest[0..n]);
+            rest = rest[n..];
+        }
+        try out.append(gpa, 0);
+    }
     if (pic.transparent) |t| try out.appendSlice(gpa, &.{ 0x21, 0xf9, 4, 1, 0, 0, t, 0 });
     try out.append(gpa, 0x2c);
     try put16(gpa, &out, 0);
