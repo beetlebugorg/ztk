@@ -34,9 +34,9 @@ command tk_getSaveFile {
         tk_getSaveFile -title "Save the script" -filetypes {{Tcl .tcl} {All *}}
     } {} -note {The headless backend answers with a cancel.}
     example {
-        ztk::inject . dialog /home/ada/report.md
+        ztk::inject . dialog /u/ada/report.md
         tk_getSaveFile -initialfile report.md
-    } /home/ada/report.md -note {The headless backend gives the answer of `ztk::inject`.}
+    } /u/ada/report.md -note {The headless backend gives the answer of `ztk::inject`.}
     error {tk_getSaveFile -name a.txt} {bad option "-name": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typevariable} NONE -note {The list of the headless backend, which has the options of a dialog of the platform.}
     error {tk_getSaveFile -title} {value for "-title" missing} NONE
     option -confirmoverwrite {

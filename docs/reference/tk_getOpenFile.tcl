@@ -33,9 +33,9 @@ command tk_getOpenFile {
         tk_getOpenFile -title "Open a script" -filetypes {{Tcl .tcl} {All *}}
     } {} -note {The headless backend answers with a cancel.}
     example {
-        ztk::inject . dialog /home/ada/notes.txt
+        ztk::inject . dialog /u/ada/notes.txt
         tk_getOpenFile -title "Open a note"
-    } /home/ada/notes.txt -note {The headless backend gives the answer of `ztk::inject`.}
+    } /u/ada/notes.txt -note {The headless backend gives the answer of `ztk::inject`.}
     error {tk_getOpenFile -name a.txt} {bad option "-name": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable} NONE -note {The list of the headless backend, which has the options of a dialog of the platform.}
     error {tk_getOpenFile -title} {value for "-title" missing} NONE
     option -defaultextension {

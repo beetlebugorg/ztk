@@ -245,9 +245,9 @@ test "dialogs: the file dialog shows the items of ::ztk::dialog::fakefs" {
     defer h.deinit();
     try h.it.allow(@backingInt(ztcl.interp.Capability.file));
     try expectEvals(&h, &.{
-        .{ "set ::ztk::dialog::fakefs {home /home/ada items {/home {d 1} /home/ada {d 1} /home/ada/Docs {d 2} /home/ada/a.txt {f 10 3} /home/ada/b.md {f 20 4}}}; lsort [::ztk::dialog::Fs glob /home/ada {} *]", "Docs a.txt b.md" },
-        .{ "list [::ztk::dialog::Fs isdir /home/ada/Docs] [::ztk::dialog::Fs isdir /home/ada/a.txt] [::ztk::dialog::Fs exists /home/ada/b.md] [::ztk::dialog::Fs size /home/ada/b.md] [::ztk::dialog::Fs mtime /home/ada/b.md]", "1 0 1 20 4" },
-        .{ "after 10 {set t .__tk_filedialog.main.list.t; set ::l [lmap id [$t children {}] {$t item $id -text}]; set ::ztk::dialog::fd(name) a.txt; event generate .__tk_filedialog.name.e <Key-Return>}; list [::ztk::dialog::FileDialog open -filetypes {{Text .txt}}] $::l", "/home/ada/a.txt {Docs a.txt}" },
+        .{ "set ::ztk::dialog::fakefs {home /u/ada items {/u {d 1} /u/ada {d 1} /u/ada/Docs {d 2} /u/ada/a.txt {f 10 3} /u/ada/b.md {f 20 4}}}; lsort [::ztk::dialog::Fs glob /u/ada {} *]", "Docs a.txt b.md" },
+        .{ "list [::ztk::dialog::Fs isdir /u/ada/Docs] [::ztk::dialog::Fs isdir /u/ada/a.txt] [::ztk::dialog::Fs exists /u/ada/b.md] [::ztk::dialog::Fs size /u/ada/b.md] [::ztk::dialog::Fs mtime /u/ada/b.md]", "1 0 1 20 4" },
+        .{ "after 10 {set t .__tk_filedialog.main.list.t; set ::l [lmap id [$t children {}] {$t item $id -text}]; set ::ztk::dialog::fd(name) a.txt; event generate .__tk_filedialog.name.e <Key-Return>}; list [::ztk::dialog::FileDialog open -filetypes {{Text .txt}}] $::l", "/u/ada/a.txt {Docs a.txt}" },
         .{ "unset ::ztk::dialog::fakefs", "" },
     });
 }

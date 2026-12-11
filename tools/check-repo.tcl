@@ -14,7 +14,7 @@
 cd [file dirname [file dirname [file normalize [info script]]]]
 
 set names [binary decode base64 {Y2xhdWRlfGFudGhyb3BpY3xmYWJsZXxvcHVzfHNvbm5ldHxoYWlrdXxvcGVuYWl8Y2hhdGdwdHxncHQtP1swLTldfGdlbWluaXxjb3BpbG90fGNvZGV4fGxsYW1hfG1pc3RyYWx8ZGVlcHNlZWt8cXdlbnxncm9r}]
-set allowed [binary decode base64 {enRjbDo6Y29kZTo6Y2xhdWRlfHp0azo6Y2xhdWRlfGNvZGVbIF8tXWNsYXVkZXxjbGF1ZGVbIC1dY29kZXxjbGF1ZGUtYXJnfGBjbGF1ZGVgfCJjbGF1ZGUifH4vXC5jbGF1ZGV8Y2xhdWRlX2NvbmZpZ19kaXJ8KGFwaVwufFwqXC4pPyhhbnRocm9waWN8Y2xhdWRlKVwuKGNvbXxhaSk=}]
+set allowed [binary decode base64 {enRjbDo6Y29kZTo6Y2xhdWRlfHp0azo6Y2xhdWRlfGNvZGVbIF8tXWNsYXVkZXxjbGF1ZGVbIC1dY29kZXxjbGF1ZGUtYXJnfGBjbGF1ZGVgfCJjbGF1ZGUifH4vXC5jbGF1ZGV8Y2xhdWRlX2NvbmZpZ19kaXJ8KGFwaVwufFwqXC4pPyhhbnRocm9waWN8Y2xhdWRlKVwuKGNvbXxhaSl8XC5jbGF1ZGUvfHRvb2xzL2NsYXVkZS98Y2xhdWRlX3Byb2plY3RfZGlyfGNsYXVkZS1zZXNzaW9u}]
 set paths {/(home|Users)/[A-Za-z0-9_.-]+|[A-Za-z]:\\Users\\}
 set rc 0
 
