@@ -1,0 +1,1 @@
+- **`tk fontchooser` on macOS (#57):** `show` runs the font panel of the system, with `-font` as its first font. When the panel closes after a change, its family, size, bold, italic, underline, and strikethrough go in `-font`, `-command` runs, and the parent gets `<<TkFontchooserFontChanged>>`.
