@@ -4,16 +4,31 @@
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/tools/claude/guard pre-bash", "timeout": 30}
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tools/claude/guard pre-bash",
+            "timeout": 30
+          }
         ]
       }
     ],
     "SessionStart": [
       {
         "hooks": [
-          {"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/tools/claude/guard start", "timeout": 10}
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/tools/claude/guard start",
+            "timeout": 10
+          }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git push * origin claude/*)",
+      "Bash(git push * origin land/*)",
+      "Bash(git push origin *:refs/heads/land/*)"
     ]
   }
 }
