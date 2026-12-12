@@ -209,6 +209,11 @@ proc land::alive {pid} {
     if {$::tcl_platform(platform) eq "windows"} {
         return [expr {![catch {exec tasklist /FI "PID eq $pid" /NH} out] && [string match "*$pid*" $out]}]
     }
+    # A zombie (state Z) is a process that ended.
+    if {![catch {open /proc/$pid/stat} ch]} {
+        set st [read $ch]; close $ch
+        if {[lindex [regexp -inline {\) (\S)} $st] 1] eq "Z"} {return 0}
+    }
     expr {![catch {exec kill -0 $pid}]}
 }
 
