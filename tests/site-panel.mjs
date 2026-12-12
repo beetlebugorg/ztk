@@ -83,8 +83,13 @@ async function checkPane(where, pane, name) {
   check(await until(`!!${pane}?.querySelector(".fm-related, .fm-part table, [data-ztk-error]")`), `${where} ${name}: the pane is full`);
   const err = await js(`${pane}?.querySelector("[data-ztk-error]")?.dataset.ztkError ?? ""`);
   check(err === "", `${where} ${name}: no error in the pane ${err}`);
+  // The pane can show the usage line first and the part of the page
+  // later, and it fills the part in steps: wait for each part, and take
+  // the layout of the last of them (ztk Docs run of 2026-12-12).
+  const last = `${pane}?.querySelector(".fm-part table, .fm-related")`;
+  await until(`!!${last} && !!${pane}?.querySelector(".fm-run")`, 10000);
   const part = await js(`!!${pane}?.querySelector(".fm-part")`);
-  for (const [sel, what] of part ? partOfPage : parts) check(await js(`!!${pane}?.querySelector(${JSON.stringify(sel)})`), `${where} ${name}: ${what}`);
+  for (const [sel, what] of part ? partOfPage : parts) check(await until(`!!${pane}?.querySelector(${JSON.stringify(sel)})`, 10000), `${where} ${name}: ${what}`);
   check(await until(`(${pane}?.querySelector(".fm-run-out")?.textContent ?? "") !== ""`), `${where} ${name}: the run gives an output`);
   const out = await js(`${pane}?.querySelector(".fm-run-out")?.textContent ?? ""`);
   check(!/^error/m.test(out), `${where} ${name}: the run gives no error: ${out.slice(0, 80)}`);
