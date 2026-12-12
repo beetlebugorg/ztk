@@ -159,13 +159,15 @@ pub fn resolve(k: Key, mac: bool) ?Resolved {
     };
 }
 
-/// True on macOS and iOS: the target, `tk windowingsystem` aqua, or the
-/// look of macOS (`ztk --look macos`).
+/// True on macOS and iOS. The look of the backend comes first: AppKit
+/// gives macos, and `ztk --headless --look NAME` gives NAME, so a headless
+/// app with the look of Linux has the keys of Linux on a Mac too. With no
+/// look: iOS, or `tk windowingsystem` aqua (the default of a build
+/// for macOS).
 pub fn isMac(app: *App) bool {
-    if (builtin.os.tag == .macos or builtin.os.tag == .ios) return true;
-    if (eq(@import("wm.zig").windowingOf(app), "aqua")) return true;
-    const look = app.platform.nativeLook() orelse return false;
-    return eq(look, "macos") or eq(look, "ios");
+    if (app.platform.nativeLook()) |look| return eq(look, "macos") or eq(look, "ios");
+    if (builtin.os.tag == .ios) return true;
+    return eq(@import("wm.zig").windowingOf(app), "aqua");
 }
 
 fn isLetter(sym: u32) bool {

@@ -1,6 +1,7 @@
 //! Tests of `ztk::shortcut` with the headless backend: the table, the
 //! bindings on a toplevel and its children, the keys that a text input
-//! keeps, and the text of the menus on Linux and with the look of macOS.
+//! keeps, and the text of the menus with the looks of Linux and of
+//! macOS, on each system of the build.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -10,7 +11,8 @@ const t = std.testing;
 
 test "shortcut: add, list, accelerator, tip, sequence, and remove" {
     var h: Harness = undefined;
-    try h.init();
+    // The look of Linux, on each system of the build.
+    try h.initFull(null, "linux", null);
     defer h.deinit();
     _ = try h.eval("ztk::shortcut add undo Primary+Z -command {lappend ::log undo} -label Undo");
     _ = try h.eval("ztk::shortcut add redo {Shift+Primary+Z Primary+Y} -command {lappend ::log redo}");
@@ -38,7 +40,8 @@ test "shortcut: add, list, accelerator, tip, sequence, and remove" {
 
 test "shortcut: the errors" {
     var h: Harness = undefined;
-    try h.init();
+    // The look of Linux, on each system of the build.
+    try h.initFull(null, "linux", null);
     defer h.deinit();
     _ = try h.eval("ztk::shortcut add undo Primary+Z");
     try t.expectEqualStrings("key \"Control+Z\" is already the shortcut of \"undo\"", try h.evalError("ztk::shortcut add other Control+Z"));
@@ -56,7 +59,8 @@ test "shortcut: the errors" {
 
 test "shortcut: bindings on a toplevel and the keys of a text input" {
     var h: Harness = undefined;
-    try h.init();
+    // The look of Linux, on each system of the build.
+    try h.initFull(null, "linux", null);
     defer h.deinit();
     _ = try h.eval(
         \\set log {}
@@ -103,7 +107,8 @@ test "shortcut: the keys and the text of macOS" {
 
 test "shortcut: a key of macOS only on Linux" {
     var h: Harness = undefined;
-    try h.init();
+    // The look of Linux, on each system of the build.
+    try h.initFull(null, "linux", null);
     defer h.deinit();
     _ = try h.eval("ztk::shortcut add quit {Command+Q Primary+Q}");
     try t.expectEqualStrings("Ctrl+Q", try h.eval("ztk::shortcut accelerator quit"));
