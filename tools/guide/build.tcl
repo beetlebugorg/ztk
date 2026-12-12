@@ -56,7 +56,14 @@ proc guide::fonts {} {
     variable out
     set d [file join $out fonts]
     file mkdir $d
-    set base https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5.2.8/files
+    # The mirrors of the npm package, in order: a CDN that does not answer
+    # or gives other bytes leaves the next one to try. The SHA-256 decides.
+    # The last one is the package of the npm registry, a tar file.
+    set mirrors {
+        https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5.2.8/files
+        https://unpkg.com/@fontsource/ibm-plex-sans@5.2.8/files
+        npm:https://registry.npmjs.org/@fontsource/ibm-plex-sans/-/ibm-plex-sans-5.2.8.tgz
+    }
     foreach {weight sum} {
         400 3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e
         600 8960851d691c054ed38e259bdcf1a6190d157b4203ed5bb32c632a863fb8ec2f
@@ -64,23 +71,58 @@ proc guide::fonts {} {
     } {
         set name ibm-plex-sans-latin-$weight-normal.woff2
         set file [file join $d $name]
-        # A failed connection of the CDN tries again; the CI keeps the
-        # folder in its cache (docs.yml), so it fetches each file once.
-        if {![file exists $file]} {
-            exec curl -sfL --retry 4 --retry-all-errors --connect-timeout 20 -o $file $base/$name
-        }
-        set f [open $file rb]
-        set data [read $f]
-        close $f
-        set h [ztcl::crypto hash sha256 $data]
-        if {[string length $h] == 32} { binary scan $h H* h }
-        if {$h ne $sum} {
+        # The CI keeps the folder in its cache (docs.yml), so it fetches
+        # each file once.
+        if {[file exists $file] && [guide::sha256 $file] eq $sum} continue
+        set tried {}
+        foreach base $mirrors {
             file delete $file
-            error "font $name: SHA-256 $h, want $sum"
+            if {[string match npm:* $base]} {
+                set fetch [list guide::fromTar [string range $base 4 end] files/$name $file]
+            } else {
+                set fetch [list exec curl -sfL --retry 2 --retry-all-errors --connect-timeout 20 -o $file $base/$name]
+            }
+            if {[catch $fetch msg]} {
+                lappend tried "$base: [lindex [split $msg \n] 0]"
+                continue
+            }
+            set h [guide::sha256 $file]
+            if {$h eq $sum} break
+            lappend tried "$base: SHA-256 $h"
+        }
+        if {![file exists $file] || [guide::sha256 $file] ne $sum} {
+            file delete $file
+            error "font $name: no mirror gave the SHA-256 $sum:\n[join $tried \n]"
         }
     }
     set mono [file join $::dir .. .. assets fonts JetBrainsMono-Regular.ttf]
     if {[file exists $mono]} { file copy -force $mono $d }
+}
+
+# Fetches the tar file of an npm package from URL and writes its
+# member package/MEMBER to FILE.
+proc guide::fromTar {url member file} {
+    set tgz $file.tgz
+    set dir $file.d
+    file delete -force $tgz $dir
+    try {
+        exec curl -sfL --retry 2 --retry-all-errors --connect-timeout 20 -o $tgz $url
+        file mkdir $dir
+        exec tar -xzf $tgz -C $dir package/$member
+        file rename -force [file join $dir package $member] $file
+    } finally {
+        file delete -force $tgz $dir
+    }
+}
+
+# The SHA-256 of a file, in hex.
+proc guide::sha256 {file} {
+    set f [open $file rb]
+    set data [read $f]
+    close $f
+    set h [ztcl::crypto hash sha256 $data]
+    if {[string length $h] == 32} { binary scan $h H* h }
+    return $h
 }
 
 proc guide::loadGeometry {} {
