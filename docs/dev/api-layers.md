@@ -23,4 +23,4 @@ The steps of ztk, in the order of the plan of ztcl:
 | 20 | #2250 | 10 | Typed `bind`, `event`, `ztk::style`, and the other calls. `Ui.run` and `abi_fast.zig` go. |
 | 21 | #2251 | 4 | The loop of ztk as an event source of ztcl. |
 
-Each step keeps all counts: tests/libztk, the Tk suite, `tools/api-parity.tcl`, and `zig build bindings` with no change of the headers and the Go and Rust files.
+Each step keeps all counts: tests/libztk, the Tk suite, `tools/api-parity.tcl`, and `zig build bindings` with no error.

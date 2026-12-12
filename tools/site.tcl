@@ -8,8 +8,11 @@
 #
 # 1. gets Flight Manual at the commit of `pin` below into
 #    zig-out/fm-tool, or uses the checkout of -fm DIR.
-# 2. writes the files that the plugin reads into zig-out/fm with
-#    tools/site-prepare.tcl, unless -keep is given and they exist;
+# 2. writes the files that tools make and that are not in git:
+#    bindings/langs.json (`zig build bindings`) and docs/cli.md
+#    (tools/cli-doc.sh), and the files that the plugin reads into
+#    zig-out/fm with tools/site-prepare.tcl, unless -keep is given and
+#    they exist;
 # 3. builds the site into OUT with the `ztk` program that runs this tool,
 #    or the program of -runner FILE. -fm-runner FILE gives another
 #    program for this step only, such as a `ztcl` program: Flight Manual
@@ -90,6 +93,18 @@ if {$fm eq ""} {
     }
 }
 if {![file isfile [file join $fm main.tcl]]} { fail "no main.tcl in $fm" }
+
+# The files that tools make, which are not in git (ztk#2327):
+# bindings/langs.json of api-gen, and docs/cli.md from the help texts
+# of the ztk program.
+if {!$keep || ![file isfile [file join $root bindings langs.json]]} {
+    run zig build bindings
+    set text [run sh [file join $root tools cli-doc.sh] $runner]
+    set f [open [file join $root docs cli.md] w]
+    fconfigure $f -encoding utf-8 -translation lf
+    puts $f $text
+    close $f
+}
 
 # The files of zig-out/fm.
 if {!$keep || ![file isfile [file join $root zig-out fm sizes.txt]]} {

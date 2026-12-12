@@ -5,7 +5,8 @@
 # that the program prints. The page and the program then give the same
 # flags.
 # Use: tools/cli-doc.sh [ztk] > docs/cli.md   (after: zig build)
-# CI compares the output with docs/cli.md.
+# The docs build (tools/site.tcl) writes the page. It is not in git
+# (ztk#2327).
 set -eu
 ztk=${1:-zig-out/bin/ztk}
 cat <<'T'

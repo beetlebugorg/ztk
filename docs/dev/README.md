@@ -6,6 +6,7 @@ These files are the plan, the task lists, the reviews, and the reports of ztk. T
 |---|---|
 | [plan.md](plan.md) | The goal, the architecture, the decisions, the performance targets, the verification strategy, and the stages. |
 | [architecture.md](architecture.md) | The module map of `src/` by area, the target layout by folder, the rules of the layers, file sizes, names, and the folder of a new feature (#304). |
+| [generated.md](generated.md) | The files that the build, the docs build, or the release makes, which are not in git, and the files that stay in git with the reason for each (ztk#2327). |
 | [api-style.md](api-style.md) | The one scheme of the names, verbs, arguments, values, errors, and handles of the native API, the breaks of today, and the check in `zig build bindings`. |
 | [api-layers.md](api-layers.md) | The part of ztk of the audit and the plan of the API layers of ztcl: comptime wrappers over typed functions, with no Tcl words in the native API. |
 | [tasks/](tasks/README.md) | The 22 tasks of Stage 1, the first demo. |

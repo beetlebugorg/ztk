@@ -18,3 +18,24 @@ __pycache__/
 /tools/guide/out/
 # The test programs of `go test -c`.
 *.test
+
+# The files that api-gen writes (`zig build bindings`), and the pages
+# that the docs build writes. They are not in git (ztk#2327): the build of
+# libztk makes the C ABI in the cache, and the tag of a release has the
+# Go and Rust files (tools/release-tag.tcl).
+/bindings/c/abi/
+/bindings/c/abi_gen.zig
+/bindings/c/ztk/
+/bindings/c/ztk.h
+/bindings/go/*_gen.go
+/bindings/go/tk/*_gen.go
+/bindings/go/tk/tk.go
+/bindings/go/include/
+/bindings/go/ztkgo.h
+/bindings/rust/src/calls/
+/bindings/rust/src/widgets/
+/bindings/rust/src/abi_gen.rs
+/bindings/rust/src/batch_gen.rs
+/bindings/rust/src/enums.rs
+/bindings/langs.json
+/docs/cli.md

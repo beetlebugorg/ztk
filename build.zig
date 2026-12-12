@@ -621,6 +621,14 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     var lcfg = cfg;
     lcfg.cext = true;
     const m = addZtk(b, target, optimize, lcfg, shaders, false);
+    // The C ABI from api-gen: the files of bindings/ in a folder of the
+    // cache. The run reads folders, which the cache does not watch, so it
+    // runs in each build; it takes less than a second.
+    const gen_run = b.addRunArtifact(apiGen(b, cfg, shaders));
+    gen_run.addDirectoryArg(b.path("bindings"));
+    gen_run.addDirectoryArg(b.path("src"));
+    const c_abi = gen_run.addOutputDirectoryArg("bindings");
+    gen_run.has_side_effects = true;
     const lib = b.addLibrary(.{
         .name = tcl_name,
         .linkage = .dynamic,
@@ -636,9 +644,10 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
             .imports = &.{
                 .{ .name = "ztcl", .module = m.ztcl },
                 .{ .name = "ztk", .module = m.ztk },
-                // The functions of the native C ABI, from tools/api-gen/.
+                // The functions of the native C ABI, from tools/api-gen/ in
+                // the cache: the files are not in git (ztk#2327).
                 .{ .name = "abi_gen", .module = b.createModule(.{
-                    .root_source_file = b.path("bindings/c/abi_gen.zig"),
+                    .root_source_file = c_abi.path(b, "c/abi_gen.zig"),
                     .imports = &.{.{ .name = "ztk", .module = m.ztk }},
                 }) },
             },
@@ -653,8 +662,8 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     }
     step.dependOn(&b.addInstallArtifact(lib, .{}).step);
     // ztk.h of the native C ABI, and its headers in ztk/.
-    step.dependOn(&b.addInstallFileWithDir(b.path("bindings/c/ztk.h"), .header, "ztk.h").step);
-    step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("bindings/c/ztk"), .install_dir = .header, .install_subdir = "ztk" }).step);
+    step.dependOn(&b.addInstallFileWithDir(c_abi.path(b, "c/ztk.h"), .header, "ztk.h").step);
+    step.dependOn(&b.addInstallDirectory(.{ .source_dir = c_abi.path(b, "c/ztk"), .install_dir = .header, .install_subdir = "ztk" }).step);
     // libtk8.6.so: the Tk names, each a jump into libtcl8.6.so.
     const tk = b.addLibrary(.{ .name = tk_name, .linkage = .dynamic, .use_llvm = true, .use_lld = lld, .root_module = b.createModule(.{
         .root_source_file = b.path("src/libztk_tk.zig"),
@@ -692,11 +701,12 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     step.dependOn(&b.addInstallFileWithDir(pc, .lib, "pkgconfig/ztk.pc").step);
 }
 
-/// `zig build bindings`: writes the widget code of the Go and Rust
-/// bindings (bindings/) from `src/api/` with tools/api-gen/. CI
-/// checks that the files in the repo are the same.
-fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
-    const step = b.step("bindings", "Write the widget code of the Go and Rust bindings from src/api/");
+/// api-gen (tools/api-gen/) for the host, in Debug: one program for each
+/// build.
+var api_gen: ?*std.Build.Step.Compile = null;
+
+fn apiGen(b: *std.Build, cfg: Config, shaders: Shaders) *std.Build.Step.Compile {
+    if (api_gen) |g| return g;
     const host = b.graph.host;
     const m = addZtk(b, host, .debug, cfg, shaders, false);
     const gen = b.addExecutable(.{ .name = "api-gen", .root_module = b.createModule(.{
@@ -705,6 +715,17 @@ fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
         .optimize = .debug,
         .imports = &.{.{ .name = "ztk", .module = m.ztk }},
     }) });
+    api_gen = gen;
+    return gen;
+}
+
+/// `zig build bindings`: writes the Go, Rust, and C files of the bindings
+/// (bindings/) and bindings/langs.json from `src/api/` with
+/// tools/api-gen/. The files are not in git (ztk#2327): the tests of the
+/// bindings, the docs build, and the tag of a release run this step.
+fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
+    const step = b.step("bindings", "Write the Go, Rust, and C files of the bindings from src/api/");
+    const gen = apiGen(b, cfg, shaders);
     // The tests of api-gen, such as the rules of the names of the API
     // (tools/api-gen/style.zig).
     const tests = b.addTest(.{ .name = "api-gen-test", .root_module = gen.root_module });

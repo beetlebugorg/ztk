@@ -1,0 +1,2 @@
+<!-- area: Core -->
+- **The generated files are not in git (#2327).** `zig build libztk` makes the C ABI of the bindings in the cache, `zig build bindings` writes the Go and Rust files and `bindings/langs.json`, and the docs build writes `docs/cli.md`. The tag of a release has the files of the bindings, so `go get` and a Cargo dependency on git find them. `docs/dev/generated.md` lists the files that stay in git and why.

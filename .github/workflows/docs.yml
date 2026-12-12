@@ -85,6 +85,15 @@ jobs:
       # The pictures of tools/pictures.py. The key of each picture in the
       # folder is the hash of the ztk program and of its inputs, so an old
       # cache is safe: a picture with a new key is made again.
+      # The files that tools make are not in git (ztk#2327,
+      # docs/dev/generated.md): the files of the bindings and
+      # bindings/langs.json from api-gen, which the pages of the widgets
+      # read, and docs/cli.md from the help texts of the ztk program.
+      - uses: ./.github/actions/setup-zig
+      - name: Write the files of the bindings and the page of the ztk program
+        run: |
+          zig build bindings
+          sh tools/cli-doc.sh zig-out/bin/ztk > docs/cli.md
       - name: Restore the pictures of the docs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

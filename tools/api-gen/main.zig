@@ -27,10 +27,15 @@
 //!
 //! Each file starts with the line `common.marker`. At the end api-gen
 //! removes the files with that line that it did not write, such as the
-//! file of a kind that is gone. CI runs it and checks that bindings/ has
-//! no change.
+//! file of a kind that is gone. The files are not in git (ztk#2327):
+//! `zig build libztk` runs api-gen with OUT_DIR, a folder of the cache,
+//! for the C ABI, and `zig build bindings` writes them into bindings/ for
+//! the tests of the bindings and for the tag of a release
+//! (tools/release-tag.tcl).
 //!
-//! Usage: api-gen BINDINGS_DIR SRC_DIR.
+//! Usage: api-gen BINDINGS_DIR SRC_DIR ?OUT_DIR?. api-gen reads the
+//! handwritten files of BINDINGS_DIR, and writes into OUT_DIR, by default
+//! BINDINGS_DIR.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -45,8 +50,8 @@ const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "rust
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 3) {
-        std.debug.print("usage: api-gen BINDINGS_DIR SRC_DIR\n", .{});
+    if (args.len != 3 and args.len != 4) {
+        std.debug.print("usage: api-gen BINDINGS_DIR SRC_DIR ?OUT_DIR?\n", .{});
         std.process.exit(2);
     }
     const io = init.io;
@@ -63,8 +68,9 @@ pub fn main(init: std.process.Init) !void {
     try @import("batch.zig").write(&g);
     try @import("langs.zig").write(&g);
 
-    const root = try cwd.createDirPathOpen(io, args[1], .{});
-    try @import("godefault.zig").write(&g, io, root);
+    const bindings = try cwd.createDirPathOpen(io, args[1], .{});
+    const root = if (args.len == 4) try cwd.createDirPathOpen(io, args[3], .{}) else bindings;
+    try @import("godefault.zig").write(&g, io, bindings);
     var written: std.StringHashMapUnmanaged(void) = .empty;
     for (g.files.items) |f| {
         if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);

@@ -533,7 +533,7 @@ proc pages {tests out {t9 {}}} {
 
     append m "\n"
     if {[llength $s9]} {append m [section9 $s9 $date9 $commit9]}
-    append m "## Run the suite again\n\nThe repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tags `core-8-6-16` and `core-9-1-0`. Then run the commands below. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite9-files.tsv`, and this page reads them there.\n\n"
+    append m "## Run the suite again\n\nThe repository has no copy of the Tk tests. `tools/fetch-tk.tcl` downloads the tags `core-8-6-16` and `core-9-1-0`. The nightly record, `tclsh tools/tksuite-record.tcl`, runs the commands below, and a test that passes stays a pass. `tools/tksuite.tcl -o` writes the date and the commit of the run in the head of `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite9-files.tsv`, and this page reads them there.\n\n"
     append m "```sh\ntclsh tools/tksuite.tcl -j 8 -o docs/dev/tksuite-files.tsv -p docs/dev/tksuite-tests.tsv\ntclsh tools/tksuite.tcl -tag core-9-1-0 -j 8 -o docs/dev/tksuite9-files.tsv -p docs/dev/tksuite9-tests.tsv\ntclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv\ntclsh tools/tksuite-bucket.tcl -tag core-9-1-0 -o docs/dev/tksuite9-open.tsv\ntclsh tools/tksuite-bucket.tcl --pages\n```\n\n"
     append m "`docs/dev/tksuite-tests.tsv` and `docs/dev/tksuite9-tests.tsv` have each test with its result, and `docs/dev/tksuite-open.tsv` and `docs/dev/tksuite9-open.tsv` give each open test its bucket and a reason.\n"
 

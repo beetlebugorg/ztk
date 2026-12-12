@@ -251,10 +251,11 @@ jobs:
         run: |
           ulimit -v 12000000
           zig build test -Dheif -Dtest-filter=imagefile --summary all
-      # The page of the ztk program comes from its help texts.
-      - name: Check the page of the ztk program
+      # The page of the ztk program comes from its help texts in the docs
+      # build. Here the tool runs with no error (ztk#2327).
+      - name: Write the page of the ztk program
         if: hashFiles('build.zig') != '' && runner.os == 'Linux'
-        run: sh tools/cli-doc.sh zig-out/bin/ztk | diff - docs/cli.md
+        run: sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null
       - name: Load the Vulkan driver in a static build
         # The static (musl) program opens the Vulkan loader and lavapipe
         # with the ELF loader of src/sys/elf. A failure to load prints its
@@ -773,10 +774,9 @@ jobs:
     if: needs.changes.outputs.test == 'true'
     # The test suite of Tk 8.6.16 on ztk --headless (tools/tksuite.tcl,
     # ztk#1178). It fails when a test that passes in
-    # docs/dev/tksuite-tests.tsv does not pass, and when the counts of the
-    # docs (docs/compatibility.md, the chart of the home page, the README,
-    # and the FAQ) differ from the TSV files. The TSV files of the run are
-    # an artifact of the job.
+    # docs/dev/tksuite-tests.tsv does not pass. The TSV files of the run
+    # are an artifact of the job. Only the nightly record
+    # (tools/tksuite-record.tcl) changes the records and the pages.
     name: Tk suite
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
     timeout-minutes: 60
@@ -789,8 +789,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y glslc tcl8.6
-      - name: Check the counts of the docs
-        run: tclsh tools/tksuite-bucket.tcl --check
       - name: Build
         run: zig build -Doptimize=ReleaseSafe
       - name: Run the suite
@@ -809,7 +807,7 @@ jobs:
   bindings:
     needs: changes
     if: needs.changes.outputs.bindings == 'true'
-    # The Go and Rust bindings of the Zig API: the generated files match
+    # The Go and Rust bindings of the Zig API: api-gen writes them from
     # src/api/, and the tests of each binding pass on libztk (headless).
     name: Bindings (Go, Rust)
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
@@ -826,12 +824,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y glslc golang-go cargo tcl8.6-dev
-      - name: Check that the generated files match src/api/
-        run: |
-          zig build bindings
-          git diff --exit-code -- bindings
-          # A new file that api-gen writes must be in the commit too.
-          test -z "$(git status --porcelain -- bindings)" || { git status --porcelain -- bindings; exit 1; }
+      # The files of the bindings are not in git (ztk#2327): api-gen writes
+      # them from src/api/.
+      - name: Write the files of the bindings
+        run: zig build bindings
       - name: Build libztk
         run: zig build libztk
       - name: Test the Go binding
