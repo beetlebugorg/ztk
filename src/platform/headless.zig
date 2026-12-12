@@ -1152,7 +1152,12 @@ pub const Headless = struct {
     /// A scroll of a trackpad at the pointer, in logical pixels, with down
     /// and right positive (#830).
     pub fn pointerPan(h: *Headless, w: *Window, dx: f32, dy: f32) void {
-        h.push(.{ .scroll = .{ .window = w, .dx = dx, .dy = dy, .x = h.px, .y = h.py, .mods = h.currentMods(), .time_ms = h.timeMs(), .pixels = true } });
+        h.pointerPanPhase(w, dx, dy, .none);
+    }
+
+    /// A scroll of a trackpad with the phase of AppKit (ztk#1957).
+    pub fn pointerPanPhase(h: *Headless, w: *Window, dx: f32, dy: f32, phase: event.ScrollPhase) void {
+        h.push(.{ .scroll = .{ .window = w, .dx = dx, .dy = dy, .x = h.px, .y = h.py, .mods = h.currentMods(), .time_ms = h.timeMs(), .pixels = true, .phase = phase } });
     }
 
     pub fn pointerLeave(h: *Headless, w: *Window) void {

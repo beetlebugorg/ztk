@@ -409,6 +409,70 @@ test "scrollbar: a recorded gesture of a trackpad scrolls 1:1 with the direction
     try t.expectEqualStrings("65.0", try h.eval(".c canvasy 0"));
 }
 
+test "scrollbar: the band of the elastic edge holds until the fingers lift (ztk#1957)" {
+    // AppKit gives the phases of a gesture. A list pulled past its top
+    // keeps the band while the fingers rest on the trackpad, and springs
+    // back after they lift, as an NSScrollView does.
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("listbox .l -height 5 -borderwidth 0 -highlightthickness 0; pack .l; for {set i 0} {$i < 50} {incr i} {.l insert end item$i}; update");
+    h.head.system_momentum = true;
+    const ink = firstInk(&h, ".l");
+    h.head.pointerMove(h.win, 10, 10);
+    h.head.pointerPanPhase(h.win, 0, 0, .may_begin);
+    h.head.pointerPanPhase(h.win, 0, -40, .began);
+    try h.update();
+    const down = firstInk(&h, ".l");
+    try t.expect(down > ink + 5 and down < ink + 40);
+    // The fingers rest for longer than the settle and the spring.
+    h.head.advance(@intCast((scroll.settle_us + scroll.spring_us) / 1000 + 200));
+    try h.update();
+    try t.expectEqual(down, firstInk(&h, ".l"));
+    // The lift lets the band spring back.
+    h.head.pointerPanPhase(h.win, 0, 0, .ended);
+    try h.update();
+    h.head.advance(1000);
+    try h.update();
+    try t.expectEqual(ink, firstInk(&h, ".l"));
+    try t.expect(!h.app.touch_held);
+}
+
+test "scrollbar: a new gesture of AppKit picks its own axis at once (ztk#1957)" {
+    // With the phases of AppKit, the direction lock ends with the
+    // gesture: a sideways gesture 50 ms after a vertical one goes
+    // across, where the gap of 200 ms with no phases keeps it vertical.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.system_momentum = true;
+    _ = try h.eval("canvas .c -width 200 -height 200 -scrollregion {0 0 2000 4000} -xscrollincrement 1 -yscrollincrement 1 -highlightthickness 0 -borderwidth 0; pack .c; update");
+    h.head.pointerMove(h.win, 100, 100);
+    h.head.pointerPanPhase(h.win, 1, 10, .began);
+    h.head.pointerPanPhase(h.win, 1, 10, .changed);
+    h.head.pointerPanPhase(h.win, 0, 0, .ended);
+    try h.update();
+    try t.expectEqualStrings("0.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("20.0", try h.eval(".c canvasy 0"));
+    h.head.advance(50);
+    h.head.pointerPanPhase(h.win, 0, 0, .may_begin);
+    h.head.pointerPanPhase(h.win, 10, 1, .began);
+    h.head.pointerPanPhase(h.win, 10, 1, .changed);
+    try h.update();
+    try t.expectEqualStrings("20.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("20.0", try h.eval(".c canvasy 0"));
+    // The same steps with no phases: the lock of the vertical gesture
+    // holds for 200 ms.
+    h.head.advance(300);
+    h.head.pointerPan(h.win, 1, 10);
+    try h.update();
+    h.head.advance(50);
+    h.head.pointerPan(h.win, 10, 1);
+    try h.update();
+    try t.expectEqualStrings("20.0", try h.eval(".c canvasx 0"));
+    try t.expectEqualStrings("31.0", try h.eval(".c canvasy 0"));
+}
+
 test "scrollbar: a scroll moves a scrolled frame with no slide of the layout (ztk#1957)" {
     // A frame in a canvas, as a scrolled frame of place: a scroll moves the
     // widgets at once, where a move by the layout slides over 120 ms.

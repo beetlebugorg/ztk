@@ -44,6 +44,14 @@ pub const MenuAction = enum {
 /// The phases of a drag of another app over a window (ztk#62).
 pub const DropPhase = enum(u8) { enter, over, leave, drop };
 
+/// The phase of a scroll of a trackpad, from the `phase` and the
+/// `momentumPhase` of an `NSEvent` (ztk#1957). `none`: a wheel, or a
+/// system with no phases. `may_begin`: the fingers touch, and a running
+/// momentum stops. `began`, `changed`, `ended`, `cancelled`: the fingers
+/// move on the trackpad. `momentum` and `momentum_ended`: the glide of the
+/// system after the fingers lift.
+pub const ScrollPhase = enum(u8) { none, may_begin, began, changed, ended, cancelled, momentum, momentum_ended };
+
 /// The kinds of the `tray` event.
 /// The kind of an event of a native view.
 pub const NativeEvent = enum {
@@ -99,8 +107,9 @@ pub const Event = union(enum) {
     button: struct { window: *Window, button: u8, pressed: bool, x: f32, y: f32, mods: Mods, time_ms: u32 },
     leave: struct { window: *Window },
     /// Steps of a wheel, with down and right positive. With `pixels`,
-    /// logical pixels of a trackpad (#830).
-    scroll: struct { window: *Window, dx: f32, dy: f32, x: f32, y: f32, mods: Mods, time_ms: u32, pixels: bool = false },
+    /// logical pixels of a trackpad (#830). An event with a `phase` other
+    /// than none may have no step.
+    scroll: struct { window: *Window, dx: f32, dy: f32, x: f32, y: f32, mods: Mods, time_ms: u32, pixels: bool = false, phase: ScrollPhase = .none },
     key: struct {
         window: *Window,
         keysym: u32,

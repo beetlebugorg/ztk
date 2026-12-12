@@ -426,16 +426,33 @@ const gesture_gap_ms = 200;
 /// The axis of a gesture of a trackpad, for the direction lock of AppKit
 /// (its `usesPredominantAxisScrolling`): the first step of a gesture picks
 /// the axis with the larger delta, until the gesture ends, momentum
-/// included. A gesture ends after `gesture_gap_ms` with no step. A first
-/// step with equal deltas picks no axis yet. `<TouchpadScroll>` keeps both
+/// included. With the phases of the system, a gesture starts at a touch
+/// or at its first step (`notePhase`); with none, it ends after
+/// `gesture_gap_ms` with no step. A first step with equal deltas picks no
+/// axis yet. `<TouchpadScroll>` keeps both
 /// deltas, as in Tk 9, so a binding can pan freely; the pixel scroll of a
 /// view drops the other axis (`scroll.zig`), so a vertical gesture whose
 /// fingers drift a little does not scroll a list sideways (ztk#1957).
-fn noteAxis(app: *App, dx: f32, dy: f32, time_ms: u32) void {
-    if (app.touch_axis != 0 and time_ms -% app.touch_last_ms > gesture_gap_ms) app.touch_axis = 0;
+fn noteAxis(app: *App, dx: f32, dy: f32, time_ms: u32, phase: event.ScrollPhase) void {
+    if (phase == .none and app.touch_axis != 0 and time_ms -% app.touch_last_ms > gesture_gap_ms) app.touch_axis = 0;
     app.touch_last_ms = time_ms;
     if (app.touch_axis == 0) {
         if (@abs(dx) > @abs(dy)) app.touch_axis = 1 else if (@abs(dy) > @abs(dx)) app.touch_axis = 2;
+    }
+}
+
+/// Notes the phase of a scroll of a trackpad: a touch or a first step
+/// starts a gesture, with no axis yet, and holds the fingers down until a
+/// lift, a cancel, or the momentum (ztk#1957).
+fn notePhase(app: *App, phase: event.ScrollPhase) void {
+    switch (phase) {
+        .none => {},
+        .may_begin, .began, .changed => {
+            if (phase != .changed) app.touch_axis = 0;
+            app.touch_held = true;
+            app.touch_held_us = app.platform.nowUs();
+        },
+        .ended, .cancelled, .momentum, .momentum_ended => app.touch_held = false,
     }
 }
 
@@ -575,6 +592,8 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             }
         },
         .scroll => |sc| {
+            notePhase(app, sc.phase);
+            if (sc.dx == 0 and sc.dy == 0) return;
             // A wheel event goes to the widget under the pointer, or to the grab.
             const target = d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(sc.x), num.pxFloor(sc.y)));
             if (!target.alive()) return;
@@ -583,7 +602,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             if (sc.pixels) {
                 // Tk 9: one event with both deltas, toward the start of the
                 // view positive. The fraction of a pixel waits for the next event.
-                noteAxis(app, sc.dx, sc.dy, sc.time_ms);
+                noteAxis(app, sc.dx, sc.dy, sc.time_ms, sc.phase);
                 const rest = &app.touch_rest;
                 rest[0] -= sc.dx;
                 rest[1] -= sc.dy;

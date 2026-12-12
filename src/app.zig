@@ -391,6 +391,12 @@ pub const App = struct {
     /// True while the bindings of a `<TouchpadScroll>` of the system run:
     /// a view with an elastic edge stretches under its pixels (#1074).
     in_touchpad: bool = false,
+    /// True while the fingers are on the trackpad, from the phases of the
+    /// system (`event.ScrollPhase`), and the time of the last event of the
+    /// gesture: the elastic edge keeps its band until the fingers lift, as
+    /// in AppKit (`scroll.View.shown`).
+    touch_held: bool = false,
+    touch_held_us: i64 = 0,
     /// The contents of the clipboard (`clipboard append`).
     clipboard: @import("clipboard.zig").Store = .{},
     /// True for an app from a URL (wasmapp.zig): the clipboard of the

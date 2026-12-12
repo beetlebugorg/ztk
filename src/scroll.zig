@@ -25,7 +25,10 @@
 //! past the end, and the view shows `band(stretch)`, which grows slower
 //! than the stretch and never reaches the length of the window. When no
 //! step comes for `settle_us`, the band springs back to the end in
-//! `spring_us`. Reduce motion turns the band off.
+//! `spring_us`. With the phases of the system (AppKit), the band holds
+//! while the fingers stay on the trackpad (`App.touch_held`), up to
+//! `hold_us` after the last event of the gesture, and the wait of
+//! `settle_us` starts when they lift. Reduce motion turns the band off.
 //!
 //! A drag of a scrollbar thumb sets `App.scroll_link`. The view that the
 //! thumb scrolls jumps with no ease during the drag, and its paint adds
@@ -58,6 +61,9 @@ const glide_s: f64 = 0.18;
 const band_k: f64 = 0.55;
 pub const settle_us: i64 = 80_000;
 pub const spring_us: i64 = 300_000;
+/// The longest hold of the band with the fingers down and no event: an
+/// end of the gesture that never comes does not keep the band.
+pub const hold_us: i64 = 5_000_000;
 
 /// A drag of a scrollbar thumb. `base` is the pointer position on the
 /// axis in logical pixels of the window when the UI thread last moved the
@@ -142,7 +148,9 @@ pub const View = struct {
         const p = v.eased(w);
         if (v.stretch == 0) return p;
         const app = w.app;
-        const since = app.platform.nowUs() - v.stretch_us - settle_us;
+        const now = app.platform.nowUs();
+        if (app.touch_held and now - app.touch_held_us < hold_us) v.stretch_us = now;
+        const since = now - v.stretch_us - settle_us;
         app.anim_more = true;
         if (since <= 0) return p + v.band();
         if (since >= spring_us) {

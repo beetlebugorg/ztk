@@ -1296,9 +1296,28 @@ pub const AppKit = struct {
         const precise = objc.call(fn (Id, Sel) callconv(.c) bool, ev, "hasPreciseScrollingDeltas", .{});
         const dx = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaX", .{});
         const dy = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "scrollingDeltaY", .{});
-        if (dx == 0 and dy == 0) return;
+        const phase = scrollPhase(
+            objc.call(fn (Id, Sel) callconv(.c) u64, ev, "phase", .{}),
+            objc.call(fn (Id, Sel) callconv(.c) u64, ev, "momentumPhase", .{}),
+        );
+        // A touch, a lift, or the end of the momentum has no step, but
+        // its phase ends or starts a gesture (ztk#1957).
+        if (dx == 0 and dy == 0 and phase == .none) return;
         const p = pointIn(w, ev);
-        w.owner.push(.{ .scroll = .{ .window = &w.window, .dx = @floatCast(-dx), .dy = @floatCast(-dy), .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev), .pixels = precise } });
+        w.owner.push(.{ .scroll = .{ .window = &w.window, .dx = @floatCast(-dx), .dy = @floatCast(-dy), .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev), .pixels = precise, .phase = phase } });
+    }
+
+    /// The phase of a scroll from the bits of `NSEventPhase`: began 1,
+    /// stationary 2, changed 4, ended 8, cancelled 16, may begin 32. The
+    /// momentum uses the same bits.
+    fn scrollPhase(phase: u64, momentum: u64) event.ScrollPhase {
+        if (momentum != 0) return if (momentum & (8 | 16) != 0) .momentum_ended else .momentum;
+        if (phase & 32 != 0) return .may_begin;
+        if (phase & 1 != 0) return .began;
+        if (phase & (2 | 4) != 0) return .changed;
+        if (phase & 8 != 0) return .ended;
+        if (phase & 16 != 0) return .cancelled;
+        return .none;
     }
 
     fn vSetCursor(_: *anyopaque, win: *Window, shape: plat.Cursor) void {
