@@ -176,9 +176,10 @@ proc land::plan {files tksuite} {
 
 # Fails when the pass count of a file of the Tk suite in `got` is below
 # the count of `base` (both in the format of tksuite.tcl -o).
-proc land::counts {base got} {
+proc land::counts {base gotfile} {
     set want [dict create]
-    foreach path [list $base $got] key {want got} {
+    set got [dict create]
+    foreach path [list $base $gotfile] key {want got} {
         set f [open $path]
         foreach line [split [read $f] \n] {
             if {$line eq "" || [string index $line 0] eq "#"} continue
