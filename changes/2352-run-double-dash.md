@@ -1,0 +1,1 @@
+- **`ztk run` drops a `--` after its flags (#2352).** `ztk run --allow file -- --check` gives the script the argv `--check`, as in tclsh and wish. A `--` after the first argument stays in argv.

@@ -23,6 +23,19 @@ const runcmd = ztcl.runcmd;
 
 const max_file = 64 << 20;
 
+/// The text of `ztk run --help` and `ztk help run`.
+pub const usage =
+    \\usage: ztk run [FOLDER] [flags] [--] [ARG...]
+    \\
+    \\Runs the project of FOLDER, or of this folder: the file ztcl.project
+    \\names the main script, the files, and the capabilities of the app.
+    \\The flags of ztk go before the arguments of the script. A -- ends the
+    \\flags, and the words after it are the arguments, in $argv.
+    \\
+    \\  --help, -h   print this text and stop
+    \\
+;
+
 /// The payload and the network policy of a project.
 pub const Prepared = struct {
     payload: []u8,

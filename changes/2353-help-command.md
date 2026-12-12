@@ -1,0 +1,1 @@
+- **`ztk help [COMMAND]` prints the usage of ztk or of a command (#2353).** The commands are `run`, `test`, `bundle`, `runtime`, `get`, and `sdk`. Before, `ztk help run` read a script named `help` and gave `FileNotFound`. `ztk run --help` prints the usage of `run`. A file named `help` in the current folder is the script, as before.

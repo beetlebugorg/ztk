@@ -42,7 +42,8 @@ const usage =
     \\       ztk --ios [--device NAME] [--yes] run [ARG...]             the same with the project of this folder; ztk run --ios [ARG...] too
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
-    \\       ztk run [FOLDER] [flags] [ARG...]                   run the project of FOLDER or of this folder (ztcl.project), with its capabilities
+    \\       ztk run [FOLDER] [flags] [--] [ARG...]              run the project of FOLDER or of this folder (ztcl.project), with its capabilities
+    \\       ztk help [COMMAND]                                  the usage of ztk, or of run, test, bundle, runtime, get, or sdk
     \\       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
     \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
     \\  --headless               use the headless backend and the CPU renderer; on Linux, the apps with the same
@@ -882,9 +883,32 @@ fn mainHost(init: std.process.Init) !void {
     var run_payload: ?[]u8 = null;
     var run_net: ?[]const u8 = null;
     var run_prep: ?ztk.runproject.Prepared = null;
+    // `ztk help [COMMAND]`: the usage of ztk or of one command
+    // (ztk#2353). A file named help in this folder is the script, as
+    // before.
+    if (plain and args.len > 1 and args.len < 4 and std.mem.eql(u8, args[1], "help") and if (Io.Dir.cwd().access(io, "help", .{})) |_| false else |_| true) {
+        const name = if (args.len == 3) args[2] else "";
+        const text: []const u8 = if (name.len == 0) usage else if (std.mem.eql(u8, name, "run")) ztk.runproject.usage else if (std.mem.eql(u8, name, "test")) ztk.testproject.usage else if (std.mem.eql(u8, name, "bundle")) ztk.bundle.usage else if (std.mem.eql(u8, name, "runtime")) ztk.runtimecmd.usage else if (std.mem.eql(u8, name, "get")) ztk.getcmd.usage else if (std.mem.eql(u8, name, "sdk")) ztk.sdkcmd.usage else {
+            err.print("ztk help: no command {s}: run, test, bundle, runtime, get, or sdk\n", .{name}) catch {};
+            err.flush() catch {};
+            std.process.exit(2);
+        };
+        try out.writeAll(text);
+        try out.flush();
+        std.process.exit(0);
+    }
     // `ztk run FOLDER [ARG...]` runs the project of FOLDER (ztk#2033).
     var run_skip: usize = 0;
     if (plain and args.len > 1 and std.mem.eql(u8, args[1], "run")) {
+        // `ztk run --help` and `-h` before a -- print the usage of run.
+        for (args[2..]) |a| {
+            if (std.mem.eql(u8, a, "--")) break;
+            if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+                try out.writeAll(ztk.runproject.usage);
+                try out.flush();
+                std.process.exit(0);
+            }
+        }
         var dir = Io.Dir.cwd();
         if (args.len > 2 and args[2].len > 0 and args[2][0] != '-') {
             if (Io.Dir.cwd().openDir(io, args[2], .{})) |d| {
@@ -1211,6 +1235,11 @@ fn mainHost(init: std.process.Init) !void {
             // `ztk top PID|ADDRESS`: the observe panel (library/top/).
             top_mode = true;
             script = "ztk-top.tcl";
+            rest = args[i + 1 ..];
+            break;
+        } else if (std.mem.eql(u8, a, "--") and script == null and run_payload != null) {
+            // After `run`, a -- ends the flags of ztk and is not a word of
+            // the script, as in tclsh and wish (ztk#2352).
             rest = args[i + 1 ..];
             break;
         } else if (a.len > 1 and a[0] == '-' and script == null and run_payload != null) {
