@@ -99,6 +99,8 @@ test "wm: title, geometry, protocol, and state" {
     // The attributes of Tk for the windowing system of the build.
     const attrs = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32"))
         "-alpha 1.0 -transparentcolor {} -disabled 0 -fullscreen 0 -toolwindow 0 -topmost 0"
+    else if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "aqua"))
+        "-alpha 1.0 -fullscreen 0 -modified 0 -notify 0 -titlepath {} -topmost 0 -transparent 0 -type unsupported"
     else
         "-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}";
     try t.expectEqualStrings(attrs, try h.eval("wm attributes ."));
@@ -107,9 +109,22 @@ test "wm: title, geometry, protocol, and state" {
     try t.expectEqualStrings("0", try h.eval("wm attributes . -zoomed 0; wm attributes . -zoomed"));
     const bad = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32"))
         "bad attribute \"-bogus\": must be -alpha, -transparentcolor, -disabled, -fullscreen, -toolwindow, or -topmost"
+    else if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "aqua"))
+        "bad attribute \"-bogus\": must be -alpha, -fullscreen, -modified, -notify, -titlepath, -topmost, -transparent, or -type"
     else
         "bad attribute \"-bogus\": must be -alpha, -topmost, -zoomed, -fullscreen, or -type";
     try t.expectEqualStrings(bad, try h.evalError("wm attributes . -bogus"));
+    // The attributes of Tk on macOS, whatever the system of the build.
+    try t.expectEqualStrings("-alpha 1.0 -fullscreen 0 -modified 1 -notify 0 -titlepath {} -topmost 0 -transparent 0 -type unsupported", try h.eval(
+        \\set ::ztk::priv::windowingsystem aqua
+        \\wm attributes . -modified yes -type utility
+        \\set r [wm attributes .]
+        \\wm attributes . -modified 0
+        \\unset ::ztk::priv::windowingsystem
+        \\set r
+    ));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("set ::ztk::priv::windowingsystem aqua; wm attributes . -notify maybe"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
     try t.expectEqualStrings("normal", try h.eval("wm state ."));
     try t.expectEqualStrings("withdrawn", try h.eval("wm withdraw .; wm state ."));
     try t.expectEqualStrings("normal", try h.eval("wm deiconify .; wm state ."));

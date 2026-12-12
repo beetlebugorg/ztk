@@ -22,7 +22,11 @@ fn expectEvals(h: *Harness, cases: []const [2][]const u8) !void {
     }
 }
 
+/// The tests show the title of X11 on each system: on macOS (aqua) the
+/// mark of a change is `wm attributes -modified`, and the test "the mark
+/// of a change on macOS" checks it.
 const setup =
+    \\set ::ztk::priv::windowingsystem x11
     \\set ::log {}
     \\proc rd {path} { lappend ::log [list read $path] }
     \\proc wr {path} { lappend ::log [list write $path] }
@@ -462,5 +466,16 @@ test "document: a change of the file on disk sends an event, or asks to reload" 
         .{ "file delete $::f; wait 2500; set ::ev", "changed 1 deleted" },
         // With no binding, a deleted file marks the document.
         .{ "bind . <<DocumentDeleted>> {}; put back; doc open $::f; file delete $::f; wait 2500; doc modified", "1" },
+    });
+}
+
+test "document: the mark of a change on macOS is -modified, not a star" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "set ::ztk::priv::windowingsystem aqua; ztk::document create doc -app Vector", "doc" },
+        .{ "doc modified 1; list [wm title .] [wm attributes . -modified]", "{Untitled - Vector} 1" },
+        .{ "doc modified 0; wm attributes . -modified", "0" },
     });
 }

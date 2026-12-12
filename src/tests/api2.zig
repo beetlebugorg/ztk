@@ -818,6 +818,8 @@ test "api: ztk::document" {
         }
     };
     var log: Log = .{};
+    // The title of X11, with the star of a change, on each system.
+    _ = try ui.it.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("doc", try ui.documentCreate(.{ .name = "doc", .app = "Vector", .defaultextension = ".ztv" }));
     try ui.documentSetReadCommand("doc", .from(&log, Log.read));
     try ui.documentSetWriteCommand("doc", .from(&log, Log.write));

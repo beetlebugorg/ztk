@@ -846,13 +846,18 @@ fn applyState(app: *App, w: *Widget, st: *State) void {
 const Attr = struct { name: []const u8, default: []const u8 };
 const x11_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-zoomed", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-type", .default = "" } };
 const win32_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-transparentcolor", .default = "" }, .{ .name = "-disabled", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-toolwindow", .default = "0" }, .{ .name = "-topmost", .default = "0" } };
+/// The attributes of Tk on macOS, in the order of WmAttributeNames of
+/// macosx/tkMacOSXWm.c (Tk 8.6.16). Tk gives "unsupported" for -type and
+/// ignores a value of it.
+const aqua_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-modified", .default = "0" }, .{ .name = "-notify", .default = "0" }, .{ .name = "-titlepath", .default = "" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-transparent", .default = "0" }, .{ .name = "-type", .default = "unsupported" } };
 /// The attributes of ztk on each system: a script names them, and the
 /// listing leaves them out. `-zoomed` is the state of a backend with a
 /// maximized window, also where Tk has no such attribute.
 const ztk_attrs = [_]Attr{ .{ .name = "-orientation", .default = "any" }, .{ .name = "-zoom", .default = "1.0" }, .{ .name = "-zoomed", .default = "0" } };
 
 fn tkAttrs(app: *App) []const Attr {
-    return if (eq(windowingOf(app), "win32")) &win32_attrs else &x11_attrs;
+    const ws = windowingOf(app);
+    return if (eq(ws, "win32")) &win32_attrs else if (eq(ws, "aqua")) &aqua_attrs else &x11_attrs;
 }
 
 /// The attribute of a name or of a unique prefix of one, as Tk takes it.
@@ -918,9 +923,15 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         const name = try it.str(args[k]);
         const at = findAttr(app, name) orelse return badAttr(app, name);
         var v = try it.str(args[k + 1]);
-        if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or eq(at.name, "-zoomed")) {
-            _ = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
-            if (!eq(at.name, "-disabled") and !eq(at.name, "-toolwindow")) state_changed = true;
+        // Tk on macOS ignores a value of -type.
+        if (eq(at.name, "-type") and eq(windowingOf(app), "aqua")) continue;
+        if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or eq(at.name, "-zoomed") or
+            eq(at.name, "-modified") or eq(at.name, "-notify") or eq(at.name, "-transparent"))
+        {
+            const on = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            // Tk on macOS gives these back as 1 or 0.
+            if (eq(at.name, "-modified") or eq(at.name, "-notify") or eq(at.name, "-transparent")) v = if (on) "1" else "0";
+            if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-zoomed")) state_changed = true;
         } else if (eq(at.name, "-alpha")) {
             // Tk keeps the value in the range of 0 to 1.
             const f = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
