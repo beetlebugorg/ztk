@@ -26,6 +26,10 @@
 #    run the checks of each area, in the order of the table checks. The
 #    build, the unit tests, and check-repo run always. The Zig cache is
 #    GITDIR/ztk-merge/cache, so the next merge builds only what changed.
+#    A check that fails runs on main too, at the same commit. When each
+#    failed check fails on main too, the merge goes on, and the comment
+#    names those checks. GITDIR/ztk-merge/main-SHA.tsv keeps the states
+#    of main, so a check runs at most once for each commit of main.
 # 4. Fetch main again. When main moved during the checks, go back to
 #    step 2 (at most -tries times).
 # 5. Push the rebased branch with --force-with-lease, and merge it with
@@ -91,7 +95,7 @@ namespace eval merge {
         commands   {{} {zig-out/bin/ztk --headless --allow file,channels,exec tools/check-commands.tcl zig-out/bin/ztk}}
         api-index  {{} {sh tests/api-index.sh}}
         api-parity {{} {zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
-        bindings   {{go cargo} {zig build libztk && L=$PWD/zig-out/lib && (cd bindings/go && CGO_LDFLAGS="-L$L -Wl,-rpath,$L" go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q)}}
+        bindings   {{go cargo} {zig build bindings && git diff --exit-code -- bindings && test -z "$(git status --porcelain -- bindings)" && zig build libztk && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
         web        {{node} {zig build wasm && sh tests/web-bundle.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .merge-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .merge-open.tsv; r=$?; rm -f .merge-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .merge-site && zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .merge-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .merge-site; r=$?; rm -rf .merge-site; exit $r}}
@@ -264,13 +268,70 @@ proc merge::runChecks {wt names wrap logs} {
     return $out
 }
 
-proc merge::comment {pr result base tries secs rows} {
+# The state of the checks `names` on main at the commit `base`, as a
+# dict: name -> ok, fail, skip, or none (no build of main). The file
+# GITDIR/ztk-merge/main-BASE.tsv keeps the states, so each check runs at
+# most once for each commit of main.
+proc merge::onMain {dir base names wrap} {
+    set f [file join $dir main-$base.tsv]
+    foreach old [glob -nocomplain -directory $dir main-*.tsv] {
+        if {$old ne $f} {file delete $old}
+    }
+    set known [dict create]
+    if {[file exists $f]} {
+        set ch [open $f]
+        foreach line [split [read $ch] \n] {if {[llength $line] == 2} {dict set known {*}$line}}
+        close $ch
+    }
+    set todo [lmap n $names {if {[dict exists $known $n]} continue; set n}]
+    if {[llength $todo]} {
+        puts "merge: run [join $todo {, }] on main [string range $base 0 9]"
+        set wt [file join $dir wt-main]
+        set logs [file join $dir logs-main]
+        try {
+            if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
+            git worktree add -q --detach $wt $base
+            linkCache $wt [file join $dir cache]
+            file delete -force $logs
+            file mkdir $logs
+            set run [concat build [lmap n $todo {if {$n eq "build"} continue; set n}]]
+            set got [dict create]
+            foreach r [runChecks $wt $run $wrap $logs] {dict set got [lindex $r 0] [lindex $r 1]}
+            set ch [open $f a]
+            foreach n $todo {
+                dict set known $n [expr {[dict exists $got $n] ? [dict get $got $n] : "none"}]
+                puts $ch "$n [dict get $known $n]"
+            }
+            close $ch
+        } finally {
+            catch {git worktree remove --force $wt}
+            file delete -force $wt
+            catch {git worktree prune}
+        }
+    }
+    dict filter $known script {n -} {expr {$n in $names}}
+}
+
+# Links the Zig cache of the merges into a worktree: a link where the
+# host allows one, else the variable of Zig.
+proc merge::linkCache {wt cache} {
+    if {[catch {file link -symbolic [file join $wt .zig-cache] $cache}]} {
+        set ::env(ZIG_LOCAL_CACHE_DIR) $cache
+        file mkdir [file join $wt .zig-cache]
+    }
+}
+
+proc merge::comment {pr result base tries secs rows onMain} {
     set text "`tclsh tools/merge.tcl $pr`: **$result**, on main [string range $base 0 9], in [expr {$secs / 60}] min [expr {$secs % 60}] s"
     if {$tries > 1} {append text " ($tries runs: main moved)"}
     append text "\n\n| Check | State | Time | Note |\n|---|---|---|---|\n"
     foreach r $rows {
         lassign $r n state s note
+        if {$n in $onMain} {set state "fail, on main too"}
         append text "| $n | $state | $s s | [string map {| /} $note] |\n"
+    }
+    if {[llength $onMain]} {
+        append text "\nThese checks fail on main too, so they do not stop the merge: [join $onMain {, }].\n"
     }
     return $text
 }
@@ -328,19 +389,21 @@ proc merge::main {argv} {
             set got [git rev-parse $ref]
             if {$got ne $oid} {error "the head of PR $pr moved: run again"}
             set base [prepare $wt $ref]
-            # The Zig cache of the worktree is the cache of the merges: a
-            # link where the host allows one, else the variable of Zig.
-            if {[catch {file link -symbolic [file join $wt .zig-cache] $cache}]} {
-                set ::env(ZIG_LOCAL_CACHE_DIR) $cache
-                file mkdir [file join $wt .zig-cache]
-            }
+            linkCache $wt $cache
             set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
             set names [plan $files $tksuite]
             puts "merge: PR $pr ($head) on main [string range $base 0 9], run $try: [join $names {, }]"
             file delete -force $logs
             file mkdir $logs
             set rows [runChecks $wt $names $wrap $logs]
-            set code [expr {[llength [lsearch -all -index 1 $rows fail]] > 0}]
+            set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+            set code [expr {[llength $failed] > 0}]
+            # A check that fails on main too does not stop the merge.
+            set onMain {}
+            if {$code} {
+                set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
+                if {[llength $onMain] == [llength $failed]} {set code 0}
+            }
             git fetch -q origin +refs/heads/main:refs/remotes/origin/main
             if {$code || [git rev-parse origin/main] eq $base} break
             puts "merge: main moved during the checks: rebase and check again"
@@ -358,7 +421,7 @@ proc merge::main {argv} {
             exec gh pr merge $pr --rebase --match-head-commit $sha >@stdout 2>@stderr
             set result merged
         }
-        set text [comment $pr $result $base [expr {min($try, $tries)}] [expr {[clock seconds] - $start}] $rows]
+        set text [comment $pr $result $base [expr {min($try, $tries)}] [expr {[clock seconds] - $start}] $rows $onMain]
         if {$dry} {
             puts \n$text
         } else {
