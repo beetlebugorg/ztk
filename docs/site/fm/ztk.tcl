@@ -184,7 +184,7 @@ proc z::header {root current {form ""}} {
         if {![string match https:* $href]} { set href $root$href }
         append links "<a href=\"$href\"$attr[expr {$name eq $current ? { aria-current="page"} : ""}]>$name</a>"
     }
-    set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
+    set self {<a href="https://beetlebug.org/ztk/" aria-current="page"><span class="bb-glyph" aria-hidden="true">tk</span><span class="bb-name">ztk</span><small>Tk in Zig</small></a>}
     set header [string trim [fm::read docs/site/kit/bb-header.html]]
     string map [list {{{SEARCH}}} $form {{{REPO}}} [fm::repolink] {{{SELF}}} $self {{{HERE_URL}}} [expr {$root eq "" ? "./" : $root}] {{{GLYPH}}} tk {{{HERE_NAME}}} ztk \
         {{{LINKS}}} $links {{{SIBS}}} {<a class="bb-sib" href="https://beetlebug.org/ztcl/">ztcl</a>}] $header
@@ -1138,6 +1138,9 @@ proc z::changelogPage {p text} {
         lassign $r v d s e
         if {$v ne $here} { continue }
         set body [string range $text [string first \n $text $s] $e]
+        # The page has the release as its h1, so the areas (###) go up
+        # one level, and no heading skips a level.
+        set body [regsub -all -line {^#(#+) } $body {\1 }]
         set date [expr {$d ne "" ? "Released $d.\n\n" : ""}]
         return [list "# $v\n\nFMZCLNAV\n\n$date[string trim $body]\n" $nav]
     }

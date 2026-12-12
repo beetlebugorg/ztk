@@ -8,6 +8,8 @@
 # - the menu is in the top bar, with the same languages in the same order;
 # - each tab group shows the tab of the language, or a note that says
 #   which language it shows in its place;
+# - each tab group shows one block, has no tab list, and has a name that
+#   says what the example is (ztk#2333);
 # - a page with code and no tab group says that its code is in Tcl only;
 # - the language stays from page to page.
 #
@@ -56,6 +58,15 @@ browser suite {
                 foreach lang $langs {
                     pick $lang
                     must {[silent $lang] == 0} "$lang: [silent $lang] groups show another language with no note"
+                    # One block for each group, no tab list, and a name
+                    # that is more than a language (ztk#2333).
+                    set bad [eval {(() => [...document.querySelectorAll(".tabs")].filter((g) => {
+                        const shown = [...g.querySelectorAll(":scope > .tab")].filter((t) => !t.hidden && t.offsetParent !== null);
+                        const on = g.querySelector(":scope > input[data-tab]:checked")?.dataset.tab;
+                        const name = g.getAttribute("aria-label") ?? "";
+                        return shown.length !== 1 || g.querySelector("[role=tablist]") || g.getAttribute("role") !== "group" || !name.endsWith(`, in ${on}`) || name === on;
+                    }).length)()}]
+                    must {$bad == 0} "$lang: $bad groups have a tab list, no name, or more than one block"
                     if {$groups == 0 && $lang ne "Tcl"} {
                         must {[eval {document.querySelector(".lang-note") !== null}]} "$lang: a page with Tcl only has no note"
                     }

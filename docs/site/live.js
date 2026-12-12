@@ -48,6 +48,8 @@ const base = new URL("../play/", import.meta.url);
 const words = await catalog;
 const params = new URLSearchParams(location.search);
 const W = 360, H = 240;
+// A count that makes the ids of the panels of the inspector unique.
+let inspectSeq = 0;
 let lib = null;
 // The landing page has its own live cards, so the compiled module is
 // on globalThis, for one compile on each page.
@@ -510,7 +512,7 @@ class Demo {
       share.title = said;
       share.setAttribute("aria-pressed", "true");
       setTimeout(() => {
-        share.setAttribute("aria-label", "Copy link");
+        share.setAttribute("aria-label", share.dataset.named || "Copy link");
         share.title = "Copy a link to this code in the playground";
         share.removeAttribute("aria-pressed");
       }, 1500);
@@ -841,9 +843,19 @@ class Demo {
       Probe: () => this.probeView(path),
     };
     this.tab = views[this.tab] ? this.tab : "Options";
+    tabs.setAttribute("aria-label", `Views of ${path}`);
+    scroll.setAttribute("role", "tabpanel");
+    scroll.id = `ld-iscroll-${++inspectSeq}`;
     const show = (name) => {
       this.tab = name;
-      for (const t of tabs.children) t.setAttribute("aria-selected", String(t.textContent === name));
+      for (const t of tabs.children) {
+        const on = t.textContent === name;
+        t.setAttribute("aria-selected", String(on));
+        // Only the selected tab is in the tab order; the arrows move
+        // between the tabs.
+        t.tabIndex = on ? 0 : -1;
+        if (on) scroll.setAttribute("aria-labelledby", t.id);
+      }
       this.note.textContent = "";
       scroll.replaceChildren(views[name]());
       scroll.scrollTop = 0;
@@ -852,10 +864,23 @@ class Demo {
       const t = document.createElement("button");
       t.type = "button";
       t.setAttribute("role", "tab");
+      t.id = `${scroll.id}-${name.toLowerCase()}`;
+      t.setAttribute("aria-controls", scroll.id);
       t.textContent = name;
       t.addEventListener("click", () => show(name));
       tabs.appendChild(t);
     }
+    tabs.addEventListener("keydown", (e) => {
+      const all = [...tabs.children];
+      const at = all.indexOf(document.activeElement);
+      if (at < 0) return;
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const t = all[(to + all.length) % all.length];
+      t.focus();
+      show(t.textContent);
+    });
     this.panel.replaceChildren(head, tabs, this.note, scroll);
     show(this.tab);
     this.panel.hidden = false;
@@ -1307,6 +1332,19 @@ class Demo {
 }
 
 const demos = [...document.querySelectorAll("figure.live-demo")].map((f) => new Demo(f));
+// A page with more than one demo: each control of a bar says the name of
+// its demo after its own text, such as "Reset, demo flex-page", so a
+// screen reader tells the controls of two demos apart.
+if (demos.length > 1) {
+  for (const d of demos) {
+    for (const el of d.fig.querySelectorAll(".ld-bar [data-act]")) {
+      const base = el.getAttribute("aria-label") || el.textContent.trim();
+      if (!base) continue;
+      el.dataset.named = `${base}, demo ${d.name}`;
+      el.setAttribute("aria-label", el.dataset.named);
+    }
+  }
+}
 const touch = matchMedia("(pointer: coarse)").matches;
 // With reduced motion, a snippet inside an element of data-calm="poster"
 // keeps its poster until a click, as on a touch screen.

@@ -202,9 +202,11 @@ jobs:
       # `zig build bindings` (tools/api-gen/style.zig).
       - name: The pages with no native call do not grow
         run: zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels tools/api-gen/coverage.tcl -max 0
-      # The contrast, the names of the controls, the language, and the
-      # alt texts of each page, in the light and the dark theme.
-      - run: node tools/site-a11y.mjs site /usr/bin/google-chrome
+      # The accessibility of each page (docs/dev/accessibility.md): the
+      # contrast in the light and the dark theme, the names, the tab
+      # order, the focus rings, the headings, the landmarks, the reflow,
+      # and the motion.
+      - run: zig-out/bin/ztk --headless --allow file,channels,socket,package,clock,event,exec tools/site-a11y.tcl site /usr/bin/google-chrome
 
   test:
     needs: changes

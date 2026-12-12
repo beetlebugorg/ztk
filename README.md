@@ -32,7 +32,7 @@
 
 You write the same Tcl and Tk commands as always. ztk runs them on a fresh interpreter written in Zig, draws them with each platform's graphics hardware, and lets CSS handle the look. One script covers the desktop, phones, and the web.
 
-#### On the desktop
+### On the desktop
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://beetlebug.org/ztk/assets/shots/desk-spreadsheet-dark.png">
@@ -48,7 +48,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 
 *A vector drawing tool and a status board: [`examples/vector.tcl`](examples/vector.tcl) and [`examples/dashboard.tcl`](examples/dashboard.tcl).*
 
-#### Write it once
+### Write it once
 
 - **[One script, every screen.](https://beetlebug.org/ztk/platforms/phones/)** The same Tk script runs on Linux, macOS, Windows, the web, iOS, and Android.
 - **[Native controls on phones.](https://beetlebug.org/ztk/platforms/ios/)** On iOS and Android, a script builds its screens from the views of the system: navigation stacks, lists, tabs, pickers, and alerts. The Tk widgets work there too.
@@ -56,7 +56,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 - **[Fast.](https://beetlebug.org/ztk/performance/)** In `zig build bench`, a frame with 1,000 widgets uses 0.85 ms of CPU time at the 99th percentile.
 - **[Other languages.](https://beetlebug.org/ztk/other-languages/)** An app in Rust, Go, or JavaScript compiles to WebAssembly and opens a ztk window.
 
-#### Check it and ship it
+### Check it and ship it
 
 - **[Made for agents.](https://beetlebug.org/ztk/agents/)** An agent can see the window, read each widget, and click in it, with no display.
 - **[Safe to run.](https://beetlebug.org/ztk/security/)** An app from a URL runs in a sandbox with no file, network, or process access.

@@ -5,24 +5,19 @@
 // z::langs of docs/site/fm/ztk.tcl). A group works with no script: each
 // tab is a radio input with its label, and the first one is checked.
 //
-// With the script, each group is a tab list of ARIA (ztk#2309): a
-// `role="tablist"` with the name "Code examples in Tcl, C, ...", a
-// button `role="tab"` for each language, and a `role="tabpanel"` for each
-// panel. The radios and their labels are hidden; the radio of the
-// selected tab stays checked, so the CSS shows its panel. Only the
-// selected tab is in the tab order. Left and Right move to the next tab,
-// Home and End to the first and the last, and Tab goes into the panel.
+// With the script, the page has one switch of the language: the menu
+// "Programming language" in the top bar (ztk#2333). Each group shows only
+// the block of that language, and the radios, their labels, and the
+// other blocks get `hidden`, so they are not in the accessibility tree.
+// A screen reader hears one block for each example, not a tab list.
 //
-// The language is the same in the whole page: a tab of a group, or the
-// menu Language in the top bar next to the theme button, opens the tab of
-// that language in each group. A group with no tab of that language shows
-// its first tab. The language stays in localStorage for the next page.
-// A new key: the old key "ztk-docs-tab" kept the last tab of any group.
+// Each group is a `role="group"` with a name from the heading of its
+// example, such as "Example: -font FONT, in Go" (z::langName below).
+// The name never is only the name of a language. A block of code that
+// scrolls gets `tabindex="0"`, `role="region"`, and the same name, so a
+// keyboard reader can scroll it. A block that does not scroll stays out
+// of the tab order.
 //
-// The menu is on each page with code, with the same languages in the same
-// order, so a reader finds it in one place. When a group has no tab of the
-// language, or the page has code only in Tcl, a note says so: the switch
-// never shows Tcl in the place of another language with no word.
 const key = "ztk-docs-lang";
 const order = ["Tcl", "C", "Zig", "Go", "Rust"];
 const groups = [...document.querySelectorAll(".tabs")];
@@ -49,66 +44,106 @@ function list(names) {
   return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 }
 
-// The tab list of a group: a button for each radio. The id of a radio is
-// unique in the page (z::tabs and z::langs), so the ids of the tab and
-// the panel follow from it.
-function aria(g, pick) {
-  const inputs = tabsOf(g);
-  const bar = document.createElement("div");
-  bar.className = "tablist";
-  bar.setAttribute("role", "tablist");
-  bar.setAttribute("aria-label", `Code examples in ${list(inputs.map((i) => i.dataset.tab))}`);
-  const buttons = inputs.map((input) => {
-    const label = input.nextElementSibling;
-    const panel = label?.nextElementSibling;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("role", "tab");
-    b.id = `${input.id}-tab`;
-    b.textContent = input.dataset.tab;
-    b.dataset.tab = input.dataset.tab;
-    input.hidden = true;
-    if (label?.tagName === "LABEL") label.hidden = true;
-    if (panel?.classList.contains("tab")) {
-      panel.id ||= `${input.id}-panel`;
-      panel.setAttribute("role", "tabpanel");
-      panel.setAttribute("aria-labelledby", b.id);
-      panel.tabIndex = 0;
-      b.setAttribute("aria-controls", panel.id);
+// The text of the heading of the example of a group: the nearest
+// heading before it in the page, as a reader sees it.
+function headingOf(g) {
+  // The text of a heading without its anchor link ("#").
+  const words = (h) => {
+    const c = h.cloneNode(true);
+    for (const a of c.querySelectorAll("a[href^='#']")) if (a.textContent.trim().length <= 1) a.remove();
+    return c.textContent.replace(/\s+/g, " ").trim();
+  };
+  for (let e = g; e && e !== document.body; e = e.parentElement) {
+    for (let s = e.previousElementSibling; s; s = s.previousElementSibling) {
+      if (/^H[1-6]$/.test(s.tagName)) return words(s);
+      const h = s.querySelectorAll?.("h1, h2, h3, h4, h5, h6");
+      if (h?.length) return words(h[h.length - 1]);
     }
-    b.addEventListener("click", () => pick(b.dataset.tab, b));
-    return b;
-  });
-  bar.addEventListener("keydown", (e) => {
-    const at = buttons.indexOf(document.activeElement);
-    if (at < 0) return;
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: buttons.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    const b = buttons[(to + buttons.length) % buttons.length];
-    b.focus();
-    pick(b.dataset.tab, b);
-  });
-  bar.append(...buttons);
-  g.prepend(bar);
+  }
+  return document.title.split(" · ")[0];
 }
 
+// The name of each group without its language: "Example: -font FONT",
+// "Example 2: -font FONT", "Set and get: -font FONT", "Synopsis: text",
+// or "Table: Options". Two groups of one page never have the same name.
+function langNames() {
+  const kind = (g) => {
+    const before = g.previousElementSibling;
+    if (before?.classList.contains("ref-sg")) return "Set and get";
+    // The first block (Tcl) tells the kind of the group.
+    const first = g.querySelector(":scope > .tab");
+    if (first?.querySelector(":scope > table")) return "Table";
+    if (first?.querySelector(":scope > pre.ref-syn")) return "Synopsis";
+    if (first?.querySelector(":scope > pre.ref-ex-err")) return "Error example";
+    if (g.classList.contains("ld-langs")) return "Code of the demo";
+    return "Example";
+  };
+  const base = groups.map((g) => [kind(g), headingOf(g)]);
+  const count = {};
+  for (const [k, h] of base) count[k + "\t" + h] = (count[k + "\t" + h] ?? 0) + 1;
+  const at = {};
+  return base.map(([k, h]) => {
+    const id = k + "\t" + h;
+    at[id] = (at[id] ?? 0) + 1;
+    return count[id] > 1 ? `${k} ${at[id]}: ${h}` : `${k}: ${h}`;
+  });
+}
+
+// A block of code or a table that scrolls is in the tab order with a
+// name, so a keyboard reader can scroll it; a block that fits is not.
+// The browser can make a scroller focusable on its own, so a block that
+// fits gets tabindex -1.
+function scrollers() {
+  // Two blocks under one heading get "Code: NAME" and "Code 2: NAME".
+  const seen = {};
+  for (const pre of document.querySelectorAll("main pre, main div.table")) {
+    if (pre.closest("[hidden]") || pre.offsetParent === null) continue;
+    const scrolls = pre.scrollWidth > pre.clientWidth + 1 || pre.scrollHeight > pre.clientHeight + 1;
+    if (scrolls) {
+      pre.tabIndex = 0;
+      pre.setAttribute("role", "region");
+      const g = pre.closest(".tabs[aria-label]");
+      let name = g?.getAttribute("aria-label");
+      if (!name) {
+        const h = headingOf(pre);
+        const kind = pre.tagName === "PRE" ? "Code" : "Table";
+        seen[kind + h] = (seen[kind + h] ?? 0) + 1;
+        name = seen[kind + h] > 1 ? `${kind} ${seen[kind + h]}: ${h}` : `${kind}: ${h}`;
+      }
+      pre.setAttribute("aria-label", name);
+    } else if (pre.getAttribute("role") === "region") {
+      pre.tabIndex = -1;
+      pre.removeAttribute("role");
+      pre.removeAttribute("aria-label");
+    } else {
+      pre.tabIndex = -1;
+    }
+  }
+}
+
+let names = [];
 function choose(name) {
-  for (const g of groups) {
+  groups.forEach((g, n) => {
     const tabs = tabsOf(g);
     const tab = tabs.find((i) => i.dataset.tab === name);
-    (tab ?? tabs[0]).checked = true;
-    const on = (tab ?? tabs[0]).dataset.tab;
-    for (const b of g.querySelectorAll(":scope > .tablist > [role=tab]")) {
-      b.setAttribute("aria-selected", String(b.dataset.tab === on));
-      b.tabIndex = b.dataset.tab === on ? 0 : -1;
+    const on = tab ?? tabs[0];
+    on.checked = true;
+    for (const i of tabs) {
+      i.hidden = true;
+      const label = i.nextElementSibling;
+      if (label?.tagName === "LABEL") label.hidden = true;
+      const panel = label?.nextElementSibling;
+      if (panel?.classList.contains("tab")) panel.hidden = i !== on;
     }
-    note(g, tab ? "" : `No ${name} version of this example yet: it is in ${tabs[0].dataset.tab}.`);
-  }
+    g.setAttribute("role", "group");
+    g.setAttribute("aria-label", `${names[n]}, in ${on.dataset.tab}`);
+    note(g, tab ? "" : `No ${name} version of this example yet: it is in ${on.dataset.tab}.`);
+  });
   document.documentElement.dataset.lang = document.body.dataset.lang = name;
   // A page with code and no tab group has its code only in Tcl.
   const main = document.querySelector("article, main");
   if (main && !groups.length) note(main, name === "Tcl" ? "" : `The code of this page is in Tcl only.`);
+  scrollers();
 }
 
 // The search panel reads the language from <body data-lang>, also on a
@@ -135,11 +170,11 @@ if (hasCode) {
   if (end) end.insertBefore(label, end.querySelector(".bb-theme"));
   else (document.querySelector("article, main") ?? document.body).prepend(label);
 
-  // A choice of a language from the menu or from a tab. The page keeps
-  // its scroll position: a group above the reader can change its height
-  // with the language. A choice from a tab keeps that tab in its place.
-  const pick = (name, from) => {
-    const anchor = from ?? groups.find((g) => g.getBoundingClientRect().bottom > 0) ?? groups[0];
+  // A choice of a language from the menu. The page keeps its scroll
+  // position: a group above the reader can change its height with the
+  // language.
+  const pick = (name) => {
+    const anchor = groups.find((g) => g.getBoundingClientRect().bottom > 0) ?? groups[0];
     const top = anchor?.getBoundingClientRect().top ?? 0;
     menu.value = name;
     choose(name);
@@ -147,7 +182,8 @@ if (hasCode) {
     try { localStorage.setItem(key, name); } catch { /* A private window has no storage. */ }
   };
   menu.addEventListener("change", () => pick(menu.value));
-  for (const g of groups) aria(g, pick);
+  names = langNames();
+  document.documentElement.classList.add("one-lang");
   // A page shown again from the cache of the browser keeps the language of
   // the other pages.
   window.addEventListener("pageshow", () => {
@@ -156,4 +192,15 @@ if (hasCode) {
     if (s && langs.includes(s) && s !== menu.value) { menu.value = s; choose(s); }
   });
   choose(start);
+  // A block can start or stop to scroll when the window changes its width.
+  let wait = 0;
+  window.addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(scrollers, 200); });
 }
+// A page with no tab group and no menu still gets its scrolling blocks in
+// the tab order.
+if (!hasCode) scrollers();
+// A block in a <details> gets its place in the tab order when it opens.
+document.addEventListener("toggle", (e) => { if (e.target.open) scrollers(); }, true);
+// A web font changes the width of the code, so the check runs again when
+// the fonts are in.
+document.fonts?.ready.then(scrollers);
