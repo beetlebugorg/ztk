@@ -25,6 +25,10 @@
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
 //! Off by default: a subcommand then pays one test of a flag.
 //!
+//! `quiet SCRIPT` runs a script with `Data.quiet` set, as the tools of
+//! `ztk::canvas` draw their handles: the changes of the marks of an
+//! editor (a preview, the guides) are no step and no `<<CanvasChanged>>`.
+//!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -300,7 +304,7 @@ fn onOff(op: []const u8) []const u8 {
     return op;
 }
 
-const usage = "wrong # args: should be \"{s} history on ?-limit n?|off|mark ?label?|undo|redo|steps|get step|clear\"";
+const usage = "wrong # args: should be \"{s} history on ?-limit n?|off|mark ?label?|undo|redo|steps|get step|clear|quiet script\"";
 
 /// `CANVAS history ...`, and with no argument 1 or 0 for on or off.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
@@ -325,6 +329,14 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (eql(u8, op, "off")) h.on = false;
         h.clear(gpa);
         return Value.empty;
+    }
+    if (eql(u8, op, "quiet")) {
+        if (args.len != 2) return it.fail(usage, .{w.path});
+        const d = canvas.dataOf(w);
+        const was = d.quiet;
+        d.quiet = true;
+        defer d.quiet = was;
+        return it.eval(try it.str(args[1]));
     }
     if (eql(u8, op, "mark")) {
         if (args.len > 2) return it.fail(usage, .{w.path});
@@ -368,5 +380,5 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (k < 0 or k >= h.steps.items.len) return it.fail("bad step \"{d}\": must be from 0 to the count of steps less 1", .{k});
         return recsValue(it, h.steps.items[@intCast(k)].recs);
     }
-    return it.fail("bad option \"{s}\": must be clear, get, mark, off, on, redo, steps, or undo", .{op});
+    return it.fail("bad option \"{s}\": must be clear, get, mark, off, on, quiet, redo, steps, or undo", .{op});
 }

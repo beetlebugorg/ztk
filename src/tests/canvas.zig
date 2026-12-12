@@ -2368,6 +2368,16 @@ test "ztk::canvas: the round handle turns the selection, and groups select toget
     try t.expectEqualStrings("1 2", try h.eval(".c history undo; foreach {e x y} {press 95 95 motion 145 145 release 145 145} {ztk::canvas event .c $e $x $y 0}; ztk::canvas selection .c"));
 }
 
+test "canvas: history quiet keeps the marks of an editor out of the steps" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c history on; set n 0; bind .c <<CanvasChanged>> {incr n}; .c changes on");
+    try t.expectEqualStrings("3", try h.eval(".c history quiet {.c create line 0 0 10 10; .c create line 5 5 9 9; expr {1 + 2}}"));
+    try t.expectEqualStrings("{{} 0} 0", try h.eval("update; list [.c history steps] $n"));
+    try t.expectEqualStrings("{Draw 1}", try h.eval(".c create rectangle 0 0 10 10; .c history mark Draw; list [.c history steps]"));
+}
+
 test "canvas: svg writes the items as vectors in the area" {
     var h: Harness = undefined;
     try h.init();
