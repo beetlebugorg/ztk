@@ -40,7 +40,7 @@ set spec::palette {
         line #85827b rule #e2e0da field #ffffff
         accent #a3360e accent-fg #ffffff focus #a3360e ring #e4d8cf
         warn #f0c24b warn-fg #1c1d1f danger #b42318 danger-fg #ffffff safe #2f6b3a safe-fg #ffffff
-        off-fg #8d8f93 off-bg #f0efeb off-line #c9c7c0
+        off-fg #6c6963 off-bg #f0efeb off-line #c9c7c0
         shade rgba(70,35,15,0.14) shade-press rgba(70,35,15,0.21)
         shade-accent rgba(50,10,0,0.39) shade-accent-press rgba(50,10,0,0.49)
         shade-field rgba(70,35,15,0.11) shade-warn rgba(90,60,0,0.25)
@@ -54,7 +54,7 @@ set spec::palette {
         line #73767c rule #2a2b2f field #1a1b1e
         accent #f2a36c accent-fg #131416 focus #f2a36c ring #3a2618
         warn #e6b84a warn-fg #131416 danger #f08a7e danger-fg #131416 safe #7cc48a safe-fg #131416
-        off-fg #5f6166 off-bg #1a1b1e off-line #3a3b40
+        off-fg #96938d off-bg #1a1b1e off-line #3a3b40
         shade rgba(0,0,0,0.53) shade-press rgba(0,0,0,0.60)
         shade-accent rgba(120,50,10,0.42) shade-accent-press rgba(120,50,10,0.53)
         shade-field rgba(0,0,0,0.49) shade-warn rgba(110,70,0,0.35)
@@ -97,7 +97,7 @@ set spec::checks {
     {accent surface 3} {line surface 3} {focus surface 3} {warn-fg warn 4.5}
     {danger surface 4.5} {danger-fg danger 4.5} {fg rule 4.5}
     {safe-fg safe 4.5} {safe surface 3} {fg control 4.5}
-    {fg bar 4.5} {bar-fg bar 3}
+    {fg bar 4.5} {bar-fg bar 3} {off-fg off-bg 4.5} {off-fg surface 4.5}
 }
 
 # The few sizes. Each space, radius, and line in the UI is one of these.
@@ -231,12 +231,13 @@ spec::widget spinbox name Spinbox cmd ttk::spinbox \
 
 spec::widget combobox name Combobox cmd ttk::combobox \
     make {ttk::combobox $w -values {Light Dark System} -width 12; $w set System} \
-    states {rest {} hover {$w state hover} focus {focus $w} disabled {$w state disabled}} \
+    states {rest {} hover {$w state hover} focus {focus $w} invalid {$w state invalid} disabled {$w state disabled}} \
     rules {
         rest {} TCombobox {background-color field color fg border-color line box-shadow {field shade-field}}
         rest {arrow} TCombobox::arrow {color muted background-color transparent}
         hover {arrow} {TCombobox:hover::arrow} {color fg background-color track}
         focus {} TCombobox:focus {border-color focus outline-color focus}
+        invalid {} TCombobox:invalid {border-color danger outline-color danger}
         disabled {} TCombobox:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
     parts {{"arrow" color.muted {text r} r}} \

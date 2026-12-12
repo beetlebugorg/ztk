@@ -18,7 +18,7 @@
   --danger-fg: #ffffff;
   --safe: #2f6b3a;
   --safe-fg: #ffffff;
-  --off-fg: #8d8f93;
+  --off-fg: #6c6963;
   --off-bg: #f0efeb;
   --off-line: #c9c7c0;
   --shade: rgba(70,35,15,0.14);
@@ -70,7 +70,7 @@
   --danger-fg: #131416;
   --safe: #7cc48a;
   --safe-fg: #131416;
-  --off-fg: #5f6166;
+  --off-fg: #96938d;
   --off-bg: #1a1b1e;
   --off-line: #3a3b40;
   --shade: rgba(0,0,0,0.53);
@@ -165,6 +165,7 @@ TCombobox { background-color: var(--field); color: var(--fg); border-color: var(
 TCombobox::arrow { color: var(--muted); background-color: transparent; }
 TCombobox:hover::arrow { color: var(--fg); background-color: var(--track); }
 TCombobox:focus { border-color: var(--focus); outline-color: var(--focus); }
+TCombobox:invalid { border-color: var(--danger); outline-color: var(--danger); }
 TCombobox:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 Checkbutton::indicator { background-color: var(--field); border-color: var(--line); border-radius: 2px; }
 Checkbutton:checked::indicator { background-color: var(--accent); border-color: var(--line); }
