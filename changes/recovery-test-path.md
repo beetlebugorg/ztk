@@ -1,0 +1,1 @@
+- The test of the recovery files uses a path that the repo check allows.

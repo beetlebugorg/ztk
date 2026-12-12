@@ -148,11 +148,11 @@ fn lessThan(_: void, x: Entry, y: Entry) bool {
 
 test "recovery: the info text and back" {
     const gpa = std.testing.allocator;
-    const text = (try format(gpa, "doc-2.txt", "/home/a/note.txt")).?;
+    const text = (try format(gpa, "doc-2.txt", "/srv/docs/note.txt")).?;
     defer gpa.free(text);
     const e = parse("doc-2", text).?;
     try std.testing.expectEqualStrings("doc-2.txt", e.data);
-    try std.testing.expectEqualStrings("/home/a/note.txt", e.path);
+    try std.testing.expectEqualStrings("/srv/docs/note.txt", e.path);
     try std.testing.expect(try format(gpa, "x", "a\nb") == null);
     try std.testing.expect(parse("x", "other\n") == null);
     try std.testing.expect(parse("x", header ++ "../a\n\n") == null);
