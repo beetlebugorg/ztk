@@ -211,6 +211,13 @@ pub const App = struct {
     /// Called at the end of each frame with the time, when set: the
     /// section of `ztk --observe` (`observe.zig`).
     frame_hook: ?*const fn (app: *App, now_us: i64) void = null,
+    /// The splash of `--direct` (`splash.zig`): the art, then the splash
+    /// made at the first frame, and the time of that frame.
+    splash_art: @import("splash.zig").Art = .none,
+    splash: ?@import("splash.zig").Splash = null,
+    splash_t0: i64 = 0,
+    /// The jingle of the splash waits for the end of its first frame.
+    splash_sound: bool = false,
     /// The wall clock for the statistics, in microseconds.
     wall: *const fn () i64 = wallNow,
     animations: bool = true,
@@ -581,6 +588,8 @@ pub const App = struct {
 
     pub fn deinit(app: *App) void {
         app.closing = true;
+        if (app.splash) |*sp| sp.deinit(app.gpa);
+        app.splash = null;
         // A thread that sends after this point wakes no freed app.
         if (comptime ztcl.thread.supported) {
             if (app.hook_worker != null) _ = ztcl.thread.setMessageHook(app.it, null, null);
@@ -1432,6 +1441,7 @@ pub const App = struct {
             try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
             try @import("grab.zig").paintTip(app, top, &b);
             try @import("dnd.zig").paintDrag(app, top, &b);
+            try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.restarted or tries > 0) break;
         }
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
@@ -1449,6 +1459,10 @@ pub const App = struct {
         if (app.frames == 1) app.stats.first_frame_us = wall.*() - app.start_us;
         app.stats.frameDone(wall.*());
         if (app.frame_hook) |f| f(app, wall.*());
+        if (app.splash_sound) {
+            app.splash_sound = false;
+            _ = app.it.eval(@import("splash.zig").jingle) catch {};
+        }
         // An animation asks for the next frame. The restyle of this frame
         // can start a transition after the tick above (ztk#938).
         if (anim.anyRunning(app)) animating = true;
@@ -1458,6 +1472,44 @@ pub const App = struct {
             app.requestFrame();
         }
         return true;
+    }
+
+    /// Starts the fade of the splash now, unless it started.
+    pub fn skipSplash(app: *App) void {
+        const hold = @import("splash.zig").hold_us;
+        const now = app.platform.nowUs();
+        if (now - app.splash_t0 < hold) app.splash_t0 = now - hold;
+        app.requestFrame();
+    }
+
+    /// Paints the splash over the first frames, while it plays and fades.
+    fn paintSplash(app: *App, now: i64, dw: u32, dh: u32, b: *scene_mod.Builder) !void {
+        const splash = @import("splash.zig");
+        if (app.splash_art == .none) return;
+        if (app.splash == null) {
+            app.splash = splash.make(app.gpa, app.io, &app.fonts, app.splash_art, @max(dw, 1), @max(dh, 1)) catch |e| blk: {
+                std.log.warn("ztk: no splash: {s}", .{@errorName(e)});
+                break :blk null;
+            };
+            app.splash_t0 = now;
+            app.splash_sound = app.splash != null;
+            if (app.splash == null) {
+                app.splash_art = .none;
+                return;
+            }
+        }
+        const s = &app.splash.?;
+        const t = now - app.splash_t0;
+        const alpha = splash.opacity(t - splash.hold_us);
+        if (alpha <= 0) {
+            // The fade is over: the app alone from now on.
+            s.deinit(app.gpa);
+            app.splash = null;
+            app.splash_art = .none;
+            return;
+        }
+        try s.paint(b, &app.atlas, t, alpha);
+        app.anim_more = true;
     }
 
     fn wallNow() i64 {

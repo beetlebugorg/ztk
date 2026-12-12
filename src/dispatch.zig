@@ -256,6 +256,21 @@ pub fn handle(app: *App, ev: event.Event) void {
 
 /// Turns one backend event of the window of a toplevel into widget events and delivers them.
 pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
+    // The splash takes the input while it shows: a press of a key, a
+    // button, or a finger starts its fade (`splash.zig`).
+    if (app.splash != null) switch (ev) {
+        .key, .button, .touch, .motion, .scroll => {
+            const pressed = switch (ev) {
+                .key => |k| k.pressed,
+                .button => |bt| bt.pressed,
+                .touch => |t| t.phase == .began,
+                else => false,
+            };
+            if (pressed) app.skipSplash();
+            return;
+        },
+        else => {},
+    };
     const d = &app.dispatch;
     // The title bar that the core draws and its resize edges take the
     // pointer first, unless a widget or a posted menu holds the pointer.

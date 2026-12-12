@@ -59,6 +59,7 @@ const usage =
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input)
     \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
     \\  --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
+    \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
     \\  --dark                   the dark color scheme
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
@@ -86,6 +87,17 @@ fn printVersion(out: *std.Io.Writer) !void {
     try out.print("ztk {s} ({s}) {s}-{s}-{s} {s}", .{ ztk.version, ztcl.interp.TclVersion.host_default.patchLevel(), @tagName(builtin.cpu.arch), @tagName(builtin.os.tag), @tagName(builtin.abi), mode });
     if (ztk.commit.len > 0) try out.print(" {s}", .{ztk.commit});
     try out.writeAll("\n");
+}
+
+var alsa_out: if (@hasDecl(ztcl, "alsa")) ztcl.alsa.HostOutput else void = undefined;
+
+fn linuxSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
+    if (comptime @hasDecl(ztcl, "alsa") and ztcl.alsa.supported) {
+        alsa_out = .{ .gpa = gpa };
+        var table: ztcl.device.Host = .{};
+        alsa_out.fill(&table);
+        it.device_host = table;
+    }
 }
 
 /// The capabilities of `ztk code claude`, as in `ztcl code claude`
@@ -606,6 +618,7 @@ fn mainHost(init: std.process.Init) !void {
     var grant_given = false;
     var hotkeys = false;
     var direct_on = false;
+    var splash_art: ztk.splash.Art = .lamplighter;
     var direct_opts: ztk.direct.Options = .{};
     var max_frames: ?u64 = null;
     var screenshot: ?[]const u8 = null;
@@ -791,7 +804,7 @@ fn mainHost(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
             try out.writeAll(usage);
             return;
-        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock")) {
+        } else if (std.mem.eql(u8, a, "--fb") or std.mem.eql(u8, a, "--rotate") or std.mem.eql(u8, a, "--touch-debounce") or std.mem.eql(u8, a, "--output") or std.mem.eql(u8, a, "--tty") or std.mem.eql(u8, a, "--connector") or std.mem.eql(u8, a, "--frame-clock") or std.mem.eql(u8, a, "--splash")) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             const v: []const u8 = args[i];
@@ -812,6 +825,8 @@ fn mainHost(init: std.process.Init) !void {
                     270 => .r270,
                     else => fail(err, "ztk: the rotation is 0, 90, 180, or 270\n", .{}),
                 };
+            } else if (std.mem.eql(u8, a, "--splash")) {
+                splash_art = ztk.splash.Art.parse(v);
             } else if (std.mem.eql(u8, a, "--touch-debounce")) {
                 direct_opts.touch_debounce_ms = std.fmt.parseInt(u32, v, 10) catch fail(err, "ztk: bad debounce time \"{s}\"\n", .{v});
             } else {
@@ -1019,6 +1034,9 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime ztk.uikit_enabled) it.launch_host = .{ .open = ztk.ios_open.open };
     // The battery, the network state, and haptics for ztcl::device.
     if (comptime ztk.uikit_enabled or ztk.appkit_enabled) it.device_host = ztk.apple_device.host();
+    // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
+    // ztcl#1612), with a ztcl that has it.
+    linuxSound(&it, init.gpa);
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.
@@ -1169,6 +1187,7 @@ fn mainHost(init: std.process.Init) !void {
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
     const app = try ztk.App.init(init.gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = ztk.app.nameOf(path), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .start_us = start_us });
+    if (direct_on) app.splash_art = splash_art;
     if (screenshot) |file| {
         shot_file = file;
         shot_app = app;
