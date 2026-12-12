@@ -48,8 +48,23 @@ set ztk [info nameofexecutable]
 cd $root
 
 proc fail {message} {
+    # stdout first: in a log the message comes after the lines before it.
+    flush stdout
     puts stderr "site-prepare: $message"
     exit 1
+}
+
+# The commands that an app in a folder of its own needs, as PROJECTS of
+# tools/pictures.py. The build of the site uses the ztk of the last
+# release: an app that needs a newer command has no picture and no
+# bundle until a release has it.
+set needs {vector {ztk::shortcut ztk::document}}
+proc missing {app} {
+    set out {}
+    foreach n [expr {[dict exists $::needs $app] ? [dict get $::needs $app] : {}}] {
+        if {[info commands $n] eq ""} { lappend out $n }
+    }
+    return $out
 }
 
 # Runs ztk with ARGS and gives its output. An error ends the tool.
@@ -201,6 +216,10 @@ puts "site-prepare: shots/, the pictures of [llength [ztk::style themes]] themes
 # The still pictures of the apps of the site that run from a bundle
 # (build-docs.py APPS): NAME-live-SCHEME.png.
 foreach {name still} [list observe examples/observe-mock/shots/observe-overview-live vector [file join $out shots vector]] {
+    if {[set m [missing $name]] ne ""} {
+        puts "site-prepare: no still of $name: this ztk has no [join $m {, }]"
+        continue
+    }
     foreach scheme {light dark} {
         file copy -force $still-$scheme.png [file join $out shots $name-live-$scheme.png]
     }
@@ -261,6 +280,10 @@ if {[file isfile zig-out/web/ztk.wasm]} {
         observe examples/observe-mock {main.tcl data.tcl charts.tcl app.css} app.css
         vector examples/vector {} vector.css
     } {
+        if {[set m [missing $name]] ne ""} {
+            puts "site-prepare: no app $name: this ztk has no [join $m {, }]"
+            continue
+        }
         set dest [file normalize [file join $out apps $name]]
         file mkdir $dest
         set here [pwd]

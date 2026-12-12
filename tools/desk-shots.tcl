@@ -33,6 +33,10 @@ set cards {
     desk-spreadsheet {spreadsheet 0}
     desk-vector-dashboard {vector 680 dashboard 680}
 }
+# The commands that an app in a folder of its own needs, as PROJECTS of
+# tools/pictures.py. A card with an app that needs a command that this
+# ztk does not have is left out, with a line on stdout.
+set needs {vector {ztk::shortcut ztk::document}}
 set margin 64   ;# the space around the windows
 set gap 48      ;# the space between two windows
 
@@ -113,6 +117,16 @@ set tmp [file join $out .desk-tmp]
 file mkdir $tmp
 foreach scheme {light dark} {
     dict for {name apps} $cards {
+        set lack {}
+        foreach {app h} $apps {
+            if {[dict exists $needs $app]} {
+                foreach n [dict get $needs $app] { if {[info commands $n] eq ""} { lappend lack $n } }
+            }
+        }
+        if {$lack ne ""} {
+            puts "desk-shots: no $name-$scheme.png: this ztk has no [join [lsort -unique $lack] {, }]"
+            continue
+        }
         set files {}
         foreach {app h} $apps {
             set f [file join $tmp $app-$scheme.png]
