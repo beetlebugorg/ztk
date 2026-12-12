@@ -104,6 +104,14 @@ for (const name of ["button", "winfo"]) {
   await js(`document.getElementById("site-q").focus()`);
   await send("Input.insertText", { text: name });
   check(await until(`document.documentElement.dataset.fmReady === "1"`), `drop-down ${name}: the panel starts`);
+  // The drop-down loads the data of the extensions, such as the model of
+  // the ranking by meaning, after the panel starts, and then shows the
+  // query again. The pane can then change its form: the part of the page
+  // first, and the live window with the usage line after the data. So a
+  // check before the data can wait for a part that the new pane does not
+  // have (ztk Docs run of 2026-12-12 on main 85124eea): wait for
+  // data-fm-data, the signal of panel.js after that pane.
+  check(await until(`document.documentElement.dataset.fmData === "1"`), `drop-down ${name}: the panel has its data`);
   check(await until(`(${paneOf(".fm-pane-head a")}?.textContent ?? "") === ${JSON.stringify(name)}`), `drop-down ${name}: the pane shows ${name}`);
   await checkPane("drop-down", paneOf(".fm-pane-body"), name);
   let errs = errors();
@@ -112,6 +120,7 @@ for (const name of ["button", "winfo"]) {
   events.length = 0;
   await send("Page.navigate", { url: new URL(`search/?q=${name}`, root).href });
   check(await until(`document.documentElement.dataset.fmReady === "1"`), `search page ${name}: the panel starts`);
+  check(await until(`document.documentElement.dataset.fmData === "1"`), `search page ${name}: the panel has its data`);
   check(await until(`(${paneOf(".fm-pane-head a")}?.textContent ?? "") === ${JSON.stringify(name)}`), `search page ${name}: the pane shows ${name}`);
   await checkPane("search page", paneOf(".fm-pane-body"), name);
   errs = errors();
@@ -134,6 +143,7 @@ for (const [url, name] of [["reference/place/", "button"], ["search/?q=button", 
     await send("Input.insertText", { text: name });
   }
   check(await until(`document.documentElement.dataset.fmReady === "1"`), `${where}: the panel starts`);
+  check(await until(`document.documentElement.dataset.fmData === "1"`), `${where}: the panel has its data`);
   const pane = paneOf(".fm-pane-body");
   if ((name || "button") === "button") {
     check(await until(`!!${pane}?.querySelector('.ztk-lang-ex[data-lang="Go"] pre')`), `${where}: the example in Go`);

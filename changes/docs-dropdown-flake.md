@@ -1,0 +1,2 @@
+<!-- area: Docs -->
+- **The check of the search panel waits for the data of the panel.** In the drop-down of a page, the panel loads the model of the ranking by meaning after it starts, and then makes the pane again, sometimes in another form. `tests/site-panel.mjs` now waits for the signal `data-fm-data` before it checks a pane, so a late model no longer fails "the example" and "the options or the subcommands".
