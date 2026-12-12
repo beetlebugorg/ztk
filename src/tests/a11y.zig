@@ -326,4 +326,9 @@ test "a11y: a widget with no name takes the text of the label next to it (ztk#23
     try t.expectEqualStrings("Own", a11y_mod.nameOf(h.app.find(".named").?));
     // A label names no other label.
     try t.expectEqualStrings("Query", a11y_mod.nameOf(h.app.find(".lq").?));
+    // A frame gets no name from the label: VoiceOver drops a group
+    // with no name.
+    _ = try h.eval("label .lf -text Box; frame .f -width 20 -height 20; ttk::frame .tf -width 20 -height 20; grid .lf .f .tf; update");
+    try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".f").?));
+    try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".tf").?));
 }

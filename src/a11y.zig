@@ -37,10 +37,12 @@ pub fn idOf(path: []const u8) u64 {
 
 /// The name of a widget for a screen reader: the name of `tk accessible`,
 /// else the text (-text), else the label of a scale (-label), else the
-/// text of the label next to it (`nearLabel`).
+/// text of the label next to it (`nearLabel`). A group, such as a frame,
+/// gets no name from another widget: a group with no name of its own is
+/// no element for VoiceOver (`platform/apple/access.zig`).
 pub fn nameOf(w: *Widget) []const u8 {
     const own = ownName(w);
-    if (own.len > 0 or std.mem.eql(u8, w.class.role, "label")) return own;
+    if (own.len > 0 or std.mem.eql(u8, w.class.role, "label") or std.mem.eql(u8, w.class.role, "group")) return own;
     if (nearLabel(w)) |l| return ownName(l);
     return "";
 }
