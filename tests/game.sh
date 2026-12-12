@@ -37,6 +37,7 @@ set ::errors {}
 proc bgerror {msg} { lappend ::errors $msg }
 game pause
 set y0 [lindex [.c coords ball] 1]
+focus .
 event generate . <KeyPress-space>
 event generate . <KeyRelease-space>
 game step 10

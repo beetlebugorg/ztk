@@ -104,6 +104,7 @@ proc step {dt} {
     if {$y1 > 100} { .c move ball 0 [expr {100 - $y1}]; set vy 0 }
 }
 game loop -update step -rate 60
+focus .
 event generate . <KeyPress-space>
 event generate . <KeyRelease-space>
 game step 10

@@ -14,7 +14,7 @@ const t = std.testing;
 
 fn setup(h: *Harness) !void {
     try h.init();
-    _ = try h.eval("frame .f -width 100 -height 100; label .b -text B; grid .f; grid .b; set log {}; update");
+    _ = try h.eval("frame .f -width 100 -height 100; label .b -text B; grid .f; grid .b; focus .f; set log {}; update");
 }
 
 fn log(h: *Harness) ![]const u8 {
@@ -354,7 +354,7 @@ test "bind: a sequence of events matches the history, as in wish" {
     _ = try h.eval(
         \\frame .f -width 50 -height 50; pack .f
         \\label .g -text a; pack .g
-        \\update
+        \\focus .f; update
         \\set log {}
         \\proc ev {args} { event generate .f {*}$args }
         \\proc show {} { global log; set r $log; set log {}; return $r }

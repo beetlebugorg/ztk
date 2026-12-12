@@ -944,6 +944,9 @@ const IdleEvent = enum { modified, undo_stack };
 /// idle call of the peer, which its destroy cancels.
 fn idleEvent(w: *Widget, ev: IdleEvent) void {
     for (peers(w)) |p| {
+        // Tk makes the window of each peer before it sends <<Modified>>
+        // or <<UndoStack>> (generic/tkText.c of Tk 8.6.16, #1105).
+        p.has_window = true;
         const d = rawData(p);
         d.idle_events[@intFromEnum(ev)] +|= 1;
         if (d.events_idle == null) d.events_idle = w.app.loop.addNativeIdle(sendIdleEvents, p) catch null;

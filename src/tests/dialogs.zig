@@ -204,7 +204,7 @@ test "dialogs: tk fontchooser show draws a dialog with no font dialog of the bac
         .{ "set d $::tk_dialog; $d.top.size.lb selection clear 0 end; $d.top.size.lb selection set [lsearch [$d.top.size.lb get 0 end] 20]; event generate $d.top.size.lb <<ListboxSelect>>; update; lrange [$d.sf.sample cget -font] 1 end", "20 bold" },
         .{ "$d.top.style.lb selection clear 0 end; $d.top.style.lb selection set 3; event generate $d.top.style.lb <<ListboxSelect>>; set ::ztk::dialog::font(under) 1; $d.fx.under invoke; $d.fx.under invoke; lrange [$d.sf.sample cget -font] 1 end", "20 bold italic underline" },
         // A size typed in its field.
-        .{ "$d.top.size.e delete 0 end; $d.top.size.e insert 0 9; event generate $d.top.size.e <KeyRelease>; lindex [$d.sf.sample cget -font] 1", "9" },
+        .{ "$d.top.size.e delete 0 end; $d.top.size.e insert 0 9; focus $d.top.size.e; event generate $d.top.size.e <KeyRelease>; lindex [$d.sf.sample cget -font] 1", "9" },
         // Apply calls -command and keeps the dialog; OK closes it.
         .{ "set ::log {}; $d.apply invoke; update; list [lrange [lindex $::log 1] 1 end] [winfo exists $d]", "{9 bold italic underline} 1" },
         .{ "set ::log {}; $d.ok invoke; update; list [lindex $::log 0] [lindex $::log 2] [lindex $::log 3] [winfo exists $d] [tk fontchooser configure -visible] [lrange [tk fontchooser configure -font] 1 end]", "got font vis 0 0 {9 bold italic underline}" },

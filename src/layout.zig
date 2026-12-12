@@ -192,6 +192,7 @@ pub fn setGeom(w: *Widget, r: geom.Rect, mapped: bool) bool {
     if (mapped) startSlide(w, r);
     w.geom = r;
     w.mapped = mapped;
+    if (mapped) w.has_window = true;
     w.dirty.layout = true;
     w.toplevel().dirty.paint = true;
     return true;
@@ -217,6 +218,7 @@ pub fn setGeomIn(container: *const Widget, w: *Widget, r: geom.Rect, mapped: boo
 pub fn setMapped(w: *Widget, mapped: bool) void {
     if (w.mapped == mapped) return;
     w.mapped = mapped;
+    if (mapped) w.has_window = true;
     w.dirty.layout = true;
     w.toplevel().dirty.paint = true;
 }
@@ -338,6 +340,7 @@ fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
 pub fn mapTop(top: *Widget) void {
     if (top.mapped) return;
     top.mapped = true;
+    top.has_window = true;
     top.dirty.measure = true;
     top.dirty.layout = true;
     top.dirty.paint = true;

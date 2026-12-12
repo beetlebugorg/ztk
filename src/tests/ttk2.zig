@@ -81,7 +81,7 @@ test "ttk2: values of the scale, the scrollbar, the spin box, and the progress b
         .{ ".sc state disabled; .sc set 0.5; .sc get", "3.0" },
         .{ "ttk::scrollbar .sb; .sb get", "0.0 1.0" },
         .{ ".sb set 0.2 0.4; .sb get", "0.2 0.4" },
-        .{ "ttk::spinbox .sp -values {a b c}; .sp get", "" },
+        .{ "ttk::spinbox .sp -values {a b c}; pack .sp; update; .sp get", "" },
         .{ ".sp set b; event generate .sp <<Increment>>; .sp get", "c" },
         .{ ".sp configure -values {} -from 0 -to 5 -format %.2f; .sp set 2; event generate .sp <<Increment>>; .sp get", "3.00" },
         .{ ".sp configure -wrap 1; .sp set 5; event generate .sp <<Increment>>; .sp get", "0.00" },
@@ -109,7 +109,7 @@ test "ttk2: the combobox, its list with the keys and the pointer, and <<Combobox
         .{ ".cb set zz; .cb current", "-1" },
         .{ ".cb current end; .cb get", "cherry" },
         .{ ".cb configure -textvariable tv; info exists tv", "0" },
-        .{ ".cb set apple; pack .cb; update; bind .cb <<ComboboxSelected>> {lappend ::sel [.cb get]}; .cb identify 2 2", "textarea" },
+        .{ ".cb set apple; pack .cb; focus .cb; update; bind .cb <<ComboboxSelected>> {lappend ::sel [.cb get]}; .cb identify 2 2", "textarea" },
         .{ ".cb identify [expr {[winfo width .cb] - 6}] 6", "downarrow" },
         // The keys: Down opens the list on the current row, Down moves, Return selects.
         .{ "event generate .cb <Key-Down>; list [grab current] [.cb instate pressed]", ".cb 1" },
@@ -133,7 +133,7 @@ test "ttk2: the list fades in, a close starts from the shown point, and the bar 
     var h: Harness = undefined;
     try h.initAnimated();
     defer h.deinit();
-    _ = try h.eval("ttk::combobox .cb -values {a b c}; ttk::progressbar .pb; pack .cb .pb; update");
+    _ = try h.eval("ttk::combobox .cb -values {a b c}; ttk::progressbar .pb; pack .cb .pb; focus .cb; update");
     _ = try h.eval("event generate .cb <Key-Down>; update");
     const pd = &h.app.popdown;
     // A frame in the middle of the open move.

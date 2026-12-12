@@ -29,7 +29,7 @@ test "terminal: keys and replies go to -inputcommand" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("set sent {}; ztk::terminal .t -width 20 -height 5 -inputcommand {append ::sent}; pack .t; update");
+    _ = try h.eval("set sent {}; ztk::terminal .t -width 20 -height 5 -inputcommand {append ::sent}; pack .t; focus .t; update");
     _ = try h.eval("event generate .t <Key-Up>; event generate .t <Key-Return>; event generate .t <Control-Key-c>");
     try t.expectEqualStrings("\x1b[A\r\x03", try h.eval("set sent"));
     // The application cursor mode changes the cursor keys.

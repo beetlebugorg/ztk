@@ -157,6 +157,10 @@ pub const Widget = struct {
     /// Requested size.
     req: geom.Size = .{},
     mapped: bool = false,
+    /// The widget has a window, as in Tk: from its first map, or from
+    /// `winfo id`. `event generate` drops an event for a widget with no
+    /// window (#1105).
+    has_window: bool = false,
     /// A geometry manager has set the geometry once (`layout.setGeom`).
     laid: bool = false,
     /// The script changed `-text` after the widget was shown: the style
@@ -827,6 +831,9 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     w.* = .{ .app = app, .path = owned, .class = class, .tk_class = class.tk_class, .parent = parent, .geom = .{ .w = 1, .h = 1 }, .cfg_geom = .{ .w = 1, .h = 1 }, .req = .{ .w = 1, .h = 1 }, .serial = app.widget_serial };
     app.widget_serial +%= 1;
     w.window_id = next_window_id.fetchAdd(1, .monotonic);
+    // A ttk widget makes its window at its creation, as the constructor
+    // of generic/ttk/ttkWidget.c of Tk 8.6.16 does (#1105).
+    w.has_window = std.mem.startsWith(u8, class.command, "ttk::");
     if (parent == null) w.tk_class = app.root_class;
     if (parent) |p| try p.children.append(gpa, w);
     errdefer if (parent) |p| {

@@ -54,7 +54,7 @@ test "review B4: a binding that rebinds itself keeps running its own text" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("frame .f");
+    _ = try h.eval("frame .f; pack .f; update");
     _ = try h.eval("bind .f <<X>> {bind .f <<X>> {}; set a [string repeat z 64]; set out \"still running $a\"}");
     _ = try h.eval("event generate .f <<X>>");
     try t.expectEqualStrings("still running " ++ "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", try h.eval("set out"));
@@ -64,7 +64,7 @@ test "review M2: a binding that changes the bindtags does not use freed tag name
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("frame .f; bindtags .f {.f Aaaaaaaaaaaaaaaaaaaaaaa Bbbbbbbbbbbbbbbbbbbbbbbbbb all}");
+    _ = try h.eval("frame .f; pack .f; update; bindtags .f {.f Aaaaaaaaaaaaaaaaaaaaaaa Bbbbbbbbbbbbbbbbbbbbbbbbbb all}");
     _ = try h.eval("bind .f <<X>> {bindtags .f {}; set n 1}; bind Bbbbbbbbbbbbbbbbbbbbbbbbbb <<X>> {set m 1}");
     _ = try h.eval("event generate .f <<X>>");
     try t.expectEqualStrings("1", try h.eval("set m"));
@@ -74,7 +74,7 @@ test "review M2: more than 16 tags all run" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    _ = try h.eval("frame .f; set tags .f; for {set i 0} {$i < 20} {incr i} {lappend tags t$i}; bindtags .f $tags; set c 0");
+    _ = try h.eval("frame .f; pack .f; update; set tags .f; for {set i 0} {$i < 20} {incr i} {lappend tags t$i}; bindtags .f $tags; set c 0");
     _ = try h.eval("bind t19 <<X>> {set c 1}; event generate .f <<X>>");
     try t.expectEqualStrings("1", try h.eval("set c"));
 }

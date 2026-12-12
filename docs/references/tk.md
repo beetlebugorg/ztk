@@ -60,7 +60,7 @@ The step of a `ttk::spinbox` from a text that its list lacks follows the procs `
 
 ## The text widget
 
-The section "INDICES" of `doc/text.n` gives the forms of an index and its modifiers, and the sections on marks and on `delete` give the gravity of a mark and the rule for the last newline. The prefixes that a modifier accepts, the base of the line numbers, and the messages come from runs of `wish` 8.6.16. The cases are in `src/tests/textw.zig` and `src/text_widget/index.zig`. The authors did not read `tkTextIndex.c` or `tkText.c`.
+The section "INDICES" of `doc/text.n` gives the forms of an index and its modifiers, and the sections on marks and on `delete` give the gravity of a mark and the rule for the last newline. The prefixes that a modifier accepts, the base of the line numbers, and the messages come from runs of `wish` 8.6.16. The cases are in `src/tests/textw.zig` and `src/text_widget/index.zig`. The authors did not read `tkTextIndex.c`. Of `tkText.c` they read only the two functions that [the section on the window of a widget](#the-window-of-a-widget-and-event-generate-1105) names.
 
 ## The arrowheads and the indices of a canvas line
 
@@ -142,3 +142,7 @@ The rules of `font` come from the C code of Tk at `core-8-6-16`: `tkFont.c` (`Tk
 ## The line heights of a text before sync
 
 `text.test` 11a.12 gives the fractions of `yview` before and after `sync`, but not the height that a changed line has before its layout. The rule comes from the C code of Tk at `core-8-6-16`, with no code copied: `generic/tkTextBTree.c` (`TkBTreeInsertChars` gives a new line the pixel height of the line that it splits, and `TkBTreeDeleteIndexRange` keeps the height of the first line) and `generic/tkTextDisp.c` (`TkTextUpdateLineMetrics` and `AsyncUpdateLineMetrics` give the real heights in idle calls). `src/widgets/textview.zig` writes the same rule in Zig.
+
+## The window of a widget and event generate (#1105)
+
+`wish` 8.6.16 drops an event of `event generate` for a frame that was never mapped (#1105), but `spinbox.test` 4.0 and `text.test` 27.19 give an event to a `ttk::spinbox` and a `text` that were never mapped. The tests do not say which widgets have a window before their first map. The rule comes from the C code of Tk at `core-8-6-16`, with no code copied: the calls of `Tk_MakeWindowExist` in `generic/ttk/ttkWidget.c` (the constructor of each ttk widget), `generic/tkText.c` (`GenerateModifiedEvent` and `GenerateUndoStackEvent`), `generic/tkCmds.c` (`winfo id`), and `generic/tkGrab.c` (a grab). `Widget.has_window` in `src/widget.zig` has the rule, and the comment at each place that sets it names the file.

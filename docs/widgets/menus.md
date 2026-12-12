@@ -6,7 +6,7 @@
 
 ![A window with a menu bar of File, Edit, and View, the File menu open with New, Open, a separator, and Close, each with its key, and a status line](../site/shots/widget-menu-light.png)
 
-<!-- widget: menu; shot: event generate . <Key-F10> -->
+<!-- widget: menu; shot: focus .; event generate . <Key-F10> -->
 ```tcl
 wm title . "Sketch"
 ztk::style add {Label.muted { color: var(--muted); }}

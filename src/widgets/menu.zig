@@ -790,6 +790,8 @@ fn subWindow(w: *Widget) ?*plat.Window {
 
 /// Posts the menu at a point of the window of its toplevel.
 pub fn post(w: *Widget, at: geom.Point, entry: i64) ztcl.Error!void {
+    // A posted menu has a window, native or drawn (#1105).
+    w.has_window = true;
     try runPostCommand(w);
     if (!w.alive()) return;
     const app = w.app;
@@ -933,12 +935,11 @@ pub fn handleEvent(app: *App, id: plat.MenuId, entry: i32, action: event.MenuAct
     }
 }
 
-/// Sends `<<MenuSelect>>` to the menu.
+/// Sends `<<MenuSelect>>` to the menu, as Tk does from its C code: to
+/// the bindings, also of a menu that was never posted, where `event
+/// generate` drops an event (#1105).
 pub fn selectEvent(w: *Widget) void {
-    const app = w.app;
-    const script = std.fmt.allocPrint(app.gpa, "event generate {s} <<MenuSelect>>", .{w.path}) catch return;
-    defer app.gpa.free(script);
-    app.callback(script);
+    w.app.virtualEvent(w, "MenuSelect");
 }
 
 fn handlerCall(ctx: ?*anyopaque, id: plat.MenuId, entry: i32, action: event.MenuAction) void {

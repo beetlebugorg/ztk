@@ -313,6 +313,7 @@ command ztk::game {
         see {{ztk::game held} {ztk::game released}}
         example {
             ztk::game action jump -keys space
+            focus .
             event generate . <KeyPress-space>
             ztk::game step
             ztk::game pressed jump
@@ -331,6 +332,7 @@ command ztk::game {
         see {{ztk::game pressed} {ztk::game released}}
         example {
             ztk::game action jump -keys space
+            focus .
             event generate . <KeyPress-space>
             ztk::game step 2
             ztk::game held jump
@@ -348,6 +350,7 @@ command ztk::game {
         see {{ztk::game pressed} {ztk::game held}}
         example {
             ztk::game action jump -keys space
+            focus .
             event generate . <KeyPress-space>
             event generate . <KeyRelease-space>
             ztk::game step
@@ -369,6 +372,7 @@ command ztk::game {
         see {{ztk::game action}}
         example {
             ztk::game axis move -keys {Left Right}
+            focus .
             event generate . <KeyPress-Left>
             ztk::game step
             ztk::game axis move

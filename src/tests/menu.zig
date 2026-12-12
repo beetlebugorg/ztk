@@ -134,7 +134,7 @@ test "menu: <<MenuSelect>> goes to the bindings of the menu" {
     try h.init();
     defer h.deinit();
     _ = try h.eval(setup);
-    try expectEval(&h, "set log {}; bind .m <<MenuSelect>> {lappend ::log sel[%W index active]}; .m activate 1; event generate .m <<MenuSelect>>; set log", "sel1");
+    try expectEval(&h, "set log {}; bind .m <<MenuSelect>> {lappend ::log sel[%W index active]}; .m post 10 10; update; set log {}; .m activate 1; event generate .m <<MenuSelect>>; .m unpost; set log", "sel1");
 }
 
 test "menu: the native menus get the entries, the posts, and the events" {

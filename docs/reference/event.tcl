@@ -89,7 +89,7 @@ command event {
         synopsis {event generate WINDOW EVENT ?OPTION VALUE ...?}
         summary {Sends one event to a widget at once, and runs its bindings.}
         description {
-            EVENT is one event of `bind`, such as `<Button-1>`, `<Key-a>`, or `<<Save>>`, with no `Double`, `Triple`, or `Quadruple`. The options give the fields of the event, which the `%` fields of a binding show. A key event goes to the focus widget, as a key of the keyboard does. The bindings run before `event generate` returns.
+            EVENT is one event of `bind`, such as `<Button-1>`, `<Key-a>`, or `<<Save>>`, with no `Double`, `Triple`, or `Quadruple`. The options give the fields of the event, which the `%` fields of a binding show. A key event goes to the focus widget, as a key of the keyboard does, and to no widget while the app has no focus widget. As in Tk, an event for a widget that has no window yet is dropped: a widget gets its window at its first map, from `winfo id`, or from a grab, and a ttk widget at its creation. So a script maps the widget with `pack` and `update`, and sets the focus with `focus`, before it sends an event. The bindings run before `event generate` returns.
         }
         returns {An empty string.}
         see {bind focus}

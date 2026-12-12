@@ -110,6 +110,8 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 }
 
 fn set(app: *App, w: *Widget, global: bool) Value {
+    // A grab makes the window, as in generic/tkGrab.c of Tk 8.6.16 (#1105).
+    w.has_window = true;
     app.grab = .{ .widget = w, .global = global };
     if (app.dbg.trace.mask != 0) @import("debug.zig").grab(app, w, "set", global);
     return Value.empty;

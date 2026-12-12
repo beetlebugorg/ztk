@@ -82,7 +82,7 @@ test "notebook: the selection, the events, hide, forget, insert, and the pages" 
     defer h.deinit();
     _ = try h.eval(
         \\set ::log {}
-        \\ttk::notebook .n
+        \\ttk::notebook .n; pack .n
         \\ttk::frame .n.a; ttk::frame .n.b; ttk::label .n.c -text hi
         \\bind .n <<NotebookTabChanged>> {lappend ::log [.n select]}
         \\.n add .n.a -text One -padding {2 3} -sticky ns

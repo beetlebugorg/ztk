@@ -799,8 +799,9 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // gives the event to no window.
     if (path.len == 0) return warpScreen(app, it, argv[3..]);
     const w = try nameToWindow(app, it, path);
-    // `wish` delivers no event to a widget that is being deleted.
-    if (!w.alive()) return Value.empty;
+    // `wish` delivers no event to a widget that is being deleted, or to
+    // a widget that has no window yet: one never mapped (#1105).
+    if (!w.alive() or !w.has_window) return Value.empty;
     const ptext = try it.str(argv[3]);
     const pat = try bind.parsePattern(it, ptext);
     if (pat.prefix.len > 0) return it.fail("only one event specification allowed", .{});
@@ -934,6 +935,13 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             bind.deliver(c.app, &ev);
             return Value.empty;
         };
+    }
+    // As in Tk, a key goes to the focus widget of the app, and to no
+    // widget while the app has no focus widget (#1105).
+    if (ev.type == .key_press or ev.type == .key_release) {
+        const menu: ?*Widget = if (app.menu_root) |m| (if (m.alive()) m else null) else null;
+        ev.widget = menu orelse app.focus.current orelse return Value.empty;
+        if (!ev.widget.alive()) return Value.empty;
     }
     app.synthetic += 1;
     defer app.synthetic -= 1;

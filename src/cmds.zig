@@ -151,6 +151,7 @@ pub fn register(app: *App) !void {
     app.window = win;
     app.root.?.data = win;
     app.root.?.mapped = true;
+    app.root.?.has_window = true;
     wm.restackTop(app, app.root.?, true);
     app.root.?.geom = .{ .w = win.size.w, .h = win.size.h };
     try @import("dialogs.zig").register(app);
@@ -417,7 +418,12 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
         .depth, .screendepth => return .{ .int = 24 },
-        .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{widget.windowId(w)}) },
+        .id => {
+            // `winfo id` makes the window, as in generic/tkCmds.c of Tk
+            // 8.6.16 (#1105).
+            w.has_window = true;
+            return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{widget.windowId(w)}) };
+        },
         .pointerx, .pointery, .pointerxy => {
             // The pointer is in the window of the widget under it.
             const off = wm.rootOffset(app, app.dispatch.hover orelse app.root orelse return .{ .int = -1 });
