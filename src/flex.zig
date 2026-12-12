@@ -298,6 +298,7 @@ fn itemOf(s: *Widget) solve.Item {
         .margin = .{ @floatFromInt(m[0]), @floatFromInt(m[1]), @floatFromInt(m[2]), @floatFromInt(m[3]) },
         .align_self = e.align_self orelse f.align_self,
         .order = e.order orelse f.order,
+        .place = f.place,
     };
 }
 

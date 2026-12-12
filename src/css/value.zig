@@ -168,3 +168,94 @@ pub fn parseSides(tokens: []const Token) ?[4]Length {
         else => null,
     };
 }
+
+/// One edge of `grid-column`, `grid-row`, and their longhands: a line
+/// number from 1, or from -1 at the end, or `span N`. Both 0 is `auto`.
+pub const GridEdge = struct { line: i16 = 0, span: u16 = 0 };
+
+/// The edge of the tokens of one part of a grid place: `auto`, an
+/// integer that is not 0, or `span` and an integer above 0, in either
+/// order. Null for any other value, such as the name of a line.
+pub fn parseGridEdge(v: []const Token) ?GridEdge {
+    var e: GridEdge = .{};
+    var span = false;
+    var n: ?f32 = null;
+    var words: usize = 0;
+    var i: usize = 0;
+    while (i < v.len) : (i += 1) {
+        switch (v[i]) {
+            .whitespace => continue,
+            .ident => |w| {
+                if (std.ascii.eqlIgnoreCase(w, "span") and !span) {
+                    span = true;
+                } else if (std.ascii.eqlIgnoreCase(w, "auto") and v.len > 0) {
+                    if (words > 0) return null;
+                    words += 1;
+                    for (v[i + 1 ..]) |t| if (t != .whitespace) return null;
+                    return e;
+                } else return null;
+            },
+            .number => |x| {
+                if (n != null) return null;
+                n = x;
+            },
+            .delim => |d| {
+                // A sign before a number.
+                if ((d != '-' and d != '+') or n != null or i + 1 >= v.len or v[i + 1] != .number) return null;
+                i += 1;
+                n = if (d == '-') -v[i].number else v[i].number;
+            },
+            else => return null,
+        }
+        words += 1;
+    }
+    const x = n orelse return null;
+    if (x != @trunc(x) or x == 0 or @abs(x) > 1000) return null;
+    if (span) {
+        if (x < 0) return null;
+        e.span = @intFromFloat(x);
+    } else e.line = @intFromFloat(x);
+    return e;
+}
+
+/// The start and the end edge of `grid-column` or `grid-row`: one or
+/// two parts with a `/` between them. Null for a value outside the
+/// subset of `parseGridEdge`.
+pub fn parseGridPlace(v: []const Token) ?[2]GridEdge {
+    for (v, 0..) |t, k| if (t == .delim and t.delim == '/') {
+        return .{ parseGridEdge(v[0..k]) orelse return null, parseGridEdge(v[k + 1 ..]) orelse return null };
+    };
+    return .{ parseGridEdge(v) orelse return null, .{} };
+}
+
+fn tokenizeInto(src: []const u8, buf: []Token) []const Token {
+    var t: @import("token.zig").Tokenizer = .{ .src = src };
+    var n: usize = 0;
+    while (n < buf.len) : (n += 1) {
+        const x = t.next();
+        if (x == .eof) break;
+        buf[n] = x;
+    }
+    return buf[0..n];
+}
+
+test "value: grid edges and places" {
+    var buf: [16]Token = undefined;
+    const cases = .{
+        .{ "2", GridEdge{ .line = 2 } },
+        .{ "-1", GridEdge{ .line = -1 } },
+        .{ "span 3", GridEdge{ .span = 3 } },
+        .{ "3 span", GridEdge{ .span = 3 } },
+        .{ "auto", GridEdge{} },
+    };
+    inline for (cases) |cs| {
+        const v = tokenizeInto(cs[0], &buf);
+        try std.testing.expectEqual(@as(?GridEdge, cs[1]), parseGridEdge(v));
+    }
+    for ([_][]const u8{ "0", "a", "span -1", "1.5", "span", "1 2" }) |bad| {
+        try std.testing.expectEqual(@as(?GridEdge, null), parseGridEdge(tokenizeInto(bad, &buf)));
+    }
+    const p = parseGridPlace(tokenizeInto("1 / span 2", &buf)).?;
+    try std.testing.expectEqual(GridEdge{ .line = 1 }, p[0]);
+    try std.testing.expectEqual(GridEdge{ .span = 2 }, p[1]);
+}
