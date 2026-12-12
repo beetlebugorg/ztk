@@ -1,0 +1,3 @@
+<!-- area: Platforms -->
+- **Document types in `ztcl.project` (#2346).** The key `documents` of a target lists the types of file of an app, each with `name`, `ext`, `mime`, `uti`, `icon`, and `role` (`editor`, `viewer`, or `none`). `ztk bundle` writes `CFBundleDocumentTypes` with the exported and imported types on macOS and iOS, an intent filter of `VIEW`, and `EDIT` for an editor, on Android, and with `--desktop` on Linux the `MimeType` of the desktop entry and `NAME-mime.xml` for shared-mime-info.
+- **`--file-type` works with `--desktop`.** A Linux program gets the type in its desktop entry, and the desktop opens such a file with it.

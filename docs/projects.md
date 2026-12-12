@@ -43,6 +43,38 @@ With no `-o`, the key `name` gives the output, as the project writes it: `csv-wi
 
 The bundle gets `main`, the paths of `files` and `data`, and the keys `name`, `id`, `version`, `tcl`, `icon`, and `allow`. A flag such as `--allow` or `--name` replaces its key. With an empty `allow`, the app has no capability.
 
+### Document types
+
+An app that opens and saves its own files declares each type of file in the key `documents` of a target, as a list of dicts (ztk#2346):
+
+```tcl
+targets {
+    ios {
+        documents {
+            {name Drawing ext vsvg mime application/x-vector-drawing role editor}
+            {name SVG ext svg uti public.svg-image role viewer}
+        }
+    }
+}
+```
+
+| Key | Value |
+|---|---|
+| `name` | The name of the type in the dialogs and the menus. The default is the first extension. |
+| `ext` | One or more extensions, with no dot. |
+| `mime` | The MIME type. The default is the known type of the first extension, or `application/x-EXT`. |
+| `uti` | The Uniform Type Identifier of macOS and iOS. The default is `ID.EXT`, from the key `id` and the first extension. |
+| `icon` | A PNG for the files of the type. |
+| `role` | `editor`: the app opens and saves the files. `viewer` (the default): it opens them. `none`: it only exports them. |
+
+The bundle writes the form of each platform:
+
+- macOS and iOS: `CFBundleDocumentTypes` with the role and the rank of each type. A type of the app, with no `uti` or a `uti` below `id`, goes in `UTExportedTypeDeclarations`, with the rank `Owner`. A type of another app goes in `UTImportedTypeDeclarations`. A type of the system, such as `public.svg-image`, needs no declaration.
+- Android: an intent filter of `VIEW` with the MIME type of each type, and `EDIT` too for an editor. A type with the role `none` gets no filter.
+- Linux, with `--desktop`: `MimeType` and `%F` in `NAME.desktop`, and `NAME-mime.xml` with a glob for each extension of a type of the app. `xdg-mime install NAME-mime.xml` adds the types to the system.
+
+`--file-type EXT` adds a type with the role `viewer`. The pinned release of ztcl reads `documents` in the targets `ios` and `android`; a key `documents` at the top of the project, for every target, needs the next release of ztcl.
+
 ## Test a project
 
 `ztk test` runs the test files of the project of the current folder with Tk, on the headless backend. It runs the files of its words, or else each file `*.test` in the folder of the key `tests`:

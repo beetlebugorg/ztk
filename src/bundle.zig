@@ -106,11 +106,12 @@ pub const usage =
     \\                    Android; one flag for each scheme)
     \\  --file-type EXT    a file extension of the app; the system opens such a
     \\                    file with the app, with <<OpenFile>> (macOS, iOS,
-    \\                    Android; one flag for each type)
+    \\                    Android, and Linux with --desktop; one flag for each type)
     \\  --runner FILE      the ztk program to copy (default: this program, or for one
     \\                    program file of another target lib/ztk/runtime/T/ next to it)
     \\  --desktop          with one program file of a Linux target: also write NAME.desktop
-    \\                    and NAME.png (from --icon, 256 pixels) next to it
+    \\                    and NAME.png (from --icon, 256 pixels) next to it, and with
+    \\                    document types NAME-mime.xml for shared-mime-info
     \\  --yes              download a missing runtime of the target with no question
     \\                     (`ztk runtime`; ZTK_RUNTIME_DOWNLOAD=1 does the same)
     \\  --offline          download no runtime: use only the runtimes on this computer
@@ -361,6 +362,19 @@ pub fn parseConf(text: []const u8) ?Conf {
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
     return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services };
+}
+
+/// Adds the document type of a dict of the key `documents` of the project,
+/// or prints its fault and gives false.
+fn addDocType(a: std.mem.Allocator, err: *Io.Writer, list: *std.ArrayList(opentypes.DocType), pairs: anytype) !bool {
+    switch (try opentypes.parseDocType(a, pairs)) {
+        .ok => |doc| try list.append(a, doc),
+        .err => |m| {
+            try err.print("ztk bundle: ztcl.project: documents: {s}\n", .{m});
+            return false;
+        },
+    }
+    return true;
 }
 
 /// A relative path with no `..` part.
@@ -894,6 +908,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var version_code: u32 = 1;
     var schemes: std.ArrayList([]const u8) = .empty;
     var file_types: std.ArrayList([]const u8) = .empty;
+    // The document types of --file-type and of the project (ztk#2346).
+    var doc_types: std.ArrayList(opentypes.DocType) = .empty;
     var files: std.ArrayList([]const u8) = .empty;
     var i: usize = 0;
     while (i < args.len) : (i += 1) {
@@ -946,6 +962,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             } else {
                 if (!opentypes.checkType(v)) return usageError(err, "ztk bundle: bad file type \"{s}\": an extension of letters and digits, with no dot\n", .{v});
                 try file_types.append(a, v);
+                try doc_types.append(a, try opentypes.DocType.ofExt(a, v));
             }
             i += 1;
         } else if (std.mem.eql(u8, arg, "--force")) {
@@ -998,6 +1015,15 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             for (pt.background) |w| if (std.mem.eql(u8, w, "audio")) {
                 background_audio = true;
             };
+        };
+        // The document types: the key documents of the project, then the
+        // key documents of the target of this bundle. A ztcl that reads
+        // only the key of a target has no field documents in Project.
+        if (@hasField(@TypeOf(proj), "documents")) for (proj.documents) |d| {
+            if (!try addDocType(a, err, &doc_types, d)) return 1;
+        };
+        for (proj.targets) |pt| if ((pt.platform == .ios and ios) or (pt.platform == .android and android)) {
+            for (pt.documents) |d| if (!try addDocType(a, err, &doc_types, d)) return 1;
         };
     }
     const allow = allow_flag orelse "file,channels,clock";
@@ -1055,7 +1081,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             .sign = sign,
             .icon = icon,
             .schemes = schemes.items,
-            .file_types = file_types.items,
+            .types = doc_types.items,
         });
     }
     const ios_sign: IosSign = .{
@@ -1069,14 +1095,14 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents }, .bonjour = bonjour.items };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .types = doc_types.items, .documents = documents }, .bonjour = bonjour.items };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
     }
     if ((ios_plist != null or ios_privacy != null) and !(if (target) |tg| isIosTarget(tg) else false))
         return usageError(err, "ztk bundle: --ios-plist and --ios-privacy are for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
-    if ((schemes.items.len > 0 or file_types.items.len > 0) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
+    if ((schemes.items.len > 0 or (file_types.items.len > 0 and !desktop)) and (!std.mem.endsWith(u8, std.mem.trimEnd(u8, out_path, "/"), ".app") or (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false)))
         return usageError(err, "ztk bundle: --url-scheme and --file-type are for a macOS app (Name.app), an iOS app, or an Android app (.apk)\n", .{});
     if (force or serve or port != null or !open_browser) return usageError(err, "ztk bundle: --force, --serve, --port, and --no-open are for --target web\n", .{});
     if (if (target) |tg| std.mem.eql(u8, tg, "wasm") else false) {
@@ -1099,7 +1125,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         }
         const status = try single(io, a, err, out_path, tg, runner, allow, tcl, limits, files.items, win);
         if (status != 0 or !desktop) return status;
-        return desktopFiles(io, a, err, out_path, name, icon);
+        const program = std.fs.path.basename(out_path);
+        return desktopFiles(io, a, err, out_path, name, icon, id orelse try defaultId(a, name orelse program), doc_types.items);
     }
     if (strip.on) return usageError(err, "ztk bundle: --strip makes one program file: leave out .app\n", .{});
     const mac_sign: MacSign = .{ .identity = mac_identity orelse env.get("ZTK_MAC_SIGN_IDENTITY"), .notary = notary, .dry = sign_dry };
@@ -1115,7 +1142,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents }, .bonjour = bonjour.items };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .types = doc_types.items, .documents = documents }, .bonjour = bonjour.items };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
@@ -1530,18 +1557,27 @@ fn singleFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const 
 /// The desktop entry of a program file. The file name, `Icon`, and
 /// `StartupWMClass` are the name of the program, which is the app id of
 /// its Wayland toplevel. `Exec` has no folder: the program goes in a
-/// folder of PATH.
-pub fn desktopEntry(gpa: std.mem.Allocator, program: []const u8, name: []const u8, has_icon: bool) ![]u8 {
+/// folder of PATH. With MIME types of document types (ztk#2346), `Exec`
+/// gets `%F`, the files that the desktop opens with the app, and
+/// `MimeType` lists them.
+pub fn desktopEntry(gpa: std.mem.Allocator, program: []const u8, name: []const u8, has_icon: bool, mimes: []const []const u8) ![]u8 {
     var out: Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
     const w = &out.writer;
-    try w.print("[Desktop Entry]\nType=Application\nName={s}\nExec={s}\nTerminal=false\nCategories=Utility;\nStartupWMClass={s}\n", .{ name, program, program });
+    try w.print("[Desktop Entry]\nType=Application\nName={s}\nExec={s}{s}\nTerminal=false\nCategories=Utility;\nStartupWMClass={s}\n", .{ name, program, if (mimes.len > 0) " %F" else "", program });
     if (has_icon) try w.print("Icon={s}\n", .{program});
+    if (mimes.len > 0) {
+        try w.writeAll("MimeType=");
+        for (mimes) |m| try w.print("{s};", .{m});
+        try w.writeAll("\n");
+    }
     return out.toOwnedSlice();
 }
 
 /// Writes NAME.desktop and, with an icon, NAME.png next to a program file.
-fn desktopFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, name: ?[]const u8, icon: ?[]const u8) !u8 {
+/// With document types of the app `id`, it writes NAME-mime.xml too, the
+/// types for shared-mime-info (`xdg-mime install`).
+fn desktopFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, name: ?[]const u8, icon: ?[]const u8, id: []const u8, types: []const opentypes.DocType) !u8 {
     const cwd = Io.Dir.cwd();
     const program = std.fs.path.basename(out_path);
     const dir = std.fs.path.dirname(out_path) orelse ".";
@@ -1559,8 +1595,15 @@ fn desktopFiles(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const
         try cwd.writeFile(io, .{ .sub_path = icon_path, .data = try png.encode(a, img) });
         try err.print("{s}: {d} pixels\n", .{ icon_path, img.width });
     }
+    var mimes: std.ArrayList([]const u8) = .empty;
+    for (types) |doc| if (doc.role != .none) try mimes.append(a, try doc.mimeOf(a));
+    if (try opentypes.sharedMimeInfo(a, id, types)) |xml| {
+        const xml_path = try std.fmt.allocPrint(a, "{s}/{s}-mime.xml", .{ dir, program });
+        try cwd.writeFile(io, .{ .sub_path = xml_path, .data = xml });
+        try err.print("{s}\n", .{xml_path});
+    }
     const entry_path = try std.fmt.allocPrint(a, "{s}/{s}.desktop", .{ dir, program });
-    try cwd.writeFile(io, .{ .sub_path = entry_path, .data = try desktopEntry(a, program, name orelse program, icon != null) });
+    try cwd.writeFile(io, .{ .sub_path = entry_path, .data = try desktopEntry(a, program, name orelse program, icon != null, mimes.items) });
     try err.print("{s}\n", .{entry_path});
     return 0;
 }
@@ -1590,9 +1633,13 @@ test "the entitlements of an iOS app come from its profile, with its bundle iden
 }
 
 test "bundle: the desktop entry of a program" {
-    const e = try desktopEntry(std.testing.allocator, "notes", "My Notes", true);
+    const e = try desktopEntry(std.testing.allocator, "notes", "My Notes", true, &.{});
     defer std.testing.allocator.free(e);
     try std.testing.expectEqualStrings("[Desktop Entry]\nType=Application\nName=My Notes\nExec=notes\nTerminal=false\nCategories=Utility;\nStartupWMClass=notes\nIcon=notes\n", e);
+    // The MIME types of the document types (ztk#2346).
+    const d = try desktopEntry(std.testing.allocator, "vector", "Vector", false, &.{ "application/x-vector-drawing", "image/svg+xml" });
+    defer std.testing.allocator.free(d);
+    try std.testing.expectEqualStrings("[Desktop Entry]\nType=Application\nName=Vector\nExec=vector %F\nTerminal=false\nCategories=Utility;\nStartupWMClass=vector\nMimeType=application/x-vector-drawing;image/svg+xml;\n", d);
 }
 
 const AndroidOptions = struct {
@@ -1613,7 +1660,7 @@ const AndroidOptions = struct {
     /// The PNG of `--icon`.
     icon: ?[]const u8 = null,
     schemes: []const []const u8 = &.{},
-    file_types: []const []const u8 = &.{},
+    types: []const opentypes.DocType = &.{},
     /// `--background audio`: the service `org.ztk.Playback` and
     /// `background=audio` in ztk.conf.
     background_audio: bool = false,
@@ -1781,7 +1828,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         .dex = dex_bytes,
         .icon = icon,
         .schemes = o.schemes,
-        .file_types = o.file_types,
+        .types = o.types,
         .label = app_name,
         .id = app_id,
         .version_name = o.version,

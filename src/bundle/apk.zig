@@ -33,6 +33,7 @@ const Allocator = std.mem.Allocator;
 const axml = @import("axml.zig");
 const zipw = @import("zipw.zig");
 const apksign = @import("apksign.zig");
+const opentypes = @import("opentypes.zig");
 
 pub const min_sdk = 29;
 pub const target_sdk = 36;
@@ -79,9 +80,11 @@ pub const Options = struct {
     /// The URL schemes of `--url-scheme` and the file types of
     /// `--file-type` (ztk#904). With one, the activity is `org.ztk.Main`
     /// of the dex, with the launch mode `singleTask`, and has an intent
-    /// filter of VIEW for each.
+    /// filter of VIEW for each. A document type (ztk#2346) with the role
+    /// `editor` gets EDIT too, and a type with the role `none` gets no
+    /// filter.
     schemes: []const []const u8 = &.{},
-    file_types: []const []const u8 = &.{},
+    types: []const opentypes.DocType = &.{},
     /// `--background audio` (ztcl#1141): the service `org.ztk.Playback` of
     /// the dex, of the type `mediaPlayback`, and its permissions.
     background_audio: bool = false,
@@ -104,16 +107,7 @@ const service_type_media_playback = 0x2;
 /// (`--file-type`): a known type, or `application/octet-stream`, which a
 /// file manager gives for an extension that it does not know.
 pub fn mimeOf(ext: []const u8) []const u8 {
-    const known = [_][2][]const u8{
-        .{ "pdf", "application/pdf" }, .{ "json", "application/json" }, .{ "zip", "application/zip" },
-        .{ "txt", "text/plain" },      .{ "csv", "text/csv" },          .{ "html", "text/html" },
-        .{ "md", "text/markdown" },    .{ "xml", "text/xml" },          .{ "png", "image/png" },
-        .{ "jpg", "image/jpeg" },      .{ "jpeg", "image/jpeg" },       .{ "gif", "image/gif" },
-        .{ "webp", "image/webp" },     .{ "svg", "image/svg+xml" },     .{ "mp3", "audio/mpeg" },
-        .{ "mp4", "video/mp4" },       .{ "tcl", "text/x-tcl" },
-    };
-    for (known) |k| if (std.ascii.eqlIgnoreCase(k[0], ext)) return k[1];
-    return "application/octet-stream";
+    return opentypes.knownMime(ext) orelse "application/octet-stream";
 }
 
 /// The ABI folder of a Zig target name, or null for a target that is
@@ -159,7 +153,7 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
         .{ .name = "roundIcon", .value = .{ .ref = ic.id } },
     });
     if (o.debuggable) try app_attrs.append(ar, .{ .name = "debuggable", .value = .{ .boolean = true } });
-    const opens = o.dex != null and (o.schemes.len > 0 or o.file_types.len > 0);
+    const opens = o.dex != null and (o.schemes.len > 0 or o.types.len > 0);
     var act_attrs: std.ArrayList(axml.Attr) = .empty;
     try act_attrs.appendSlice(ar, &.{
         .{ .name = "name", .value = .{ .str = if (opens) "org.ztk.Main" else "android.app.NativeActivity" } },
@@ -188,9 +182,16 @@ pub fn manifest(a: Allocator, o: Options) axml.Error![]u8 {
             const data = try ar.dupe(axml.Attr, &.{.{ .name = "scheme", .value = .{ .str = s } }});
             try act_children.append(ar, .{ .name = "intent-filter", .children = try ar.dupe(axml.Node, &.{ view, default, browsable, .{ .name = "data", .attrs = data } }) });
         }
-        for (o.file_types) |ext| {
-            const data = try ar.dupe(axml.Attr, &.{ .{ .name = "scheme", .value = .{ .str = "content" } }, .{ .name = "mimeType", .value = .{ .str = mimeOf(ext) } } });
-            try act_children.append(ar, .{ .name = "intent-filter", .children = try ar.dupe(axml.Node, &.{ view, default, .{ .name = "data", .attrs = data } }) });
+        const edit: axml.Node = .{ .name = "action", .attrs = &.{.{ .name = "name", .value = .{ .str = "android.intent.action.EDIT" } }} };
+        for (o.types) |t| {
+            if (t.role == .none) continue;
+            const mime = t.mime orelse mimeOf(t.exts[0]);
+            const data = try ar.dupe(axml.Attr, &.{ .{ .name = "scheme", .value = .{ .str = "content" } }, .{ .name = "mimeType", .value = .{ .str = mime } } });
+            const kids: []const axml.Node = if (t.role == .editor)
+                &.{ view, edit, default, .{ .name = "data", .attrs = data } }
+            else
+                &.{ view, default, .{ .name = "data", .attrs = data } };
+            try act_children.append(ar, .{ .name = "intent-filter", .children = try ar.dupe(axml.Node, kids) });
         }
     }
     const activity: axml.Node = .{ .name = "activity", .attrs = act_attrs.items, .children = act_children.items };
@@ -291,7 +292,12 @@ test "apk app: the library is at lib/ABI with an alignment of 16 KiB, and the AP
 
 test "apk app: a URL scheme and a file type give org.ztk.Main and intent filters of VIEW (#904)" {
     const a = std.testing.allocator;
-    const bin = try manifest(a, .{ .label = "Cards", .id = "org.ztk.cards", .abi = "x86_64", .lib = "", .dex = "", .schemes = &.{"cards"}, .file_types = &.{ "cards", "pdf" } });
+    const bin = try manifest(a, .{ .label = "Cards", .id = "org.ztk.cards", .abi = "x86_64", .lib = "", .dex = "", .schemes = &.{"cards"}, .types = &.{
+        .{ .name = "cards", .exts = &.{"cards"} },
+        .{ .name = "pdf", .exts = &.{"pdf"} },
+        .{ .name = "Deck", .exts = &.{"deck"}, .mime = "application/x-deck", .role = .editor },
+        .{ .name = "Print", .exts = &.{"prn"}, .role = .none },
+    } });
     defer a.free(bin);
     const text = try axml.dump(a, bin);
     defer a.free(text);
@@ -302,6 +308,11 @@ test "apk app: a URL scheme and a file type give org.ztk.Main and intent filters
     try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/octet-stream\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/pdf\"") != null);
     try std.testing.expectEqualStrings("image/jpeg", mimeOf("JPG"));
+    // An editor type gets EDIT, with its MIME type; a type with the role
+    // none gets no filter (ztk#2346).
+    try std.testing.expect(std.mem.indexOf(u8, text, "android.intent.action.EDIT") != null);
+    try std.testing.expect(std.mem.indexOf(u8, text, "android:mimeType(0x01010026)=\"application/x-deck\"") != null);
+    try std.testing.expectEqual(@as(usize, 3), std.mem.count(u8, text, "android:scheme(0x01010027)=\"content\""));
 }
 
 test "apk app: background_audio gives the service of mediaPlayback and its permissions, and only then (ztcl#1141)" {
