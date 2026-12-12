@@ -1829,3 +1829,49 @@ test "font: an XLFD size that is no finite number, or is too large, does not cra
     };
     _ = try h.eval("font actual {-*-times-medium-r-*-*-[12 0 0 12]-*-*-*-*-*-*-*} -size");
 }
+
+/// The first and the last row of a glyph image, from the baseline, with
+/// the coverage of half a pixel or more.
+fn inkRows(bm: raster.Bitmap) [2]i32 {
+    var first: i32 = std.math.maxInt(i32);
+    var last: i32 = std.math.minInt(i32);
+    for (0..bm.height) |r| {
+        const row = bm.pixels[r * bm.width ..][0..bm.width];
+        var cover: u32 = 0;
+        for (row) |p| cover += p;
+        if (cover < 128) continue;
+        const y = bm.top + @as(i32, @intCast(r));
+        first = @min(first, y);
+        last = @max(last, y);
+    }
+    return .{ first, last };
+}
+
+test "atlas: slight hinting puts the x-height and the baseline of each letter on one row" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    const letters = "vxozuncesawmr";
+    // The sizes 9 to 12 points of ztk#2347 are 12 to 16 pixels.
+    for ([_][]const u8{ "system-ui", "Helvetica" }) |family| for (9..18) |px| {
+        const size: f32 = @floatFromInt(px);
+        const font = try fonts.get(.{ .family = family, .size = size }, 1);
+        var want: ?[2]i32 = null;
+        for (letters) |ch| {
+            const g = font.face.glyphIndex(ch);
+            const bm = try atlas_mod.Atlas.glyphBitmapWith(t.allocator, font, g, 0, .{ .hint = .slight });
+            defer bm.deinit(t.allocator);
+            const plain = try atlas_mod.Atlas.glyphBitmapWith(t.allocator, font, g, 0, .{});
+            defer plain.deinit(t.allocator);
+            // Slight hinting moves no vertical edge.
+            try t.expectEqual(plain.left, bm.left);
+            try t.expectEqual(plain.width, bm.width);
+            const rows = inkRows(bm);
+            if (want) |w| {
+                t.expectEqual(w, rows) catch |e| {
+                    std.debug.print("{s} {d}: \"{c}\" has the rows {any}, \"{c}\" has {any}\n", .{ family, size, letters[0], w, ch, rows });
+                    return e;
+                };
+            } else want = rows;
+        }
+    };
+}

@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **Slight hinting keeps one x-height on a line.** With `font-hinting 'slight'` on GNOME, or `Xft.hintstyle: hintslight`, ztk moves the horizontal edges of the glyphs with the blue zones of the font: the baseline, the x-height, the cap height, the ascenders, and the descenders go to one row for each size. A round top, such as the top of an "o", stays on the row of its zone, and no vertical edge moves. Before, each glyph rounded its own edges, so the letters of a line had different heights and weights (#2348, discussion #2347).

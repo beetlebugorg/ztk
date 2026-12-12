@@ -10,9 +10,10 @@
 //!   - antialias: on when the desktop does not set it.
 //!   - hint: `none` when the desktop sets no hinting, so the glyphs keep
 //!     the outline as it is. `hinting` false turns the hinting off.
-//!     `hintslight` moves the horizontal edges of a glyph to whole
-//!     pixels; `hintmedium` and `hintfull` also move the vertical edges
-//!     and the origin of the glyph (`text/hint.zig`). `hinting` true with
+//!     `hintslight` moves the horizontal edges of a glyph in the blue
+//!     zones of its font (the baseline, the x-height, the cap height) to
+//!     the rows of the zones; `hintmedium` and `hintfull` move each edge
+//!     of a glyph and its origin to whole pixels (`text/hint.zig`). `hinting` true with
 //!     no style is `hintslight`.
 //!   - rgba: the order of the subpixels, for subpixel glyphs
 //!     (`text/lcd.zig`) with the filter `lcdfilter` (`default` when not

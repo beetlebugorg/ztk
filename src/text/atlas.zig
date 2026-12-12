@@ -154,7 +154,8 @@ pub const Atlas = struct {
             const xf: raster.Xf = .{ .a = us, .c = us * shear, .d = -us, .e = sub_x };
             const sub = g.rgba != .none and g.antialias and !font.face.pixel;
             if (g.hint == .none and !sub) break :bm try raster.rasterizeXf(gpa, o, xf);
-            const pts = try devicePoints(gpa, o, xf, g.hint, font.slant);
+            if (g.hint == .slight and font.blues == null) font.blues = hint.blues(gpa, font.face, font.axisCoords());
+            const pts = try devicePoints(gpa, o, xf, g.hint, font.slant, if (font.blues) |*b| b else null, us);
             defer gpa.free(pts);
             if (sub) break :bm try lcd.render(gpa, pts, o.contour_ends, g.rgba, g.lcdfilter);
             break :bm try raster.rasterizeXf(gpa, .{ .points = pts, .contour_ends = o.contour_ends }, .{ .a = 1, .d = 1 });
@@ -168,18 +169,22 @@ pub const Atlas = struct {
     }
 
     /// The points of an outline in device pixels, with the edges on
-    /// whole pixels for a hint style (`hint.zig`). Each style hints the y
-    /// axis. `medium` and `full` also hint the x axis and put the origin
-    /// on a whole pixel, except for a slanted glyph, which has no
-    /// vertical edges. The caller frees the points.
-    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool) ![]@import("ttf.zig").Point {
+    /// whole pixels for a hint style (`hint.zig`). `slight` moves the y
+    /// of the edges in the blue zones `blues` of the font, at `scale`
+    /// pixels for each font unit, and nothing else. `medium` and `full`
+    /// hint each axis of each glyph on its own, and put the origin on a
+    /// whole pixel, except for a slanted glyph, which has no vertical
+    /// edges. The caller frees the points.
+    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]@import("ttf.zig").Point {
         var xf = xf0;
         const both = (style == .medium or style == .full) and !slant;
         if (both) xf.e = @round(xf.e);
         const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
         errdefer gpa.free(pts);
         for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
-        if (style != .none) try hint.snap(gpa, pts, o.contour_ends, .y);
+        if (style == .slight) {
+            if (blues) |b| try hint.snapBlues(gpa, pts, o.contour_ends, b, scale);
+        } else if (style != .none) try hint.snap(gpa, pts, o.contour_ends, .y);
         if (both) try hint.snap(gpa, pts, o.contour_ends, .x);
         return pts;
     }

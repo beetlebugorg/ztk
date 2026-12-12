@@ -110,6 +110,9 @@ pub const Font = struct {
     twin: ?*Font = null,
     /// The advance of the widest digit in device pixels. Below 0 is "not read yet".
     digit_w: f32 = -1,
+    /// The blue zones of the face for slight hinting, read at the first
+    /// hinted glyph (`text/hint.zig`).
+    blues: ?@import("hint.zig").Blues = null,
     /// `letter-spacing` and `line-height` of the description
     /// (`FontDesc`), and the font with no spacing that this font spaces
     /// (`Fonts.spacedOf`).
@@ -405,7 +408,7 @@ pub const Fonts = struct {
         // tkOther give null. The early return keeps the index of the empty
         // tk_idx out of the code of that target.
         if (comptime tk_files.len == 0) return error.FileNotFound;
-        const k = @as(usize, @intFromEnum(fam)) * 2 + @intFromBool(weight >= 600);
+        const k = @as(usize, @backingInt(fam)) * 2 + @intFromBool(weight >= 600);
         if (f.tk_idx[k]) |i| return i;
         if (f.faces.items.len >= fallback_base) return error.TooManyFonts;
         const face = try f.gpa.create(ttf.Face);
