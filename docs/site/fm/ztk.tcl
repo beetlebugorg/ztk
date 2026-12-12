@@ -2441,7 +2441,7 @@ proc z::appPage {name} {
 <meta property=\"og:description\" content=\"$desc\">
 <meta property=\"og:url\" content=\"[esc $site$page]\"><meta property=\"og:image\" content=\"${site}assets/social.png\">
 <meta property=\"og:image:width\" content=\"2400\"><meta property=\"og:image:height\" content=\"1260\"><meta property=\"og:image:alt\" content=\"ztk: Modern Tk for every screen.\"><meta name=\"twitter:card\" content=\"summary_large_image\">
-<link rel=\"icon\" href=\"${root}assets/favicon.svg\" type=\"image/svg+xml\">
+<link rel=\"icon\" href=\"${root}assets/mascot/lamplighter-badge.svg\" type=\"image/svg+xml\">
 <link rel=\"preload\" href=\"${root}assets/kit/fonts/Inter-Regular-Latin1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"preload\" href=\"${root}assets/kit/fonts/Inter-Bold-Latin1.woff2\" as=\"font\" type=\"font/woff2\" crossorigin><link rel=\"stylesheet\" href=\"${root}assets/kit/bb.css\"><link rel=\"stylesheet\" href=\"${root}assets/site.css\"><link rel=\"stylesheet\" href=\"${root}assets/ember.css\">
 <script type=\"module\" src=\"${root}assets/app.js\"></script>
 <script src=\"${root}assets/kit/bb.js\" defer></script>
