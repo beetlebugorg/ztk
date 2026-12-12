@@ -479,7 +479,7 @@ proc guide::size {} {
 }
 
 proc guide::depth {} {
-    set h "<p class=\"lead\">The light is straight on. Depth comes from a ring around each panel and control and from a 3 px shade inside each element, in a darker tone of its own color. There is no blur outside an element, no glow, and no gradient.</p><div class=\"shades\">"
+    set h "<p class=\"lead\">The light is straight on. Depth comes from a ring around each panel and from a 3 px shade inside each element, in a darker tone of its own color. There is no blur outside an element, no glow, and no gradient.</p><div class=\"shades\">"
     foreach {k st} {rest rest press pressed} {
         append h "<figure>[shot button light $st 1.5][shot primary light $st 1.5]<figcaption><code>shade.$k</code> [esc [lindex [dict get $::spec::shades $k] 4]]</figcaption></figure>"
     }

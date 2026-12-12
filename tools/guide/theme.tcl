@@ -57,7 +57,7 @@ proc theme::controls {} {
     rule "Button, Entry, Spinbox, TCombobox, Menubutton" "padding: $pad" "border-radius: [rd m]" "border-width: [ln line]" "transition: all 120ms ease"
     rule "TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton" "margin: 0"
     rule TCombobox "padding: $pad"
-    rule Button "outline: [ln ring] solid var(--ring)" "outline-offset: 0"
+    rule Button "outline: [ln ring] solid transparent" "outline-offset: 0"
     rule "Entry:focus, Spinbox:focus, TCombobox:focus" "outline: 1px solid var(--focus)" "outline-offset: 0"
     rule Button:focus "outline: [ln focus] solid var(--focus)"
     rule Checkbutton::indicator "border-radius: [rd s]"

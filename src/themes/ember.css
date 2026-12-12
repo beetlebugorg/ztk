@@ -101,7 +101,7 @@
 Button, Entry, Spinbox, TCombobox, Menubutton { padding: 4px 12px; border-radius: 3px; border-width: 1px; transition: all 120ms ease; }
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
 TCombobox { padding: 4px 12px; }
-Button { outline: 2px solid var(--ring); outline-offset: 0; }
+Button { outline: 2px solid transparent; outline-offset: 0; }
 Entry:focus, Spinbox:focus, TCombobox:focus { outline: 1px solid var(--focus); outline-offset: 0; }
 Button:focus { outline: 2px solid var(--focus); }
 Checkbutton::indicator { border-radius: 2px; }
@@ -140,7 +140,7 @@ Listbox::selection, Treeview::selection, Treeview::hover, TCombobox::item-active
 Label.h { font-weight: bold; }
 Label.field, Label.hint { color: var(--muted); }
 Frame.rule { background-color: var(--rule); }
-Button { background-color: var(--control); color: var(--fg); border-color: var(--line); outline-color: var(--ring); box-shadow: inset 0 -1px 4px 0 var(--shade); }
+Button { background-color: var(--control); color: var(--fg); border-color: var(--line); outline-color: transparent; box-shadow: inset 0 -1px 4px 0 var(--shade); }
 Button:hover { border-color: var(--accent); }
 Button:focus { outline-color: var(--focus); }
 Button:active { background-color: var(--control); color: var(--fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-press); }
@@ -221,7 +221,7 @@ Label, TLabel { color: var(--fg); }
 Label:disabled, TLabel:disabled { color: var(--off-fg); }
 Labelframe, TLabelframe { border-color: var(--line); }
 Labelframe::label, TLabelframe::label { color: var(--muted); }
-Menubutton, TMenubutton { background-color: var(--surface); color: var(--fg); border-color: var(--line); outline-color: var(--ring); box-shadow: inset 0 -1px 4px 0 var(--shade); }
+Menubutton, TMenubutton { background-color: var(--surface); color: var(--fg); border-color: var(--line); outline-color: transparent; box-shadow: inset 0 -1px 4px 0 var(--shade); }
 Menubutton:hover, TMenubutton:hover { border-color: var(--accent); }
 Menubutton:focus, TMenubutton:focus { outline-color: var(--focus); }
 Menubutton:active, TMenubutton:active { background-color: var(--surface); color: var(--fg); border-color: var(--line); box-shadow: inset 0 1px 4px 0 var(--shade-press); }

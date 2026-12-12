@@ -79,7 +79,7 @@ set spec::roles {
     accent    "Focus, checks, selection, and the hover line."
     accent-fg "Text on the accent."
     focus     "The ring of the control that has the keyboard."
-    ring      "The quiet ring around panels and controls."
+    ring      "The quiet ring around panels. A control has no ring at rest."
     warn      "Badges that ask for attention."
     danger    "Errors and actions that delete."
     danger-fg "Text on the danger color."
@@ -114,7 +114,7 @@ set spec::covers {
     label {label ttk::label} labelframe {labelframe ttk::labelframe} menubutton {menubutton ttk::menubutton}
     menu menu message message paned {panedwindow ttk::panedwindow} separator ttk::separator
     sizegrip ttk::sizegrip canvas canvas window toplevel
-    badge ztk::badge terminal ztk::terminal
+    badge ztk::badge terminal ztk::terminal switch ttk::toggleswitch
 }
 set spec::radiusUse {s "check boxes, list rows" m "controls, panels, tabs" l "the outer edge of the ring of a panel" flare "the concave foot of a folder tab, where its line turns into the line of the page" full "badges, radio buttons, switches"}
 # The smallest target of a finger, in CSS pixels: the height of each
@@ -152,17 +152,17 @@ spec::widget button name Button cmd ttk::button \
     make {ttk::button $w -text "Cancel" -width 8} \
     states {rest {} hover {$w state hover} focus {focus $w} pressed {$w state pressed} disabled {$w state disabled}} \
     rules {
-        rest  {} Button {background-color control color fg border-color line outline-color ring box-shadow {rest shade}}
+        rest  {} Button {background-color control color fg border-color line outline-color transparent box-shadow {rest shade}}
         hover {} Button:hover {border-color accent}
         focus {} Button:focus {outline-color focus}
         pressed {} Button:active {background-color control color fg border-color line box-shadow {press shade-press}}
         disabled {} Button:disabled {background-color off-bg color off-fg border-color off-line box-shadow none}
     } \
-    parts {{"label" type.body {text l} l} {"1 px line" line.line {line l} l} {"2 px ring" line.ring {ring t 0.3 2} t} {"shade" shade.rest {shade b 0.62} b} {"radius" radius.m {corner tr 3} r}} \
+    parts {{"label" type.body {text l} l} {"1 px line" line.line {line l} l} {"shade" shade.rest {shade b 0.62} b} {"radius" radius.m {corner tr 3} r}} \
     measure {padx 12 pady 4} \
     behavior {
         "Click or Space runs the command. Return runs the default button of the view."
-        "Hover: the line turns accent. Focus: the ring turns accent, 2 px."
+        "Hover: the line turns accent. At rest a button has its 1 px line and no ring; the keyboard focus gives it an accent ring of 2 px."
         "Press: the shade moves to the top edge; the fill stays."
         "Disabled: no shade, no ring color, text off-fg; it takes no focus."
     }
@@ -278,7 +278,7 @@ spec::widget switch name Switch cmd {ttk::checkbutton, class switch} \
     } \
     parts {{"track" radius.full {text l} l}} \
     measure {} \
-    behavior {"A switch acts at once: no Save button after it." "Click, Space, or a drag of the knob turns it on or off."}
+    behavior {"A switch acts at once: no Save button after it." "Click, Space, or a drag of the knob turns it on or off." "`ttk::toggleswitch` has the same look: the rules of `Checkbutton.switch` apply to it."}
 
 spec::widget segmented name "Segmented control" cmd {ttk::radiobutton, class segmented} \
     make {
@@ -471,7 +471,7 @@ spec::widget menubutton name Menubutton cmd {menubutton, ttk::menubutton} \
     make {ttk::menubutton $w -text "Sort by" -width 10} \
     states {rest {} hover {$w state hover} focus {focus $w} pressed {$w state pressed} disabled {$w state disabled}} \
     rules {
-        rest {} {Menubutton, TMenubutton} {background-color surface color fg border-color line outline-color ring box-shadow {rest shade}}
+        rest {} {Menubutton, TMenubutton} {background-color surface color fg border-color line outline-color transparent box-shadow {rest shade}}
         hover {} {Menubutton:hover, TMenubutton:hover} {border-color accent}
         focus {} {Menubutton:focus, TMenubutton:focus} {outline-color focus}
         pressed {} {Menubutton:active, TMenubutton:active} {background-color surface color fg border-color line box-shadow {press shade-press}}
