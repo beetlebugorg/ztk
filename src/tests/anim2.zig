@@ -9,6 +9,7 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const anim = @import("../anim.zig");
+const paint = @import("../paint.zig");
 const host = @import("../sys/host.zig");
 const t = std.testing;
 
@@ -262,4 +263,71 @@ test "anim2: a far text see jumps at once, as in Tk (#1492)" {
     _ = try h.eval(".t see 1593.0");
     h.app.input -= 1;
     try t.expect(d.vy.moving);
+}
+
+/// The bar of a progressbar has the `background` #22aa55 and the transition `tr`; the class
+/// `dim` changes only `background`. Returns the shown background of the bar and whether the
+/// render thread has a move for it, `ms` after the class went on.
+fn barFade(tr: []const u8, dim_tr: []const u8, ms: u32, off: bool) !struct { r: u8, moving: bool } {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    var buf: [400]u8 = undefined;
+    const css = try std.fmt.bufPrint(&buf, "ztk::style add {{ TProgressbar::bar {{ background: #20aa55; {s} }} TProgressbar.dim::bar {{ background: #a0aa55; {s} }} }}", .{ tr, dim_tr });
+    _ = try h.eval(css);
+    _ = try h.eval("ttk::progressbar .b -length 100 -value 60; pack .b; update");
+    const w = h.app.find(".b").?;
+    var slot: paint.PartAnim = .{};
+    _ = paint.partStyle(w, "bar", &slot);
+    if (off) {
+        _ = try h.eval("ztk::class .b add dim; update");
+        slot = .{};
+        _ = paint.partStyle(w, "bar", &slot);
+        _ = try h.eval("ztk::class .b remove dim; update");
+    } else _ = try h.eval("ztk::class .b add dim; update");
+    // The frame of the update sees the change, as the paint does.
+    _ = paint.partStyle(w, "bar", &slot);
+    h.head.advance(ms);
+    const ps = paint.partStyle(w, "bar", &slot);
+    return .{ .r = ps.style.background.r, .moving = slot.spec.active() };
+}
+
+test "anim2: a transition of min-width does not fade a change of background" {
+    const r = try barFade("transition: min-width 500ms ease-in-out", "", 50, false);
+    try t.expect(!r.moving);
+    try t.expectEqual(@as(u8, 0xa0), r.r);
+}
+
+test "anim2: a transition of min-width in the class does not fade it either" {
+    const r = try barFade("transition: min-width 500ms ease-in-out", "transition: none", 50, true);
+    try t.expect(!r.moving);
+    try t.expectEqual(@as(u8, 0x20), r.r);
+}
+
+test "anim2: a change of background with no transition of its own does not fade" {
+    const r = try barFade("", "", 50, false);
+    try t.expect(!r.moving);
+    try t.expectEqual(@as(u8, 0xa0), r.r);
+}
+
+test "anim2: a transition of background fades it" {
+    const r = try barFade("transition: background 200ms linear", "", 100, false);
+    try t.expect(r.moving);
+    try t.expect(r.r > 0x20 and r.r < 0xa0);
+}
+
+test "anim2: a widget transition of min-width starts no move for a change of background" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Frame.x { background-color: #000000; min-width: 10px; transition: min-width 500ms }
+        \\  Frame.x.on { background-color: #ff0000 }
+        \\}
+        \\frame .f -width 40 -height 40; ztk::class .f add x; pack .f; update
+        \\ztk::class .f add on; update
+    );
+    try t.expect(anim.transitionOf(h.app, h.app.find(".f").?) == null);
+    try t.expectEqual(@as(u8, 255), h.app.find(".f").?.style.background.r);
 }
