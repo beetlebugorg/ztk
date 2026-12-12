@@ -10,6 +10,8 @@
 #
 # OUT is zig-out/fm by default. It gets:
 #
+# - api.json: the API index for agents (tools/api-index.tcl), from this
+#   build, so that it is never stale;
 # - pages.json: the pages of the widget reference (tools/refdoc.tcl pages);
 # - changes.tsv: the time of each entry of changes/ (git log);
 # - looks.txt and looks/: the list and the pictures of the widget
@@ -269,6 +271,16 @@ if {[file isfile zig-out/web/ztk.wasm]} {
     puts "site-prepare: no zig-out/web/ztk.wasm (zig build wasm): play/ and apps/ stay empty"
 }
 
+# The API index for agents: each command, and each widget command with
+# its options and their defaults, from this build.
+if {[catch {exec $ztk --headless --exit-after-frames 1 [file join $root tools api-index.tcl] 2>@1} json]} {
+    fail "tools/api-index.tcl failed:\n$json"
+}
+set fh [open [file join $out api.json] w]
+puts $fh $json
+close $fh
+puts "site-prepare: api.json"
+
 # The Ember guide (tools/guide/run.tcl): the guide as HTML, its letter
 # and poster PDFs, and the tokens, for the page design/ of the site. The
 # guide needs a ztcl program (ZTCL, or ztcl on the PATH) and a Chromium
@@ -290,6 +302,9 @@ proc onPath {names} {
 set ztclProg [expr {[info exists ::env(ZTCL)] ? $::env(ZTCL) : [onPath ztcl]}]
 set chromeProg [expr {[info exists ::env(CHROME)] ? $::env(CHROME) : [onPath {chromium google-chrome}]}]
 if {$ztclProg ne "" && $chromeProg ne ""} {
+    # An old ztcl program gives no path for info nameofexecutable: the
+    # guide reads the program from ZTCL then.
+    set ::env(ZTCL) $ztclProg
     if {[catch {exec $ztclProg --allow file,channels,exec,clock,package,env --tclsh tools/guide/run.tcl $ztk $chromeProg 2>@1} text]} {
         fail "tools/guide/run.tcl failed:\n$text"
     }

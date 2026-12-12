@@ -1,0 +1,1 @@
+- **The API index for agents comes from the build of the site** (#2335): `api.json` on the site is never stale, and git has no copy of it.

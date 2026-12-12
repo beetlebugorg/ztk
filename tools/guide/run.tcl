@@ -8,6 +8,8 @@ set dir [file dirname [file normalize [info script]]]
 set ztk [file normalize [lindex $argv 0]]
 set chrome [expr {[llength $argv] > 1 ? [lindex $argv 1] : "chromium"}]
 set ztcl [info nameofexecutable]
+# An old ztcl program gives no path: take ZTCL, else ztcl on the PATH.
+if {$ztcl eq ""} {set ztcl [expr {[info exists env(ZTCL)] ? $env(ZTCL) : "ztcl"}]}
 set out [file join $dir out]
 file mkdir $out
 proc step {name args} {
