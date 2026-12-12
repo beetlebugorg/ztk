@@ -169,6 +169,11 @@ func (u *App) check(code C.int) error {
 // handle gives the handle of w: the one of its maker, or else the
 // handle of its path.
 func (u *App) handle(w Widget) (C.ztk_widget, error) {
+	// A zero widget, such as the value of a create that failed, has
+	// no app: its methods give an error, not a panic (ztk#1868).
+	if u == nil {
+		return 0, ErrNoWidget
+	}
 	if w.h != 0 {
 		return C.ztk_widget(w.h), nil
 	}

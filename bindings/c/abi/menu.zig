@@ -185,7 +185,7 @@ export fn ztk_menu_set(ui: *Ui, w: u64, o: *const ztk_menu_options) c_int {
 
 export fn ztk_menu_get_tearoff(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-tearoff") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -198,7 +198,7 @@ export fn ztk_menu_get_activebackground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_menu_get_activeborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-activeborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -211,7 +211,7 @@ export fn ztk_menu_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_menu_get_activerelief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-activerelief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "activerelief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "activerelief"), r) orelse return ui.badValue("a value of -activerelief", r));
     return 0;
 }
 
@@ -224,7 +224,7 @@ export fn ztk_menu_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_menu_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -258,7 +258,7 @@ export fn ztk_menu_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_menu_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(menu_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 

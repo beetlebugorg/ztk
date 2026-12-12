@@ -187,13 +187,13 @@ export fn ztk_message_set(ui: *Ui, w: u64, o: *const ztk_message_options) c_int 
 
 export fn ztk_message_get_anchor(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-anchor") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "anchor"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "anchor"), r) orelse return ui.badValue("a value of -anchor", r));
     return 0;
 }
 
 export fn ztk_message_get_aspect(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-aspect") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -206,7 +206,7 @@ export fn ztk_message_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len
 
 export fn ztk_message_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -247,31 +247,31 @@ export fn ztk_message_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_message_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_message_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
 export fn ztk_message_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_message_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_message_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(message_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -291,6 +291,6 @@ export fn ztk_message_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usi
 
 export fn ztk_message_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }

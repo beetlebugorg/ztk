@@ -162,7 +162,7 @@ export fn ztk_ttk_labelframe_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_le
 
 export fn ztk_ttk_labelframe_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -175,7 +175,7 @@ export fn ztk_ttk_labelframe_get_labelwidget(ui: *Ui, w: u64, out: *[*]const u8,
 
 export fn ztk_ttk_labelframe_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -188,19 +188,19 @@ export fn ztk_ttk_labelframe_get_padding(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_ttk_labelframe_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_labelframe_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_labelframe_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
 export fn ztk_ttk_labelframe_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_ttk_labelframe_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

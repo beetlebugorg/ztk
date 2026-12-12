@@ -272,19 +272,19 @@ export fn ztk_canvas_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len:
 
 export fn ztk_canvas_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_closeenough(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-closeenough") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_canvas_get_confine(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-confine") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -297,7 +297,7 @@ export fn ztk_canvas_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *us
 
 export fn ztk_canvas_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -317,7 +317,7 @@ export fn ztk_canvas_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_canvas_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -330,25 +330,25 @@ export fn ztk_canvas_get_insertbackground(ui: *Ui, w: u64, out: *[*]const u8, ou
 
 export fn ztk_canvas_get_insertborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_insertofftime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertofftime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertontime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -361,7 +361,7 @@ export fn ztk_canvas_get_offset(ui: *Ui, w: u64, out: *[*]const u8, out_len: *us
 
 export fn ztk_canvas_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(canvas_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(canvas_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -381,7 +381,7 @@ export fn ztk_canvas_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, ou
 
 export fn ztk_canvas_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -408,24 +408,24 @@ export fn ztk_canvas_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_canvas_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_xscrollincrement(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-xscrollincrement") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_yscrollincrement(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-yscrollincrement") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_canvas_get_zoom(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-zoom") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }

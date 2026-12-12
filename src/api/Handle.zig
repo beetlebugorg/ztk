@@ -71,10 +71,10 @@ pub fn Base(comptime Self: type, comptime class_name: []const u8, comptime Opts:
             const T = Value(field);
             const s = try h.widget.cget(@tagName(field));
             return switch (@typeInfo(T)) {
-                .int => std.fmt.parseInt(T, s, 10) catch error.Refused,
-                .float => std.fmt.parseFloat(T, s) catch error.Refused,
+                .int => std.fmt.parseInt(T, s, 10) catch badValue(h.widget.ui, "integer", s),
+                .float => std.fmt.parseFloat(T, s) catch badValue(h.widget.ui, "floating-point number", s),
                 .bool => !std.mem.eql(u8, s, "0"),
-                .@"enum" => std.meta.stringToEnum(T, s) orelse error.Refused,
+                .@"enum" => std.meta.stringToEnum(T, s) orelse badValue(h.widget.ui, "a value of " ++ @typeName(T), s),
                 .pointer => s,
                 else => @compileError("get: no value for the field " ++ @tagName(field)),
             };
@@ -110,4 +110,12 @@ pub fn Base(comptime Self: type, comptime class_name: []const u8, comptime Opts:
             return h.widget.destroy();
         }
     };
+}
+
+/// A value of `cget` that the type of a field can not hold, such as "" of
+/// `-endline` for an integer: `Ui.lastError` says so, in place of the
+/// result of an older call (ztk#1868).
+fn badValue(ui: *Ui, comptime what: []const u8, s: []const u8) Error {
+    ui.it.fail("expected " ++ what ++ " but got \"{s}\"", .{s}) catch {};
+    return error.Refused;
 }

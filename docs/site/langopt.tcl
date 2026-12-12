@@ -53,7 +53,13 @@ proc ztk::langopt::value {lang o v} {
     switch -- $kind {
         string { return [expr {$lang eq "rust" ? "\"[string map {\\ \\\\ \" \\\"} $v]\".into()" : "\"[string map {\\ \\\\ \" \\\"} $v]\""}] }
         int { if {![string is integer -strict $v]} { return "" }; return $v }
-        float { if {![string is double -strict $v]} { return "" }; return $v }
+        float {
+            if {![string is double -strict $v]} { return "" }
+            # Go and Rust take no integer literal for a float64 or an f64
+            # field: 2 is 2.0 there.
+            if {$lang in {go rust} && [string is integer -strict $v]} { return $v.0 }
+            return $v
+        }
         bool { if {![string is boolean -strict $v]} { return "" }; return [expr {$v ? "true" : "false"}] }
         enum {
             if {![regexp {^[a-z]+$} $v]} { return "" }
@@ -136,9 +142,10 @@ proc ztk::langopt::getLines {lang w var o res} {
     }
 }
 
-# The value V (a list of one value) as Tk gives it back with cget.
+# The value V as Tk gives it back with cget: the list of the value, and
+# the result of cget when the example of the page reads it back.
 proc ztk::langopt::readBack {kind v} {
-    set v [lindex $v 0]
+    set v [lindex $v end]
     if {$kind eq "bool" && [string is boolean -strict $v]} { return [expr {$v ? 1 : 0}] }
     return $v
 }
@@ -176,7 +183,7 @@ proc ztk::langopt::tcl {w o v} {
     } else {
         lappend out > [list $p configure $o $val]
     }
-    lappend out > [list $p cget $o] "" $val
+    lappend out > [list $p cget $o] "" [lindex $v end]
     return $out
 }
 
@@ -199,6 +206,8 @@ proc ztk::langopt::code {lang w row v} {
     }
     set t [dict get $w type]
     set var [string tolower [string index $t 0]][string range $t 1 end]
+    # A variable of Rust is in snake case: ttk_scrollbar.
+    if {$lang eq "rust"} { set var [string tolower [regsub -all {([a-z])([A-Z])} $var {\1_\2}]] }
     set lines [create $lang $w $var [list $f] 0 ""]
     set c [expr {$lang eq "c" ? "/* %s */" : "// %s"}]
     if {[createOnly $o]} {

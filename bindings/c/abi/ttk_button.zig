@@ -167,7 +167,7 @@ export fn ztk_ttk_button_get_default(ui: *Ui, w: u64, out: *[*]const u8, out_len
 
 export fn ztk_ttk_button_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_button_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_button_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
@@ -187,7 +187,7 @@ export fn ztk_ttk_button_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_ttk_button_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

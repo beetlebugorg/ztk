@@ -119,7 +119,7 @@ export fn ztk_ttk_frame_set(ui: *Ui, w: u64, o: *const ztk_ttk_frame_options) c_
 
 export fn ztk_ttk_frame_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -132,19 +132,19 @@ export fn ztk_ttk_frame_get_padding(ui: *Ui, w: u64, out: *[*]const u8, out_len:
 
 export fn ztk_ttk_frame_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_frame_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_frame_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
 export fn ztk_ttk_frame_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_ttk_frame_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

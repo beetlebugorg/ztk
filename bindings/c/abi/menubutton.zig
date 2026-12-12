@@ -288,7 +288,7 @@ export fn ztk_menubutton_get_activeforeground(ui: *Ui, w: u64, out: *[*]const u8
 
 export fn ztk_menubutton_get_anchor(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-anchor") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "anchor"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "anchor"), r) orelse return ui.badValue("a value of -anchor", r));
     return 0;
 }
 
@@ -308,7 +308,7 @@ export fn ztk_menubutton_get_bitmap(ui: *Ui, w: u64, out: *[*]const u8, out_len:
 
 export fn ztk_menubutton_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -349,7 +349,7 @@ export fn ztk_menubutton_get_foreground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_menubutton_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -369,7 +369,7 @@ export fn ztk_menubutton_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, 
 
 export fn ztk_menubutton_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -382,13 +382,13 @@ export fn ztk_menubutton_get_image(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_menubutton_get_indicatoron(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-indicatoron") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_menubutton_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
@@ -401,19 +401,19 @@ export fn ztk_menubutton_get_menu(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_menubutton_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_menubutton_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_menubutton_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(menubutton_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -447,18 +447,18 @@ export fn ztk_menubutton_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_menubutton_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_menubutton_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_menubutton_get_wraplength(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-wraplength") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }

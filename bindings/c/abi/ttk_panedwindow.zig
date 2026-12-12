@@ -110,13 +110,13 @@ export fn ztk_ttk_panedwindow_get_orient(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_ttk_panedwindow_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_ttk_panedwindow_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

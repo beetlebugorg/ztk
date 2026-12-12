@@ -320,7 +320,7 @@ export fn ztk_entry_set(ui: *Ui, w: u64, o: *const ztk_entry_options) c_int {
 
 export fn ztk_entry_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -333,13 +333,13 @@ export fn ztk_entry_get_show(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize
 
 export fn ztk_entry_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "state"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "state"), r) orelse return ui.badValue("a value of -state", r));
     return 0;
 }
 
 export fn ztk_entry_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
@@ -352,7 +352,7 @@ export fn ztk_entry_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_entry_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -379,7 +379,7 @@ export fn ztk_entry_get_disabledforeground(ui: *Ui, w: u64, out: *[*]const u8, o
 
 export fn ztk_entry_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -413,7 +413,7 @@ export fn ztk_entry_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_l
 
 export fn ztk_entry_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -426,25 +426,25 @@ export fn ztk_entry_get_insertbackground(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_entry_get_insertborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_entry_get_insertofftime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertofftime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_entry_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertontime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_entry_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -464,7 +464,7 @@ export fn ztk_entry_get_readonlybackground(ui: *Ui, w: u64, out: *[*]const u8, o
 
 export fn ztk_entry_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(entry_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -477,7 +477,7 @@ export fn ztk_entry_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_entry_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -518,7 +518,7 @@ export fn ztk_entry_get_placeholderforeground(ui: *Ui, w: u64, out: *[*]const u8
 
 export fn ztk_entry_get_spellcheck(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-spellcheck") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 

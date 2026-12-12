@@ -210,7 +210,7 @@ export fn ztk_ttk_checkbutton_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_l
 
 export fn ztk_ttk_checkbutton_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

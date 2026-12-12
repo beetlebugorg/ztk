@@ -281,37 +281,37 @@ export fn ztk_scale_set(ui: *Ui, w: u64, o: *const ztk_scale_options) c_int {
 
 export fn ztk_scale_get_from(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-from") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_scale_get_to(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-to") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_scale_get_resolution(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-resolution") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_scale_get_orient(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-orient") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "orient"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "orient"), r) orelse return ui.badValue("a value of -orient", r));
     return 0;
 }
 
 export fn ztk_scale_get_length(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-length") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_scale_get_showvalue(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-showvalue") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -324,7 +324,7 @@ export fn ztk_scale_get_label(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usiz
 
 export fn ztk_scale_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "state"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "state"), r) orelse return ui.badValue("a value of -state", r));
     return 0;
 }
 
@@ -344,13 +344,13 @@ export fn ztk_scale_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_scale_get_bigincrement(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-bigincrement") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_scale_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -363,7 +363,7 @@ export fn ztk_scale_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usi
 
 export fn ztk_scale_get_digits(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-digits") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -397,37 +397,37 @@ export fn ztk_scale_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_l
 
 export fn ztk_scale_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_scale_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
 export fn ztk_scale_get_repeatdelay(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-repeatdelay") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_scale_get_repeatinterval(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-repeatinterval") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_scale_get_sliderlength(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-sliderlength") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_scale_get_sliderrelief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-sliderrelief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "sliderrelief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(scale_api, "sliderrelief"), r) orelse return ui.badValue("a value of -sliderrelief", r));
     return 0;
 }
 
@@ -440,7 +440,7 @@ export fn ztk_scale_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_scale_get_tickinterval(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-tickinterval") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
@@ -453,6 +453,6 @@ export fn ztk_scale_get_troughcolor(ui: *Ui, w: u64, out: *[*]const u8, out_len:
 
 export fn ztk_scale_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }

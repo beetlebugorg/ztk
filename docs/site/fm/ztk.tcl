@@ -1828,13 +1828,34 @@ proc z::langOptBlocks {slug w body} {
 }
 
 # The first value of the option O in the examples of the section SEC,
-# else in its pictures, or "".
+# else in its pictures, or "". A value with a substitution, such as $bw,
+# does not count. When the example reads the option back with cget, the
+# list has the result too, such as {2.5 3.0}: the block shows that result
+# (ztk#1868, tools/setget-langs.tcl). An example with another command,
+# such as an insert before `-endline`, gives a value that needs that
+# command: the block has no such command, so it takes the next example.
 proc z::langOptExample {o sec} {
     foreach {- code} [regexp -all -inline {<pre class="ref-ex"><code>(.*?)</code></pre>} $sec] {
-        foreach line [split [unesc [regsub -all {<[^>]+>} $code ""]] \n] {
+        set lines [split [unesc [regsub -all {<[^>]+>} $code ""]] \n]
+        set cmds [lmap line $lines {expr {[regexp {^[%>] (.*)$} $line -> c] && ![catch {llength $c}] ? $c : [continue]}}]
+        if {[llength [lsearch -all -inline -not -regexp $cmds {^\S+ (cget|configure) |^\S+ \.\S+( |$)}]]} { continue }
+        set k 0
+        foreach line $lines {
+            incr k
             if {![regexp {^[%>] (.*)$} $line -> c] || [catch {llength $c}]} { continue }
             set i [lsearch -exact $c $o]
-            if {$i >= 2 && $i % 2 == 0 && $i + 1 < [llength $c]} { return [list [lindex $c $i+1]] }
+            if {$i < 2 || $i % 2 != 0 || $i + 1 >= [llength $c]} { continue }
+            set val [lindex $c $i+1]
+            if {[regexp {[$\[]} $val]} { continue }
+            set p [lindex $c [expr {[lindex $c 1] eq "configure" ? 0 : 1}]]
+            # A later line `> P cget O`, and its result on the next line.
+            for {set j $k} {$j + 1 < [llength $lines]} {incr j} {
+                set after [lindex $lines $j+1]
+                if {[regexp {^[%>] (.*)$} [lindex $lines $j] -> n] && ![catch {llength $n}] && $n eq [list $p cget $o] && ![regexp {^[%>] } $after]} {
+                    return [list $val $after]
+                }
+            }
+            return [list $val]
         }
     }
     foreach {- code} [regexp -all -inline {<code>([^<]*)</code></span>} $sec] {

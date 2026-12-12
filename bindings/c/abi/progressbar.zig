@@ -140,7 +140,7 @@ export fn ztk_progressbar_get_orient(ui: *Ui, w: u64, out: *[*]const u8, out_len
 
 export fn ztk_progressbar_get_length(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-length") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -153,19 +153,19 @@ export fn ztk_progressbar_get_mode(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_progressbar_get_maximum(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-maximum") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_progressbar_get_value(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-value") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_progressbar_get_phase(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-phase") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

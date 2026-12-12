@@ -206,7 +206,7 @@ export fn ztk_ttk_entry_set(ui: *Ui, w: u64, o: *const ztk_ttk_entry_options) c_
 
 export fn ztk_ttk_entry_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -219,7 +219,7 @@ export fn ztk_ttk_entry_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 
 export fn ztk_ttk_entry_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_entry_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_entry_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
@@ -246,7 +246,7 @@ export fn ztk_ttk_entry_get_validate(ui: *Ui, w: u64, out: *[*]const u8, out_len
 
 export fn ztk_ttk_entry_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -308,7 +308,7 @@ export fn ztk_ttk_entry_get_placeholderforeground(ui: *Ui, w: u64, out: *[*]cons
 
 export fn ztk_ttk_entry_get_spellcheck(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-spellcheck") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 

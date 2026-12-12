@@ -148,25 +148,25 @@ export fn ztk_ttk_scale_get_orient(ui: *Ui, w: u64, out: *[*]const u8, out_len: 
 
 export fn ztk_ttk_scale_get_from(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-from") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_ttk_scale_get_to(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-to") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_ttk_scale_get_value(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-value") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_ttk_scale_get_length(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-length") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

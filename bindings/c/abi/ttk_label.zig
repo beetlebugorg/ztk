@@ -226,31 +226,31 @@ export fn ztk_ttk_label_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 
 export fn ztk_ttk_label_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_ttk_label_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
 export fn ztk_ttk_label_get_anchor(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-anchor") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "anchor"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "anchor"), r) orelse return ui.badValue("a value of -anchor", r));
     return 0;
 }
 
 export fn ztk_ttk_label_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(ttk_label_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
 export fn ztk_ttk_label_get_wraplength(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-wraplength") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -277,7 +277,7 @@ export fn ztk_ttk_label_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 
 export fn ztk_ttk_label_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 

@@ -669,10 +669,10 @@ fn kindGlue(w: *Writer, comptime k: type) !void {
             try w.print("\nexport fn ztk_{s}_get_{s}(ui: *Ui, w: u64, {s}) c_int {{\n    const r = ui.cget(w, \"-{s}\") catch |e| return ui.fail(e);\n", .{ kn, comptime common.tkName(n), sig, comptime common.tkName(n) });
             switch (kind) {
                 .string => try w.writeAll("    out.* = r.ptr;\n    out_len.* = r.len;\n"),
-                .int => try w.writeAll("    out.* = parseInt(r) catch |e| return ui.fail(e);\n"),
-                .float => try w.writeAll("    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);\n"),
-                .boolean => try w.writeAll("    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);\n"),
-                .enumeration => try w.print("    out.* = @backingInt(std.meta.stringToEnum(F({s}_api, \"{s}\"), r) orelse return ui.fail(error.Refused));\n", .{ kn, n }),
+                .int => try w.writeAll("    out.* = parseInt(r) catch return ui.badValue(\"integer\", r);\n"),
+                .float => try w.writeAll("    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue(\"floating-point number\", r);\n"),
+                .boolean => try w.writeAll("    out.* = ztk.abi.parseBool(r) orelse return ui.badValue(\"boolean\", r);\n"),
+                .enumeration => try w.print("    out.* = @backingInt(std.meta.stringToEnum(F({s}_api, \"{s}\"), r) orelse return ui.badValue(\"a value of -{s}\", r));\n", .{ kn, n, comptime common.tkName(n) }),
                 else => unreachable,
             }
             try w.writeAll("    return 0;\n}\n");

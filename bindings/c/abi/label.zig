@@ -267,13 +267,13 @@ export fn ztk_label_get_text(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize
 
 export fn ztk_label_get_anchor(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-anchor") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "anchor"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "anchor"), r) orelse return ui.badValue("a value of -anchor", r));
     return 0;
 }
 
 export fn ztk_label_get_wraplength(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-wraplength") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -314,7 +314,7 @@ export fn ztk_label_get_bitmap(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usi
 
 export fn ztk_label_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -348,7 +348,7 @@ export fn ztk_label_get_font(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usize
 
 export fn ztk_label_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -368,7 +368,7 @@ export fn ztk_label_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_l
 
 export fn ztk_label_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -381,25 +381,25 @@ export fn ztk_label_get_image(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usiz
 
 export fn ztk_label_get_justify(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-justify") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "justify"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "justify"), r) orelse return ui.badValue("a value of -justify", r));
     return 0;
 }
 
 export fn ztk_label_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_label_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_label_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(label_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -419,18 +419,18 @@ export fn ztk_label_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_label_get_textangle(ui: *Ui, w: u64, out: *f64) c_int {
     const r = ui.cget(w, "-textangle") catch |e| return ui.fail(e);
-    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.badValue("floating-point number", r);
     return 0;
 }
 
 export fn ztk_label_get_underline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-underline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_label_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }

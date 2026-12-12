@@ -198,7 +198,7 @@ export fn ztk_panedwindow_get_background(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_panedwindow_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -211,25 +211,25 @@ export fn ztk_panedwindow_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len
 
 export fn ztk_panedwindow_get_handlepad(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-handlepad") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_handlesize(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-handlesize") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_opaqueresize(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-opaqueresize") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -249,19 +249,19 @@ export fn ztk_panedwindow_get_proxybackground(ui: *Ui, w: u64, out: *[*]const u8
 
 export fn ztk_panedwindow_get_proxyborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-proxyborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_proxyrelief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-proxyrelief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "proxyrelief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "proxyrelief"), r) orelse return ui.badValue("a value of -proxyrelief", r));
     return 0;
 }
 
 export fn ztk_panedwindow_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -274,30 +274,30 @@ export fn ztk_panedwindow_get_sashcursor(ui: *Ui, w: u64, out: *[*]const u8, out
 
 export fn ztk_panedwindow_get_sashpad(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-sashpad") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_sashrelief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-sashrelief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "sashrelief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(panedwindow_api, "sashrelief"), r) orelse return ui.badValue("a value of -sashrelief", r));
     return 0;
 }
 
 export fn ztk_panedwindow_get_sashwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-sashwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_showhandle(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-showhandle") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_panedwindow_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }

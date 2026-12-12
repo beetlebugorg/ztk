@@ -388,37 +388,37 @@ export fn ztk_text_set(ui: *Ui, w: u64, o: *const ztk_text_options) c_int {
 
 export fn ztk_text_get_width(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-width") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_wrap(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-wrap") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "wrap"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "wrap"), r) orelse return ui.badValue("a value of -wrap", r));
     return 0;
 }
 
 export fn ztk_text_get_state(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-state") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "state"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "state"), r) orelse return ui.badValue("a value of -state", r));
     return 0;
 }
 
 export fn ztk_text_get_undo(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-undo") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_text_get_autoseparators(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-autoseparators") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -431,13 +431,13 @@ export fn ztk_text_get_background(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
 
 export fn ztk_text_get_blockcursor(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-blockcursor") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_text_get_borderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-borderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -450,13 +450,13 @@ export fn ztk_text_get_cursor(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usiz
 
 export fn ztk_text_get_endline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-endline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_exportselection(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-exportselection") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
@@ -490,7 +490,7 @@ export fn ztk_text_get_highlightcolor(ui: *Ui, w: u64, out: *[*]const u8, out_le
 
 export fn ztk_text_get_highlightthickness(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-highlightthickness") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -510,19 +510,19 @@ export fn ztk_text_get_insertbackground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_text_get_insertborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_insertofftime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertofftime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_insertontime(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertontime") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -535,7 +535,7 @@ export fn ztk_text_get_insertunfocussed(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_text_get_insertwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-insertwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -548,25 +548,25 @@ export fn ztk_text_get_locale(ui: *Ui, w: u64, out: *[*]const u8, out_len: *usiz
 
 export fn ztk_text_get_maxundo(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-maxundo") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_padx(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-padx") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_pady(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-pady") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_relief(ui: *Ui, w: u64, out: *c_int) c_int {
     const r = ui.cget(w, "-relief") catch |e| return ui.fail(e);
-    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "relief"), r) orelse return ui.fail(error.Refused));
+    out.* = @backingInt(std.meta.stringToEnum(F(text_api, "relief"), r) orelse return ui.badValue("a value of -relief", r));
     return 0;
 }
 
@@ -579,7 +579,7 @@ export fn ztk_text_get_selectbackground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_text_get_selectborderwidth(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-selectborderwidth") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -592,31 +592,31 @@ export fn ztk_text_get_selectforeground(ui: *Ui, w: u64, out: *[*]const u8, out_
 
 export fn ztk_text_get_setgrid(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-setgrid") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_text_get_spacing1(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-spacing1") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_spacing2(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-spacing2") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_spacing3(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-spacing3") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_text_get_startline(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-startline") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -643,7 +643,7 @@ export fn ztk_text_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 
 export fn ztk_text_get_spellcheck(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-spellcheck") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 

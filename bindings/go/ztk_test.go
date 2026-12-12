@@ -1019,3 +1019,32 @@ func TestPrepared(t *testing.T) {
 		}
 	})
 }
+
+// A zero widget, such as the value of a create that failed, gives an
+// error from its methods, not a panic (ztk#1868).
+func TestZeroWidget(t *testing.T) {
+	var b Button
+	if _, err := b.GetText(); !errors.Is(err, ErrNoWidget) {
+		t.Fatalf("GetText of a zero button: %v", err)
+	}
+	if err := b.Set(ButtonOptions{Text: Ptr("Save")}); !errors.Is(err, ErrNoWidget) {
+		t.Fatalf("Set of a zero button: %v", err)
+	}
+}
+
+// A getter of a value that its type can not hold, such as the "" of
+// -endline for an int, says why (ztk#1868).
+func TestGetBadValue(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	x, err := u.Text(u.Root(), TextOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.GetEndline(); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), `expected integer but got ""`) {
+		t.Fatalf("GetEndline: %v", err)
+	}
+}

@@ -634,3 +634,13 @@ test "api: the methods of the widgets of calls.zig" {
     const pw = (try api.TtkPanedwindow.create(&ui, ui.root(), .{})).widget;
     try pw.panedwindowAdd(.{ .child = (try api.Frame.create(&ui, pw, .{})).widget });
 }
+
+test "api: a get of a value that the field can not hold says why (ztk#1868)" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    // An empty text has no line 5: -endline stays "", which no i32 holds.
+    const x = try api.Text.create(&ui, ui.root(), .{ .endline = 5 });
+    try t.expectError(error.Refused, x.get(.endline));
+    try t.expectEqualStrings("expected integer but got \"\"", ui.lastError());
+}

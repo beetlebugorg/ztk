@@ -449,6 +449,15 @@ pub const Ui = struct {
         ui.err[n] = 0;
         return code(e);
     }
+
+    /// Keeps the message of a value of `cget` that the type of the getter
+    /// can not hold, such as "" of `-endline` for an integer, and gives
+    /// the code of `error.Refused` (ztk#1868).
+    pub fn badValue(ui: *Ui, what: []const u8, s: []const u8) c_int {
+        const msg = std.fmt.bufPrint(ui.err[0 .. ui.err.len - 1], "expected {s} but got \"{s}\"", .{ what, s }) catch ui.err[0 .. ui.err.len - 1];
+        ui.err[msg.len] = 0;
+        return code(error.Refused);
+    }
 };
 
 /// The precompiled paths of the calls (abi_fast.zig).

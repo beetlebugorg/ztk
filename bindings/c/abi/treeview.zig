@@ -219,7 +219,7 @@ export fn ztk_treeview_get_selectmode(ui: *Ui, w: u64, out: *[*]const u8, out_le
 
 export fn ztk_treeview_get_height(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-height") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -274,13 +274,13 @@ export fn ztk_treeview_get_class(ui: *Ui, w: u64, out: *[*]const u8, out_len: *u
 
 export fn ztk_treeview_get_headingheight(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-headingheight") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_treeview_get_rowheight(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-rowheight") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
@@ -293,19 +293,19 @@ export fn ztk_treeview_get_selecttype(ui: *Ui, w: u64, out: *[*]const u8, out_le
 
 export fn ztk_treeview_get_striped(ui: *Ui, w: u64, out: *bool) c_int {
     const r = ui.cget(w, "-striped") catch |e| return ui.fail(e);
-    out.* = ztk.abi.parseBool(r) orelse return ui.fail(error.Refused);
+    out.* = ztk.abi.parseBool(r) orelse return ui.badValue("boolean", r);
     return 0;
 }
 
 export fn ztk_treeview_get_titlecolumns(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-titlecolumns") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
 export fn ztk_treeview_get_titleitems(ui: *Ui, w: u64, out: *i64) c_int {
     const r = ui.cget(w, "-titleitems") catch |e| return ui.fail(e);
-    out.* = parseInt(r) catch |e| return ui.fail(e);
+    out.* = parseInt(r) catch return ui.badValue("integer", r);
     return 0;
 }
 
