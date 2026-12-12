@@ -46,9 +46,9 @@ pack .nb -fill both -expand 1 -padx 4 -pady 4
 set names {Millrace Mill Granary}
 set lamps {1 1 2}
 for {set i 0} {$i < 3} {incr i} {
-    canvas .nb.s$i -width 340 -height 150 -highlightthickness 0 -background #24204a
-    .nb.s$i create rectangle 0 120 340 150 -width 0 -fill #241b36
-    .nb.s$i create text 170 60 -text [lindex $names $i] -fill #f6ecd6 -font {TkFixedFont 14 bold}
+    canvas .nb.s$i -width 326 -height 147 -highlightthickness 0 -background #24204a
+    .nb.s$i create rectangle 0 117 326 147 -width 0 -fill #241b36
+    .nb.s$i create text 163 60 -text [lindex $names $i] -fill #f6ecd6 -font {TkFixedFont 14 bold}
     # Each tab after the first is closed until you reach its street.
     .nb add .nb.s$i -text [lindex $names $i] -state [expr {$i ? "disabled" : "normal"}]
 }
