@@ -303,8 +303,9 @@ pub fn charXs(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_mod.
         @memset(out, 0);
         return out;
     };
-    var run = try shape.shape(app.gpa, font, text);
-    defer run.deinit(app.gpa);
+    // The cache of shaped lines: a text widget measures the lines in its
+    // window at each paint, and a scroll keeps most of them (ztk#2321).
+    const run = try shape.cached(&app.fonts, font, text);
     // One glyph for each code point, in the order of the text.
     const k = @min(run.glyphs.len, n);
     for (run.glyphs[0..k], 0..) |g, i| out[i] = g.x / font.scale;
@@ -322,8 +323,7 @@ pub fn textAt(app: *App, b: *scene.Builder, x: i32, baseline: i32, text: []const
 pub fn textAtFrac(app: *App, b: *scene.Builder, x: i32, dx: f32, baseline: i32, text: []const u8, desc: font_mod.FontDesc, color: geom.Color) !void {
     if (text.len == 0) return;
     const pfont = try app.fonts.get(desc, b.scale);
-    var run = try shape.shape(app.gpa, pfont, text);
-    defer run.deinit(app.gpa);
+    const run = try shape.cached(&app.fonts, pfont, text);
     try b.textPlaced(&app.atlas, &run, x, baseline, dx, 0, color);
 }
 

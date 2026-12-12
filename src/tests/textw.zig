@@ -979,3 +979,18 @@ test "text: a wrapped text lays out no line for its width at a scroll (ztk#2321)
     try t.expect(d.view.width_layouts > 0);
     try t.expect(!std.mem.eql(u8, "0.0 1.0", try h.eval(".t xview")));
 }
+
+test "text: a scroll back to a view shapes no line again (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -wrap word -width 30 -height 8; pack .t; update");
+    const empty = h.app.fonts.runs.count();
+    _ = try h.eval("for {set i 0} {$i < 300} {incr i} {.t insert end \"line $i [string repeat {word } 9]\\n\"}; update");
+    _ = try h.eval(".t yview moveto 0.5; update; .t yview moveto 0; update");
+    const runs = h.app.fonts.runs.count();
+    try t.expect(runs > empty + 8);
+    // The lines of both views are in the cache of shaped lines.
+    _ = try h.eval(".t yview moveto 0.5; update; .t yview moveto 0; update");
+    try t.expectEqual(runs, h.app.fonts.runs.count());
+}
