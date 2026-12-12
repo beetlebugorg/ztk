@@ -5,7 +5,7 @@ shows in turn (ztk#1338). The images have the size of the mode. On a
 rotated screen the vertex shaders turn the scene, as they do for the
 swapchain of an Android phone, so a rotated screen needs no copy either.
 `--output vulkan` asks for this path and fails when the GPU cannot give the
-screen an image. `--output auto` with `--renderer auto` takes it when it
+screen an image. `--output auto` with `--renderer auto` uses it when it
 works, else the CPU renderer on KMS, else the framebuffer.
 
 A swapchain on a display plane (`VK_KHR_display`) is not used. The images
@@ -37,19 +37,33 @@ showed. Times are p50 / p99 in microseconds.
 
 | Screen | Output | Renderer | Rotate | Draw | Render | Write | Dropped |
 |---|---|---|---|---|---|---|---|
-| DSI | KMS, GPU images | vulkan (auto) | 0 | 7286 / 16527 | 2676 / 6433 | 13 / 25 | 16 |
-| DSI | KMS | cpu | 0 | 14758 / 18130 | 2926 / 15316 | 3949 / 5387 | 18 |
-| DSI | framebuffer (`/dev/fb1`) | cpu | 0 | 6815 / 16399 | 2592 / 13686 | 3903 / 5143 | 17 |
-| DSI | KMS, GPU images | vulkan (auto) | 90 | 5856 / 12275 | 2033 / 4049 | 14 / 22 | 17 |
-| DSI | KMS, GPU images | vulkan (auto) | 270 | 5975 / 12563 | 2037 / 4032 | 14 / 24 | 17 |
-| DSI | KMS, GPU images | vulkan | 180 | 7749 / 12669 | 2838 / 4817 | 14 / 25 | 16 |
-| DSI | KMS, read back (before ztk#1338) | vulkan | 90 | 18716 / 30014 | 5869 / 8043 | 12644 / 14837 | 144 |
-| DSI | KMS | cpu | 90 | 16664 / 27260 | 2186 / 10785 | 12771 / 15191 | 29 |
-| DSI | framebuffer (`/dev/fb1`) | cpu | 90 | 15078 / 22301 | 2046 / 9507 | 12845 / 16298 | 19 |
+| DSI | KMS, GPU images | vulkan (auto) | 0 | 7286 / 16,527 | 2676 / 6433 | 13 / 25 | 16 |
+| DSI | KMS | cpu | 0 | 14,758 / 18,130 | 2926 / 15,316 | 3949 / 5387 | 18 |
+| DSI | framebuffer (`/dev/fb1`) | cpu | 0 | 6815 / 16,399 | 2592 / 13,686 | 3903 / 5143 | 17 |
+| DSI | KMS, GPU images | vulkan (auto) | 90 | 5856 / 12,275 | 2033 / 4049 | 14 / 22 | 17 |
+| DSI | KMS, GPU images | vulkan (auto) | 270 | 5975 / 12,563 | 2037 / 4032 | 14 / 24 | 17 |
+| DSI | KMS, GPU images | vulkan | 180 | 7749 / 12,669 | 2838 / 4817 | 14 / 25 | 16 |
+| DSI | KMS, read back (before ztk#1338) | vulkan | 90 | 18,716 / 30,014 | 5869 / 8043 | 12,644 / 14,837 | 144 |
+| DSI | KMS | cpu | 90 | 16,664 / 27,260 | 2186 / 10,785 | 12,771 / 15,191 | 29 |
+| DSI | framebuffer (`/dev/fb1`) | cpu | 90 | 15,078 / 22,301 | 2046 / 9507 | 12,845 / 16,298 | 19 |
 | HDMI | KMS, GPU images | vulkan (auto) | 0 | 3011 / 8638 | 1335 / 2155 | 24 / 39 | 16 |
-| HDMI | KMS | cpu | 0 | 6448 / 11723 | 1039 / 5347 | 2156 / 2293 | 17 |
+| HDMI | KMS | cpu | 0 | 6448 / 11,723 | 1039 / 5347 | 2156 / 2293 | 17 |
 
-The framebuffer has no flip to wait for, so its draw time has no wait. The
-time from a touch to the frame on the screen (`input to vblank` of the same
-statistics) needs a finger on the panel, and these runs had none: it is not
-measured.
+The framebuffer has no flip to wait for, so its draw time has no wait.
+
+## Time from a touch to the screen
+
+`bench/direct-drag.tcl` pans the same scene with a finger of `ztk::inject`
+on the Touch Display 2, with the command above and no `--output` (the auto
+output). "Input to draw" is the time from a move to the end of the draw of
+its frame. "Input to vblank" is the time from a move to the vertical blank
+that shows its frame. The moves come from a timer of the script, so the
+time of the touch controller and of the kernel is not in these numbers.
+Date: 2026-12-12. Times are p50 / p99 in microseconds.
+
+| Renderer | Rotate | Input to draw | Input to vblank | Draw |
+|---|---|---|---|---|
+| auto (vulkan) | 0 | 16,350 / 25,250 | 30,145 / 38,952 | 8,002 / 14,456 |
+| auto (vulkan) | 90 | 16,996 / 23,220 | 29,061 / 37,836 | 5,694 / 12,301 |
+| cpu | 0 | 25,549 / 40,964 | 38,132 / 48,330 | 15,638 / 18,118 |
+| cpu | 90 | 38,369 / 58,329 | 42,051 / 62,426 | 16,672 / 28,843 |
