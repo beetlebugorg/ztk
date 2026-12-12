@@ -87,7 +87,7 @@ The menu takes its labels and accelerators from the table, and one `bind` makes 
 
 ![A window with the menu bar Edit, a button Undo, and the line Press a key, and below them the menu of Edit: Undo with Ctrl+Z, Redo with Ctrl+Shift+Z, and Delete with Del](../site/shots/widget-shortcut-light.png)
 
-<!-- widget: shortcut; shot: update; tk_popup .mb.edit [expr {[winfo rootx .] + 8}] [expr {[winfo rooty .] + 120}]; update -->
+<!-- widget: shortcut; needs: ztk::shortcut; shot: update; tk_popup .mb.edit [expr {[winfo rootx .] + 8}] [expr {[winfo rooty .] + 120}]; update -->
 ```tcl
 proc edit {what} { .status configure -text $what }
 ztk::shortcut add undo Primary+Z -command {edit Undo} -label Undo
