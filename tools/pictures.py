@@ -76,7 +76,7 @@ tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
 
 # The pages with widget shots: a line `<!-- widget: NAME; shot: SCRIPT -->`
 # marks the next `tcl` block (docs/dev/widget-pages.md).
-WIDGET_PAGES = ["docs/widgets/*.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
+WIDGET_PAGES = ["docs/widgets/*.md", "docs/commands/*.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
 
 SCHEMES = ("light", "dark")
 
@@ -85,12 +85,28 @@ def read(rel):
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def job(file, args, frames, scale=2, scheme=None, script=None, cwd=None, reads=()):
+def job(file, args, frames, scale=2, scheme=None, script=None, cwd=None, reads=(), needs=()):
     """One picture: FILE in the output folder. ARGS are the words after
     the flags of ztk; SCRIPT, when given, is a script file that is the
-    first word. READS are the files of the repo that the job reads."""
+    first word. READS are the files of the repo that the job reads.
+    NEEDS are the commands that the program must have: a program
+    without one of them, such as the release that the Docs run uses,
+    makes no picture of the job."""
     return {"file": file, "args": args, "frames": frames, "scale": scale, "scheme": scheme,
-            "script": script, "cwd": cwd, "reads": list(reads)}
+            "script": script, "cwd": cwd, "reads": list(reads), "needs": list(needs)}
+
+
+def missing_commands(ztk, names):
+    """The commands of NAMES that the program ZTK does not have."""
+    if not names:
+        return set()
+    with tempfile.TemporaryDirectory(prefix="ztk-picture-") as tmp:
+        path = Path(tmp) / "needs.tcl"
+        path.write_text("foreach n $argv { if {[info commands $n] eq {}} { puts $n } }\nexit\n", encoding="utf-8")
+        r = subprocess.run([str(Path(ztk).resolve()), "--headless", str(path), *sorted(names)], cwd=tmp, capture_output=True, timeout=60)
+        if r.returncode != 0:
+            raise RuntimeError("the check of the commands of the pictures failed:\n" + r.stderr.decode("utf-8", "replace"))
+        return set(r.stdout.decode("utf-8").split())
 
 
 def widget_snippets():
@@ -104,6 +120,7 @@ def widget_snippets():
                 m = re.match(r"<!-- widget: ([a-z0-9-]+);.*?shot: (.*?) -->", line)
                 if not m:
                     continue
+                needs = re.search(r"; needs: ([^;]+?)\s*(?:;|-->)", line)
                 body, on = [], False
                 for rest in lines[i + 1:]:
                     if not on and rest.startswith("```tcl"):
@@ -112,7 +129,9 @@ def widget_snippets():
                         break
                     elif on:
                         body.append(rest)
-                found[m.group(1)] = (page, "wm geometry . 360x240\n" + "\n".join(body) + "\nupdate\n" + m.group(2) + "\n")
+                frames = re.search(r"; frames: (\d+);", line)
+                found[m.group(1)] = (page, "wm geometry . 360x240\n" + "\n".join(body) + "\nupdate\n" + m.group(2) + "\n",
+                                     int(frames.group(1)) if frames else 2, needs.group(1).split() if needs else [])
     return found
 
 
@@ -149,9 +168,9 @@ def jobs():
         # The host draws a frame of the title when it fits the game, so
         # the picture of a phone is the third frame.
         out.append(job(f"game-{name}.png", [], 3 if phone else 2, script=text))
-    for name, (page, script) in widget_snippets().items():
+    for name, (page, script, frames, needs) in widget_snippets().items():
         for s in SCHEMES:
-            out.append(job(f"widget-{name}-{s}.png", [], 2, scheme=s, script=script))
+            out.append(job(f"widget-{name}-{s}.png", [], frames, scheme=s, script=script, needs=needs))
     for view in ("overview", "frames"):
         for s in SCHEMES:
             out.append(job(f"observe-{view}-{s}.png", ["top", "-fixture", "tests/top/fixture.jsonl", "-freeze", "60", "-view", view],
@@ -224,6 +243,10 @@ def make(out, ztk=None, log=print):
     names = [j["file"] for j in all_jobs]
     if len(set(names)) != len(names):
         raise RuntimeError("two jobs of the pictures write the same file")
+    missing = missing_commands(ztk, {n for j in all_jobs for n in j["needs"]})
+    if missing:
+        log(f"pictures: {ztk} has no {', '.join(sorted(missing))}: no picture of the jobs that need them")
+        all_jobs = [j for j in all_jobs if not missing.intersection(j["needs"])]
     for j in all_jobs:
         cached = cache / f"{key_of(j, program)}.png"
         if cached.is_file():

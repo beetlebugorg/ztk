@@ -309,6 +309,7 @@ test {
         _ = @import("tests/recent.zig");
         _ = @import("tests/share.zig");
         _ = @import("tests/hotkey.zig");
+        _ = @import("tests/document.zig");
     }
 }
 test {
