@@ -336,7 +336,7 @@ proc land::onMain {dir base names wrap} {
         try {
             if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
             git worktree add -q --detach $wt $base
-            linkCache $wt [file join $dir cache]
+            linkCache $wt [cacheDir]
             file delete -force $logs
             file mkdir $logs
             set run [concat build [lmap n $todo {if {$n eq "build"} continue; set n}]]
@@ -639,7 +639,8 @@ proc land::attemptRuns {items o mode} {
         set code [expr {[llength $failed] > 0}]
         set onMain {}
         set unknown {}
-        if {$code && $mode eq "full"} {
+        # A failed build fails the land: main has no say on it.
+        if {$code && $mode eq "full" && "build" ni $failed} {
             set states [onMain $dir $base $failed $wrap]
             set onMain [dict keys [dict filter $states value fail]]
             # A check with no result on main does not stop the land when
