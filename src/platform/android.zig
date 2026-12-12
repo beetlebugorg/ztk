@@ -74,6 +74,9 @@ pub const Android = struct {
     window: ?*Window = null,
     /// Pixels for each logical pixel: density / 160.
     scale: f32 = 1,
+    /// The density / 160, and the factor of `wm attributes -zoom`: `scale` is their product.
+    base_scale: f32 = 1,
+    zoom: f32 = 1,
     paused: bool = false,
     queue: std.ArrayListUnmanaged(Event) = .empty,
     frame_wanted: bool = false,
@@ -127,7 +130,7 @@ pub const Android = struct {
     }
 
     pub fn platform(s: *Android) Platform {
-        return .{ .ptr = s, .vtable = &vtable, .live = true };
+        return .{ .ptr = s, .vtable = &vtable, .live = true, .touch = true };
     }
 
     fn self(ptr: *anyopaque) *Android {
@@ -139,7 +142,8 @@ pub const Android = struct {
         defer a.AConfiguration_delete(c);
         a.AConfiguration_fromAssetManager(c, s.activity.assetManager);
         const d = a.AConfiguration_getDensity(c);
-        s.scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
+        s.base_scale = if (d > 0 and d < 0xfffe) @as(f32, @floatFromInt(d)) / 160 else 1;
+        s.scale = s.base_scale * s.zoom;
         s.dark = a.AConfiguration_getUiModeNight(c) == a.ACONFIGURATION_UI_MODE_NIGHT_YES;
     }
 
@@ -306,6 +310,7 @@ pub const Android = struct {
         defer s.sendInsets();
         const win = s.window orelse return;
         const size = s.logicalSize();
+        std.log.info("resized {d}x{d} scale {d}", .{ size.w, size.h, s.scale });
         win.scale = s.scale;
         if (!std.meta.eql(win.size, size)) {
             win.size = size;
@@ -315,6 +320,7 @@ pub const Android = struct {
     }
 
     fn doCmd(s: *Android, cmd: Cmd) void {
+        std.log.info("cmd {s}", .{@tagName(cmd)});
         switch (cmd) {
             .start => {},
             .resume_ => {
@@ -481,6 +487,8 @@ pub const Android = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .textInput = vTextInput,
+        .setOrientation = vSetOrientation,
+        .setZoom = vSetZoom,
         .appearance = vAppearance,
     };
 
@@ -501,7 +509,10 @@ pub const Android = struct {
         w.* = .{ .size = opts.size, .scale = s.scale };
         if (s.window == null) {
             s.window = w;
-            if (s.native != null) w.size = s.logicalSize();
+            if (s.native != null) {
+                w.size = s.logicalSize();
+                s.sendInsets();
+            }
             s.frame_wanted = true;
         }
         return w;
@@ -553,8 +564,21 @@ pub const Android = struct {
             t = @max(0, if (t) |x| @min(x, next) else next);
         }
         const ms: c_int = if (t) |x| @intCast(@min(@divTrunc(x + 999, 1000), std.math.maxInt(c_int))) else -1;
+        s.drain(ms);
+    }
+
+    /// Waits for the first native window, at most 5 seconds, so the main
+    /// script sees the size of the screen. The ztk thread calls it before
+    /// the script.
+    pub fn waitWindow(s: *Android) void {
+        var n: u32 = 0;
+        while (s.native == null and n < 50) : (n += 1) s.drain(100);
+    }
+
+    /// Reads the commands and the input that are ready, after a wait of
+    /// at most `ms` (-1: no limit) for the first one.
+    fn drain(s: *Android, ms: c_int) void {
         var r = a.ALooper_pollOnce(ms, null, null, null);
-        // Each source that is ready, with no more wait.
         while (r >= 0) : (r = a.ALooper_pollOnce(0, null, null, null)) {
             if (r == ident_cmd) s.readCmds() else if (r == ident_input) s.readInput();
         }
@@ -562,6 +586,9 @@ pub const Android = struct {
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const s = self(ptr);
+        // A loop with timers always due runs no wait: the input and the
+        // commands are read here too, or the system finds the app stuck.
+        s.drain(0);
         try out.appendSlice(gpa, s.queue.items);
         s.queue.clearRetainingCapacity();
         if (s.insets_until_us > s.nowUs()) s.sendInsets();
@@ -606,6 +633,47 @@ pub const Android = struct {
         for (0..rows) |y| {
             @memcpy(bits[y * @as(usize, @intCast(buf.stride)) * 4 ..][0 .. cols * 4], src[y * sc.width * 4 ..][0 .. cols * 4]);
         }
+    }
+
+    /// `wm attributes -zoom`: the window keeps its pixels, and its scale
+    /// is the density times the factor, so its logical size divides by
+    /// the factor. The insets go to the core again in the new units.
+    fn vSetZoom(ptr: *anyopaque, w: *Window, f: f32) void {
+        const s = self(ptr);
+        if (s.window != w) return;
+        // With no surface yet, the zoom waits for `resized`.
+        if (s.native == null) {
+            s.zoom = f;
+            s.scale = s.base_scale * f;
+            w.scale = s.scale;
+            return;
+        }
+        s.zoom = f;
+        s.scale = s.base_scale * f;
+        s.resized();
+        s.push(.{ .scale = .{ .window = w, .scale = s.scale } });
+        s.last_insets = .{ -1, -1, -1, -1, -1 };
+        s.sendInsets();
+    }
+
+    /// `Activity.setRequestedOrientation` through JNI: unspecified (-1),
+    /// sensorLandscape (6), or sensorPortrait (7).
+    fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
+        const s = self(ptr);
+        const env = s.env orelse return;
+        const value: i32 = switch (o) {
+            .any => -1,
+            .landscape => 6,
+            .portrait => 7,
+        };
+        const act = s.activity.clazz;
+        const cls = s.jfn(*const fn (*a.JNIEnv, a.jobject) callconv(.c) a.jobject, a.jni.GetObjectClass)(env, act);
+        defer s.jdelete(cls);
+        const mid = s.jfn(*const fn (*a.JNIEnv, a.jobject, [*:0]const u8, [*:0]const u8) callconv(.c) a.jmethodID, a.jni.GetMethodID)(env, cls, "setRequestedOrientation", "(I)V");
+        if (s.jfailed() or mid == null) return;
+        const args = [1]a.jvalue{.{ .i = value }};
+        s.jfn(*const fn (*a.JNIEnv, a.jobject, a.jmethodID, [*]const a.jvalue) callconv(.c) void, a.jni.CallVoidMethodA)(env, act, mid, &args);
+        _ = s.jfailed();
     }
 
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, _: geom.Rect) void {

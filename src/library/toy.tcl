@@ -152,16 +152,20 @@ proc ::ztk::toy::buttons {k} {
     bind $s <<TouchEnded>> {::ztk::toy::finger %d ""}
 }
 
-# Places the touch buttons inside the insets of the window.
+# Places the touch buttons in the margins beside the game, inside the
+# insets. `place` counts from inside the padding of `.`, which is the
+# margin, so the buttons move back by the padding.
 proc ::ztk::toy::place {k} {
     set i [tk insets .]
-    set l [expr {[dict get $i left] + round(12 * $k)}]
-    set r [expr {[dict get $i right] + round(12 * $k)}]
-    set t [expr {[dict get $i top] + round(8 * $k)}]
-    set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + round(12 * $k)}]
-    ::place .ztk_toy_pad -x $l -rely 1.0 -y -$b -anchor sw
-    ::place .ztk_toy_ab -relx 1.0 -x -$r -rely 1.0 -y -$b -anchor se
-    ::place .ztk_toy_start -relx 1.0 -x -$r -y $t -anchor ne
+    set px [. cget -padx]
+    set py [. cget -pady]
+    set l [expr {[dict get $i left] + round(8 * $k) - $px}]
+    set r [expr {[dict get $i right] + round(8 * $k) - $px}]
+    set t [expr {[dict get $i top] + round(8 * $k) - $py}]
+    set b [expr {max([dict get $i bottom], [dict get $i keyboard]) + round(12 * $k) - $py}]
+    ::place .ztk_toy_pad -x $l -rely 1.0 -y [expr {-$b}] -anchor sw
+    ::place .ztk_toy_ab -relx 1.0 -x [expr {-$r}] -rely 1.0 -y [expr {-$b}] -anchor se
+    ::place .ztk_toy_start -relx 1.0 -x [expr {-$r}] -y $t -anchor ne
     raise .ztk_toy_pad
     raise .ztk_toy_ab
     raise .ztk_toy_start
@@ -169,7 +173,7 @@ proc ::ztk::toy::place {k} {
 
 # Makes the game fill the screen: the largest zoom of the window at which
 # the game, at its requested size, fits inside the insets, with the game
-# in the middle (the padding of `.`). The touch buttons keep their size.
+# in the middle (the padding of `.`). The touch buttons go in the margin.
 proc ::ztk::toy::fit {} {
     variable zoom
     variable fitting 0
@@ -193,7 +197,11 @@ proc ::ztk::toy::fit {} {
     set lh [expr {$h / $zoom}]
     . configure -padx [expr {max(int(($lw - $rw) / 2), int(ceil($sx / $zoom)))}] \
         -pady [expr {max(int(($lh - $rh) / 2), int(ceil($sy / $zoom)))}]
-    set k [expr {1.0 / $zoom}]
+    # The buttons keep their size on the screen (1 / the zoom), or shrink
+    # to fit the margin beside the game, down to 60 percent of it. With
+    # no room, they go over the game.
+    set margin [expr {[. cget -padx] - ceil($sx / $zoom) - 8}]
+    set k [expr {max(min(1.0, $margin / 160.0), 0.6) / $zoom}]
     pad $k
     buttons $k
     place $k
@@ -204,7 +212,9 @@ proc ::ztk::toy::later {} {
     variable fitting
     if {$fitting} return
     set fitting 1
-    after idle ::ztk::toy::fit
+    # Not `after idle`: a game has a timer due at each frame, and idle
+    # scripts run only when nothing else is due.
+    after 0 ::ztk::toy::fit
 }
 
 proc ::ztk::toy::save {args} {
