@@ -54,7 +54,7 @@ test "canvas: options and the messages of wish" {
         .{ ".c configure -xscrollincrement", "-xscrollincrement xScrollIncrement ScrollIncrement 0 0" },
         .{ ".c cget -state", "normal" },
         .{ "llength [.c configure]", "29" },
-        .{ "llength [.c configure -all]", "30" },
+        .{ "llength [.c configure -all]", "31" },
     });
     try expectErrors(&h, &.{
         .{ ".c bogus", "bad option \"bogus\": must be addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview" },
@@ -2336,6 +2336,36 @@ test "ztk::canvas: selection, move, scale by a handle, marquee, and the history"
     try t.expectEqualStrings("10.0 10.0 50.0 50.0 3 194 94 246 146", try h.eval(".c history undo; .c history undo; list {*}[.c coords 1] [ztk::canvas selection .c] {*}[.c bbox ztk::handle]"));
     try t.expectEqualStrings("{Move Scale} 0", try h.eval(".c history steps"));
     try t.expectEqualStrings(".c Canvas . all 0", try h.eval("ztk::canvas select .c off; list {*}[bindtags .c] [llength [.c find withtag ztk::handle]]"));
+}
+
+test "canvas: the grid of snap ranks after the items and the smart guides" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -grid 10; .c create rectangle 100 100 140 140");
+    try t.expectEqualStrings("40.0 50.0 grid {}", try h.eval("set d [.c snap 37 52]; list [dict get $d x] [dict get $d y] [dict get $d kind] [dict get $d item]"));
+    try t.expectEqualStrings("corner", try h.eval("dict get [.c snap 101 99] kind"));
+    // A box moves its nearest point onto the grid.
+    try t.expectEqualStrings("-3.0 2.0", try h.eval("set d [.c snap 37 52 -box {33 48 53 68}]; list [dict get $d dx] [dict get $d dy]"));
+    try t.expectEqualStrings("35.0 45.0", try h.eval(".c configure -grid {10 20 5 5}; set d [.c snap 37 52 -targets grid]; list [dict get $d x] [dict get $d y]"));
+    try t.expectEqualStrings("1 10 20 5 5", try h.eval("list [catch {.c configure -grid {1 x}}] {*}[.c cget -grid]"));
+    try t.expectEqualStrings("", try h.eval(".c configure -grid {}; .c snap 37 52"));
+}
+
+test "ztk::canvas: the round handle turns the selection, and groups select together" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -closeenough 0; .c create rectangle 100 100 140 140 -fill red -tags g:1; .c create rectangle 150 100 190 140 -fill blue -tags g:1; .c create rectangle 20 20 40 40 -fill green; .c history on; ztk::canvas select .c -rotate 1 -groups g:*");
+    try t.expectEqualStrings("1 2 1", try h.eval("ztk::canvas event .c press 120 120 0; ztk::canvas event .c release 120 120 0; list {*}[ztk::canvas selection .c] [llength [.c find withtag ztk::handler]]"));
+    // The knob is 20 pixels above the box (100 to 190); a drag from it to
+    // the right of the center (145, 120) turns by 90 degrees.
+    try t.expectEqualStrings("0 1 -1 0 265 -25 Rotate", try h.eval("foreach {e x y} {press 145 80 motion 245 120 release 245 120} {ztk::canvas event .c $e $x $y 0}; list {*}[.c transform 1] [lindex [.c history steps] 0 end]"));
+    // With Shift (state 1), the angle goes in steps of 15 degrees.
+    try t.expectEqualStrings("15", try h.eval(".c history undo; ztk::canvas selection .c set {1 2}; foreach {e x y s} {press 145 80 0 motion 155 80 1 release 155 80 0} {ztk::canvas event .c $e $x $y $s}; expr {round(atan2([lindex [.c transform 1] 1], [lindex [.c transform 1] 0]) * 180 / acos(-1))}"));
+    // Shift on a member takes its group away; the marquee takes it whole.
+    try t.expectEqualStrings("", try h.eval("ztk::canvas event .c press 170 120 1; ztk::canvas event .c release 170 120 1; ztk::canvas selection .c"));
+    try t.expectEqualStrings("1 2", try h.eval(".c history undo; foreach {e x y} {press 95 95 motion 145 145 release 145 145} {ztk::canvas event .c $e $x $y 0}; ztk::canvas selection .c"));
 }
 
 test "canvas: svg writes the items as vectors in the area" {

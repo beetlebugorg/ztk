@@ -516,6 +516,28 @@ command canvas {
         error {canvas .zoom2 -zoom 0} {bad zoom "0.0": must be from 0.015625 to 64} {NONE}
     }
 
+    option -grid {
+        since 1.0.0-beta.19
+        value {DX ?DY? ?X0 Y0?}
+        type list
+        default {}
+        dbname grid
+        dbclass Grid
+        summary {The grid of `snap`, in canvas units.}
+        description {
+            The points of the grid are X0 + i * DX and Y0 + j * DY. DY is DX when it is not given, and the origin is 0 0. The steps must be above 0. The empty value is no grid. The grid does not draw: an app draws its lines with items, for example in a locked layer.
+
+            With a grid, `snap` has the target `grid`: the nearest point of the grid, at any distance. It ranks after the targets of the items and the smart guides, and before `nearest`, so a point near a shape snaps to the shape, and a point in empty space snaps to the grid. `ztk::canvas select -snap` and `ztk::canvas drag -snap` move a box onto the grid the same way.
+        }
+        see {{canvas snap} {ztk::canvas}}
+        example {
+            canvas .gr -grid 10
+            .gr create rectangle 100 100 140 140
+            list [dict get [.gr snap 37 52] kind] [dict get [.gr snap 37 52] x] [dict get [.gr snap 101 99] kind]
+        } {grid 40.0 corner}
+        error {canvas .gr2 -grid 0} {bad grid "0": must be dx ?dy? ?x0 y0? with steps above 0} {NONE}
+    }
+
     subcommand addtag {
         synopsis {PATHNAME addtag TAG SEARCH ?ARG ...?}
         summary {Adds TAG to each item that a search finds.}
@@ -1305,8 +1327,9 @@ command canvas {
             - `corner`, `edgecenter`, `center`: the corners, the middles of the edges, and the center of the box of an item.
             - `crossing`: the crossings of the outlines of two items. `nearest`: the nearest point of an outline.
             - `baseline`: the nearest point of the base line of a line of a text.
+            - `grid`: with the canvas option `-grid`, the nearest point of the grid, at any distance. It has an empty `item`.
 
-            The best target is the nearest one of a kind other than `nearest`; only with none of them is it the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
+            The best target is the nearest one of a kind other than `nearest` and `grid`; with none of them, a smart guide, then the grid, then the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
 
             `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
 
@@ -1334,7 +1357,7 @@ command canvas {
             set s [.sg snap 0 0 -box {352 20 402 50} -smart gap]
             list [dict get $s kind] [dict get $s dx] [dict get $s guides]
         } {gap -2.0 {{110.0 35.0 200.0 35.0} {260.0 35.0 350.0 35.0}}}
-        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, or baseline} NONE
+        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid} NONE
         error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} NONE
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
     }
@@ -1683,7 +1706,7 @@ command canvas {
         example {
             canvas .cfa
             llength [.cfa configure -all]
-        } 30
+        } 31
         error {canvas .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {canvas .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

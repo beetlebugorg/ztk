@@ -1,0 +1,3 @@
+<!-- area: Core -->
+- **A grid for the snap of the canvas.** The canvas option `-grid {DX ?DY? ?X0 Y0?}` gives `snap` the target `grid`, the nearest point of the grid. It ranks after the targets of the items and the smart guides, so a point near a shape snaps to the shape and a point in empty space snaps to the grid. `ztk::canvas select -snap` and `ztk::canvas drag -snap` use it too.
+- **A handle that turns the selection, and groups.** `ztk::canvas select -rotate 1` adds a round handle above the box of the selection that turns the selection, in steps of 15 degrees with Shift. `-groups PATTERN` selects together the items with a tag that matches the pattern, such as `group:*`.

@@ -17,8 +17,11 @@
 //! BOOL` (default 1: hidden and disabled items are no target), `-box
 //! {X0 Y0 X1 Y1}` (each corner, edge center, and the center of a moving
 //! box try the targets; the result has `dx` and `dy`), and `-all`. The
-//! handles and the marquee of `ztk::canvas` are never a target. Grids,
-//! guides, and artboards come with ticket F4.
+//! handles and the marquee of `ztk::canvas` are never a target. With the
+//! canvas option `-grid`, the target `grid` is the nearest point of the
+//! grid at any distance: it ranks after the targets of the items and the
+//! smart guides, and before `nearest`, so a drawing on a grid snaps to
+//! the shapes first. Guides and artboards come with ticket F4.
 //!
 //! `-smart LIST` (ztk#1273) turns on the smart guides of
 //! `draw/smartguide.zig`: `edge`, `center`, `gap`, `size`, and `angle`,
@@ -49,7 +52,7 @@ const Value = ztcl.Value;
 const ItemT = canvas.ItemT;
 const P = pathdata.P;
 
-const kind_names = "point, midpoint, nearest, crossing, center, corner, edgecenter, or baseline";
+const kind_names = "point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid";
 const smart_names = "edge, center, gap, size, or angle";
 
 /// The dictionary of a smart guide: the snapped point, the target, the
@@ -321,7 +324,6 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         };
     }
     // The candidates of each source point, with the move from the source.
-    const Hit = struct { c: snap.Cand, d: P };
     var hits: std.ArrayListUnmanaged(Hit) = .empty;
     var cands: std.ArrayListUnmanaged(snap.Cand) = .empty;
     for (sources.items) |src| {
@@ -344,23 +346,65 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         .kinds = smart,
         .angles = angles,
     }) catch return error.OutOfMemory) else null;
+    const grid: ?Hit = if (targets.contains(.grid)) if (d.grid) |g| gridHit(g, sources.items) else null else null;
     // The candidates of items other than `nearest` come before a smart
-    // guide, and `nearest` after it.
+    // guide, then the grid, and `nearest` last.
     var firm: usize = 0;
     while (firm < hits.items.len and hits.items[firm].c.kind != .nearest) firm += 1;
     if (!all) {
-        if (firm > 0 or (sg == null and hits.items.len > 0)) {
+        if (firm > 0) {
             const h = hits.items[0];
             return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
         }
         if (sg) |s| return smartDict(it, q, s, box_ids.items, with_d);
+        if (grid) |h| return gridDict(it, h, with_d);
+        if (hits.items.len > 0) {
+            const h = hits.items[0];
+            return candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null);
+        }
         return Value.empty;
     }
     var out: std.ArrayListUnmanaged(Value) = .empty;
     for (hits.items, 0..) |h, i| {
-        if (i == firm) if (sg) |s| try out.append(a, try smartDict(it, q, s, box_ids.items, with_d));
+        if (i == firm) try softer(it, &out, q, sg, grid, box_ids.items, with_d);
         try out.append(a, try candDict(it, h.c, ids.items[h.c.shape], if (with_d) h.d else null));
     }
-    if (firm == hits.items.len) if (sg) |s| try out.append(a, try smartDict(it, q, s, box_ids.items, with_d));
+    if (firm == hits.items.len) try softer(it, &out, q, sg, grid, box_ids.items, with_d);
     return ztcl.value.wrapList(a, out.items);
+}
+
+const Hit = struct { c: snap.Cand, d: P };
+
+/// The smart guide and the grid, in that order, for `-all`.
+fn softer(it: *ztcl.Interp, out: *std.ArrayListUnmanaged(Value), q: P, sg: ?smartguide.Result, grid: ?Hit, ids: []const u32, with_d: bool) ztcl.Error!void {
+    if (sg) |s| try out.append(it.alloc(), try smartDict(it, q, s, ids, with_d));
+    if (grid) |h| try out.append(it.alloc(), try gridDict(it, h, with_d));
+}
+
+/// The nearest point of the grid G (dx dy x0 y0) to a source point: of
+/// the nine points of a box, the one with the smallest move.
+fn gridHit(g: [4]f64, sources: []const P) ?Hit {
+    var best: ?Hit = null;
+    for (sources) |src| {
+        const p: P = .{ g[2] + @round((src[0] - g[2]) / g[0]) * g[0], g[3] + @round((src[1] - g[3]) / g[1]) * g[1] };
+        const dd: P = .{ p[0] - src[0], p[1] - src[1] };
+        const dist = @sqrt(dd[0] * dd[0] + dd[1] * dd[1]);
+        if (best == null or dist < best.?.c.dist) best = .{ .c = .{ .p = p, .kind = .grid, .shape = 0, .dist = dist }, .d = dd };
+    }
+    return best;
+}
+
+fn gridDict(it: *ztcl.Interp, h: Hit, with_d: bool) ztcl.Error!Value {
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{
+        .{ .str = "x" },        .{ .str = try options.formatDouble(a, h.c.p[0]) },
+        .{ .str = "y" },        .{ .str = try options.formatDouble(a, h.c.p[1]) },
+        .{ .str = "item" },     .{ .str = "" },
+        .{ .str = "kind" },     .{ .str = "grid" },
+        .{ .str = "distance" }, .{ .str = try options.formatDouble(a, h.c.dist) },
+        .{ .str = "guides" },   .{ .str = "" },
+    });
+    if (with_d) try words.appendSlice(a, &.{ .{ .str = "dx" }, .{ .str = try options.formatDouble(a, h.d[0]) }, .{ .str = "dy" }, .{ .str = try options.formatDouble(a, h.d[1]) } });
+    return ztcl.value.wrapList(a, words.items);
 }

@@ -54,7 +54,14 @@ pub const Editor = struct {
     handles: bool = true,
     marquee: Marquee = .enclosed,
     command: []u8 = &.{},
-    drag: enum { none, move, scale, marquee } = .none,
+    /// `-rotate`: a round handle above the box turns the selection.
+    rotate: bool = false,
+    /// `-groups`: a glob of the tags of groups. A press or the marquee on
+    /// an item with such a tag selects each item with that tag.
+    groups: []u8 = &.{},
+    drag: enum { none, move, scale, rotate, marquee } = .none,
+    /// The turn that the drag of the round handle gave so far, in degrees.
+    turned: f64 = 0,
     /// The handle of a scale: 0 to 7 from the top left, clockwise.
     handle: u8 = 0,
     start: [2]f64 = .{ 0, 0 },
@@ -73,6 +80,7 @@ pub const Editor = struct {
     pub fn destroy(e: *Editor, gpa: std.mem.Allocator) void {
         gpa.free(e.tag);
         gpa.free(e.command);
+        gpa.free(e.groups);
         e.snap.deinit(gpa);
         gpa.destroy(e);
     }
@@ -81,6 +89,10 @@ pub const Editor = struct {
 const handle_tag = "ztk::handle";
 const marquee_tag = "ztk::marquee";
 const handle_px = 7.0;
+/// The stem of the round handle of a turn, in window pixels.
+const stem_px = 20.0;
+/// The step of a turn with Shift, in degrees.
+const turn_step = 15.0;
 
 pub fn run(it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
     return it.evalWords(words);
@@ -140,6 +152,30 @@ pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
         const tags = try std.fmt.allocPrint(a, "{s} {s}{d}", .{ handle_tag, handle_tag, k });
         _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), try num(it, p[0] - h), try num(it, p[1] - h), try num(it, p[0] + h), try num(it, p[1] + h), s("-fill"), s("white"), s("-outline"), s("#2a7fff"), s("-tags"), s(tags) });
     }
+    if (!e.rotate) return;
+    // The round handle sits on a stem above the middle of the top edge.
+    const k = knob(w, b);
+    const tags = try std.fmt.allocPrint(a, "{s} {s}r", .{ handle_tag, handle_tag });
+    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("line"), try num(it, k[0]), try num(it, b[1]), try num(it, k[0]), try num(it, k[1] + h), s("-fill"), s("#2a7fff"), s("-strokescale"), s("0"), s("-tags"), s(handle_tag) });
+    _ = try quiet(w, it, &.{ s(w.path), s("create"), s("oval"), try num(it, k[0] - h), try num(it, k[1] - h), try num(it, k[0] + h), try num(it, k[1] + h), s("-fill"), s("white"), s("-outline"), s("#2a7fff"), s("-tags"), s(tags) });
+}
+
+/// The center of the round handle of a turn.
+fn knob(w: *Widget, b: [4]f64) [2]f64 {
+    return .{ (b[0] + b[2]) / 2, b[1] - stem_px / view.zoom(w) };
+}
+
+/// Adds to the selection each item of the groups of ID (`-groups`), or
+/// with `remove`, takes them away.
+fn withGroups(w: *Widget, it: *ztcl.Interp, e: *const Editor, id: Value, remove: bool) ztcl.Error!void {
+    if (e.groups.len == 0) return;
+    for (try it.list(try run(it, &.{ s(w.path), s("gettags"), id }))) |tv| {
+        const t = try it.str(tv);
+        if (!std.mem.eql(u8, try it.str(try run(it, &.{ s("string"), s("match"), s(e.groups), s(t) })), "1")) continue;
+        if (remove) {
+            _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(t), s(e.tag) });
+        } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), s(t) });
+    }
 }
 
 fn notify(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
@@ -179,9 +215,14 @@ fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.
             for (tags) |v| {
                 const t = try it.str(v);
                 if (t.len == handle_tag.len + 1 and std.mem.startsWith(u8, t, handle_tag)) {
+                    e.box = (try selBox(w, it, e)) orelse return;
+                    if (t[handle_tag.len] == 'r') {
+                        e.drag = .rotate;
+                        e.turned = 0;
+                        return;
+                    }
                     e.drag = .scale;
                     e.handle = t[handle_tag.len] - '0';
-                    e.box = (try selBox(w, it, e)) orelse return;
                     return;
                 }
             }
@@ -195,12 +236,14 @@ fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.
         if (shift and selected) {
             // Shift on a selected item takes it away, with no drag.
             _ = try quiet(w, it, &.{ s(w.path), s("dtag"), .{ .int = id }, s(e.tag) });
+            try withGroups(w, it, e, .{ .int = id }, true);
             try notify(w, it, e);
             return;
         }
         if (!selected) {
             if (!shift) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
             _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), .{ .int = id } });
+            try withGroups(w, it, e, .{ .int = id }, false);
             try notify(w, it, e);
         }
         e.drag = .move;
@@ -255,6 +298,23 @@ fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, state: i64) ztcl.
             e.changed = true;
             try refresh(w, it, e);
         },
+        .rotate => {
+            // The angle of the pointer around the center of the box, from
+            // the press; with Shift, in steps of 15 degrees.
+            const c: [2]f64 = .{ (e.box[0] + e.box[2]) / 2, (e.box[1] + e.box[3]) / 2 };
+            const a0 = std.math.atan2(e.start[1] - c[1], e.start[0] - c[0]);
+            const a1 = std.math.atan2(p[1] - c[1], p[0] - c[0]);
+            var deg = std.math.radiansToDegrees(a1 - a0);
+            if (deg > 180) deg -= 360;
+            if (deg < -180) deg += 360;
+            if (state & 1 != 0) deg = @round(deg / turn_step) * turn_step;
+            const step = deg - e.turned;
+            if (step == 0) return;
+            _ = try run(it, &.{ s(w.path), s("transform"), s(e.tag), s("rotate"), try num(it, step), try num(it, c[0]), try num(it, c[1]) });
+            e.turned = deg;
+            e.changed = true;
+            try refresh(w, it, e);
+        },
         .marquee => {
             _ = try quiet(w, it, &.{ s(w.path), s("coords"), s(marquee_tag), try num(it, e.start[0]), try num(it, e.start[1]), try num(it, p[0]), try num(it, p[1]) });
         },
@@ -266,10 +326,15 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
     e.drag = .none;
     switch (drag) {
         .none => {},
-        .move, .scale => if (e.changed) {
+        .move, .scale, .rotate => if (e.changed) {
             try dragsnap.clearGuides(w, it);
             const on = try it.int(try run(it, &.{ s(w.path), s("history") }));
-            if (on == 1) _ = try run(it, &.{ s(w.path), s("history"), s("mark"), s(if (drag == .move) "Move" else "Scale") });
+            const label = switch (drag) {
+                .move => "Move",
+                .scale => "Scale",
+                else => "Rotate",
+            };
+            if (on == 1) _ = try run(it, &.{ s(w.path), s("history"), s("mark"), s(label) });
             try notify(w, it, e);
         },
         .marquee => {
@@ -287,6 +352,7 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
                 const st = try it.str(try run(it, &.{ s(w.path), s("itemcget"), id, s("-state") }));
                 if (std.mem.eql(u8, st, "disabled") or std.mem.eql(u8, st, "hidden")) continue;
                 _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), id });
+                try withGroups(w, it, e, id, false);
             }
             try notify(w, it, e);
         },
@@ -329,7 +395,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
             _ = try run(it, &.{ s("bindtags"), s(w.path), try run(it, &.{ s("lsearch"), s("-all"), s("-inline"), s("-not"), try run(it, &.{ s("bindtags"), s(w.path) }), s("ZtkCanvasSelect") }) });
             return Value.empty;
         }
-        if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command? ?-snap options? ?-nosnapkey key?\"", .{});
+        if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command? ?-snap options? ?-nosnapkey key? ?-rotate boolean? ?-groups pattern?\"", .{});
         const e = d.editor orelse blk: {
             const n = try gpa.create(Editor);
             n.* = .{ .tag = try gpa.dupe(u8, "selected"), .snap = .{ .key_mask = dragsnap.keyMask("Alt").? } };
@@ -356,11 +422,18 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 const c = try gpa.dupe(u8, try it.str(v));
                 gpa.free(e.command);
                 e.command = c;
+            } else if (eql(u8, opt, "-rotate")) {
+                const t = try it.str(v);
+                e.rotate = @import("../options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            } else if (eql(u8, opt, "-groups")) {
+                const c = try gpa.dupe(u8, try it.str(v));
+                gpa.free(e.groups);
+                e.groups = c;
             } else if (eql(u8, opt, "-snap")) {
                 try dragsnap.setOpts(it, gpa, &e.snap, v, null);
             } else if (eql(u8, opt, "-nosnapkey")) {
                 try dragsnap.setOpts(it, gpa, &e.snap, null, v);
-            } else return it.fail("bad option \"{s}\": must be -command, -handles, -marquee, -nosnapkey, -snap, or -tag", .{opt});
+            } else return it.fail("bad option \"{s}\": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag", .{opt});
         }
         const script = try std.mem.replaceOwned(u8, it.alloc(), bind_script, "%W", w.path);
         const fixed = try std.mem.replaceOwned(u8, it.alloc(), script, "%%", "%");

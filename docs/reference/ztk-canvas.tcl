@@ -27,7 +27,7 @@ command ztk::canvas {
     error {ztk::canvas select .} {"." is not a canvas} NONE
 
     subcommand select {
-        synopsis {ztk::canvas select PATHNAME ?-tag TAG? ?-handles BOOLEAN? ?-marquee enclosed|overlapping|none? ?-command COMMAND? ?-snap OPTIONS? ?-nosnapkey KEY?}
+        synopsis {ztk::canvas select PATHNAME ?-tag TAG? ?-handles BOOLEAN? ?-rotate BOOLEAN? ?-groups PATTERN? ?-marquee enclosed|overlapping|none? ?-command COMMAND? ?-snap OPTIONS? ?-nosnapkey KEY?}
         synopsis {ztk::canvas select PATHNAME off}
         summary {Turns the tools of the selection on or off, or changes their options.}
         description {
@@ -35,6 +35,8 @@ command ztk::canvas {
 
             - A press of button 1 picks the top item at the pointer, with the hit test of `canvas pick`. An item that is not in the selection becomes the selection, and Shift adds it. A press with Shift on a selected item takes it away. A drag moves the selection with `canvas move`.
             - With `-handles 1` (the default), eight squares and a dashed box show the `bbox` of the selection. A drag of a square scales the selection about the opposite square with `canvas scale`, on one axis for a square in the middle of an edge. The squares are 7 window pixels at each zoom, with the tag `ztk::handle`.
+            - With `-rotate 1`, a round handle on a stem above the box turns the selection about the center of the box at the press, with `canvas transform TAG rotate`. With Shift, the angle goes in steps of 15 degrees. The handle has the tags `ztk::handle` and `ztk::handler`. The default is 0.
+            - `-groups PATTERN` makes groups of tags: a press or the marquee on an item with a tag that matches the glob PATTERN, such as `group:*`, selects each item with that tag, and Shift on a selected item takes its groups away. Group items with `canvas addtag`, and ungroup them with `canvas dtag`. The default is no groups.
             - A press on no item clears the selection, and with Shift keeps it. With `-marquee enclosed` (the default) or `overlapping`, a drag then shows a dashed rectangle, and at the release the shown items in it that are not disabled join the selection. `none` turns the marquee off.
             - `-snap OPTIONS` snaps a move of the selection: OPTIONS are options of `canvas snap`, such as `-smart {edge center gap}`, and the box of the selection at the press looks for the targets with `-box`, with the selection left out. The guides of the snap show while the drag runs. While the key of `-nosnapkey` is down (`Alt` by default, Option on macOS; also `Command`, `Control`, `Option`, `Shift`, or `none`), the move does not snap.
             - `-tag` names the tag of the selection. `-command` runs with the path of the canvas added, after each change of the selection and after each move or scale.
@@ -50,7 +52,18 @@ command ztk::canvas {
             list [ztk::canvas selection .ed] [llength [.ed find withtag ztk::handle]] [lsearch [bindtags .ed] ZtkCanvasSelect]
         } {1 9 1}
         error {canvas .ed2; ztk::canvas select .ed2 -marquee box} {bad marquee "box": must be enclosed, overlapping, or none} NONE
-        error {canvas .ed3; ztk::canvas select .ed3 -size 9} {bad option "-size": must be -command, -handles, -marquee, -nosnapkey, -snap, or -tag} NONE
+        example {
+            toplevel .ed4
+            pack [canvas .ed4.c -width 200 -height 200 -highlightthickness 0 -borderwidth 0]
+            .ed4.c create rectangle 10 10 50 50 -fill gray -tags group:1
+            .ed4.c create rectangle 60 10 90 50 -fill gray -tags group:1
+            ztk::canvas select .ed4.c -groups group:* -rotate 1
+            update
+            event generate .ed4.c <ButtonPress-1> -x 20 -y 20
+            event generate .ed4.c <ButtonRelease-1> -x 20 -y 20
+            list [ztk::canvas selection .ed4.c] [llength [.ed4.c find withtag ztk::handler]]
+        } {{1 2} 1}
+        error {canvas .ed3; ztk::canvas select .ed3 -size 9} {bad option "-size": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag} NONE
     }
 
     subcommand selection {

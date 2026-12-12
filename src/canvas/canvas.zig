@@ -122,6 +122,8 @@ pub const specs = [_]Spec{
     .{ .name = "-yscrollincrement", .db_name = "yScrollIncrement", .db_class = "ScrollIncrement", .type = .pixels, .default = "0" },
     // ztk: the scale from canvas units to logical pixels (ztk#1265).
     .{ .name = "-zoom", .db_name = "zoom", .db_class = "Zoom", .type = .double, .default = "1", .extra = true },
+    // ztk: the grid of `snap`, DX ?DY? ?X0 Y0? in canvas units (ztk#2342).
+    .{ .name = "-grid", .db_name = "grid", .db_class = "Grid", .type = .string, .allow_empty = true, .extra = true },
 };
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
@@ -412,6 +414,8 @@ pub const Data = struct {
     region: ?[4]f64 = null,
     /// The last good text of `-scrollregion`, for a bad value. Owned.
     region_text: []u8 = &.{},
+    /// `-grid`: the steps on x and y and the origin, or null for no grid.
+    grid: ?[4]f64 = null,
     scan_x: i32 = 0,
     scan_y: i32 = 0,
     scan_ox: f64 = 0,
@@ -652,6 +656,11 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
                 d.vx.jump(before[0] - (r[0] - in));
                 d.vy.jump(before[1] - (r[1] - in));
             }
+        } else if (std.mem.eql(u8, name, "-grid")) {
+            const text = w.opts[i].text;
+            // A bad value fails, and the configure puts the last good value back.
+            d.grid = parseGrid(w.app.it, text) catch
+                return w.app.it.fail("bad grid \"{s}\": must be dx ?dy? ?x0 y0? with steps above 0", .{text});
         } else if (std.mem.eql(u8, name, "-zoom")) {
             const v = w.opts[i].value;
             const z: f64 = if (v == .double) v.double else 1;
@@ -665,6 +674,19 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             w.state.disabled = canvasDisabled(w);
         }
     }
+}
+
+/// `-grid DX ?DY? ?X0 Y0?`: the steps and the origin, or null for "".
+fn parseGrid(it: *ztcl.Interp, text: []const u8) !?[4]f64 {
+    const l = try it.list(.{ .str = text });
+    if (l.len == 0) return null;
+    if (l.len != 1 and l.len != 2 and l.len != 4) return error.Bad;
+    var n: [4]f64 = undefined;
+    for (l, 0..) |v, k| n[k] = it.real(v) catch return error.Bad;
+    const dx = n[0];
+    const dy = if (l.len >= 2) n[1] else dx;
+    if (!(dx > 0 and dy > 0 and std.math.isFinite(dx) and std.math.isFinite(dy))) return error.Bad;
+    return .{ dx, dy, if (l.len == 4) n[2] else 0, if (l.len == 4) n[3] else 0 };
 }
 
 /// The limits of `-zoom` and of `view zoom`.
