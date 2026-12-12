@@ -1430,6 +1430,18 @@ export async function start(firstCanvas, options = {}) {
     })();
   };
 
+  // zoom(s) shows the window at s CSS pixels for each logical pixel and
+  // draws it at the scale s * devicePixelRatio, so a page that shows a
+  // large window in a small place gets a sharp picture. A CSS transform
+  // would scale the backing store and blur each line. zoom() gives s.
+  const zoom = (s) => {
+    if (s === undefined) return k;
+    if (!(s > 0) || Math.abs(s - k) < 1e-4) return k;
+    k = s;
+    ex.ztk_scale(scaleNow());
+    return k;
+  };
+
   const draw = (n) => {
     lastN = n;
     // No renderer while a fallback waits for WebGL 2.
@@ -2095,7 +2107,7 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
     if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
   };
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal };
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that

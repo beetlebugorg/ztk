@@ -254,7 +254,10 @@ function fit() {
 function fitNow() {
   const c = ztk?.canvas;
   if (c && c.parentElement === stage && c.offsetWidth > 0 && c.offsetHeight > 0) {
-    const w = c.offsetWidth, h = c.offsetHeight;
+    // The size of the window at a zoom of 1: ztk.zoom draws a large
+    // window smaller and sharp, at the scale zoom * devicePixelRatio.
+    const z = ztk.zoom ? ztk.zoom() : 1;
+    const w = c.offsetWidth / z, h = c.offsetHeight / z;
     const one = !fixedStage && getComputedStyle(mainEl).gridTemplateColumns.split(" ").length === 1;
     const pw = stage.clientWidth;
     // ?cssscale=S: a test draws the canvas at S times its size, as a
@@ -266,8 +269,14 @@ function fitNow() {
     } else if (!fixedStage && stage.style.height) stage.style.height = "";
     const left = `${Math.max(0, Math.floor((pw - w * s) / 2))}px`;
     const top = `${Math.max(0, Math.floor((stage.clientHeight - h * s) / 2))}px`;
-    const tf = s < 1 ? `scale(${s})` : "";
-    if (c.style.transform !== tf) c.style.transform = tf;
+    // A zoom moves the size of the window a little (the fonts round), so
+    // a change under 1 % waits, and the window does not jump between two sizes.
+    if (ztk.zoom && !params.get("cssscale")) {
+      if (Math.abs(s - z) / z > 0.01) ztk.zoom(s);
+    } else {
+      const tf = s < 1 ? `scale(${s})` : "";
+      if (c.style.transform !== tf) c.style.transform = tf;
+    }
     if (c.style.left !== left) c.style.left = left;
     if (c.style.top !== top) c.style.top = top;
   }

@@ -378,4 +378,10 @@ PY
 timeout 260 node "$root/tests/web-dialogs.mjs" "$browser" "$work/profile-dialogs" "http://127.0.0.1:$port"
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 77 ] || fail=1
+# A window larger than its place: a screenshot of the canvas equals
+# its backing store at the ratios 1 to 2 (tests/web-pixels.mjs, ztk#2349).
+for r in webgl2 cpu; do
+    timeout 650 node "$root/tests/web-pixels.mjs" "$browser" "$work/profile-pixels-$r" "http://127.0.0.1:$port/index.html?example=vector&renderer=$r" \
+        --enable-unsafe-swiftshader --use-angle=swiftshader || fail=1
+done
 exit "$fail"
