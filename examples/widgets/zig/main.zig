@@ -20,6 +20,8 @@ const examples = .{
     .{ "spinbox", @import("spinbox.zig") },
     .{ "text", @import("text.zig") },
     .{ "treeview", @import("treeview.zig") },
+    .{ "ttk", @import("ttk.zig") },
+    .{ "ttk-range", @import("ttk-range.zig") },
     .{ "tooltip", @import("tooltip.zig") },
 };
 
