@@ -171,7 +171,7 @@ fn withGroups(w: *Widget, it: *ztcl.Interp, e: *const Editor, id: Value, remove:
     if (e.groups.len == 0) return;
     for (try it.list(try run(it, &.{ s(w.path), s("gettags"), id }))) |tv| {
         const t = try it.str(tv);
-        if (!std.mem.eql(u8, try it.str(try run(it, &.{ s("string"), s("match"), s(e.groups), s(t) })), "1")) continue;
+        if (!std.mem.eql(u8, try it.str(try run(it, &.{ s("::string"), s("match"), s(e.groups), s(t) })), "1")) continue;
         if (remove) {
             _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(t), s(e.tag) });
         } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), s(t) });
@@ -367,11 +367,11 @@ fn canvasArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
 }
 
 const bind_script =
-    \\if {"ZtkCanvasSelect" ni [bindtags %W]} {bindtags %W [linsert [bindtags %W] 1 ZtkCanvasSelect]}
-    \\bind ZtkCanvasSelect <ButtonPress-1> {ztk::canvas event %%W press %%x %%y 0}
-    \\bind ZtkCanvasSelect <Shift-ButtonPress-1> {ztk::canvas event %%W press %%x %%y 1}
-    \\bind ZtkCanvasSelect <B1-Motion> {ztk::canvas event %%W motion %%x %%y %%s}
-    \\bind ZtkCanvasSelect <ButtonRelease-1> {ztk::canvas event %%W release %%x %%y 0}
+    \\if {"ZtkCanvasSelect" ni [::bindtags %W]} {::bindtags %W [::linsert [::bindtags %W] 1 ZtkCanvasSelect]}
+    \\::bind ZtkCanvasSelect <ButtonPress-1> {ztk::canvas event %%W press %%x %%y 0}
+    \\::bind ZtkCanvasSelect <Shift-ButtonPress-1> {ztk::canvas event %%W press %%x %%y 1}
+    \\::bind ZtkCanvasSelect <B1-Motion> {ztk::canvas event %%W motion %%x %%y %%s}
+    \\::bind ZtkCanvasSelect <ButtonRelease-1> {ztk::canvas event %%W release %%x %%y 0}
 ;
 
 const usage = "wrong # args: should be \"ztk::canvas select|selection|rulers|drag pathName ?arg ...?\"";
@@ -392,7 +392,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 e.destroy(gpa);
                 d.editor = null;
             }
-            _ = try run(it, &.{ s("bindtags"), s(w.path), try run(it, &.{ s("lsearch"), s("-all"), s("-inline"), s("-not"), try run(it, &.{ s("bindtags"), s(w.path) }), s("ZtkCanvasSelect") }) });
+            _ = try run(it, &.{ s("::bindtags"), s(w.path), try run(it, &.{ s("::lsearch"), s("-all"), s("-inline"), s("-not"), try run(it, &.{ s("::bindtags"), s(w.path) }), s("ZtkCanvasSelect") }) });
             return Value.empty;
         }
         if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command? ?-snap options? ?-nosnapkey key? ?-rotate boolean? ?-groups pattern?\"", .{});

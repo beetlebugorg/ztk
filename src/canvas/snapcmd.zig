@@ -21,7 +21,8 @@
 //! canvas option `-grid`, the target `grid` is the nearest point of the
 //! grid at any distance: it ranks after the targets of the items and the
 //! smart guides, and before `nearest`, so a drawing on a grid snaps to
-//! the shapes first. Guides and artboards come with ticket F4.
+//! the shapes first. A smart guide on one axis takes the grid on the
+//! other. Guides and artboards come with ticket F4.
 //!
 //! `-smart LIST` (ztk#1273) turns on the smart guides of
 //! `draw/smartguide.zig`: `edge`, `center`, `gap`, `size`, and `angle`,
@@ -338,7 +339,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     };
     std.mem.sort(Hit, hits.items, {}, S.less);
     const with_d = box != null;
-    const sg: ?smartguide.Result = if (use_smart) (smartguide.solve(a, boxes.items, .{
+    var sg: ?smartguide.Result = if (use_smart) (smartguide.solve(a, boxes.items, .{
         .q = q,
         .box = box,
         .from = from,
@@ -347,6 +348,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         .angles = angles,
     }) catch return error.OutOfMemory) else null;
     const grid: ?Hit = if (targets.contains(.grid)) if (d.grid) |g| gridHit(g, sources.items) else null else null;
+    // A guide on one axis leaves the other axis to the grid.
+    if (sg) |*s| if (grid) |gh| for (0..2) |ax| if (!s.axes[ax]) {
+        s.d[ax] = gh.d[ax];
+    };
     // The candidates of items other than `nearest` come before a smart
     // guide, then the grid, and `nearest` last.
     var firm: usize = 0;

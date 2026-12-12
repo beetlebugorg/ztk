@@ -527,14 +527,14 @@ command canvas {
         description {
             The points of the grid are X0 + i * DX and Y0 + j * DY. DY is DX when it is not given, and the origin is 0 0. The steps must be above 0. The empty value is no grid. The grid does not draw: an app draws its lines with items, for example in a locked layer.
 
-            With a grid, `snap` has the target `grid`: the nearest point of the grid, at any distance. It ranks after the targets of the items and the smart guides, and before `nearest`, so a point near a shape snaps to the shape, and a point in empty space snaps to the grid. `ztk::canvas select -snap` and `ztk::canvas drag -snap` move a box onto the grid the same way.
+            With a grid, `snap` has the target `grid`: the nearest point of the grid, at any distance. It ranks after the targets of the items and the smart guides, and before `nearest`, so a point near a shape snaps to the shape, and a point in empty space snaps to the grid. A smart guide that lines up one axis leaves the other axis on the grid. `ztk::canvas select -snap` and `ztk::canvas drag -snap` move a box onto the grid the same way.
         }
         see {{canvas snap} {ztk::canvas}}
         example {
             canvas .gr -grid 10
             .gr create rectangle 100 100 140 140
-            list [dict get [.gr snap 37 52] kind] [dict get [.gr snap 37 52] x] [dict get [.gr snap 101 99] kind]
-        } {grid 40.0 corner}
+            list [dict get [.gr snap 37 52] kind] [dict get [.gr snap 37 52] x] [dict get [.gr snap 101 99] kind] [lrange [.gr snap 63 141 -smart edge] 0 3]
+        } {grid 40.0 corner {x 60.0 y 140.0}}
         error {canvas .gr2 -grid 0} {bad grid "0": must be dx ?dy? ?x0 y0? with steps above 0} {NONE}
     }
 

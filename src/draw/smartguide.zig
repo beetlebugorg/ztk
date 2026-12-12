@@ -60,6 +60,9 @@ pub const Result = struct {
     target: ?u32,
     dist: f64,
     guides: []Guide,
+    /// The axes that the guide moves: an edge or a center moves one or
+    /// both, an angle both.
+    axes: [2]bool = .{ true, true },
 };
 
 const AxisHit = struct {
@@ -218,7 +221,7 @@ pub fn solve(gpa: std.mem.Allocator, boxes: []const [4]f64, qr: Query) !?Result 
         }
     }
     const main = if (hx != null and (hy == null or @abs(hx.?.delta) <= @abs(hy.?.delta))) hx.? else hy.?;
-    return .{ .d = d, .kind = main.kind, .target = main.target, .dist = std.math.hypot(d[0], d[1]), .guides = try guides.toOwnedSlice(gpa) };
+    return .{ .d = d, .kind = main.kind, .target = main.target, .dist = std.math.hypot(d[0], d[1]), .guides = try guides.toOwnedSlice(gpa), .axes = .{ hx != null, hy != null } };
 }
 
 const t = std.testing;

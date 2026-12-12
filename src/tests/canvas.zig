@@ -2345,6 +2345,8 @@ test "canvas: the grid of snap ranks after the items and the smart guides" {
     _ = try h.eval("canvas .c -grid 10; .c create rectangle 100 100 140 140");
     try t.expectEqualStrings("40.0 50.0 grid {}", try h.eval("set d [.c snap 37 52]; list [dict get $d x] [dict get $d y] [dict get $d kind] [dict get $d item]"));
     try t.expectEqualStrings("corner", try h.eval("dict get [.c snap 101 99] kind"));
+    // An edge guide on y, and the grid on x.
+    try t.expectEqualStrings("x 60.0 y 140.0 kind edge", try h.eval("set d [.c snap 63 141 -smart edge]; list x [dict get $d x] y [dict get $d y] kind [dict get $d kind]"));
     // A box moves its nearest point onto the grid.
     try t.expectEqualStrings("-3.0 2.0", try h.eval("set d [.c snap 37 52 -box {33 48 53 68}]; list [dict get $d dx] [dict get $d dy]"));
     try t.expectEqualStrings("35.0 45.0", try h.eval(".c configure -grid {10 20 5 5}; set d [.c snap 37 52 -targets grid]; list [dict get $d x] [dict get $d y]"));
@@ -2376,6 +2378,16 @@ test "canvas: history quiet keeps the marks of an editor out of the steps" {
     try t.expectEqualStrings("3", try h.eval(".c history quiet {.c create line 0 0 10 10; .c create line 5 5 9 9; expr {1 + 2}}"));
     try t.expectEqualStrings("{{} 0} 0", try h.eval("update; list [.c history steps] $n"));
     try t.expectEqualStrings("{Draw 1}", try h.eval(".c create rectangle 0 0 10 10; .c history mark Draw; list [.c history steps]"));
+}
+
+test "ztk::canvas: select from a namespace with its own bind" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The tool runs its Tcl with global names, so a proc of the caller's
+    // namespace with the name of a command of Tk is not called.
+    _ = try h.eval("canvas .c; namespace eval app { proc bind {args} { error no } }; proc app::go {} { ztk::canvas select .c -groups g:*; ztk::canvas select .c off }; app::go");
+    try t.expectEqualStrings(".c Canvas . all", try h.eval("bindtags .c"));
 }
 
 test "canvas: svg writes the items as vectors in the area" {
