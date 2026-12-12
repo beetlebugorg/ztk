@@ -1,0 +1,43 @@
+# The tests of the project form of the polyglot example, for `ztk test`:
+# the build compiles the Rust and the Go extension to WebAssembly and
+# loads them before this file (ext/load.tcl), so their commands are here.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The test go-2 writes a file in the folder of the project.
+#: allow file
+
+package require tcltest
+namespace import tcltest::*
+
+# rust::stats calls back into the procedure app::stats of the window.
+namespace eval app { variable got {} }
+proc app::stats {args} { variable got $args }
+
+test rust-1 {rust::stats counts the Markdown and calls back into Tcl} {
+    set md "# Title\n\nSome \[link\](x) and more.\n\n```\ncode 1\ncode 2\n```\n## End\n"
+    list [rust::stats $md] $app::got
+} {{6 2 1 2 14509d5d64a8e2df} {6 2 1 2 14509d5d64a8e2df}}
+
+test rust-2 {rust::stats of no text} {
+    lrange [rust::stats ""] 0 3
+} {0 0 0 0}
+
+test go-1 {the Go extension registers its commands in ::go} {
+    lsort [info commands ::go::*]
+} {::go::files ::go::open ::go::save}
+
+# go::save and go::open use the WASI files of Go: the folder / of the
+# module is the current folder of the program (ztcl#2379).
+proc app::status {args} {}
+proc app::loaded {path text} { variable got [list $path $text] }
+
+test go-2 {Go writes and reads a file, and calls back into Tcl} -body {
+    list [go::save go-2.md "# Go\n"] [go::open go-2.md] $app::got [expr {"go-2.md" in [go::files .]}]
+} -cleanup {
+    file delete go-2.md
+} -result {5 5 {go-2.md {# Go
+}} 1}
+
+cleanupTests

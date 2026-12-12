@@ -1286,6 +1286,19 @@ fn mainHost(init: std.process.Init) !void {
         allow_bits = app.allow;
         root_dir = app.root;
     }
+    // The extensions of an app folder: its zip, mounted read only as the
+    // payload of a program file, and the loader before the main script,
+    // on its first line so that the lines of the script keep their
+    // numbers. The main script stays on disk.
+    var bundle_ext = false;
+    if (in_bundle) |b| if (b.ext) |zip_path| {
+        const bytes = Io.Dir.cwd().readFileAlloc(io, zip_path, arena, .limited(1 << 30)) catch |e| fail(err, "ztk: {s}: {s}\n", .{ zip_path, @errorName(e) });
+        ztcl.vfs.mountBytes(&it, "app", "", bytes) catch |e| fail(err, "ztk: {s}: {s}\n", .{ zip_path, @errorName(e) });
+        bundle_ext = true;
+        // As in a program file: `source` and the file commands for the
+        // mount, and a path outside it still needs file or channels.
+        allow_bits |= @backingInt(ztcl.interp.Capability.embedded);
+    };
     if (run_payload != null and net_text != null and !std.mem.eql(u8, net_text.?, run_net orelse "loopback")) {
         fail(err, "ztk run: the network policy comes from net of ztcl.project: --net must give the same policy\n", .{});
     }
@@ -1367,10 +1380,12 @@ fn mainHost(init: std.process.Init) !void {
     else if (!shell_mode and path.len > 0 and ztk.wasmapp.isModule(path))
         // A WebAssembly app: the module is the app, with the interface tk.
         ztk.wasmapp.launch_script
-    else
-        Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
+    else blk: {
+        const body = Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(64 << 20)) catch |e| {
             fail(err, "ztk: {s}: {s}\n", .{ path, @errorName(e) });
         };
+        break :blk if (bundle_ext) try std.mem.concat(arena, u8, &.{ "source //zipfs:/app/" ++ ztcl.extensions.loader_name ++ "; ", body }) else body;
+    };
     // `info script` gives the file, as in wish. The app of a macOS app
     // folder has that folder as its root, so its script has the path
     // inside the root: a file next to the script is at

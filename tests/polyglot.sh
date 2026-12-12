@@ -10,7 +10,8 @@
 # With the argument `shots`, it writes docs/site/shots/polyglot-light.png
 # and polyglot-dark.png at the scale 2, with ZTK_SCALE=2.
 # Then it runs `ztk test` in the project form (examples/polyglot), which
-# builds the extensions to WebAssembly.
+# builds the extensions to WebAssembly, and runs the app of `ztk bundle`:
+# a program file, and a macOS app folder with the runtime of x86_64-macos.
 # Use: tests/polyglot.sh [shots]     (after: zig build, zig build bindings, zig build libztk)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -79,6 +80,54 @@ else
     else
         echo "FAIL: ztk test of the project (exit $rc)"
         tail -20 "$work/project.log"
+        fail=1
+    fi
+    # ztk bundle of the project: one program file, whose payload has the
+    # modules and runs the loader before main.tcl. Go writes a file in
+    # the folder of the program.
+    mkdir -p "$work/bundle/run"
+    if (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle -o "$work/bundle/polyglot") >"$work/bundle.log" 2>&1 &&
+        (cd "$work/bundle/run" && ZTK_HEADLESS=1 timeout 60 ../polyglot --check) >"$work/bundle-got" 2>&1 &&
+        cmp -s "$work/want" "$work/bundle-got"; then
+        echo "ok: ztk bundle of the project: a program file with its extensions"
+    else
+        echo "FAIL: ztk bundle of the project"
+        tail -10 "$work/bundle.log"
+        diff "$work/want" "$work/bundle-got"
+        fail=1
+    fi
+    # A macOS app folder has the modules in ext.zip, which the program
+    # mounts read only. The program of Linux runs the folder, as the
+    # start of an app folder reads only its path. It needs the runtime of
+    # x86_64-macos (zig build runtimes -Druntime-targets=x86_64-macos).
+    if [ ! -d "$root/zig-out/lib/ztk/runtime/x86_64-macos" ]; then
+        echo "SKIP: the app folder: zig build runtimes -Druntime-targets=x86_64-macos"
+    elif (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle -o "$work/bundle/Poly.app" --target x86_64-macos --no-sign) >"$work/app.log" 2>&1; then
+        app="$work/bundle/Poly.app/Contents"
+        cp "$ztk" "$app/MacOS/polyglot"
+        (cd "$work/bundle/run" && rm -f note.md && ZTK_HEADLESS=1 timeout 60 "$app/MacOS/polyglot" --check) >"$work/app-got" 2>&1
+        # With no capability, the modules still load from the mount, and
+        # the mount takes no write.
+        cat >"$app/Resources/app/nocap.tcl" <<'EOF2'
+namespace eval app { proc stats args { return $args } }
+puts [rust::stats "# a\n\nb"]
+puts [catch {open //zipfs:/app/ext/x w} m]:$m
+exit 0
+EOF2
+        sed -i.bak 's/^allow=.*/allow=/; s/^main=.*/main=nocap.tcl/' "$app/Resources/ztk.conf"
+        ZTK_HEADLESS=1 timeout 60 "$app/MacOS/polyglot" >"$work/nocap-got" 2>&1
+        printf '%s\n' '2 1 0 0 8057b0a88ac396e5' '1:couldn'"'"'t open "//zipfs:/app/ext/x": read-only file system' >"$work/nocap-want"
+        if cmp -s "$work/want" "$work/app-got" && cmp -s "$work/nocap-want" "$work/nocap-got"; then
+            echo "ok: ztk bundle of the project: an app folder with ext.zip, with and without the capability file"
+        else
+            echo "FAIL: the app folder"
+            diff "$work/want" "$work/app-got"
+            diff "$work/nocap-want" "$work/nocap-got"
+            fail=1
+        fi
+    else
+        echo "FAIL: ztk bundle of the app folder"
+        tail -10 "$work/app.log"
         fail=1
     fi
 fi

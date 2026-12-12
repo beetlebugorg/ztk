@@ -9,6 +9,17 @@
 //!   Name.app/Contents/Resources/ztk.conf   the main script and the capabilities
 //!   Name.app/Contents/Resources/app/       the scripts and the files
 //!   Name.app/Contents/Resources/AppIcon.icns
+//!   Name.app/Contents/Resources/ext.zip    the extensions of the project, if any
+//!
+//! The extensions of a project (the key `extensions`, ztcl#2379) are
+//! modules of WebAssembly and their loader `ext/load.tcl`. A program file
+//! has them in its payload, and its manifest runs the loader before the
+//! main script. An app folder has them in `ext.zip`, with `ext=1` in
+//! `ztk.conf`: the program mounts the zip read only at `//zipfs:/app`,
+//! gives the app the capability embedded, as a program file has, and
+//! runs the loader on the first line of the main script. The modules load
+//! with no capability file, and nothing else of the disk opens up. A web
+//! or Android bundle has no extensions yet.
 //!
 //! The program in the bundle is ztk itself. At the start, ztk looks for
 //! `../Resources/ztk.conf` next to its folder when that folder is
@@ -237,6 +248,8 @@ pub const Start = struct {
     hotkey: bool,
     tcl: TclVersion,
     limits: []const u8,
+    /// The path of `ext.zip`, the extensions of the app, or null.
+    ext: ?[]const u8 = null,
 };
 
 /// The start of the bundle that has this program, or null when the
@@ -266,7 +279,30 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .hotkey = conf.hotkey,
         .tcl = conf.tcl,
         .limits = conf.limits,
+        .ext = if (conf.ext) std.fs.path.join(arena, &.{ res, ext_zip }) catch return null else null,
     };
+}
+
+/// The name of the zip of the extensions in an app folder, next to
+/// `ztk.conf`.
+pub const ext_zip = "ext.zip";
+
+/// The modules and the loader of the extensions of the project (`ext/`,
+/// ztcl#2379). A program file has them in its payload, and the manifest
+/// runs the loader before the main script. An app folder has them in
+/// `ext.zip` next to `ztk.conf`: the program mounts the zip read only at
+/// `//zipfs:/app`, so the modules load with no capability file, as in
+/// a program file, and nothing else of the disk opens up.
+var ext_files: []const appbin.File = &.{};
+
+/// The zip of `ext_files` and the line of `ztk.conf`, or "" with no
+/// extension.
+fn writeExt(io: Io, a: std.mem.Allocator, dir: Io.Dir, sub: []const u8) ![]const u8 {
+    if (ext_files.len == 0) return "";
+    var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
+    for (ext_files) |f| try entries.append(a, .{ .name = f.name, .data = f.data });
+    try dir.writeFile(io, .{ .sub_path = sub, .data = try ztcl.zipwrite.write(a, entries.items, false) });
+    return "ext=1\n";
 }
 
 /// The folder of an iOS app is read-only, so the program copies the
@@ -329,6 +365,9 @@ pub const Conf = struct {
     /// `services=T,T`: the DNS-SD types of `--bonjour`, which the app gives
     /// to `Interp.services_allow` of ztcl (ztcl#2183).
     services: []const u8 = "",
+    /// `ext=1`: the app has the extensions of its project in `ext.zip`
+    /// next to `ztk.conf` (ztcl#2379).
+    ext: bool = false,
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -342,6 +381,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var background_audio = false;
     var documents = false;
     var services: []const u8 = "";
+    var ext = false;
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -353,6 +393,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "services")) services = value;
+        if (std.mem.eql(u8, key, "ext")) ext = std.mem.eql(u8, value, "1");
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
             ztcl.limitflags.parseText(&check, value) catch return null;
@@ -361,7 +402,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services, .ext = ext };
 }
 
 /// Adds the document type of a dict of the key `documents` of the project,
@@ -456,7 +497,8 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const names = try layout(io, a, files);
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "" });
+    const ext_line = try writeExt(io, a, app, ext_zip);
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "", ext_line });
     const conf_all = if (opts.bonjour.len > 0) try std.fmt.allocPrint(a, "{s}services={s}\n", .{ conf, try std.mem.join(a, ",", opts.bonjour) }) else conf;
     try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf_all });
     // The list of the files of app/, which the program copies to its data
@@ -1008,6 +1050,13 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (version_flag == null) version_flag = proj.version;
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
+        var exts: std.ArrayList(ztcl.runcmd.File) = .empty;
+        if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), proj, env, &exts, err)) return 1;
+        if (exts.items.len > 0) {
+            const list = try a.alloc(appbin.File, exts.items.len);
+            for (exts.items, list) |e, *f| f.* = .{ .name = e.name, .data = e.data };
+            ext_files = list;
+        }
         // The background of the target of this bundle.
         const ios = (if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa");
         const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
@@ -1034,6 +1083,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         }
     }
     const allow = allow_flag orelse "file,channels,clock";
+    if (ext_files.len > 0) {
+        const web = if (target) |tg| std.mem.eql(u8, tg, "web") else false;
+        const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
+        if (web or android) return usageError(err, "ztk bundle: the extensions of a project are not in a {s} bundle yet\n", .{if (web) "web" else "Android"});
+    }
     if (documents and !((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))
         return usageError(err, "ztk bundle: --documents is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if (bonjour.items.len > 0) {
@@ -1197,7 +1251,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     for (files.items[1..], names[1..]) |f, n| {
         try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "Contents/Resources/app", n }));
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n", .{ main_name, allow, tcl.version(), limits });
+    const ext_line = try writeExt(io, a, app, "Contents/Resources/" ++ ext_zip);
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ main_name, allow, tcl.version(), limits, ext_line });
     try app.writeFile(io, .{ .sub_path = "Contents/Resources/ztk.conf", .data = conf });
 
     if (icon_set) |set| try app.writeFile(io, .{ .sub_path = "Contents/Resources/AppIcon.icns", .data = set });
@@ -1369,6 +1424,7 @@ fn collect(io: Io, a: std.mem.Allocator, paths: []const []const u8) ![]appbin.Fi
             try out.append(a, .{ .name = full, .data = try dir.readFileAlloc(io, entry.path, a, .limited(256 << 20)) });
         }
     }
+    try out.appendSlice(a, ext_files);
     return out.items;
 }
 
@@ -1976,6 +2032,8 @@ test "bundle: the conf file gives the main script and the capabilities" {
     try t.expect(g.webview and g.hotkey);
     try t.expectEqual(Capability.parse("file").?, g.allow);
     try t.expectEqual(@as(u64, 0), parseConf("main=a.tcl\r\n").?.allow);
+    try t.expect(parseConf("main=a.tcl\next=1\n").?.ext);
+    try t.expect(!parseConf("main=a.tcl\n").?.ext);
     // The Tcl release: 9.1 by default, or the one of a tcl= line.
     try t.expectEqual(TclVersion.v9_1, parseConf("main=a.tcl\n").?.tcl);
     try t.expectEqual(TclVersion.v8_6, parseConf("main=a.tcl\ntcl=8.6\n").?.tcl);

@@ -18,6 +18,8 @@ __pycache__/
 /tools/guide/out/
 # The test programs of `go test -c`.
 *.test
+# The tests of an example for `ztk test` are .test files too.
+!/examples/*/tests/*.test
 
 # The files that api-gen writes (`zig build bindings`), and the pages
 # that the docs build writes. They are not in git (ztk#2327): the build of

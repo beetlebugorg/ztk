@@ -76,6 +76,13 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
     };
     try it.setTclVersion(tcl);
     try it.allow(@backingInt(ztcl.interp.Capability.embedded) | grants);
+    // A file with the capability file or channels uses the paths of the
+    // host, as `ztk` does with no --root.
+    const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
+    if (grants & fs_bits != 0) ztcl.fsroot.setHost(&it) catch {
+        try out.print("{s}: this system has no host mode for the file commands\n", .{name});
+        return null;
+    };
     const head = try Headless.init(gpa);
     defer head.deinit();
     const app = try App.init(gpa, &it, .{
@@ -307,6 +314,11 @@ test "ztk test: a grant gives the file the commands of a capability" {
     const t1 = "test audio-1 {} -body { llength [info commands ztcl::audio] } -result 1";
     try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
     try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.audio)));
+}
+
+test "ztk test: a grant of file gives the file commands the paths of the host" {
+    const t1 = "test file-1 {} -body { file isdirectory [pwd] } -result 1";
+    try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.file)));
 }
 
 test "ztk test: a grant must be in the key allow of the project" {

@@ -64,7 +64,14 @@ pub fn payloadFor(a: std.mem.Allocator, files: []const File, allow: []const u8, 
         for (zips.items) |z| if (std.mem.eql(u8, z.name, f.name)) return error.Duplicate;
         try zips.append(a, .{ .name = f.name, .data = f.data });
     }
-    const manifest: bn.Manifest = .{ .scripts = &.{files[0].name}, .allow = allow, .root = root, .tcl = tcl, .limits = limits };
+    // The loader of the extensions of a project runs before the main
+    // script (ztcl#2379).
+    var has_loader = false;
+    for (files) |f| if (std.mem.eql(u8, f.name, ztcl.extensions.loader_name)) {
+        has_loader = true;
+    };
+    const scripts: []const []const u8 = if (has_loader) &.{ ztcl.extensions.loader_name, files[0].name } else &.{files[0].name};
+    const manifest: bn.Manifest = .{ .scripts = scripts, .allow = allow, .root = root, .tcl = tcl, .limits = limits };
     try zips.append(a, .{ .name = bn.manifest_name, .data = try manifest.write(a) });
     std.mem.sort(ztcl.zipwrite.Entry, zips.items, {}, lessThan);
     return ztcl.zipwrite.write(a, zips.items, false);
@@ -194,6 +201,28 @@ test "appbin: the scripts of the manifest before the last one run before main" {
     try t.expectEqualStrings("//zipfs:/app/main.tcl", app.main);
     try t.expectEqual(@as(usize, 1), app.before.len);
     try t.expectEqualStrings("//zipfs:/app/ext/load.tcl", app.before[0]);
+}
+
+test "appbin: a payload with the loader of the extensions runs it before main" {
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const zip = try payloadFor(a, &.{
+        .{ .name = "main.tcl", .data = "set n 1" },
+        .{ .name = "ext/load.tcl", .data = "set m 2" },
+    }, "", null, TclVersion.host_default, "");
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = try mount(&it, a, zip);
+    try t.expectEqualStrings("//zipfs:/app/main.tcl", app.main);
+    try t.expectEqual(@as(usize, 1), app.before.len);
+    try t.expectEqualStrings("//zipfs:/app/ext/load.tcl", app.before[0]);
+    const plain = try payloadFor(a, &.{.{ .name = "main.tcl", .data = "" }}, "", null, TclVersion.host_default, "");
+    var it2: ztcl.Interp = undefined;
+    try it2.init(t.allocator);
+    defer it2.deinit();
+    try t.expectEqual(@as(usize, 0), (try mount(&it2, a, plain)).before.len);
 }
 
 test "appbin: ztk::style load reads a style sheet of the app" {
