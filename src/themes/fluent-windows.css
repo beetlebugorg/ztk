@@ -511,16 +511,22 @@ Menu::bar-item-active {
   border-radius: var(--radius);
 }
 
-/* ProgressBar: the track of ControlStrongStrokeColorDefault, the bar of
-   the accent, and a full radius. */
+/* ProgressBar: a track of 1 px of ControlStrongStrokeColorDefault,
+   centered under a bar of 3 px of the accent, with a full radius. A
+   horizontal bar reads the height of a part and a vertical bar its
+   width. */
 TProgressbar::trough {
   background-color: var(--strong-stroke);
   border-radius: 50%;
+  height: 1px;
+  width: 1px;
 }
 
 TProgressbar::bar {
   background-color: var(--accent);
   border-radius: 50%;
+  height: 3px;
+  width: 3px;
 }
 
 /* ScrollBar: a thin thumb at rest (the panning indicator), and the wide

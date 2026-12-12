@@ -319,6 +319,20 @@ fn barRect(w: *const Widget, t: geom.Rect, start: i32, len: i32) geom.Rect {
     return .{ .x = t.x, .y = t.y + t.h - start - len, .w = t.w, .h = len };
 }
 
+/// The rectangle of a part of a progress bar: the track, or the track
+/// thinned to the `height` (a horizontal bar) or `width` (a vertical bar)
+/// of the part's style and centered across the track (ztk#1643).
+fn thin(w: *const Widget, t: geom.Rect, part: *const style_mod.Style) geom.Rect {
+    if (horizontal(w)) {
+        const h = part.flex.height;
+        if (h < 0 or h >= t.h) return t;
+        return .{ .x = t.x, .y = t.y + @divTrunc(t.h - h, 2), .w = t.w, .h = h };
+    }
+    const v = part.flex.width;
+    if (v < 0 or v >= t.w) return t;
+    return .{ .x = t.x + @divTrunc(t.w - v, 2), .y = t.y, .w = v, .h = t.h };
+}
+
 fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     const st = anim.shown(app, w);
@@ -329,12 +343,13 @@ fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
     if (along <= 0) return;
     const trough = paint.partStyle(w, "trough", &d.trough).style;
     const bar = paint.partStyle(w, "bar", &d.bar).style;
-    try paint.styledBox(b, t, &trough);
+    try paint.styledBox(b, thin(w, t, &trough), &trough);
+    const bt = thin(w, t, &bar);
     const max = dbl(w, "-maximum");
     if (!indeterminate(w)) {
         const f = if (max > 0) std.math.clamp(shownValue(w) / max, 0, 1) else 0;
         const len = num.pxRound(f * @as(f64, @floatFromInt(along)));
-        if (len > 0) try paint.styledBox(b, barRect(w, t, 0, len), &bar);
+        if (len > 0) try paint.styledBox(b, barRect(w, bt, 0, len), &bar);
         return;
     }
     const blen = @min(@max(@divTrunc(along, 4), (if (horizontal(w)) t.h else t.w) * 2), along);
@@ -344,7 +359,7 @@ fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
         const m = if (max > 0) max else 100;
         const q = @mod(dbl(w, "-value"), 2 * m) / m;
         const f = if (q <= 1) q else 2 - q;
-        try paint.styledBox(b, barRect(w, t, num.pxRound(f * room), blen), &bar);
+        try paint.styledBox(b, barRect(w, bt, num.pxRound(f * room), blen), &bar);
         return;
     }
     const loop_anim: scene.FrameAnim = .{ .first = 0, .count = 0, .from = 0, .start_us = d.run_start, .delay_us = 0, .len_us = sweep_us, .timing = easing.Timing.ease_in_out, .iterations = 0, .direction = .alternate };
@@ -352,14 +367,14 @@ fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
     const p = loop_anim.sample(now).p orelse 0;
     const quads = &b.scene.quads;
     const at = quads.items.len;
-    try paint.styledBox(b, barRect(w, t, num.pxRound(p * room), blen), &bar);
+    try paint.styledBox(b, barRect(w, bt, num.pxRound(p * room), blen), &bar);
     const fr = app.anim_frame orelse {
         app.anim_more = true;
         return;
     };
     const n = quads.items.len - at;
-    try paint.styledBox(b, barRect(w, t, 0, blen), &bar);
-    try paint.styledBox(b, barRect(w, t, num.pxRound(room), blen), &bar);
+    try paint.styledBox(b, barRect(w, bt, 0, blen), &bar);
+    try paint.styledBox(b, barRect(w, bt, num.pxRound(room), blen), &bar);
     if (quads.items.len - at != 3 * n or n == 0) {
         quads.shrinkRetainingCapacity(at + n);
         app.anim_more = true;

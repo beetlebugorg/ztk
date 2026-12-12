@@ -251,3 +251,45 @@ test "fluent look: a contrast theme gives its colors to the controls" {
     try t.expect(b.style.border_color.a < 255);
     try t.expectEqual(@as(u32, 0), h.app.contrast_sheet);
 }
+
+/// The count of pixels that differ from `bg` along a line through the
+/// window: a column at x (`down`) or a row at y.
+fn inkRun(h: *Harness, at: usize, down: bool, bg: [3]u8) usize {
+    const img = h.head.image(h.win).?;
+    const n = if (down) img.height else img.width;
+    var c: usize = 0;
+    for (0..n) |i| {
+        const x = if (down) at else i;
+        const y = if (down) i else at;
+        const p = img.pixels[(y * img.width + x) * 4 ..][0..3].*;
+        var d: u32 = 0;
+        for (p, bg) |a, b| d += @abs(@as(i32, a) - @as(i32, b));
+        if (d > 30) c += 1;
+    }
+    return c;
+}
+
+test "fluent look: a progress bar has a track of 1 px under a bar of 3 px (ztk#1643)" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = false;
+    try h.initFull(null, "windows", null);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::progressbar .h -value 40 -length 200
+        \\ttk::progressbar .v -orient vertical -value 40 -length 100
+        \\pack .h .v -pady 10
+    );
+    try h.update();
+    const img = h.head.image(h.win).?;
+    const bg = img.pixels[(1 * img.width + 1) * 4 ..][0..3].*;
+    const hx: usize = @intCast(h.app.find(".h").?.rect.x);
+    const vy: usize = @intCast(h.app.find(".v").?.rect.y);
+    // Columns through the bar and through the track of the horizontal
+    // bar, and rows through the track and the bar of the vertical one.
+    try t.expectEqual(@as(usize, 3), inkRun(&h, hx + 20, true, bg));
+    try t.expectEqual(@as(usize, 1), inkRun(&h, hx + 180, true, bg));
+    try t.expectEqual(@as(usize, 1), inkRun(&h, vy + 10, false, bg));
+    try t.expectEqual(@as(usize, 3), inkRun(&h, vy + 90, false, bg));
+}
