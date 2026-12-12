@@ -10,6 +10,14 @@
 #   tclsh tools/land.tcl -watch          land each pushed branch land/NAME
 #   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
 #   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
+#
+# A branch land/NAME has a fast path: the session that pushes it runs the
+# tests first. When its base is main, or when main did not change its
+# files since its base, it lands after a compile check only (zig build).
+# The other refs land as one stack with the checks of their areas, and a
+# failed stack splits in two halves (a bisection). -watch checks main in
+# the background after the lands (-main FROM): a red main writes
+# GITDIR/ztk-land/red, and -watch lands nothing until main passes again.
 #   tclsh tools/land.tcl -why FILE       the areas of a file, and the checks
 #
 # Options: -wrap CMD runs each check under CMD, such as a slot for
@@ -228,20 +236,29 @@ proc land::lock {dir pr} {
 
 # Makes the worktree at the head of the pull request, rebased on
 # origin/main. Gives the commit of main.
-proc land::prepare {wt ref} {
+proc land::prepare {wt items} {
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-    set base [git rev-parse origin/main]
+    set main [git rev-parse origin/main]
     if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
     git worktree prune
-    git worktree add -q --detach $wt $ref
-    if {[catch {exec git -C $wt rebase -q $base} msg]} {
-        catch {exec git -C $wt rebase --abort}
-        error "the branch does not rebase on main: rebase it by hand and push it ($msg)"
+    git worktree add -q --detach $wt $main
+    set i 0
+    foreach item $items {
+        set commit [dict get $item commit]
+        set base [git merge-base $commit $main]
+        if {[git rev-list --merges $base..$commit] ne ""} {
+            return -code error -errorcode [list LAND $i "the branch has a merge commit: AGENTS.md wants a rebase"] merge
+        }
+        if {[git rev-list $main..$commit] eq ""} {
+            return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
+        }
+        if {[catch {exec git -C $wt rebase -q --onto HEAD $base $commit} msg]} {
+            catch {exec git -C $wt rebase --abort}
+            return -code error -errorcode [list LAND $i "the branch does not rebase on main: rebase it by hand and push it ($msg)"] conflict
+        }
+        incr i
     }
-    if {[exec git -C $wt rev-list --merges $base..HEAD] ne ""} {
-        error "the branch has a merge commit: AGENTS.md wants a rebase"
-    }
-    return $base
+    return $main
 }
 
 # Runs the checks in the worktree, one line for each. Gives a list of
@@ -421,10 +438,14 @@ proc land::addLine {path text} {
 }
 
 # Lands one ref with the options `o`. Gives 1 when it landed.
-proc land::one {ref o} {
+proc land::gitdir {} {
     variable root
-    dict with o {}
-    set dir [file join [file normalize [file join $root [git rev-parse --git-common-dir]]] ztk-land]
+    file normalize [file join $root [git rev-parse --git-common-dir]]
+}
+
+# Gives the item of a ref: a dict with the ref, the branch land/NAME (or
+# no branch), and the commit.
+proc land::resolve {ref} {
     set branch ""
     if {[string match land/* $ref]} {
         set branch $ref
@@ -433,81 +454,254 @@ proc land::one {ref o} {
     } elseif {[catch {git rev-parse --verify -q $ref^{commit}} commit]} {
         error "no branch or commit $ref"
     }
-    set lock [lock $dir "$ref [string range $commit 0 9]"]
+    dict create ref $ref branch $branch commit $commit
+}
+
+# 1 when a branch land/NAME can land after a compile check only: its
+# base is main, or main did not change its files since its base. The
+# session that pushes it runs the tests first.
+proc land::fast {item main} {
+    if {[dict get $item branch] eq ""} {return 0}
+    set commit [dict get $item commit]
+    set base [git merge-base $commit $main]
+    if {$base eq $main} {return 1}
+    set mine [split [git diff --name-only $base $commit] \n]
+    foreach f [split [git diff --name-only $base $main] \n] {
+        if {$f ne "" && $f in $mine} {return 0}
+    }
+    return 1
+}
+
+proc land::names {items} {
+    join [lmap item $items {format "%s (%s)" [dict get $item ref] [string range [dict get $item commit] 0 9]}] {, }
+}
+
+# Rebases the stack `items` on main, checks it, and pushes it to main.
+# Mode "build" builds only; mode "full" runs the checks of the changed
+# areas. Gives a dict: result (landed, failed, moved, dry, or conflict),
+# base, sha, rows, onMain, and for a conflict the index and the message.
+proc land::attempt {items o mode} {
+    dict with o {}
+    set dir [file join [gitdir] ztk-land]
     set wt [file join [workRoot] ztk-land]
     set logs [file join $dir logs]
+    set out [dict create result moved rows {} onMain {} base "" sha ""]
+    for {set try 1} {$try <= $tries} {incr try} {
+        if {[catch {prepare $wt $items} base opts]} {
+            set ec [dict get $opts -errorcode]
+            if {[lindex $ec 0] ne "LAND"} {return -options $opts $base}
+            return [dict replace $out result conflict index [lindex $ec 1] message [lindex $ec 2]]
+        }
+        linkCache $wt [cacheDir]
+        dict set out base $base
+        set names build
+        if {$mode eq "full"} {
+            set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
+            set names [plan $files $tksuite]
+        }
+        puts "land: [names $items] on main [string range $base 0 9], run $try ($mode): [join $names {, }]"
+        file delete -force $logs
+        file mkdir $logs
+        set rows [runChecks $wt $names $wrap $logs]
+        set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+        set code [expr {[llength $failed] > 0}]
+        set onMain {}
+        if {$code && $mode eq "full"} {
+            set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
+            if {[llength $onMain] == [llength $failed]} {set code 0}
+        }
+        dict set out rows $rows
+        dict set out onMain $onMain
+        dict set out sha [exec git -C $wt rev-parse HEAD]
+        if {$code} {dict set out result failed; break}
+        if {$dry} {dict set out result dry; break}
+        git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+        if {[git rev-parse origin/main] eq $base
+                && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
+            dict set out result landed
+            break
+        }
+        dict set out result moved
+        puts "land: main moved during the checks: rebase and check again"
+    }
+    if {!$keep} {
+        catch {git worktree remove --force $wt}
+        file delete -force $wt
+        catch {git worktree prune}
+    }
+    return $out
+}
+
+proc land::issuesOf {item main} {
+    set commit [dict get $item commit]
+    issues [gitdir] [git merge-base $commit $main] $commit
+}
+
+proc land::landed {items res mode secs} {
+    set dir [file join [gitdir] ztk-land]
+    set sha [string range [dict get $res sha] 0 9]
+    set m [milestone]
+    set what [expr {$mode eq "build" ? "the compile check of the fast path" : "the checks of `tools/land.tcl`"}]
+    foreach item $items {
+        set text "Landed in $sha[expr {$m eq "" ? "" : ", ships in $m"}]."
+        if {[llength $items] > 1} {append text " It landed in a stack of [llength $items] branches: [names $items]."}
+        append text "\n\n<details><summary>$what ([expr {$secs / 60}] min)</summary>\n\n[table [dict get $res rows] [dict get $res onMain]]\n</details>\n"
+        tell $dir [issuesOf $item [dict get $res base]] $text 1
+        if {[dict get $item branch] ne ""} {catch {git push -q origin --delete [dict get $item branch]}}
+        puts "land: [dict get $item ref] landed in $sha ($mode, [expr {$secs / 60}] min)"
+    }
+}
+
+proc land::refused {item res why} {
+    set dir [file join [gitdir] ztk-land]
+    set commit [dict get $item commit]
+    set base [git rev-parse origin/main]
+    set bad [lmap r [dict get $res rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $res onMain]} continue; lindex $r 0}]
+    set text "The land of `[dict get $item ref]` ([string range $commit 0 9]) failed on main [string range $base 0 9]: $why"
+    if {[llength $bad]} {append text " ([join $bad {, }])"}
+    append text ". The branch stays. Fix it and push it again."
+    if {[llength [dict get $res rows]]} {append text "\n\n[table [dict get $res rows] [dict get $res onMain]]"}
+    tell $dir [issuesOf $item $base] $text 0
+    addLine [file join $dir failed] $commit
+    puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
+}
+
+# Lands a stack with the checks. A failed stack splits in two halves,
+# and each half lands alone (a bisection).
+proc land::stack {items o} {
+    if {![llength $items]} return
     set start [clock seconds]
-    set landed 0
+    set res [attempt $items $o full]
+    set secs [expr {[clock seconds] - $start}]
+    switch [dict get $res result] {
+        landed {landed $items $res full $secs}
+        dry {puts "land: [names $items] passed (-dry: no push)"}
+        conflict {
+            set i [dict get $res index]
+            refused [lindex $items $i] $res [dict get $res message]
+            stack [lreplace $items $i $i] $o
+        }
+        failed {
+            if {[llength $items] == 1} {
+                if {[dict get $o dry]} {puts "land: [names $items] failed (-dry)"; return}
+                refused [lindex $items 0] $res "the checks failed (logs: [file join [gitdir] ztk-land logs])"
+                return
+            }
+            set half [expr {[llength $items] / 2}]
+            puts "land: the stack failed: bisect it"
+            stack [lrange $items 0 $half-1] $o
+            stack [lrange $items $half end] $o
+        }
+        moved {foreach item $items {refused $item $res "main moved in each of [dict get $o tries] runs"}}
+    }
+}
+
+# Lands the refs: each branch of the fast path alone after a compile
+# check, then the other refs as one stack with the checks.
+proc land::many {refs o} {
+    set dir [file join [gitdir] ztk-land]
+    set lock [lock $dir [join $refs]]
     try {
         set cache [cacheDir]
         file mkdir $cache
         prune $cache 30
-        for {set try 1} {$try <= $tries} {incr try} {
-            set base [prepare $wt $commit]
-            linkCache $wt $cache
-            set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
-            set names [plan $files $tksuite]
-            puts "land: $ref ([string range $commit 0 9]) on main [string range $base 0 9], run $try: [join $names {, }]"
-            file delete -force $logs
-            file mkdir $logs
-            set rows [runChecks $wt $names $wrap $logs]
-            set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
-            set code [expr {[llength $failed] > 0}]
-            # A check that fails on main too does not stop the land.
-            set onMain {}
-            if {$code} {
-                set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
-                if {[llength $onMain] == [llength $failed]} {set code 0}
+        set items {}
+        foreach ref $refs {
+            if {[catch {resolve $ref} item]} {puts "land: $ref: $item"; continue}
+            lappend items $item
+        }
+        git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+        set main [git rev-parse origin/main]
+        set full {}
+        foreach item $items {
+            if {[dict get $o full] || ![fast $item $main]} {lappend full $item; continue}
+            set start [clock seconds]
+            set res [attempt [list $item] $o build]
+            set secs [expr {[clock seconds] - $start}]
+            switch [dict get $res result] {
+                landed {landed [list $item] $res build $secs}
+                dry {puts "land: [names [list $item]] passed the fast path (-dry: no push)"}
+                conflict {refused $item $res [dict get $res message]}
+                failed {refused $item $res "the compile check failed"}
+                moved {lappend full $item}
             }
-            if {$code || $dry} break
-            # A fast-forward of main: a push that main refuses means that
-            # main moved, so the commits rebase and the checks run again.
             git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-            if {[git rev-parse origin/main] eq $base
-                    && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
-                set landed 1
-                break
-            }
-            puts "land: main moved during the checks: rebase and check again"
+            set main [git rev-parse origin/main]
         }
-        set sha [exec git -C $wt rev-parse HEAD]
-        set issues [issues $wt $base $sha]
-        set secs [expr {[clock seconds] - $start}]
-        set table [table $rows $onMain]
-        if {$landed} {
-            set m [milestone]
-            set text "Landed in [string range $sha 0 9][expr {$m eq "" ? "" : ", ships in $m"}]."
-            append text "\n\n<details><summary>The checks of `tools/land.tcl` ([expr {$secs / 60}] min)</summary>\n\n$table\n</details>\n"
-            tell $dir $issues $text 1
-            if {$branch ne ""} {catch {git push -q origin --delete $branch}}
-            set result "landed in [string range $sha 0 9]"
-        } elseif {$dry} {
-            set result [expr {$code ? "failed (-dry)" : "passed (-dry: no push)"}]
-            puts \n$table
-        } else {
-            set why [expr {$code ? "the checks failed" : "main moved in each of $tries runs"}]
-            set bad [lmap n $failed {if {$n in $onMain} continue; set n}]
-            set text "The land of `$ref` ([string range $commit 0 9]) failed on main [string range $base 0 9]: $why"
-            if {[llength $bad]} {append text " ([join $bad {, }])"}
-            append text ". The branch stays. Fix it and push it again.\n\n$table"
-            tell $dir $issues $text 0
-            addLine [file join $dir failed] $commit
-            set result "failed: $why"
-        }
+        stack $full $o
     } finally {
-        if {!$keep} {
-            catch {git worktree remove --force $wt}
-            file delete -force $wt
-            catch {git worktree prune}
-        }
         file delete -force $lock
     }
-    puts "land: $ref $result in [expr {([clock seconds] - $start) / 60}] min (logs: $logs)"
-    return $landed
+}
+
+# The check of main in the background (-watch): `tools/land.tcl -main
+# FROM` builds main and runs the checks of the changes since FROM, the
+# last commit of main that passed. A red main writes GITDIR/ztk-land/red,
+# and -watch lands nothing while it is there. The next check that passes
+# deletes it.
+proc land::mainCheck {o} {
+    variable root
+    set dir [file join [gitdir] ztk-land]
+    file mkdir $dir
+    set pidf [file join $dir main-check.pid]
+    if {[file exists $pidf]} {
+        set ch [open $pidf]; set pid [string trim [read $ch]]; close $ch
+        if {[alive $pid]} return
+    }
+    set greenf [file join $dir green]
+    set main [git rev-parse origin/main]
+    if {![file exists $greenf]} {addLine $greenf $main; return}
+    set ch [open $greenf]; set green [lindex [split [string trim [read $ch]] \n] end]; close $ch
+    if {$green eq $main} return
+    set cmd [list [info nameofexecutable] [file join $root tools land.tcl] -main $green]
+    if {[dict get $o wrap] ne ""} {lappend cmd -wrap [dict get $o wrap]}
+    set pid [exec {*}$cmd >> [file join $dir main-check.log] 2>@1 &]
+    set ch [open $pidf w]; puts $ch $pid; close $ch
+    puts "land: check main [string range $main 0 9] (since [string range $green 0 9]) in the background: process $pid"
+}
+
+proc land::checkMain {from o} {
+    set dir [file join [gitdir] ztk-land]
+    set wt [file join [workRoot] ztk-land-check]
+    set logs [file join $dir logs-check]
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+    set main [git rev-parse origin/main]
+    puts "land: check main [string range $main 0 9] since [string range $from 0 9] at [clock format [clock seconds] -format %H:%M]"
+    try {
+        if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
+        git worktree add -q --detach $wt $main
+        linkCache $wt [cacheDir]
+        file delete -force $logs
+        file mkdir $logs
+        set names [plan [split [git diff --name-only $from $main] \n] 0]
+        set rows [runChecks $wt $names [dict get $o wrap] $logs]
+    } finally {
+        catch {git worktree remove --force $wt}
+        file delete -force $wt
+        catch {git worktree prune}
+    }
+    set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+    set onMain {}
+    if {[llength $failed]} {
+        # A check that failed at FROM too is not a new break.
+        set onMain [dict keys [dict filter [onMain $dir $from $failed [dict get $o wrap]] value fail]]
+    }
+    set bad [lmap n $failed {if {$n in $onMain} continue; set n}]
+    set red [file join $dir red]
+    if {![llength $bad]} {
+        addLine [file join $dir green] $main
+        file delete $red
+        puts "land: main [string range $main 0 9] is green"
+        return
+    }
+    if {![file exists $red]} {
+        tell $dir [issues [gitdir] $from $main] "Main is red at [string range $main 0 9] after the lands since [string range $from 0 9] ([join $bad {, }]). The lander stops until a fix lands with `tools/land.tcl REF`.\n\n[table $rows $onMain]" 0
+    }
+    set ch [open $red w]; puts $ch "$main [join $bad]"; close $ch
+    puts "land: main [string range $main 0 9] is red: [join $bad {, }]"
 }
 
 proc land::main {argv} {
-    variable root
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-why"} {
         set file [lindex $argv 1]
@@ -517,42 +711,50 @@ proc land::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set o [dict create dry 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60]
-    set ref ""
+    set o [dict create dry 0 full 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60 main ""]
+    set refs {}
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set a [lindex $argv $i]
-        if {[string index $a 0] ne "-"} {set ref $a; continue}
+        if {[string index $a 0] ne "-"} {lappend refs $a; continue}
         set a [string range $a 1 end]
-        if {$a in {dry tksuite keep watch}} {dict set o $a 1
-        } elseif {$a in {wrap tries every}} {dict set o $a [lindex $argv [incr i]]
+        if {$a in {dry full tksuite keep watch}} {dict set o $a 1
+        } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
+    if {[dict get $o main] ne ""} {checkMain [dict get $o main] $o; return}
     if {![dict get $o watch]} {
-        if {$ref eq ""} {
-            puts stderr "use: tclsh tools/land.tcl REF ?-dry? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
+        if {![llength $refs]} {
+            puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
             exit 2
         }
-        if {[catch {one $ref $o} landed]} {puts stderr "land: $landed"; exit 1}
-        exit [expr {!$landed && ![dict get $o dry]}]
+        if {[catch {many $refs $o} err]} {puts stderr "land: $err"; exit 1}
+        return
     }
-    set failedFile [file join [file normalize [file join $root [git rev-parse --git-common-dir]]] ztk-land failed]
+    set dir [file join [gitdir] ztk-land]
+    set failedFile [file join $dir failed]
+    set redFile [file join $dir red]
     puts "land: watch origin for branches land/NAME, each [dict get $o every] s"
+    set said ""
     while 1 {
-        if {[catch {git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/*} err]} {
+        if {[catch {git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/* +refs/heads/main:refs/remotes/origin/main} err]} {
             puts "land: fetch failed: $err"
+        }
+        if {![dict get $o dry]} {mainCheck $o}
+        if {[file exists $redFile]} {
+            set ch [open $redFile]; set red [string trim [read $ch]]; close $ch
+            if {$red ne $said} {puts "land: main is red ($red): no land until a fix lands with tools/land.tcl REF"; set said $red}
+            after [expr {[dict get $o every] * 1000}]
+            continue
         }
         set failed {}
         if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
-        set refs [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
-        foreach {name sha} [split $refs " \n"] {
+        set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
+        set todo {}
+        foreach {name sha} [split $lines " \n"] {
             if {$name eq "" || $sha in $failed} continue
-            if {[catch {one $name $o} err]} {
-                # A conflict or a lost branch: no land again until a new push.
-                puts "land: $name: $err"
-                file mkdir [file dirname $failedFile]
-                addLine $failedFile $sha
-            }
+            lappend todo $name
         }
+        if {[llength $todo] && [catch {many $todo $o} err]} {puts "land: [join $todo {, }]: $err"}
         after [expr {[dict get $o every] * 1000}]
     }
 }
