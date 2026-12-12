@@ -75,6 +75,26 @@ pub fn cmdTaskbar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     return it.fail("bad option \"{s}\": must be attention, badge, or progress", .{sub});
 }
 
+/// `wm iconbadge WINDOW BADGE` of Tk 9 (ztk#1065), on the same state as
+/// `ztk::taskbar`: a count shows as the badge, "!" asks for attention,
+/// and "" removes the badge.
+pub fn iconBadge(app: *App, badge: []const u8) bool {
+    if (badge.len == 0) {
+        app.taskbar.badge = 0;
+        send(app);
+        return true;
+    }
+    if (std.mem.eql(u8, badge, "!")) {
+        if (app.window) |w| app.platform.attention(w, false);
+        return true;
+    }
+    const n = std.fmt.parseInt(u32, badge, 10) catch return false;
+    if (n == 0) return false;
+    app.taskbar.badge = n;
+    send(app);
+    return true;
+}
+
 fn send(app: *App) void {
     const w = app.window orelse return;
     app.platform.taskbarSet(w, app.taskbar);

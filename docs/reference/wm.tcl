@@ -28,7 +28,8 @@ command wm {
         list [wm title .dlg] [winfo width .dlg] [winfo height .dlg]
     } {Settings 300 200}
     error {wm} {wrong # args: should be "wm option window ?arg ...?"} {TCL WRONGARGS}
-    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 8.6
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 9.1
     error {
         frame .f
         wm title .f
@@ -322,6 +323,18 @@ command wm {
             wm group .t
         } {.}
         error {wm group .t a b} {wrong # args: should be "wm group window ?pathName?"} NONE
+    }
+
+    subcommand iconbadge {
+        tcl 9.1
+        synopsis {wm iconbadge WINDOW BADGE}
+        summary {Shows a badge on the icon of the app, as Tk 9 does.}
+        description {With Tcl 9, as in Tk 9. BADGE is a count of 1 or more, `!` for a request for attention, or an empty string to remove the badge. The count goes to the taskbar button or the Dock icon, as `ztk::taskbar badge` does, and `!` asks for attention as `ztk::taskbar attention` does.}
+        returns {An empty string.}
+        difference {`!` asks for attention and draws no badge. Tk 9.1 draws an exclamation point. Tk 8.6.16 has no `wm iconbadge`.}
+        example {wm iconbadge . 3} {}
+        error {wm iconbadge . 0} {can't use "0" as icon badge} NONE
+        error {wm iconbadge .} {wrong # args: should be "wm iconbadge window badge"} {TCL WRONGARGS}
     }
 
     subcommand iconbitmap {

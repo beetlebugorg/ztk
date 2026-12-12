@@ -180,3 +180,35 @@ test "tk::ScaleNum and ::tk::scalingPct of the Tk 9 library (ztk#1064)" {
     try t.expectEqualStrings("200 40", try h.eval("tk scaling [expr {2 * 96.0 / 72}]; list [tk::ScalingPct] [tk::ScaleNum 20]"));
     try t.expectEqualStrings("125 24", try h.eval("tk scaling 1.6; list [tk::ScalingPct] [tk::ScaleNum 20]"));
 }
+
+test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk 8.6 has none of them.
+    try t.expectEqualStrings("1", try h.eval("catch {tk systray exists}"));
+    try t.expectEqualStrings("1", try h.eval("catch {wm iconbadge . 1}"));
+    try h.it.setTclVersion(.v9_1);
+    const lib = @embedFile("../library/tk.tcl");
+    const a = std.mem.indexOf(u8, lib, "# `tk systray` and `tk sysnotify` of Tk 9").?;
+    const b = std.mem.indexOfPos(u8, lib, a, "\n}\n").?;
+    _ = try h.eval(lib[a .. b + 3]);
+    _ = try h.eval("image create photo book -width 16 -height 16");
+    try t.expectEqualStrings("0", try h.eval("tk systray exists"));
+    try t.expectEqualStrings("missing required option \"-image\"", try h.eval("catch {tk systray create -text x} e; set e"));
+    try t.expectEqualStrings("unknown option \"-foo\": must be -image, -text, -button1 or -button3", try h.eval("catch {tk systray create -image book -foo 1} e; set e"));
+    _ = try h.eval("tk systray create -image book -text hi");
+    try t.expectEqualStrings("1 hi", try h.eval("list [tk systray exists] [tk systray configure -text]"));
+    try t.expectEqualStrings("-image book -text new -button1 {} -button3 {}", try h.eval("tk systray configure -text new; tk systray configure"));
+    try t.expectEqualStrings("only one system tray icon supported per interpeter", try h.eval("catch {tk systray create -image book} e; set e"));
+    _ = try h.eval("tk systray destroy");
+    try t.expectEqualStrings("systray not created", try h.eval("catch {tk systray destroy} e; set e"));
+    try t.expectEqualStrings("", try h.eval("tk sysnotify Title Message"));
+    // The badge goes to the taskbar state of ztk::taskbar.
+    _ = try h.eval("wm iconbadge . 7");
+    try t.expectEqual(@as(u32, 7), h.head.taskbar.badge);
+    _ = try h.eval("wm iconbadge . {}");
+    try t.expectEqual(@as(u32, 0), h.head.taskbar.badge);
+    try t.expectEqualStrings("can't use \"0\" as icon badge", try h.eval("catch {wm iconbadge . 0} e; set e"));
+    try t.expectEqualStrings("", try h.eval("wm iconbadge . !"));
+}

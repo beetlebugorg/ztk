@@ -148,13 +148,17 @@ pub const State = struct {
 const names = [_][]const u8{ "aspect", "attributes", "client", "colormapwindows", "command", "deiconify", "focusmodel", "forget", "frame", "geometry", "grid", "group", "iconbitmap", "iconify", "iconmask", "iconname", "iconphoto", "iconposition", "iconwindow", "manage", "maxsize", "minsize", "overrideredirect", "positionfrom", "protocol", "resizable", "sizefrom", "stackorder", "state", "title", "transient", "withdraw" };
 const option_list = "aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw";
 
-fn findName(text: []const u8) ?usize {
-    var found: ?usize = null;
-    for (names, 0..) |n, i| {
-        if (std.mem.eql(u8, n, text)) return i;
+/// The subcommands of Tk 9, with `iconbadge` (ztk#1065).
+const names9 = names[0..12] ++ [_][]const u8{"iconbadge"} ++ names[12..];
+const option_list9 = "aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw";
+
+fn findName(list: []const []const u8, text: []const u8) ?[]const u8 {
+    var found: ?[]const u8 = null;
+    for (list) |n| {
+        if (std.mem.eql(u8, n, text)) return n;
         if (text.len > 0 and std.mem.startsWith(u8, n, text)) {
             if (found != null) return null;
-            found = i;
+            found = n;
         }
     }
     return found;
@@ -265,25 +269,31 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("wm option window ?arg ...?");
     const sub = try it.str(argv[1]);
-    const which = findName(sub) orelse {
+    const list: []const []const u8 = if (it.tcl9()) names9 else &names;
+    const name = findName(list, sub) orelse {
         // A prefix of more than one subcommand is ambiguous, as in Tk.
-        const ambiguous = sub.len > 0 and for (names) |n| {
+        const ambiguous = sub.len > 0 and for (list) |n| {
             if (std.mem.startsWith(u8, n, sub)) break true;
         } else false;
-        return it.fail("{s} option \"{s}\": must be " ++ option_list, .{ if (ambiguous) "ambiguous" else "bad", sub });
+        return it.fail("{s} option \"{s}\": must be {s}", .{ if (ambiguous) "ambiguous" else "bad", sub, if (it.tcl9()) option_list9 else option_list });
     };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    if (eq(names[which], "manage")) return manage(app, it, w);
-    if (eq(names[which], "forget")) return forget(app, w);
+    if (eq(name, "manage")) return manage(app, it, w);
+    if (eq(name, "forget")) return forget(app, w);
     // A menu of Tk on X11 is a toplevel with override-redirect.
     const is_menu = w.class == &@import("widgets/menu.zig").class;
-    if (is_menu and eq(names[which], "overrideredirect") and argv.len == 3) return .{ .int = 1 };
+    if (is_menu and eq(name, "overrideredirect") and argv.len == 3) return .{ .int = 1 };
     // A menu is a toplevel of Tk, so `wm` accepts it (menuDraw-12.7, 13.2).
     if (!w.isToplevel() and !is_menu) return it.fail("window \"{s}\" isn't a top-level window", .{path});
-    const name = names[which];
     const args = argv[3..];
+    if (eq(name, "iconbadge")) {
+        if (args.len != 1) return it.wrongArgs("wm iconbadge window badge");
+        const badge = try it.str(args[0]);
+        if (!@import("taskbar.zig").iconBadge(app, badge)) return it.fail("can't use \"{s}\" as icon badge", .{badge});
+        return Value.empty;
+    }
     const a = it.alloc();
     const st = app.wmOf(w);
     if (eq(name, "title")) {
@@ -555,7 +565,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     // iconbitmap, iconmask, iconphoto, iconposition, iconwindow, group,
     // client, command, colormapwindows, positionfrom, sizefrom, aspect,
     // and grid.
-    const key: []const u8 = names[which];
+    const key: []const u8 = name;
     if (eq(name, "iconphoto") and args.len == 0)
         return it.fail("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
     try checkValue(app, it, w, name, args);

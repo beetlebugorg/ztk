@@ -14,13 +14,14 @@ command tk {
 
         A short form of a subcommand works when it matches one subcommand only, such as `tk appn` for `tk appname`. `tk app` is an error, because it matches `appdata` and `appname`.
     }
-    difference {`tk print`, `tk sysnotify`, and `tk systray` of Tk 9 do not exist, also with `--tcl 9.1`.}
+    difference {`tk print` of Tk 9 does not exist, also with `--tcl 9.1`.}
     difference {A short form of a subcommand of ztk, such as `tk ins` for `tk insets`, is an error, and the error lists only the subcommands of Tk. A unique short form of a subcommand of Tk works, as in Tk 8.6.16.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
-    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print}
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 8.6
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 9.1
 
     subcommand accessible {
         synopsis {tk accessible SUBCOMMAND PATHNAME ?VALUE?}
@@ -237,6 +238,44 @@ command tk {
         example {tk inactive reset} {}
         error {tk inactive now} {bad option "now": must be reset} NONE
         error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} NONE
+    }
+
+    subcommand systray {
+        tcl 9.1
+        synopsis {tk systray create -image IMAGE ?-text TEXT? ?-button1 SCRIPT? ?-button3 SCRIPT?}
+        synopsis {tk systray configure ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {tk systray exists}
+        synopsis {tk systray destroy}
+        summary {Makes, changes, and removes the icon of the app in the tray of the system, as Tk 9 does.}
+        description {
+            With Tcl 9, as in Tk 9. `create` makes the one icon of the app, with a Tk image, a tooltip text, and the scripts of a click of button 1 and button 3. `configure` sets options, or with one OPTION gives its value, or with none gives each option and its value. `exists` gives 1 when the icon exists. `destroy` removes it.
+
+            The arguments and the errors are those of Tk 9.1, so a script for Tk 9 runs. The backends do not show the icon yet: ztk keeps the options.
+        }
+        returns {An empty string; `exists` gives 0 or 1, and `configure` with one option or none gives the values.}
+        difference {The icon does not show in the tray of the system. Tk 9.1 shows it on X11, Windows, and macOS. Tk 8.6.16 has no `tk systray`.}
+        example {
+            image create photo dot -width 16 -height 16
+            tk systray create -image dot -text Ready
+            set shown [list [tk systray exists] [tk systray configure -text]]
+            tk systray destroy
+            set shown
+        } {1 Ready}
+        error {tk systray create -text Ready} {missing required option "-image"} {TK SYSTRAY CREATE}
+        error {tk systray configure} {systray not created} {TK SYSTRAY CREATE}
+    }
+
+    subcommand sysnotify {
+        tcl 9.1
+        synopsis {tk sysnotify TITLE MESSAGE}
+        summary {Shows a notification of the system, as Tk 9 does.}
+        description {
+            With Tcl 9, as in Tk 9. TITLE is the heading of the notification and MESSAGE its text. The backends do not show it yet: the command checks its arguments and does nothing.
+        }
+        returns {An empty string.}
+        difference {No notification shows. Tk 9.1 shows one on X11, Windows, and macOS. Tk 8.6.16 has no `tk sysnotify`.}
+        example {tk sysnotify Done {The file is saved.}} {}
+        error {tk sysnotify Done} {wrong # args: should be "tk sysnotify title message"} {TCL WRONGARGS}
     }
 
     subcommand useinputmethods {

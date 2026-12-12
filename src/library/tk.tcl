@@ -694,6 +694,82 @@ proc ::ztk::priv::tk_unknown {ens sub args} {
     return {}
 }
 
+# `tk systray` and `tk sysnotify` of Tk 9 (ztk#1065). They check their
+# arguments and keep the options as Tk does, so a script of Tk 9 runs.
+# The backends have no tray icon and no notification yet: create shows
+# nothing, and sysnotify shows nothing. The messages are those of wish
+# 9.1, from the Tk library file systray.tcl (docs/references/tk.md).
+if {[string match 9.* [info tclversion]]} {
+    namespace eval ::tk::systray {
+        variable created 0
+        variable current {}
+        namespace export create configure destroy exists
+        namespace ensemble create
+    }
+    proc ::tk::systray::Check {words single} {
+        set n [llength $words]
+        foreach {opt v} $words {
+            if {$opt ni {-image -text -button1 -button3}} {
+                return -code error -errorcode {TK SYSTRAY OPTION} "unknown option \"$opt\": must be -image, -text, -button1 or -button3"
+            }
+        }
+        if {$n % 2 && !($n == 1 && $single)} {
+            return -code error -errorcode {TK SYSTRAY OPTION} "missing value for option \"[lindex $words end]\""
+        }
+    }
+    proc ::tk::systray::Image {words} {
+        if {[dict exists $words -image] && [dict get $words -image] ni [image names]} {
+            return -code error -errorcode [list TK LOOKUP IMAGE [dict get $words -image]] "image \"[dict get $words -image]\" doesn't exist"
+        }
+    }
+    proc ::tk::systray::create {args} {
+        variable created
+        variable current
+        if {$created} {
+            return -code error -errorcode {TK SYSTRAY CREATE} "only one system tray icon supported per interpeter"
+        }
+        Check $args 0
+        if {![dict exists $args -image]} {
+            return -code error -errorcode {TK SYSTRAY CREATE} "missing required option \"-image\""
+        }
+        Image $args
+        set current [dict merge {-image "" -text "" -button1 "" -button3 ""} $args]
+        set created 1
+        return
+    }
+    proc ::tk::systray::configure {args} {
+        variable created
+        variable current
+        if {!$created} {
+            return -code error -errorcode {TK SYSTRAY CREATE} "systray not created"
+        }
+        Check $args 1
+        if {[llength $args] == 0} { return $current }
+        if {[llength $args] == 1} { return [dict get $current [lindex $args 0]] }
+        Image $args
+        set current [dict merge $current $args]
+        return
+    }
+    proc ::tk::systray::destroy {} {
+        variable created
+        variable current
+        if {!$created} {
+            return -code error -errorcode {TK SYSTRAY DESTROY} "systray not created"
+        }
+        set created 0
+        set current {}
+        return
+    }
+    proc ::tk::systray::exists {} {
+        variable created
+        return $created
+    }
+    proc ::tk::Sysnotify {title message} {
+        return
+    }
+    namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify}]
+}
+
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
     if {[llength $args] > 1} {return -code error "wrong # args: should be \"tk appname ?newName?\""}
