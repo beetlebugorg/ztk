@@ -5,7 +5,11 @@ package ztk
 
 /*
 #include <stdlib.h>
+#include <stdint.h>
 #include "ztk.h"
+// The address of a text in a slot is an integer: C makes it a pointer,
+// so that Go does not convert an integer to a pointer.
+static const char *ztk_go_text(uintptr_t p) { return (const char *)p; }
 */
 import "C"
 
@@ -271,7 +275,7 @@ func (p *Prepared) String(k int) string {
 	if s[0] == 0 {
 		return ""
 	}
-	return C.GoStringN((*C.char)(unsafe.Pointer(uintptr(s[0]))), C.int(s[1]))
+	return C.GoStringN(C.ztk_go_text(C.uintptr_t(s[0])), C.int(s[1]))
 }
 
 // Close frees the C memory of the Prepared.

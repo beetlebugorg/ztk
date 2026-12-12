@@ -333,6 +333,7 @@ fn abiShared(w: *Writer) !void {
         \\/*
         \\#cgo CFLAGS: -I${SRCDIR}/include
         \\#include <stdlib.h>
+        \\#include <stdint.h>
         \\#include "ztk.h"
         \\extern void ztkGoPress(void *data, ztk_widget w);
         \\extern void ztkGoRelease(void *data);
@@ -341,6 +342,9 @@ fn abiShared(w: *Writer) !void {
         \\extern bool ztkGoValidate(void *data, ztk_widget w, ztk_validate *ev);
         \\extern void ztkGoView(void *data, ztk_widget w, ztk_view *ev);
         \\extern void ztkGoEvent(void *data, ztk_widget w, ztk_event *ev);
+        \\// The data of a callback is a cgo.Handle, an integer: C makes it a
+        \\// pointer, so that Go does not convert an integer to a pointer.
+        \\static void *ztk_go_handle(uintptr_t h) { return (void *)h; }
         \\*/
         \\import "C"
         \\
@@ -525,7 +529,7 @@ fn abiShared(w: *Writer) !void {
         \\
         \\// callback gives the C callback and its data of f.
         \\func (u *App) callback(f func(Widget)) (C.ztk_callback, unsafe.Pointer) {
-        \\    return C.ztk_callback(C.ztkGoPress), unsafe.Pointer(cgo.NewHandle(press{u, f}))
+        \\    return C.ztk_callback(C.ztkGoPress), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(press{u, f})))
         \\}
         \\
         \\//export ztkGoPress
@@ -566,7 +570,7 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\func (u *App) viewCallback(f func(Widget, View)) (C.ztk_view_callback, unsafe.Pointer) {
-        \\    return C.ztk_view_callback(C.ztkGoView), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\    return C.ztk_view_callback(C.ztkGoView), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(hook{u, f})))
         \\}
         \\
         \\//export ztkGoView
@@ -594,7 +598,7 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\func (u *App) eventCallback(f func(Widget, Event)) (C.ztk_event_callback, unsafe.Pointer) {
-        \\    return C.ztk_event_callback(C.ztkGoEvent), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\    return C.ztk_event_callback(C.ztkGoEvent), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(hook{u, f})))
         \\}
         \\
         \\//export ztkGoEvent
@@ -611,15 +615,15 @@ fn abiShared(w: *Writer) !void {
         \\}
         \\
         \\func (u *App) scrollCallback(f func(Widget, float64, float64)) (C.ztk_scroll_callback, unsafe.Pointer) {
-        \\    return C.ztk_scroll_callback(C.ztkGoScroll), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\    return C.ztk_scroll_callback(C.ztkGoScroll), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(hook{u, f})))
         \\}
         \\
         \\func (u *App) dataCallback(f func(Widget, string)) (C.ztk_data_callback, unsafe.Pointer) {
-        \\    return C.ztk_data_callback(C.ztkGoData), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\    return C.ztk_data_callback(C.ztkGoData), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(hook{u, f})))
         \\}
         \\
         \\func (u *App) validateCallback(f func(Widget, Validate) bool) (C.ztk_validate_callback, unsafe.Pointer) {
-        \\    return C.ztk_validate_callback(C.ztkGoValidate), unsafe.Pointer(cgo.NewHandle(hook{u, f}))
+        \\    return C.ztk_validate_callback(C.ztkGoValidate), C.ztk_go_handle(C.uintptr_t(cgo.NewHandle(hook{u, f})))
         \\}
         \\
         \\// run calls f with the widget of h. A panic of f stops here, with a

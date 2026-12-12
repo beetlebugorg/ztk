@@ -30,6 +30,7 @@ package ztk
 #cgo CFLAGS: -DZTK_NO_DEPRECATED
 #include <stdlib.h>
 #include <stddef.h>
+#include <stdint.h>
 #ifdef ZTK_TCL9
 typedef ptrdiff_t ztk_size;
 #else
@@ -58,25 +59,28 @@ extern void *Tcl_CreateObjCommand(Tcl_Interp *in, const char *name, Tcl_ObjCmdPr
 extern char *Tcl_GetString(Tcl_Obj *o);
 extern void Tcl_SetObjResult(Tcl_Interp *in, Tcl_Obj *o);
 
-extern void ztkGoCall(void *cd);
-extern void ztkGoFree(void *cd);
+// The client data of a command of Go is a cgo.Handle, an integer: it
+// crosses as uintptr_t, and only C holds it as a pointer.
+extern void ztkGoCall(uintptr_t h);
+extern void ztkGoFree(uintptr_t h);
+static void ztk_go_free(void *cd) { ztkGoFree((uintptr_t)cd); }
 static int ztk_go_cmd(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[]) {
-	ztkGoCall(cd);
+	ztkGoCall((uintptr_t)cd);
 	return 0;
 }
-static void ztk_go_command(Tcl_Interp *in, const char *name, void *cd) {
-	Tcl_CreateObjCommand(in, name, ztk_go_cmd, cd, ztkGoFree);
+static void ztk_go_command(Tcl_Interp *in, const char *name, uintptr_t h) {
+	Tcl_CreateObjCommand(in, name, ztk_go_cmd, (void *)h, ztk_go_free);
 }
 // A command of Go with arguments: the words go to ztkGoFn as C strings,
 // which Tcl owns during the call.
-extern int ztkGoFn(void *cd, Tcl_Interp *in, int n, char **words);
+extern int ztkGoFn(uintptr_t h, Tcl_Interp *in, int n, char **words);
 static int ztk_go_fn(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[]) {
 	char *words[objc > 0 ? objc : 1];
 	for (int i = 0; i < objc; i++) words[i] = Tcl_GetString(objv[i]);
-	return ztkGoFn(cd, in, objc, words);
+	return ztkGoFn((uintptr_t)cd, in, objc, words);
 }
-static void ztk_go_function(Tcl_Interp *in, const char *name, void *cd) {
-	Tcl_CreateObjCommand(in, name, ztk_go_fn, cd, ztkGoFree);
+static void ztk_go_function(Tcl_Interp *in, const char *name, uintptr_t h) {
+	Tcl_CreateObjCommand(in, name, ztk_go_fn, (void *)h, ztk_go_free);
 }
 static void ztk_set_result(Tcl_Interp *in, const char *s, int n) {
 	Tcl_SetObjResult(in, Tcl_NewStringObj(s, n));
@@ -262,13 +266,13 @@ type callback struct {
 }
 
 //export ztkGoCall
-func ztkGoCall(cd unsafe.Pointer) {
-	c := cgo.Handle(cd).Value().(callback)
+func ztkGoCall(h C.uintptr_t) {
+	c := cgo.Handle(h).Value().(callback)
 	c.f(c.w)
 }
 
 //export ztkGoFree
-func ztkGoFree(cd unsafe.Pointer) { cgo.Handle(cd).Delete() }
+func ztkGoFree(h C.uintptr_t) { cgo.Handle(h).Delete() }
 
 // Command adds the Tcl command name, which calls f with its arguments:
 // the words after the name. The result of f is the result of the
@@ -282,12 +286,12 @@ func ztkGoFree(cd unsafe.Pointer) { cgo.Handle(cd).Delete() }
 func (u *App) Command(name string, f func(args []string) (string, error)) {
 	cn := C.CString(name)
 	defer C.free(unsafe.Pointer(cn))
-	C.ztk_go_function(u.in, cn, unsafe.Pointer(cgo.NewHandle(f)))
+	C.ztk_go_function(u.in, cn, C.uintptr_t(cgo.NewHandle(f)))
 }
 
 //export ztkGoFn
-func ztkGoFn(cd unsafe.Pointer, in *C.Tcl_Interp, n C.int, words **C.char) (rc C.int) {
-	f := cgo.Handle(cd).Value().(func([]string) (string, error))
+func ztkGoFn(h C.uintptr_t, in *C.Tcl_Interp, n C.int, words **C.char) (rc C.int) {
+	f := cgo.Handle(h).Value().(func([]string) (string, error))
 	cw := unsafe.Slice(words, int(n))
 	args := make([]string, 0, len(cw))
 	for _, w := range cw[1:] {
@@ -323,7 +327,7 @@ func (u *App) command(w Widget, f func(Widget)) string {
 	cn := C.CString(name)
 	defer C.free(unsafe.Pointer(cn))
 	h := cgo.NewHandle(callback{w: w, f: f})
-	C.ztk_go_command(u.in, cn, unsafe.Pointer(h))
+	C.ztk_go_command(u.in, cn, C.uintptr_t(h))
 	return "::" + name
 }
 
