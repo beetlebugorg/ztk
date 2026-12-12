@@ -16,6 +16,8 @@ const examples = .{
     .{ "flex-page", @import("flex-page.zig") },
     .{ "flex-scroll", @import("flex-scroll.zig") },
     .{ "flex-toolbar", @import("flex-toolbar.zig") },
+    .{ "game-frames", @import("game-frames.zig") },
+    .{ "game-jumper", @import("game-jumper.zig") },
     .{ "geometry", @import("geometry.zig") },
     .{ "labelframe", @import("labelframe.zig") },
     .{ "panedwindow", @import("panedwindow.zig") },

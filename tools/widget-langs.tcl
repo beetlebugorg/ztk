@@ -17,7 +17,8 @@
 # 3. Runs each one with the headless backend, and compares its picture
 #    with the picture of the Tcl version of the page. A pixel differs when
 #    a channel differs by more than 24. The pictures must have the same
-#    size, and at most 1% of the pixels may differ.
+#    size, and at most 1% of the pixels may differ, or the share of the
+#    example in `loose`.
 #
 # The C programs need the headers of Tcl 8.6 (tcl.h): TCL_INCLUDE names
 # their folder, such as packaging/libztcl/include of ztcl.
@@ -117,9 +118,15 @@ proc runShot {env args} {
     return ""
 }
 
+# The share of the pixels in percent that may differ in an example whose
+# picture depends on the time of the shot. The loop of game-frames moves a
+# ball and writes the count in each frame of the display, and a compiled
+# program reaches the shot one or two frames after the Tcl version.
+set loose {game-frames 3.0}
+
 # Compares two PNG files. Gives the empty string, or the reason of a
-# difference.
-proc compare {a b} {
+# difference. LIMIT is the share of the pixels in percent that may differ.
+proc compare {a b {limit 1.0}} {
     foreach v {ia ib} file [list $a $b] {
         if {![file exists $file]} { return "no picture" }
         set $v [image create photo -file $file]
@@ -144,7 +151,7 @@ proc compare {a b} {
     }
     image delete $ia $ib
     set share [expr {100.0 * $bad / ($wa * $ha)}]
-    if {$share > 1.0} { return [format "%.2f%% of the pixels differ" $share] }
+    if {$share > $limit} { return [format "%.2f%% of the pixels differ" $share] }
     return ""
 }
 
@@ -232,7 +239,9 @@ foreach name $names {
                 set why [runShot $lz [file join $tmp cargo debug $name]]
             }
         }
-        if {$why eq ""} { set why [compare $ref $shot] }
+        if {$why eq ""} {
+            set why [compare $ref $shot [expr {[dict exists $loose $name] ? [dict get $loose $name] : 1.0}]]
+        }
         say $name $lang [expr {$why eq "" ? "ok" : "FAIL"}] $why
     }
 }

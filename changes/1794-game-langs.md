@@ -1,0 +1,2 @@
+<!-- area: Docs -->
+- **The game examples have a program in C, Zig, Go, and Rust (#1794).** The page of the game loop shows the steps and the frames with the speed buttons, and the complete game with a jump, a save, and the fit, in each language. `tools/widget-langs.tcl` builds each program and matches its picture with the Tcl version; the picture of the steps and the frames may differ in 3% of its pixels, since its count of frames depends on the time of the shot.
