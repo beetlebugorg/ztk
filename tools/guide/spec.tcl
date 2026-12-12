@@ -65,6 +65,39 @@ set spec::palette {
     }
 }
 
+# More contrast: the colors of each role that change when the system asks
+# for more contrast (prefers-contrast: more, the high-contrast setting of
+# the platform). Text has 7:1 and lines, edges, and the focus ring 3:1
+# (spec::checks_more). The roles that this list does not name keep their
+# value of spec::palette.
+set spec::more {
+    light {
+        bg #ffffff surface #ffffff control #ffffff fg #000000 muted #2e2f33
+        line #3a3b40 rule #8a8a8a field #ffffff
+        accent #7f2a0b accent-fg #ffffff focus #7f2a0b ring #3a3b40
+        warn-fg #000000 danger #8f1b12 danger-fg #ffffff safe #1f4a28 safe-fg #ffffff
+        off-fg #45433f off-bg #f0efeb off-line #5c5a55
+        bar #ffffff bar-line #3a3b40 bar-fg #2e2f33
+    }
+    dark {
+        bg #000000 surface #000000 control #000000 fg #ffffff muted #d8d8d4
+        line #c9cac6 rule #6b6b6b field #000000
+        accent #ffb07a accent-fg #000000 focus #ffb07a ring #c9cac6
+        warn-fg #000000 danger #ff9c90 danger-fg #000000 safe #8fe09c safe-fg #000000
+        off-fg #bdbab3 off-bg #0d0d0d off-line #9a9a9a
+        bar #000000 bar-line #c9cac6 bar-fg #d8d8d4
+    }
+}
+
+# The pairs of the palette of more contrast that the guide checks.
+set spec::checks_more {
+    {fg bg 7} {fg surface 7} {muted surface 7} {accent-fg accent 7}
+    {danger-fg danger 7} {warn-fg warn 7} {safe-fg safe 7} {fg control 7}
+    {off-fg off-bg 7} {off-fg surface 7} {fg bar 7} {bar-fg bar 7} {fg rule 4.5}
+    {accent surface 3} {line surface 3} {focus surface 3} {danger surface 3}
+    {safe surface 3} {rule surface 3} {off-line off-bg 3} {bar-line bar 3}
+}
+
 # What each role is for, and the pairs whose contrast the guide checks
 # (text 4.5:1, lines and parts of controls 3:1).
 set spec::roles {

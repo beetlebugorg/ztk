@@ -19,6 +19,7 @@ namespace eval check {
         roles    "Each color in a widget rule is a role of the palette: no raw color."
         parity   "Each role has a light and a dark value."
         contrast "Text has 4.5:1 and lines 3:1 against their background, light and dark."
+        more     "With more contrast, text has 7:1 and lines, edges, and the focus ring 3:1, light and dark; a press changes the fill, not only the shade."
         shades   "Each inset shade is one of the three shades: rest, press, field."
         states   "Each control shows rest, focus, and disabled; hover and press where it can."
         behavior "Each widget states its behavior in words."
@@ -202,6 +203,22 @@ proc check::rule::contrast {body} {
             set r [::check::ratio [dict get $::spec::palette $s $a] [dict get $::spec::palette $s $b]]
             if {$r < $min} { lappend bad [format "%s on %s, %s: %.2f < %s" $a $b $s $r $min] }
         }
+    }
+    return $bad
+}
+
+proc check::rule::more {body} {
+    set bad {}
+    foreach s {light dark} {
+        set pal [dict merge [dict get $::spec::palette $s] [dict get $::spec::more $s]]
+        foreach c $::spec::checks_more {
+            lassign $c a b min
+            set r [::check::ratio [dict get $pal $a] [dict get $pal $b]]
+            if {$r < $min} { lappend bad [format "more: %s on %s, %s: %.2f < %s" $a $b $s $r $min] }
+        }
+    }
+    if {![regexp {prefers-contrast: more\) \{[^@]*Button:active[^\}]*background-color: var\(--fg\)} [::check::readFile ../../src/themes/ember.css]]} {
+        lappend bad "more: no press fill in ember.css"
     }
     return $bad
 }

@@ -59,7 +59,7 @@ pack .f.nb -fill both -expand 1
 
 | Theme | Look |
 |---|---|
-| `ember` | The default: warm paper, white controls, a line in the color of the text, and a green default button ([Design: Ember](design.md)). |
+| `ember` | The default: warm paper, white controls, a line in the color of the text, and a green default button ([Design: Ember](design.md)). When the system asks for more contrast (`prefers-contrast: more`), Ember takes a palette with 7:1 for text and 3:1 for lines and the focus ring, and a pressed button shows the inverse fill. |
 | `modern` | Round corners and an accent color, with the native touches of each platform. |
 | `classic` | The reliefs and the gray of Tk on X11. |
 | `pixel` | The console games of the 1980s: the pixel font Press Start 2P, lines of 2 pixels, stepped corners, hard shadows, and boxes like the text boxes of those games. |

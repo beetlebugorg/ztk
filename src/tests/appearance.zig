@@ -413,3 +413,33 @@ test "appearance: -activebackground and -disabledforeground win over -background
     try h.update();
     try t.expectEqual(@as(u8, 0x1e), y.style.background.r);
 }
+
+test "appearance: Ember with more contrast (ztk#1221)" {
+    var h: Harness = undefined;
+    h.render_mode = .inline_draw;
+    h.animations = false;
+    h.dark = false;
+    try h.initFull(null, null, null);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style theme ember
+        \\ttk::button .b -text Go; ttk::label .l -text Off -state disabled; pack .b .l
+    );
+    try h.update();
+    const b = h.app.find(".b").?;
+    const l = h.app.find(".l").?;
+    try t.expectEqual(@as(u8, 0x6c), l.style.color.r);
+    h.head.setAppearance(h.win, .{ .dark = false, .more_contrast = true, .reads = .{ .contrast = true } });
+    try h.update();
+    // The disabled text of more contrast, and the press as the inverse fill.
+    try t.expectEqual(@as(u8, 0x45), l.style.color.r);
+    try t.expectEqual(@as(u8, 0xff), b.style.background.r);
+    _ = try h.eval(".b state pressed");
+    try h.update();
+    try t.expectEqual(@as(u8, 0), b.style.background.r);
+    _ = try h.eval(".b state !pressed");
+    h.head.setAppearance(h.win, .{ .dark = true, .more_contrast = true, .reads = .{ .contrast = true } });
+    try h.update();
+    try t.expectEqual(@as(u8, 0xbd), l.style.color.r);
+    try t.expectEqual(@as(u8, 0), b.style.background.r);
+}

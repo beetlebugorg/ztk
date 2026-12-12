@@ -28,8 +28,9 @@ proc theme::rule {selector args} {
 
 # The variables of one scheme: each color of the palette, then the names
 # of the modern theme that the widgets read, mapped to Ember colors.
-proc theme::vars {scheme} {
+proc theme::vars {scheme {more 0}} {
     set palette [dict get $::spec::palette $scheme]
+    if {$more} { set palette [dict merge $palette [dict get $::spec::more $scheme]] }
     set out ""
     dict for {name color} $palette { append out "  --$name: $color;\n" }
     foreach {modern ember} {
@@ -48,6 +49,9 @@ proc theme::root {} {
     dict for {step px} $::spec::space { append css "  --space-$step: ${px}px;\n" }
     append css "  --radius: [rd m];\n}\n"
     append css "@media (prefers-color-scheme: dark) {\n  :root {\n[vars dark]  }\n}\n"
+    # More contrast: the palette of spec::more (theme::more has the rules).
+    append css "@media (prefers-contrast: more) {\n  :root {\n[vars light 1]  }\n}\n"
+    append css "@media (prefers-color-scheme: dark) and (prefers-contrast: more) {\n  :root {\n[vars dark 1]  }\n}\n"
     # Each corner of Ember is smooth: a superellipse in place of the arc.
     append css "* { corner-shape: squircle; }\n"
 }
@@ -230,6 +234,14 @@ proc theme::frame {} {
     rule ":root::titlebar-close-hover, Toplevel::titlebar-close-hover" "color: var(--danger-fg)" "background-color: var(--danger)" "border-radius: [rd m]"
 }
 
+# More contrast: a press shows as the inverse fill, not only as a shade.
+# It comes after the rules of the controls, so it wins over their press.
+proc theme::more {} {
+    variable css
+    append css "@media (prefers-contrast: more) {\n"
+    append css "  Button:active, Button.primary:active, Button:default:active, Button.danger:active, Menubutton:active, TMenubutton:active { background-color: var(--fg); color: var(--control); }\n}\n"
+}
+
 proc theme::text {} {
     variable css ""
     root
@@ -243,6 +255,7 @@ proc theme::text {} {
     titlebar
     frame
     touch
+    more
     return $css
 }
 

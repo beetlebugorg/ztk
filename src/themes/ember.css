@@ -97,6 +97,100 @@
   --knob: #17181b;
   }
 }
+@media (prefers-contrast: more) {
+  :root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --control: #ffffff;
+  --fg: #000000;
+  --muted: #2e2f33;
+  --line: #3a3b40;
+  --rule: #8a8a8a;
+  --field: #ffffff;
+  --accent: #7f2a0b;
+  --accent-fg: #ffffff;
+  --focus: #7f2a0b;
+  --ring: #3a3b40;
+  --warn: #f0c24b;
+  --warn-fg: #000000;
+  --danger: #8f1b12;
+  --danger-fg: #ffffff;
+  --safe: #1f4a28;
+  --safe-fg: #ffffff;
+  --off-fg: #45433f;
+  --off-bg: #f0efeb;
+  --off-line: #5c5a55;
+  --shade: rgba(70,35,15,0.14);
+  --shade-press: rgba(70,35,15,0.21);
+  --shade-accent: rgba(50,10,0,0.39);
+  --shade-accent-press: rgba(50,10,0,0.49);
+  --shade-field: rgba(70,35,15,0.11);
+  --shade-warn: rgba(90,60,0,0.25);
+  --shade-safe: rgba(0,40,10,0.39);
+  --shade-safe-press: rgba(0,40,10,0.49);
+  --shade-danger: rgba(70,0,0,0.39);
+  --shade-danger-press: rgba(70,0,0,0.49);
+  --track: rgba(28,29,31,0.07);
+  --thumb: rgba(28,29,31,0.38);
+  --thumb-press: rgba(28,29,31,0.60);
+  --bar: #ffffff;
+  --bar-line: #3a3b40;
+  --bar-fg: #2e2f33;
+  --border: #3a3b40;
+  --field-bg: #ffffff;
+  --accent-hover: #7f2a0b;
+  --focus-ring: #7f2a0b;
+  --warning: #f0c24b;
+  --knob: #ffffff;
+  }
+}
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+  --bg: #000000;
+  --surface: #000000;
+  --control: #000000;
+  --fg: #ffffff;
+  --muted: #d8d8d4;
+  --line: #c9cac6;
+  --rule: #6b6b6b;
+  --field: #000000;
+  --accent: #ffb07a;
+  --accent-fg: #000000;
+  --focus: #ffb07a;
+  --ring: #c9cac6;
+  --warn: #e6b84a;
+  --warn-fg: #000000;
+  --danger: #ff9c90;
+  --danger-fg: #000000;
+  --safe: #8fe09c;
+  --safe-fg: #000000;
+  --off-fg: #bdbab3;
+  --off-bg: #0d0d0d;
+  --off-line: #9a9a9a;
+  --shade: rgba(0,0,0,0.53);
+  --shade-press: rgba(0,0,0,0.60);
+  --shade-accent: rgba(120,50,10,0.42);
+  --shade-accent-press: rgba(120,50,10,0.53);
+  --shade-field: rgba(0,0,0,0.49);
+  --shade-warn: rgba(110,70,0,0.35);
+  --shade-safe: rgba(10,60,20,0.42);
+  --shade-safe-press: rgba(10,60,20,0.53);
+  --shade-danger: rgba(120,20,10,0.42);
+  --shade-danger-press: rgba(120,20,10,0.53);
+  --track: rgba(231,231,227,0.08);
+  --thumb: rgba(231,231,227,0.40);
+  --thumb-press: rgba(231,231,227,0.62);
+  --bar: #000000;
+  --bar-line: #c9cac6;
+  --bar-fg: #d8d8d4;
+  --border: #c9cac6;
+  --field-bg: #000000;
+  --accent-hover: #ffb07a;
+  --focus-ring: #ffb07a;
+  --warning: #e6b84a;
+  --knob: #000000;
+  }
+}
 * { corner-shape: squircle; }
 Button, Entry, Spinbox, TCombobox, Menubutton { padding: 4px 12px; border-radius: 3px; border-width: 1px; transition: all 120ms ease; }
 TButton, TMenubutton, TCombobox, TCheckbutton, TRadiobutton { margin: 0; }
@@ -278,4 +372,7 @@ Titlebar Toolbutton:focus { outline-color: var(--focus); }
   Entry, TEntry, Spinbox, TSpinbox, TCombobox,
   Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { min-height: 44px; }
   Listbox::item, Treeview::item, TCombobox::item { min-height: 44px; }
+}
+@media (prefers-contrast: more) {
+  Button:active, Button.primary:active, Button:default:active, Button.danger:active, Menubutton:active, TMenubutton:active { background-color: var(--fg); color: var(--control); }
 }
