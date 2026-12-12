@@ -93,23 +93,73 @@ The bundle tells the system the types of the app from the key `documents` of the
 ## Example
 
 ```tcl
+# Notes: a text editor with a window for each file. Text and Markdown
+# are the types that it edits; HTML is a type that it only exports.
+ztk::documents configure -types {
+    {name Text ext txt role editor}
+    {name Markdown ext md role editor}
+    {name HTML ext html role none}
+} -opencommand newWindow -newcommand newWindow
+
 set n 0
-proc readFile {path} {}
-proc openWindow {path} {
-    set w [toplevel .d[incr ::n]]
-    label $w.l -text "Document $::n"
-    pack $w.l -padx 40 -pady 20
-    ztk::document create doc$::n -window $w -app Sketch -read readFile
+proc newWindow {args} {
+    set w [toplevel .w[incr ::n]]
+    text $w.t -undo 1 -width 50 -height 12
+    pack $w.t -fill both -expand 1
+    set doc [ztk::document create doc$::n -window $w -app Notes -type Text \
+        -history $w.t -autosave 30 -defaultextension .txt \
+        -read [list readFile $w.t] -write [list writeFile $w.t] \
+        -new [list $w.t delete 1.0 end]]
+    menu $w.m
+    $w configure -menu $w.m
+    menu $w.m.file -tearoff 0
+    $w.m add cascade -label File -menu $w.m.file
+    $w.m.file add command -label New -command {ztk::documents new}
+    $w.m.file add command -label Open… -command {ztk::documents open}
+    menu $w.m.file.recent -tearoff 0
+    $w.m.file add cascade -label "Open Recent" -menu $w.m.file.recent
+    ztk::documents recent menu $w.m.file.recent
+    $w.m.file add separator
+    $w.m.file add command -label Save -command [list $doc save]
+    $w.m.file add command -label "Save As…" -command [list $doc saveas]
+    $w.m.file add command -label "Export HTML…" -command [list $doc export HTML]
+    $w.m.file add separator
+    $w.m.file add command -label Close -command [list closeWindow $doc $w]
+    return $doc
 }
-ztk::documents configure -types {{name Drawing ext skt role editor}} \
-    -opencommand openWindow -newcommand openWindow
+
+proc closeWindow {doc w} {
+    if {[$doc close]} { destroy $w }
+}
+
+# -read and -write get the path, then the type of the document.
+proc readFile {t path type} {
+    set f [open $path]
+    $t delete 1.0 end
+    $t insert 1.0 [read $f]
+    close $f
+    $t edit reset
+}
+proc writeFile {t path type} {
+    set text [$t get 1.0 end-1c]
+    if {$type eq "HTML"} {
+        set text "<pre>[string map {& &amp; < &lt; > &gt;} $text]</pre>\n"
+    }
+    set f [open $path w]
+    puts -nonewline $f $text
+    close $f
+}
+
+# The windows of a run that crashed come back modified; else a new window.
 wm withdraw .
-menu .recent -tearoff 0
-ztk::documents recent menu .recent
-ztk::documents open /tmp/a.skt /tmp/b.skt
+foreach r [ztk::documents recover] {
+    ztk::documents recover [dict get $r file]
+}
+if {[llength [ztk::documents list]] == 0} { ztk::documents new }
 puts [ztk::documents list]
-puts [ztk::documents recent]
 ```
+
+A text editor with a window for each file. Text and Markdown are the types that it edits, and HTML a type that it only exports. The File menu of each window has New, Open, Open Recent, Save, Save As, Export, and Close. A save as `notes.md` changes the type of the document to Markdown, and `-read` and `-write` get the type after the path. At the start, the windows of a run that crashed come back.
 
 The same controller in each language:
 

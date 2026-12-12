@@ -3,7 +3,7 @@
 # Makes the pictures of the row "On the desktop" of the home page and of
 # the README, with ztk only:
 #
-# 1. Each app (examples/NAME.tcl) runs on the headless backend at scale
+# 1. Each app (examples/NAME.tcl, or examples/NAME/main.tcl) runs on the headless backend at scale
 #    2 with ZTK_FRAME=1, so the core draws the window frame of the theme
 #    (Ember: the bar of the windows of the site). The run writes the
 #    first frames with no animation, so the same program gives the same
@@ -43,7 +43,10 @@ proc render {name scheme file} {
     if {$scheme eq "dark"} { lappend args --dark }
     set ::env(ZTK_FRAME) 1
     set ::env(ZTK_NO_ANIMATION) 1
-    exec $ztk {*}$args [file join $root examples $name.tcl] 2>@1
+    # An app in a folder of its own starts from its main.tcl.
+    set main [file join $root examples $name main.tcl]
+    if {![file exists $main]} { set main [file join $root examples $name.tcl] }
+    exec $ztk {*}$args $main 2>@1
     unset ::env(ZTK_FRAME)
 }
 

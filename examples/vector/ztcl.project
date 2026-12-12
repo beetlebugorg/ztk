@@ -1,0 +1,27 @@
+# Vector: a drawing tool, the sample app of the canvas of ztk.
+# Run it from this folder:
+#   ztk run
+# Test it (no capability):
+#   ztk test
+# Bundle it, for this computer, the web, or a phone:
+#   ztk bundle -o vector
+#   ztk bundle --target web -o Vector.zip
+#   ztk bundle --target aarch64-ios -o Vector.ipa
+format   1
+kind     app
+name     vector
+version  0.2.0
+tcl      9.1
+main     main.tcl
+files    {lib}
+data     {vector.css}
+allow    {file channels}
+tests    tests
+# The types of the files of the app: the bundle tells the system, and
+# lib/files.tcl gives the same list to ztk::documents.
+documents {
+    {name Drawing ext ztv mime application/x-ztv role editor}
+    {name SVG ext svg mime image/svg+xml role none}
+    {name PDF ext pdf mime application/pdf role none}
+    {name PNG ext png mime image/png role none}
+}

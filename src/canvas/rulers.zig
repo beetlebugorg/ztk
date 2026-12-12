@@ -13,7 +13,8 @@
 //! `reportViews` of view.zig, at each paint, sees a change of the origin,
 //! the zoom, or the size of the window and asks for a new drawing at the
 //! next idle time (`viewMoved`), so the rulers follow a scroll and a zoom
-//! with one drawing for each frame that changed the view.
+//! with one drawing for each frame that changed the view. A change of the
+//! color scheme draws them again in the colors of the new scheme.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -36,8 +37,9 @@ pub const ruler_layer = "ztk::rulers";
 
 pub const Rulers = struct {
     size: f64 = 20,
-    /// The view of the last drawing: the origin, the zoom, and the size.
-    seen: [5]f64 = .{ std.math.nan(f64), 0, 0, 0, 0 },
+    /// The view of the last drawing: the origin, the zoom, the size, and
+    /// 1 for the dark scheme, as a new scheme draws them in its colors.
+    seen: [6]f64 = .{ std.math.nan(f64), 0, 0, 0, 0, 0 },
     pending: bool = false,
 };
 
@@ -70,7 +72,7 @@ pub fn viewMoved(w: *Widget) void {
     const d = canvas.dataOf(w);
     const r = d.rulers orelse return;
     const o = view.origin(w);
-    const now: [5]f64 = .{ o[0], o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) };
+    const now: [6]f64 = .{ o[0], o[1], view.zoom(w), @floatFromInt(w.geom.w), @floatFromInt(w.geom.h), @floatFromInt(@intFromBool(w.app.env.dark)) };
     if (std.mem.eql(f64, &now, &r.seen) or r.pending) return;
     r.pending = true;
     const a = w.app.it.alloc();
@@ -94,7 +96,8 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
     const z = view.zoom(w);
     const ww: f64 = @floatFromInt(w.geom.w);
     const wh: f64 = @floatFromInt(w.geom.h);
-    r.seen = .{ o[0], o[1], z, ww, wh };
+    const dark = w.app.env.dark;
+    r.seen = .{ o[0], o[1], z, ww, wh, @floatFromInt(@intFromBool(dark)) };
     _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(ruler_tag) });
     if (!try layerExists(w, it)) {
         const cur = try run(it, &.{ s(w.path), s("layer"), s("current") });
@@ -103,9 +106,10 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
     }
     const a = it.alloc();
     const size = r.size;
-    const bg = "#f2f2f2";
-    const line = "#9a9a9a";
-    const text = "#555555";
+    // The colors of the scheme: a band a little apart from the window.
+    const bg = if (dark) "#26272b" else "#f2f2f2";
+    const line = if (dark) "#6b6d73" else "#9a9a9a";
+    const text = if (dark) "#b4b6bc" else "#555555";
     const font = "TkSmallCaptionFont";
     const rect = struct {
         fn f(ww_: *Widget, it_: *ztcl.Interp, x0: f64, y0: f64, x1: f64, y1: f64, fill: []const u8) ztcl.Error!void {
@@ -196,4 +200,20 @@ test "rulers: the step of the marks" {
     try t.expectEqual(@as(f64, 100), step(0.5, 50));
     try t.expectEqual(@as(f64, 0.5), step(100, 50));
     try t.expectEqual(@as(f64, 200), step(0.3, 50));
+}
+
+test "rulers: the colors follow the scheme" {
+    const Harness = @import("../testing.zig").Harness;
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The fill of the bands of the rulers.
+    const script = "lsort -unique [lmap i [.c find withtag " ++ ruler_tag ++ "] {if {[.c type $i] ne {rectangle}} continue; .c itemcget $i -fill}]";
+    _ = try h.eval("canvas .c -width 200 -height 150; pack .c; ztk::canvas rulers .c");
+    try h.update();
+    try std.testing.expectEqualStrings("{#f2f2f2}", try h.eval(script));
+    _ = try h.eval("ztk::style scheme dark");
+    try h.update();
+    try h.update();
+    try std.testing.expectEqualStrings("{#26272b}", try h.eval(script));
 }

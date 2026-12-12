@@ -37,7 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # The examples with one picture each, in light and dark.
-EXAMPLES = ["demo", "signin", "calculator", "settings", "dashboard", "gallery", "spreadsheet", "vector",
+EXAMPLES = ["demo", "signin", "calculator", "settings", "dashboard", "gallery", "spreadsheet",
             "themes", "themes-classic", "counter", "flex-demo"]
 
 # The pictures of the Linux pages: examples/platform-gallery.tcl in each
@@ -77,6 +77,9 @@ tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
 # The pages with widget shots: a line `<!-- widget: NAME; shot: SCRIPT -->`
 # marks the next `tcl` block (docs/dev/widget-pages.md).
 WIDGET_PAGES = ["docs/widgets/*.md", "docs/commands/*.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
+
+# The apps in a folder of their own, and the commands each one needs.
+PROJECTS = [("vector", ["ztk::shortcut", "ztk::document"])]
 
 SCHEMES = ("light", "dark")
 
@@ -142,6 +145,12 @@ def jobs():
     for name in EXAMPLES:
         for s in SCHEMES:
             out.append(job(f"{name}-{s}.png", [f"examples/{name}.tcl"], 1, scheme=s, reads=examples))
+    # The apps that are a folder with a ztcl.project: NAME-SCHEME.png
+    # from examples/NAME/main.tcl.
+    for name, needs in PROJECTS:
+        files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "examples" / name).rglob("*") if p.is_file())
+        for s in SCHEMES:
+            out.append(job(f"{name}-{s}.png", [f"examples/{name}/main.tcl"], 2, scheme=s, reads=files, needs=needs))
     for state, scale, words in GALLERY:
         for s in SCHEMES:
             out.append(job(f"linux-gallery{state}-{s}.png", ["examples/platform-gallery.tcl", *words], 10, scale=scale, scheme=s, reads=examples))

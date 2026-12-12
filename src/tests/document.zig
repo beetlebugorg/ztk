@@ -517,3 +517,25 @@ test "document: the type goes to -read and -write, saveas changes it, and export
         .{ "proc rd1 {path} { lappend ::log [list read1 $path] }; ztk::document create d2 -read rd1 -window {}; set ::log {}; d2 open /w/x.dat; set ::log", "{read1 /w/x.dat}" },
     });
 }
+
+test "documents: an app with one window keeps its document after a cancel or an error of open" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{
+            \\set ::log {}
+            \\proc rd {path} { if {[string match *bad* $path]} { error "bad file" }; lappend ::log [list read $path] }
+            \\ztk::document create one -read rd
+            \\ztk::documents configure -opencommand {apply {path { return one }}}
+            \\one modified 1
+            \\proc tk_messageBox args { return cancel }
+            \\list [ztk::documents open /w/a.dat] [info commands one] [one modified]
+            ,
+            "{} one 1",
+        },
+        .{ "proc tk_messageBox args { return no }; list [ztk::documents open /w/b.dat] [one path] $::log", "one /w/b.dat {{read /w/b.dat}}" },
+        .{ "list [catch {ztk::documents open /w/bad.dat} m] $m [info commands one] [one path]", "1 {bad file} one /w/b.dat" },
+    });
+}

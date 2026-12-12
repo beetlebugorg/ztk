@@ -1,0 +1,45 @@
+# The tests of the files of the app, with the capability file: a save, an
+# export, an open, and the type of each. They write in a new temporary
+# folder and delete it.
+#: allow file channels
+package require tcltest
+namespace import ::tcltest::*
+set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root main.tcl]
+update
+set c $::vector::c
+set dir [file tempdir]
+set doc $::vector::file
+
+test files-1 {a save writes the drawing and clears the mark} -body {
+    $c create rectangle 10 10 50 50 -tags shape -fill red
+    update
+    list [$doc modified] [$doc saveas] [$doc modified] [file exists $dir/a.ztv] [wm title .]
+} -setup {
+    proc tk_getSaveFile {args} { return $::dir/a.ztv }
+} -cleanup {
+    rename tk_getSaveFile {}
+} -result {1 1 0 1 {a.ztv - Vector}}
+
+test files-2 {an export writes SVG, PDF, and PNG, and keeps the path and the type} -body {
+    $doc export SVG $dir/a.svg
+    $doc export PDF $dir/a.pdf
+    $doc export PNG $dir/a.png
+    set f [open $dir/a.pdf rb]; set pdf [read $f 5]; close $f
+    list [string match *<svg* [read [set f [open $dir/a.svg]]][close $f]] $pdf [file size $dir/a.png] > 0 \
+        [file tail [$doc path]] [$doc cget -type] [$doc modified]
+} -match glob -result {1 %PDF- * > 0 a.ztv Drawing 0}
+
+test files-3 {an open reads the drawing again} -body {
+    set n [llength [$c find withtag shape]]
+    $doc new
+    set empty [llength [$c find withtag shape]]
+    list [$doc open $dir/a.ztv] [expr {[llength [$c find withtag shape]] == $n}] $empty [$doc modified]
+} -result {1 1 0 0}
+
+test files-4 {an export of a type that the app reads is an error} -body {
+    $doc export Text $dir/a.txt
+} -returnCodes error -result {no document type "Text" to export}
+
+file delete -force $dir
+cleanupTests

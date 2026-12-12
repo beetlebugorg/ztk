@@ -391,14 +391,15 @@ fn openPath(app: *App, it: *ztcl.Interp, path_in: []const u8) ztcl.Error!?[]cons
     }
     if (app.doc_controller.types.len > 0 and try typeOf(app, it, path) == null)
         return it.fail("no document type for \"{s}\"", .{path});
+    const before = app.documents.list.items.len;
     const name = try callMaker(app, it, app.doc_controller.opencommand, app.doc_controller.open_held, "-opencommand", path);
     const ok = it.callWords(&.{ .{ .str = name }, .{ .str = "open" }, .{ .str = path } }) catch |e| {
         const msg = try a.dupe(u8, it.str(it.result) catch "");
-        drop(app, it, name);
+        drop(app, it, name, before);
         return it.fail("{s}", .{msg}) catch e;
     };
     if ((try it.int(ok)) == 0) {
-        drop(app, it, name);
+        drop(app, it, name, before);
         return null;
     }
     return name;
@@ -421,10 +422,14 @@ fn newDocument(app: *App, it: *ztcl.Interp, type_name: ?[]const u8) ztcl.Error![
     return callMaker(app, it, app.doc_controller.newcommand, app.doc_controller.new_held, "-newcommand", try it.alloc().dupe(u8, name));
 }
 
-/// Deletes a document and its window, but not `.`.
-fn drop(app: *App, it: *ztcl.Interp, name: []const u8) void {
+/// Deletes a document and its window, but not `.`, when the command made
+/// it: a document of the list before index `before` stays, as a command
+/// can give a document that is open already, such as the one document of
+/// an app with one window.
+fn drop(app: *App, it: *ztcl.Interp, name: []const u8, before: usize) void {
     const a = it.alloc();
     const d = document.find(it, name) orelse return;
+    for (app.documents.list.items[0..@min(before, app.documents.list.items.len)]) |x| if (x == d) return;
     const w = a.dupe(u8, d.window) catch return;
     _ = it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } }) catch {};
     if (!std.mem.eql(u8, w, ".") and app.widgets.get(w) != null)
@@ -520,6 +525,7 @@ fn recover(app: *App, it: *ztcl.Interp, file: []const u8) ztcl.Error![]const u8 
         const full = try recovery.filePath(a, dataDir(app), e.data);
         if (std.mem.eql(u8, full, file)) break e;
     } else return it.fail("no recovery file \"{s}\"", .{file});
+    const before = app.documents.list.items.len;
     const name = if (entry.path.len > 0)
         try callMaker(app, it, app.doc_controller.opencommand, app.doc_controller.open_held, "-opencommand", entry.path)
     else
@@ -527,7 +533,7 @@ fn recover(app: *App, it: *ztcl.Interp, file: []const u8) ztcl.Error![]const u8 
     const d = document.find(it, name) orelse return it.fail("{s} made no document", .{if (entry.path.len > 0) "-opencommand" else "-newcommand"});
     document.recoverFrom(d, it, file, entry.path, entry.base, entry.data) catch |e| {
         const msg = try a.dupe(u8, it.str(it.result) catch "");
-        drop(app, it, name);
+        drop(app, it, name, before);
         return it.fail("{s}", .{msg}) catch e;
     };
     return name;

@@ -2,7 +2,7 @@
 
 The canvas has every item type of Tk 8.6: `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`, with tags, bindings, scrolling, and `scale`. Only `postscript` is missing.
 
-**Live:** the Canvas card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery), the [spreadsheet](https://beetlebug.org/ztk/play/index.html?example=spreadsheet), and the [vector tool](https://beetlebug.org/ztk/play/index.html?example=vector).
+**Live:** the Canvas card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery), the [spreadsheet](https://beetlebug.org/ztk/play/index.html?example=spreadsheet), and [Vector](https://beetlebug.org/ztk/vector/app/), the sample app of the canvas.
 
 ![A sprint board with three sticky notes in yellow, blue, and green, and the text Drag a note](../site/shots/widget-canvas-light.png)
 
@@ -45,6 +45,8 @@ foreach {text color} {"Fix the login bug" #fde68a "Write the release notes" #bfd
 
 ## Showcase: the vector tool
 
-![A drawing tool with a menu bar, tools, a page with a sun, mountains, and a tilted square, a properties panel, and a console](../site/shots/vector-light.png)
+[`examples/vector`](https://github.com/beetlebugorg/ztk/tree/main/examples/vector) is the sample app of the canvas: a drawing tool in a project of `ztcl init` shape, with a `main.tcl` that only starts it, a file of `lib/` for each part, and tests that run with no capability. It draws rectangles, ellipses, lines, polylines, polygons, freehand lines, and text. Points snap to the grid and to the edges and centers of the other shapes, with guides, and the rulers follow the zoom. It has handles that move, resize, and rotate, groups, undo, files, and export to SVG, PDF, and PNG. Its console runs Tcl in a child interpreter under `ztk::limit`.
 
-[`examples/vector.tcl`](../../examples/vector.tcl) draws rectangles, ellipses, lines, polygons, paths, and text, with handles that move, resize, and rotate. It has undo, groups, the z-order, zoom, and SVG export. Its console runs Tcl in a child interpreter under `ztk::limit`, a step and memory limit for one script.
+<!-- app: vector; size: 960x680 -->
+
+The items of the canvas are the drawing: the app keeps no copy of them. Its [README](https://github.com/beetlebugorg/ztk/blob/main/examples/vector/README.md) maps each feature to the API of the canvas, and to the file and the proc that use it: the layers, `-grid`, `snap`, `ztk::canvas select` and `rulers`, `history`, `changes`, and the exports. On the web, Open and Save keep the drawings in the storage of the browser.

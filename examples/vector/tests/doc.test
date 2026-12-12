@@ -1,0 +1,83 @@
+# The tests of the document (lib/doc.tcl): new shapes, the style, the
+# text of a file and back, and the groups. They need no capability.
+package require tcltest
+namespace import ::tcltest::*
+set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root lib doc.tcl]
+
+set style {fill #60a5fa stroke #1e3a8a width 2 opacity 100}
+
+test doc-1 {each tool makes its item type with the style} -setup {
+    canvas .c
+} -body {
+    set ids {}
+    foreach {tool xy} {rect {0 0 10 10} ellipse {0 0 10 10} line {0 0 5 5} polyline {0 0 5 5 9 0} polygon {0 0 5 5 9 0} free {0 0 5 5 9 0} text {3 4}} {
+        lappend ids [vector::doc::add .c $tool $xy $style Hi]
+    }
+    list [lmap id $ids { .c type $id }] [.c itemcget [lindex $ids 0] -outline] [.c itemcget [lindex $ids 2] -fill] [.c itemcget [lindex $ids 5] -smooth] [.c itemcget [lindex $ids 6] -text]
+} -cleanup {
+    destroy .c
+} -result {{rectangle oval line line polygon line text} #1e3a8a #1e3a8a true Hi}
+
+test doc-2 {style and restyle agree, and a line keeps no fill} -setup {
+    canvas .c
+} -body {
+    set r [vector::doc::add .c rect {0 0 10 10} $style]
+    set l [vector::doc::add .c line {0 0 10 10} $style]
+    vector::doc::restyle .c [list $r $l] stroke #ff0000
+    vector::doc::restyle .c [list $r $l] opacity 50
+    list [vector::doc::style .c $r] [vector::doc::style .c $l]
+} -cleanup {
+    destroy .c
+} -result {{fill #60a5fa stroke #ff0000 width 2 opacity 50} {fill {} stroke #ff0000 width 2 opacity 50}}
+
+test doc-3 {the text of a drawing reads back the same} -setup {
+    canvas .c
+    canvas .d
+} -body {
+    vector::doc::add .c rect {10 20 30 40} $style
+    set t [vector::doc::add .c text {5 5} $style "two words"]
+    .c transform $t rotate 30 5 5
+    vector::doc::group .c [.c find withtag shape]
+    set text [vector::doc::text .c 640 440]
+    list [vector::doc::read .d $text] [expr {[vector::doc::text .d 640 440] eq $text}] [lindex [split $text \n] 0]
+} -cleanup {
+    destroy .c .d
+} -result {{640 440} 1 {ztk-vector 2 640 440}}
+
+test doc-4 {a bad file leaves the drawing} -setup {
+    canvas .c
+    vector::doc::add .c rect {0 0 10 10} $style
+} -body {
+    list [catch {vector::doc::read .c "ztk-vector 2 10 10\noval {0 0 1 1} {} {}\nrect x"} e] $e \
+        [catch {vector::doc::read .c "hello"} e] $e \
+        [catch {vector::doc::read .c "ztk-vector 2 10 10\nline {0 0 1 1} {-dash 2} {}"} e] $e \
+        [llength [.c find withtag shape]]
+} -cleanup {
+    destroy .c
+} -result {1 {a bad line in the drawing: rect x} 1 {this is not a drawing of Vector} 1 {a bad option of line in the drawing: -dash} 1}
+
+test doc-5 {groups get new numbers, and ungroup takes the tag away} -setup {
+    canvas .c
+} -body {
+    set a [vector::doc::add .c rect {0 0 10 10} $style]
+    set b [vector::doc::add .c rect {20 0 30 10} $style]
+    set g1 [vector::doc::group .c [list $a $b]]
+    set g2 [vector::doc::group .c [list $a]]
+    vector::doc::ungroup .c [list $b]
+    list $g1 $g2 [vector::doc::groups .c $a] [vector::doc::groups .c $b]
+} -cleanup {
+    destroy .c
+} -result {group:1 group:2 {group:1 group:2} {}}
+
+test doc-6 {a copy keeps the options and the coordinates} -setup {
+    canvas .c
+} -body {
+    set a [vector::doc::add .c polygon {0 0 10 0 5 8} $style]
+    set b [vector::doc::copy .c $a]
+    list [expr {$b > $a}] [.c coords $b] [vector::doc::options .c $b] [.c gettags $b]
+} -cleanup {
+    destroy .c
+} -result {1 {0.0 0.0 10.0 0.0 5.0 8.0} {-fill #60a5fa -outline #1e3a8a -width 2.0 -opacity 1.0 -transform {} -smooth 0} shape}
+
+cleanupTests

@@ -872,35 +872,53 @@ pub fn main(init: std.process.Init) !void {
         report("sheet-10000-scroll", buf[0..runs]);
     }
 
-    // vector-10000-pan: examples/vector.tcl with 10 000 more shapes, rectangles and circles; a
-    // drag with Space held pans all of them, one motion for each frame. vector-10000-drag: the pointer drags one
-    // selected shape of the same drawing, one motion for each frame.
+    // vector-10000-pan: the app of examples/vector with 10 000 more shapes, rectangles and
+    // ellipses; a drag of the middle button pans all of them, one motion for each frame.
+    // vector-10000-drag: the pointer drags one selected shape of the same drawing, one motion
+    // for each frame.
     {
         var vt: World = undefined;
         try vt.it.init(gpa);
         vt.head = try ztk.headless.Headless.init(gpa);
-        vt.app = try ztk.App.init(gpa, &vt.it, .{ .platform = vt.head.platform(), .io = io, .animations = true, .style_root = "examples" });
+        vt.app = try ztk.App.init(gpa, &vt.it, .{ .platform = vt.head.platform(), .io = io, .animations = true, .style_root = "examples/vector" });
         defer vt.deinit();
         vt.head.skip_draw = true;
-        const script = try std.Io.Dir.cwd().readFileAlloc(io, "examples/vector.tcl", gpa, .limited(1 << 20));
-        defer gpa.free(script);
-        vt.eval(script);
+        // The files of lib/ in the order of main.tcl, then the start of main.tcl.
+        for ([_][]const u8{ "doc", "view", "icons", "tools", "edit", "panel", "files", "keys", "console", "window", "sample" }) |part| {
+            var path_buf: [64]u8 = undefined;
+            const path = try std.fmt.bufPrint(&path_buf, "examples/vector/lib/{s}.tcl", .{part});
+            const script = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(1 << 20));
+            defer gpa.free(script);
+            vt.eval(script);
+        }
         vt.eval(
+            \\namespace eval vector { variable c .c; variable file "" }
+            \\ztk::style load vector.css
+            \\vector::keys::create
+            \\vector::window::create
+            \\vector::tools::attach .c
+            \\vector::files::create
+            \\vector::keys::menus
+            \\vector::sample::draw .c
+            \\wm geometry . 960x680
+            \\update
+            \\vector::view::fit .c
+            \\set style [vector::panel::style]
             \\for {set i 0} {$i < 10000} {incr i} {
             \\  set x [expr {($i % 100) * 6}]; set y [expr {($i / 100) * 4}]
-            \\  if {$i % 2} { vec::add rect [list $x $y [expr {$x + 5}] [expr {$y + 3}]] } else { vec::add ellipse [list $x $y [expr {$x + 4}] [expr {$y + 4}]] }
+            \\  if {$i % 2} { vector::doc::add .c rect [list $x $y [expr {$x + 5}] [expr {$y + 3}]] $style } else { vector::doc::add .c ellipse [list $x $y [expr {$x + 4}] [expr {$y + 4}]] $style }
             \\}
-            \\set id [vec::add rect {300 200 360 250} -fill #ef4444]
-            \\vec::select [list $id]
+            \\set id [vector::doc::add .c rect {300 200 360 250} [dict replace $style fill #ef4444]]
+            \\ztk::canvas selection .c set [list $id]
+            \\focus .c
             \\update
         );
         const win = vt.app.window.?;
-        vt.eval("focus .c; set vec::space 1; update");
         const c = vt.app.find(".c").?;
         const cx: f32 = @floatFromInt(c.geom.x);
         const cy: f32 = @floatFromInt(c.geom.y);
         vt.head.pointerMove(win, cx + 100, cy + 100);
-        vt.head.pointerButton(win, 1, true);
+        vt.head.pointerButton(win, 2, true);
         vt.eval("update");
         const runs = 200;
         for (buf[0..runs], 0..) |*slot, i| {
@@ -911,13 +929,17 @@ pub fn main(init: std.process.Init) !void {
             vt.eval("update");
             slot.* = nowNs() - t0;
         }
-        vt.head.pointerButton(win, 1, false);
+        vt.head.pointerButton(win, 2, false);
         report("vector-10000-pan", buf[0..runs]);
-        vt.eval("set vec::space 0; .c scan mark 0 0; .c scan dragto [expr {round([.c canvasx 0])}] [expr {round([.c canvasy 0])}] 1; update");
-        vt.eval("if {[.c canvasx 0] != 0 || [.c canvasy 0] != 0} { error {the view did not go back} }");
-        // The center of the red rectangle: page (330, 225) at zoom 0.8 and pan (36, 30).
-        const px = cx + 36 + 330 * 0.8;
-        const py = cy + 30 + 225 * 0.8;
+        // The center of the red rectangle, in the window of the canvas.
+        vt.eval("vector::view::fit .c; update");
+        var at: [2]f32 = undefined;
+        for (&at, [_][]const u8{ "lindex [.c view unmap 330 225] 0", "lindex [.c view unmap 330 225] 1" }) |*v, script| {
+            const r = vt.it.eval(script) catch unreachable;
+            v.* = try std.fmt.parseFloat(f32, try vt.it.str(r));
+        }
+        const px = cx + at[0];
+        const py = cy + at[1];
         vt.head.pointerMove(win, px, py);
         vt.head.pointerButton(win, 1, true);
         vt.eval("update");
@@ -931,7 +953,7 @@ pub fn main(init: std.process.Init) !void {
         }
         vt.head.pointerButton(win, 1, false);
         report("vector-10000-drag", buf[0..runs]);
-        vt.eval("if {[lindex [dict get $vec::S($id) pts] 0] == 300} { error {the drag did not move the shape} }");
+        vt.eval("if {[lindex [.c coords $id] 0] == 300} { error {the drag did not move the shape} }");
     }
 
     // idle-1000: App.frame with no dirty flag.

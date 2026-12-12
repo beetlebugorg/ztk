@@ -1,6 +1,6 @@
 # Listbox
 
-**Live:** the Lists card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery), and the layer list of the [vector tool](https://beetlebug.org/ztk/play/index.html?example=vector).
+**Live:** the Lists card of the [gallery](https://beetlebug.org/ztk/play/index.html?example=gallery), and the list of shapes of [Vector](https://beetlebug.org/ztk/vector/app/).
 
 ## listbox
 

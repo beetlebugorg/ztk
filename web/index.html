@@ -142,7 +142,7 @@ document.addEventListener("keydown", (e) => {
 <script type="module">
 import { start } from "./ztk.js";
 import { panel } from "./download.js";
-const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "vector", "dnd"];
+const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd"];
 const params = new URLSearchParams(location.search);
 const pick = document.getElementById("pick");
 for (const e of examples) pick.add(new Option(e, e));

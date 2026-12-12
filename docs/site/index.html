@@ -203,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <p class="feat-links"><a href="widgets/">Widgets</a> · <a href="styling/">Styling and themes</a> · <a href="design/">Design: the Ember guide</a> · <a href="flex/">Flex layout</a> · <a href="differences/">Differences from Tk</a></p>
         <p class="xlink">On ztcl: <a href="https://beetlebug.org/ztcl/">the interpreter under ztk</a>.</p>
       </div>
-      <figure class="feat-pic"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-vector-dashboard-dark.png"><img src="assets/shots/desk-vector-dashboard-light.png" width="2712" height="1310" alt="Two windows side by side: the Vector example with a drawing of a sun over two mountains, and a status board" loading="lazy"></picture><figcaption>A vector drawing tool and a status board: <code>examples/vector.tcl</code> and <code>examples/dashboard.tcl</code>.</figcaption></figure>
+      <figure class="feat-pic"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-vector-dashboard-dark.png"><img src="assets/shots/desk-vector-dashboard-light.png" width="2712" height="1310" alt="Two windows side by side: the Vector example with a drawing of a sun over two mountains, and a status board" loading="lazy"></picture><figcaption>A vector drawing tool and a status board: <code>examples/vector</code> and <code>examples/dashboard.tcl</code>.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -339,7 +339,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <source media="(prefers-color-scheme: dark)" srcset="assets/shots/desk-vector-dashboard-dark.png">
           <img src="assets/shots/desk-vector-dashboard-light.png" width="1356" height="655" alt="Two windows side by side. On the left, the Vector example: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, a status board titled Print farm with three colored tiles and a list of five print jobs with status badges." loading="lazy">
         </picture>
-        <figcaption>A vector drawing tool and a status board: <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/vector.tcl"><code>examples/vector.tcl</code></a> and <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/dashboard.tcl"><code>examples/dashboard.tcl</code></a>. <a href="#screenshots">Run them live</a> below.</figcaption>
+        <figcaption>A vector drawing tool and a status board: <a href="https://github.com/beetlebugorg/ztk/tree/main/examples/vector"><code>examples/vector</code></a> and <a href="https://github.com/beetlebugorg/ztk/blob/main/examples/dashboard.tcl"><code>examples/dashboard.tcl</code></a>. <a href="#screenshots">Run them live</a> below.</figcaption>
       </figure>
       <figure class="sheet">
         <a class="desk-link" href="observe/app/">
@@ -419,14 +419,14 @@ document.addEventListener("DOMContentLoaded", () => {
         </a>
         <figcaption><a href="https://github.com/beetlebugorg/ztk/blob/main/examples/spreadsheet.tcl"><code>examples/spreadsheet.tcl</code></a><b>A spreadsheet</b>10,000 rows on a <code>canvas</code>, with items only for the cells in view and a header row and column that stay in place. Formulas such as <code>=sum(B2:B7)</code> are Tcl expressions, with recalculation and cycle errors. Arrows, Tab, Enter, and Shift select; typing edits in an <code>entry</code> over the cell. Columns resize by a drag, and ranges copy and paste as text with tabs.</figcaption>
       </figure>
-      <figure class="shot full" data-example="vector">
-        <a class="frame" href="https://github.com/beetlebugorg/ztk/blob/main/examples/vector.tcl">
+      <figure class="shot full">
+        <a class="frame" href="vector/app/">
           <picture>
             <source media="(prefers-color-scheme: dark)" srcset="assets/shots/vector-dark.png">
             <img src="assets/shots/vector-light.png" width="860" height="560" alt="A drawing tool with a column of tools, a page with a sky, a sun with selection handles, two mountains, and a tilted red square, a properties panel with color swatches and sliders, and a console." loading="lazy">
           </picture>
         </a>
-        <figcaption><a href="https://github.com/beetlebugorg/ztk/blob/main/examples/vector.tcl"><code>examples/vector.tcl</code></a><b>A vector drawing tool</b>Rectangles, ellipses, lines, polygons, freehand paths, and text, with handles that move, resize, and rotate. The wheel zooms, and a drag with Space held pans. It has undo, groups, the z-order, and SVG export. The console runs Tcl in a child interpreter with a compute limit: press Up in it for the sample scripts.</figcaption>
+        <figcaption><a href="https://github.com/beetlebugorg/ztk/tree/main/examples/vector"><code>examples/vector</code></a><b>A vector drawing tool</b>Rectangles, ellipses, lines, polygons, freehand paths, and text, with handles that move, resize, and rotate. Points snap to the grid and to the edges and centers of the other shapes, with guides, and the rulers follow the zoom. It has undo, groups, the z-order, files, and SVG, PDF, and PNG export. The console runs Tcl in a child interpreter with a compute limit. The app is the sample project of the canvas, and it <a href="vector/app/">runs live on a page of its own</a>.</figcaption>
       </figure>
       <figure class="shot wide" data-example="dashboard">
         <a class="frame" href="https://github.com/beetlebugorg/ztk/blob/main/examples/dashboard.tcl">

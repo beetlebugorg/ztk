@@ -1,0 +1,161 @@
+# The tests of the whole app: it starts with main.tcl on the headless
+# backend, and each test drives it with events, as a user does. They
+# need no capability: the files of the project are read-only at
+# //zipfs:/app/, and the tests write no file.
+package require tcltest
+namespace import ::tcltest::*
+set root [file dirname [file dirname [file normalize [info script]]]]
+source [file join $root main.tcl]
+wm geometry . 960x680
+update
+set c $::vector::c
+
+# The window point of a canvas point.
+proc at {x y} {
+    lmap v [$::c view unmap $x $y] { expr {round($v)} }
+}
+proc ev {type x y {args {}}} {
+    lassign [at $x $y] wx wy
+    event generate $::c <$type> -x $wx -y $wy {*}$args
+    update
+}
+proc drag {x0 y0 x1 y1} {
+    ev ButtonPress-1 $x0 $y0
+    ev B1-Motion [expr {($x0 + $x1) / 2.0}] [expr {($y0 + $y1) / 2.0}]
+    ev B1-Motion $x1 $y1
+    ev ButtonRelease-1 $x1 $y1
+}
+proc shapes {} { $::c find withtag shape }
+proc newest {} { lindex [shapes] end }
+proc tool {name} { vector::window::tool $name }
+
+test app-1 {the sample drawing has each kind of shape and no change} -body {
+    list [lsort -unique [lmap id [shapes] { $c type $id }]] [$::vector::file modified] [$c history steps]
+} -result {{line oval polygon rectangle text} 0 {{} 0}}
+
+test app-2 {a rectangle snaps its corners to the grid, as one step} -body {
+    # In this part of the page no shape is near enough for a smart guide.
+    tool rect
+    drag 252.6 152.3 308.2 171.4
+    tool select
+    list [$c type [newest]] [$c coords [newest]] [lindex [$c history steps] 0 end] [$::vector::file modified]
+} -result {rectangle {250.0 150.0 310.0 170.0} {Draw Rect} 1}
+
+test app-3 {undo and redo take the whole shape} -body {
+    set n [llength [shapes]]
+    vector::edit::undo
+    set a [llength [shapes]]
+    vector::edit::redo
+    list [expr {$n - $a}] [expr {[llength [shapes]] - $n}]
+} -result {1 0}
+
+test app-4 {the outline of a shape in progress is no step} -body {
+    tool ellipse
+    set steps [$c history steps]
+    ev ButtonPress-1 200 100
+    ev B1-Motion 240 130
+    set mid [list [llength [$c find withtag drawing]] [expr {[$c history steps] eq $steps}]]
+    ev ButtonRelease-1 240 130
+    tool select
+    list {*}$mid [llength [$c find withtag drawing]] [$c type [newest]]
+} -result {1 1 0 oval}
+
+# A double click ends a shape too; event generate cannot make one.
+proc points {kind pts} {
+    tool $kind
+    foreach {x y} $pts { ev ButtonPress-1 $x $y; ev ButtonRelease-1 $x $y }
+    focus -force $::c
+    event generate $::c <Return>
+    update
+    tool select
+}
+
+test app-5 {a polyline and a polygon end with Return} -setup {
+    # The title of the sample has its top at y 52: no guide to it here.
+    set ::vector::view::show(smart) 0
+} -body {
+    points polyline {300 50 340 80 380 50}
+    set line [$c coords [newest]]
+    points polygon {300 200 340 240 260 240}
+    list $line [$c type [newest]] [llength [$c coords [newest]]]
+} -cleanup {
+    set ::vector::view::show(smart) 1
+} -result {{300.0 50.0 340.0 80.0 380.0 50.0} polygon 6}
+
+test app-6 {the panel styles the selection as one step} -body {
+    ztk::canvas selection $c set [newest]
+    vector::panel::apply fill #ef4444
+    list [$c itemcget [newest] -fill] [lindex [$c history steps] 0 end] $::vector::panel::fill
+} -result {{#ef4444} Fill #ef4444}
+
+test app-7 {a group selects together and moves together} -body {
+    set two [lrange [shapes] end-1 end]
+    ztk::canvas selection $c set $two
+    vector::edit::group
+    ztk::canvas selection $c clear
+    # A click inside the polygon (300 200 340 240 260 240).
+    ev ButtonPress-1 300 225
+    ev ButtonRelease-1 300 225
+    expr {[ztk::canvas selection $c] eq $two}
+} -result 1
+
+test app-8 {bring to front and send to back} -body {
+    set first [lindex [shapes] 0]
+    ztk::canvas selection $c set $first
+    vector::edit::raise
+    set top [expr {[newest] == $first}]
+    vector::edit::lower
+    list $top [expr {[lindex [shapes] 0] == $first}]
+} -result {1 1}
+
+test app-9 {duplicate and delete} -body {
+    set n [llength [shapes]]
+    ztk::canvas selection $c set [lindex [shapes] 1]
+    vector::edit::duplicate
+    set copy [newest]
+    set d [llength [shapes]]
+    vector::edit::delete
+    list [expr {$d - $n}] [expr {[llength [shapes]] - $n}] [expr {$copy in [shapes]}]
+} -result {1 0 0}
+
+test app-10 {the console draws in a child with a compute limit} -body {
+    set n [llength [shapes]]
+    vector::console::run {shape rect 10 10 20 20 -fill red}
+    set id [newest]
+    catch {vector::console::run {while 1 {}}} err
+    list [expr {[llength [shapes]] - $n}] [$c itemcget $id -fill] [string match *compute* $err] \
+        [lindex $vector::console::lines end]
+} -result {1 red 1 {error: compute limit reached}}
+
+test app-11 {a file of the drawing opens again the same} -body {
+    set text [vector::doc::text $c 640 440]
+    vector::doc::read $c $text
+    expr {[vector::doc::text $c 640 440] eq $text}
+} -result 1
+
+test app-12 {the SVG export has the page, the shapes, and the turn, and no grid} -body {
+    set svg [vector::files::render svg]
+    # The page and the sky are the first two paths; the grid is not in it.
+    list [string match <svg* [string trim $svg]] \
+        [string match {*<path d="M0 0 L640 0 L640 440 L0 440 Z" fill="#ffffff"*} $svg] \
+        [regexp {<g transform="matrix\(} $svg] [regexp -all {<text\M} $svg] [$c layer cget grid -visible]
+} -result {1 1 1 1 1}
+
+test app-13 {the PDF and PNG exports} -body {
+    set pdf [vector::files::render pdf]
+    set png [vector::files::render png]
+    list [string range $pdf 0 4] [string range $png 1 3]
+} -result {%PDF- PNG}
+
+test app-14 {the document has the type Drawing, and Export asks for a file of its type} -setup {
+    rename tk_getSaveFile real_getSaveFile
+    proc tk_getSaveFile {args} { set ::asked [dict get $args -filetypes]/[dict get $args -initialfile]; return "" }
+} -body {
+    list [$::vector::file cget -type] [vector::files::export svg] $::asked \
+        [.menubar.file entrycget [.menubar.file index "Open Recent"] -menu]
+} -cleanup {
+    rename tk_getSaveFile {}
+    rename real_getSaveFile tk_getSaveFile
+} -result {Drawing 0 {{SVG .svg}/Untitled.svg} .menubar.file.recent}
+
+cleanupTests

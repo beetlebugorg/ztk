@@ -200,7 +200,7 @@ foreach theme [ztk::style themes] {
 puts "site-prepare: shots/, the pictures of [llength [ztk::style themes]] themes"
 # The still pictures of the apps of the site that run from a bundle
 # (build-docs.py APPS): NAME-live-SCHEME.png.
-foreach {name still} {observe examples/observe-mock/shots/observe-overview-live} {
+foreach {name still} [list observe examples/observe-mock/shots/observe-overview-live vector [file join $out shots vector]] {
     foreach scheme {light dark} {
         file copy -force $still-$scheme.png [file join $out shots $name-live-$scheme.png]
     }
@@ -255,7 +255,12 @@ if {[file isfile zig-out/web/ztk.wasm]} {
     foreach f [glob -directory zig-out/web *] { file copy -force $f [file join $out play] }
     # The plugin writes the page of play/ with the top bar of the site.
     file rename -force [file join $out play index.html] [file join $out play.html]
-    foreach {name dir files css} {observe examples/observe-mock {main.tcl data.tcl charts.tcl app.css} app.css} {
+    # An empty list of files bundles the project of ztcl.project, with
+    # its grants: the vector tool keeps its files in the browser.
+    foreach {name dir files css} {
+        observe examples/observe-mock {main.tcl data.tcl charts.tcl app.css} app.css
+        vector examples/vector {} vector.css
+    } {
         set dest [file normalize [file join $out apps $name]]
         file mkdir $dest
         set here [pwd]
