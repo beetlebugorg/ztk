@@ -529,6 +529,10 @@ pub fn documentSave(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_save, types.Name{ .name = name });
 }
 
+pub fn documentRevert(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_revert, types.Name{ .name = name });
+}
+
 /// Asks for a path and writes a document to it; false on a cancel (`DOCUMENT saveas`).
 pub fn documentSaveAs(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_save_as, types.Name{ .name = name });

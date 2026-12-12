@@ -10,6 +10,7 @@ NAME new
 NAME open ?PATH?
 NAME save
 NAME saveas
+NAME revert
 NAME close
 NAME modified ?BOOLEAN?
 NAME change done|undone|redone|cleared
@@ -30,7 +31,7 @@ NAME destroy
 | `-defaultextension` | text | | The extension that `tk_getSaveFile` adds, such as `.txt`. |
 | `-initialdir` | path | | The first folder of the file dialogs. |
 | `-read` | command | | Reads the file. ztk calls it with the path as the last argument. |
-| `-write` | command | | Writes the file. ztk calls it with the path as the last argument. |
+| `-write` | command | | Writes the file. ztk calls it with a path as the last argument: the path of the document, or of a new file for an atomic save. |
 | `-new` | command | | Empties the data of the app for a new document. ztk calls it with no argument. |
 | `-changed` | command | | Runs after each change of the modified flag or the path, with no argument. |
 | `-history` | widget | | A text widget or a canvas whose undo history sets the modified state, with no script: an undo back to the last save clears the mark. A canvas needs `CANVAS history on`. |
@@ -38,6 +39,7 @@ NAME destroy
 | `open ?PATH?` | subcommand | | Runs `-read PATH`. With no PATH, it asks for a file with `tk_getOpenFile`. The path is then PATH and the document is not modified. |
 | `save` | subcommand | | Runs `-write` with the path. An untitled document runs `saveas`. |
 | `saveas` | subcommand | | Asks for a path with `tk_getSaveFile` and runs `-write` with it. The path is then the new path. |
+| `revert` | subcommand | | Runs `-read` with the path again. A modified document first asks "Revert to the saved version of NAME?" with `tk_messageBox -type okcancel`. The document is then not modified. |
 | `close` | subcommand | | Asks to save a modified document and changes no other state. |
 | `modified ?BOOLEAN?` | subcommand | | Gives the modified flag, or sets it. A change marks the title. `modified 0` makes a save point, and `modified 1` marks the document until the next save point. |
 | `change KIND` | subcommand | | Counts a change, for an app with its own undo stack: `done` and `redone` add one, `undone` takes one away, and `cleared` makes a save point. Gives the modified flag. |
@@ -51,19 +53,21 @@ The app reads and writes the files. `-read` and `-write` get a path, so a format
 
 A document counts its changes, as NSDocument does. A save, an open, `new`, and `change cleared` make a save point. The document is modified when its count is not the count of the save point, or when the position of the undo history of `-history` is not the one of the save point. So an undo back to the save point clears the mark, and a redo marks it again. A new change after an undo past the save point makes the save point unreachable: the document stays modified until the next save. The text widget and the canvas tell the document of each change of their history, and the document looks at the next idle time.
 
+A save is atomic when the app has the file capability: `-write` gets the path of a new hidden file in the folder of the file. When it returns, ztk gives the new file the permissions of the old one and renames it over the old one, so a crash or a full disk during a save leaves the old file whole. An error of `-write` deletes the new file. Without the capability, `-write` gets the path itself.
+
 The title of the window is "NAME - APP", where NAME is the last part of the path, or "Untitled". A modified document has the mark of the platform: `wm attributes W -modified 1` on macOS, and a `*` before the title on the other systems.
 
 After `open`, `save`, and `saveas`, the file goes into the recent documents of the system ([`ztk::recent`](recent.md)) when the platform has the list and the file commands use the real paths of the host.
 
 ## Return value
 
-`new`, `open`, `save`, `saveas`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` and `change` give 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
+`new`, `open`, `save`, `saveas`, `revert`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` and `change` give 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
 
 ## Errors
 
 | Error | When |
 |---|---|
-| The error of `-read`, `-write`, or `-new` | The command failed. The path and the modified flag stay as they were. |
+| The error of `-read`, `-write`, or `-new` | The command failed. The path and the modified flag stay as they were, and a failed save leaves the old file. |
 | `command "NAME" already exists` | `create` with the name of a command. |
 | `unknown option "X"` | An unknown option. A bad pair changes no option. |
 | `bad window "W": must be a toplevel` | `-window` with a widget that is not a toplevel, or no widget. |
@@ -71,7 +75,8 @@ After `open`, `save`, and `saveas`, the file goes into the recent documents of t
 | `bad change "X": must be done, undone, redone, or cleared` | `change` with another word. |
 | `bad history "W": must be a text or a canvas` | `-history` with another widget. |
 | `bad window path name "W"` | `-history` with no widget. |
-| `bad option "X": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas` | An unknown subcommand of NAME. |
+| `document "NAME" has no file to revert to` | `revert` of an untitled document. |
+| `bad option "X": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas` | An unknown subcommand of NAME. |
 | `bad option "X": must be create` | An unknown subcommand of `ztk::document`. |
 
 ## Platforms

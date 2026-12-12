@@ -830,6 +830,9 @@ test "api: ztk::document" {
     try t.expect(try ui.documentSave("doc"));
     try t.expect(!try ui.documentGetModified("doc"));
     try t.expectEqualStrings("read /w/a.ztv changed changed write /w/a.ztv changed ", log.buf[0..log.len]);
+    log.len = 0;
+    try t.expect(try ui.documentRevert("doc"));
+    try t.expectEqualStrings("read /w/a.ztv ", log.buf[0..log.len]);
     try ui.documentSet(.{ .name = "doc", .app = "Other" });
     try t.expectEqualStrings("a.ztv - Other", try ui.it.str(try ui.it.eval("wm title .")));
     try t.expect(try ui.documentChange("doc", .done));

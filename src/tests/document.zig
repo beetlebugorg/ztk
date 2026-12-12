@@ -128,7 +128,7 @@ test "document: the close button, configure, and destroy" {
     try t.expectEqualStrings("bad option \"make\": must be create", try h.evalError("ztk::document make x"));
     _ = try h.eval("ztk::document create d5");
     try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("d5 modified maybe"));
-    try t.expectEqualStrings("bad option \"print\": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas", try h.evalError("d5 print"));
+    try t.expectEqualStrings("bad option \"print\": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas", try h.evalError("d5 print"));
 }
 
 test "document: a destroy in a dialog of an action" {
@@ -297,5 +297,58 @@ test "document: -history follows the history of a canvas" {
         .{ ".c move all 1 1; update idletasks; doc change cleared; doc modified", "0" },
         .{ ".c history mark Nudge; update idletasks; doc modified", "0" },
         .{ ".c history undo; update idletasks; doc modified", "1" },
+    });
+}
+
+test "document: an atomic save keeps the old file on an error, and the mode" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    h.it.fs.host = true;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(t.io, &buf);
+    const dir = buf[0..n];
+    const a = t.allocator;
+    const set_dir = try std.fmt.allocPrint(a, "set ::dir {{{s}}}", .{dir});
+    defer a.free(set_dir);
+    try expectEvals(&h, &.{
+        .{ set_dir, dir },
+        .{
+            \\set ::f [file join $::dir note.txt]
+            \\set ::text old
+            \\proc wr {path} {
+            \\    lappend ::paths $path
+            \\    if {$::text eq "fail"} { error "disk full" }
+            \\    set c [open $path w]; puts -nonewline $c $::text; close $c
+            \\}
+            \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c }
+            \\ztk::document create doc -window {} -write wr -read rd
+            \\set c [open $::f w]; puts -nonewline $c first; close $c
+            \\file attributes $::f -permissions 0600
+            \\doc open $::f
+            \\set ::text
+            ,
+            "first",
+        },
+        // -write gets a new file in the same folder, renamed over the file.
+        .{ "set ::text second; doc save", "1" },
+        .{ "set c [open $::f]; set s [read $c]; close $c; set s", "second" },
+        .{ "expr {[file dirname [lindex $::paths end]] eq $::dir && [lindex $::paths end] ne $::f}", "1" },
+        .{ "file attributes $::f -permissions", "00600" },
+        .{ "llength [glob -nocomplain -directory $::dir -types hidden *.ztk-save]", "0" },
+        // An error of -write leaves the file and deletes the new file.
+        .{ "set ::text fail; catch {doc save} m; set m", "disk full" },
+        .{ "set c [open $::f]; set s [read $c]; close $c; set s", "second" },
+        .{ "llength [glob -nocomplain -directory $::dir -types hidden *.ztk-save]", "0" },
+        // revert reads the file again; a modified document asks first.
+        .{ "set ::text changed; doc modified 1; proc tk_messageBox args { return cancel }; doc revert", "0" },
+        .{ "set ::text", "changed" },
+        .{ "proc tk_messageBox args { return ok }; doc revert", "1" },
+        .{ "list $::text [doc modified]", "second 0" },
+        .{ "ztk::document create d2 -window {}; catch {d2 revert} m; set m", "document \"d2\" has no file to revert to" },
     });
 }

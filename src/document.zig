@@ -5,6 +5,7 @@
 //!     NAME new | open ?PATH? | save | saveas | close  ;# 1 when done, 0 on a cancel
 //!     NAME modified ?BOOLEAN?
 //!     NAME change done|undone|redone|cleared
+//!     NAME revert
 //!     NAME path
 //!     NAME cget -option | configure ?-option? ?value ...?
 //!     NAME destroy
@@ -30,6 +31,14 @@
 //!   Each runs `-write PATH`, then the path is PATH and the document is
 //!   not modified.
 //! - `close` changes no state: it gives 1 when the document can go.
+//! - `revert` reads the file again, after the question "Revert to the
+//!   saved version?" when the document is modified.
+//!
+//! A save is atomic when the interp has the capability file: `-write`
+//! gets the path of a new file in the folder of the file, and when it
+//! returns, ztk gives the new file the permissions of the old one and
+//! renames it over the old one. An error of `-write` deletes the new
+//! file, so the old file stays as it was.
 //!
 //! An error of `-read`, `-write`, or `-new` leaves the state and is the
 //! error of the action. A save and an open add the file to the recent
@@ -189,7 +198,7 @@ pub fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
     return if (d.dead) null else d;
 }
 
-const usage = "new|open|save|saveas|close|modified|change|path|cget|configure|destroy ?arg ...?";
+const usage = "new|open|save|saveas|close|revert|modified|change|path|cget|configure|destroy ?arg ...?";
 
 fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const name = try it.str(argv[0]);
@@ -213,6 +222,10 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         else
             try askSave(d, it);
         return .{ .int = @intFromBool(done) };
+    }
+    if (eq(u8, sub, "revert")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} revert\"", .{name});
+        return .{ .int = @intFromBool(try revert(d, it)) };
     }
     if (eq(u8, sub, "open")) {
         if (argv.len > 3) return it.fail("wrong # args: should be \"{s} open ?path?\"", .{name});
@@ -279,7 +292,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas", .{sub});
+    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas", .{sub});
 }
 
 /// The position of the history widget of `d`, or null with none.
@@ -551,7 +564,74 @@ fn saveAs(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
 }
 
 fn writeTo(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!bool {
-    if (d.write.len > 0) _ = try callPrefix(it, d.write, &.{.{ .str = path }});
+    if (d.write.len > 0) {
+        if (it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0 and (it.fs.host or it.fs.fd >= 0)) {
+            try atomicWrite(d, it, path);
+        } else _ = try callPrefix(it, d.write, &.{.{ .str = path }});
+    }
+    if (d.dead) return false;
+    try settle(d, it, path);
+    return true;
+}
+
+/// The count of the new files of saves, for a name of its own.
+var tmp_serial: u32 = 0;
+
+/// Runs `-write` on a new file beside `path`, then renames it over `path`
+/// with the permissions of the old file. An error deletes the new file.
+fn atomicWrite(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
+    const a = it.alloc();
+    const dir = try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "dirname" }, .{ .str = path } }));
+    const tail = try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "tail" }, .{ .str = path } }));
+    // A name that no file has: the record and a count, as two programs
+    // can save in one folder.
+    var tmp: []const u8 = undefined;
+    while (true) {
+        tmp_serial +%= 1;
+        const tmp_name = try std.fmt.allocPrint(a, ".{s}.{x}-{d}.ztk-save", .{ tail, @intFromPtr(d) & 0xffffff, tmp_serial });
+        tmp = try a.dupe(u8, try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "join" }, .{ .str = dir }, .{ .str = tmp_name } })));
+        const ex = try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "exists" }, .{ .str = tmp } }));
+        if (!std.mem.eql(u8, ex, "1")) break;
+    }
+    const tmp_v: Value = .{ .str = try a.dupe(u8, tmp) };
+    _ = callPrefix(it, d.write, &.{tmp_v}) catch |e| {
+        // Keep the error of -write: the delete runs with the result saved.
+        const res = it.result;
+        _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "delete" }, .{ .str = "-force" }, .{ .str = "--" }, tmp_v }) catch {};
+        it.result = res;
+        return e;
+    };
+    // The permissions of the old file, where the platform has them.
+    if (it.callWords(&.{ .{ .str = "file" }, .{ .str = "exists" }, .{ .str = path } })) |ex| {
+        if (std.mem.eql(u8, it.str(ex) catch "0", "1")) {
+            if (it.callWords(&.{ .{ .str = "file" }, .{ .str = "attributes" }, .{ .str = path }, .{ .str = "-permissions" } })) |perm| {
+                _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "attributes" }, tmp_v, .{ .str = "-permissions" }, perm }) catch {};
+            } else |_| {}
+        }
+    } else |_| {}
+    _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "rename" }, .{ .str = "-force" }, .{ .str = "--" }, tmp_v, .{ .str = path } }) catch |e| {
+        const res = it.result;
+        _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "delete" }, .{ .str = "-force" }, .{ .str = "--" }, tmp_v }) catch {};
+        it.result = res;
+        return e;
+    };
+}
+
+/// Reads the file again, after a question when the document is modified.
+fn revert(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    if (d.path.len == 0) return it.fail("document \"{s}\" has no file to revert to", .{d.name});
+    if (d.modified) {
+        const a = it.alloc();
+        var words: std.ArrayListUnmanaged(Value) = .empty;
+        try words.appendSlice(a, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-type" }, .{ .str = "okcancel" }, .{ .str = "-icon" }, .{ .str = "warning" }, .{ .str = "-default" }, .{ .str = "cancel" } });
+        try words.appendSlice(a, &.{ .{ .str = "-message" }, .{ .str = try std.fmt.allocPrint(a, "Revert to the saved version of {s}? The changes since the last save are lost.", .{shownName(d)}) } });
+        if (d.app_name.len > 0) try words.appendSlice(a, &.{ .{ .str = "-title" }, .{ .str = try a.dupe(u8, d.app_name) } });
+        if (window(d)) |w| try words.appendSlice(a, &.{ .{ .str = "-parent" }, .{ .str = try a.dupe(u8, w) } });
+        const r = try it.str(try it.callWords(words.items));
+        if (d.dead or !std.mem.eql(u8, r, "ok")) return false;
+    }
+    const path = try it.alloc().dupe(u8, d.path);
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
     if (d.dead) return false;
     try settle(d, it, path);
     return true;
