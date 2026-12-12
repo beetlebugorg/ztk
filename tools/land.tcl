@@ -252,7 +252,7 @@ proc land::prepare {wt items} {
         if {[git rev-list $main..$commit] eq ""} {
             return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
         }
-        if {[catch {exec git -C $wt rebase -q --onto HEAD $base $commit} msg]} {
+        if {[catch {exec -ignorestderr git -C $wt rebase -q --onto HEAD $base $commit} msg]} {
             catch {exec git -C $wt rebase --abort}
             return -code error -errorcode [list LAND $i "the branch does not rebase on main: rebase it by hand and push it ($msg)"] conflict
         }
@@ -480,7 +480,51 @@ proc land::names {items} {
 # Mode "build" builds only; mode "full" runs the checks of the changed
 # areas. Gives a dict: result (landed, failed, moved, dry, or conflict),
 # base, sha, rows, onMain, and for a conflict the index and the message.
+# Appends one line to the record of the lander builds,
+# /data/fx/lander-events.log ($DEV_LAND_EVENTS), when its folder exists:
+#   HH:MM START repo run-id path branches issues
+#   HH:MM END repo run-id LANDED sha|FAILED check minutes
+proc land::event {text} {
+    set f [expr {[info exists ::env(DEV_LAND_EVENTS)] ? $::env(DEV_LAND_EVENTS) : "/data/fx/lander-events.log"}]
+    if {![file isdirectory [file dirname $f]]} return
+    if {[catch {
+        set ch [open $f a]
+        puts $ch "[clock format [clock seconds] -format %H:%M] $text"
+        close $ch
+    } err]} {puts "land: no event line: $err"}
+}
+
 proc land::attempt {items o mode} {
+    set id [clock format [clock seconds] -format %H%M%S]-[pid]
+    set path [expr {$mode eq "build" ? "fast" : [llength $items] > 1 ? "stack" : "full"}]
+    set nums {}
+    git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+    foreach item $items {
+        catch {lappend nums {*}[lmap n [dict keys [issuesOf $item [git rev-parse origin/main]]] {set n "#$n"}]}
+    }
+    event "START ztk $id $path [join [lmap item $items {dict get $item ref}] ,] [expr {[llength $nums] ? [join [lsort -unique $nums] ,] : "-"}]"
+    set t0 [clock seconds]
+    try {
+        set out [attemptRuns $items $o $mode]
+    } on error {msg opts} {
+        event "END ztk $id FAILED error [expr {([clock seconds] - $t0) / 60}]"
+        return -options $opts $msg
+    }
+    set mins [expr {([clock seconds] - $t0) / 60}]
+    switch [dict get $out result] {
+        landed {event "END ztk $id LANDED [string range [dict get $out sha] 0 9] $mins"}
+        dry {event "END ztk $id DRY passed $mins"}
+        conflict {event "END ztk $id FAILED rebase $mins"}
+        moved {event "END ztk $id FAILED main-moved $mins"}
+        default {
+            set bad [lmap r [dict get $out rows] {if {[lindex $r 1] ne "fail" || [lindex $r 0] in [dict get $out onMain]} continue; lindex $r 0}]
+            event "END ztk $id FAILED [expr {[llength $bad] ? [join $bad ,] : "checks"}] $mins"
+        }
+    }
+    return $out
+}
+
+proc land::attemptRuns {items o mode} {
     dict with o {}
     set dir [file join [gitdir] ztk-land]
     set wt [file join [workRoot] ztk-land]
