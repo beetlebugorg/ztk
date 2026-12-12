@@ -25,6 +25,14 @@
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
 //! Off by default: a subcommand then pays one test of a flag.
 //!
+//! The position of the history names the state of the drawing: the id of
+//! the open step while it has changes, else the id of the last done step,
+//! else `base`. Each change gives the open step a new id, which its mark
+//! keeps. A document compares the position with the one of its last
+//! save (document.zig, ztk#2346): an undo back to the save gives the same
+//! position. A clear keeps the position as `base`. Each change of the
+//! position tells the App (`historyChanged`).
+//!
 //! `quiet SCRIPT` runs a script with `Data.quiet` set, as the tools of
 //! `ztk::canvas` draw their handles: the changes of the marks of an
 //! editor (a preview, the guides) are no step and no `<<CanvasChanged>>`.
@@ -70,6 +78,7 @@ const Rec = struct {
 const Step = struct {
     label: []u8,
     recs: []Rec,
+    id: u64 = 0,
 
     fn deinit(s: Step, gpa: std.mem.Allocator) void {
         for (s.recs) |r| r.deinit(gpa);
@@ -87,6 +96,17 @@ pub const History = struct {
     /// The count of the steps that are done; the rest are to redo.
     done: usize = 0,
     open: std.ArrayListUnmanaged(Rec) = .empty,
+    /// The position with no step, the id of the open step, and the last id.
+    base: u64 = 0,
+    open_id: u64 = 0,
+    serial: u64 = 0,
+
+    /// The position: see the head of the file.
+    pub fn position(h: *const History) u64 {
+        if (h.open.items.len > 0) return h.open_id;
+        if (h.done > 0) return h.steps.items[h.done - 1].id;
+        return h.base;
+    }
 
     /// True when a subcommand must keep snapshots now.
     pub fn records(h: *const History) bool {
@@ -100,6 +120,7 @@ pub const History = struct {
     }
 
     fn clear(h: *History, gpa: std.mem.Allocator) void {
+        h.base = h.position();
         for (h.steps.items) |s| s.deinit(gpa);
         h.steps.clearRetainingCapacity();
         for (h.open.items) |r| r.deinit(gpa);
@@ -120,7 +141,7 @@ pub const History = struct {
         errdefer gpa.free(l);
         const recs = try h.open.toOwnedSlice(gpa);
         errdefer gpa.free(recs);
-        try h.steps.append(gpa, .{ .label = l, .recs = recs });
+        try h.steps.append(gpa, .{ .label = l, .recs = recs, .id = h.open_id });
         h.done = h.steps.items.len;
         if (h.limit > 0) while (h.steps.items.len > h.limit) {
             h.steps.items[0].deinit(gpa);
@@ -205,6 +226,14 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     const r = &h.open.items[i];
     if (r.after) |old| old.deinit(gpa);
     r.after = s;
+    h.serial += 1;
+    h.open_id = h.serial;
+    w.app.historyChanged(w);
+}
+
+/// The position of the history of the canvas `w`.
+pub fn position(w: *Widget) u64 {
+    return canvas.dataOf(w).history.position();
 }
 
 /// Puts the item ID in the state S, or deletes it for no state.
@@ -328,6 +357,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (args.len != 1) return it.fail(usage, .{w.path});
         if (eql(u8, op, "off")) h.on = false;
         h.clear(gpa);
+        w.app.historyChanged(w);
         return Value.empty;
     }
     if (eql(u8, op, "quiet")) {
@@ -364,6 +394,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             for (step.recs) |r| try apply(w, it, r.id, r.after);
             h.done += 1;
         }
+        w.app.historyChanged(w);
         if (canvas.dataOf(w).editor) |e| try @import("editor.zig").refresh(w, it, e);
         return .{ .int = 1 };
     }

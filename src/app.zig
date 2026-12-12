@@ -2294,6 +2294,12 @@ pub const App = struct {
     }
 
     /// Sends the virtual event `<<name>>` to a widget.
+    /// A change of the undo history of a text or a canvas: the documents
+    /// of `-history` follow it at the next idle time (document.zig).
+    pub fn historyChanged(app: *App, w: *Widget) void {
+        @import("document.zig").historyChanged(app, w);
+    }
+
     pub fn virtualEvent(app: *App, w: *Widget, name: []const u8) void {
         app.virtualEventData(w, name, "");
     }

@@ -549,6 +549,11 @@ pub fn documentSetModified(ui: *Ui, name: []const u8, modified: bool) Error!void
     return ui.runCall(calls.document_set_modified, types.DocumentModified{ .name = name, .modified = modified });
 }
 
+/// Counts a change of a document and gives the modified state (`DOCUMENT change`).
+pub fn documentChange(ui: *Ui, name: []const u8, change: types.DocumentChangeKind) Error!bool {
+    return ui.runCall(calls.document_change, types.DocumentChange{ .name = name, .change = change });
+}
+
 /// The path of a document, empty for an untitled one (`DOCUMENT path`).
 pub fn documentPath(ui: *Ui, name: []const u8) Error![]const u8 {
     return ui.runCall(calls.document_path, types.Name{ .name = name });

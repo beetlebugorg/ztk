@@ -833,6 +833,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         defer out.deinit(w.app.gpa);
         textembed.getText(w, a, z, &out, w.app.gpa) catch {};
         d.undo.record(w.app.gpa, .delete, a, out.items, autoSep(w), maxUndo(w)) catch {};
+        w.app.historyChanged(w);
         undoStackChanged(w);
     }
     // Each view keeps the text at its top: a top in the range goes to the
@@ -863,6 +864,7 @@ pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     if (recording(w)) {
         d.undo.record(w.app.gpa, .insert, p, s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
+        w.app.historyChanged(w);
         undoStackChanged(w);
     }
     return insertRaw(w, p, s);
@@ -948,7 +950,7 @@ fn idleEvent(w: *Widget, ev: IdleEvent) void {
         // or <<UndoStack>> (generic/tkText.c of Tk 8.6.16, #1105).
         p.has_window = true;
         const d = rawData(p);
-        d.idle_events[@intFromEnum(ev)] +|= 1;
+        d.idle_events[@backingInt(ev)] +|= 1;
         if (d.events_idle == null) d.events_idle = w.app.loop.addNativeIdle(sendIdleEvents, p) catch null;
     }
 }
@@ -964,6 +966,11 @@ fn sendIdleEvents(ctx: ?*anyopaque) void {
         if (!w.alive()) return;
         w.app.virtualEvent(w, name);
     };
+}
+
+/// The position of the undo stack of `w`, for a document (undo.zig).
+pub fn historyPosition(w: *Widget) u64 {
+    return data(w).undo.position();
 }
 
 /// Sends `<<UndoStack>>` when `edit canundo` or `edit canredo` changes.
@@ -1043,6 +1050,7 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     changed(w);
     textview.see(w, at);
     undoStackChanged(w);
+    w.app.historyChanged(w);
     return true;
 }
 
@@ -1153,7 +1161,7 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     }
     const op = try it.str(argv[2]);
     const mark = prefix(op, "mark");
-    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+    if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     if (mark and argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
     if (mark) {
         d.scan_xy = xy;
@@ -1212,6 +1220,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         },
         4 => {
             d.undo.reset(gpa);
+            w.app.historyChanged(w);
             undoStackChanged(w);
             return Value.empty;
         },

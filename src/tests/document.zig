@@ -128,7 +128,7 @@ test "document: the close button, configure, and destroy" {
     try t.expectEqualStrings("bad option \"make\": must be create", try h.evalError("ztk::document make x"));
     _ = try h.eval("ztk::document create d5");
     try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("d5 modified maybe"));
-    try t.expectEqualStrings("bad option \"print\": must be close, cget, configure, destroy, modified, new, open, path, save, or saveas", try h.evalError("d5 print"));
+    try t.expectEqualStrings("bad option \"print\": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas", try h.evalError("d5 print"));
 }
 
 test "document: a destroy in a dialog of an action" {
@@ -226,5 +226,76 @@ test "documents: the recent documents and their menu" {
         // A menu with a tear-off entry keeps it.
         .{ "menu .t; ztk::documents recent menu .t; list [.t type 0] [.t entrycget 1 -label] [.t index end]", "tearoff d.ztv 3" },
         .{ "catch {ztk::documents recent sort} m; set m", "bad option \"sort\": must be add, clear, menu, or remove" },
+    });
+}
+
+test "document: the change count and its save point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "ztk::document create doc -window {}", "doc" },
+        .{ "doc change done", "1" },
+        .{ "doc change done", "1" },
+        .{ "doc change cleared", "0" },
+        // An undo past the save point, and a redo back to it.
+        .{ "doc change undone", "1" },
+        .{ "doc change redone", "0" },
+        // An undo, then a new change: the save point cannot come back.
+        .{ "doc change undone", "1" },
+        .{ "doc change done", "1" },
+        .{ "doc change undone", "1" },
+        .{ "doc change redone", "1" },
+        .{ "doc modified 0", "0" },
+        .{ "doc modified 1", "1" },
+        .{ "doc change done; doc change undone", "1" },
+        .{ "doc modified 0; doc change done; doc change undone", "0" },
+        .{ "catch {doc change maybe} m; set m", "bad change \"maybe\": must be done, undone, redone, or cleared" },
+        .{ "catch {doc change} m; set m", "wrong # args: should be \"doc change done|undone|redone|cleared\"" },
+    });
+}
+
+test "document: -history follows the undo stack of a text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "set ::log {}; proc ch {} { lappend ::log [doc modified] }; text .t -undo 1; ztk::document create doc -history .t -changed ch", "doc" },
+        .{ "doc modified", "0" },
+        .{ ".t insert end abc; .t edit separator; update idletasks; doc modified", "1" },
+        .{ "doc change cleared; doc modified", "0" },
+        .{ ".t insert end def; .t edit separator; update idletasks; doc modified", "1" },
+        // An undo back to the save point clears the mark, with no script.
+        .{ ".t edit undo; update idletasks; doc modified", "0" },
+        .{ ".t edit redo; update idletasks; doc modified", "1" },
+        .{ ".t edit undo; .t insert end xyz; update idletasks; doc modified", "1" },
+        .{ ".t edit undo; update idletasks; doc modified", "0" },
+        // A reset of the stack keeps the text, and the state.
+        .{ ".t edit reset; update idletasks; doc modified", "0" },
+        .{ "set ::log", "1 0 1 0 1 0" },
+        .{ "catch {doc configure -history .nope} m; set m", "bad window path name \".nope\"" },
+        .{ "button .b; catch {doc configure -history .b} m; set m", "bad history \".b\": must be a text or a canvas" },
+        .{ "doc cget -history", ".t" },
+    });
+}
+
+test "document: -history follows the history of a canvas" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectEvals(&h, &.{
+        .{ "canvas .c; .c history on; ztk::document create doc -history .c -window {}", "doc" },
+        .{ ".c create rectangle 0 0 10 10; update idletasks; doc modified", "1" },
+        .{ ".c history mark Add; doc modified 0", "0" },
+        .{ ".c move all 5 5; .c history mark Move; update idletasks; doc modified", "1" },
+        .{ ".c history undo; update idletasks; doc modified", "0" },
+        .{ ".c history redo; update idletasks; doc modified", "1" },
+        .{ ".c history undo; .c history undo; update idletasks; doc modified", "1" },
+        .{ ".c history redo; update idletasks; doc modified", "0" },
+        .{ ".c history clear; update idletasks; doc modified", "0" },
+        // A save point in the open step: a mark keeps its position.
+        .{ ".c move all 1 1; update idletasks; doc change cleared; doc modified", "0" },
+        .{ ".c history mark Nudge; update idletasks; doc modified", "0" },
+        .{ ".c history undo; update idletasks; doc modified", "1" },
     });
 }

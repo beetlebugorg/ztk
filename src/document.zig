@@ -4,6 +4,7 @@
 //!     ztk::document create NAME ?-option value ...?   ;# makes the command NAME
 //!     NAME new | open ?PATH? | save | saveas | close  ;# 1 when done, 0 on a cancel
 //!     NAME modified ?BOOLEAN?
+//!     NAME change done|undone|redone|cleared
 //!     NAME path
 //!     NAME cget -option | configure ?-option? ?value ...?
 //!     NAME destroy
@@ -42,6 +43,22 @@
 //! `close`, and destroys the window when `close` gives 1. Each change of
 //! the modified flag or of the path runs `-changed`.
 //!
+//! The change count (ztk#2346, land 4), as `updateChangeCount:` of
+//! NSDocument: `change done` and `redone` add one, `undone` takes one
+//! away, and `cleared` makes a save point. A save, an open, and a new
+//! make a save point too. The document is modified when the count is not
+//! the count of the save point, so an undo back to the save clears the
+//! mark. A change after an undo past the save point makes the save point
+//! unreachable. `modified 1` makes it unreachable too, and `modified 0`
+//! makes a save point.
+//!
+//! `-history WIDGET` follows the undo stack of a text widget or a canvas
+//! (`CANVAS history`) with no script: the widget has a position, the id
+//! of its last done step (undo.zig of the text, history.zig of the
+//! canvas), and the document is also modified when the position is not
+//! the one of its save point. Each change of the history tells the App,
+//! and the documents of the widget look again at the next idle time.
+//!
 //! The record and its strings are in the allocator of the App. The
 //! command NAME holds the record; a delete of the command (`destroy` or
 //! `rename NAME {}`) frees it, or marks it while an action of it waits in
@@ -68,7 +85,14 @@ pub const Document = struct {
     new: []u8,
     changed: []u8,
     path: []u8,
+    history: []u8,
     modified: bool = false,
+    /// The change count and its count at the save point; null when the
+    /// save point cannot come back.
+    count: i64 = 0,
+    saved_count: ?i64 = 0,
+    /// The position of the history widget at the save point, or null.
+    saved_pos: ?u64 = null,
     /// The count of the actions of the document that run now.
     busy: u32 = 0,
     /// True after a delete of the command while an action runs.
@@ -84,13 +108,17 @@ pub const Document = struct {
 };
 
 /// The options and their fields, in the order of `configure`.
-const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed" };
-const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed" };
+const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed", "-history" };
+const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed", "history" };
 
 pub const State = struct {
     list: std.ArrayListUnmanaged(*Document) = .empty,
+    /// The idle call that looks at the histories again.
+    sync_idle: ?u64 = null,
 
     pub fn deinit(s: *State, app: *App) void {
+        if (s.sync_idle) |id| _ = app.loop.cancel(id);
+        s.sync_idle = null;
         for (s.list.items) |d| {
             if (app.it.findCommand(d.name)) |c| if (c.ctx == @as(?*anyopaque, d)) {
                 c.ctx = null;
@@ -127,7 +155,7 @@ pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (it.findCommand(name) != null) return it.fail("command \"{s}\" already exists", .{name});
     const gpa = app.gpa;
     const d = try gpa.create(Document);
-    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{} };
+    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{}, .history = &.{} };
     errdefer d.free();
     d.name = try gpa.dupe(u8, name);
     d.window = try gpa.dupe(u8, ".");
@@ -161,7 +189,7 @@ pub fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
     return if (d.dead) null else d;
 }
 
-const usage = "new|open|save|saveas|close|modified|path|cget|configure|destroy ?arg ...?";
+const usage = "new|open|save|saveas|close|modified|change|path|cget|configure|destroy ?arg ...?";
 
 fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const name = try it.str(argv[0]);
@@ -196,11 +224,29 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (argv.len == 3) {
             const text = try it.str(argv[2]);
             const b = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text});
-            if (b != d.modified) {
-                d.modified = b;
-                try changed(d, it);
-            }
+            if (b) {
+                d.saved_count = null;
+            } else savePoint(d);
+            try refresh(d, it);
         }
+        return .{ .int = @intFromBool(d.modified) };
+    }
+    if (eq(u8, sub, "change")) {
+        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} change done|undone|redone|cleared\"", .{name});
+        const kind = try it.str(argv[2]);
+        if (eq(u8, kind, "done") or eq(u8, kind, "redone")) {
+            // A new change after an undo past the save point: the redo
+            // steps that led to the save are gone.
+            if (eq(u8, kind, "done")) if (d.saved_count) |s| if (s > d.count) {
+                d.saved_count = null;
+            };
+            d.count += 1;
+        } else if (eq(u8, kind, "undone")) {
+            d.count -= 1;
+        } else if (eq(u8, kind, "cleared")) {
+            savePoint(d);
+        } else return it.fail("bad change \"{s}\": must be done, undone, redone, or cleared", .{kind});
+        try refresh(d, it);
         return .{ .int = @intFromBool(d.modified) };
     }
     if (eq(u8, sub, "path")) {
@@ -233,7 +279,66 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be close, cget, configure, destroy, modified, new, open, path, save, or saveas", .{sub});
+    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas", .{sub});
+}
+
+/// The position of the history widget of `d`, or null with none.
+fn historyPos(d: *const Document) ?u64 {
+    if (d.history.len == 0) return null;
+    const w = d.app.widgets.get(d.history) orelse return null;
+    if (w.class == &@import("widgets/text.zig").class) return @import("widgets/text.zig").historyPosition(w);
+    if (w.class == &@import("canvas/canvas.zig").class) return @import("canvas/history.zig").position(w);
+    return null;
+}
+
+/// Makes the state now the save point.
+fn savePoint(d: *Document) void {
+    d.saved_count = d.count;
+    d.saved_pos = historyPos(d);
+}
+
+/// The modified state from the count and the history.
+fn isModified(d: *const Document) bool {
+    const sc = d.saved_count orelse return true;
+    if (sc != d.count) return true;
+    const pos = historyPos(d) orelse return false;
+    const sp = d.saved_pos orelse return true;
+    return pos != sp;
+}
+
+/// Sets the modified state from the count and the history, and shows a change.
+fn refresh(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    const m = isModified(d);
+    if (m == d.modified) return;
+    d.modified = m;
+    try changed(d, it);
+}
+
+/// A change of the history of the widget `w`: the documents that follow
+/// it look again at the next idle time, out of the command of the widget.
+pub fn historyChanged(app: *App, w: anytype) void {
+    const s = &app.documents;
+    if (s.sync_idle != null) return;
+    for (s.list.items) |d| if (!d.dead and std.mem.eql(u8, d.history, w.path)) {
+        s.sync_idle = app.loop.addNativeIdle(syncIdle, app) catch null;
+        return;
+    };
+}
+
+fn syncIdle(ctx: ?*anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    app.documents.sync_idle = null;
+    // A script of -changed can make or delete documents: a copy of the list.
+    const list = app.gpa.dupe(*Document, app.documents.list.items) catch return;
+    defer app.gpa.free(list);
+    for (list) |d| d.busy += 1;
+    for (list) |d| {
+        if (!d.dead and d.history.len > 0) refresh(d, app.it) catch {};
+    }
+    for (list) |d| {
+        d.busy -= 1;
+        if (d.dead and d.busy == 0) d.free();
+    }
 }
 
 fn field(d: *Document, it: *ztcl.Interp, opt: []const u8) ztcl.Error!*[]u8 {
@@ -248,6 +353,7 @@ fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!voi
     while (i < args.len) : (i += 2) {
         const p = try field(d, it, try it.str(args[i]));
         if (p == &d.window) try checkWindow(it, try it.str(args[i + 1]));
+        if (p == &d.history) try checkHistory(d.app, it, try it.str(args[i + 1]));
     }
     i = 0;
     while (i < args.len) : (i += 2) {
@@ -255,7 +361,18 @@ fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!voi
         const v = try d.app.gpa.dupe(u8, try it.str(args[i + 1]));
         d.app.gpa.free(p.*);
         p.* = v;
+        // The state of the new widget is the state of the document: its
+        // position is the save point when the document is not modified.
+        if (p == &d.history) d.saved_pos = if (d.modified) null else historyPos(d);
     }
+}
+
+/// An error unless `path` is empty, a text widget, or a canvas.
+fn checkHistory(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
+    if (path.len == 0) return;
+    const w = app.widgets.get(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    if (w.class != &@import("widgets/text.zig").class and w.class != &@import("canvas/canvas.zig").class)
+        return it.fail("bad history \"{s}\": must be a text or a canvas", .{path});
 }
 
 /// An error unless `path` is empty or a toplevel.
@@ -353,6 +470,7 @@ fn settle(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
         d.path = p;
     }
     d.modified = false;
+    savePoint(d);
     if (path.len > 0) addRecent(d.app, it, path);
     if (!same or was_modified) try changed(d, it);
 }

@@ -531,6 +531,8 @@ pub const DocumentOptions = struct {
     filetypes: ?[]const u8 = null,
     defaultextension: ?[]const u8 = null,
     initialdir: ?[]const u8 = null,
+    /// A text or a canvas whose undo history sets the modified state.
+    history: ?Widget = null,
 };
 /// A command of a document that gets the path of the file
 /// (`-read` and `-write`): the path is the data of the event.
@@ -548,6 +550,9 @@ pub const DocumentsCommand = struct { command: Callback(Data) };
 pub const DocumentsNew = struct { doc_type: []const u8 = "" };
 /// The modified flag of a document.
 pub const DocumentModified = struct { name: []const u8, modified: bool };
+/// A change of the change count of a document (`DOCUMENT change`).
+pub const DocumentChangeKind = enum { done, undone, redone, cleared };
+pub const DocumentChange = struct { name: []const u8, change: DocumentChangeKind };
 /// A limit and the script that runs under it (`ztk::limit`).
 pub const Limited = struct { limit: i64, script: []const u8 };
 

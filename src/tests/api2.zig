@@ -832,6 +832,11 @@ test "api: ztk::document" {
     try t.expectEqualStrings("read /w/a.ztv changed changed write /w/a.ztv changed ", log.buf[0..log.len]);
     try ui.documentSet(.{ .name = "doc", .app = "Other" });
     try t.expectEqualStrings("a.ztv - Other", try ui.it.str(try ui.it.eval("wm title .")));
+    try t.expect(try ui.documentChange("doc", .done));
+    try t.expect(!try ui.documentChange("doc", .undone));
+    const txt = (try api.Text.create(&ui, ui.root(), .{})).widget;
+    try ui.documentSet(.{ .name = "doc", .history = txt });
+    try t.expectEqualStrings(txt.path, try ui.it.str(try ui.it.eval("doc cget -history")));
     try t.expect(try ui.documentClose("doc"));
     try ui.documentDelete("doc");
     try t.expectError(error.Refused, ui.documentPath("doc"));

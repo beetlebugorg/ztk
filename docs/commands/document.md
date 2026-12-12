@@ -12,6 +12,7 @@ NAME save
 NAME saveas
 NAME close
 NAME modified ?BOOLEAN?
+NAME change done|undone|redone|cleared
 NAME path
 NAME cget -option
 NAME configure ?-option? ?VALUE -option VALUE ...?
@@ -32,12 +33,14 @@ NAME destroy
 | `-write` | command | | Writes the file. ztk calls it with the path as the last argument. |
 | `-new` | command | | Empties the data of the app for a new document. ztk calls it with no argument. |
 | `-changed` | command | | Runs after each change of the modified flag or the path, with no argument. |
+| `-history` | widget | | A text widget or a canvas whose undo history sets the modified state, with no script: an undo back to the last save clears the mark. A canvas needs `CANVAS history on`. |
 | `new` | subcommand | | Runs `-new`. The document is then untitled and not modified. |
 | `open ?PATH?` | subcommand | | Runs `-read PATH`. With no PATH, it asks for a file with `tk_getOpenFile`. The path is then PATH and the document is not modified. |
 | `save` | subcommand | | Runs `-write` with the path. An untitled document runs `saveas`. |
 | `saveas` | subcommand | | Asks for a path with `tk_getSaveFile` and runs `-write` with it. The path is then the new path. |
 | `close` | subcommand | | Asks to save a modified document and changes no other state. |
-| `modified ?BOOLEAN?` | subcommand | | Gives the modified flag, or sets it. A change marks the title. |
+| `modified ?BOOLEAN?` | subcommand | | Gives the modified flag, or sets it. A change marks the title. `modified 0` makes a save point, and `modified 1` marks the document until the next save point. |
+| `change KIND` | subcommand | | Counts a change, for an app with its own undo stack: `done` and `redone` add one, `undone` takes one away, and `cleared` makes a save point. Gives the modified flag. |
 | `path` | subcommand | | Gives the path, or an empty string for an untitled document. |
 | `cget`, `configure` | subcommand | | Give and set the options. `configure` with no option gives a list of each option and its value. |
 | `destroy` | subcommand | | Removes the document and its command, and gives the close button back to the window. `rename NAME {}` does the same. |
@@ -46,13 +49,15 @@ The app reads and writes the files. `-read` and `-write` get a path, so a format
 
 `new`, `open`, and `close` of a modified document first ask "Save the changes to NAME?" with `tk_messageBox -type yesnocancel`. Yes runs `save`, and no goes on. Cancel, or a `save` that ends with a cancel, stops the action.
 
+A document counts its changes, as NSDocument does. A save, an open, `new`, and `change cleared` make a save point. The document is modified when its count is not the count of the save point, or when the position of the undo history of `-history` is not the one of the save point. So an undo back to the save point clears the mark, and a redo marks it again. A new change after an undo past the save point makes the save point unreachable: the document stays modified until the next save. The text widget and the canvas tell the document of each change of their history, and the document looks at the next idle time.
+
 The title of the window is "NAME - APP", where NAME is the last part of the path, or "Untitled". A modified document has the mark of the platform: `wm attributes W -modified 1` on macOS, and a `*` before the title on the other systems.
 
 After `open`, `save`, and `saveas`, the file goes into the recent documents of the system ([`ztk::recent`](recent.md)) when the platform has the list and the file commands use the real paths of the host.
 
 ## Return value
 
-`new`, `open`, `save`, `saveas`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` gives 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
+`new`, `open`, `save`, `saveas`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` and `change` give 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
 
 ## Errors
 
@@ -63,7 +68,10 @@ After `open`, `save`, and `saveas`, the file goes into the recent documents of t
 | `unknown option "X"` | An unknown option. A bad pair changes no option. |
 | `bad window "W": must be a toplevel` | `-window` with a widget that is not a toplevel, or no widget. |
 | `expected boolean value but got "X"` | `modified` with a value that is not a boolean. |
-| `bad option "X": must be close, cget, configure, destroy, modified, new, open, path, save, or saveas` | An unknown subcommand of NAME. |
+| `bad change "X": must be done, undone, redone, or cleared` | `change` with another word. |
+| `bad history "W": must be a text or a canvas` | `-history` with another widget. |
+| `bad window path name "W"` | `-history` with no widget. |
+| `bad option "X": must be change, close, cget, configure, destroy, modified, new, open, path, save, or saveas` | An unknown subcommand of NAME. |
 | `bad option "X": must be create` | An unknown subcommand of `ztk::document`. |
 
 ## Platforms
@@ -86,17 +94,16 @@ proc readFile {path} {
     set f [open $path]
     .t replace 1.0 end [read $f]
     close $f
-    .t edit modified 0
+    .t edit reset
 }
 proc writeFile {path} {
     set f [open $path w]
     puts -nonewline $f [.t get 1.0 end-1c]
     close $f
-    .t edit modified 0
 }
 proc clear {} {
     .t delete 1.0 end
-    .t edit modified 0
+    .t edit reset
 }
 proc showTitle {} {
     .title configure -text [wm title .]
@@ -107,12 +114,12 @@ button .bar.new -text New -command {doc new}
 button .bar.open -text Open… -command {doc open}
 button .bar.save -text Save -command {doc save}
 pack .bar.new .bar.open .bar.save -side left -padx {0 6}
-text .t -width 30 -height 5
-bind .t <<Modified>> {if {[.t edit modified]} {doc modified 1}}
+text .t -width 30 -height 5 -undo 1
 pack .title .bar -fill x -padx 8 -pady {8 0}
 pack .t -fill both -expand 1 -padx 8 -pady 8
+# -history: each edit, undo, and redo of .t sets the modified state.
 ztk::document create doc -app Notes -filetypes {{Text .txt}} -defaultextension .txt \
-    -read readFile -write writeFile -new clear -changed showTitle
+    -read readFile -write writeFile -new clear -changed showTitle -history .t
 showTitle
 ```
 

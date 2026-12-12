@@ -8,6 +8,13 @@
 //! With `-autoseparators`, a separator goes in when the kind of edit
 //! changes from insert to delete or back, as in `wish`. `-maxundo`
 //! bounds the count of compound actions, and the oldest go first.
+//!
+//! Each action has an id, new at its record, which an undo and a redo
+//! keep. The position of the stack is the id of the last action of the
+//! undo stack, or `base` with none: a document compares it with the
+//! position of its last save (document.zig, ztk#2346). An undo back to the
+//! save gives the same position, and a new edit gives a new one. A reset
+//! keeps the position as `base`, as the text does not change.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -21,12 +28,18 @@ pub const Action = struct {
     /// The start of the text, and its text. The end follows from the text.
     pos: Pos = .{},
     text: []u8 = &.{},
+    /// The id of the action: 0 for a separator.
+    id: u64 = 0,
 };
 
 pub const Stack = struct {
     undo: std.ArrayListUnmanaged(Action) = .empty,
     redo: std.ArrayListUnmanaged(Action) = .empty,
     last: Kind = .sep,
+    /// The position with no action on the undo stack.
+    base: u64 = 0,
+    /// The id of the last action that the stack made.
+    serial: u64 = 0,
 
     pub fn deinit(s: *Stack, gpa: std.mem.Allocator) void {
         s.reset(gpa);
@@ -40,9 +53,20 @@ pub const Stack = struct {
     }
 
     pub fn reset(s: *Stack, gpa: std.mem.Allocator) void {
+        s.base = s.position();
         clear(&s.undo, gpa);
         clear(&s.redo, gpa);
         s.last = .sep;
+    }
+
+    /// The id of the last action of the undo stack, or `base`.
+    pub fn position(s: *const Stack) u64 {
+        var k = s.undo.items.len;
+        while (k > 0) {
+            k -= 1;
+            if (s.undo.items[k].kind != .sep) return s.undo.items[k].id;
+        }
+        return s.base;
     }
 
     pub fn canUndo(s: *const Stack) bool {
@@ -68,12 +92,14 @@ pub const Stack = struct {
         if (auto and s.last != kind and s.last != .sep) try s.separator(gpa);
         const copy = try gpa.dupe(u8, text);
         errdefer gpa.free(copy);
-        try s.undo.append(gpa, .{ .kind = kind, .pos = pos, .text = copy });
+        s.serial += 1;
+        try s.undo.append(gpa, .{ .kind = kind, .pos = pos, .text = copy, .id = s.serial });
         s.last = kind;
         if (max > 0) s.trim(gpa, max);
     }
 
-    /// Drops the oldest compound actions past `max`.
+    /// Drops the oldest compound actions past `max`. The position stays:
+    /// the last action stays.
     fn trim(s: *Stack, gpa: std.mem.Allocator, max: i64) void {
         var groups: i64 = 0;
         var k = s.undo.items.len;
@@ -146,4 +172,28 @@ test "textw undo: groups, separators, and the limit" {
         gpa.free(x);
     }
     try t.expectEqual(@as(usize, 2), n);
+}
+
+test "textw undo: the position comes back with an undo and changes with an edit" {
+    const gpa = t.allocator;
+    var s: Stack = .{};
+    defer s.deinit(gpa);
+    try t.expectEqual(@as(u64, 0), s.position());
+    try s.record(gpa, .insert, .{}, "a", true, 0);
+    try s.separator(gpa);
+    const saved = s.position();
+    try s.record(gpa, .insert, .{ .ch = 1 }, "b", true, 0);
+    try t.expect(s.position() != saved);
+    // An undo moves the group to the redo stack: the position is the save.
+    const g = try Stack.pop(&s.undo, gpa);
+    for (g) |act| try s.redo.append(gpa, act);
+    gpa.free(g);
+    try t.expectEqual(saved, s.position());
+    // A new edit drops the redo stack and gives a new position.
+    try s.record(gpa, .insert, .{ .ch = 1 }, "c", true, 0);
+    try t.expect(s.position() != saved);
+    // A reset keeps the position.
+    const now = s.position();
+    s.reset(gpa);
+    try t.expectEqual(now, s.position());
 }
