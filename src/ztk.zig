@@ -309,6 +309,8 @@ test {
         _ = @import("tests/recent.zig");
         _ = @import("tests/share.zig");
         _ = @import("tests/hotkey.zig");
+        _ = @import("shortcut.zig");
+        _ = @import("tests/shortcut.zig");
     }
 }
 test {

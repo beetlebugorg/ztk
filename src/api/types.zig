@@ -512,6 +512,14 @@ pub const ProgressValue = struct { value: []const u8, state: ?[]const u8 = null 
 /// A global shortcut, such as "Control-Alt-k", and its command
 /// (`ztk::hotkey add`).
 pub const Hotkey = struct { sequence: []const u8, command: Callback(Press) };
+/// An action of the table of shortcuts: its name, its keys as a Tcl
+/// list, such as "Primary+Z" or "Shift+Primary+Z Primary+Y", and the
+/// label of its tip (`ztk::shortcut add`).
+pub const Shortcut = struct { action: []const u8, keys: []const u8, label: ?[]const u8 = null };
+/// The command of an action of the table of shortcuts (`ztk::shortcut command`).
+pub const ShortcutCommand = struct { action: []const u8, command: Callback(Press) };
+/// The name of an action of the table of shortcuts (`ztk::shortcut`).
+pub const ShortcutAction = struct { action: []const u8 };
 /// A limit and the script that runs under it (`ztk::limit`).
 pub const Limited = struct { limit: i64, script: []const u8 };
 

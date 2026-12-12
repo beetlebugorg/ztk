@@ -76,7 +76,7 @@ tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
 
 # The pages with widget shots: a line `<!-- widget: NAME; shot: SCRIPT -->`
 # marks the next `tcl` block (docs/dev/widget-pages.md).
-WIDGET_PAGES = ["docs/widgets/*.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
+WIDGET_PAGES = ["docs/widgets/*.md", "docs/commands/shortcut.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
 
 SCHEMES = ("light", "dark")
 

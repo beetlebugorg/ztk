@@ -96,6 +96,7 @@ src/dnd.zig cmds
 src/filedialog.zig cmds
 src/dialogs.zig cmds
 src/hotkey.zig cmds
+src/shortcut.zig cmds
 src/scriptpaths.zig cmds
 src/tray.zig cmds
 src/taskbar.zig cmds

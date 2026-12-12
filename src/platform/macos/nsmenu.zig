@@ -500,12 +500,28 @@ pub const Key = struct {
 };
 
 /// The key equivalent of an accelerator text, such as "Command-O",
-/// "Cmd+Shift+S", "Ctrl+X", or "F5". Null when the text names no key that
-/// macOS can show, so the item shows no key.
+/// "Cmd+Shift+S", "Ctrl+X", or "F5", or the symbols of macOS that
+/// `ztk::shortcut accelerator` gives, such as "⇧⌘Z" or "⌘⌫". Null when
+/// the text names no key that macOS can show, so the item shows no key.
 pub fn keyOf(text: []const u8) ?Key {
     if (text.len == 0) return null;
     var k: Key = .{};
     var rest = text;
+    // The symbols of the modifiers, each 3 bytes, before a key.
+    const symbols = [_]struct { []const u8, usize }{
+        .{ "⌃", mask_control },
+        .{ "⌥", mask_option },
+        .{ "⇧", mask_shift },
+        .{ "⌘", mask_command },
+    };
+    sym: while (rest.len > 3) {
+        for (symbols) |m| if (std.mem.startsWith(u8, rest, m[0])) {
+            k.mask |= m[1];
+            rest = rest[3..];
+            continue :sym;
+        };
+        break;
+    }
     while (true) {
         // A modifier ends at a `-` or a `+`. A `-` or `+` at the end is the key.
         const cut = std.mem.indexOfAny(u8, rest[@min(rest.len, 1)..], "-+") orelse break;
@@ -533,6 +549,23 @@ fn modifier(word: []const u8) ?usize {
 /// The character of a key name: one character, as lower case for a
 /// letter, or a name such as "F5", "Return", or "Delete".
 fn keyCode(name: []const u8) ?u21 {
+    const keys = [_]struct { []const u8, u21 }{
+        .{ "⌫", 0x08 },
+        .{ "⌦", 0xF728 },
+        .{ "↩", '\r' },
+        .{ "⌤", 0x03 },
+        .{ "⎋", 0x1b },
+        .{ "⇥", '\t' },
+        .{ "←", 0xF702 },
+        .{ "→", 0xF703 },
+        .{ "↑", 0xF700 },
+        .{ "↓", 0xF701 },
+        .{ "⇞", 0xF72C },
+        .{ "⇟", 0xF72D },
+        .{ "↖", 0xF729 },
+        .{ "↘", 0xF72B },
+    };
+    for (keys) |n| if (std.mem.eql(u8, name, n[0])) return n[1];
     const len = std.unicode.utf8ByteSequenceLength(name[0]) catch return null;
     if (len == name.len) {
         const c = std.unicode.utf8Decode(name) catch return null;
@@ -570,6 +603,15 @@ test "nsmenu: accelerators as key equivalents" {
     try t.expectEqualStrings("-", keyOf("Command--").?.slice());
     try t.expectEqualStrings("+", keyOf("Cmd++").?.slice());
     try t.expectEqualStrings("\r", keyOf("Command-Return").?.slice());
+    // The symbols of `ztk::shortcut accelerator`.
+    const z = keyOf("⇧⌘Z").?;
+    try t.expectEqualStrings("z", z.slice());
+    try t.expectEqual(mask_shift | mask_command, z.mask);
+    const bs = keyOf("⌃⌥⌫").?;
+    try t.expectEqualStrings("\x08", bs.slice());
+    try t.expectEqual(mask_control | mask_option, bs.mask);
+    try t.expectEqual(@as(u21, 0xF702), try std.unicode.utf8Decode(keyOf("⌘←").?.slice()));
+    try t.expectEqualStrings("q", keyOf("⌘Q").?.slice());
     // A text that names no key shows no key.
     try t.expect(keyOf("") == null);
     try t.expect(keyOf("Hyper-K") == null);

@@ -439,6 +439,49 @@ pub fn lamplightSet(ui: *Ui, o: types.Lamplight) Error!void {
     return ui.runCall(calls.lamplight_set, o);
 }
 
+/// Puts an action in the table of shortcuts, with its keys as a Tcl
+/// list, such as "Primary+Z" (`ztk::shortcut add`).
+pub fn shortcutAdd(ui: *Ui, s: types.Shortcut) Error!void {
+    return ui.runCall(calls.shortcut_add, s);
+}
+
+/// Sets the command of an action of the table of shortcuts
+/// (`ztk::shortcut command`).
+pub fn shortcutCommand(ui: *Ui, action: []const u8, command: types.Callback(types.Press)) Error!void {
+    return ui.runCall(calls.shortcut_command, types.ShortcutCommand{ .action = action, .command = command });
+}
+
+/// Removes an action from the table of shortcuts (`ztk::shortcut remove`).
+pub fn shortcutRemove(ui: *Ui, action: []const u8) Error!void {
+    return ui.runCall(calls.shortcut_remove, types.ShortcutAction{ .action = action });
+}
+
+/// The accelerator text of an action for a menu entry, such as "Ctrl+Z"
+/// (`ztk::shortcut accelerator`).
+pub fn shortcutAccelerator(ui: *Ui, action: []const u8) Error![]const u8 {
+    return ui.runCall(calls.shortcut_accelerator, types.ShortcutAction{ .action = action });
+}
+
+/// The tooltip text of an action, such as "Undo (Ctrl+Z)" (`ztk::shortcut tip`).
+pub fn shortcutTip(ui: *Ui, action: []const u8) Error![]const u8 {
+    return ui.runCall(calls.shortcut_tip, types.ShortcutAction{ .action = action });
+}
+
+/// The bind sequences of an action, as a Tcl list (`ztk::shortcut sequence`).
+pub fn shortcutSequence(ui: *Ui, action: []const u8) Error![]const u8 {
+    return ui.runCall(calls.shortcut_sequence, types.ShortcutAction{ .action = action });
+}
+
+/// The table of shortcuts, as a Tcl list (`ztk::shortcut list`).
+pub fn shortcutList(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.shortcut_list, .{});
+}
+
+/// Runs the command of an action (`ztk::shortcut invoke`).
+pub fn shortcutInvoke(ui: *Ui, action: []const u8) Error![]const u8 {
+    return ui.runCall(calls.shortcut_invoke, types.ShortcutAction{ .action = action });
+}
+
 /// Runs a Tcl script with at most `limit` compute units, and gives its
 /// result (`ztk::limit -compute`).
 pub fn limitCompute(ui: *Ui, limit: i64, script: []const u8) Error![]const u8 {

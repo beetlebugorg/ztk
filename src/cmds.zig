@@ -58,6 +58,8 @@ pub fn register(app: *App) !void {
     try it.register("ztk::recent", @import("recent.zig").cmdRecent);
     try it.register("ztk::share::sheet", @import("share.zig").cmdSheet);
     try it.register("ztk::hotkey", @import("hotkey.zig").cmdHotkey);
+    try it.register("ztk::shortcut", @import("shortcut.zig").cmdShortcut);
+    try it.register("ztk::priv::shortcut", @import("shortcut.zig").cmdFire);
     try it.register("tkdnd::drop_target", @import("dnd.zig").cmdDropTarget);
     try it.register("ztk::dnd", @import("dnd.zig").cmdDnd);
     try it.register("ztk::has", @import("tray.zig").cmdHas);

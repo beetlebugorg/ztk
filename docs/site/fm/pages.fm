@@ -128,6 +128,7 @@ docs/commands/game.md commands/game/ ztk::game
 docs/commands/animate.md commands/animate/ ztk::animate
 docs/commands/style.md commands/style/ ztk::style
 docs/commands/class.md commands/class/ ztk::class
+docs/commands/shortcut.md commands/shortcut/ ztk::shortcut
 docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
 docs/commands/titlebar.md commands/titlebar/ ztk::titlebar
 docs/commands/accessible.md commands/accessible/ ztk::accessible

@@ -293,6 +293,11 @@ fn Rest(comptime O: type, comptime n: usize) type {
     return @Struct(.auto, null, info.field_names[n..], info.field_types[n..], info.field_attrs[n..]);
 }
 
+/// Binds the keys of the table of shortcuts on the window (`ztk::shortcut bind`).
+pub fn shortcutBind(w: Widget) Error!void {
+    return w.run(calls.shortcut_bind, .{});
+}
+
 /// Shows text in a tip when the pointer rests on the widget (`ztk::tooltip`).
 pub fn tooltip(w: Widget, text: []const u8) Error!void {
     return w.run(calls.tooltip, types.TextArg{ .text = text });

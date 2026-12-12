@@ -1,0 +1,2 @@
+<!-- area: Core -->
+- **`ztk::shortcut` keeps one table of the keyboard shortcuts of an app (#2344).** A key such as `Primary+Z` is Command+Z on macOS and iOS and Control+Z elsewhere. `bind WINDOW` binds each key on a toplevel and its children, and leaves the editing keys to a text input. `accelerator` gives the text of a menu entry, `Ctrl+Shift+Z` or `⇧⌘Z`, and `tip` gives `Undo (Ctrl+Z)`. A key of two actions is an error. The Zig, Go, and Rust APIs have the calls, and the native menus of macOS read the symbols as the key equivalent.
