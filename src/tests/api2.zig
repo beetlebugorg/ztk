@@ -890,3 +890,33 @@ test "api: ztk::documents" {
     try t.expectError(error.Refused, ui.documentsRecoverFile("/none"));
     try t.expectError(error.Refused, ui.documentsOpen("/w/b.txt"));
 }
+
+test "api: each enum of the options of a call is in the bindings and in the root of ztk" {
+    @setEvalBranchQuota(1_000_000);
+    const root = @import("../ztk.zig");
+    inline for (api.calls) |C| {
+        if (@typeInfo(C.Options) == .@"struct") inline for (@typeInfo(C.Options).@"struct".field_names) |n| {
+            const FT = @FieldType(C.Options, n);
+            const E = switch (@typeInfo(FT)) {
+                .optional => |o| o.child,
+                else => FT,
+            };
+            if (@typeInfo(E) == .@"enum") {
+                const listed = comptime blk: {
+                    for (api.binding_enums) |B| if (B == E) break :blk true;
+                    break :blk false;
+                };
+                const full = @typeName(E);
+                const short = comptime full[if (std.mem.lastIndexOfScalar(u8, full, '.')) |i| i + 1 else 0..];
+                if (!listed) {
+                    std.debug.print("{s}: the enum {s} is not in api.binding_enums\n", .{ C.name, short });
+                    return error.TestUnexpectedResult;
+                }
+                if (!@hasDecl(root, short) or @field(root, short) != E) {
+                    std.debug.print("{s}: the enum {s} is not in the root of ztk (src/ztk.zig)\n", .{ C.name, short });
+                    return error.TestUnexpectedResult;
+                }
+            }
+        };
+    }
+}

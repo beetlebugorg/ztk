@@ -78,6 +78,10 @@ pub const Grid = types.Grid;
 pub const Place = types.Place;
 pub const GridLine = types.GridLine;
 pub const BorderMode = types.BorderMode;
+/// The enums that tools/api-gen writes as types of each binding. Each enum
+/// of the options of a call is here, and in the root of ztk for the C ABI
+/// (a test in src/tests/api2.zig checks both).
+pub const binding_enums = .{ Side, Fill, BorderMode, Anchor, Relief, State, EntryState, Justify, Orient, EditState, DrawCap, DrawJoin, SelectMode, Wrap, ViewAction, ScrollUnit, Stretch, DocumentChangeKind };
 /// The calls on a widget that tools/api-gen writes for each language.
 pub const calls = @import("api/calls.zig").list;
 /// The groups of the calls: one file of each binding for each.

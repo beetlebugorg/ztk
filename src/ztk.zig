@@ -162,6 +162,7 @@ pub const A11y = api.A11y;
 pub const Side = api.Side;
 pub const Stretch = api.Stretch;
 pub const DocumentChangeKind = api.DocumentChangeKind;
+pub const binding_enums = api.binding_enums;
 pub const Fill = api.Fill;
 pub const Anchor = api.Anchor;
 pub const Relief = api.Relief;
