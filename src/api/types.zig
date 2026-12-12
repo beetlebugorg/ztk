@@ -752,6 +752,9 @@ pub const LoopOptions = struct {
 };
 /// The script of each frame of a game (`ztk::game loop -draw`).
 pub const GameDraw = struct { draw: Callback(Press) };
+/// The speed of a game: 0.5 runs it at half speed, and 0 runs no step
+/// (`ztk::game loop -scale`).
+pub const GameScale = struct { scale: f64 };
 /// The fit of a game in its toplevel (`ztk::game view`).
 pub const GameView = struct {
     /// The logical size of the game, as a list {W H}.

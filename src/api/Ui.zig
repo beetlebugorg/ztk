@@ -769,6 +769,12 @@ pub fn gameDraw(ui: *Ui, draw: types.Callback(types.Press)) Error!void {
     return ui.runCall(calls.game_draw, types.GameDraw{ .draw = draw });
 }
 
+/// Sets the speed of the game: the seconds of the game in each second of
+/// the clock, from 0 to 16 (`ztk::game loop -scale`).
+pub fn gameSetScale(ui: *Ui, scale: f64) Error!void {
+    return ui.runCall(calls.game_set_scale, types.GameScale{ .scale = scale });
+}
+
 /// Stops the loop (`ztk::game stop`).
 pub fn gameStop(ui: *Ui) Error!void {
     return ui.runCall(calls.game_stop, .{});

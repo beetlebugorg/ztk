@@ -456,6 +456,10 @@ test "api: ztk::debug, game, and scene" {
     try t.expectEqual(r1, try ui.gameRandomInt(1, 100));
     const f = try ui.gameRandom();
     try t.expect(f >= 0 and f <= 1);
+    try ui.gameSetScale(0.5);
+    const loop = try ui.it.str(try ui.call(&.{ .{ .str = "ztk::game" }, .{ .str = "loop" } }));
+    try t.expect(std.mem.indexOf(u8, loop, "-scale 0.5") != null);
+    try t.expectError(error.Refused, ui.gameSetScale(17));
     try ui.gameStop();
     // scene
     const path = try a.dupe(u8, try ui.sceneCreate(.{ .pathname = ".sky", .width = "100", .height = "50" }));
