@@ -680,7 +680,8 @@ proc land::landed {items res mode secs} {
         if {[llength [dict get $res unknown]]} {append text " Main gave no result for [join [dict get $res unknown] {, }]: the check of main after the land runs them."}
         append text "\n\n<details><summary>$what ([expr {$secs / 60}] min)</summary>\n\n[table [dict get $res rows] [dict get $res onMain]]\n</details>\n"
         tell $dir [issuesOf $item [dict get $res base]] $text 1
-        if {[dict get $item branch] ne ""} {catch {git push -q origin --delete [dict get $item branch]}}
+        # The lease keeps a branch that got a new push during the land.
+        if {[dict get $item branch] ne ""} {catch {git push -q --force-with-lease=refs/heads/[dict get $item branch]:[dict get $item commit] origin --delete [dict get $item branch]}}
         puts "land: [dict get $item ref] landed in $sha ($mode, [expr {$secs / 60}] min)"
     }
 }
