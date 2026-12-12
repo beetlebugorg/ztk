@@ -2,7 +2,7 @@
 
 A small Markdown note: a window in Tcl, file work in Go, and fast counts in Rust, in one program with one interpreter. The folder has the example in two forms:
 
-1. **A project** (`ztcl.project`): the window `main.tcl` is the app, and the folders `go` and `rust` are extensions that the build compiles and puts in the app. `ztk run`, `ztk test`, and `ztk bundle` work as with each other project.
+1. **A project** (`ztcl.project`): the window `main.tcl` is the app, and the folders `go` and `rust` are extensions that the build compiles and puts in the app. `ztk run` and `ztk test` build the extensions and load them before the script.
 2. **A Go program that embeds ztk** (`embed/`): a Go main program links libztk and a Rust static library, and runs the same `main.tcl`.
 
 ![The window of the example](../../docs/site/shots/polyglot-light.png)
@@ -17,14 +17,16 @@ The script calls Go and Rust, and each calls back into the script. Go gives the 
 
 ```sh
 cd examples/polyglot
-ztk run
-ztk bundle
+ztk run --allow file
+ztk test
 ```
 
-The key `extensions` of `ztcl.project` names the folders `rust` and `go`. The build compiles each to WebAssembly (`cargo build --target wasm32-wasip1`, and `GOOS=wasip1 GOARCH=wasm go build`), puts the modules in the app, and at the start each module registers its commands: `::rust::stats` and `::go::open`, `::go::save`, `::go::files`. One module serves each target, so `ztk bundle --target` needs no compiler of the target. The modules run in the sandbox of the interpreter: Go reads and writes files through the capability `file` of the project, under its root.
+The key `extensions` of `ztcl.project` names the folders `rust` and `go`. The build compiles each to WebAssembly (`cargo build --target wasm32-wasip1`, and `GOOS=wasip1 GOARCH=wasm go build`), puts the modules in the app with a first script, `ext/load.tcl`, and at the start each module registers its commands: `::rust::stats` and `::go::open`, `::go::save`, `::go::files`. A module whose sources did not change comes from the cache in `build/ext`. The modules run in the sandbox of the interpreter.
 
-- `rust/src/lib.rs`: the function with the attribute `#[ztcl::command]`, and `ztcl::eval` for the call back.
-- `go/files.go`: `ztcl.Command` in `init`, and `ztcl.Eval` for the call back.
+Two parts are still to come. `ztk bundle` does not yet put the extensions in a program file. And the module of Go has no folder of the WASI file system yet, so `go::open`, `go::save`, and `go::files` fail with "Bad file number" in the project form; the embed form below has them. `tests/extensions.test` checks the Rust command and the commands of Go.
+
+- `rust/src/lib.rs`: the function, `ztcl::commands!(stats)`, and `ztcl::eval` for the call back.
+- `go/files.go`: `ztcl.Command` in `init`, and `ztcl.Eval` for the call back. It builds only for `wasip1`; `go/word.go` has the quoting, which `go test` checks on the host.
 
 You need Rust with the target `wasm32-wasip1` (`rustup target add wasm32-wasip1`) and Go 1.24 or later. ztcl#2379 has the extensions of a project and the SDK of each language.
 

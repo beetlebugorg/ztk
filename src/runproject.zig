@@ -39,7 +39,7 @@ pub const Prepared = struct {
 
 /// The payload of the project of the folder `dir`, or null after a
 /// message on `err`.
-pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?Prepared {
+pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.process.Environ.Map, err: *Io.Writer) !?Prepared {
     dir.access(io, "ztcl.project", .{}) catch {
         try err.print("ztk run: no ztcl.project in this folder: run a script with ztk FILE\n", .{});
         return null;
@@ -67,6 +67,7 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, err: *Io.Writer) !?Pre
     for ([_][]const []const u8{ proj.files, proj.data }) |list| for (list) |path| {
         if (!try runcmd.addPathOf(io, a, dir, "ztk run", path, &files, err)) return null;
     };
+    if (!try addExtensions(io, a, dir, proj, env, &files, err)) return null;
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
         .ok => |p| .{
             .payload = p,
@@ -120,4 +121,20 @@ fn titleOf(a: std.mem.Allocator, name: []const u8) ![]const u8 {
 
 test "titleOf" {
     try std.testing.expectEqualStrings("Notebook", try titleOf(std.testing.allocator_instance.allocator(), "notebook"));
+}
+
+/// Builds the commands in Rust and Go of the project (the key
+/// `extensions` of ztcl.project, ztcl#2379) and adds their modules and
+/// the loader `ext/load.tcl` to `files`. A module whose sources did not
+/// change comes from the cache in `build/ext`. False after an error of
+/// the build, with its findings on `err`.
+pub fn addExtensions(io: Io, a: std.mem.Allocator, dir: Io.Dir, proj: anytype, env: *const std.process.Environ.Map, files: *std.ArrayList(runcmd.File), err: *Io.Writer) !bool {
+    const ext = ztcl.extensions;
+    const exts = try ext.plan(io, a, dir, proj);
+    if (exts.len == 0) return true;
+    const built = try ext.build(io, a, dir, exts, env, err);
+    try ext.report(a, built.diags, false, err);
+    if (built.failed) return false;
+    for (built.entries) |e| try files.append(a, .{ .name = e.name, .data = e.data });
+    return true;
 }

@@ -9,6 +9,9 @@
 //
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
+
+//go:build wasip1
+
 package main
 
 import (
@@ -18,7 +21,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/beetlebugorg/ztcl/sdk/go/ztcl"
+	"github.com/beetlebugorg/ztcl/sdk/go"
 )
 
 func init() {
@@ -80,31 +83,6 @@ func files(args []string) (string, error) {
 	}
 	sort.Strings(names)
 	return strings.Join(names, " "), nil
-}
-
-// word quotes s as one word of a Tcl script: a backslash before each
-// character that Tcl substitutes or that ends a word.
-func word(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch r {
-		case '\n':
-			b.WriteString(`\n`)
-		case '\t':
-			b.WriteString(`\t`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\\', '$', '[', ']', '{', '}', '"', ';', ' ':
-			b.WriteByte('\\')
-			b.WriteRune(r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	if b.Len() == 0 {
-		return "{}"
-	}
-	return b.String()
 }
 
 // main is empty: the module is a reactor, and ztcl calls its commands.

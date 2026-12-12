@@ -3,13 +3,16 @@
 # counts the text at each change (rust::stats), and both call back into
 # the procedures of this script: app::loaded, app::status, app::stats.
 # `ztk run` runs it in the project, and embed/main.go in the Go program.
-# With the variable POLYGLOT_CHECK set, it runs a check of each language
-# and prints one line for each, for tests/polyglot.sh.
+# With the variable POLYGLOT_CHECK set, or the argument --check (for
+# `ztk run`, which gives no variable of the environment), it runs a check
+# of each language and prints one line for each, for tests/polyglot.sh.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 namespace eval app {}
+set app::check [expr {[info exists ::env(POLYGLOT_CHECK)] || [lindex $argv 0] eq "--check"}]
+if {[lindex $argv 0] eq "--check"} { set argv [lrange $argv 1 end] }
 
 wm title . "Polyglot: Tcl, Go, and Rust"
 
@@ -116,7 +119,7 @@ if {[llength $argv]} {
     .t insert 1.0 "# A note\n\nType Markdown here. Rust counts it at each change.\n"
 }
 
-if {[info exists ::env(POLYGLOT_CHECK)]} {
+if {$app::check} {
     # tests/polyglot.sh starts the program in an empty folder. The file
     # name is short, so a picture of the window has no path of the machine.
     set f note.md

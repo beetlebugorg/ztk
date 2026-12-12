@@ -111,8 +111,12 @@ pub fn own(io: Io, a: std.mem.Allocator) !?[]const u8 {
 
 /// The start of an app of a payload.
 pub const App = struct {
-    /// The path of the main script, below `//zipfs:/app/`.
+    /// The path of the main script, below `//zipfs:/app/`: the last
+    /// script of the manifest.
     main: []const u8,
+    /// The scripts that run before main, such as the loader of the
+    /// extensions of a project (`ext/load.tcl`), below `//zipfs:/app/`.
+    before: []const []const u8 = &.{},
     /// The capabilities of the manifest and `embedded`.
     allow: u64,
     root: ?[]const u8,
@@ -130,8 +134,11 @@ pub fn mount(it: *ztcl.Interp, a: std.mem.Allocator, bytes: []const u8) !App {
     const bits = if (m.allow.len == 0) 0 else Capability.parse(m.allow) orelse return error.BadCapability;
     // The release of the app: 9.1, or the `tcl 8.6` of its manifest.
     try it.setTclVersion(m.tcl);
+    const before = try a.alloc([]const u8, m.scripts.len - 1);
+    for (m.scripts[0 .. m.scripts.len - 1], before) |s, *b| b.* = try std.fmt.allocPrint(a, "//zipfs:/app/{s}", .{s});
     return .{
-        .main = try std.fmt.allocPrint(a, "//zipfs:/app/{s}", .{m.scripts[0]}),
+        .main = try std.fmt.allocPrint(a, "//zipfs:/app/{s}", .{m.scripts[m.scripts.len - 1]}),
+        .before = before,
         .allow = bits | @backingInt(Capability.embedded),
         .root = m.root,
         .limits = m.limits,
@@ -168,6 +175,25 @@ test "appbin: mount gives the main script and adds embedded" {
     try it.allow(app.allow);
     const v = try it.eval("source //zipfs:/app/app.tcl; set n");
     try t.expectEqualStrings("1", try it.str(v));
+}
+
+test "appbin: the scripts of the manifest before the last one run before main" {
+    var arena: std.heap.ArenaAllocator = .init(t.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const manifest: bn.Manifest = .{ .scripts = &.{ "ext/load.tcl", "main.tcl" } };
+    const zip = try ztcl.zipwrite.write(a, &.{
+        .{ .name = "main.tcl", .data = "set n 1" },
+        .{ .name = "ext/load.tcl", .data = "set m 2" },
+        .{ .name = bn.manifest_name, .data = try manifest.write(a) },
+    }, false);
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const app = try mount(&it, a, zip);
+    try t.expectEqualStrings("//zipfs:/app/main.tcl", app.main);
+    try t.expectEqual(@as(usize, 1), app.before.len);
+    try t.expectEqualStrings("//zipfs:/app/ext/load.tcl", app.before[0]);
 }
 
 test "appbin: ztk::style load reads a style sheet of the app" {

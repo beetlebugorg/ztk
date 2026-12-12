@@ -1,3 +1,5 @@
 # The build output of cargo.
 /embed/rust/target/
 /rust/target/
+# The extensions that ztk run, ztk test, and ztk bundle build.
+/build/

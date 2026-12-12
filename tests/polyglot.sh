@@ -9,7 +9,9 @@
 # language put in the window. The lines must equal the expected lines.
 # With the argument `shots`, it writes docs/site/shots/polyglot-light.png
 # and polyglot-dark.png at the scale 2, with ZTK_SCALE=2.
-# Use: tests/polyglot.sh [shots]     (after: zig build bindings && zig build libztk)
+# Then it runs `ztk test` in the project form (examples/polyglot), which
+# builds the extensions to WebAssembly.
+# Use: tests/polyglot.sh [shots]     (after: zig build, zig build bindings, zig build libztk)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -58,6 +60,27 @@ else
     echo "FAIL: the output of the check (exit $rc)"
     diff "$work/want" "$work/got"
     fail=1
+fi
+# The project form: `ztk test` builds the Rust and the Go extension to
+# WebAssembly (ztcl#2379) and runs examples/polyglot/tests with them. It
+# needs the target wasm32-wasip1 of Rust.
+ztk="$root/zig-out/bin/ztk"
+if [ ! -x "$ztk" ]; then
+    echo "SKIP: the project form: build ztk first: zig build"
+elif ! rustup target list --installed 2>/dev/null | grep -qx wasm32-wasip1; then
+    echo "SKIP: the project form: rustup target add wasm32-wasip1"
+elif ! go env GOVERSION | grep -Eq '^go1\.(2[4-9]|[3-9][0-9])'; then
+    echo "SKIP: the project form: a Go extension needs Go 1.24 or later"
+else
+    (cd "$root/examples/polyglot" && timeout 600 "$ztk" test) >"$work/project.log" 2>&1
+    rc=$?
+    if [ "$rc" -eq 0 ] && grep -q "Failed	0" "$work/project.log"; then
+        echo "ok: ztk test of the project with its Rust and Go extensions"
+    else
+        echo "FAIL: ztk test of the project (exit $rc)"
+        tail -20 "$work/project.log"
+        fail=1
+    fi
 fi
 if [ "${1:-}" = shots ]; then
     for s in light dark; do

@@ -753,6 +753,18 @@ fn iosBody() u8 {
 /// ztcl checks the list in CI).
 extern "kernel32" fn SetDefaultDllDirectories(flags: u32) callconv(.winapi) i32;
 
+/// The script that sources the scripts of an app that run before its
+/// main, then the main script.
+fn sourceAll(it: *ztcl.Interp, a: std.mem.Allocator, before: []const []const u8, main_path: []const u8) ![]const u8 {
+    var text: std.ArrayList(u8) = .empty;
+    for (before) |b| {
+        try text.appendSlice(a, try it.str(try ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = b } })));
+        try text.append(a, '\n');
+    }
+    try text.appendSlice(a, try it.str(try ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = main_path } })));
+    return text.items;
+}
+
 fn mainHost(init: std.process.Init) !void {
     if (comptime builtin.os.tag == .windows) _ = SetDefaultDllDirectories(0x800);
     // The first thing: the start time, for the time to the first frame.
@@ -850,6 +862,7 @@ fn mainHost(init: std.process.Init) !void {
     var look: ?[]const u8 = null;
     var screen_size: ?ztk.geom.Size = null;
     var script: ?[]const u8 = null;
+    var app_before: []const []const u8 = &.{};
     var rest: []const [:0]const u8 = &.{};
     // `-encoding NAME FILE`, as in wish: the encoding of the main script.
     var source_encoding: ?[]const u8 = null;
@@ -881,7 +894,7 @@ fn mainHost(init: std.process.Init) !void {
                 } else |_| {}
             } else |_| {}
         }
-        const prep = (ztk.runproject.prepare(io, arena, dir, err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
+        const prep = (ztk.runproject.prepare(io, arena, dir, init.environ_map, err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
             err.flush() catch {};
             std.process.exit(1);
         };
@@ -900,7 +913,7 @@ fn mainHost(init: std.process.Init) !void {
             try out.flush();
             std.process.exit(0);
         };
-        const code = ztk.testproject.run(io, gpa, arena, Io.Dir.cwd(), args[2..], out, err) catch |e| fail(err, "ztk test: {s}\n", .{@errorName(e)});
+        const code = ztk.testproject.run(io, gpa, arena, Io.Dir.cwd(), init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk test: {s}\n", .{@errorName(e)});
         out.flush() catch {};
         err.flush() catch {};
         std.process.exit(code);
@@ -1269,6 +1282,7 @@ fn mainHost(init: std.process.Init) !void {
         const app = ztk.appbin.mount(&it, arena, bytes) catch |e| fail(err, "ztk: the app in this program: {s}\n", .{@errorName(e)});
         ztcl.limitflags.parseText(&thread_limits, app.limits) catch fail(err, "ztk: the app in this program: a bad limits line \"{s}\"\n", .{app.limits});
         script = app.main;
+        app_before = app.before;
         allow_bits = app.allow;
         root_dir = app.root;
     }
@@ -1290,6 +1304,7 @@ fn mainHost(init: std.process.Init) !void {
         }
         const app = ztk.appbin.mount(&it, arena, bytes) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)});
         script = app.main;
+        app_before = app.before;
         allow_bits = app.allow;
         if (app.root) |r| root_dir = r;
     }
@@ -1344,7 +1359,7 @@ fn mainHost(init: std.process.Init) !void {
     else if (web_check_ms) |ms|
         try webCheckDriver(arena, path, ms)
     else if (own_app != null or run_payload != null)
-        try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = path } }))
+        try sourceAll(&it, arena, app_before, path)
     else if (source_encoding) |e|
         try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = "-encoding" }, .{ .str = e }, .{ .str = path } }))
     else if (from_url)

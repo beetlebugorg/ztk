@@ -64,7 +64,7 @@ fn writeTo(ctx: ?*anyopaque, bytes: []const u8) void {
 /// Runs the test file `name` of the payload in a new interpreter and a
 /// new headless app, with the output to `out`. Gives the counts, or null
 /// after an error of the file, which goes to `out`.
-pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u64, out: *Io.Writer) !?Counts {
+pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u64, loader: bool, out: *Io.Writer) !?Counts {
     var it: ztcl.Interp = undefined;
     try it.init(gpa);
     defer it.deinit();
@@ -92,6 +92,13 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
         return null;
     };
     const a = it.alloc();
+    if (loader) {
+        const lcmd = try ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = "//zipfs:/app/" ++ ztcl.extensions.loader_name } });
+        _ = it.eval(try it.str(lcmd)) catch {
+            try out.print("{s}: {s}: {s}\n", .{ name, ztcl.extensions.loader_name, it.str(it.result) catch "error" });
+            return null;
+        };
+    }
     const path = try std.fmt.allocPrint(a, "//zipfs:/app/{s}", .{name});
     try it.setVar("argv0", .{ .str = path });
     const cmd = try ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = path } });
@@ -110,7 +117,7 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
 
 /// Runs the command. `args` are the words after `test`. Gives the exit
 /// code.
-pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
+pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.process.Environ.Map, args: []const []const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
     const proj = try runcmd.readProject(io, a, dir, "ztk test", err) orelse return 1;
     if (proj.requires.len > 0) {
         try err.writeAll("ztk test: ztk test does not yet load the packages of requires\n");
@@ -122,6 +129,11 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
         if (!try runcmd.addPathOf(io, a, dir, "ztk test", path, &files, err)) return 1;
     };
     if (!try runcmd.addPathOf(io, a, dir, "ztk test", proj.tests, &files, err)) return 1;
+    // The commands in Rust and Go of the project, loaded before each test file.
+    if (!try @import("runproject.zig").addExtensions(io, a, dir, proj, env, &files, err)) return 1;
+    const loader = for (files.items) |f| {
+        if (std.mem.eql(u8, f.name, ztcl.extensions.loader_name)) break true;
+    } else false;
     // One entry for each name: a test folder can be in `files` too.
     var entries: std.ArrayList(runcmd.File) = .empty;
     for (files.items) |f| {
@@ -208,7 +220,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, args: []const []co
             bad += 1;
             continue;
         }
-        const c = try runFile(gpa, io, payload, tcl, name, given | lines, out) orelse {
+        const c = try runFile(gpa, io, payload, tcl, name, given | lines, loader, out) orelse {
             bad += 1;
             try out.flush();
             continue;
@@ -263,7 +275,7 @@ fn countsWith(text: []const u8, grants: u64) !Counts {
         .{ .name = "lib/x.tcl", .data = "proc twice {n} { expr {2 * $n} }" },
         .{ .name = "tests/x.test", .data = text },
     }, false);
-    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", grants, &out)) orelse error.TestUnexpectedResult;
+    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", grants, false, &out)) orelse error.TestUnexpectedResult;
 }
 
 test "ztk test: a file with widgets, the project, and the counts of each kind" {

@@ -836,6 +836,12 @@ jobs:
       - name: Test the Rust binding
         working-directory: bindings/rust
         run: ZTK_LIB_DIR="$GITHUB_WORKSPACE/zig-out/lib" cargo test
+      # The project form of the example builds its extensions to
+      # WebAssembly with ztk test; with no rustup it is skipped.
+      - name: Build ztk and add the target wasm32-wasip1 of Rust
+        run: |
+          zig build
+          rustup target add wasm32-wasip1 || echo "no rustup: the project form of the example is skipped"
       - name: Build and run the example in Tcl, Go, and Rust
         run: tests/polyglot.sh
       - name: Check the examples of the widget pages in C, Zig, Go, and Rust

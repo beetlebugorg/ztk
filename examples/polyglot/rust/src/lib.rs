@@ -7,7 +7,7 @@
 //! with the numbers, so the window shows them: Rust calls back into Tcl.
 //!
 //! The build of the project compiles the crate to WebAssembly, and the
-//! attribute `ztcl::command` registers the function at the start
+//! macro `ztcl::commands!` registers the function at the start
 //! (ztcl#2379). The embed form (../embed/rust) has the same count.
 //!
 //! Copyright (c) 2026 Jeremy Collins
@@ -60,7 +60,6 @@ pub fn fnv1a(b: &[u8]) -> u64 {
 }
 
 /// `::rust::stats TEXT`: the counts, given to `app::stats` and as the result.
-#[ztcl::command]
 fn stats(args: &[&str]) -> Result<String, String> {
     let text = args.first().copied().unwrap_or("");
     let s = count(text);
@@ -69,6 +68,8 @@ fn stats(args: &[&str]) -> Result<String, String> {
     ztcl::eval(&format!("app::stats {line}"))?;
     Ok(line)
 }
+
+ztcl::commands!(stats);
 
 #[cfg(test)]
 mod tests {
