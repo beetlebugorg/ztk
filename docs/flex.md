@@ -184,7 +184,7 @@ for {set i 1} {$i <= 40} {incr i} {
 
 ## Grid
 
-A container with `display: grid` puts its items in the cells of a grid, by rows, in the order of creation and then by `order`. Each item takes one cell.
+A container with `display: grid` puts its items in the cells of a grid. An item with `grid-column` or `grid-row` goes on those lines. The other items fill the free cells by rows, in the order of creation and then by `order`.
 
 ```css
 Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px; }
@@ -194,16 +194,20 @@ Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px;
 |---|---|
 | `grid-template-columns`, `grid-template-rows` | `none`, or tracks: a length, a percent, `Nfr`, or `auto`, and `repeat(N, TRACK ...)` |
 | `gap`, `row-gap`, `column-gap` | lengths or percents |
+| `grid-column`, `grid-row` | `START / END`, or `START` alone. Each part is a line number, a negative line number from the end, `span N`, or `auto` |
+| `grid-column-start`, `grid-column-end`, `grid-row-start`, `grid-row-end` | a line number, a negative line number, `span N`, or `auto` |
 | `align-items`, `align-self` | `stretch` (the default), `start`, `center`, `end`: the place in the height of the cell |
 
 - A track in pixels has its size, and a track in percent takes its part of the content box. An `auto` track gets the largest item in it: its `width` or `height`, or its requested size, with its margins. The `fr` tracks share the space that is left, and an `fr` track never gets less than its largest item.
 - With no `fr` track on an axis, the `auto` tracks share the space that is left, as `align-content: normal` stretches them in CSS.
-- With no `grid-template-columns`, the grid has one column. The rows after the rows of the template are `auto`.
-- An item fills its cell less its margins, unless it has a `width` or a `height`.
+- With no `grid-template-columns`, the grid has one column. A line or a span of an item past the template adds `auto` columns. The rows after the rows of the template are `auto`.
+- The items with lines on both axes go first. Then the items with a line on the rows go into the first free columns of their rows. Then the other items go into the first free cells after the last item, as in the sparse mode of `grid-auto-flow: row`. A line before the first line is the first line.
+- An item of more than one track adds the rest of its size to the `auto` tracks of its span.
+- An item fills its cells and the gaps between them, less its margins, unless it has a `width` or a `height`.
 - The requested size of the container is the tracks at the size of their items, with the gaps. A percent track counts as `auto` in it.
 - `overflow` scrolls a grid as it scrolls a flex container.
 
-These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-column`, `grid-row`, `grid-area`, and `grid-template-areas` (an item takes one cell, in order), `grid-auto-rows`, `grid-auto-columns`, and `grid-auto-flow`, `minmax()`, `fit-content()`, named lines, `justify-items`, `subgrid`, and `inline-grid`.
+These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-area` and `grid-template-areas`, `grid-auto-rows`, `grid-auto-columns`, and `grid-auto-flow`, `minmax()`, `fit-content()`, named lines, `justify-items`, `subgrid`, and `inline-grid`.
 
 ## Limits
 

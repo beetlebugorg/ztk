@@ -148,6 +148,8 @@ pub const Flex = struct {
     grid: bool = false,
     columns: grid_solve.Tracks = .{},
     rows: grid_solve.Tracks = .{},
+    /// The place of a grid item: `grid-column` and `grid-row`.
+    place: [2]flex_solve.Place = .{ .{}, .{} },
 };
 
 /// The lengths of the flex layout in percent of the content box of the
@@ -340,6 +342,12 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
         },
         .grid_template_columns => f.columns = src.columns,
         .grid_template_rows => f.rows = src.rows,
+        .grid_column => f.place[0] = src.place[0],
+        .grid_row => f.place[1] = src.place[1],
+        .grid_column_start => f.place[0].start = src.place[0].start,
+        .grid_column_end => f.place[0].end = src.place[0].end,
+        .grid_row_start => f.place[1].start = src.place[1].start,
+        .grid_row_end => f.place[1].end = src.place[1].end,
         .flex_direction => f.direction = src.direction,
         .flex_wrap => f.wrap = src.wrap,
         .flex_flow => {
@@ -1414,7 +1422,7 @@ const Ctx = struct {
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
                 .line_height => st.font.leading = src.font.leading,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1663,7 +1671,7 @@ const Ctx = struct {
                     },
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
     }
@@ -1672,6 +1680,10 @@ const Ctx = struct {
         const t = trim(v);
         if (t.len == 1 and t[0] == .ident) return t[0].ident;
         return null;
+    }
+
+    fn edge(e: css_value.GridEdge) flex_solve.Edge {
+        return .{ .line = e.line, .span = e.span };
     }
 
     fn number(v: []const Token) ?f32 {
@@ -1711,6 +1723,14 @@ const Ctx = struct {
             },
             .grid_template_rows => if (c.tracks(v, em)) |ts| {
                 f.rows = ts;
+            },
+            .grid_column, .grid_row => if (css_value.parseGridPlace(v)) |p| {
+                const a: usize = if (prop == .grid_column) 0 else 1;
+                f.place[a] = .{ .start = edge(p[0]), .end = edge(p[1]) };
+            },
+            .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => if (css_value.parseGridEdge(v)) |e| {
+                const a: usize = if (prop == .grid_column_start or prop == .grid_column_end) 0 else 1;
+                if (prop == .grid_column_start or prop == .grid_row_start) f.place[a].start = edge(e) else f.place[a].end = edge(e);
             },
             .flex_direction => if (ident(v)) |n| if (flexWord(flex_solve.Direction, n)) |x| {
                 f.direction = x;

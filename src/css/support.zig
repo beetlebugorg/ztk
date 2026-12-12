@@ -8,7 +8,9 @@
 //! that is not a keyword of the property, or a `linear-gradient` with
 //! more than 8 colors or with stop positions in a unit other than
 //! percent, a word of `overflow` that is not a keyword of it, and a
-//! track of a grid template outside the subset of `grid_solve.zig`. A
+//! track of a grid template outside the subset of `grid_solve.zig`, and
+//! a place of `grid-column` or `grid-row` outside the subset of
+//! `value.zig`, such as the name of a line. A
 //! length in percent is supported in the sizes, the margins, and the
 //! gaps of the flex and the grid layout.
 //! Copyright (c) 2026 Jeremy Collins
@@ -17,6 +19,7 @@
 const std = @import("std");
 const parse = @import("parse.zig");
 const Token = @import("token.zig").Token;
+const value_mod = @import("value.zig");
 
 /// The keywords that a length property takes, other than `inherit` and
 /// `initial`. Null when the property is no length property.
@@ -85,6 +88,11 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
     }
     if (prop == .grid_template_columns or prop == .grid_template_rows) return tracks(buf, name, value);
     if (prop == .backdrop_filter) return backdropFilter(value);
+    switch (prop) {
+        .grid_column, .grid_row => if (value_mod.parseGridPlace(value) == null) return gridPlace(buf, name, value),
+        .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => if (value_mod.parseGridEdge(value) == null) return gridPlace(buf, name, value),
+        else => {},
+    }
     for (value) |t| if (t == .function) return null;
     if (prop == .display) {
         var word: ?[]const u8 = null;
@@ -179,4 +187,17 @@ fn trim(t: []const Token) []const Token {
     while (a < b and t[a] == .whitespace) a += 1;
     while (b > a and t[b - 1] == .whitespace) b -= 1;
     return t[a..b];
+}
+
+/// The message of a grid place outside the subset of `value.zig`: the
+/// name of a line, or any other word.
+fn gridPlace(buf: []u8, name: []const u8, value: []const Token) ?[]const u8 {
+    for (value) |t| if (t == .function) return null;
+    for (value) |t| if (t == .ident) {
+        const w = t.ident;
+        if (!std.ascii.eqlIgnoreCase(w, "span") and !std.ascii.eqlIgnoreCase(w, "auto") and !std.ascii.eqlIgnoreCase(w, "inherit") and !std.ascii.eqlIgnoreCase(w, "initial"))
+            return std.fmt.bufPrint(buf, "{s}: named lines are not supported", .{name}) catch null;
+    };
+    for (value) |t| if (t == .ident and (std.ascii.eqlIgnoreCase(t.ident, "inherit") or std.ascii.eqlIgnoreCase(t.ident, "initial"))) return null;
+    return std.fmt.bufPrint(buf, "{s}: this value is not supported", .{name}) catch null;
 }

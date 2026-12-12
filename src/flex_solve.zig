@@ -66,6 +66,24 @@ pub const Item = struct {
     margin: [4]f64 = .{ 0, 0, 0, 0 },
     align_self: Align = .auto,
     order: i32 = 0,
+    /// The place of a grid item on the columns and on the rows
+    /// (`grid-column`, `grid-row`). The flex layout does not read it.
+    place: [2]Place = .{ .{}, .{} },
+};
+
+/// One edge of the place of a grid item: a line, a span, or auto.
+pub const Edge = struct {
+    /// The number of a grid line from 1, or from -1 at the end of the
+    /// template. 0 is no line.
+    line: i16 = 0,
+    /// The count of tracks of `span N`. 0 is no span.
+    span: u16 = 0,
+};
+
+/// The start and the end edge of a grid item on one axis.
+pub const Place = struct {
+    start: Edge = .{},
+    end: Edge = .{},
 };
 
 pub const Rect = struct { x: i32, y: i32, w: i32, h: i32 };

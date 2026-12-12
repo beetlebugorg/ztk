@@ -1,24 +1,42 @@
 //! The math of the CSS grid layout of ztk (`display: grid`), a subset of
 //! CSS Grid: the tracks of `grid-template-columns` and
 //! `grid-template-rows` in pixels, in percent, in `fr`, and `auto`, the
-//! gaps, and the automatic placement of the items in rows, by `order`
-//! and then by the order of the list. Each item takes one cell.
+//! gaps, and the place of each item by `grid-column` and `grid-row`.
+//!
+//! The place of an item on an axis has a start and an end edge. An edge
+//! is a line number (from 1, or from -1 at the end of the template), a
+//! `span N`, or auto. `resolve` turns the two edges into a start track
+//! and a count of tracks, or into an automatic place with a span. The
+//! placement follows the CSS steps in the sparse mode of
+//! `grid-auto-flow: row`: first the items with a line on both axes,
+//! then the items with a line on the rows, each at the first free
+//! columns of its rows, then the other items in the order of `order`
+//! and of the list. A cursor goes along the rows from the place of the
+//! last item, and an item goes into the first cells that are free. An
+//! item with a line on the columns moves the cursor to that column, and
+//! to the next row when the column is before the cursor. A grid of
+//! booleans keeps the cells that items have. The columns are the
+//! columns of the template, or more when an item has a line or a span
+//! past them. The rows grow as the items need. A line before the first
+//! line goes to the first line.
 //!
 //! The solver sizes the tracks of each axis on their own. A track in
 //! pixels has its size. A track in percent takes its part of the
-//! available size; with no available size (the measure) it is `auto`.
-//! An `auto` track has the largest contribution of its items: the size
-//! of the item (or its content size) with its margins. The `fr` tracks
-//! share the space that is left after the other tracks and the gaps.
-//! An `fr` track never gets less than the contribution of its items: the
-//! loop takes such a track out of the share at its contribution, and
-//! shares the rest again. With no available size, one `fr` gets the
-//! largest contribution of an item for each `fr` of its track. When the
-//! axis has no `fr` track and space is left, the `auto` tracks grow by
-//! equal parts, as `align-content: normal` stretches them in CSS. The
-//! rows after the rows of the template are `auto`.
+//! available size. With no available size (the measure) it is `auto`.
+//! An `auto` track has the largest contribution of its items of one
+//! track: the size of the item (or its content size) with its margins.
+//! The `fr` tracks share the space that is left after the other tracks
+//! and the gaps. An `fr` track never gets less than the contribution of
+//! its items: the loop removes such a track from the share at its
+//! contribution, and shares the rest again. With no available size, one
+//! `fr` gets the largest contribution of an item for each `fr` of its
+//! track. When the axis has no `fr` track and space is left, the `auto`
+//! tracks grow by equal parts, as `align-content: normal` stretches them
+//! in CSS. The tracks after the tracks of the template are `auto`. An
+//! item of more than one track adds the rest of its contribution to the
+//! `auto` tracks of its span, in equal parts, after the other items.
 //!
-//! An item fills its cell less its margins (`justify-items` and
+//! An item fills its cells less its margins (`justify-items` and
 //! `align-items` of `stretch`), unless it has a size. On the y axis,
 //! `align-items` or `align-self` of `start`, `center`, and `end` place
 //! an item at its content height.
@@ -30,6 +48,8 @@ const flex = @import("flex_solve.zig");
 
 pub const Item = flex.Item;
 pub const Rect = flex.Rect;
+pub const Edge = flex.Edge;
+pub const Place = flex.Place;
 
 /// One track of a template.
 pub const Track = struct {
@@ -62,15 +82,73 @@ pub const Container = struct {
     align_items: flex.Align = .stretch,
 };
 
-/// The count of columns: the columns of the template, or one.
-fn columnCount(c: *const Container) usize {
-    return @max(c.columns.len, 1);
+/// The most tracks on one axis, with the tracks past the template.
+pub const max_lines = 1000;
+
+/// The place of an item on one axis after `resolve`: a start track, or
+/// null for an automatic place, and the count of tracks.
+pub const Span = struct {
+    start: ?usize = null,
+    n: usize = 1,
+};
+
+/// The start track and the span of an item on an axis with `count`
+/// tracks in its template.
+pub fn resolve(p: Place, count: usize) Span {
+    const ln = struct {
+        fn f(l: i16, c: usize) usize {
+            const lines: i32 = @intCast(c + 1);
+            const i: i32 = if (l > 0) l - 1 else lines + l;
+            return @intCast(std.math.clamp(i, 0, max_lines));
+        }
+    }.f;
+    const s = p.start;
+    const e = p.end;
+    if (s.line != 0 and e.line != 0) {
+        const a = ln(s.line, count);
+        const b = ln(e.line, count);
+        if (a == b) return .{ .start = a, .n = 1 };
+        return .{ .start = @min(a, b), .n = @max(a, b) - @min(a, b) };
+    }
+    if (s.line != 0) return .{ .start = ln(s.line, count), .n = @max(e.span, 1) };
+    if (e.line != 0) {
+        const b = ln(e.line, count);
+        const n: usize = @max(s.span, 1);
+        return .{ .start = b -| n, .n = @min(n, @max(b, 1)) };
+    }
+    return .{ .n = @max(s.span, e.span, 1) };
 }
 
-fn rowCount(c: *const Container, n: usize) usize {
-    const cols = columnCount(c);
-    return @max(c.rows.len, (n + cols - 1) / cols);
-}
+/// The cells that items have: `cols` booleans for each row.
+const Cells = struct {
+    used: *std.ArrayListUnmanaged(bool),
+    cols: usize,
+
+    fn rows(g: Cells) usize {
+        return g.used.items.len / g.cols;
+    }
+
+    fn free(g: Cells, r: usize, c: usize, h: usize, w: usize) bool {
+        if (c + w > g.cols) return false;
+        for (r..r + h) |y| {
+            if (y >= g.rows()) break;
+            for (c..c + w) |x| if (g.used.items[y * g.cols + x]) return false;
+        }
+        return true;
+    }
+
+    fn take(g: Cells, gpa: std.mem.Allocator, r: usize, c: usize, h: usize, w: usize) !void {
+        const need = (r + h) * g.cols;
+        if (g.used.items.len < need) {
+            const old = g.used.items.len;
+            try g.used.resize(gpa, need);
+            @memset(g.used.items[old..], false);
+        }
+        for (r..r + h) |y| for (c..c + w) |x| {
+            g.used.items[y * g.cols + x] = true;
+        };
+    }
+};
 
 /// The items in the order of placement: by `order`, then by the list.
 fn placeItems(items: []const Item, slot: []usize) void {
@@ -93,15 +171,39 @@ fn contribution(it: Item, a: usize) f64 {
     return @max(s + m, 0);
 }
 
-/// Sizes the tracks of one axis into `out`. `cell[i]` is the track of item i
-/// on the axis. `avail` is null in the measure.
-fn sizeTracks(tracks: []const Track, out: []f64, items: []const Item, cell: []const usize, a: usize, avail: ?f64, gap: f64) void {
+/// Sizes the tracks of one axis into `out`. `cell[i]` is the first track
+/// of item i on the axis, and `span[i]` its count of tracks. `avail` is
+/// null in the measure.
+fn sizeTracks(tracks: []const Track, out: []f64, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
+    sizeOne(tracks, out, items, cell, span, a, avail, gap);
+    // An item of more than one track adds the rest of its contribution
+    // to the auto tracks of its span.
+    for (items, cell, span) |it, k, n| {
+        if (n < 2) continue;
+        const got = total(out[k .. k + n], gap);
+        const rest = contribution(it, a) - got;
+        if (rest <= 0) continue;
+        var autos: usize = 0;
+        for (k..k + n) |j| {
+            if (j >= tracks.len or tracks[j].kind == .auto or (tracks[j].kind == .pct and avail == null)) autos += 1;
+        }
+        if (autos == 0) continue;
+        const add = rest / @as(f64, @floatFromInt(autos));
+        for (k..k + n) |j| {
+            if (j >= tracks.len or tracks[j].kind == .auto or (tracks[j].kind == .pct and avail == null)) out[j] += add;
+        }
+    }
+}
+
+fn sizeOne(tracks: []const Track, out: []f64, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
     const n = out.len;
     var want: [max_tracks * 4]f64 = undefined;
     // The tracks past the template are auto; their contributions are
     // in `out` itself.
     for (out) |*o| o.* = 0;
-    for (items, cell) |it, k| out[k] = @max(out[k], contribution(it, a));
+    for (items, cell, span) |it, k, w| {
+        if (w == 1) out[k] = @max(out[k], contribution(it, a));
+    }
     for (0..@min(n, want.len)) |k| want[k] = out[k];
     var fixed: f64 = gap * @as(f64, @floatFromInt(if (n > 0) n - 1 else 0));
     var fr_sum: f64 = 0;
@@ -186,35 +288,105 @@ pub const Scratch = struct {
     order: std.ArrayListUnmanaged(usize) = .empty,
     col: std.ArrayListUnmanaged(usize) = .empty,
     row: std.ArrayListUnmanaged(usize) = .empty,
+    col_span: std.ArrayListUnmanaged(usize) = .empty,
+    row_span: std.ArrayListUnmanaged(usize) = .empty,
+    used: std.ArrayListUnmanaged(bool) = .empty,
     sizes: std.ArrayListUnmanaged(f64) = .empty,
 
     pub fn deinit(s: *Scratch, gpa: std.mem.Allocator) void {
         s.order.deinit(gpa);
         s.col.deinit(gpa);
         s.row.deinit(gpa);
+        s.col_span.deinit(gpa);
+        s.row_span.deinit(gpa);
+        s.used.deinit(gpa);
         s.sizes.deinit(gpa);
     }
 };
 
-/// Sizes the columns and the rows. The sizes are in `s.sizes`: the
-/// columns, then the rows.
-fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item, avail: ?[2]f64) !struct { cols: []f64, rows: []f64 } {
+/// Places the items: `s.col`, `s.row`, `s.col_span`, and `s.row_span`.
+/// Gives the count of columns and of rows.
+fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item) ![2]usize {
     const n = items.len;
-    const ncol = columnCount(&c);
-    const nrow = rowCount(&c, n);
     try s.order.resize(gpa, n);
     try s.col.resize(gpa, n);
     try s.row.resize(gpa, n);
-    try s.sizes.resize(gpa, ncol + nrow);
+    try s.col_span.resize(gpa, n);
+    try s.row_span.resize(gpa, n);
     placeItems(items, s.order.items);
-    for (s.order.items, 0..) |idx, k| {
-        s.col.items[idx] = k % ncol;
-        s.row.items[idx] = k / ncol;
+    var cs: [2]Span = undefined;
+    // The columns: the template, or the lines and spans of the items.
+    var ncol: usize = @max(c.columns.len, 1);
+    var nrow: usize = c.rows.len;
+    for (items) |it| {
+        cs[0] = resolve(it.place[0], c.columns.len);
+        cs[1] = resolve(it.place[1], c.rows.len);
+        ncol = @max(ncol, (cs[0].start orelse 0) + cs[0].n);
+        if (cs[1].start) |r| nrow = @max(nrow, r + cs[1].n);
     }
+    ncol = @min(ncol, max_lines);
+    s.used.clearRetainingCapacity();
+    const g: Cells = .{ .used = &s.used, .cols = ncol };
+    // Each item goes in one of the three steps.
+    for (0..3) |step| {
+        var cur: [2]usize = .{ 0, 0 };
+        for (s.order.items) |i| {
+            const it = items[i];
+            const col = resolve(it.place[0], c.columns.len);
+            const row = resolve(it.place[1], c.rows.len);
+            const w = @min(col.n, ncol);
+            const h = @min(row.n, max_lines);
+            const fixed_col = col.start != null;
+            const fixed_row = row.start != null;
+            const want: usize = if (fixed_col and fixed_row) 0 else if (fixed_row) 1 else 2;
+            if (want != step) continue;
+            var x: usize = 0;
+            var y: usize = 0;
+            if (fixed_col and fixed_row) {
+                x = col.start.?;
+                y = row.start.?;
+            } else if (fixed_row) {
+                y = row.start.?;
+                while (x + w < ncol and !g.free(y, x, h, w)) x += 1;
+            } else if (fixed_col) {
+                x = col.start.?;
+                y = cur[0];
+                if (x < cur[1]) y += 1;
+                while (!g.free(y, x, h, w)) y += 1;
+            } else {
+                y = cur[0];
+                x = cur[1];
+                while (!g.free(y, x, h, w)) {
+                    x += 1;
+                    if (x + w > ncol) {
+                        x = 0;
+                        y += 1;
+                    }
+                }
+            }
+            try g.take(gpa, y, x, h, w);
+            s.col.items[i] = x;
+            s.row.items[i] = y;
+            s.col_span.items[i] = w;
+            s.row_span.items[i] = h;
+            cur = .{ y, x + w };
+            nrow = @max(nrow, y + h);
+        }
+    }
+    return .{ ncol, nrow };
+}
+
+/// Sizes the columns and the rows. The sizes are in `s.sizes`: the
+/// columns, then the rows.
+fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item, avail: ?[2]f64) !struct { cols: []f64, rows: []f64 } {
+    const counts = try place(gpa, s, c, items);
+    const ncol = counts[0];
+    const nrow = counts[1];
+    try s.sizes.resize(gpa, ncol + nrow);
     const cols = s.sizes.items[0..ncol];
     const rows = s.sizes.items[ncol..];
-    sizeTracks(c.columns.slice(), cols, items, s.col.items, 0, if (avail) |a| a[0] else null, c.column_gap);
-    sizeTracks(c.rows.slice(), rows, items, s.row.items, 1, if (avail) |a| a[1] else null, c.row_gap);
+    sizeTracks(c.columns.slice(), cols, items, s.col.items, s.col_span.items, 0, if (avail) |a| a[0] else null, c.column_gap);
+    sizeTracks(c.rows.slice(), rows, items, s.row.items, s.row_span.items, 1, if (avail) |a| a[1] else null, c.row_gap);
     return .{ .cols = cols, .rows = rows };
 }
 
@@ -243,8 +415,8 @@ pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const
         for (r.cols[0..ci]) |w| x += w + c.column_gap;
         var y: f64 = 0;
         for (r.rows[0..ri]) |h| y += h + c.row_gap;
-        const cw = r.cols[ci];
-        const ch = r.rows[ri];
+        const cw = total(r.cols[ci .. ci + s.col_span.items[i]], c.column_gap);
+        const ch = total(r.rows[ri .. ri + s.row_span.items[i]], c.row_gap);
         var w = it.size[0] orelse cw - it.margin[1] - it.margin[3];
         if (it.max[0]) |m| w = @min(w, m);
         w = @max(w, it.min[0]);
@@ -301,4 +473,47 @@ test "grid solve: an fr track keeps the size of its content, and order places fi
     // The item of order -1 takes the first cell.
     try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 50, .h = 10 }, out[1]);
     try tt.expectEqual(Rect{ .x = 50, .y = 0, .w = 150, .h = 10 }, out[0]);
+}
+
+test "grid solve: resolve lines, negative lines, and spans" {
+    try tt.expectEqual(Span{ .start = 0, .n = 2 }, resolve(.{ .start = .{ .line = 1 }, .end = .{ .line = 3 } }, 3));
+    try tt.expectEqual(Span{ .start = 0, .n = 3 }, resolve(.{ .start = .{ .line = 1 }, .end = .{ .line = -1 } }, 3));
+    try tt.expectEqual(Span{ .start = 1, .n = 2 }, resolve(.{ .start = .{ .line = 2 }, .end = .{ .span = 2 } }, 3));
+    try tt.expectEqual(Span{ .start = 1, .n = 2 }, resolve(.{ .start = .{ .span = 2 }, .end = .{ .line = 4 } }, 3));
+    try tt.expectEqual(Span{ .start = 1, .n = 1 }, resolve(.{ .start = .{ .line = 3 }, .end = .{ .line = 2 } }, 3));
+    try tt.expectEqual(Span{ .n = 2 }, resolve(.{ .start = .{ .span = 2 } }, 3));
+    try tt.expectEqual(Span{}, resolve(.{}, 3));
+}
+
+test "grid solve: an item of two columns and two rows, and auto items around it" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const px100: Track = .{ .kind = .px, .v = 100 };
+    const c: Container = .{ .columns = trackList(&.{ px100, px100, px100 }), .rows = trackList(&.{ .{ .kind = .px, .v = 50 }, .{ .kind = .px, .v = 50 } }), .column_gap = 10, .row_gap = 10 };
+    var items = [_]Item{
+        .{ .content = .{ 10, 10 } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = .{ .line = 2 }, .end = .{ .span = 2 } }, .{ .start = .{ .line = 1 }, .end = .{ .line = 3 } } } },
+        .{ .content = .{ 10, 10 } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = .{ .line = -2 } }, .{} } },
+    };
+    var out: [4]Rect = undefined;
+    try arrange(tt.allocator, &s, c, &items, .{ 320, 110 }, &out);
+    // The item with lines has columns 2 and 3 of rows 1 and 2.
+    try tt.expectEqual(Rect{ .x = 110, .y = 0, .w = 210, .h = 110 }, out[1]);
+    // The auto items fill the first column.
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 100, .h = 50 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 0, .y = 60, .w = 100, .h = 50 }, out[2]);
+    // Line -2 is the start of the last column: the cursor goes to row 3,
+    // an auto row of the height of the item.
+    try tt.expectEqual(Rect{ .x = 220, .y = 120, .w = 100, .h = 10 }, out[3]);
+}
+
+test "grid solve: a span past the template adds auto columns, and a span grows its auto tracks" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const c: Container = .{ .columns = trackList(&.{.{ .kind = .px, .v = 40 }}), .align_items = .start };
+    var items = [_]Item{.{ .content = .{ 100, 10 }, .place = .{ .{ .start = .{ .span = 2 } }, .{} } }};
+    const m = try measure(tt.allocator, &s, c, &items);
+    // 40 for the template column, and 60 for the auto column.
+    try tt.expectEqual([2]f64{ 100, 10 }, m);
 }
