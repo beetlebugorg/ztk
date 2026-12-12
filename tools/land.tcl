@@ -23,8 +23,9 @@
 #    GITDIR is the common git folder of each worktree. A second land on
 #    the same machine waits. A lock of a process that is gone is stale.
 # 2. Fetch main (and the branch land/NAME), and rebase the commits on
-#    origin/main in the temp worktree GITDIR/ztk-land/wt. A conflict or a
-#    merge commit stops the land.
+#    origin/main in the temp worktree ztk-land of $DEV_WORKTREES, else of
+#    /data/fx when the host has it, else beside the main checkout. A
+#    conflict or a merge commit stops the land.
 # 3. Find the areas of the changed files (the table areas below), and
 #    run the checks of each area, in the order of the table checks. The
 #    build, the unit tests, and check-repo run always. The .zig-cache of
@@ -296,7 +297,7 @@ proc land::onMain {dir base names wrap} {
     set todo [lmap n $names {if {[dict exists $known $n]} continue; set n}]
     if {[llength $todo]} {
         puts "land: run [join $todo {, }] on main [string range $base 0 9]"
-        set wt [file join $dir wt-main]
+        set wt [file join [workRoot] ztk-land-main]
         set logs [file join $dir logs-main]
         try {
             if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
@@ -348,13 +349,23 @@ proc land::table {rows onMain} {
 # The shared Zig cache of the repo: $ZTK_ZIG_CACHE, else
 # ~/Projects/.cache/ztk-zig. Agents never delete it; the lander prunes
 # the oldest outputs (o/) when it has more than `limit` GB.
+# The folder of the worktrees of the lander and of tools/start.tcl:
+# $DEV_WORKTREES, else /data/fx when the host has it (a second disk),
+# else the folder of the main checkout.
+proc land::workRoot {} {
+    variable root
+    if {[info exists ::env(DEV_WORKTREES)] && $::env(DEV_WORKTREES) ne ""} {return $::env(DEV_WORKTREES)}
+    if {[file isdirectory /data/fx]} {return /data/fx}
+    file dirname [file dirname [file normalize [file join $root [git rev-parse --git-common-dir]]]]
+}
+
 proc land::cacheDir {} {
     if {[info exists ::env(ZTK_ZIG_CACHE)] && $::env(ZTK_ZIG_CACHE) ne ""} {return $::env(ZTK_ZIG_CACHE)}
     file join $::env(HOME) Projects .cache ztk-zig
 }
 
 proc land::prune {cache limit} {
-    if {[catch {exec du -sm $cache} du] || [lindex $du 0] <= $limit * 1024} return
+    if {[catch {exec du -sm $cache/} du] || [lindex $du 0] <= $limit * 1024} return
     set total [lindex $du 0]
     puts "land: the Zig cache has $total MB: prune it"
     set dirs [lsort -index 0 -integer [lmap d [glob -nocomplain -directory [file join $cache o] *] {
@@ -423,7 +434,7 @@ proc land::one {ref o} {
         error "no branch or commit $ref"
     }
     set lock [lock $dir "$ref [string range $commit 0 9]"]
-    set wt [file join $dir wt]
+    set wt [file join [workRoot] ztk-land]
     set logs [file join $dir logs]
     set start [clock seconds]
     set landed 0
