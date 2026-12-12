@@ -312,6 +312,7 @@ test {
         _ = @import("shortcut.zig");
         _ = @import("tests/shortcut.zig");
         _ = @import("tests/document.zig");
+        _ = @import("recents.zig");
     }
 }
 test {

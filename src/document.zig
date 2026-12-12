@@ -360,6 +360,7 @@ fn settle(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
 /// Adds the file to the recent documents of the system when the
 /// platform has them and the file commands give host paths.
 fn addRecent(app: *App, it: *ztcl.Interp, path: []const u8) void {
+    @import("documents.zig").noteRecent(app, it, path);
     if (!app.platform.hasRecent()) return;
     if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0 or !it.fs.host) return;
     const full = ztcl.fsroot.need(it, path) catch return;

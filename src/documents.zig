@@ -45,6 +45,7 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const document = @import("document.zig");
+const Recents = @import("recents.zig").Recents;
 const Value = ztcl.Value;
 
 pub const Controller = struct {
@@ -53,8 +54,11 @@ pub const Controller = struct {
     newcommand: []u8 = &.{},
     /// True after the open of the files of `::argv` is planned.
     argv_planned: bool = false,
+    /// The recent documents of the app (`recent`).
+    recents: Recents = .{},
 
     pub fn deinit(c: *Controller, gpa: std.mem.Allocator) void {
+        c.recents.deinit(gpa);
         gpa.free(c.types);
         gpa.free(c.opencommand);
         gpa.free(c.newcommand);
@@ -67,7 +71,7 @@ pub fn register(it: *ztcl.Interp) !void {
     try it.register("::ztk::priv::documents_argv", cmdArgv);
 }
 
-const usage = "configure|cget|open|new|list|current|closeall|find|typeof ?arg ...?";
+const usage = "configure|cget|open|new|list|current|closeall|find|typeof|recent ?arg ...?";
 const option_names = [_][]const u8{ "-types", "-opencommand", "-newcommand" };
 
 fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -127,7 +131,8 @@ fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const ty = try typeOf(app, it, path) orelse return .{ .str = "" };
         return .{ .str = ty.name };
     }
-    return it.fail("bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, or typeof", .{sub});
+    if (eq(u8, sub, "recent")) return cmdRecent(app, it, argv[2..]);
+    return it.fail("bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, typeof, or recent", .{sub});
 }
 
 fn field(app: *App, opt: []const u8) *[]u8 {
@@ -388,6 +393,116 @@ fn cmdArgv(it: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!
         _ = try openPath(app, it, p);
     }
     return .{ .str = "" };
+}
+
+// ---- Recent documents ----
+
+/// The data folder of the app, where the list of the recent documents
+/// keeps: the folder of a phone app, or `tk appdata` on a desktop.
+fn dataDir(app: *App) []const u8 {
+    if (app.platform.app_data.len > 0) return app.platform.app_data;
+    return app.desktop_data;
+}
+
+fn recents(app: *App) *Recents {
+    const r = &app.doc_controller.recents;
+    r.load(app.gpa, app.io, dataDir(app));
+    return r;
+}
+
+/// Writes the list and fills the menus again after a change.
+fn recentsChanged(app: *App, it: *ztcl.Interp) void {
+    recents(app).save(app.gpa, app.io, dataDir(app)) catch {};
+    fillMenus(app, it);
+}
+
+/// Adds a path that a document opened or saved.
+pub fn noteRecent(app: *App, it: *ztcl.Interp, path: []const u8) void {
+    recents(app).add(app.gpa, path) catch return;
+    recentsChanged(app, it);
+}
+
+fn cmdRecent(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
+    const a = it.alloc();
+    const r = recents(app);
+    if (args.len == 0) {
+        var out: std.ArrayListUnmanaged(Value) = .empty;
+        for (r.paths.items) |p| try out.append(a, .{ .str = try a.dupe(u8, p) });
+        return ztcl.value.newList(a, out.items);
+    }
+    const sub = try it.str(args[0]);
+    const eq = std.mem.eql;
+    if (eq(u8, sub, "clear")) {
+        if (args.len != 1) return it.wrongArgs("ztk::documents recent clear");
+        r.clear(app.gpa);
+        if (app.platform.hasRecent()) app.platform.recentClear();
+        recentsChanged(app, it);
+        return .{ .str = "" };
+    }
+    if (eq(u8, sub, "add") or eq(u8, sub, "remove")) {
+        if (args.len != 2) return it.fail("wrong # args: should be \"ztk::documents recent {s} path\"", .{sub});
+        const path = try it.str(args[1]);
+        if (eq(u8, sub, "add")) {
+            try r.add(app.gpa, path);
+        } else if (!r.remove(app.gpa, path)) return .{ .str = "" };
+        recentsChanged(app, it);
+        return .{ .str = "" };
+    }
+    if (eq(u8, sub, "menu")) {
+        if (args.len != 2) return it.wrongArgs("ztk::documents recent menu menu");
+        const m = try it.str(args[1]);
+        const class = it.callWords(&.{ .{ .str = "winfo" }, .{ .str = "class" }, .{ .str = m } }) catch return it.fail("bad window path name \"{s}\"", .{m});
+        if (!eq(u8, try it.str(class), "Menu")) return it.fail("\"{s}\" is not a menu", .{m});
+        var known = false;
+        for (app.doc_controller.recents.menus.items) |x| known = known or eq(u8, x, m);
+        if (!known) try app.doc_controller.recents.menus.append(app.gpa, try app.gpa.dupe(u8, m));
+        try fillMenu(it, r, try a.dupe(u8, m));
+        return .{ .str = "" };
+    }
+    return it.fail("bad option \"{s}\": must be add, clear, menu, or remove", .{sub});
+}
+
+/// The last part of a path.
+fn baseName(p: []const u8) []const u8 {
+    const t = std.mem.trimEnd(u8, p, "/\\");
+    const cut = std.mem.lastIndexOfAny(u8, t, "/\\") orelse return t;
+    return t[cut + 1 ..];
+}
+
+/// Fills the menu M: an entry for each recent document, which opens it,
+/// a separator, and the entry Clear Menu, disabled with no document. Two
+/// files with one name show their full paths.
+fn fillMenu(it: *ztcl.Interp, r: *const Recents, m: []const u8) ztcl.Error!void {
+    const a = it.alloc();
+    // The tear-off entry of a menu stays.
+    const first = it.callWords(&.{ .{ .str = m }, .{ .str = "type" }, .{ .str = "0" } }) catch Value{ .str = "" };
+    const torn = std.mem.eql(u8, it.str(first) catch "", "tearoff");
+    _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "delete" }, .{ .str = if (torn) "1" else "0" }, .{ .str = "end" } });
+    for (r.paths.items) |p| {
+        var same: usize = 0;
+        for (r.paths.items) |q| same += @intFromBool(std.mem.eql(u8, baseName(p), baseName(q)));
+        const label = if (same > 1) p else baseName(p);
+        const cmd = try ztcl.value.newList(a, &.{ .{ .str = "ztk::documents" }, .{ .str = "open" }, .{ .str = try a.dupe(u8, p) } });
+        _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = try a.dupe(u8, label) }, .{ .str = "-command" }, cmd });
+    }
+    if (r.paths.items.len > 0) _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "separator" } });
+    _ = try it.callWords(&.{ .{ .str = m }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = "Clear Menu" }, .{ .str = "-command" }, .{ .str = "ztk::documents recent clear" }, .{ .str = "-state" }, .{ .str = if (r.paths.items.len > 0) "normal" else "disabled" } });
+}
+
+/// Fills each menu of `recent menu` again, and forgets a menu that is
+/// gone.
+fn fillMenus(app: *App, it: *ztcl.Interp) void {
+    const c = &app.doc_controller.recents;
+    var i: usize = 0;
+    while (i < c.menus.items.len) {
+        const m = c.menus.items[i];
+        if (app.widgets.get(m) == null) {
+            app.gpa.free(c.menus.orderedRemove(i));
+            continue;
+        }
+        fillMenu(it, c, it.alloc().dupe(u8, m) catch return) catch {};
+        i += 1;
+    }
 }
 
 /// An open-file request of the system: `ztk::documents open PATH` when

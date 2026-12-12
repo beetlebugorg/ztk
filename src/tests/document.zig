@@ -201,3 +201,30 @@ test "documents: closeall, the options, and argv" {
         .{ "set ::argv {/nowhere/a.ztv}; ztk::documents configure -opencommand opener; update; ztk::documents list", "doc1 doc2" },
     });
 }
+
+test "documents: the recent documents and their menu" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{ controller, "" },
+        .{ "ztk::documents recent", "" },
+        .{ "ztk::documents open /w/a.ztv /x/b.svg; ztk::documents recent", "/x/b.svg /w/a.ztv" },
+        // A save puts its path first.
+        .{ "ztk::inject . dialog /x/a.ztv; doc1 saveas; ztk::documents recent", "/x/a.ztv /x/b.svg /w/a.ztv" },
+        .{ "menu .m -tearoff 0; ztk::documents recent menu .m; list [.m index end] [.m entrycget 0 -label] [.m entrycget 1 -label] [.m entrycget 2 -label] [.m type 3] [.m entrycget 4 -label] [.m entrycget 4 -state]", "4 /x/a.ztv b.svg /w/a.ztv separator {Clear Menu} normal" },
+        .{ ".m entrycget 1 -command", "ztk::documents open /x/b.svg" },
+        // A change fills the menu again.
+        .{ "ztk::documents recent remove /x/a.ztv; list [ztk::documents recent] [.m entrycget 0 -label] [.m index end]", "{/x/b.svg /w/a.ztv} b.svg 3" },
+        .{ "ztk::documents recent add /y/c.ztv; ztk::documents recent", "/y/c.ztv /x/b.svg /w/a.ztv" },
+        // An open from the menu.
+        .{ "doc2 destroy; destroy .w2; .m invoke 1; ztk::documents find /x/b.svg", "doc3" },
+        .{ "ztk::documents recent clear; list [ztk::documents recent] [.m index end] [.m entrycget 0 -label] [.m entrycget 0 -state]", "{} 0 {Clear Menu} disabled" },
+        .{ "destroy .m; ztk::documents recent add /z/d.ztv; ztk::documents recent", "/z/d.ztv" },
+        .{ "catch {ztk::documents recent menu .w1} m; set m", "\".w1\" is not a menu" },
+        // A menu with a tear-off entry keeps it.
+        .{ "menu .t; ztk::documents recent menu .t; list [.t type 0] [.t entrycget 1 -label] [.t index end]", "tearoff d.ztv 3" },
+        .{ "catch {ztk::documents recent sort} m; set m", "bad option \"sort\": must be add, clear, menu, or remove" },
+    });
+}

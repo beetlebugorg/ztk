@@ -14,6 +14,7 @@ ztk::documents current
 ztk::documents find PATH
 ztk::documents typeof PATH
 ztk::documents closeall
+ztk::documents recent ?add PATH | remove PATH | clear | menu MENU?
 ```
 
 ## Arguments
@@ -30,6 +31,11 @@ ztk::documents closeall
 | `find PATH` | subcommand | | Gives the document that has the file PATH. |
 | `typeof PATH` | subcommand | | Gives the name of the type of PATH, from its extension. A type with the role `none` opens no file. |
 | `closeall` | subcommand | | Runs `NAME close` on each document, which asks to save each modified document. Run it before the app quits. |
+| `recent` | subcommand | | Gives the recent documents of the app, the newest first: at most 10 paths. |
+| `recent add PATH` | subcommand | | Puts PATH first in the list. An open and a save of a document do it. |
+| `recent remove PATH` | subcommand | | Takes PATH out of the list. |
+| `recent clear` | subcommand | | Empties the list of the app, and the list of the system ([`ztk::recent`](recent.md)). |
+| `recent menu MENU` | subcommand | | Fills MENU with an entry for each recent document, which runs `ztk::documents open PATH`, then a separator and the entry Clear Menu. ztk fills it again at each change of the list. Two files with one name show their full paths. A tear-off entry stays. |
 
 `open` compares the paths after `file normalize`. When `NAME open PATH` fails or gives 0, ztk deletes the document and its window, except `.`, and the error goes on.
 
@@ -37,6 +43,8 @@ The requests of the system go to `open`:
 
 - The files of a double-click and of a drop on the icon of the app on macOS and iOS: ztk runs `ztk::documents open PATH` when the app has an `-opencommand` and no `::tk::mac::OpenDocument`. The event `<<OpenFile>>` on `.` comes too.
 - The files on the command line, as Linux and Windows give them after a double-click: at the first idle time after the first `-opencommand`, ztk opens each word of `::argv` that is a file with the extension of a type.
+
+The list of the recent documents keeps to the file `recent-documents.txt` in the data folder of the app (`tk appdata` on a desktop, the folder of the app on a phone), so it stays after the app quits. A save writes a temporary file and renames it. With no data folder, the list stays in memory for the run. An open and a save also put the file into the recent documents of the system when the platform has the list ([`ztk::recent`](recent.md)).
 
 The bundle tells the system the types of the app from the key `documents` of the project ([Projects](../projects.md#document-types)), so give the same list to `-types`.
 
@@ -56,6 +64,7 @@ The bundle tells the system the types of the app from the key `documents` of the
 | `bad role "X": must be editor, viewer, or none` | A type with a bad role. A bad type changes no option. |
 | `a document type needs ext` | A type with no extension. |
 | `unknown option "X": must be -types, -opencommand, or -newcommand` | An unknown option. |
+| `"X" is not a menu` | `recent menu` with a widget that is not a menu. |
 
 ## Platforms
 
@@ -83,8 +92,11 @@ proc openWindow {path} {
 ztk::documents configure -types {{name Drawing ext skt role editor}} \
     -opencommand openWindow -newcommand openWindow
 wm withdraw .
+menu .recent -tearoff 0
+ztk::documents recent menu .recent
 ztk::documents open /tmp/a.skt /tmp/b.skt
 puts [ztk::documents list]
+puts [ztk::documents recent]
 ```
 
 The same controller in each language:

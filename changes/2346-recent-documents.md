@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **`ztk::documents recent` keeps the recent documents of an app.** An open and a save put the file first in a list of 10 paths, which keeps to `recent-documents.txt` in the data folder of the app. `ztk::documents recent menu MENU` fills an Open Recent menu, with Clear Menu, and fills it again at each change. `recent add`, `recent remove`, and `recent clear` change the list, and `clear` empties the list of the system too. The native API has the same calls (#2346).

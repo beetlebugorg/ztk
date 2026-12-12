@@ -499,6 +499,31 @@ pub fn documentsCloseAll(ui: *Ui) Error!bool {
     return ui.runCall(calls.documents_close_all, .{});
 }
 
+/// The recent documents of the app, the newest first (`ztk::documents recent`).
+pub fn documentsRecent(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.documents_recent, .{});
+}
+
+/// Puts a file first in the recent documents (`ztk::documents recent add`).
+pub fn documentsRecentAdd(ui: *Ui, file: []const u8) Error!void {
+    return ui.runCall(calls.documents_recent_add, types.FileArg{ .file = file });
+}
+
+/// Takes a file out of the recent documents (`ztk::documents recent remove`).
+pub fn documentsRecentRemove(ui: *Ui, file: []const u8) Error!void {
+    return ui.runCall(calls.documents_recent_remove, types.FileArg{ .file = file });
+}
+
+/// Empties the recent documents (`ztk::documents recent clear`).
+pub fn documentsRecentClear(ui: *Ui) Error!void {
+    return ui.runCall(calls.documents_recent_clear, .{});
+}
+
+/// Fills a menu with the recent documents, at each change (`ztk::documents recent menu`).
+pub fn documentsRecentMenu(ui: *Ui, menu: Widget) Error!void {
+    return ui.runCall(calls.documents_recent_menu, types.MenuArg{ .menu = menu });
+}
+
 /// Writes a document to its path, or asks for one; false on a cancel (`DOCUMENT save`).
 pub fn documentSave(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_save, types.Name{ .name = name });

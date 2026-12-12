@@ -870,5 +870,13 @@ test "api: ztk::documents" {
     try t.expectEqualStrings("d1 d2", try ui.documentsList());
     try t.expectEqualStrings("d2", try ui.documentsCurrent());
     try t.expect(try ui.documentsCloseAll());
+    try t.expectEqualStrings("/w/a.ztv", try ui.documentsRecent());
+    try ui.documentsRecentAdd("/w/b.ztv");
+    const menu = try api.Menu.create(&ui, ui.root(), .{ .tearoff = false });
+    try ui.documentsRecentMenu(menu.widget);
+    try t.expectEqualStrings("b.ztv", try ui.it.str(try ui.it.eval("[lindex [winfo children .] end] entrycget 0 -label")));
+    try ui.documentsRecentRemove("/w/b.ztv");
+    try ui.documentsRecentClear();
+    try t.expectEqualStrings("", try ui.documentsRecent());
     try t.expectError(error.Refused, ui.documentsOpen("/w/b.txt"));
 }
