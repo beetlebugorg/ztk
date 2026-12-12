@@ -1,0 +1,2 @@
+<!-- area: Tools -->
+- **`ztk bundle` adds the extensions of a project to a web or an Android bundle (beetlebugorg/ztcl#2379).** An APK has the modules and their loader in `assets/ext.zip`, which the app mounts read only as a macOS app does, and runs the loader on the first line of the main script. A web bundle has them in the payload of its module, and the page runs the loader before the main script. Before, both gave an error.

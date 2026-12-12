@@ -243,7 +243,17 @@ fn run(s: *Android) !void {
     it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl::device: the battery, the network, and the vibrator, by JNI.
     it.device_host = ztk.android_device.host(s);
-    try it.allow(conf.allow);
+    // The extensions of the project (ztcl#2379): `assets/ext.zip` mounted
+    // read only, as in a macOS app. The loader runs on the first line of
+    // the main script. The modules load with no capability file, and the
+    // capability embedded lets `source` read the mount.
+    var script_text = text;
+    if (conf.ext) {
+        const zip = asset(s, arena, "ext.zip") orelse return error.NoExtZip;
+        try ztcl.vfs.mountBytes(&it, "app", "", zip);
+        script_text = try std.mem.concat(arena, u8, &.{ "source //zipfs:/app/" ++ ztcl.extensions.loader_name ++ "; ", text });
+    }
+    try it.allow(if (conf.ext) conf.allow | @backingInt(ztcl.interp.Capability.embedded) else conf.allow);
     ztk.android_playback.enabled = conf.background_audio;
     // ztk.conf checked the limits line (`bundle.parseConf`).
     var lim = it.thread_limits;
@@ -267,7 +277,7 @@ fn run(s: *Android) !void {
     try it.setVar("argv", .{ .str = "" });
     try it.setVar("argc", .{ .int = 0 });
     try it.setVar("argv0", .{ .str = script_path });
-    app.runScript(text) catch |e| return report(&it, e);
+    app.runScript(script_text) catch |e| return report(&it, e);
     app.run() catch |e| return report(&it, e);
 }
 

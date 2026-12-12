@@ -18,8 +18,9 @@
 //! `ztk.conf`: the program mounts the zip read only at `//zipfs:/app`,
 //! gives the app the capability embedded, as a program file has, and
 //! runs the loader on the first line of the main script. The modules load
-//! with no capability file, and nothing else of the disk opens up. A web
-//! or Android bundle has no extensions yet.
+//! with no capability file, and nothing else of the disk opens up. An APK
+//! has `assets/ext.zip` and `ext=1`, and mounts it the same way. A web
+//! bundle has them in the payload of its module, as a program file does.
 //!
 //! The program in the bundle is ztk itself. At the start, ztk looks for
 //! `../Resources/ztk.conf` next to its folder when that folder is
@@ -1083,11 +1084,6 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         }
     }
     const allow = allow_flag orelse "file,channels,clock";
-    if (ext_files.len > 0) {
-        const web = if (target) |tg| std.mem.eql(u8, tg, "web") else false;
-        const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
-        if (web or android) return usageError(err, "ztk bundle: the extensions of a project are not in a {s} bundle yet\n", .{if (web) "web" else "Android"});
-    }
     if (documents and !((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))
         return usageError(err, "ztk bundle: --documents is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
     if (bonjour.items.len > 0) {
@@ -1855,7 +1851,7 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
         const dest = if (n.len == 0) "assets/app" else try std.fmt.allocPrint(a, "assets/app/{s}", .{n});
         try addTree(io, a, f, dest, &entries);
     }
-    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "" });
+    const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}{s}", .{ names[0], o.allow, o.tcl.version(), o.limits, if (o.background_audio) "background=audio\n" else "", if (ext_files.len > 0) "ext=1\n" else "" });
     // The list of the files of assets/app, one path on each line: the
     // asset manager of Android lists no subfolder, so the runtime copies
     // the app with this list.
@@ -1866,6 +1862,13 @@ fn androidApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map,
     }
     try entries.append(a, .{ .name = "assets/ztk.conf", .data = conf });
     try entries.append(a, .{ .name = "assets/ztk.files", .data = list.items });
+    // The extensions of the project: one zip, which the app mounts read
+    // only (ztcl#2379). It is not in `ztk.files`, so it is not copied.
+    if (ext_files.len > 0) {
+        var ext_entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
+        for (ext_files) |f| try ext_entries.append(a, .{ .name = f.name, .data = f.data });
+        try entries.append(a, .{ .name = "assets/" ++ ext_zip, .data = try ztcl.zipwrite.write(a, ext_entries.items, false) });
+    }
 
     // The permissions of the capabilities.
     var permissions: std.ArrayList([]const u8) = .empty;

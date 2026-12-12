@@ -1094,6 +1094,14 @@ export fn ztk_bundle_mount() i32 {
     // The web build has no file commands (`bundle/webapp.zig`).
     webapp.register(&it, m.main, .missing) catch return 1;
     bundle_mounted = true;
+    // The loader of the extensions of the project (ztcl#2379), and each
+    // script that the manifest puts before the main script.
+    for (m.before) |path| {
+        _ = it.eval(std.fmt.allocPrint(a, "source {s}", .{path}) catch return 1) catch {
+            result_buf.appendSlice(gpa, it.str(it.result) catch "error in the loader") catch {};
+            return 1;
+        };
+    }
     result_buf.appendSlice(gpa, m.main) catch return 1;
     return 0;
 }
