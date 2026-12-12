@@ -26,9 +26,10 @@
   },
   "permissions": {
     "allow": [
-      "Bash(git push * origin claude/*)",
       "Bash(git push * origin land/*)",
-      "Bash(git push origin *:refs/heads/land/*)"
+      "Bash(git push origin *:refs/heads/land/*)",
+      "Bash(git push * origin park/*)",
+      "Bash(git push origin *:refs/heads/park/*)"
     ]
   }
 }
