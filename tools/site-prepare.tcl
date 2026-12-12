@@ -305,8 +305,18 @@ if {$ztclProg ne "" && $chromeProg ne ""} {
     # An old ztcl program gives no path for info nameofexecutable: the
     # guide reads the program from ZTCL then.
     set ::env(ZTCL) $ztclProg
-    if {[catch {exec $ztclProg --allow file,channels,exec,clock,package,env --tclsh tools/guide/run.tcl $ztk $chromeProg 2>@1} text]} {
-        fail "tools/guide/run.tcl failed:\n$text"
+    # The output goes to a log, so that a failure shows its last lines
+    # and the error code, also when the message of exec is empty.
+    file mkdir $out
+    set log [file join $out guide.log]
+    if {[catch {exec $ztclProg --allow file,channels,exec,clock,package,env --tclsh tools/guide/run.tcl $ztk $chromeProg >& $log} text opts]} {
+        set tail ""
+        catch {
+            set fh [open $log]
+            set tail [string range [read $fh] end-4000 end]
+            close $fh
+        }
+        fail "tools/guide/run.tcl failed ([dict get $opts -errorcode]): $text\n$tail"
     }
 } elseif {![file isfile tools/guide/out/guide-letter.html]} {
     fail "the Ember guide needs a ztcl program (ZTCL) and a Chromium (CHROME)"

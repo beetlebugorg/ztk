@@ -14,7 +14,11 @@ set out [file join $dir out]
 file mkdir $out
 proc step {name args} {
     puts "guide: $name"
-    exec {*}$args >@ stdout 2>@ stderr
+    flush stdout
+    if {[catch {exec {*}$args >@ stdout 2>@ stderr} msg opts]} {
+        puts stderr "guide: $name failed ([dict get $opts -errorcode]): $msg"
+        exit 1
+    }
 }
 step theme $ztcl --allow file,channels --tclsh [file join $dir theme.tcl]
 # The commands of Tcl, so that the coverage rule finds only widgets.
