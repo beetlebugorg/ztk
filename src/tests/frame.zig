@@ -387,3 +387,16 @@ test "frame: -visual chooses the TrueColor or the DirectColor visual of the scre
     try t.expectEqualStrings("directcolor 0x22 directcolor directcolor truecolor directcolor truecolor truecolor", try h.eval("list [winfo visual .d] [winfo visualid .d] [winfo visual .d.f] [winfo visual .c] [winfo visual .b] [winfo visual .i] [winfo visual .d.t] [winfo visual .]"));
     try t.expectEqualStrings("couldn't find an appropriate visual", try h.evalError("toplevel .x -visual 0x23"));
 }
+
+test "frame: -screen accepts the one display by each of its names" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings(".a", try h.eval("toplevel .a -screen :0.0"));
+    try t.expectEqualStrings("couldn't connect to display \":99\"", try h.evalError("toplevel .b -screen :99"));
+    _ = try h.eval("set ::env(DISPLAY) :99");
+    try t.expectEqualStrings(".b", try h.eval("toplevel .b -screen :99"));
+    try t.expectEqualStrings(".c", try h.eval("toplevel .c -screen :99.0"));
+    try t.expectEqualStrings("1", try h.eval("catch {toplevel .d -screen :99.1}"));
+    try t.expectEqualStrings("couldn't connect to display \"bogus\"", try h.evalError("toplevel .d -screen bogus"));
+}
