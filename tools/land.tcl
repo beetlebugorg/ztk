@@ -326,12 +326,21 @@ proc land::onMain {dir base names wrap} {
             file delete -force $logs
             file mkdir $logs
             set run [concat build [lmap n $todo {if {$n eq "build"} continue; set n}]]
-            set got [dict create]
-            foreach r [runChecks $wt $run $wrap $logs] {dict set got [lindex $r 0] [lindex $r 1]}
+            # A failed build of main runs one more time: a build can die
+            # of the memory cap of a slot.
+            for {set k 0} {$k < 2} {incr k} {
+                set got [dict create]
+                foreach r [runChecks $wt $run $wrap $logs] {dict set got [lindex $r 0] [lindex $r 1]}
+                if {[dict get $got build] eq "ok"} break
+                puts "land: the build of main failed: build it again"
+            }
+            # With no build of main, a check has the state "unknown", and
+            # the file does not keep it.
             set ch [open $f a]
             foreach n $todo {
-                dict set known $n [expr {[dict exists $got $n] ? [dict get $got $n] : "none"}]
-                puts $ch "$n [dict get $known $n]"
+                set st [expr {[dict exists $got $n] ? [dict get $got $n] : "unknown"}]
+                dict set known $n $st
+                if {$st ne "unknown"} {puts $ch "$n $st"}
             }
             close $ch
         } finally {
@@ -582,7 +591,7 @@ proc land::attemptRuns {items o mode} {
     set dir [file join [gitdir] ztk-land]
     set wt [file join [workRoot] ztk-land]
     set logs [file join $dir logs]
-    set out [dict create result moved rows {} onMain {} base "" sha ""]
+    set out [dict create result moved rows {} onMain {} unknown {} base "" sha ""]
     for {set try 1} {$try <= $tries} {incr try} {
         if {[catch {prepare $wt $items} base opts]} {
             set ec [dict get $opts -errorcode]
@@ -603,10 +612,23 @@ proc land::attemptRuns {items o mode} {
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
         set code [expr {[llength $failed] > 0}]
         set onMain {}
+        set unknown {}
         if {$code && $mode eq "full"} {
-            set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
+            set states [onMain $dir $base $failed $wrap]
+            set onMain [dict keys [dict filter $states value fail]]
+            # A check with no result on main does not stop the land when
+            # the branch changes no tool that the check names. The check
+            # of main after the land finds a real break.
+            set changed [split [exec git -C $wt diff --name-only $base HEAD] \n]
+            foreach n [dict keys [dict filter $states value unknown]] {
+                set tools [regexp -all -inline {tools/[\w./-]+} [lindex [dict get $::land::checks $n] 1]]
+                if {[llength [lmap t $tools {if {$t ni $changed} continue; set t}]]} continue
+                lappend unknown $n
+                lappend onMain $n
+            }
             if {[llength $onMain] == [llength $failed]} {set code 0}
         }
+        dict set out unknown $unknown
         dict set out rows $rows
         dict set out onMain $onMain
         dict set out sha [exec git -C $wt rev-parse HEAD]
@@ -642,6 +664,7 @@ proc land::landed {items res mode secs} {
     foreach item $items {
         set text "Landed in $sha[expr {$m eq "" ? "" : ", ships in $m"}]."
         if {[llength $items] > 1} {append text " It landed in a stack of [llength $items] branches: [names $items]."}
+        if {[llength [dict get $res unknown]]} {append text " Main gave no result for [join [dict get $res unknown] {, }]: the check of main after the land runs them."}
         append text "\n\n<details><summary>$what ([expr {$secs / 60}] min)</summary>\n\n[table [dict get $res rows] [dict get $res onMain]]\n</details>\n"
         tell $dir [issuesOf $item [dict get $res base]] $text 1
         if {[dict get $item branch] ne ""} {catch {git push -q origin --delete [dict get $item branch]}}
