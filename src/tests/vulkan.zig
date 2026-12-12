@@ -832,3 +832,163 @@ test "vulkan: a stretched external image is near the CPU renderer, edges include
     try b.external(.{ .x = 7, .y = 5, .w = 101, .h = 77 }, 2, 40, 30, 0.9);
     try compare(v, "external-stretched", &s, &rs);
 }
+
+/// The widgets of the border test, stacked with no gap: the side of each
+/// widget that touches the next one is at half a pixel at the scale 1.5.
+const border_script =
+    \\foreach i {1 2 3} { ttk::button .b$i -text Redo; pack .b$i -padx 6 -anchor w }
+    \\ttk::entry .e -width 12; pack .e -padx 6 -anchor w
+    \\ttk::combobox .cb -width 10; pack .cb -padx 6 -anchor w
+    \\ttk::spinbox .sp -width 10; pack .sp -padx 6 -anchor w
+    \\button .c -text Redo; pack .c -padx 6 -anchor w
+    \\entry .f -width 12; pack .f -padx 6 -pady {0 6} -anchor w
+;
+const border_widgets = [_][]const u8{ ".b1", ".b2", ".b3", ".e", ".cb", ".sp", ".c", ".f" };
+
+fn sumAt(img: r.Image, x: i64, y: i64) ?u32 {
+    if (x < 0 or y < 0 or x >= img.width or y >= img.height) return null;
+    const i = (@as(usize, @intCast(y)) * img.width + @as(usize, @intCast(x))) * 4;
+    return @as(u32, img.pixels[i]) + img.pixels[i + 1] + img.pixels[i + 2];
+}
+
+/// The sides and the corners of the widget at x0..x1, y0..y1 (device
+/// pixels) whose border is missing in `img`: a border pixel is darker
+/// than the background `bg` by 45 or more (a sum of the 3 channels).
+/// A theme can draw the border inside a margin of the widget, so each
+/// side needs one in the `depth` pixels inside its edge at 95% of the
+/// places along its middle, and each corner needs one in the square of
+/// `depth` + 4 pixels at its corner.
+fn missingBorder(img: r.Image, bg: u32, depth: i64, x0: i64, y0: i64, x1: i64, y1: i64, out: *std.ArrayListUnmanaged(u8)) !void {
+    const dark = struct {
+        fn f(im: r.Image, b: u32, x: i64, y: i64) bool {
+            const s = sumAt(im, x, y) orelse return false;
+            return s + 45 <= b;
+        }
+    }.f;
+    const sides = [_][]const u8{ "top", "bottom", "left", "right" };
+    for (sides, 0..) |name, si| {
+        const along_x = si < 2;
+        const a0 = if (along_x) x0 + @divTrunc(x1 - x0, 5) else y0 + @divTrunc(y1 - y0, 5);
+        const a1 = if (along_x) x1 - @divTrunc(x1 - x0, 5) else y1 - @divTrunc(y1 - y0, 5);
+        var hits: i64 = 0;
+        var a = a0;
+        while (a < a1) : (a += 1) {
+            var hit = false;
+            for (0..@intCast(depth)) |d_u| {
+                const d: i64 = @intCast(d_u);
+                const p: [2]i64 = switch (si) {
+                    0 => .{ a, y0 + d },
+                    1 => .{ a, y1 - 1 - d },
+                    2 => .{ x0 + d, a },
+                    else => .{ x1 - 1 - d, a },
+                };
+                hit = hit or dark(img, bg, p[0], p[1]);
+            }
+            hits += @intFromBool(hit);
+        }
+        if (hits * 100 < (a1 - a0) * 95) try out.print(t.allocator, " {s} {d}/{d}", .{ name, hits, a1 - a0 });
+    }
+    const q = depth + 4;
+    const corners = [_][2]i64{ .{ x0, y0 }, .{ x1 - q, y0 }, .{ x0, y1 - q }, .{ x1 - q, y1 - q } };
+    for (corners, 0..) |c, ci| {
+        var hit = false;
+        for (0..@intCast(q)) |dy| for (0..@intCast(q)) |dx| {
+            hit = hit or dark(img, bg, c[0] + @as(i64, @intCast(dx)), c[1] + @as(i64, @intCast(dy)));
+        };
+        if (!hit) try out.print(t.allocator, " corner{d}", .{ci});
+    }
+}
+
+test "vulkan: each side and corner of a border is drawn at the scales 1 to 2, on the CPU and on Vulkan" {
+    const v = open();
+    defer if (v) |x| x.deinit();
+    for ([_]f32{ 1, 1.25, 1.5, 1.75, 2 }) |scale| {
+        var h: testing_h.Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(border_script);
+        h.head.setScale(h.win, scale);
+        try h.update();
+        const s = h.app.lastScene();
+        var cpu_img = try newImage(s.width, s.height);
+        defer t.allocator.free(cpu_img.pixels);
+        cpu.render(s, &h.app.atlas, &cpu_img);
+        var gpu_img: ?r.Image = null;
+        defer if (gpu_img) |g| t.allocator.free(g.pixels);
+        if (v) |vv| {
+            const target = try vv.createOffscreen(s.width, s.height);
+            defer vv.destroyTarget(target);
+            vv.setTarget(target);
+            try vv.draw(s, &h.app.atlas);
+            gpu_img = try newImage(s.width, s.height);
+            try vv.readPixels(target, &gpu_img.?);
+        }
+        for ([_]?r.Image{ cpu_img, gpu_img }, [_][]const u8{ "cpu", "vulkan" }) |maybe, rname| {
+            const img = maybe orelse continue;
+            const bg = sumAt(img, @as(i64, img.width) - 2, @as(i64, img.height) - 2).?;
+            for (border_widgets) |w| {
+                var buf: [96]u8 = undefined;
+                const geo = try h.eval(try std.fmt.bufPrint(&buf, "list [winfo rootx {s}] [winfo rooty {s}] [winfo width {s}] [winfo height {s}]", .{ w, w, w, w }));
+                var it = std.mem.tokenizeScalar(u8, geo, ' ');
+                var g: [4]f32 = undefined;
+                for (&g) |*x| x.* = try std.fmt.parseFloat(f32, it.next().?);
+                var miss: std.ArrayListUnmanaged(u8) = .empty;
+                defer miss.deinit(t.allocator);
+                try missingBorder(img, bg, @intFromFloat(@ceil(6 * scale)), @intFromFloat(@round(g[0] * scale)), @intFromFloat(@round(g[1] * scale)), @intFromFloat(@round((g[0] + g[2]) * scale)), @intFromFloat(@round((g[1] + g[3]) * scale)), &miss);
+                if (miss.items.len > 0) {
+                    std.debug.print("{s} at the scale {d}: {s} misses its border:{s}\n", .{ rname, scale, w, miss.items });
+                    return error.TestUnexpectedResult;
+                }
+            }
+        }
+    }
+}
+
+test "vulkan: hovers that draw only the damage keep each border" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    for ([_]f32{ 1, 1.5, 2 }) |scale| {
+        var h: testing_h.Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval(border_script);
+        h.head.setScale(h.win, scale);
+        try h.update();
+        var s = h.app.lastScene();
+        const w = s.width;
+        const ht = s.height;
+        const target = try v.createOffscreen(w, ht);
+        defer v.destroyTarget(target);
+        v.setTarget(target);
+        var part = try newImage(w, ht);
+        defer t.allocator.free(part.pixels);
+        try v.draw(s, &h.app.atlas);
+        try v.readPixels(target, &part);
+        // The pointer goes over each widget, then away.
+        for (border_widgets ++ border_widgets ++ [_][]const u8{""}) |wn| {
+            var buf: [160]u8 = undefined;
+            const script = if (wn.len == 0)
+                "ztk::inject . motion 1 1"
+            else
+                try std.fmt.bufPrint(&buf, "ztk::inject . motion [expr {{[winfo rootx {s}] + [winfo width {s}]/2}}] [expr {{[winfo rooty {s}] + [winfo height {s}]/2}}]", .{ wn, wn, wn, wn });
+            _ = try h.eval(script);
+            try h.update();
+            s = h.app.lastScene();
+            try v.draw(s, &h.app.atlas);
+            if (v.damage != null) try v.readDamage(target, &part) else try v.readPixels(target, &part);
+        }
+        target.history.forget();
+        var full = try newImage(w, ht);
+        defer t.allocator.free(full.pixels);
+        try v.draw(s, &h.app.atlas);
+        try v.readPixels(target, &full);
+        var differ: usize = 0;
+        var i: usize = 0;
+        while (i < full.pixels.len) : (i += 4) differ += @intFromBool(!std.mem.eql(u8, full.pixels[i..][0..4], part.pixels[i..][0..4]));
+        if (differ > 0) {
+            std.debug.print("scale {d}: {d} pixels of the damage draws differ from a full draw\n", .{ scale, differ });
+            return error.TestUnexpectedResult;
+        }
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
