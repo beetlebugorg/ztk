@@ -1,0 +1,2 @@
+<!-- area: Widgets -->
+- **A wrapped text widget scrolls with less work.** A text widget with `-wrap word` or `-wrap char` measured the width of each line in the window at each paint, to find the range of its horizontal view, and shaped those lines again each time. Such a line can be wider than the window only with an embedded window or image, or a tag with a margin, a wrap, or tab stops, so with none of these the paint no longer lays out the lines for the width.

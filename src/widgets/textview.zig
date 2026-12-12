@@ -40,6 +40,7 @@ const scroll = @import("../scroll.zig");
 const textsync = @import("textsync.zig");
 const textdebug = @import("textdebug.zig");
 const buffer = @import("../text_widget/buffer.zig");
+const tags_mod = @import("../text_widget/tags.zig");
 const text = @import("text.zig");
 const tl = @import("textlayout.zig");
 const textembed = @import("textembed.zig");
@@ -66,6 +67,8 @@ pub const Heights = struct {
     /// The generation of the images at the last layout of the lines with
     /// an embedded image.
     images: u32 = 0,
+    /// The count of the lines that `shownWidth` laid out, for the tests.
+    width_layouts: u32 = 0,
 
     pub fn deinit(hs: *Heights, gpa: std.mem.Allocator) void {
         hs.h.deinit(gpa);
@@ -317,6 +320,7 @@ pub fn sync(w: *Widget) void {
 fn shownWidth(w: *Widget) i32 {
     const d = text.data(w);
     const c = text.content(w);
+    if (wrapsInside(w)) return 0;
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const yoff: i64 = @intFromFloat(@round(d.vy.pos));
@@ -329,6 +333,7 @@ fn shownWidth(w: *Widget) i32 {
         // The layout alone: the heights keep their values until a paint
         // or `count -update`.
         const p = tl.layout(w, l, d.view.width, arena.allocator()) catch break;
+        d.view.width_layouts +%= 1;
         if (none) {
             widest = @max(widest, p.w);
             continue;
@@ -338,6 +343,21 @@ fn shownWidth(w: *Widget) i32 {
         for (p.lines) |dl| widest = @max(widest, shownEnd(w, dl, arena.allocator()));
     }
     return widest;
+}
+
+/// True when no line can be wider than the window: the text wraps, it has
+/// no embedded window or image, and no tag sets a margin, a wrap, or tab
+/// stops. `shownWidth` then needs no layout of the lines in the window,
+/// which shaped each of them again at each paint (ztk#2321).
+fn wrapsInside(w: *Widget) bool {
+    const d = text.data(w);
+    const wv = options.get(w, "-wrap").value;
+    if (wv == .word and wv.word == 1) return false;
+    if (d.embeds.items.len > 0) return false;
+    for (d.buf.tags.order.items) |t| {
+        for ([_]tags_mod.Opt{ .lmargin1, .lmargin2, .wrap, .tabs, .tabstyle }) |o| if (t.isSet(o)) return false;
+    }
+    return true;
 }
 
 /// The right end of a display line without its spaces at the end.

@@ -962,3 +962,20 @@ test "textw: an -insertwidth of 0 draws no caret, as in Tk" {
     try t.expectEqualStrings("1", try h.eval("expr {$zero eq $off}"));
     try t.expectEqualStrings("1", try h.eval("expr {$two ne $off}"));
 }
+
+test "text: a wrapped text lays out no line for its width at a scroll (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -wrap word -width 20 -height 5; pack .t; for {set i 0} {$i < 200} {incr i} {.t insert end \"line $i [string repeat {word } 12]\\n\"}; update");
+    const d = @import("../widgets/text.zig").data(h.app.find(".t").?);
+    d.view.width_layouts = 0;
+    _ = try h.eval("foreach f {0.1 0.4 0.8 0.2} {.t yview moveto $f; update}");
+    try t.expectEqual(@as(u32, 0), d.view.width_layouts);
+    try t.expectEqualStrings("0.0 1.0", try h.eval(".t xview"));
+    // A margin wider than the window makes a line wider than it: then the
+    // lines in the window are laid out, and the view scrolls to them.
+    _ = try h.eval(".t tag configure far -lmargin1 600; .t tag add far 1.0 end; .t yview moveto 0; update");
+    try t.expect(d.view.width_layouts > 0);
+    try t.expect(!std.mem.eql(u8, "0.0 1.0", try h.eval(".t xview")));
+}
