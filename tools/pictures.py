@@ -247,6 +247,9 @@ def make(out, ztk=None, log=print):
     if missing:
         log(f"pictures: {ztk} has no {', '.join(sorted(missing))}: no picture of the jobs that need them")
         all_jobs = [j for j in all_jobs if not missing.intersection(j["needs"])]
+    # The site drops the image of a page that links a picture of this list.
+    skipped = sorted(set(names) - {j["file"] for j in all_jobs})
+    (out / "skipped.txt").write_text("".join(f"{n}\n" for n in skipped))
     for j in all_jobs:
         cached = cache / f"{key_of(j, program)}.png"
         if cached.is_file():

@@ -1178,6 +1178,10 @@ proc z::source {page text} {
             }
             continue
         }
+        if {$kind eq "paragraph" && [skippedImage $src [string trim [string range $text $s [expr {$e - 1}]]]]} {
+            lappend edits [list $s [expr {$e - 1}] ""]
+            continue
+        }
         if {$kind ne "html"} { continue }
         set c [string trim [string range $text $s [expr {$e - 1}]]]
         if {[string match <picture>* $c]} {
@@ -1367,6 +1371,19 @@ proc z::why {p body} {
         set pos [expr {[lindex $m 1] + 1}]
     }
     return $out[string range $body $pos end]
+}
+
+# 1 when the paragraph C of SRC is only an image of docs/site/shots/ that
+# tools/pictures.py skipped (zig-out/fm/shots/skipped.txt): the program
+# that made the pictures has no command that the picture needs, as the
+# release before a new command. The page then shows no image.
+proc z::skippedImage {src c} {
+    if {![regexp {^!\[[^\]]*\]\(([^)\s]+)\)$} $c -> href]} { return 0 }
+    set target [resolve $src $href]
+    set file [regsub {^.*/} $target ""]
+    if {![string match docs/site/shots/* $target] || [shotFile $file] ne ""} { return 0 }
+    if {![isfile zig-out/fm/shots/skipped.txt]} { return 0 }
+    expr {$file in [split [fm::read zig-out/fm/shots/skipped.txt] \n]}
 }
 
 # The URL of a picture of docs/site/shots/ from the page P of SRC, or of
