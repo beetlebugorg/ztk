@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **Wayland draws at scale 2 from the first frame.** On an output at scale 2, a ztk window drew its frames at scale 1 until the compositor told the scale of the surface, which comes only after the first frame, and on weston it never came. A new window now has the scale of the outputs when they all have the same one, and on a compositor that tells no scale of the surface, the window takes the scale of the output that it enters.

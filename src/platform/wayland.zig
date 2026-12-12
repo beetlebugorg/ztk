@@ -416,6 +416,10 @@ pub const Wayland = struct {
     sync_done: bool = false,
     scale120: u32 = 120,
     int_scale: u32 = 1,
+    /// True after the compositor told the scale of the main surface:
+    /// `wp_fractional_scale_v1.preferred_scale` or
+    /// `wl_surface.preferred_buffer_scale`.
+    scale_told: bool = false,
     /// The outputs of the compositor (`wl_output`), and the last output
     /// that the main surface entered, or 0. `winfo screenwidth` gives
     /// the size of that output (ztk#1482).
@@ -619,6 +623,15 @@ pub const Wayland = struct {
         v.fileDialog = vFileDialog;
         break :blk v;
     };
+
+    /// The integer scale of all the outputs, or null when they have none
+    /// or more than one.
+    fn commonScale(outs: []const Output) ?u32 {
+        if (outs.len == 0) return null;
+        const s = outs[0].scale;
+        for (outs[1..]) |o| if (o.scale != s) return null;
+        return @intCast(@max(s, 1));
+    }
 
     fn outputById(w: *Wayland, id: u32) ?*Output {
         for (w.outputs[0..w.output_count]) |*o| if (o.id == id) return o;
@@ -921,7 +934,10 @@ pub const Wayland = struct {
                 else => {},
             },
             I.deco => if (e.op == 0) w.onDecoMode(e.id, a.uint()),
-            I.frac => if (e.op == 0) w.setScale(a.uint()),
+            I.frac => if (e.op == 0) {
+                w.scale_told = true;
+                w.setScale(a.uint());
+            },
             I.output => {
                 const o = w.outputById(e.id) orelse return;
                 switch (e.op) {
@@ -944,11 +960,19 @@ pub const Wayland = struct {
                 }
             },
             I.surface => if (e.op == 0 and e.id == w.surface) {
-                // enter: the main surface is on this output.
+                // enter: the main surface is on this output. A compositor
+                // that tells no scale of the surface (wl_compositor before
+                // version 6, no fractional scale) gets the integer scale of
+                // the output, as weston 9 needs (ztk#2303).
                 w.cur_output = a.uint();
+                if (!w.scale_told and w.fractional == 0 and w.compositor_version >= 3) if (w.outputById(w.cur_output)) |o| {
+                    w.int_scale = @intCast(o.scale);
+                    w.setScale(w.int_scale * 120);
+                };
             } else if (e.op == 2 and e.id == w.surface) {
                 // The integer scale counts only without the fractional scale.
                 if (w.fractional != 0) return;
+                w.scale_told = true;
                 w.int_scale = @intCast(std.math.clamp(a.int(), 1, 16));
                 w.setScale(w.int_scale * 120);
             },
@@ -1128,6 +1152,14 @@ pub const Wayland = struct {
         try w.roundtrip();
         var spins: u32 = 0;
         while (!w.configured and spins < 50) : (spins += 1) try w.roundtrip();
+        // The compositor tells the scale of the surface only after its
+        // first frame: until then the window has the scale of the
+        // outputs, when they all have the same one, so the first frame
+        // is not drawn at scale 1 on a screen at scale 2 (ztk#2303).
+        if (!w.scale_told and (w.fractional != 0 or w.compositor_version >= 3)) if (commonScale(w.outputs[0..w.output_count])) |s| {
+            w.int_scale = s;
+            w.setScale(s * 120);
+        };
         win.scale = @as(f32, @floatFromInt(w.scale120)) / 120.0;
         return win;
     }
@@ -3299,6 +3331,17 @@ test "wayland: the states of a toplevel configure" {
     const full = Wayland.toplevelStates(&[_]u8{ 2, 0, 0, 0, 4, 0, 0 });
     try t.expect(!full.maximized and full.fullscreen);
     try t.expect(!Wayland.toplevelStates(&.{}).maximized);
+}
+
+test "wayland: the scale of a new window is the scale of all the outputs (ztk#2303)" {
+    const t = std.testing;
+    const one: Output = .{ .id = 1, .scale = 2 };
+    var two = one;
+    two.id = 2;
+    try t.expectEqual(@as(?u32, 2), Wayland.commonScale(&.{ one, two }));
+    two.scale = 1;
+    try t.expectEqual(@as(?u32, null), Wayland.commonScale(&.{ one, two }));
+    try t.expectEqual(@as(?u32, null), Wayland.commonScale(&.{}));
 }
 
 test "wayland: the logical size of an output" {
