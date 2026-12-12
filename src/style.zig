@@ -148,6 +148,9 @@ pub const Flex = struct {
     grid: bool = false,
     columns: grid_solve.Tracks = .{},
     rows: grid_solve.Tracks = .{},
+    /// `grid-auto-columns` and `grid-auto-rows`.
+    auto_columns: grid_solve.Tracks = .{},
+    auto_rows: grid_solve.Tracks = .{},
     /// The place of a grid item: `grid-column` and `grid-row`.
     place: [2]flex_solve.Place = .{ .{}, .{} },
 };
@@ -342,6 +345,8 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
         },
         .grid_template_columns => f.columns = src.columns,
         .grid_template_rows => f.rows = src.rows,
+        .grid_auto_columns => f.auto_columns = src.auto_columns,
+        .grid_auto_rows => f.auto_rows = src.auto_rows,
         .grid_column => f.place[0] = src.place[0],
         .grid_row => f.place[1] = src.place[1],
         .grid_column_start => f.place[0].start = src.place[0].start,
@@ -1422,7 +1427,7 @@ const Ctx = struct {
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
                 .line_height => st.font.leading = src.font.leading,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1671,7 +1676,7 @@ const Ctx = struct {
                     },
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
     }
@@ -1723,6 +1728,12 @@ const Ctx = struct {
             },
             .grid_template_rows => if (c.tracks(v, em)) |ts| {
                 f.rows = ts;
+            },
+            .grid_auto_columns => if (c.tracks(v, em)) |ts| {
+                f.auto_columns = ts;
+            },
+            .grid_auto_rows => if (c.tracks(v, em)) |ts| {
+                f.auto_rows = ts;
             },
             .grid_column, .grid_row => if (css_value.parseGridPlace(v)) |p| {
                 const a: usize = if (prop == .grid_column) 0 else 1;
@@ -1868,9 +1879,10 @@ const Ctx = struct {
         }
     }
 
-    /// The tracks of `grid-template-columns` or `grid-template-rows`:
-    /// `none`, or lengths, percents, `fr`, and `auto`, with
-    /// `repeat(N, TRACK ...)`. Null for a value outside that subset.
+    /// The tracks of `grid-template-columns`, `grid-template-rows`, and
+    /// `grid-auto-*`: `none`, or lengths, percents, `fr`, `auto`, and
+    /// `minmax(MIN, MAX)`, with `repeat(N, TRACK ...)`. Null for a value
+    /// outside that subset.
     fn tracks(c: Ctx, v: []const Token, em: f32) ?grid_solve.Tracks {
         var ts: grid_solve.Tracks = .{};
         const t = trim(v);
@@ -1881,6 +1893,12 @@ const Ctx = struct {
             switch (tk) {
                 .whitespace => {},
                 .function => |name| {
+                    if (std.ascii.eqlIgnoreCase(name, "minmax")) {
+                        if (ts.len == grid_solve.max_tracks) return null;
+                        ts.t[ts.len] = c.minmax(t, &i, em) orelse return null;
+                        ts.len += 1;
+                        continue;
+                    }
                     if (!std.ascii.eqlIgnoreCase(name, "repeat")) return null;
                     // repeat(N, TRACK ...)
                     var j = i + 1;
@@ -1897,7 +1915,8 @@ const Ctx = struct {
                         else => {
                             if (count == null) return null;
                             if (ts.len == grid_solve.max_tracks) return null;
-                            ts.t[ts.len] = c.track(t[j], em) orelse return null;
+                            const is_mm = t[j] == .function and std.ascii.eqlIgnoreCase(t[j].function, "minmax");
+                            ts.t[ts.len] = (if (is_mm) c.minmax(t, &j, em) else c.track(t[j], em)) orelse return null;
                             ts.len += 1;
                         },
                     };
@@ -1921,6 +1940,31 @@ const Ctx = struct {
             }
         }
         return ts;
+    }
+
+    /// The track of `minmax(MIN, MAX)` at `t[i.*]`. Moves `i` to its ")".
+    /// MIN is a length, a percent, or `auto`. MAX is a length, a
+    /// percent, `auto`, or `fr`.
+    fn minmax(c: Ctx, t: []const Token, i: *usize, em: f32) ?grid_solve.Track {
+        var parts: [2]?grid_solve.Track = .{ null, null };
+        var n: usize = 0;
+        var j = i.* + 1;
+        while (j < t.len and t[j] != .rparen) : (j += 1) switch (t[j]) {
+            .whitespace => {},
+            .comma => if (n != 1) return null,
+            else => {
+                if (n == 2) return null;
+                parts[n] = c.track(t[j], em) orelse return null;
+                n += 1;
+            },
+        };
+        if (j >= t.len or n != 2) return null;
+        i.* = j;
+        const lo = parts[0].?;
+        if (lo.kind == .fr) return null;
+        var hi = parts[1].?;
+        hi.min = .{ .kind = lo.kind, .v = lo.v };
+        return hi;
     }
 
     fn track(c: Ctx, tk: Token, em: f32) ?grid_solve.Track {

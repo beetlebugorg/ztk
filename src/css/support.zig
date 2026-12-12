@@ -60,13 +60,14 @@ fn percentOk(prop: parse.Prop) bool {
     };
 }
 
-/// The subset of `grid-template-columns` and `grid-template-rows`:
-/// lengths, percents, `fr`, `auto`, and `repeat(N, ...)`.
+/// The subset of `grid-template-columns`, `grid-template-rows`, and
+/// `grid-auto-*`: lengths, percents, `fr`, `auto`, `minmax(MIN, MAX)`,
+/// and `repeat(N, ...)`.
 fn tracks(buf: []u8, name: []const u8, value: []const Token) ?[]const u8 {
     for (value) |t| switch (t) {
         .whitespace, .comma, .rparen, .number, .percentage => {},
         .dimension => {},
-        .function => |f| if (!std.ascii.eqlIgnoreCase(f, "repeat") and !std.ascii.eqlIgnoreCase(f, "var") and !std.ascii.eqlIgnoreCase(f, "calc")) {
+        .function => |f| if (!std.ascii.eqlIgnoreCase(f, "repeat") and !std.ascii.eqlIgnoreCase(f, "minmax") and !std.ascii.eqlIgnoreCase(f, "var") and !std.ascii.eqlIgnoreCase(f, "calc")) {
             return std.fmt.bufPrint(buf, "{s}: {s}() is not supported", .{ name, f }) catch null;
         },
         .ident => |n| {
@@ -86,7 +87,7 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         for (value) |t| if (t == .function and std.ascii.eqlIgnoreCase(t.function, "var")) return null;
         return gradient(value);
     }
-    if (prop == .grid_template_columns or prop == .grid_template_rows) return tracks(buf, name, value);
+    if (prop == .grid_template_columns or prop == .grid_template_rows or prop == .grid_auto_columns or prop == .grid_auto_rows) return tracks(buf, name, value);
     if (prop == .backdrop_filter) return backdropFilter(value);
     switch (prop) {
         .grid_column, .grid_row => if (value_mod.parseGridPlace(value) == null) return gridPlace(buf, name, value),

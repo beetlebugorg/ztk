@@ -339,7 +339,7 @@ fn mainAxis(cfg: solve.Container) u1 {
 /// The input of the grid solver from the style of the container.
 fn gridOf(w: *Widget, cfg: solve.Container) grid_solve.Container {
     const f = &w.style.flex;
-    return .{ .columns = f.columns, .rows = f.rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items };
+    return .{ .columns = f.columns, .rows = f.rows, .auto_columns = f.auto_columns, .auto_rows = f.auto_rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items };
 }
 
 fn innerInsets(w: *Widget, c: *const Container) geom.Insets {

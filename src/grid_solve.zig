@@ -57,8 +57,17 @@ pub const Track = struct {
     /// Pixels, a fraction of the available size (0.5 for 50%), or the
     /// count of `fr`.
     v: f64 = 0,
+    /// The first part of `minmax(MIN, MAX)`, with `kind` and `v` as MAX.
+    /// Null for a track of one size.
+    min: ?Min = null,
 
     pub const Kind = enum { px, pct, fr, auto };
+
+    /// The size of a minimum: pixels, a fraction, or `auto`.
+    pub const Min = struct {
+        kind: Kind = .auto,
+        v: f64 = 0,
+    };
 };
 
 /// The most tracks of a template.
@@ -77,6 +86,10 @@ pub const Tracks = struct {
 pub const Container = struct {
     columns: Tracks = .{},
     rows: Tracks = .{},
+    /// `grid-auto-columns` and `grid-auto-rows`: the tracks past the
+    /// template, in turn. None is `auto`.
+    auto_columns: Tracks = .{},
+    auto_rows: Tracks = .{},
     row_gap: f64 = 0,
     column_gap: f64 = 0,
     align_items: flex.Align = .stretch,
@@ -171,108 +184,155 @@ fn contribution(it: Item, a: usize) f64 {
     return @max(s + m, 0);
 }
 
-/// Sizes the tracks of one axis into `out`. `cell[i]` is the first track
-/// of item i on the axis, and `span[i]` its count of tracks. `avail` is
-/// null in the measure.
-fn sizeTracks(tracks: []const Track, out: []f64, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
-    sizeOne(tracks, out, items, cell, span, a, avail, gap);
+/// The track `k` of an axis: the track of the template, or a track of
+/// `grid-auto-*` in turn, or `auto`.
+fn trackOf(tracks: []const Track, autos: []const Track, k: usize) Track {
+    if (k < tracks.len) return tracks[k];
+    if (autos.len == 0) return .{};
+    return autos[(k - tracks.len) % autos.len];
+}
+
+/// A size of `kind` and `v` in pixels: null for `auto`, or for a percent
+/// with no available size.
+fn fixedSize(kind: Track.Kind, v: f64, avail: ?f64) ?f64 {
+    return switch (kind) {
+        .px => v,
+        .pct => if (avail) |av| v * av else null,
+        else => null,
+    };
+}
+
+/// True when the track grows with its items: `auto`, a percent with no
+/// available size, or a `minmax()` with a maximum other than `fr`.
+fn grows(t: Track, avail: ?f64) bool {
+    if (t.kind == .fr) return false;
+    return t.min != null or fixedSize(t.kind, t.v, avail) == null;
+}
+
+/// The largest size of a track: the maximum of a `minmax()`, or no limit.
+fn limit(t: Track, avail: ?f64) f64 {
+    if (t.min == null) return std.math.inf(f64);
+    return fixedSize(t.kind, t.v, avail) orelse std.math.inf(f64);
+}
+
+/// Sizes the tracks of one axis into `out`. `ts[k]` is the track k.
+/// `cell[i]` is the first track of item i on the axis, and `span[i]` its
+/// count of tracks. `avail` is null in the measure. `frozen` is memory
+/// of the length of `out`.
+fn sizeTracks(ts: []const Track, out: []f64, frozen: []bool, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
+    sizeOne(ts, out, frozen, items, cell, span, a, avail, gap);
     // An item of more than one track adds the rest of its contribution
-    // to the auto tracks of its span.
+    // to the tracks of its span that grow.
     for (items, cell, span) |it, k, n| {
         if (n < 2) continue;
         const got = total(out[k .. k + n], gap);
         const rest = contribution(it, a) - got;
         if (rest <= 0) continue;
-        var autos: usize = 0;
-        for (k..k + n) |j| {
-            if (j >= tracks.len or tracks[j].kind == .auto or (tracks[j].kind == .pct and avail == null)) autos += 1;
+        var count: usize = 0;
+        for (ts[k .. k + n]) |t| {
+            if (grows(t, avail)) count += 1;
         }
-        if (autos == 0) continue;
-        const add = rest / @as(f64, @floatFromInt(autos));
-        for (k..k + n) |j| {
-            if (j >= tracks.len or tracks[j].kind == .auto or (tracks[j].kind == .pct and avail == null)) out[j] += add;
+        if (count == 0) continue;
+        const add = rest / @as(f64, @floatFromInt(count));
+        for (ts[k .. k + n], out[k .. k + n]) |t, *o| {
+            if (grows(t, avail)) o.* = @min(o.* + add, @max(limit(t, avail), o.*));
         }
     }
 }
 
-fn sizeOne(tracks: []const Track, out: []f64, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
-    const n = out.len;
-    var want: [max_tracks * 4]f64 = undefined;
-    // The tracks past the template are auto; their contributions are
-    // in `out` itself.
+fn sizeOne(ts: []const Track, out: []f64, frozen: []bool, items: []const Item, cell: []const usize, span: []const usize, a: usize, avail: ?f64, gap: f64) void {
+    // The contribution of the items of one track.
     for (out) |*o| o.* = 0;
     for (items, cell, span) |it, k, w| {
         if (w == 1) out[k] = @max(out[k], contribution(it, a));
     }
-    for (0..@min(n, want.len)) |k| want[k] = out[k];
-    var fixed: f64 = gap * @as(f64, @floatFromInt(if (n > 0) n - 1 else 0));
+    // The base size of each track, and the floor of each fr track.
+    var fixed: f64 = gap * @as(f64, @floatFromInt(if (out.len > 0) out.len - 1 else 0));
     var fr_sum: f64 = 0;
-    var autos: usize = 0;
-    for (out, 0..) |*o, k| {
-        const t: Track = if (k < tracks.len) tracks[k] else .{};
-        switch (t.kind) {
-            .px => o.* = t.v,
-            .pct => if (avail) |av| {
-                o.* = t.v * av;
-            } else {
-                autos += 1;
-            },
-            .auto => autos += 1,
-            .fr => {
-                fr_sum += t.v;
-                continue;
-            },
+    for (ts, out, frozen) |t, *o, *fz| {
+        const lo: f64 = if (t.min) |m| fixedSize(m.kind, m.v, avail) orelse o.* else o.*;
+        fz.* = false;
+        if (t.kind == .fr) {
+            // The floor waits in `o` until the share.
+            o.* = lo;
+            fr_sum += t.v;
+            continue;
+        }
+        if (t.min == null) {
+            if (fixedSize(t.kind, t.v, avail)) |x| o.* = x;
+        } else {
+            o.* = @max(lo, @min(o.*, limit(t, avail)));
         }
         fixed += o.*;
     }
     if (fr_sum > 0) {
         const av = avail orelse {
-            // The measure: one fr is the largest contribution for each fr.
+            // The measure: one fr is the largest floor for each fr.
             var unit: f64 = 0;
-            for (tracks, 0..) |t, k| if (t.kind == .fr and t.v > 0 and k < n) {
-                unit = @max(unit, out[k] / t.v);
+            for (ts, out) |t, o| if (t.kind == .fr and t.v > 0) {
+                unit = @max(unit, o / t.v);
             };
-            for (tracks, 0..) |t, k| if (t.kind == .fr and k < n) {
-                out[k] = unit * t.v;
+            for (ts, out) |t, *o| if (t.kind == .fr) {
+                o.* = @max(o.*, unit * t.v);
             };
             return;
         };
-        // Share the free space. A track whose share is below its
-        // contribution keeps the contribution and leaves the share.
-        var frozen: [max_tracks]bool = @splat(false);
+        // Share the free space. A track whose share is below its floor
+        // keeps the floor and leaves the share.
         var left = av - fixed;
         var sum = fr_sum;
         var round: usize = 0;
-        while (round <= tracks.len) : (round += 1) {
+        while (round <= ts.len) : (round += 1) {
             const unit = if (sum > 0) @max(left, 0) / sum else 0;
             var changed = false;
-            for (tracks, 0..) |t, k| {
-                if (t.kind != .fr or k >= n or frozen[k]) continue;
-                if (unit * t.v < want[k]) {
-                    frozen[k] = true;
-                    out[k] = want[k];
-                    left -= want[k];
+            for (ts, out, frozen) |t, o, *fz| {
+                if (t.kind != .fr or fz.*) continue;
+                if (unit * t.v < o) {
+                    fz.* = true;
+                    left -= o;
                     sum -= t.v;
                     changed = true;
                 }
             }
             if (!changed) {
-                for (tracks, 0..) |t, k| if (t.kind == .fr and k < n and !frozen[k]) {
-                    out[k] = unit * t.v;
+                for (ts, out, frozen) |t, *o, fz| if (t.kind == .fr and !fz) {
+                    o.* = unit * t.v;
                 };
                 break;
             }
         }
         return;
     }
-    // No fr: the auto tracks share the space that is left.
+    // No fr: the tracks that grow share the space that is left, each up
+    // to its limit.
     const av = avail orelse return;
-    if (autos == 0 or av <= fixed) return;
-    const extra = (av - fixed) / @as(f64, @floatFromInt(autos));
-    for (out, 0..) |*o, k| {
-        const t: Track = if (k < tracks.len) tracks[k] else .{};
-        const is_auto = t.kind == .auto;
-        if (is_auto) o.* += extra;
+    var left = av - fixed;
+    var round: usize = 0;
+    while (left > 0.0001 and round <= ts.len) : (round += 1) {
+        var count: usize = 0;
+        for (ts, out, frozen) |t, o, fz| {
+            if (!fz and grows(t, avail) and o < limit(t, avail)) count += 1;
+        }
+        if (count == 0) return;
+        const extra = left / @as(f64, @floatFromInt(count));
+        var capped = false;
+        for (ts, out, frozen) |t, o, *fz| {
+            if (fz.* or !grows(t, avail) or o >= limit(t, avail)) continue;
+            if (o + extra > limit(t, avail)) {
+                left -= limit(t, avail) - o;
+                fz.* = true;
+                capped = true;
+            }
+        }
+        for (ts, out, frozen) |t, *o, *fz| {
+            if (!grows(t, avail)) continue;
+            if (fz.*) {
+                if (o.* < limit(t, avail)) o.* = limit(t, avail);
+                continue;
+            }
+            if (!capped) o.* += extra;
+        }
+        if (!capped) return;
     }
 }
 
@@ -292,6 +352,9 @@ pub const Scratch = struct {
     row_span: std.ArrayListUnmanaged(usize) = .empty,
     used: std.ArrayListUnmanaged(bool) = .empty,
     sizes: std.ArrayListUnmanaged(f64) = .empty,
+    /// The tracks of the columns, then of the rows, with the auto tracks.
+    tracks: std.ArrayListUnmanaged(Track) = .empty,
+    frozen: std.ArrayListUnmanaged(bool) = .empty,
 
     pub fn deinit(s: *Scratch, gpa: std.mem.Allocator) void {
         s.order.deinit(gpa);
@@ -301,6 +364,8 @@ pub const Scratch = struct {
         s.row_span.deinit(gpa);
         s.used.deinit(gpa);
         s.sizes.deinit(gpa);
+        s.tracks.deinit(gpa);
+        s.frozen.deinit(gpa);
     }
 };
 
@@ -383,10 +448,14 @@ fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item,
     const ncol = counts[0];
     const nrow = counts[1];
     try s.sizes.resize(gpa, ncol + nrow);
+    try s.tracks.resize(gpa, ncol + nrow);
+    try s.frozen.resize(gpa, ncol + nrow);
+    for (s.tracks.items[0..ncol], 0..) |*t, k| t.* = trackOf(c.columns.slice(), c.auto_columns.slice(), k);
+    for (s.tracks.items[ncol..], 0..) |*t, k| t.* = trackOf(c.rows.slice(), c.auto_rows.slice(), k);
     const cols = s.sizes.items[0..ncol];
     const rows = s.sizes.items[ncol..];
-    sizeTracks(c.columns.slice(), cols, items, s.col.items, s.col_span.items, 0, if (avail) |a| a[0] else null, c.column_gap);
-    sizeTracks(c.rows.slice(), rows, items, s.row.items, s.row_span.items, 1, if (avail) |a| a[1] else null, c.row_gap);
+    sizeTracks(s.tracks.items[0..ncol], cols, s.frozen.items[0..ncol], items, s.col.items, s.col_span.items, 0, if (avail) |a| a[0] else null, c.column_gap);
+    sizeTracks(s.tracks.items[ncol..], rows, s.frozen.items[ncol..], items, s.row.items, s.row_span.items, 1, if (avail) |a| a[1] else null, c.row_gap);
     return .{ .cols = cols, .rows = rows };
 }
 
@@ -516,4 +585,54 @@ test "grid solve: a span past the template adds auto columns, and a span grows i
     const m = try measure(tt.allocator, &s, c, &items);
     // 40 for the template column, and 60 for the auto column.
     try tt.expectEqual([2]f64{ 100, 10 }, m);
+}
+
+test "grid solve: minmax() with an fr maximum keeps its minimum" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const mm: Track = .{ .kind = .fr, .v = 1, .min = .{ .kind = .px, .v = 150 } };
+    const c: Container = .{ .columns = trackList(&.{ mm, .{ .kind = .fr, .v = 1 } }), .align_items = .start };
+    var items = [_]Item{ .{ .content = .{ 10, 10 } }, .{ .content = .{ 10, 10 } } };
+    var out: [2]Rect = undefined;
+    // 200 wide: 1fr is 100, below the minimum of 150 of the first column.
+    try arrange(tt.allocator, &s, c, &items, .{ 200, 10 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 150, .h = 10 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 150, .y = 0, .w = 50, .h = 10 }, out[1]);
+    // 400 wide: each column is 200.
+    try arrange(tt.allocator, &s, c, &items, .{ 400, 10 }, &out);
+    try tt.expectEqual(Rect{ .x = 200, .y = 0, .w = 200, .h = 10 }, out[1]);
+    // The measure: the minimum is the floor of one fr.
+    try tt.expectEqual([2]f64{ 300, 10 }, try measure(tt.allocator, &s, c, &items));
+}
+
+test "grid solve: minmax() with a length maximum grows up to it" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const mm: Track = .{ .kind = .px, .v = 100, .min = .{ .kind = .px, .v = 50 } };
+    const c: Container = .{ .columns = trackList(&.{ mm, .{ .kind = .auto } }), .align_items = .start };
+    var items = [_]Item{ .{ .content = .{ 10, 10 } }, .{ .content = .{ 10, 10 } } };
+    var out: [2]Rect = undefined;
+    // 300 wide: the minmax column stops at 100, and the auto column has the rest.
+    try arrange(tt.allocator, &s, c, &items, .{ 300, 10 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 100, .h = 10 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 100, .y = 0, .w = 200, .h = 10 }, out[1]);
+    // The measure: the minimum, as the item is smaller.
+    try tt.expectEqual([2]f64{ 60, 10 }, try measure(tt.allocator, &s, c, &items));
+}
+
+test "grid solve: grid-auto-rows and grid-auto-columns size the tracks past the template" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const c: Container = .{
+        .columns = trackList(&.{.{ .kind = .px, .v = 40 }}),
+        .auto_columns = trackList(&.{.{ .kind = .px, .v = 20 }}),
+        .auto_rows = trackList(&.{ .{ .kind = .px, .v = 30 }, .{ .kind = .px, .v = 15 } }),
+    };
+    var items = [_]Item{
+        .{ .content = .{ 5, 5 } },
+        .{ .content = .{ 5, 5 }, .place = .{ .{ .start = .{ .line = 2 } }, .{} } },
+        .{ .content = .{ 5, 5 } },
+    };
+    // Two columns: 40 and an auto column of 20. Rows of 30 and 15 in turn.
+    try tt.expectEqual([2]f64{ 60, 45 }, try measure(tt.allocator, &s, c, &items));
 }
