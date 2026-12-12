@@ -920,27 +920,8 @@ spinbox.test	skip	spinbox-13.20	1	fonts	the metrics of the fonts of an X server
 spinbox.test	skip	spinbox-16.1	1	fonts	the metrics of the fonts of an X server
 spinbox.test	fail	spinbox-25.3	1	bug	a difference from wish with no rule
 spinbox.test	skip	spinbox-26.1	1	tcl	real wish skips it too
-systray.test	fail	systray-1	1	bug	a difference from wish with no rule
-systray.test	fail	systray-2	1	message	the error message differs from wish
-systray.test	fail	systray-3	1	message	the error message differs from wish
-systray.test	fail	systray-4	1	message	the error message differs from wish
-systray.test	fail	systray-5	1	bug	a difference from wish with no rule
-systray.test	fail	systray-6	1	bug	a difference from wish with no rule
-systray.test	fail	systray-7	1	bug	a difference from wish with no rule
-systray.test	fail	systray-8	1	bug	a difference from wish with no rule
-systray.test	fail	systray-9	1	bug	a difference from wish with no rule
-systray.test	fail	systray-10	1	message	the error message differs from wish
-systray.test	fail	systray-11	1	message	the error message differs from wish
-systray.test	fail	systray-12	1	bug	a difference from wish with no rule
-systray.test	fail	systray-13	1	bug	a difference from wish with no rule
-systray.test	fail	systray-14	1	bug	a difference from wish with no rule
-systray.test	fail	systray-15	1	bug	a difference from wish with no rule
-systray.test	fail	systray-16	1	bug	a difference from wish with no rule
-systray.test	fail	systray-17	1	bug	a difference from wish with no rule
-systray.test	fail	systray-18	1	bug	a difference from wish with no rule
-systray.test	fail	sysnotify-1	1	bug	a difference from wish with no rule
+systray.test	fail	systray-14	1	message	the error message differs from wish
 systray.test	skip	sysnotify-2.1	1	platform	a constraint of Windows or Aqua
-systray.test	fail	sysnotify-2.2	1	bug	a difference from wish with no rule
 testutils.test	skip	resetWindows-4b705991cf	1	internals	a C test command of the Tk test binary
 testutils.test	skip	testutils-1.1	1	internals	a C test command of the Tk test binary
 testutils.test	skip	testutils-1.2	1	internals	a C test command of the Tk test binary
@@ -1112,7 +1093,6 @@ unixWm.test	skip	unixWm-21.5	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-22.2	1	internals	a C test command of the Tk test binary
 unixWm.test	fail	unixWm-23.4	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-24.2	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-25.1	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-25.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-26.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-27.2	1	internals	a C test command of the Tk test binary
@@ -1131,7 +1111,6 @@ unixWm.test	skip	unixWm-36.2	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.3	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.4	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-37.5	1	internals	a C test command of the Tk test binary
-unixWm.test	fail	unixWm-39.1	1	bug	a difference from wish with no rule
 unixWm.test	skip	unixWm-40.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-41.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-43.2	1	tcl	tcltest skips it in wish too
@@ -1562,7 +1541,6 @@ winfo.test	skip	winfo-3.3	1	platform	a property of a real X11 display: a second 
 winfo.test	skip	winfo-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 winfo.test	skip	winfo-4.6	1	tcl	tcltest skips it in wish too
 winfo.test	skip	winfo-7.8	1	internals	a C test command of the Tk test binary
-wm.test	fail	wm-1.2	1	message	the error message differs from wish
 wm.test	skip	wm-attributes-1.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.2	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.2.3	1	platform	a constraint of Windows or Aqua
@@ -1592,9 +1570,8 @@ wm.test	skip	wm-attributes-1.5.3	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.5.4	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-attributes-1.5.5	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deiconify-1.5	1	platform	a constraint of Windows or Aqua
-wm.test	fail	wm-iconbadge-1.1	1	message	the error message differs from wish
 wm.test	fail	wm-iconbadge-1.2	1	bug	a difference from wish with no rule
-wm.test	fail	wm-iconbadge-1.3	1	message	the error message differs from wish
+wm.test	fail	wm-iconbadge-1.3	1	message	wish gives an error and ztk does not
 wm.test	fail	wm-iconbadge-1.4	1	message	the error message differs from wish
 wm.test	fail	wm-iconbadge-1.5	1	message	the error message differs from wish
 wm.test	fail	wm-iconbadge-1.6	1	message	the error message differs from wish
