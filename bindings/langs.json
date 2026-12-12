@@ -53,6 +53,7 @@
        ["-relief", "relief", "Relief", "?Relief", "int, set_relief", "Relief", "Option<Relief>"],
        ["-state", "state", "State", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-textangle", "textangle", "Textangle", "?f64", "double, set_textangle", "*float64", "Option<f64>"],
        ["-textvariable", "textvariable", "Textvariable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
        ["-underline", "underline", "Underline", "?i32", "int64_t, set_underline", "*int", "Option<i32>"],
        ["-width", "width", "Width", "?i32", "int64_t, set_width", "*int", "Option<i32>"]
@@ -659,6 +660,7 @@
        ["-justify", "justify", "Justify", "?Justify", "int, set_justify", "Justify", "Option<Justify>"],
        ["-wraplength", "wraplength", "Wraplength", "?i32", "int64_t, set_wraplength", "*int", "Option<i32>"],
        ["-takefocus", "takefocus", "Takefocus", "?[]const u8", "const char *", "*string", "Option<String>"],
+       ["-textangle", "textangle", "Textangle", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-text", "text", "Text", "?[]const u8", "const char *", "*string", "Option<String>"],
        ["-textvariable", "textvariable", "Textvariable", "?Var([]const u8)", "ztk_var", "*Var[string]", "Option<Var<String>>"],
        ["-underline", "underline", "Underline", "?i32", "int64_t, set_underline", "*int", "Option<i32>"],

@@ -30,6 +30,7 @@ typedef struct {
     bool set_wraplength;
     int64_t wraplength;
     const char *takefocus;
+    const char *textangle;
     const char *text;
     ztk_var textvariable;
     bool set_underline;
@@ -58,6 +59,7 @@ int ztk_ttk_label_get_anchor(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_ttk_label_get_justify(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_ttk_label_get_wraplength(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_ttk_label_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_ttk_label_get_textangle(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_ttk_label_get_text(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_ttk_label_get_underline(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_ttk_label_get_width(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);

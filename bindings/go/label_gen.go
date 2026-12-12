@@ -32,6 +32,7 @@ static ztk_go_i64 ztk_go_label_get_pady(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r
 static ztk_go_int ztk_go_label_get_relief(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_label_get_relief(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_label_get_state(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_state(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_label_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_label_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_f64 ztk_go_label_get_textangle(ztk_ui *ui, ztk_widget w) { ztk_go_f64 r; r.rc = ztk_label_get_textangle(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_label_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_underline(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_label_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_label_get_width(ui, w, &r.v); return r; }
 */
@@ -66,6 +67,7 @@ type LabelOptions struct {
 	Relief              Relief
 	State               *string
 	Takefocus           *string
+	Textangle           *float64
 	Textvariable        *Var[string]
 	Underline           *int
 	Width               *int
@@ -162,6 +164,10 @@ func (o LabelOptions) c(u *App) *C.ztk_label_options {
 	}
 	if o.Takefocus != nil {
 		c.takefocus = ps.str(*o.Takefocus)
+	}
+	if o.Textangle != nil {
+		c.set_textangle = true
+		c.textangle = C.double(*o.Textangle)
 	}
 	if o.Textvariable != nil {
 		c.textvariable = o.Textvariable.h
@@ -530,6 +536,18 @@ func (x Label) GetTakefocus() (string, error) {
 		return "", err
 	}
 	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetTextangle gives the option textangle (ztk_label_get_textangle).
+func (x Label) GetTextangle() (float64, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return 0, err
+	}
+	r := C.ztk_go_label_get_textangle(u.abi(), a)
+	err = u.check(r.rc)
+	return float64(r.v), err
 }
 
 // GetUnderline gives the option underline (ztk_label_get_underline).

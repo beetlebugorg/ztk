@@ -400,3 +400,17 @@ test "frame: -screen accepts the one display by each of its names" {
     try t.expectEqualStrings("1", try h.eval("catch {toplevel .d -screen :99.1}"));
     try t.expectEqualStrings("couldn't connect to display \"bogus\"", try h.evalError("toplevel .d -screen bogus"));
 }
+
+test "label: -textangle turns the text in each release" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .old -text Old -textangle 90");
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("label .l -text {Up the side} -textangle 90; ttk::label .t -text {Up the side} -textangle 90; pack .l .t; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {[winfo reqheight .l] > [winfo reqwidth .l]}] [expr {[winfo reqheight .t] > [winfo reqwidth .t]}]"));
+    try t.expectEqualStrings("-1.0", try h.eval(".l configure -textangle -1; .l cget -textangle"));
+    try t.expectEqualStrings("", try h.eval("ttk::label .e; .e cget -textangle"));
+    try t.expectEqualStrings("expected floating-point number but got \"\"", try h.evalError(".l configure -textangle {}"));
+    try t.expectEqualStrings("expected floating-point number or \"\" but got \"A\"", try h.evalError(".t configure -textangle A"));
+}

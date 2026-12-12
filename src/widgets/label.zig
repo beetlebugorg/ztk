@@ -3,7 +3,9 @@
 //! variable marks the label for a new measure and paint. The label keeps
 //! a copy of the last value of the variable, so a variable that is unset
 //! leaves the text as it was. The size is the size of the text plus the
-//! border and the padding of the style.
+//! border and the padding of the style. With `-textangle` (Tk 9.1) the
+//! text turns about its middle, and the size is the box around the
+//! turned text.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -57,6 +59,8 @@ pub const specs = [_]Spec{
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
     .{ .name = "-text", .db_name = "text", .db_class = "Text", .type = .string, .allow_empty = true },
+    // Tk 9.1: the turn of the text in degrees, anticlockwise.
+    .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .double, .default = "0.0" },
     .{ .name = "-textvariable", .db_name = "textVariable", .db_class = "Variable", .type = .variable, .allow_empty = true },
     .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1" },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .int, .default = "0" },
@@ -390,7 +394,8 @@ pub fn measure(w: *Widget) geom.Size {
     if (cs.show_image and !cs.show_text) {
         if (imageOnlySize(w, cs.img)) |sz| return sz;
     }
-    const size = cs.all;
+    const deg = textAngle(w);
+    const size = if (deg != 0 and cs.show_text and !cs.show_image) paint.turnedSize(cs.all, deg) else cs.all;
     const ins = paint.insets(st);
     return .{
         .w = @max(num.add(size.w, ins.horizontal()), st.min_width),
@@ -407,7 +412,28 @@ pub fn paintLabel(w: *Widget, b: *scene.Builder) anyerror!void {
     // place of the ttk label element: west and left.
     const anchor: options.Anchor = if (an == .anchor) an.anchor else if (w.class.ttk) .w else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else if (w.class.ttk) .left else .center;
+    const deg = textAngle(w);
+    if (deg != 0 and !contentSize(w, st).show_image) {
+        const shown_text = wrapped(w, st);
+        defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
+        return paint.labelTurned(w, b, paint.contentRect(w, st), shown_text.text, st, anchor, justify, deg);
+    }
     try paintContent(w, b, paint.contentRect(w, st), st, anchor, justify, photoOf(w));
+}
+
+/// The turn of the text in degrees from 0 to 360 (`-textangle` of Tk
+/// 9.1, in each release of ztk), or 0 with no option or an empty value.
+pub fn textAngle(w: *const Widget) f64 {
+    const i = for (w.class.specs, 0..) |sp, k| {
+        if (std.mem.eql(u8, sp.name, "-textangle")) break k;
+    } else return 0;
+    const o = w.opts[i];
+    const v: f64 = switch (o.value) {
+        .double => |d| d,
+        else => std.fmt.parseFloat(f64, std.mem.trim(u8, o.text, " ")) catch 0,
+    };
+    if (!std.math.isFinite(v)) return 0;
+    return @mod(v, 360);
 }
 
 /// Draws the image and the text of a label in `rect`. The block of the

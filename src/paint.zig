@@ -538,6 +538,73 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
     }
 }
 
+/// The size of a block of `size` turned by `deg` degrees: the box around it.
+pub fn turnedSize(size: geom.Size, deg: f64) geom.Size {
+    const r = std.math.degreesToRadians(deg);
+    const c = @abs(@cos(r));
+    const sn = @abs(@sin(r));
+    const fw: f64 = @floatFromInt(size.w);
+    const fh: f64 = @floatFromInt(size.h);
+    return .{ .w = @intFromFloat(@round(fw * c + fh * sn)), .h = @intFromFloat(@round(fw * sn + fh * c)) };
+}
+
+/// Draws lines of text turned by `deg` degrees anticlockwise (the
+/// `-textangle` of Tk 9.1) about the middle of the block. The box around
+/// the turned block goes to `anchor` in `r`. Each line is a run turned in
+/// the atlas (`Builder.textTurned`); a run with a font of the system or
+/// a color glyph keeps its level glyphs at the turned pen.
+pub fn labelTurned(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, deg: f64) !void {
+    const app = w.app;
+    if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
+    const mfont = measureFont(app, style.font) orelse return;
+    const pfont = try app.fonts.get(style.font, b.scale);
+    const m = font_mod.Fonts.metrics(mfont);
+    const size = textSize(app, text, style.font);
+    const ts = turnedSize(size, deg);
+    var bx: f64 = @floatFromInt(r.x);
+    var by: f64 = @floatFromInt(r.y);
+    switch (anchor) {
+        .n, .center, .s => bx += @as(f64, @floatFromInt(r.w - ts.w)) / 2,
+        .ne, .e, .se => bx += @floatFromInt(r.w - ts.w),
+        .nw, .w, .sw => {},
+    }
+    switch (anchor) {
+        .w, .center, .e => by += @as(f64, @floatFromInt(r.h - ts.h)) / 2,
+        .sw, .s, .se => by += @floatFromInt(r.h - ts.h),
+        .nw, .n, .ne => {},
+    }
+    // The middle of the block, in logical pixels of the window.
+    const cx = bx + @as(f64, @floatFromInt(ts.w)) / 2 + @as(f64, @floatFromInt(b.off.x));
+    const cy = by + @as(f64, @floatFromInt(ts.h)) / 2 + @as(f64, @floatFromInt(b.off.y));
+    const rad = std.math.degreesToRadians(deg);
+    const cs = @cos(rad);
+    const sn = @sin(rad);
+    const turn = scene.Builder.turnOf(cs, -sn);
+    const sc: f64 = b.scale;
+    const hw = @as(f64, @floatFromInt(size.w)) / 2;
+    const hh = @as(f64, @floatFromInt(size.h)) / 2;
+    var i: i32 = 0;
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| : (i += 1) {
+        if (line.len == 0) continue;
+        const lw = lineWidth(app, mfont, line);
+        const lx: f64 = @floatFromInt(switch (justify) {
+            .left => 0,
+            .center => @divTrunc(size.w - lw, 2),
+            .right => size.w - lw,
+        });
+        // The pen at the left end of the base line, from the middle, turned.
+        const x = lx - hw;
+        const y = @as(f64, @floatFromInt(i * m.line_height + m.ascent)) - hh;
+        const px = cx + x * cs + y * sn;
+        const py = cy - x * sn + y * cs;
+        var run = try shape.cached(&app.fonts, pfont, line);
+        if (!try b.textTurned(&app.atlas, &run, px * sc, py * sc, turn, style.color)) {
+            try b.text(&app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, style.color);
+        }
+    }
+}
+
 /// The longest line that `fitLine` shortens; a longer line is clipped.
 const ellipsis_max = 1024;
 const ellipsis = "\u{2026}";

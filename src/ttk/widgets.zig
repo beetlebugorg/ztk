@@ -104,7 +104,17 @@ const label_specs = options.withHidden(&([_]Spec{
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true },
     s("-wraplength", "wrapLength", "WrapLength", .pixels, ""),
     takefocus_none,
+    // Tk 9.1: the turn of the text in degrees, or empty for none.
+    .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .string, .default = "", .allow_empty = true, .check = checkAngle },
 } ++ text_specs ++ tail), &label.specs);
+
+/// A `-textangle` of a ttk widget: a floating-point number; the empty
+/// value passes before the check.
+fn checkAngle(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    _ = w;
+    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " \t")) catch return it.fail("expected floating-point number or \"\" but got \"{s}\"", .{text});
+    if (std.math.isNan(v)) return it.fail("expected floating-point number or \"\" but got \"{s}\"", .{text});
+}
 
 const frame_common = [_]Spec{
     s("-borderwidth", "borderWidth", "BorderWidth", .pixels, ""),

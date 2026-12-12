@@ -448,6 +448,22 @@ command label {
             expr {[winfo reqwidth .tx] > $w}
         } 1
     }
+    option -textangle {
+        value DEGREES
+        type double
+        default 0.0
+        dbname textAngle
+        dbclass Angle
+        summary {The angle of the text in degrees.}
+        description {
+            The text turns counterclockwise by this angle about its center, and the requested size grows to hold the turned text. The angle counts modulo 360, so `-1` draws as `359`, and `cget` gives the value as it was set. A label with an image does not turn. Tk 9.1 has this option, and ztk has it in each release.
+        }
+        example {
+            label .ta -text "Up the side" -textangle 90
+            expr {[winfo reqheight .ta] > [winfo reqwidth .ta]}
+        } 1
+        error {label .ta2 -textangle x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
+    }
     option -textvariable {
         value VAR
         type {variable name}
@@ -568,7 +584,7 @@ command label {
         example {
             label .cf3
             llength [.cf3 configure]
-        } 30
+        } 31
         error {label .cf4; .cf4 configure -text a -width} {value for "-width" missing} {TK VALUE_MISSING}
         error {label .cf5; .cf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

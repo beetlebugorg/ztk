@@ -578,8 +578,9 @@ pub fn classCommand(comptime class: *const Class) ztcl.interp.NativeFn {
             if (app.dbg.sources) app.dbg.site = site;
             if (argv.len < 2) return it.wrongArgs(class.command ++ " pathName ?-option value ...?");
             // Tk 9 checks the count of the words of a frame first
-            // (TkCreateFrame of generic/tkFrame.c at core-9-1-0).
-            if (argv.len % 2 != 0 and it.tcl9() and comptime isFrameCommand(class.command))
+            // (TkCreateFrame of generic/tkFrame.c at core-9-1-0), and of
+            // a ttk widget (ttk::label-1.4 of ttk.test of Tk 9.1).
+            if (argv.len % 2 != 0 and it.tcl9() and comptime (isFrameCommand(class.command) or std.mem.startsWith(u8, class.command, "ttk::")))
                 return it.wrongArgs(class.command ++ " pathName ?-option value ...?");
             const w = try make(app, class, try it.str(argv[1]), argv[2..]);
             const pathcopy = try it.alloc().dupe(u8, w.path);

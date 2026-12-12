@@ -48,6 +48,8 @@ typedef struct {
     int relief;
     const char *state;
     const char *takefocus;
+    bool set_textangle;
+    double textangle;
     ztk_var textvariable;
     bool set_underline;
     int64_t underline;
@@ -84,6 +86,7 @@ int ztk_label_get_pady(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_label_get_relief(ztk_ui *ui, ztk_widget w, int *out);
 int ztk_label_get_state(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
 int ztk_label_get_takefocus(ztk_ui *ui, ztk_widget w, const char **out, size_t *out_len);
+int ztk_label_get_textangle(ztk_ui *ui, ztk_widget w, double *out);
 int ztk_label_get_underline(ztk_ui *ui, ztk_widget w, int64_t *out);
 int ztk_label_get_width(ztk_ui *ui, ztk_widget w, int64_t *out);
 

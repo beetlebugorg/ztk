@@ -17,6 +17,7 @@ static ztk_go_int ztk_go_ttk_label_get_anchor(ztk_ui *ui, ztk_widget w) { ztk_go
 static ztk_go_int ztk_go_ttk_label_get_justify(ztk_ui *ui, ztk_widget w) { ztk_go_int r; r.rc = ztk_ttk_label_get_justify(ui, w, &r.v); return r; }
 static ztk_go_i64 ztk_go_ttk_label_get_wraplength(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_label_get_wraplength(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_ttk_label_get_takefocus(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_label_get_takefocus(ui, w, &r.p, &r.n); return r; }
+static ztk_go_str ztk_go_ttk_label_get_textangle(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_label_get_textangle(ui, w, &r.p, &r.n); return r; }
 static ztk_go_str ztk_go_ttk_label_get_text(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_label_get_text(ui, w, &r.p, &r.n); return r; }
 static ztk_go_i64 ztk_go_ttk_label_get_underline(ztk_ui *ui, ztk_widget w) { ztk_go_i64 r; r.rc = ztk_ttk_label_get_underline(ui, w, &r.v); return r; }
 static ztk_go_str ztk_go_ttk_label_get_width(ztk_ui *ui, ztk_widget w) { ztk_go_str r; r.rc = ztk_ttk_label_get_width(ui, w, &r.p, &r.n); return r; }
@@ -44,6 +45,7 @@ type TtkLabelOptions struct {
 	Justify      Justify
 	Wraplength   *int
 	Takefocus    *string
+	Textangle    *string
 	Text         *string
 	Textvariable *Var[string]
 	Underline    *int
@@ -99,6 +101,9 @@ func (o TtkLabelOptions) c(u *App) *C.ztk_ttk_label_options {
 	}
 	if o.Takefocus != nil {
 		c.takefocus = ps.str(*o.Takefocus)
+	}
+	if o.Textangle != nil {
+		c.textangle = ps.str(*o.Textangle)
 	}
 	if o.Text != nil {
 		c.text = ps.str(*o.Text)
@@ -285,6 +290,20 @@ func (x TtkLabel) GetTakefocus() (string, error) {
 		return "", err
 	}
 	r := C.ztk_go_ttk_label_get_takefocus(u.abi(), a)
+	if err := u.check(r.rc); err != nil {
+		return "", err
+	}
+	return C.GoStringN(r.p, C.int(r.n)), nil
+}
+
+// GetTextangle gives the option textangle (ztk_ttk_label_get_textangle).
+func (x TtkLabel) GetTextangle() (string, error) {
+	u := x.ui
+	a, err := u.handle(x.Widget)
+	if err != nil {
+		return "", err
+	}
+	r := C.ztk_go_ttk_label_get_textangle(u.abi(), a)
 	if err := u.check(r.rc); err != nil {
 		return "", err
 	}

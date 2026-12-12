@@ -97,6 +97,42 @@ b.w.pack(Pack::default())?;
 
 <!-- end more -->
 
+### Turned text
+
+`-textangle` of `label` and `ttk::label`, an option of Tk 9.1 that ztk has in each release, turns the text counterclockwise by a count of degrees about its center. The requested size grows to hold the turned text, so a label at 90 degrees is tall and narrow. A label with an image does not turn.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+label .side -text "Queue" -textangle 90
+pack .side -side left -fill y
+```
+
+<!-- tab: Zig -->
+
+```zig
+const side = try ztk.Label.create(&ui, ui.root(), .{ .text = "Queue", .textangle = 90 });
+try side.pack(.{ .side = .left, .fill = .y });
+```
+
+<!-- tab: Go -->
+
+```go
+side, _ := ztk.NewLabel(ztk.Root(), ztk.LabelOptions{Text: ztk.Ptr("Queue"), Textangle: ztk.Ptr(90.0)})
+side.Pack(ztk.Pack{Side: ztk.SideLeft, Fill: ztk.FillY})
+```
+
+<!-- tab: Rust -->
+
+```rust
+let side = ztk.label(&ztk.root(), LabelOptions { text: Some("Queue".into()), textangle: Some(90.0), ..Default::default() })?;
+side.w.pack(Pack { side: Some(Side::Left), fill: Some(Fill::Y), ..Default::default() })?;
+```
+
+<!-- end tabs -->
+
 ## labelframe and message
 
 ![A labelframe with the title Before you print around a tip of three lines, and a Got it button](../site/shots/widget-labelframe-light.png)

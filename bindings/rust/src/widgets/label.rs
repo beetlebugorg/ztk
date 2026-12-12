@@ -36,6 +36,7 @@ pub struct LabelOptions {
     pub relief: Option<Relief>,
     pub state: Option<String>,
     pub takefocus: Option<String>,
+    pub textangle: Option<f64>,
     pub textvariable: Option<Var<String>>,
     pub underline: Option<i32>,
     pub width: Option<i32>,
@@ -79,6 +80,8 @@ struct CLabelOptions {
     relief: c_int,
     state: *const c_char,
     takefocus: *const c_char,
+    set_textangle: bool,
+    textangle: f64,
     textvariable: u64,
     set_underline: bool,
     underline: i64,
@@ -125,6 +128,8 @@ impl LabelOptions {
             relief: self.relief.map_or(0, |v| v.c()),
             state: keep.opt(&self.state),
             takefocus: keep.opt(&self.takefocus),
+            set_textangle: self.textangle.is_some(),
+            textangle: self.textangle.unwrap_or(0.0),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
             underline: self.underline.map_or(0, i64::from),
@@ -394,6 +399,15 @@ impl Label {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The option `textangle` (`ztk_label_get_textangle`).
+    pub fn get_textangle(&self) -> Result<f64> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out = 0f64;
+        check(u, unsafe { ztk_label_get_textangle(u, a, &mut out) })?;
+        Ok(out)
+    }
+
     /// The option `underline` (`ztk_label_get_underline`).
     pub fn get_underline(&self) -> Result<i64> {
         let u = ui(&self.w);
@@ -440,6 +454,7 @@ extern "C" {
     fn ztk_label_get_relief(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_label_get_state(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_label_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_label_get_textangle(ui: *mut ZtkUi, w: u64, out: *mut f64) -> c_int;
     fn ztk_label_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_label_get_width(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
 }

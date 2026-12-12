@@ -22,6 +22,7 @@ pub struct TtkLabelOptions {
     pub justify: Option<Justify>,
     pub wraplength: Option<i32>,
     pub takefocus: Option<String>,
+    pub textangle: Option<String>,
     pub text: Option<String>,
     pub textvariable: Option<Var<String>>,
     pub underline: Option<i32>,
@@ -54,6 +55,7 @@ struct CTtkLabelOptions {
     set_wraplength: bool,
     wraplength: i64,
     takefocus: *const c_char,
+    textangle: *const c_char,
     text: *const c_char,
     textvariable: u64,
     set_underline: bool,
@@ -88,6 +90,7 @@ impl TtkLabelOptions {
             set_wraplength: self.wraplength.is_some(),
             wraplength: self.wraplength.map_or(0, i64::from),
             takefocus: keep.opt(&self.takefocus),
+            textangle: keep.opt(&self.textangle),
             text: keep.opt(&self.text),
             textvariable: self.textvariable.as_ref().map_or(0, |v| v.h),
             set_underline: self.underline.is_some(),
@@ -218,6 +221,16 @@ impl TtkLabel {
         Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
     }
 
+    /// The option `textangle` (`ztk_ttk_label_get_textangle`).
+    pub fn get_textangle(&self) -> Result<String> {
+        let u = ui(&self.w);
+        let a = handle(u, &self.w)?;
+        let mut out: *const u8 = std::ptr::null();
+        let mut n = 0usize;
+        check(u, unsafe { ztk_ttk_label_get_textangle(u, a, &mut out, &mut n) })?;
+        Ok(String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(out, n) }).into_owned())
+    }
+
     /// The option `text` (`ztk_ttk_label_get_text`).
     pub fn get_text(&self) -> Result<String> {
         let u = ui(&self.w);
@@ -330,6 +343,7 @@ extern "C" {
     fn ztk_ttk_label_get_justify(ui: *mut ZtkUi, w: u64, out: *mut c_int) -> c_int;
     fn ztk_ttk_label_get_wraplength(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_ttk_label_get_takefocus(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
+    fn ztk_ttk_label_get_textangle(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_label_get_text(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;
     fn ztk_ttk_label_get_underline(ui: *mut ZtkUi, w: u64, out: *mut i64) -> c_int;
     fn ztk_ttk_label_get_width(ui: *mut ZtkUi, w: u64, out: *mut *const u8, out_len: *mut usize) -> c_int;

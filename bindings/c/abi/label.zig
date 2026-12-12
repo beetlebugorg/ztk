@@ -55,6 +55,8 @@ pub const ztk_label_options = extern struct {
     relief: c_int = 0,
     state: ?[*:0]const u8 = null,
     takefocus: ?[*:0]const u8 = null,
+    set_textangle: bool = false,
+    textangle: f64 = 0,
     textvariable: u64 = 0,
     set_underline: bool = false,
     underline: i64 = 0,
@@ -207,6 +209,12 @@ fn label_pairs(ui: *Ui, o: *const ztk_label_options, h: u64, buf: []Value) ztk.a
         if (n + 2 > buf.len) return error.OutOfMemory;
         buf[n] = .{ .str = "-takefocus" };
         buf[n + 1] = .{ .str = std.mem.span(o.takefocus.?) };
+        n += 2;
+    }
+    if (o.set_textangle) {
+        if (n + 2 > buf.len) return error.OutOfMemory;
+        buf[n] = .{ .str = "-textangle" };
+        buf[n + 1] = .{ .double = o.textangle };
         n += 2;
     }
     if (o.textvariable != 0) {
@@ -406,6 +414,12 @@ export fn ztk_label_get_takefocus(ui: *Ui, w: u64, out: *[*]const u8, out_len: *
     const r = ui.cget(w, "-takefocus") catch |e| return ui.fail(e);
     out.* = r.ptr;
     out_len.* = r.len;
+    return 0;
+}
+
+export fn ztk_label_get_textangle(ui: *Ui, w: u64, out: *f64) c_int {
+    const r = ui.cget(w, "-textangle") catch |e| return ui.fail(e);
+    out.* = std.fmt.parseFloat(f64, r) catch return ui.fail(error.Refused);
     return 0;
 }
 
