@@ -10,7 +10,7 @@ command bindtags {
     description {
         An event of a widget runs the bindings of each tag of its list, from the first tag to the last. `break` in a binding script stops the later tags. With no TAGLIST, `bindtags` gives the list.
 
-        The default list has four tags: the widget, its class, its toplevel, and `all`. A toplevel has three, because it is its own toplevel. The class of `.` is the name of the application with a capital first letter, such as `Ztk`.
+        The default list has four tags: the widget, its class, its toplevel, and `all`. A toplevel has three, because it is its own toplevel. The class of `.` is the name of the application with a capital first letter, such as `App.tcl` for a script `app.tcl`.
 
         TAGLIST replaces the list. A tag can be any word, so a script can give a group of widgets the bindings of one tag. An empty TAGLIST sets the default list again.
     }

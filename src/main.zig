@@ -1547,7 +1547,10 @@ fn mainHost(init: std.process.Init) !void {
 
     // The folder of the script is the root of `ztk::style load`.
     const style_root = if (web_check_ms != null) "//zipfs:/app" else if (path.len == 0) "." else std.fs.path.dirname(path) orelse ".";
-    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = tk_name orelse if (run_prep) |p| p.name else ztk.app.nameOf(path), .root_class = if (tk_name) |n| try className(arena, n) else "Ztk", .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
+    // The class of `.` is the name of the app with a capital first
+    // letter, as in wish: `App.tcl` for a script `app.tcl` (#1109).
+    const app_name = tk_name orelse if (run_prep) |p| p.name else ztk.app.nameOf(path);
+    const app = try ztk.App.init(gpa, &it, .{ .platform = platform, .dark = dark, .style_root = style_root, .app_name = app_name, .root_class = try className(arena, app_name), .io = io, .on_exit = exitNow, .hotkeys = hotkeys, .webview = webview, .chromium = chromium, .render_mode = .threaded, .animations = init.environ_map.get("ZTK_NO_ANIMATION") == null, .record = recordMode(init.environ_map), .start_us = start_us });
     if (direct_on) app.splash_art = splash_art;
     // ZTK_HEADLESS_DISPLAY: a folder that headless apps share as one
     // display, for the selections, `send`, and `winfo interps`.

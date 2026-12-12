@@ -48,7 +48,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
 | `renderer` | `"auto"`, `"webgl2"`, `"cpu"`, or `"webgpu"`. `"auto"` selects WebGPU when the browser gives an adapter, else WebGL 2, else the CPU renderer. With `"auto"`, a blank first WebGPU frame, a GPU error, or a lost device with no new device makes the app render with WebGL 2 on a new canvas in the place of the old one. Read `app.canvas` again after the first frame. A forced renderer that the browser does not have rejects. |
 | `scale` | The device pixels in one logical pixel. The default is `devicePixelRatio`. |
-| `transparent` | `true`: the canvas has alpha, so the page under it shows where the toplevel has a clear background. The script gives the toplevel that background with the style `Ztk { background: transparent; }`. With `pointer-events: none` on `app.canvas`, the clicks go to the page under it, as in [A layer over a page](#a-layer-over-a-page). The default is `false`, an opaque canvas. |
+| `transparent` | `true`: the canvas has alpha, so the page under it shows where the toplevel has a clear background. The script gives the toplevel that background with the style `:root { background: transparent; }`. With `pointer-events: none` on `app.canvas`, the clicks go to the page under it, as in [A layer over a page](#a-layer-over-a-page). The default is `false`, an opaque canvas. |
 | `module`, `wasm` | A compiled module, or the URL of `ztk.wasm`. |
 | `fonts` | The URL of the folder of the font files. The default is `fonts/` next to `ztk.wasm`. |
 | `log` | Gets the text of `puts` and the error messages. |
@@ -91,7 +91,7 @@ const app = await ztk.mount(layer, {
   size: "fill",
   transparent: true,
   script: `
-    ztk::style add {Ztk, Canvas { background: transparent; }}
+    ztk::style add {:root, Canvas { background: transparent; }}
     canvas .c -highlightthickness 0 -bd 0
     pack .c -fill both -expand 1
     .c create oval 20 20 120 120 -fill #ffcc66 -outline {}

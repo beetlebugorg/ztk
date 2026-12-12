@@ -33,7 +33,7 @@ Then it lists each mapped widget whose box has the point of the click, from `ztk
 count 0
 event .banner <Button-1>
 event .banner <ButtonRelease-1>
-at 45,70: . Ztk 0 0 91 92
+at 45,70: . Dead-button.tcl 0 0 91 92
 at 45,70: .add Button 20 57 51 27
 at 45,70: .banner Frame 0 64 91 28
 ```
@@ -57,7 +57,7 @@ event .add <FocusIn>
 event .add <ButtonRelease-1>
 command .add incr count
 event .n <Configure>
-at 45,70: . Ztk 0 0 91 92
+at 45,70: . Dead-button.tcl 0 0 91 92
 at 45,70: .add Button 20 57 51 27
 ```
 
