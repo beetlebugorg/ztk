@@ -212,3 +212,37 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     try t.expectEqualStrings("can't use \"0\" as icon badge", try h.eval("catch {wm iconbadge . 0} e; set e"));
     try t.expectEqualStrings("", try h.eval("wm iconbadge . !"));
 }
+
+test "tk_library has the console of ztk, which a script makes as wish does (ztk#1063)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The capabilities that the ztk program turns on by default.
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+    try ztcl.fsroot.setHost(&h.it);
+    try t.expectEqualStrings("//zipfs:/lib/tk 1", try h.eval("list $tk_library [file readable [file join $tk_library console.tcl]]"));
+    // The pattern of tkchat 1.600: a new interp with Tk, consoleinterp in
+    // it, and console.tcl of tk_library.
+    _ = try h.eval(
+        \\set c [interp create]
+        \\load {} Tk $c
+        \\$c eval [list set tk_library $tk_library]
+        \\proc ConsoleRun {sub script} {uplevel #0 $script}
+        \\interp alias $c consoleinterp {} ConsoleRun
+        \\proc console {sub args} {
+        \\    switch -- $sub {
+        \\        eval {$::c eval [lindex $args 0]}
+        \\        title {$::c eval [list wm title . {*}$args]}
+        \\    }
+        \\}
+        \\$c eval {source [file join $tk_library console.tcl]}
+        \\console eval {bind .console <Map> {set ::mapped 1}}
+        \\set x 41
+        \\$c eval {.console insert end {incr x}; ::tk::ConsoleInvoke}
+        \\$c eval {::tk::ConsoleOutput stdout "out\n"}
+        \\$c eval {.console insert end {expr 1/0}; ::tk::ConsoleInvoke}
+    );
+    try t.expectEqualStrings("withdrawn Console 42", try h.eval("list [$c eval {wm state .}] [console title] $x"));
+    try t.expectEqualStrings("% incr x\n42\nout\n% expr 1/0\ndivide by zero\n% ", try h.eval("$c eval {.console get 1.0 end-1c}"));
+    try t.expectEqualStrings("5.0 6.0", try h.eval("$c eval {.console tag ranges stderr}"));
+}

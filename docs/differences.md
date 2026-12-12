@@ -91,6 +91,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 ### Behavior
 
 - A canvas tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`. Tk has no limit.
+- `tk_library` is `//zipfs:/lib/tk`, a folder of files built into ztk. It has one file, `console.tcl`: the console of ztk, which a script loads as wish does, in a new interp with Tk and the command `consoleinterp` (ztk#1063). The folder of Tk has the whole library of Tk. In a program on libztk, `tk_library` is empty.
 - `bgerror`: Tk shows a dialog for an error of an event handler. The `bgerror` of ztk writes the error and its trace to the error output. A script replaces it with `proc bgerror`.
 - A press on the trough of a scale or a scrollbar moves one step. Holding the button does not repeat.
 - A `scale` runs `-command` at once after a change by the user. `wish` runs it as an idle callback.

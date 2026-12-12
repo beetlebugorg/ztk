@@ -156,6 +156,7 @@ pub fn register(app: *App) !void {
     app.root.?.geom = .{ .w = win.size.w, .h = win.size.h };
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
+    try mountTkLibrary(it);
     _ = try it.eval(@embedFile("library/tk.tcl"));
     _ = try it.eval(@import("ttk/combobox.zig").library);
     // `package require tcltest` loads the tcltest of `ztcl test`, the
@@ -166,6 +167,24 @@ pub fn register(app: *App) !void {
     p.* = .{};
     try p.needed.append(it.alloc(), .{ .{ .str = "2.5.9" }, .{ .str = tcltest_script } });
     try it.pkg.table.put(it.alloc(), "tcltest", p);
+}
+
+/// The files of `tk_library` (ztk#1063): the console of ztk, which a
+/// script that makes the console as wish does sources from the folder.
+const tk_library_files = [_]ztcl.zipwrite.Entry{
+    .{ .name = "tk/console.tcl", .data = @embedFile("library/tklib/console.tcl") },
+};
+
+/// Mounts the files of `tk_library` at `//zipfs:/lib/tk` in the interp
+/// and sets `tk_library` to that folder, as `tcl_library` names the
+/// files of Tcl. An interp that has the mount keeps it.
+fn mountTkLibrary(it: *ztcl.Interp) !void {
+    const zip = try ztcl.zipwrite.write(it.alloc(), &tk_library_files, false);
+    ztcl.vfs.mountBytes(it, "lib", "", zip) catch |e| switch (e) {
+        error.InUse => {},
+        else => return e,
+    };
+    try it.setVar("::tk_library", .{ .str = "//zipfs:/lib/tk" });
 }
 
 const tcltest_script = ztcl.testcmd.tcltest ++ "\npackage provide tcltest 2.5.9\n";
