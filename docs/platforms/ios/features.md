@@ -264,6 +264,15 @@ proc connect {d} {
 
 `--bonjour` writes `NSBonjourServices` with the types and `NSLocalNetworkUsageDescription` with a plain text. Give your own text with `--ios-plist`. The first browse asks the user for the local network; a denial gives `{error {the user denied the local network}}`. The script may browse only the types of `--bonjour`: another type is the error `ZTCL DEVICE DENIED`.
 
+In the iOS Simulator, the app is a process of the Mac, so the Local Network permission of macOS applies, not the one of iOS. The Mac asks "Allow "NAME" to find devices on local networks?" at the first browse. Until someone answers it, a browse gets no event, and each new launch of the app adds one more dialog. Click Allow on the Mac once; the browse then finds the services of the Mac and of its network. System Settings > Privacy & Security > Local Network of the Mac lists the app after the answer.
+
+To try it, advertise a service on the Mac and browse it from the app:
+
+```sh
+dns-sd -R Test _stemstudio._tcp local 8080
+ztk bundle -o Pocket.app --target aarch64-ios-simulator --allow device,event --bonjour _stemstudio._tcp main.tcl
+```
+
 ## Info.plist and permissions
 
 `ztk bundle` writes an `Info.plist` with:
