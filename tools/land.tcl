@@ -65,6 +65,7 @@
 #    forgets makes more checks run, never fewer.
 
 namespace eval land {
+    variable quiet 0
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
@@ -495,6 +496,7 @@ proc land::milestone {} {
 # Posts `text` on each issue, and closes the issues that a commit closes
 # when `close` is 1.
 proc land::tell {dir issues text close} {
+    if {$::land::quiet} return
     set f [file join $dir comment.md]
     set ch [open $f w]
     puts -nonewline $ch $text
@@ -560,6 +562,7 @@ proc land::names {items} {
 #   HH:MM START repo run-id path branches issues
 #   HH:MM END repo run-id LANDED sha|FAILED check minutes
 proc land::event {text} {
+    if {$::land::quiet} return
     set f [expr {[info exists ::env(DEV_LAND_EVENTS)] ? $::env(DEV_LAND_EVENTS) : "/data/fx/lander-events.log"}]
     if {![file isdirectory [file dirname $f]]} return
     if {[catch {
@@ -623,6 +626,16 @@ proc land::attemptRuns {items o mode} {
         file mkdir $logs
         set rows [runChecks $wt $names $wrap $logs]
         set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+        # A failed check with a fixer (format, generated files) gets a
+        # commit of the fix, and runs again.
+        if {[llength $failed] && $mode eq "full"} {
+            set fixed [autoFix $wt $base $failed]
+            if {[llength $fixed]} {
+                set again [runChecks $wt $fixed $wrap $logs]
+                set rows [concat [lmap r $rows {if {[lindex $r 0] in $fixed} continue; set r}] $again]
+                set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+            }
+        }
         set code [expr {[llength $failed] > 0}]
         set onMain {}
         set unknown {}
@@ -696,7 +709,7 @@ proc land::refused {item res why} {
     append text ". The branch stays. Fix it and push it again."
     if {[llength [dict get $res rows]]} {append text "\n\n[table [dict get $res rows] [dict get $res onMain]]"}
     tell $dir [issuesOf $item $base] $text 0
-    addLine [file join $dir failed] $commit
+    if {!$::land::quiet} {addLine [file join $dir failed] $commit}
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
 }
 
@@ -794,6 +807,58 @@ proc land::mainCheck {o} {
     puts "land: check main [string range $main 0 9] (since [string range $green 0 9]) in the background: process $pid"
 }
 
+# The checks that a land fixes itself: a failure of format or of a
+# generated file is no reason to stop a land. Each fixer is a commit
+# message and a shell command in the worktree; $FILES has the files that
+# the land changes.
+variable land::fixers {
+    repo     {"Format with zig fmt, and add the copyright lines"
+              {printf '%s\n' $FILES | grep -E '[.](zig|zon)$' | while read -r f; do [ -f "$f" ] && zig fmt "$f"; done; tclsh tools/land.tcl -copyright $FILES}}
+    cli-doc  {"Write docs/cli.md again"
+              {sh tools/cli-doc.sh zig-out/bin/ztk > docs/cli.md}}
+    bindings {"Write the bindings again"
+              {zig build bindings && git add -A bindings}}
+    buckets  {"Write the open buckets of the Tk suite again"
+              {tclsh tools/tksuite-bucket.tcl -o docs/dev/tksuite-open.tsv > /dev/null}}
+}
+
+# Fixes the failed checks of `failed` that have a fixer, with one commit
+# for each. Gives the names of the fixed checks.
+proc land::autoFix {wt base failed} {
+    variable fixers
+    set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
+    set done {}
+    foreach n $failed {
+        if {![dict exists $fixers $n]} continue
+        lassign [dict get $fixers $n] message command
+        if {[catch {exec env FILES=[join $files " "] sh -c "cd '$wt' && $command" 2>@1} out]} {
+            puts "land: the fixer of $n failed: [lindex [split $out \n] end]"
+            continue
+        }
+        if {[exec git -C $wt status --porcelain --untracked-files=no] eq ""} continue
+        exec git -C $wt -c user.name=Jeremy\ Collins -c user.email=jeremy.collins@beetlebug.org commit -qam $message
+        puts "land: fixed $n: $message"
+        lappend done $n
+    }
+    return $done
+}
+
+# The fixer of the copyright line: in each file with an SPDX line of
+# BSD-2-Clause and no copyright line, it adds "Copyright (c) 2026 Jeremy
+# Collins" before the SPDX line, with the comment prefix of that line.
+proc land::copyrightFix {files} {
+    foreach f $files {
+        if {![file isfile $f]} continue
+        set ch [open $f]; set text [read $ch]; close $ch
+        if {[string first "Copyright (c)" $text] >= 0} continue
+        if {![regexp -indices -line {^(.*)SPDX-License-Identifier: BSD-2-Clause} $text all prefix]} continue
+        set at [lindex $all 0]
+        set pre [string range $text {*}$prefix]
+        set text "[string range $text 0 $at-1]${pre}Copyright (c) 2026 Jeremy Collins\n[string range $text $at end]"
+        set ch [open $f w]; puts -nonewline $ch $text; close $ch
+    }
+}
+
 # Stops the check of main in the background, and each process under it.
 # The next check starts again from the last green commit.
 proc land::stopMainCheck {} {
@@ -854,6 +919,7 @@ proc land::checkMain {from o} {
 
 proc land::main {argv} {
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
+    if {[lindex $argv 0] eq "-copyright"} {copyrightFix [lrange $argv 1 end]; return}
     if {[lindex $argv 0] eq "-why"} {
         set file [lindex $argv 1]
         set why [areasOf $file]
@@ -872,8 +938,14 @@ proc land::main {argv} {
         } elseif {$a in {wrap tries every main}} {dict set o $a [lindex $argv [incr i]]
         } else {puts stderr "land: no option -$a"; exit 2}
     }
+    # A dry run comments on no issue, records no failure, and writes no
+    # line of the record of the lander builds.
+    set ::land::quiet [dict get $o dry]
     if {[dict get $o main] ne ""} {checkMain [dict get $o main] $o; return}
     if {![dict get $o watch]} {
+        # tools/land.tcl -dry with no ref checks the current branch, as
+        # the lander would: the author runs it before a push of land/NAME.
+        if {![llength $refs] && [dict get $o dry]} {set refs [list [git rev-parse HEAD]]}
         if {![llength $refs]} {
             puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
             exit 2
