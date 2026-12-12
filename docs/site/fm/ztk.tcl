@@ -1933,7 +1933,9 @@ proc z::langOptOne {lang w opts text isErr} {
     lappend lines {*}[ztk::langopt::create $lang $w $var $sets 0 ""]
     set r 0
     foreach c [lrange $cmds 1 end] {
-        if {[lindex $c 0] ne $path} { return "$note a line of the example is not a call of the widget.</p>" }
+        # A line that is no list, such as a script with braces, is not a
+        # call of the widget either.
+        if {[catch {lindex $c 0} head] || $head ne $path} { return "$note a line of the example is not a call of the widget.</p>" }
         switch -- [lindex $c 1] {
             configure {
                 set s {}
