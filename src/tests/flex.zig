@@ -681,12 +681,35 @@ test "flex: grid-column and grid-row place an item on lines and spans (ztk#2281)
     try t.expectEqualStrings("220 120 100 10", try geo(&h, ".g.d"));
 }
 
+test "flex: minmax() tracks and grid-auto-rows (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: minmax(150px, 1fr) 1fr; grid-auto-rows: 30px; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 200 -height 100
+        \\foreach i {a b c} { frame .g.$i -width 10 -height 10 }
+        \\update
+    );
+    // 1fr is 100, below the minimum of 150 of the first column.
+    try t.expectEqualStrings("0 0 150 30", try geo(&h, ".g.a"));
+    try t.expectEqualStrings("150 0 50 30", try geo(&h, ".g.b"));
+    // The rows past the template are 30 pixels.
+    try t.expectEqualStrings("0 30 150 30", try geo(&h, ".g.c"));
+    // At 400 wide the columns share the width.
+    _ = try h.eval("place .g -width 400; update");
+    try t.expectEqualStrings("200 0 200 30", try geo(&h, ".g.b"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);
     defer h.deinit();
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: grid; grid-template-columns: repeat(3, 1fr) 20px; grid-template-rows: none; }}]"));
-    try t.expectEqualStrings("{1 {grid-template-columns: minmax() is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: minmax(10px, 1fr); }}]"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: minmax(10px, 1fr) repeat(2, minmax(auto, 50%)); grid-auto-rows: 20px minmax(5px, auto); grid-auto-columns: 1fr; }}]"));
+    try t.expectEqualStrings("{1 {grid-template-columns: fit-content() is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: fit-content(10px); }}]"));
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-column: 1 / 3; grid-row: span 2 / -1; grid-column-start: auto; grid-row-end: 3 span; }}]"));
     try t.expectEqualStrings("{1 {grid-column: named lines are not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-column: main / 3; }}]"));
     try t.expectEqualStrings("{1 {grid-row-start: this value is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-row-start: 0; }}]"));
