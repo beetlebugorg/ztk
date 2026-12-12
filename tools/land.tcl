@@ -317,8 +317,8 @@ proc land::onMain {dir base names wrap} {
     set todo [lmap n $names {if {[dict exists $known $n]} continue; set n}]
     if {[llength $todo]} {
         puts "land: run [join $todo {, }] on main [string range $base 0 9]"
-        set wt [file join [workRoot] ztk-land-main]
-        set logs [file join $dir logs-main]
+        set wt [file join [workRoot] ztk-land-main-[pid]]
+        set logs [file join $dir logs-main-[pid]]
         try {
             if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
             git worktree add -q --detach $wt $base
