@@ -44,7 +44,9 @@
 # --pages writes the results of docs/dev/tksuite-tests.tsv (Tk 8.6.16) and
 # docs/dev/tksuite9-tests.tsv (Tk 9.1.0) into the docs:
 # the page docs/compatibility.md, the chart of the home page between the
-# lines `<!-- compat-chart:start -->` and `<!-- compat-chart:end -->` of
+# lines `<!-- compat-chart:start -->` and `<!-- compat-chart:end -->` (the
+# pass rates, under the platforms) and `<!-- compat-bars:start -->` and
+# `<!-- compat-bars:end -->` (the chart of all tests) of
 # docs/site/index.html, and the line of the pass rate in README.md and
 # docs/faq.md (the line that starts with "On the test suite of Tk"). The
 # two suites have the same rule for the pass rate: the tests that pass,
@@ -455,6 +457,9 @@ proc pages {tests out {t9 {}}} {
     # The chart of the home page.
     set h [rateRow "Tk 8.6.16" [dict create all $all apply $apply na $na pass $pass]]
     if {[llength $s9]} {append h [rateRow "Tk 9.1.0" $s9]}
+    # The chart of all tests goes in its own block, apart from the rates.
+    set hr $h
+    set h ""
     append h "<tr><td colspan=\"2\" class=\"cchart-cell\"><div class=\"cchart\">\n"
     append h "<p class=\"cchart-cap\">All [num $all] tests of the Tk 8.6.16 suite</p>\n"
     set label {}
@@ -543,7 +548,9 @@ proc pages {tests out {t9 {}}} {
     set p docs/site/index.html
     set text [readFile $p]
     set re {(<!-- compat-chart:start -->\n).*?(<!-- compat-chart:end -->)}
-    if {![regsub $re $text "\\1[string map {\\ \\\\ & \\&} $h]\\2" text]} {error "$p has no compat-chart markers"}
+    if {![regsub $re $text "\\1[string map {\\ \\\\ & \\&} $hr]\\2" text]} {error "$p has no compat-chart markers"}
+    set re {(<!-- compat-bars:start -->\n).*?(<!-- compat-bars:end -->)}
+    if {![regsub $re $text "\\1[string map {\\ \\\\ & \\&} $h]\\2" text]} {error "$p has no compat-bars markers"}
     dict set result $p $text
     foreach {p link} {README.md https://beetlebug.org/ztk/compatibility/ docs/faq.md compatibility.md} {
         set text [readFile $p]

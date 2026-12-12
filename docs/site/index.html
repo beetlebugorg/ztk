@@ -150,16 +150,18 @@ document.addEventListener("DOMContentLoaded", () => {
           <tr><td class="val"><b>0</b></td><td class="what">Frames of an idle window in 5,000 ms<small>No frame and no wake-up</small></td></tr>
           <tr><td class="val"><b>1.0 MB</b></td><td class="what"><code>ztk.wasm</code> with gzip<small>3.0 MB with no compression</small></td></tr>
         </tbody></table></section>
-      <section class="spec-group"><h3>Platforms</h3>
+      <section class="spec-group"><h3>Platforms and compatibility</h3>
         <table class="spec"><tbody>
           <tr><td class="val"><b>6</b></td><td class="what">Platforms for one script<small>Linux, macOS, Windows, the web, iOS, and Android. <a href="platforms/phones/">On phones</a></small></td></tr>
           <tr><td class="val"><b>6</b></td><td class="what">Renderers<small>Vulkan, Metal, Direct3D 12, WebGPU, WebGL 2, and the CPU</small></td></tr>
-        </tbody></table></section>
-      <section class="spec-group"><h3>Compatibility and sandbox</h3>
-        <table class="spec"><tbody>
 <!-- compat-chart:start -->
 <tr><td class="val"><b>99.9 %</b><span class="meter"><i style="width:99.9%"></i></span></td><td class="what">Pass rate of the 8,973 tests of the Tk 8.6.16 suite that apply<small>8,961 of all 10,222 tests pass. 1,249 tests do not apply.</small></td></tr>
 <tr><td class="val"><b>97.8 %</b><span class="meter"><i style="width:97.8%"></i></span></td><td class="what">Pass rate of the 10,683 tests of the Tk 9.1.0 suite that apply<small>10,451 of all 12,159 tests pass. 1,476 tests do not apply.</small></td></tr>
+<!-- compat-chart:end -->
+        </tbody></table></section>
+      <section class="spec-group"><h3>The Tk test suite</h3>
+        <table class="spec"><tbody>
+<!-- compat-bars:start -->
 <tr><td colspan="2" class="cchart-cell"><div class="cchart">
 <p class="cchart-cap">All 10,222 tests of the Tk 8.6.16 suite</p>
 <div class="cchart-bar" role="img" aria-label="All 10,222 tests. Pass: 8,961; Bug: 12; Missing feature: 0; Message differs: 0; Tk internals: 440; Other platform: 548; Exact fonts: 126; Skipped by wish too: 135."><i class="cc-pass" data-group="pass" style="flex-grow:8961"></i><i class="cc-bug" data-group="open" style="flex-grow:12"></i><i class="cc-feature" data-group="open" style="flex-grow:0"></i><i class="cc-message" data-group="open" style="flex-grow:0"></i><i class="cc-internals" data-group="na" style="flex-grow:440"></i><i class="cc-platform" data-group="na" style="flex-grow:548"></i><i class="cc-fonts" data-group="na" style="flex-grow:126"></i><i class="cc-tcl" data-group="na" style="flex-grow:135"></i></div>
@@ -170,10 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <p class="cchart-sub">Where the open tests are</p><ol class="cchart-areas"><li><span>Fonts</span> <b>12</b></li></ol>
 <p class="cchart-more"><a href="compatibility/">Where the bugs are</a>: each area and each file</p>
 </div></td></tr>
-<!-- compat-chart:end -->
-          <tr><td class="val"><b>8.6.x, 9.1.x</b></td><td class="what">The Tk versions of the commands<small>Each example on this page also runs in <code>wish</code> 8.6. <a href="differences/">Differences</a></small></td></tr>
-          <tr><td class="val"><b>0</b></td><td class="what">Capabilities of an app from a URL<small>No file, network, process, or system clipboard. <a href="security/">Security model</a></small></td></tr>
-          <tr><td class="val"><b>1 GiB</b></td><td class="what">Memory limit of an app from a URL<small>For the interpreter and the module</small></td></tr>
+<!-- compat-bars:end -->
         </tbody></table></section>
     </div>
     <p class="spec-note"><code>zig build bench</code>, <code>ReleaseFast</code>, Intel Core i7-6700K. Each number is in the page that its row links.</p>
