@@ -64,7 +64,11 @@ proc guide::fonts {} {
     } {
         set name ibm-plex-sans-latin-$weight-normal.woff2
         set file [file join $d $name]
-        if {![file exists $file]} { exec curl -sfL -o $file $base/$name }
+        # A failed connection of the CDN tries again; the CI keeps the
+        # folder in its cache (docs.yml), so it fetches each file once.
+        if {![file exists $file]} {
+            exec curl -sfL --retry 4 --retry-all-errors --connect-timeout 20 -o $file $base/$name
+        }
         set f [open $file rb]
         set data [read $f]
         close $f

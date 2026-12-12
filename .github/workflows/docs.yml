@@ -116,6 +116,13 @@ jobs:
           sha256sum --ignore-missing -c SHA256SUMS
           tar -xzf "ztcl-$ZTCL_VERSION-x86_64-linux-musl.tar.gz"
           echo "$d/ztcl-$ZTCL_VERSION-x86_64-linux-musl" >> "$GITHUB_PATH"
+      # The fonts of the Ember guide, from a CDN, by their pinned sums in
+      # tools/guide/build.tcl: a run fetches them once.
+      - name: Restore the fonts of the Ember guide
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/guide/out/fonts
+          key: guide-fonts-${{ hashFiles('tools/guide/build.tcl') }}
       - name: Make the pictures, the samples, and the Ember guide
         run: zig-out/release/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock,env tools/site-prepare.tcl zig-out/fm
         env:
