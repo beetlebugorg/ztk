@@ -60,6 +60,7 @@ pub const ScrollUnit = types.ScrollUnit;
 pub const A11y = types.A11y;
 pub const Side = types.Side;
 pub const Stretch = types.Stretch;
+pub const DocumentChangeKind = types.DocumentChangeKind;
 pub const Fill = types.Fill;
 pub const Anchor = types.Anchor;
 pub const Relief = types.Relief;
