@@ -805,11 +805,11 @@ test "api: ztk::document" {
             l.buf[l.len] = ' ';
             l.len += 1;
         }
-        fn read(l: *@This(), e: api.Data) void {
+        fn read(l: *@This(), e: api.Path) void {
             l.add("read");
             l.add(e.data);
         }
-        fn write(l: *@This(), e: api.Data) void {
+        fn write(l: *@This(), e: api.Path) void {
             l.add("write");
             l.add(e.data);
         }

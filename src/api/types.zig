@@ -535,10 +535,16 @@ pub const DocumentOptions = struct {
     history: ?Widget = null,
     /// Seconds from a change to the write of a recovery file; 0 is off.
     autosave: ?u32 = null,
+    /// The name of the document type: `-read` and `-write` get it after
+    /// the path, and `open` and `saveas` set it from the extension.
+    type_: ?[]const u8 = null,
 };
 /// A command of a document that gets the path of the file
 /// (`-read` and `-write`): the path is the data of the event.
-pub const DocumentFile = struct { name: []const u8, command: Callback(Data) };
+pub const DocumentFile = struct { name: []const u8, command: Callback(Path) };
+/// The type and the path of an export (`export`); empty ones ask with
+/// tk_getSaveFile.
+pub const DocumentExport = struct { name: []const u8, type_: []const u8 = "", file: []const u8 = "" };
 /// A command of a document with no argument (`-new` and `-changed`).
 pub const DocumentCommand = struct { name: []const u8, command: Callback(Press) };
 /// The path of `open`; an empty path asks with tk_getOpenFile.
@@ -869,6 +875,10 @@ pub const Bind = struct {
 /// The action of a tray icon: click, double, or menu (the `%a` of the
 /// `-command` of `ztk::tray`).
 pub const Action = struct { widget: Widget, data: []const u8 };
+
+/// A path, the first word of the event (`-read` and `-write` of a
+/// document, which get the path and then the type).
+pub const Path = struct { widget: Widget, data: []const u8 };
 
 /// An event with text: the status of `exitcommand`, the bytes of
 /// `inputcommand`, or the path of the new menu of `tearoffcommand`.

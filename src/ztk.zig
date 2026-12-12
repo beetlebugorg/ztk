@@ -154,6 +154,7 @@ pub const Event = api.Event;
 pub const Validate = api.Validate;
 pub const Data = api.Data;
 pub const Action = api.Action;
+pub const Path = api.Path;
 pub const Scroll = api.Scroll;
 pub const View = api.View;
 pub const ViewAction = api.ViewAction;

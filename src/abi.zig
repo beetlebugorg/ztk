@@ -128,7 +128,7 @@ pub const Ui = struct {
             api_types.Press => Callback,
             api_types.Scroll => ScrollCallback,
             api_types.View => ViewCallback,
-            api_types.Data, api_types.Action => DataCallback,
+            api_types.Data, api_types.Action, api_types.Path => DataCallback,
             api_types.Validate => ValidateCallback,
             api_types.Event => EventCallback,
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
@@ -488,7 +488,7 @@ fn Trampoline(comptime E: type) type {
                     const v: Ui.View = .{ .action = @backingInt(ev.action), .fraction = ev.fraction, .number = ev.number, .what = @backingInt(ev.what) };
                     f(h.data, h.h, &v);
                 },
-                api_types.Data, api_types.Action => f(h.data, h.h, ev.data.ptr, ev.data.len),
+                api_types.Data, api_types.Action, api_types.Path => f(h.data, h.h, ev.data.ptr, ev.data.len),
                 api_types.Validate => {
                     const a = it.alloc();
                     const v: Ui.Validate = .{

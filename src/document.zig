@@ -61,6 +61,11 @@
 //! crashed: `ztk::documents recover` lists them and opens one as a
 //! modified document with the path of the file (`recoverFrom`).
 //!
+//! Types (`-type`): a document with a type passes it to `-read` and
+//! `-write` after the path, and `open` and `saveas` set it from the
+//! extension of the file, with the `-types` of `ztk::documents`.
+//! `export` runs `-write PATH TYPE` and changes no state.
+//!
 //! An error of `-read`, `-write`, or `-new` leaves the state and is the
 //! error of the action. A save and an open add the file to the recent
 //! documents of the system (recent.zig) when the platform has the list
@@ -119,6 +124,10 @@ pub const Document = struct {
     path: []u8,
     history: []u8,
     autosave: []u8,
+    /// The name of the document type (`-type`), or empty. A document
+    /// with a type passes it to `-read` and `-write` after the path, and
+    /// `open` and `saveas` set it from the extension of the file.
+    doc_type: []u8,
     /// The timer of the next autosave, or null.
     autosave_timer: ?u64 = null,
     /// The base name and the data file of the recovery files, or empty.
@@ -158,8 +167,8 @@ pub const Document = struct {
 };
 
 /// The options and their fields, in the order of `configure`.
-const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed", "-history", "-autosave" };
-const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed", "history", "autosave" };
+const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed", "-history", "-autosave", "-type" };
+const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed", "history", "autosave", "doc_type" };
 
 pub const State = struct {
     list: std.ArrayListUnmanaged(*Document) = .empty,
@@ -205,7 +214,7 @@ pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (it.findCommand(name) != null) return it.fail("command \"{s}\" already exists", .{name});
     const gpa = app.gpa;
     const d = try gpa.create(Document);
-    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{}, .history = &.{}, .autosave = &.{} };
+    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{}, .history = &.{}, .autosave = &.{}, .doc_type = &.{} };
     errdefer d.free();
     d.name = try gpa.dupe(u8, name);
     d.window = try gpa.dupe(u8, ".");
@@ -241,7 +250,7 @@ pub fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
     return if (d.dead) null else d;
 }
 
-const usage = "new|open|save|saveas|close|revert|modified|change|path|cget|configure|destroy ?arg ...?";
+const usage = "new|open|save|saveas|export|close|revert|modified|change|path|cget|configure|destroy ?arg ...?";
 
 fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const name = try it.str(argv[0]);
@@ -265,6 +274,12 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         else
             try askSave(d, it);
         return .{ .int = @intFromBool(done) };
+    }
+    if (eq(u8, sub, "export")) {
+        if (argv.len > 4) return it.fail("wrong # args: should be \"{s} export ?type? ?path?\"", .{name});
+        const ty = if (argv.len >= 3) try it.alloc().dupe(u8, try it.str(argv[2])) else "";
+        const path = if (argv.len == 4) try it.alloc().dupe(u8, try it.str(argv[3])) else "";
+        return .{ .int = @intFromBool(try exportTo(d, it, ty, path)) };
     }
     if (eq(u8, sub, "revert")) {
         if (argv.len != 2) return it.fail("wrong # args: should be \"{s} revert\"", .{name});
@@ -335,7 +350,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas", .{sub});
+    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, export, modified, new, open, path, revert, save, or saveas", .{sub});
 }
 
 /// The position of the history widget of `d`, or null with none.
@@ -489,7 +504,7 @@ fn writeRecovery(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
         d.rec_base = base;
     }
     const full = try recovery.filePath(it.alloc(), dir, d.rec_data);
-    try atomicWrite(d, it, full);
+    try atomicWrite(d, it, full, d.doc_type);
     if (d.dead) return;
     recovery.writeInfo(gpa, io, dir, d.rec_base, d.rec_data, d.path) catch |e| switch (e) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -527,7 +542,7 @@ pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: 
         d.busy -= 1;
         if (d.dead and d.busy == 0) d.free();
     }
-    _ = try callPrefix(it, d.read, &.{.{ .str = data_path }});
+    _ = try callPrefix(it, d.read, try fileArgs(it, data_path, d.doc_type));
     if (d.dead) return it.fail("document \"{s}\" was deleted", .{d.name});
     const gpa = d.app.gpa;
     const p = try gpa.dupe(u8, path);
@@ -576,6 +591,21 @@ fn shownName(d: *const Document) []const u8 {
 
 /// Calls the command prefix `prefix` with the words `extra` at the
 /// global level.
+/// The words after `-read` and `-write`: the path, and the type when the
+/// document has one.
+fn fileArgs(it: *ztcl.Interp, path: []const u8, ty: []const u8) ztcl.Error![]const Value {
+    const a = it.alloc();
+    if (ty.len == 0) return a.dupe(Value, &.{.{ .str = try a.dupe(u8, path) }});
+    return a.dupe(Value, &.{ .{ .str = try a.dupe(u8, path) }, .{ .str = try a.dupe(u8, ty) } });
+}
+
+/// Sets the type of a document, as `configure -type`.
+pub fn setType(d: *Document, name: []const u8) error{OutOfMemory}!void {
+    const n = try d.app.gpa.dupe(u8, name);
+    d.app.gpa.free(d.doc_type);
+    d.doc_type = n;
+}
+
 fn callPrefix(it: *ztcl.Interp, prefix: []const u8, extra: []const Value) ztcl.Error!Value {
     const words = try it.list(.{ .str = prefix });
     const all = try it.alloc().alloc(Value, words.len + extra.len);
@@ -804,7 +834,7 @@ fn fileChanged(d: *Document, it: *ztcl.Interp, deleted: bool) ztcl.Error!void {
         if (d.dead) return;
         if (std.mem.eql(u8, r, "yes")) {
             const path = try a.dupe(u8, d.path);
-            if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
+            if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
             if (d.dead) return;
             d.modified = true;
             return settle(d, it, path);
@@ -868,7 +898,8 @@ fn open(d: *Document, it: *ztcl.Interp, path_in: []const u8) ztcl.Error!bool {
         if (path.len == 0 or d.dead) return false;
     }
     path = try it.alloc().dupe(u8, path);
-    if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
+    if (d.doc_type.len > 0) if (try documents.typeNameOf(d.app, it, path, .open)) |ty| try setType(d, ty);
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
     if (d.dead) return false;
     try settle(d, it, path);
     return true;
@@ -882,19 +913,63 @@ fn save(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
 fn saveAs(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
     const a = it.alloc();
     var words = try dialogWords(d, it, "tk_getSaveFile");
+    // The editor types of the app, the type of the document first.
+    if (d.filetypes.len == 0) if (try documents.fileTypes(d.app, it, .editor, d.doc_type)) |ft|
+        try words.appendSlice(a, &.{ .{ .str = "-filetypes" }, ft });
     if (d.defaultextension.len > 0) try words.appendSlice(a, &.{ .{ .str = "-defaultextension" }, .{ .str = try a.dupe(u8, d.defaultextension) } });
     const initial = if (d.path.len > 0) shownName(d) else try std.fmt.allocPrint(a, "Untitled{s}", .{d.defaultextension});
     try words.appendSlice(a, &.{ .{ .str = "-initialfile" }, .{ .str = try a.dupe(u8, initial) } });
-    const path = try it.str(try it.callWords(words.items));
+    const path = try a.dupe(u8, try it.str(try it.callWords(words.items)));
     if (path.len == 0 or d.dead) return false;
-    return writeTo(d, it, try a.dupe(u8, path));
+    // A save as another type changes the type; an error keeps the old one.
+    const old = try a.dupe(u8, d.doc_type);
+    if (d.doc_type.len > 0) if (try documents.typeNameOf(d.app, it, path, .editor)) |ty| try setType(d, ty);
+    return writeTo(d, it, path) catch |e| {
+        if (!d.dead) try setType(d, old);
+        return e;
+    };
+}
+
+/// `NAME export ?TYPE? ?PATH?`: writes a copy with `-write PATH TYPE`,
+/// with no change of the path, the type, or the modified state.
+fn exportTo(d: *Document, it: *ztcl.Interp, ty_in: []const u8, path_in: []const u8) ztcl.Error!bool {
+    const a = it.alloc();
+    if (d.write.len == 0) return it.fail("document \"{s}\" has no -write", .{d.name});
+    var ty = ty_in;
+    if (ty.len > 0 and !try documents.canExport(d.app, it, ty)) return it.fail("no document type \"{s}\" to export", .{ty});
+    var path = path_in;
+    if (path.len == 0) {
+        var words = try dialogWords(d, it, "tk_getSaveFile");
+        // The types of the export replace the -filetypes of the document.
+        if (d.filetypes.len > 0) try words.replaceRange(a, 1, 2, &.{});
+        if (try documents.fileTypes(d.app, it, .@"export", ty)) |ft| {
+            const list = try it.list(ft);
+            const v = if (ty.len > 0) try ztcl.value.newList(a, list[0..1]) else ft;
+            try words.appendSlice(a, &.{ .{ .str = "-filetypes" }, v });
+        }
+        var stem = shownName(d);
+        if (d.path.len > 0) if (std.mem.lastIndexOfScalar(u8, stem, '.')) |dot| if (dot > 0) {
+            stem = stem[0..dot];
+        };
+        const ext = if (ty.len > 0) try documents.firstExt(d.app, it, ty) else "";
+        const initial = if (ext.len > 0) try std.fmt.allocPrint(a, "{s}.{s}", .{ stem, ext }) else stem;
+        try words.appendSlice(a, &.{ .{ .str = "-initialfile" }, .{ .str = try a.dupe(u8, initial) } });
+        path = try a.dupe(u8, try it.str(try it.callWords(words.items)));
+        if (path.len == 0 or d.dead) return false;
+    }
+    if (ty.len == 0) ty = try documents.typeNameOf(d.app, it, path, .@"export") orelse
+        return it.fail("no document type for \"{s}\"", .{path});
+    if (it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0 and (it.fs.host or it.fs.fd >= 0)) {
+        try atomicWrite(d, it, path, ty);
+    } else _ = try callPrefix(it, d.write, try fileArgs(it, path, ty));
+    return !d.dead;
 }
 
 fn writeTo(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!bool {
     if (d.write.len > 0) {
         if (it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0 and (it.fs.host or it.fs.fd >= 0)) {
-            try atomicWrite(d, it, path);
-        } else _ = try callPrefix(it, d.write, &.{.{ .str = path }});
+            try atomicWrite(d, it, path, d.doc_type);
+        } else _ = try callPrefix(it, d.write, try fileArgs(it, path, d.doc_type));
     }
     if (d.dead) return false;
     try settle(d, it, path);
@@ -906,7 +981,7 @@ var tmp_serial: u32 = 0;
 
 /// Runs `-write` on a new file beside `path`, then renames it over `path`
 /// with the permissions of the old file. An error deletes the new file.
-fn atomicWrite(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
+fn atomicWrite(d: *Document, it: *ztcl.Interp, path: []const u8, ty: []const u8) ztcl.Error!void {
     const a = it.alloc();
     const dir = try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "dirname" }, .{ .str = path } }));
     const tail = try it.str(try it.callWords(&.{ .{ .str = "file" }, .{ .str = "tail" }, .{ .str = path } }));
@@ -921,7 +996,7 @@ fn atomicWrite(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void
         if (!std.mem.eql(u8, ex, "1")) break;
     }
     const tmp_v: Value = .{ .str = try a.dupe(u8, tmp) };
-    _ = callPrefix(it, d.write, &.{tmp_v}) catch |e| {
+    _ = callPrefix(it, d.write, try fileArgs(it, tmp, ty)) catch |e| {
         // Keep the error of -write: the delete runs with the result saved.
         const res = it.result;
         _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "delete" }, .{ .str = "-force" }, .{ .str = "--" }, tmp_v }) catch {};
@@ -958,7 +1033,7 @@ fn revert(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
         if (d.dead or !std.mem.eql(u8, r, "ok")) return false;
     }
     const path = try it.alloc().dupe(u8, d.path);
-    if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
     if (d.dead) return false;
     try settle(d, it, path);
     return true;
