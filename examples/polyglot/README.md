@@ -1,24 +1,46 @@
 # Polyglot: Tcl, Go, and Rust in one program
 
-A small Markdown note: a window in Tcl, file work in Go, and fast counts in Rust, in one process with one interpreter.
+A small Markdown note: a window in Tcl, file work in Go, and fast counts in Rust, in one program with one interpreter. The folder has the example in two forms:
+
+1. **A project** (`ztcl.project`): the window `main.tcl` is the app, and the folders `go` and `rust` are extensions that the build compiles and puts in the app. `ztk run`, `ztk test`, and `ztk bundle` work as with each other project.
+2. **A Go program that embeds ztk** (`embed/`): a Go main program links libztk and a Rust static library, and runs the same `main.tcl`.
 
 ![The window of the example](../../docs/site/shots/polyglot-light.png)
 
+The script calls Go and Rust, and each calls back into the script. Go gives the text of a file to `app::loaded` and a line of status to `app::status`. Rust gives its counts to `app::stats`. Each change of the text asks Rust for the counts again.
+
 - **Tcl** (`main.tcl`) makes the window: a file name, a text, and a line for each language, with its badge.
-- **Go** (`main.go`) is the main program. It makes the app of ztk, adds the commands `go::open`, `go::save`, and `go::files`, gives the interpreter to Rust, and runs `main.tcl`.
-- **Rust** (`rust/`) is a static library with a C ABI. Its function `polyglot_rust_register` adds the command `rust::stats`, which counts the words, headings, links, and lines of code of the text and hashes it with FNV-1a.
+- **Go** has the commands `go::open`, `go::save`, and `go::files`.
+- **Rust** has the command `rust::stats`, which counts the words, headings, links, and lines of code of the text and hashes it with FNV-1a.
 
-The script calls Go and Rust, and each calls back into the script with `Eval`. Go gives the text of a file to `app::loaded` and a line of status to `app::status`. Rust gives its counts to `app::stats`. Each change of the text asks Rust for the counts again.
+## 1. The project
 
-## Who calls whom
+```sh
+cd examples/polyglot
+ztk run
+ztk bundle
+```
+
+The key `extensions` of `ztcl.project` names the folders `rust` and `go`. The build compiles each to WebAssembly (`cargo build --target wasm32-wasip1`, and `GOOS=wasip1 GOARCH=wasm go build`), puts the modules in the app, and at the start each module registers its commands: `::rust::stats` and `::go::open`, `::go::save`, `::go::files`. One module serves each target, so `ztk bundle --target` needs no compiler of the target. The modules run in the sandbox of the interpreter: Go reads and writes files through the capability `file` of the project, under its root.
+
+- `rust/src/lib.rs`: the function with the attribute `#[ztcl::command]`, and `ztcl::eval` for the call back.
+- `go/files.go`: `ztcl.Command` in `init`, and `ztcl.Eval` for the call back.
+
+You need Rust with the target `wasm32-wasip1` (`rustup target add wasm32-wasip1`) and Go 1.24 or later. ztcl#2379 has the extensions of a project and the SDK of each language.
+
+## 2. Embed ztk in a Go program
+
+The Go program in `embed/` makes the app of ztk with the Go binding, adds the commands of Go with `App.Command`, and gives the interpreter to a Rust static library (`embed/rust/`), whose function `polyglot_rust_register` adds `rust::stats` with `Ztk::from_interp`. It then runs `main.tcl`. The code of Go and Rust runs outside the sandbox, as part of the program. Use this form for a Go program that has a window of ztk.
+
+### Who calls whom
 
 ```
-                   main.go (Go)
+               embed/main.go (Go)
      ztk.New, app.Command, C.polyglot_rust_register
             |                          |
             | Eval main.tcl            | interp pointer
             v                          v
-       main.tcl (Tcl)          rust/src/lib.rs (Rust)
+       main.tcl (Tcl)       embed/rust/src/lib.rs (Rust)
             |                          ^
             | go::open, go::save,      | rust::stats TEXT
             | go::files                |
@@ -30,13 +52,13 @@ The script calls Go and Rust, and each calls back into the script with `Eval`. G
 
 All three run on the main thread, in the one interpreter that `ztk.New` makes. A Go command and a Rust command are Tcl commands: the script calls them as it calls any other command.
 
-## Build
+### Build
 
 You need Go 1.22 or later with cgo and a C compiler, Rust with cargo, and libztk: the SDK of a release (`ztk sdk install`), or a build of this repository.
 
-### Linux and macOS
+#### Linux and macOS
 
-With the SDK:
+With the SDK, in the folder `embed`:
 
 ```sh
 eval "$(ztk sdk env)"
@@ -50,16 +72,16 @@ With a build of this repository, from its root:
 ```sh
 zig build bindings
 zig build libztk
-cd examples/polyglot/rust
-ZTK_LIB_DIR=../../../zig-out/lib cargo build --release
+cd examples/polyglot/embed/rust
+ZTK_LIB_DIR=../../../../zig-out/lib cargo build --release
 cd ..
-PKG_CONFIG_PATH=../../zig-out/lib/pkgconfig go build
+PKG_CONFIG_PATH=../../../zig-out/lib/pkgconfig go build
 ./polyglot
 ```
 
 `./polyglot NOTE.md` opens a file at the start.
 
-### Windows
+#### Windows
 
 Use the GNU target of Rust, so that the Go linker of MinGW-w64 can read the library:
 
@@ -76,12 +98,12 @@ Put the folder `bin` of the SDK on `PATH` to run `polyglot.exe`.
 
 The steps for macOS and Windows are not checked yet: `tests/polyglot.sh` runs on Linux.
 
-## Test
+### Test
 
 `tests/polyglot.sh` in the root of the repository builds the Rust library and the Go program, runs the tests of the Rust library, and runs the program headless. In its check mode (the variable `POLYGLOT_CHECK`), the script saves a note through Go, opens it again through Go, lets Rust count it, and prints the line that each language put in the window. The test compares the lines with the expected lines. `tests/polyglot.sh shots` also writes the pictures `docs/site/shots/polyglot-light.png` and `polyglot-dark.png` at the scale 2: `ZTK_SCALE=2` gives the headless window of libztk the scale that the flag `--scale` gives the `ztk` program.
 
-## Notes
+### Notes
 
 - The interpreter of ztcl has its own current folder: `cd` in Tcl does not change the folder of the process, which Go uses. The script gives Go the names as they are, so start the program in the folder of your notes, or type a full name.
-- There is no `ztcl.project`: the main program is Go, and `ztcl build` makes a program of Tcl only.
+- The program reads `../main.tcl`, the window of the project form, or the file of `POLYGLOT_SCRIPT`: both forms run one script with the same command names.
 - The Go method `App.Interp` and the Rust function `Ztk::from_interp` share the interpreter. `from_interp` does not delete the interpreter: the Go program does, in `Close`.

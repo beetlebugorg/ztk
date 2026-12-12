@@ -2,8 +2,9 @@
 # Go reads and writes the file (go::open, go::save, go::files), Rust
 # counts the text at each change (rust::stats), and both call back into
 # the procedures of this script: app::loaded, app::status, app::stats.
-# main.go runs it. With the variable POLYGLOT_CHECK set, it runs a check
-# of each language and prints one line for each, for tests/polyglot.sh.
+# `ztk run` runs it in the project, and embed/main.go in the Go program.
+# With the variable POLYGLOT_CHECK set, it runs a check of each language
+# and prints one line for each, for tests/polyglot.sh.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause

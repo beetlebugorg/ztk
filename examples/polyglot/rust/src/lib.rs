@@ -1,19 +1,17 @@
-//! The Rust part of the polyglot example: the command `rust::stats`,
-//! which reads Markdown and counts its words, headings, links, and code
-//! blocks, and hashes the text with FNV-1a 64. The count goes one line
-//! at a time: a line that starts with `#` is a heading, a line in a fence
-//! of three backquotes is code, and `](` starts a link. After the count
-//! it calls the Tcl procedure `app::stats` with the numbers, so the
-//! window shows them: Rust calls back into Tcl.
+//! The Rust extension of the polyglot project: the command
+//! `::rust::stats TEXT`, which reads Markdown and counts its words,
+//! headings, links, and code blocks, and hashes the text with FNV-1a 64.
+//! The count goes one line at a time: a line that starts with `#` is a
+//! heading, a line in a fence of three backquotes is code, and `](`
+//! starts a link. After the count it calls the Tcl procedure `app::stats`
+//! with the numbers, so the window shows them: Rust calls back into Tcl.
 //!
-//! The Go program calls `polyglot_rust_register` with the `Tcl_Interp *`
-//! of its app, so Go, Rust, and the Tcl script share one interpreter.
+//! The build of the project compiles the crate to WebAssembly, and the
+//! attribute `ztcl::command` registers the function at the start
+//! (ztcl#2379). The embed form (../embed/rust) has the same count.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
-
-use std::ffi::c_void;
-use ztk::Ztk;
 
 /// The counts of a Markdown text.
 #[derive(Debug, Default, PartialEq)]
@@ -26,7 +24,7 @@ pub struct Stats {
 }
 
 /// Counts the words, headings, links, and lines of code of `md`.
-pub fn stats(md: &str) -> Stats {
+pub fn count(md: &str) -> Stats {
     let mut s = Stats {
         hash: fnv1a(md.as_bytes()),
         ..Stats::default()
@@ -61,36 +59,15 @@ pub fn fnv1a(b: &[u8]) -> u64 {
     })
 }
 
-/// Adds `rust::stats TEXT` to the interpreter `interp`. The Go program
-/// calls it once, before the script runs.
-///
-/// # Safety
-///
-/// `interp` is the `Tcl_Interp *` of a live app of libztk.
-#[no_mangle]
-pub unsafe extern "C" fn polyglot_rust_register(interp: *mut c_void) {
-    let app = Ztk::from_interp(interp);
-    app.command("rust::stats", move |args| {
-        let text = args.first().map(String::as_str).unwrap_or("");
-        let s = stats(text);
-        let hash = format!("{:016x}", s.hash);
-        let n = |v: usize| v.to_string();
-        // The call back into Tcl: the window shows the numbers.
-        let app = unsafe { Ztk::from_interp(interp) };
-        app.eval(&[
-            "app::stats",
-            &n(s.words),
-            &n(s.headings),
-            &n(s.links),
-            &n(s.code),
-            &hash,
-        ])
-        .map_err(|e| e.to_string())?;
-        Ok(format!(
-            "{} {} {} {} {}",
-            s.words, s.headings, s.links, s.code, hash
-        ))
-    });
+/// `::rust::stats TEXT`: the counts, given to `app::stats` and as the result.
+#[ztcl::command]
+fn stats(args: &[&str]) -> Result<String, String> {
+    let text = args.first().copied().unwrap_or("");
+    let s = count(text);
+    let line = format!("{} {} {} {} {:016x}", s.words, s.headings, s.links, s.code, s.hash);
+    // The call back into Tcl: the words are numbers, so they need no quotes.
+    ztcl::eval(&format!("app::stats {line}"))?;
+    Ok(line)
 }
 
 #[cfg(test)]
@@ -99,7 +76,7 @@ mod tests {
 
     #[test]
     fn counts_markdown() {
-        let s = stats("# Title\n\nSome [link](x) and more.\n\n```\ncode 1\ncode 2\n```\n## End\n");
+        let s = count("# Title\n\nSome [link](x) and more.\n\n```\ncode 1\ncode 2\n```\n## End\n");
         assert_eq!((s.words, s.headings, s.links, s.code), (6, 2, 1, 2));
     }
 

@@ -1,0 +1,13 @@
+# The polyglot example as a project: main.tcl is the window, and the
+# folders rust and go are extensions that the build compiles to
+# WebAssembly and puts in the app (ztcl#2379). At the start, the Rust
+# commands register as ::rust::NAME and the Go commands as ::go::NAME.
+# `ztk run`, `ztk test`, and `ztk bundle` read this file.
+format     1
+kind       app
+name       polyglot
+version    0.1.0
+tcl        8.6
+main       main.tcl
+extensions {{path rust} {path go}}
+allow      {file}
