@@ -1,5 +1,5 @@
 file	kind	name	detail
-attribtable.test	fail	tk_attribtable-1.1	code 1/0,2: unknown or ambiguous subcommand "attribtable": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsy | want: 
+attribtable.test	fail	tk_attribtable-1.1	code 1/0,2: unknown or ambiguous subcommand "attribtable": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmet | want: 
 attribtable.test	fail	tk_attribtable-1.2	code 1/0,2: invalid command name "table" | want: Button {}
 attribtable.test	fail	tk_attribtable-1.3	code 1/0,2: invalid command name "table" | want: prevText Button
 attribtable.test	fail	tk_attribtable-1.4	code 1/0,2: invalid command name "table" | want: 1 0
@@ -6896,27 +6896,27 @@ spinbox.test	pass	spinbox-25.1
 spinbox.test	fail	spinbox-25.3	code 0/0,2: {A sample } { text} | want: {A sample } text
 spinbox.test	skip	spinbox-26.1	decimalCommaLocale
 spinbox.test	pass	spinbox-26.2	
-systray.test	fail	systray-1	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-2	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: missing required option "-image"
-systray.test	fail	systray-3	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: missing required option "-image"
-systray.test	fail	systray-4	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: unknown option "-gorp": must be -image, -text, -button1 or -button3
-systray.test	fail	systray-5	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-6	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-7	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-8	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-9	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-10	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: systray not created
-systray.test	fail	systray-11	code 1/1: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: systray not created
-systray.test	fail	systray-12	code 1/0,2: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: 
-systray.test	fail	systray-13	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-14	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-15	cleanup: invalid command name "second"
-systray.test	fail	systray-16	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	systray-17	code 1/0,2: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem | want: 0
-systray.test	fail	systray-18	cleanup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
-systray.test	fail	sysnotify-1	setup: unknown or ambiguous subcommand "systray": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem
+systray.test	pass	systray-1	
+systray.test	pass	systray-2	
+systray.test	pass	systray-3	
+systray.test	pass	systray-4	
+systray.test	pass	systray-5	
+systray.test	pass	systray-6	
+systray.test	pass	systray-7	
+systray.test	pass	systray-8	
+systray.test	pass	systray-9	
+systray.test	pass	systray-10	
+systray.test	pass	systray-11	
+systray.test	pass	systray-12	
+systray.test	pass	systray-13	
+systray.test	fail	systray-14	code 1/1: image "_book" doesn't exist | want: image "_book" does not exist
+systray.test	pass	systray-15	
+systray.test	pass	systray-16	
+systray.test	pass	systray-17	
+systray.test	pass	systray-18	
+systray.test	pass	sysnotify-1	
 systray.test	skip	sysnotify-2.1	win
-systray.test	fail	sysnotify-2.2	code 1/0,2: unknown or ambiguous subcommand "sysnotify": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsyst | want: 
+systray.test	pass	sysnotify-2.2	
 testutils.test	skip	resetWindows-4b705991cf	testutils
 testutils.test	skip	testutils-1.1	testutils
 testutils.test	skip	testutils-1.2	testutils
@@ -9147,7 +9147,7 @@ unixWm.test	pass	unixWm-23.6
 unixWm.test	pass	unixWm-24.1	
 unixWm.test	skip	unixWm-24.2	testwrapper
 unixWm.test	pass	unixWm-24.3	
-unixWm.test	fail	unixWm-25.1	code 0/0,2: 1 {ambiguous option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, gr | want: 1 {ambiguous option "icon": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, g
+unixWm.test	pass	unixWm-25.1	
 unixWm.test	pass	unixWm-25.2	
 unixWm.test	skip	unixWm-25.3	testwrapper
 unixWm.test	pass	unixWm-26.1	
@@ -9201,7 +9201,7 @@ unixWm.test	skip	unixWm-37.5	testwrapper
 unixWm.test	pass	unixWm-38.1	
 unixWm.test	pass	unixWm-38.2	
 unixWm.test	pass	unixWm-38.3	
-unixWm.test	fail	unixWm-39.1	code 0/0,2: 1 {bad option "unknown": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, | want: 1 {bad option "unknown": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid
+unixWm.test	pass	unixWm-39.1	
 unixWm.test	skip	unixWm-40.1	nonPortable
 unixWm.test	pass	unixWm-40.2	
 unixWm.test	pass	unixWm-41.1	
@@ -9807,7 +9807,7 @@ winfo.test	pass	winfo-14.2
 winfo.test	pass	winfo-14.3	
 winfo.test	pass	winfo-14.4	
 wm.test	pass	wm-1.1	
-wm.test	fail	wm-1.2	code 1/1: bad option "foo": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, | want: bad option "foo": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group,
+wm.test	pass	wm-1.2	
 wm.test	pass	wm-1.3	
 wm.test	pass	wm-1.4	
 wm.test	pass	wm-1.5	
@@ -9903,9 +9903,9 @@ wm.test	pass	wm-group-1.1
 wm.test	pass	wm-group-1.2	
 wm.test	pass	wm-group-1.3	
 wm.test	pass	wm-group-2.1	
-wm.test	fail	wm-iconbadge-1.1	code 1/1: bad option "iconbadge": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid,  | want: wrong # args: should be "wm option window ?arg ...?"
+wm.test	pass	wm-iconbadge-1.1	
 wm.test	fail	wm-iconbadge-1.2	cleanup: can't unset "::tk::icons::base_icon(.f)": no such variable
-wm.test	fail	wm-iconbadge-1.3	code 1/1: bad option "iconbadge": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid,  | want: ::tk::icons::base_icon(.) must be set on X11
+wm.test	fail	wm-iconbadge-1.3	code 0/1:  | want: ::tk::icons::base_icon(.) must be set on X11
 wm.test	fail	wm-iconbadge-1.4	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "book" as iconphoto: not a photo image
 wm.test	fail	wm-iconbadge-1.5	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "illegal" as icon badge
 wm.test	fail	wm-iconbadge-1.6	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "3.2" as icon badge

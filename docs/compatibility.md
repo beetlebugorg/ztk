@@ -1,13 +1,13 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `56b97467`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-12, at commit `71e56c88`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,428 pass (97.6 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,451 pass (97.8 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
 | Tk 8.6.16 | 10,222 | 8,973 | 8,961 | 99.9 % |
-| Tk 9.1.0 | 12,159 | 10,683 | 10,428 | 97.6 % |
+| Tk 9.1.0 | 12,159 | 10,683 | 10,451 | 97.8 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -176,22 +176,22 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `56b97467`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,428 pass (97.6 %) and 255 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-12, at commit `71e56c88`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,451 pass (97.8 %) and 232 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
 | Tests that apply | 10,683 | 87.9 % |
-| Pass | 10,428 | 85.8 % |
-| Open | 255 | 2.1 % |
+| Pass | 10,451 | 86.0 % |
+| Open | 232 | 1.9 % |
 | Do not apply | 1,476 | 12.1 % |
 
 | Result | Tests |
 |---|--:|
-| Pass | 10,428 |
-| Bug | 173 |
+| Pass | 10,451 |
+| Bug | 156 |
 | Missing feature | 19 |
-| Message differs | 63 |
+| Message differs | 57 |
 | Tk internals | 637 |
 | Other platform | 559 |
 | Exact fonts | 129 |
@@ -201,7 +201,6 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 
 | File | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|
-| `systray.test` | 20 | 0 | 15 | 0 | 5 | 0.0 % |
 | `pkgconfig.test` | 9 | 0 | 6 | 3 | 0 | 0.0 % |
 | `attribtable.test` | 16 | 5 | 11 | 0 | 0 | 31.2 % |
 | `event.test` | 32 | 18 | 14 | 0 | 0 | 56.2 % |
@@ -218,10 +217,11 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `textImage.test` | 25 | 23 | 2 | 0 | 0 | 92.0 % |
 | `ttk/notebook.test` | 64 | 59 | 1 | 1 | 3 | 92.2 % |
 | `window.test` | 13 | 12 | 1 | 0 | 0 | 92.3 % |
-| `wm.test` | 261 | 241 | 1 | 0 | 19 | 92.3 % |
+| `wm.test` | 261 | 243 | 1 | 0 | 17 | 93.1 % |
 | `visual.test` | 15 | 14 | 0 | 1 | 0 | 93.3 % |
 | `safe.test` | 16 | 15 | 1 | 0 | 0 | 93.8 % |
 | `send.test` | 17 | 16 | 1 | 0 | 0 | 94.1 % |
+| `systray.test` | 20 | 19 | 0 | 0 | 1 | 95.0 % |
 | `canvas.test` | 160 | 154 | 4 | 2 | 0 | 96.2 % |
 | `ttk/treeview.test` | 1,541 | 1,484 | 57 | 0 | 0 | 96.3 % |
 | `ttk/spinbox.test` | 28 | 27 | 1 | 0 | 0 | 96.4 % |
@@ -231,9 +231,9 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `unixFont.test` | 35 | 34 | 1 | 0 | 0 | 97.1 % |
 | `panedwindow.test` | 425 | 414 | 2 | 0 | 9 | 97.4 % |
 | `textDisp.test` | 394 | 384 | 10 | 0 | 0 | 97.5 % |
-| `unixWm.test` | 211 | 206 | 5 | 0 | 0 | 97.6 % |
 | `option.test` | 105 | 103 | 2 | 0 | 0 | 98.1 % |
 | `imgBmap.test` | 60 | 59 | 0 | 0 | 1 | 98.3 % |
+| `unixWm.test` | 211 | 208 | 3 | 0 | 0 | 98.6 % |
 | `textTag.test` | 177 | 175 | 2 | 0 | 0 | 98.9 % |
 | `scale.test` | 190 | 188 | 0 | 0 | 2 | 98.9 % |
 | `filebox.test` | 98 | 97 | 1 | 0 | 0 | 99.0 % |

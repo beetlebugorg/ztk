@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-11 at commit 56b97467, on Linux x86_64.
+# 2026-12-12 at commit 71e56c88, on Linux x86_64.
 attribtable.test	16	5	11	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
@@ -68,7 +68,7 @@ scrollbar.test	168	137	0	31	0	ok
 select.test	111	95	0	16	0	ok
 send.test	77	16	1	60	0	ok
 spinbox.test	321	292	1	28	0	ok
-systray.test	21	0	20	1	0	ok
+systray.test	21	19	1	1	0	ok
 testutils.test	21	0	0	21	0	ok
 text.test	695	685	3	7	0	ok
 textBTree.test	138	138	0	0	0	ok
@@ -84,7 +84,7 @@ unixEmbed.test	56	35	0	21	0	ok
 unixFont.test	48	34	1	13	0	ok
 unixMenu.test	122	117	0	5	0	ok
 unixSelect.test	19	19	0	0	0	ok
-unixWm.test	283	206	5	72	0	ok
+unixWm.test	283	208	3	72	0	ok
 util.test	12	12	0	0	0	ok
 visual.test	41	14	0	27	0	ok
 visual_bb.test	1	0	0	1	0	ok
@@ -98,7 +98,7 @@ winSend.test	51	0	0	51	0	ok
 winWm.test	33	0	0	33	0	ok
 window.test	18	12	1	5	0	ok
 winfo.test	74	68	0	6	0	ok
-wm.test	297	241	20	36	0	ok
+wm.test	297	243	18	36	0	ok
 xmfbox.test	8	8	0	0	0	ok
 ttk/checkbutton.test	10	10	0	0	0	ok
 ttk/combobox.test	17	15	2	0	0	ok
