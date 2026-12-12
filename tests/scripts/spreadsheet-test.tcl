@@ -106,10 +106,18 @@ set ss::fmtsel thousands
 ss::setfmt
 check "a format with thousands" [ss::show F2 12345678] 12,345,678
 
-# CSV in memory: this script has no file access.
+# Save: to sheet.csv where the script has the file commands (the ztk
+# program turns them on by default), else in memory.
 set csv [ss::tocsv]
 ss::save
-check "save keeps the CSV in memory with no file access" [expr {$ss::saved eq $csv && [string match "*in memory*" $ss::status]}] 1
+if {[llength [info commands open]]} {
+    set f [open sheet.csv]
+    set text [read $f]
+    close $f
+    check "save writes the CSV to sheet.csv" [expr {$text eq $csv && [string match "Saved * to sheet.csv." $ss::status]}] 1
+} else {
+    check "save keeps the CSV in memory with no file access" [expr {$ss::saved eq $csv && [string match "*in memory*" $ss::status]}] 1
+}
 ss::change {B2 7}
 ss::load
 check "load reads the saved CSV" [list [v B2] [v F2] [v C21]] {500 1845 1138}

@@ -345,8 +345,8 @@ scale .props.w -orient horizontal -from 0 -to 16 -resolution 1 -variable vec::pw
 label .props.ol -text Opacity -anchor w
 scale .props.o -orient horizontal -from 0 -to 100 -resolution 5 -variable vec::popacity -showvalue 1 -command {vec::setprop popacity}
 pack .props.fl .props.f .props.fs .props.sl .props.s .props.ss .props.wl .props.w .props.ol .props.o -fill x -pady 1
-bind .props.f <Return> {vec::setprop pfill $vec::pfill}
-bind .props.s <Return> {vec::setprop pstroke $vec::pstroke}
+bind .props.f <Return> {vec::setprop pfill $::vec::pfill}
+bind .props.s <Return> {vec::setprop pstroke $::vec::pstroke}
 frame .props.order
 button .props.order.up -text Raise -command {vec::zorder raise}
 button .props.order.down -text Lower -command {vec::zorder lower}
@@ -377,7 +377,7 @@ pack .con.line -fill x
 cls .con.out conout
 cls .con.line.p muted
 
-canvas .c -width 560 -height 380 -highlightthickness 0 -borderwidth 0 -background $vec::P(desk) -takefocus 1
+canvas .c -width 560 -height 380 -highlightthickness 0 -borderwidth 0 -background $::vec::P(desk) -takefocus 1
 .main add .c -stretch always -minsize 240
 .main add .props -stretch never -minsize 160
 pack .main -side top -fill both -expand 1
@@ -614,7 +614,7 @@ proc vec::press {x y shift} {
         }
         if {!$shift} { select {} }
         set mode band
-        .c create rectangle $x $y $x $y -outline $vec::P(accent) -dash {2 2} -tags {ui band}
+        .c create rectangle $x $y $x $y -outline $::vec::P(accent) -dash {2 2} -tags {ui band}
         return
     }
     set p [snapped {*}$p]
@@ -855,18 +855,18 @@ bind .c <ButtonRelease-1> {vec::release %x %y 0}
 bind .c <Shift-ButtonRelease-1> {vec::release %x %y 1}
 # The second press of a double click ends a polyline or a polygon, and
 # in the other tools it is a press.
-bind .c <Double-Button-1> {if {$vec::mode eq "poly"} vec::finish else {vec::press %x %y 0}}
+bind .c <Double-Button-1> {if {$::vec::mode eq "poly"} vec::finish else {vec::press %x %y 0}}
 bind .c <Shift-Double-Button-1> {vec::press %x %y 1}
-bind .c <Button-2> {set vec::space 1; vec::press %x %y 0}
+bind .c <Button-2> {set ::vec::space 1; vec::press %x %y 0}
 bind .c <B2-Motion> {vec::motion %x %y}
-bind .c <ButtonRelease-2> {set vec::space 0; set vec::mode ""}
-bind .c <Motion> {if {$vec::mode eq "poly"} {vec::motion %x %y}}
+bind .c <ButtonRelease-2> {set ::vec::space 0; set ::vec::mode ""}
+bind .c <Motion> {if {$::vec::mode eq "poly"} {vec::motion %x %y}}
 bind .c <MouseWheel> {vec::zoomby [expr {pow(1.1, %D / 120.0)}] %x %y; break}
-bind .c <KeyPress-space> {set vec::space 1}
-bind .c <KeyRelease-space> {set vec::space 0}
-bind .c <Return> {if {$vec::mode eq "poly"} vec::finish}
+bind .c <KeyPress-space> {set ::vec::space 1}
+bind .c <KeyRelease-space> {set ::vec::space 0}
+bind .c <Return> {if {$::vec::mode eq "poly"} vec::finish}
 bind .c <Escape> vec::cancel
-bind .c <Delete> {if {[llength $vec::sel]} {vec::checkpoint; vec::remove $vec::sel}}
+bind .c <Delete> {if {[llength $::vec::sel]} {vec::checkpoint; vec::remove $::vec::sel}}
 
 # The menu bar, and the context menu of the page.
 menu .menubar -tearoff 0
@@ -882,14 +882,14 @@ foreach {m t} {file File edit Edit arrange Arrange} {
 .menubar.edit add command -label Undo -command vec::undo
 .menubar.edit add command -label Redo -command vec::redo
 .menubar.edit add separator
-.menubar.edit add command -label Delete -accelerator Delete -command {if {[llength $vec::sel]} {vec::checkpoint; vec::remove $vec::sel}}
+.menubar.edit add command -label Delete -accelerator Delete -command {if {[llength $::vec::sel]} {vec::checkpoint; vec::remove $::vec::sel}}
 .menubar.arrange add command -label Raise -command {vec::zorder raise}
 .menubar.arrange add command -label Lower -command {vec::zorder lower}
 .menubar.arrange add separator
 .menubar.arrange add command -label Group -command vec::group
 .menubar.arrange add command -label Ungroup -command vec::ungroup
 bind .c <Button-3> {tk_popup .menubar.arrange %X %Y}
-bind .c <BackSpace> {if {[llength $vec::sel]} {vec::checkpoint; vec::remove $vec::sel}}
+bind .c <BackSpace> {if {[llength $::vec::sel]} {vec::checkpoint; vec::remove $::vec::sel}}
 bind .c <Control-z> vec::undo
 bind .c <Control-y> vec::redo
 bind .c <Control-Z> vec::redo
@@ -1029,12 +1029,12 @@ proc vec::api::shape {sub args} {
             set opts [lassign $args x y text]
             return [vec::add text [list $x $y] -text $text {*}$opts]
         }
-        list { return $vec::order }
+        list { return $::vec::order }
         get {
             lassign $args id key
             vec::api::known $id
-            if {$key eq ""} { return $vec::S($id) }
-            return [dict get $vec::S($id) [string trimleft $key -]]
+            if {$key eq ""} { return $::vec::S($id) }
+            return [dict get $::vec::S($id) [string trimleft $key -]]
         }
         config - configure {
             set opts [lassign $args id]
@@ -1048,33 +1048,35 @@ proc vec::api::shape {sub args} {
     }
 }
 proc vec::api::known {id} {
-    if {![info exists vec::S($id)]} { error "no shape \"$id\"" }
+    if {![info exists ::vec::S($id)]} { error "no shape \"$id\"" }
 }
 proc vec::api::select {args} {
-    if {![llength $args]} { return $vec::sel }
+    if {![llength $args]} { return $::vec::sel }
     set ids [concat {*}$args]
     foreach id $ids { known $id }
     vec::select $ids
-    return $vec::sel
+    return $::vec::sel
 }
 proc vec::api::move {ids dx dy} {
-    if {$ids eq "selection"} { set ids $vec::sel }
+    if {$ids eq "selection"} { set ids $::vec::sel }
     foreach id $ids { known $id }
     vec::shift $ids $dx $dy
     vec::handles
 }
 proc vec::api::clear {} {
-    vec::remove $vec::order
+    vec::remove $::vec::order
 }
 proc vec::api::puts {args} {
     vec::log [lindex $args end]
 }
 
 # The child interpreter of the console. It has the commands of ztcl and
-# the aliases of the drawing.
+# the aliases of the drawing, and no exit: a script of the console does
+# not end the app.
 proc vec::newconsole {} {
     catch {interp delete con}
     interp create con
+    catch {interp hide con exit}
     foreach c {shape select move clear puts} {
         interp alias con $c {} vec::api::$c
     }
@@ -1120,17 +1122,17 @@ proc vec::histmove {d} {
     .con.line.e icursor end
 }
 
-bind .con.line.e <Return> {catch {vec::run $vec::cmd}; set vec::cmd ""}
+bind .con.line.e <Return> {catch {vec::run $::vec::cmd}; set ::vec::cmd ""}
 bind .con.line.e <Up> {vec::histmove -1; break}
 bind .con.line.e <Down> {vec::histmove 1; break}
 
 # Three sample scripts in the history: Up in the console gives them.
-set vec::history {
+set ::vec::history {
     {for {set i 0} {$i < 48} {incr i} {set a [expr {$i * 0.4}]; set r [expr {14 + $i * 3.2}]; shape oval [expr {320 + $r * cos($a) - 9}] [expr {220 + $r * sin($a) - 9}] 18 18 -fill [format #%02x%02x%02x [expr {250 - $i * 4}] [expr {90 + $i * 3}] 220] -width 0}}
     {for {set y 0} {$y < 4} {incr y} {for {set x 0} {$x < 6} {incr x} {shape rect [expr {40 + $x * 50}] [expr {40 + $y * 50}] 40 40 -fill [lindex {#f87171 #fbbf24 #34d399 #60a5fa} $y] -angle [expr {$x * 15}]}}}
     {each shape {if {[shape get $shape type] eq "ellipse"} {shape config $shape -opacity 60}}}
 }
-set vec::hpos [llength $vec::history]
+set ::vec::hpos [llength $::vec::history]
 vec::newconsole
 
 # ---- The first drawing ----

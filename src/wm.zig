@@ -938,7 +938,18 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
             // from 0.25 to 8, that makes the content of the window larger.
             const f = std.fmt.parseFloat(f32, v) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
             if (!(f >= 0.25 and f <= 8)) return it.fail("bad zoom \"{s}\": must be from 0.25 to 8", .{v});
-            if (app.winOf(w)) |win| app.platform.setZoom(win, f);
+            if (app.winOf(w)) |win| {
+                // The size of `wm geometry` is in pixels of the old zoom:
+                // it keeps the size of the window on the screen, so the
+                // layout does not clamp the old size to the screen before
+                // the resize of the backend comes (ztk#2334).
+                const old = std.fmt.parseFloat(f32, attrValue(st, at)) catch 1;
+                if (st.geometry) |g| if (old > 0) {
+                    const ratio = old / f;
+                    st.geometry = .{ .w = @max(1, @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(g.w)) * ratio)))), .h = @max(1, @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(g.h)) * ratio)))) };
+                };
+                app.platform.setZoom(win, f);
+            }
         }
         st.setProp(app.gpa, at.name, v) catch return it.memError();
     }

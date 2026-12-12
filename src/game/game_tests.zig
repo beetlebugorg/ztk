@@ -252,3 +252,14 @@ test "game: -scale runs the steps of the game time, and the time goes on over st
     try t.expectEqualStrings("expected a scale from 0 to 16 but got \"-1\"", try h.evalError("ztk::game loop -scale -1"));
     try t.expectEqualStrings("expected a count of 0 or more but got \"-5\"", try h.evalError("ztk::game loop -time -5"));
 }
+
+test "game: a zoom keeps the size of a window taller than the screen (ztk#2334)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 800x1280; update");
+    _ = try h.eval("wm attributes . -zoom 2; update");
+    try t.expectEqualStrings("400x640", try h.eval("return [winfo width .]x[winfo height .]"));
+    _ = try h.eval("wm attributes . -zoom 1; update");
+    try t.expectEqualStrings("800x1280", try h.eval("return [winfo width .]x[winfo height .]"));
+}

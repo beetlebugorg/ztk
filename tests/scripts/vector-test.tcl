@@ -197,7 +197,13 @@ set svg $vec::svg
 check "the SVG has an element for each shape" [regexp -all {id="s[0-9]+"} $svg] [llength $vec::order]
 check "the SVG has the rotation of the rectangle" [regexp "<rect id=\"s$rect\"\[^>\]*transform=\"rotate\\(90 " $svg] 1
 check "the SVG has the opacity of the ellipse" [regexp "<ellipse id=\"s$oval\"\[^>\]*opacity=\"0.5\"" $svg] 1
-check "the export works with no file access" [string match "Kept * bytes in memory*" [lindex $vec::conlines end]] 1
+# The ztk program turns on the file commands by default: the export
+# writes drawing.svg. With no file access it keeps the text in memory.
+if {[llength [info commands open]]} {
+    check "the export writes drawing.svg" [string match "Wrote drawing.svg (* bytes)." [lindex $vec::conlines end]] 1
+} else {
+    check "the export works with no file access" [string match "Kept * bytes in memory*" [lindex $vec::conlines end]] 1
+}
 puts --svg--
 puts -nonewline $svg
 puts --end--

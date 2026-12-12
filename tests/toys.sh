@@ -47,9 +47,9 @@ trap 'rm -rf "$work"' EXIT
 # A Windows ztk reads Windows paths: cygpath gives them under Git Bash.
 native() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }
 host="$(native "$root/docs/toys/native/toyhost.tcl")"
-# Each run starts with no saved state (toy.save and the folder of the
-# saves of ztk::game in the current folder).
-run() { rm -rf "$work/toy.save" "$work/game-saves"; (cd "$work" && timeout "${LONG:+1800}${LONG:-300}" "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
+# Each run starts with no saved state: toy.save, and the saves of
+# ztk::game, which the program keeps in $XDG_DATA_HOME/NAME (ztk#2334).
+run() { rm -rf "$work/toy.save" "$work/game-saves" "$work/data"; (cd "$work" && XDG_DATA_HOME="$work/data" timeout "${LONG:+1800}${LONG:-300}" "$ztk" --headless "$(native "$1")") 2>&1 | grep '^check: ' | tr -d '\r'; }
 fail=0
 
 # A tap and a drag on the canvas c, in its own pixels.
