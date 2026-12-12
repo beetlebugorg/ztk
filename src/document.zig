@@ -40,6 +40,14 @@
 //! renames it over the old one. An error of `-write` deletes the new
 //! file, so the old file stays as it was.
 //!
+//! Autosave (`-autosave SECONDS`): the first change after a write arms a
+//! weak timer of the loop. When it fires and the document is still
+//! modified, `-write` writes a recovery file in the data folder of the
+//! app (recovery.zig). A save point and a clean close delete the
+//! recovery files, so those that stay are the files of a run that
+//! crashed: `ztk::documents recover` lists them and opens one as a
+//! modified document with the path of the file (`recoverFrom`).
+//!
 //! An error of `-read`, `-write`, or `-new` leaves the state and is the
 //! error of the action. A save and an open add the file to the recent
 //! documents of the system (recent.zig) when the platform has the list
@@ -79,6 +87,8 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const options = @import("options.zig");
+const documents = @import("documents.zig");
+const recovery = @import("recovery.zig");
 const Value = ztcl.Value;
 
 pub const Document = struct {
@@ -95,6 +105,12 @@ pub const Document = struct {
     changed: []u8,
     path: []u8,
     history: []u8,
+    autosave: []u8,
+    /// The timer of the next autosave, or null.
+    autosave_timer: ?u64 = null,
+    /// The base name and the data file of the recovery files, or empty.
+    rec_base: []u8 = &.{},
+    rec_data: []u8 = &.{},
     modified: bool = false,
     /// The change count and its count at the save point; null when the
     /// save point cannot come back.
@@ -109,6 +125,8 @@ pub const Document = struct {
 
     fn free(d: *Document) void {
         const gpa = d.app.gpa;
+        if (d.autosave_timer) |id| _ = d.app.loop.cancel(id);
+        dropRecovery(d);
         inline for (string_fields) |f| gpa.free(@field(d, f));
         gpa.free(d.name);
         gpa.free(d.path);
@@ -117,8 +135,8 @@ pub const Document = struct {
 };
 
 /// The options and their fields, in the order of `configure`.
-const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed", "-history" };
-const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed", "history" };
+const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed", "-history", "-autosave" };
+const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed", "history", "autosave" };
 
 pub const State = struct {
     list: std.ArrayListUnmanaged(*Document) = .empty,
@@ -164,10 +182,11 @@ pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (it.findCommand(name) != null) return it.fail("command \"{s}\" already exists", .{name});
     const gpa = app.gpa;
     const d = try gpa.create(Document);
-    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{}, .history = &.{} };
+    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{}, .history = &.{}, .autosave = &.{} };
     errdefer d.free();
     d.name = try gpa.dupe(u8, name);
     d.window = try gpa.dupe(u8, ".");
+    d.autosave = try gpa.dupe(u8, "0");
     try configure(d, it, argv[3..]);
     try app.documents.list.append(gpa, d);
     errdefer _ = app.documents.list.pop();
@@ -308,6 +327,7 @@ fn historyPos(d: *const Document) ?u64 {
 fn savePoint(d: *Document) void {
     d.saved_count = d.count;
     d.saved_pos = historyPos(d);
+    dropRecovery(d);
 }
 
 /// The modified state from the count and the history.
@@ -322,6 +342,7 @@ fn isModified(d: *const Document) bool {
 /// Sets the modified state from the count and the history, and shows a change.
 fn refresh(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
     const m = isModified(d);
+    if (m) armAutosave(d);
     if (m == d.modified) return;
     d.modified = m;
     try changed(d, it);
@@ -367,6 +388,7 @@ fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!voi
         const p = try field(d, it, try it.str(args[i]));
         if (p == &d.window) try checkWindow(it, try it.str(args[i + 1]));
         if (p == &d.history) try checkHistory(d.app, it, try it.str(args[i + 1]));
+        if (p == &d.autosave) _ = try parseSeconds(it, try it.str(args[i + 1]));
     }
     i = 0;
     while (i < args.len) : (i += 2) {
@@ -377,7 +399,123 @@ fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!voi
         // The state of the new widget is the state of the document: its
         // position is the save point when the document is not modified.
         if (p == &d.history) d.saved_pos = if (d.modified) null else historyPos(d);
+        if (p == &d.autosave) {
+            if (d.autosave_timer) |id| _ = d.app.loop.cancel(id);
+            d.autosave_timer = null;
+            if (d.modified) armAutosave(d);
+        }
     }
+}
+
+fn parseSeconds(it: *ztcl.Interp, text: []const u8) ztcl.Error!u32 {
+    return std.fmt.parseInt(u32, std.mem.trim(u8, text, " \t"), 10) catch
+        it.fail("bad autosave \"{s}\": must be a count of seconds", .{text});
+}
+
+// ---- Autosave and recovery ----
+
+fn autosaveSeconds(d: *const Document) u32 {
+    return std.fmt.parseInt(u32, std.mem.trim(u8, d.autosave, " \t"), 10) catch 0;
+}
+
+/// Starts the timer of the next autosave, when none runs.
+fn armAutosave(d: *Document) void {
+    const secs = autosaveSeconds(d);
+    if (secs == 0 or d.autosave_timer != null or d.write.len == 0 or d.dead) return;
+    d.autosave_timer = d.app.loop.addNativeWeak(@as(i64, secs) * std.time.us_per_s, autosaveFire, d) catch null;
+}
+
+fn autosaveFire(ctx: ?*anyopaque) void {
+    const d: *Document = @ptrCast(@alignCast(ctx.?));
+    d.autosave_timer = null;
+    if (d.dead or !d.modified) return;
+    // An action waits in a dialog: try again later.
+    if (d.busy > 0) return armAutosave(d);
+    d.busy += 1;
+    defer {
+        d.busy -= 1;
+        if (d.dead and d.busy == 0) d.free();
+    }
+    writeRecovery(d, d.app.it) catch |e| d.app.backgroundError(e);
+}
+
+/// True when the interp writes host files, so a recovery file can be made.
+fn canRecover(app: *App, it: *ztcl.Interp) bool {
+    if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0 or !it.fs.host) return false;
+    return app.io != null and documents.dataDir(app).len > 0;
+}
+
+/// Writes the recovery files of `d` with `-write`.
+fn writeRecovery(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    const app = d.app;
+    if (!canRecover(app, it)) return;
+    const io = app.io.?;
+    const dir = documents.dataDir(app);
+    const gpa = app.gpa;
+    if (d.rec_base.len == 0) {
+        var taken: std.ArrayListUnmanaged([]const u8) = .empty;
+        for (app.documents.list.items) |x| if (x.rec_base.len > 0) try taken.append(it.alloc(), x.rec_base);
+        const base = recovery.newBase(gpa, io, dir, taken.items) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return it.fail("cannot make the folder of the recovery files in \"{s}\"", .{dir}),
+        };
+        errdefer gpa.free(base);
+        const ext = if (d.path.len > 0) std.fs.path.extension(d.path) else d.defaultextension;
+        d.rec_data = try recovery.dataName(gpa, base, ext);
+        d.rec_base = base;
+    }
+    const full = try recovery.filePath(it.alloc(), dir, d.rec_data);
+    try atomicWrite(d, it, full);
+    if (d.dead) return;
+    recovery.writeInfo(gpa, io, dir, d.rec_base, d.rec_data, d.path) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return it.fail("cannot write the recovery file of \"{s}\"", .{d.name}),
+    };
+}
+
+/// Deletes the recovery files of `d`.
+fn dropRecovery(d: *Document) void {
+    if (d.rec_base.len == 0) return;
+    const app = d.app;
+    if (app.io) |io| {
+        const dir = documents.dataDir(app);
+        if (dir.len > 0) recovery.delete(app.gpa, io, dir, d.rec_base, d.rec_data);
+    }
+    app.gpa.free(d.rec_base);
+    app.gpa.free(d.rec_data);
+    d.rec_base = &.{};
+    d.rec_data = &.{};
+}
+
+/// The base names of the recovery files of the documents of this run.
+pub fn recoveryBases(app: *App, a: std.mem.Allocator) ![]const []const u8 {
+    var out: std.ArrayListUnmanaged([]const u8) = .empty;
+    for (app.documents.list.items) |x| if (x.rec_base.len > 0) try out.append(a, x.rec_base);
+    return out.items;
+}
+
+/// Reads the recovery file `data_path` into `d`, which then has the path
+/// `path`, owns the recovery files, and is modified.
+pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: []const u8, base: []const u8, data: []const u8) ztcl.Error!void {
+    if (d.read.len == 0) return it.fail("document \"{s}\" has no -read", .{d.name});
+    d.busy += 1;
+    defer {
+        d.busy -= 1;
+        if (d.dead and d.busy == 0) d.free();
+    }
+    _ = try callPrefix(it, d.read, &.{.{ .str = data_path }});
+    if (d.dead) return it.fail("document \"{s}\" was deleted", .{d.name});
+    const gpa = d.app.gpa;
+    const p = try gpa.dupe(u8, path);
+    gpa.free(d.path);
+    d.path = p;
+    dropRecovery(d);
+    d.rec_base = try gpa.dupe(u8, base);
+    d.rec_data = try gpa.dupe(u8, data);
+    d.saved_count = null;
+    d.modified = true;
+    armAutosave(d);
+    try changed(d, it);
 }
 
 /// An error unless `path` is empty, a text widget, or a canvas.

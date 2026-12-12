@@ -504,6 +504,14 @@ pub fn documentsRecent(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.documents_recent, .{});
 }
 
+pub fn documentsRecover(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.documents_recover, .{});
+}
+
+pub fn documentsRecoverFile(ui: *Ui, file: []const u8) Error![]const u8 {
+    return ui.runCall(calls.documents_recover_file, types.FileArg{ .file = file });
+}
+
 /// Puts a file first in the recent documents (`ztk::documents recent add`).
 pub fn documentsRecentAdd(ui: *Ui, file: []const u8) Error!void {
     return ui.runCall(calls.documents_recent_add, types.FileArg{ .file = file });

@@ -35,6 +35,7 @@ NAME destroy
 | `-new` | command | | Empties the data of the app for a new document. ztk calls it with no argument. |
 | `-changed` | command | | Runs after each change of the modified flag or the path, with no argument. |
 | `-history` | widget | | A text widget or a canvas whose undo history sets the modified state, with no script: an undo back to the last save clears the mark. A canvas needs `CANVAS history on`. |
+| `-autosave` | integer | `0` | Seconds from a change to the write of a recovery file in the data folder of the app (`tk appdata`), with `-write`. 0 is no autosave. A save point and a clean close delete the file, and [`ztk::documents recover`](documents.md) lists the files of a run that crashed. It needs the file capability. |
 | `new` | subcommand | | Runs `-new`. The document is then untitled and not modified. |
 | `open ?PATH?` | subcommand | | Runs `-read PATH`. With no PATH, it asks for a file with `tk_getOpenFile`. The path is then PATH and the document is not modified. |
 | `save` | subcommand | | Runs `-write` with the path. An untitled document runs `saveas`. |
@@ -75,6 +76,8 @@ After `open`, `save`, and `saveas`, the file goes into the recent documents of t
 | `bad change "X": must be done, undone, redone, or cleared` | `change` with another word. |
 | `bad history "W": must be a text or a canvas` | `-history` with another widget. |
 | `bad window path name "W"` | `-history` with no widget. |
+| `bad autosave "X": must be a count of seconds` | `-autosave` with a value that is not a count. |
+| `cannot make the folder of the recovery files in "DIR"` | An autosave with a data folder that ztk cannot write. It is a background error. |
 | `document "NAME" has no file to revert to` | `revert` of an untitled document. |
 | `bad option "X": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas` | An unknown subcommand of NAME. |
 | `bad option "X": must be create` | An unknown subcommand of `ztk::document`. |

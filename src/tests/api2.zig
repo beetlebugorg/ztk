@@ -886,5 +886,7 @@ test "api: ztk::documents" {
     try ui.documentsRecentRemove("/w/b.ztv");
     try ui.documentsRecentClear();
     try t.expectEqualStrings("", try ui.documentsRecent());
+    try t.expectEqualStrings("", try ui.documentsRecover());
+    try t.expectError(error.Refused, ui.documentsRecoverFile("/none"));
     try t.expectError(error.Refused, ui.documentsOpen("/w/b.txt"));
 }

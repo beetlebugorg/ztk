@@ -352,3 +352,69 @@ test "document: an atomic save keeps the old file on an error, and the mode" {
         .{ "ztk::document create d2 -window {}; catch {d2 revert} m; set m", "document \"d2\" has no file to revert to" },
     });
 }
+
+test "document: autosave writes a recovery file, and recover opens it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    h.it.fs.host = true;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(t.io, &buf);
+    const dir = buf[0..n];
+    h.app.io = t.io;
+    h.app.desktop_data = dir;
+    const a = t.allocator;
+    const set_dir = try std.fmt.allocPrint(a, "set ::dir {{{s}}}", .{dir});
+    defer a.free(set_dir);
+    try expectEvals(&h, &.{
+        .{ set_dir, dir },
+        .{
+            \\set ::text {}
+            \\proc wr {path} { set c [open $path w]; puts -nonewline $c $::text; close $c }
+            \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c; lappend ::reads $path }
+            \\proc wait {ms} { after $ms {set ::tick 1}; vwait ::tick }
+            \\proc files {} { lsort [glob -nocomplain -tails -directory [file join $::dir recovery] *] }
+            \\proc make {path} { ztk::document create [incr ::n; set n doc$::n] -window {} -read rd -write wr -autosave 2 }
+            \\ztk::documents configure -opencommand make -newcommand make
+            \\make {}
+            \\set ::f [file join $::dir note.txt]
+            \\set c [open $::f w]; puts -nonewline $c saved; close $c
+            \\doc1 open $::f
+            ,
+            "1",
+        },
+        .{ "doc1 cget -autosave", "2" },
+        // No write before the time, and no write of a document that is not modified.
+        .{ "wait 3000; files", "" },
+        .{ "set ::text edited; doc1 modified 1; wait 1000; files", "" },
+        .{ "wait 1500; files", "doc-1.info doc-1.txt" },
+        .{ "set c [open [file join $::dir recovery doc-1.txt]]; set s [read $c]; close $c; set s", "edited" },
+        // The files of this run are not listed.
+        .{ "ztk::documents recover", "" },
+        // A save point deletes the files.
+        .{ "doc1 save; files", "" },
+        .{ "doc1 modified 1; wait 2500; files", "doc-1.info doc-1.txt" },
+        // A crash leaves the files: here the command goes with no clean close.
+        .{ "rename doc1 {}; files", "" },
+        .{ "make {}; doc2 open $::f; set ::text crash; doc2 modified 1; wait 2500; files", "doc-1.info doc-1.txt" },
+        .{ "catch {doc2 configure -autosave x} m; set m", "bad autosave \"x\": must be a count of seconds" },
+        .{ "catch {ztk::documents recover /nope} m; set m", "no recovery file \"/nope\"" },
+    });
+    // The files of another run: the record is not owned by a document.
+    const doc2 = @import("../document.zig").find(&h.it, "doc2").?;
+    a.free(doc2.rec_base);
+    a.free(doc2.rec_data);
+    doc2.rec_base = &.{};
+    doc2.rec_data = &.{};
+    try expectEvals(&h, &.{
+        .{ "set l [ztk::documents recover]; list [llength $l] [expr {[dict get [lindex $l 0] path] eq $::f}] [file tail [dict get [lindex $l 0] file]]", "1 1 doc-1.txt" },
+        // recover FILE makes a document with -opencommand and reads the file.
+        .{ "set ::text {}; set d [ztk::documents recover [dict get [lindex $l 0] file]]; list $d $::text [expr {[$d path] eq $::f}] [$d modified]", "doc3 crash 1 1" },
+        .{ "ztk::documents recover", "" },
+        .{ "doc3 save; list [files] [ztk::documents recover]", "{} {}" },
+    });
+}

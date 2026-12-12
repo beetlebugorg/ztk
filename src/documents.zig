@@ -7,6 +7,7 @@
 //!     ztk::documents new ?TYPE?        ;# the name of the new document
 //!     ztk::documents list | current | closeall
 //!     ztk::documents find PATH | typeof PATH
+//!     ztk::documents recover ?FILE?     ;# the recovery files, or opens one
 //!
 //! `-types` is a list of dicts, with the keys of the document types of a
 //! project (docs/projects.md): name, ext, mime, uti, icon, role. The
@@ -46,6 +47,7 @@ const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const document = @import("document.zig");
 const Recents = @import("recents.zig").Recents;
+const recovery = @import("recovery.zig");
 const Value = ztcl.Value;
 
 pub const Controller = struct {
@@ -132,7 +134,12 @@ fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         return .{ .str = ty.name };
     }
     if (eq(u8, sub, "recent")) return cmdRecent(app, it, argv[2..]);
-    return it.fail("bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, typeof, or recent", .{sub});
+    if (eq(u8, sub, "recover")) {
+        if (argv.len > 3) return it.fail("wrong # args: should be \"ztk::documents recover ?file?\"", .{});
+        if (argv.len == 3) return .{ .str = try recover(app, it, try it.str(argv[2])) };
+        return recoverList(app, it);
+    }
+    return it.fail("bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, typeof, recent, or recover", .{sub});
 }
 
 fn field(app: *App, opt: []const u8) *[]u8 {
@@ -395,11 +402,56 @@ fn cmdArgv(it: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!
     return .{ .str = "" };
 }
 
+// ---- Recovery files ----
+
+/// The recovery files that no document of this run owns.
+fn recoveryEntries(app: *App, it: *ztcl.Interp) ztcl.Error![]recovery.Entry {
+    const a = it.alloc();
+    const dir = dataDir(app);
+    const io = app.io orelse return &.{};
+    if (dir.len == 0 or it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0 or !it.fs.host) return &.{};
+    return recovery.list(a, io, dir, try document.recoveryBases(app, a));
+}
+
+/// `recover`: a list of dicts with the keys `file` and `path`.
+fn recoverList(app: *App, it: *ztcl.Interp) ztcl.Error!Value {
+    const a = it.alloc();
+    const entries = try recoveryEntries(app, it);
+    const out = try a.alloc(Value, entries.len);
+    for (entries, out) |e, *o| {
+        const file = try recovery.filePath(a, dataDir(app), e.data);
+        o.* = try ztcl.value.newList(a, &.{ .{ .str = "file" }, .{ .str = file }, .{ .str = "path" }, .{ .str = e.path } });
+    }
+    return ztcl.value.newList(a, out);
+}
+
+/// `recover FILE`: makes a document for the path of the recovery file
+/// FILE, with `-opencommand`, or `-newcommand` for an untitled one, and
+/// reads FILE into it. Gives the name of the document.
+fn recover(app: *App, it: *ztcl.Interp, file: []const u8) ztcl.Error![]const u8 {
+    const a = it.alloc();
+    const entry = for (try recoveryEntries(app, it)) |e| {
+        const full = try recovery.filePath(a, dataDir(app), e.data);
+        if (std.mem.eql(u8, full, file)) break e;
+    } else return it.fail("no recovery file \"{s}\"", .{file});
+    const name = if (entry.path.len > 0)
+        try callMaker(app, it, app.doc_controller.opencommand, "-opencommand", entry.path)
+    else
+        try newDocument(app, it, null);
+    const d = document.find(it, name) orelse return it.fail("{s} made no document", .{if (entry.path.len > 0) "-opencommand" else "-newcommand"});
+    document.recoverFrom(d, it, file, entry.path, entry.base, entry.data) catch |e| {
+        const msg = try a.dupe(u8, it.str(it.result) catch "");
+        drop(app, it, name);
+        return it.fail("{s}", .{msg}) catch e;
+    };
+    return name;
+}
+
 // ---- Recent documents ----
 
 /// The data folder of the app, where the list of the recent documents
 /// keeps: the folder of a phone app, or `tk appdata` on a desktop.
-fn dataDir(app: *App) []const u8 {
+pub fn dataDir(app: *App) []const u8 {
     if (app.platform.app_data.len > 0) return app.platform.app_data;
     return app.desktop_data;
 }

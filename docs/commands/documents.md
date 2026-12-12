@@ -15,6 +15,7 @@ ztk::documents find PATH
 ztk::documents typeof PATH
 ztk::documents closeall
 ztk::documents recent ?add PATH | remove PATH | clear | menu MENU?
+ztk::documents recover ?FILE?
 ```
 
 ## Arguments
@@ -35,6 +36,8 @@ ztk::documents recent ?add PATH | remove PATH | clear | menu MENU?
 | `recent add PATH` | subcommand | | Puts PATH first in the list. An open and a save of a document do it. |
 | `recent remove PATH` | subcommand | | Takes PATH out of the list. |
 | `recent clear` | subcommand | | Empties the list of the app, and the list of the system ([`ztk::recent`](recent.md)). |
+| `recover` | subcommand | | Gives the recovery files of a run that crashed: a list of dicts with the keys `file`, the recovery file, and `path`, the path of its document or an empty string. The files of the documents of this run are not in the list. |
+| `recover FILE` | subcommand | | Runs `-opencommand PATH` with the path of the recovery file FILE, or `-newcommand` for an untitled document, then reads FILE with `-read` of the new document. The document then has the path, is modified, and owns FILE: its next save deletes it. |
 | `recent menu MENU` | subcommand | | Fills MENU with an entry for each recent document, which runs `ztk::documents open PATH`, then a separator and the entry Clear Menu. ztk fills it again at each change of the list. Two files with one name show their full paths. A tear-off entry stays. |
 
 `open` compares the paths after `file normalize`. When `NAME open PATH` fails or gives 0, ztk deletes the document and its window, except `.`, and the error goes on.
@@ -46,11 +49,19 @@ The requests of the system go to `open`:
 
 The list of the recent documents keeps to the file `recent-documents.txt` in the data folder of the app (`tk appdata` on a desktop, the folder of the app on a phone), so it stays after the app quits. A save writes a temporary file and renames it. With no data folder, the list stays in memory for the run. An open and a save also put the file into the recent documents of the system when the platform has the list ([`ztk::recent`](recent.md)).
 
+A document with `-autosave` ([`ztk::document`](document.md)) writes its recovery files to the folder `recovery` of the same data folder. A save and a clean close delete them, so the files that stay are those of a run that crashed. An app looks at the start:
+
+```tcl
+foreach r [ztk::documents recover] {
+    ztk::documents recover [dict get $r file]
+}
+```
+
 The bundle tells the system the types of the app from the key `documents` of the project ([Projects](../projects.md#document-types)), so give the same list to `-types`.
 
 ## Return value
 
-`open` gives the names of the documents of the files, with no name for a cancel. `new` gives the name of the new document. `closeall` gives 1 when each document can go, and 0 after a cancel. `find` and `typeof` give an empty string when there is no document or type. `configure` with no option gives a list of each option and its value.
+`open` gives the names of the documents of the files, with no name for a cancel. `new` and `recover FILE` give the name of the new document. `closeall` gives 1 when each document can go, and 0 after a cancel. `find` and `typeof` give an empty string when there is no document or type. `configure` with no option gives a list of each option and its value.
 
 ## Errors
 
@@ -65,6 +76,7 @@ The bundle tells the system the types of the app from the key `documents` of the
 | `a document type needs ext` | A type with no extension. |
 | `unknown option "X": must be -types, -opencommand, or -newcommand` | An unknown option. |
 | `"X" is not a menu` | `recent menu` with a widget that is not a menu. |
+| `no recovery file "FILE"` | `recover` with a file that `recover` does not list. |
 
 ## Platforms
 

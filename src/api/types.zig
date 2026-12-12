@@ -533,6 +533,8 @@ pub const DocumentOptions = struct {
     initialdir: ?[]const u8 = null,
     /// A text or a canvas whose undo history sets the modified state.
     history: ?Widget = null,
+    /// Seconds from a change to the write of a recovery file; 0 is off.
+    autosave: ?u32 = null,
 };
 /// A command of a document that gets the path of the file
 /// (`-read` and `-write`): the path is the data of the event.
