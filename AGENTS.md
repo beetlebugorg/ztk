@@ -42,6 +42,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tclsh tools/oracle.tcl tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
+| `tclsh tools/start.tcl N [-name NAME] [-dir DIR]` | Starts the work on issue N: prints the branches `park/N-*` of origin, each branch `land/*`, `wip/*`, or `wrapup/*` with a commit that names `#N`, and the last 3 comments of the issue. Makes the worktree from the newest branch `park/N-*`, rebased on origin/main, else from origin/main, on the shared Zig cache. |
 | `tclsh tools/land.tcl REF [-dry] [-tksuite] [-wrap CMD]` | The only way to main. Rebases a local branch, a commit, or a pushed branch `land/NAME` on origin/main, runs the build, the unit tests, `check-repo`, and the checks of the areas of the changed files, and pushes to main with a fast-forward. It comments on each issue of the commits. `-watch` lands each pushed branch `land/NAME` of origin. `-why FILE` gives the areas and the checks of a file. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/file-dialog.sh [ztk]` | Runs the file dialog that ztk draws headless in a temp folder: the order and the sort of the list, the hidden files, the completion of a name, the keys, the path bar, the names for a screen reader, and the answers of open, save, folder, and `-multiple`. |
@@ -188,6 +189,7 @@ Work:
 - Follow the commit rules in WRITING.md.
 - Add no attribution lines, co-author lines, or session links.
 - Do not push, add a remote, or make a tag, unless the user asks. A branch `land/NAME` and the lander are the exceptions: they are the way to main.
+- Start each issue with `tclsh tools/start.tcl N`. Continue parked work, never redo it. Park unfinished work as `park/<N>-<name>` with a note on the issue.
 - Open no pull request. Work on a branch in a worktree, with no merge commit.
 - Name the issue in each commit: `#N` for a part of the work, `Closes #N` for the last part.
 - Write the changelog entry of a change as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
