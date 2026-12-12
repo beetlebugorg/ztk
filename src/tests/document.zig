@@ -430,6 +430,10 @@ test "document: a change of the file on disk sends an event, or asks to reload" 
     try h.it.allow(@backingInt(ztcl.interp.Capability.file));
     try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
     h.it.fs.host = true;
+    // FSEvents of macOS gives an event on its own thread, some ms after
+    // the write, where inotify has it at once: the waits of the test use
+    // real time there, so the events come before the checks of the file.
+    if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
     var tmp = t.tmpDir(.{});
     defer tmp.cleanup();
     var buf: [std.fs.max_path_bytes]u8 = undefined;
