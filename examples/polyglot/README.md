@@ -4,7 +4,7 @@ A small Markdown note: a window in Tcl, file work in Go, and fast counts in Rust
 
 ![The window of the example](../../docs/site/shots/polyglot-light.png)
 
-- **Tcl** (`main.tcl`) makes the window: a file name, a text, and two lines of status.
+- **Tcl** (`main.tcl`) makes the window: a file name, a text, and a line for each language, with its badge.
 - **Go** (`main.go`) is the main program. It makes the app of ztk, adds the commands `go::open`, `go::save`, and `go::files`, gives the interpreter to Rust, and runs `main.tcl`.
 - **Rust** (`rust/`) is a static library with a C ABI. Its function `polyglot_rust_register` adds the command `rust::stats`, which counts the words, headings, links, and lines of code of the text and hashes it with FNV-1a.
 
@@ -78,7 +78,7 @@ The steps for macOS and Windows are not checked yet: `tests/polyglot.sh` runs on
 
 ## Test
 
-`tests/polyglot.sh` in the root of the repository builds the Rust library and the Go program, runs the tests of the Rust library, and runs the program headless. In its check mode (the variable `POLYGLOT_CHECK`), the script saves a note through Go, opens it again through Go, lets Rust count it, and prints the line that each language put in the window. The test compares the lines with the expected lines. `tests/polyglot.sh shots` also writes the pictures `docs/site/shots/polyglot-light.png` and `polyglot-dark.png`, at the scale 1: a library app has no flag `--scale`.
+`tests/polyglot.sh` in the root of the repository builds the Rust library and the Go program, runs the tests of the Rust library, and runs the program headless. In its check mode (the variable `POLYGLOT_CHECK`), the script saves a note through Go, opens it again through Go, lets Rust count it, and prints the line that each language put in the window. The test compares the lines with the expected lines. `tests/polyglot.sh shots` also writes the pictures `docs/site/shots/polyglot-light.png` and `polyglot-dark.png` at the scale 2: `ZTK_SCALE=2` gives the headless window of libztk the scale that the flag `--scale` gives the `ztk` program.
 
 ## Notes
 

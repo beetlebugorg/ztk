@@ -49,6 +49,23 @@ func TestInterp(t *testing.T) {
 	}
 }
 
+// ZTK_SCALE gives the headless window its scale: a snapshot has two
+// device pixels for each logical pixel at the scale 2.
+func TestScale(t *testing.T) {
+	t.Setenv("ZTK_SCALE", "2")
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	v, err := u.Eval("eval", `wm geometry . 100x50; update
+		set p [image create photo -data [ztk::snapshot .]]
+		list [image width $p] [image height $p]`)
+	if err != nil || v != "200 100" {
+		t.Fatalf("snapshot at the scale 2: %q %v", v, err)
+	}
+}
+
 func TestHello(t *testing.T) {
 	u, err := New(Options{Headless: true})
 	if err != nil {

@@ -271,6 +271,17 @@ fn tkInit(sh: *Shadow) c_int {
         backend.deinit();
         return fail(sh, "ztk: cannot make the main window");
     };
+    // ZTK_SCALE: the scale of the headless window, as the flag --scale of
+    // the ztk program gives it, for the pictures of a program in another
+    // language. A value out of 0.25 to 16 is skipped.
+    if (backend == .headless) {
+        if (envStr("ZTK_SCALE")) |v| {
+            const s = std.fmt.parseFloat(f32, v) catch 0;
+            if (s >= 0.25 and s <= 16) {
+                if (app.window) |win| win.scale = s;
+            }
+        }
+    }
     lockApps();
     apps.append(gpa, .{ .it = it, .app = app, .backend = backend, .owner = threadId() }) catch {
         apps_lock.unlock();

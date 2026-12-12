@@ -8,7 +8,7 @@
 # file through Go, Rust counts the text, and the script prints what each
 # language put in the window. The lines must equal the expected lines.
 # With the argument `shots`, it writes docs/site/shots/polyglot-light.png
-# and polyglot-dark.png.
+# and polyglot-dark.png at the scale 2, with ZTK_SCALE=2.
 # Use: tests/polyglot.sh [shots]     (after: zig build bindings && zig build libztk)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u
@@ -35,7 +35,7 @@ run() {
     mkdir -p "$1"
     cd "$1" || return 1
     if [ -n "${3:-}" ]; then
-        ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 POLYGLOT_CHECK="$1" POLYGLOT_SCHEME="$2" POLYGLOT_SHOT="$3" timeout 60 "$work/polyglot"
+        ZTK_HEADLESS=1 ZTK_SCALE=2 ZTK_NO_ANIMATION=1 POLYGLOT_CHECK="$1" POLYGLOT_SCHEME="$2" POLYGLOT_SHOT="$3" timeout 60 "$work/polyglot"
     else
         ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 POLYGLOT_CHECK="$1" POLYGLOT_SCHEME="$2" timeout 60 "$work/polyglot"
     fi
@@ -44,11 +44,11 @@ run() {
     return "$rc"
 }
 cat >"$work/want" <<'WANT'
-go save: Go saved 64 bytes to note.md
-go open: Go read 64 characters from note.md
+save: Go: saved 64 bytes to note.md
+open: Go: read 64 characters from note.md
 go files: note.md
 tcl text: 64 characters
-rust stats: Rust: 6 words, 2 headings, 1 links, 2 lines of code, FNV-1a 14509d5d64a8e2df
+stats: Rust: 6 words, 2 headings, 1 link, 2 lines of code, FNV-1a 14509d5d64a8e2df
 WANT
 run "$work/check" light >"$work/got" 2>&1
 rc=$?
@@ -62,8 +62,9 @@ fi
 if [ "${1:-}" = shots ]; then
     for s in light dark; do
         rm -rf "$work/shot-$s"
-        run "$work/shot-$s" "$s" "$root/docs/site/shots/polyglot-$s.png" >/dev/null 2>&1 || { echo "FAIL: the picture $s"; fail=1; }
+        run "$work/shot-$s" "$s" "$root/docs/site/shots/polyglot-$s.png" >"$work/shot-$s.log" 2>&1 || { echo "FAIL: the picture $s"; fail=1; }
+        grep -qx "picture: scale 2" "$work/shot-$s.log" || { echo "FAIL: the picture $s is not at the scale 2"; tail -3 "$work/shot-$s.log"; fail=1; }
     done
-    echo "ok: docs/site/shots/polyglot-light.png and polyglot-dark.png"
+    [ "$fail" -eq 0 ] && echo "ok: docs/site/shots/polyglot-light.png and polyglot-dark.png, at the scale 2 (ZTK_SCALE)"
 fi
 exit "$fail"

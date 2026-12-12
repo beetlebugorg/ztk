@@ -54,6 +54,7 @@ The backend comes from the environment:
 | Variable | Backend |
 |---|---|
 | `ZTK_HEADLESS=1` | The headless backend, with the clock of the process. No window opens. |
+| `ZTK_SCALE=S` | With `ZTK_HEADLESS=1`: the scale of the window, from 0.25 to 16, as the flag `--scale` of `ztk` gives it. A snapshot then has S device pixels for each logical pixel. |
 | `WAYLAND_DISPLAY` | Wayland. |
 | `DISPLAY`, with no `WAYLAND_DISPLAY` | X11. |
 | macOS | AppKit. |

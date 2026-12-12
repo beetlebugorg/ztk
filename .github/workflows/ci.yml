@@ -836,6 +836,8 @@ jobs:
       - name: Test the Rust binding
         working-directory: bindings/rust
         run: ZTK_LIB_DIR="$GITHUB_WORKSPACE/zig-out/lib" cargo test
+      - name: Build and run the example in Tcl, Go, and Rust
+        run: tests/polyglot.sh
       - name: Check the examples of the widget pages in C, Zig, Go, and Rust
         run: |
           zig build

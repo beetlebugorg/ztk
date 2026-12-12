@@ -71,8 +71,8 @@ func main() {
 		if err := os.Rename(tmp, args[0]); err != nil {
 			return "", err
 		}
-		msg := fmt.Sprintf("Go saved %d bytes to %s", len(args[1]), filepath.Base(args[0]))
-		if _, err := app.Eval("app::status", msg); err != nil {
+		msg := fmt.Sprintf("saved %d bytes to %s", len(args[1]), filepath.Base(args[0]))
+		if _, err := app.Eval("app::status", "Go", msg); err != nil {
 			return "", err
 		}
 		return fmt.Sprint(len(args[1])), nil
