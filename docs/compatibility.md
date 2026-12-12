@@ -1,13 +1,13 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `d17d47c1`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,222 tests, on the headless backend with the classic theme. The run is from 2026-12-11, at commit `56b97467`. 1,249 of the tests do not apply to ztk. Of the 8,973 tests that apply, 8,961 pass (99.9 %) and 12 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,407 pass (97.4 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,683 tests that apply, 10,428 pass (97.6 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
 | Tk 8.6.16 | 10,222 | 8,973 | 8,961 | 99.9 % |
-| Tk 9.1.0 | 12,159 | 10,683 | 10,407 | 97.4 % |
+| Tk 9.1.0 | 12,159 | 10,683 | 10,428 | 97.6 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -176,22 +176,22 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `d17d47c1`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,407 pass (97.4 %) and 276 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-11, at commit `56b97467`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,476 of the tests do not apply to ztk. Of the 10,683 tests that apply, 10,428 pass (97.6 %) and 255 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
 | Tests that apply | 10,683 | 87.9 % |
-| Pass | 10,407 | 85.6 % |
-| Open | 276 | 2.3 % |
+| Pass | 10,428 | 85.8 % |
+| Open | 255 | 2.1 % |
 | Do not apply | 1,476 | 12.1 % |
 
 | Result | Tests |
 |---|--:|
-| Pass | 10,407 |
-| Bug | 175 |
-| Missing feature | 33 |
-| Message differs | 68 |
+| Pass | 10,428 |
+| Bug | 173 |
+| Missing feature | 19 |
+| Message differs | 63 |
 | Tk internals | 637 |
 | Other platform | 559 |
 | Exact fonts | 129 |
@@ -213,7 +213,6 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `cluster.test` | 73 | 64 | 0 | 9 | 0 | 87.7 % |
 | `ttk/combobox.test` | 17 | 15 | 0 | 0 | 2 | 88.2 % |
 | `ttk/labelframe.test` | 21 | 19 | 0 | 0 | 2 | 90.5 % |
-| `ttk/ttk.test` | 110 | 100 | 1 | 7 | 2 | 90.9 % |
 | `canvImg.test` | 11 | 10 | 0 | 0 | 1 | 90.9 % |
 | `menuDraw.test` | 60 | 55 | 3 | 0 | 2 | 91.7 % |
 | `textImage.test` | 25 | 23 | 2 | 0 | 0 | 92.0 % |
@@ -226,7 +225,6 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `canvas.test` | 160 | 154 | 4 | 2 | 0 | 96.2 % |
 | `ttk/treeview.test` | 1,541 | 1,484 | 57 | 0 | 0 | 96.3 % |
 | `ttk/spinbox.test` | 28 | 27 | 1 | 0 | 0 | 96.4 % |
-| `button.test` | 400 | 386 | 4 | 7 | 3 | 96.5 % |
 | `canvText.test` | 88 | 85 | 1 | 0 | 2 | 96.6 % |
 | `menubut.test` | 90 | 87 | 3 | 0 | 0 | 96.7 % |
 | `font.test` | 254 | 246 | 1 | 0 | 7 | 96.9 % |
@@ -240,6 +238,7 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `scale.test` | 190 | 188 | 0 | 0 | 2 | 98.9 % |
 | `filebox.test` | 98 | 97 | 1 | 0 | 0 | 99.0 % |
 | `textWind.test` | 112 | 111 | 1 | 0 | 0 | 99.1 % |
+| `button.test` | 400 | 397 | 3 | 0 | 0 | 99.2 % |
 | `pack.test` | 198 | 197 | 1 | 0 | 0 | 99.5 % |
 | `grid.test` | 202 | 201 | 1 | 0 | 0 | 99.5 % |
 | `text.test` | 688 | 685 | 3 | 0 | 0 | 99.6 % |
