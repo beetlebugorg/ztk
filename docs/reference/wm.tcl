@@ -16,10 +16,7 @@ command wm {
     }
     see {{wm title} {wm geometry} {wm protocol} {wm state} winfo destroy}
     difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
-    difference {An ambiguous short form of a subcommand gives the error `bad option`. Tk 8.6.16 gives `ambiguous option`.}
-    difference {`wm geometry WINDOW {}` keeps the last size of the window. In Tk 8.6.16 the window goes back to its requested size. Also, the requested size of an empty toplevel is 1x1 in ztk, and 200x200 in Tk 8.6.16.}
     difference {A position from the right or the bottom, such as `-0-0`, is given back as the place of the frame from the top left, such as `+1340+916`. Tk 8.6.16 keeps `-0-0`.}
-    difference {ztk does not check the values of the attributes `-alpha` and `-zoomed`. Tk 8.6.16 gives an error for a bad value.}
     difference {`wm attributes` has the attributes of Tk on Windows for the windowing system `win32`, and the attributes of Tk on X11 for the others, also on macOS. Tk 8.6.16 on macOS has other attributes, such as `-modified`. The attributes of ztk, `-orientation` and `-zoom`, and `-zoomed` on Windows, are not in the list of all attributes.}
     difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`.}
     difference {In Tk 8.6.16 on X11, `-zoom` is a short form of `-zoomed`. In ztk it is its own attribute.}

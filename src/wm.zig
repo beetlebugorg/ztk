@@ -497,7 +497,7 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     }
     if (eq(name, "stackorder")) return stackorder(app, it, w, args);
     if (eq(name, "frame") and args.len != 0) return it.fail("wrong # args: should be \"wm frame window\"", .{});
-    if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) };
+    if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@import("widget.zig").windowId(w)}) };
     if (eq(name, "attributes")) return attributes(app, w, st, args);
     if (eq(name, "overrideredirect")) {
         if (args.len > 1) return it.fail("wrong # args: should be \"wm overrideredirect window ?boolean?\"", .{});
@@ -908,7 +908,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         const name = try it.str(args[k]);
         const at = findAttr(app, name) orelse return badAttr(app, name);
         var v = try it.str(args[k + 1]);
-        if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or (eq(at.name, "-zoomed") and app.platform.vtable.windowZoomed != null)) {
+        if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or eq(at.name, "-zoomed")) {
             _ = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
             if (!eq(at.name, "-disabled") and !eq(at.name, "-toolwindow")) state_changed = true;
         } else if (eq(at.name, "-alpha")) {

@@ -208,3 +208,42 @@ test "focus: the outline of an entry flush with its frames shows on each side" {
     const cmid = try num(&h, "winfo rooty .f.c.e") + @divTrunc(try num(&h, "winfo height .f.c.e"), 2);
     try t.expectEqualSlices(u8, &rgb(&h, 3, cmid), &rgb(&h, cx - 1, cmid));
 }
+
+test "focus: the toplevel gets the focus of a destroyed widget, and an option can be short (#699)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f; entry .f.e; pack .f .f.e; focus .f.e; update");
+    try t.expectEqualStrings(".f.e", try h.eval("focus"));
+    _ = try h.eval("destroy .f");
+    try t.expectEqualStrings(".", try h.eval("focus"));
+    try t.expectEqualStrings(".", try h.eval("focus -l ."));
+    _ = try h.eval("toplevel .t; entry .t.e; pack .t.e; focus .t.e; update; destroy .t");
+    try t.expectEqualStrings("", try h.eval("focus"));
+}
+
+test "focus: the fields that an event does not have give ??, and %i the window id (#699)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f -width 10 -height 10; pack .f; update; bind .f <1> {set ::r [list %c %p %a %B %m %o [expr {%i == [winfo id %W]}]]}; event generate .f <1>");
+    try t.expectEqualStrings("?? ?? ?? ?? ?? ?? 1", try h.eval("set ::r"));
+}
+
+test "focus: place takes an infinite -relx, and pack gives the code of a bad side (#699)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("Inf", try h.eval("frame .a; place .a -relx inf; update; dict get [place info .a] -relx"));
+    try t.expectEqualStrings("TCL LOOKUP INDEX side middle", try h.eval("frame .b; catch {pack .b -side middle} m o; dict get $o -errorcode"));
+    try t.expectEqualStrings("TCL LOOKUP INDEX option bogus", try h.eval("catch {pack bogus .b} m o; dict get $o -errorcode"));
+    try t.expectEqualStrings("expected boolean value but got \"x\"", try h.evalError("toplevel .t; wm attributes .t -zoomed x"));
+}
+
+test "focus: two widgets never share the id of winfo id (#2316)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("1", try h.eval("set ids {}; for {set i 0} {$i < 200} {incr i} { frame .f$i; lappend ids [winfo id .f$i]; destroy .f$i }; frame .last; expr {[llength [lsort -unique [lappend ids [winfo id .last]]]] == 201}"));
+    try t.expectEqualStrings("window \".plain\" doesn't have -container option set", try h.evalError("frame .plain; toplevel .use4 -use [winfo id .plain]"));
+}

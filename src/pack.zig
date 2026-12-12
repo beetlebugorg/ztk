@@ -322,8 +322,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (first.len > 0 and first[0] == '.') return configure(it, app, argv[1..]);
     if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
     const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return options.failCode(it, "TCL LOOKUP INDEX option", first, "ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const rest = argv[2..];
     switch (found.idx) {
         0 => {
@@ -583,7 +583,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
             10 => {
                 const k = for (side_words, 0..) |wd, k| {
                     if (std.mem.eql(u8, wd, text)) break k;
-                } else return it.fail("bad side \"{s}\": must be {s}", .{ text, if (it.tcl9()) "bottom, left, right, or top" else "top, bottom, left, or right" });
+                } else return options.failCode(it, "TCL LOOKUP INDEX side", text, "bad side \"{s}\": must be {s}", .{ text, if (it.tcl9()) "bottom, left, right, or top" else "top, bottom, left, or right" });
                 o.side = @fromBackingInt(@intCast(k));
             },
             else => unreachable,

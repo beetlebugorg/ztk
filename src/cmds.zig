@@ -381,7 +381,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (which == .pathname) {
                 var wi = app.widgets.valueIterator();
                 while (wi.next()) |w| {
-                    const mine = try std.fmt.allocPrint(a0, "0x{x}", .{@intFromPtr(w.*) & 0xffffff});
+                    const mine = try std.fmt.allocPrint(a0, "0x{x}", .{widget.windowId(w.*)});
                     if (std.mem.eql(u8, mine, id)) return .{ .str = try a0.dupe(u8, w.*.path) };
                 }
                 // An id is a number, as a window id of X11.
@@ -417,7 +417,7 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
         .depth, .screendepth => return .{ .int = 24 },
-        .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@intFromPtr(w) & 0xffffff}) },
+        .id => return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{widget.windowId(w)}) },
         .pointerx, .pointery, .pointerxy => {
             // The pointer is in the window of the widget under it.
             const off = wm.rootOffset(app, app.dispatch.hover orelse app.root orelse return .{ .int = -1 });

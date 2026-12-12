@@ -211,7 +211,7 @@ pub fn windowOfId(w: *const widget.Widget, id: i64) ?*widget.Widget {
     for (w.app.hub.apps.items) |app| {
         var vi = app.widgets.valueIterator();
         while (vi.next()) |p| {
-            if (@as(i64, @intCast(@intFromPtr(p.*) & 0xffffff)) == id) return p.*;
+            if (widget.windowId(p.*) == id) return p.*;
         }
     }
     return null;

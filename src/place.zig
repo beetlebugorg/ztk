@@ -203,8 +203,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     // Tk looks up the window before it checks the option name.
     const w = try findWidget(it, app, try it.str(argv[2]));
     const found = grid.findPrefix(void, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return options.failCode(it, "TCL LOOKUP INDEX option", first, "ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const rest = argv[3..];
     switch (found.idx) {
         0 => {
@@ -243,6 +243,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 }
 
 fn fmtF(a: std.mem.Allocator, v: f64) !Value {
+    if (std.math.isInf(v)) return .{ .str = if (v > 0) "Inf" else "-Inf" };
     return .{ .str = try std.fmt.allocPrint(a, "{d}", .{v}) };
 }
 
@@ -311,7 +312,8 @@ fn parseDouble(it: *ztcl.Interp, text: []const u8) ztcl.Error!f64 {
 
 fn parseFloat(text: []const u8) ?f64 {
     const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return null;
-    if (std.math.isNan(v) or std.math.isInf(v)) return null;
+    // Tcl takes an infinite value, and wish places it (#699).
+    if (std.math.isNan(v)) return null;
     return v;
 }
 

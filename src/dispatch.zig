@@ -1010,7 +1010,7 @@ fn oneOf(it: *ztcl.Interp, names: []const []const u8, text: []const u8) ztcl.Err
 
 /// The id of `winfo id`.
 fn windowId(it: *ztcl.Interp, w: *Widget) ztcl.Error![]const u8 {
-    return std.fmt.allocPrint(it.alloc(), "0x{x}", .{@intFromPtr(w) & 0xffffff});
+    return std.fmt.allocPrint(it.alloc(), "0x{x}", .{widget_mod.windowId(w)});
 }
 
 /// A window from a path name, or from an id of `winfo id`, as Tk: "bad
@@ -1020,7 +1020,7 @@ fn nameToWindow(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!*Widge
     if (text.len > 0 and text[0] == '.') return app.lookup(text) orelse it.fail("bad window path name \"{s}\"", .{text});
     const id = std.fmt.parseInt(u64, text, 0) catch return it.fail("bad window name/identifier \"{s}\"", .{text});
     var wi = app.widgets.valueIterator();
-    while (wi.next()) |w| if (!w.*.sealed and (@intFromPtr(w.*) & 0xffffff) == id) return w.*;
+    while (wi.next()) |w| if (!w.*.sealed and widget_mod.windowId(w.*) == id) return w.*;
     return it.fail("bad window name/identifier \"{s}\"", .{text});
 }
 

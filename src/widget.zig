@@ -127,6 +127,16 @@ pub const Slide = struct {
 /// The visuals of the headless screen, as on an Xvfb screen of 24 bits.
 pub const Visual = enum(u2) { inherit, true_color, direct_color };
 
+/// The next id of `winfo id`. Each widget of the process gets its own
+/// id, so two live widgets never share one, in one app or in two apps of
+/// a hub (#2316). Ids start at 0x100000, the form of an X window id.
+var next_window_id: std.atomic.Value(u32) = .init(0x100000);
+
+/// The id of `winfo id` and of `-use` of a widget.
+pub fn windowId(w: *const Widget) u32 {
+    return w.window_id;
+}
+
 pub const Widget = struct {
     app: *App,
     /// Owned by the App allocator, for example ".f.ok".
@@ -140,6 +150,8 @@ pub const Widget = struct {
     /// `display: flex` orders its items by it, as CSS orders the items
     /// by the order of the document (#944).
     serial: u64 = 0,
+    /// The id of `winfo id`, unique in the process (`windowId`).
+    window_id: u32 = 0,
     /// Position in the parent, and size.
     geom: geom.Rect = .{},
     /// Requested size.
@@ -814,6 +826,7 @@ pub fn makeNode(app: *App, class: *const Class, path: []const u8, parent: ?*Widg
     // Tk gives a new widget the size 1 by 1 until the first layout.
     w.* = .{ .app = app, .path = owned, .class = class, .tk_class = class.tk_class, .parent = parent, .geom = .{ .w = 1, .h = 1 }, .cfg_geom = .{ .w = 1, .h = 1 }, .req = .{ .w = 1, .h = 1 }, .serial = app.widget_serial };
     app.widget_serial +%= 1;
+    w.window_id = next_window_id.fetchAdd(1, .monotonic);
     if (parent == null) w.tk_class = app.root_class;
     if (parent) |p| try p.children.append(gpa, w);
     errdefer if (parent) |p| {

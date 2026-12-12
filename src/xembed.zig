@@ -63,7 +63,7 @@ fn hasContent(c: *const Widget) bool {
 }
 
 fn idOf(w: *const Widget) i64 {
-    return @intCast(@intFromPtr(w) & 0xffffff);
+    return widget.windowId(w);
 }
 
 fn idText(buf: []u8, id: i64) []const u8 {

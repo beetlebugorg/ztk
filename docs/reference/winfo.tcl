@@ -13,7 +13,6 @@ command winfo {
         ztk has one display, with a true color visual of 24 bits and 96 pixels for each inch. The subcommands of the colormap, the visuals, and the virtual root of X11 give fixed values. `-displayof` is accepted where Tk has it, and has no effect.
     }
     see {{winfo children} {winfo exists} {winfo geometry} wm pack grid place destroy}
-    difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `ch` for `children`.}
     difference {Most errors of `winfo` have the `-errorcode` `NONE`, also the error of the count of arguments of a subcommand with one WINDOW. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     difference {`winfo visualsavailable` gives the two visuals of an Xvfb screen of 24 bits, `truecolor` and `directcolor`, on each platform. Tk 8.6.16 lists each visual of the X server.}
     difference {`winfo server` gives `ztk`, and `winfo pointerx` and `winfo pointery` give the position of the last pointer event of the application.}

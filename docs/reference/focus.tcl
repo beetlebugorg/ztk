@@ -19,9 +19,7 @@ command focus {
     returns {The name of a widget, or an empty string.}
     see {destroy button}
     difference {The errors of `focus` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
-    difference {The options need their full names in ztk. Tk 8.6.16 accepts a unique short form, such as `-l` for `-lastfor`.}
     difference {`focus -force` asks for the focus only on a shared headless display (`ZTK_HEADLESS_DISPLAY`), where it moves the focus to the app from the other apps. On another display it does not ask the platform for the focus.}
-    difference {When the focus widget is destroyed, `focus` gives an empty string. Tk 8.6.16 moves the focus to the toplevel of the widget.}
     example {
         entry .e1
         entry .e2

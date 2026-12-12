@@ -277,7 +277,12 @@ pub fn prev(app: *App, w: *Widget) *Widget {
 
 /// Clears the focus of a widget that is deleted. No event runs.
 pub fn forget(app: *App, w: *Widget) void {
-    if (app.focus.current == w) app.focus.current = null;
+    // As in wish, the focus goes to the toplevel of a destroyed focus
+    // widget, while that toplevel lives (#699).
+    if (app.focus.current == w) {
+        const top = w.toplevel();
+        app.focus.current = if (top != w and top.alive()) top else null;
+    }
     if (app.root) |r| if (app.wmOf(r).focus_last == w) {
         app.wmOf(r).focus_last = null;
     };
@@ -302,7 +307,12 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '-') {
-        const which: u8 = if (std.mem.eql(u8, first, "-displayof")) 0 else if (std.mem.eql(u8, first, "-force")) 1 else if (std.mem.eql(u8, first, "-lastfor")) 2 else return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
+        // As in Tk, an option can be a unique short form (#699).
+        const names = [_][]const u8{ "-displayof", "-force", "-lastfor" };
+        const found = @import("grid.zig").findPrefix(void, &names, first) orelse
+            return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
+        if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ focus_opts, .{first});
+        const which: u8 = @intCast(found.idx);
         if (argv.len != 3) return it.fail("wrong # args: should be \"focus {s} window\"", .{first});
         const path = try it.str(argv[2]);
         if (path.len == 0 and which == 1) return Value.empty;

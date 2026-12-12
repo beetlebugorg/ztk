@@ -624,8 +624,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     if (argv.len < 3) return it.wrongArgs("grid option arg ?arg ...?");
     const found = findPrefix(Sub, &subcommands, first) orelse
-        return it.fail("bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
-    if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
+    if (found.ambiguous) return options.failCode(it, "TCL LOOKUP INDEX option", first, "ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     const sub: Sub = @fromBackingInt(@intCast(found.idx));
     const rest = argv[2..];
     return switch (sub) {

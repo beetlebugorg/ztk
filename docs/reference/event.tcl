@@ -14,7 +14,6 @@ command event {
     }
     see {{event generate} {event add} bind bindtags}
     difference {The errors of `event` have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
-    difference {The subcommands need their full names. Tk 8.6.16 accepts a unique short form, such as `i` for `info`.}
     difference {ztk defines no standard virtual events, such as `<<Copy>>` or `<<SelectAll>>`, so `event info` lists only the virtual events of the script. Tk 8.6.16 defines more than 30 of them.}
     difference {`-delta` of `event generate` accepts a fraction. Tk 8.6.16 needs an integer.}
     example {

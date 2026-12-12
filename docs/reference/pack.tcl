@@ -17,7 +17,6 @@ command pack {
     }
     see {{pack configure} {pack forget} {pack info} {pack propagate} {pack append} grid place winfo label button}
     difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
-    difference {A widget that `pack forget` removed from its list keeps its old options in ztk. When it is packed again, each option that the call does not give has its old value. In Tk 8.6.16 the options go back to their defaults.}
     difference {A distance such as `1c` can give a pixel count that differs by one from Tk, because the count of pixels for each centimeter differs.}
     example {
         frame .row
@@ -35,8 +34,8 @@ command pack {
         winfo manager .col.ok
     } pack
     error {pack} {wrong # args: should be "pack option arg ?arg ...?"} {TCL WRONGARGS}
-    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} NONE -tcl 8.6
-    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, or propagate} NONE -tcl 9.1
+    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} {TCL LOOKUP INDEX option bogus} -tcl 8.6
+    error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option bogus} -tcl 9.1
     error {pack .} {can't pack ".": it's a top-level window} NONE
     error {
         frame .p1
@@ -312,11 +311,11 @@ command pack {
         error {
             frame .sd2
             pack .sd2 -side middle
-        } {bad side "middle": must be top, bottom, left, or right} NONE -tcl 8.6
+        } {bad side "middle": must be top, bottom, left, or right} {TCL LOOKUP INDEX side middle} -tcl 8.6
         error {
             frame .sd2
             pack .sd2 -side middle
-        } {bad side "middle": must be bottom, left, right, or top} NONE -tcl 9.1
+        } {bad side "middle": must be bottom, left, right, or top} {TCL LOOKUP INDEX side middle} -tcl 9.1
     }
 
     subcommand configure {

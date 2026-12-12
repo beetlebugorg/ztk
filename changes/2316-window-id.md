@@ -1,0 +1,1 @@
+- **`winfo id` gives each widget of the process its own id (#2316).** The id came from the address of the widget, so a new widget could get the id of a destroyed one, and `-use` then named the wrong window.

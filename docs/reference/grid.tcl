@@ -21,9 +21,6 @@ command grid {
     }
     see {{grid configure} {grid columnconfigure} {grid info} pack place winfo label button}
     difference {Most errors of `grid` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE STICKY` or `TK GEOMETRY TOPLEVEL`.}
-    difference {A `^` before the first WINDOW of a call gives the error `can't use '^', cant find master` in ztk. In Tk 8.6.16 it extends the widget above, as a `^` after a WINDOW does.}
-    difference {A word that is not a widget, an option, `-`, `x`, or `^` gives the error `unexpected parameter "WORD" in configure list: should be window name or option` in ztk. Tk 8.6.16 gives `invalid window shortcut, "WORD" should be '-', 'x', or '^'`.}
-    difference {`grid slaves` with a negative `-row` or `-column` gives an empty list in ztk. Tk 8.6.16 gives an error.}
     example {
         frame .tb
         foreach n {a b c d} { frame .tb.$n -width 20 -height 10 }
@@ -52,10 +49,10 @@ command grid {
         dict get [grid info .up.b] -rowspan
     } 2
     error {grid} {wrong # args: should be "grid option arg ?arg ...?"} {TCL WRONGARGS}
-    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE -tcl 8.6
-    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} NONE -tcl 9.1
-    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} NONE -tcl 8.6
-    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} NONE -tcl 9.1
+    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} {TCL LOOKUP INDEX option bogus} -tcl 8.6
+    error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} {TCL LOOKUP INDEX option bogus} -tcl 9.1
+    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} {TCL LOOKUP INDEX option c} -tcl 8.6
+    error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} {TCL LOOKUP INDEX option c} -tcl 9.1
     error {grid .} {can't manage ".": it's a top-level window} NONE
 
     option -column {
