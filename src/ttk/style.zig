@@ -398,8 +398,33 @@ fn colorText(buf: *[7]u8, v: []const u8) ?[]const u8 {
     return c.formatTk(buf);
 }
 
+/// The CSS declaration of one option for its part, and one for the
+/// part `::tabs` of a notebook.
+const Decl = struct { part: []const u8, text: []const u8, tabs: []const u8 = "" };
+
+/// The CSS of a value of `-tabposition`: the declarations of the
+/// notebook and of its `::tabs`, or null for a value that Tk refuses.
+pub fn tabPlacement(v: []const u8) ?struct { root: []const u8, tabs: []const u8 } {
+    if (v.len == 0 or v.len > 2) return null;
+    const vert = v[0] == 'e' or v[0] == 'w';
+    if (!vert and v[0] != 'n' and v[0] != 's') return null;
+    const root: []const u8 = switch (v[0]) {
+        'n' => "flex-direction: column;",
+        's' => "flex-direction: column-reverse;",
+        'w' => "flex-direction: row;",
+        else => "flex-direction: row-reverse;",
+    };
+    const at: u8 = if (v.len == 2) v[1] else 0;
+    const start: u8 = if (vert) 'n' else 'w';
+    const end: u8 = if (vert) 's' else 'e';
+    if (at == 0) return .{ .root = root, .tabs = if (vert) "flex-direction: column; justify-content: center;" else "flex-direction: row; justify-content: center;" };
+    if (at == start) return .{ .root = root, .tabs = if (vert) "flex-direction: column; justify-content: flex-start;" else "flex-direction: row; justify-content: flex-start;" };
+    if (at == end) return .{ .root = root, .tabs = if (vert) "flex-direction: column; justify-content: flex-end;" else "flex-direction: row; justify-content: flex-end;" };
+    return null;
+}
+
 /// The CSS declaration and the part of one option, or null for an option with no CSS form.
-fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u8, v: []const u8) !?struct { part: []const u8, text: []const u8 } {
+fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u8, v: []const u8) !?Decl {
     var buf: [7]u8 = undefined;
     const eq = std.mem.eql;
     if (eq(u8, opt, "-foreground")) {
@@ -436,10 +461,11 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
         return .{ .part = "", .text = try std.fmt.allocPrint(a, "margin: {d}px {d}px {d}px {d}px;", .{ p.top, p.right, p.bottom, p.left }) };
     }
     if (eq(u8, opt, "-tabposition") and std.mem.endsWith(u8, st, "TNotebook")) {
-        // The tabs go under the pages for a position on the bottom edge:
-        // s, sw, or se. The other positions keep them on the top.
-        const below = v.len > 0 and v[0] == 's';
-        return .{ .part = "", .text = if (below) "flex-direction: column-reverse;" else "flex-direction: column;" };
+        // The first letter is the side of the tabs, and the second is
+        // the end of that side where the row starts, as TabPlacement of
+        // Tk's ttkNotebook.c reads it. One letter centers the row.
+        const tp = tabPlacement(v) orelse return null;
+        return .{ .part = "", .text = tp.root, .tabs = tp.tabs };
     }
     if (eq(u8, opt, "-tabmargins") and std.mem.endsWith(u8, st, "TNotebook")) {
         const p = style_mod.parsePadding(v) orelse return null;
@@ -584,6 +610,7 @@ fn sheetText(app: *App, a: std.mem.Allocator) ![]const u8 {
                     if (!try selector(&out, a, e.st, try std.mem.concat(a, u8, &.{ "::", e.part }))) continue;
                 } else if (!try selector(&out, a, s.style, dc.part)) continue;
                 try out.print(a, " {{ {s} }}\n", .{dc.text});
+                if (dc.tabs.len > 0 and try selector(&out, a, s.style, "::tabs")) try out.print(a, " {{ {s} }}\n", .{dc.tabs});
             }
             for (th.map.items) |s| {
                 if (s.seed or std.mem.eql(u8, s.style, ".") != root) continue;

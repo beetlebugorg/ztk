@@ -1,7 +1,8 @@
 //! Tests of `ttk::notebook`: the options, the subcommands and their
 //! messages, `<<NotebookTabChanged>>`, the hide and the forget of the
 //! selected tab, tab changes with the pointer and the keys, the traversal
-//! of `ttk::notebook::enableTraversal`, and the slide of the indicator.
+//! of `ttk::notebook::enableTraversal`, the slide of the indicator, and
+//! the sides and the ends of `-tabposition`.
 //! The expected texts are from `wish` 8.6.16.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -282,4 +283,46 @@ test "notebook: insert moves a tab by index, select maps its page at once, and d
         .{ ".n insert end 0; .n tabs", ".n.f3 .n.f1 .n.f2 .n.f0" },
         .{ "set ::h {}; foreach i {0 1 2 3} {bind .n.f$i <Destroy> {lappend ::h %W}}; destroy .n; set ::h", ".n.f0 .n.f1 .n.f2 .n.f3" },
     });
+}
+
+test "notebook: -tabposition puts the tabs on each side and at each end, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::style theme use default");
+    // Each case: the value, the place of the page, and a point in each
+    // tab. The sides and the ends are those of wish 8.6.16, where the
+    // pixel sizes differ by the font.
+    const cases = [_][4][]const u8{
+        .{ "nw", "1 21", "1,1", "44,1" },
+        .{ "n", "1 21", "60,1", "102,1" },
+        .{ "ne", "1 21", "119,1", "200,1" },
+        .{ "sw", "1 1", "1,103", "44,103" },
+        .{ "se", "1 1", "119,103", "200,103" },
+        .{ "wn", "44 1", "1,1", "2,21" },
+        .{ "w", "44 1", "1,32", "2,52" },
+        .{ "ws", "44 1", "1,63", "2,100" },
+        .{ "en", "1 1", "203,1", "203,21" },
+        .{ "es", "1 1", "203,63", "203,100" },
+    };
+    for (cases) |c| {
+        const script = try std.fmt.allocPrint(t.allocator,
+            \\ttk::style configure TNotebook -tabposition {s}
+            \\destroy .nb
+            \\ttk::notebook .nb -width 200 -height 100 -padding 0
+            \\ttk::frame .nb.f1; ttk::frame .nb.f2
+            \\.nb add .nb.f1 -text One; .nb add .nb.f2 -text Two
+            \\pack .nb; update
+            \\list [winfo x .nb.f1] [winfo y .nb.f1] [.nb index @{s}] [.nb index @{s}]
+        , .{ c[0], c[2], c[3] });
+        defer t.allocator.free(script);
+        const want = try std.fmt.allocPrint(t.allocator, "{s} 0 1", .{c[1]});
+        defer t.allocator.free(want);
+        t.expectEqualStrings(want, try h.eval(script)) catch |e| {
+            std.debug.print("case: -tabposition {s}\n", .{c[0]});
+            return e;
+        };
+    }
+    // A value with no side puts the tabs on top, as in wish.
+    try t.expectEqualStrings("1 21", try h.eval("ttk::style configure TNotebook -tabposition x; update; list [winfo x .nb.f1] [winfo y .nb.f1]"));
 }

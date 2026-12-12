@@ -103,7 +103,9 @@ const Tab = struct {
     underline: i64 = -1,
     /// The place of the tab in the row, from the last paint or layout.
     x: i32 = 0,
+    y: i32 = 0,
     w_px: i32 = 0,
+    h_px: i32 = 0,
 };
 
 const Data = struct {
@@ -203,34 +205,55 @@ fn tabMargins(w: *Widget) geom.Insets {
     return tabsStyle(w).padding;
 }
 
-/// The row of tabs is under the client area: `flex-direction:
-/// column-reverse` of the notebook, which `-tabposition s` of
-/// `ttk::style` gives (notebook.test 198376af5a).
-fn tabsBelow(w: *Widget) bool {
+/// The side of the notebook that has the tabs, as `-tabposition` of
+/// `ttk::style` gives it (TabPlacement of Tk's ttkNotebook.c). The CSS
+/// form is the flex direction of the notebook and of `::tabs`:
+/// `column` and `row` for n, `column-reverse` and `row` for s, `row` and
+/// `column` for w, and `row-reverse` and `column` for e. The default is n.
+const Side = enum { n, s, e, w };
+
+fn side(w: *Widget) Side {
     w.app.ensureStyle(w);
-    return w.style.flex.direction == .column_reverse;
+    const dir = w.style.flex.direction;
+    const td = tabsStyle(w).flex.direction;
+    if (td == .column or td == .column_reverse) return if (dir == .row_reverse) .e else .w;
+    return if (dir == .column_reverse) .s else .n;
 }
 
-/// The top of the row of tabs.
-fn rowTop(w: *Widget) i32 {
-    const o = outer(w);
-    const tm = tabMargins(w);
-    if (tabsBelow(w)) return w.geom.h - o.bottom - tm.bottom - rowHeight(w);
-    return o.top + tm.top;
+fn vertical(w: *Widget) bool {
+    const sd = side(w);
+    return sd == .e or sd == .w;
+}
+
+/// The depth of the row of tabs from its edge: the height of a tab on
+/// the side n or s, and the width of the widest tab on the side e or w.
+fn rowDepth(w: *Widget) i32 {
+    if (!vertical(w)) return rowHeight(w);
+    const d = data(w);
+    const st = tabStyle(w);
+    const ins = paint.insets(&st);
+    var m: i32 = 0;
+    for (d.tabs.items) |t| {
+        if (t.state != .hidden) m = @max(m, paint.textSize(w.app, t.text, st.font).w + ins.horizontal());
+    }
+    return m;
 }
 
 /// The depth of the band of the tabs from its edge of the notebook to
-/// the client area: the row of tabs and its margin, less the negative
+/// the client area: the row of tabs and its margins, less the negative
 /// margin of `::tabs` on the side of the client area.
 fn bandDepth(w: *Widget) i32 {
     const ts = tabsStyle(w);
     const o = outer(w);
-    if (tabsBelow(w)) {
-        const edge = o.bottom + ts.padding.bottom;
-        return @max(edge, edge + rowHeight(w) + ts.padding.top + @min(ts.flex.margin.top, 0));
-    }
-    const edge = o.top + ts.padding.top;
-    return @max(edge, edge + rowHeight(w) + ts.padding.bottom + @min(ts.flex.margin.bottom, 0));
+    const p = ts.padding;
+    const m = ts.flex.margin;
+    const row = rowDepth(w);
+    return switch (side(w)) {
+        .n => @max(o.top + p.top, o.top + p.top + row + p.bottom + @min(m.bottom, 0)),
+        .s => @max(o.bottom + p.bottom, o.bottom + p.bottom + row + p.top + @min(m.top, 0)),
+        .w => @max(o.left + p.left, o.left + p.left + row + p.right + @min(m.right, 0)),
+        .e => @max(o.right + p.right, o.right + p.right + row + p.left + @min(m.left, 0)),
+    };
 }
 
 /// The inset of the page from the edge of the client area.
@@ -248,7 +271,10 @@ fn rowHeight(w: *Widget) i32 {
     return paint.lineHeight(w.app, st.font) + ins.vertical();
 }
 
-/// Sets the place of each tab in the row.
+/// Sets the place of each tab, and returns the length of the row. The
+/// row is on the side of `side`, at the start, the center, or the end of
+/// that side by the `justify-content` of `::tabs`. On the side e or w
+/// each tab keeps its width and touches the client area, as in Tk.
 fn placeTabs(w: *Widget) i32 {
     const d = data(w);
     w.app.ensureStyle(w);
@@ -256,35 +282,65 @@ fn placeTabs(w: *Widget) i32 {
     const ins = paint.insets(&st);
     const o = outer(w);
     const ts = tabsStyle(w);
-    var row_w: i32 = 0;
+    const p = ts.padding;
+    const sd = side(w);
+    const vert = sd == .e or sd == .w;
+    const line = rowHeight(w);
+    const depth = rowDepth(w);
+    var len: i32 = 0;
     for (d.tabs.items) |t| {
-        if (t.state != .hidden) row_w += paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
+        if (t.state == .hidden) continue;
+        len += if (vert) line else paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
     }
-    // A centered row: in the middle of the notebook, less its padding.
-    const x0 = if (ts.flex.justify == .center)
-        o.left + @divTrunc(w.geom.w - o.horizontal() - row_w, 2)
-    else
-        o.left + ts.padding.left;
-    var x: i32 = x0;
+    // The start and the length of the side, along the row.
+    const lo = if (vert) o.top + p.top else o.left + p.left;
+    const room = if (vert) w.geom.h - o.vertical() - p.top - p.bottom else w.geom.w - o.horizontal() - p.left - p.right;
+    const at0 = switch (ts.flex.justify) {
+        .center => lo + @divTrunc(room - len, 2),
+        .end => lo + room - len,
+        else => lo,
+    };
+    // The edge of the row on the side of the client area.
+    const near = switch (sd) {
+        .n => o.top + p.top + depth,
+        .s => w.geom.h - o.bottom - p.bottom - depth,
+        .w => o.left + p.left + depth,
+        .e => w.geom.w - o.right - p.right - depth,
+    };
+    var at: i32 = at0;
     for (d.tabs.items) |t| {
+        const tw = paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
+        if (vert) {
+            t.x = if (sd == .w) near - tw else near;
+            t.y = at;
+        } else {
+            t.x = at;
+            t.y = if (sd == .n) near - line else near;
+        }
         if (t.state == .hidden) {
             t.w_px = 0;
-            t.x = x;
+            t.h_px = 0;
             continue;
         }
-        t.x = x;
-        t.w_px = paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
-        x += t.w_px;
+        t.w_px = tw;
+        t.h_px = line;
+        at += if (vert) line else tw;
     }
-    return x - x0;
+    return at - at0;
 }
 
 /// The box of the client area, which `::client` paints.
 fn clientBox(w: *Widget) geom.Rect {
     const o = outer(w);
     const band = bandDepth(w);
-    if (tabsBelow(w)) return .{ .x = o.left, .y = o.top, .w = w.geom.w - o.horizontal(), .h = w.geom.h - band - o.top };
-    return .{ .x = o.left, .y = band, .w = w.geom.w - o.horizontal(), .h = w.geom.h - band - o.bottom };
+    const W = w.geom.w;
+    const H = w.geom.h;
+    return switch (side(w)) {
+        .n => .{ .x = o.left, .y = band, .w = W - o.horizontal(), .h = H - band - o.bottom },
+        .s => .{ .x = o.left, .y = o.top, .w = W - o.horizontal(), .h = H - band - o.top },
+        .w => .{ .x = band, .y = o.top, .w = W - band - o.right, .h = H - o.vertical() },
+        .e => .{ .x = o.left, .y = o.top, .w = W - band - o.left, .h = H - o.vertical() },
+    };
 }
 
 /// The area of the page: the client area inside its border and padding.
@@ -311,9 +367,14 @@ fn reqSize(w: *Widget) geom.Size {
     const o = outer(w);
     const ins = clientInsets(w);
     const tm = tabMargins(w);
-    return .{
-        .w = @max(cw + pad.horizontal() + ins.horizontal(), row + tm.horizontal()) + o.horizontal(),
-        .h = ch + pad.vertical() + ins.vertical() + bandDepth(w) + (if (tabsBelow(w)) o.top else o.bottom),
+    const band = bandDepth(w);
+    const pw = cw + pad.horizontal() + ins.horizontal();
+    const ph = ch + pad.vertical() + ins.vertical();
+    return switch (side(w)) {
+        .n => .{ .w = @max(pw, row + tm.horizontal()) + o.horizontal(), .h = ph + band + o.bottom },
+        .s => .{ .w = @max(pw, row + tm.horizontal()) + o.horizontal(), .h = ph + band + o.top },
+        .w => .{ .w = pw + band + o.right, .h = @max(ph, row + tm.vertical()) + o.vertical() },
+        .e => .{ .w = pw + band + o.left, .h = @max(ph, row + tm.vertical()) + o.vertical() },
     };
 }
 
@@ -414,7 +475,8 @@ fn indicatorAt(w: *Widget) [2]f32 {
     const d = data(w);
     const i = d.current orelse return .{ 0, 0 };
     const t = d.tabs.items[i];
-    const to: [2]f32 = .{ @floatFromInt(t.x), @floatFromInt(t.w_px) };
+    // The place and the length of the tab along the row.
+    const to: [2]f32 = if (vertical(w)) .{ @floatFromInt(t.y), @floatFromInt(t.h_px) } else .{ @floatFromInt(t.x), @floatFromInt(t.w_px) };
     if (!d.sliding) return to;
     const app = w.app;
     const since = app.platform.nowUs() - d.ind_start;
@@ -511,8 +573,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
     try paint.box(w, b, st);
     const d = data(w);
     _ = placeTabs(w);
-    const top = rowTop(w);
-    const row = rowHeight(w);
+    const sd = side(w);
     const client = app.styles.compute(w, "client", &w.style, app.env);
     try paint.styledBox(b, clientBox(w), &client);
     // The track behind the row, as the segmented control of macOS has.
@@ -522,11 +583,11 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         var last: geom.Rect = .{};
         for (d.tabs.items) |t| {
             if (t.state == .hidden) continue;
-            const r: geom.Rect = .{ .x = t.x, .y = top, .w = t.w_px, .h = row };
-            if (first == null) first = r;
+            const r: geom.Rect = .{ .x = t.x, .y = t.y, .w = t.w_px, .h = t.h_px };
+            first = if (first) |f| f.unite(r) else r;
             last = r;
         }
-        if (first) |f| try paint.styledBox(b, .{ .x = f.x, .y = top, .w = last.x + last.w - f.x, .h = row }, &track);
+        if (first) |f| try paint.styledBox(b, f, &track);
     }
     const tab = paint.partStyle(w, "tab", &d.tab_part).style;
     const sel = app.styles.compute(w, "tab-selected", &w.style, app.env);
@@ -534,7 +595,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
     const dis = app.styles.compute(w, "tab-disabled", &w.style, app.env);
     for (d.tabs.items, 0..) |t, i| {
         if (t.state == .hidden) continue;
-        const cell: geom.Rect = .{ .x = t.x, .y = top, .w = t.w_px, .h = row };
+        const cell: geom.Rect = .{ .x = t.x, .y = t.y, .w = t.w_px, .h = t.h_px };
         const ts: *const style_mod.Style = if (t.state == .disabled) &dis else if (d.current != null and d.current.? == i) &sel else if (d.hot != null and d.hot.? == i) &hov else &tab;
         // The margin of a tab insets its box in its cell, as the selected
         // segment of macOS sits inside the track.
@@ -542,7 +603,13 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         const r: geom.Rect = .{ .x = cell.x + m.left, .y = cell.y + m.top, .w = @max(cell.w - m.left - m.right, 1), .h = @max(cell.h - m.top - m.bottom, 1) };
         // A tab on the left edge of the page joins that edge in one
         // straight line, with no flare out past it (Q263).
-        if (ts.flare > 0 and r.x <= clientRect(w).x) {
+        // The flare of a theme has the shape of a tab on top, so a tab
+        // on the side e or w has none.
+        if (ts.flare > 0 and (sd == .e or sd == .w)) {
+            var flat = ts.*;
+            flat.flare = 0;
+            try paint.styledBox(b, r, &flat);
+        } else if (ts.flare > 0 and r.x <= clientRect(w).x) {
             var flush = ts.*;
             flush.flare_no_left = true;
             try paint.styledBox(b, r, &flush);
@@ -555,9 +622,15 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         const at = indicatorAt(w);
         d.ind_valid = true;
         const th: i32 = 2;
-        // The indicator is on the side of the row next to the page.
-        const ind_y = if (tabsBelow(w)) top else top + row - th;
-        try paint.styledBox(b, .{ .x = num.pxRound(at[0]), .y = ind_y, .w = num.pxRound(at[1]), .h = th }, &ind);
+        // The indicator is on the side of the tab next to the page.
+        const t = d.tabs.items[d.current.?];
+        const r: geom.Rect = switch (sd) {
+            .n => .{ .x = num.pxRound(at[0]), .y = t.y + t.h_px - th, .w = num.pxRound(at[1]), .h = th },
+            .s => .{ .x = num.pxRound(at[0]), .y = t.y, .w = num.pxRound(at[1]), .h = th },
+            .w => .{ .x = t.x + t.w_px - th, .y = num.pxRound(at[0]), .w = th, .h = num.pxRound(at[1]) },
+            .e => .{ .x = t.x, .y = num.pxRound(at[0]), .w = th, .h = num.pxRound(at[1]) },
+        };
+        try paint.styledBox(b, r, &ind);
     }
 }
 
@@ -632,12 +705,10 @@ fn tabAt(w: *Widget, x: i32, y: i32) ?usize {
     const d = data(w);
     // The tabs have no place before the notebook is shown, as in `wish`.
     if (!w.mapped) return null;
-    const top = rowTop(w);
-    if (y < top or y >= top + rowHeight(w)) return null;
     _ = placeTabs(w);
     for (d.tabs.items, 0..) |t, i| {
         if (t.state == .hidden) continue;
-        if (x >= t.x and x < t.x + t.w_px) return i;
+        if (x >= t.x and x < t.x + t.w_px and y >= t.y and y < t.y + t.h_px) return i;
     }
     return null;
 }
@@ -867,7 +938,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const st = tabStyle(w);
         const ins = paint.insets(&st);
         const t = d.tabs.items[i];
-        const inside = x >= t.x + ins.left and x < t.x + t.w_px - ins.right and y >= rowTop(w) + ins.top and y < rowTop(w) + rowHeight(w) - ins.bottom;
+        const inside = x >= t.x + ins.left and x < t.x + t.w_px - ins.right and y >= t.y + ins.top and y < t.y + t.h_px - ins.bottom;
         return .{ .str = if (inside) "label" else "tab" };
     }
     return null;

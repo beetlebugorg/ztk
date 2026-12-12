@@ -1,0 +1,1 @@
+- **`ttk::style configure TNotebook -tabposition` puts the tabs on each edge (#2051).** The values are those of Tk: `n`, `s`, `e`, and `w`, and a second letter for the end of the edge where the tabs start, such as `ne` or `ws`. One letter puts the tabs in the middle of the edge. Before, only `s`, `sw`, and `se` moved the tabs, and only to the bottom edge.

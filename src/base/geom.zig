@@ -58,6 +58,15 @@ pub const Rect = struct {
     }
 
     /// The width and the height do not go below 0.
+    /// The smallest rectangle that holds a and b.
+    pub fn unite(a: Rect, b: Rect) Rect {
+        const x0 = @min(a.x, b.x);
+        const y0 = @min(a.y, b.y);
+        const x1 = @max(a.x + a.w, b.x + b.w);
+        const y1 = @max(a.y + a.h, b.y + b.h);
+        return .{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 };
+    }
+
     pub fn inset(r: Rect, i: Insets) Rect {
         return .{
             .x = r.x + i.left,

@@ -179,6 +179,7 @@ A theme of Tk puts space in some places, so a script with little `-padx` and `-p
 | The tabs and the client area of a notebook, from its edge | `TNotebook { padding }` | `TNotebook -padding` | `8 4 8 8` |
 | Around the row of tabs | `TNotebook::tabs { padding }` | `TNotebook -tabmargins` | `4 0` |
 | The row of tabs under the client area | `TNotebook { flex-direction: column-reverse }` | `TNotebook -tabposition s` | |
+| The tabs on the left edge, from the top | `TNotebook { flex-direction: row } TNotebook::tabs { flex-direction: column; justify-content: flex-start }` | `TNotebook -tabposition wn` | |
 | The row of tabs centered, over the top edge of the client area | `TNotebook::tabs { justify-content: center; margin-bottom: -12px }` | | the macOS look |
 | The page, from the edge of the client area | `TNotebook::client { padding }` | | 8, inside a border of 1 |
 | Room for the focus ring of a button and a menu button | `TButton { margin }` | `TButton -margin` | `4 2` |
