@@ -293,6 +293,10 @@ test "dialogs: a toast slides in and goes away, and the banner style" {
         // With less motion, the toast is at its place at once.
         .{ "ztk::animate reduce 1; set w [ztk::toast Now -duration 10]; expr {[dict get [place info $w] -y] == -[winfo reqheight $w] - 24}", "1" },
         .{ "after 300 {set d3 1}; vwait d3; winfo exists $w", "0" },
+        // With less motion, the toast draws in the first frame after it
+        // shows (ztk#2060): the center of its label differs from the
+        // background of the window.
+        .{ "wm geometry . 280x120; update; set w [ztk::toast Drawn -duration 60000]; update; set img [image create photo -data [ztk::snapshot .]]; expr {[$img get [expr {[winfo x $w] + [winfo width $w] / 2}] [expr {[winfo y $w] + 2}]] ne [$img get 2 2]}", "1" },
     });
 }
 
