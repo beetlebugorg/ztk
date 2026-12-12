@@ -40,6 +40,19 @@
 //! renames it over the old one. An error of `-write` deletes the new
 //! file, so the old file stays as it was.
 //!
+//! The watch of the file: a document with a path and the file capability
+//! takes the stamp of its file (`file stat`: mtime, size, inode) at each
+//! open, save, and revert, and watches the folder with `ztcl::watch`
+//! (inotify, FSEvents, ReadDirectoryChangesW). A weak timer of the loop
+//! reads the changes each second; where `ztcl::watch` has no folders
+//! (the web, the phones), it compares the stamp every two seconds. A
+//! change of the stamp is a change by another program: an own save
+//! renews the stamp first, so its events change nothing. A new stamp
+//! sends `<<DocumentChanged>>` to the window, and a missing file sends
+//! `<<DocumentDeleted>>`. With no binding of the event on a tag of the
+//! window, ztk asks to reload a changed file; no, and a deleted file,
+//! mark the document as modified.
+//!
 //! Autosave (`-autosave SECONDS`): the first change after a write arms a
 //! weak timer of the loop. When it fires and the document is still
 //! modified, `-write` writes a recovery file in the data folder of the
@@ -111,6 +124,14 @@ pub const Document = struct {
     /// The base name and the data file of the recovery files, or empty.
     rec_base: []u8 = &.{},
     rec_data: []u8 = &.{},
+    /// The watch of the file: the timer, the handle of `ztcl::watch` or
+    /// empty, and the stamp of the file at the last open or save, or
+    /// empty for no file.
+    watch_timer: ?u64 = null,
+    watcher: []u8 = &.{},
+    stamp: []u8 = &.{},
+    /// The time of the loop clock of the last stamp, in microseconds.
+    stamped_at: i64 = 0,
     modified: bool = false,
     /// The change count and its count at the save point; null when the
     /// save point cannot come back.
@@ -127,6 +148,8 @@ pub const Document = struct {
         const gpa = d.app.gpa;
         if (d.autosave_timer) |id| _ = d.app.loop.cancel(id);
         dropRecovery(d);
+        // The interp closes its watches when it ends.
+        stopWatch(d, null);
         inline for (string_fields) |f| gpa.free(@field(d, f));
         gpa.free(d.name);
         gpa.free(d.path);
@@ -207,6 +230,7 @@ fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     c.ctx = null;
     d.app.documents.remove(d);
     detach(d, d.app.it);
+    stopWatch(d, d.app.it);
     if (d.busy == 0) d.free() else d.dead = true;
 }
 
@@ -515,6 +539,7 @@ pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: 
     d.saved_count = null;
     d.modified = true;
     armAutosave(d);
+    startWatch(d, it, true);
     try changed(d, it);
 }
 
@@ -623,7 +648,171 @@ fn settle(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
     d.modified = false;
     savePoint(d);
     if (path.len > 0) addRecent(d.app, it, path);
+    startWatch(d, it, !same);
     if (!same or was_modified) try changed(d, it);
+}
+
+// ---- The watch of the file ----
+
+/// The stamp of the file of `d`, or an empty string with no file.
+fn fileStamp(d: *Document, it: *ztcl.Interp) []const u8 {
+    if (d.path.len == 0) return "";
+    const a = it.alloc();
+    const saved = it.result;
+    defer it.result = saved;
+    _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "stat" }, .{ .str = d.path }, .{ .str = "::ztk::priv::document_stat" } }) catch return "";
+    defer _ = it.eval("unset -nocomplain ::ztk::priv::document_stat") catch {};
+    const s = it.eval("concat $::ztk::priv::document_stat(mtime) $::ztk::priv::document_stat(size) $::ztk::priv::document_stat(ino)") catch return "";
+    return a.dupe(u8, it.str(s) catch return "") catch "";
+}
+
+fn canWatch(it: *ztcl.Interp) bool {
+    return it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0;
+}
+
+/// Takes the stamp of the file, and watches its folder. `moved`: the
+/// path changed, so the watch of the old folder goes.
+fn startWatch(d: *Document, it: *ztcl.Interp, moved: bool) void {
+    if (moved) stopWatch(d, it);
+    if (d.path.len == 0 or !canWatch(it) or d.dead) return;
+    const gpa = d.app.gpa;
+    const st = gpa.dupe(u8, fileStamp(d, it)) catch return;
+    gpa.free(d.stamp);
+    d.stamp = st;
+    d.stamped_at = d.app.loop.clock.now(d.app.loop.clock.ctx);
+    if (d.watcher.len > 0) {
+        // The events of an own save are in the queue now: drop them.
+        _ = watchSaysChanged(d, it) catch {};
+    } else watch: {
+        const saved = it.result;
+        defer it.result = saved;
+        const dir = it.callWords(&.{ .{ .str = "file" }, .{ .str = "dirname" }, .{ .str = d.path } }) catch break :watch;
+        const h = it.callWords(&.{ .{ .str = "ztcl::watch" }, .{ .str = "add" }, dir }) catch break :watch;
+        d.watcher = gpa.dupe(u8, it.str(h) catch break :watch) catch break :watch;
+    }
+    armWatch(d);
+}
+
+fn armWatch(d: *Document) void {
+    if (d.watch_timer != null or d.path.len == 0 or d.dead) return;
+    const ms: i64 = if (d.watcher.len > 0) 1000 else 2000;
+    d.watch_timer = d.app.loop.addNativeWeak(ms * std.time.us_per_ms, watchFire, d) catch null;
+}
+
+/// Stops the watch. With no interp, the handle stays for the interp to close.
+fn stopWatch(d: *Document, it: ?*ztcl.Interp) void {
+    if (d.watch_timer) |id| _ = d.app.loop.cancel(id);
+    d.watch_timer = null;
+    const gpa = d.app.gpa;
+    if (d.watcher.len > 0) {
+        if (it) |i| {
+            const saved = i.result;
+            _ = i.callWords(&.{ .{ .str = "ztcl::watch" }, .{ .str = "remove" }, .{ .str = d.watcher } }) catch {};
+            i.result = saved;
+        }
+        gpa.free(d.watcher);
+        d.watcher = &.{};
+    }
+    gpa.free(d.stamp);
+    d.stamp = &.{};
+}
+
+fn watchFire(ctx: ?*anyopaque) void {
+    const d: *Document = @ptrCast(@alignCast(ctx.?));
+    d.watch_timer = null;
+    if (d.dead) return;
+    // An action runs, or waits in a dialog: look again later.
+    if (d.busy > 0) return armWatch(d);
+    d.busy += 1;
+    defer {
+        d.busy -= 1;
+        if (d.dead and d.busy == 0) d.free() else armWatch(d);
+    }
+    checkFile(d, d.app.it) catch |e| d.app.backgroundError(e);
+}
+
+/// True when the changes of the watcher name the file of `d`.
+fn watchSaysChanged(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    const saved = it.result;
+    defer it.result = saved;
+    const v = it.callWords(&.{ .{ .str = "ztcl::watch" }, .{ .str = "changes" }, .{ .str = d.watcher } }) catch return true;
+    const tail = std.fs.path.basename(d.path);
+    var hit = false;
+    for (try it.list(v)) |pair| {
+        const kv = try it.list(pair);
+        if (kv.len != 2) continue;
+        const kind = try it.str(kv[0]);
+        const p = try it.str(kv[1]);
+        if (std.mem.eql(u8, kind, "overflow") or std.mem.eql(u8, std.fs.path.basename(p), tail)) hit = true;
+    }
+    return hit;
+}
+
+/// Looks at the file, and tells of a change by another program.
+fn checkFile(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    if (d.path.len == 0) return;
+    const event = d.watcher.len > 0;
+    if (event and !try watchSaysChanged(d, it)) return;
+    const now = fileStamp(d, it);
+    if (std.mem.eql(u8, now, d.stamp)) {
+        // The stamp has whole seconds: a write of the same size in the
+        // second of the stamp keeps it. An event says a change, unless it
+        // can be a late event of an own save (FSEvents has a latency).
+        if (!event or now.len == 0) return;
+        const age = d.app.loop.clock.now(d.app.loop.clock.ctx) - d.stamped_at;
+        if (age < 3 * std.time.us_per_s) return;
+    }
+    const gpa = d.app.gpa;
+    const st = try gpa.dupe(u8, now);
+    gpa.free(d.stamp);
+    d.stamp = st;
+    try fileChanged(d, it, now.len == 0);
+}
+
+/// True when a tag of the window `w` has a binding of `event`.
+fn hasBinding(it: *ztcl.Interp, w: []const u8, event: []const u8) bool {
+    const saved = it.result;
+    defer it.result = saved;
+    const tags = it.callWords(&.{ .{ .str = "bindtags" }, .{ .str = w } }) catch return false;
+    for (it.list(tags) catch return false) |tag| {
+        const b = it.callWords(&.{ .{ .str = "bind" }, tag, .{ .str = event } }) catch continue;
+        const text: []const u8 = it.str(b) catch "";
+        if (text.len > 0) return true;
+    }
+    return false;
+}
+
+/// The file changed (or went, with `deleted`): the event, or the question.
+fn fileChanged(d: *Document, it: *ztcl.Interp, deleted: bool) ztcl.Error!void {
+    const event = if (deleted) "<<DocumentDeleted>>" else "<<DocumentChanged>>";
+    if (window(d)) |w| if (hasBinding(it, w, event)) {
+        const path = try it.alloc().dupe(u8, d.path);
+        _ = try it.callWords(&.{ .{ .str = "event" }, .{ .str = "generate" }, .{ .str = try it.alloc().dupe(u8, w) }, .{ .str = event }, .{ .str = "-data" }, .{ .str = path } });
+        return;
+    };
+    if (!deleted) {
+        const a = it.alloc();
+        var words: std.ArrayListUnmanaged(Value) = .empty;
+        const msg = if (d.modified)
+            try std.fmt.allocPrint(a, "The file {s} changed on disk. Reload it? The changes in this window are lost.", .{shownName(d)})
+        else
+            try std.fmt.allocPrint(a, "The file {s} changed on disk. Reload it?", .{shownName(d)});
+        try words.appendSlice(a, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-type" }, .{ .str = "yesno" }, .{ .str = "-icon" }, .{ .str = "question" }, .{ .str = "-message" }, .{ .str = msg } });
+        if (d.app_name.len > 0) try words.appendSlice(a, &.{ .{ .str = "-title" }, .{ .str = try a.dupe(u8, d.app_name) } });
+        if (window(d)) |w| try words.appendSlice(a, &.{ .{ .str = "-parent" }, .{ .str = try a.dupe(u8, w) } });
+        const r = try it.str(try it.callWords(words.items));
+        if (d.dead) return;
+        if (std.mem.eql(u8, r, "yes")) {
+            const path = try a.dupe(u8, d.path);
+            if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
+            if (d.dead) return;
+            d.modified = true;
+            return settle(d, it, path);
+        }
+    }
+    // The file on disk is not the document: it stays modified until a save.
+    d.saved_count = null;
+    try refresh(d, it);
 }
 
 /// Adds the file to the recent documents of the system when the

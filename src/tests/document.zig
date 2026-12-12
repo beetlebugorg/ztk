@@ -418,3 +418,49 @@ test "document: autosave writes a recovery file, and recover opens it" {
         .{ "doc3 save; list [files] [ztk::documents recover]", "{} {}" },
     });
 }
+
+test "document: a change of the file on disk sends an event, or asks to reload" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    h.it.fs.host = true;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(t.io, &buf);
+    const a = t.allocator;
+    const set_dir = try std.fmt.allocPrint(a, "set ::dir {{{s}}}", .{buf[0..n]});
+    defer a.free(set_dir);
+    try expectEvals(&h, &.{
+        .{ set_dir, buf[0..n] },
+        .{
+            \\set ::f [file join $::dir note.txt]
+            \\proc put {text} { set c [open $::f w]; puts -nonewline $c $text; close $c }
+            \\proc wr {path} { set c [open $path w]; puts -nonewline $c $::text; close $c }
+            \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c }
+            \\proc wait {ms} { after $ms {set ::tick 1}; vwait ::tick }
+            \\put one
+            \\ztk::document create doc -read rd -write wr
+            \\doc open $::f
+            \\set ::text
+            ,
+            "one",
+        },
+        // An own save changes nothing.
+        .{ "set ::text two; doc save; wait 2500; list $::text [doc modified]", "two 0" },
+        // No binding: the question; yes reloads.
+        .{ "set ::asked {}; proc tk_messageBox args { lappend ::asked [dict get $args -message]; return yes }; put three!; wait 2500; list $::text [doc modified] $::asked", "three! 0 {{The file note.txt changed on disk. Reload it?}}" },
+        // No: the document stays modified.
+        // No: the document stays modified. The same size in the same second
+        // keeps the stamp: the event of the watch tells the change.
+        .{ "proc tk_messageBox args { return no }; wait 3500; put four!; wait 2500; list $::text [doc modified]", "three! 1" },
+        .{ "set ::text five; doc save; doc modified", "0" },
+        // With a binding, the event, with the path as its data.
+        .{ "set ::ev {}; bind . <<DocumentChanged>> {lappend ::ev changed [string equal %d $::f]}; bind . <<DocumentDeleted>> {lappend ::ev deleted}; put six!!; wait 2500; list $::ev $::text", "{changed 1} five" },
+        .{ "file delete $::f; wait 2500; set ::ev", "changed 1 deleted" },
+        // With no binding, a deleted file marks the document.
+        .{ "bind . <<DocumentDeleted>> {}; put back; doc open $::f; file delete $::f; wait 2500; doc modified", "1" },
+    });
+}

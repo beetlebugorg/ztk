@@ -1,0 +1,2 @@
+<!-- area: ztk::document -->
+- **A document watches its file.** A change by another program sends `<<DocumentChanged>>` to the window of the document, and a deletion sends `<<DocumentDeleted>>`, with the path in `%d`. With no binding, ztk asks to reload the file, or keeps the document as modified. It uses `ztcl::watch`, and a look at the file every two seconds where the platform has no watch (ztk#2346).
