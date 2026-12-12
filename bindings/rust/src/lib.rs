@@ -183,6 +183,25 @@ impl Ztk {
         Ok(Ztk { interp })
     }
 
+    /// The app of an interpreter that another part of the program made,
+    /// such as a Go program that gives its interpreter to a Rust library
+    /// (examples/polyglot). The app does not delete the interpreter: the
+    /// part that made it does.
+    ///
+    /// # Safety
+    ///
+    /// `interp` is a `Tcl_Interp *` of libztk with Tk, and it lives as long as
+    /// the app and each command and widget that the app makes.
+    pub unsafe fn from_interp(interp: *mut c_void) -> std::mem::ManuallyDrop<Ztk> {
+        std::mem::ManuallyDrop::new(Ztk { interp: interp as *mut TclInterp })
+    }
+
+    /// The `Tcl_Interp *` of the app, for a library in another language
+    /// that adds its commands to the same interpreter.
+    pub fn interp(&self) -> *mut c_void {
+        self.interp as *mut c_void
+    }
+
     /// Runs one Tcl command. Each word is one word of the command, with no
     /// substitution. Gives the result of the command.
     pub fn eval(&self, words: &[&str]) -> Result<String> {

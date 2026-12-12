@@ -38,11 +38,14 @@ pub fn write(g: *common.Gen, io: std.Io, bindings: std.Io.Dir) !void {
         try texts.append(a, text);
     }
 
-    // The names of the package: a function must not take one.
+    // The names of the package: a function must not take one. A method
+    // with unsafe.Pointer in its line, such as Interp, needs the import.
     var taken: std.StringHashMapUnmanaged(void) = .empty;
+    var unsafe_import = false;
     for (texts.items) |text| {
         var lines = std.mem.splitScalar(u8, text, '\n');
         while (lines.next()) |l| {
+            if (std.mem.startsWith(u8, l, head) and std.mem.indexOf(u8, l, "unsafe.") != null) unsafe_import = true;
             const rest = if (std.mem.startsWith(u8, l, "type ")) l[5..] else if (std.mem.startsWith(u8, l, "func ") and !std.mem.startsWith(u8, l, "func (")) l[5..] else continue;
             try taken.put(a, ident(rest), {});
         }
@@ -51,6 +54,7 @@ pub fn write(g: *common.Gen, io: std.Io, bindings: std.Io.Dir) !void {
     var made: std.ArrayList([]const u8) = .empty;
     const w = try g.file("go/default_gen.go", .{});
     try w.print("// {s}\n// Copyright (c) 2026 Jeremy Collins\n// SPDX-License-Identifier: BSD-2-Clause\n\npackage ztk\n\n", .{common.marker});
+    if (unsafe_import) try w.writeAll("import \"unsafe\"\n\n");
     try w.writeAll("// The functions of the package: each calls the method of the same name,\n// or of KIND for NewKIND, on the default app of Init.\n");
     for (texts.items) |text| {
         var lines = std.mem.splitScalar(u8, text, '\n');

@@ -40,6 +40,20 @@ fn command() {
 }
 
 #[test]
+fn from_interp() {
+    let ztk = Ztk::new(Options { headless: true, ..Default::default() }).unwrap();
+    // A second app on the same interpreter, as a library of another
+    // language makes it: its command is a command of the first app, and
+    // its drop keeps the interpreter.
+    {
+        let other = unsafe { Ztk::from_interp(ztk.interp()) };
+        other.command("twice", |args| Ok(args.concat().repeat(2)));
+    }
+    assert_eq!(ztk.eval(&["twice", "ab"]).unwrap(), "abab");
+    assert_eq!(ztk.eval(&["set", "x", "1"]).unwrap(), "1");
+}
+
+#[test]
 fn tk_alias() {
     use ztk::tk;
     let f: Fill = tk::Fill::Both;

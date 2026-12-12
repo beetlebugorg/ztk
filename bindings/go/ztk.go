@@ -228,6 +228,12 @@ func (u *App) Eval(words ...string) (string, error) {
 	return res, nil
 }
 
+// Interp gives the Tcl_Interp * of the app, for a library in another
+// language, such as C or Rust, that adds its commands to the same
+// interpreter (examples/polyglot). The app keeps the interpreter until
+// Close.
+func (u *App) Interp() unsafe.Pointer { return unsafe.Pointer(u.in) }
+
 // Run runs the event loop until the main window closes.
 func (u *App) Run() { C.Tk_MainLoop() }
 

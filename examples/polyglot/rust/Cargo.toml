@@ -1,0 +1,19 @@
+# The Rust part of the polyglot example: a static library with a C ABI.
+# The Go program links it, and gives it the interpreter of the app.
+[package]
+name = "polyglot-rust"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-2-Clause"
+publish = false
+
+[lib]
+name = "polyglot_rust"
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+ztk = { path = "../../../bindings/rust" }
+
+[profile.release]
+panic = "abort"

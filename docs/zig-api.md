@@ -392,6 +392,8 @@ ztk.eval(&["source", "plugin.tcl"])?; // plugin.tcl can call greet
 
 <!-- end tabs -->
 
+One program can have parts in more than one language on one interpreter. `Interp()` of a Go app gives its `Tcl_Interp *`, and in Rust `unsafe { Ztk::from_interp(ptr) }` makes an app on it that does not delete it: a Rust library then adds its commands to the app of a Go program. [examples/polyglot](https://github.com/beetlebugorg/ztk/tree/main/examples/polyglot) has a window in Tcl, a Go main program, and a Rust library, and each calls the others.
+
 ## Build the bindings from source
 
 This part is for the work on ztk itself. An app uses the SDK of the release ([Start an app in Go, Rust, or C](#start-an-app-in-go-rust-or-c)).

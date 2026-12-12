@@ -49,6 +49,7 @@ zig-out/bin/ztk --headless --allow exec,file,channels,event,interp tools/samples
 | `app-*` | `tests/bundle-backends.sh` | Each app (tkcon, Python, and others) |
 | `debug-*` | `tests/debug-examples.sh` | It is the output of the debugging tools |
 | `hero-*`, `desk-*` | `tools/hero.py`, from stored and made pictures | It needs the stored pictures of the phone and the desktops |
+| `polyglot-*` | `tests/polyglot.sh shots` | A Go program with a Rust library, which the build does not compile |
 | `usecase-*` | `tests/usecases.sh shots`, and the outliner from its repository | Other programs |
 | `i18n-*` | A window of the page Translations | No maker in the repository |
 | `widget-game-*` | `tests/game.sh ZTK shots` | `docs/game-loop.md` is not a page of `WIDGET_PAGES` of `tools/pictures.py`, and its game has a `game view`, which a headless screenshot does not draw at scale 2 |

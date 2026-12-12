@@ -1,0 +1,3 @@
+<!-- area: Docs -->
+- **A sample app in Tcl, Go, and Rust.** `examples/polyglot` is one program: a Go main program, a Rust static library, and a window in Tcl, on one interpreter. The script calls Go and Rust, and both call back into Tcl. `tests/polyglot.sh` builds it and checks each language in the window. The front page links to it from "or mix them".
+- **The interpreter of an app for another language.** `App.Interp` of the Go binding gives the `Tcl_Interp *`, and `Ztk::from_interp` of the Rust binding makes an app on it that does not delete it, so a library in one language adds its commands to the app of another.

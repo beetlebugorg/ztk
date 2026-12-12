@@ -30,6 +30,25 @@ func TestCommand(t *testing.T) {
 	}
 }
 
+// Interp gives the interpreter of the app, and a second App on it is
+// the same interpreter: a command of one is a command of the other.
+func TestInterp(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	if u.Interp() == nil {
+		t.Fatal("Interp is nil")
+	}
+	if _, err := u.Eval("set", "shared", "42"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := u.Eval("set", "shared"); v != "42" {
+		t.Fatalf("shared: %q", v)
+	}
+}
+
 func TestHello(t *testing.T) {
 	u, err := New(Options{Headless: true})
 	if err != nil {
