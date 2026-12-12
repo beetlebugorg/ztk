@@ -1,5 +1,7 @@
 # Development process
 
+There are no pull requests. In this page, a PR is a branch of one change, and a merge is a land: `tclsh tools/land.tcl BRANCH`, or a push of the branch as `land/NAME` for the lander of the host (AGENTS.md: Commits and lands).
+
 This page is the work model of the project. One coordinator and one worker for each platform do the work. Each of them is an AI session. The owner sets the goals and makes the decisions.
 
 The model has two aims: `main` stays correct, and the work goes in at a steady pace. Quality comes before the count of changes.
@@ -55,7 +57,7 @@ The model has two aims: `main` stays correct, and the work goes in at a steady p
 3. The coordinator merges them on `main` in one test tree and runs the gate of the repository on that tree.
 4. If the gate fails, the coordinator finds the PR that causes the failure, removes it from the tree, and tells its worker.
 5. The coordinator checks that the head of each PR did not move during the test.
-6. The coordinator merges each PR with `tclsh tools/merge.tcl N`: it rebases the PR on `main`, runs the checks, writes the result in a comment, and merges by rebase.
+6. Each change lands with `tclsh tools/land.tcl BRANCH` or a branch `land/NAME`: the lander rebases it on `main`, runs the checks, pushes it, and comments on its issues.
 7. The workers continue to push during steps 2 to 6. A PR that arrives during a test goes into the next tree.
 
 One test tree for several PRs is the key step. The gate runs one time for the set, and it also tests the PRs together.

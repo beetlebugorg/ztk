@@ -4,8 +4,8 @@ ztk is an experimental Tk replacement in Zig, on the ztcl interpreter. The repos
 
 Read these pages before you work:
 
-0. [PROCESS.md](PROCESS.md), the work model: one coordinator, one worker for each platform, and the loop of test and merge.
-1. [WRITING.md](WRITING.md), before you write code comments, commits, or PRs.
+0. [PROCESS.md](PROCESS.md), the work model: one coordinator, one worker for each platform, and the loop of test and land.
+1. [WRITING.md](WRITING.md), before you write code comments, commits, or issues.
 2. [docs/dev/plan.md](docs/dev/plan.md), the design and the decisions.
 3. [docs/dev/tasks/README.md](docs/dev/tasks/README.md), the rules for a task, and then the file of your task.
 4. [docs/dev/review.md](docs/dev/review.md), the checklist that the reviewer uses on your work.
@@ -42,7 +42,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tclsh tools/oracle.tcl tools/oracle-pack.tcl seed count` | Compares random `pack` layouts with `wish`. `oracle-place.tcl` does the same for `place`. |
 | `zig-out/bin/ztk [flags] script.tcl` | Runs a script. See `ztk --version` and the flags in `docs/dev/tasks/17-wayland.md`. |
 | `ZTK_HEADLESS=1 ./app` | Runs a bundled app (`ztk bundle`) or `ztk` with the headless backend. A bundled app reads no flag. |
-| `tclsh tools/merge.tcl N [-dry] [-tksuite] [-wrap CMD]` | The only merge path. Rebases PR N on origin/main in a temp worktree, runs the build, the unit tests, `check-repo`, and the checks of the areas of the changed files, pushes the branch with a lease, merges by rebase, and posts the checks with their times on the PR. A lock lets one merge run at a time on a machine. `-why FILE` gives the areas and the checks of a file. |
+| `tclsh tools/land.tcl REF [-dry] [-tksuite] [-wrap CMD]` | The only way to main. Rebases a local branch, a commit, or a pushed branch `land/NAME` on origin/main, runs the build, the unit tests, `check-repo`, and the checks of the areas of the changed files, and pushes to main with a fast-forward. It comments on each issue of the commits. `-watch` lands each pushed branch `land/NAME` of origin. `-why FILE` gives the areas and the checks of a file. |
 | `tools/cli-doc.sh [ztk] > docs/cli.md` | Makes the page of the `ztk` program again from its help texts. Run it after a change of a usage text. CI compares the two. |
 | `tests/file-dialog.sh [ztk]` | Runs the file dialog that ztk draws headless in a temp folder: the order and the sort of the list, the hidden files, the completion of a name, the keys, the path bar, the names for a screen reader, and the answers of open, save, folder, and `-multiple`. |
 | `tests/help.sh [ztk]` | Checks `--help`, `-h`, and an unknown flag of `ztk` and of `ztk bundle`: the exit code and the first line. It opens no window. |
@@ -154,7 +154,7 @@ Thoughts and messages between agents:
 - Write in short form: symbols, issue numbers, paths, and key words. Write no full sentences, no greeting, and no summary of what the reader knows.
 - State a decision one time. Do not list the options that you do not use.
 - A message to an agent has the goal, the scope, the rules that differ from this file, and the form of the report. Point to a file or an issue. Do not copy its text.
-- An agent reports one line for each item: the issue, the PR, the state. It reports at the end, or when it cannot continue.
+- An agent reports one line for each item: the issue, the commit, the state. It reports at the end, or when it cannot continue.
 
 Tool calls:
 
@@ -183,11 +183,14 @@ Work:
 - Do not start an agent for work of a few tool calls. Start an agent for a set of issues that does not depend on your work.
 - Tell the user only the result, the open decisions, and the failures.
 
-## Commits and merges
+## Commits and lands
 
 - Follow the commit rules in WRITING.md.
 - Add no attribution lines, co-author lines, or session links.
-- Do not push, add a remote, or make a tag, unless the user asks.
-- Merge by rebase only. Keep merge commits out of PR branches.
-- Write the changelog entry of a PR as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
-- Each agent merges its own PR only with `tclsh tools/merge.tcl N`. It rebases the PR on main, runs the checks of the areas of the PR, and merges by rebase when they pass (the top of `tools/merge.tcl` has the steps and the areas). Do not run `gh pr merge`. CI does not run on a PR or a push. The release agent starts a full run of main each hour. It fixes a small failure, and writes a ticket for each other failure. Do not rebase a PR only to bring it up to date; rebase only for a conflict.
+- Do not push, add a remote, or make a tag, unless the user asks. A branch `land/NAME` and the lander are the exceptions: they are the way to main.
+- Open no pull request. Work on a branch in a worktree, with no merge commit.
+- Name the issue in each commit: `#N` for a part of the work, `Closes #N` for the last part.
+- Write the changelog entry of a change as a new file in `changes/` ([changes/README.md](changes/README.md)), not in `CHANGELOG.md`.
+- Land with `tclsh tools/land.tcl BRANCH` on a host with a build, or push the branch as `land/NAME`: the lander of the host (`tclsh tools/land.tcl -watch`) lands it. The lander rebases the branch on main, runs the checks of its areas, and pushes to main only when they pass (the top of `tools/land.tcl` has the steps and the areas). It comments on each issue with the commit and the milestone, and closes the issues of `Closes #N`. A failed land comments on the issue with the failed checks and keeps the branch.
+- Use the shared Zig cache of the repo in each worktree: `~/Projects/.cache/ztk-zig` (`zig build --cache-dir ~/Projects/.cache/ztk-zig`). Do not delete it. The lander prunes it at 30 GB.
+- CI does not run on a push. The release agent starts a full run of main each hour. It fixes a small failure, and writes a ticket for each other failure.

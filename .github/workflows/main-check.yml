@@ -1,25 +1,26 @@
 name: Main check
 
-# The check of main after each merge: one build, and the fast checks of
+# The check of main after each land: one build, and the fast checks of
 # the repo, the reference, and the page of the program. It is the minimal
 # CI of a push to main: one build and the docs check. The full set of
-# ci.yml runs each hour. When a check fails, the job names the PR of the
-# commit and comments on it. `tclsh tools/merge.tcl N` runs these checks
-# and more before each merge, so a failure here is a merge outside that
-# path, or two merges that pass alone and break together.
+# ci.yml runs each hour. When a check fails, the job comments on each
+# issue that the message of the commit names. `tclsh tools/land.tcl`
+# runs these checks and more before each land, so a failure here is a
+# push outside that path, or two lands that pass alone and break
+# together.
 on:
   push:
     branches: [main]
 
 permissions:
   contents: read
-  pull-requests: write
+  issues: write
 
 env:
   ZIG_VERSION: "0.17.0"
 
 # Each push is checked: a newer push does not cancel an older run, so
-# each failure names its own PR.
+# each failure names its own commit.
 concurrency:
   group: main-check-${{ github.sha }}
 
@@ -58,16 +59,16 @@ jobs:
           step api-parity $z --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check
           echo "fails=$fails" >> "$GITHUB_OUTPUT"
           [ -z "$fails" ]
-      - name: Comment on the PR of the commit
+      - name: Comment on the issues of the commit
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           FAILS: ${{ steps.checks.outputs.fails }}
         run: |
           url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          pr=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].number' 2>/dev/null)
           what=${FAILS:-the build}
-          echo "main breaks at ${{ github.sha }}:$what (PR ${pr:-none})"
-          if [ -n "$pr" ]; then
-            gh pr comment "$pr" -R "${{ github.repository }}" --body "Main check fails after this merge, at ${{ github.sha }}: $what. Fix it on main at once with a new PR and \`tclsh tools/merge.tcl N\`. Log: $url"
-          fi
+          sha=${{ github.sha }}
+          echo "main breaks at $sha:$what"
+          for n in $(git log -1 --format=%B "$sha" | grep -oE '(^|[^[:alnum:]/&])#[0-9]+' | grep -oE '[0-9]+' | sort -u); do
+            gh issue comment "$n" -R "${{ github.repository }}" --body "Main check fails after $sha landed: $what. Fix it on main at once and land the fix. Log: $url" || true
+          done

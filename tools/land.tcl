@@ -1,41 +1,51 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 #
-# The only merge path of a pull request of ztk (AGENTS.md). It checks the
-# pull request on the newest main, and merges it only when each check
-# passes. It runs in tclsh 8.6 or later, and in ztcl.
+# The only way to main of ztk (AGENTS.md). It checks a branch on the
+# newest main, and pushes it to main only when each check passes. There
+# are no pull requests. It runs in tclsh 8.6 or later, and in ztcl.
 #
-#   tclsh tools/merge.tcl N            check and merge the pull request N
-#   tclsh tools/merge.tcl N -dry       check only: no push, merge, or comment
-#   tclsh tools/merge.tcl N -tksuite   also run the Tk suite (about 15 min)
-#   tclsh tools/merge.tcl -why FILE    the areas of a file, and the checks
+#   tclsh tools/land.tcl fix-x           land a local branch or commit
+#   tclsh tools/land.tcl land/fix-x      land a pushed branch land/NAME
+#   tclsh tools/land.tcl -watch          land each pushed branch land/NAME
+#   tclsh tools/land.tcl fix-x -dry      check only: no push, no comment
+#   tclsh tools/land.tcl fix-x -tksuite  also run the Tk suite (about 15 min)
+#   tclsh tools/land.tcl -why FILE       the areas of a file, and the checks
 #
 # Options: -wrap CMD runs each check under CMD, such as a slot for
 # builds. -tries N is the most runs of the checks when main moves
-# (default 3). -keep keeps the worktree.
+# (default 3). -keep keeps the worktree. -every S is the time between two
+# looks of -watch (default 60).
 #
-# The steps:
+# The steps of one land:
 #
-# 1. Take the lock of the repo: the file GITDIR/ztk-merge/lock, where
-#    GITDIR is the common git folder of each worktree. A second merge on
+# 1. Take the lock of the repo: the file GITDIR/ztk-land/lock, where
+#    GITDIR is the common git folder of each worktree. A second land on
 #    the same machine waits. A lock of a process that is gone is stale.
-# 2. Fetch main and the head of the pull request, and rebase the head on
-#    origin/main in the temp worktree GITDIR/ztk-merge/wt-N. A conflict
-#    or a merge commit stops the merge.
+# 2. Fetch main (and the branch land/NAME), and rebase the commits on
+#    origin/main in the temp worktree GITDIR/ztk-land/wt. A conflict or a
+#    merge commit stops the land.
 # 3. Find the areas of the changed files (the table areas below), and
 #    run the checks of each area, in the order of the table checks. The
-#    build, the unit tests, and check-repo run always. The Zig cache is
-#    GITDIR/ztk-merge/cache, so the next merge builds only what changed.
-#    A check that fails runs on main too, at the same commit. When each
-#    failed check fails on main too, the merge goes on, and the comment
-#    names those checks. GITDIR/ztk-merge/main-SHA.tsv keeps the states
-#    of main, so a check runs at most once for each commit of main.
-# 4. Fetch main again. When main moved during the checks, go back to
-#    step 2 (at most -tries times).
-# 5. Push the rebased branch with --force-with-lease, and merge it with
-#    `gh pr merge N --rebase --match-head-commit SHA`.
-# 6. Post one comment on the pull request: each check with its state and
-#    its time. A failed run posts its comment too, and merges nothing.
+#    build, the unit tests, and check-repo run always. The .zig-cache of
+#    the worktree is a link to the shared cache of the repo,
+#    ~/Projects/.cache/ztk-zig ($ZTK_ZIG_CACHE). The lander prunes it when
+#    it has more than 30 GB.
+# 4. A check that fails runs on main too, at the same commit. When each
+#    failed check fails on main too, the land goes on, and the comment
+#    names those checks. GITDIR/ztk-land/main-SHA.tsv keeps the states of
+#    main, so a check runs at most once for each commit of main.
+# 5. Fetch main again. When main moved during the checks, go back to
+#    step 2 (at most -tries times). Then push to main with a fast-forward.
+# 6. For each #N in the messages of the commits, comment on issue N:
+#    "Landed in SHA, ships in MILESTONE", with the checks and their times.
+#    "Closes #N" (or Fixes, Resolves) closes the issue. Delete the branch
+#    land/NAME.
+#
+# A failed land comments on each issue with the failed checks, keeps the
+# branch, and records the commit in GITDIR/ztk-land/failed, so -watch does
+# not land the same commit again. -watch fetches the branches land/* of
+# origin each minute and lands them, oldest first.
 #
 # The rules of the areas, in this order:
 #
@@ -45,10 +55,10 @@
 # 4. A file in no glob selects each area, so a path that the table
 #    forgets makes more checks run, never fewer.
 
-namespace eval merge {
+namespace eval land {
     variable root [file dirname [file dirname [file normalize [info script]]]]
     variable ztk zig-out/bin/ztk
-    variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/merge.tcl}
+    variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
     variable quiet {
         LICENSE licenses/** .github/ISSUE_TEMPLATE/** .github/DISCUSSION_TEMPLATE/**
         docs/dev/** ci/** bench/** skills/** tools/release-* tools/modmap.* .gitignore
@@ -97,16 +107,16 @@ namespace eval merge {
         api-parity {{} {zig-out/bin/ztk --headless --exit-after-frames 1 --allow file,channels,exec tools/api-parity.tcl check}}
         bindings   {{go cargo} {zig build bindings && git diff --exit-code -- bindings && test -z "$(git status --porcelain -- bindings)" && zig build libztk && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
         web        {{node} {zig build wasm && sh tests/web-bundle.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
-        buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .merge-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .merge-open.tsv; r=$?; rm -f .merge-open.tsv; exit $r}}
-        site       {{} {zig build wasm && rm -rf .merge-site && zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .merge-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .merge-site; r=$?; rm -rf .merge-site; exit $r}}
-        tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .merge-files.tsv > /dev/null && tclsh tools/merge.tcl -counts docs/dev/tksuite-files.tsv .merge-files.tsv; r=$?; rm -f .merge-files.tsv; exit $r}}
+        buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
+        site       {{} {zig build wasm && rm -rf .land-site && zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
+        tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}
     }
     variable always {build unit repo}
 }
 
 # The regular expression of a glob: * and ? stay in one folder, ** goes
 # across folders, and **/ also matches no folder.
-proc merge::globRe {g} {
+proc land::globRe {g} {
     set re ^
     for {set i 0} {$i < [string length $g]} {incr i} {
         set c [string index $g $i]
@@ -120,13 +130,13 @@ proc merge::globRe {g} {
     return $re\$
 }
 
-proc merge::matches {globs file} {
+proc land::matches {globs file} {
     foreach g $globs {if {[regexp -- [globRe $g] $file]} {return 1}}
     return 0
 }
 
 # The areas that one file selects, as a dict: area -> the reason.
-proc merge::areasOf {file} {
+proc land::areasOf {file} {
     variable deep
     variable quiet
     variable loud
@@ -142,7 +152,7 @@ proc merge::areasOf {file} {
 }
 
 # The checks of a list of changed files, in the order of the table.
-proc merge::plan {files tksuite} {
+proc land::plan {files tksuite} {
     variable areas
     variable checks
     variable always
@@ -156,7 +166,7 @@ proc merge::plan {files tksuite} {
 
 # Fails when the pass count of a file of the Tk suite in `got` is below
 # the count of `base` (both in the format of tksuite.tcl -o).
-proc merge::counts {base got} {
+proc land::counts {base got} {
     set want [dict create]
     foreach path [list $base $got] key {want got} {
         set f [open $path]
@@ -176,16 +186,16 @@ proc merge::counts {base got} {
 }
 
 # A word for sh, in single quotes.
-proc merge::shq {word} {
+proc land::shq {word} {
     return '[string map {' '\''} $word]'
 }
 
-proc merge::git {args} {
+proc land::git {args} {
     variable root
     exec git -C $root {*}$args
 }
 
-proc merge::alive {pid} {
+proc land::alive {pid} {
     if {![string is integer -strict $pid]} {return 0}
     if {$::tcl_platform(platform) eq "windows"} {
         return [expr {![catch {exec tasklist /FI "PID eq $pid" /NH} out] && [string match "*$pid*" $out]}]
@@ -193,8 +203,8 @@ proc merge::alive {pid} {
     expr {![catch {exec kill -0 $pid}]}
 }
 
-# Takes the lock of the repo, and waits while another merge holds it.
-proc merge::lock {dir pr} {
+# Takes the lock of the repo, and waits while another land holds it.
+proc land::lock {dir pr} {
     file mkdir $dir
     set lock [file join $dir lock]
     set said 0
@@ -203,11 +213,11 @@ proc merge::lock {dir pr} {
         catch {set f [open $lock]; set who [string trim [read $f]]; close $f}
         lassign $who pid host
         if {$host eq [info hostname] && ![alive $pid]} {
-            puts "merge: the lock of process $pid is stale: take it"
+            puts "land: the lock of process $pid is stale: take it"
             file delete -force $lock
             continue
         }
-        if {!$said} {puts "merge: wait for the merge that holds the lock: $who"; set said 1}
+        if {!$said} {puts "land: wait for the land that holds the lock: $who"; set said 1}
         after 15000
     }
     puts $ch "[pid] [info hostname] $pr [clock format [clock seconds] -format %H:%M:%S]"
@@ -217,7 +227,7 @@ proc merge::lock {dir pr} {
 
 # Makes the worktree at the head of the pull request, rebased on
 # origin/main. Gives the commit of main.
-proc merge::prepare {wt ref} {
+proc land::prepare {wt ref} {
     git fetch -q origin +refs/heads/main:refs/remotes/origin/main
     set base [git rev-parse origin/main]
     if {[file exists $wt]} {catch {git worktree remove --force $wt}; file delete -force $wt}
@@ -235,7 +245,7 @@ proc merge::prepare {wt ref} {
 
 # Runs the checks in the worktree, one line for each. Gives a list of
 # {name state seconds note}.
-proc merge::runChecks {wt names wrap logs} {
+proc land::runChecks {wt names wrap logs} {
     variable checks
     set out {}
     foreach n $names {
@@ -270,9 +280,9 @@ proc merge::runChecks {wt names wrap logs} {
 
 # The state of the checks `names` on main at the commit `base`, as a
 # dict: name -> ok, fail, skip, or none (no build of main). The file
-# GITDIR/ztk-merge/main-BASE.tsv keeps the states, so each check runs at
+# GITDIR/ztk-land/main-BASE.tsv keeps the states, so each check runs at
 # most once for each commit of main.
-proc merge::onMain {dir base names wrap} {
+proc land::onMain {dir base names wrap} {
     set f [file join $dir main-$base.tsv]
     foreach old [glob -nocomplain -directory $dir main-*.tsv] {
         if {$old ne $f} {file delete $old}
@@ -285,7 +295,7 @@ proc merge::onMain {dir base names wrap} {
     }
     set todo [lmap n $names {if {[dict exists $known $n]} continue; set n}]
     if {[llength $todo]} {
-        puts "merge: run [join $todo {, }] on main [string range $base 0 9]"
+        puts "land: run [join $todo {, }] on main [string range $base 0 9]"
         set wt [file join $dir wt-main]
         set logs [file join $dir logs-main]
         try {
@@ -312,31 +322,180 @@ proc merge::onMain {dir base names wrap} {
     dict filter $known script {n -} {expr {$n in $names}}
 }
 
-# Links the Zig cache of the merges into a worktree: a link where the
+# Links the shared Zig cache into a worktree: a link where the
 # host allows one, else the variable of Zig.
-proc merge::linkCache {wt cache} {
+proc land::linkCache {wt cache} {
     if {[catch {file link -symbolic [file join $wt .zig-cache] $cache}]} {
         set ::env(ZIG_LOCAL_CACHE_DIR) $cache
         file mkdir [file join $wt .zig-cache]
     }
 }
 
-proc merge::comment {pr result base tries secs rows onMain} {
-    set text "`tclsh tools/merge.tcl $pr`: **$result**, on main [string range $base 0 9], in [expr {$secs / 60}] min [expr {$secs % 60}] s"
-    if {$tries > 1} {append text " ($tries runs: main moved)"}
-    append text "\n\n| Check | State | Time | Note |\n|---|---|---|---|\n"
+# The table of the checks of a run, and the checks that fail on main too.
+proc land::table {rows onMain} {
+    set text "| Check | State | Time | Note |\n|---|---|---|---|\n"
     foreach r $rows {
         lassign $r n state s note
         if {$n in $onMain} {set state "fail, on main too"}
         append text "| $n | $state | $s s | [string map {| /} $note] |\n"
     }
     if {[llength $onMain]} {
-        append text "\nThese checks fail on main too, so they do not stop the merge: [join $onMain {, }].\n"
+        append text "\nThese checks fail on main too, so they do not stop the land: [join $onMain {, }].\n"
     }
     return $text
 }
 
-proc merge::main {argv} {
+# The shared Zig cache of the repo: $ZTK_ZIG_CACHE, else
+# ~/Projects/.cache/ztk-zig. Agents never delete it; the lander prunes
+# the oldest outputs (o/) when it has more than `limit` GB.
+proc land::cacheDir {} {
+    if {[info exists ::env(ZTK_ZIG_CACHE)] && $::env(ZTK_ZIG_CACHE) ne ""} {return $::env(ZTK_ZIG_CACHE)}
+    file join $::env(HOME) Projects .cache ztk-zig
+}
+
+proc land::prune {cache limit} {
+    if {[catch {exec du -sm $cache} du] || [lindex $du 0] <= $limit * 1024} return
+    set total [lindex $du 0]
+    puts "land: the Zig cache has $total MB: prune it"
+    set dirs [lsort -index 0 -integer [lmap d [glob -nocomplain -directory [file join $cache o] *] {
+        list [file mtime $d] $d
+    }]]
+    foreach entry $dirs {
+        if {$total <= $limit * 1024 * 2 / 3} break
+        set d [lindex $entry 1]
+        if {![catch {exec du -sm $d} m]} {incr total -[lindex $m 0]}
+        file delete -force $d
+    }
+}
+
+# The issues that the commits base..head name: number -> 1 when a commit
+# closes it (Closes, Fixes, Resolves #N), else 0.
+proc land::issues {wt base head} {
+    set out [dict create]
+    set text [exec git -C $wt log --format=%B $base..$head]
+    foreach {- n} [regexp -all -inline {(?:^|[^\w/&])#(\d+)\M} $text] {
+        if {![dict exists $out $n]} {dict set out $n 0}
+    }
+    foreach {- n} [regexp -all -inline -nocase {\m(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\M} $text] {
+        dict set out $n 1
+    }
+    return $out
+}
+
+# The open milestone with a version name that ships next.
+proc land::milestone {} {
+    set jq {[.[] | select(.title | test("^v[0-9]"))] | sort_by(.due_on // "9999", .number) | .[0].title // ""}
+    if {[catch {exec gh api "repos/{owner}/{repo}/milestones?state=open&per_page=100" --jq $jq} m]} {return ""}
+    return $m
+}
+
+# Posts `text` on each issue, and closes the issues that a commit closes
+# when `close` is 1.
+proc land::tell {dir issues text close} {
+    set f [file join $dir comment.md]
+    set ch [open $f w]
+    puts -nonewline $ch $text
+    close $ch
+    dict for {n closes} $issues {
+        if {[catch {exec gh issue comment $n --body-file $f} err]} {puts "land: no comment on #$n: $err"}
+        if {$close && $closes} {catch {exec gh issue close $n}}
+    }
+    file delete $f
+}
+
+proc land::addLine {path text} {
+    set ch [open $path a]
+    puts $ch $text
+    close $ch
+}
+
+# Lands one ref with the options `o`. Gives 1 when it landed.
+proc land::one {ref o} {
+    variable root
+    dict with o {}
+    set dir [file join [file normalize [file join $root [git rev-parse --git-common-dir]]] ztk-land]
+    set branch ""
+    if {[string match land/* $ref]} {
+        set branch $ref
+        git fetch -q origin +refs/heads/$ref:refs/remotes/origin/$ref
+        set commit [git rev-parse refs/remotes/origin/$ref]
+    } elseif {[catch {git rev-parse --verify -q $ref^{commit}} commit]} {
+        error "no branch or commit $ref"
+    }
+    set lock [lock $dir "$ref [string range $commit 0 9]"]
+    set wt [file join $dir wt]
+    set logs [file join $dir logs]
+    set start [clock seconds]
+    set landed 0
+    try {
+        set cache [cacheDir]
+        file mkdir $cache
+        prune $cache 30
+        for {set try 1} {$try <= $tries} {incr try} {
+            set base [prepare $wt $commit]
+            linkCache $wt $cache
+            set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
+            set names [plan $files $tksuite]
+            puts "land: $ref ([string range $commit 0 9]) on main [string range $base 0 9], run $try: [join $names {, }]"
+            file delete -force $logs
+            file mkdir $logs
+            set rows [runChecks $wt $names $wrap $logs]
+            set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
+            set code [expr {[llength $failed] > 0}]
+            # A check that fails on main too does not stop the land.
+            set onMain {}
+            if {$code} {
+                set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
+                if {[llength $onMain] == [llength $failed]} {set code 0}
+            }
+            if {$code || $dry} break
+            # A fast-forward of main: a push that main refuses means that
+            # main moved, so the commits rebase and the checks run again.
+            git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+            if {[git rev-parse origin/main] eq $base
+                    && ![catch {exec git -C $wt push -q origin HEAD:refs/heads/main 2>@1}]} {
+                set landed 1
+                break
+            }
+            puts "land: main moved during the checks: rebase and check again"
+        }
+        set sha [exec git -C $wt rev-parse HEAD]
+        set issues [issues $wt $base $sha]
+        set secs [expr {[clock seconds] - $start}]
+        set table [table $rows $onMain]
+        if {$landed} {
+            set m [milestone]
+            set text "Landed in [string range $sha 0 9][expr {$m eq "" ? "" : ", ships in $m"}]."
+            append text "\n\n<details><summary>The checks of `tools/land.tcl` ([expr {$secs / 60}] min)</summary>\n\n$table\n</details>\n"
+            tell $dir $issues $text 1
+            if {$branch ne ""} {catch {git push -q origin --delete $branch}}
+            set result "landed in [string range $sha 0 9]"
+        } elseif {$dry} {
+            set result [expr {$code ? "failed (-dry)" : "passed (-dry: no push)"}]
+            puts \n$table
+        } else {
+            set why [expr {$code ? "the checks failed" : "main moved in each of $tries runs"}]
+            set bad [lmap n $failed {if {$n in $onMain} continue; set n}]
+            set text "The land of `$ref` ([string range $commit 0 9]) failed on main [string range $base 0 9]: $why"
+            if {[llength $bad]} {append text " ([join $bad {, }])"}
+            append text ". The branch stays. Fix it and push it again.\n\n$table"
+            tell $dir $issues $text 0
+            addLine [file join $dir failed] $commit
+            set result "failed: $why"
+        }
+    } finally {
+        if {!$keep} {
+            catch {git worktree remove --force $wt}
+            file delete -force $wt
+            catch {git worktree prune}
+        }
+        file delete -force $lock
+    }
+    puts "land: $ref $result in [expr {([clock seconds] - $start) / 60}] min (logs: $logs)"
+    return $landed
+}
+
+proc land::main {argv} {
     variable root
     if {[lindex $argv 0] eq "-counts"} {exit [counts {*}[lrange $argv 1 2]]}
     if {[lindex $argv 0] eq "-why"} {
@@ -347,102 +506,44 @@ proc merge::main {argv} {
         puts "checks: [plan [list $file] 0]"
         return
     }
-    set pr [lindex $argv 0]
-    if {![string is integer -strict $pr]} {
-        puts stderr "use: tclsh tools/merge.tcl N ?-dry? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -why FILE"
-        exit 2
+    set o [dict create dry 0 tksuite 0 keep 0 wrap "" tries 3 watch 0 every 60]
+    set ref ""
+    for {set i 0} {$i < [llength $argv]} {incr i} {
+        set a [lindex $argv $i]
+        if {[string index $a 0] ne "-"} {set ref $a; continue}
+        set a [string range $a 1 end]
+        if {$a in {dry tksuite keep watch}} {dict set o $a 1
+        } elseif {$a in {wrap tries every}} {dict set o $a [lindex $argv [incr i]]
+        } else {puts stderr "land: no option -$a"; exit 2}
     }
-    set o [dict create dry 0 tksuite 0 keep 0 wrap "" tries 3]
-    for {set i 1} {$i < [llength $argv]} {incr i} {
-        set a [string range [lindex $argv $i] 1 end]
-        if {$a in {dry tksuite keep}} {dict set o $a 1
-        } elseif {$a in {wrap tries}} {dict set o $a [lindex $argv [incr i]]
-        } else {puts stderr "merge: no option -$a"; exit 2}
-    }
-    dict with o {}
-    set jq {[.state, .headRefName, .headRefOid, .baseRefName, .isCrossRepository] | @tsv}
-    if {[catch {exec gh pr view $pr --json state,headRefName,headRefOid,baseRefName,isCrossRepository --jq $jq} line]} {
-        puts stderr "merge: no PR $pr: [lindex [split $line \n] 0]"
-        exit 1
-    }
-    lassign [split $line \t] state head oid basename cross
-    if {$state ne "OPEN" || $basename ne "main" || $cross eq "true"} {
-        puts stderr "merge: PR $pr is $state, to $basename, from a fork: $cross. Merge only an open PR of this repo to main."
-        exit 1
-    }
-    set dir [file join [file normalize [file join $root [git rev-parse --git-common-dir]]] ztk-merge]
-    set lock [lock $dir $pr]
-    set wt [file join $dir wt-$pr]
-    set logs [file join $dir logs-$pr]
-    set start [clock seconds]
-    set code 1
-    try {
-        set cache [file join $dir cache]
-        if {[file isdirectory $cache] && ![catch {exec du -sm $cache} du] && [lindex $du 0] > 16384} {
-            puts "merge: the Zig cache has [lindex $du 0] MB: delete it"
-            file delete -force $cache
+    if {![dict get $o watch]} {
+        if {$ref eq ""} {
+            puts stderr "use: tclsh tools/land.tcl REF ?-dry? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
+            exit 2
         }
-        file mkdir $cache
-        set ref refs/ztk-merge/$pr
-        for {set try 1} {$try <= $tries} {incr try} {
-            git fetch -q origin +refs/heads/$head:$ref
-            set got [git rev-parse $ref]
-            if {$got ne $oid} {error "the head of PR $pr moved: run again"}
-            set base [prepare $wt $ref]
-            linkCache $wt $cache
-            set files [split [exec git -C $wt diff --name-only $base HEAD] \n]
-            set names [plan $files $tksuite]
-            puts "merge: PR $pr ($head) on main [string range $base 0 9], run $try: [join $names {, }]"
-            file delete -force $logs
-            file mkdir $logs
-            set rows [runChecks $wt $names $wrap $logs]
-            set failed [lmap r $rows {if {[lindex $r 1] ne "fail"} continue; lindex $r 0}]
-            set code [expr {[llength $failed] > 0}]
-            # A check that fails on main too does not stop the merge.
-            set onMain {}
-            if {$code} {
-                set onMain [dict keys [dict filter [onMain $dir $base $failed $wrap] value fail]]
-                if {[llength $onMain] == [llength $failed]} {set code 0}
+        if {[catch {one $ref $o} landed]} {puts stderr "land: $landed"; exit 1}
+        exit [expr {!$landed && ![dict get $o dry]}]
+    }
+    set failedFile [file join [file normalize [file join $root [git rev-parse --git-common-dir]]] ztk-land failed]
+    puts "land: watch origin for branches land/NAME, each [dict get $o every] s"
+    while 1 {
+        if {[catch {git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/*} err]} {
+            puts "land: fetch failed: $err"
+        }
+        set failed {}
+        if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
+        set refs [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
+        foreach {name sha} [split $refs " \n"] {
+            if {$name eq "" || $sha in $failed} continue
+            if {[catch {one $name $o} err]} {
+                # A conflict or a lost branch: no land again until a new push.
+                puts "land: $name: $err"
+                file mkdir [file dirname $failedFile]
+                addLine $failedFile $sha
             }
-            git fetch -q origin +refs/heads/main:refs/remotes/origin/main
-            if {$code || [git rev-parse origin/main] eq $base} break
-            puts "merge: main moved during the checks: rebase and check again"
         }
-        set sha [exec git -C $wt rev-parse HEAD]
-        if {$code} {
-            set result failed
-        } elseif {[git rev-parse origin/main] ne $base} {
-            set result "not merged: main moved in each of $tries runs"
-            set code 1
-        } elseif {$dry} {
-            set result "passed (-dry: no merge)"
-        } else {
-            exec git -C $wt push -q --force-with-lease=refs/heads/$head:$oid origin HEAD:refs/heads/$head 2>@stderr
-            exec gh pr merge $pr --rebase --match-head-commit $sha >@stdout 2>@stderr
-            set result merged
-        }
-        set text [comment $pr $result $base [expr {min($try, $tries)}] [expr {[clock seconds] - $start}] $rows $onMain]
-        if {$dry} {
-            puts \n$text
-        } else {
-            set f [file join $dir comment-$pr.md]
-            set ch [open $f w]
-            puts -nonewline $ch $text
-            close $ch
-            exec gh pr comment $pr --body-file $f >@stdout 2>@stderr
-            file delete $f
-        }
-        puts "merge: PR $pr $result in [expr {([clock seconds] - $start) / 60}] min (logs: $logs)"
-    } finally {
-        if {!$keep && [file exists $wt]} {
-            catch {git worktree remove --force $wt}
-            file delete -force $wt
-            catch {git worktree prune}
-        }
-        catch {git update-ref -d refs/ztk-merge/$pr}
-        file delete -force $lock
+        after [expr {[dict get $o every] * 1000}]
     }
-    exit $code
 }
 
-merge::main $argv
+land::main $argv
