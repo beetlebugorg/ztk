@@ -5,7 +5,7 @@
 # Use: tclsh tools/tksuite-bucket.tcl [-tag TAG] [-o open.tsv] [tests.tsv]
 #      tclsh tools/tksuite-bucket.tcl [-tag TAG] --wish LOGS > tools/tksuite-wish-tests.tsv
 #      tclsh tools/tksuite-bucket.tcl --pages | --check
-#      tclsh tools/tksuite-bucket.tcl --compare NEW.tsv [OLD.tsv]
+#      tclsh tools/tksuite-bucket.tcl [-tag TAG] --compare NEW.tsv [OLD.tsv]
 #      tclsh tools/tksuite-bucket.tcl --self-test
 #
 # tests.tsv is the output of `tclsh tools/tksuite.tcl -p`,
@@ -64,12 +64,18 @@
 # has one row for its tests, so its counts are not checked.
 #
 # --compare reads two outputs of `tools/tksuite.tcl -p`, NEW and OLD
-# (docs/dev/tksuite-tests.tsv by default), prints each test that passes
+# (the record of the tag by default: docs/dev/tksuite-tests.tsv, or
+# docs/dev/tksuite9-tests.tsv with -tag core-9-1-0), prints each test that passes
 # in OLD and does not pass in NEW with its result, and the counts, and
 # exits with 1 when a test was lost. The scheduled run of CI uses it.
 
 set ROOT [file dirname [file dirname [file normalize [info script]]]]
 set BUCKETS {bug feature message platform internals fonts tcl}
+
+# The record of the tests of a tag, relative to the root.
+proc recordOf {tag} {
+    expr {$tag eq "core-9-1-0" ? "docs/dev/tksuite9-tests.tsv" : "docs/dev/tksuite-tests.tsv"}
+}
 
 # The lines of a TSV file with no comment, as lists of cells.
 proc rows {path} {
@@ -250,6 +256,7 @@ proc selfTest {} {
         {a.test pass a-0 {}} {a.test fail a-1 x} {b.test blocked * y}
         {c.test fail c-0 x}
     }
+    check [list [recordOf core-8-6-16] [recordOf core-9-1-0]] {docs/dev/tksuite-tests.tsv docs/dev/tksuite9-tests.tsv}
     check [countDrift $files $tests] [list "c.test: tksuite-files.tsv has 1 1 0 0, its tests give 1 0 1 0"]
     puts "ok: tksuite-bucket self test"
 }
@@ -585,7 +592,7 @@ set WISH_TESTS [file join $ROOT tools [expr {$NINE ? "tksuite-wish91-tests.tsv" 
 # --compare NEW [OLD]: the tests that passed in OLD and do not pass in NEW.
 if {[lindex $args 0] eq "--compare" && [llength $args] in {2 3}} {
     set new [lindex $args 1]
-    set old [expr {[llength $args] == 3 ? [lindex $args 2] : [file join $ROOT docs/dev/tksuite-tests.tsv]}]
+    set old [expr {[llength $args] == 3 ? [lindex $args 2] : [file join $ROOT [recordOf $TAG]]}]
     foreach path [list $old $new] which {old new} {
         set n($which) 0
         foreach c [rows $path] {
