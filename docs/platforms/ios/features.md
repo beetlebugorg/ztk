@@ -240,6 +240,30 @@ if {$dir ne ""} {
 }
 ```
 
+## Services of the local network
+
+[`ztcl::device services`](https://beetlebug.org/ztcl/modules/device/) finds the servers of the local network with DNS-SD (Bonjour), with `dns_sd` of iOS. Give each type that the app browses with `--bonjour`, and the capability `device`:
+
+```sh
+ztk bundle -o Pocket.ipa --target aarch64-ios --allow device,event,socket --net any --bonjour _stemstudio._tcp main.tcl
+```
+
+```tcl
+set h [ztcl::device services browse _stemstudio._tcp -command found]
+proc found {d} {
+    if {[dict exists $d found]} {
+        ztcl::device services resolve [dict get $d found] _stemstudio._tcp -command connect
+    }
+}
+proc connect {d} {
+    if {[dict exists $d resolved]} {
+        set s [socket [dict get $d host] [dict get $d port]]
+    }
+}
+```
+
+`--bonjour` writes `NSBonjourServices` with the types and `NSLocalNetworkUsageDescription` with a plain text. Give your own text with `--ios-plist`. The first browse asks the user for the local network; a denial gives `{error {the user denied the local network}}`. The script may browse only the types of `--bonjour`: another type is the error `ZTCL DEVICE DENIED`.
+
 ## Info.plist and permissions
 
 `ztk bundle` writes an `Info.plist` with:

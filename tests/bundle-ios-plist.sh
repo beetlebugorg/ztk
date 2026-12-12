@@ -84,4 +84,34 @@ grep -q -- '--documents is for an iOS app' "$dir/err" || {
     cat "$dir/err" >&2
     exit 1
 }
+# --bonjour (ztcl#2183): NSBonjourServices, the text of the local
+# network, and services= in ztk.conf; it needs the capability device.
+rm -rf "$dir/proj/out.app"
+(cd "$dir/proj" && "$ztk" bundle --no-sign --bonjour _stemstudio._tcp --allow device,event --target aarch64-ios-simulator --runner "$dir/runtime" -o out.app) 2>"$dir/err" || {
+    echo "bundle-ios-plist: --bonjour: ztk bundle failed:" >&2
+    cat "$dir/err" >&2
+    exit 1
+}
+flat="$(tr -d '\t\n' < "$dir/proj/out.app/Info.plist")"
+echo "$flat" | grep -q '<key>NSBonjourServices</key><array><string>_stemstudio._tcp</string></array>' || {
+    echo "bundle-ios-plist: --bonjour: no NSBonjourServices" >&2
+    exit 1
+}
+echo "$flat" | grep -q '<key>NSLocalNetworkUsageDescription</key>' || {
+    echo "bundle-ios-plist: --bonjour: no NSLocalNetworkUsageDescription" >&2
+    exit 1
+}
+grep -qx 'services=_stemstudio._tcp' "$dir/proj/out.app/ztk.conf" || {
+    echo "bundle-ios-plist: --bonjour: no services= in ztk.conf" >&2
+    exit 1
+}
+if (cd "$dir/proj" && "$ztk" bundle --no-sign --bonjour _stemstudio._tcp --allow event --target aarch64-ios-simulator --runner "$dir/runtime" -o out2.app) 2>"$dir/err"; then
+    echo "bundle-ios-plist: --bonjour with no capability device: no error" >&2
+    exit 1
+fi
+grep -q 'needs the capability device' "$dir/err" || {
+    echo "bundle-ios-plist: --bonjour with no device: wrong error:" >&2
+    cat "$dir/err" >&2
+    exit 1
+}
 echo "bundle-ios-plist: ok"

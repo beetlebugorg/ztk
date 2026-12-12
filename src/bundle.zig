@@ -137,6 +137,8 @@ pub const usage =
     \\                    --ios-identity and --ios-profile
     \\  --ios-plist FILE   keys to add to the Info.plist of an iOS app, such as the
     \\                    usage text of a permission (a plist in XML)
+    \\  --bonjour TYPE     a DNS-SD type that an iOS app browses with ztcl::device
+    \\                    services, such as _http._tcp: NSBonjourServices; again for more
     \\  --documents       the Files app shows the folder Documents of an iOS app
     \\                    (tk documents), and the file commands reach it
     \\  --ios-privacy FILE the privacy manifest of an iOS app (default: one that
@@ -188,6 +190,8 @@ pub const Options = struct {
     /// The URL schemes and file types of `--url-scheme` and `--file-type`,
     /// and `--documents` of an iOS app.
     opens: opentypes.Opens = .{},
+    /// The DNS-SD types of `--bonjour` of an iOS app (ztcl#2183).
+    bonjour: []const []const u8 = &.{},
     /// The capability `mic` (`ztcl::audio listen`): the Info.plist of a
     /// macOS or iOS app has `NSMicrophoneUsageDescription`, which the
     /// system needs before it asks the user for the microphone.
@@ -225,6 +229,8 @@ pub const Start = struct {
     /// The current folder of the file commands at the start, from the
     /// root, or "" for the root itself.
     cwd: []const u8 = "",
+    /// The DNS-SD types of `ztcl::device services`, separated by commas.
+    services: []const u8 = "",
     allow: u64,
     webview: bool,
     hotkey: bool,
@@ -253,6 +259,7 @@ pub fn start(io: Io, arena: std.mem.Allocator) ?Start {
         .main = std.fs.path.join(arena, &.{ root, conf.main }) catch return null,
         .root = if (in_home) home else root,
         .cwd = if (in_home) root[home.len + 1 ..] else "",
+        .services = conf.services,
         .allow = conf.allow,
         .webview = conf.webview,
         .hotkey = conf.hotkey,
@@ -318,6 +325,9 @@ pub const Conf = struct {
     /// app, and the root folder of the file commands is the container of
     /// the app (ztk#2149).
     documents: bool = false,
+    /// `services=T,T`: the DNS-SD types of `--bonjour`, which the app gives
+    /// to `Interp.services_allow` of ztcl (ztcl#2183).
+    services: []const u8 = "",
 };
 
 /// Reads `main=`, `allow=`, `tcl=`, `limits=`, and `background=` lines. Null without a
@@ -330,6 +340,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     var limits: []const u8 = "";
     var background_audio = false;
     var documents = false;
+    var services: []const u8 = "";
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
         const eq = std.mem.indexOfScalar(u8, line, '=') orelse continue;
@@ -340,6 +351,7 @@ pub fn parseConf(text: []const u8) ?Conf {
         if (std.mem.eql(u8, key, "tcl")) tcl = TclVersion.parse(value) orelse return null;
         if (std.mem.eql(u8, key, "background")) background_audio = std.mem.eql(u8, value, "audio");
         if (std.mem.eql(u8, key, "documents")) documents = std.mem.eql(u8, value, "1");
+        if (std.mem.eql(u8, key, "services")) services = value;
         if (std.mem.eql(u8, key, "limits")) {
             var check: ztcl.thread.Limits = .{};
             ztcl.limitflags.parseText(&check, value) catch return null;
@@ -348,7 +360,7 @@ pub fn parseConf(text: []const u8) ?Conf {
     }
     const m = main orelse return null;
     if (!safeRelative(m)) return null;
-    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents };
+    return .{ .main = m, .allow = allow.caps, .webview = allow.webview, .hotkey = allow.hotkey, .tcl = tcl, .limits = limits, .background_audio = background_audio, .documents = documents, .services = services };
 }
 
 /// A relative path with no `..` part.
@@ -431,7 +443,8 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     try cwd.copyFile(files[0], app, try std.fs.path.join(a, &.{ "app", names[0] }), io, .{ .make_path = true });
     for (files[1..], names[1..]) |f, n| try copyTree(io, a, f, app, try std.fs.path.join(a, &.{ "app", n }));
     const conf = try std.fmt.allocPrint(a, "main={s}\nallow={s}\ntcl={s}\nlimits={s}\n{s}", .{ names[0], allow, tcl.version(), limits, if (opts.opens.documents) "documents=1\n" else "" });
-    try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf });
+    const conf_all = if (opts.bonjour.len > 0) try std.fmt.allocPrint(a, "{s}services={s}\n", .{ conf, try std.mem.join(a, ",", opts.bonjour) }) else conf;
+    try app.writeFile(io, .{ .sub_path = "ztk.conf", .data = conf_all });
     // The list of the files of app/, which the program copies to its data
     // folder at the start (`iosCopy`).
     var list: Io.Writer.Allocating = .init(a);
@@ -449,7 +462,7 @@ fn iosApp(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     if (opts.ios_icon) |icon_png| {
         icon_keys = try iosicon.compile(io, a, env, err, icon_png, out_path, simulator) orelse return 1;
     }
-    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version, .background_audio = opts.background_audio, .microphone = opts.microphone }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
+    try app.writeFile(io, .{ .sub_path = "Info.plist", .data = try iosplist.info(a, .{ .name = opts.name, .id = opts.id, .version = opts.version, .background_audio = opts.background_audio, .microphone = opts.microphone, .bonjour = opts.bonjour }, simulator, icon_keys, try std.mem.concat(a, u8, &.{ opts.ios_plist_keys, try opentypes.appleKeys(a, opts.id, opts.opens) })) });
     try app.writeFile(io, .{ .sub_path = "PrivacyInfo.xcprivacy", .data = opts.ios_privacy orelse iosplist.privacy_manifest });
     const how = sign orelse return 0;
     if (@import("builtin").os.tag != .macos) {
@@ -859,6 +872,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var menu_bar_only = false;
     var background_audio = false;
     var documents = false;
+    var bonjour: std.ArrayList([]const u8) = .empty;
     var runner: ?[]const u8 = null;
     var sign_cert: ?[]const u8 = null;
     var sign_key: ?[]const u8 = null;
@@ -902,6 +916,11 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             const v = value orelse return usageError(err, "ztk bundle: --background needs a value\n", .{});
             if (!std.mem.eql(u8, v, "audio")) return usageError(err, "ztk bundle: bad background \"{s}\": must be audio\n", .{v});
             background_audio = true;
+            i += 1;
+        } else if (std.mem.eql(u8, arg, "--bonjour")) {
+            const v = value orelse return usageError(err, "ztk bundle: --bonjour needs a value\n", .{});
+            if (!checkServiceType(v)) return usageError(err, "ztk bundle: bad service type \"{s}\": must be _NAME._tcp or _NAME._udp\n", .{v});
+            try bonjour.append(a, v);
             i += 1;
         } else if (std.mem.eql(u8, arg, "--documents")) {
             documents = true;
@@ -984,6 +1003,12 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const allow = allow_flag orelse "file,channels,clock";
     if (documents and !((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))
         return usageError(err, "ztk bundle: --documents is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+    if (bonjour.items.len > 0) {
+        if (!((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))
+            return usageError(err, "ztk bundle: --bonjour is for an iOS app: give --target aarch64-ios or an iOS simulator target\n", .{});
+        const caps = (parseGrants(allow) orelse Grants{}).caps;
+        if (caps & @backingInt(Capability.device) == 0) return usageError(err, "ztk bundle: --bonjour needs the capability device in --allow\n", .{});
+    }
     if (background_audio) {
         const ios = (if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa");
         const android = (if (target) |tg| apk.abiOf(tg) != null else false) or std.mem.endsWith(u8, output orelse "", ".apk");
@@ -1044,7 +1069,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const base = std.fs.path.basename(out_path);
         const app_name = name orelse base[0 .. base.len - 4];
         if (app_name.len == 0) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents } };
+        var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents }, .bonjour = bonjour.items };
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
         return iosIpa(io, a, env, err, out_path, tg, runner, opts, allow, tcl, limits, files.items, ios_sign);
@@ -1090,7 +1115,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     const base = std.fs.path.basename(std.mem.trimEnd(u8, out_path, "/"));
     const app_name = name orelse (if (std.mem.endsWith(u8, base, ".app")) base[0 .. base.len - 4] else base);
     if (app_name.len == 0 or std.mem.indexOfAny(u8, app_name, "/\\") != null) return usageError(err, "ztk bundle: bad name \"{s}\"\n", .{app_name});
-    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents } };
+    var opts: Options = .{ .name = app_name, .id = id orelse try defaultId(a, app_name), .version = version, .menu_bar_only = menu_bar_only, .background_audio = background_audio, .microphone = wantsMic(allow), .opens = .{ .schemes = schemes.items, .file_types = file_types.items, .documents = documents }, .bonjour = bonjour.items };
     if (target) |tg| if (isIosTarget(tg)) {
         if (icon) |p| opts.ios_icon = try iosIconPng(io, a, err, p) orelse return 1;
         if (!try iosFiles(io, a, err, &opts, ios_plist, ios_privacy)) return 1;
@@ -1652,6 +1677,28 @@ fn androidPermissions(a: std.mem.Allocator, caps: u64, out: *std.ArrayList([]con
 
 /// True when the capabilities of `allow` have `mic`, so the app needs the
 /// permission of the microphone.
+/// True for a DNS-SD service type `_NAME._tcp` or `_NAME._udp`, where
+/// NAME has 1 to 15 letters, digits, and hyphens, as ztcl checks it.
+fn checkServiceType(ty: []const u8) bool {
+    const proto_len = 5;
+    if (!(std.mem.endsWith(u8, ty, "._tcp") or std.mem.endsWith(u8, ty, "._udp"))) return false;
+    const head = ty[0 .. ty.len - proto_len];
+    if (head.len < 2 or head.len > 16 or head[0] != '_') return false;
+    const name = head[1..];
+    if (name[0] == '-' or name[name.len - 1] == '-') return false;
+    for (name) |c| if (!(std.ascii.isAlphanumeric(c) or c == '-')) return false;
+    return true;
+}
+
+test "bundle: the check of a service type of --bonjour" {
+    try std.testing.expect(checkServiceType("_stemstudio._tcp"));
+    try std.testing.expect(checkServiceType("_a-b._udp"));
+    try std.testing.expect(!checkServiceType("stemstudio._tcp"));
+    try std.testing.expect(!checkServiceType("_x._sctp"));
+    try std.testing.expect(!checkServiceType("_abcdefghijklmnop._tcp"));
+    try std.testing.expect(!checkServiceType("_x y._tcp"));
+}
+
 fn wantsMic(allow: []const u8) bool {
     const caps = (parseGrants(allow) orelse return false).caps;
     return caps & @backingInt(Capability.mic) != 0;

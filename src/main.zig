@@ -826,6 +826,9 @@ fn mainHost(init: std.process.Init) !void {
     var thread_limits: ztcl.thread.Limits = .{};
     var allow_bits: u64 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
+    // The DNS-SD types of a bundled app, for `Interp.services_allow`.
+    var services_allow: []const []const u8 = &.{};
+    _ = &services_allow;
     // True after --allow or --root: an app from a URL takes neither.
     var grant_given = false;
     var hotkeys = false;
@@ -969,6 +972,13 @@ fn mainHost(init: std.process.Init) !void {
         rest = args[1..];
         // ztk.conf checked the line (`bundle.parseConf`).
         ztcl.limitflags.parseText(&thread_limits, b.limits) catch {};
+        // The DNS-SD types of --bonjour (ztcl#2183).
+        if (comptime @hasField(ztcl.Interp, "services_allow")) if (b.services.len > 0) {
+            var list: std.ArrayList([]const u8) = .empty;
+            var parts = std.mem.tokenizeScalar(u8, b.services, ',');
+            while (parts.next()) |part| try list.append(arena, part);
+            services_allow = list.items;
+        };
     }
     var force_cpu = false;
     // The Tcl release of the script: --tcl, else ZTCL_TCL, else 9.1, as
@@ -1365,6 +1375,9 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime ztk.uikit_enabled or ztk.appkit_enabled) {
         var table = ztk.apple_device.host();
         appleSound(&table, gpa);
+        // DNS-SD of ztcl::device services, with the dns_sd of the system
+        // (ztcl#2183).
+        if (comptime @hasDecl(ztcl, "dnssd_darwin")) ztcl.dnssd_darwin.fill(&table);
         it.device_host = table;
     }
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
@@ -1405,6 +1418,7 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime ztcl.isothread.supported) {
         if (thread_on) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
     }
+    if (comptime @hasField(ztcl.Interp, "services_allow")) it.services_allow = services_allow;
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
     // The file commands use the real paths of the host, as in wish, and
     // --root keeps them in one folder.

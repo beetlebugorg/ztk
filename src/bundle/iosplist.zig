@@ -22,6 +22,12 @@
 //! gives the key with the text of the app: iOS ends an app that uses the
 //! microphone with no such key.
 //!
+//! With `bonjour` (`--bonjour TYPE`, ztcl#2183), `info` writes
+//! `NSBonjourServices` with the DNS-SD types that the app browses, and
+//! `NSLocalNetworkUsageDescription` with a plain text, unless
+//! `--ios-plist` gives either key: iOS refuses a browse of a type that
+//! the list does not have.
+//!
 //! With `background_audio`, `info` writes `UIBackgroundModes` `audio`, so
 //! iOS keeps the sound of the app in the background (ztcl#1141). App
 //! Review rejects the key for an app that plays no sound there, so
@@ -42,7 +48,13 @@ pub const Info = struct {
     background_audio: bool = false,
     /// `NSMicrophoneUsageDescription`, for the capability `mic`.
     microphone: bool = false,
+    /// The DNS-SD types of `--bonjour`, for `NSBonjourServices`.
+    bonjour: []const []const u8 = &.{},
 };
+
+/// The text of the prompt for the local network, when `--ios-plist`
+/// gives none.
+pub const local_network_text = "The app finds devices and servers on the local network.";
 
 /// The text of the prompt for the microphone, when `--ios-plist` gives
 /// none: iOS and macOS show it under the question of the system.
@@ -143,6 +155,14 @@ pub fn info(gpa: std.mem.Allocator, o: Info, simulator: bool, icon_keys: []const
     try w.writeAll(icon_keys);
     try w.writeAll(extra);
     if (o.microphone and !hasKey(extra, "NSMicrophoneUsageDescription")) try plist.key(w, "NSMicrophoneUsageDescription", mic_text);
+    if (o.bonjour.len > 0) {
+        if (!hasKey(extra, "NSBonjourServices")) {
+            try w.writeAll("\t<key>NSBonjourServices</key>\n\t<array>");
+            for (o.bonjour) |t| try w.print("<string>{s}</string>", .{t});
+            try w.writeAll("</array>\n");
+        }
+        if (!hasKey(extra, "NSLocalNetworkUsageDescription")) try plist.key(w, "NSLocalNetworkUsageDescription", local_network_text);
+    }
     if (o.background_audio) try w.writeAll("\t<key>UIBackgroundModes</key>\n\t<array><string>audio</string></array>\n");
     try w.writeAll(
         \\    <key>LSRequiresIPhoneOS</key>
@@ -224,4 +244,18 @@ test "iosplist: the capability mic writes the text of the microphone once" {
     defer tt.allocator.free(own);
     try tt.expectEqual(@as(usize, 1), std.mem.count(u8, own, "NSMicrophoneUsageDescription"));
     try tt.expect(std.mem.indexOf(u8, own, "Tune the strings.") != null);
+}
+
+test "iosplist: --bonjour writes the types and the text of the local network" {
+    const tt = std.testing;
+    const text = try info(tt.allocator, .{ .name = "Pocket", .id = "org.ztk.pocket", .bonjour = &.{ "_stemstudio._tcp", "_http._tcp" } }, true, "", "");
+    defer tt.allocator.free(text);
+    try tt.expect(std.mem.indexOf(u8, text, "<key>NSBonjourServices</key>\n\t<array><string>_stemstudio._tcp</string><string>_http._tcp</string></array>") != null);
+    try tt.expect(std.mem.indexOf(u8, text, local_network_text) != null);
+    const own = try info(tt.allocator, .{ .name = "Pocket", .id = "org.ztk.pocket", .bonjour = &.{"_http._tcp"} }, true, "", "\t<key>NSLocalNetworkUsageDescription</key>\n\t<string>Finds the studio.</string>\n");
+    defer tt.allocator.free(own);
+    try tt.expectEqual(@as(usize, 1), std.mem.count(u8, own, "NSLocalNetworkUsageDescription"));
+    const none = try info(tt.allocator, .{ .name = "Pocket", .id = "org.ztk.pocket" }, true, "", "");
+    defer tt.allocator.free(none);
+    try tt.expect(std.mem.indexOf(u8, none, "NSBonjourServices") == null);
 }
