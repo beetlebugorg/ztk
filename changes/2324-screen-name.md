@@ -1,0 +1,1 @@
+- **`toplevel -screen` accepts the name of the display in `$env(DISPLAY)`, with or without the screen `.0`, as `wish` does for the display it runs on.** Before, only `:0` and `:0.0` worked. `tools/tksuite.tcl` sets `DISPLAY=:0` for each run, so the counts of the Tk suite do not depend on the shell of the run.

@@ -120,6 +120,30 @@ const visual_classes = [_]struct { []const u8, usize, bool }{
     .{ "default", 2, true },
 };
 
+/// Reports whether a value of `-screen` names the one display and its
+/// screen 0: `:0`, or the display of `$env(DISPLAY)`, with an optional
+/// `.0`.
+fn isOwnScreen(it: *ztcl.Interp, v: []const u8) bool {
+    const disp = displayPart(v) orelse return false;
+    if (std.mem.eql(u8, disp, ":0")) return true;
+    const env = (it.getVarQuiet("::env(DISPLAY)") catch null) orelse return false;
+    const s = it.str(env) catch return false;
+    const own = displayPart(s) orelse return false;
+    return own.len > 0 and std.mem.eql(u8, disp, own);
+}
+
+/// Gives the display part of a screen name: the name without a final
+/// `.N` after its colon. A screen other than 0 gives null.
+fn displayPart(v: []const u8) ?[]const u8 {
+    const colon = std.mem.lastIndexOfScalar(u8, v, ':') orelse return v;
+    const dot = std.mem.lastIndexOfScalar(u8, v[colon..], '.') orelse return v;
+    const screen = v[colon + dot + 1 ..];
+    if (screen.len == 0) return v;
+    for (screen) |c| if (c < '0' or c > '9') return v;
+    if ((std.fmt.parseInt(u32, screen, 10) catch 1) != 0) return null;
+    return v[0 .. colon + dot];
+}
+
 /// Checks the values of `-colormap`, `-visual`, and `-use` of a frame,
 /// a labelframe, or a toplevel when it is made, with the messages and the
 /// error codes of `wish` 8.6. A value names a window, a class of visual
@@ -138,11 +162,13 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
         } else if (std.mem.eql(u8, name, "-container")) {
             if (isContainer(w)) @import("../xembed.zig").container(w);
         } else if (std.mem.eql(u8, name, "-screen")) {
-            // There is one display, the one that `winfo screen` gives, so
-            // `:0` and `:0.0` connect. As GetScreen of generic/tkWindow.c
-            // does, any other name fails with the code TK DISPLAY CONNECT.
-            // An empty name is the default display (skipped above).
-            if (!std.mem.eql(u8, v, ":0") and !std.mem.eql(u8, v, ":0.0"))
+            // There is one display with one screen. Its names are `:0`,
+            // the name that `winfo screen` gives, and the display of
+            // `$env(DISPLAY)`, the one that the process runs on, each
+            // with the screen `.0` or none. Any other name fails with the
+            // code TK DISPLAY CONNECT, as in wish. An empty name is the
+            // default display (skipped above).
+            if (!isOwnScreen(it, v))
                 return it.failCode("TK DISPLAY CONNECT", "couldn't connect to display \"{s}\"", .{v});
         } else if (std.mem.eql(u8, name, "-visual")) {
             try checkVisual(w, v);

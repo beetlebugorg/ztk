@@ -112,7 +112,7 @@ command toplevel {
         dbclass Screen
         summary {The X11 display and screen of the toplevel.}
         description {
-            In Tk on X11, the value names the display of the new window, such as `:0`. Set it only at the creation of the toplevel. ztk stores the value with no effect, and the toplevel opens on the display of the application.
+            In Tk on X11, the value names the display of the new window, such as `:0`. Set it only at the creation of the toplevel. ztk has one display with one screen, and the toplevel opens on it. Its names are `:0` and the display of `$env(DISPLAY)`, each with the screen `.0` or none. Any other name is an error.
         }
         example {
             toplevel .screen -screen {}
