@@ -79,8 +79,16 @@ proc compose {files} {
         pack .card.w$i -side left -anchor s -padx [list [expr {$i > 0 ? $gap : 0}] 0]
         incr i
     }
+    # The card is wider than the screen of --headless: the window must
+    # not be cut to the screen, or the last window is a sliver (ztk#2330).
+    wm maxsize . 10000 10000
     pack .card
     update
+    for {set j 0} {$j < $i} {incr j} {
+        if {[winfo width .card.w$j] < 200} {
+            error "desk-shots: window $j of the card is [winfo width .card.w$j] pixels wide, less than 200"
+        }
+    }
     return [binary decode base64 [ztk::snapshot .card]]
 }
 
