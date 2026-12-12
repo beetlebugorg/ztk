@@ -471,12 +471,6 @@ pub const Kms = struct {
         k.damage.frames = 0;
     }
 
-    /// True when the screen can show an image of the renderer with no
-    /// conversion: no rotation, so the image is the mode.
-    pub fn upright(k: *const Kms) bool {
-        return k.rotation == .r0;
-    }
-
     /// The size of the upright image that the renderer draws.
     pub fn imageSize(k: *const Kms) [2]u32 {
         return switch (k.rotation) {

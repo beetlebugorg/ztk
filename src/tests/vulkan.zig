@@ -325,6 +325,73 @@ test "vulkan: a node that moves draws what the same quads moved by hand draw" {
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }
 
+/// The pixels of IMG turned by ROT quarter turns clockwise, as a screen
+/// with that rotation shows them: one turn takes (x, y) to (H - 1 - y, x).
+fn turned(img: *const r.Image, rot: u32) !r.Image {
+    const w = img.width;
+    const h = img.height;
+    var out = if (rot & 1 == 1) try newImage(h, w) else try newImage(w, h);
+    for (0..h) |y| for (0..w) |x| {
+        const p: [2]usize = switch (rot & 3) {
+            0 => .{ x, y },
+            1 => .{ h - 1 - y, x },
+            2 => .{ w - 1 - x, h - 1 - y },
+            else => .{ y, w - 1 - x },
+        };
+        @memcpy(out.pixels[(p[1] * out.width + p[0]) * 4 ..][0..4], img.pixels[(y * w + x) * 4 ..][0..4]);
+    };
+    return out;
+}
+
+test "vulkan: a turned target holds the turned pixels of a full draw, a damage draw, and a scroll" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    // A at rest, B with the node moved (a scroll), C with a box changed (damage).
+    var scenes: [3]Scene = .{ .{}, .{}, .{} };
+    defer for (&scenes) |*s| s.deinit(t.allocator);
+    try scene_tests.buildMovedOn(t.allocator, &scenes[0], 0, 0, false, true);
+    try scene_tests.buildMovedOn(t.allocator, &scenes[1], 0, -9, false, true);
+    try scene_tests.buildMovedOn(t.allocator, &scenes[2], 0, -9, false, true);
+    const bar = &scenes[2].quads.items[scenes[2].quads.items.len - 1];
+    bar.fill = .{ 0.2, 0.4, 0.6, 1 };
+    bar.fill2 = bar.fill;
+    // The pixels of each scene on an upright target, drawn in full.
+    var want: [3]r.Image = undefined;
+    for (&scenes, &want) |*s, *w| {
+        const up = try v.createOffscreen(s.width, s.height);
+        defer v.destroyTarget(up);
+        v.setTarget(up);
+        try v.draw(s, &atlas);
+        w.* = try newImage(s.width, s.height);
+        try v.readPixels(up, w);
+    }
+    defer for (&want) |*w| t.allocator.free(w.pixels);
+    for (1..4) |rot| {
+        const odd = rot & 1 == 1;
+        const tw: u32 = if (odd) 120 else 200;
+        const th: u32 = if (odd) 200 else 120;
+        const target = try v.createOffscreen(tw, th);
+        defer v.destroyTarget(target);
+        target.turns = @intCast(rot);
+        v.setTarget(target);
+        for (&scenes, &want, 0..) |*s, *w, i| {
+            try v.draw(s, &atlas);
+            // The second scene moves the pixels, and the third draws only its damage.
+            if (i == 1) try t.expect(v.stats.moved);
+            if (i > 0) try t.expect(v.damage != null);
+            var got = try newImage(tw, th);
+            defer t.allocator.free(got.pixels);
+            try v.readPixels(target, &got);
+            const exp = try turned(w, @intCast(rot));
+            defer t.allocator.free(exp.pixels);
+            try t.expectEqualSlices(u8, exp.pixels, got.pixels);
+        }
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
 test "vulkan: an empty scene gives the clear color" {
     const v = open() orelse return error.SkipZigTest;
     defer v.deinit();

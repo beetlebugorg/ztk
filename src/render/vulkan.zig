@@ -325,6 +325,10 @@ pub const Target = struct {
     modifier: u64 = 0,
     /// What the image holds, for the damage of the next draw.
     history: renderer_mod.History = .{},
+    /// The quarter turns, clockwise, that `draw` gives the scene, as the
+    /// rotation of a screen that shows the image: the scene has the sides
+    /// of the image swapped when the count is odd. 0 to 3.
+    turns: u32 = 0,
 };
 
 /// The DRM format of an exported target: bytes R, G, B, X in memory (XB24).
@@ -1781,8 +1785,9 @@ pub const Vulkan = struct {
         // A scroll of one node moves the pixels of its clip and draws the
         // part that comes into view.
         var move: ?renderer_mod.History.Scroll = null;
+        const size = sceneSize(.{ .width = t.width, .height = t.height }, t.turns);
         if (v.shortcuts) if (t.history.scrollOf(scene, key)) |sc| {
-            if (!renderer_mod.History.mostly(&sc.damage, t.width, t.height)) move = sc;
+            if (!renderer_mod.History.mostly(&sc.damage, size[0], size[1])) move = sc;
         };
         // A damage of half the target or more draws in full: a draw of
         // each box redraws the quads that cross several boxes.
@@ -1790,7 +1795,7 @@ pub const Vulkan = struct {
             dmg = sc.damage;
             break :blk false;
         } else !v.shortcuts or t.history.damage(&flat, key, &dmg) or
-            renderer_mod.History.mostly(&dmg, t.width, t.height);
+            renderer_mod.History.mostly(&dmg, size[0], size[1]);
         t.history.forget();
         if (move != null) try v.ensureScratch(t.width, t.height);
         v.stats.moved = false;
@@ -1798,11 +1803,13 @@ pub const Vulkan = struct {
         const held: c.VkImageLayout = if (t.fd >= 0) c.VK_IMAGE_LAYOUT_GENERAL else c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         if (whole) {
             v.damage = null;
-            try v.record(scene, atlas, v.render_pass, t.framebuffer, extent, 0);
+            try v.record(scene, atlas, v.render_pass, t.framebuffer, extent, t.turns);
         } else {
-            // A reader of the pixels reads the moved area too.
-            v.damage = dmg;
-            if (move) |sc| v.damage.?.add(sc.area);
+            // A reader of the pixels reads the moved area too, in the
+            // pixels of the image.
+            v.damage = .{};
+            for (dmg.items()) |b| v.damage.?.add(turnRect(b, t.turns, size[0], size[1]));
+            if (move) |sc| v.damage.?.add(turnRect(sc.area, t.turns, size[0], size[1]));
             if (dmg.n == 0 and move == null) {
                 v.stats = .{};
                 try v.keep(t, scene, &flat, key);
@@ -1811,7 +1818,7 @@ pub const Vulkan = struct {
             v.load = .{ .image = t.image, .layout = held, .damage = dmg, .move = move };
             v.stats.moved = move != null;
             defer v.load = null;
-            try v.record(scene, atlas, v.load_pass, t.framebuffer, extent, 0);
+            try v.record(scene, atlas, v.load_pass, t.framebuffer, extent, t.turns);
         }
         // An exported image goes to the compositor in the general layout.
         if (t.fd >= 0) v.barrier(t.image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_GENERAL, c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_ACCESS_MEMORY_READ_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, c.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
@@ -1873,6 +1880,50 @@ pub const Vulkan = struct {
         v.barrier(image, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT, c.VK_ACCESS_TRANSFER_WRITE_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT, c.VK_PIPELINE_STAGE_TRANSFER_BIT);
         r.dstOffset = .{ .x = x0, .y = y0, .z = 0 };
         v.dfn.vkCmdCopyImage.?(v.cmd, v.scratch, c.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+    }
+
+    /// The size of the scene that a target of EXTENT shows turned by ROT
+    /// quarter turns: the sides swap when ROT is odd.
+    fn sceneSize(extent: c.VkExtent2D, rot: u32) [2]u32 {
+        const w = extent.width;
+        const h = extent.height;
+        return if (rot & 1 == 1) .{ h, w } else .{ w, h };
+    }
+
+    /// The box R of a scene of W x H in the pixels of the image that shows
+    /// the scene turned by ROT quarter turns clockwise, as the vertex
+    /// shaders turn it: one turn takes the point (x, y) to (H - y, x).
+    pub fn turnRect(r: renderer_mod.Rect, rot: u32, sw: u32, sh: u32) renderer_mod.Rect {
+        const w: i32 = @intCast(sw);
+        const h: i32 = @intCast(sh);
+        return switch (rot & 3) {
+            0 => r,
+            1 => .{ h - r[3], r[0], h - r[1], r[2] },
+            2 => .{ w - r[2], h - r[3], w - r[0], h - r[1] },
+            else => .{ r[1], w - r[2], r[3], w - r[0] },
+        };
+    }
+
+    /// The scroll SC of a scene of SIZE in the pixels of an image turned by ROT.
+    fn turnScroll(sc: renderer_mod.History.Scroll, rot: u32, size: [2]u32) renderer_mod.History.Scroll {
+        var out = sc;
+        out.area = turnRect(sc.area, rot, size[0], size[1]);
+        switch (rot & 3) {
+            0 => {},
+            1 => {
+                out.dx = -sc.dy;
+                out.dy = sc.dx;
+            },
+            2 => {
+                out.dx = -sc.dx;
+                out.dy = -sc.dy;
+            },
+            else => {
+                out.dx = sc.dy;
+                out.dy = -sc.dx;
+            },
+        }
+        return out;
     }
 
     /// The box R of the damage cut to the target, or null when nothing is left.
@@ -1961,7 +2012,7 @@ pub const Vulkan = struct {
         if (v.load) |ld| {
             var layout = ld.layout;
             if (ld.move) |sc| {
-                v.recordMove(ld.image, layout, sc);
+                v.recordMove(ld.image, layout, turnScroll(sc, rot, sceneSize(extent, rot)));
                 layout = c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
             }
             v.barrier(ld.image, layout, c.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, c.VK_ACCESS_TRANSFER_READ_BIT | c.VK_ACCESS_TRANSFER_WRITE_BIT | c.VK_ACCESS_MEMORY_READ_BIT, c.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | c.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, c.VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, c.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
@@ -1976,7 +2027,8 @@ pub const Vulkan = struct {
         var nb: usize = 1;
         if (v.load) |ld| {
             nb = 0;
-            for (ld.damage.items()) |r| if (clipBox(r, extent)) |b| {
+            const sz = sceneSize(extent, rot);
+            for (ld.damage.items()) |r| if (clipBox(turnRect(r, rot, sz[0], sz[1]), extent)) |b| {
                 boxes[nb] = b;
                 nb += 1;
             };

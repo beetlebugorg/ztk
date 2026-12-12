@@ -305,13 +305,17 @@ pub const Direct = struct {
     }
 
     /// True when the GPU can draw S straight into the image that the screen
-    /// shows: KMS with no rotation, a scene of the size of the mode, and no
-    /// pointer, which the CPU draws. Makes the two targets the first time.
+    /// shows: KMS, a scene of the size of the mode after the rotation, and
+    /// no pointer, which the CPU draws. The targets have the size of the
+    /// mode, and the GPU turns the scene by the rotation of the screen.
+    /// Makes the two targets the first time.
     fn scanReady(d: *Direct, v: *vulkan.Vulkan, k: *kms_mod.Kms, s: *const Scene, px: i32) bool {
-        if (d.scan_off or px >= 0 or !k.upright() or s.width != k.width or s.height != k.height) return false;
+        const size = k.imageSize();
+        if (d.scan_off or px >= 0 or s.width != size[0] or s.height != size[1]) return false;
         if (d.scan[0] != null) return true;
         for (&d.scan, &d.scan_fb) |*t, *fb| {
-            const tg = v.createExported(s.width, s.height, &.{}) catch |e| return d.noScan(v, e);
+            const tg = v.createExported(k.width, k.height, &.{}) catch |e| return d.noScan(v, e);
+            tg.turns = @as(u32, @backingInt(k.rotation)) / 90;
             t.* = tg;
             fb.* = k.importFb(tg.fd, tg.width, tg.height, vulkan.drm_format_xbgr8888, tg.stride, tg.offset, tg.modifier) catch |e| return d.noScan(v, e);
         }
