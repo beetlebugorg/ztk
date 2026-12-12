@@ -880,6 +880,7 @@ figure.app-link figcaption { margin-top: 8px; font-weight: 600; }
 html:has(body.app-body), body.app-body { height: 100%; margin: 0; overflow: hidden; }
 body.app-body { display: flex; flex-direction: column; }
 .app-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+body.app-body .app-foot { flex: none; padding: 4px 12px; font-size: 12px; line-height: 20px; }
 .app-page .ap-bar { flex: none; display: flex; gap: 16px; align-items: baseline; padding: 4px 12px; font-size: 13px; line-height: 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .app-page .ap-bar h1 { margin: 0; font: inherit; color: var(--text-2); }
 .app-page .ap-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--surface); }

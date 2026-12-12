@@ -13,7 +13,7 @@ ztk::accessible PATHNAME ?-name TEXT? ?-description TEXT?
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `PATHNAME` | widget path | | The widget. |
-| `-name` | text | the text of the widget | The name that a screen reader says. Give it to a widget with no text, such as a button with only an icon. An empty text gives the text of the widget again. |
+| `-name` | text | the text of the widget | The name that a screen reader says. Give it to a widget with no text, such as a button with only an icon. An empty text gives the text of the widget again. A widget with no text, such as an entry or a scale with no `-label`, takes the text of the label to its left on its row, or of the label above it, in the same parent. |
 | `-description` | text | empty | More words about the widget, such as what a click does. |
 
 With no option, the command gives a dict of `-name` and `-description`.

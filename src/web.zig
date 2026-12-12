@@ -674,12 +674,8 @@ fn a11yNode(w: *ztk.widget.Widget, ox: i32, oy: i32) !void {
         try appendJsonString(&a11y_buf, w.path);
         try a11y_buf.appendSlice(gpa, ",\"role\":");
         try appendJsonString(&a11y_buf, w.class.role);
-        var name: []const u8 = "";
-        for (w.class.specs, w.opts) |sp, slot| if (std.mem.eql(u8, sp.name, "-text")) {
-            name = if (w.class.variable_text) |f| (f(w) orelse slot.text) else slot.text;
-        };
         try a11y_buf.appendSlice(gpa, ",\"name\":");
-        try appendJsonString(&a11y_buf, name);
+        try appendJsonString(&a11y_buf, @import("a11y.zig").nameOf(w));
         try a11y_buf.print(gpa, ",\"x\":{d},\"y\":{d},\"w\":{d},\"h\":{d},\"selected\":{},\"disabled\":{},\"focus\":{}}}", .{ x, y, w.geom.w, w.geom.h, w.state.selected, w.state.disabled, w.state.focus });
     }
     for (w.children.items) |c| try a11yNode(c, x, y);

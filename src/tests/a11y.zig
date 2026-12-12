@@ -43,7 +43,9 @@ test "a11y: the nodes of a window have the roles, the names, the parents, and th
     try t.expectEqual(a11y.idOf("."), list[0].id);
     const ok = find(list, "OK").?;
     const wrap = find(list, "Wrap").?;
-    const name = find(list, "Name").?;
+    const name = for (list, 0..) |n, i| {
+        if (n.id == a11y.idOf(".l")) break i;
+    } else return error.TestUnexpectedResult;
     try t.expectEqualStrings("button", list[ok].role);
     try t.expectEqualStrings("check box", list[wrap].role);
     try t.expectEqualStrings("label", list[name].role);
@@ -62,10 +64,13 @@ test "a11y: the nodes of a window have the roles, the names, the parents, and th
     try t.expect(br.w > 0 and br.h > 0);
     try t.expect(br.x >= fr.x and br.y >= fr.y and br.x + br.w <= fr.x + fr.w and br.y + br.h <= fr.y + fr.h);
     try t.expect(br.x + br.w <= list[wrap].rect.x);
-    // An entry has its role and no name.
+    // An entry has its role, and the name of the label above it.
     var fields: usize = 0;
     for (list) |n| {
-        if (std.mem.eql(u8, n.role, "text field")) fields += 1;
+        if (std.mem.eql(u8, n.role, "text field")) {
+            fields += 1;
+            try t.expectEqualStrings("Name", n.name);
+        }
     }
     try t.expectEqual(@as(usize, 1), fields);
     // A widget that is not mapped, and a widget of another toplevel, have
@@ -300,4 +305,25 @@ test "a11y: a scale has the name of its -label (ztk#2309)" {
         if (n.id == id) break n;
     } else return error.NoNode;
     try t.expectEqualStrings("Volume", n.name);
+}
+
+test "a11y: a widget with no name takes the text of the label next to it (ztk#2337)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\label .ln -text Volume; scale .s -orient horizontal
+        \\grid .ln .s
+        \\label .lq -text Query; grid .lq -
+        \\entry .q; grid .q -
+        \\entry .named; tk accessible set_acc_name .named Own; grid .named -
+        \\label .lz -text Far; entry .lone; grid .lz; grid .lone -column 1
+        \\update
+    );
+    const a11y_mod = @import("../a11y.zig");
+    try t.expectEqualStrings("Volume", a11y_mod.nameOf(h.app.find(".s").?));
+    try t.expectEqualStrings("Query", a11y_mod.nameOf(h.app.find(".q").?));
+    try t.expectEqualStrings("Own", a11y_mod.nameOf(h.app.find(".named").?));
+    // A label names no other label.
+    try t.expectEqualStrings("Query", a11y_mod.nameOf(h.app.find(".lq").?));
 }

@@ -9,8 +9,10 @@
 //! gives no node, and its children hang on the nearest node above. A
 //! toplevel inside the window has its own window and its own list.
 //!
-//! The name of a node is the text of the option `-text`, or the text of
-//! the text variable. The id is a hash of the path of the widget, so it
+//! The name of a node is the name of `tk accessible`, the text of the
+//! option `-text` or of the text variable, or the `-label` of a scale. A
+//! widget with none takes the text of the label to its left on its row,
+//! or of the label above it, in the same parent (ztk#2337). The id is a hash of the path of the widget, so it
 //! stays the same while the widget lives. The rectangle is in logical
 //! pixels of the window. The strings of a node point into the widgets:
 //! they are valid until the next change of the widget tree.
@@ -34,8 +36,16 @@ pub fn idOf(path: []const u8) u64 {
 }
 
 /// The name of a widget for a screen reader: the name of `tk accessible`,
-/// else the text (-text), else the label of a scale (-label).
-fn nameOf(w: *Widget) []const u8 {
+/// else the text (-text), else the label of a scale (-label), else the
+/// text of the label next to it (`nearLabel`).
+pub fn nameOf(w: *Widget) []const u8 {
+    const own = ownName(w);
+    if (own.len > 0 or std.mem.eql(u8, w.class.role, "label")) return own;
+    if (nearLabel(w)) |l| return ownName(l);
+    return "";
+}
+
+fn ownName(w: *Widget) []const u8 {
     if (w.a11y) |t| if (t.get(.name).len > 0) return t.get(.name);
     for (w.class.specs, w.opts) |sp, slot| {
         if (std.mem.eql(u8, sp.name, "-text")) return if (w.class.variable_text) |f| (f(w) orelse slot.text) else slot.text;
@@ -44,6 +54,38 @@ fn nameOf(w: *Widget) []const u8 {
         if (std.mem.eql(u8, sp.name, "-label")) return slot.text;
     }
     return "";
+}
+
+/// The label that names a widget with no name of its own, as a form
+/// reads: the nearest mapped label with text in the same parent whose
+/// right edge is at or left of the widget on the same row, else the
+/// nearest one above it that overlaps it across (ztk#2337).
+fn nearLabel(w: *Widget) ?*Widget {
+    const p = w.parent orelse return null;
+    const g = w.geom;
+    var left: ?*Widget = null;
+    var left_gap: i32 = std.math.maxInt(i32);
+    var above: ?*Widget = null;
+    var above_gap: i32 = std.math.maxInt(i32);
+    for (p.children.items) |c| {
+        if (c == w or !c.mapped or !std.mem.eql(u8, c.class.role, "label") or ownName(c).len == 0) continue;
+        const r = c.geom;
+        const mid = r.y + @divTrunc(r.h, 2);
+        if (r.x + r.w <= g.x and mid >= g.y and mid < g.y + g.h) {
+            const gap = g.x - (r.x + r.w);
+            if (gap < left_gap) {
+                left = c;
+                left_gap = gap;
+            }
+        } else if (r.y + r.h <= g.y and r.x < g.x + g.w and r.x + r.w > g.x) {
+            const gap = g.y - (r.y + r.h);
+            if (gap < above_gap) {
+                above = c;
+                above_gap = gap;
+            }
+        }
+    }
+    return left orelse above;
 }
 
 /// Adds the nodes of the window of `root` to `out`: `root` is "." or a

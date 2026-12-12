@@ -2417,9 +2417,9 @@ proc z::appFigure {p name w h} {
 }
 
 # The page of the app NAME that fills the window (build-docs.py
-# app_page): the top bar of the site, a bar with a link back and the
-# title, and the stage of assets/app.js, which shows the still picture
-# until the first frame.
+# app_page): a skip link, the top bar of the site, a bar with a link back
+# and the title, the stage of assets/app.js, which shows the still picture
+# until the first frame, and a footer of one line (ztk#2337).
 proc z::appPage {name} {
     variable apps
     variable site
@@ -2447,11 +2447,13 @@ proc z::appPage {name} {
 <script src=\"${root}assets/kit/bb.js\" defer></script>
 </head>
 <body class=\"app-body\">
+<a class=\"skip\" href=\"#content\">Skip to the content</a>
 <header class=\"bb-top\" data-current=\"\"></header>
-<main class=\"app-page\" data-app=\"$name\">
+<main class=\"app-page\" id=\"content\" data-app=\"$name\">
 <div class=\"ap-bar\"><a href=\"$root[dict get $app back]\">&larr; [esc [dict get $app backTitle]]</a><h1>$title</h1></div>
 <div class=\"ap-stage\"><picture class=\"ap-still\"><source srcset=\"${root}assets/shots/$name-live-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/$name-live-light.png\" alt=\"$alt\"></picture><p class=\"ap-note\" role=\"status\">The live app starts. It needs JavaScript and WebAssembly.</p></div>
 </main>
+<footer class=\"foot app-foot\"><div class=\"wrap\"><span>ztk · Code <a href=\"https://github.com/beetlebugorg/ztk/blob/main/LICENSE\">BSD-2-Clause</a> · Docs <a href=\"https://github.com/beetlebugorg/ztk/blob/main/LICENSE-docs\">CC BY-NC-SA 4.0</a></span><span class=\"right\"><a href=\"${root}\">Home</a><a href=\"https://github.com/beetlebugorg/ztk\">Source on GitHub</a></span></div></footer>
 </body>
 </html>
 "
