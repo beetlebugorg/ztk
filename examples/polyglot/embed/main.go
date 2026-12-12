@@ -1,7 +1,8 @@
-// The Go part of the polyglot example, and its main program. It makes
-// the app of ztk, adds the Go commands go::open, go::save, and go::files,
+// The polyglot example as a Go program that embeds ztk: the Go main
+// program makes the app of ztk, adds the Go commands go::open, go::save, and go::files,
 // gives the interpreter to the Rust library (rust/), which adds
-// rust::stats, and runs main.tcl, the window. The script calls Go and
+// rust::stats, and runs ../main.tcl, the window: the same script as the
+// project of the folder above, with the same command names. The script calls Go and
 // Rust, and each of them calls back into Tcl with Eval: go::open gives
 // the text to app::loaded, and rust::stats gives its counts to
 // app::stats.
@@ -22,7 +23,6 @@ void polyglot_rust_register(void *interp);
 import "C"
 
 import (
-	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,8 +32,25 @@ import (
 	ztk "github.com/beetlebugorg/ztk/bindings/go"
 )
 
-//go:embed main.tcl
-var script string
+// script reads the window: POLYGLOT_SCRIPT, else main.tcl next to the
+// program or in the folder above it, else ../main.tcl of the current folder.
+func script() (string, error) {
+	var tries []string
+	if p := os.Getenv("POLYGLOT_SCRIPT"); p != "" {
+		tries = append(tries, p)
+	}
+	if exe, err := os.Executable(); err == nil {
+		d := filepath.Dir(exe)
+		tries = append(tries, filepath.Join(d, "main.tcl"), filepath.Join(d, "..", "main.tcl"))
+	}
+	tries = append(tries, filepath.Join("..", "main.tcl"))
+	for _, p := range tries {
+		if b, err := os.ReadFile(p); err == nil {
+			return string(b), nil
+		}
+	}
+	return "", fmt.Errorf("no main.tcl: set POLYGLOT_SCRIPT")
+}
 
 func main() {
 	app, err := ztk.New(ztk.Options{})
@@ -104,8 +121,12 @@ func main() {
 	if err == nil {
 		_, err = app.Eval("set", "::argv", argv)
 	}
+	var text string
 	if err == nil {
-		_, err = app.Eval("eval", script)
+		text, err = script()
+	}
+	if err == nil {
+		_, err = app.Eval("eval", text)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "main.tcl:", err)

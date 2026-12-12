@@ -1,2 +1,3 @@
 # The build output of cargo.
+/embed/rust/target/
 /rust/target/

@@ -1,9 +1,9 @@
 #!/bin/sh
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
-# Builds the polyglot example (examples/polyglot): the Rust library with
-# cargo, then the Go program with go build, both on the libztk of
-# zig-out/lib. Runs the tests of the Rust library, and then the program
+# Builds the embed form of the polyglot example (examples/polyglot/embed):
+# the Rust library with cargo, then the Go program with go build, both on
+# the libztk of zig-out/lib. Runs the tests of the Rust library, and then the program
 # with ZTK_HEADLESS=1 and POLYGLOT_CHECK: the script saves and opens a
 # file through Go, Rust counts the text, and the script prints what each
 # language put in the window. The lines must equal the expected lines.
@@ -21,8 +21,8 @@ lib="$root/zig-out/lib"
 [ -f "$root/bindings/go/abi_gen.go" ] || { echo "SKIP: write the bindings first: zig build bindings"; exit 77; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-ex="$root/examples/polyglot"
-export ZTK_LIB_DIR="$lib" CARGO_TARGET_DIR="$ex/rust/target" PKG_CONFIG_PATH="$lib/pkgconfig"
+ex="$root/examples/polyglot/embed"
+export POLYGLOT_SCRIPT="$root/examples/polyglot/main.tcl" ZTK_LIB_DIR="$lib" CARGO_TARGET_DIR="$ex/rust/target" PKG_CONFIG_PATH="$lib/pkgconfig"
 fail=0
 (cd "$ex/rust" && cargo test --release -q >"$work/cargo-test.log" 2>&1) || { echo "FAIL: cargo test"; tail -20 "$work/cargo-test.log"; exit 1; }
 echo "ok: the tests of the Rust library"
