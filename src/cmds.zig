@@ -61,6 +61,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::shortcut", @import("shortcut.zig").cmdShortcut);
     try it.register("ztk::priv::shortcut", @import("shortcut.zig").cmdFire);
     try @import("document.zig").register(it);
+    try @import("documents.zig").register(it);
     try it.register("tkdnd::drop_target", @import("dnd.zig").cmdDropTarget);
     try it.register("ztk::dnd", @import("dnd.zig").cmdDnd);
     try it.register("ztk::has", @import("tray.zig").cmdHas);

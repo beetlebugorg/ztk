@@ -454,6 +454,51 @@ pub fn documentOpen(ui: *Ui, name: []const u8, file: []const u8) Error!bool {
     return ui.runCall(calls.document_open, types.DocumentOpen{ .name = name, .file = file });
 }
 
+/// Sets the document types of the app, a list of dicts (`ztk::documents configure -types`).
+pub fn documentsSetTypes(ui: *Ui, list: []const u8) Error!void {
+    return ui.runCall(calls.documents_set_types, types.DocumentsTypes{ .types = list });
+}
+
+/// Sets the command that makes a document for a path (`ztk::documents configure -opencommand`).
+pub fn documentsSetOpenCommand(ui: *Ui, command: types.Callback(types.Data)) Error!void {
+    return ui.runCall(calls.documents_set_open_command, types.DocumentsCommand{ .command = command });
+}
+
+/// Sets the command that makes a new document of a type (`ztk::documents configure -newcommand`).
+pub fn documentsSetNewCommand(ui: *Ui, command: types.Callback(types.Data)) Error!void {
+    return ui.runCall(calls.documents_set_new_command, types.DocumentsCommand{ .command = command });
+}
+
+/// Opens a file in a document and gives its name; an empty path asks (`ztk::documents open`).
+pub fn documentsOpen(ui: *Ui, file: []const u8) Error![]const u8 {
+    return ui.runCall(calls.documents_open, types.FileArg{ .file = file });
+}
+
+/// Makes a new document of a type, or of the first editor type (`ztk::documents new`).
+pub fn documentsNew(ui: *Ui, doc_type: []const u8) Error![]const u8 {
+    return ui.runCall(calls.documents_new, types.DocumentsNew{ .doc_type = doc_type });
+}
+
+/// The names of the documents (`ztk::documents list`).
+pub fn documentsList(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.documents_list, .{});
+}
+
+/// The document of the focus, or the last one (`ztk::documents current`).
+pub fn documentsCurrent(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.documents_current, .{});
+}
+
+/// The document that has a path, or an empty name (`ztk::documents find`).
+pub fn documentsFind(ui: *Ui, file: []const u8) Error![]const u8 {
+    return ui.runCall(calls.documents_find, types.FileArg{ .file = file });
+}
+
+/// Asks to save each modified document; false at the first cancel (`ztk::documents closeall`).
+pub fn documentsCloseAll(ui: *Ui) Error!bool {
+    return ui.runCall(calls.documents_close_all, .{});
+}
+
 /// Writes a document to its path, or asks for one; false on a cancel (`DOCUMENT save`).
 pub fn documentSave(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_save, types.Name{ .name = name });

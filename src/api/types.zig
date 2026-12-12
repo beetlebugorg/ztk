@@ -539,6 +539,13 @@ pub const DocumentFile = struct { name: []const u8, command: Callback(Data) };
 pub const DocumentCommand = struct { name: []const u8, command: Callback(Press) };
 /// The path of `open`; an empty path asks with tk_getOpenFile.
 pub const DocumentOpen = struct { name: []const u8, file: []const u8 };
+/// The document types of `ztk::documents configure -types`.
+pub const DocumentsTypes = struct { types: []const u8 };
+/// The command of `-opencommand` (it gets the path) or `-newcommand`
+/// (it gets the type).
+pub const DocumentsCommand = struct { command: Callback(Data) };
+/// The type of `ztk::documents new`; empty for the first editor type.
+pub const DocumentsNew = struct { doc_type: []const u8 = "" };
 /// The modified flag of a document.
 pub const DocumentModified = struct { name: []const u8, modified: bool };
 /// A limit and the script that runs under it (`ztk::limit`).

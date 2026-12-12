@@ -836,3 +836,39 @@ test "api: ztk::document" {
     try ui.documentDelete("doc");
     try t.expectError(error.Refused, ui.documentPath("doc"));
 }
+
+test "api: ztk::documents" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Maker = struct {
+        ui: *api.Ui,
+        n: u8 = 0,
+        last: [64]u8 = undefined,
+        last_len: usize = 0,
+        // A command of the native API gives no result: the controller takes
+        // the last document that it made.
+        fn make(m: *@This(), e: api.Data) void {
+            m.n += 1;
+            @memcpy(m.last[0..e.data.len], e.data);
+            m.last_len = e.data.len;
+            var buf: [16]u8 = undefined;
+            const name = std.fmt.bufPrint(&buf, "d{d}", .{m.n}) catch unreachable;
+            _ = m.ui.documentCreate(.{ .name = name }) catch unreachable;
+        }
+    };
+    var m: Maker = .{ .ui = &ui };
+    try ui.documentsSetTypes("{name Drawing ext ztv role editor}");
+    try ui.documentsSetOpenCommand(.from(&m, Maker.make));
+    try ui.documentsSetNewCommand(.from(&m, Maker.make));
+    try t.expectEqualStrings("d1", try ui.documentsOpen("/w/a.ztv"));
+    try t.expectEqualStrings("/w/a.ztv", m.last[0..m.last_len]);
+    try t.expectEqualStrings("d1", try ui.documentsOpen("/w/a.ztv"));
+    try t.expectEqualStrings("d1", try ui.documentsFind("/w/a.ztv"));
+    try t.expectEqualStrings("d2", try ui.documentsNew(""));
+    try t.expectEqualStrings("Drawing", m.last[0..m.last_len]);
+    try t.expectEqualStrings("d1 d2", try ui.documentsList());
+    try t.expectEqualStrings("d2", try ui.documentsCurrent());
+    try t.expect(try ui.documentsCloseAll());
+    try t.expectError(error.Refused, ui.documentsOpen("/w/b.txt"));
+}

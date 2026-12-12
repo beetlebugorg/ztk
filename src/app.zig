@@ -438,6 +438,8 @@ pub const App = struct {
     shortcuts: @import("shortcut.zig").State = .{},
     /// The documents of `ztk::document`.
     documents: @import("document.zig").State = .{},
+    /// The controller of the documents (`ztk::documents`).
+    doc_controller: @import("documents.zig").Controller = .{},
     /// The drop targets of `tkdnd::drop_target`.
     dnd: @import("dnd.zig").State = .{},
     /// The accent color of the system, when the backend gives one. The themes do not use it yet.
@@ -868,6 +870,7 @@ pub const App = struct {
         app.hotkeys.deinit(app);
         app.shortcuts.deinit(app.gpa);
         app.documents.deinit(app);
+        app.doc_controller.deinit(app.gpa);
         app.dnd.deinit(app);
         while (app.handles) |h| {
             app.handles = h.next;
@@ -2322,7 +2325,15 @@ pub const App = struct {
             break :blk owned.?;
         } else host_text;
         const proc = if (file) "::tk::mac::OpenDocument" else "::tk::mac::LaunchURL";
-        if (app.it.findCommand(proc) != null) {
+        const has_proc = app.it.findCommand(proc) != null;
+        if (file and !has_proc and @import("documents.zig").wantsOpen(app)) {
+            var script: std.ArrayList(u8) = .empty;
+            defer script.deinit(app.gpa);
+            script.appendSlice(app.gpa, "ztk::documents open ") catch return;
+            bind.appendQuoted(app.gpa, &script, text) catch return;
+            app.callback(script.items);
+        }
+        if (has_proc) {
             var script: std.ArrayList(u8) = .empty;
             defer script.deinit(app.gpa);
             script.appendSlice(app.gpa, proc) catch return;

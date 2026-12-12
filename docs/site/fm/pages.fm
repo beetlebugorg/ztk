@@ -155,6 +155,7 @@ docs/commands/recent.md commands/recent/ ztk::recent
 docs/commands/hotkey.md commands/hotkey/ ztk::hotkey
 docs/commands/lamplight.md commands/lamplight/ ztk::lamplight
 docs/commands/document.md commands/document/ ztk::document
+docs/commands/documents.md commands/documents/ ztk::documents
 group Commands/Windows
 docs/commands/win/backdrop.md commands/win/backdrop/ ztk::win::backdrop
 docs/commands/win/fileassoc.md commands/win/fileassoc/ ztk::win::fileassoc

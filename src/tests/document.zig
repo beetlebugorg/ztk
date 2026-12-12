@@ -141,3 +141,63 @@ test "document: a destroy in a dialog of an action" {
         .{ "info commands d", "" },
     });
 }
+
+const controller =
+    \\set ::log {}
+    \\set ::n 0
+    \\proc rd {path} { lappend ::log [list read $path]; if {[string match *bad* $path]} { error "bad file" } }
+    \\proc opener {path} {
+    \\    set w [toplevel .w[incr ::n]]
+    \\    ztk::document create doc$::n -window $w -app Vector -read rd
+    \\}
+    \\proc maker {type} { lappend ::log [list new $type]; opener {} }
+    \\ztk::documents configure -types {{name Drawing ext {ztv ztx} role editor} {name SVG ext svg} {name PDF ext pdf role none}} -opencommand opener -newcommand maker
+;
+
+test "documents: open, find, list, typeof, and new" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{ controller, "" },
+        .{ "ztk::documents cget -opencommand", "opener" },
+        .{ "lindex [ztk::documents configure] 1", "-opencommand opener" },
+        .{ "list [ztk::documents typeof /w/a.ZTV] [ztk::documents typeof /w/b.svg] [ztk::documents typeof /w/c.pdf]", "Drawing SVG {}" },
+        .{ "ztk::documents open /w/a.ztv /w/b.svg", "doc1 doc2" },
+        .{ "list [ztk::documents list] [doc1 path] [wm title .w2] $::log", "{doc1 doc2} /w/a.ztv {b.svg - Vector} {{read /w/a.ztv} {read /w/b.svg}}" },
+        // A path that is open already gives its document.
+        .{ "set ::log {}; list [ztk::documents open /w/b.svg] [ztk::documents find /w/b.svg] [ztk::documents find /w/x.svg] $::log", "doc2 doc2 {} {}" },
+        .{ "catch {ztk::documents open /w/c.pdf} m; set m", "no document type for \"/w/c.pdf\"" },
+        // An error of -read deletes the document and its window.
+        .{ "catch {ztk::documents open /w/bad.ztv} m; list $m [ztk::documents list] [winfo exists .w3] [info commands doc3]", "{bad file} {doc1 doc2} 0 {}" },
+        .{ "ztk::inject . dialog /w/d.ztx; ztk::documents open", "doc4" },
+        .{ "ztk::inject . dialog; ztk::documents open", "" },
+        .{ "set ::log {}; list [ztk::documents new] [ztk::documents new SVG] $::log", "doc5 doc6 {{new Drawing} {new SVG}}" },
+        .{ "catch {ztk::documents new Text} m; set m", "no document type \"Text\"" },
+        // The focus is in .w2, which the second open raised.
+        .{ "ztk::documents current", "doc2" },
+        // With the focus in no window of a document: the last document.
+        .{ "doc6 destroy; focus -force .; update; ztk::documents current", "doc5" },
+        .{ "focus -force .w1; update; ztk::documents current", "doc1" },
+    });
+}
+
+test "documents: closeall, the options, and argv" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{ controller, "" },
+        .{ "ztk::documents open /w/a.ztv /w/b.ztv; doc2 modified 1; ztk::inject . dialog cancel; ztk::documents closeall", "0" },
+        .{ "doc2 modified 0; ztk::documents closeall", "1" },
+        .{ "catch {ztk::documents configure -types {{name X role boss ext x}}} m; set m", "bad role \"boss\": must be editor, viewer, or none" },
+        .{ "catch {ztk::documents configure -types {{name X}}} m; set m", "a document type needs ext" },
+        .{ "catch {ztk::documents configure -size 1} m; set m", "unknown option \"-size\": must be -types, -opencommand, or -newcommand" },
+        .{ "ztk::documents cget -newcommand", "maker" },
+        // No -opencommand and no -newcommand.
+        .{ "ztk::documents configure -opencommand {} -newcommand {}; catch {ztk::documents open /w/z.ztv} m; set m", "ztk::documents has no -opencommand" },
+        .{ "set ::argv {/nowhere/a.ztv}; ztk::documents configure -opencommand opener; update; ztk::documents list", "doc1 doc2" },
+    });
+}

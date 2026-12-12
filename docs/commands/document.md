@@ -179,6 +179,7 @@ l.w.pack(Pack::default())?;
 
 ## See also
 
+- [`ztk::documents`](documents.md)
 - [`ztk::recent`](recent.md)
 - [`tk_getOpenFile`, `tk_getSaveFile`, and `tk_messageBox`](../widgets/dialogs.md)
 - [`ztk::inject`](inject.md)

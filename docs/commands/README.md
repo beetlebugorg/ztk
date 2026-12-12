@@ -55,6 +55,7 @@ These commands reach the shell of a desktop. `ztk::has` tells where each one wor
 - [`ztk::hotkey`](hotkey.md): registers a global shortcut: a key sequence that runs a script also when another app has the focus.
 - [`ztk::lamplight`](lamplight.md): turns on a light that follows the keyboard focus: a ring around the widget with the focus, which glides to the next widget.
 - [`ztk::document`](document.md): keeps the path and the modified flag of a document, sets the title of its window, and asks to save before a change is lost.
+- [`ztk::documents`](documents.md): opens each file in a document with a window of its own, and takes the open requests of the system.
 
 ## Windows
 

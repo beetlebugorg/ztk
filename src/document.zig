@@ -105,7 +105,7 @@ pub const State = struct {
 
     fn remove(s: *State, d: *Document) void {
         for (s.list.items, 0..) |x, i| if (x == d) {
-            _ = s.list.swapRemove(i);
+            _ = s.list.orderedRemove(i);
             return;
         };
     }
@@ -154,7 +154,7 @@ fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     if (d.busy == 0) d.free() else d.dead = true;
 }
 
-fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
+pub fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
     const c = it.findCommand(name) orelse return null;
     if (c.impl != .native or c.impl.native != documentCommand) return null;
     const d: *Document = @ptrCast(@alignCast(c.ctx orelse return null));
@@ -267,7 +267,7 @@ fn checkWindow(it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
 }
 
 /// The window of the document, when it exists.
-fn window(d: *Document) ?[]const u8 {
+pub fn window(d: *Document) ?[]const u8 {
     if (d.window.len == 0) return null;
     if (d.app.widgets.get(d.window) == null) return null;
     return d.window;
