@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **`--direct` draws with the GPU on KMS, rotated or not.** On a KMS screen the GPU draws into the images that the screen shows, with no copy, and turns the scene by `--rotate` itself. `--output vulkan` asks for this and fails when the screen takes no image of the GPU. `--output auto` and `--renderer auto` take it when it works, and the CPU renderer when it does not. On a Raspberry Pi 5 with the Touch Display 2 turned by 90 degrees, a scrolled list of 300 rows draws a frame in 5.9 ms at the median, from 16.7 ms with the CPU renderer (ztk#1338).

@@ -1,6 +1,8 @@
 //! The direct backend: the display of a Linux device with no display
-//! server, drawn with the CPU renderer, or with Vulkan into an offscreen
-//! image that is read back (`Renderer`). The output is a connector of a DRM
+//! server, drawn with the CPU renderer, or with Vulkan (`Renderer`). On KMS
+//! the GPU draws into two images that the screen shows in turn, turned by
+//! the rotation of the screen, with no copy; elsewhere it draws into an
+//! offscreen image that is read back. The output is a connector of a DRM
 //! card through KMS (`Kms`: any HDMI or DSI port, a flip at each vertical
 //! blank), or the kernel framebuffer (`Fbdev`); `auto` tries KMS first.
 //! The rows that changed go to the display. The input comes from the
@@ -8,9 +10,9 @@
 //! frame signal, so `requestFrame` gives a `frame` event 16 666
 //! microseconds after the last one, and the wait of the backend is the
 //! timer. With no request, no timer runs. One window exists. It has the
-//! display size after the rotation, divided by the scale. The Vulkan
-//! output on a display (`VK_KHR_display`) is not part of this file: see
-//! docs/dev/tasks/BLOCKED.md.
+//! display size after the rotation, divided by the scale. A swapchain on a
+//! display plane (`VK_KHR_display`) is not used: the images of the GPU on
+//! KMS give the same frames with the flips and the clock of KMS (ztk#1338).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -38,11 +40,16 @@ const Platform = plat.Platform;
 const Window = plat.Window;
 const Event = event.Event;
 
+/// The output. `vulkan` is KMS, where the GPU draws into the images that the
+/// screen shows, turned by the rotation; `init` fails when the GPU cannot.
+/// `auto` is KMS, else the framebuffer.
 pub const Output = enum { auto, vulkan, kms, framebuffer };
-/// What draws the scene. `cpu` and `auto` use the CPU renderer. `vulkan`
-/// draws on the GPU into an offscreen image and reads the pixels back into
-/// the image that the output shows (KMS or the framebuffer). When Vulkan
-/// cannot start, the CPU renderer draws and `Direct.gpu_note` has the cause.
+/// What draws the scene. `cpu` uses the CPU renderer. `auto` uses the GPU on
+/// KMS when the screen takes the images of the GPU, else the CPU renderer.
+/// `vulkan` draws on the GPU, into the images of the screen on KMS, else
+/// into an offscreen image whose pixels are read back into the image of the
+/// output. When Vulkan cannot start, the CPU renderer draws and
+/// `Direct.gpu_note` has the cause.
 pub const Renderer = enum { auto, cpu, vulkan };
 /// What starts a frame with KMS: the vertical blank (the default), or a
 /// timer of 16 666 us, as the framebuffer does (for a driver with wrong times of a flip).
@@ -159,14 +166,12 @@ pub const Direct = struct {
     /// any device of the framebuffer or of the input opens. No test calls it with the real host.
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*Direct {
         if (!opts.unsafe_test_device) return error.DirectNotEnabled;
-        // `Output.vulkan` is a swapchain on a display plane (docs/dev/tasks/BLOCKED.md). `Renderer.vulkan` draws on the GPU into the KMS or framebuffer output.
-        if (opts.output == .vulkan) return error.VulkanOutputNotAvailable;
         var con: console.Console = .{ .host = opts.host };
         try con.prepare(opts.session, opts.tty);
-        if (opts.output == .kms or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
+        if (opts.output == .kms or opts.output == .vulkan or (opts.output == .auto and opts.fb_host == &fbdev.real_host)) {
             if (kms_mod.Kms.open(gpa, opts.connector, opts.rotation)) |k| {
                 return finishOut(gpa, null, k, con, opts);
-            } else |e| if (opts.output == .kms or opts.connector != null) {
+            } else |e| if (opts.output != .auto or opts.connector != null) {
                 con.text();
                 return e;
             }
@@ -254,8 +259,45 @@ pub const Direct = struct {
             .atlas = Atlas.init(gpa),
             .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
         };
-        if (opts.renderer == .vulkan) d.startGpu(opts.vulkan_library);
+        // On KMS, `Output.vulkan` and the auto renderer want the GPU to
+        // draw into the images that the screen shows. The auto renderer
+        // takes the CPU when that does not work: a read back of each frame
+        // costs more than the CPU renderer saves (ztk#1338).
+        const scan_wanted = k != null and opts.renderer != .cpu and (opts.output == .vulkan or opts.renderer == .auto);
+        if (opts.renderer == .vulkan or scan_wanted) d.startGpu(opts.vulkan_library);
+        if (scan_wanted) d.startScan() catch |e| {
+            if (opts.output == .vulkan) {
+                std.debug.print("ztk: --output vulkan: {s}: {s}\n", .{ @errorName(e), d.gpu_note });
+                d.endGpu();
+                gpa.destroy(d);
+                return error.VulkanOutputNotAvailable;
+            }
+            if (opts.renderer == .auto) d.endGpu();
+        };
         return d;
+    }
+
+    /// Makes the two images of the GPU that KMS shows, for `Output.vulkan`
+    /// and the auto renderer. On an error `gpu_note` has the cause.
+    fn startScan(d: *Direct) !void {
+        if (!vk_on) return error.NoVulkan;
+        const v = d.gpu orelse return error.NoVulkan;
+        d.makeScan(v, d.kms.?) catch |e| {
+            d.setNote("{s}: the screen takes no image of the GPU: {s}", .{ v.deviceName(), @errorName(e) });
+            d.dropScan(v);
+            return e;
+        };
+    }
+
+    /// Closes the GPU: the CPU renderer draws.
+    fn endGpu(d: *Direct) void {
+        if (!vk_on) return;
+        const v = d.gpu orelse return;
+        if (d.gpu_target) |t| v.destroyTarget(t);
+        d.gpu_target = null;
+        d.dropScan(v);
+        v.deinit();
+        d.gpu = null;
     }
 
     fn setNote(d: *Direct, comptime fmt: []const u8, args: anytype) void {
@@ -287,12 +329,9 @@ pub const Direct = struct {
         const v = d.gpu orelse return;
         d.setNote("a Vulkan draw failed: {s}", .{@errorName(e)});
         std.debug.print("ztk: a Vulkan draw failed: {s}; the CPU renderer draws\n", .{@errorName(e)});
-        if (d.gpu_target) |t| v.destroyTarget(t);
-        d.gpu_target = null;
-        d.dropScan(v);
+        _ = v;
+        d.endGpu();
         d.scan_off = true;
-        v.deinit();
-        d.gpu = null;
     }
 
     /// Frees the targets of `scan`. Their framebuffers stay with KMS, which
@@ -313,13 +352,18 @@ pub const Direct = struct {
         const size = k.imageSize();
         if (d.scan_off or px >= 0 or s.width != size[0] or s.height != size[1]) return false;
         if (d.scan[0] != null) return true;
+        d.makeScan(v, k) catch |e| return d.noScan(v, e);
+        return true;
+    }
+
+    /// Makes the two targets of `scan` and their framebuffers on K.
+    fn makeScan(d: *Direct, v: *vulkan.Vulkan, k: *kms_mod.Kms) !void {
         for (&d.scan, &d.scan_fb) |*t, *fb| {
-            const tg = v.createExported(k.width, k.height, &.{}) catch |e| return d.noScan(v, e);
+            const tg = try v.createExported(k.width, k.height, &.{});
             tg.turns = @as(u32, @backingInt(k.rotation)) / 90;
             t.* = tg;
-            fb.* = k.importFb(tg.fd, tg.width, tg.height, vulkan.drm_format_xbgr8888, tg.stride, tg.offset, tg.modifier) catch |e| return d.noScan(v, e);
+            fb.* = try k.importFb(tg.fd, tg.width, tg.height, vulkan.drm_format_xbgr8888, tg.stride, tg.offset, tg.modifier);
         }
-        return true;
     }
 
     fn noScan(d: *Direct, v: *vulkan.Vulkan, e: anyerror) bool {

@@ -69,8 +69,8 @@ const usage =
     \\  --touch-rotate 0|90|180|270  with --direct: the turn of the touch panel against the display, added to --rotate (for a touch layer mounted turned)
     \\  --tty DEVICE             with --direct: the VT, for example /dev/tty1 (default: the terminal of the input), or none to leave the VT to another ztk on another screen
     \\  --input DEVICE           with --direct: an input device, as /dev/input/event3 or a link in /dev/input/by-id; give it again for more (default: all of them)
-    \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (not available yet)
-    \\  --renderer NAME          with --direct: cpu or auto (the CPU renderer), or vulkan (draw on the GPU and read the pixels back; the CPU renderer draws when Vulkan cannot start)
+    \\  --output NAME            with --direct: auto (kms, else framebuffer), kms, framebuffer, or vulkan (kms, where the GPU draws into the images that the screen shows)
+    \\  --renderer NAME          with --direct: auto (the GPU when the KMS screen shows its images, else the CPU renderer), cpu, or vulkan (the GPU, with a read back where the screen does not show its images; the CPU renderer draws when Vulkan cannot start)
     \\  --connector NAME         with --direct: the display for kms, as HDMI-A-1 or DSI-2 (default: the first connected)
     \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
