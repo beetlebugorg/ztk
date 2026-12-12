@@ -1744,6 +1744,36 @@ pub fn listboxSize(w: Widget) Error!i64 {
     return w.run(calls.listbox_size, .{});
 }
 
+/// Inserts an item before the item at the index, or at the end with end (insert).
+pub fn listboxInsert(w: Widget, index: []const u8, text: []const u8) Error!void {
+    return w.run(calls.listbox_insert, types.InsertText{ .index = index, .text = text });
+}
+
+/// Deletes the items from first to last, both included (delete).
+pub fn listboxDelete(w: Widget, first: []const u8, last: []const u8) Error!void {
+    return w.run(calls.listbox_delete, types.Range{ .first = first, .last = last });
+}
+
+/// The text of the item at the index (get).
+pub fn listboxGet(w: Widget, index: []const u8) Error![]const u8 {
+    return w.run(calls.listbox_get, types.IndexArg{ .index = index });
+}
+
+/// The first and the last fraction of the items that the listbox shows (yview).
+pub fn listboxYview(w: Widget) Error![]const u8 {
+    return w.run(calls.listbox_yview, .{});
+}
+
+/// Scrolls the listbox so that fraction of its items is at the top of the view (yview moveto).
+pub fn listboxYviewMoveto(w: Widget, fraction: f64) Error!void {
+    return w.run(calls.listbox_yview_moveto, types.ViewMoveto{ .fraction = fraction });
+}
+
+/// Scrolls the listbox by number items or pages, up when negative (yview scroll).
+pub fn listboxYviewScroll(w: Widget, number: i32, what: types.ScrollUnit) Error!void {
+    return w.run(calls.listbox_yview_scroll, types.ViewScroll{ .number = number, .what = what });
+}
+
 /// Adds an entry of a kind to the end of a menu, such as command or separator (add).
 pub fn menuAdd(w: Widget, o: types.MenuEntry) Error!void {
     return w.run(calls.menu_add, o);

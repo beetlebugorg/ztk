@@ -107,9 +107,23 @@ int main(int argc, char **argv) {
     int sm = -1;
     ztk_listbox_get_selectmode(ui, lbx, &sm);
     printf("selectmode extended %d\n", sm == ZTK_SELECT_MODE_EXTENDED);
+    /* The listbox calls: insert, get, delete, and yview. */
+    err("listbox insert", ztk_listbox_insert(ui, lbx, "end", "one"));
+    ztk_listbox_insert(ui, lbx, "end", "two");
+    err("listbox delete", ztk_listbox_delete(ui, lbx, "0", "0"));
+    const char *item = 0;
+    size_t ilen = 0;
+    err("listbox get", ztk_listbox_get(ui, lbx, "0", &item, &ilen));
+    printf("item %.*s\n", (int)ilen, item);
+    err("listbox yview", ztk_listbox_yview_moveto(ui, lbx, 0));
     ztk_checkbutton_options cb = {.text = "c"};
     ztk_widget chk = 0;
     err("checkbutton", ztk_checkbutton_create(ui, 0, &cb, &chk));
+    /* The third value of a checkbutton: mixed. */
+    err("checkbutton mixed", ztk_checkbutton_set_value(ui, chk, ZTK_CHECKBUTTON_TRISTATE_MIXED));
+    int tri = -1;
+    ztk_checkbutton_get_value(ui, chk, &tri);
+    printf("checkbutton value mixed %d\n", tri == ZTK_CHECKBUTTON_TRISTATE_MIXED);
     ztk_label_options lo = {.text = "x"};
     ztk_widget lab = 0;
     ztk_label_create(ui, 0, &lo, &lab);

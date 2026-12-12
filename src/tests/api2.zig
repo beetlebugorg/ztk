@@ -590,6 +590,14 @@ test "api: the canvas, text, listbox, and menu calls of calls.zig" {
     try t.expectEqual(@as(i64, 2), try lb.listboxSize());
     try lb.listboxSetSelection("1", "1");
     try eq("1", try lb.listboxGetSelection());
+    // The calls of the listbox: insert, get, delete, and the view.
+    try lb.listboxInsert("0", "z");
+    try eq("z", try lb.listboxGet("0"));
+    try lb.listboxDelete("0", "0");
+    try eq("a", try lb.listboxGet("0"));
+    try t.expect((try lb.listboxYview()).len > 0);
+    try lb.listboxYviewMoveto(0.5);
+    try lb.listboxYviewScroll(1, .units);
 
     const m = (try api.Menu.create(&ui, ui.root(), .{})).widget;
     try m.menuAdd(.{ .kind = "command", .label = "Open" });

@@ -20,6 +20,13 @@ scale: 0 ok
 resolution 0.5
 listbox: 0 ok
 selectmode extended 1
+listbox insert: 0 ok
+listbox delete: 0 ok
+listbox get: 0 ok
+item two
+listbox yview: 0 ok
 checkbutton: 0 ok
+checkbutton mixed: 0 ok
+checkbutton value mixed 1
 destroy: 0 ok
 label after destroy: 1 Destroyed

@@ -1084,3 +1084,38 @@ func TestGetBadValue(t *testing.T) {
 		t.Fatalf("GetEndline: %v", err)
 	}
 }
+
+// TestListboxCalls checks the generated listbox calls: insert, get,
+// delete, and yview (ztk#2219).
+func TestListboxCalls(t *testing.T) {
+	u, err := New(Options{Headless: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer u.Close()
+	lb, _ := u.Listbox(u.Root(), ListboxOptions{Height: Ptr(2)})
+	lb.Pack(Pack{})
+	for _, s := range []string{"0", "1", "2", "3"} {
+		if err := lb.ListboxInsert("end", s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := lb.ListboxDelete("0", "0"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := lb.ListboxGet("0"); v != "1" {
+		t.Fatalf("get %q", v)
+	}
+	u.Update()
+	if v, _ := lb.ListboxYview(); v != "0.0 0.6666666666666666" {
+		t.Fatalf("yview %q", v)
+	}
+	lb.ListboxYviewScroll(1, ScrollUnitUnits)
+	if v, _ := lb.ListboxYview(); v != "0.3333333333333333 1.0" {
+		t.Fatalf("yview after scroll %q", v)
+	}
+	lb.ListboxYviewMoveto(0)
+	if v, _ := lb.ListboxYview(); v != "0.0 0.6666666666666666" {
+		t.Fatalf("yview after moveto %q", v)
+	}
+}
