@@ -1019,9 +1019,10 @@ export async function start(firstCanvas, options = {}) {
     });
     ex.ztk_bundle_images_done();
   };
-  // The browser pickers of the file dialogs (ztk#902, ztk#786). The kind:
-  // 0 one file and 1 more files (tk_getOpenFile), 2 a folder
-  // (tk_chooseDirectory), 3 a save (tk_getSaveFile). The files of an open
+  // The browser pickers of the file dialogs (ztk#902, ztk#786, ztk#2343).
+  // The kind: 0 one file and 1 more files (the device button of the open
+  // box), 2 a folder (tk_chooseDirectory), 3 a save (the device button of
+  // the save box). The files of an open
   // go to /picked of the files in memory, with their folder for kind 2;
   // the count of the files, 0 for a cancel. A save opens
   // showSaveFilePicker where the browser has it, and keeps its file for
@@ -1203,11 +1204,12 @@ export async function start(firstCanvas, options = {}) {
   // A hidden page pauses the loop of ztk::game, as an app in the background does.
   document.addEventListener("visibilitychange", () => ex.ztk_visible?.(!document.hidden), { signal });
 
-  // The files in memory (ztk#902). /appdata (`tk appdata`) is saved in
-  // IndexedDB under the key options.storage (the default: the path of
-  // the page; false: no save), and a file of /downloads (`tk_getSaveFile`)
-  // goes to the file of the save dialog, or is downloaded, when the script
-  // closes it.
+  // The files in memory (ztk#902, ztk#2343). /appdata (`tk appdata`) and
+  // /documents (`tk documents`, the first place of the file box) are
+  // saved in IndexedDB under the key options.storage (the default: the
+  // path of the page; false: no save), and a file of /downloads (the
+  // device button of the save box) goes to the file of the save dialog,
+  // or is downloaded, when the script closes it.
   let storage = options.storage === false || typeof indexedDB === "undefined" ? null : String(options.storage ?? location.pathname);
   let db = null;
   const openDB = () => db || (db = new Promise((resolve, reject) => {
@@ -1217,7 +1219,7 @@ export async function start(firstCanvas, options = {}) {
     req.onerror = () => reject(req.error);
   }));
   const done = (req) => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-  // Puts the saved files of /appdata into memory, before the scripts run.
+  // Puts the saved files of /appdata and /documents into memory, before the scripts run.
   // Chrome with --virtual-time-budget (a screenshot tool) does not wait
   // for IndexedDB: the budget ends before the read does, and the app
   // never starts (ztk#2261). So the read gets loadWaitMs on the clock of
@@ -1235,7 +1237,7 @@ export async function start(firstCanvas, options = {}) {
     const wait = new Promise((res) => { timer = setTimeout(() => res(null), loadWaitMs); });
     const got = await Promise.race([read, wait]).finally(() => clearTimeout(timer));
     if (got == null) {
-      log(`ztk: the saved files of /appdata did not load in ${loadWaitMs} ms; the app starts without them and saves no file`);
+      log(`ztk: the saved files of /appdata and /documents did not load in ${loadWaitMs} ms; the app starts without them and saves no file`);
       storage = null;
       read.catch(() => {});
       return 0;
@@ -1271,8 +1273,9 @@ export async function start(firstCanvas, options = {}) {
       }
     });
   };
-  // Reads the changes of the scripts: saves /appdata, and writes or
-  // downloads the files of /downloads.
+  // Reads the changes of the scripts: saves /appdata and /documents, and
+  // writes or downloads the files of /downloads.
+  const savedTops = ["appdata", "documents"];
   const saveFiles = () => {
     if (!ex.ztk_fs_changes || ex.ztk_fs_changes() === 0) return;
     const paths = result().split("\n").filter((p) => p);
@@ -1281,7 +1284,7 @@ export async function start(firstCanvas, options = {}) {
       const kind = withBytes(path, (p, n) => ex.ztk_fs_get(p, n));
       const data = kind === 0 ? new Uint8Array(ex.memory.buffer, ex.ztk_result_ptr(), ex.ztk_result_len()).slice() : null;
       if (path.startsWith("downloads/") && kind === 0) (saveHandles.has(path) ? writeSaved : download)(path, data);
-      if (!storage || !(path === "appdata" || path.startsWith("appdata/"))) continue;
+      if (!storage || !savedTops.some((top) => path === top || path.startsWith(top + "/"))) continue;
       const mtime = kind === 0 ? withBytes(path, (p, n) => ex.ztk_fs_mtime(p, n)) : 0;
       writes.push({ path, kind, data, mtime });
     }
@@ -2114,15 +2117,17 @@ export async function start(firstCanvas, options = {}) {
 ///   touch     true or false for `tk touchscreen`, as for start().
 ///   allow     ["file"]: the scripts get open, file, and glob on files in
 ///             memory, as an app with `allow file` in its manifest does.
-///             `tk appdata` is /appdata, and a dialog of files gives
-///             paths there. ["webview"]: `ztk::webview` shows each page
+///             `tk appdata` is /appdata and `tk documents` /documents,
+///             both saved in IndexedDB; tk_getOpenFile and tk_getSaveFile
+///             show the file box of ztk on them, with a button for a
+///             file of the device. ["webview"]: `ztk::webview` shows each page
 ///             in an iframe over the canvas (docs/commands/webview.md).
 ///             ["thread"]: `thread::*` and `tpool::*` of ztcl, each thread
 ///             in a Web Worker with its own memory (ztk#2262). The commands
 ///             that wait for another thread give an error.
 ///   threads   The URL of the folder of ztcl-thread-worker.mjs and
 ///             ztcl-async.wasm. The default is the folder of ztk.js.
-///   storage   The key of the saved files of /appdata in IndexedDB. The
+///   storage   The key of the saved files of /appdata and /documents in IndexedDB. The
 ///             default is the path of the page. false: no save. A read
 ///             that takes more than 1 s on the clock of the page (as
 ///             under --virtual-time-budget) starts the app with no saved

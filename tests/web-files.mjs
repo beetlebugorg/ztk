@@ -9,15 +9,25 @@
 //    the script writes there is saved in IndexedDB.
 // 3. After a load of the page again, a new app reads the saved file, and
 //    a delete removes it from IndexedDB.
-// 4. tk_getOpenFile opens the picker of the browser with the patterns of
-//    -filetypes, and gives the path in /picked of the file of the reader.
-// 5. tk_getSaveFile gives a path in /downloads. In a page with no
-//    showSaveFilePicker, the close of the file downloads it.
+// 4. The button From device... of the box of tk_getOpenFile opens the
+//    picker of the browser with the patterns of -filetypes, and the
+//    dialog gives the path in /picked of the file of the reader.
+// 5. The button Save to device... of the box of tk_getSaveFile gives a
+//    path in /downloads. In a page with no showSaveFilePicker, the close
+//    of the file downloads it.
 // 6. tk_chooseDirectory opens a picker of a folder, and gives the path
 //    of the folder in /picked, with each file of the folder.
-// 7. With a showSaveFilePicker of the test, tk_getSaveFile gives the
+// 7. With a showSaveFilePicker of the test, Save to device... gives the
 //    name to the dialog, and the close writes the file of the dialog.
-//    A cancel of the dialog gives an empty string.
+//    A cancel of the dialog shows the box again, and its Cancel gives
+//    an empty string.
+// 8. `tk documents` is /documents, the first place and folder of the
+//    box. A file that Save of the box writes there is saved in
+//    IndexedDB; after a load of the page again, the box of
+//    tk_getOpenFile lists it, and Open gives its path.
+//
+// The script drives the box that ztk draws (.__tk_filedialog) with
+// `after`, as a reader does with the buttons.
 //
 // Use: node tests/web-files.mjs <browser> <profile dir> <url of a page of zig-out/web> <file to pick> <download dir> [flag ...]
 // The folder of 6 is the folder `folder` beside the file to pick, with
@@ -116,7 +126,7 @@ expect("a delete removes the files from IndexedDB", k2 === "", k2);
 
 // 4.
 events.length = 0;
-const picked = value(`window.app.evalAsync("set p [tk_getOpenFile -filetypes {{Text .txt} {Notes .md}}]; set f [open $p]; set d [read $f]; close $f; list $p $d").then((r) => r.result)`);
+const picked = value(`window.app.evalAsync("after 300 {.__tk_filedialog.bot.device invoke}; set p [tk_getOpenFile -filetypes {{Text .txt} {Notes .md}}]; set f [open $p]; set d [read $f]; close $f; list $p $d").then((r) => r.result)`);
 let chooser = null;
 for (let i = 0; i < 100 && !(chooser = events.find((e) => e.method === "Page.fileChooserOpened")); i++) await wait(100);
 expect("tk_getOpenFile opens the picker of the browser", chooser != null, events.map((e) => e.method));
@@ -128,7 +138,7 @@ if (chooser) {
 
 // 5.
 await value("window.showSaveFilePicker = undefined; 1");
-const s = await tcl("set p [tk_getSaveFile -initialfile report -defaultextension .txt]; set f [open $p w]; puts -nonewline $f {the report}; close $f; set p");
+const s = await tcl("after 300 {.__tk_filedialog.bot.device invoke}; set p [tk_getSaveFile -initialfile report -defaultextension .txt]; set f [open $p w]; puts -nonewline $f {the report}; close $f; set p");
 expect("tk_getSaveFile gives a path in /downloads", s === "/downloads/report.txt", s);
 let file = null;
 for (let i = 0; i < 100; i++) {
@@ -157,7 +167,7 @@ await value(`window.showSaveFilePicker = async ({ suggestedName }) => ({
     return { write: async (d) => parts.push(new TextDecoder().decode(d)), close: async () => { window.savedFile = [suggestedName, parts.join("")]; } };
   },
 }); 1`);
-const s2 = await tcl("set p [tk_getSaveFile -initialfile notes.txt]; set f [open $p w]; puts -nonewline $f {saved by the dialog}; close $f; set p");
+const s2 = await tcl("after 300 {.__tk_filedialog.bot.device invoke}; set p [tk_getSaveFile -initialfile notes.txt]; set f [open $p w]; puts -nonewline $f {saved by the dialog}; close $f; set p");
 expect("tk_getSaveFile with the dialog gives a path in /downloads", s2 === "/downloads/notes.txt", s2);
 let sf = null;
 for (let i = 0; i < 50; i++) {
@@ -167,8 +177,27 @@ for (let i = 0; i < 50; i++) {
 }
 expect("the close writes the file of the dialog", sf === JSON.stringify(["notes.txt", "saved by the dialog"]), sf);
 await value(`window.showSaveFilePicker = async () => { throw new DOMException("cancel", "AbortError"); }; 1`);
-const s3 = await tcl("tk_getSaveFile -initialfile other.txt");
-expect("a cancel of the save dialog gives an empty string", s3 === "", s3);
+const s3 = await tcl("after 300 {.__tk_filedialog.bot.device invoke; after 600 {set ::again [winfo exists .__tk_filedialog]; .__tk_filedialog.bot.cancel invoke}}; list [tk_getSaveFile -initialfile other.txt] $::again");
+expect("a cancel of the save dialog shows the box again, and its Cancel gives an empty string", s3 === "{} 1", s3);
+
+// 8.
+expect("tk documents is /documents", (await tcl("tk documents")) === "/documents", await tcl("tk documents"));
+const placeScript = "set ::places {}; foreach i [.__tk_filedialog.main.places children {}] {lappend ::places [.__tk_filedialog.main.places item $i -text]}";
+const s4 = await tcl(`after 300 {${placeScript}; set ::start $::ztk::dialog::fd(dir); set ::ztk::dialog::fd(name) drawing; .__tk_filedialog.bot.ok invoke}; set p [tk_getSaveFile -defaultextension .txt]; set f [open $p w]; puts -nonewline $f {a saved drawing}; close $f; list $p $::start [lindex $::places 0]`);
+expect("Save of the box writes /documents, the first folder and place", s4 === "/documents/drawing.txt /documents Documents", s4);
+const k3 = await saved();
+expect("IndexedDB has the document", k3.split(" ").includes("documents/drawing.txt"), k3);
+await load();
+expect("an app mounts after the load", (await mount({ allow: ["file"] })) === "ok");
+const s5 = await tcl(`after 300 {
+  set t .__tk_filedialog.main.list.t
+  set ::names {}
+  foreach i [$t children {}] {lappend ::names [$t item $i -text]}
+  set ::ztk::dialog::fd(name) drawing.txt
+  .__tk_filedialog.bot.ok invoke
+}
+set p [tk_getOpenFile]; set f [open $p]; set d [read $f]; close $f; list $::names $p $d`);
+expect("the open box lists the saved document, and Open gives it", s5 === "drawing.txt /documents/drawing.txt {a saved drawing}", s5);
 
 clearTimeout(timer);
 child.kill();

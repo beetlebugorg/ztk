@@ -892,7 +892,7 @@ proc ::ztk::dialog::FileDialog {kind args} {
     set fd(opts) $opts
     set fd(filters) $filters
     set dir [dict get $opts -initialdir]
-    if {$dir eq "" || ![Fs isdir $dir]} { set dir [Fs pwd] }
+    if {$dir eq "" || ![Fs isdir $dir]} { set dir [StartDir] }
     set fd(dir) [file normalize $dir]
     set fd(name) [expr {[dict exists $opts -initialfile] ? [dict get $opts -initialfile] : ""}]
     # The name of a folder dialog is the folder that OK gives: at first
@@ -906,13 +906,95 @@ proc ::ztk::dialog::FileDialog {kind args} {
             if {$k >= 0} { set fd(filter) $k }
         }
     }
-    set w [FileBox [dict get $opts -parent] [dict get $opts -title]]
-    set r [Wait $w $w.name.e [expr {$kind eq "open" && [dict get $opts -multiple]}]]
+    # The device button of the box ends its wait with fd(device) set;
+    # then the picker of the device runs here, in the call of the
+    # command. A cancel of the picker shows the box again.
+    while 1 {
+        set fd(device) ""
+        set w [FileBox [dict get $opts -parent] [dict get $opts -title]]
+        set r [Wait $w $w.name.e [expr {$kind eq "open" && [dict get $opts -multiple]}]]
+        if {$fd(device) eq ""} { break }
+        set r [DevicePick]
+        if {[llength $r]} { break }
+    }
     if {$r ne "" && [dict exists $opts -typevariable] && [dict get $opts -typevariable] ne "" && [llength $filters]} {
         upvar #0 [dict get $opts -typevariable] tv
         set tv [lindex [dict keys $filters] $fd(filter)]
     }
     return $r
+}
+
+# The first folder of a dialog with no -initialdir: the current folder,
+# or with a device of files (the web build), `tk documents`.
+proc ::ztk::dialog::StartDir {} {
+    if {![info exists ::ztk::dialog::fakefs] && [llength [info commands ::ztk::priv::filedevice]]
+            && ![catch {tk documents} d] && $d ne "" && [Fs isdir $d]} {
+        return $d
+    }
+    return [Fs pwd]
+}
+
+# A save gets the extension of -defaultextension, or of the filter, when
+# its name has none.
+proc ::ztk::dialog::SaveExt {path} {
+    variable fd
+    set ext [dict get $fd(opts) -defaultextension]
+    # With no -defaultextension, the extension is the first one of the
+    # filter, as Tk guesses it on Unix.
+    if {$ext eq "" && [llength $fd(filters)]} {
+        # By place in the list: two filters can have one name.
+        set p [lindex $fd(filters) [expr {2 * $fd(filter) + 1}] 0]
+        if {[string match {\*.*} $p] && ![string match {*[*?[]*} [string range $p 2 end]]} {
+            set ext [string range $p 1 end]
+        }
+    }
+    if {$ext ne "" && [file extension $path] eq ""} {
+        if {[string index $ext 0] ne "."} { set ext .$ext }
+        append path $ext
+    }
+    return $path
+}
+
+# The device button of the box (the web build): it ends the wait, and
+# FileDialog then runs DevicePick. A save needs a name.
+proc ::ztk::dialog::FileDevice {w} {
+    variable fd
+    if {$fd(kind) eq "save"} {
+        set name [file tail $fd(name)]
+        if {$name eq ""} { bell; focus $w.name.e; return }
+        set fd(device) [SaveExt $name]
+    } else {
+        set fd(device) 1
+    }
+    set ::ztk::dialog::answer ""
+}
+
+# The picker of the device (::ztk::priv::filedevice): an open gives the
+# paths in /picked of the files that the reader picks, with the patterns
+# of all the filters as the types of the input; a save gives a path in
+# /downloads, which the page downloads or writes to the file of the save
+# dialog of the browser when the script closes it.
+proc ::ztk::dialog::DevicePick {} {
+    variable fd
+    if {$fd(kind) eq "save"} {
+        return [::ztk::priv::filedevice save $fd(device)]
+    }
+    # `*` and `*.*` give any file, as an input with no accept does.
+    set accept {}
+    set any 0
+    foreach {name pats} $fd(filters) {
+        foreach p $pats {
+            if {$p in {* *.*}} {
+                set any 1
+            } elseif {[string match {\*.*} $p]} {
+                lappend accept [string range $p 1 end]
+            }
+        }
+    }
+    if {$any} { set accept {} }
+    set multiple [dict get $fd(opts) -multiple]
+    set r [::ztk::priv::filedevice open [join $accept ,] $multiple]
+    return [expr {$multiple ? $r : [lindex $r 0]}]
 }
 
 proc tk_getOpenFile {args} { return [::ztk::dialog::FileDialog open {*}$args] }
@@ -1014,6 +1096,15 @@ proc ::ztk::dialog::FileBox {parent title} {
 
     Buttons $w [list cancel Cancel ok $ok] ok
     $w.bot.ok configure -command [list ::ztk::dialog::FileOk $w]
+    # With a device of files (the web build), the files of the computer
+    # or the phone are a button away: an open picks one there, and a
+    # save downloads the file or saves it there.
+    if {$fd(kind) ne "dir" && [llength [info commands ::ztk::priv::filedevice]]} {
+        set text [expr {$fd(kind) eq "open" ? "From device…" : "Save to device…"}]
+        button $w.bot.device -text [Mc $text] -command [list ::ztk::dialog::FileDevice $w]
+        Name $w.bot.device [Mc $text] [Mc [expr {$fd(kind) eq "open" ? "Pick a file of this device" : "Download the file, or save it in a folder of this device"}]]
+        pack $w.bot.device -side left
+    }
     $w.bot.cancel configure -command [list set ::ztk::dialog::answer ""]
     upvar #0 ::tk::dialog::file::$name data
     set data(okBtn) $w.bot.ok
@@ -1068,9 +1159,21 @@ proc ::ztk::dialog::FileIcons {} {
 }
 
 # The places: the home folder and its usual folders that exist, and the
-# root of each volume.
+# root of each volume. A documents folder out of the home folder (`tk
+# documents` of a phone or a page) comes first, and with a device of
+# files (the web build) the folders of the files of the device follow
+# it: /picked and /downloads, when they exist.
 proc ::ztk::dialog::FilePlaces {} {
     set out {}
+    if {![info exists ::ztk::dialog::fakefs] && ![catch {tk documents} d] && $d ne "" && [Fs isdir $d]
+            && ([catch {Fs home} home] || [string first [file normalize $home]/ [file normalize $d]] != 0)} {
+        lappend out [Mc Documents] $d
+        if {[llength [info commands ::ztk::priv::filedevice]]} {
+            foreach {text p} {"From device" /picked Downloads /downloads} {
+                if {[Fs isdir $p]} { lappend out [Mc $text] $p }
+            }
+        }
+    }
     if {![catch {Fs home} home] && [Fs isdir $home]} {
         lappend out [Mc Home] $home
         foreach d {Desktop Documents Downloads Pictures Music Videos} {
@@ -1362,20 +1465,7 @@ proc ::ztk::dialog::FileOk {w} {
         return
     }
     if {$fd(kind) eq "save"} {
-        set ext [dict get $opts -defaultextension]
-        # With no -defaultextension, the extension is the first one of the
-        # filter, as Tk guesses it on Unix.
-        if {$ext eq "" && [llength $fd(filters)]} {
-            # By place in the list: two filters can have one name.
-            set p [lindex $fd(filters) [expr {2 * $fd(filter) + 1}] 0]
-            if {[string match {\*.*} $p] && ![string match {*[*?[]*} [string range $p 2 end]]} {
-                set ext [string range $p 1 end]
-            }
-        }
-        if {$ext ne "" && [file extension $path] eq ""} {
-            if {[string index $ext 0] ne "."} { set ext .$ext }
-            append path $ext
-        }
+        set path [SaveExt $path]
         if {[Fs exists $path] && [dict get $opts -confirmoverwrite]} {
             # The question is a second dialog; it has its own answer.
             set keep $::ztk::dialog::answer

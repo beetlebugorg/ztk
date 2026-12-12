@@ -2,10 +2,9 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # A notepad: open a text file, edit it, and save it. On the desktop it
 # uses the file dialogs of the system. On the web (ztk bundle --target
-# web --allow file,channels -o Notepad.zip --serve main.tcl) it uses the
-# dialogs of the browser: an open reads the picked file, and a save
-# writes the file of the save dialog, or a download where the browser
-# has no such dialog.
+# web --allow file,channels -o Notepad.zip --serve main.tcl) the
+# dialogs list the folder Documents that the page keeps, and their
+# device buttons pick a file of the device or download the file.
 wm title . "Notepad"
 set ::types {{"Text files" {.txt .md .tcl}} {"All files" *}}
 set ::current ""

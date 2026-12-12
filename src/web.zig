@@ -276,7 +276,11 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     head.finger_events = false;
     head.taskbar_ready = badge_on;
     if (share_on) head.share_host = webShare;
-    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend() }) catch return false;
+    // tk_getOpenFile and tk_getSaveFile are the box that ztk draws, on
+    // the files in memory; tk_chooseDirectory is the picker of the browser.
+    var pl = head.platform();
+    pl.file_dialogs = .{ .open = false, .save = false };
+    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend() }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
@@ -1204,17 +1208,21 @@ fn cmdTime(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
     return .{ .str = try std.fmt.allocPrint(a, "{d} microseconds per iteration", .{per}) };
 }
 
-// ---- Files in memory (ztk#902) ----
+// ---- Files in memory (ztk#902, ztk#2343) ----
 //
 // A browser gives a module no file system, so the interpreter gets a
 // root folder in memory (`ztcl.memfs`). `open`, `file`, and `glob` need
 // the capability `file`, from the manifest of an app or from the page.
-// `tk appdata` is the folder /appdata, that the page saves (IndexedDB)
-// and loads at the start. `tk_getOpenFile` copies the files that the
-// reader picks into /picked, and `tk_chooseDirectory` copies the files of
-// the folder that the reader picks. `tk_getSaveFile` gives a path in
-// /downloads. When the script closes the file, the page writes it to the
-// file of the save dialog of the browser, or downloads it.
+// `tk appdata` is the folder /appdata and `tk documents` the folder
+// /documents: the page saves both (IndexedDB) and loads them at the
+// start. `tk_getOpenFile` and `tk_getSaveFile` are the file box that ztk
+// draws (`library/dialogs.tcl`), with Documents as the first place and
+// the first folder. The box calls `::ztk::priv::filedevice` for a file of
+// the device: `open` copies the files that the reader picks in the
+// browser into /picked, and `save` gives a path in /downloads, which the
+// page writes to the file of the save dialog of the browser, or
+// downloads, when the script closes it. `tk_chooseDirectory` copies the
+// files of the folder that the reader picks into /picked.
 
 const memfs = ztcl.memfs;
 const plat = @import("platform/platform.zig");
@@ -1253,8 +1261,11 @@ fn fsNow(_: ?*anyopaque) i64 {
 fn mountFiles() !void {
     const fs = try memfs.mount(&it, .{ .now = fsNow, .changed = fsChanged });
     try memfs.loadDir(fs, "appdata");
+    try memfs.loadDir(fs, "documents");
     mem_fs = fs;
     app.platform.app_data = "/appdata";
+    app.platform.documents = "/documents";
+    try it.register("::ztk::priv::filedevice", cmdFileDevice);
     head.dialog_host = webFileDialog;
 }
 
@@ -1415,69 +1426,63 @@ export fn ztk_fs_mtime(ptr: [*]const u8, len: usize) f64 {
     return @floatFromInt(e.mtime);
 }
 
-/// `Headless.dialog_host`: the file dialogs of a page.
+/// `Headless.dialog_host`: `tk_chooseDirectory` of a page. The files of
+/// the folder go to /picked/FOLDER. The other kinds are the box that ztk
+/// draws.
 fn webFileDialog(a: std.mem.Allocator, opts: *const plat.FileDialog) ?plat.FileDialogResult {
-    const fs = mem_fs orelse return null;
-    switch (opts.kind) {
-        // The files of the folder go to /picked/FOLDER.
-        .folder => {
-            if (!can_suspend) return null;
-            fs_picked.clearRetainingCapacity();
+    if (opts.kind != .folder or mem_fs == null or !can_suspend) return null;
+    fs_picked.clearRetainingCapacity();
+    can_suspend = false;
+    const n = ztk_pick(.folder, "", 0);
+    can_suspend = true;
+    if (n <= 0 or fs_picked.items.len == 0) return null;
+    const first = fs_picked.items[0 .. std.mem.indexOfScalar(u8, fs_picked.items, '\n') orelse fs_picked.items.len];
+    const top = std.mem.indexOfScalarPos(u8, first, "/picked/".len, '/') orelse return null;
+    return result(a, &.{first[0..top]});
+}
+
+/// `::ztk::priv::filedevice open ACCEPT MULTIPLE` opens the file input
+/// of the browser, with ACCEPT as its attribute `accept`, and gives the
+/// list of the paths in /picked of the files that the reader picks, or
+/// an empty list for a cancel. `::ztk::priv::filedevice save NAME` opens
+/// the save dialog of the browser where it has one, and gives
+/// /downloads/NAME, or an empty string for a cancel. The file box calls
+/// it after its wait ends, in the call of `tk_getOpenFile`, which can
+/// suspend.
+fn cmdFileDevice(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const fs = mem_fs orelse return ztcl.Value.empty;
+    if (argv.len < 3) return i.wrongArgs("::ztk::priv::filedevice open accept multiple | save name");
+    const kind = try i.str(argv[1]);
+    const a = i.alloc();
+    if (std.mem.eql(u8, kind, "save")) {
+        if (argv.len != 3) return i.wrongArgs("::ztk::priv::filedevice save name");
+        const base = std.fs.path.basenamePosix(try i.str(argv[2]));
+        const name = if (base.len == 0) "untitled" else base;
+        memfs.loadDir(fs, "downloads") catch return error.OutOfMemory;
+        // The save dialog of the browser waits for the reader too. With
+        // no wait, the close of the file downloads it.
+        if (can_suspend) {
             can_suspend = false;
-            const n = ztk_pick(.folder, "", 0);
+            const n = ztk_pick(.save, name.ptr, name.len);
             can_suspend = true;
-            if (n <= 0 or fs_picked.items.len == 0) return null;
-            const first = fs_picked.items[0 .. std.mem.indexOfScalar(u8, fs_picked.items, '\n') orelse fs_picked.items.len];
-            const top = std.mem.indexOfScalarPos(u8, first, "/picked/".len, '/') orelse return null;
-            return result(a, &.{first[0..top]});
-        },
-        .save => {
-            var buf: [512]u8 = undefined;
-            const base = std.fs.path.basenamePosix(opts.initial_file);
-            const name = if (base.len == 0) "untitled" else base;
-            const ext = if (opts.default_ext.len > 0 and std.mem.indexOfScalar(u8, name, '.') == null) opts.default_ext else "";
-            const path = (if (ext.len > 0)
-                std.fmt.bufPrint(&buf, "/downloads/{s}.{s}", .{ name, ext })
-            else
-                std.fmt.bufPrint(&buf, "/downloads/{s}", .{name})) catch return null;
-            memfs.loadDir(fs, "downloads") catch return null;
-            // The save dialog of the browser waits for the reader too.
-            if (can_suspend) {
-                const file = path["/downloads/".len..];
-                can_suspend = false;
-                const n = ztk_pick(.save, file.ptr, file.len);
-                can_suspend = true;
-                if (n < 0) return null;
-            }
-            return result(a, &.{path});
-        },
-        .open => {
-            // The picker waits for the reader, so it needs a call that can suspend.
-            if (!can_suspend) return null;
-            var accept: std.ArrayListUnmanaged(u8) = .empty;
-            defer accept.deinit(gpa);
-            each: for (opts.filters) |f| for (f.patterns) |pat| {
-                // `*` and `*.*` give any file, as an input with no accept does.
-                if (std.mem.eql(u8, pat, "*") or std.mem.eql(u8, pat, "*.*")) {
-                    accept.clearRetainingCapacity();
-                    break :each;
-                }
-                if (!std.mem.startsWith(u8, pat, "*.")) continue;
-                if (accept.items.len > 0) accept.append(gpa, ',') catch return null;
-                accept.appendSlice(gpa, pat[1..]) catch return null;
-            };
-            fs_picked.clearRetainingCapacity();
-            can_suspend = false;
-            const n = ztk_pick(if (opts.multiple) .many else .one, accept.items.ptr, accept.items.len);
-            can_suspend = true;
-            if (n <= 0 or fs_picked.items.len == 0) return null;
-            var list: std.ArrayListUnmanaged([]const u8) = .empty;
-            defer list.deinit(gpa);
-            var lines = std.mem.tokenizeScalar(u8, fs_picked.items, '\n');
-            while (lines.next()) |l| list.append(gpa, l) catch return null;
-            return result(a, list.items);
-        },
+            if (n < 0) return ztcl.Value.empty;
+        }
+        return .{ .str = try std.fmt.allocPrint(a, "/downloads/{s}", .{name}) };
     }
+    if (!std.mem.eql(u8, kind, "open") or argv.len != 4) return i.wrongArgs("::ztk::priv::filedevice open accept multiple | save name");
+    const accept = try i.str(argv[2]);
+    const many = @import("options.zig").parseBool(try i.str(argv[3])) orelse false;
+    // The picker waits for the reader, so it needs a call that can suspend.
+    if (!can_suspend) return ztcl.Value.empty;
+    fs_picked.clearRetainingCapacity();
+    can_suspend = false;
+    const n = ztk_pick(if (many) .many else .one, accept.ptr, accept.len);
+    can_suspend = true;
+    if (n <= 0) return ztcl.Value.empty;
+    var list: std.ArrayListUnmanaged(ztcl.Value) = .empty;
+    var lines = std.mem.tokenizeScalar(u8, fs_picked.items, '\n');
+    while (lines.next()) |l| try list.append(a, .{ .str = try a.dupe(u8, l) });
+    return ztcl.value.newList(a, list.items);
 }
 
 fn result(a: std.mem.Allocator, paths: []const []const u8) ?plat.FileDialogResult {

@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # Runs tests/web-files.mjs on a page of the web build: the capability
-# file, the save and the load of tk appdata in IndexedDB, the picker of
-# tk_getOpenFile, and the download of tk_getSaveFile, in a headless
-# Chromium.
+# file, the save and the load of tk appdata and tk documents in
+# IndexedDB, the file box of tk_getOpenFile and tk_getSaveFile with its
+# device buttons, a download, and the picker of tk_chooseDirectory, in a
+# headless Chromium.
 # Use: tests/web-files.sh     (after: zig build wasm)
 # Exit status: 0 pass, 1 fail, 77 when a tool or the build is missing.
 set -u

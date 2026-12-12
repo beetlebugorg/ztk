@@ -307,6 +307,10 @@ async function run() {
   clearOutput();
   ztk = await start(canvas, { log, loop: !params.has("test"), colorSpace: params.get("colorspace") || undefined, dark: params.has("dark") ? true : (params.has("light") ? false : undefined) });
   window.ztk = ztk;
+  // The scripts get the files in memory (ztk#2343): /documents and
+  // /appdata stay in IndexedDB, and the file dialogs list them.
+  ztk.allowFiles();
+  await ztk.loadFiles();
   // The style sheets that the script names, such as demo.css.
   for (const name of examples) {
     if (!code.value.includes(name + ".css")) continue;

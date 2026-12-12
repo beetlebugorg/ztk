@@ -100,7 +100,7 @@ command tk {
         synopsis {tk documents}
         summary {Gives the documents folder of the user.}
         description {
-            Gives the folder for the documents that the user sees and keeps: on iOS the folder `Documents` of the app, which the Files app shows when the app has `ztk bundle --documents`; on a desktop the known folder Documents on Windows, `~/Documents` on macOS, and `$XDG_DOCUMENTS_DIR` or `~/Documents` on Linux and the BSDs. The command makes no folder. In the jail of a root folder, the path is from the root, and a folder out of the root gives an empty string, because the file commands cannot reach it. An iOS app with no `--documents`, an Android app, and the web build give an empty string.
+            Gives the folder for the documents that the user sees and keeps: on iOS the folder `Documents` of the app, which the Files app shows when the app has `ztk bundle --documents`; on a desktop the known folder Documents on Windows, `~/Documents` on macOS, and `$XDG_DOCUMENTS_DIR` or `~/Documents` on Linux and the BSDs. The command makes no folder. In the jail of a root folder, the path is from the root, and a folder out of the root gives an empty string, because the file commands cannot reach it. In the web build it is `/documents`, a folder in memory that the page saves in IndexedDB. An iOS app with no `--documents` and an Android app give an empty string.
         }
         returns {A path, or an empty string.}
         since 1.0.0-beta.17

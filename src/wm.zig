@@ -1229,6 +1229,9 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (argv.len != 2) return it.wrongArgs("tk documents");
         const dir = if (app.platform.documents.len > 0) app.platform.documents else app.desktop_documents;
         if (dir.len == 0) return Value.empty;
+        // A root in memory (the web build) has no host path: the folder
+        // of the backend is a path of the script.
+        if (app.platform.documents.len > 0 and !it.fs.host and it.fs.fd >= 0 and it.fs.path.len == 0) return .{ .str = dir };
         const sp = @import("scriptpaths.zig");
         if (!sp.reaches(it, dir)) return Value.empty;
         return .{ .str = try sp.toScript(it, dir) };

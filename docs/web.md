@@ -43,7 +43,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |
 | `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. |
-| `storage` | The key of the saved files of `tk appdata` in IndexedDB. The default is the path of the page. `false`: no save. When the read of the saved files takes more than 1 s on the clock of the page, the app starts with no saved files and saves no file. Chrome with `--virtual-time-budget`, as a screenshot tool runs it, does not wait for IndexedDB. |
+| `storage` | The key of the saved files of `tk appdata` and `tk documents` in IndexedDB. The default is the path of the page. `false`: no save. When the read of the saved files takes more than 1 s on the clock of the page, the app starts with no saved files and saves no file. Chrome with `--virtual-time-budget`, as a screenshot tool runs it, does not wait for IndexedDB. |
 | `theme` | `"auto"` (the color scheme of the page), `"light"`, or `"dark"`. |
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
 | `renderer` | `"auto"`, `"webgl2"`, `"cpu"`, or `"webgpu"`. `"auto"` selects WebGPU when the browser gives an adapter, else WebGL 2, else the CPU renderer. With `"auto"`, a blank first WebGPU frame, a GPU error, or a lost device with no new device makes the app render with WebGL 2 on a new canvas in the place of the old one. Read `app.canvas` again after the first frame. A forced renderer that the browser does not have rejects. |
@@ -136,8 +136,8 @@ Each dialog of ztk is a toplevel of the class `Dialog` with the grab, on a layer
 | `tk_messageBox` | A dialog on a layer. It gives the name of the button. |
 | `tk_dialog` | A dialog on a layer. It gives the number of the button. |
 | `tk_chooseColor` | A dialog on a layer with the swatches, the sliders, and the hex field. |
-| `tk_getOpenFile` | The file picker of the browser, with the patterns of `-filetypes`. It gives the path of a copy in `/picked`. Only in `evalAsync` and `frameAsync`; with no capability `file`, the error `the file dialogs need the file capability`. |
-| `tk_getSaveFile` | `showSaveFilePicker` where the browser has it (Chromium), with `-initialfile` and `-defaultextension` as the name, and a path in `/downloads`. The close of the file writes the file of the dialog. A browser with no such dialog downloads the file at the close. A cancel gives an empty string. Outside `evalAsync` and `frameAsync`, no dialog opens, and the close downloads the file. |
+| `tk_getOpenFile` | The file box of ztk on a layer, on the files in memory. The places are Documents (`/documents`, the first folder with no `-initialdir`), From device (`/picked`), and Downloads (`/downloads`) when they exist, and Computer (`/`). The button **From device…** opens the file picker of the browser, with the patterns of `-filetypes`, and the dialog gives the path of a copy in `/picked`. A cancel of the picker shows the box again. With no capability `file`, the error `the file dialogs need the file capability`. |
+| `tk_getSaveFile` | The same box. Save gives a path in the folder of the box, as `/documents/NAME`. The button **Save to device…** opens `showSaveFilePicker` where the browser has it (Chromium), with the name and its extension, and the dialog gives a path in `/downloads`. The close of the file writes the file of the save dialog of the browser, or downloads it in a browser with no such dialog. A cancel of the box gives an empty string. |
 | `tk_chooseDirectory` | The picker of a folder of the browser. It gives the path of a copy in `/picked`, with the files and the folders in it. Only in `evalAsync` and `frameAsync`. |
 
 `start(canvas, options)` is the API under `mount`. The playground and the landing page use it.
@@ -149,10 +149,13 @@ A browser gives a module no file system, so the script has a root folder in memo
 | Folder | What it has |
 |---|---|
 | `/appdata` | `tk appdata`. The page saves each change in IndexedDB, under the key of the option `storage`, and puts the saved files back at the next start, before the script runs. |
-| `/picked` | The files that the reader picks in `tk_getOpenFile`, and the folders of `tk_chooseDirectory`. |
-| `/downloads` | The paths of `tk_getSaveFile`. When the script closes a file that it wrote there, the page writes the file of the save dialog, or downloads it. |
+| `/documents` | `tk documents`, the first place of the file box. The page saves it as `/appdata`, so a file that `tk_getSaveFile` saves there lists in `tk_getOpenFile` after a load of the page again. |
+| `/picked` | The files that the reader picks with **From device…** of `tk_getOpenFile`, and the folders of `tk_chooseDirectory`. |
+| `/downloads` | The paths of **Save to device…** of `tk_getSaveFile`. When the script closes a file that it wrote there, the page writes the file of the save dialog, or downloads it. |
 
-The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, the pickers of a file and of a folder, a download, and a save dialog in a headless Chromium. `examples/web-notepad` opens, edits, and saves a text file.
+A script tells the pick of a file of the device from a file in memory by the folder of the path: `/picked` and `/downloads` are files of the device, and the other paths stay in the page. The playground gives its scripts the capability `file`, so its examples have the files in memory and the dialogs.
+
+The time of a file is the time of its last change, from the clock of the page. `app.saved` is a promise of the end of the saves of the changes so far. `tests/web-files.sh` checks the capability, the save and the load of `/appdata`, a save to `/documents` in the file box that lists in the open box after a load of the page again, the device buttons with the picker of a file, a download, and a save dialog, and the picker of a folder, in a headless Chromium. `examples/web-notepad` opens, edits, and saves a text file.
 
 ## Threads
 
