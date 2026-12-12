@@ -41,7 +41,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -92,6 +92,8 @@ jobs:
       - uses: ./.github/actions/setup-zig
       - name: Write the files of the bindings and the page of the ztk program
         run: |
+          # The ztk program builds the Vulkan renderer, which needs glslc.
+          sudo apt-get install -y glslc
           zig build bindings
           sh tools/cli-doc.sh zig-out/bin/ztk > docs/cli.md
       - name: Restore the pictures of the docs
@@ -162,6 +164,8 @@ jobs:
 
   deploy:
     name: Deploy the site
+    # A run on a branch (workflow_dispatch) checks the site and deploys nothing.
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -179,6 +183,7 @@ jobs:
   # opens an issue.
   check-live:
     name: Check the search panel of the deployed site
+    if: github.ref == 'refs/heads/main'
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
