@@ -54,6 +54,8 @@ command tk {
             The factor converts points and other units of length to pixels, such as the size of a font in points and a distance such as `1i`. The default is 1.3333333333333333: 96 pixels for each inch. The pixels are logical pixels, and the backend draws each one with the scale of the screen.
 
             With FACTOR, sets the factor and lays out each widget again. A FACTOR less than 0.01 becomes 0.01, and a FACTOR more than 100 becomes 100. `-displayof` names a window of the display.
+
+            With Tcl 9, the helpers of the library of Tk 9 work from this factor: `tk::ScalingPct` gives the factor as a percent of 96 dpi, to the nearest step of 25, and keeps it in `::tk::scalingPct`, and `tk::ScaleNum NUM` gives NUM times the factor times 0.75, rounded. At the default factor they give 100 and NUM, because the backend already scales the logical pixels to the screen: a size of a script for Tk 9 is not scaled two times.
         }
         returns {The factor, or an empty string after a change.}
         difference {The default is 1.3333333333333333 on each platform. Tk 8.6.16 on X11 gets the factor from the size of the screen.}

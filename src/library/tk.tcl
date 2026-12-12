@@ -187,6 +187,27 @@ proc ::tk::PlaceWindow {w {place ""} {anchor ""}} {
 # The two deltas in the %D of <TouchpadScroll>, as a list: the manual
 # page of bind in Tk 9 puts X in the high 16 bits and Y in the low 16
 # bits, each with its sign.
+# The scaling helpers of the Tk 9 library (ztk#1064). The percent is the
+# points of `tk scaling` as a percent of 96 dpi, to the nearest step of 25;
+# ScaleNum scales a number of pixels by `tk scaling`. ztk keeps `tk
+# scaling` in logical pixels (96/72 by default) and applies the scale of
+# the screen itself, so at the default both give 100 percent and the
+# number unchanged: a size is not scaled two times. A script that sets
+# `tk scaling` gets the sizes of Tk.
+if {[string match 9.* [info tclversion]]} {
+    proc ::tk::ScalingPct {} {
+        variable scalingPct
+        set pct [expr {[tk scaling] * 75}]
+        # The smallest step of 25 with pct below the step plus 12.5.
+        set scalingPct [expr {max(25, 25 * (int(floor(($pct - 12.5) / 25)) + 1))}]
+        return $scalingPct
+    }
+    proc ::tk::ScaleNum {num} {
+        return [expr {round($num * [tk scaling] * 0.75)}]
+    }
+    ::tk::ScalingPct
+}
+
 proc ::tk::PreciseScrollDeltas {packed} {
     # The flip of the top bit turns the low half into an offset from 0x8000.
     set y [expr {(($packed & 0xffff) ^ 0x8000) - 0x8000}]

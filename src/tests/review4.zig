@@ -160,3 +160,23 @@ test "tk is a namespace ensemble: a script adds a subcommand to its map (#1066)"
     try t.expectEqualStrings("on", try h.eval("proc noop args {return on}; namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] [dict create systray ::noop sysnotify ::noop]]; tk systray create"));
     try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
 }
+
+test "tk::ScaleNum and ::tk::scalingPct of the Tk 9 library (ztk#1064)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk 8.6 has no such helpers; the library of Tk 9.1 has them.
+    try t.expectEqualStrings("", try h.eval("info commands ::tk::ScaleNum"));
+    try h.it.setTclVersion(.v9_1);
+    // The block of the helpers in src/library/tk.tcl, again in 9.1 mode.
+    const lib = @embedFile("../library/tk.tcl");
+    const a = std.mem.indexOf(u8, lib, "# The scaling helpers").?;
+    const b = std.mem.indexOfPos(u8, lib, a, "\n}\n").?;
+    _ = try h.eval(lib[a .. b + 3]);
+    // At the default scaling, 100 percent and the number unchanged: ztk
+    // applies the scale of the screen itself.
+    try t.expectEqualStrings("100 20 100", try h.eval("list $::tk::scalingPct [tk::ScaleNum 20] [tk::ScalingPct]"));
+    // At 200 percent, as in Tk.
+    try t.expectEqualStrings("200 40", try h.eval("tk scaling [expr {2 * 96.0 / 72}]; list [tk::ScalingPct] [tk::ScaleNum 20]"));
+    try t.expectEqualStrings("125 24", try h.eval("tk scaling 1.6; list [tk::ScalingPct] [tk::ScaleNum 20]"));
+}
