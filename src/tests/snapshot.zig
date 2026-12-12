@@ -106,3 +106,48 @@ test "snapshot: the six reliefs differ, with the shades of the background" {
     try t.expectEqualStrings("6", try h.eval("shots classic button"));
     try t.expectEqualStrings("{0 0 0} {0 0 0}", try h.eval("set ::edge(solid)"));
 }
+
+test "screenshot: ztcl::screen capture -command gives the picture of the app, as on iOS" {
+    const ztcl = @import("ztcl");
+    const snapshot = @import("../snapshot.zig");
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.screen) | @backingInt(ztcl.interp.Capability.event));
+    // The table of the iOS host, with the screenshot of the app.
+    snapshot.host_interp = &h.it;
+    defer snapshot.host_interp = null;
+    h.it.device_host = .{ .screenshot = snapshot.screenshot };
+    // The job of the picture waits in the event loop, which needs a
+    // clock, as the runner gives.
+    const clock = struct {
+        fn now(_: ?*anyopaque) i64 {
+            return 0;
+        }
+        fn sleep(_: ?*anyopaque, _: i64) void {}
+    };
+    h.it.event_host = .{ .now = clock.now, .sleep = clock.sleep };
+    _ = try h.eval("wm geometry . 200x100; . configure -background red; update");
+    // The whole window, in a dict with result.
+    try t.expectEqualStrings("200 100", try h.eval(
+        \\ztcl::screen capture -data -command {set ::got}
+        \\update
+        \\binary scan [dict get $::got result] @16IuIu w h
+        \\list $w $h
+    ));
+    try t.expectEqualStrings("255 0 0", try h.eval("image create photo shot2 -data [binary encode base64 [dict get $::got result]]; shot2 get 10 10"));
+    // -region crops it.
+    try t.expectEqualStrings("4 3", try h.eval(
+        \\ztcl::screen capture -data -region {5 5 4 3} -command {set ::got}
+        \\update
+        \\binary scan [dict get $::got result] @16IuIu w h
+        \\list $w $h
+    ));
+    // iOS has no picture of a display, of a window, or of a picker.
+    for ([_][]const u8{ "-display 1", "-window 5", "-interactive" }) |opt| {
+        const script = try std.fmt.allocPrint(h.it.alloc(), "ztcl::screen capture {s} -command {{set ::got}}; update; dict get $::got code", .{opt});
+        try t.expectEqualStrings("ZTCL SCREEN UNSUPPORTED", try h.eval(script));
+    }
+    // The host takes its time on iOS, so the command needs -command.
+    try t.expectEqualStrings("ZTCL SCREEN UNSUPPORTED", try h.eval("catch {ztcl::screen capture -data} m o; dict get $o -errorcode"));
+}

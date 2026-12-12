@@ -1378,6 +1378,12 @@ fn mainHost(init: std.process.Init) !void {
         // DNS-SD of ztcl::device services, with the dns_sd of the system
         // (ztcl#2183).
         if (comptime @hasDecl(ztcl, "dnssd_darwin")) ztcl.dnssd_darwin.fill(&table);
+        // ztcl::screen capture -command: the screen of the app (ztcl#2378).
+        // macOS takes its pictures in ztcl.
+        if (comptime ztk.uikit_enabled) {
+            ztk.snapshot.host_interp = &it;
+            table.screenshot = ztk.snapshot.screenshot;
+        }
         it.device_host = table;
     }
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,

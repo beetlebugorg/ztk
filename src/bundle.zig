@@ -1019,12 +1019,19 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         // The document types: the key documents of the project, then the
         // key documents of the target of this bundle. A ztcl that reads
         // only the key of a target has no field documents in Project.
-        if (@hasField(@TypeOf(proj), "documents")) for (proj.documents) |d| {
-            if (!try addDocType(a, err, &doc_types, d)) return 1;
-        };
-        for (proj.targets) |pt| if ((pt.platform == .ios and ios) or (pt.platform == .android and android)) {
-            for (pt.documents) |d| if (!try addDocType(a, err, &doc_types, d)) return 1;
-        };
+        // A ztcl with documentsOf: the list of a target takes the place of
+        // the list of the project.
+        if (comptime @hasDecl(ztcl.project, "documentsOf")) {
+            const list = if (ios) ztcl.project.documentsOf(proj, .ios) else if (android) ztcl.project.documentsOf(proj, .android) else proj.documents;
+            for (list) |d| if (!try addDocType(a, err, &doc_types, d)) return 1;
+        } else {
+            if (@hasField(@TypeOf(proj), "documents")) for (proj.documents) |d| {
+                if (!try addDocType(a, err, &doc_types, d)) return 1;
+            };
+            for (proj.targets) |pt| if ((pt.platform == .ios and ios) or (pt.platform == .android and android)) {
+                for (pt.documents) |d| if (!try addDocType(a, err, &doc_types, d)) return 1;
+            };
+        }
     }
     const allow = allow_flag orelse "file,channels,clock";
     if (documents and !((if (target) |tg| isIosTarget(tg) else false) or std.mem.endsWith(u8, output orelse "", ".ipa")))

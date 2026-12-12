@@ -61,8 +61,48 @@ pub fn posInTop(w: *const widget.Widget) [2]i32 {
 
 fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len != 2) return it.wrongArgs("ztk::snapshot pathName");
+    return .{ .str = try snapshotBase64(it, try it.str(argv[1])) };
+}
+
+/// The interpreter of the app, for `screenshot`. main.zig sets it on iOS.
+pub var host_interp: ?*ztcl.Interp = null;
+
+/// The job and the request of `screenshot`, which ztcl gives only as the
+/// types of the parameters of that field.
+const shot_fn = @typeInfo(@typeInfo(@typeInfo(@FieldType(ztcl.device.Host, "screenshot")).optional.child).pointer.child).@"fn";
+const ShotJob = shot_fn.param_types[1].?;
+const ShotRequest = shot_fn.param_types[2].?;
+
+/// `screenshot` of the device table of ztcl on iOS (`ztcl::screen capture
+/// -command`, ztcl#2378): the picture of the screen of the app, as
+/// `ztk::snapshot .` gives it. iOS has no picture of the system or of
+/// another app, so `-display`, `-window`, and `-interactive` are
+/// UNSUPPORTED. The job ends before the function returns.
+pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
+    const it = host_interp orelse return false;
+    if (req.interactive or req.display.len > 0 or req.window != null) {
+        job.failed(.unsupported, "iOS gives only the screen of the app: -display, -window, and -interactive need another platform");
+        return true;
+    }
+    // The snapshot can set the result of the interpreter: keep it.
+    const saved = it.result;
+    defer it.result = saved;
+    const text = snapshotBase64(it, ".") catch {
+        job.failed(.unsupported, it.str(it.result) catch "the app has no picture");
+        return true;
+    };
+    const dec = std.base64.standard.Decoder;
+    const n = dec.calcSizeForSlice(text) catch return false;
+    const bytes = it.alloc().alloc(u8, n) catch return false;
+    dec.decode(bytes, text) catch return false;
+    job.done(bytes);
+    return true;
+}
+
+/// The PNG of the widget `path` as base64 text, in the memory of the
+/// interpreter.
+fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
     const app = App.of(it);
-    const path = try it.str(argv[1]);
     if (app.lookup(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
     try app.flush();
     // The render thread can still have the frame of the flush: wait for
@@ -77,7 +117,7 @@ fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         var out: std.ArrayListUnmanaged(u8) = .empty;
         defer out.deinit(gpa);
         if (!f(app.platform.ptr, gpa, &.{"snapshot"}, &out)) return it.fail("{s}", .{out.items});
-        if (out.items.len > 0) return .{ .str = try it.alloc().dupe(u8, out.items) };
+        if (out.items.len > 0) return try it.alloc().dupe(u8, out.items);
     };
     // A posted menu is a box over the picture of its toplevel.
     const pop_top = menupop.topOf(app, w);
@@ -114,7 +154,7 @@ fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     defer gpa.free(bytes);
     const enc = std.base64.standard.Encoder;
     const out = try it.alloc().alloc(u8, enc.calcSize(bytes.len));
-    return .{ .str = enc.encode(out, bytes) };
+    return enc.encode(out, bytes);
 }
 
 /// The image of the last frame of the toplevel of `w`, from the CPU

@@ -273,6 +273,26 @@ dns-sd -R Test _stemstudio._tcp local 8080
 ztk bundle -o Pocket.app --target aarch64-ios-simulator --allow device,event --bonjour _stemstudio._tcp main.tcl
 ```
 
+## Screenshots
+
+[`ztcl::screen capture`](https://beetlebug.org/ztcl/modules/screen/) takes a picture of the screen of the app, as `ztk::snapshot .` gives it: the widgets of Tk, and the native views of `ztk::ios` when a native screen shows. It needs the capability `screen` and the option `-command`. The script gets a dict: `result` with the PNG or its path, or `error` and `code`.
+
+```sh
+ztk bundle -o Pocket.ipa --target aarch64-ios --allow screen,event main.tcl
+```
+
+```tcl
+ztcl::screen capture -data -command shot
+proc shot {d} {
+    if {[dict exists $d result]} {
+        binary scan [dict get $d result] @16IuIu w h
+        puts "a picture of $w by $h pixels"
+    }
+}
+```
+
+The size is the screen in pixels of the device. `-region` crops it, and `-file PATH` writes it with the capability `file`. iOS gives no picture of the system or of another app: `-display`, `-window`, and `-interactive` give the code `ZTCL SCREEN UNSUPPORTED`, and so does a capture with no `-command`. The picture asks the user for nothing.
+
 ## Info.plist and permissions
 
 `ztk bundle` writes an `Info.plist` with:
