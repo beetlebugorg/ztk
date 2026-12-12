@@ -7,6 +7,8 @@
 //! - `View`: `moveto F`, or `scroll N units` or `scroll N pages`.
 //! - `Data`: the last word (the status, the bytes, or the new menu).
 //! - `Action`: as `Data`, from the field `%a` (the action of a tray icon).
+//! - `Path`: the first word (the path of `-read` and `-write`, before
+//!   the type).
 //! - `Validate`: the script ends with the fields `%d %i %P %s %S %V`, so
 //!   the words are those six values. The result is a boolean of Tk.
 //! - `Event`: the script of `bind` ends with `%x %y %X %Y %b %K %A %D %w
@@ -71,6 +73,7 @@ pub fn parse(comptime E: type, words: []const []const u8) ?E {
             }
         },
         t.Data, t.Action => e.data = if (words.len > 0) words[words.len - 1] else "",
+        t.Path => e.data = if (words.len > 0) words[0] else "",
         t.Validate => {
             if (words.len < 6) return null;
             e.action = std.fmt.parseInt(i32, words[0], 10) catch -1;

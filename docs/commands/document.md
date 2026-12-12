@@ -10,6 +10,7 @@ NAME new
 NAME open ?PATH?
 NAME save
 NAME saveas
+NAME export ?TYPE? ?PATH?
 NAME revert
 NAME close
 NAME modified ?BOOLEAN?
@@ -30,16 +31,18 @@ NAME destroy
 | `-filetypes` | list | | The file types of the file dialogs, as for `tk_getOpenFile`. |
 | `-defaultextension` | text | | The extension that `tk_getSaveFile` adds, such as `.txt`. |
 | `-initialdir` | path | | The first folder of the file dialogs. |
-| `-read` | command | | Reads the file. ztk calls it with the path as the last argument. |
-| `-write` | command | | Writes the file. ztk calls it with a path as the last argument: the path of the document, or of a new file for an atomic save. |
+| `-read` | command | | Reads the file. ztk calls it with the path, and then the type when the document has a `-type`. |
+| `-write` | command | | Writes the file. ztk calls it with a path, and then the type when the document has a `-type`. The path is the path of the document, or of a new file for an atomic save. |
 | `-new` | command | | Empties the data of the app for a new document. ztk calls it with no argument. |
 | `-changed` | command | | Runs after each change of the modified flag or the path, with no argument. |
 | `-history` | widget | | A text widget or a canvas whose undo history sets the modified state, with no script: an undo back to the last save clears the mark. A canvas needs `CANVAS history on`. |
+| `-type` | text | | The name of the document type, one of the `-types` of [`ztk::documents`](documents.md). A document with a type passes it to `-read` and `-write` after the path, and `open` and `saveas` set it from the extension of the file. Empty is no type: `-read` and `-write` get the path alone. |
 | `-autosave` | integer | `0` | Seconds from a change to the write of a recovery file in the data folder of the app (`tk appdata`), with `-write`. 0 is no autosave. A save point and a clean close delete the file, and [`ztk::documents recover`](documents.md) lists the files of a run that crashed. It needs the file capability. |
 | `new` | subcommand | | Runs `-new`. The document is then untitled and not modified. |
 | `open ?PATH?` | subcommand | | Runs `-read PATH`. With no PATH, it asks for a file with `tk_getOpenFile`. The path is then PATH and the document is not modified. |
 | `save` | subcommand | | Runs `-write` with the path. An untitled document runs `saveas`. |
-| `saveas` | subcommand | | Asks for a path with `tk_getSaveFile` and runs `-write` with it. The path is then the new path. |
+| `saveas` | subcommand | | Asks for a path with `tk_getSaveFile` and runs `-write` with it. The path is then the new path. With no `-filetypes`, the dialog lists the `editor` types of `ztk::documents -types`, the type of the document first. A save as another type changes the type of a document that has one. |
+| `export ?TYPE? ?PATH?` | subcommand | | Writes a copy with `-write PATH TYPE`, with no change of the path, the type, or the modified state. TYPE is a type with the role `editor` or `none`. With no PATH, it asks with `tk_getSaveFile`; with no TYPE, the type comes from the extension of PATH. |
 | `revert` | subcommand | | Runs `-read` with the path again. A modified document first asks "Revert to the saved version of NAME?" with `tk_messageBox -type okcancel`. The document is then not modified. |
 | `close` | subcommand | | Asks to save a modified document and changes no other state. |
 | `modified ?BOOLEAN?` | subcommand | | Gives the modified flag, or sets it. A change marks the title. `modified 0` makes a save point, and `modified 1` marks the document until the next save point. |
@@ -64,7 +67,7 @@ After `open`, `save`, and `saveas`, the file goes into the recent documents of t
 
 ## Return value
 
-`new`, `open`, `save`, `saveas`, `revert`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` and `change` give 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
+`new`, `open`, `save`, `saveas`, `export`, `revert`, and `close` give 1 when the action is done, and 0 after a cancel. `modified` and `change` give 0 or 1. `create` gives NAME. The other subcommands give an empty string, an option value, or the path.
 
 ## Errors
 
@@ -81,7 +84,10 @@ After `open`, `save`, and `saveas`, the file goes into the recent documents of t
 | `bad autosave "X": must be a count of seconds` | `-autosave` with a value that is not a count. |
 | `cannot make the folder of the recovery files in "DIR"` | An autosave with a data folder that ztk cannot write. It is a background error. |
 | `document "NAME" has no file to revert to` | `revert` of an untitled document. |
-| `bad option "X": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas` | An unknown subcommand of NAME. |
+| `document "NAME" has no -write` | `export` of a document with no `-write`. |
+| `no document type "X" to export` | `export` with a type that the app does not have, or a type with the role `viewer`. |
+| `no document type for "PATH"` | `export` with no TYPE, and a PATH whose extension is not the extension of a type. |
+| `bad option "X": must be change, close, cget, configure, destroy, export, modified, new, open, path, revert, save, or saveas` | An unknown subcommand of NAME. |
 | `bad option "X": must be create` | An unknown subcommand of `ztk::document`. |
 
 ## Platforms

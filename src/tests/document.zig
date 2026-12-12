@@ -132,7 +132,7 @@ test "document: the close button, configure, and destroy" {
     try t.expectEqualStrings("bad option \"make\": must be create", try h.evalError("ztk::document make x"));
     _ = try h.eval("ztk::document create d5");
     try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError("d5 modified maybe"));
-    try t.expectEqualStrings("bad option \"print\": must be change, close, cget, configure, destroy, modified, new, open, path, revert, save, or saveas", try h.evalError("d5 print"));
+    try t.expectEqualStrings("bad option \"print\": must be change, close, cget, configure, destroy, export, modified, new, open, path, revert, save, or saveas", try h.evalError("d5 print"));
 }
 
 test "document: a destroy in a dialog of an action" {
@@ -477,5 +477,39 @@ test "document: the mark of a change on macOS is -modified, not a star" {
         .{ "set ::ztk::priv::windowingsystem aqua; ztk::document create doc -app Vector", "doc" },
         .{ "doc modified 1; list [wm title .] [wm attributes . -modified]", "{Untitled - Vector} 1" },
         .{ "doc modified 0; wm attributes . -modified", "0" },
+    });
+}
+
+test "document: the type goes to -read and -write, saveas changes it, and export" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try expectEvals(&h, &.{
+        .{
+            \\ztk::documents configure -types {{name Vector ext ztv role editor} {name Text ext {txt text} role editor} {name PDF ext pdf role none} {name Image ext png role viewer}}
+            \\set ::log {}
+            \\proc rd {path type} { lappend ::log [list read $path $type] }
+            \\proc wr {path type} { lappend ::log [list write $path $type] }
+            \\proc tk_getSaveFile {args} { set ::dlg [list [dict get $args -filetypes] [dict get $args -initialfile]]; return $::answer }
+            \\ztk::document create doc -read rd -write wr -type Text
+            \\doc cget -type
+            ,
+            "Text",
+        },
+        .{ "doc open /w/a.ztv; list [doc cget -type] $::log", "Vector {{read /w/a.ztv Vector}}" },
+        // saveas lists the editor types, the type of the document first.
+        .{ "set ::log {}; set ::answer /w/b.txt; list [doc saveas] [doc cget -type] $::log [lindex $::dlg 0]", "1 Text {{write /w/b.txt Text}} {{Vector .ztv} {Text {.txt .text}}}" },
+        .{ "set ::log {}; set ::answer /w/b.zip; list [doc saveas] [doc cget -type] $::log", "1 Text {{write /w/b.zip Text}}" },
+        // export keeps the path, the type, and the modified state.
+        .{ "doc modified 1; set ::log {}; list [doc export PDF /w/c.pdf] $::log [doc path] [doc cget -type] [doc modified]", "1 {{write /w/c.pdf PDF}} /w/b.zip Text 1" },
+        .{ "set ::log {}; set ::answer /w/d.pdf; list [doc export] $::log $::dlg", "1 {{write /w/d.pdf PDF}} {{{Vector .ztv} {Text {.txt .text}} {PDF .pdf}} b}" },
+        .{ "set ::answer /w/e.pdf; doc export PDF; set ::dlg", "{{PDF .pdf}} b.pdf" },
+        .{ "set ::answer {}; doc export", "0" },
+        .{ "catch {doc export Image /w/f.png} m; set m", "no document type \"Image\" to export" },
+        .{ "catch {doc export {} /w/f.zip} m; set m", "no document type for \"/w/f.zip\"" },
+        .{ "catch {doc export a b c} m; set m", "wrong # args: should be \"doc export ?type? ?path?\"" },
+        // A document with no type gets the path alone.
+        .{ "proc rd1 {path} { lappend ::log [list read1 $path] }; ztk::document create d2 -read rd1 -window {}; set ::log {}; d2 open /w/x.dat; set ::log", "{read1 /w/x.dat}" },
     });
 }

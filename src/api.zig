@@ -53,6 +53,7 @@ pub const Event = types.Event;
 pub const Validate = types.Validate;
 pub const Data = types.Data;
 pub const Action = types.Action;
+pub const Path = types.Path;
 pub const Scroll = types.Scroll;
 pub const View = types.View;
 pub const ViewAction = types.ViewAction;

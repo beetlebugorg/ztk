@@ -19,7 +19,7 @@ pub fn evOf(comptime FT: type) Ev {
         api.Scroll => .scroll,
         api.View => .view,
         // An Action is a Data with the field %a: one type in each language.
-        api.Data, api.Action => .data,
+        api.Data, api.Action, api.Path => .data,
         api.Validate => .validate,
         api.Event => .event,
         else => @compileError("api-gen: no event " ++ @typeName(Child(FT).Of)),

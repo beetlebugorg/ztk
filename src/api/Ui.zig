@@ -425,12 +425,12 @@ pub fn documentSet(ui: *Ui, o: types.DocumentOptions) Error!void {
 }
 
 /// Sets the command that reads the file of a document; it gets the path.
-pub fn documentSetReadCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Data)) Error!void {
+pub fn documentSetReadCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Path)) Error!void {
     return ui.runCall(calls.document_set_read_command, types.DocumentFile{ .name = name, .command = command });
 }
 
 /// Sets the command that writes the file of a document; it gets the path.
-pub fn documentSetWriteCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Data)) Error!void {
+pub fn documentSetWriteCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Path)) Error!void {
     return ui.runCall(calls.document_set_write_command, types.DocumentFile{ .name = name, .command = command });
 }
 
@@ -537,6 +537,15 @@ pub fn documentSave(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_save, types.Name{ .name = name });
 }
 
+/// Writes a copy of a document in a type, with no change of its path,
+/// type, or modified state; an empty type or path asks. False on a
+/// cancel (`DOCUMENT export ?TYPE? ?PATH?`).
+pub fn documentExport(ui: *Ui, name: []const u8, type_: []const u8, file: []const u8) Error!bool {
+    return ui.runCall(calls.document_export, types.DocumentExport{ .name = name, .type_ = type_, .file = file });
+}
+
+/// Reads the file of a document again, after a question when it is
+/// modified. False on a cancel.
 pub fn documentRevert(ui: *Ui, name: []const u8) Error!bool {
     return ui.runCall(calls.document_revert, types.Name{ .name = name });
 }

@@ -228,6 +228,65 @@ fn typeOf(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!?Type {
     return null;
 }
 
+/// The roles of a use of the types: `open` takes an editor or a viewer,
+/// `editor` an editor, and `export` an editor or a type with the role
+/// `none` (a format that the app writes and does not open).
+pub const Use = enum { open, editor, @"export" };
+
+fn fits(ty: Type, use: Use) bool {
+    const eq = std.mem.eql;
+    return switch (use) {
+        .open => !eq(u8, ty.role, "none"),
+        .editor => eq(u8, ty.role, "editor"),
+        .@"export" => !eq(u8, ty.role, "viewer"),
+    };
+}
+
+/// The name of the type of `path` for `use`, from its extension.
+pub fn typeNameOf(app: *App, it: *ztcl.Interp, path: []const u8, use: Use) ztcl.Error!?[]const u8 {
+    if (app.doc_controller.types.len == 0) return null;
+    const base = path[if (std.mem.lastIndexOfAny(u8, path, "/\\")) |i| i + 1 else 0..];
+    const dot = std.mem.lastIndexOfScalar(u8, base, '.') orelse return null;
+    const ext = base[dot + 1 ..];
+    for (try types(app, it)) |ty| {
+        if (!fits(ty, use)) continue;
+        for (ty.exts) |e| if (std.ascii.eqlIgnoreCase(std.mem.trimStart(u8, try it.str(e), "."), ext)) return try it.alloc().dupe(u8, ty.name);
+    }
+    return null;
+}
+
+/// True when the app has the type `name` for an export, or has no types.
+pub fn canExport(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!bool {
+    if (app.doc_controller.types.len == 0) return true;
+    for (try types(app, it)) |ty| if (std.mem.eql(u8, ty.name, name)) return fits(ty, .@"export");
+    return false;
+}
+
+/// The first extension of the type `name`, with no dot, or "".
+pub fn firstExt(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error![]const u8 {
+    if (app.doc_controller.types.len == 0) return "";
+    for (try types(app, it)) |ty| if (std.mem.eql(u8, ty.name, name))
+        return it.alloc().dupe(u8, std.mem.trimStart(u8, try it.str(ty.exts[0]), "."));
+    return "";
+}
+
+/// The `-filetypes` of a file dialog with the types of `use`, the type
+/// `first` first: null when the app has none.
+pub fn fileTypes(app: *App, it: *ztcl.Interp, use: Use, first: []const u8) ztcl.Error!?Value {
+    if (app.doc_controller.types.len == 0) return null;
+    const a = it.alloc();
+    var out: std.ArrayListUnmanaged(Value) = .empty;
+    for (try types(app, it)) |ty| {
+        if (!fits(ty, use)) continue;
+        var pats: std.ArrayListUnmanaged(Value) = .empty;
+        for (ty.exts) |e| try pats.append(a, .{ .str = try std.fmt.allocPrint(a, ".{s}", .{std.mem.trimStart(u8, try it.str(e), ".")}) });
+        const item = try ztcl.value.newList(a, &.{ .{ .str = try a.dupe(u8, ty.name) }, try ztcl.value.newList(a, pats.items) });
+        if (std.mem.eql(u8, ty.name, first)) try out.insert(a, 0, item) else try out.append(a, item);
+    }
+    if (out.items.len == 0) return null;
+    return try ztcl.value.newList(a, out.items);
+}
+
 /// `file normalize PATH`, or the path itself when the app has no file
 /// commands.
 fn normalize(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
