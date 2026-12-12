@@ -10,7 +10,9 @@ const std = @import("std");
 const examples = .{
     .{ "button", @import("button.zig") },
     .{ "canvas", @import("canvas.zig") },
+    .{ "dialogs", @import("dialogs.zig") },
     .{ "entry", @import("entry.zig") },
+    .{ "geometry", @import("geometry.zig") },
     .{ "labelframe", @import("labelframe.zig") },
     .{ "panedwindow", @import("panedwindow.zig") },
     .{ "radiobutton", @import("radiobutton.zig") },
