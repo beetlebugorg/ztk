@@ -436,6 +436,8 @@ pub const App = struct {
     hotkeys: @import("hotkey.zig").State = .{},
     /// The table of `ztk::shortcut`.
     shortcuts: @import("shortcut.zig").State = .{},
+    /// The documents of `ztk::document`.
+    documents: @import("document.zig").State = .{},
     /// The drop targets of `tkdnd::drop_target`.
     dnd: @import("dnd.zig").State = .{},
     /// The accent color of the system, when the backend gives one. The themes do not use it yet.
@@ -865,6 +867,7 @@ pub const App = struct {
         if (app.game) |g| g.deinit(app);
         app.hotkeys.deinit(app);
         app.shortcuts.deinit(app.gpa);
+        app.documents.deinit(app);
         app.dnd.deinit(app);
         while (app.handles) |h| {
             app.handles = h.next;

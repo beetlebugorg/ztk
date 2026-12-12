@@ -1,0 +1,459 @@
+//! The `ztk::document` command: the state of a document that the app
+//! opens and saves (ztk#2345).
+//!
+//!     ztk::document create NAME ?-option value ...?   ;# makes the command NAME
+//!     NAME new | open ?PATH? | save | saveas | close  ;# 1 when done, 0 on a cancel
+//!     NAME modified ?BOOLEAN?
+//!     NAME path
+//!     NAME cget -option | configure ?-option? ?value ...?
+//!     NAME destroy
+//!
+//! A document is a record on the App: the path, the modified flag, and
+//! the options. The app does the I/O: `-read CMD` gets the path of the
+//! file to read, and `-write CMD` the path to write, so a binary format
+//! works too. Each command option is a command prefix: ztk appends the
+//! path for `-read` and `-write`, and no word for `-new` and `-changed`,
+//! and runs it at the global level.
+//!
+//! The flow of each action:
+//!
+//! - `new`, `open`, and `close` of a modified document ask "Save the
+//!   changes to NAME?" with `tk_messageBox -type yesnocancel`. Yes runs
+//!   `save`, no goes on, and cancel (or a save that ends with a cancel)
+//!   gives 0 and changes nothing.
+//! - `new` runs `-new`, then the document is untitled and not modified.
+//! - `open` with no path asks with `tk_getOpenFile`; an empty answer gives
+//!   0. It runs `-read PATH`, then the path is PATH and the document is
+//!   not modified.
+//! - `save` with no path is `saveas`. `saveas` asks with `tk_getSaveFile`.
+//!   Each runs `-write PATH`, then the path is PATH and the document is
+//!   not modified.
+//! - `close` changes no state: it gives 1 when the document can go.
+//!
+//! An error of `-read`, `-write`, or `-new` leaves the state and is the
+//! error of the action. A save and an open add the file to the recent
+//! documents of the system (recent.zig) when the platform has the list
+//! and the file commands give host paths; otherwise they skip it.
+//!
+//! The title of `-window` is "NAME - APP", or "Untitled - APP", or the
+//! name alone with no `-app`. A modified document gets the mark of the
+//! platform: `wm attributes W -modified 1` on aqua, a leading "*"
+//! elsewhere. The close button of the window (`WM_DELETE_WINDOW`) runs
+//! `close`, and destroys the window when `close` gives 1. Each change of
+//! the modified flag or of the path runs `-changed`.
+//!
+//! The record and its strings are in the allocator of the App. The
+//! command NAME holds the record; a delete of the command (`destroy` or
+//! `rename NAME {}`) frees it, or marks it while an action of it waits in
+//! a dialog, and the action frees it when it returns.
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const ztcl = @import("ztcl");
+const App = @import("app.zig").App;
+const options = @import("options.zig");
+const Value = ztcl.Value;
+
+pub const Document = struct {
+    app: *App,
+    name: []u8,
+    window: []u8,
+    app_name: []u8,
+    filetypes: []u8,
+    defaultextension: []u8,
+    initialdir: []u8,
+    read: []u8,
+    write: []u8,
+    new: []u8,
+    changed: []u8,
+    path: []u8,
+    modified: bool = false,
+    /// The count of the actions of the document that run now.
+    busy: u32 = 0,
+    /// True after a delete of the command while an action runs.
+    dead: bool = false,
+
+    fn free(d: *Document) void {
+        const gpa = d.app.gpa;
+        inline for (string_fields) |f| gpa.free(@field(d, f));
+        gpa.free(d.name);
+        gpa.free(d.path);
+        gpa.destroy(d);
+    }
+};
+
+/// The options and their fields, in the order of `configure`.
+const option_names = [_][]const u8{ "-window", "-app", "-filetypes", "-defaultextension", "-initialdir", "-read", "-write", "-new", "-changed" };
+const string_fields = [_][]const u8{ "window", "app_name", "filetypes", "defaultextension", "initialdir", "read", "write", "new", "changed" };
+
+pub const State = struct {
+    list: std.ArrayListUnmanaged(*Document) = .empty,
+
+    pub fn deinit(s: *State, app: *App) void {
+        for (s.list.items) |d| {
+            if (app.it.findCommand(d.name)) |c| if (c.ctx == @as(?*anyopaque, d)) {
+                c.ctx = null;
+                c.on_delete = null;
+            };
+            // An action that waits in a dialog frees its record when it
+            // returns.
+            if (d.busy == 0) d.free() else d.dead = true;
+        }
+        s.list.deinit(app.gpa);
+    }
+
+    fn remove(s: *State, d: *Document) void {
+        for (s.list.items, 0..) |x, i| if (x == d) {
+            _ = s.list.swapRemove(i);
+            return;
+        };
+    }
+};
+
+pub fn register(it: *ztcl.Interp) !void {
+    try it.register("ztk::document", cmdDocument);
+    try it.register("::ztk::priv::document_close", cmdClose);
+}
+
+pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const app = App.of(it);
+    if (argv.len < 2) return it.wrongArgs("ztk::document create name ?-option value ...?");
+    const sub = try it.str(argv[1]);
+    if (!std.mem.eql(u8, sub, "create")) return it.fail("bad option \"{s}\": must be create", .{sub});
+    if (argv.len < 3 or argv.len % 2 == 0) return it.wrongArgs("ztk::document create name ?-option value ...?");
+    const name = try it.str(argv[2]);
+    if (name.len == 0) return it.fail("a document needs a name", .{});
+    if (it.findCommand(name) != null) return it.fail("command \"{s}\" already exists", .{name});
+    const gpa = app.gpa;
+    const d = try gpa.create(Document);
+    d.* = .{ .app = app, .name = &.{}, .window = &.{}, .app_name = &.{}, .filetypes = &.{}, .defaultextension = &.{}, .initialdir = &.{}, .read = &.{}, .write = &.{}, .new = &.{}, .changed = &.{}, .path = &.{} };
+    errdefer d.free();
+    d.name = try gpa.dupe(u8, name);
+    d.window = try gpa.dupe(u8, ".");
+    try configure(d, it, argv[3..]);
+    try app.documents.list.append(gpa, d);
+    errdefer _ = app.documents.list.pop();
+    try attach(d, it);
+    errdefer detach(d, it);
+    // The name of the command is in the memory of the interpreter, as the
+    // name of a widget command (widget.zig).
+    try it.register(try it.alloc().dupe(u8, name), documentCommand);
+    const c = it.findCommand(name).?;
+    c.ctx = d;
+    c.on_delete = commandGone;
+    return .{ .str = try it.alloc().dupe(u8, name) };
+}
+
+fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
+    const d: *Document = @ptrCast(@alignCast(c.ctx orelse return));
+    if (c.imported) return;
+    c.ctx = null;
+    d.app.documents.remove(d);
+    detach(d, d.app.it);
+    if (d.busy == 0) d.free() else d.dead = true;
+}
+
+fn find(it: *ztcl.Interp, name: []const u8) ?*Document {
+    const c = it.findCommand(name) orelse return null;
+    if (c.impl != .native or c.impl.native != documentCommand) return null;
+    const d: *Document = @ptrCast(@alignCast(c.ctx orelse return null));
+    return if (d.dead) null else d;
+}
+
+const usage = "new|open|save|saveas|close|modified|path|cget|configure|destroy ?arg ...?";
+
+fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const name = try it.str(argv[0]);
+    const d = find(it, name) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    if (argv.len < 2) return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{name});
+    const sub = try it.str(argv[1]);
+    d.busy += 1;
+    defer {
+        d.busy -= 1;
+        if (d.dead and d.busy == 0) d.free();
+    }
+    const eq = std.mem.eql;
+    if (eq(u8, sub, "new") or eq(u8, sub, "save") or eq(u8, sub, "saveas") or eq(u8, sub, "close")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ name, sub });
+        const done = if (eq(u8, sub, "new"))
+            try actNew(d, it)
+        else if (eq(u8, sub, "save"))
+            try save(d, it)
+        else if (eq(u8, sub, "saveas"))
+            try saveAs(d, it)
+        else
+            try askSave(d, it);
+        return .{ .int = @intFromBool(done) };
+    }
+    if (eq(u8, sub, "open")) {
+        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} open ?path?\"", .{name});
+        const path = if (argv.len == 3) try it.str(argv[2]) else "";
+        return .{ .int = @intFromBool(try open(d, it, path)) };
+    }
+    if (eq(u8, sub, "modified")) {
+        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} modified ?boolean?\"", .{name});
+        if (argv.len == 3) {
+            const text = try it.str(argv[2]);
+            const b = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text});
+            if (b != d.modified) {
+                d.modified = b;
+                try changed(d, it);
+            }
+        }
+        return .{ .int = @intFromBool(d.modified) };
+    }
+    if (eq(u8, sub, "path")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} path\"", .{name});
+        return .{ .str = try it.alloc().dupe(u8, d.path) };
+    }
+    if (eq(u8, sub, "cget")) {
+        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} cget option\"", .{name});
+        return .{ .str = try it.alloc().dupe(u8, (try field(d, it, try it.str(argv[2]))).*) };
+    }
+    if (eq(u8, sub, "configure")) {
+        if (argv.len == 2) {
+            var out: [option_names.len * 2]Value = undefined;
+            inline for (option_names, string_fields, 0..) |o, f, i| {
+                out[2 * i] = .{ .str = o };
+                out[2 * i + 1] = .{ .str = try it.alloc().dupe(u8, @field(d, f)) };
+            }
+            return try ztcl.value.newList(it.alloc(), &out);
+        }
+        if (argv.len == 3) return .{ .str = try it.alloc().dupe(u8, (try field(d, it, try it.str(argv[2]))).*) };
+        if (argv.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
+        detach(d, it);
+        const r = configure(d, it, argv[2..]);
+        try attach(d, it);
+        try r;
+        return .{ .str = "" };
+    }
+    if (eq(u8, sub, "destroy")) {
+        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} destroy\"", .{name});
+        _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
+        return .{ .str = "" };
+    }
+    return it.fail("bad option \"{s}\": must be close, cget, configure, destroy, modified, new, open, path, save, or saveas", .{sub});
+}
+
+fn field(d: *Document, it: *ztcl.Interp, opt: []const u8) ztcl.Error!*[]u8 {
+    inline for (option_names, string_fields) |o, f| if (std.mem.eql(u8, opt, o)) return &@field(d, f);
+    return it.fail("unknown option \"{s}\"", .{opt});
+}
+
+/// Sets the option pairs of `args`. Each value is checked before the
+/// first change, so a bad pair changes nothing.
+fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!void {
+    var i: usize = 0;
+    while (i < args.len) : (i += 2) {
+        const p = try field(d, it, try it.str(args[i]));
+        if (p == &d.window) try checkWindow(it, try it.str(args[i + 1]));
+    }
+    i = 0;
+    while (i < args.len) : (i += 2) {
+        const p = try field(d, it, try it.str(args[i]));
+        const v = try d.app.gpa.dupe(u8, try it.str(args[i + 1]));
+        d.app.gpa.free(p.*);
+        p.* = v;
+    }
+}
+
+/// An error unless `path` is empty or a toplevel.
+fn checkWindow(it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
+    if (path.len == 0) return;
+    const top = it.callWords(&.{ .{ .str = "winfo" }, .{ .str = "toplevel" }, .{ .str = path } }) catch
+        return it.fail("bad window \"{s}\": must be a toplevel", .{path});
+    if (!std.mem.eql(u8, try it.str(top), path)) return it.fail("bad window \"{s}\": must be a toplevel", .{path});
+}
+
+/// The window of the document, when it exists.
+fn window(d: *Document) ?[]const u8 {
+    if (d.window.len == 0) return null;
+    if (d.app.widgets.get(d.window) == null) return null;
+    return d.window;
+}
+
+/// The name that the title and the question show.
+fn shownName(d: *const Document) []const u8 {
+    if (d.path.len == 0) return "Untitled";
+    const p = std.mem.trimEnd(u8, d.path, "/\\");
+    const cut = std.mem.lastIndexOfAny(u8, p, "/\\") orelse return p;
+    return p[cut + 1 ..];
+}
+
+/// Calls the command prefix `prefix` with the words `extra` at the
+/// global level.
+fn callPrefix(it: *ztcl.Interp, prefix: []const u8, extra: []const Value) ztcl.Error!Value {
+    const words = try it.list(.{ .str = prefix });
+    const all = try it.alloc().alloc(Value, words.len + extra.len);
+    @memcpy(all[0..words.len], words);
+    @memcpy(all[words.len..], extra);
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+    }
+    return it.callWords(all);
+}
+
+fn isAqua(it: *ztcl.Interp) bool {
+    const v = it.eval("tk windowingsystem") catch return false;
+    return std.mem.eql(u8, it.str(v) catch return false, "aqua");
+}
+
+/// Sets the title and the modified mark of the window.
+fn showState(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    const w = window(d) orelse return;
+    const a = it.alloc();
+    const aqua = isAqua(it);
+    const mark = if (d.modified and !aqua) "*" else "";
+    const title = if (d.app_name.len > 0)
+        try std.fmt.allocPrint(a, "{s}{s} - {s}", .{ mark, shownName(d), d.app_name })
+    else
+        try std.fmt.allocPrint(a, "{s}{s}", .{ mark, shownName(d) });
+    _ = try it.callWords(&.{ .{ .str = "wm" }, .{ .str = "title" }, .{ .str = w }, .{ .str = title } });
+    if (aqua) _ = try it.callWords(&.{ .{ .str = "wm" }, .{ .str = "attributes" }, .{ .str = w }, .{ .str = "-modified" }, .{ .int = @intFromBool(d.modified) } });
+}
+
+/// Shows the state on the window and makes its close button ask.
+fn attach(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    const w = window(d) orelse return;
+    try showState(d, it);
+    const script = try ztcl.value.newList(it.alloc(), &.{ .{ .str = "::ztk::priv::document_close" }, .{ .str = d.name } });
+    _ = try it.callWords(&.{ .{ .str = "wm" }, .{ .str = "protocol" }, .{ .str = w }, .{ .str = "WM_DELETE_WINDOW" }, script });
+}
+
+/// Gives the close button of the window back to Tk, when it is ours.
+fn detach(d: *Document, it: *ztcl.Interp) void {
+    const w = window(d) orelse return;
+    const cur = it.callWords(&.{ .{ .str = "wm" }, .{ .str = "protocol" }, .{ .str = w }, .{ .str = "WM_DELETE_WINDOW" } }) catch return;
+    const words = it.list(cur) catch return;
+    if (words.len != 2) return;
+    if (!std.mem.eql(u8, it.str(words[0]) catch return, "::ztk::priv::document_close")) return;
+    if (!std.mem.eql(u8, it.str(words[1]) catch return, d.name)) return;
+    _ = it.callWords(&.{ .{ .str = "wm" }, .{ .str = "protocol" }, .{ .str = w }, .{ .str = "WM_DELETE_WINDOW" }, .{ .str = "" } }) catch {};
+}
+
+/// Shows the new state, and runs `-changed`.
+fn changed(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
+    try showState(d, it);
+    if (d.changed.len > 0 and !d.dead) _ = try callPrefix(it, d.changed, &.{});
+}
+
+/// Sets the path and clears the modified flag after a read or a write.
+fn settle(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
+    const was_modified = d.modified;
+    const same = std.mem.eql(u8, path, d.path);
+    if (!same) {
+        const p = try d.app.gpa.dupe(u8, path);
+        d.app.gpa.free(d.path);
+        d.path = p;
+    }
+    d.modified = false;
+    if (path.len > 0) addRecent(d.app, it, path);
+    if (!same or was_modified) try changed(d, it);
+}
+
+/// Adds the file to the recent documents of the system when the
+/// platform has them and the file commands give host paths.
+fn addRecent(app: *App, it: *ztcl.Interp, path: []const u8) void {
+    if (!app.platform.hasRecent()) return;
+    if (it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0 or !it.fs.host) return;
+    const full = ztcl.fsroot.need(it, path) catch return;
+    _ = app.platform.recentAdd(full);
+}
+
+/// Asks to save a modified document: true when the caller can go on.
+fn askSave(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    if (!d.modified) return true;
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-type" }, .{ .str = "yesnocancel" }, .{ .str = "-icon" }, .{ .str = "warning" }, .{ .str = "-default" }, .{ .str = "yes" } });
+    try words.appendSlice(a, &.{ .{ .str = "-message" }, .{ .str = try std.fmt.allocPrint(a, "Save the changes to {s}?", .{shownName(d)}) } });
+    if (d.app_name.len > 0) try words.appendSlice(a, &.{ .{ .str = "-title" }, .{ .str = try a.dupe(u8, d.app_name) } });
+    if (window(d)) |w| try words.appendSlice(a, &.{ .{ .str = "-parent" }, .{ .str = try a.dupe(u8, w) } });
+    const r = try it.str(try it.callWords(words.items));
+    if (d.dead) return false;
+    if (std.mem.eql(u8, r, "yes")) return save(d, it);
+    return std.mem.eql(u8, r, "no");
+}
+
+/// The words of the options of a file dialog.
+fn dialogWords(d: *Document, it: *ztcl.Interp, cmd: []const u8) ztcl.Error!std.ArrayListUnmanaged(Value) {
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.append(a, .{ .str = cmd });
+    if (d.filetypes.len > 0) try words.appendSlice(a, &.{ .{ .str = "-filetypes" }, .{ .str = try a.dupe(u8, d.filetypes) } });
+    if (d.initialdir.len > 0) try words.appendSlice(a, &.{ .{ .str = "-initialdir" }, .{ .str = try a.dupe(u8, d.initialdir) } });
+    if (window(d)) |w| try words.appendSlice(a, &.{ .{ .str = "-parent" }, .{ .str = try a.dupe(u8, w) } });
+    return words;
+}
+
+fn actNew(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    if (!try askSave(d, it)) return false;
+    if (d.new.len > 0) _ = try callPrefix(it, d.new, &.{});
+    if (d.dead) return false;
+    try settle(d, it, "");
+    return true;
+}
+
+fn open(d: *Document, it: *ztcl.Interp, path_in: []const u8) ztcl.Error!bool {
+    if (!try askSave(d, it)) return false;
+    var path = path_in;
+    if (path.len == 0) {
+        const words = try dialogWords(d, it, "tk_getOpenFile");
+        path = try it.str(try it.callWords(words.items));
+        if (path.len == 0 or d.dead) return false;
+    }
+    path = try it.alloc().dupe(u8, path);
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, &.{.{ .str = path }});
+    if (d.dead) return false;
+    try settle(d, it, path);
+    return true;
+}
+
+fn save(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    if (d.path.len == 0) return saveAs(d, it);
+    return writeTo(d, it, try it.alloc().dupe(u8, d.path));
+}
+
+fn saveAs(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
+    const a = it.alloc();
+    var words = try dialogWords(d, it, "tk_getSaveFile");
+    if (d.defaultextension.len > 0) try words.appendSlice(a, &.{ .{ .str = "-defaultextension" }, .{ .str = try a.dupe(u8, d.defaultextension) } });
+    const initial = if (d.path.len > 0) shownName(d) else try std.fmt.allocPrint(a, "Untitled{s}", .{d.defaultextension});
+    try words.appendSlice(a, &.{ .{ .str = "-initialfile" }, .{ .str = try a.dupe(u8, initial) } });
+    const path = try it.str(try it.callWords(words.items));
+    if (path.len == 0 or d.dead) return false;
+    return writeTo(d, it, try a.dupe(u8, path));
+}
+
+fn writeTo(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!bool {
+    if (d.write.len > 0) _ = try callPrefix(it, d.write, &.{.{ .str = path }});
+    if (d.dead) return false;
+    try settle(d, it, path);
+    return true;
+}
+
+/// `::ztk::priv::document_close NAME`, the close button of the window of
+/// a document: runs `close`, and destroys the window when it gives 1.
+fn cmdClose(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::document_close name");
+    const name = try it.str(argv[1]);
+    const app = App.of(it);
+    const d = find(it, name) orelse return .{ .str = "" };
+    d.busy += 1;
+    const w = try it.alloc().dupe(u8, d.window);
+    const go = blk: {
+        defer {
+            d.busy -= 1;
+            if (d.dead and d.busy == 0) d.free();
+        }
+        break :blk try askSave(d, it);
+    };
+    if (go and app.widgets.get(w) != null) _ = try it.callWords(&.{ .{ .str = "destroy" }, .{ .str = w } });
+    return .{ .str = "" };
+}

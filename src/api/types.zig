@@ -520,6 +520,27 @@ pub const Shortcut = struct { action: []const u8, keys: []const u8, label: ?[]co
 pub const ShortcutCommand = struct { action: []const u8, command: Callback(Press) };
 /// The name of an action of the table of shortcuts (`ztk::shortcut`).
 pub const ShortcutAction = struct { action: []const u8 };
+/// The options of a document (`ztk::document create` and `configure`):
+/// the window of its title and close button, the name of the app in the
+/// title, and the options of the file dialogs.
+pub const DocumentOptions = struct {
+    name: []const u8,
+    window: ?Widget = null,
+    app: ?[]const u8 = null,
+    /// A list of {label patterns} pairs, as for tk_getOpenFile.
+    filetypes: ?[]const u8 = null,
+    defaultextension: ?[]const u8 = null,
+    initialdir: ?[]const u8 = null,
+};
+/// A command of a document that gets the path of the file
+/// (`-read` and `-write`): the path is the data of the event.
+pub const DocumentFile = struct { name: []const u8, command: Callback(Data) };
+/// A command of a document with no argument (`-new` and `-changed`).
+pub const DocumentCommand = struct { name: []const u8, command: Callback(Press) };
+/// The path of `open`; an empty path asks with tk_getOpenFile.
+pub const DocumentOpen = struct { name: []const u8, file: []const u8 };
+/// The modified flag of a document.
+pub const DocumentModified = struct { name: []const u8, modified: bool };
 /// A limit and the script that runs under it (`ztk::limit`).
 pub const Limited = struct { limit: i64, script: []const u8 };
 

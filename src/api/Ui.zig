@@ -414,6 +414,81 @@ pub fn taskbarAttention(ui: *Ui) Error!void {
     return ui.runCall(calls.taskbar_attention, .{});
 }
 
+/// Makes a document and gives its name (`ztk::document create`).
+pub fn documentCreate(ui: *Ui, o: types.DocumentOptions) Error![]const u8 {
+    return ui.runCall(calls.document_create, o);
+}
+
+/// Changes the options of a document (`DOCUMENT configure`).
+pub fn documentSet(ui: *Ui, o: types.DocumentOptions) Error!void {
+    return ui.runCall(calls.document_set, o);
+}
+
+/// Sets the command that reads the file of a document; it gets the path.
+pub fn documentSetReadCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Data)) Error!void {
+    return ui.runCall(calls.document_set_read_command, types.DocumentFile{ .name = name, .command = command });
+}
+
+/// Sets the command that writes the file of a document; it gets the path.
+pub fn documentSetWriteCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Data)) Error!void {
+    return ui.runCall(calls.document_set_write_command, types.DocumentFile{ .name = name, .command = command });
+}
+
+/// Sets the command that empties the data of the app for a new document.
+pub fn documentSetNewCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Press)) Error!void {
+    return ui.runCall(calls.document_set_new_command, types.DocumentCommand{ .name = name, .command = command });
+}
+
+/// Sets the command that runs after a change of the modified flag or the path.
+pub fn documentSetChangedCommand(ui: *Ui, name: []const u8, command: types.Callback(types.Press)) Error!void {
+    return ui.runCall(calls.document_set_changed_command, types.DocumentCommand{ .name = name, .command = command });
+}
+
+/// Starts an untitled document; false on a cancel (`DOCUMENT new`).
+pub fn documentNew(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_new, types.Name{ .name = name });
+}
+
+/// Opens a file, or asks for one when `path` is empty; false on a cancel (`DOCUMENT open`).
+pub fn documentOpen(ui: *Ui, name: []const u8, file: []const u8) Error!bool {
+    return ui.runCall(calls.document_open, types.DocumentOpen{ .name = name, .file = file });
+}
+
+/// Writes a document to its path, or asks for one; false on a cancel (`DOCUMENT save`).
+pub fn documentSave(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_save, types.Name{ .name = name });
+}
+
+/// Asks for a path and writes a document to it; false on a cancel (`DOCUMENT saveas`).
+pub fn documentSaveAs(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_save_as, types.Name{ .name = name });
+}
+
+/// Asks to save a modified document; true when it can go (`DOCUMENT close`).
+pub fn documentClose(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_close, types.Name{ .name = name });
+}
+
+/// True when a document has changes that are not saved (`DOCUMENT modified`).
+pub fn documentGetModified(ui: *Ui, name: []const u8) Error!bool {
+    return ui.runCall(calls.document_get_modified, types.Name{ .name = name });
+}
+
+/// Sets the modified flag of a document (`DOCUMENT modified`).
+pub fn documentSetModified(ui: *Ui, name: []const u8, modified: bool) Error!void {
+    return ui.runCall(calls.document_set_modified, types.DocumentModified{ .name = name, .modified = modified });
+}
+
+/// The path of a document, empty for an untitled one (`DOCUMENT path`).
+pub fn documentPath(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.document_path, types.Name{ .name = name });
+}
+
+/// Removes a document and its command (`DOCUMENT destroy`).
+pub fn documentDelete(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.document_delete, types.Name{ .name = name });
+}
+
 /// Registers a global shortcut and gives its name (`ztk::hotkey add`).
 pub fn hotkeyAdd(ui: *Ui, sequence: []const u8, command: types.Callback(types.Press)) Error![]const u8 {
     return ui.runCall(calls.hotkey_add, types.Hotkey{ .sequence = sequence, .command = command });

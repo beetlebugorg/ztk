@@ -54,6 +54,7 @@ These commands reach the shell of a desktop. `ztk::has` tells where each one wor
 - [`ztk::recent`](recent.md): adds a file to the recent documents of the system, or empties the list of the app.
 - [`ztk::hotkey`](hotkey.md): registers a global shortcut: a key sequence that runs a script also when another app has the focus.
 - [`ztk::lamplight`](lamplight.md): turns on a light that follows the keyboard focus: a ring around the widget with the focus, which glides to the next widget.
+- [`ztk::document`](document.md): keeps the path and the modified flag of a document, sets the title of its window, and asks to save before a change is lost.
 
 ## Windows
 

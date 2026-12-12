@@ -787,3 +787,48 @@ test "api: the tags of a text widget: options, tagged text, and bindings" {
     const bound = try std.fmt.bufPrint(&buf, "{s} tag bind title", .{x.path});
     try t.expectEqualStrings("<Enter>", try ui.it.str(try ui.it.eval(bound)));
 }
+
+test "api: ztk::document" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Log = struct {
+        buf: [256]u8 = undefined,
+        len: usize = 0,
+        fn add(l: *@This(), word: []const u8) void {
+            @memcpy(l.buf[l.len..][0..word.len], word);
+            l.len += word.len;
+            l.buf[l.len] = ' ';
+            l.len += 1;
+        }
+        fn read(l: *@This(), e: api.Data) void {
+            l.add("read");
+            l.add(e.data);
+        }
+        fn write(l: *@This(), e: api.Data) void {
+            l.add("write");
+            l.add(e.data);
+        }
+        fn changed(l: *@This(), _: api.Press) void {
+            l.add("changed");
+        }
+    };
+    var log: Log = .{};
+    try t.expectEqualStrings("doc", try ui.documentCreate(.{ .name = "doc", .app = "Vector", .defaultextension = ".ztv" }));
+    try ui.documentSetReadCommand("doc", .from(&log, Log.read));
+    try ui.documentSetWriteCommand("doc", .from(&log, Log.write));
+    try ui.documentSetChangedCommand("doc", .from(&log, Log.changed));
+    try t.expect(try ui.documentOpen("doc", "/w/a.ztv"));
+    try t.expectEqualStrings("/w/a.ztv", try ui.documentPath("doc"));
+    try ui.documentSetModified("doc", true);
+    try t.expect(try ui.documentGetModified("doc"));
+    try t.expectEqualStrings("*a.ztv - Vector", try ui.it.str(try ui.it.eval("wm title .")));
+    try t.expect(try ui.documentSave("doc"));
+    try t.expect(!try ui.documentGetModified("doc"));
+    try t.expectEqualStrings("read /w/a.ztv changed changed write /w/a.ztv changed ", log.buf[0..log.len]);
+    try ui.documentSet(.{ .name = "doc", .app = "Other" });
+    try t.expectEqualStrings("a.ztv - Other", try ui.it.str(try ui.it.eval("wm title .")));
+    try t.expect(try ui.documentClose("doc"));
+    try ui.documentDelete("doc");
+    try t.expectError(error.Refused, ui.documentPath("doc"));
+}

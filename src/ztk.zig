@@ -311,6 +311,7 @@ test {
         _ = @import("tests/hotkey.zig");
         _ = @import("shortcut.zig");
         _ = @import("tests/shortcut.zig");
+        _ = @import("tests/document.zig");
     }
 }
 test {

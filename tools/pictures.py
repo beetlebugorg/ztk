@@ -76,7 +76,7 @@ tinmoon-phone|tinmoon|phone 844x390|start 3; set heat 0.7; frames 200
 
 # The pages with widget shots: a line `<!-- widget: NAME; shot: SCRIPT -->`
 # marks the next `tcl` block (docs/dev/widget-pages.md).
-WIDGET_PAGES = ["docs/widgets/*.md", "docs/commands/shortcut.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
+WIDGET_PAGES = ["docs/widgets/*.md", "docs/commands/*.md", "docs/toys.md", "docs/flex.md", "docs/platforms/linux/*.md", "docs/games/*/*.md"]
 
 SCHEMES = ("light", "dark")
 
@@ -129,8 +129,9 @@ def widget_snippets():
                         break
                     elif on:
                         body.append(rest)
+                frames = re.search(r"; frames: (\d+);", line)
                 found[m.group(1)] = (page, "wm geometry . 360x240\n" + "\n".join(body) + "\nupdate\n" + m.group(2) + "\n",
-                                     needs.group(1).split() if needs else [])
+                                     int(frames.group(1)) if frames else 2, needs.group(1).split() if needs else [])
     return found
 
 
@@ -167,9 +168,9 @@ def jobs():
         # The host draws a frame of the title when it fits the game, so
         # the picture of a phone is the third frame.
         out.append(job(f"game-{name}.png", [], 3 if phone else 2, script=text))
-    for name, (page, script, needs) in widget_snippets().items():
+    for name, (page, script, frames, needs) in widget_snippets().items():
         for s in SCHEMES:
-            out.append(job(f"widget-{name}-{s}.png", [], 2, scheme=s, script=script, needs=needs))
+            out.append(job(f"widget-{name}-{s}.png", [], frames, scheme=s, script=script, needs=needs))
     for view in ("overview", "frames"):
         for s in SCHEMES:
             out.append(job(f"observe-{view}-{s}.png", ["top", "-fixture", "tests/top/fixture.jsonl", "-freeze", "60", "-view", view],
