@@ -291,6 +291,14 @@ proc land::runChecks {wt names wrap logs} {
             set note [string range [lindex $lines end] 0 119]
         }
         puts [format "%-5s %-12s %4d s  %s" $state $n $secs $note]
+        if {$n eq "build" && $secs > 300} {
+            # A build of more than 5 min is a miss of the cache.
+            set cache [file join $wt .zig-cache]
+            set to [expr {[file type $cache] eq "link" ? [file readlink $cache] : $cache}]
+            set size ?
+            catch {set size [lindex [exec du -sm $cache/] 0]}
+            puts "land: the build took $secs s: a miss of the cache? .zig-cache -> $to ($size MB); the slot sets ZIG_LOCAL_CACHE_DIR"
+        }
         flush stdout
         lappend out [list $n $state $secs $note]
         # A failed build leaves no program for the other checks.
@@ -780,6 +788,23 @@ proc land::mainCheck {o} {
     puts "land: check main [string range $main 0 9] (since [string range $green 0 9]) in the background: process $pid"
 }
 
+# Stops the check of main in the background, and each process under it.
+# The next check starts again from the last green commit.
+proc land::stopMainCheck {} {
+    set pidf [file join [gitdir] ztk-land main-check.pid]
+    if {![file exists $pidf]} return
+    set ch [open $pidf]; set pid [string trim [read $ch]]; close $ch
+    if {[alive $pid]} {
+        set all [list $pid]
+        for {set i 0} {$i < [llength $all]} {incr i} {
+            catch {lappend all {*}[exec pgrep -P [lindex $all $i]]}
+        }
+        foreach p $all {catch {exec kill -TERM $p}}
+        puts "land: a land waits: stop the check of main (process $pid)"
+    }
+    file delete $pidf
+}
+
 proc land::checkMain {from o} {
     set dir [file join [gitdir] ztk-land]
     set wt [file join [workRoot] ztk-land-check]
@@ -859,13 +884,6 @@ proc land::main {argv} {
         if {[catch {git fetch -q --prune origin +refs/heads/land/*:refs/remotes/origin/land/* +refs/heads/main:refs/remotes/origin/main} err]} {
             puts "land: fetch failed: $err"
         }
-        if {![dict get $o dry]} {mainCheck $o}
-        if {[file exists $redFile]} {
-            set ch [open $redFile]; set red [string trim [read $ch]]; close $ch
-            if {$red ne $said} {puts "land: main is red ($red): no land until a fix lands with tools/land.tcl REF"; set said $red}
-            after [expr {[dict get $o every] * 1000}]
-            continue
-        }
         set failed {}
         if {[file exists $failedFile]} {set ch [open $failedFile]; set failed [split [read $ch] \n]; close $ch}
         set lines [git for-each-ref --sort=committerdate {--format=%(refname:lstrip=3) %(objectname)} refs/remotes/origin/land]
@@ -873,6 +891,17 @@ proc land::main {argv} {
         foreach {name sha} [split $lines " \n"] {
             if {$name eq "" || $sha in $failed} continue
             lappend todo $name
+        }
+        # The check of main runs only when no land waits: a land stops it,
+        # so that it never holds a build slot that a land needs.
+        if {![dict get $o dry]} {
+            if {[llength $todo]} {stopMainCheck} else {mainCheck $o}
+        }
+        if {[file exists $redFile]} {
+            set ch [open $redFile]; set red [string trim [read $ch]]; close $ch
+            if {$red ne $said} {puts "land: main is red ($red): no land until a fix lands with tools/land.tcl REF"; set said $red}
+            after [expr {[dict get $o every] * 1000}]
+            continue
         }
         if {[llength $todo] && [catch {many $todo $o} err]} {puts "land: [join $todo {, }]: $err"}
         after [expr {[dict get $o every] * 1000}]
