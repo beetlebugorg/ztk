@@ -252,9 +252,12 @@ proc land::prepare {wt items} {
         if {[git rev-list $main..$commit] eq ""} {
             return -code error -errorcode [list LAND $i "the branch has no commit that main does not have"] empty
         }
-        if {[catch {exec -ignorestderr git -C $wt rebase -q --onto HEAD $base $commit} msg]} {
-            catch {exec git -C $wt rebase --abort}
-            return -code error -errorcode [list LAND $i "the branch does not rebase on main: rebase it by hand and push it ($msg)"] conflict
+        if {[catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase -q --onto HEAD $base $commit} msg]} {
+            set left [finishRebase $wt]
+            if {[llength $left]} {
+                catch {exec git -C $wt rebase --abort}
+                return -code error -errorcode [list LAND $i "the branch does not rebase on main: a conflict in [join $left {, }]. Rebase it on origin/main by hand, and push it again"] conflict
+            }
         }
         incr i
     }
@@ -401,15 +404,63 @@ proc land::prune {cache limit} {
 proc land::issues {wt base head} {
     set out [dict create]
     set text [exec git -C $wt log --format=%B $base..$head]
-    # "TIP #351" names a Tcl Improvement Proposal, not an issue.
-    regsub -all -nocase {\mTIPs?\s*#\d+} $text "" text
-    foreach {- n} [regexp -all -inline {(?:^|[^\w/&])#(\d+)\M} $text] {
-        if {![dict exists $out $n]} {dict set out $n 0}
-    }
-    foreach {- n} [regexp -all -inline -nocase {\m(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\M} $text] {
-        dict set out $n 1
+    # Only the forms "Closes #N", "Fixes #N", "Resolves #N", "Refs #N",
+    # and "Part of #N" name an issue of the work. A bare "#15" can be the
+    # number of a test or of a TIP.
+    foreach {- verb n} [regexp -all -inline -nocase {\m(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#(\d+)\M} $text] {
+        set closes [regexp -nocase {^(close|fix|resolve)} $verb]
+        if {![dict exists $out $n] || $closes} {dict set out $n $closes}
     }
     return $out
+}
+
+# The text of stage N (1 the base, 2 main, 3 the branch) of a file with a
+# conflict, or "" when the stage does not exist.
+proc land::stage {wt n f} {
+    if {[catch {exec git -C $wt show :$n:$f} text]} {return ""}
+    return $text
+}
+
+# Resolves the conflicts of a rebase that the lander knows: tests that
+# both sides appended to a test file (it keeps both). Gives the files
+# with a conflict that it cannot resolve.
+proc land::autoResolve {wt} {
+    set left {}
+    foreach f [split [exec git -C $wt diff --name-only --diff-filter=U] \n] {
+        if {$f eq ""} continue
+        if {![regexp {^(tests/.*|src/.*tests?\.zig)$} $f]} {lappend left $f; continue}
+        set tmp [file join [gitdir] ztk-land merge]
+        file mkdir $tmp
+        foreach n {1 2 3} {
+            set ch [open [file join $tmp $n] w]; puts $ch [stage $wt $n $f]; close $ch
+        }
+        if {[catch {exec git merge-file -p --union [file join $tmp 2] [file join $tmp 1] [file join $tmp 3]} text]} {
+            lappend left $f
+            continue
+        }
+        set ch [open [file join $wt $f] w]; puts $ch $text; close $ch
+        exec git -C $wt add -- $f
+        puts "land: resolved the conflict in $f"
+    }
+    return $left
+}
+
+# Continues a rebase after its conflicts with autoResolve. Gives "" when
+# the rebase ends, else the files with a conflict that stay.
+proc land::finishRebase {wt} {
+    for {set k 0} {$k < 100} {incr k} {
+        if {![file exists [exec git -C $wt rev-parse --git-path rebase-merge]]
+                && ![file exists [exec git -C $wt rev-parse --git-path rebase-apply]]} {return ""}
+        set left [autoResolve $wt]
+        if {[llength $left]} {return $left}
+        if {[catch {exec git -C $wt diff --cached --quiet}]} {
+            catch {exec -ignorestderr env GIT_EDITOR=true git -C $wt -c rerere.enabled=false rebase --continue}
+        } else {
+            # A commit with no change after the merge: main has it.
+            catch {exec -ignorestderr git -C $wt -c rerere.enabled=false rebase --skip}
+        }
+    }
+    return [list "(too many steps)"]
 }
 
 # The open milestone with a version name that ships next.
