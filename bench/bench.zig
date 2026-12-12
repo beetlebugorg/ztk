@@ -197,6 +197,53 @@ fn canvasScale(io: std.Io, n: u32) !void {
     }
 }
 
+/// touch-scroll-300: the scene of #1298. A canvas window item holds a flex
+/// column of 300 rows of two labels and a button, in a window of the size
+/// of the Raspberry Pi Touch Display 2 (720 by 1280). A finger pans the
+/// canvas by 6 pixels in each frame, down and up, with transitions on. The
+/// time is the frame of each move.
+fn touchScroll(io: std.Io, buf: *[400]i64) !void {
+    var ts: World = undefined;
+    try ts.it.init(gpa);
+    ts.head = try ztk.headless.Headless.init(gpa);
+    ts.app = try ztk.App.init(gpa, &ts.it, .{ .platform = ts.head.platform(), .io = io, .animations = true });
+    defer ts.deinit();
+    ts.head.skip_draw = true;
+    ts.eval(
+        \\wm geometry . 720x1280
+        \\canvas .c -yscrollincrement 1 -highlightthickness 0
+        \\pack .c -fill both -expand 1
+        \\frame .c.f
+        \\ztk::style add {Frame.col { display: flex; flex-direction: column; } Frame.row { display: flex; gap: 8px; padding: 6px; }}
+        \\ztk::class .c.f add col
+        \\for {set i 0} {$i < 300} {incr i} {
+        \\    frame .c.f.r$i; ztk::class .c.f.r$i add row
+        \\    label .c.f.r$i.a -text "Row $i"; label .c.f.r$i.b -text "Some detail text for row $i"; button .c.f.r$i.c -text Open
+        \\}
+        \\update
+        \\.c create window 0 0 -window .c.f -anchor nw -width 720
+        \\update
+        \\.c configure -scrollregion [.c bbox all]
+        \\update
+    );
+    const win = ts.app.window.?;
+    var y: f32 = 1100;
+    ts.head.touch(win, 0, .began, 360, y);
+    ts.eval("update");
+    const runs = 400;
+    for (buf[0..runs], 0..) |*slot, i| {
+        ts.head.advance(16);
+        y += if ((i / 100) % 2 == 0) -6 else 6;
+        ts.head.touch(win, 0, .moved, 360, y);
+        const t0 = nowNs();
+        ts.eval("update");
+        slot.* = nowNs() - t0;
+    }
+    ts.head.touch(win, 0, .ended, 360, y);
+    ts.eval("update");
+    report("touch-scroll-300", buf[0..runs]);
+}
+
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     var buf: [400]i64 = undefined;
@@ -206,6 +253,9 @@ pub fn main(init: std.process.Init) !void {
     const only_flex = args.len > 1 and std.mem.eql(u8, args[1], "flex");
     // `zig build bench -- canvas` runs only canvas-scale, with 1 000 000
     // items too; the full run has 10 000 and 100 000.
+    // `zig build bench -- touch` runs only touch-scroll-300, the scene of a
+    // finger scroll on a Raspberry Pi panel (#1298).
+    if (args.len > 1 and std.mem.eql(u8, args[1], "touch")) return touchScroll(io, &buf);
     if (args.len > 1 and std.mem.eql(u8, args[1], "canvas")) {
         for ([_]u32{ 10_000, 100_000, 1_000_000 }) |n| try canvasScale(io, n);
         return;
@@ -461,6 +511,8 @@ pub fn main(init: std.process.Init) !void {
         }
         report("scroll-wheel", buf[0..runs]);
     }
+
+    try touchScroll(io, &buf);
 
     // menu-open: a press posts a menu of 20 entries beside 1,000 widgets, with
     // transitions on, so the frame has the open move. The time is the post and its frame.
