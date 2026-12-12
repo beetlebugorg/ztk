@@ -466,6 +466,33 @@ test "flex: overflow-y scroll keeps the rows at their size, and the wheel scroll
     try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
 }
 
+test "flex: a drag of the thumb scrolls the container (ztk#2281)" {
+    var h: Harness = undefined;
+    try scroller(&h);
+    defer h.deinit();
+    _ = try h.eval("set got {}; bind .f.c1 <ButtonPress-1> {lappend got press}");
+    // With no thumb in view, a press at the right edge goes to the row.
+    _ = try h.eval("ztk::inject . press 1 195 20; ztk::inject . release 1 195 20; update");
+    try t.expectEqualStrings("press", try h.eval("set got"));
+    // The pointer on the band shows the thumb: 84 pixels of a track of
+    // 190, from y 2. A press on it takes the drag, and the row gets no press.
+    _ = try h.eval("set got {}; ztk::inject . motion 195 20; update; ztk::inject . press 1 195 20; update");
+    try t.expectEqualStrings("", try h.eval("set got"));
+    // The thumb follows the pointer: 53 of the 105.6 pixels of its way
+    // are 125.5 of the 250 of the view.
+    _ = try h.eval("ztk::inject . motion 195 73; update");
+    try t.expectEqualStrings("0 126", try h.eval("flex scroll .f"));
+    _ = try h.eval("ztk::inject . motion 195 400; update");
+    try t.expectEqualStrings("0 250", try h.eval("flex scroll .f"));
+    _ = try h.eval("ztk::inject . motion 195 0; update");
+    try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
+    _ = try h.eval("ztk::inject . release 1 195 0; update");
+    try t.expectEqualStrings("", try h.eval("set got"));
+    // A press on the band below the thumb moves its middle there.
+    _ = try h.eval("ztk::inject . motion 195 150; update; ztk::inject . press 1 195 150; ztk::inject . release 1 195 150; update");
+    try t.expectEqualStrings("0 250", try h.eval("flex scroll .f"));
+}
+
 test "flex: a scroll step moves the items with no new solve" {
     var h: Harness = undefined;
     try scroller(&h);

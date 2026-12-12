@@ -642,26 +642,123 @@ pub fn paintThumbs(w: *Widget, b: *@import("scene.zig").Builder) !void {
     const alpha: f32 = if (since <= show_us) 1 else 1 - @as(f32, @floatFromInt(since - show_us)) / @as(f32, @floatFromInt(fade_us));
     var color = w.style.color;
     color.a = @intFromFloat(@round(@as(f32, @floatFromInt(color.a)) * 0.45 * alpha));
-    const thick: i32 = 6;
-    const edge: i32 = 2;
     for (0..2) |k| {
-        const a: u1 = @intCast(k);
-        if (!userScrolls(w, a)) continue;
-        const v = &c.views[a];
-        if (v.total <= v.visible or v.visible <= 0) continue;
-        const len_all: f64 = @floatFromInt((if (a == 0) w.geom.w else w.geom.h) - 2 * edge - thick);
-        if (len_all <= 0) continue;
-        const len = @max(len_all * v.visible / v.total, @min(24, len_all));
-        const at = (len_all - len) * std.math.clamp(@as(f64, @floatFromInt(c.placed[a])) / v.maxPos(), 0, 1);
-        const p0: i32 = edge + @as(i32, @intFromFloat(@round(at)));
-        const n: i32 = @intFromFloat(@round(len));
-        const r: geom.Rect = if (a == 0)
-            .{ .x = p0, .y = w.geom.h - edge - thick, .w = n, .h = thick }
-        else
-            .{ .x = w.geom.w - edge - thick, .y = p0, .w = thick, .h = n };
+        const th = thumbOf(w, c, @intCast(k)) orelse continue;
         const rad: f32 = @floatFromInt(@divTrunc(thick, 2));
-        try b.box(r, .{ .fill = color, .radii = .{ rad, rad, rad, rad } });
+        try b.box(th.rect, .{ .fill = color, .radii = .{ rad, rad, rad, rad } });
     }
+}
+
+/// The size of a thumb across its axis, and its space from the edge.
+const thick: i32 = 6;
+const edge: i32 = 2;
+/// The band along the edge, in pixels, where the pointer shows the
+/// thumbs and a press takes a thumb: wider than the thumb, for the hand.
+const hit_band: i32 = 14;
+
+/// A thumb of the axis `a` of a container: its box in the container, the
+/// length of its track, and its own length.
+const Thumb = struct { rect: geom.Rect, track: f64, len: f64 };
+
+fn thumbOf(w: *const Widget, c: *const Container, a: u1) ?Thumb {
+    if (!userScrolls(w, a)) return null;
+    const v = &c.views[a];
+    if (v.total <= v.visible or v.visible <= 0) return null;
+    const len_all: f64 = @floatFromInt((if (a == 0) w.geom.w else w.geom.h) - 2 * edge - thick);
+    if (len_all <= 0) return null;
+    const len = @max(len_all * v.visible / v.total, @min(24, len_all));
+    const at = (len_all - len) * std.math.clamp(@as(f64, @floatFromInt(c.placed[a])) / v.maxPos(), 0, 1);
+    const p0: i32 = edge + @as(i32, @intFromFloat(@round(at)));
+    const n: i32 = @intFromFloat(@round(len));
+    const r: geom.Rect = if (a == 0)
+        .{ .x = p0, .y = w.geom.h - edge - thick, .w = n, .h = thick }
+    else
+        .{ .x = w.geom.w - edge - thick, .y = p0, .w = thick, .h = n };
+    return .{ .rect = r, .track = len_all - len, .len = len };
+}
+
+/// A drag of a thumb: the container, the axis, and the place of the
+/// pointer in the thumb along the axis, in pixels.
+pub const ThumbDrag = struct { w: *Widget, a: u1, grip: f64 };
+
+/// The point `x`, `y` of the toplevel in the box of `w`.
+fn local(w: *const Widget, x: f64, y: f64) [2]f64 {
+    const o = @import("dispatch.zig").rootOrigin(w);
+    return .{ x - @as(f64, @floatFromInt(o.x)), y - @as(f64, @floatFromInt(o.y)) };
+}
+
+/// True when `p` is in the band of the thumb of the axis `a`: along the
+/// right edge for the vertical thumb, the bottom edge for the other.
+fn inBand(w: *const Widget, a: u1, p: [2]f64) bool {
+    if (p[0] < 0 or p[1] < 0 or p[0] >= @as(f64, @floatFromInt(w.geom.w)) or p[1] >= @as(f64, @floatFromInt(w.geom.h))) return false;
+    const band: f64 = @floatFromInt(hit_band);
+    return if (a == 1) p[0] >= @as(f64, @floatFromInt(w.geom.w)) - band else p[1] >= @as(f64, @floatFromInt(w.geom.h)) - band;
+}
+
+/// The pointer at `x`, `y` of the toplevel, over `under`: each container
+/// around it with a thumb whose band has the pointer shows its thumbs, as
+/// an overlay scrollbar does under the pointer (ztk#2281).
+pub fn hover(under: *Widget, x: f64, y: f64) void {
+    var cur: ?*Widget = under;
+    while (cur) |w| : (cur = if (w.isToplevel()) null else w.parent) {
+        const c = containerOf(w) orelse continue;
+        if (!clips(w)) continue;
+        const p = local(w, x, y);
+        for (0..2) |k| {
+            const a: u1 = @intCast(k);
+            if (thumbOf(w, c, a) == null or !inBand(w, a, p)) continue;
+            const was = w.app.platform.nowUs() - c.flash_us;
+            c.flash_us = w.app.platform.nowUs();
+            if (was >= show_us) w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+            return;
+        }
+    }
+}
+
+/// A press at `x`, `y` of the toplevel, over `under`, on a thumb that
+/// shows: the drag of that thumb. A press on the band but off the thumb
+/// moves the thumb under the pointer first, as a click on the track of
+/// an overlay scrollbar does.
+pub fn thumbPress(under: *Widget, x: f64, y: f64) ?ThumbDrag {
+    var cur: ?*Widget = under;
+    while (cur) |w| : (cur = if (w.isToplevel()) null else w.parent) {
+        const c = containerOf(w) orelse continue;
+        if (!clips(w)) continue;
+        const since = w.app.platform.nowUs() - c.flash_us;
+        if (since < 0 or since >= show_us + fade_us) continue;
+        const p = local(w, x, y);
+        for (0..2) |k| {
+            const a: u1 = @intCast(k);
+            const th = thumbOf(w, c, a) orelse continue;
+            if (!inBand(w, a, p)) continue;
+            const start: f64 = @floatFromInt(if (a == 0) th.rect.x else th.rect.y);
+            const along = p[a];
+            var d: ThumbDrag = .{ .w = w, .a = a, .grip = along - start };
+            if (d.grip < 0 or d.grip > th.len) {
+                d.grip = th.len / 2;
+                thumbMove(d, x, y);
+            }
+            c.flash_us = w.app.platform.nowUs();
+            return d;
+        }
+    }
+    return null;
+}
+
+/// The pointer at `x`, `y` of the toplevel in a drag of a thumb: the view
+/// moves at once so the thumb stays under the pointer.
+pub fn thumbMove(d: ThumbDrag, x: f64, y: f64) void {
+    const w = d.w;
+    if (!w.alive()) return;
+    const c = containerOf(w) orelse return;
+    const th = thumbOf(w, c, d.a) orelse return;
+    if (th.track <= 0) return;
+    const v = &c.views[d.a];
+    const p = local(w, x, y);
+    const at = std.math.clamp((p[d.a] - d.grip - @as(f64, @floatFromInt(edge))) / th.track, 0, 1);
+    v.jump(at * v.maxPos());
+    c.flash_us = w.app.platform.nowUs();
+    w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true, .scroll = true });
 }
 
 /// The height for width of a container that wraps. When its main size

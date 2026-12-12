@@ -180,7 +180,7 @@ for {set i 1} {$i <= 40} {incr i} {
 - `Up`, `Down`, `Prior`, and `Next` with no binding scroll the container around the focus, or under the pointer when no widget has the focus: 48 pixels, or 90% of the box.
 - When the focus goes to a widget in a container that scrolls, the container scrolls the widget into view. `flex see WINDOW` does the same from a script.
 - `flex scroll WINDOW` gives the offsets of the container, x then y. `flex scroll WINDOW X Y` sets them; the next layout keeps them inside the content.
-- A thin thumb in the color of the text of the container shows while it scrolls and for 0.9 seconds after, and then fades, as the overlay scrollbar of the theme does. It shows the place of the view; a drag of it does not scroll.
+- A thin thumb in the color of the text of the container shows while it scrolls and for 0.9 seconds after, and then fades, as the overlay scrollbar of the theme does. It shows the place of the view. The pointer near the right or the bottom edge shows it too. A drag of the thumb scrolls the view. A press on that edge off the thumb puts the middle of the thumb under the pointer. The widget under the thumb gets no press.
 
 ## Grid
 

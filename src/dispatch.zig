@@ -38,6 +38,9 @@ pub const State = struct {
     hover: ?*Widget = null,
     /// The widget that holds the pointer during a press.
     grab: ?*Widget = null,
+    /// The drag of the thumb of a flex or grid container that scrolls:
+    /// it takes the motion and the release of the press (ztk#2281).
+    thumb: ?flex.ThumbDrag = null,
     click: Click = .{},
     /// The last key press, for the count of Double and Triple of a key.
     key: KeyPress = .{},
@@ -65,6 +68,9 @@ pub const State = struct {
         s.gesture.forget(w);
         if (s.hover == w) s.hover = null;
         if (s.grab == w) s.grab = null;
+        if (s.thumb) |t| if (t.w == w) {
+            s.thumb = null;
+        };
         for (&s.fingers) |*f| if (f.widget == w) {
             f.widget = null;
         };
@@ -463,6 +469,10 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     defer if ((ev == .motion or ev == .leave) and root.alive()) syncCursor(app, root);
     switch (ev) {
         .motion => |m| {
+            if (d.thumb) |t| {
+                flex.thumbMove(t, m.x, m.y);
+                return;
+            }
             dropStaleGrab(app, m.mods);
             if (d.grab) |g| {
                 if (!g.alive()) {
@@ -494,6 +504,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
             const under = grab.redirect(app, widgetAt(root, num.pxFloor(m.x), num.pxFloor(m.y)));
             updateHover(app, under, m.x, m.y, m.mods, m.time_ms);
             if (!under.alive()) return;
+            flex.hover(under, m.x, m.y);
             var e = pointerEvent(app, .motion, under, m.x, m.y, m.mods, m.time_ms);
             bind.deliver(app, &e);
         },
@@ -503,6 +514,12 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 // The mods have the buttons that were down before this press.
                 dropStaleGrab(app, b.mods);
                 const under = grab.redirect(app, widgetAt(root, num.pxFloor(b.x), num.pxFloor(b.y)));
+                // A press of button 1 on a thumb that shows drags it, and
+                // no widget gets the press.
+                if (b.button == 1 and d.grab == null and d.thumb == null and under.alive()) if (flex.thumbPress(under, b.x, b.y)) |t| {
+                    d.thumb = t;
+                    return;
+                };
                 if (d.grab == null) updateHover(app, under, b.x, b.y, b.mods, b.time_ms);
                 const target = d.grab orelse under;
                 if (!target.alive()) return;
@@ -517,6 +534,10 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 e.count_any = anyCount(app, target, .button_press, false, b.time_ms);
                 bind.deliver(app, &e);
             } else {
+                if (d.thumb != null and b.button == 1) {
+                    d.thumb = null;
+                    return;
+                }
                 const target = d.grab orelse grab.redirect(app, widgetAt(root, num.pxFloor(b.x), num.pxFloor(b.y)));
                 if (target.alive()) {
                     var e = pointerEvent(app, .button_release, target, b.x, b.y, b.mods, b.time_ms);
