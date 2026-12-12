@@ -1090,8 +1090,17 @@ pub fn holdOnce(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value
 }
 
 /// The values of the options of a style for each state, as a list (ttk::style map).
-pub fn ttkStyleMap(ui: *Ui, style: []const u8) Error![]const u8 {
-    return ui.runCall(calls.ttk_style_map, types.Style{ .style = style });
+pub fn ttkStyleGetMap(ui: *Ui, style: []const u8) Error![]const u8 {
+    return ui.runCall(calls.ttk_style_get_map, types.Style{ .style = style });
+}
+
+/// The old name of `ttkStyleGetMap`, for one release.
+pub const ttkStyleMap = ttkStyleGetMap;
+
+/// Sets the values of an option of a style for each state, such as
+/// TButton, -background, and {active #1d4ed8} (ttk::style map).
+pub fn ttkStyleSetMap(ui: *Ui, style: []const u8, option: []const u8, value: []const u8) Error!void {
+    return ui.runCall(calls.ttk_style_set_map, types.TtkConfigure{ .style = style, .option = option, .value = value });
 }
 
 /// The layout of a style: its elements and their places, as a list (ttk::style layout).

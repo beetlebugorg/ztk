@@ -414,6 +414,8 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectEqualStrings("", try b.widget.classNames());
     try ui.ttkStyleSet("Big.TButton", "-foreground", "red");
     try t.expectEqualStrings("red", try ui.ttkStyleLookup("Big.TButton", "-foreground"));
+    try ui.ttkStyleSetMap("Big.TButton", "-background", "active #1d4ed8");
+    try t.expectEqualStrings("-background {active #1d4ed8}", try ui.ttkStyleGetMap("Big.TButton"));
     try ui.ttkStyleThemeUse("default");
     try t.expectError(error.Refused, ui.styleSetScheme("purple"));
 }
