@@ -17,6 +17,10 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+// The web build has no folders: no recovery file is written or found.
+const no_fs = @import("builtin").os.tag == .freestanding;
+/// The errors of the calls that write: the same in each build.
+pub const Error = error{ Io, OutOfMemory };
 const Io = std.Io;
 
 pub const folder = "recovery";
@@ -57,7 +61,8 @@ pub fn dataName(gpa: std.mem.Allocator, base: []const u8, ext: []const u8) ![]u8
 
 /// Makes the folder `dir/recovery` and gives a base name that no info
 /// file has, and that `taken` does not hold.
-pub fn newBase(gpa: std.mem.Allocator, io: Io, dir: []const u8, taken: []const []const u8) ![]u8 {
+pub fn newBase(gpa: std.mem.Allocator, io: Io, dir: []const u8, taken: []const []const u8) Error![]u8 {
+    if (comptime no_fs) return error.Io;
     const d = Io.Dir.cwd().createDirPathOpen(io, dir, .{}) catch return error.Io;
     defer d.close(io);
     const r = d.createDirPathOpen(io, folder, .{}) catch return error.Io;
@@ -84,7 +89,8 @@ pub fn filePath(gpa: std.mem.Allocator, dir: []const u8, name: []const u8) ![]u8
 }
 
 /// Writes the info file of `base`, after its data file.
-pub fn writeInfo(gpa: std.mem.Allocator, io: Io, dir: []const u8, base: []const u8, data: []const u8, path: []const u8) !void {
+pub fn writeInfo(gpa: std.mem.Allocator, io: Io, dir: []const u8, base: []const u8, data: []const u8, path: []const u8) Error!void {
+    if (comptime no_fs) return error.Io;
     const text = try format(gpa, data, path) orelse return error.Io;
     defer gpa.free(text);
     const d = Io.Dir.cwd().openDir(io, dir, .{}) catch return error.Io;
@@ -104,6 +110,7 @@ pub fn writeInfo(gpa: std.mem.Allocator, io: Io, dir: []const u8, base: []const 
 
 /// Deletes the info file of `base`, then its data file.
 pub fn delete(gpa: std.mem.Allocator, io: Io, dir: []const u8, base: []const u8, data: []const u8) void {
+    if (comptime no_fs) return;
     const d = Io.Dir.cwd().openDir(io, dir, .{}) catch return;
     defer d.close(io);
     const r = d.openDir(io, folder, .{}) catch return;
@@ -117,6 +124,7 @@ pub fn delete(gpa: std.mem.Allocator, io: Io, dir: []const u8, base: []const u8,
 /// The entries of the folder, by base name, with no base of `taken`. The
 /// strings are allocated with `a`.
 pub fn list(a: std.mem.Allocator, io: Io, dir: []const u8, taken: []const []const u8) ![]Entry {
+    if (comptime no_fs) return &.{};
     var out: std.ArrayListUnmanaged(Entry) = .empty;
     const d = Io.Dir.cwd().openDir(io, dir, .{}) catch return out.items;
     defer d.close(io);
