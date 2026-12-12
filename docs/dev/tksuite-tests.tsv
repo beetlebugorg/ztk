@@ -2762,8 +2762,8 @@ frame.test	pass	frame-2.11
 frame.test	pass	frame-2.12	
 frame.test	pass	frame-2.13	
 frame.test	pass	frame-2.14	
-frame.test	skip	frame-2.15	haveDISPLAY
-frame.test	skip	frame-2.16	haveDISPLAY
+frame.test	pass	frame-2.15	
+frame.test	pass	frame-2.16	
 frame.test	pass	frame-2.17	
 frame.test	pass	frame-2.18	
 frame.test	pass	frame-2.19	

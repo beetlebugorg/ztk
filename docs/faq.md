@@ -4,7 +4,7 @@
 
 Not yet. ztk has the widgets on [the widgets page](widgets/README.md), and a script that uses only those runs in ztk and in `wish` 8.6. [Differences from Tk](differences.md) lists what is missing.
 
-On the test suite of Tk 8.6.16, 8,959 of the 8,971 tests that apply pass (99.9 %). On the test suite of Tk 9.1.0, 10,405 of the 10,684 tests that apply pass (97.4 %). The runs are from 2026-12-11. [Compatibility](compatibility.md) has each area and each file.
+On the test suite of Tk 8.6.16, 8,961 of the 8,973 tests that apply pass (99.9 %). On the test suite of Tk 9.1.0, 10,407 of the 10,683 tests that apply pass (97.4 %). The runs are from 2026-12-11. [Compatibility](compatibility.md) has each area and each file.
 
 ## Does it use the code of Tk?
 

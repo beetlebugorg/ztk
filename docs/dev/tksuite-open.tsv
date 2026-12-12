@@ -399,8 +399,6 @@ font.test	skip	font-21.66	1	platform	a constraint of Windows or Aqua
 font.test	skip	font-45.2	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.8	1	platform	a constraint of Windows or Aqua
 frame.test	skip	frame-2.9	1	platform	a constraint of Windows or Aqua
-frame.test	skip	frame-2.15	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-frame.test	skip	frame-2.16	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.11	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.12	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.13	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
