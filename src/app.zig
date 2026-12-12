@@ -342,6 +342,8 @@ pub const App = struct {
     /// True: each animation shows its end state at once: the setting of
     /// the system for less motion, or `ztk::animate reduce`.
     reduce_motion: bool = false,
+    /// The light that follows the focus (`lamplight.zig`).
+    lamp: @import("lamplight.zig").State = .{},
     /// True after `ztk::animate reduce` with a value: the script chose, and
     /// the setting of the system no longer applies.
     reduce_motion_set: bool = false,
@@ -1991,6 +1993,7 @@ pub const App = struct {
             try @import("widgets/menudraw.zig").paintPosted(app, top, &b);
             try @import("grab.zig").paintTip(app, top, &b);
             try @import("dnd.zig").paintDrag(app, top, &b);
+            try @import("lamplight.zig").paint(app, top, &b, now);
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }

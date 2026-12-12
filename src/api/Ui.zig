@@ -429,6 +429,16 @@ pub fn hotkeyNames(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.hotkey_names, .{});
 }
 
+/// The options of the light that follows the focus (`ztk::lamplight`).
+pub fn lamplightGet(ui: *Ui) Error![]const u8 {
+    return ui.runCall(calls.lamplight_get, .{});
+}
+
+/// Sets the light that follows the focus (`ztk::lamplight`).
+pub fn lamplightSet(ui: *Ui, o: types.Lamplight) Error!void {
+    return ui.runCall(calls.lamplight_set, o);
+}
+
 /// Runs a Tcl script with at most `limit` compute units, and gives its
 /// result (`ztk::limit -compute`).
 pub fn limitCompute(ui: *Ui, limit: i64, script: []const u8) Error![]const u8 {

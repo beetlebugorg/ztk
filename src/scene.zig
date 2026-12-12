@@ -1103,6 +1103,15 @@ pub const Builder = struct {
         try b.scene.quads.append(b.gpa, q);
     }
 
+    /// A ring in device pixels: the border of a rounded rect, `width`
+    /// device pixels wide, with no fill. The rect can be at a fraction of a
+    /// pixel, so a ring that moves moves smoothly (`lamplight.zig`).
+    pub fn ring(b: *Builder, rect: [4]f32, radius: f32, width: f32, color: geom.Color) !void {
+        if (b.failed) return error.NestingTooDeep;
+        if (color.a == 0 or width <= 0) return;
+        try b.boxAt(rect, .{ .border = @splat(width), .border_color = color, .radii = @splat(radius) }, 1);
+    }
+
     /// A glyph in color of a text engine of the system (an emoji of the
     /// browser), as an image in the box of `colorBox`. The key of the
     /// image is the font and the glyph.

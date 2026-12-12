@@ -491,6 +491,20 @@ pub const Scaling = struct { factor: f64 };
 pub const Ms = struct { ms: i64 };
 /// A count, as the badge of `ztk::taskbar badge`.
 pub const Count = struct { count: i64 };
+/// The options of `ztk::lamplight`, the light that follows the focus.
+pub const Lamplight = struct {
+    enabled: ?bool = null,
+    /// A color, or "" for the focus outline color of the widget.
+    color: ?[]const u8 = null,
+    /// The width of the ring, in pixels from 1 to 16.
+    width: ?i64 = null,
+    /// The radius of its corners, in pixels from 0 to 64.
+    radius: ?i64 = null,
+    /// The space between the widget and the ring, in pixels from -16 to 32.
+    pad: ?i64 = null,
+    /// The time of the glide to a new widget, in ms from 0 to 5000.
+    duration: ?i64 = null,
+};
 /// The progress of `ztk::taskbar progress`: none, indeterminate, or a
 /// value from 0 to 1, and with a value, the state normal, paused, or
 /// error.

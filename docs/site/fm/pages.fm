@@ -152,6 +152,7 @@ docs/commands/tray.md commands/tray/ ztk::tray
 docs/commands/taskbar.md commands/taskbar/ ztk::taskbar
 docs/commands/recent.md commands/recent/ ztk::recent
 docs/commands/hotkey.md commands/hotkey/ ztk::hotkey
+docs/commands/lamplight.md commands/lamplight/ ztk::lamplight
 group Commands/Windows
 docs/commands/win/backdrop.md commands/win/backdrop/ ztk::win::backdrop
 docs/commands/win/fileassoc.md commands/win/fileassoc/ ztk::win::fileassoc

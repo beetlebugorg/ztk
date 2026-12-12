@@ -480,6 +480,7 @@ test {
         _ = @import("flex_solve.zig");
         _ = @import("tests/resize.zig");
         _ = @import("tests/anim2.zig");
+        _ = @import("tests/lamplight.zig");
         _ = @import("tests/fluid.zig");
         _ = @import("tests/check.zig");
         _ = @import("tests/segments.zig");
