@@ -373,6 +373,19 @@ pub const Scratch = struct {
     /// The tracks of the columns, then of the rows, with the auto tracks.
     tracks: std.ArrayListUnmanaged(Track) = .empty,
     frozen: std.ArrayListUnmanaged(bool) = .empty,
+    /// The count of columns of the last solve.
+    ncol: usize = 0,
+
+    /// The sizes of the tracks of item `i` on axis `a` after `arrange`:
+    /// the columns for 0, the rows for 1.
+    pub fn itemTracks(s: *const Scratch, i: usize, a: u1) []const f64 {
+        if (a == 0) {
+            const k = s.col.items[i];
+            return s.sizes.items[k .. k + s.col_span.items[i]];
+        }
+        const k = s.ncol + s.row.items[i];
+        return s.sizes.items[k .. k + s.row_span.items[i]];
+    }
 
     pub fn deinit(s: *Scratch, gpa: std.mem.Allocator) void {
         s.order.deinit(gpa);
@@ -479,6 +492,7 @@ fn solve(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item,
     const counts = try place(gpa, s, c, items);
     const ncol = counts[0];
     const nrow = counts[1];
+    s.ncol = ncol;
     try s.sizes.resize(gpa, ncol + nrow);
     try s.tracks.resize(gpa, ncol + nrow);
     try s.frozen.resize(gpa, ncol + nrow);
