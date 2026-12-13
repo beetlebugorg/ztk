@@ -200,6 +200,13 @@ pub const Cell = struct { item: *Item, col: usize };
 
 pub const Data = struct {
     root: *Item,
+    /// The width of the tree area less the sum of the widths of the shown
+    /// columns, as the slack of ttkTreeview.c: a change of the width of
+    /// the widget fills or takes the slack first, and the columns change
+    /// only for the rest. `tree_w` is the width of the last layout.
+    slack: i32 = 0,
+    tree_w: i32 = 0,
+    slack_set: bool = false,
     items: std.StringHashMapUnmanaged(*Item) = .empty,
     serial: u32 = 0,
     /// The tree column at 0, then the columns of `-columns`.
@@ -375,6 +382,15 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     const it = w.app.it;
     const gpa = w.app.gpa;
     const d = data(w);
+    defer {
+        var cols_changed = !d.slack_set;
+        for (changed) |i| {
+            const nm = specs[i].name;
+            if (std.mem.eql(u8, nm, "-show") or std.mem.eql(u8, nm, "-columns") or std.mem.eql(u8, nm, "-displaycolumns")) cols_changed = true;
+        }
+        if (cols_changed) recomputeSlack(w);
+        d.slack_set = true;
+    }
     for (changed) |i| {
         const name = specs[i].name;
         if (std.mem.eql(u8, name, "-selectmode")) {
@@ -661,46 +677,110 @@ fn totalWidth(w: *Widget, cols: []const usize) i32 {
     return t;
 }
 
-/// Gives the extra width of the widget to the columns with `-stretch`,
-/// or takes the missing width from them down to their `-minwidth`.
+/// The width of the widget goes to the slack first, then evenly to the
+/// columns with `-stretch`, then to the columns at the left of the last
+/// one: ResizeColumns of ttkTreeview.c (Tk 8.6.16 and 9.1.0). A width
+/// that a script sets stays, and the tree scrolls.
 fn stretch(w: *Widget) void {
     const d = data(w);
     var buf: [256]usize = undefined;
     var fba = std.heap.FixedBufferAllocator.init(std.mem.sliceAsBytes(&buf));
     const cols = shownCols(w, fba.allocator()) catch return;
     const avail = rowsRect(w).w;
-    if (avail <= 1 or cols.len == 0) return;
-    var extra = avail - totalWidth(w, cols);
-    var n: i32 = 0;
+    // Tk lays out a mapped widget only (TreeviewDoLayout).
+    if (!w.mapped or avail <= 1 or cols.len == 0) return;
+    d.tree_w = avail;
+    const delta = avail - (totalWidth(w, cols) + d.slack);
+    if (delta == 0) return;
+    const rest = distributeWidth(w, cols, pickupSlack(d, delta));
+    d.slack += shoveLeft(w, cols, cols.len - 1, rest);
+}
+
+/// RecomputeSlack of ttkTreeview.c: after a change of the shown columns.
+fn recomputeSlack(w: *Widget) void {
+    const d = data(w);
+    var buf: [256]usize = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(std.mem.sliceAsBytes(&buf));
+    const cols = shownCols(w, fba.allocator()) catch return;
+    d.slack = d.tree_w - totalWidth(w, cols);
+}
+
+/// PickupSlack of ttkTreeview.c: the slack takes `extra` until its sign
+/// would change; gives the rest.
+fn pickupSlack(d: *Data, extra: i32) i32 {
+    const ns = d.slack + extra;
+    if ((ns < 0 and 0 <= d.slack) or (ns > 0 and 0 >= d.slack)) {
+        d.slack = 0;
+        return ns;
+    }
+    d.slack = ns;
+    return 0;
+}
+
+/// Changes the width of a column by `n`, down to its -minwidth, and
+/// gives the change made.
+fn stretchCol(c: *Column, n: i32) i32 {
+    const nw = c.width + n;
+    if (nw < c.minwidth) {
+        const moved = c.minwidth - c.width;
+        c.width = c.minwidth;
+        return moved;
+    }
+    c.width = nw;
+    return n;
+}
+
+/// ShoveLeft of ttkTreeview.c: the columns with -stretch from the shown
+/// column `i` to the left take `n`; gives the rest.
+fn shoveLeft(w: *Widget, cols: []const usize, i: usize, n_in: i32) i32 {
+    const d = data(w);
+    var n = n_in;
+    var k = i + 1;
+    while (n != 0 and k > 0) {
+        k -= 1;
+        const c = d.cols.items[cols[k]];
+        if (c.stretch) n -= stretchCol(c, n);
+    }
+    return n;
+}
+
+/// ShoveRight of ttkTreeview.c.
+fn shoveRight(w: *Widget, cols: []const usize, i: usize, n_in: i32) i32 {
+    const d = data(w);
+    var n = n_in;
+    var k = i;
+    while (n != 0 and k < cols.len) : (k += 1) {
+        const c = d.cols.items[cols[k]];
+        if (c.stretch) n -= stretchCol(c, n);
+    }
+    return n;
+}
+
+/// DistributeWidth of ttkTreeview.c: `n` in even shares to the columns
+/// with -stretch, the remainder in turn; gives the rest.
+fn distributeWidth(w: *Widget, cols: []const usize, n_in: i32) i32 {
+    const d = data(w);
+    var n = n_in;
+    var m: i32 = 0;
     for (cols) |k| {
-        if (d.cols.items[k].stretch) n += 1;
+        if (d.cols.items[k].stretch) m += 1;
     }
-    if (n == 0 or extra == 0) return;
-    // Each pass gives an even share to the columns that can take it.
-    var pass: u32 = 0;
-    while (extra != 0 and pass < 4) : (pass += 1) {
-        var open: i32 = 0;
-        for (cols) |k| {
-            const c = d.cols.items[k];
-            if (c.stretch and (extra > 0 or c.width > c.minwidth)) open += 1;
-        }
-        if (open == 0) break;
-        const share = @divTrunc(extra, open);
-        var left = extra - share * open;
-        for (cols) |k| {
-            const c = d.cols.items[k];
-            if (!c.stretch or (extra < 0 and c.width <= c.minwidth)) continue;
-            var dw = share;
-            if (left != 0) {
-                const one: i32 = if (left > 0) 1 else -1;
-                dw += one;
-                left -= one;
-            }
-            const nw = @max(c.width + dw, c.minwidth);
-            extra -= nw - c.width;
-            c.width = nw;
-        }
+    if (m == 0) return n;
+    var share = @divTrunc(n, m);
+    var r = @rem(n, m);
+    if (r < 0) {
+        r += m;
+        share -= 1;
     }
+    var tw = totalWidth(w, cols);
+    for (cols) |k| {
+        const c = d.cols.items[k];
+        if (!c.stretch) continue;
+        tw += 1;
+        const one: i32 = if (@rem(tw, m) < r) 1 else 0;
+        n -= stretchCol(c, share + one);
+    }
+    return n;
 }
 
 fn measure(w: *Widget) geom.Size {
@@ -1410,7 +1490,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         try dragColumn(w, k, x);
         return Value.empty;
     }
-    if (eq(u8, name, "drop")) return Value.empty;
+    if (eq(u8, name, "drop")) {
+        dropColumn(w);
+        return Value.empty;
+    }
     return null;
 }
 
@@ -1522,10 +1605,12 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
             }
         }
     }
-    // TreeviewColumnCommand of generic/ttk/ttkTreeview.c: a widget that
-    // is not mapped yet sets the requested size again. A mapped widget
-    // keeps its size: RecomputeSlack and ResizeColumns give the slack, or
-    // the lack, to the columns with `-stretch`.
+    // ConfigureColumn of generic/ttk/ttkTreeview.c: a widget that is not
+    // mapped yet sets the requested size again. In Tk 8.6.16 a mapped
+    // widget keeps its size: RecomputeSlack and ResizeColumns(TreeWidth)
+    // empty the slack, so the next layout gives the width of the widget,
+    // or the lack, to the columns with `-stretch`. Tk 9.1 keeps the slack.
+    if (!heading and w.laid and !it.tcl9()) data(w).slack = 0;
     if (!heading and w.laid) {
         w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
         queueStretch(w);
@@ -1782,6 +1867,9 @@ fn shownNumber(w: *Widget, h: Hit) usize {
     return if (showTree(w)) h.shown_col else h.shown_col + 1;
 }
 
+/// `drag COLUMN X`: DragColumn of ttkTreeview.c. The column takes the
+/// move of its right edge, the columns at its left with -stretch take
+/// what it cannot, and the columns at its right and the slack give it.
 fn dragColumn(w: *Widget, k: usize, x: i64) ztcl.Error!void {
     const d = data(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -1789,9 +1877,27 @@ fn dragColumn(w: *Widget, k: usize, x: i64) ztcl.Error!void {
     const cols = try shownCols(w, arena.allocator());
     const pos = std.mem.indexOfScalar(usize, cols, k) orelse return;
     const c = content(w);
-    const left = c.x + columnX(w, cols, pos) - num.pxRound(d.vx.pos);
-    const col = d.cols.items[k];
-    col.width = @intCast(@max(x - left, col.minwidth));
+    // A title column does not scroll.
+    const xoff = if (pos < titleCols(w, cols)) 0 else num.pxRound(d.vx.pos);
+    const right: i64 = c.x + columnX(w, cols, pos) - xoff + d.cols.items[k].width;
+    const delta: i32 = @intCast(std.math.clamp(x - right, -num.max_px, num.max_px));
+    const moved = stretchCol(d.cols.items[k], delta);
+    const dl = delta - (if (pos > 0) shoveLeft(w, cols, pos - 1, delta - moved) else delta - moved);
+    const dr = shoveRight(w, cols, pos + 1, pickupSlack(d, -dl));
+    d.slack += dr;
+    rowsChanged(w);
+}
+
+/// `drop`: ResizeColumns to the width of the columns, which empties the
+/// slack, as TreeviewDropCommand of ttkTreeview.c does.
+fn dropColumn(w: *Widget) void {
+    const d = data(w);
+    var buf: [256]usize = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(std.mem.sliceAsBytes(&buf));
+    const cols = shownCols(w, fba.allocator()) catch return;
+    const delta = totalWidth(w, cols) - (totalWidth(w, cols) + d.slack);
+    const rest = distributeWidth(w, cols, pickupSlack(d, delta));
+    d.slack += shoveLeft(w, cols, cols.len - 1, rest);
     rowsChanged(w);
 }
 

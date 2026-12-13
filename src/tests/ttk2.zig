@@ -234,6 +234,28 @@ test "ttk: style gives the style of a widget in Tcl 9, and a pane at end is out 
     try t.expectEqualStrings("Slave index end out of bounds", try h.evalError(".pw pane end"));
 }
 
+test "ttk: a tree view keeps the slack of Tk: the first layout keeps the widths, and 8.6 refits after a column change (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The columns ask for 600 pixels; the first layout has less. The
+    // missing width goes to the slack, and the tree scrolls.
+    _ = try h.eval("ttk::treeview .t -columns {a b}; pack .t -fill both -expand 1; wm geometry . 300x200; update");
+    try t.expectEqualStrings("200 200 200", try h.eval("lmap c {#0 a b} {.t column $c -width}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.t xview] 1] < 1.0}"));
+    // A drop empties the slack, so the next layout fits the columns.
+    _ = try h.eval(".t drop; event generate .t <Configure>; wm geometry . 301x200; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[tcl::mathop::+ {*}[lmap c {#0 a b} {.t column $c -width}]] < 600}"));
+    _ = try h.eval("destroy .t");
+    // In Tk 8.6 a change of a column of a mapped tree empties the slack.
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval("ttk::treeview .t -columns {a b}; pack .t -fill both -expand 1; update");
+    try t.expectEqualStrings("200 200 200", try h.eval("lmap c {#0 a b} {.t column $c -width}"));
+    _ = try h.eval(".t column a -width 200; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[tcl::mathop::+ {*}[lmap c {#0 a b} {.t column $c -width}]] < 600}"));
+}
+
 test "ttk: the title rows and columns of a tree view stay in place, and see scrolls the others (ztk#1851)" {
     var h: Harness = undefined;
     try h.init();
