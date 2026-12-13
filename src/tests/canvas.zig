@@ -2418,3 +2418,13 @@ test "canvas: the text indices and messages of Tk 9.1 in Tcl 9.1 mode (ztk#1851)
     try std.testing.expectEqualStrings("bad anchor \"xyz\": must be n, ne, e, se, s, sw, w, nw, or center", try h.eval("catch {.c itemconfigure test -anchor xyz} m; set m"));
     try std.testing.expectEqualStrings("bad index \"xyz\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", try h.eval("catch {.c itemconfigure test -underline xyz} m; set m"));
 }
+
+test "canvas: a scroll region that fits stays at its edge in Tcl 9.1 mode (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // As canvas.test 32.1 of Tk 9.1 (bug 2148529).
+    _ = try h.eval("canvas .c -width 200 -height 200 -scrollregion {0 0 50 50} -highlightthickness 0; pack .c; update");
+    try std.testing.expectEqualStrings("0.0", try h.eval("set res {}; foreach cmd {{xview scroll -1 units} {xview scroll -5 pages} {xview moveto -0.5} {yview scroll -1 units} {yview moveto -0.5}} {.c {*}$cmd; update; lappend res [.c canvasx 0] [.c canvasy 0]}; lsort -unique $res"));
+}
