@@ -705,7 +705,7 @@ pub fn CallOf(comptime c: type) type {
             // A call with a typed core function runs it through the
             // adapter, with no words of Tcl.
             if (comptime @TypeOf(c.f) != @TypeOf(null)) {
-                return abi.adapt.ztkCall(c).run(ui, a[0], a[a.len - 1]);
+                return abi.adapt.ztkCall(c).call(ui, a);
             }
             // A precompiled path (src/abi_fast.zig) runs first when it has one.
             if (comptime on_widget and @hasDecl(abi.fast, c.name)) {

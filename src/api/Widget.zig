@@ -260,6 +260,24 @@ fn runCore(w: Widget, comptime C: type, opts: C.Options) Error!void {
 /// or `.{}`. It gives the value of the call.
 pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     try w.alive();
+    // A call with a typed core function and no options runs it, with no
+    // words of Tcl (adapt.zig).
+    if (comptime @TypeOf(C.f) != @TypeOf(null) and C.target == .widget and (C.Options == void or C.positional == @typeInfo(C.Options).@"struct".field_names.len)) {
+        const n = try w.node();
+        const it = w.ui.app.it;
+        if (it.compute_limit == 0) it.limitOut() catch return error.Refused;
+        it.compute_limit -= 1;
+        var fa: std.meta.ArgsTuple(@TypeOf(C.f)) = undefined;
+        fa[0] = n;
+        if (C.Options != void) inline for (@typeInfo(C.Options).@"struct".field_names, 1..) |f, i| {
+            fa[i] = @field(args, f);
+        };
+        const r = @call(.auto, C.f, fa) catch |e| return switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            else => error.Refused,
+        };
+        return if (C.Result == []const u8) try w.ui.arena.allocator().dupe(u8, r) else r;
+    }
     var buf: [64]Value = undefined;
     var n: usize = 0;
     comptime var has_w = C.target == .ui;

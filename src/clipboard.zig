@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const ztcl = @import("ztcl");
+const Widget = @import("widget.zig").Widget;
 const App = @import("app.zig").App;
 const Value = ztcl.Value;
 
@@ -224,7 +225,6 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("clipboard option ?arg ...?");
     const sub = try it.str(argv[1]);
-    const gpa = app.gpa;
     const subs = [_][]const u8{ "append", "clear", "get" };
     const which = option(it, sub, &subs, "append, clear, or get") catch return it.fail("bad option \"{s}\": must be append, clear, or get", .{sub});
     switch (which) {
@@ -250,12 +250,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 }
             }
             if (argv.len - i != 1) return it.wrongArgs("clipboard append ?-option value ...? data");
-            takeClipboard(app);
-            if (app.clipboard.owned) if (app.clipboard.formatOf(typ)) |f| if (!eq(f, format))
-                return it.fail("format \"{s}\" does not match current format \"{s}\" for {s}", .{ format, f, typ });
-            app.clipboard.appendFormat(gpa, typ, format, try it.str(argv[i])) catch return error.OutOfMemory;
-            claimShared(app);
-            publish(app);
+            try appendTyped(app, typ, format, try it.str(argv[i]));
             return Value.empty;
         },
         1 => {
@@ -264,10 +259,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 _ = try option(it, try it.str(argv[2]), &.{"-displayof"}, "-displayof");
                 try checkWindow(app, it, try it.str(argv[3]));
             }
-            takeClipboard(app);
-            app.clipboard.clear(gpa);
-            claimShared(app);
-            publish(app);
+            clearAll(app);
             return Value.empty;
         },
         else => {
@@ -286,12 +278,48 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 const v = try it.str(argv[i]);
                 if (o == 0) try checkWindow(app, it, v) else typ = v;
             }
-            const data = (read(app, it.alloc(), typ) catch return error.OutOfMemory) orelse
-                (try readShared(app, it, typ)) orelse
-                return it.fail("CLIPBOARD selection doesn't exist or form \"{s}\" not defined", .{typ});
-            return .{ .str = data };
+            return .{ .str = try getTyped(app, typ) };
         },
     }
+}
+
+fn appendTyped(app: *App, typ: []const u8, format: []const u8, data: []const u8) ztcl.Error!void {
+    const it = app.it;
+    takeClipboard(app);
+    if (app.clipboard.owned) if (app.clipboard.formatOf(typ)) |f| if (!eq(f, format))
+        return it.fail("format \"{s}\" does not match current format \"{s}\" for {s}", .{ format, f, typ });
+    app.clipboard.appendFormat(app.gpa, typ, format, data) catch return error.OutOfMemory;
+    claimShared(app);
+    publish(app);
+}
+
+fn clearAll(app: *App) void {
+    takeClipboard(app);
+    app.clipboard.clear(app.gpa);
+    claimShared(app);
+    publish(app);
+}
+
+fn getTyped(app: *App, typ: []const u8) ztcl.Error![]const u8 {
+    const it = app.it;
+    return (read(app, it.alloc(), typ) catch return error.OutOfMemory) orelse
+        (try readShared(app, it, typ)) orelse
+        it.fail("CLIPBOARD selection doesn't exist or form \"{s}\" not defined", .{typ});
+}
+
+/// `clipboard clear -displayof W`: the core of the native API.
+pub fn clear(w: *Widget) ztcl.Error!void {
+    clearAll(w.app);
+}
+
+/// `clipboard append -displayof W -- TEXT`.
+pub fn append(w: *Widget, text: []const u8) ztcl.Error!void {
+    return appendTyped(w.app, "STRING", "STRING", text);
+}
+
+/// `clipboard get -displayof W`: the text, in the arena of the interp.
+pub fn get(w: *Widget) ztcl.Error![]const u8 {
+    return getTyped(w.app, "STRING");
 }
 
 // ---- A shared display (platform.Shared) ----

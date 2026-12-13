@@ -27,6 +27,9 @@ const t = @import("types.zig");
 const pack_core = @import("../pack.zig");
 const grid_core = @import("../grid.zig");
 const place_core = @import("../place.zig");
+const winfo_core = @import("../cmds.zig");
+const focus_core = @import("../focus.zig");
+const clipboard_core = @import("../clipboard.zig");
 
 pub const Target = enum { widget, ui };
 
@@ -111,8 +114,8 @@ pub const lower = Call(.{ .name = "lower", .head = &.{ "lower", "$w" }, .doc = "
 
 pub const bind = Call(.{ .name = "bind", .head = &.{"bind"}, .Options = t.Bind, .positional = 2, .doc = "Calls command on each event of sequence in the widget, such as <Button-1> or <Key-Return> (bind). It takes the place of the binding of the same sequence." });
 pub const event_generate = Call(.{ .name = "event_generate", .head = &.{ "event", "generate" }, .Options = t.EventGenerate, .positional = 1, .doc = "Sends the event of sequence to the widget (event generate)." });
-pub const focus = Call(.{ .name = "focus", .head = &.{ "focus", "$w" }, .doc = "Gives the keyboard focus to the widget, when its window has the focus (focus)." });
-pub const focus_force = Call(.{ .name = "focus_force", .head = &.{ "focus", "-force", "$w" }, .doc = "Gives the keyboard focus to the widget, and its window the focus of the screen (focus -force)." });
+pub const focus = Call(.{ .name = "focus", .head = &.{ "focus", "$w" }, .f = focus_core.focus, .doc = "Gives the keyboard focus to the widget, when its window has the focus (focus)." });
+pub const focus_force = Call(.{ .name = "focus_force", .head = &.{ "focus", "-force", "$w" }, .f = focus_core.focusForce, .doc = "Gives the keyboard focus to the widget, and its window the focus of the screen (focus -force)." });
 pub const grab_set = Call(.{ .name = "grab_set", .head = &.{ "grab", "set", "$w" }, .doc = "Sends the events of the mouse and the keys of the app only to the widget and its children (grab set)." });
 pub const grab_release = Call(.{ .name = "grab_release", .head = &.{ "grab", "release", "$w" }, .doc = "Ends the grab of the widget (grab release)." });
 
@@ -128,24 +131,24 @@ pub const titlebar = Call(.{ .name = "titlebar", .head = &.{ "ztk::titlebar", "$
 
 // winfo
 
-pub const winfo_width = Call(.{ .name = "winfo_width", .head = &.{ "winfo", "width", "$w" }, .Result = i64, .doc = "The width of the widget on the screen, in pixels (winfo width)." });
-pub const winfo_height = Call(.{ .name = "winfo_height", .head = &.{ "winfo", "height", "$w" }, .Result = i64, .doc = "The height of the widget on the screen, in pixels (winfo height)." });
-pub const winfo_x = Call(.{ .name = "winfo_x", .head = &.{ "winfo", "x", "$w" }, .Result = i64, .doc = "The x of the widget in its parent (winfo x)." });
-pub const winfo_y = Call(.{ .name = "winfo_y", .head = &.{ "winfo", "y", "$w" }, .Result = i64, .doc = "The y of the widget in its parent (winfo y)." });
-pub const winfo_rootx = Call(.{ .name = "winfo_rootx", .head = &.{ "winfo", "rootx", "$w" }, .Result = i64, .doc = "The x of the widget on the screen (winfo rootx)." });
-pub const winfo_rooty = Call(.{ .name = "winfo_rooty", .head = &.{ "winfo", "rooty", "$w" }, .Result = i64, .doc = "The y of the widget on the screen (winfo rooty)." });
-pub const winfo_reqwidth = Call(.{ .name = "winfo_reqwidth", .head = &.{ "winfo", "reqwidth", "$w" }, .Result = i64, .doc = "The width that the widget asks for (winfo reqwidth)." });
-pub const winfo_reqheight = Call(.{ .name = "winfo_reqheight", .head = &.{ "winfo", "reqheight", "$w" }, .Result = i64, .doc = "The height that the widget asks for (winfo reqheight)." });
-pub const winfo_ismapped = Call(.{ .name = "winfo_ismapped", .head = &.{ "winfo", "ismapped", "$w" }, .Result = bool, .doc = "True when the widget is on the screen (winfo ismapped)." });
-pub const winfo_viewable = Call(.{ .name = "winfo_viewable", .head = &.{ "winfo", "viewable", "$w" }, .Result = bool, .doc = "True when the widget and each of its parents are on the screen (winfo viewable)." });
-pub const winfo_class = Call(.{ .name = "winfo_class", .head = &.{ "winfo", "class", "$w" }, .Result = []const u8, .doc = "The class of the widget, such as Button (winfo class)." });
-pub const winfo_manager = Call(.{ .name = "winfo_manager", .head = &.{ "winfo", "manager", "$w" }, .Result = []const u8, .doc = "The geometry manager of the widget: pack, grid, place, or empty (winfo manager)." });
+pub const winfo_width = Call(.{ .name = "winfo_width", .head = &.{ "winfo", "width", "$w" }, .f = winfo_core.winfoCall(.width, i64), .Result = i64, .doc = "The width of the widget on the screen, in pixels (winfo width)." });
+pub const winfo_height = Call(.{ .name = "winfo_height", .head = &.{ "winfo", "height", "$w" }, .f = winfo_core.winfoCall(.height, i64), .Result = i64, .doc = "The height of the widget on the screen, in pixels (winfo height)." });
+pub const winfo_x = Call(.{ .name = "winfo_x", .head = &.{ "winfo", "x", "$w" }, .f = winfo_core.winfoCall(.x, i64), .Result = i64, .doc = "The x of the widget in its parent (winfo x)." });
+pub const winfo_y = Call(.{ .name = "winfo_y", .head = &.{ "winfo", "y", "$w" }, .f = winfo_core.winfoCall(.y, i64), .Result = i64, .doc = "The y of the widget in its parent (winfo y)." });
+pub const winfo_rootx = Call(.{ .name = "winfo_rootx", .head = &.{ "winfo", "rootx", "$w" }, .f = winfo_core.winfoCall(.rootx, i64), .Result = i64, .doc = "The x of the widget on the screen (winfo rootx)." });
+pub const winfo_rooty = Call(.{ .name = "winfo_rooty", .head = &.{ "winfo", "rooty", "$w" }, .f = winfo_core.winfoCall(.rooty, i64), .Result = i64, .doc = "The y of the widget on the screen (winfo rooty)." });
+pub const winfo_reqwidth = Call(.{ .name = "winfo_reqwidth", .head = &.{ "winfo", "reqwidth", "$w" }, .f = winfo_core.winfoCall(.reqwidth, i64), .Result = i64, .doc = "The width that the widget asks for (winfo reqwidth)." });
+pub const winfo_reqheight = Call(.{ .name = "winfo_reqheight", .head = &.{ "winfo", "reqheight", "$w" }, .f = winfo_core.winfoCall(.reqheight, i64), .Result = i64, .doc = "The height that the widget asks for (winfo reqheight)." });
+pub const winfo_ismapped = Call(.{ .name = "winfo_ismapped", .head = &.{ "winfo", "ismapped", "$w" }, .f = winfo_core.winfoCall(.ismapped, bool), .Result = bool, .doc = "True when the widget is on the screen (winfo ismapped)." });
+pub const winfo_viewable = Call(.{ .name = "winfo_viewable", .head = &.{ "winfo", "viewable", "$w" }, .f = winfo_core.winfoCall(.viewable, bool), .Result = bool, .doc = "True when the widget and each of its parents are on the screen (winfo viewable)." });
+pub const winfo_class = Call(.{ .name = "winfo_class", .head = &.{ "winfo", "class", "$w" }, .f = winfo_core.winfoCall(.class, []const u8), .Result = []const u8, .doc = "The class of the widget, such as Button (winfo class)." });
+pub const winfo_manager = Call(.{ .name = "winfo_manager", .head = &.{ "winfo", "manager", "$w" }, .f = winfo_core.winfoCall(.manager, []const u8), .Result = []const u8, .doc = "The geometry manager of the widget: pack, grid, place, or empty (winfo manager)." });
 
 // clipboard
 
-pub const clipboard_clear = Call(.{ .name = "clipboard_clear", .head = &.{ "clipboard", "clear", "-displayof", "$w" }, .doc = "Empties the clipboard (clipboard clear)." });
-pub const clipboard_append = Call(.{ .name = "clipboard_append", .head = &.{ "clipboard", "append", "-displayof", "$w", "--" }, .Options = t.TextArg, .positional = 1, .doc = "Adds text to the clipboard (clipboard append). Clear it first to set it." });
-pub const clipboard_get = Call(.{ .name = "clipboard_get", .head = &.{ "clipboard", "get", "-displayof", "$w" }, .Result = []const u8, .doc = "The text of the clipboard (clipboard get)." });
+pub const clipboard_clear = Call(.{ .name = "clipboard_clear", .f = clipboard_core.clear, .head = &.{ "clipboard", "clear", "-displayof", "$w" }, .doc = "Empties the clipboard (clipboard clear)." });
+pub const clipboard_append = Call(.{ .name = "clipboard_append", .f = clipboard_core.append, .head = &.{ "clipboard", "append", "-displayof", "$w", "--" }, .Options = t.TextArg, .positional = 1, .doc = "Adds text to the clipboard (clipboard append). Clear it first to set it." });
+pub const clipboard_get = Call(.{ .name = "clipboard_get", .f = clipboard_core.get, .head = &.{ "clipboard", "get", "-displayof", "$w" }, .Result = []const u8, .doc = "The text of the clipboard (clipboard get)." });
 
 // popup
 
@@ -715,41 +718,41 @@ pub const wm_stackorder = Call(.{ .name = "wm_stackorder", .head = &.{ "wm", "st
 pub const wm_set_transient = Call(.{ .name = "wm_set_transient", .head = &.{ "wm", "transient", "$w" }, .Options = t.Other, .positional = 1, .doc = "Makes the window a transient window of a container window, such as a dialog (wm transient)." });
 pub const winfo_atom = Call(.{ .name = "winfo_atom", .head = &.{ "winfo", "atom" }, .Options = t.Word, .positional = 1, .Result = i64, .target = .ui, .doc = "The id of the atom of a name (winfo atom)." });
 pub const winfo_atomname = Call(.{ .name = "winfo_atomname", .head = &.{ "winfo", "atomname" }, .Options = t.Word, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The name of the atom of an id (winfo atomname)." });
-pub const winfo_cells = Call(.{ .name = "winfo_cells", .head = &.{ "winfo", "cells", "$w" }, .Result = i64, .doc = "The count of the cells of the color map of the widget (winfo cells)." });
-pub const winfo_children = Call(.{ .name = "winfo_children", .head = &.{ "winfo", "children", "$w" }, .Result = []const u8, .doc = "The children of the widget, as a list (winfo children)." });
-pub const winfo_colormapfull = Call(.{ .name = "winfo_colormapfull", .head = &.{ "winfo", "colormapfull", "$w" }, .Result = bool, .doc = "True when the color map of the widget is full (winfo colormapfull)." });
+pub const winfo_cells = Call(.{ .name = "winfo_cells", .head = &.{ "winfo", "cells", "$w" }, .f = winfo_core.winfoCall(.cells, i64), .Result = i64, .doc = "The count of the cells of the color map of the widget (winfo cells)." });
+pub const winfo_children = Call(.{ .name = "winfo_children", .head = &.{ "winfo", "children", "$w" }, .f = winfo_core.winfoCall(.children, []const u8), .Result = []const u8, .doc = "The children of the widget, as a list (winfo children)." });
+pub const winfo_colormapfull = Call(.{ .name = "winfo_colormapfull", .head = &.{ "winfo", "colormapfull", "$w" }, .f = winfo_core.winfoCall(.colormapfull, bool), .Result = bool, .doc = "True when the color map of the widget is full (winfo colormapfull)." });
 pub const winfo_containing = Call(.{ .name = "winfo_containing", .head = &.{ "winfo", "containing" }, .Options = t.RootXy, .positional = 2, .Result = []const u8, .target = .ui, .doc = "The widget at a point of the screen, or an empty text (winfo containing)." });
-pub const winfo_depth = Call(.{ .name = "winfo_depth", .head = &.{ "winfo", "depth", "$w" }, .Result = i64, .doc = "The bits of each pixel of the widget (winfo depth)." });
-pub const winfo_exists = Call(.{ .name = "winfo_exists", .head = &.{ "winfo", "exists", "$w" }, .Result = bool, .doc = "True when the widget exists (winfo exists)." });
+pub const winfo_depth = Call(.{ .name = "winfo_depth", .head = &.{ "winfo", "depth", "$w" }, .f = winfo_core.winfoCall(.depth, i64), .Result = i64, .doc = "The bits of each pixel of the widget (winfo depth)." });
+pub const winfo_exists = Call(.{ .name = "winfo_exists", .head = &.{ "winfo", "exists", "$w" }, .f = winfo_core.winfoCall(.exists, bool), .Result = bool, .doc = "True when the widget exists (winfo exists)." });
 pub const winfo_fpixels = Call(.{ .name = "winfo_fpixels", .head = &.{ "winfo", "fpixels", "$w" }, .Options = t.Distance, .positional = 1, .Result = f64, .doc = "The pixels of a distance, such as 2c, as a decimal number (winfo fpixels)." });
-pub const winfo_geometry = Call(.{ .name = "winfo_geometry", .head = &.{ "winfo", "geometry", "$w" }, .Result = []const u8, .doc = "The size and the place of the widget, such as 200x100+10+20 (winfo geometry)." });
-pub const winfo_id = Call(.{ .name = "winfo_id", .head = &.{ "winfo", "id", "$w" }, .Result = []const u8, .doc = "The id of the window of the widget (winfo id)." });
+pub const winfo_geometry = Call(.{ .name = "winfo_geometry", .head = &.{ "winfo", "geometry", "$w" }, .f = winfo_core.winfoCall(.geometry, []const u8), .Result = []const u8, .doc = "The size and the place of the widget, such as 200x100+10+20 (winfo geometry)." });
+pub const winfo_id = Call(.{ .name = "winfo_id", .head = &.{ "winfo", "id", "$w" }, .f = winfo_core.winfoCall(.id, []const u8), .Result = []const u8, .doc = "The id of the window of the widget (winfo id)." });
 pub const winfo_interps = Call(.{ .name = "winfo_interps", .head = &.{ "winfo", "interps" }, .Result = []const u8, .target = .ui, .doc = "The names of the apps of the display, as a list (winfo interps)." });
-pub const winfo_name = Call(.{ .name = "winfo_name", .head = &.{ "winfo", "name", "$w" }, .Result = []const u8, .doc = "The last part of the path of the widget (winfo name)." });
-pub const winfo_parent = Call(.{ .name = "winfo_parent", .head = &.{ "winfo", "parent", "$w" }, .Result = []const u8, .doc = "The path of the parent of the widget (winfo parent)." });
+pub const winfo_name = Call(.{ .name = "winfo_name", .head = &.{ "winfo", "name", "$w" }, .f = winfo_core.winfoCall(.name, []const u8), .Result = []const u8, .doc = "The last part of the path of the widget (winfo name)." });
+pub const winfo_parent = Call(.{ .name = "winfo_parent", .head = &.{ "winfo", "parent", "$w" }, .f = winfo_core.winfoCall(.parent, []const u8), .Result = []const u8, .doc = "The path of the parent of the widget (winfo parent)." });
 pub const winfo_pathname = Call(.{ .name = "winfo_pathname", .head = &.{ "winfo", "pathname" }, .Options = t.Word, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The path of the widget with a window id (winfo pathname)." });
 pub const winfo_pixels = Call(.{ .name = "winfo_pixels", .head = &.{ "winfo", "pixels", "$w" }, .Options = t.Distance, .positional = 1, .Result = i64, .doc = "The pixels of a distance, such as 2c, rounded (winfo pixels)." });
-pub const winfo_pointerx = Call(.{ .name = "winfo_pointerx", .head = &.{ "winfo", "pointerx", "$w" }, .Result = i64, .doc = "The x of the pointer on the screen (winfo pointerx)." });
-pub const winfo_pointerxy = Call(.{ .name = "winfo_pointerxy", .head = &.{ "winfo", "pointerxy", "$w" }, .Result = []const u8, .doc = "The x and the y of the pointer on the screen, as a list (winfo pointerxy)." });
-pub const winfo_pointery = Call(.{ .name = "winfo_pointery", .head = &.{ "winfo", "pointery", "$w" }, .Result = i64, .doc = "The y of the pointer on the screen (winfo pointery)." });
+pub const winfo_pointerx = Call(.{ .name = "winfo_pointerx", .head = &.{ "winfo", "pointerx", "$w" }, .f = winfo_core.winfoCall(.pointerx, i64), .Result = i64, .doc = "The x of the pointer on the screen (winfo pointerx)." });
+pub const winfo_pointerxy = Call(.{ .name = "winfo_pointerxy", .head = &.{ "winfo", "pointerxy", "$w" }, .f = winfo_core.winfoCall(.pointerxy, []const u8), .Result = []const u8, .doc = "The x and the y of the pointer on the screen, as a list (winfo pointerxy)." });
+pub const winfo_pointery = Call(.{ .name = "winfo_pointery", .head = &.{ "winfo", "pointery", "$w" }, .f = winfo_core.winfoCall(.pointery, i64), .Result = i64, .doc = "The y of the pointer on the screen (winfo pointery)." });
 pub const winfo_rgb = Call(.{ .name = "winfo_rgb", .head = &.{ "winfo", "rgb", "$w" }, .Options = t.Color, .positional = 1, .Result = []const u8, .doc = "The red, the green, and the blue of a color, from 0 to 65535, as a list (winfo rgb)." });
-pub const winfo_screen = Call(.{ .name = "winfo_screen", .head = &.{ "winfo", "screen", "$w" }, .Result = []const u8, .doc = "The name of the screen of the widget (winfo screen)." });
-pub const winfo_screencells = Call(.{ .name = "winfo_screencells", .head = &.{ "winfo", "screencells", "$w" }, .Result = i64, .doc = "The count of the cells of the default color map of the screen (winfo screencells)." });
-pub const winfo_screendepth = Call(.{ .name = "winfo_screendepth", .head = &.{ "winfo", "screendepth", "$w" }, .Result = i64, .doc = "The bits of each pixel of the screen (winfo screendepth)." });
-pub const winfo_screenheight = Call(.{ .name = "winfo_screenheight", .head = &.{ "winfo", "screenheight", "$w" }, .Result = i64, .doc = "The height of the screen, in pixels (winfo screenheight)." });
-pub const winfo_screenmmheight = Call(.{ .name = "winfo_screenmmheight", .head = &.{ "winfo", "screenmmheight", "$w" }, .Result = i64, .doc = "The height of the screen, in millimeters (winfo screenmmheight)." });
-pub const winfo_screenmmwidth = Call(.{ .name = "winfo_screenmmwidth", .head = &.{ "winfo", "screenmmwidth", "$w" }, .Result = i64, .doc = "The width of the screen, in millimeters (winfo screenmmwidth)." });
-pub const winfo_screenvisual = Call(.{ .name = "winfo_screenvisual", .head = &.{ "winfo", "screenvisual", "$w" }, .Result = []const u8, .doc = "The class of the default visual of the screen, such as truecolor (winfo screenvisual)." });
-pub const winfo_screenwidth = Call(.{ .name = "winfo_screenwidth", .head = &.{ "winfo", "screenwidth", "$w" }, .Result = i64, .doc = "The width of the screen, in pixels (winfo screenwidth)." });
-pub const winfo_server = Call(.{ .name = "winfo_server", .head = &.{ "winfo", "server", "$w" }, .Result = []const u8, .doc = "The name and the version of the display server (winfo server)." });
-pub const winfo_toplevel = Call(.{ .name = "winfo_toplevel", .head = &.{ "winfo", "toplevel", "$w" }, .Result = []const u8, .doc = "The path of the toplevel of the widget (winfo toplevel)." });
-pub const winfo_visual = Call(.{ .name = "winfo_visual", .head = &.{ "winfo", "visual", "$w" }, .Result = []const u8, .doc = "The class of the visual of the widget, such as truecolor (winfo visual)." });
-pub const winfo_visualid = Call(.{ .name = "winfo_visualid", .head = &.{ "winfo", "visualid", "$w" }, .Result = []const u8, .doc = "The id of the visual of the widget (winfo visualid)." });
-pub const winfo_visualsavailable = Call(.{ .name = "winfo_visualsavailable", .head = &.{ "winfo", "visualsavailable", "$w" }, .Result = []const u8, .doc = "The visuals of the screen, as a list (winfo visualsavailable)." });
-pub const winfo_vrootheight = Call(.{ .name = "winfo_vrootheight", .head = &.{ "winfo", "vrootheight", "$w" }, .Result = i64, .doc = "The height of the virtual root window (winfo vrootheight)." });
-pub const winfo_vrootwidth = Call(.{ .name = "winfo_vrootwidth", .head = &.{ "winfo", "vrootwidth", "$w" }, .Result = i64, .doc = "The width of the virtual root window (winfo vrootwidth)." });
-pub const winfo_vrootx = Call(.{ .name = "winfo_vrootx", .head = &.{ "winfo", "vrootx", "$w" }, .Result = i64, .doc = "The x of the virtual root window (winfo vrootx)." });
-pub const winfo_vrooty = Call(.{ .name = "winfo_vrooty", .head = &.{ "winfo", "vrooty", "$w" }, .Result = i64, .doc = "The y of the virtual root window (winfo vrooty)." });
+pub const winfo_screen = Call(.{ .name = "winfo_screen", .head = &.{ "winfo", "screen", "$w" }, .f = winfo_core.winfoCall(.screen, []const u8), .Result = []const u8, .doc = "The name of the screen of the widget (winfo screen)." });
+pub const winfo_screencells = Call(.{ .name = "winfo_screencells", .head = &.{ "winfo", "screencells", "$w" }, .f = winfo_core.winfoCall(.screencells, i64), .Result = i64, .doc = "The count of the cells of the default color map of the screen (winfo screencells)." });
+pub const winfo_screendepth = Call(.{ .name = "winfo_screendepth", .head = &.{ "winfo", "screendepth", "$w" }, .f = winfo_core.winfoCall(.screendepth, i64), .Result = i64, .doc = "The bits of each pixel of the screen (winfo screendepth)." });
+pub const winfo_screenheight = Call(.{ .name = "winfo_screenheight", .head = &.{ "winfo", "screenheight", "$w" }, .f = winfo_core.winfoCall(.screenheight, i64), .Result = i64, .doc = "The height of the screen, in pixels (winfo screenheight)." });
+pub const winfo_screenmmheight = Call(.{ .name = "winfo_screenmmheight", .head = &.{ "winfo", "screenmmheight", "$w" }, .f = winfo_core.winfoCall(.screenmmheight, i64), .Result = i64, .doc = "The height of the screen, in millimeters (winfo screenmmheight)." });
+pub const winfo_screenmmwidth = Call(.{ .name = "winfo_screenmmwidth", .head = &.{ "winfo", "screenmmwidth", "$w" }, .f = winfo_core.winfoCall(.screenmmwidth, i64), .Result = i64, .doc = "The width of the screen, in millimeters (winfo screenmmwidth)." });
+pub const winfo_screenvisual = Call(.{ .name = "winfo_screenvisual", .head = &.{ "winfo", "screenvisual", "$w" }, .f = winfo_core.winfoCall(.screenvisual, []const u8), .Result = []const u8, .doc = "The class of the default visual of the screen, such as truecolor (winfo screenvisual)." });
+pub const winfo_screenwidth = Call(.{ .name = "winfo_screenwidth", .head = &.{ "winfo", "screenwidth", "$w" }, .f = winfo_core.winfoCall(.screenwidth, i64), .Result = i64, .doc = "The width of the screen, in pixels (winfo screenwidth)." });
+pub const winfo_server = Call(.{ .name = "winfo_server", .head = &.{ "winfo", "server", "$w" }, .f = winfo_core.winfoCall(.server, []const u8), .Result = []const u8, .doc = "The name and the version of the display server (winfo server)." });
+pub const winfo_toplevel = Call(.{ .name = "winfo_toplevel", .head = &.{ "winfo", "toplevel", "$w" }, .f = winfo_core.winfoCall(.toplevel, []const u8), .Result = []const u8, .doc = "The path of the toplevel of the widget (winfo toplevel)." });
+pub const winfo_visual = Call(.{ .name = "winfo_visual", .head = &.{ "winfo", "visual", "$w" }, .f = winfo_core.winfoCall(.visual, []const u8), .Result = []const u8, .doc = "The class of the visual of the widget, such as truecolor (winfo visual)." });
+pub const winfo_visualid = Call(.{ .name = "winfo_visualid", .head = &.{ "winfo", "visualid", "$w" }, .f = winfo_core.winfoCall(.visualid, []const u8), .Result = []const u8, .doc = "The id of the visual of the widget (winfo visualid)." });
+pub const winfo_visualsavailable = Call(.{ .name = "winfo_visualsavailable", .head = &.{ "winfo", "visualsavailable", "$w" }, .f = winfo_core.winfoCall(.visualsavailable, []const u8), .Result = []const u8, .doc = "The visuals of the screen, as a list (winfo visualsavailable)." });
+pub const winfo_vrootheight = Call(.{ .name = "winfo_vrootheight", .head = &.{ "winfo", "vrootheight", "$w" }, .f = winfo_core.winfoCall(.vrootheight, i64), .Result = i64, .doc = "The height of the virtual root window (winfo vrootheight)." });
+pub const winfo_vrootwidth = Call(.{ .name = "winfo_vrootwidth", .head = &.{ "winfo", "vrootwidth", "$w" }, .f = winfo_core.winfoCall(.vrootwidth, i64), .Result = i64, .doc = "The width of the virtual root window (winfo vrootwidth)." });
+pub const winfo_vrootx = Call(.{ .name = "winfo_vrootx", .head = &.{ "winfo", "vrootx", "$w" }, .f = winfo_core.winfoCall(.vrootx, i64), .Result = i64, .doc = "The x of the virtual root window (winfo vrootx)." });
+pub const winfo_vrooty = Call(.{ .name = "winfo_vrooty", .head = &.{ "winfo", "vrooty", "$w" }, .f = winfo_core.winfoCall(.vrooty, i64), .Result = i64, .doc = "The y of the virtual root window (winfo vrooty)." });
 pub const grid_remove = Call(.{ .name = "grid_remove", .head = &.{ "grid", "remove" }, .doc = "Takes the widget out of the grid, and keeps its grid options for a later grid (grid remove)." });
 pub const grid_info = Call(.{ .name = "grid_info", .head = &.{ "grid", "info" }, .Result = []const u8, .doc = "The grid options of the widget, as a list (grid info)." });
 pub const grid_slaves = Call(.{ .name = "grid_slaves", .head = &.{ "grid", "slaves" }, .Result = []const u8, .doc = "The widgets in the grid of this container, as a list (grid slaves)." });

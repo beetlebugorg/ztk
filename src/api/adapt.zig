@@ -24,6 +24,10 @@ const Widget = @import("../widget.zig").Widget;
 const Ui = abi.Ui;
 const Error = abi.Error;
 
+fn Unopt(comptime T: type) type {
+    return if (@typeInfo(T) == .optional) @typeInfo(T).optional.child else T;
+}
+
 /// The type of the options of the core function `f`.
 pub fn OptionsOf(comptime f: anytype) type {
     return @typeInfo(@TypeOf(f)).@"fn".param_types[1].?;
@@ -77,13 +81,35 @@ pub fn zigOptions(comptime Core: type, o: anytype, app: anytype) error{ Destroye
 }
 
 /// The ABI function of the call `C` of the model, which has the core
-/// function `C.f`: `run(ui, h, o)` with the handle of the widget and the
-/// C struct of the options.
+/// function `C.f`. `run(ui, h, o)` takes the handle of the widget and the
+/// C struct of the options; `call(ui, a)` takes the C arguments of the
+/// call as one tuple: the handle, then the positional arguments, then the
+/// C struct of the options when the call has one. Each parameter of `f`
+/// after the widget takes the next argument, by its type.
 pub fn ztkCall(comptime C: type) type {
+    const params = @typeInfo(@TypeOf(C.f)).@"fn".param_types;
+    const R = @typeInfo(@typeInfo(@TypeOf(C.f)).@"fn".return_type.?).error_union.payload;
     return struct {
-        pub fn run(ui: *Ui, h: u64, o: anytype) Error!void {
-            const opts = try coreOptions(OptionsOf(C.f), C.Options, ui, o);
-            const w = try ui.widget(h);
+        pub fn run(ui: *Ui, h: u64, o: anytype) Error!R {
+            return call(ui, .{ h, o });
+        }
+
+        pub fn call(ui: *Ui, a: anytype) Error!R {
+            var args: std.meta.ArgsTuple(@TypeOf(C.f)) = undefined;
+            args[0] = try ui.widget(a[0]);
+            inline for (params[1..], 1..) |P, i| {
+                const T = P.?;
+                const v = a[i];
+                args[i] = switch (@typeInfo(T)) {
+                    .@"struct" => try coreOptions(T, C.Options, ui, v),
+                    .pointer => if (T == *Widget) try ui.widget(v) else std.mem.span(v),
+                    .@"enum" => switch (std.enums.fromInt(Unopt(@FieldType(C.Options, @typeInfo(C.Options).@"struct".field_names[i - 1])), v) orelse return error.BadArgument) {
+                        inline else => |t| @field(T, @tagName(t)),
+                    },
+                    .int => std.math.cast(T, v) orelse return error.BadArgument,
+                    else => v,
+                };
+            }
             const app = ui.app;
             const it = app.it;
             // One compute unit for the call, as the command of Tcl.
@@ -91,7 +117,7 @@ pub fn ztkCall(comptime C: type) type {
             it.compute_limit -= 1;
             app.enter();
             defer app.leave();
-            C.f(w, opts) catch |e| return abi.refused(e);
+            return @call(.auto, C.f, args) catch |e| abi.refused(e);
         }
     };
 }

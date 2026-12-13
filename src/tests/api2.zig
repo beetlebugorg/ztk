@@ -215,6 +215,30 @@ test "api: the typed place of the C ABI gives what place of Tcl gives" {
     try t.expectError(error.BadArgument, call.run(&c, try c.handle(".p.a"), Opts{ .set_bordermode = true, .bordermode = 7 }));
 }
 
+test "api: winfo, focus, and clipboard of the C ABI run their typed core" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    _ = try ui.it.eval("frame .f -width 40 -height 30; pack .f; entry .e; pack .e; update");
+    const f = try c.handle(".f");
+    // The command of Tcl is not looked up: another winfo does not see the calls.
+    _ = try ui.it.eval("rename winfo tk_winfo; proc winfo args {error no}");
+    defer _ = ui.it.eval("rename winfo {}; rename tk_winfo winfo") catch {};
+    try t.expectEqual(@as(i64, 40), try abi.adapt.ztkCall(api.call_decls.winfo_width).call(&c, .{f}));
+    try t.expectEqual(true, try abi.adapt.ztkCall(api.call_decls.winfo_exists).call(&c, .{f}));
+    try t.expectEqualStrings("Frame", try abi.adapt.ztkCall(api.call_decls.winfo_class).call(&c, .{f}));
+    try t.expectEqualStrings("pack", try abi.adapt.ztkCall(api.call_decls.winfo_manager).call(&c, .{f}));
+    try abi.adapt.ztkCall(api.call_decls.focus).call(&c, .{try c.handle(".e")});
+    try t.expectEqualStrings(".e", try ui.it.str(try ui.it.eval("focus")));
+    try abi.adapt.ztkCall(api.call_decls.clipboard_clear).call(&c, .{f});
+    try abi.adapt.ztkCall(api.call_decls.clipboard_append).call(&c, .{ f, @as([*:0]const u8, "copied") });
+    try t.expectEqualStrings("copied", try abi.adapt.ztkCall(api.call_decls.clipboard_get).call(&c, .{f}));
+    try t.expectEqualStrings("copied", try ui.it.str(try ui.it.eval("clipboard get")));
+}
+
 test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
     const abi = @import("../abi.zig");
     const fast = abi.fast;

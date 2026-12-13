@@ -297,7 +297,7 @@ fn cmdDestroy(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
 
 const winfo_options = "cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable";
 
-const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
+pub const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
 
 /// The subcommand of `winfo` that a word names: the name, or a start of
 /// one name only, as in Tk.
@@ -436,9 +436,20 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (which == .exists) return .{ .int = @intFromBool(app.find(path) != null) };
     // `wish` answers for a widget that is being deleted, and `exists` gives 0.
     const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    return winfoOf(w, which);
+}
+
+/// The value of `winfo WHICH` of the widget `w`, for a subcommand that
+/// takes only the window: the core of `winfo` and of the typed calls of
+/// the native API (`winfoCall`).
+pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
+    const app = w.app;
+    const it = app.it;
     const a = it.alloc();
     switch (which) {
-        .exists, .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
+        // A widget of a live handle exists.
+        .exists => return .{ .int = 1 },
+        .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
         .depth, .screendepth => return .{ .int = 24 },
@@ -539,6 +550,23 @@ fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .geometry => return .{ .str = try std.fmt.allocPrint(a, "{d}x{d}+{d}+{d}", .{ w.geom.w, w.geom.h, w.geom.x, w.geom.y }) },
         .manager => return .{ .str = if (w.manager) |m| m.name else if (w.isToplevel()) "wm" else "" },
     }
+}
+
+/// The typed function of `winfo WHICH` with the result type `R`: an int,
+/// a bool, or a text in the arena of the interp (src/api/calls.zig).
+pub fn winfoCall(comptime which: Winfo, comptime R: type) fn (*widget.Widget) ztcl.Error!R {
+    return struct {
+        fn f(w: *widget.Widget) ztcl.Error!R {
+            const it = w.app.it;
+            const v = try winfoOf(w, which);
+            return switch (R) {
+                i64 => it.int(v),
+                bool => (try it.int(v)) != 0,
+                []const u8 => it.str(v),
+                else => @compileError("winfoCall: no result " ++ @typeName(R)),
+            };
+        }
+    }.f;
 }
 
 // ---- raise and lower ----

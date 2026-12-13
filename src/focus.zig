@@ -324,14 +324,7 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 return .{ .str = try a.dupe(u8, c.path) };
             },
             1 => {
-                if (!w.alive()) return Value.empty;
-                // On a shared display the app gets the keyboard from
-                // the other apps, as XSetInputFocus does.
-                if (app.shared_display) |sh| {
-                    sh.vt.focus(sh.ctx) catch {};
-                    if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
-                }
-                set(app, w);
+                try focusForce(w);
                 return Value.empty;
             },
             else => {
@@ -352,9 +345,27 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (argv.len != 2) return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
     if (first.len == 0) return Value.empty;
     const w = app.lookup(first) orelse return it.fail("bad window path name \"{s}\"", .{first});
-    // `wish` ignores a focus request for a widget that is being deleted.
-    if (w.alive()) set(app, w);
+    try focus(w);
     return Value.empty;
+}
+
+/// `focus WINDOW`: the core of the command and of the native API. As in
+/// `wish`, a widget that is being deleted does not take the focus.
+pub fn focus(w: *Widget) ztcl.Error!void {
+    if (w.alive()) set(w.app, w);
+}
+
+/// `focus -force WINDOW`: the focus, and the keyboard of the screen.
+pub fn focusForce(w: *Widget) ztcl.Error!void {
+    if (!w.alive()) return;
+    const app = w.app;
+    // On a shared display the app gets the keyboard from the other apps,
+    // as XSetInputFocus does.
+    if (app.shared_display) |sh| {
+        sh.vt.focus(sh.ctx) catch {};
+        if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
+    }
+    set(app, w);
 }
 
 fn cmdMove(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
