@@ -117,7 +117,8 @@ pub fn pairs(w: Widget, opts: anytype, buf: []Value) Error![]const Value {
         if (@typeInfo(@TypeOf(v)) != .optional or v != null) {
             const x = if (@typeInfo(@TypeOf(v)) == .optional) v.? else v;
             words.appendBounded(.{ .str = "-" ++ comptime @import("spec.zig").tkName(name) }) catch return error.OutOfMemory;
-            words.appendBounded(try w.word(x)) catch return error.OutOfMemory;
+            const wd = if (comptime @import("event.zig").isCallback(@TypeOf(x))) try w.ui.holdValue(w, @TypeOf(x).Of, x) else try w.word(x);
+            words.appendBounded(wd) catch return error.OutOfMemory;
         }
     }
     return words.items;

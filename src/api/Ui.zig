@@ -1220,6 +1220,18 @@ pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype
 /// (event.zig): the value of an option such as `-command` or
 /// `-xscrollcommand`.
 pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
+    return ui.holdAs(w, E, cb, false);
+}
+
+/// The value of a press option of a widget: a command value of ztcl
+/// (ztcl#2395) with the text of `hold`, so `cget` gives the same text,
+/// and no command in a namespace (ztk#2247). The other events add words
+/// to the script, so they get `hold`. The hold lives as long as the Ui.
+pub fn holdValue(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
+    return ui.holdAs(w, E, cb, E == types.Press);
+}
+
+fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value: bool) Error!Value {
     const On = struct {
         cb: types.Callback(E),
         widget: Widget,
@@ -1248,9 +1260,10 @@ pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!V
     errdefer ui.gpa.destroy(h);
     ui.cb_count += 1;
     const name = try std.fmt.allocPrint(ui.arena.allocator(), "::ztk::api::cb{d}", .{ui.cb_count});
-    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = name[2..] };
+    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = if (as_value) "" else name[2..] };
     try ui.holds.append(ui.gpa, h);
     errdefer _ = ui.holds.pop();
+    if (as_value) return ui.it.commandValue(name, On.call, h) catch error.OutOfMemory;
     ui.it.register(name[2..], On.call) catch return error.OutOfMemory;
     const c = ui.it.commands.get(name[2..]).?;
     c.ctx = h;

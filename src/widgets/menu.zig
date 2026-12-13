@@ -140,6 +140,10 @@ pub const Entry = struct {
     /// `insert`, else e001, e002, and so on (MenuAddOrInsert of tkMenu.c
     /// at core-9-1-0). A tearoff entry has none.
     id: ?[]u8 = null,
+    /// A `-command` that is a command value of ztcl (ztcl#2395), held
+    /// while the entry keeps it: its text alone does not name the
+    /// command (ztk#2247).
+    held: ?Value = null,
 
     /// The value of an option: the set value or the default. The radio
     /// entry has the variable `selectedButton` by default.
@@ -166,6 +170,13 @@ pub const Entry = struct {
         };
         if (en.id) |x| gpa.free(x);
         en.id = null;
+    }
+
+    /// `free`, and the release of the held command.
+    fn drop(en: *Entry, w: *Widget) void {
+        if (en.held) |v| w.app.it.release(v);
+        en.held = null;
+        en.free(w.app.gpa);
     }
 
     /// True for an entry that `activate` and `invoke` accept.
@@ -268,7 +279,7 @@ fn init(w: *Widget) anyerror!void {
 fn deinit(w: *Widget) void {
     const d = data(w);
     const gpa = w.app.gpa;
-    for (d.entries.items) |*en| en.free(gpa);
+    for (d.entries.items) |*en| en.drop(w);
     d.entries.deinit(gpa);
     if (d.master) |m| gpa.free(m);
     for (d.clones.items) |c| gpa.free(c);
@@ -330,7 +341,7 @@ fn syncTearoff(w: *Widget) !void {
         if (d.active >= 0) d.active += 1;
     } else {
         var en = d.entries.orderedRemove(0);
-        en.free(w.app.gpa);
+        en.drop(w);
         if (d.active == 0) d.active = -1 else if (d.active > 0) d.active -= 1;
     }
 }
@@ -677,6 +688,13 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
             if (d.active == index) d.active = -1;
         }
         en.set(gpa, o, norm) catch return error.OutOfMemory;
+        if (o == .command) {
+            const v = pairs[k + 1];
+            const held: ?Value = if (it.holdsCommandValue(v)) v else null;
+            if (held) |x| try it.hold(x);
+            if (en.held) |x| it.release(x);
+            en.held = held;
+        }
     }
 }
 
@@ -685,7 +703,7 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
 fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
     var en: Entry = .{ .kind = kind };
-    errdefer en.free(gpa);
+    errdefer en.drop(w);
     try configureEntry(w, it, &en, -1, pairs);
     // A check entry without a variable uses its label, and a radio entry without a value uses its label.
     if (kind == .checkbutton and en.vals[@backingInt(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
@@ -731,6 +749,20 @@ fn evalGlobal(app: *App, script: []const u8) ztcl.Error!Value {
     return it.eval(try it.alloc().dupe(u8, script));
 }
 
+/// Runs a held command value at the global level and gives its result.
+fn evalHeld(app: *App, v: Value) ztcl.Error!Value {
+    const it = app.it;
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+    }
+    return it.evalScript(try it.heldScript(v));
+}
+
 /// `invoke`: sets the variable of a check or radio entry, then runs `-command`.
 pub fn invoke(w: *Widget, index: i64) ztcl.Error!Value {
     const app = w.app;
@@ -753,6 +785,7 @@ pub fn invoke(w: *Widget, index: i64) ztcl.Error!Value {
     const en2 = entryAt(w, index) orelse return Value.empty;
     const cmd = en2.get(.command);
     if (cmd.len == 0) return Value.empty;
+    if (en2.held) |v| return evalHeld(app, v);
     const copy = try app.it.alloc().dupe(u8, cmd);
     return evalGlobal(app, copy);
 }
@@ -982,7 +1015,7 @@ fn deleteRange(w: *Widget, first: i64, last: i64) void {
     var k = last;
     while (k >= first) : (k -= 1) {
         var en = d.entries.orderedRemove(@intCast(k));
-        en.free(w.app.gpa);
+        en.drop(w);
     }
     const n = last - first + 1;
     if (d.active >= first and d.active <= last) d.active = -1 else if (d.active > last) d.active -= n;
@@ -1099,6 +1132,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const i = try parseIndex(w, it, try it.str(argv[2]));
         const en = entryAt(w, i) orelse return Value.empty;
         const k = try options.find(it, specsOf(en.kind), try it.str(argv[3]));
+        if (kindOpts(en.kind)[k] == .command) if (en.held) |v| return v;
         return .{ .str = try it.alloc().dupe(u8, shown(en, kindOpts(en.kind)[k], i, d.active)) };
     }
     if (eq(u8, sub, "entryconfigure")) {
@@ -1262,6 +1296,11 @@ fn clone(w: *Widget, it: *ztcl.Interp, path: []const u8, ty: ?[]const u8) ztcl.E
             copy.free(app.gpa);
             return error.OutOfMemory;
         };
+        // The clone runs the same command value.
+        if (en.held) |v| {
+            try it.hold(v);
+            cd.entries.items[cd.entries.items.len - 1].held = v;
+        }
     }
     try syncCascades(c);
 }

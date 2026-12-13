@@ -345,6 +345,11 @@ test "api: a callback calls a method of the state" {
         return e;
     };
     try t.expectEqual(@as(u32, 2), state.n);
+    // The option is a command value of ztcl with no command of its name
+    // (ztk#2247), and `cget` keeps it.
+    try t.expectEqualStrings("", try ui.it.str(try ui.it.eval("info commands ::ztk::api::*")));
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{{*}}[{s} cget -command]", .{w.path}));
+    try t.expectEqual(@as(u32, 3), state.n);
 }
 
 test "api: clipboard, wm title, and winfo" {

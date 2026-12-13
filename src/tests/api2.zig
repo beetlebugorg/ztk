@@ -1048,6 +1048,22 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
         _ = try ui.it.eval(sc);
     }
     try t.expectEqual(@as(u32, 5), n);
+    // A menu entry keeps the value too, and so does its clone.
+    const m = try c.create("menu", 0, &.{});
+    _ = m;
+    const mp = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
+    try c.run(&.{ .{ .str = mp }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = "Go" }, .{ .str = "-command" }, v });
+    for ([_][]const u8{ "{s} invoke 1", "set ::x [{s} entrycget 1 -command]; $::x", "{s} clone {s}.c", "{s}.c invoke 1" }) |f| {
+        const ms = try std.mem.replaceOwned(u8, t.allocator, f, "{s}", mp);
+        defer t.allocator.free(ms);
+        _ = ui.it.eval(ms) catch |e| {
+            std.debug.print("menu {s}: {s}\n", .{ f, ui.lastError() });
+            return e;
+        };
+    }
+    try t.expectEqual(@as(u32, 8), n);
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} delete 1; destroy {s}", .{ mp, mp }));
+    n = 5;
     // The same text in a new string is a plain script.
     try t.expectError(error.TclError, ui.it.eval(try std.fmt.bufPrint(&buf, "{s}", .{text})));
     try t.expectEqual(@as(u32, 5), n);
