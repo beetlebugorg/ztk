@@ -723,6 +723,27 @@ test "flex: fit-content() tracks (ztk#2281)" {
     try t.expectEqualStrings("90 110", try h.eval("list [winfo x .g.c] [winfo width .g.c]"));
 }
 
+test "flex: grid-template-areas and grid-area (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: 50px 1fr; grid-template-rows: 20px 1fr 20px;
+        \\       grid-template-areas: "head head" "side main" ". foot"; }
+        \\  #g > #h { grid-area: head; }  #g > #s { grid-area: side; }
+        \\  #g > #m { grid-area: main; }  #g > #f { grid-area: foot; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 200 -height 100
+        \\foreach i {f m s h} { frame .g.$i -width 10 -height 10 }
+        \\update
+    );
+    try t.expectEqualStrings("0 0 200 20", try geo(&h, ".g.h"));
+    try t.expectEqualStrings("0 20 50 60", try geo(&h, ".g.s"));
+    try t.expectEqualStrings("50 20 150 60", try geo(&h, ".g.m"));
+    try t.expectEqualStrings("50 80 150 20", try geo(&h, ".g.f"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);

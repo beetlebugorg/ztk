@@ -218,6 +218,108 @@ pub fn parseGridEdge(v: []const Token) ?GridEdge {
     return e;
 }
 
+/// The most rows, columns, and names of `grid-template-areas`, as the
+/// most tracks of a template of the grid.
+pub const max_areas = 16;
+
+/// A named area of `grid-template-areas`: the hash of its name, and its
+/// first and its last line on each axis, from 1.
+pub const Area = struct {
+    hash: u64,
+    lines: [2][2]i16,
+};
+
+/// The areas of a container: at most `max_areas`.
+pub const Areas = struct {
+    a: [max_areas]Area = undefined,
+    len: u8 = 0,
+
+    /// The area of the name with `hash`, or null.
+    pub fn find(as: *const Areas, hash: u64) ?Area {
+        for (as.a[0..as.len]) |x| if (x.hash == hash) return x;
+        return null;
+    }
+};
+
+/// The hash of the name of an area.
+pub fn areaHash(name: []const u8) u64 {
+    return std.hash.Wyhash.hash(0x2281, name);
+}
+
+/// The areas of the rows of `grid-template-areas`: each row is a string
+/// of names and dots, one for each column. A name covers a rectangle of
+/// cells. Null for rows of different lengths, a name that is no
+/// rectangle, or more than `max_areas` rows, columns, or names.
+pub fn parseAreas(rows: []const []const u8) ?Areas {
+    var as: Areas = .{};
+    var cols: usize = 0;
+    // The cells of each name: the first and the last row and column, and
+    // the count of cells.
+    var count: [max_areas]usize = @splat(0);
+    if (rows.len == 0 or rows.len > max_areas) return null;
+    for (rows, 0..) |row, r| {
+        var it = std.mem.tokenizeAny(u8, row, " \t\n\r");
+        var c: usize = 0;
+        while (it.next()) |name| : (c += 1) {
+            if (c >= max_areas) return null;
+            if (std.mem.indexOfNone(u8, name, ".") == null) continue;
+            const h = areaHash(name);
+            var k: usize = 0;
+            while (k < as.len and as.a[k].hash != h) k += 1;
+            if (k == as.len) {
+                if (as.len == max_areas) return null;
+                as.a[k] = .{ .hash = h, .lines = .{ .{ @intCast(c), @intCast(c) }, .{ @intCast(r), @intCast(r) } } };
+                as.len += 1;
+            }
+            const l = &as.a[k].lines;
+            l[0] = .{ @min(l[0][0], @as(i16, @intCast(c))), @max(l[0][1], @as(i16, @intCast(c))) };
+            l[1] = .{ @min(l[1][0], @as(i16, @intCast(r))), @max(l[1][1], @as(i16, @intCast(r))) };
+            count[k] += 1;
+        }
+        if (r == 0) cols = c else if (c != cols) return null;
+    }
+    if (cols == 0) return null;
+    // A rectangle has as many cells as its box, and the lines of a cell
+    // become the lines of the grid: the start and the end after it.
+    for (as.a[0..as.len], count[0..as.len]) |*x, n| {
+        const w: usize = @intCast(x.lines[0][1] - x.lines[0][0] + 1);
+        const h: usize = @intCast(x.lines[1][1] - x.lines[1][0] + 1);
+        if (w * h != n) return null;
+        for (&x.lines) |*l| l.* = .{ l[0] + 1, l[1] + 2 };
+    }
+    return as;
+}
+
+/// The areas of `grid-template-areas`: one string for each row.
+pub fn parseGridAreas(v: []const Token) ?Areas {
+    var rows: [max_areas][]const u8 = undefined;
+    var n: usize = 0;
+    for (v) |t| switch (t) {
+        .whitespace => {},
+        .string => |s| {
+            if (n == max_areas) return null;
+            rows[n] = s;
+            n += 1;
+        },
+        else => return null,
+    };
+    return parseAreas(rows[0..n]);
+}
+
+/// The hash of the area name of `grid-area`.
+pub fn parseGridArea(v: []const Token) ?u64 {
+    var out: ?u64 = null;
+    for (v) |t| switch (t) {
+        .whitespace => {},
+        .ident => |s| {
+            if (out != null) return null;
+            out = areaHash(s);
+        },
+        else => return null,
+    };
+    return out;
+}
+
 /// The start and the end edge of `grid-column` or `grid-row`: one or
 /// two parts with a `/` between them. Null for a value outside the
 /// subset of `parseGridEdge`.
@@ -258,4 +360,16 @@ test "value: grid edges and places" {
     const p = parseGridPlace(tokenizeInto("1 / span 2", &buf)).?;
     try std.testing.expectEqual(GridEdge{ .line = 1 }, p[0]);
     try std.testing.expectEqual(GridEdge{ .span = 2 }, p[1]);
+}
+
+test "grid-template-areas: the lines of each name, and the bad rows" {
+    const as = parseAreas(&.{ "a a b", "c . b" }).?;
+    try std.testing.expectEqual(@as(u8, 3), as.len);
+    try std.testing.expectEqual([2][2]i16{ .{ 1, 3 }, .{ 1, 2 } }, as.find(areaHash("a")).?.lines);
+    try std.testing.expectEqual([2][2]i16{ .{ 3, 4 }, .{ 1, 3 } }, as.find(areaHash("b")).?.lines);
+    try std.testing.expect(as.find(areaHash("z")) == null);
+    // Rows of different lengths, and a name that is no rectangle.
+    try std.testing.expect(parseAreas(&.{ "a a", "b" }) == null);
+    try std.testing.expect(parseAreas(&.{ "a b", "b b" }) == null);
+    try std.testing.expect(parseAreas(&.{}) == null);
 }

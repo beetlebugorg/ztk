@@ -43,6 +43,7 @@ const geom = @import("base/geom.zig");
 const layout = @import("layout.zig");
 const options = @import("options.zig");
 const grid = @import("grid.zig");
+const css_value = @import("css/value.zig");
 const solve = @import("flex_solve.zig");
 const grid_solve = @import("grid_solve.zig");
 const style = @import("style.zig");
@@ -130,12 +131,17 @@ pub const Container = struct {
     /// `avail`, the content box of the container, gives the lengths in
     /// percent. In the measure it is null: a size in percent is `auto`,
     /// and a margin in percent is 0, as in CSS.
-    fn fill(c: *Container, gpa: std.mem.Allocator, auto_min: ?u1, avail: ?[2]f64, main: u1) ![]solve.Item {
+    fn fill(c: *Container, gpa: std.mem.Allocator, areas: *const css_value.Areas, auto_min: ?u1, avail: ?[2]f64, main: u1) ![]solve.Item {
         try c.items.resize(gpa, c.list.items.len);
         var n: usize = 0;
         for (c.list.items) |s| {
             if (hidden(s)) continue;
             var it = itemOf(s);
+            // `grid-area: NAME` gives the lines of the area of the name
+            // in `grid-template-areas` of the container.
+            if (s.style.flex.area != 0) if (areas.find(s.style.flex.area)) |ar| {
+                for (&it.place, ar.lines) |*pl, l| pl.* = .{ .start = .{ .line = l[0] }, .end = .{ .line = l[1] } };
+            };
             percents(&it, s, avail, main);
             // An item that clips or scrolls itself has no automatic
             // minimum, as in CSS: it can shrink and scroll its own items.
@@ -362,7 +368,7 @@ fn measure(w: *Widget) void {
     c.stale = true;
     if (!c.propagate or c.list.items.len == 0) return;
     const cfg = configOf(w, c, null);
-    const items = c.fill(w.app.gpa, autoMin(w, cfg), null, mainAxis(cfg)) catch return;
+    const items = c.fill(w.app.gpa, &w.style.flex.areas, autoMin(w, cfg), null, mainAxis(cfg)) catch return;
     if (w.style.flex.grid) {
         const size = grid_solve.measure(w.app.gpa, &c.grid_scratch, gridOf(w, cfg), items) catch return;
         const ins = innerInsets(w, c);
@@ -393,7 +399,7 @@ fn arrange(w: *Widget) void {
         c.last = sig;
         const avail = [2]f64{ @floatFromInt(@max(w.geom.w - ins.horizontal(), 0)), @floatFromInt(@max(w.geom.h - ins.vertical(), 0)) };
         const cfg = configOf(w, c, avail);
-        const items = c.fill(gpa, if (w.style.flex.grid) null else autoMin(w, cfg), avail, mainAxis(cfg)) catch return;
+        const items = c.fill(gpa, &w.style.flex.areas, if (w.style.flex.grid) null else autoMin(w, cfg), avail, mainAxis(cfg)) catch return;
         c.rects.resize(gpa, items.len) catch return;
         if (w.style.flex.grid) {
             grid_solve.arrange(gpa, &c.grid_scratch, gridOf(w, cfg), items, avail, c.rects.items) catch return;

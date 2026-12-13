@@ -93,6 +93,8 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
     switch (prop) {
         .grid_column, .grid_row => if (value_mod.parseGridPlace(value) == null) return gridPlace(buf, name, value),
         .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => if (value_mod.parseGridEdge(value) == null) return gridPlace(buf, name, value),
+        .grid_template_areas => if (value_mod.parseGridAreas(value) == null) return std.fmt.bufPrint(buf, "{s}: the areas must be rows of the same length, and each name a rectangle", .{name}) catch null,
+        .grid_area => if (value_mod.parseGridArea(value) == null) return std.fmt.bufPrint(buf, "{s}: only the name of an area is supported", .{name}) catch null,
         else => {},
     }
     for (value) |t| if (t == .function) return null;

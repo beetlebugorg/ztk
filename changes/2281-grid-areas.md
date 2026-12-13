@@ -1,0 +1,1 @@
+- **`grid-template-areas` and `grid-area` place grid items by name (#2281).** A container names its cells with strings of names, one for each row, and an item with `grid-area: NAME` takes the rectangle of its name. Rows of different lengths, or a name that is no rectangle, give a diagnostic.
