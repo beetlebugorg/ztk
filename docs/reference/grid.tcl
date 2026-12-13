@@ -308,7 +308,7 @@ command grid {
         synopsis {grid forget WINDOW ?WINDOW ...?}
         summary {Takes widgets out of the grid and off the screen, and drops their options.}
         description {
-            Each WINDOW leaves the grid and is not shown. The widget still exists. Its grid options go back to their defaults, so a new `grid` call puts it in the next free cell. A WINDOW that is not in a grid is left as it is.
+            Each WINDOW leaves the grid and is not shown. The widget still exists. Its grid options go back to their defaults, so a new `grid` call puts it in the next free cell. A WINDOW that is not in a grid is left as it is. When the last WINDOW leaves a container, the container keeps its requested size, as in Tk, and with Tcl 9 it gets the virtual event `<<NoManagedChild>>`.
         }
         returns {An empty string.}
         see {{grid remove} grid}

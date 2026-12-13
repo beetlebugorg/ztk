@@ -352,7 +352,7 @@ command pack {
         synopsis {pack forget WINDOW ?WINDOW ...?}
         summary {Takes widgets out of the list of their container and off the screen.}
         description {
-            Each WINDOW leaves the list of its container and is not shown. The widget still exists, and a new `pack` call shows it again. A WINDOW that is not packed is left as it is.
+            Each WINDOW leaves the list of its container and is not shown. The widget still exists, and a new `pack` call shows it again. A WINDOW that is not packed is left as it is. When the last WINDOW leaves a container, the container keeps its requested size, as in Tk, and with Tcl 9 it gets the virtual event `<<NoManagedChild>>`.
         }
         returns {An empty string.}
         see {pack {pack configure}}
