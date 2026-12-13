@@ -12,13 +12,12 @@
 //! - go.zig: bindings/go/KIND_gen.go, enums_gen.go, abi_gen.go, tk/tk.go.
 //! - godefault.zig: bindings/go/default_gen.go, the functions of the
 //!   package over the default app.
-//! - rust.zig: bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs,
-//!   abi_gen.rs.
 //! - model.zig and templates.zig: the model of the API as JSON, and the
 //!   files of templates/ from it (ztk#2248): bindings/c/ztk.h, which
 //!   includes ztk/core.h, ztk/KIND.h, and a header of each group of calls
 //!   and of the batch. libztk makes the functions of the headers at
-//!   comptime (src/abi_export.zig).
+//!   comptime (src/abi_export.zig). The Rust files of the widgets:
+//!   bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs, abi_gen.rs.
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the
@@ -64,7 +63,6 @@ pub fn main(init: std.process.Init) !void {
     if (try @import("style.zig").check(arena) > 0) std.process.exit(1);
 
     try @import("go.zig").write(&g);
-    try @import("rust.zig").write(&g);
     try @import("templates.zig").render(&g, init.gpa, io, try cwd.openDir(io, args[3], .{}), try @import("model.zig").json(&g));
     try @import("calls.zig").write(&g);
     try @import("batch.zig").write(&g);

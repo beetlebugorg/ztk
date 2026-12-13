@@ -6,8 +6,8 @@
 //! the maker and of the options type in Zig, C, Go, and Rust, and one row
 //! for each option: the Tcl option, the field in Zig, C, and Rust, the
 //! field in Go, and the type of the field in Zig, C, Go, and Rust. The
-//! names and the types follow the writers of each language (go.zig,
-//! rust.zig, c.zig): a change there needs the same change here.
+//! names and the types follow the writers of each language (go.zig and
+//! the templates of tools/api-gen/templates): a change there needs the same change here.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause

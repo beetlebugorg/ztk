@@ -33,7 +33,14 @@ pub fn json(g: *Gen) ![]const u8 {
 
     try s.objectField("enums");
     try s.beginArray();
-    inline for (common.enums) |E| try enumOf(&s, E);
+    inline for (common.enums) |E| {
+        try s.beginObject();
+        try enumFields(&s, E);
+        try field(&s, "kinds_use", comptime common.kindsUse(E));
+        try field(&s, "calls_use", comptime common.callsUse(E));
+        try field(&s, "events_use", comptime common.eventsUse(E));
+        try s.endObject();
+    }
     try s.endArray();
 
     try s.objectField("kinds");
@@ -72,6 +79,12 @@ fn doc(s: *S, text: ?[]const u8) !void {
 
 fn enumOf(s: *S, comptime E: type) !void {
     try s.beginObject();
+    try enumFields(s, E);
+    try s.endObject();
+}
+
+/// The name and the values of an enum, in the object that is open.
+fn enumFields(s: *S, comptime E: type) !void {
     try field(s, "name", comptime common.shortName(E));
     try s.objectField("values");
     try s.beginArray();
@@ -83,7 +96,6 @@ fn enumOf(s: *S, comptime E: type) !void {
         try s.endObject();
     }
     try s.endArray();
-    try s.endObject();
 }
 
 fn kindOf(g: *Gen, s: *S, comptime k: type) !void {
@@ -91,7 +103,19 @@ fn kindOf(g: *Gen, s: *S, comptime k: type) !void {
     try s.beginObject();
     try field(s, "name", kn);
     try field(s, "class", k.class);
+    try field(s, "type", comptime common.typeName(k));
     try doc(s, g.docs.get("{s}", .{kn}));
+    comptime var has_callback = false;
+    comptime var has_strings = false;
+    inline for (@typeInfo(k.Options).@"struct".field_types) |FT| {
+        switch (comptime common.fieldOf(FT)) {
+            .callback => has_callback = true,
+            .string, .a11y => has_strings = true,
+            else => {},
+        }
+    }
+    try field(s, "has_callback", has_callback);
+    try field(s, "has_strings", has_strings);
     try s.objectField("options");
     try s.beginArray();
     inline for (@typeInfo(k.Options).@"struct".field_names) |n| {
@@ -102,6 +126,10 @@ fn kindOf(g: *Gen, s: *S, comptime k: type) !void {
         try field(s, "tk", comptime common.tkName(n));
         try field(s, "field", @tagName(f));
         try field(s, "ev", if (f == .callback) comptime common.evSnake(FT) else "");
+        try field(s, "ev_prefix", if (f == .callback) comptime common.evPrefix(FT) else "");
+        try field(s, "enum", if (f == .enumeration) comptime common.shortName(common.Child(FT)) else "");
+        try field(s, "var_rust", if (f == .variable) comptime common.varType(FT, false) else "");
+        try field(s, "var_go", if (f == .variable) comptime common.varType(FT, true) else "");
         try doc(s, g.docs.get("{s}.{s}", .{ kn, n }));
         try s.endObject();
     }
@@ -135,6 +163,7 @@ fn nativeOf(g: *Gen, s: *S, comptime k: type) !void {
             try s.beginObject();
             try field(s, "name", n);
             try field(s, "kind", @tagName(f));
+            try field(s, "enum", if (f == .enumeration) comptime common.shortName(common.Child(@FieldType(O, n))) else "");
             try s.endObject();
         }
         try s.endArray();
@@ -161,7 +190,9 @@ fn nativeOf(g: *Gen, s: *S, comptime k: type) !void {
             try s.endObject();
         }
         try s.endArray();
-        try field(s, "ret", @tagName(comptime common.retOf(common.Payload(f))));
+        const R = common.Payload(f);
+        try field(s, "ret", @tagName(comptime common.retOf(R)));
+        try field(s, "rtype", if (comptime common.retOf(R) == .enumeration) comptime common.shortName(R) else "");
         try s.endObject();
     }
     try s.endArray();

@@ -1,0 +1,1 @@
+- **Rust widget files from templates (#2248).** api-gen writes the Rust files of the widgets, the enums, and the ABI table from templates in `tools/api-gen/templates/rust/`. The output is the same.

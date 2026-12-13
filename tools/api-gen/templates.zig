@@ -25,6 +25,10 @@ const Gen = common.Gen;
 /// - `ccomment TEXT INDENT`: TEXT as a C comment, each line after INDENT.
 /// - `cwrap TEXT ...`: the texts as one C comment, with each line broken
 ///   at the last space before 76 columns.
+/// - `camel NAME`: "wrap_length" to "WrapLength".
+/// - `lcomment TEXT INDENT MARK`: each line of TEXT after INDENT and MARK,
+///   such as "    " and "/// ", with no space at the end of an empty
+///   line.
 const helpers =
     \\package require ztcl::template
     \\package require ztcl::json
@@ -92,7 +96,19 @@ const helpers =
     \\    }
     \\    join $out \n
     \\}
-    \\foreach h {upper usnake snake ccomment cwrap} {ztcl::template helper $h $h}
+    \\proc camel {name} {
+    \\    set out ""
+    \\    foreach w [split $name _] {append out [string toupper $w 0 0]}
+    \\    return $out
+    \\}
+    \\proc lcomment {text indent mark} {
+    \\    set out {}
+    \\    foreach line [split $text \n] {
+    \\        if {$line eq ""} {lappend out $indent[string trimright $mark]} else {lappend out $indent$mark$line}
+    \\    }
+    \\    join $out \n
+    \\}
+    \\foreach h {upper usnake snake ccomment cwrap camel lcomment} {ztcl::template helper $h $h}
     \\set model [ztcl::json parse $modelJson]
 ;
 
@@ -100,6 +116,7 @@ const helpers =
 const partials = [_]struct { []const u8, []const u8 }{
     .{ "nargs", "c/nargs.hbs" },
     .{ "gargs", "c/gargs.hbs" },
+    .{ "rssig", "rust/rssig.hbs" },
 };
 
 /// A template and its file. `each` names a list of the model: the
@@ -113,6 +130,10 @@ const outputs = [_]Output{
     .{ .tpl = "c/kind.h.hbs", .file = "c/ztk/%s.h", .each = "kinds" },
     .{ .tpl = "c/group.h.hbs", .file = "c/ztk/%s.h", .each = "groups" },
     .{ .tpl = "c/batch.h.hbs", .file = "c/ztk/batch.h" },
+    .{ .tpl = "rust/enums.rs.hbs", .file = "rust/src/enums.rs" },
+    .{ .tpl = "rust/abi_gen.rs.hbs", .file = "rust/src/abi_gen.rs" },
+    .{ .tpl = "rust/mod.rs.hbs", .file = "rust/src/widgets/mod.rs" },
+    .{ .tpl = "rust/kind.rs.hbs", .file = "rust/src/widgets/%s.rs", .each = "kinds" },
 };
 
 /// Renders each template of `dir` with the model `json` into the files
