@@ -651,6 +651,11 @@ proc ::ztk::dialog::FontShow {} {
 
     set fc(-visible) 1
     set ::tk_dialog $w
+    # The tests of Tk 9.1 find the dialog here, as fontchooser.tcl of Tk
+    # 9.1 sets it under tcltest.
+    if {[package provide tcltest] ne {}} {
+        set ::tk::test::dialog::testDialog $w
+    }
     variable fontw $w
     if {[InWindow] || [Layered]} { Trap $w }
     bind $w <Destroy> +[list ::ztk::dialog::FontGone $w %W]
