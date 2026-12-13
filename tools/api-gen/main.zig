@@ -17,7 +17,8 @@
 //!   includes ztk/core.h, ztk/KIND.h, and a header of each group of calls
 //!   and of the batch. libztk makes the functions of the headers at
 //!   comptime (src/abi_export.zig). The Rust files of the widgets:
-//!   bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs, abi_gen.rs.
+//!   bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs, abi_gen.rs,
+//!   batch_gen.rs, and calls/GROUP.rs and mod.rs.
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the

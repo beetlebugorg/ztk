@@ -55,11 +55,13 @@ pub fn json(g: *Gen) ![]const u8 {
 
     try s.objectField("ops");
     try s.beginArray();
-    inline for (batch.ops) |op| {
+    inline for (batch.ops, 0..) |op, id| {
         try s.beginObject();
         try field(&s, "name", op.name);
+        try field(&s, "id", id);
         try field(&s, "result", @tagName(op.res));
         try field(&s, "old", op.old);
+        try field(&s, "args", op.args.len);
         try s.endObject();
     }
     try s.endArray();
@@ -203,19 +205,26 @@ fn groupOf(g: *Gen, s: *S, comptime G: type) !void {
     try s.beginObject();
     try field(s, "name", G.name);
     try field(s, "doc", G.doc);
+    try field(s, "has_string", comptime calls.groupHas(G, .string));
+    try field(s, "has_callback", comptime calls.groupHas(G, .callback));
     try s.objectField("opts");
     try s.beginArray();
     inline for (comptime calls.optionTypes(G)) |O| {
         try s.beginObject();
         try field(s, "name", comptime common.shortName(O));
         try doc(s, g.docs.get("types.{s}", .{comptime common.shortName(O)}));
+        try field(s, "has_widget", comptime calls.hasKind(O, .widget));
+        try field(s, "has_string", comptime calls.hasKind(O, .string));
         try s.objectField("fields");
         try s.beginArray();
         const R = calls.Rest(O);
         inline for (@typeInfo(R).@"struct".field_names) |n| {
             try s.beginObject();
             try field(s, "name", n);
-            try field(s, "kind", @tagName(comptime calls.kindOf(@FieldType(R, n))));
+            const kd = comptime calls.kindOf(@FieldType(R, n));
+            try field(s, "kind", @tagName(kd));
+            try field(s, "rid", comptime calls.rid(n));
+            try field(s, "enum", if (kd == .enumeration) comptime common.shortName(common.Child(@FieldType(R, n))) else "");
             try s.endObject();
         }
         try s.endArray();
@@ -224,37 +233,58 @@ fn groupOf(g: *Gen, s: *S, comptime G: type) !void {
     try s.endArray();
     try s.objectField("calls");
     try s.beginArray();
-    inline for (G.calls) |c| {
-        try s.beginObject();
-        try field(s, "name", c.name);
-        try field(s, "doc", c.doc);
-        try field(s, "deprecated", c.deprecated);
-        try field(s, "old", c.old);
-        try field(s, "widget", comptime calls.onWidget(c));
-        try field(s, "index", c.index);
-        try s.objectField("pos");
-        try s.beginArray();
-        inline for (comptime calls.posNames(c)) |n| {
-            const FT = @FieldType(c.Options, n);
-            const kd = comptime calls.kindOf(FT);
+    inline for (G.calls) |c| try callOf(s, c);
+    try s.endArray();
+    try s.objectField("targets");
+    try s.beginArray();
+    inline for (.{ api.CallTarget.widget, api.CallTarget.ui }) |t| {
+        comptime var any = false;
+        inline for (G.calls) |c| any = any or c.target == t;
+        if (any) {
             try s.beginObject();
-            try field(s, "name", n);
-            try field(s, "kind", @tagName(kd));
-            try field(s, "ev", if (kd == .callback) comptime common.evSnake(FT) else "");
+            try field(s, "impl", if (t == .widget) "Widget" else "Ztk");
+            try s.objectField("calls");
+            try s.beginArray();
+            inline for (G.calls) |c| if (c.target == t) try callOf(s, c);
+            try s.endArray();
             try s.endObject();
         }
-        try s.endArray();
-        try field(s, "opts", if (comptime calls.hasOpts(c)) comptime common.shortName(c.Options) else "");
-        try field(s, "result", switch (c.Result) {
-            void => "none",
-            []const u8 => "text",
-            i64 => "int",
-            f64 => "float",
-            bool => "boolean",
-            else => @compileError("api-gen: no result kind"),
-        });
+    }
+    try s.endArray();
+    try s.endObject();
+}
+
+fn callOf(s: *S, comptime c: type) !void {
+    try s.beginObject();
+    try field(s, "name", c.name);
+    try field(s, "doc", c.doc);
+    try field(s, "deprecated", c.deprecated);
+    try field(s, "old", c.old);
+    try field(s, "widget", comptime calls.onWidget(c));
+    try field(s, "index", c.index);
+    try s.objectField("pos");
+    try s.beginArray();
+    inline for (comptime calls.posNames(c)) |n| {
+        const FT = @FieldType(c.Options, n);
+        const kd = comptime calls.kindOf(FT);
+        try s.beginObject();
+        try field(s, "name", n);
+        try field(s, "kind", @tagName(kd));
+        try field(s, "ev", if (kd == .callback) comptime common.evSnake(FT) else "");
+        try field(s, "ev_prefix", if (kd == .callback) comptime common.evPrefix(FT) else "");
+        try field(s, "enum", if (kd == .enumeration) comptime common.shortName(common.Child(FT)) else "");
         try s.endObject();
     }
     try s.endArray();
+    try field(s, "pos_string", comptime calls.hasPos(c, .string));
+    try field(s, "opts", if (comptime calls.hasOpts(c)) comptime common.shortName(c.Options) else "");
+    try field(s, "result", switch (c.Result) {
+        void => "none",
+        []const u8 => "text",
+        i64 => "int",
+        f64 => "float",
+        bool => "boolean",
+        else => @compileError("api-gen: no result kind"),
+    });
     try s.endObject();
 }

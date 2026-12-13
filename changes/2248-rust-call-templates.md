@@ -1,0 +1,1 @@
+- **Rust call files from templates (#2248).** api-gen writes the Rust files of the groups of calls and of the batch from templates in `tools/api-gen/templates/rust/`. The output is the same.

@@ -117,6 +117,8 @@ const partials = [_]struct { []const u8, []const u8 }{
     .{ "nargs", "c/nargs.hbs" },
     .{ "gargs", "c/gargs.hbs" },
     .{ "rssig", "rust/rssig.hbs" },
+    .{ "rcparams", "rust/rcparams.hbs" },
+    .{ "rcargs", "rust/rcargs.hbs" },
 };
 
 /// A template and its file. `each` names a list of the model: the
@@ -134,6 +136,9 @@ const outputs = [_]Output{
     .{ .tpl = "rust/abi_gen.rs.hbs", .file = "rust/src/abi_gen.rs" },
     .{ .tpl = "rust/mod.rs.hbs", .file = "rust/src/widgets/mod.rs" },
     .{ .tpl = "rust/kind.rs.hbs", .file = "rust/src/widgets/%s.rs", .each = "kinds" },
+    .{ .tpl = "rust/batch_gen.rs.hbs", .file = "rust/src/batch_gen.rs" },
+    .{ .tpl = "rust/calls_mod.rs.hbs", .file = "rust/src/calls/mod.rs" },
+    .{ .tpl = "rust/group.rs.hbs", .file = "rust/src/calls/%s.rs", .each = "groups" },
 };
 
 /// Renders each template of `dir` with the model `json` into the files

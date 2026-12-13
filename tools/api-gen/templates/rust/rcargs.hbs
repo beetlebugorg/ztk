@@ -1,0 +1,1 @@
+{{#if index}}index{{/if}}{{#each pos}}{{#if @first}}{{#if ../index}}, {{/if}}{{else}}, {{/if}}{{{name}}}{{/each}}{{#if opts}}{{#if (or index pos)}}, {{/if}}o{{/if}}
