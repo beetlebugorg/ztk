@@ -13,6 +13,8 @@ namespace eval vector::layers {
     variable tree ""
     variable shape ""    ;# the shapes and the groups that the rows show
     variable busy 0      ;# 1 while the tree sets its selection itself
+    variable held {}     ;# the rows of the tree that the canvas cannot select (locked or hidden)
+    variable picked {}   ;# the shapes that the last pick of the tree selected
 }
 
 # Makes the tree in the frame W, the body of the panel.
@@ -20,7 +22,7 @@ proc vector::layers::create {w} {
     variable tree $w.tree
     ttk::treeview $tree -columns {eye lock} -selectmode extended -height 8 \
         -yscrollcommand [list $w.sb set]
-    ttk::scrollbar $w.sb -orient vertical -command [list $tree yview]
+    ttk::scrollbar $w.sb -orient vertical -command [list $tree yview] -takefocus 0
     $tree heading #0 -text Name -anchor w
     $tree heading eye -text Show
     $tree heading lock -text Lock
@@ -31,6 +33,10 @@ proc vector::layers::create {w} {
     bind $tree <<TreeviewSelect>> vector::layers::pick
     bind $tree <ButtonPress-1> {vector::layers::press %x %y}
     bind $tree <Double-Button-1> {vector::layers::rename %x %y}
+    bind $tree <Key-h> {vector::layers::key eye}
+    bind $tree <Key-l> {vector::layers::key lock}
+    bind $tree <Key-F2> {vector::layers::key name}
+    bind $tree <Key-Return> {vector::layers::key name}
     grid $tree -row 0 -column 0 -sticky nsew
     grid $w.sb -row 0 -column 1 -sticky ns
     grid columnconfigure $w 0 -weight 1
@@ -102,7 +108,14 @@ proc vector::layers::sync {} {
     marksAll $c {}
     set sel [ztk::canvas selection $c]
     set rows [lsort -unique [lmap id $sel { if {"shape" ni [$c gettags $id]} continue; row $c $id $sel }]]
-    set rows [lmap r $rows { if {[$tree exists $r]} { set r } else continue }]
+    # A locked or hidden row that the user went to with the keys or the
+    # pointer stays marked, so the place in the tree shows; the canvas
+    # does not select its shapes. A selection of the canvas from
+    # elsewhere ends it.
+    variable held
+    variable picked
+    if {[lsort -integer $sel] eq $picked} { lappend rows {*}$held } else { set held {} }
+    set rows [lmap r [lsort -unique $rows] { if {[$tree exists $r]} { set r } else continue }]
     if {[lsort $rows] ne [lsort [$tree selection]]} {
         set busy 1
         $tree selection set $rows
@@ -143,13 +156,16 @@ proc vector::layers::pick {} {
     variable busy
     if {$busy} return
     set c $::vector::c
+    variable held {}
+    variable picked
     set ids {}
     foreach row [$tree selection] {
-        foreach id [shapes $c $row] {
-            if {[$c itemcget $id -state] eq ""} { lappend ids $id }
-        }
+        set free [lmap id [shapes $c $row] { if {[$c itemcget $id -state] eq ""} { set id } else continue }]
+        if {![llength $free]} { lappend held $row }
+        lappend ids {*}$free
     }
-    ztk::canvas selection $c set [lsort -unique -integer $ids]
+    set picked [lsort -unique -integer $ids]
+    ztk::canvas selection $c set $picked
 }
 
 # A click on the eye or the lock of a row changes it, and keeps the
@@ -159,10 +175,31 @@ proc vector::layers::press {x y} {
     set row [$tree identify item $x $y]
     set col [$tree identify column $x $y]
     if {$row eq "" || $col ni {#1 #2}} return
+    toggle $row [expr {$col eq "#1" ? "eye" : "lock"}]
+    return -code break
+}
+
+# The keys of the tree for the row with the focus: H shows or hides it,
+# L locks or unlocks it, and F2 or Return renames a group.
+proc vector::layers::key {what} {
+    variable tree
+    set row [$tree focus]
+    if {$row eq ""} return
+    if {$what eq "name"} {
+        if {[string match g:* $row]} { rename $row }
+        return -code break
+    }
+    toggle $row $what
+    return -code break
+}
+
+# Shows or hides (WHAT eye) or locks or unlocks (WHAT lock) the shapes of
+# ROW, as one step of the history.
+proc vector::layers::toggle {row what} {
     set c $::vector::c
     set ids [shapes $c $row]
     lassign [marks $c $ids] eye lock hidden
-    if {$col eq "#1"} {
+    if {$what eq "eye"} {
         set to [expr {$hidden ? "" : "hidden"}]
         set step [expr {$hidden ? "Show" : "Hide"}]
     } else {
@@ -176,15 +213,22 @@ proc vector::layers::press {x y} {
     }
     $c history mark $step
     sync
-    return -code break
 }
 
-# A double-click on the name of a group puts a field over it; Return or a
+# A double-click on the name of a group (X Y), or F2 on its row (ROW),
+# puts a field over it; Return or a
 # click away gives the group the new name, and Escape leaves it.
-proc vector::layers::rename {x y} {
+proc vector::layers::rename {args} {
     variable tree
-    set row [$tree identify item $x $y]
-    if {![string match g:* $row] || [$tree identify column $x $y] ne "#0"} return
+    if {[llength $args] == 2} {
+        lassign $args x y
+        set row [$tree identify item $x $y]
+        if {![string match g:* $row] || [$tree identify column $x $y] ne "#0"} return
+    } else {
+        set row [lindex $args 0]
+        $tree see $row
+        update idletasks
+    }
     lassign [$tree bbox $row #0] bx by bw bh
     # The text starts after the indent and the arrow of the row.
     set indent [expr {([llength [ancestors $row]] + 1) * 20}]

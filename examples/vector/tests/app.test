@@ -258,4 +258,57 @@ test app-20 {the layers of the sample have names; a rename goes in the file and 
     list $got $back
 } -result {{Sky Stars Sun Hills Lake {Sun Path} Ripples} {names {group:1 {Night Sky} group:2 Stars group:3 Sun group:4 Hills group:5 Lake group:6 {Sun Path} group:7 Ripples}}}
 
+test app-21 {the keys move through each row of the tree, a locked row too} -body {
+    set t $::vector::layers::tree
+    focus -force $t
+    $t focus g:group:3
+    $t selection set g:group:3
+    update
+    set got {}
+    foreach k {Down Down Up Up} {
+        event generate $t <Key-$k>
+        update
+        lappend got [$t selection]
+    }
+    # The rows from the bottom to the top of the tree; Down goes to the
+    # next one. Sky, Stars, and Lake are locked.
+    set n1 [$t next g:group:3]
+    set n2 [$t next $n1]
+    expr {$got eq [list $n1 $n2 $n1 g:group:3] && [llength $n2]}
+} -result 1
+
+test app-22 {H hides the row with the focus, L locks it, and an undo gives them back} -body {
+    set t $::vector::layers::tree
+    focus -force $t
+    $t focus g:group:4
+    update
+    event generate $t <Key-h>
+    update
+    set a [$c itemcget [lindex [$c find withtag group:4] 0] -state]
+    event generate $t <Key-l>
+    update
+    set b [$c itemcget [lindex [$c find withtag group:4] 0] -state]
+    $c history undo
+    $c history undo
+    update
+    list $a $b [$c itemcget [lindex [$c find withtag group:4] 0] -state]
+} -result {hidden disabled {}}
+
+test app-23 {a Tab skips the scroll bars, and the dock scrolls to the control with the focus} -body {
+    wm geometry . 960x300
+    update
+    set seen {}
+    focus -force $::vector::c
+    for {set i 0} {$i < 30} {incr i} {
+        event generate [focus] <Key-Tab>
+        update
+        if {[winfo class [focus]] eq "TScrollbar"} { lappend seen [focus] }
+        if {[focus] eq "$::vector::layers::tree"} break
+    }
+    set view [.dock.view yview]
+    wm geometry . 960x680
+    update
+    list $seen [expr {[lindex $view 0] > 0}]
+} -result {{} 1}
+
 cleanupTests

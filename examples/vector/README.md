@@ -80,7 +80,7 @@ file of `lib/`, in three folders:
 | `lib/ui/dock.tcl` | `vector::dock` | The column of panels: fold, close, a drag to a new place, and the side of the window. |
 | `lib/ui/panels/properties.tcl` | `vector::panel` | The Properties panel: fill, stroke, width, and opacity. |
 | `lib/ui/panels/arrange.tcl` | `vector::arrange` | The Arrange panel: the order and the groups. |
-| `lib/ui/panels/layers.tcl` | `vector::layers` | The Layers panel: a tree of the shapes and the groups, with an eye and a lock on each row. |
+| `lib/ui/panels/layers.tcl` | `vector::layers` | The Layers panel: a tree of the shapes and the groups, with an eye and a lock on each row. The arrow keys move through the rows, H hides or shows a row, L locks or unlocks it, and F2 or Return renames a group. |
 | `lib/ui/keys.tcl` | `vector::keys` | The table of the actions: the keys, the menus, and the tooltips. |
 | `lib/ui/icons.tcl` | `vector::icons` | The icons, as paths on a grid of 24. |
 | `lib/ui/console.tcl` | `vector::console` | A console that draws with commands, in a safe interpreter with a compute limit. |
@@ -101,7 +101,7 @@ file of `lib/`, in three folders:
 | Undo and redo | `history on`, `history mark`, `history undo` | `edit.tcl`, `undo`, `redo` |
 | The modified flag | `changes on`, `<<CanvasChanged>>` | `files.tcl`, `changed` |
 | Opacity | the item option `-opacity` | `properties.tcl`, `apply` |
-| Hide and lock a shape | the item option `-state` (`hidden`, `disabled`) | `layers.tcl`, `press` |
+| Hide and lock a shape | the item option `-state` (`hidden`, `disabled`) | `layers.tcl`, `press`, `key`, `toggle` |
 | Width that keeps its size at a zoom | the item option `-strokescale 0` | `view.tcl`, `sketch` |
 | Export | `svg`, `pdf`, `image -box -zoom`, and `DOCUMENT export` with the types of the role `none` | `files.tcl`, `export`, `write`, `render` |
 | Icons in the color of the text | `image create icon` | `icons.tcl`, `get` |

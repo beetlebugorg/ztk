@@ -46,7 +46,7 @@ proc vector::dock::create {} {
     canvas $w.view -highlightthickness 0 -borderwidth 0 -width 220 -yscrollincrement 1 \
         -yscrollcommand [list vector::dock::bar]
     ztk::class $w.view add sidebar
-    ttk::scrollbar $w.sb -orient vertical -command [list $w.view yview]
+    ttk::scrollbar $w.sb -orient vertical -command [list $w.view yview] -takefocus 0
     set in [ttk::frame $w.view.in]
     ztk::class $in add sidebar
     $w.view create window 0 0 -window $in -anchor nw -tags in
@@ -77,6 +77,8 @@ proc vector::dock::create {} {
         bind $p <Configure> [list after idle vector::dock::layout]
     }
     wheel $w
+    bind DockFocus <FocusIn> {vector::dock::reveal %W}
+    foreach c [descendants $w.view.in] { bindtags $c [linsert [bindtags $c] end DockFocus] }
     layout
     return $w
 }
@@ -267,4 +269,31 @@ proc vector::dock::drop {x} {
     set to [expr {$x < $mid ? "left" : "right"}]
     if {$to ne $side && abs($x - $mid) > [winfo width .] / 4} { set side $to }
     layout 1
+}
+
+# The windows inside TOP, at each depth.
+proc vector::dock::descendants {top} {
+    set out {}
+    foreach c [winfo children $top] { lappend out $c {*}[descendants $c] }
+    return $out
+}
+
+# Scrolls the dock so that the control W, which has the focus now, is in
+# view: a Tab to a control below the window shows it.
+proc vector::dock::reveal {win} {
+    variable w
+    if {![winfo exists $win] || ![winfo exists $w.view]} return
+    set in $w.view.in
+    set h [winfo height $in]
+    if {$h < 2} return
+    set top [expr {[winfo rooty $win] - [winfo rooty $in]}]
+    set bottom [expr {$top + [winfo height $win]}]
+    lassign [$w.view yview] f l
+    set v0 [expr {$f * $h}]
+    set v1 [expr {$l * $h}]
+    if {$top < $v0} {
+        $w.view yview moveto [expr {max(0.0, ($top - 8) / double($h))}]
+    } elseif {$bottom > $v1} {
+        $w.view yview moveto [expr {($bottom + 8 - ($v1 - $v0)) / double($h)}]
+    }
 }
