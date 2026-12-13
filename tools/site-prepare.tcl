@@ -319,14 +319,32 @@ if {$ztclProg ne "" && $chromeProg ne ""} {
         fail "tools/guide/run.tcl failed ([dict get $opts -errorcode]): $text\n$tail"
     }
 } elseif {![file isfile tools/guide/out/guide-letter.html]} {
-    fail "the Ember guide needs a ztcl program (ZTCL) and a Chromium (CHROME)"
+    # The check of a land (tools/land.tcl) sets SITE_GUIDE=optional: a
+    # host with no ztcl or Chromium builds the site with no guide there.
+    # The docs build has no such setting, so the guide is never missing
+    # from the published site.
+    if {[info exists ::env(SITE_GUIDE)] && $::env(SITE_GUIDE) eq "optional"} {
+        # Empty files at the paths of the guide keep the links of the
+        # pages whole. The land check deletes the site after its checks.
+        puts "site-prepare: no Ember guide: no ztcl program (ZTCL) or no Chromium (CHROME); empty files in guide/"
+        file delete -force $guide
+        file mkdir [file join $guide fonts] [file join $guide shots]
+        foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png} {
+            close [open [file join $guide $f] w]
+        }
+        set noGuide 1
+    } else {
+        fail "the Ember guide needs a ztcl program (ZTCL) and a Chromium (CHROME)"
+    }
 }
-file delete -force $guide
-file mkdir $guide
-foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
-    file copy [file join tools guide out $f] $guide
+if {![info exists noGuide]} {
+    file delete -force $guide
+    file mkdir $guide
+    foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {
+        file copy [file join tools guide out $f] $guide
+    }
+    puts "site-prepare: the Ember guide in guide/"
 }
-puts "site-prepare: the Ember guide in guide/"
 
 # The extension of the search panel (docs/site/search-ext.tcl) with its
 # lists in front: the widgets with a picture with their default options
