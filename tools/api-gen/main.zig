@@ -14,9 +14,11 @@
 //!   package over the default app.
 //! - rust.zig: bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs,
 //!   abi_gen.rs.
-//! - c.zig: bindings/c/ztk.h, which includes ztk/core.h and ztk/KIND.h.
-//!   libztk makes the functions of the headers at comptime
-//!   (src/abi_export.zig).
+//! - model.zig and templates.zig: the model of the API as JSON, and the
+//!   files of templates/ from it (ztk#2248): bindings/c/ztk.h, which
+//!   includes ztk/core.h, ztk/KIND.h, and a header of each group of calls
+//!   and of the batch. libztk makes the functions of the headers at
+//!   comptime (src/abi_export.zig).
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the
@@ -33,9 +35,9 @@
 //! the tests of the bindings and for the tag of a release
 //! (tools/release-tag.tcl).
 //!
-//! Usage: api-gen BINDINGS_DIR SRC_DIR ?OUT_DIR?. api-gen reads the
-//! handwritten files of BINDINGS_DIR, and writes into OUT_DIR, by default
-//! BINDINGS_DIR.
+//! Usage: api-gen BINDINGS_DIR SRC_DIR TEMPLATES_DIR ?OUT_DIR?. api-gen
+//! reads the handwritten files of BINDINGS_DIR and the templates of
+//! TEMPLATES_DIR, and writes into OUT_DIR, by default BINDINGS_DIR.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -50,8 +52,8 @@ const dirs = [_][]const u8{ "go", "go/tk", "rust/src", "rust/src/widgets", "rust
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 3 and args.len != 4) {
-        std.debug.print("usage: api-gen BINDINGS_DIR SRC_DIR ?OUT_DIR?\n", .{});
+    if (args.len != 4 and args.len != 5) {
+        std.debug.print("usage: api-gen BINDINGS_DIR SRC_DIR TEMPLATES_DIR ?OUT_DIR?\n", .{});
         std.process.exit(2);
     }
     const io = init.io;
@@ -63,13 +65,13 @@ pub fn main(init: std.process.Init) !void {
 
     try @import("go.zig").write(&g);
     try @import("rust.zig").write(&g);
-    try @import("c.zig").write(&g);
+    try @import("templates.zig").render(&g, init.gpa, io, try cwd.openDir(io, args[3], .{}), try @import("model.zig").json(&g));
     try @import("calls.zig").write(&g);
     try @import("batch.zig").write(&g);
     try @import("langs.zig").write(&g);
 
     const bindings = try cwd.createDirPathOpen(io, args[1], .{});
-    const root = if (args.len == 4) try cwd.createDirPathOpen(io, args[3], .{}) else bindings;
+    const root = if (args.len == 5) try cwd.createDirPathOpen(io, args[4], .{}) else bindings;
     try @import("godefault.zig").write(&g, io, bindings);
     var written: std.StringHashMapUnmanaged(void) = .empty;
     for (g.files.items) |f| {

@@ -628,6 +628,7 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     const gen_run = b.addRunArtifact(apiGen(b, cfg, shaders));
     gen_run.addDirectoryArg(b.path("bindings"));
     gen_run.addDirectoryArg(b.path("src"));
+    gen_run.addDirectoryArg(b.path("tools/api-gen/templates"));
     const c_abi = gen_run.addOutputDirectoryArg("bindings");
     gen_run.has_side_effects = true;
     const lib = b.addLibrary(.{
@@ -708,7 +709,7 @@ fn apiGen(b: *std.Build, cfg: Config, shaders: Shaders) *std.Build.Step.Compile 
         .root_source_file = b.path("tools/api-gen/main.zig"),
         .target = host,
         .optimize = .debug,
-        .imports = &.{.{ .name = "ztk", .module = m.ztk }},
+        .imports = &.{ .{ .name = "ztk", .module = m.ztk }, .{ .name = "ztcl", .module = m.ztcl } },
     }) });
     api_gen = gen;
     return gen;
@@ -728,6 +729,7 @@ fn addBindings(b: *std.Build, cfg: Config, shaders: Shaders) void {
     const run = b.addRunArtifact(gen);
     run.addDirectoryArg(b.path("bindings"));
     run.addDirectoryArg(b.path("src"));
+    run.addDirectoryArg(b.path("tools/api-gen/templates"));
     run.has_side_effects = true;
     step.dependOn(&run.step);
 }

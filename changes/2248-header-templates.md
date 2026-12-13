@@ -1,0 +1,1 @@
+- **The C headers come from templates (#2248).** api-gen writes the model of the native API as JSON, and Handlebars templates in `tools/api-gen/templates/c/` give `ztk.h`, `core.h`, the header of each kind and of each group of calls, and `batch.h`, with `ztcl::template`. The headers are the same, byte for byte.
