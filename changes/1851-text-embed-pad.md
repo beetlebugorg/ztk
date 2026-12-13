@@ -1,0 +1,1 @@
+- **Embedded images and windows of a text with Tcl 9:** `-padx` and `-pady` of an embedded image or window give an empty value until a script sets them, as in Tk 9.1 (#1851).

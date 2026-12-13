@@ -65,6 +65,10 @@ pub const Embed = struct {
     valign: Align = .center,
     padx: i32 = 0,
     pady: i32 = 0,
+    /// A script set `-padx` or `-pady`: with Tcl 9 an unset one reads as
+    /// empty, as in Tk 9.1 (textImage.test 1.16, textWind.test 2.17).
+    padx_set: bool = false,
+    pady_set: bool = false,
     stretch: bool = false,
     /// The texts of `-create`, `-image`, and `-name`. Owned.
     create: []u8 = &.{},
@@ -139,8 +143,8 @@ fn optValue(a: std.mem.Allocator, w: *const Widget, e: *const Embed, o: Opt) ![]
     return switch (o) {
         .valign => align_words[@backingInt(e.valign)],
         .create => e.create,
-        .padx => try std.fmt.allocPrint(a, "{d}", .{e.padx}),
-        .pady => try std.fmt.allocPrint(a, "{d}", .{e.pady}),
+        .padx => if (!e.padx_set and w.app.it.tcl9()) "" else try std.fmt.allocPrint(a, "{d}", .{e.padx}),
+        .pady => if (!e.pady_set and w.app.it.tcl9()) "" else try std.fmt.allocPrint(a, "{d}", .{e.pady}),
         .stretch => if (e.stretch) "1" else "0",
         .window => if (winOf(e, w)) |c| c.path else "",
         .image => e.image,
@@ -434,8 +438,14 @@ fn apply(w: *Widget, it: *ztcl.Interp, e: *Embed, pairs: []const Value) ztcl.Err
 fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     const gpa = w.app.gpa;
     if (p.valign) |v| e.valign = v;
-    if (p.padx) |v| e.padx = v;
-    if (p.pady) |v| e.pady = v;
+    if (p.padx) |v| {
+        e.padx = v;
+        e.padx_set = true;
+    }
+    if (p.pady) |v| {
+        e.pady = v;
+        e.pady_set = true;
+    }
     if (p.stretch) |v| e.stretch = v;
     if (p.create) |v| {
         setText(gpa, &e.create, v) catch return error.OutOfMemory;
