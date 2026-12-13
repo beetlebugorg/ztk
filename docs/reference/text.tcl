@@ -1380,7 +1380,8 @@ command text {
             update
             .yv yview
         } {0.0 1.0}
-        error {text .yv2; .yv2 yview scroll 1 bogus} {bad argument "bogus": must be units, pages, or pixels} {NONE}
+        error {text .yv2; .yv2 yview scroll 1 bogus} {bad argument "bogus": must be units, pages, or pixels} {NONE} -tcl 8.6
+        error {text .yv2; .yv2 yview scroll 1 bogus} {bad argument "bogus": must be pages, pixels, or units} {NONE} -tcl 9.1
     }
 
     subcommand cget {
