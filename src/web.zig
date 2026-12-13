@@ -332,6 +332,7 @@ export fn ztk_eval_main(ptr: [*]const u8, len: usize) i32 {
 fn evalText(text: []const u8, main: bool) i32 {
     if (!ready) return 1;
     result_buf.clearRetainingCapacity();
+    defer collectAfterEval();
     if (runText(text, main)) |v| {
         result_buf.appendSlice(gpa, it.str(v) catch "") catch {};
         return 0;
@@ -339,6 +340,22 @@ fn evalText(text: []const u8, main: bool) i32 {
         result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
         return 1;
     }
+}
+
+/// The count of bytes of the heap after the last collection of
+/// `collectAfterEval`.
+var gc_base: usize = 0;
+
+/// Collects the heap after a script of the host when it grew by 4 MiB
+/// since the last collection here. A collection inside the eval
+/// cannot free the text of an earlier eval (ztk#2379), so each eval of a
+/// big script kept about its size; between two evals no frame of the
+/// interpreter is live.
+fn collectAfterEval() void {
+    const used = it.heap.bytes;
+    if (used < gc_base +| (4 << 20)) return;
+    it.collect();
+    gc_base = it.heap.bytes;
 }
 
 fn runText(text: []const u8, main: bool) ztcl.Error!ztcl.Value {

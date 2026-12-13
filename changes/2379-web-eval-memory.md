@@ -1,0 +1,1 @@
+- **The memory of eval in the web build (#2379).** Each `ztk_eval` of a big script kept about its size in the memory of the module, so a page that gives its app data through eval grew without end. The module now collects its heap after an eval when the heap grew by 4 MiB.

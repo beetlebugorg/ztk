@@ -322,6 +322,8 @@ for scene, prefix in (("the gallery", ""), ("1 200 labels", "stress-")):
         print(f"     the draw alone, 300 draws of the last scene: median {p['drawMedian']:.2f} ms, 99th percentile {p['drawP99']:.2f} ms")
 sys.exit(fail)
 PY
+# The memory of the module after 60 evals of a script of 1.5 MB (ztk#2379).
+node "$root/tests/web-memory.mjs" "$root/zig-out/web/ztk.wasm" || fail=1
 # The frame time of the module in V8 (node), with real time: the gallery and 200 frames of pointer motion.
 node - "$root/zig-out/web/ztk.wasm" "$root/examples/gallery.tcl" "$root/examples/gallery.css" <<'JS' || fail=1
 const fs = require("fs");
