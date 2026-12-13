@@ -307,9 +307,9 @@ test "css-speed: a sheet of 1000 rules" {
 
 test "css: unsupported values give a diagnostic and keep the declaration" {
     const rows = [_][2][]const u8{
-        .{ "display: table", "display" },                               .{ "display: inline-grid", "display" },        .{ "display: inline-flex", "display" },
-        .{ "padding: 5%", "padding" },                                  .{ "border-width: 5%", "border-width" },       .{ "width: banana", "width" },
-        .{ "padding: 4px 5%", "padding" },                              .{ "overflow: banana", "overflow" },           .{ "overflow-x: overlay", "overflow-x" },
+        .{ "display: table", "display" },                                .{ "display: inline-grid", "display" },        .{ "display: inline-flex", "display" },
+        .{ "padding: 5%", "padding" },                                   .{ "border-width: 5%", "border-width" },       .{ "width: banana", "width" },
+        .{ "padding: 4px 5%", "padding" },                               .{ "overflow: banana", "overflow" },           .{ "overflow-x: overlay", "overflow-x" },
         .{ "grid-template-columns: [a] 10px", "grid-template-columns" }, .{ "grid-template-rows: subgrid", "subgrid" },
     };
     for (rows) |r| {
