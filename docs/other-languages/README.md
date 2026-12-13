@@ -24,6 +24,22 @@ Build libztk with `zig build libztk`. Then give its folder to the toolchain:
 - Rust: add the crate `bindings/rust`, and set `ZTK_LIB_DIR` to the folder of libztk. The feature `tcl9` gives the ABI of Tcl 9.
 - Zig: import the module `ztk` of the package, and call the API of `src/api/` ([Embed in Zig](../embedding.md)).
 
+#### Cross-build for each platform
+
+Go and Rust build a native app for another platform from one computer, with `zig cc` as the C compiler and the SDK of the target. `ztk sdk env --target T` downloads nothing: run `ztk sdk install --target T` first. Then `env` prints the SDK lines and `CC`, `CGO_ENABLED`, `GOOS`, `GOARCH`, and `CARGO_BUILD_TARGET`:
+
+```sh
+ztk sdk install --target linux-arm64
+eval "$(ztk sdk env --target linux-arm64)"
+go build -o app-linux-arm64 .
+```
+
+The targets are `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, and `windows-x64` (or `x86_64-linux` and the other names of Zig). For macOS, `env` adds two settings. Go links `/usr/lib/libresolv.9.dylib`, and Zig has no SDK of macOS, so `CGO_LDFLAGS` gets the folder of the stub `lib/stub/libresolv.tbd` of the SDK. `GOFLAGS=-ldflags=-w` keeps go from running the `strip` of the host on the Mach-O file. A Windows program needs the DLLs of `bin/` of the SDK next to it.
+
+Cargo needs a linker program for each target: give one that runs `zig cc -target T` with the arguments, as `CARGO_TARGET_<TRIPLE>_LINKER`.
+
+On 2026-12-13, with Go 1.26.3, Zig 0.17, and the SDK of v1.0.0-beta.19 on x86-64 Linux, `go build` gave a program for Linux arm64 that ran headless on a Raspberry Pi 5, and programs for Windows x86-64 and macOS x86-64 that built and did not run yet (ztk#2376).
+
 Each page of the [command reference](../reference/README.md) shows the native call of each command and option in C, Zig, Go, and Rust: select the language in the menu at the top of the page.
 
 The rest of this page is about the WebAssembly way.

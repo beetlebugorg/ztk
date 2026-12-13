@@ -117,6 +117,13 @@ Libs: $libs
 Cflags: $cflags"
 close $f
 
+# The stub of libresolv for a cross build of Go for macOS with zig cc
+# (ztk#2376): Go links /usr/lib/libresolv.9.dylib, and Zig has no SDK
+# of macOS.
+if {[string match *macos* $target]} {
+    file mkdir [file join $kit lib stub]
+    file copy -force src/bundle/sdk/libresolv.tbd [file join $kit lib stub libresolv.tbd]
+}
 file mkdir [file join $kit rust]
 file copy bindings/rust/Cargo.toml bindings/rust/build.rs bindings/rust/src [file join $kit rust]
 

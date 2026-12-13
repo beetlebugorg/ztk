@@ -1,0 +1,2 @@
+- **`ztk sdk --target T`:** `install`, `path`, and `env` take the SDK of another platform for a cross build of a Go or Rust app with `zig cc`. `env --target` also gives `CC`, `CGO_ENABLED`, `GOOS`, `GOARCH`, and `CARGO_BUILD_TARGET`. For macOS it adds the stub `libresolv.tbd` of the SDK to `CGO_LDFLAGS` and `GOFLAGS=-ldflags=-w`. The SDK of each macOS target has the stub, and `docs/other-languages/README.md` has the commands (#2376).
+<!-- area: Tools -->
