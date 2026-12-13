@@ -20,9 +20,7 @@
 //! (`lib.notify.addSource`): one pass of its loop, its next timer, and
 //! the wait of its platform. The group `first` of this file has the Tk
 //! slots, `Tcl_CreateInterp`, which fills `env`, and `Tcl_DeleteInterp`,
-//! which frees the App of the interp before the interp. The group `last`
-//! has slots that ztcl does not have yet: a slot of ztcl comes first
-//! when it exists.
+//! which frees the App of the interp before the interp.
 //!
 //! `Tk_Init` makes an App of ztk for the interp, with the backend of the
 //! environment: the headless backend with `ZTK_HEADLESS=1`, AppKit on
@@ -50,7 +48,7 @@ pub fn spareInterp() ?*lib.obj.Interp {
 }
 
 comptime {
-    lib.exportAll(.{first}, .{last});
+    lib.exportAll(.{first}, .{});
     // The functions outside the stubs tables of Tcl.
     // The Tk functions have the prefix ztk_ here: libtk8.6 (src/libztk_tk.zig)
     // exports the names of Tk and jumps to them.
@@ -71,7 +69,6 @@ const IDLE_EVENTS = lib.notify.IDLE_EVENTS;
 extern fn fflush(f: ?*anyopaque) callconv(.c) c_int;
 extern fn Tcl_Free(p: ?*anyopaque) callconv(.c) void;
 extern fn Tcl_NewStringObj(bytes: [*]const u8, len: Size) callconv(.c) *anyopaque;
-extern fn Tcl_GetStringFromObj(o: *anyopaque, len: ?*Size) callconv(.c) [*:0]const u8;
 extern fn Tcl_SetObjResult(ip: *Shadow, o: *anyopaque) callconv(.c) void;
 
 /// `Tcl_Size` of the level: `int` at 8.6, `ptrdiff_t` at 9.0 and 9.1.
@@ -82,32 +79,6 @@ const Size = @typeInfo(@TypeOf(lib.obj.Tcl_NewStringObj)).@"fn".param_types[1].?
 fn setResult(sh: *Shadow, text: [*:0]const u8) void {
     Tcl_SetObjResult(sh, Tcl_NewStringObj(text, -1));
 }
-extern fn Tcl_CreateObjCommand(ip: *Shadow, name: [*:0]const u8, proc: *const ObjProc, data: ?*anyopaque, del: ?*const DeleteProc) callconv(.c) ?*anyopaque;
-
-const ObjProc = fn (?*anyopaque, *Shadow, c_int, [*]const *anyopaque) callconv(.c) c_int;
-const StrProc = fn (?*anyopaque, *Shadow, c_int, [*]const [*:0]const u8) callconv(.c) c_int;
-const DeleteProc = fn (?*anyopaque) callconv(.c) void;
-
-/// A command of `Tcl_CreateCommand`: its string function, as an object
-/// command whose words become strings.
-const StrCmd = struct { proc: *const StrProc, data: ?*anyopaque, del: ?*const DeleteProc };
-
-fn strCmdCall(cd: ?*anyopaque, ip: *Shadow, objc: c_int, objv: [*]const *anyopaque) callconv(.c) c_int {
-    const sc: *StrCmd = @ptrCast(@alignCast(cd.?));
-    const n: usize = @intCast(objc);
-    var small: [16][*:0]const u8 = undefined;
-    const argv: [][*:0]const u8 = if (n <= small.len) small[0..n] else gpa.alloc([*:0]const u8, n) catch return ERROR;
-    defer if (n > small.len) gpa.free(argv);
-    for (0..n) |i| argv[i] = Tcl_GetStringFromObj(objv[i], null);
-    return sc.proc(sc.data, ip, objc, argv.ptr);
-}
-
-fn strCmdDelete(cd: ?*anyopaque) callconv(.c) void {
-    const sc: *StrCmd = @ptrCast(@alignCast(cd.?));
-    if (sc.del) |d| d(sc.data);
-    gpa.destroy(sc);
-}
-
 const windows = @import("builtin").os.tag == .windows;
 
 /// Sleeps `us` microseconds.
@@ -191,7 +162,9 @@ fn exitNow(code: u8) noreturn {
     lockApps();
     const list = apps.items;
     apps_lock.unlock();
-    for (list) |e| _ = e.it.eval("foreach c {stdout stderr} {catch {flush $c}}") catch {};
+    for (list) |e| for ([_][]const u8{ "stdout", "stderr" }) |name| {
+        if (ztcl.chan.lookup(e.it, name)) |ch| ztcl.chan.flushChannel(e.it, ch) catch {};
+    };
     // `exit` of the C library hangs here when the command runs inside an
     // `update` of a loop of Python (the turtle demos), so the streams of
     // C are flushed and the process ends at once.
@@ -304,15 +277,17 @@ fn tkInit(sh: *Shadow) c_int {
     // ZTK_SCRIPT=FILE sources FILE at the first idle time of the loop,
     // after the program made its windows, so a test drives a program
     // with no change to the program.
-    if (envStr("ZTK_SCRIPT")) |file| {
-        var vals = [_]ztcl.Value{ .{ .str = "after" }, .{ .str = "idle" }, .{ .str = "uplevel" }, .{ .str = "#0" }, .{ .str = "source" }, .{ .str = file } };
-        if (ztcl.value.newList(it.alloc(), &vals)) |list| {
-            if (it.str(list)) |text| {
-                _ = it.eval(text) catch {};
-            } else |_| {}
-        } else |_| {}
-    }
+    if (envStr("ZTK_SCRIPT") != null) _ = app.loop.addNativeIdle(sourceScript, app) catch {};
     return OK;
+}
+
+/// Sources the file of `ZTK_SCRIPT` at the global level, at the first idle
+/// time of the loop of the App `ctx`. An error is a background error.
+fn sourceScript(ctx: ?*anyopaque) void {
+    const app: *ztk.App = @ptrCast(@alignCast(ctx.?));
+    const file = envStr("ZTK_SCRIPT") orelse return;
+    const words = [_]ztcl.Value{ .{ .str = "source" }, .{ .str = file } };
+    _ = ztcl.chan.cmdSource(app.it, &words, null) catch |e| app.backgroundError(e);
 }
 
 /// Sets `env(NAME)` for each variable of the environment of the process.
@@ -500,15 +475,14 @@ const first = struct {
         var buf: [1024]u8 = undefined;
         const sep: []const u8 = if (std.mem.eql(u8, pw.path, ".")) "" else ".";
         const path = std.fmt.bufPrint(&buf, "{s}{s}{s}", .{ pw.path, sep, std.mem.span(name) }) catch return null;
-        const cmd: []const u8 = if (screen != null) "toplevel" else "frame";
-        var vals = [_]ztcl.Value{ .{ .str = cmd }, .{ .str = path } };
-        const list = ztcl.value.newList(sh.it.alloc(), &vals) catch return null;
-        const text = sh.it.str(list) catch return null;
-        _ = sh.it.eval(text) catch {
+        const cls = app.classes.get(if (screen != null) "toplevel" else "frame") orelse return null;
+        app.enter();
+        defer app.leave();
+        const w = ztk.widget.make(app, cls, path, &.{}) catch {
             setResult(sh, "can't create window");
             return null;
         };
-        return @ptrCast(app.find(path) orelse return null);
+        return @ptrCast(w);
     }
 
     /// Runs events until no main window is left (MainLoop.3).
@@ -596,14 +570,3 @@ const first = struct {
     }
 };
 
-/// The slots that come after the slots of ztcl: a slot of ztcl with the
-/// same name is used when it exists.
-const last = struct {
-    /// CrtCommand.3, over an object command, for a ztcl with no slot of
-    /// its own. Pillow's ImageTk makes its command with it.
-    pub fn Tcl_CreateCommand(ip: *Shadow, name: [*:0]const u8, proc: *const StrProc, data: ?*anyopaque, del: ?*const DeleteProc) callconv(.c) ?*anyopaque {
-        const sc = gpa.create(StrCmd) catch return null;
-        sc.* = .{ .proc = proc, .data = data, .del = del };
-        return Tcl_CreateObjCommand(ip, name, &strCmdCall, sc, &strCmdDelete);
-    }
-};
