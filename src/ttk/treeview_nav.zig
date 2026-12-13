@@ -92,14 +92,14 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
     if (rs.len == 0) return true;
     const cur = d.focus orelse {
         tv.setFocus(w, rs[0]);
-        tv.see(w, rs[0]);
+        _ = tv.see(w, rs[0]);
         if (tv.selectMode(w) != 0) try tv.choose(w, rs[0], .set);
         return true;
     };
     const at = std.mem.indexOfScalar(*Item, rs, cur) orelse return true;
     const to = target(w, rs, at, name, ctrl, shift) orelse return false;
     const item = rs[to];
-    tv.see(w, item);
+    _ = tv.see(w, item);
     if (shift and tv.selectMode(w) == 2) {
         // The range from the anchor; the focus stays.
         const from = (if (d.anchor) |an| std.mem.indexOfScalar(*Item, rs, an) else null) orelse at;
@@ -144,7 +144,7 @@ fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bo
         r = if (ctrl) page(w, rs.len)[1] else @min(row + 1, rs.len - 1);
     } else return false;
     const to: Cell = .{ .item = rs[r], .col = cols[c] };
-    tv.see(w, to.item);
+    _ = tv.see(w, to.item);
     if (shift and tv.selectMode(w) == 2) {
         try selectRect(w, a, rs, cols, d.cell_anchor orelse fc, to);
         return true;

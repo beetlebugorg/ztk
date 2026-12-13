@@ -1,0 +1,1 @@
+- **`ttk::treeview` title rows and columns:** with `-titleitems N` and `-titlecolumns N` of Tk 9, the first rows and columns stay in place and the others scroll under them and to the right of them. `see ITEM COLUMN` scrolls the column into view, and `see` of a title row or column does not scroll (#1851).

@@ -234,6 +234,31 @@ test "ttk: style gives the style of a widget in Tcl 9, and a pane at end is out 
     try t.expectEqualStrings("Slave index end out of bounds", try h.evalError(".pw pane end"));
 }
 
+test "ttk: the title rows and columns of a tree view stay in place, and see scrolls the others (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(
+        \\ttk::treeview .t -columns {a b c} -height 5 -rowheight 20 -titleitems 1 -titlecolumns 1
+        \\foreach c {#0 a b c} {.t column $c -width 200 -stretch 0}
+        \\for {set i 0} {$i < 30} {incr i} {.t insert {} end -id r$i -text r$i -values {x y z}}
+        \\pack .t; wm geometry . 300x160; update
+        \\set y0 [lindex [.t bbox r0] 1]; set x0 [lindex [.t bbox r0 #0] 0]
+        \\.t yview moveto 1.0; .t xview moveto 1.0; update
+    );
+    // The title row and the title column keep their place.
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {[lindex [.t bbox r0] 1] == $y0}] [expr {[lindex [.t bbox r0 #0] 0] == $x0}]"));
+    // see of a title row or column does not scroll.
+    try t.expectEqualStrings("1 1", try h.eval("set v [.t yview]; set u [.t xview]; .t see r0 #0; update; list [expr {[.t yview] eq $v}] [expr {[.t xview] eq $u}]"));
+    // see of another row puts it under the title row, and see of another
+    // column puts it right of the title column.
+    _ = try h.eval(".t see r1 a; update");
+    try t.expectEqualStrings("1 1", try h.eval("list [expr {[lindex [.t bbox r1] 1] == $y0 + 20}] [expr {[lindex [.t bbox r1 a] 0] == $x0 + 200}]"));
+    // A point in the band of the title row finds the title row.
+    try t.expectEqualStrings("r0", try h.eval(".t identify item [expr {$x0 + 5}] [expr {$y0 + 5}]"));
+}
+
 test "ttk: a tree view takes the options of Tk 9.1 and checks the select mode" {
     var h: Harness = undefined;
     try h.init();

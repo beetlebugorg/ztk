@@ -790,6 +790,27 @@ fn columnX(w: *Widget, cols: []const usize, k: usize) i32 {
     return x;
 }
 
+fn intOpt(w: *Widget, comptime name: []const u8) usize {
+    const v = options.get(w, name).value;
+    return if (v == .int and v.int > 0) @intCast(@min(v.int, std.math.maxInt(i32))) else 0;
+}
+
+/// The count of title rows (`-titleitems` of Tk 9): the first rows of
+/// the tree, which stay at the top as the other rows scroll.
+fn titleRows(w: *Widget, nrows: usize) usize {
+    return @min(intOpt(w, "-titleitems"), nrows);
+}
+
+/// The count of title columns among the shown columns `cols`
+/// (`-titlecolumns` of Tk 9): the columns before display column #N,
+/// which stay at the left as the other columns scroll. The tree column
+/// counts, even when it does not show.
+fn titleCols(w: *Widget, cols: []const usize) usize {
+    const n = intOpt(w, "-titlecolumns");
+    const shown = if (showTree(w)) n else n -| 1;
+    return @min(shown, cols.len);
+}
+
 // ---- Lookups ----
 
 pub fn find(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Item {
@@ -1350,8 +1371,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "see")) {
         if (argv.len != 3 and !(argv.len == 4 and it.tcl9())) return it.fail("wrong # args: should be \"{s} see item\"", .{w.path});
         const item = try find(w, it, argv[2]);
-        if (argv.len == 4) _ = try columnArg(w, it, argv[3]);
-        see(w, item);
+        const col: ?usize = if (argv.len == 4) try columnArg(w, it, argv[3]) else null;
+        // A detached item has no row, and its cell does not scroll.
+        if (see(w, item)) if (col) |c| seeColumn(w, c);
         return Value.empty;
     }
     if (eq(u8, name, "bbox")) {
@@ -1565,22 +1587,30 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
     const k = rowIndex(w, item, a) orelse return null;
     const r = rowsRect(w);
     const rh = rowH(w);
-    const y64 = @as(i64, r.y) + @as(i64, @intCast(k)) * rh - num.pxRound(d.vy.pos);
+    const nrows = (rows(w, a) catch return null).len;
+    // A title row does not scroll; a scrolled row under the band of the
+    // title rows does not show.
+    const nt = titleRows(w, nrows);
+    const yoff: i64 = if (k < nt) 0 else num.pxRound(d.vy.pos);
+    const y64 = @as(i64, r.y) + @as(i64, @intCast(k)) * rh - yoff;
     if (y64 > std.math.maxInt(i32) / 2) return null;
     const y: i32 = @intCast(y64);
-    if (y + rh <= r.y or y >= r.y + r.h) return null;
-    const xoff = num.pxRound(d.vx.pos);
+    const top = if (k < nt) r.y else r.y + @as(i32, @intCast(nt)) * rh;
+    if (y + rh <= top or y >= r.y + r.h) return null;
     const cols = shownCols(w, a) catch return null;
     if (col) |c| {
         const pos = std.mem.indexOfScalar(usize, cols, c) orelse return null;
+        const xoff = if (pos < titleCols(w, cols)) 0 else num.pxRound(d.vx.pos);
         // The cell of the tree column starts after the indent of the level of the item.
         const ind = if (c == 0) levelPx(depth(item), indentOf(w)) else 0;
         return .{ .x = r.x + columnX(w, cols, pos) - xoff + ind, .y = y, .w = d.cols.items[c].width - ind, .h = rh };
     }
+    const xoff = num.pxRound(d.vx.pos);
     return .{ .x = r.x - xoff, .y = y, .w = totalWidth(w, cols), .h = rh };
 }
 
-pub fn see(w: *Widget, item: *Item) void {
+/// Gives false when the item has no row: detached, or under a hidden item.
+pub fn see(w: *Widget, item: *Item) bool {
     const d = data(w);
     // `see` opens the ancestors of the item.
     var p = item.parent;
@@ -1590,14 +1620,45 @@ pub fn see(w: *Widget, item: *Item) void {
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
-    const k = rowIndex(w, item, arena.allocator()) orelse return;
+    const a = arena.allocator();
+    const k = rowIndex(w, item, a) orelse return false;
+    // A title row stays in place: only the other rows scroll, under
+    // the band of the title rows.
+    const rs = rows(w, a) catch return false;
+    const nt = titleRows(w, rs.len);
+    if (k < nt) return true;
     const rh: f64 = @floatFromInt(rowH(w));
+    const band = @as(f64, @floatFromInt(nt)) * rh;
     const top = @as(f64, @floatFromInt(k)) * rh;
     const vis = d.vy.visible;
-    if (top < d.vy.pos) {
-        d.vy.moveTo(w, top, scroll.step_us);
+    if (top - band < d.vy.pos) {
+        d.vy.moveTo(w, @max(top - band, 0), scroll.step_us);
     } else if (top + rh > d.vy.pos + vis) {
         d.vy.moveTo(w, top + rh - vis, scroll.step_us);
+    }
+    report(w);
+    repaint(w);
+    return true;
+}
+
+/// `see ITEM COLUMN` of Tk 9: scrolls the shown column `col` into view
+/// when it is not a title column.
+fn seeColumn(w: *Widget, col: usize) void {
+    const d = data(w);
+    sync(w);
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const cols = shownCols(w, arena.allocator()) catch return;
+    const i = std.mem.indexOfScalar(usize, cols, col) orelse return;
+    const nt = titleCols(w, cols);
+    if (i < nt) return;
+    const band: f64 = @floatFromInt(columnX(w, cols, nt));
+    const left: f64 = @floatFromInt(columnX(w, cols, i));
+    const right = left + @as(f64, @floatFromInt(d.cols.items[col].width));
+    if (left - band < d.vx.pos) {
+        d.vx.moveTo(w, @max(left - band, 0), scroll.step_us);
+    } else if (right > d.vx.pos + d.vx.visible) {
+        d.vx.moveTo(w, right - d.vx.visible, scroll.step_us);
     }
     report(w);
     repaint(w);
@@ -1616,7 +1677,9 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     const c = content(w);
     var h: Hit = .{};
     const cols = shownCols(w, a) catch return h;
-    const xoff = num.pxRound(d.vx.pos);
+    // A point over the title columns sees them with no scroll.
+    const band = columnX(w, cols, titleCols(w, cols));
+    const xoff = if (x - c.x < band) 0 else num.pxRound(d.vx.pos);
     const cx: i64 = x - c.x + xoff;
     // The column under the point, and a heading border near it.
     var edge: i64 = 0;
@@ -1648,7 +1711,8 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     // Tk 9.1 gives the row of a point to the right of the last column.
     if (y < r.y or y >= r.y + r.h or (h.col == null and !w.app.it.tcl9())) return h;
     const rs = rows(w, a) catch return h;
-    const ty = y - r.y + num.pxRound(d.vy.pos);
+    const tband = @as(i64, @intCast(titleRows(w, rs.len))) * rowH(w);
+    const ty = y - r.y + (if (y - r.y < tband) 0 else num.pxRound(d.vy.pos));
     if (ty < 0) return h;
     const k: usize = @intCast(@divTrunc(ty, rowH(w)));
     if (k >= rs.len) return h;
@@ -2014,30 +2078,40 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
         b.pushClip(.{ .x = c.x, .y = c.y, .w = c.w, .h = hh });
         try paint.styledBox(b, .{ .x = c.x, .y = c.y, .w = c.w, .h = hh }, &hs);
         const sep = app.styles.compute(w, "separator", &w.style, app.env);
-        var x = c.x - xoff;
-        for (cols, 0..) |k, i| {
-            const col = d.cols.items[k];
-            const ins = paint.insets(&hs);
-            const r: geom.Rect = .{ .x = x + ins.left, .y = c.y + ins.top, .w = col.width - ins.horizontal(), .h = hh - ins.vertical() };
-            // The text of a heading stays in its column, as the text of a
-            // cell does: a narrow column cuts it, and it never draws over
-            // the next heading.
-            b.pushClip(.{ .x = x, .y = c.y, .w = col.width, .h = hh });
-            try paint.label(w, b, r, col.h_text, &hs, col.h_anchor, .left);
+        // The headings of the title columns stay at the left; the others
+        // scroll to the right of them.
+        const tband = columnX(w, cols, titleCols(w, cols));
+        for ([_]bool{ false, true }) |title| {
+            if (title and tband == 0) continue;
+            const clip: geom.Rect = if (title) .{ .x = c.x, .y = c.y, .w = @min(tband, c.w), .h = hh } else .{ .x = c.x + tband, .y = c.y, .w = @max(c.w - tband, 0), .h = hh };
+            if (clip.w <= 0) continue;
+            b.pushClip(clip);
+            var x = c.x - (if (title) 0 else xoff);
+            for (cols, 0..) |k, i| {
+                const col = d.cols.items[k];
+                const ins = paint.insets(&hs);
+                const r: geom.Rect = .{ .x = x + ins.left, .y = c.y + ins.top, .w = col.width - ins.horizontal(), .h = hh - ins.vertical() };
+                // The text of a heading stays in its column, as the text of a
+                // cell does: a narrow column cuts it, and it never draws over
+                // the next heading.
+                b.pushClip(.{ .x = x, .y = c.y, .w = col.width, .h = hh });
+                try paint.label(w, b, r, col.h_text, &hs, col.h_anchor, .left);
+                b.popClip();
+                x += col.width;
+                // A divider goes between two columns only. The right edge of
+                // the last column still resizes it, with no line (ztk#1317).
+                // The border under the pointer, or of the drag, shows a grip
+                // in the color of the focus ring: two lines over the full
+                // height of the heading, so that a person sees where to grab.
+                const grip = (d.sep_hot and d.sep_col == k) or (d.drag_col != null and d.drag_col.? == k);
+                if (grip) {
+                    const ring = app.styles.compute(w, "focus", &w.style, app.env);
+                    const tone = if (ring.outline_color.a > 0) ring.outline_color else sep.background;
+                    try b.box(.{ .x = x - 3, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
+                    try b.box(.{ .x = x + 1, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
+                } else if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
+            }
             b.popClip();
-            x += col.width;
-            // A divider goes between two columns only. The right edge of
-            // the last column still resizes it, with no line (ztk#1317).
-            // The border under the pointer, or of the drag, shows a grip
-            // in the color of the focus ring: two lines over the full
-            // height of the heading, so that a person sees where to grab.
-            const grip = (d.sep_hot and d.sep_col == k) or (d.drag_col != null and d.drag_col.? == k);
-            if (grip) {
-                const ring = app.styles.compute(w, "focus", &w.style, app.env);
-                const tone = if (ring.outline_color.a > 0) ring.outline_color else sep.background;
-                try b.box(.{ .x = x - 3, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
-                try b.box(.{ .x = x + 1, .y = c.y + 2, .w = 2, .h = @max(hh - 4, 1) }, .{ .fill = tone });
-            } else if (i + 1 < cols.len) try b.box(.{ .x = x - 1, .y = c.y + 4, .w = 1, .h = @max(hh - 8, 1) }, .{ .fill = sep.background });
         }
         try b.box(.{ .x = c.x, .y = c.y + hh - 1, .w = c.w, .h = 1 }, .{ .fill = sep.background });
         b.popClip();
@@ -2054,22 +2128,42 @@ fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
         try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
         return;
     }
-    var p: Painter = .{
-        .w = w,
-        .b = b,
-        .a = a,
-        .cols = cols,
-        .r = r,
-        .xoff = xoff,
-        .rh = rowH(w),
-        .ist = itemStyle(w),
-        .sel = paint.partStyle(w, "selection", &d.sel_anim).style,
-        .hov = app.styles.compute(w, "hover", &w.style, app.env),
-        .ind = app.styles.compute(w, "indicator", &w.style, app.env),
-        .fg = st.color,
-        .y = r.y - num.pxRound(d.vy.shown(w)),
+    // The title rows (-titleitems) and the title columns (-titlecolumns)
+    // of Tk 9 stay in place: each band of the rows paints with its own
+    // clip and offsets, the scrolled ones first.
+    const rh = rowH(w);
+    const nrows = if (rows(w, a)) |rs| rs.len else |_| 0;
+    const rband: i32 = @intCast(@min(@as(i64, @intCast(titleRows(w, nrows))) * rh, r.h));
+    const cband: i32 = @min(columnX(w, cols, titleCols(w, cols)), r.w);
+    const yoff = num.pxRound(d.vy.shown(w));
+    for ([_]bool{ false, true }) |trow| for ([_]bool{ false, true }) |tcol| {
+        const clip: geom.Rect = .{
+            .x = if (tcol) r.x else r.x + cband,
+            .y = if (trow) r.y else r.y + rband,
+            .w = if (tcol) cband else r.w - cband,
+            .h = if (trow) rband else r.h - rband,
+        };
+        if (clip.w <= 0 or clip.h <= 0) continue;
+        b.pushClip(clip);
+        defer b.popClip();
+        var p: Painter = .{
+            .w = w,
+            .b = b,
+            .a = a,
+            .cols = cols,
+            .r = r,
+            .xoff = if (tcol) 0 else xoff,
+            .rh = rh,
+            .ist = itemStyle(w),
+            .sel = paint.partStyle(w, "selection", &d.sel_anim).style,
+            .hov = app.styles.compute(w, "hover", &w.style, app.env),
+            .ind = app.styles.compute(w, "indicator", &w.style, app.env),
+            .fg = st.color,
+            .y = r.y - (if (trow) 0 else yoff),
+            .stop_y = clip.y + clip.h,
+        };
+        try p.children(d.root, 1);
     };
-    try p.children(d.root, 1);
     try scroll.paintDrag(w, b, &d.vx, first_quad, 0);
     try scroll.paintDrag(w, b, &d.vy, first_quad, 1);
 }
@@ -2089,12 +2183,14 @@ const Painter = struct {
     fg: geom.Color,
     /// The top of the next row.
     y: i32,
+    /// The bottom of the band of the pass: no row starts below it.
+    stop_y: i32,
 
     /// Paints the children of an item, with the shown fraction `f` of
     /// the block of the children.
     fn children(p: *Painter, item: *Item, f: f32) anyerror!void {
         for (item.children.items) |c| {
-            if (p.y >= p.r.y + p.r.h) return;
+            if (p.y >= p.stop_y) return;
             try p.row(c);
             p.y += p.rh;
             const cf = openShown(p.w, c);
@@ -2425,7 +2521,7 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
     }
     const n = next orelse return;
     setFocus(w, n);
-    see(w, n);
+    _ = see(w, n);
     if (selectMode(w) != 0) try choose(w, n, if (extend and selectMode(w) == 2) .extend else .set);
 }
 
