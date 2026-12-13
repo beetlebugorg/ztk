@@ -1066,3 +1066,30 @@ test "text: edit undo and edit redo give the ranges of Tk 9.1 in Tcl 9.1 mode (z
         .{ "lsearch [.t mark names] tk::undoMark*", "-1" },
     });
 }
+
+test "textw: the arrow keys go in the order of the screen in right-to-left text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 40 -height 3; pack .t
+        \\entry .e -width 30; pack .e
+        \\.t insert end "abc שלום def"
+        \\.e insert 0 "שלום עולם"
+        \\update
+        \\proc key {w k} { event generate $w <KeyPress-$k>; event generate $w <KeyRelease-$k>; update }
+    );
+    try expectEvals(&h, &.{
+        // In the Hebrew word, Left goes on in the text and Right goes back.
+        .{ "focus .t; .t mark set insert 1.5; key .t Left; .t index insert", "1.6" },
+        .{ "key .t Right; key .t Right; .t index insert", "1.4" },
+        // Latin text is as before.
+        .{ ".t mark set insert 1.1; key .t Right; .t index insert", "1.2" },
+        .{ "key .t Left; .t index insert", "1.1" },
+        .{ "focus .e; .e icursor 2; key .e Left; .e index insert", "3" },
+        .{ "key .e Right; key .e Right; .e index insert", "1" },
+        // The boxes of the entry have a width, and the first letter is on
+        // the right of the second.
+        .{ "expr {[lindex [.e bbox 0] 2] > 0 && [lindex [.e bbox 0] 0] > [lindex [.e bbox 1] 0]}", "1" },
+    });
+}

@@ -76,7 +76,7 @@ pub const Attrs = struct {
 /// embedded window or image (`emb`). `x` is its start on a whole pixel
 /// and `fx` the rest of the start, so the glyphs of a line keep their
 /// places when a tag, such as `sel`, splits it into pieces.
-pub const Piece = struct { c0: u32, c1: u32, b0: usize, b1: usize, x: i32, w: i32, fx: f32 = 0, attrs: Attrs, ascent: i32, tab: bool = false, emb: ?*const textembed.Embed = null };
+pub const Piece = struct { c0: u32, c1: u32, b0: usize, b1: usize, x: i32, w: i32, fx: f32 = 0, attrs: Attrs, ascent: i32, tab: bool = false, emb: ?*const textembed.Embed = null, level: u8 = 0 };
 
 /// A display line: its characters, its top `y` from the top of the line
 /// of the text, its height, its baseline, and its pieces.
@@ -659,7 +659,7 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
         }
         const px: i32 = @intFromFloat(@round(x));
         const pw: i32 = @as(i32, @intFromFloat(@round(x + wsum))) - px;
-        try pieces.append(a, .{ .c0 = i, .c1 = j, .b0 = byte_of[i], .b1 = byte_of[j], .x = px, .w = pw, .fx = x - @as(f32, @floatFromInt(px)), .attrs = r.attrs, .ascent = m.ascent, .tab = c.tab, .emb = c.emb });
+        try pieces.append(a, .{ .c0 = i, .c1 = j, .b0 = byte_of[i], .b1 = byte_of[j], .x = px, .w = pw, .fx = x - @as(f32, @floatFromInt(px)), .attrs = r.attrs, .ascent = m.ascent, .tab = c.tab, .emb = c.emb, .level = if (levels) |lv| lv[i - d0] else 0 });
         x += wsum;
         i = j;
     }
@@ -697,6 +697,14 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
 
 /// The display line of a paragraph that has character `ch`. The last
 /// display line has the end of the line.
+/// True when character `ch` of a display line is in a run from right to
+/// left. The end of a line counts as the direction of its last piece.
+pub fn rtlAt(dl: DLine, ch: u32) bool {
+    for (dl.pieces) |p| if (ch >= p.c0 and ch < p.c1) return p.level & 1 == 1;
+    if (dl.pieces.len > 0) return dl.pieces[dl.pieces.len - 1].level & 1 == 1;
+    return false;
+}
+
 pub fn lineOf(p: Para, ch: u32) usize {
     if (p.lines.len == 0) return 0;
     for (p.lines, 0..) |dl, k| if (ch < dl.c1) return k;

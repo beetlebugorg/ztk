@@ -187,7 +187,11 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
     const p = insertPos(w);
     const buf = d.buf;
     if (how != .up and how != .down and how != .pageup and how != .pagedown) goal_widget = null;
-    const np: Pos = switch (how) {
+    // Left and Right go in the order of the screen: in a run from right
+    // to left, Left goes on in the text and Right goes back.
+    const flip = (how == .left or how == .right) and textview.rtlAt(w, p);
+    const step: Move = if (!flip) how else if (how == .left) .right else .left;
+    const np: Pos = switch (step) {
         .left => buf.prevCluster(p),
         .right => blk: {
             const q = buf.nextCluster(p);

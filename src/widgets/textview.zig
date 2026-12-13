@@ -455,6 +455,15 @@ pub fn nearest(w: *Widget, x: i64, y: i64) Pos {
     return tl.posAt(line, para.starts, tl.charAtX(w, para.lines[k], px, a));
 }
 
+/// True when the character at `p` is in a run from right to left, so
+/// the arrow keys move against the order of the text (ztk#1036).
+pub fn rtlAt(w: *Widget, p: Pos) bool {
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const pl = place(w, p, arena.allocator()) orelse return false;
+    return tl.rtlAt(pl.dl, pl.ch);
+}
+
 /// The x offset of a position in its display line.
 pub fn xOf(w: *Widget, p: Pos) i32 {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);

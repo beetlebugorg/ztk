@@ -1471,7 +1471,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const lh = paint.lineHeight(w.app, w.style.font);
         const y = content.y + @divTrunc(content.h - lh, 2);
         const shift = justifyShift(w, indexX(w, d.edit.len()), content.w, insertWidth(w));
-        return try ztcl.value.newList(a, &.{ .{ .int = content.x + x0 - left + shift }, .{ .int = y }, .{ .int = x1 - x0 }, .{ .int = lh } });
+        // In a run from right to left the cursor place of the next
+        // character is at the left edge of this one.
+        return try ztcl.value.newList(a, &.{ .{ .int = content.x + @min(x0, x1) - left + shift }, .{ .int = y }, .{ .int = @as(i32, @intCast(@abs(x1 - x0))) }, .{ .int = lh } });
     }
     if (std.mem.eql(u8, sub, "scan")) {
         if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} scan mark|dragto x\"", .{w.path});
@@ -1766,6 +1768,25 @@ fn keepLeft(w: *Widget, index: usize) void {
 }
 
 /// The x of the character `index` in the text, from its start.
+/// True when the character at `index` (or the last one, at the end) is
+/// in a run from right to left.
+fn rtlAt(w: *Widget, index: usize) bool {
+    const d = dataOf(w);
+    const a = w.app.gpa;
+    const shown = shownText(w, a) catch return false;
+    defer if (shown.ptr != d.edit.text().ptr) a.free(shown);
+    const mfont = scaleOne(w) orelse return false;
+    var run = shape.shape(a, mfont, shown) catch return false;
+    defer run.deinit(a);
+    const b = shownByte(w, shown, index);
+    var last: ?shape.Glyph = null;
+    for (run.glyphs) |g| {
+        if (g.cluster == b) return g.rtl;
+        if (last == null or g.cluster > last.?.cluster) last = g;
+    }
+    return if (b >= shown.len) if (last) |g| g.rtl else false else false;
+}
+
 fn indexX(w: *Widget, index: usize) i32 {
     const d = dataOf(w);
     const a = w.app.gpa;
@@ -1982,7 +2003,15 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         .selectnone => e.clearSelection(),
         .move => {
             if (argv.len < 5) return it.wrongArgs("::ztk::priv::entry move window step extend");
-            const step = std.meta.stringToEnum(edit_mod.Edit.Step, try it.str(argv[3])) orelse return Value.empty;
+            // `left` and `right` are the arrow keys: they go in the order
+            // of the screen, so in a run from right to left Left goes on
+            // in the text and Right goes back (ztk#1036).
+            const how = try it.str(argv[3]);
+            const arrow: ?bool = if (std.mem.eql(u8, how, "left")) false else if (std.mem.eql(u8, how, "right")) true else null;
+            const step: edit_mod.Edit.Step = if (arrow) |right|
+                (if (right != rtlAt(w, e.caret)) .next_char else .prev_char)
+            else
+                std.meta.stringToEnum(edit_mod.Edit.Step, how) orelse return Value.empty;
             const extend = std.mem.eql(u8, try it.str(argv[4]), "1");
             // A word of a masked entry is the whole text, as in Tk: a jump
             // by word gives away no length of a word of a password.
@@ -2087,10 +2116,10 @@ const bindings =
     \\bind TAG <Double-Button-1> {::ztk::priv::entry word %W %x %y}
     \\bind TAG <Triple-Button-1> {::ztk::priv::entry all %W %x %y}
     \\bind TAG <Shift-Button-1> {::ztk::priv::entry extend %W %x %y}
-    \\bind TAG <Key-Left> {::ztk::priv::entry move %W prev_char 0}
-    \\bind TAG <Key-Right> {::ztk::priv::entry move %W next_char 0}
-    \\bind TAG <Shift-Key-Left> {::ztk::priv::entry move %W prev_char 1}
-    \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W next_char 1}
+    \\bind TAG <Key-Left> {::ztk::priv::entry move %W left 0}
+    \\bind TAG <Key-Right> {::ztk::priv::entry move %W right 0}
+    \\bind TAG <Shift-Key-Left> {::ztk::priv::entry move %W left 1}
+    \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W right 1}
     \\bind TAG <Control-Key-Left> {::ztk::priv::entry move %W prev_word 0}
     \\bind TAG <Control-Key-Right> {::ztk::priv::entry move %W next_word 0}
     \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0}
