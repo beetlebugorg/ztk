@@ -122,6 +122,10 @@ const Pane = struct {
     height: ?i32 = null,
     width_text: []u8 = &.{},
     height_text: []u8 = &.{},
+    /// The texts of `-minsize`, `-padx`, and `-pady` with Tcl 9, which
+    /// keeps them as given (paneOptionSpecs of tkPanedWindow.c of Tk 9.1).
+    /// Empty: the number. Owned.
+    pad_text: [3][]u8 = .{ &.{}, &.{}, &.{} },
     hide: bool = false,
     /// `-after` and `-before`: a pane of the same window, or null. Stored as in
     /// tkPanedWindow.c, ConfigurePanes, so that `paneconfigure` reports them.
@@ -175,6 +179,7 @@ fn init(w: *Widget) anyerror!void {
 
 fn freePane(app: *App, p: *Pane) void {
     app.gpa.free(p.width_text);
+    for (p.pad_text) |t| app.gpa.free(t);
     app.gpa.free(p.height_text);
     app.gpa.destroy(p);
 }
@@ -948,6 +953,8 @@ const PaneOpts = struct {
     minsize: ?i32 = null,
     padx: ?i32 = null,
     pady: ?i32 = null,
+    /// The texts of `-minsize`, `-padx`, and `-pady`.
+    pad_text: [3]?[]const u8 = .{ null, null, null },
     sticky: ?u4 = null,
     stretch: ?Stretch = null,
 };
@@ -997,9 +1004,18 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
             },
             2 => o.height = text,
             3 => o.hide = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text}),
-            4 => o.minsize = try parsePix(it, app, text),
-            5 => o.padx = try parsePix(it, app, text),
-            6 => o.pady = try parsePix(it, app, text),
+            4 => {
+                o.minsize = try parsePix(it, app, text);
+                o.pad_text[0] = text;
+            },
+            5 => {
+                o.padx = try parsePix(it, app, text);
+                o.pad_text[1] = text;
+            },
+            6 => {
+                o.pady = try parsePix(it, app, text);
+                o.pad_text[2] = text;
+            },
             7 => o.sticky = try parseSticky(it, text),
             8 => o.stretch = stretchWord(text) orelse return it.fail("bad stretch \"{s}\": must be always, first, last, middle, or never", .{text}),
             9 => o.width = text,
@@ -1027,6 +1043,11 @@ fn applyPaneOpts(w: *Widget, p: *Pane, o: PaneOpts) !void {
     if (o.minsize) |v| p.minsize = @max(v, 0);
     if (o.padx) |v| p.padx = @max(v, 0);
     if (o.pady) |v| p.pady = @max(v, 0);
+    for (o.pad_text, &p.pad_text) |given, *slot| if (given) |t| {
+        const copy = try app.gpa.dupe(u8, if (w.app.it.tcl9()) t else "");
+        app.gpa.free(slot.*);
+        slot.* = copy;
+    };
     if (o.sticky) |v| p.sticky = v;
     if (o.stretch) |v| p.stretch = v;
     if (o.after_set) p.after = o.after;
@@ -1062,9 +1083,11 @@ fn paneText(a: std.mem.Allocator, p: *const Pane, k: usize) ![]const u8 {
         1 => if (p.before) |r| r.path else "",
         2 => p.height_text,
         3 => if (p.hide) "1" else "0",
-        4 => try std.fmt.allocPrint(a, "{d}", .{p.minsize}),
-        5 => try std.fmt.allocPrint(a, "{d}", .{p.padx}),
-        6 => try std.fmt.allocPrint(a, "{d}", .{p.pady}),
+        4, 5, 6 => if (p.pad_text[k - 4].len > 0) p.pad_text[k - 4] else try std.fmt.allocPrint(a, "{d}", .{switch (k) {
+            4 => p.minsize,
+            5 => p.padx,
+            else => p.pady,
+        }}),
         7 => try stickyText(a, p.sticky),
         8 => @tagName(p.stretch),
         9 => p.width_text,
