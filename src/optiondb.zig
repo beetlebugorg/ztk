@@ -216,7 +216,7 @@ fn readText(app: *App, it: *ztcl.Interp, text: []const u8, prio: u8) ztcl.Error!
         if (std.mem.trim(u8, full, " \t").len == 0 or full[0] == '!' or full[0] == '#') continue;
         const colon = std.mem.indexOfScalar(u8, full, ':') orelse return it.fail("missing colon on line {d}", .{first});
         const pat = std.mem.trim(u8, full[0..colon], " \t");
-        const val = try unescape(a, std.mem.trimStart(u8, full[colon + 1 ..], " \t"));
+        const val = try unescape(a, std.mem.trimStart(u8, full[colon + 1 ..], " \t"), it.tcl9());
         add(app, pat, val, prio) catch return it.memError();
     }
 }
@@ -224,8 +224,10 @@ fn readText(app: *App, it: *ztcl.Interp, text: []const u8, prio: u8) ztcl.Error!
 /// The value of a line of a resource file with its escapes: `\ ` at the
 /// start is a space, so a value can start with one, `\\` is a backslash,
 /// `\n` a newline, and `\` with three octal digits the byte of that code.
-/// Another backslash stays as it is.
-fn unescape(a: std.mem.Allocator, v: []const u8) ![]const u8 {
+/// Another backslash stays as it is. Tk 9.1 also reads `\ ` and a
+/// backslash before a tab anywhere in the value as a space and a tab
+/// (AddFromString of tkOption.c of Tk 9.1).
+fn unescape(a: std.mem.Allocator, v: []const u8, tcl9: bool) ![]const u8 {
     if (std.mem.indexOfScalar(u8, v, '\\') == null) return v;
     var out: std.ArrayListUnmanaged(u8) = .empty;
     var i: usize = 0;
@@ -235,7 +237,7 @@ fn unescape(a: std.mem.Allocator, v: []const u8) ![]const u8 {
             continue;
         }
         const c = v[i + 1];
-        if ((c == ' ' and i == 0) or c == '\\') {
+        if ((c == ' ' and (i == 0 or tcl9)) or (c == '\t' and tcl9) or c == '\\') {
             try out.append(a, c);
             i += 1;
         } else if (c == 'n') {
@@ -268,4 +270,13 @@ test "a loose pattern and a tight pattern" {
     var w3 = "f".*;
     var e2 = [_]Elem{ .{ .loose = true, .word = &w3 }, .{ .loose = false, .word = &w2 } };
     try std.testing.expect(match(&e2, &chain) == null);
+}
+
+test "the escapes of a value: Tk 9.1 reads a space and a tab after a backslash anywhere (ztk#1851)" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expectEqualStrings(" \\\t\\A\n", try unescape(a, "\\ \\\t\\\\\\101\\n", false));
+    try std.testing.expectEqualStrings(" \t\\A\n", try unescape(a, "\\ \\\t\\\\\\101\\n", true));
+    try std.testing.expectEqualStrings("\t\t a b\tc\\089", try unescape(a, "\\\t\\\t\\ a\\ b\\\tc\\089", true));
 }
