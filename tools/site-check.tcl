@@ -204,7 +204,10 @@ foreach path [lsort [pages $out]] {
     incr count
     if {![regexp {<link rel="stylesheet" href="[^"]*assets/kit/bb\.css"} $text]} { lappend bad "$url: no style sheet assets/kit/bb.css" }
     if {![regexp {<link rel="stylesheet" href="[^"]*assets/ember\.css"} $text]} { lappend bad "$url: no style sheet assets/ember.css" }
-    if {[regexp {<nav class="bb-links"[^>]*?>(.*?)</nav>} $text - nav]} {
+    if {[string first {<body class="app-body">} $text] >= 0} {
+        # The page of a live app fills the window: it has no sub-bar,
+        # only the bar with the link back.
+    } elseif {[regexp {<nav class="bb-links"[^>]*?>(.*?)</nav>} $text - nav]} {
         set got {}
         foreach {- href name} [regexp -all -inline {<a href="([^"]*)"[^>]*>([^<]*)</a>} $nav] {
             regsub {^(\./|\.\./)*} $href {} href
