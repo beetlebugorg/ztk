@@ -18,11 +18,11 @@ On macOS the step writes `libtcl8.6.dylib` and `libtk8.6.dylib`. The `_tkinter` 
 
 ```sh
 zig build libztk -Dtcl-api=8.6
-TCL_INCLUDE=../ztcl/packaging/libztcl/include tools/libztk/build-tkinter.sh python3
+TCL_INCLUDE=zig-out/include tools/libztk/build-tkinter.sh python3
 PYTHONPATH=zig-out/tkinter python3 your_app.py
 ```
 
-`tools/libztk/build-tkinter.sh` fetches `_tkinter.c` and its files from CPython at the tag of the version of `python3`, and builds them against libztk with an rpath to `zig-out/lib`. It needs the Tcl headers of libztcl, in a checkout of ztcl.
+`tools/libztk/build-tkinter.sh` fetches `_tkinter.c` and its files from CPython at the tag of the version of `python3`, and builds them against libztk with an rpath to `zig-out/lib`. It needs the Tcl headers of the level, which `zig build libztk` installs in `zig-out/include`.
 
 With `-Dtcl-api=8.6` the step writes two files. `zig-out/lib/libtcl8.6.so` has ztcl and ztk, the Tcl functions, and the Tk functions with the prefix `ztk_`. `zig-out/lib/libtk8.6.so` is small: it links libtcl8.6.so and has the names of the Tk functions, each a jump to its `ztk_` function. So `_tkinter` gets one copy of ztcl, and a C program built against libztk records both libraries, as with Tcl and Tk, and also runs on the libraries of Tcl and Tk.
 
@@ -36,7 +36,7 @@ cp zig-out/bin/tcl86t.dll zig-out/bin/tk86t.dll .
 
 The `_tkinter` of python.org links the Tcl and Tk DLLs of its own folder by name. The wheel ztk-tkinter (below) loads ours first, so tkinter runs on libztk with no change to the install.
 
-The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk. Use it with the Tcl headers of the SDK of libztcl (`zig build libztcl` in ztcl) to build a C program such as SaVi.
+The step also installs `zig-out/include/tk.h`, a header with the part of the Tk API that libztk has, written from the manual pages of Tk, and the Tcl headers of the level from the package of ztcl (9.1 or 8.6; 9.0 uses those of 9.1). Use them to build a C program such as SaVi.
 
 ### The level of Tcl and Tk
 

@@ -1,0 +1,1 @@
+- **libztk installs the Tcl headers of its level (#2368).** `zig build libztk` puts `tcl.h` and the files that it includes beside `tk.h` in `zig-out/include`: the headers of Tcl 9.1, or of 8.6 with `-Dtcl-api=8.6`, from the package of ztcl. A C program and the `_tkinter` of `tools/libztk/build-tkinter.sh` build with no checkout of ztcl. ztcl is at c3a4e7bb.

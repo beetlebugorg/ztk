@@ -678,6 +678,10 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     // tk.h of the part of the Tk API that libztk has, beside the headers
     // of Tcl from the kit of ztcl.
     step.dependOn(&b.addInstallFileWithDir(tkHeader(b, level), .header, "tk.h").step);
+    // The headers of Tcl of the level, from the package of ztcl: 9.1 or
+    // 8.6. 9.0 has none of its own; a program of 9.0 uses those of 9.1.
+    const tcl_inc = if (std.mem.eql(u8, level.major, "8")) "packaging/libztcl/include" else "packaging/libztcl/include9.1";
+    step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.dependency("ztcl", .{}).path(tcl_inc), .install_dir = .header, .install_subdir = "" }).step);
     // lib/pkgconfig/ztk.pc: the Go binding links through pkg-config
     // (ztk#1854), so a local build is PKG_CONFIG_PATH=zig-out/lib/pkgconfig.
     const rpath = if (os == .windows) "" else " -Wl,-rpath,${libdir}";

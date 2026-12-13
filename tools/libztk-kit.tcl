@@ -19,11 +19,10 @@
 #   rust/      the crate of the Rust binding
 #   LICENSE, licenses/
 #
-# The headers of Tcl (tcl.h and the files that it includes) and the
-# license of Tcl come from the commit of ztcl in build.zig.zon, in
-# packaging/libztcl/ of that repository: ztk keeps no copy of them. The
-# kit of a level of Tcl 9 has the headers of 9.1 (include9.1/), and the
-# kit of 8.6 the headers of 8.6 (include/). `-tcl DIR` takes them from a
+# The headers of Tcl of the level (tcl.h and the files that it
+# includes) come with the build, from the package of ztcl. The license
+# of Tcl comes from the commit of ztcl in build.zig.zon, in licenses/ of
+# that repository: ztk keeps no copy of it. `-tcl DIR` copies it from a
 # checkout of ztcl in place of GitHub.
 #
 # It writes the folder of the kit as a .tar.gz (a .zip for Windows), the
@@ -70,11 +69,8 @@ exec zig build libztk -Dtarget=$target -Doptimize=ReleaseFast -Dstrip=true -Dtcl
 file delete -force [file join $kit lib pkgconfig]
 
 file copy LICENSE licenses $kit
-# The headers of the level and the license of Tcl at the commit of ztcl
-# of build.zig.zon.
-set incDir [expr {$level eq "8.6" ? "packaging/libztcl/include" : "packaging/libztcl/include9.1"}]
-set tclFiles [list licenses/tcl-license.txt]
-foreach h {tcl.h tclDecls.h tclPlatDecls.h tclTomMath.h tclTomMathDecls.h} { lappend tclFiles $incDir/$h }
+# The license of Tcl at the commit of ztcl of build.zig.zon.
+set tclFiles {licenses/tcl-license.txt}
 set f [open build.zig.zon]
 set zon [read $f]
 close $f
@@ -83,7 +79,7 @@ if {![regexp {github.com/beetlebugorg/ztcl#([0-9a-f]{40})} $zon -> commit]} {
     exit 1
 }
 foreach p $tclFiles {
-    set dest [file join $kit [expr {[string match *.h $p] ? "include" : "licenses"}] [file tail $p]]
+    set dest [file join $kit licenses [file tail $p]]
     if {$tcl ne ""} {
         file copy -force [file join $tcl $p] $dest
     } else {
