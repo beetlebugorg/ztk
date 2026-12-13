@@ -48,6 +48,7 @@ const paint = @import("../paint.zig");
 const widget = @import("../widget.zig");
 const font_mod = @import("../text/font.zig");
 const shape = @import("../text/shape.zig");
+const bidi = @import("ztcl").text.bidi;
 const buffer = @import("../text_widget/buffer.zig");
 const tags_mod = @import("../text_widget/tags.zig");
 const text = @import("text.zig");
@@ -595,6 +596,21 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
     return .{ .h = @max(y, 1), .w = width, .lines = lines.items, .head = line, .starts = starts };
 }
 
+/// The bidi levels of the characters `d0..d1` of the paragraph `s`, or
+/// null for a line with no character that the algorithm can move. The
+/// direction of the paragraph comes from its first strong letter.
+fn lineLevels(s: []const u8, byte_of: []const usize, d0: u32, d1: u32, a: std.mem.Allocator) !?[]u8 {
+    if (d1 <= d0 or !shape.needsBidi(s[byte_of[d0]..byte_of[d1]])) return null;
+    const n = d1 - d0;
+    const cps = try a.alloc(u21, n);
+    for (cps, d0..) |*cp, k| {
+        cp.* = std.unicode.utf8Decode(s[byte_of[k]..byte_of[k + 1]]) catch 0xFFFD;
+    }
+    const levels = try a.alloc(u8, n);
+    _ = try bidi.resolve(a, cps, if (shape.rtlParagraph(s)) .rtl else .ltr, levels);
+    return levels;
+}
+
 fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, byte_of: []const usize, o: ParaOpts, d0: u32, d1: u32, margin: f32, line: u32, a: std.mem.Allocator) !DLine {
     _ = o;
     const app = w.app;
@@ -606,13 +622,18 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
     var box_h: i32 = 0;
     var box_align: textembed.Align = .center;
     var x = margin;
+    // The bidi levels of the characters of a line with right-to-left
+    // text: a piece has one level, and the pieces go in the order of
+    // the screen (L2 of UAX #9, ztk#1036).
+    const levels = try lineLevels(s, byte_of, d0, d1, a);
     var i = d0;
     while (i < d1) {
         const c = chars[i];
         const r = runs[c.run];
         var j = i + 1;
         if (!c.tab and c.emb == null) {
-            while (j < d1 and chars[j].run == c.run and !chars[j].tab and chars[j].emb == null) j += 1;
+            while (j < d1 and chars[j].run == c.run and !chars[j].tab and chars[j].emb == null and
+                (levels == null or levels.?[j - d0] == levels.?[i - d0])) j += 1;
         }
         var wsum: f32 = 0;
         for (chars[i..j]) |cc| wsum += cc.adv;
@@ -642,6 +663,23 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
         x += wsum;
         i = j;
     }
+    if (levels) |lv| if (pieces.items.len > 1) {
+        const pl = try a.alloc(u8, pieces.items.len);
+        for (pieces.items, pl) |pc, *l| l.* = lv[pc.c0 - d0];
+        const order = try a.alloc(usize, pieces.items.len);
+        bidi.reorder(pl, order);
+        var vx = margin;
+        for (order) |k| {
+            const pc = &pieces.items[k];
+            var ws: f32 = 0;
+            for (chars[pc.c0..pc.c1]) |cc| ws += cc.adv;
+            const px: i32 = @intFromFloat(@round(vx));
+            pc.x = px;
+            pc.w = @as(i32, @intFromFloat(@round(vx + ws))) - px;
+            pc.fx = vx - @as(f32, @floatFromInt(px));
+            vx += ws;
+        }
+    };
     // A box that is taller than the text grows the line below it for
     // `top`, above it for `bottom`, and on both sides for `center`.
     const more = box_h - (asc + desc);
@@ -665,30 +703,67 @@ pub fn lineOf(p: Para, ch: u32) usize {
     return p.lines.len - 1;
 }
 
-/// The x of character `ch` in a display line, from the left of the content.
+/// The x of character `ch` in a display line, from the left of the
+/// content: the edge of its box where its text starts, which is the right
+/// edge for a character of a right-to-left run. That is the place of the
+/// insert cursor before it.
 pub fn xOf(w: *Widget, dl: DLine, ch: u32, a: std.mem.Allocator) i32 {
     const s = dl.s;
     for (dl.pieces) |p| {
         if (ch >= p.c1) continue;
-        if (ch <= p.c0 or p.attrs.elide or p.tab or p.emb != null) return p.x;
-        const xs = paint.charXs(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.x;
-        return p.x + @as(i32, @intFromFloat(@round(p.fx + xs[ch - p.c0])));
+        if (p.attrs.elide or p.tab or p.emb != null) return p.x;
+        const bs = paint.charBoxes(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.x;
+        if (ch < p.c0 or ch - p.c0 >= bs.len) return p.x;
+        const bx = bs[ch - p.c0];
+        return p.x + @as(i32, @intFromFloat(@round(p.fx + if (bx.rtl) bx.r else bx.l)));
     }
     return dl.x + dl.w;
+}
+
+/// The box of character `ch` in a display line: its left edge from the
+/// left of the content and its width, or null at the end of the line.
+pub fn boxOf(w: *Widget, dl: DLine, ch: u32, a: std.mem.Allocator) ?struct { x: i32, w: i32 } {
+    const s = dl.s;
+    for (dl.pieces) |p| {
+        if (ch >= p.c1) continue;
+        if (ch < p.c0) return null;
+        if (p.attrs.elide) return .{ .x = p.x, .w = 0 };
+        if (p.tab or p.emb != null) return .{ .x = p.x, .w = p.w };
+        const bs = paint.charBoxes(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return null;
+        if (ch - p.c0 >= bs.len) return null;
+        const bx = bs[ch - p.c0];
+        const l: i32 = @intFromFloat(@round(p.fx + bx.l));
+        const r: i32 = @intFromFloat(@round(p.fx + bx.r));
+        return .{ .x = p.x + l, .w = r - l };
+    }
+    return null;
 }
 
 /// The character of a display line that covers the x offset `x`, or the
 /// end of the display line.
 pub fn charAtX(w: *Widget, dl: DLine, x: i64, a: std.mem.Allocator) u32 {
     const s = dl.s;
+    // The piece that covers x first: with right-to-left text the pieces
+    // are not in the order of x.
+    for (dl.pieces) |p| {
+        if (p.attrs.elide or x < p.x or x >= p.x + p.w) continue;
+        if (p.tab or p.emb != null) return p.c0;
+        const bs = paint.charBoxes(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.c0;
+        const fx: f32 = @as(f32, @floatFromInt(x - p.x)) - p.fx;
+        for (bs, 0..) |bx, k| {
+            if (fx >= bx.l and fx < bx.r) return p.c0 + @as(u32, @intCast(k));
+        }
+    }
     for (dl.pieces) |p| {
         if (p.attrs.elide) continue;
         if (x >= p.x + p.w) continue;
         if (p.tab or p.emb != null or x < p.x) return p.c0;
-        const xs = paint.charXs(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.c0;
-        var k: u32 = 0;
-        while (k < p.c1 - p.c0) : (k += 1) {
-            if (@as(f32, @floatFromInt(x - p.x)) < xs[k + 1]) return p.c0 + k;
+        const bs = paint.charBoxes(w.app, a, s[p.b0..p.b1], p.attrs.font) catch return p.c0;
+        // The character whose box on the screen covers x: in a
+        // right-to-left run the boxes go from right to left.
+        const fx: f32 = @as(f32, @floatFromInt(x - p.x)) - p.fx;
+        for (bs, 0..) |bx, k| {
+            if (fx >= bx.l and fx < bx.r) return p.c0 + @as(u32, @intCast(k));
         }
         return p.c1;
     }

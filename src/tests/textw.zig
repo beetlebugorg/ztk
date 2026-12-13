@@ -285,6 +285,35 @@ test "textw: a right-to-left paragraph goes to the right edge" {
     });
 }
 
+test "textw: the boxes of right-to-left characters follow the screen" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 40 -height 4; pack .t
+        \\.t insert end "abc \u05e9\u05dc\u05d5\u05dd def\n"
+        \\update
+        \\proc x {i} { lindex [.t bbox $i] 0 }
+    );
+    try expectEvals(&h, &.{
+        // The first Hebrew letter is at the right end of its word, and
+        // the word sits between the two Latin words.
+        .{ "expr {[x 1.4] > [x 1.5] && [x 1.5] > [x 1.6] && [x 1.6] > [x 1.7]}", "1" },
+        .{ "expr {[x 1.3] < [x 1.7] && [x 1.4] < [x 1.8]}", "1" },
+        .{ "expr {[lindex [.t bbox 1.4] 2] > 0}", "1" },
+        // A point in the box of a letter gives that letter.
+        .{ "lassign [.t bbox 1.4] x y; .t index @[expr {$x + 2}],[expr {$y + 2}]", "1.4" },
+        .{ "lassign [.t bbox 1.6] x y; .t index @[expr {$x + 2}],[expr {$y + 2}]", "1.6" },
+    });
+    // A selection inside the word splits it into pieces; each letter
+    // keeps its place.
+    const before = try h.eval("lmap i {1.4 1.5 1.6 1.7 1.8} {x $i}");
+    const kept = try std.testing.allocator.dupe(u8, before);
+    defer std.testing.allocator.free(kept);
+    _ = try h.eval(".t tag add sel 1.4 1.6; update");
+    try std.testing.expectEqualStrings(kept, try h.eval("lmap i {1.4 1.5 1.6 1.7 1.8} {x $i}"));
+}
+
 test "textw: the view, wrap, see, bbox, and dlineinfo" {
     var h: Harness = undefined;
     try h.init();

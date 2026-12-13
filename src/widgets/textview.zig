@@ -887,6 +887,12 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
     const last = pl.ch >= n or (pl.ch + 1 >= pl.dl.c1 and pl.dl.c1 < n);
     var x: i64 = c.x + pl.x - xoff;
     var cw: i64 = if (last) @max(right - x, 0) else @max(tl.xOf(w, pl.dl, pl.ch + 1, a) - pl.x, 0);
+    // The box on the screen, which in a right-to-left run is not between
+    // the cursor places of the character and the next one (ztk#1036).
+    if (!last) if (tl.boxOf(w, pl.dl, pl.ch, a)) |bx| {
+        x = c.x + bx.x - xoff;
+        cw = @max(bx.w, 0);
+    };
     if (x >= right) {
         if (!last) return Value.empty;
         x = right;

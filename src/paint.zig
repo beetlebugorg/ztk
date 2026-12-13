@@ -306,10 +306,91 @@ pub fn charXs(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_mod.
     // The cache of shaped lines: a text widget measures the lines in its
     // window at each paint, and a scroll keeps most of them (ztk#2321).
     const run = try shape.cached(&app.fonts, font, text);
+    // A run with right-to-left glyphs has its glyphs in the order of the
+    // screen: each character advances by the width of its box, so the
+    // offsets grow in the order of the text (ztk#1036).
+    if (hasRtl(run.glyphs)) {
+        const boxes = try boxesOf(a, text, n, run.glyphs, run.end_x, font.scale);
+        out[0] = 0;
+        for (boxes, 0..) |bx, i| out[i + 1] = out[i] + (bx.r - bx.l);
+        return out;
+    }
     // One glyph for each code point, in the order of the text.
     const k = @min(run.glyphs.len, n);
     for (run.glyphs[0..k], 0..) |g, i| out[i] = g.x / font.scale;
     for (out[k..]) |*x| x.* = run.end_x / font.scale;
+    return out;
+}
+
+/// The box of a character on the screen: its left and right edges in
+/// logical pixels from the start of the text, and its direction.
+pub const CharBox = struct { l: f32, r: f32, rtl: bool = false };
+
+/// The box on the screen of each character of one line of text, from
+/// one shape at the scale 1. In text with a right-to-left run the boxes
+/// are in the order of the text but their places follow the screen, so
+/// the box of the first Hebrew letter of a word is at its right end.
+pub fn charBoxes(app: *App, a: std.mem.Allocator, text: []const u8, desc: font_mod.FontDesc) ![]CharBox {
+    var n: usize = 0;
+    for (text) |c| {
+        if (c & 0xC0 != 0x80) n += 1;
+    }
+    const font = measureFont(app, desc) orelse {
+        const out = try a.alloc(CharBox, n);
+        @memset(out, .{ .l = 0, .r = 0 });
+        return out;
+    };
+    const run = try shape.cached(&app.fonts, font, text);
+    return boxesOf(a, text, n, run.glyphs, run.end_x, font.scale);
+}
+
+fn hasRtl(glyphs: []const shape.Glyph) bool {
+    for (glyphs) |g| if (g.rtl) return true;
+    return false;
+}
+
+/// The boxes of the `n` characters of `text` from its glyphs in the
+/// order of the screen. A glyph spans from its x to the x of the next
+/// glyph. A character with no glyph of its own (a mark of a cluster)
+/// has an empty box at the trailing edge of the character before it.
+fn boxesOf(a: std.mem.Allocator, text: []const u8, n: usize, glyphs: []const shape.Glyph, end_x: f32, scale: f32) ![]CharBox {
+    const out = try a.alloc(CharBox, n);
+    const seen = try a.alloc(bool, n);
+    defer a.free(seen);
+    @memset(seen, false);
+    // The index of the character of each byte that starts one.
+    const char_of = try a.alloc(u32, text.len + 1);
+    defer a.free(char_of);
+    var ci: u32 = 0;
+    for (text, 0..) |c, b| {
+        if (c & 0xC0 != 0x80 and b > 0) ci += 1;
+        char_of[b] = ci;
+    }
+    char_of[text.len] = @intCast(n);
+    for (glyphs, 0..) |g, k| {
+        if (g.cluster >= text.len) continue;
+        const i = char_of[g.cluster];
+        if (i >= n) continue;
+        const l = g.x / scale;
+        const r = (if (k + 1 < glyphs.len) glyphs[k + 1].x else end_x) / scale;
+        const lo = @min(l, r);
+        const hi = @max(l, r);
+        if (seen[i]) {
+            out[i].l = @min(out[i].l, lo);
+            out[i].r = @max(out[i].r, hi);
+        } else {
+            out[i] = .{ .l = lo, .r = hi, .rtl = g.rtl };
+            seen[i] = true;
+        }
+    }
+    var prev: CharBox = .{ .l = 0, .r = 0 };
+    for (out, seen) |*bx, ok| {
+        if (!ok) {
+            const edge = if (prev.rtl) prev.l else prev.r;
+            bx.* = .{ .l = edge, .r = edge, .rtl = prev.rtl };
+        }
+        prev = bx.*;
+    }
     return out;
 }
 

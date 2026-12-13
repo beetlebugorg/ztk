@@ -277,7 +277,7 @@ test "textw: rtlParagraph, the first strong letter outside the isolates" {
 /// True for text with a code point that the bidirectional algorithm can
 /// move: a letter of a right-to-left script, an Arabic digit, or a bidi
 /// control.
-fn needsBidi(text: []const u8) bool {
+pub fn needsBidi(text: []const u8) bool {
     var i: usize = 0;
     while (i < text.len) {
         if (text[i] < 0xC2) {
