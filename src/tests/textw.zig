@@ -994,3 +994,23 @@ test "text: a scroll back to a view shapes no line again (ztk#2321)" {
     _ = try h.eval(".t yview moveto 0.5; update; .t yview moveto 0; update");
     try t.expectEqual(runs, h.app.fonts.runs.count());
 }
+
+test "text: edit undo and edit redo give the ranges of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try std.testing.expectEqualStrings("", try h.eval("text .t0 -undo 1; .t0 insert end x; .t0 edit undo"));
+    try h.it.setTclVersion(.v9_1);
+    const lib = @embedFile("../library/tk.tcl");
+    const start = std.mem.indexOf(u8, lib, "# The ranges of an `edit undo`").?;
+    const end = std.mem.indexOfPos(u8, lib, start, "\n}\n").?;
+    _ = try h.eval(lib[start .. end + 3]);
+    // The expected texts are from text.test 27.26 and 27.28 of Tk 9.1.
+    try expectEvals(&h, &.{
+        .{ "text .t -undo 1 -autoseparators 0; .t insert end {Hello }; .t edit separator; .t insert end \"World!\\n\"; .t insert 1.6 {GREAT }; .t insert end {Another edit here!!}; .t edit undo", "1.6 2.0" },
+        .{ ".t edit redo", "1.6 2.19" },
+        .{ ".t edit separator; .t delete 1.6; .t delete 1.9 1.10; .t insert 1.9 L; .t edit undo", "1.6 1.7 1.10 1.12" },
+        .{ ".t edit redo", "1.6 1.7 1.9 1.11" },
+        .{ "lsearch [.t mark names] tk::undoMark*", "-1" },
+    });
+}

@@ -2200,3 +2200,52 @@ proc ::ztk::priv::safeLoadAlias {} {
         tailcall ::ztk::priv::AliasLoad $child $file {*}$args
     }
 }
+
+# The ranges of an `edit undo` or `edit redo` of a text with Tcl 9, from
+# the marks tk::undoMarkL<n> and tk::undoMarkR<n> of each step: the
+# ranges in order, with the ranges that touch made one. It follows the
+# proc of the same name of the Tk 9.1 library file text.tcl
+# (docs/references/tk.md).
+if {[string match 9.* [info tclversion]]} {
+    proc ::tk::TextUndoRedoProcessMarks {w} {
+        set indices {}
+        set undoMarks {}
+        foreach mark [$w mark names] {
+            if {[string range $mark 0 11] eq "tk::undoMark"} {
+                lappend undoMarks $mark
+            }
+        }
+        set nUndoMarks [llength $undoMarks]
+        set n [expr {$nUndoMarks / 2}]
+        set undoMarks [lsort -dictionary $undoMarks]
+        set Lmarks [expr {$n > 0 ? [lrange $undoMarks 0 [expr {$n - 1}]] : {}}]
+        set Rmarks [lrange $undoMarks $n end]
+        foreach Lmark $Lmarks Rmark $Rmarks {
+            lappend indices [$w index $Lmark] [$w index $Rmark]
+            $w mark unset $Lmark $Rmark
+        }
+        set ind [lsort -dictionary -stride 2 $indices]
+        set indices {}
+        for {set i 0} {$i < $nUndoMarks} {incr i 2} {
+            set il1 [lindex $ind $i]
+            set ir1 [lindex $ind [expr {$i + 1}]]
+            lappend indices $il1 $ir1
+            for {set j [expr {$i + 2}]} {$j < $nUndoMarks} {incr j 2} {
+                set il2 [lindex $ind $j]
+                set ir2 [lindex $ind [expr {$j + 1}]]
+                if {[$w compare $il2 > $ir1]} {
+                    set j $nUndoMarks
+                } else {
+                    if {[$w compare $ir2 > $ir1]} {
+                        set indices [lreplace $indices end-1 end]
+                        lappend indices $il1 $ir2
+                    }
+                    set ind [lreplace $ind $j [expr {$j + 1}]]
+                    incr j -2
+                    incr nUndoMarks -2
+                }
+            }
+        }
+        return $indices
+    }
+}

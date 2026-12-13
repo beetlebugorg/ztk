@@ -944,12 +944,12 @@ command text {
 
             - `canundo` and `canredo`: give 1 when an undo or a redo is possible.
             - `modified`: gives the modified flag, or sets it with BOOLEAN. Each change of the content sets the flag, and a change of the flag sends `<<Modified>>`.
-            - `undo`: undoes the last edit, back to the last separator. With no edit, gives the error `nothing to undo`.
-            - `redo`: does again the last undone edit.
+            - `undo`: undoes the last edit, back to the last separator. With no edit, gives the error `nothing to undo`. With Tcl 9, it gives the ranges that it changed, as a list of start and end indices, with the ranges that touch made one, as in Tk 9.1.
+            - `redo`: does again the last undone edit. With Tcl 9, it gives the ranges that it changed, as `undo` does.
             - `reset`: empties the undo stack and the redo stack.
             - `separator`: ends the current edit in the undo stack.
         }
-        returns {1 or 0 for `canundo`, `canredo`, and `modified` with no BOOLEAN, else an empty string.}
+        returns {1 or 0 for `canundo`, `canredo`, and `modified` with no BOOLEAN; the list of ranges of `undo` and `redo` with Tcl 9; else an empty string.}
         see {{text configure}}
         example {
             text .ed -undo 1
@@ -957,6 +957,13 @@ command text {
             .ed edit undo
             .ed get 1.0 end-1c
         } {}
+        example {
+            text .ed5 -undo 1 -autoseparators 0
+            .ed5 insert end "one two"
+            .ed5 edit separator
+            .ed5 insert 1.3 " and"
+            .ed5 edit undo
+        } {1.3 1.7} -tcl 9.1 -note {With Tcl 9.1, `edit undo` gives the range that it changed.}
         example {
             text .ed2
             .ed2 insert end x
