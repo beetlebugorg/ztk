@@ -1,0 +1,5 @@
+windows yes yes yes
+again no: window name "f" already exists in parent
+Frame Toplevel Frame
+words 2 hello
+script 1

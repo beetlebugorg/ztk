@@ -110,6 +110,12 @@ if cc -o "$tmp/hello" "$root/tests/libztk/hello.c" "$lib/libtcl8.6.$ext" "$lib/l
 else
     echo "FAIL: hello.c does not build"; head -20 "$tmp/cc.log"; fail=1
 fi
+# Tk_CreateWindow, Tcl_CreateCommand, and the file of ZTK_SCRIPT.
+if cc -o "$tmp/crtwin" "$root/tests/libztk/crtwin.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
+    check crtwin.c "$root/tests/libztk/crtwin_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 ZTK_SCRIPT="$root/tests/libztk/crtwin.tcl" "$tmp/crtwin" 2>&1)"
+else
+    echo "FAIL: crtwin.c does not build"; head -20 "$tmp/cc.log"; fail=1
+fi
 # The native C ABI (bindings/c/ztk.h) on a notebook.
 if cc -o "$tmp/abi" -I"$root/bindings/c" "$root/tests/libztk/abi.c" "$lib/libtcl8.6.$ext" "$lib/libtk8.6.$ext" -Wl,-rpath,"$lib" 2>"$tmp/cc.log"; then
     check abi.c "$root/tests/libztk/abi_c.want" "$(limit env ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 "$tmp/abi" 2>&1)"

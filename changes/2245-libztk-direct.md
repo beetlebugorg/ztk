@@ -1,0 +1,1 @@
+- **libztk runs no script text at start (#2245).** `Tk_CreateWindow` makes its window with the widget code of ztk, `exit` flushes the standard channels with the channel code of ztcl, and the file of `ZTK_SCRIPT` runs from the loop. A name that exists already gives the message of Tk, `window name "NAME" already exists in parent`.

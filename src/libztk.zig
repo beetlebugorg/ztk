@@ -274,15 +274,17 @@ fn tkInit(sh: *Shadow) c_int {
         .{ "::tk_strictMotif", "0" },
     };
     for (vars) |kv| it.setVar(kv[0], .{ .str = kv[1] }) catch {};
-    // ZTK_SCRIPT=FILE sources FILE at the first idle time of the loop,
-    // after the program made its windows, so a test drives a program
-    // with no change to the program.
-    if (envStr("ZTK_SCRIPT") != null) _ = app.loop.addNativeIdle(sourceScript, app) catch {};
+    // ZTK_SCRIPT=FILE sources FILE from the loop, after the program
+    // made its windows, so a test drives a program with no change to
+    // the program.
+    if (envStr("ZTK_SCRIPT") != null) _ = app.loop.addNative(0, sourceScript, app) catch {};
     return OK;
 }
 
-/// Sources the file of `ZTK_SCRIPT` at the global level, at the first idle
-/// time of the loop of the App `ctx`. An error is a background error.
+/// Sources the file of `ZTK_SCRIPT` at the global level, from a timer of
+/// the loop of the App `ctx` that is due at once: the loop runs it after
+/// the program made its windows, also when a game keeps the loop busy
+/// with no idle time. An error is a background error.
 fn sourceScript(ctx: ?*anyopaque) void {
     const app: *ztk.App = @ptrCast(@alignCast(ctx.?));
     const file = envStr("ZTK_SCRIPT") orelse return;
@@ -479,7 +481,9 @@ const first = struct {
         app.enter();
         defer app.leave();
         const w = ztk.widget.make(app, cls, path, &.{}) catch {
-            setResult(sh, "can't create window");
+            // The message of the error becomes the result of the interp.
+            const msg = sh.it.str(sh.it.result) catch "can't create window";
+            Tcl_SetObjResult(sh, Tcl_NewStringObj(msg.ptr, @intCast(msg.len)));
             return null;
         };
         return @ptrCast(w);
