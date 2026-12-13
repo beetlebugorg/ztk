@@ -34,6 +34,9 @@ jobs:
         run: |
           sudo modprobe vhost_vsock
           sudo chmod 666 /dev/kvm /dev/vhost-vsock
+      # The build of ztk compiles the shaders of the Vulkan renderer with glslc.
+      - name: Install glslc
+        run: sudo apt-get install -y -qq glslc > /dev/null
       - name: Build the static ztk
         run: zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseFast
       # The kernel and the root disks, under a key of their definitions.
