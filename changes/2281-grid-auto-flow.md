@@ -1,0 +1,1 @@
+- **`grid-auto-flow` sets the order of the grid items with no line (#2281).** `column` fills the rows of each column and adds columns as the items need, and `dense` puts each item in the first free cells, also before an earlier item. Before, it gave a diagnostic.

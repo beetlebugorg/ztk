@@ -306,6 +306,30 @@ pub fn parseGridAreas(v: []const Token) ?Areas {
     return parseAreas(rows[0..n]);
 }
 
+/// `grid-auto-flow`: `row` or `column`, and `dense`, in any order. The
+/// first is true for `column`, the second for `dense`.
+pub fn parseGridFlow(v: []const Token) ?[2]bool {
+    var out: [2]bool = .{ false, false };
+    var axis = false;
+    var any = false;
+    for (v) |t| switch (t) {
+        .whitespace => {},
+        .ident => |s| {
+            any = true;
+            if (std.ascii.eqlIgnoreCase(s, "dense")) {
+                if (out[1]) return null;
+                out[1] = true;
+            } else if (std.ascii.eqlIgnoreCase(s, "row") or std.ascii.eqlIgnoreCase(s, "column")) {
+                if (axis) return null;
+                axis = true;
+                out[0] = std.ascii.eqlIgnoreCase(s, "column");
+            } else return null;
+        },
+        else => return null,
+    };
+    return if (any) out else null;
+}
+
 /// The hash of the area name of `grid-area`.
 pub fn parseGridArea(v: []const Token) ?u64 {
     var out: ?u64 = null;

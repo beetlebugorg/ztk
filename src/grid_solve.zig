@@ -15,7 +15,9 @@
 //! last item, and an item goes into the first cells that are free. An
 //! item with a line on the columns moves the cursor to that column, and
 //! to the next row when the column is before the cursor. A grid of
-//! booleans keeps the cells that items have. The columns are the
+//! booleans keeps the cells that items have. `grid-auto-flow: column`
+//! runs the same steps with the axes traded, and `dense` starts the
+//! cursor at the first cell for each item. The columns are the
 //! columns of the template, or more when an item has a line or a span
 //! past them. The rows grow as the items need. A line before the first
 //! line goes to the first line.
@@ -96,6 +98,10 @@ pub const Container = struct {
     row_gap: f64 = 0,
     column_gap: f64 = 0,
     align_items: flex.Align = .stretch,
+    /// `grid-auto-flow`: `column` fills the columns, and `dense` puts
+    /// each automatic item in the first free cells from the start.
+    flow_column: bool = false,
+    dense: bool = false,
 };
 
 /// The most tracks on one axis, with the tracks past the template.
@@ -388,13 +394,18 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
     try s.col_span.resize(gpa, n);
     try s.row_span.resize(gpa, n);
     placeItems(items, s.order.items);
+    // In the column flow the axes trade places: the cells fill the rows
+    // of a column, and the columns grow as the items need.
+    const ax: u1 = if (c.flow_column) 1 else 0;
+    const across = if (c.flow_column) c.rows.len else c.columns.len;
+    const along = if (c.flow_column) c.columns.len else c.rows.len;
     var cs: [2]Span = undefined;
-    // The columns: the template, or the lines and spans of the items.
-    var ncol: usize = @max(c.columns.len, 1);
-    var nrow: usize = c.rows.len;
+    // The tracks across: the template, or the lines and spans of the items.
+    var ncol: usize = @max(across, 1);
+    var nrow: usize = along;
     for (items) |it| {
-        cs[0] = resolve(it.place[0], c.columns.len);
-        cs[1] = resolve(it.place[1], c.rows.len);
+        cs[0] = resolve(it.place[ax], across);
+        cs[1] = resolve(it.place[1 - ax], along);
         ncol = @max(ncol, (cs[0].start orelse 0) + cs[0].n);
         if (cs[1].start) |r| nrow = @max(nrow, r + cs[1].n);
     }
@@ -406,14 +417,16 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
         var cur: [2]usize = .{ 0, 0 };
         for (s.order.items) |i| {
             const it = items[i];
-            const col = resolve(it.place[0], c.columns.len);
-            const row = resolve(it.place[1], c.rows.len);
+            const col = resolve(it.place[ax], across);
+            const row = resolve(it.place[1 - ax], along);
             const w = @min(col.n, ncol);
             const h = @min(row.n, max_lines);
             const fixed_col = col.start != null;
             const fixed_row = row.start != null;
             const want: usize = if (fixed_col and fixed_row) 0 else if (fixed_row) 1 else 2;
             if (want != step) continue;
+            // The dense mode looks for cells from the start each time.
+            if (c.dense) cur = .{ 0, 0 };
             var x: usize = 0;
             var y: usize = 0;
             if (fixed_col and fixed_row) {
@@ -439,15 +452,22 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
                 }
             }
             try g.take(gpa, y, x, h, w);
-            s.col.items[i] = x;
-            s.row.items[i] = y;
-            s.col_span.items[i] = w;
-            s.row_span.items[i] = h;
+            if (c.flow_column) {
+                s.col.items[i] = y;
+                s.row.items[i] = x;
+                s.col_span.items[i] = h;
+                s.row_span.items[i] = w;
+            } else {
+                s.col.items[i] = x;
+                s.row.items[i] = y;
+                s.col_span.items[i] = w;
+                s.row_span.items[i] = h;
+            }
             cur = .{ y, x + w };
             nrow = @max(nrow, y + h);
         }
     }
-    return .{ ncol, nrow };
+    return if (c.flow_column) .{ nrow, ncol } else .{ ncol, nrow };
 }
 
 /// Sizes the columns and the rows. The sizes are in `s.sizes`: the
@@ -658,4 +678,32 @@ test "grid solve: fit-content() fits its items up to its limit and takes no free
     try arrange(tt.allocator, &s, c, &items, .{ 300, 10 }, &out);
     try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 20, .h = 10 }, out[0]);
     try tt.expectEqual(Rect{ .x = 20, .y = 0, .w = 280, .h = 10 }, out[1]);
+}
+
+test "grid solve: grid-auto-flow column fills the rows of each column" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const ten: Track = .{ .kind = .px, .v = 10 };
+    const c: Container = .{ .rows = trackList(&.{ ten, ten }), .auto_columns = trackList(&.{ten}), .flow_column = true, .align_items = .start };
+    var items = [_]Item{ .{ .content = .{ 10, 10 } }, .{ .content = .{ 10, 10 } }, .{ .content = .{ 10, 10 } } };
+    var out: [3]Rect = undefined;
+    try arrange(tt.allocator, &s, c, &items, .{ 100, 20 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 10, .h = 10 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 0, .y = 10, .w = 10, .h = 10 }, out[1]);
+    try tt.expectEqual(Rect{ .x = 10, .y = 0, .w = 10, .h = 10 }, out[2]);
+}
+
+test "grid solve: grid-auto-flow dense fills a hole before the cursor" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const ten: Track = .{ .kind = .px, .v = 10 };
+    // Three columns: a span of 2 does not fit after the first item, and
+    // leaves a hole that the dense mode fills with the third item.
+    const cols = trackList(&.{ ten, ten, ten });
+    var items = [_]Item{ .{ .content = .{ 10, 10 } }, .{ .content = .{ 10, 10 }, .place = .{ .{ .end = .{ .span = 3 } }, .{} } }, .{ .content = .{ 10, 10 } } };
+    var out: [3]Rect = undefined;
+    try arrange(tt.allocator, &s, .{ .columns = cols, .align_items = .start }, &items, .{ 30, 30 }, &out);
+    try tt.expectEqual(@as(i32, 20), out[2].y);
+    try arrange(tt.allocator, &s, .{ .columns = cols, .dense = true, .align_items = .start }, &items, .{ 30, 30 }, &out);
+    try tt.expectEqual(Rect{ .x = 10, .y = 0, .w = 10, .h = 10 }, out[2]);
 }

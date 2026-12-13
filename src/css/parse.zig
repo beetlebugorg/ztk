@@ -142,6 +142,7 @@ pub const Prop = enum {
     grid_row_end,
     grid_template_areas,
     grid_area,
+    grid_auto_flow,
     custom,
 };
 
@@ -296,6 +297,7 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "grid-row-end", .grid_row_end },
     .{ "grid-template-areas", .grid_template_areas },
     .{ "grid-area", .grid_area },
+    .{ "grid-auto-flow", .grid_auto_flow },
     .{ "flex-grow", .flex_grow },
     .{ "flex-shrink", .flex_shrink },
     .{ "flex-basis", .flex_basis },

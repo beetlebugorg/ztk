@@ -744,6 +744,25 @@ test "flex: grid-template-areas and grid-area (ztk#2281)" {
     try t.expectEqualStrings("50 80 150 20", try geo(&h, ".g.f"));
 }
 
+test "flex: grid-auto-flow column (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-rows: 20px 20px; grid-auto-columns: 30px; grid-auto-flow: column; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 200 -height 40
+        \\foreach i {a b c} { frame .g.$i -width 10 -height 10 }
+        \\update
+    );
+    try t.expectEqualStrings("0 0 30 20", try geo(&h, ".g.a"));
+    try t.expectEqualStrings("0 20 30 20", try geo(&h, ".g.b"));
+    try t.expectEqualStrings("30 0 30 20", try geo(&h, ".g.c"));
+    try t.expectEqualStrings("{1 {grid-auto-flow: must be row or column, and dense}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-auto-flow: row column; }}]"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-auto-flow: dense row; }}]"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);

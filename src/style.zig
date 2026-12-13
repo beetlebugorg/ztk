@@ -157,6 +157,9 @@ pub const Flex = struct {
     /// `grid-area`, 0 for none.
     areas: css_value.Areas = .{},
     area: u64 = 0,
+    /// `grid-auto-flow`: `column`, and `dense`.
+    flow_column: bool = false,
+    dense: bool = false,
 };
 
 /// The lengths of the flex layout in percent of the content box of the
@@ -359,6 +362,10 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
         .grid_row_end => f.place[1].end = src.place[1].end,
         .grid_template_areas => f.areas = src.areas,
         .grid_area => f.area = src.area,
+        .grid_auto_flow => {
+            f.flow_column = src.flow_column;
+            f.dense = src.dense;
+        },
         .flex_direction => f.direction = src.direction,
         .flex_wrap => f.wrap = src.wrap,
         .flex_flow => {
@@ -1433,7 +1440,7 @@ const Ctx = struct {
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
                 .line_height => st.font.leading = src.font.leading,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1682,7 +1689,7 @@ const Ctx = struct {
                     },
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
     }
@@ -1747,6 +1754,10 @@ const Ctx = struct {
             },
             .grid_template_areas => if (css_value.parseGridAreas(v)) |as| {
                 f.areas = as;
+            },
+            .grid_auto_flow => if (css_value.parseGridFlow(v)) |fl| {
+                f.flow_column = fl[0];
+                f.dense = fl[1];
             },
             .grid_area => if (css_value.parseGridArea(v)) |h| {
                 f.area = h;
