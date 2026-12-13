@@ -325,6 +325,23 @@ fn percents(it: *solve.Item, s: *Widget, avail: ?[2]f64, main: u1) void {
         if (m >= 0) it.margin[k] = if (avail) |av| snap(@as(f64, m) * av[0]) else 0;
     };
     const av = avail orelse return;
+    // A padding in percent of the width of the container: the widget
+    // takes it, and its content size grows or shrinks by the change.
+    if (p.padding[0] >= 0 or p.padding[1] >= 0 or p.padding[2] >= 0 or p.padding[3] >= 0) {
+        const old = s.style.padding;
+        var side: [4]i32 = .{ old.top, old.right, old.bottom, old.left };
+        for (&side, p.padding) |*o, pc| if (pc >= 0) {
+            o.* = toPx(snap(@as(f64, pc) * av[0]));
+        };
+        it.content[0] += @floatFromInt((side[1] + side[3]) - (old.right + old.left));
+        it.content[1] += @floatFromInt((side[0] + side[2]) - (old.top + old.bottom));
+        const now: geom.Insets = .{ .top = side[0], .right = side[1], .bottom = side[2], .left = side[3] };
+        if (!std.meta.eql(now, old)) {
+            s.style.padding = now;
+            // The items of the widget move, and its request changes.
+            s.invalidate(.{ .layout = true, .measure = true });
+        }
+    }
     if (p.width >= 0) it.size[0] = snap(f(p.width) * av[0]);
     if (p.height >= 0) it.size[1] = snap(f(p.height) * av[1]);
     if (p.min_width >= 0) it.min[0] = snap(f(p.min_width) * av[0]);

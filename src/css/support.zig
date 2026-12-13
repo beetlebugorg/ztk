@@ -55,7 +55,7 @@ fn backdropFilter(value: []const Token) ?[]const u8 {
 /// the content box of the container.
 fn percentOk(prop: parse.Prop) bool {
     return switch (prop) {
-        .width, .height, .min_width, .min_height, .max_width, .max_height, .flex_basis, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .gap, .row_gap, .column_gap => true,
+        .width, .height, .min_width, .min_height, .max_width, .max_height, .flex_basis, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .padding, .padding_top, .padding_right, .padding_bottom, .padding_left, .gap, .row_gap, .column_gap => true,
         else => false,
     };
 }

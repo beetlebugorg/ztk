@@ -105,12 +105,13 @@ label .page.foot -text Footer
 | `align-self` | `auto` and the values of `align-items` | the item |
 | `order` | an integer | the item |
 | `margin`, `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | lengths or percents | the item |
+| `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | lengths or percents | the item |
 | `width`, `height` | `auto`, a length, or a percent | the item |
 | `min-width`, `min-height`, `max-width`, `max-height` | a length or a percent, or `none` for a max | the item |
 
 `start` is the same as `flex-start`, and `end` is the same as `flex-end`. No property of the table inherits. The lengths are `px`, `pt`, `em`, and `rem`. `width` and `height` apply only in a flex or a grid layout.
 
-A percent is a part of the content box of the container: its size less its border, its padding, and the `-padding` of `flex container`. `width`, `min-width`, `max-width`, each margin, and `column-gap` take the width. `height`, `min-height`, `max-height`, and `row-gap` take the height. `flex-basis` takes the size on the main axis. The requested size of the container counts a size in percent as `auto`, and a margin or a gap in percent as 0, as CSS does when the size of the box is not known yet.
+A percent is a part of the content box of the container: its size less its border, its padding, and the `-padding` of `flex container`. `width`, `min-width`, `max-width`, each margin, each padding of an item, and `column-gap` take the width. `height`, `min-height`, `max-height`, and `row-gap` take the height. `flex-basis` takes the size on the main axis. The requested size of the container counts a size in percent as `auto`, and a margin or a gap in percent as 0, as CSS does when the size of the box is not known yet. It counts a padding in percent at its size of the last layout, 0 before the first. A padding in percent applies only to an item of a flex or a grid container.
 
 ### Precedence
 

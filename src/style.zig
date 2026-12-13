@@ -179,6 +179,9 @@ pub const Pct = struct {
     max_height: f32 = -1,
     basis: f32 = -1,
     margin: [4]f32 = .{ -1, -1, -1, -1 },
+    /// The padding of each side, top, right, bottom, left, in percent of
+    /// the width of the container, as a margin (ztk#2281).
+    padding: [4]f32 = .{ -1, -1, -1, -1 },
     row_gap: f32 = -1,
     column_gap: f32 = -1,
 };
@@ -1399,11 +1402,26 @@ const Ctx = struct {
                     st.corner_smooth = src.corner_smooth;
                     st.corner_step = src.corner_step;
                 },
-                .padding => st.padding = src.padding,
-                .padding_top => st.padding.top = src.padding.top,
-                .padding_right => st.padding.right = src.padding.right,
-                .padding_bottom => st.padding.bottom = src.padding.bottom,
-                .padding_left => st.padding.left = src.padding.left,
+                .padding => {
+                    st.padding = src.padding;
+                    st.flex.pct.padding = src.flex.pct.padding;
+                },
+                .padding_top => {
+                    st.padding.top = src.padding.top;
+                    st.flex.pct.padding[0] = src.flex.pct.padding[0];
+                },
+                .padding_right => {
+                    st.padding.right = src.padding.right;
+                    st.flex.pct.padding[1] = src.flex.pct.padding[1];
+                },
+                .padding_bottom => {
+                    st.padding.bottom = src.padding.bottom;
+                    st.flex.pct.padding[2] = src.flex.pct.padding[2];
+                },
+                .padding_left => {
+                    st.padding.left = src.padding.left;
+                    st.flex.pct.padding[3] = src.flex.pct.padding[3];
+                },
                 .font_family => st.font.family = src.font.family,
                 .font_size => st.font.size = if (c.parent != null and isKeyword(v, "inherit")) c.parent_font_size else c.env.root_font_size,
                 .font_weight => st.font.weight = src.font.weight,
@@ -1493,24 +1511,28 @@ const Ctx = struct {
                 }
             },
             .padding => if (css_value.parseSides(v)) |sides| {
-                st.padding = .{
-                    .top = c.px(sides[0], em),
-                    .right = c.px(sides[1], em),
-                    .bottom = c.px(sides[2], em),
-                    .left = c.px(sides[3], em),
+                var p: [4]i32 = undefined;
+                for (sides, &p, &st.flex.pct.padding) |l, *o, *pc| {
+                    pc.* = if (l.unit == .percent) l.value / 100 else -1;
+                    o.* = if (l.unit == .percent) 0 else c.px(l, em);
+                }
+                st.padding = .{ .top = p[0], .right = p[1], .bottom = p[2], .left = p[3] };
+            },
+            .padding_top, .padding_right, .padding_bottom, .padding_left => if (c.single(v)) |l| {
+                const k: usize = switch (d.prop) {
+                    .padding_top => 0,
+                    .padding_right => 1,
+                    .padding_bottom => 2,
+                    else => 3,
                 };
-            },
-            .padding_top => if (c.single(v)) |l| {
-                st.padding.top = c.px(l, em);
-            },
-            .padding_right => if (c.single(v)) |l| {
-                st.padding.right = c.px(l, em);
-            },
-            .padding_bottom => if (c.single(v)) |l| {
-                st.padding.bottom = c.px(l, em);
-            },
-            .padding_left => if (c.single(v)) |l| {
-                st.padding.left = c.px(l, em);
+                st.flex.pct.padding[k] = if (l.unit == .percent) l.value / 100 else -1;
+                const n = if (l.unit == .percent) 0 else c.px(l, em);
+                switch (k) {
+                    0 => st.padding.top = n,
+                    1 => st.padding.right = n,
+                    2 => st.padding.bottom = n,
+                    else => st.padding.left = n,
+                }
             },
             .font_family => {
                 // With no memory the list of parts can be empty.
