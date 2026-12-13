@@ -27,6 +27,10 @@ fail	*	(tk_textRelayout|tk_textRedraw)	internals	the trace variables of the text
 fail	*	invalid command name "load"	internals	`load` of the Tk library into a child interpreter
 # The fonts of the X server.
 skip	*	^(fonts|have[A-Za-z0-9]*Font[A-Za-z0-9]*)$	fonts	the metrics of the fonts of an X server
+# The core fonts of X (tkUnixFont.c): the lower-case names of XLFD, the
+# family fixed, and the hex escapes of control characters. Tk marks
+# these tests failsOnUbuntu.
+fail	unixFont.test/*	.	fonts	the core fonts of an X server, which ztk does not use
 # Skips of tcltest that wish has too.
 skip	*	^(nonPortable|emptyTest|knownBug|userInteraction|nyi|NA|memory|interactive)$	tcl	tcltest skips it in wish too
 # A second wish: constraints.tcl starts one through a pipe, and some
