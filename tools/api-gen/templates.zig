@@ -101,6 +101,7 @@ const helpers =
     \\    foreach w [split $name _] {append out [string toupper $w 0 0]}
     \\    return $out
     \\}
+    \\proc lowerfirst {name} {string tolower $name 0 0}
     \\proc lcomment {text indent mark} {
     \\    set out {}
     \\    foreach line [split $text \n] {
@@ -108,7 +109,7 @@ const helpers =
     \\    }
     \\    join $out \n
     \\}
-    \\foreach h {upper usnake snake ccomment cwrap camel lcomment} {ztcl::template helper $h $h}
+    \\foreach h {upper usnake snake ccomment cwrap camel lcomment lowerfirst} {ztcl::template helper $h $h}
     \\set model [ztcl::json parse $modelJson]
 ;
 
@@ -136,6 +137,10 @@ const outputs = [_]Output{
     .{ .tpl = "rust/abi_gen.rs.hbs", .file = "rust/src/abi_gen.rs" },
     .{ .tpl = "rust/mod.rs.hbs", .file = "rust/src/widgets/mod.rs" },
     .{ .tpl = "rust/kind.rs.hbs", .file = "rust/src/widgets/%s.rs", .each = "kinds" },
+    .{ .tpl = "go/enums_gen.go.hbs", .file = "go/enums_gen.go" },
+    .{ .tpl = "go/batch_gen.go.hbs", .file = "go/batch_gen.go" },
+    .{ .tpl = "go/tk.go.hbs", .file = "go/tk/tk.go" },
+    .{ .tpl = "go/ztkgo.h.hbs", .file = "go/ztkgo.h" },
     .{ .tpl = "rust/batch_gen.rs.hbs", .file = "rust/src/batch_gen.rs" },
     .{ .tpl = "rust/calls_mod.rs.hbs", .file = "rust/src/calls/mod.rs" },
     .{ .tpl = "rust/group.rs.hbs", .file = "rust/src/calls/%s.rs", .each = "groups" },

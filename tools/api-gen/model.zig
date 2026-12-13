@@ -15,6 +15,7 @@ const std = @import("std");
 const common = @import("common.zig");
 const calls = @import("calls.zig");
 const batch = @import("batch.zig");
+const go = @import("go.zig");
 const api = common.api;
 const Gen = common.Gen;
 const S = std.json.Stringify;
@@ -52,6 +53,9 @@ pub fn json(g: *Gen) ![]const u8 {
     try s.beginArray();
     inline for (api.call_groups) |G| try groupOf(g, &s, G);
     try s.endArray();
+
+    try field(&s, "go_base_types", go.base_types);
+    try field(&s, "go_base_values", go.base_values);
 
     try s.objectField("ops");
     try s.beginArray();

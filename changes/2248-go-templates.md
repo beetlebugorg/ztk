@@ -1,0 +1,1 @@
+- **Go enum, batch, and alias files from templates (#2248).** api-gen writes `enums_gen.go`, `batch_gen.go`, `tk/tk.go`, and `ztkgo.h` of the Go binding from templates in `tools/api-gen/templates/go/`. The output is the same.
