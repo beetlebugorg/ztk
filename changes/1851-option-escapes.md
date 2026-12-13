@@ -1,0 +1,1 @@
+- **Option files of Tk 9.1:** with Tcl 9, `option readfile` reads a backslash before a space or a tab anywhere in a value as that space or tab, as in Tk 9.1 (#1851).
