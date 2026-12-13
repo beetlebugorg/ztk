@@ -1,0 +1,1 @@
+- **`justify-items` and `justify-self` place a grid item across its cell (#2281).** The values are `start`, `end`, `center`, and `stretch`, the default. Before, a grid item filled the width of its cell, and the two properties gave a diagnostic.

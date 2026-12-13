@@ -763,6 +763,23 @@ test "flex: grid-auto-flow column (ztk#2281)" {
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-auto-flow: dense row; }}]"));
 }
 
+test "flex: justify-items and justify-self in a grid (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: 100px; justify-items: end; align-items: start; }
+        \\  #g > #b { justify-self: center; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 100 -height 40
+        \\foreach i {a b} { frame .g.$i -width 20 -height 10 }
+        \\update
+    );
+    try t.expectEqualStrings("80 0 20 10", try geo(&h, ".g.a"));
+    try t.expectEqualStrings("40 20 20 10", try geo(&h, ".g.b"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);

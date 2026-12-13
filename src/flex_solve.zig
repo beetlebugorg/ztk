@@ -65,6 +65,9 @@ pub const Item = struct {
     /// Top, right, bottom, left.
     margin: [4]f64 = .{ 0, 0, 0, 0 },
     align_self: Align = .auto,
+    /// `justify-self` of a grid item: its place across its cell on the
+    /// row. `auto` is the `justify-items` of the grid.
+    justify_self: Align = .auto,
     order: i32 = 0,
     /// The place of a grid item on the columns and on the rows
     /// (`grid-column`, `grid-row`). The flex layout does not read it.

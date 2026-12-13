@@ -305,6 +305,7 @@ fn itemOf(s: *Widget) solve.Item {
         .align_self = e.align_self orelse f.align_self,
         .order = e.order orelse f.order,
         .place = f.place,
+        .justify_self = f.justify_self,
     };
 }
 
@@ -345,7 +346,7 @@ fn mainAxis(cfg: solve.Container) u1 {
 /// The input of the grid solver from the style of the container.
 fn gridOf(w: *Widget, cfg: solve.Container) grid_solve.Container {
     const f = &w.style.flex;
-    return .{ .columns = f.columns, .rows = f.rows, .auto_columns = f.auto_columns, .auto_rows = f.auto_rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items, .flow_column = f.flow_column, .dense = f.dense };
+    return .{ .columns = f.columns, .rows = f.rows, .auto_columns = f.auto_columns, .auto_rows = f.auto_rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items, .flow_column = f.flow_column, .dense = f.dense, .justify_items = f.justify_items };
 }
 
 fn innerInsets(w: *Widget, c: *const Container) geom.Insets {
