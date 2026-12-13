@@ -1,0 +1,1 @@
+- **Go widget files and langs.json from templates (#2248).** api-gen writes the Go file of each kind, `abi_gen.go`, and `bindings/langs.json` from templates, so each file of the bindings but `default_gen.go` comes from `tools/api-gen/templates/`. The output is the same.

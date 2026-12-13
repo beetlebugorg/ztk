@@ -124,6 +124,8 @@ const partials = [_]struct { []const u8, []const u8 }{
     .{ "gcwords", "go/gcwords.hbs" },
     .{ "gcres", "go/gcres.hbs" },
     .{ "gccall", "go/gccall.hbs" },
+    .{ "gkres", "go/gkres.hbs" },
+    .{ "gnparams", "go/gnparams.hbs" },
 };
 
 /// A template and its file. `each` names a list of the model: the
@@ -132,6 +134,9 @@ const partials = [_]struct { []const u8, []const u8 }{
 const Output = struct { tpl: []const u8, file: []const u8, each: []const u8 = "" };
 
 const outputs = [_]Output{
+    // First: go/default_gen.go wraps the makers in the order of the files.
+    .{ .tpl = "go/abi_gen.go.hbs", .file = "go/abi_gen.go" },
+    .{ .tpl = "go/kind_gen.go.hbs", .file = "go/%s_gen.go", .each = "kinds" },
     .{ .tpl = "c/ztk.h.hbs", .file = "c/ztk.h" },
     .{ .tpl = "c/core.h.hbs", .file = "c/ztk/core.h" },
     .{ .tpl = "c/kind.h.hbs", .file = "c/ztk/%s.h", .each = "kinds" },
@@ -145,6 +150,7 @@ const outputs = [_]Output{
     .{ .tpl = "go/batch_gen.go.hbs", .file = "go/batch_gen.go" },
     .{ .tpl = "go/tk.go.hbs", .file = "go/tk/tk.go" },
     .{ .tpl = "go/group_gen.go.hbs", .file = "go/%s_gen.go", .each = "groups" },
+    .{ .tpl = "langs.json.hbs", .file = "langs.json" },
     .{ .tpl = "go/ztkgo.h.hbs", .file = "go/ztkgo.h" },
     .{ .tpl = "rust/batch_gen.rs.hbs", .file = "rust/src/batch_gen.rs" },
     .{ .tpl = "rust/calls_mod.rs.hbs", .file = "rust/src/calls/mod.rs" },

@@ -1,0 +1,10 @@
+{
+  "widgets": [{{#each kinds}}{{#unless @first}},{{/unless}}
+    {"command": "{{{class}}}", "kind": "{{{name}}}", "type": "{{{type}}}",
+     "zig": "ztk.{{{type}}}.create", "c": "ztk_{{{name}}}_create", "c_options": "ztk_{{{name}}}_options",
+     "go": "ztk.New{{{type}}}", "go_options": "ztk.{{{type}}}Options", "rust": "ztk.{{{name}}}", "rust_options": "{{{type}}}Options",
+     "options": [{{#each options}}{{#unless @first}},{{/unless}}
+       ["{{{tcl}}}", "{{{name}}}", "{{{camel name}}}", "{{{zig_type}}}", "{{#if (eq field "string")}}const char *{{else if (eq field "int")}}int64_t, set_{{{name}}}{{else if (eq field "float")}}double, set_{{{name}}}{{else if (eq field "boolean")}}bool, set_{{{name}}}{{else if (eq field "enumeration")}}int, set_{{{name}}}{{else if (eq field "callback")}}ztk_{{{ev}}}callback, {{{name}}}_data{{else if (eq field "variable")}}ztk_var{{else}}a11y_name, a11y_description{{/if}}", "{{#if (eq field "string")}}*string{{else if (eq field "int")}}*int{{else if (eq field "float")}}*float64{{else if (eq field "boolean")}}*bool{{else if (eq field "enumeration")}}{{{enum}}}{{else if (eq field "callback")}}{{#if (eq ev_kind "press")}}func(Widget){{else if (eq ev_kind "scroll")}}func(w Widget, first, last float64){{else if (eq ev_kind "view")}}func(w Widget, v View){{else if (eq ev_kind "data")}}func(w Widget, text string){{else if (eq ev_kind "validate")}}func(w Widget, v Validate) bool{{else}}func(w Widget, e Event){{/if}}{{else if (eq field "variable")}}*Var[{{{var_go}}}]{{else}}A11y{{/if}}", "{{#if (eq field "string")}}Option<String>{{else if (eq field "int")}}Option<i32>{{else if (eq field "float")}}Option<f64>{{else if (eq field "boolean")}}Option<bool>{{else if (eq field "enumeration")}}Option<{{{enum}}}>{{else if (eq field "callback")}}Option<{{{ev_prefix}}}Command>{{else if (eq field "variable")}}Option<Var<{{{var_rust}}}>>{{else}}A11y{{/if}}"]{{/each}}
+     ]}{{/each}}
+  ]
+}

@@ -9,23 +9,24 @@
 //! handwritten base of each binding stays: bindings/go/ztk.go,
 //! bindings/rust/src/lib.rs, and the handwritten methods of some kinds.
 //!
-//! - go.zig: bindings/go/KIND_gen.go, enums_gen.go, abi_gen.go, tk/tk.go.
+//! - model.zig: the model of the API as JSON: the kinds, the groups of
+//!   calls, the enums, the codes, and the ops of the batch, with the doc
+//!   texts (ztk#2248).
+//! - templates.zig: renders each template of templates/ with the model:
+//!   the C headers (bindings/c/ztk.h, ztk/core.h, ztk/KIND.h, and a header
+//!   of each group of calls and of the batch), the Go files
+//!   (bindings/go/KIND_gen.go, GROUP_gen.go, enums_gen.go, abi_gen.go,
+//!   batch_gen.go, ztkgo.h, tk/tk.go), the Rust files
+//!   (bindings/rust/src/widgets/, calls/, enums.rs, abi_gen.rs,
+//!   batch_gen.rs), and bindings/langs.json, the names of each widget and
+//!   option in each language for the command reference. libztk makes the
+//!   functions of the headers at comptime (src/abi_export.zig).
 //! - godefault.zig: bindings/go/default_gen.go, the functions of the
-//!   package over the default app.
-//! - model.zig and templates.zig: the model of the API as JSON, and the
-//!   files of templates/ from it (ztk#2248): bindings/c/ztk.h, which
-//!   includes ztk/core.h, ztk/KIND.h, and a header of each group of calls
-//!   and of the batch. libztk makes the functions of the headers at
-//!   comptime (src/abi_export.zig). The Rust files of the widgets:
-//!   bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs, abi_gen.rs,
-//!   batch_gen.rs, and calls/GROUP.rs and mod.rs.
+//!   package over the default app, from the Go files of the step above.
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the
 //!   headers with no checkout of ztk.
-//!
-//! - langs.zig: bindings/langs.json, the names of each widget and option
-//!   in each language, for the language switch of the command reference.
 //!
 //! Each file starts with the line `common.marker`. At the end api-gen
 //! removes the files with that line that it did not write, such as the
@@ -63,10 +64,8 @@ pub fn main(init: std.process.Init) !void {
     // The names of the API (docs/dev/api-style.md): a break stops api-gen.
     if (try @import("style.zig").check(arena) > 0) std.process.exit(1);
 
-    try @import("go.zig").write(&g);
     try @import("templates.zig").render(&g, init.gpa, io, try cwd.openDir(io, args[3], .{}), try @import("model.zig").json(&g));
     @import("calls.zig").check();
-    try @import("langs.zig").write(&g);
 
     const bindings = try cwd.createDirPathOpen(io, args[1], .{});
     const root = if (args.len == 5) try cwd.createDirPathOpen(io, args[4], .{}) else bindings;

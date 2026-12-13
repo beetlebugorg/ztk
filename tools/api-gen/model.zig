@@ -15,10 +15,14 @@ const std = @import("std");
 const common = @import("common.zig");
 const calls = @import("calls.zig");
 const batch = @import("batch.zig");
-const go = @import("go.zig");
 const api = common.api;
 const Gen = common.Gen;
 const S = std.json.Stringify;
+
+/// The names of the handwritten base of the Go package ztk (ztk.go), for
+/// the aliases of the package tk.
+const go_base_types = [_][]const u8{ "App", "UI", "Widget", "Options", "A11y", "Pack", "Grid", "Place", "GridLine" };
+const go_base_values = [_][]const u8{ "ErrDestroyed", "ErrNoDisplay", "New" };
 
 /// The model as JSON text.
 pub fn json(g: *Gen) ![]const u8 {
@@ -54,8 +58,8 @@ pub fn json(g: *Gen) ![]const u8 {
     inline for (api.call_groups) |G| try groupOf(g, &s, G);
     try s.endArray();
 
-    try field(&s, "go_base_types", go.base_types);
-    try field(&s, "go_base_values", go.base_values);
+    try field(&s, "go_base_types", go_base_types);
+    try field(&s, "go_base_values", go_base_values);
 
     try s.objectField("ops");
     try s.beginArray();
@@ -130,9 +134,12 @@ fn kindOf(g: *Gen, s: *S, comptime k: type) !void {
         try s.beginObject();
         try field(s, "name", n);
         try field(s, "tk", comptime common.tkName(n));
+        try field(s, "tcl", comptime if (f == .a11y) "ztk::accessible" else "-" ++ std.mem.trimEnd(u8, n, "_"));
+        try field(s, "zig_type", comptime zigType(FT));
         try field(s, "field", @tagName(f));
         try field(s, "ev", if (f == .callback) comptime common.evSnake(FT) else "");
         try field(s, "ev_prefix", if (f == .callback) comptime common.evPrefix(FT) else "");
+        try field(s, "ev_kind", if (f == .callback) @tagName(comptime common.evOf(FT)) else "");
         try field(s, "enum", if (f == .enumeration) comptime common.shortName(common.Child(FT)) else "");
         try field(s, "var_rust", if (f == .variable) comptime common.varType(FT, false) else "");
         try field(s, "var_go", if (f == .variable) comptime common.varType(FT, true) else "");
@@ -295,4 +302,16 @@ fn callOf(s: *S, comptime c: type) !void {
         else => @compileError("api-gen: no result kind"),
     });
     try s.endObject();
+}
+
+/// The type of an option field in Zig, for bindings/langs.json.
+fn zigType(comptime FT: type) []const u8 {
+    return comptime switch (common.fieldOf(FT)) {
+        .string => "?[]const u8",
+        .int, .float, .boolean => "?" ++ @typeName(common.Child(FT)),
+        .enumeration => "?" ++ common.shortName(common.Child(FT)),
+        .callback => "?Callback(" ++ common.shortName(common.Child(FT).Of) ++ ")",
+        .variable => "?Var(" ++ @typeName(common.Child(FT).Value) ++ ")",
+        .a11y => "A11y",
+    };
 }
