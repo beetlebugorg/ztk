@@ -166,6 +166,18 @@ set tclInc ""
 foreach d [list [expr {[info exists env(TCL_INCLUDE)] ? $env(TCL_INCLUDE) : ""}] $inc /usr/include/tcl8.6] {
     if {$d ne "" && [file exists [file join $d tcl.h]]} { set tclInc $d; break }
 }
+# The libraries and the defines of the level of libztk (ztk.pc): Tcl 9.1
+# by default, Tcl 8.6 with -Dtcl-api=8.6 (ztk#2371).
+set cLibs {-ltk8.6 -ltcl8.6}
+set cDefs {}
+catch {
+    set f [open [file join $top zig-out lib pkgconfig ztk.pc]]
+    foreach line [split [read $f] \n] {
+        if {[string match Libs:* $line]} {set cLibs [lsearch -all -inline [lrange $line 1 end] -l*]}
+        if {[string match Cflags:* $line]} {set cDefs [lsearch -all -inline [lrange $line 1 end] -D*]}
+    }
+    close $f
+}
 
 # The builds that cover each program of a language at once.
 set goErr ""
@@ -210,7 +222,7 @@ foreach name $names {
                 if {$zig eq ""} { say $name c [expr {$strict ? "FAIL" : "skip"}] "no zig on the PATH"; continue }
                 if {$tclInc eq ""} { say $name c [expr {$strict ? "FAIL" : "skip"}] "no tcl.h of Tcl 8.6: set TCL_INCLUDE"; continue }
                 set exe [file join $tmp c-$name]
-                if {[catch {exec $zig cc -std=c11 -Wall -Werror -I$inc -I$tclInc examples/widgets/c/$name.c -L$lib -ltk8.6 -ltcl8.6 -Wl,-rpath,$lib -o $exe 2>@1} out]} {
+                if {[catch {exec $zig cc -std=c11 -Wall -Werror -I$inc -I$tclInc {*}$cDefs examples/widgets/c/$name.c -L$lib {*}$cLibs -Wl,-rpath,$lib -o $exe 2>@1} out]} {
                     say $name c FAIL "zig cc: [string range $out 0 400]"
                     continue
                 }

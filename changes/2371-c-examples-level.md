@@ -1,0 +1,1 @@
+- **C examples link the level of libztk (#2371).** `tools/widget-langs.tcl` and `tools/setget-langs.tcl` take the libraries and the defines of the C programs from `ztk.pc`, so they build on the Tcl 9.1 default.
