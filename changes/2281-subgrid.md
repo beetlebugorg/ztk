@@ -1,0 +1,1 @@
+- **A grid item takes the tracks of its parent with `subgrid` (#2281).** `grid-template-columns: subgrid` and `grid-template-rows: subgrid` give the item the tracks and the gap of the lines that it spans.

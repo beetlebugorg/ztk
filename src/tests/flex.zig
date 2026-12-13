@@ -804,6 +804,27 @@ test "flex: padding in percent of the width of the container (ztk#2281)" {
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#f > #p { padding: 4px 5%; }}]"));
 }
 
+test "flex: subgrid takes the tracks of the parent grid (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: 50px 30px 1fr; column-gap: 10px; align-items: start; }
+        \\  #g > #s { display: grid; grid-column: 1 / 4; grid-template-columns: subgrid; align-items: start; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 200 -height 100
+        \\frame .g.s
+        \\foreach i {a b c} { frame .g.s.$i -width 10 -height 10 }
+        \\update
+    );
+    // The columns of the subgrid are 50, 30, and 100, with gaps of 10.
+    try t.expectEqualStrings("0 0 50 10", try geo(&h, ".g.s.a"));
+    try t.expectEqualStrings("60 0 30 10", try geo(&h, ".g.s.b"));
+    try t.expectEqualStrings("100 0 100 10", try geo(&h, ".g.s.c"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#x { grid-template-rows: subgrid; }}]"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);
