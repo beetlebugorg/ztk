@@ -280,14 +280,22 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
     const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    return wmOn(w, name, argv[3..]);
+}
+
+/// `wm NAME W ARGS...` with the full name of the subcommand: the core of
+/// the wm command and of the typed calls of the native API (`wmCall`).
+pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value {
+    const app = w.app;
+    const it = app.it;
+    const path = w.path;
     if (eq(name, "manage")) return manage(app, it, w);
     if (eq(name, "forget")) return forget(app, w);
     // A menu of Tk on X11 is a toplevel with override-redirect.
     const is_menu = w.class == &@import("widgets/menu.zig").class;
-    if (is_menu and eq(name, "overrideredirect") and argv.len == 3) return .{ .int = 1 };
+    if (is_menu and eq(name, "overrideredirect") and args.len == 0) return .{ .int = 1 };
     // A menu is a toplevel of Tk, so `wm` accepts it (menuDraw-12.7, 13.2).
     if (!w.isToplevel() and !is_menu) return it.fail("window \"{s}\" isn't a top-level window", .{path});
-    const args = argv[3..];
     if (eq(name, "iconbadge")) {
         if (args.len != 1) return it.wrongArgs("wm iconbadge window badge");
         const badge = try it.str(args[0]);
@@ -1464,4 +1472,60 @@ fn unmapTree(w: *Widget) void {
     w.mapped = false;
     w.dirty.layout = true;
     for (w.children.items) |c| if (!c.isToplevel()) unmapTree(c);
+}
+
+/// A word of a typed argument of a call of the native API.
+fn wordOf(v: anytype) ztcl.Error!Value {
+    const T = @TypeOf(v);
+    if (T == []const u8) return .{ .str = v };
+    if (T == *Widget) return .{ .str = v.path };
+    return switch (@typeInfo(T)) {
+        .int => .{ .int = v },
+        .bool => .{ .int = @intFromBool(v) },
+        .float => .{ .double = v },
+        else => @compileError("wmCall: no word for " ++ @typeName(T)),
+    };
+}
+
+/// The typed function `f` of `wm NAME` with the argument types `Args` after
+/// the window, and the result type `R`: the core of a call of the native
+/// API (src/api/calls.zig), with no lookup of the command or of the name
+/// of the subcommand.
+pub fn wmCall(comptime name: []const u8, comptime Args: []const type, comptime R: type) type {
+    const S = struct {
+        fn run(w: *Widget, words: []const Value) ztcl.Error!R {
+            const v = try wmOn(w, name, words);
+            const it = w.app.it;
+            return switch (R) {
+                void => {},
+                []const u8 => it.str(v),
+                i64 => it.int(v),
+                bool => (try it.int(v)) != 0,
+                else => @compileError("wmCall: no result " ++ @typeName(R)),
+            };
+        }
+    };
+    return switch (Args.len) {
+        0 => struct {
+            pub fn f(w: *Widget) ztcl.Error!R {
+                return S.run(w, &.{});
+            }
+        },
+        1 => struct {
+            pub fn f(w: *Widget, a: Args[0]) ztcl.Error!R {
+                return S.run(w, &.{try wordOf(a)});
+            }
+        },
+        2 => struct {
+            pub fn f(w: *Widget, a: Args[0], b: Args[1]) ztcl.Error!R {
+                return S.run(w, &.{ try wordOf(a), try wordOf(b) });
+            }
+        },
+        4 => struct {
+            pub fn f(w: *Widget, a: Args[0], b: Args[1], c: Args[2], d: Args[3]) ztcl.Error!R {
+                return S.run(w, &.{ try wordOf(a), try wordOf(b), try wordOf(c), try wordOf(d) });
+            }
+        },
+        else => @compileError("wmCall: no template for the count of arguments"),
+    };
 }

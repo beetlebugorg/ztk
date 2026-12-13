@@ -237,6 +237,18 @@ test "api: winfo, focus, and clipboard of the C ABI run their typed core" {
     try abi.adapt.ztkCall(api.call_decls.clipboard_append).call(&c, .{ f, @as([*:0]const u8, "copied") });
     try t.expectEqualStrings("copied", try abi.adapt.ztkCall(api.call_decls.clipboard_get).call(&c, .{f}));
     try t.expectEqualStrings("copied", try ui.it.str(try ui.it.eval("clipboard get")));
+    // wm runs its core with the typed arguments.
+    _ = try ui.it.eval("toplevel .top");
+    const top = try c.handle(".top");
+    try abi.adapt.ztkCall(api.call_decls.wm_set_title).call(&c, .{ top, @as([*:0]const u8, "Typed") });
+    try abi.adapt.ztkCall(api.call_decls.wm_set_minsize).call(&c, .{ top, @as(i64, 50), @as(i64, 60) });
+    try abi.adapt.ztkCall(api.call_decls.wm_withdraw).call(&c, .{top});
+    try t.expectEqualStrings("withdrawn", try abi.adapt.ztkCall(api.call_decls.wm_get_state).call(&c, .{top}));
+    _ = try ui.it.eval("rename winfo {}; rename tk_winfo winfo");
+    try t.expectEqualStrings("Typed {50 60}", try ui.it.str(try ui.it.eval("list [wm title .top] [wm minsize .top]")));
+    try t.expectError(error.Refused, abi.adapt.ztkCall(api.call_decls.wm_withdraw).call(&c, .{f}));
+    try t.expectEqualStrings("window \".f\" isn't a top-level window", try ui.it.str(ui.it.result));
+    _ = try ui.it.eval("rename winfo tk_winfo; proc winfo args {error no}");
 }
 
 test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {

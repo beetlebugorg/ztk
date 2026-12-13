@@ -1,0 +1,1 @@
+- **The native API runs wm, winfo, focus, and clipboard with no lookup of a Tcl command (#2249).** These calls run the typed core functions of their commands. A rename or a trace of `wm`, `winfo`, `focus`, or `clipboard` no longer changes the calls of the C, Go, Rust, and Zig APIs.

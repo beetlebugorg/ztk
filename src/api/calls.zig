@@ -29,6 +29,23 @@ const grid_core = @import("../grid.zig");
 const place_core = @import("../place.zig");
 const winfo_core = @import("../cmds.zig");
 const focus_core = @import("../focus.zig");
+const wm_core = @import("../wm.zig");
+
+/// The core function of `wm SUB` for a call whose options `O` are all
+/// positional, with the result type `R` (`wm.wmCall`).
+fn wmF(comptime sub: []const u8, comptime O: type, comptime R: type) @TypeOf(wm_core.wmCall(sub, coreArgs(O), R).f) {
+    return wm_core.wmCall(sub, coreArgs(O), R).f;
+}
+
+/// The core types of the fields of `O`: a widget is a `*Widget`.
+fn coreArgs(comptime O: type) []const type {
+    if (O == void) return &.{};
+    comptime var out: []const type = &.{};
+    inline for (@typeInfo(O).@"struct".field_types) |T| {
+        out = out ++ .{if (T == @import("Widget.zig")) *@import("../widget.zig").Widget else T};
+    }
+    return out;
+}
 const clipboard_core = @import("../clipboard.zig");
 
 pub const Target = enum { widget, ui };
@@ -121,12 +138,12 @@ pub const grab_release = Call(.{ .name = "grab_release", .head = &.{ "grab", "re
 
 // wm
 
-pub const wm_set_title = Call(.{ .name = "wm_set_title", .old = &.{"wm_title"}, .head = &.{ "wm", "title", "$w" }, .Options = t.Title, .positional = 1, .doc = "Sets the title of the window of the toplevel widget (wm title)." });
-pub const wm_set_geometry = Call(.{ .name = "wm_set_geometry", .old = &.{"wm_geometry"}, .head = &.{ "wm", "geometry", "$w" }, .Options = t.Geometry, .positional = 1, .doc = "Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry)." });
-pub const wm_get_state = Call(.{ .name = "wm_get_state", .old = &.{"wm_state"}, .head = &.{ "wm", "state", "$w" }, .Result = []const u8, .doc = "The state of the window: normal, iconic, withdrawn, or zoomed (wm state)." });
-pub const wm_withdraw = Call(.{ .name = "wm_withdraw", .head = &.{ "wm", "withdraw", "$w" }, .doc = "Hides the window (wm withdraw)." });
-pub const wm_deiconify = Call(.{ .name = "wm_deiconify", .head = &.{ "wm", "deiconify", "$w" }, .doc = "Shows the window (wm deiconify)." });
-pub const wm_iconify = Call(.{ .name = "wm_iconify", .head = &.{ "wm", "iconify", "$w" }, .doc = "Makes the window an icon (wm iconify)." });
+pub const wm_set_title = Call(.{ .name = "wm_set_title", .old = &.{"wm_title"}, .head = &.{ "wm", "title", "$w" }, .f = wmF("title", t.Title, void), .Options = t.Title, .positional = 1, .doc = "Sets the title of the window of the toplevel widget (wm title)." });
+pub const wm_set_geometry = Call(.{ .name = "wm_set_geometry", .old = &.{"wm_geometry"}, .head = &.{ "wm", "geometry", "$w" }, .f = wmF("geometry", t.Geometry, void), .Options = t.Geometry, .positional = 1, .doc = "Sets the size and the place of the window, such as 400x300 or +10+20 (wm geometry)." });
+pub const wm_get_state = Call(.{ .name = "wm_get_state", .old = &.{"wm_state"}, .head = &.{ "wm", "state", "$w" }, .f = wmF("state", void, []const u8), .Result = []const u8, .doc = "The state of the window: normal, iconic, withdrawn, or zoomed (wm state)." });
+pub const wm_withdraw = Call(.{ .name = "wm_withdraw", .head = &.{ "wm", "withdraw", "$w" }, .f = wmF("withdraw", void, void), .doc = "Hides the window (wm withdraw)." });
+pub const wm_deiconify = Call(.{ .name = "wm_deiconify", .head = &.{ "wm", "deiconify", "$w" }, .f = wmF("deiconify", void, void), .doc = "Shows the window (wm deiconify)." });
+pub const wm_iconify = Call(.{ .name = "wm_iconify", .head = &.{ "wm", "iconify", "$w" }, .f = wmF("iconify", void, void), .doc = "Makes the window an icon (wm iconify)." });
 pub const titlebar = Call(.{ .name = "titlebar", .head = &.{ "ztk::titlebar", "$w" }, .Result = []const u8, .doc = "Gives the path of a frame in the title bar of the toplevel, for widgets in the bar, as the unified toolbar of macOS (ztk::titlebar)." });
 
 // winfo
@@ -690,32 +707,32 @@ pub const panedwindow_set_pane = Call(.{ .name = "panedwindow_set_pane", .old = 
 pub const panedwindow_proxy_coord = Call(.{ .name = "panedwindow_proxy_coord", .head = &.{ "$w", "proxy", "coord" }, .Result = []const u8, .doc = "The point of the proxy of a sash, as a list x y (proxy coord)." });
 pub const panedwindow_sash_coord = Call(.{ .name = "panedwindow_sash_coord", .head = &.{ "$w", "sash", "coord" }, .Options = t.SashIndex, .positional = 1, .Result = []const u8, .doc = "The point of a sash, as a list x y (sash coord)." });
 
-pub const wm_set_aspect = Call(.{ .name = "wm_set_aspect", .head = &.{ "wm", "aspect", "$w" }, .Options = t.Aspect, .positional = 4, .doc = "Sets the limits of the aspect ratio of the window (wm aspect)." });
-pub const wm_attributes = Call(.{ .name = "wm_attributes", .head = &.{ "wm", "attributes", "$w" }, .Result = []const u8, .doc = "The attributes of the window and their values, as a list (wm attributes)." });
-pub const wm_client = Call(.{ .name = "wm_client", .head = &.{ "wm", "client", "$w" }, .Result = []const u8, .doc = "The name of the host of the window for the window manager (wm client)." });
-pub const wm_colormapwindows = Call(.{ .name = "wm_colormapwindows", .head = &.{ "wm", "colormapwindows", "$w" }, .Result = []const u8, .doc = "The windows with their own color maps, as a list (wm colormapwindows)." });
-pub const wm_command = Call(.{ .name = "wm_command", .head = &.{ "wm", "command", "$w" }, .Result = []const u8, .doc = "The command that started the app, for the window manager (wm command)." });
-pub const wm_set_focusmodel = Call(.{ .name = "wm_set_focusmodel", .head = &.{ "wm", "focusmodel", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the focus model of the window: active or passive (wm focusmodel)." });
-pub const wm_forget = Call(.{ .name = "wm_forget", .head = &.{ "wm", "forget", "$w" }, .doc = "Makes a toplevel window a widget in its parent again (wm forget)." });
-pub const wm_frame = Call(.{ .name = "wm_frame", .head = &.{ "wm", "frame", "$w" }, .Result = []const u8, .doc = "The id of the outer frame of the window (wm frame)." });
-pub const wm_set_grid = Call(.{ .name = "wm_set_grid", .head = &.{ "wm", "grid", "$w" }, .Options = t.WmGrid, .positional = 4, .doc = "Makes the window resize in steps of a grid (wm grid)." });
-pub const wm_set_group = Call(.{ .name = "wm_set_group", .head = &.{ "wm", "group", "$w" }, .Options = t.Other, .positional = 1, .doc = "Puts the window in the group of the leader window (wm group)." });
-pub const wm_set_iconbitmap = Call(.{ .name = "wm_set_iconbitmap", .head = &.{ "wm", "iconbitmap", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the bitmap of the icon of the window (wm iconbitmap)." });
-pub const wm_set_iconmask = Call(.{ .name = "wm_set_iconmask", .head = &.{ "wm", "iconmask", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the mask bitmap of the icon of the window (wm iconmask)." });
-pub const wm_set_iconname = Call(.{ .name = "wm_set_iconname", .head = &.{ "wm", "iconname", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the name of the icon of the window (wm iconname)." });
-pub const wm_set_iconphoto = Call(.{ .name = "wm_set_iconphoto", .head = &.{ "wm", "iconphoto", "$w" }, .Options = t.ImageName, .positional = 1, .doc = "Sets a photo image as the icon of the window (wm iconphoto)." });
-pub const wm_set_iconposition = Call(.{ .name = "wm_set_iconposition", .head = &.{ "wm", "iconposition", "$w" }, .Options = t.Xy, .positional = 2, .doc = "Sets the place of the icon of the window (wm iconposition)." });
-pub const wm_set_iconwindow = Call(.{ .name = "wm_set_iconwindow", .head = &.{ "wm", "iconwindow", "$w" }, .Options = t.Other, .positional = 1, .doc = "Uses a window as the icon of the window (wm iconwindow)." });
-pub const wm_manage = Call(.{ .name = "wm_manage", .head = &.{ "wm", "manage", "$w" }, .doc = "Makes a frame widget a toplevel window (wm manage)." });
-pub const wm_set_maxsize = Call(.{ .name = "wm_set_maxsize", .head = &.{ "wm", "maxsize", "$w" }, .Options = t.Size, .positional = 2, .doc = "Sets the largest size of the window (wm maxsize)." });
-pub const wm_set_minsize = Call(.{ .name = "wm_set_minsize", .head = &.{ "wm", "minsize", "$w" }, .Options = t.Size, .positional = 2, .doc = "Sets the smallest size of the window (wm minsize)." });
-pub const wm_set_overrideredirect = Call(.{ .name = "wm_set_overrideredirect", .head = &.{ "wm", "overrideredirect", "$w" }, .Options = t.Flag, .positional = 1, .doc = "Removes the frame of the window manager from the window, or puts it back (wm overrideredirect)." });
-pub const wm_set_positionfrom = Call(.{ .name = "wm_set_positionfrom", .head = &.{ "wm", "positionfrom", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the source of the place of the window: program or user (wm positionfrom)." });
+pub const wm_set_aspect = Call(.{ .name = "wm_set_aspect", .head = &.{ "wm", "aspect", "$w" }, .f = wmF("aspect", t.Aspect, void), .Options = t.Aspect, .positional = 4, .doc = "Sets the limits of the aspect ratio of the window (wm aspect)." });
+pub const wm_attributes = Call(.{ .name = "wm_attributes", .head = &.{ "wm", "attributes", "$w" }, .f = wmF("attributes", void, []const u8), .Result = []const u8, .doc = "The attributes of the window and their values, as a list (wm attributes)." });
+pub const wm_client = Call(.{ .name = "wm_client", .head = &.{ "wm", "client", "$w" }, .f = wmF("client", void, []const u8), .Result = []const u8, .doc = "The name of the host of the window for the window manager (wm client)." });
+pub const wm_colormapwindows = Call(.{ .name = "wm_colormapwindows", .head = &.{ "wm", "colormapwindows", "$w" }, .f = wmF("colormapwindows", void, []const u8), .Result = []const u8, .doc = "The windows with their own color maps, as a list (wm colormapwindows)." });
+pub const wm_command = Call(.{ .name = "wm_command", .head = &.{ "wm", "command", "$w" }, .f = wmF("command", void, []const u8), .Result = []const u8, .doc = "The command that started the app, for the window manager (wm command)." });
+pub const wm_set_focusmodel = Call(.{ .name = "wm_set_focusmodel", .head = &.{ "wm", "focusmodel", "$w" }, .f = wmF("focusmodel", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the focus model of the window: active or passive (wm focusmodel)." });
+pub const wm_forget = Call(.{ .name = "wm_forget", .head = &.{ "wm", "forget", "$w" }, .f = wmF("forget", void, void), .doc = "Makes a toplevel window a widget in its parent again (wm forget)." });
+pub const wm_frame = Call(.{ .name = "wm_frame", .head = &.{ "wm", "frame", "$w" }, .f = wmF("frame", void, []const u8), .Result = []const u8, .doc = "The id of the outer frame of the window (wm frame)." });
+pub const wm_set_grid = Call(.{ .name = "wm_set_grid", .head = &.{ "wm", "grid", "$w" }, .f = wmF("grid", t.WmGrid, void), .Options = t.WmGrid, .positional = 4, .doc = "Makes the window resize in steps of a grid (wm grid)." });
+pub const wm_set_group = Call(.{ .name = "wm_set_group", .head = &.{ "wm", "group", "$w" }, .f = wmF("group", t.Other, void), .Options = t.Other, .positional = 1, .doc = "Puts the window in the group of the leader window (wm group)." });
+pub const wm_set_iconbitmap = Call(.{ .name = "wm_set_iconbitmap", .head = &.{ "wm", "iconbitmap", "$w" }, .f = wmF("iconbitmap", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the bitmap of the icon of the window (wm iconbitmap)." });
+pub const wm_set_iconmask = Call(.{ .name = "wm_set_iconmask", .head = &.{ "wm", "iconmask", "$w" }, .f = wmF("iconmask", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the mask bitmap of the icon of the window (wm iconmask)." });
+pub const wm_set_iconname = Call(.{ .name = "wm_set_iconname", .head = &.{ "wm", "iconname", "$w" }, .f = wmF("iconname", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the name of the icon of the window (wm iconname)." });
+pub const wm_set_iconphoto = Call(.{ .name = "wm_set_iconphoto", .head = &.{ "wm", "iconphoto", "$w" }, .f = wmF("iconphoto", t.ImageName, void), .Options = t.ImageName, .positional = 1, .doc = "Sets a photo image as the icon of the window (wm iconphoto)." });
+pub const wm_set_iconposition = Call(.{ .name = "wm_set_iconposition", .head = &.{ "wm", "iconposition", "$w" }, .f = wmF("iconposition", t.Xy, void), .Options = t.Xy, .positional = 2, .doc = "Sets the place of the icon of the window (wm iconposition)." });
+pub const wm_set_iconwindow = Call(.{ .name = "wm_set_iconwindow", .head = &.{ "wm", "iconwindow", "$w" }, .f = wmF("iconwindow", t.Other, void), .Options = t.Other, .positional = 1, .doc = "Uses a window as the icon of the window (wm iconwindow)." });
+pub const wm_manage = Call(.{ .name = "wm_manage", .head = &.{ "wm", "manage", "$w" }, .f = wmF("manage", void, void), .doc = "Makes a frame widget a toplevel window (wm manage)." });
+pub const wm_set_maxsize = Call(.{ .name = "wm_set_maxsize", .head = &.{ "wm", "maxsize", "$w" }, .f = wmF("maxsize", t.Size, void), .Options = t.Size, .positional = 2, .doc = "Sets the largest size of the window (wm maxsize)." });
+pub const wm_set_minsize = Call(.{ .name = "wm_set_minsize", .head = &.{ "wm", "minsize", "$w" }, .f = wmF("minsize", t.Size, void), .Options = t.Size, .positional = 2, .doc = "Sets the smallest size of the window (wm minsize)." });
+pub const wm_set_overrideredirect = Call(.{ .name = "wm_set_overrideredirect", .head = &.{ "wm", "overrideredirect", "$w" }, .f = wmF("overrideredirect", t.Flag, void), .Options = t.Flag, .positional = 1, .doc = "Removes the frame of the window manager from the window, or puts it back (wm overrideredirect)." });
+pub const wm_set_positionfrom = Call(.{ .name = "wm_set_positionfrom", .head = &.{ "wm", "positionfrom", "$w" }, .f = wmF("positionfrom", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the source of the place of the window: program or user (wm positionfrom)." });
 pub const wm_set_protocol = Call(.{ .name = "wm_set_protocol", .head = &.{ "wm", "protocol", "$w" }, .Options = t.Protocol, .positional = 2, .doc = "Calls command for a protocol of the window manager, such as WM_DELETE_WINDOW (wm protocol)." });
-pub const wm_set_resizable = Call(.{ .name = "wm_set_resizable", .head = &.{ "wm", "resizable", "$w" }, .Options = t.Resizable, .positional = 2, .doc = "Sets if the user can change the width and the height of the window (wm resizable)." });
-pub const wm_set_sizefrom = Call(.{ .name = "wm_set_sizefrom", .head = &.{ "wm", "sizefrom", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the source of the size of the window: program or user (wm sizefrom)." });
-pub const wm_stackorder = Call(.{ .name = "wm_stackorder", .head = &.{ "wm", "stackorder", "$w" }, .Result = []const u8, .doc = "The toplevel windows from the bottom to the top, as a list (wm stackorder)." });
-pub const wm_set_transient = Call(.{ .name = "wm_set_transient", .head = &.{ "wm", "transient", "$w" }, .Options = t.Other, .positional = 1, .doc = "Makes the window a transient window of a container window, such as a dialog (wm transient)." });
+pub const wm_set_resizable = Call(.{ .name = "wm_set_resizable", .head = &.{ "wm", "resizable", "$w" }, .f = wmF("resizable", t.Resizable, void), .Options = t.Resizable, .positional = 2, .doc = "Sets if the user can change the width and the height of the window (wm resizable)." });
+pub const wm_set_sizefrom = Call(.{ .name = "wm_set_sizefrom", .head = &.{ "wm", "sizefrom", "$w" }, .f = wmF("sizefrom", t.Word, void), .Options = t.Word, .positional = 1, .doc = "Sets the source of the size of the window: program or user (wm sizefrom)." });
+pub const wm_stackorder = Call(.{ .name = "wm_stackorder", .head = &.{ "wm", "stackorder", "$w" }, .f = wmF("stackorder", void, []const u8), .Result = []const u8, .doc = "The toplevel windows from the bottom to the top, as a list (wm stackorder)." });
+pub const wm_set_transient = Call(.{ .name = "wm_set_transient", .head = &.{ "wm", "transient", "$w" }, .f = wmF("transient", t.Other, void), .Options = t.Other, .positional = 1, .doc = "Makes the window a transient window of a container window, such as a dialog (wm transient)." });
 pub const winfo_atom = Call(.{ .name = "winfo_atom", .head = &.{ "winfo", "atom" }, .Options = t.Word, .positional = 1, .Result = i64, .target = .ui, .doc = "The id of the atom of a name (winfo atom)." });
 pub const winfo_atomname = Call(.{ .name = "winfo_atomname", .head = &.{ "winfo", "atomname" }, .Options = t.Word, .positional = 1, .Result = []const u8, .target = .ui, .doc = "The name of the atom of an id (winfo atomname)." });
 pub const winfo_cells = Call(.{ .name = "winfo_cells", .head = &.{ "winfo", "cells", "$w" }, .f = winfo_core.winfoCall(.cells, i64), .Result = i64, .doc = "The count of the cells of the color map of the widget (winfo cells)." });
