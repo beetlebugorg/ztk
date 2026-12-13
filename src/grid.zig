@@ -889,7 +889,7 @@ pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
 /// Grids the windows and the relative words (`x`, `-`, `^`) of `words`
 /// with the options `o`: the work of `grid configure` after its checks of
 /// the words. `first_window` is the first window of `words`. The typed
-/// path of the C ABI calls it too (src/abi_fast.zig).
+/// grid of the C ABI calls it too.
 pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *Widget, o: Opts) ztcl.Error!Value {
     const container = o.in orelse rememberedIn(first_window) orelse (first_window.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.path}));
     for (words) |wd| {

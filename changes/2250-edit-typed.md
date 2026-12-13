@@ -1,0 +1,1 @@
+- **Typed entry and canvas calls (#2250).** The C ABI calls of the text of an entry and of the move and the coordinates of a canvas item run typed functions. The precompiled paths of `src/abi_fast.zig` are gone.

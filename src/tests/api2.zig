@@ -53,9 +53,48 @@ test "api: the C ABI runs a widget command from the handle, as Tcl would" {
     try t.expectError(error.Destroyed, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
 }
 
-test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
+/// The typed calls of the entry and the canvas, through the C ABI.
+const fast = struct {
     const abi = @import("../abi.zig");
-    const fast = abi.fast;
+    fn Of(comptime d: anytype) type {
+        return @import("../abi_export.zig").CallOf(d);
+    }
+    const D = api.call_decls;
+    fn entry_get(c: *abi.Ui, h: u64) !?[]const u8 {
+        return try Of(D.entry_get).run(c, .{h});
+    }
+    fn entry_insert(c: *abi.Ui, h: u64, i: [*:0]const u8, x: [*:0]const u8) !bool {
+        try Of(D.entry_insert).run(c, .{ h, i, x });
+        return true;
+    }
+    fn entry_delete(c: *abi.Ui, h: u64, a: [*:0]const u8, b: [*:0]const u8) !bool {
+        try Of(D.entry_delete).run(c, .{ h, a, b });
+        return true;
+    }
+    fn entry_set_cursor(c: *abi.Ui, h: u64, i: [*:0]const u8) !bool {
+        try Of(D.entry_set_cursor).run(c, .{ h, i });
+        return true;
+    }
+    fn entry_select(c: *abi.Ui, h: u64, a: [*:0]const u8, b: [*:0]const u8) !bool {
+        try Of(D.entry_select).run(c, .{ h, a, b });
+        return true;
+    }
+    fn entry_clear_selection(c: *abi.Ui, h: u64) !bool {
+        try Of(D.entry_clear_selection).run(c, .{h});
+        return true;
+    }
+    fn canvas_move(c: *abi.Ui, h: u64, i: [*:0]const u8, dx: i64, dy: i64) !bool {
+        try Of(D.canvas_move).run(c, .{ h, i, dx, dy });
+        return true;
+    }
+    fn canvas_coords(c: *abi.Ui, h: u64, i: [*:0]const u8, x: [*:0]const u8) !bool {
+        try Of(D.canvas_coords).run(c, .{ h, i, x });
+        return true;
+    }
+};
+
+test "api: the typed entry calls of the C ABI give what Tcl gives" {
+    const abi = @import("../abi.zig");
     var ui: api.Ui = undefined;
     try start(&ui);
     defer ui.deinit();
@@ -96,10 +135,12 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
         try t.expectEqual(before - 1, ui.it.compute_limit);
         _ = try ui.it.eval("destroy .f1 .t1");
     }
-    // Another class, or a trace on the command: the path of Tcl.
-    _ = try ui.it.eval("label .l; entry .e; proc saw args {}; trace add execution .e enter saw");
-    try t.expect((try fast.entry_get(&c, try c.handle(".l"))) == null);
-    try t.expect((try fast.entry_get(&c, try c.handle(".e"))) == null);
+    // A spinbox runs its widget command; a label has no get.
+    _ = try ui.it.eval("label .l; spinbox .s");
+    const hs = try c.handle(".s");
+    try t.expect(try fast.entry_insert(&c, hs, "end", "12"));
+    try t.expectEqualStrings("12", (try fast.entry_get(&c, hs)).?);
+    try t.expectError(error.Refused, fast.entry_get(&c, try c.handle(".l")));
 }
 
 test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
@@ -253,7 +294,6 @@ test "api: winfo, focus, and clipboard of the C ABI run their typed core" {
 
 test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
     const abi = @import("../abi.zig");
-    const fast = abi.fast;
     var ui: api.Ui = undefined;
     try start(&ui);
     defer ui.deinit();
@@ -278,10 +318,9 @@ test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
     // A bad distance or count is the error of Tcl.
     try t.expectError(error.Refused, fast.canvas_coords(&c, h, "1", "1 2 x 4"));
     try t.expectError(error.Refused, fast.canvas_coords(&c, h, "1", "1 2 3"));
-    // Another class, or a trace on the command: the path of Tcl.
-    _ = try ui.it.eval("label .l; proc saw args {}; trace add execution .b enter saw");
-    try t.expect(!try fast.canvas_move(&c, try c.handle(".l"), "1", 1, 1));
-    try t.expect(!try fast.canvas_move(&c, try c.handle(".b"), "1", 1, 1));
+    // A label has no move: the error of its widget command.
+    _ = try ui.it.eval("label .l");
+    try t.expectError(error.Refused, fast.canvas_move(&c, try c.handle(".l"), "1", 1, 1));
 }
 
 test "api: the typed pack of the C ABI gives what pack of Tcl gives" {

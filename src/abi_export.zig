@@ -707,13 +707,6 @@ pub fn CallOf(comptime c: type) type {
             if (comptime @TypeOf(c.f) != @TypeOf(null)) {
                 return abi.adapt.ztkCall(c).call(ui, a);
             }
-            // A precompiled path (src/abi_fast.zig) runs first when it has one.
-            if (comptime on_widget and @hasDecl(abi.fast, c.name)) {
-                const r = try @call(.auto, @field(abi.fast, c.name), .{ui} ++ fastArgs(a));
-                if (c.Result == void) {
-                    if (r) return;
-                } else if (r) |x| return x;
-            }
             var out: Words = .{};
             comptime var has_w = !on_widget;
             comptime var skip = 0;
@@ -767,10 +760,6 @@ pub fn CallOf(comptime c: type) type {
                 bool => abi.parseBool(text) orelse error.Refused,
                 else => unreachable,
             };
-        }
-
-        fn fastArgs(a: Args) Args {
-            return a;
         }
 
         const Ps = .{*Ui} ++ argTypes(c) ++ outTypes(c.Result);

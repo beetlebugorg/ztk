@@ -419,7 +419,7 @@ fn optEntry(it: *ztcl.Interp, item: *const ItemT, i: usize) ztcl.Error!Value {
 
 /// `$w coords tagOrId x y ...` with the coordinates: sets the
 /// coordinates of `item`. The typed path of the C ABI calls it too
-/// (src/abi_fast.zig).
+/// (src/api/edit_calls.zig).
 pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value) ztcl.Error!void {
     var cs: std.ArrayListUnmanaged(f64) = .empty;
     if (item.type != .path) try @import("create.zig").checkCoordWords(it, item.type, words);
@@ -430,7 +430,7 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
 }
 
 /// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
-/// of the C ABI calls it too (src/abi_fast.zig).
+/// of the C ABI calls it too (src/api/edit_calls.zig).
 pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
     for (list) |item| {
         // An item with a transform moves by its translation (ztk#1241).

@@ -230,20 +230,6 @@ pub const Ui = struct {
         return it.str(r) catch |e| refused(e);
     }
 
-    /// The widget of `h` for a precompiled path (abi_fast.zig), with the
-    /// one compute unit of the call spent, or null when the call must go
-    /// through Tcl: a trace of the command or of each command, or a
-    /// command that a script deleted.
-    pub fn fastWidget(ui: *Ui, h: u64) Error!?*Widget {
-        const w = try ui.widget(h);
-        const it = ui.app.it;
-        const cmd = (w.handle orelse return null).command orelse return null;
-        if (it.exec_hooks.items.len != 0 or cmd.traces != null) return null;
-        if (it.compute_limit == 0) it.limitOut() catch |e| return refused(e);
-        it.compute_limit -= 1;
-        return w;
-    }
-
     /// `runWidgetText` with no result.
     pub fn runWidget(ui: *Ui, h: u64, words: []const Value) Error!void {
         _ = try ui.runWidgetText(h, words);
@@ -490,8 +476,6 @@ pub const Ui = struct {
     }
 };
 
-/// The precompiled paths of the calls (abi_fast.zig).
-pub const fast = @import("abi_fast.zig");
 /// The adapter of the calls with a typed core function (`ztkCall`).
 pub const adapt = @import("api/adapt.zig");
 /// The C exports of the native API, made at comptime (libztk only).

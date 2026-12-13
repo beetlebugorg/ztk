@@ -49,6 +49,7 @@ fn coreArgs(comptime O: type) []const type {
 const clipboard_core = @import("../clipboard.zig");
 const style_core = @import("../style.zig");
 const geometry_calls = @import("geometry_calls.zig");
+const edit_calls = @import("edit_calls.zig");
 
 pub const Target = enum { widget, ui };
 
@@ -430,19 +431,19 @@ pub const ttk_style_theme_use = Call(.{ .name = "ttk_style_theme_use", .head = &
 // ---- The methods of the widgets ----
 
 // entry, ttk::entry, ttk::combobox, spinbox, and ttk::spinbox
-pub const entry_get = Call(.{ .name = "entry_get", .head = &.{ "$w", "get" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Result = []const u8, .doc = "The text of an entry, a combobox, or a spinbox (get)." });
-pub const entry_insert = Call(.{ .name = "entry_insert", .head = &.{ "$w", "insert" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.InsertText, .positional = 2, .doc = "Inserts text at an index of an entry, such as end or insert (insert)." });
-pub const entry_delete = Call(.{ .name = "entry_delete", .head = &.{ "$w", "delete" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete)." });
-pub const entry_set_cursor = Call(.{ .name = "entry_set_cursor", .old = &.{"entry_icursor"}, .head = &.{ "$w", "icursor" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.IndexArg, .positional = 1, .doc = "Puts the insertion cursor of an entry before the character at the index (icursor)." });
-pub const entry_select = Call(.{ .name = "entry_select", .head = &.{ "$w", "selection", "range" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Selects the characters of an entry from first up to last (selection range)." });
-pub const entry_clear_selection = Call(.{ .name = "entry_clear_selection", .old = &.{"entry_select_clear"}, .head = &.{ "$w", "selection", "clear" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .doc = "Clears the selection of an entry (selection clear)." });
+pub const entry_get = Call(.{ .name = "entry_get", .f = edit_calls.entryGet, .head = &.{ "$w", "get" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Result = []const u8, .doc = "The text of an entry, a combobox, or a spinbox (get)." });
+pub const entry_insert = Call(.{ .name = "entry_insert", .f = edit_calls.entryInsert, .head = &.{ "$w", "insert" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.InsertText, .positional = 2, .doc = "Inserts text at an index of an entry, such as end or insert (insert)." });
+pub const entry_delete = Call(.{ .name = "entry_delete", .f = edit_calls.entryDelete, .head = &.{ "$w", "delete" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Deletes the characters of an entry from first up to last, last not included, such as 0 and end (delete)." });
+pub const entry_set_cursor = Call(.{ .name = "entry_set_cursor", .f = edit_calls.entrySetCursor, .old = &.{"entry_icursor"}, .head = &.{ "$w", "icursor" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.IndexArg, .positional = 1, .doc = "Puts the insertion cursor of an entry before the character at the index (icursor)." });
+pub const entry_select = Call(.{ .name = "entry_select", .f = edit_calls.entrySelect, .head = &.{ "$w", "selection", "range" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .Options = t.Range, .positional = 2, .doc = "Selects the characters of an entry from first up to last (selection range)." });
+pub const entry_clear_selection = Call(.{ .name = "entry_clear_selection", .f = edit_calls.entryClearSelection, .old = &.{"entry_select_clear"}, .head = &.{ "$w", "selection", "clear" }, .on = &.{ "entry", "spinbox", "ttk::entry", "ttk::combobox", "ttk::spinbox" }, .doc = "Clears the selection of an entry (selection clear)." });
 
 // canvas
 pub const canvas_create_item = Call(.{ .name = "canvas_create_item", .head = &.{ "$w", "create" }, .Options = t.CanvasItem, .positional = 2, .Result = []const u8, .doc = "Makes an item of a canvas, such as a rectangle at the coordinates 10 10 80 40, and gives its id (create)." });
-pub const canvas_coords = Call(.{ .name = "canvas_coords", .head = &.{ "$w", "coords" }, .Options = t.ItemCoords, .positional = 2, .doc = "Sets the coordinates of an item of a canvas, as a Tcl list (coords)." });
+pub const canvas_coords = Call(.{ .name = "canvas_coords", .f = edit_calls.canvasCoords, .head = &.{ "$w", "coords" }, .Options = t.ItemCoords, .positional = 2, .doc = "Sets the coordinates of an item of a canvas, as a Tcl list (coords)." });
 pub const canvas_set_item = Call(.{ .name = "canvas_set_item", .old = &.{"canvas_itemconfigure"}, .head = &.{ "$w", "itemconfigure" }, .Options = t.ItemOption, .positional = 3, .doc = "Sets an option of an item of a canvas, such as -fill and red (itemconfigure)." });
 pub const canvas_get_item = Call(.{ .name = "canvas_get_item", .old = &.{"canvas_itemcget"}, .head = &.{ "$w", "itemcget" }, .Options = t.ItemLookup, .positional = 2, .Result = []const u8, .doc = "The value of an option of an item of a canvas, such as -fill (itemcget)." });
-pub const canvas_move = Call(.{ .name = "canvas_move", .head = &.{ "$w", "move" }, .Options = t.ItemMove, .positional = 3, .doc = "Moves the items of an id or a tag of a canvas by dx and dy (move)." });
+pub const canvas_move = Call(.{ .name = "canvas_move", .f = edit_calls.canvasMove, .head = &.{ "$w", "move" }, .Options = t.ItemMove, .positional = 3, .doc = "Moves the items of an id or a tag of a canvas by dx and dy (move)." });
 pub const canvas_delete = Call(.{ .name = "canvas_delete", .head = &.{ "$w", "delete" }, .Options = t.Item, .positional = 1, .doc = "Deletes the items of an id or a tag of a canvas, or each item with all (delete)." });
 pub const canvas_raise = Call(.{ .name = "canvas_raise", .head = &.{ "$w", "raise" }, .Options = t.Item, .positional = 1, .doc = "Puts the items of an id or a tag above the others (raise)." });
 pub const canvas_editor_select = Call(.{ .name = "canvas_editor_select", .head = &.{ "ztk::canvas", "select", "$w" }, .Options = t.CanvasSelect, .doc = "Turns on the selection mode of a canvas: a click selects an item, a drag of the marquee selects items, and the handles move and scale them (ztk::canvas select)." });
