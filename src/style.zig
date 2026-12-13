@@ -161,6 +161,10 @@ pub const Flex = struct {
     /// `grid-area`, 0 for none.
     areas: css_value.Areas = .{},
     area: u64 = 0,
+    /// `grid-template-columns: subgrid` and `grid-template-rows:
+    /// subgrid`: the tracks of the axis are the tracks of the span of the
+    /// item in its parent grid.
+    subgrid: [2]bool = .{ false, false },
     /// `grid-auto-flow`: `column`, and `dense`.
     flow_column: bool = false,
     dense: bool = false,
@@ -357,8 +361,14 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
             f.none = src.none;
             f.grid = src.grid;
         },
-        .grid_template_columns => f.columns = src.columns,
-        .grid_template_rows => f.rows = src.rows,
+        .grid_template_columns => {
+            f.columns = src.columns;
+            f.subgrid[0] = src.subgrid[0];
+        },
+        .grid_template_rows => {
+            f.rows = src.rows;
+            f.subgrid[1] = src.subgrid[1];
+        },
         .grid_auto_columns => f.auto_columns = src.auto_columns,
         .grid_auto_rows => f.auto_rows = src.auto_rows,
         .grid_column => f.place[0] = src.place[0],
@@ -1764,11 +1774,12 @@ const Ctx = struct {
                 f.none = std.ascii.eqlIgnoreCase(n, "none");
                 f.grid = std.ascii.eqlIgnoreCase(n, "grid");
             },
-            .grid_template_columns => if (c.tracks(v, em)) |ts| {
-                f.columns = ts;
-            },
-            .grid_template_rows => if (c.tracks(v, em)) |ts| {
-                f.rows = ts;
+            .grid_template_columns, .grid_template_rows => {
+                const a: usize = if (prop == .grid_template_columns) 0 else 1;
+                const sub = if (ident(v)) |n| std.ascii.eqlIgnoreCase(n, "subgrid") else false;
+                const ts = if (sub) grid_solve.Tracks{} else c.tracks(v, em) orelse return;
+                if (a == 0) f.columns = ts else f.rows = ts;
+                f.subgrid[a] = sub;
             },
             .grid_auto_columns => if (c.tracks(v, em)) |ts| {
                 f.auto_columns = ts;

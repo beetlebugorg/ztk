@@ -90,6 +90,10 @@ pub const Container = struct {
     /// A container keeps them, so a relayout allocates nothing.
     scratch: solve.Scratch = .{},
     grid_scratch: grid_solve.Scratch = .{},
+    /// The tracks that a parent grid gives a subgrid on each axis, in
+    /// pixels, and its gap there.
+    sub: [2]grid_solve.Tracks = .{ .{}, .{} },
+    sub_gap: [2]f64 = .{ 0, 0 },
     items: std.ArrayListUnmanaged(solve.Item) = .empty,
     rects: std.ArrayListUnmanaged(solve.Rect) = .empty,
     /// The count of solves of `arrange`, for the tests.
@@ -361,7 +365,58 @@ fn mainAxis(cfg: solve.Container) u1 {
 }
 
 /// The input of the grid solver from the style of the container.
+/// Gives each item of the grid `w` with `subgrid` the sizes of the
+/// tracks of its span, as tracks in pixels, and the gap of the grid. An
+/// item whose tracks change lays out again.
+fn subgrids(w: *Widget, c: *Container, g: grid_solve.Container) void {
+    var n: usize = 0;
+    for (c.list.items) |s| {
+        if (hidden(s)) continue;
+        defer n += 1;
+        const sf = &s.style.flex;
+        if (!sf.grid or !(sf.subgrid[0] or sf.subgrid[1])) continue;
+        const sc = containerOf(s) orelse continue;
+        var changed = false;
+        for (0..2) |k| {
+            const a: u1 = @intCast(k);
+            if (!sf.subgrid[a]) continue;
+            var ts: grid_solve.Tracks = .{};
+            for (c.grid_scratch.itemTracks(n, a)) |x| {
+                if (ts.len == grid_solve.max_tracks) break;
+                ts.t[ts.len] = .{ .kind = .px, .v = x };
+                ts.len += 1;
+            }
+            const gap = if (a == 0) g.column_gap else g.row_gap;
+            if (!std.meta.eql(ts, sc.sub[a]) or gap != sc.sub_gap[a]) changed = true;
+            sc.sub[a] = ts;
+            sc.sub_gap[a] = gap;
+        }
+        if (changed) {
+            sc.stale = true;
+            s.invalidate(.{ .layout = true });
+        }
+    }
+    _ = w;
+}
+
 fn gridOf(w: *Widget, cfg: solve.Container) grid_solve.Container {
+    const f = &w.style.flex;
+    if (f.subgrid[0] or f.subgrid[1]) if (containerOf(w)) |c| {
+        var g = gridPlain(w, cfg);
+        if (f.subgrid[0]) {
+            g.columns = c.sub[0];
+            g.column_gap = c.sub_gap[0];
+        }
+        if (f.subgrid[1]) {
+            g.rows = c.sub[1];
+            g.row_gap = c.sub_gap[1];
+        }
+        return g;
+    };
+    return gridPlain(w, cfg);
+}
+
+fn gridPlain(w: *Widget, cfg: solve.Container) grid_solve.Container {
     const f = &w.style.flex;
     return .{ .columns = f.columns, .rows = f.rows, .auto_columns = f.auto_columns, .auto_rows = f.auto_rows, .row_gap = cfg.row_gap, .column_gap = cfg.column_gap, .align_items = cfg.align_items, .flow_column = f.flow_column, .dense = f.dense, .justify_items = f.justify_items };
 }
@@ -420,7 +475,9 @@ fn arrange(w: *Widget) void {
         const items = c.fill(gpa, &w.style.flex.areas, if (w.style.flex.grid) null else autoMin(w, cfg), avail, mainAxis(cfg)) catch return;
         c.rects.resize(gpa, items.len) catch return;
         if (w.style.flex.grid) {
-            grid_solve.arrange(gpa, &c.grid_scratch, gridOf(w, cfg), items, avail, c.rects.items) catch return;
+            const g = gridOf(w, cfg);
+            grid_solve.arrange(gpa, &c.grid_scratch, g, items, avail, c.rects.items) catch return;
+            subgrids(w, c, g);
         } else {
             solve.arrange(gpa, &c.scratch, cfg, items, avail, c.rects.items) catch return;
             if (cfg.wrap != .nowrap) askAgain(w, c, cfg, avail);

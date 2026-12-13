@@ -307,10 +307,10 @@ test "css-speed: a sheet of 1000 rules" {
 
 test "css: unsupported values give a diagnostic and keep the declaration" {
     const rows = [_][2][]const u8{
-        .{ "display: table", "display" },                                .{ "display: inline-grid", "display" },        .{ "display: inline-flex", "display" },
-        .{ "padding: wide", "padding" },                                 .{ "border-width: 5%", "border-width" },       .{ "width: banana", "width" },
-        .{ "padding: 4px wide", "padding" },                             .{ "overflow: banana", "overflow" },           .{ "overflow-x: overlay", "overflow-x" },
-        .{ "grid-template-columns: [a] 10px", "grid-template-columns" }, .{ "grid-template-rows: subgrid", "subgrid" },
+        .{ "display: table", "display" },                                .{ "display: inline-grid", "display" },             .{ "display: inline-flex", "display" },
+        .{ "padding: wide", "padding" },                                 .{ "border-width: 5%", "border-width" },            .{ "width: banana", "width" },
+        .{ "padding: 4px wide", "padding" },                             .{ "overflow: banana", "overflow" },                .{ "overflow-x: overlay", "overflow-x" },
+        .{ "grid-template-columns: [a] 10px", "grid-template-columns" }, .{ "grid-template-rows: subgrid 10px", "subgrid" },
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r[0]});
