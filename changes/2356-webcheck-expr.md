@@ -1,0 +1,1 @@
+- **The check of the web build reads a list in an expression as text (#2356).** Before, `if {$state in {open doing}}` gave a finding of the command `open`, and `ztk bundle --target web` wrote no zip. A command in brackets in an expression is still a finding.

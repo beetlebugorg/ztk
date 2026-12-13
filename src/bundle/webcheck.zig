@@ -12,6 +12,8 @@
 //! value of `set`, `variable`, `list`, `lappend`, `dict`, `array`, and
 //! `string`, and of an option that is no script, hold text, also in the
 //! braces and brackets inside them. A word in a comment is no finding.
+//! The braces of an expression (`if`, `elseif`, `while`, `expr`) hold
+//! text in their inner braces, and a script in their brackets.
 //! `$env(` and `::env` are findings at any place. For `file`, the second
 //! word decides: the web build has the path forms of `file`. `clock` is
 //! no finding: the page gives the time and the zone (ztk#1057). For
@@ -150,6 +152,15 @@ fn braceStartsScript(text: []const u8, i: usize) bool {
     return true;
 }
 
+/// True when the brace at `i` holds an expression: the condition of
+/// `if`, `elseif`, and `while`, and the argument of `expr`.
+fn isExprBrace(text: []const u8, i: usize) bool {
+    const w = wordBefore(text, i);
+    const name = if (std.mem.startsWith(u8, w, "::")) w[2..] else w;
+    for ([_][]const u8{ "if", "elseif", "while", "expr" }) |x| if (std.mem.eql(u8, name, x)) return true;
+    return false;
+}
+
 /// The commands whose braces hold a value, such as `set NAME {...}`.
 const data_commands = [_][]const u8{ "set", "variable", "list", "lappend", "dict", "array", "string" };
 
@@ -241,7 +252,7 @@ fn lineAt(text: []const u8, i: usize) struct { n: u32, text: []const u8 } {
 
 /// A level of braces or brackets: the command around it, and whether a
 /// guard is around it.
-const Level = struct { guarded: bool, data: bool, cmd_start: usize, cmd_word: []const u8 };
+const Level = struct { guarded: bool, data: bool, expr: bool, cmd_start: usize, cmd_word: []const u8 };
 
 /// True when the command `word`, from `cmd_start` to `i`, guards the
 /// script of the brace or bracket at `i`: `catch` and `try`, and `if`
@@ -263,6 +274,9 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
     var guarded = false;
     // In braces that start no script: text, also in nested braces.
     var data = false;
+    // In the braces of an expression: braces in it hold text, and
+    // brackets in it hold a script (ztk#2356).
+    var expr = false;
     var cmd_start: usize = 0;
     var cmd_word: []const u8 = "";
     var i: usize = 0;
@@ -277,10 +291,11 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
             continue;
         }
         if (c == '{' or c == '[') {
-            try levels.append(a, .{ .guarded = guarded, .data = data, .cmd_start = cmd_start, .cmd_word = cmd_word });
+            try levels.append(a, .{ .guarded = guarded, .data = data, .expr = expr, .cmd_start = cmd_start, .cmd_word = cmd_word });
             guarded = guarded or guards(text, cmd_start, i, cmd_word);
-            if (!data) data = c == '{' and (!braceStartsScript(text, i) or isDataCommand(cmd_word));
-            at_command = !data;
+            if (!data) data = c == '{' and (expr or !braceStartsScript(text, i) or isDataCommand(cmd_word));
+            expr = !data and c == '{' and isExprBrace(text, i);
+            at_command = !data and !expr;
             cmd_word = "";
             cmd_start = i + 1;
             i += 1;
@@ -290,6 +305,7 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
             if (levels.pop()) |l| {
                 guarded = l.guarded;
                 data = l.data;
+                expr = l.expr;
                 cmd_start = l.cmd_start;
                 cmd_word = l.cmd_word;
             }
@@ -571,6 +587,15 @@ test "webcheck: a word that is no command is no finding" {
     try expectScan("# open a file\n  # exec too", "");
     try expectScan("set x \"glob\"", "");
     try expectScan("proc read_tokens {} {}", "");
+}
+
+test "webcheck: a list in an expression is no finding (ztk#2356)" {
+    try expectScan("if {$state in {open doing}} { label .l }", "");
+    try expectScan("while {$x ni {exec glob}} {}", "");
+    try expectScan("if {$x} {} elseif {$y in {open}} {}", "");
+    try expectScan("set n [expr {$s eq {open} ? 1 : 0}]", "");
+    try expectScan("if {[exec ls] in {a b}} {}", "1:exec");
+    try expectScan("if {$x in {a}} {exec ls}", "1:exec");
 }
 
 test "webcheck: the second word of file, and clock" {
