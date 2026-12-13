@@ -459,4 +459,3 @@ fn pointAt(pts: []const Pt, cum: []const f64, seg: usize, t: f64) Pt {
         .y = pts[seg].y + (pts[seg + 1].y - pts[seg].y) * f,
     };
 }
-

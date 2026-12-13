@@ -1378,7 +1378,7 @@ pub const X11 = struct {
     /// The cursor of a shape, made at its first use, or 0 when the server
     /// refuses it.
     fn cursorOf(x: *X11, shape: plat.Cursor) u32 {
-        const i = @intFromEnum(shape);
+        const i = @backingInt(shape);
         if (x.cursors[i] != 0) return x.cursors[i];
         if (shape == .none) {
             x.cursors[i] = x.blankCursor() catch 0;
@@ -1497,7 +1497,7 @@ pub const X11 = struct {
             .size = if (size > 0) size else @intFromFloat(@round(24 * x.scale)),
             .path = x.opts.cursor_path orelse xcursor.defaultPath(&pbuf, x.opts.home),
         };
-        const bytes = xcursor.find(x.gpa, readWhole, theme, xcursor.names[@intFromEnum(shape)]) orelse return error.NoThemeCursor;
+        const bytes = xcursor.find(x.gpa, readWhole, theme, xcursor.names[@backingInt(shape)]) orelse return error.NoThemeCursor;
         defer x.gpa.free(bytes);
         const img = xcursor.pick(bytes, theme.size) orelse return error.NoThemeCursor;
         const px = try x.gpa.dupe(u8, img.pixels);
@@ -1666,7 +1666,7 @@ test "x11: each shape has a cursor, and grab and grabbing are hands of ztk" {
     const c = x.cursors;
     const at = struct {
         fn of(s: plat.Cursor) usize {
-            return @intFromEnum(s);
+            return @backingInt(s);
         }
     };
     try std.testing.expect(c[at.of(.grab)] != c[at.of(.pointer)] and c[at.of(.grab)] != c[at.of(.default)]);

@@ -219,4 +219,3 @@ fn asStandard(it: *ztcl.Interp, spec: []const u8) ztcl.Error![4]u8 {
     }
     return .{ c.r, c.g, c.b, alpha };
 }
-

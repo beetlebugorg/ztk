@@ -50,18 +50,15 @@ pub const cef_string_userfree_t = cef_string_userfree_utf16_t;
 
 pub const cef_string_t = cef_string_utf16_t;
 
-pub const struct__cef_string_list_t = opaque {
-};
+pub const struct__cef_string_list_t = opaque {};
 
 pub const cef_string_list_t = ?*struct__cef_string_list_t;
 
-pub const struct__cef_string_map_t = opaque {
-};
+pub const struct__cef_string_map_t = opaque {};
 
 pub const cef_string_map_t = ?*struct__cef_string_map_t;
 
-pub const struct__cef_string_multimap_t = opaque {
-};
+pub const struct__cef_string_multimap_t = opaque {};
 
 pub const cef_string_multimap_t = ?*struct__cef_string_multimap_t;
 
@@ -5037,4 +5034,3 @@ pub const CEF_API_HASH_999999 = "c90d62adf436038d9633b3bd18225126357b35ac";
 pub const CEF_API_VERSION_MIN = CEF_API_VERSION_13300;
 
 pub const CEF_API_VERSION_LAST = CEF_API_VERSION_15600;
-

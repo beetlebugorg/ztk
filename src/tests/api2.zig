@@ -104,7 +104,6 @@ test "api: the precompiled paths of the C ABI give what the path of Tcl gives" {
 
 test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
     const abi = @import("../abi.zig");
-    const fast = abi.fast;
     var ui: api.Ui = undefined;
     try start(&ui);
     defer ui.deinit();
@@ -137,10 +136,11 @@ test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
     };
     _ = try ui.it.eval("frame .p; frame .p.a; frame .p.b; frame .q; frame .q.a; frame .q.b");
     const o: Opts = .{ .set_row = true, .row = 2, .set_column = true, .column = 1, .set_columnspan = true, .columnspan = 2, .sticky = "nsew", .set_padx = true, .padx = 2, .set_padx_right = true, .padx_right = 5, .set_pady = true, .pady = 3, .set_ipady = true, .ipady = 4 };
+    const call = abi.adapt.ztkCall(api.call_decls.grid);
     const before = ui.it.compute_limit;
-    try t.expect(try fast.grid(&c, try c.handle(".p.a"), o));
+    try call.run(&c, try c.handle(".p.a"), o);
     try t.expectEqual(before - 1, ui.it.compute_limit);
-    try t.expect(try fast.grid(&c, try c.handle(".p.b"), Opts{}));
+    try call.run(&c, try c.handle(".p.b"), Opts{});
     _ = try ui.it.eval("grid .q.a -row 2 -column 1 -columnspan 2 -sticky nsew -padx {2 5} -pady 3 -ipady 4; grid .q.b");
     inline for (.{ "a", "b" }) |n| {
         const x = try ui.it.str(try ui.it.eval("string map {.p .q} [grid info .p." ++ n ++ "]"));
@@ -148,21 +148,71 @@ test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
         try t.expectEqualStrings(y, x);
     }
     // A second call changes only the options that it sets.
-    try t.expect(try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = 0 }));
+    try call.run(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = 0 });
     try t.expectEqualStrings("-in .p -column 1 -row 0 -columnspan 2 -rowspan 1 -ipadx 0 -ipady 4 -padx {2 5} -pady 3 -sticky nesw", try ui.it.str(try ui.it.eval("grid info .p.a")));
     // A bad sticky or a toplevel is the error of Tcl.
-    try t.expectError(error.Refused, fast.grid(&c, try c.handle(".p.a"), Opts{ .sticky = "q" }));
-    try t.expectError(error.Refused, fast.grid(&c, try c.handle("."), Opts{}));
-    // Values that Tcl refuses and -in take the path of Tcl.
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = -1 }));
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_rowspan = true, .rowspan = 0 }));
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .set_ipadx = true, .ipadx = -2 }));
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p") }));
-    // A trace on grid, or another grid: the path of Tcl.
-    _ = try ui.it.eval("proc saw args {}; trace add execution grid enter saw");
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{}));
-    _ = try ui.it.eval("trace remove execution grid enter saw; rename grid tk_grid; proc grid args {}");
-    try t.expect(!try fast.grid(&c, try c.handle(".p.a"), Opts{}));
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .sticky = "q" }));
+    try t.expectError(error.Refused, call.run(&c, try c.handle("."), Opts{}));
+    // A value out of the range of Tcl is refused with the message of Tcl.
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .set_row = true, .row = -1 }));
+    try t.expectEqualStrings("bad row value \"-1\": must be a non-negative integer", try ui.it.str(ui.it.result));
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .set_rowspan = true, .rowspan = 0 }));
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .set_ipadx = true, .ipadx = -2 }));
+    // -in, and another grid: the core, with no words of Tcl.
+    _ = try ui.it.eval("rename grid tk_grid; proc grid args {error no}");
+    try call.run(&c, try c.handle(".p.b"), Opts{ .in_ = try c.handle(".p"), .set_row = true, .row = 5 });
+    _ = try ui.it.eval("rename grid {}; rename tk_grid grid");
+    try t.expectEqualStrings("5", try ui.it.str(try ui.it.eval("dict get [grid info .p.b] -row")));
+}
+
+test "api: the typed place of the C ABI gives what place of Tcl gives" {
+    const abi = @import("../abi.zig");
+    const types = @import("../api/types.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    // The fields of ztk_place_options (bindings/c/abi/geometry.zig).
+    const Opts = struct {
+        set_x: bool = false,
+        x: i64 = 0,
+        set_y: bool = false,
+        y: i64 = 0,
+        set_relx: bool = false,
+        relx: f64 = 0,
+        set_rely: bool = false,
+        rely: f64 = 0,
+        set_width: bool = false,
+        width: i64 = 0,
+        set_height: bool = false,
+        height: i64 = 0,
+        set_relwidth: bool = false,
+        relwidth: f64 = 0,
+        set_relheight: bool = false,
+        relheight: f64 = 0,
+        set_anchor: bool = false,
+        anchor: c_int = 0,
+        set_bordermode: bool = false,
+        bordermode: c_int = 0,
+        in_: u64 = 0,
+    };
+    _ = try ui.it.eval("frame .p; frame .p.f; frame .p.a; frame .q; frame .q.f; frame .q.a");
+    const call = abi.adapt.ztkCall(api.call_decls.place);
+    const before = ui.it.compute_limit;
+    try call.run(&c, try c.handle(".p.a"), Opts{ .set_x = true, .x = 4, .set_rely = true, .rely = 0.5, .set_width = true, .width = 30, .set_relheight = true, .relheight = 0.25, .set_anchor = true, .anchor = @backingInt(types.Anchor.center), .set_bordermode = true, .bordermode = @backingInt(types.BorderMode.outside), .in_ = try c.handle(".p.f") });
+    try t.expectEqual(before - 1, ui.it.compute_limit);
+    _ = try ui.it.eval("place .q.a -x 4 -rely 0.5 -width 30 -relheight 0.25 -anchor center -bordermode outside -in .q.f");
+    try t.expectEqualStrings(try ui.it.str(try ui.it.eval("place info .q.a")), try ui.it.str(try ui.it.eval("string map {.p .q} [place info .p.a]")));
+    // A second call changes only the options that it sets.
+    try call.run(&c, try c.handle(".p.a"), Opts{ .set_y = true, .y = 7 });
+    _ = try ui.it.eval("place .q.a -y 7");
+    try t.expectEqualStrings(try ui.it.str(try ui.it.eval("place info .q.a")), try ui.it.str(try ui.it.eval("string map {.p .q} [place info .p.a]")));
+    // The errors of Tcl, and a bad enum.
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p.a") }));
+    try t.expectEqualStrings("can't place .p.a relative to itself", try ui.it.str(ui.it.result));
+    try t.expectError(error.Refused, call.run(&c, try c.handle("."), Opts{}));
+    try t.expectError(error.BadArgument, call.run(&c, try c.handle(".p.a"), Opts{ .set_bordermode = true, .bordermode = 7 }));
 }
 
 test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
@@ -200,7 +250,6 @@ test "api: the typed canvas move and coords of the C ABI give what Tcl gives" {
 
 test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
     const abi = @import("../abi.zig");
-    const fast = abi.fast;
     const types = @import("../api/types.zig");
     var ui: api.Ui = undefined;
     try start(&ui);
@@ -252,10 +301,11 @@ test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
         .set_ipadx = true,
         .ipadx = 5,
     };
+    const call = abi.adapt.ztkCall(api.call_decls.pack);
     const before = ui.it.compute_limit;
-    try t.expect(try fast.pack(&c, try c.handle(".p.a"), o));
+    try call.run(&c, try c.handle(".p.a"), o);
     try t.expectEqual(before - 1, ui.it.compute_limit);
-    try t.expect(try fast.pack(&c, try c.handle(".p.b"), Opts{}));
+    try call.run(&c, try c.handle(".p.b"), Opts{});
     _ = try ui.it.eval("pack .q.a -side left -fill y -expand 1 -anchor n -padx 2 -pady {3 4} -ipadx 5; pack .q.b");
     inline for (.{ "a", "b" }) |n| {
         const x = try ui.it.str(try ui.it.eval("string map {.p .q} [pack info .p." ++ n ++ "]"));
@@ -264,27 +314,26 @@ test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
     }
     try t.expectEqualStrings(".p.a .p.b", try ui.it.str(try ui.it.eval("pack slaves .p")));
     // A second call changes only the options that it sets.
-    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = @backingInt(types.Side.top) }));
+    try call.run(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = @backingInt(types.Side.top) });
     try t.expectEqualStrings("-in .p -anchor n -expand 1 -fill y -ipadx 5 -ipady 0 -padx 2 -pady {3 4} -side top", try ui.it.str(try ui.it.eval("pack info .p.a")));
-    // Values that Tcl refuses, -in, -before, and -after take the path of Tcl.
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_padx = true, .padx = -1 }));
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = 9 }));
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p") }));
-    // A toplevel is the error of Tcl.
-    try t.expectError(error.Refused, fast.pack(&c, try c.handle("."), Opts{}));
-    // Another pack, then the original back: the path of Tcl, then the
-    // fast path again (the command of a fast path stays only for one
-    // epoch of the interp).
-    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{}));
-    _ = try ui.it.eval("rename pack tk_pack; proc pack args {}");
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+    // -before and -after give the place in the list, with no words of Tcl.
+    try call.run(&c, try c.handle(".p.b"), Opts{ .before = try c.handle(".p.a") });
+    try t.expectEqualStrings(".p.b .p.a", try ui.it.str(try ui.it.eval("pack slaves .p")));
+    try call.run(&c, try c.handle(".p.b"), Opts{ .after = try c.handle(".p.a") });
+    try t.expectEqualStrings(".p.a .p.b", try ui.it.str(try ui.it.eval("pack slaves .p")));
+    // A pad below 0 is refused with the message of Tcl, and an enum out
+    // of its range is a bad argument.
+    try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .set_padx = true, .padx = -1 }));
+    try t.expectEqualStrings("bad padx value \"-1\": must be positive screen distance", try ui.it.str(ui.it.result));
+    try t.expectError(error.BadArgument, call.run(&c, try c.handle(".p.a"), Opts{ .set_side = true, .side = 9 }));
+    try t.expectError(error.Refused, call.run(&c, try c.handle("."), Opts{}));
+    // The call runs the core, not the command of Tcl: another pack does
+    // not see it.
+    _ = try ui.it.eval("rename pack tk_pack; proc pack args {error no}");
+    _ = try ui.it.eval("frame .p.c");
+    try call.run(&c, try c.handle(".p.c"), Opts{ .in_ = try c.handle(".p") });
     _ = try ui.it.eval("rename pack {}; rename tk_pack pack");
-    try t.expect(try fast.pack(&c, try c.handle(".p.a"), Opts{}));
-    // A trace on pack, or another pack: the path of Tcl.
-    _ = try ui.it.eval("proc saw args {}; trace add execution pack enter saw");
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
-    _ = try ui.it.eval("trace remove execution pack enter saw; rename pack tk_pack; proc pack args {}");
-    try t.expect(!try fast.pack(&c, try c.handle(".p.a"), Opts{}));
+    try t.expectEqualStrings(".p.a .p.b .p.c", try ui.it.str(try ui.it.eval("pack slaves .p")));
 }
 
 test "api: font, image, option, bindtags, selection, tk, and tkwait" {

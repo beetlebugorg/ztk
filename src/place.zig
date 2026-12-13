@@ -198,7 +198,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') {
         const w = try findWidget(it, app, first);
-        return configure(it, app, w, argv[2..]);
+        return configureCmd(it, app, w, argv[2..]);
     }
     // Tk looks up the window before it checks the option name.
     const w = try findWidget(it, app, try it.str(argv[2]));
@@ -213,7 +213,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 if (!e.managed) return Value.empty;
                 return describe(it, e, if (rest.len == 1) try it.str(rest[0]) else null);
             }
-            return configure(it, app, w, rest);
+            return configureCmd(it, app, w, rest);
         },
         1, 4 => {
             if (rest.len != 0) return if (found.idx == 1) it.wrongArgs("place content pathName") else it.wrongArgs("place slaves pathName");
@@ -317,8 +317,61 @@ fn parseFloat(text: []const u8) ?f64 {
     return v;
 }
 
-fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.Error!Value {
-    if (w.isToplevel()) return it.fail("can't use placer on top-level window \"{s}\"; use wm command instead", .{w.path});
+/// The checks of the container `c` of `w` (`-in`).
+fn checkIn(it: *ztcl.Interp, w: *Widget, c: *Widget) ztcl.Error!void {
+    if (it.tcl9()) {
+        if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place \"{s}\" relative to itself", .{w.path});
+        if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place \"{s}\" relative to \"{s}\"", .{ w.path, c.path });
+    }
+    if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
+    if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
+    // A management loop: the container is placed by this widget.
+    if (layout.wouldLoop(w, c)) return layout.failLoop(it, w, c);
+}
+
+fn toplevelError(it: *ztcl.Interp, w: *Widget) ztcl.Error {
+    return it.fail("can't use placer on top-level window \"{s}\"; use wm command instead", .{w.path});
+}
+
+/// The options of `place configure` in typed form: the options of
+/// `types.Place` of the API, with a widget in place of a handle.
+pub const Options = struct {
+    x: ?i32 = null,
+    y: ?i32 = null,
+    relx: ?f64 = null,
+    rely: ?f64 = null,
+    width: ?i32 = null,
+    height: ?i32 = null,
+    relwidth: ?f64 = null,
+    relheight: ?f64 = null,
+    anchor: ?options.Anchor = null,
+    bordermode: ?BorderMode = null,
+    in_: ?*Widget = null,
+};
+
+/// `place configure` with typed options: the core of the native API
+/// (src/api/adapt.zig). As the command of Tcl, it changes nothing when
+/// a check fails, and the other options keep their values.
+pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
+    const it = w.app.it;
+    if (w.isToplevel()) return toplevelError(it, w);
+    var e: Entry = if (entryOf(w)) |old| old.* else .{ .in = w.parent.? };
+    if (o.in_) |c| {
+        try checkIn(it, w, c);
+        e.in = c;
+    }
+    inline for (.{ "x", "y", "relx", "rely", "anchor" }) |n| if (@field(o, n)) |v| {
+        @field(e, n) = v;
+    };
+    inline for (.{ "width", "height", "relwidth", "relheight" }) |n| if (@field(o, n)) |v| {
+        @field(e, n) = v;
+    };
+    if (o.bordermode) |v| e.border_mode = v;
+    try set(w, e);
+}
+
+fn configureCmd(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.Error!Value {
+    if (w.isToplevel()) return toplevelError(it, w);
     // Parse all pairs into a copy, so a bad value changes nothing.
     var e: Entry = if (entryOf(w)) |old| old.* else .{ .in = w.parent.? };
     var i: usize = 0;
@@ -345,14 +398,7 @@ fn configure(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) ztcl.
             },
             3 => {
                 const c = try findWidget(it, app, text);
-                if (it.tcl9()) {
-                    if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place \"{s}\" relative to itself", .{w.path});
-                    if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place \"{s}\" relative to \"{s}\"", .{ w.path, c.path });
-                }
-                if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
-                if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
-                // A management loop: the container is placed by this widget.
-                if (layout.wouldLoop(w, c)) return layout.failLoop(it, w, c);
+                try checkIn(it, w, c);
                 e.in = c;
             },
             4, 5 => {

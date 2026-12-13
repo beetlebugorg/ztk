@@ -55,7 +55,7 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
             if (i >= words.len) return it.fail("Missing value for option {s}", .{o});
             const v = try it.str(words[i]);
             switch (which) {
-                0 => n.side = @enumFromInt(try pick(it, v, &side_names, "bad side")),
+                0 => n.side = @fromBackingInt(@intCast(try pick(it, v, &side_names, "bad side"))),
                 1 => for (v) |c| switch (c) {
                     'n', 's', 'e', 'w' => {},
                     else => return it.fail("Bad -sticky specification {s}", .{v}),

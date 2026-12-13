@@ -71,18 +71,18 @@ fn fmtG(buf: []u8, v: f64, comptime prec: u8) []const u8 {
 /// The names of the glyphs of Latin-1 from 160 to 255, as the encoding
 /// of the prolog has them.
 const latin1_names = [_][]const u8{
-    "space",  "exclamdown", "cent",        "sterling",    "currency",    "yen",          "brokenbar",     "section",
-    "dieresis", "copyright", "ordfeminine", "guillemotleft", "logicalnot", "hyphen",     "registered",    "macron",
-    "degree", "plusminus",  "twosuperior", "threesuperior", "acute",     "mu",           "paragraph",     "periodcentered",
-    "cedilla", "onesuperior", "ordmasculine", "guillemotright", "onequarter", "onehalf",  "threequarters", "questiondown",
-    "Agrave", "Aacute",     "Acircumflex", "Atilde",      "Adieresis",   "Aring",        "AE",            "Ccedilla",
-    "Egrave", "Eacute",     "Ecircumflex", "Edieresis",   "Igrave",      "Iacute",       "Icircumflex",   "Idieresis",
-    "Eth",    "Ntilde",     "Ograve",      "Oacute",      "Ocircumflex", "Otilde",       "Odieresis",     "multiply",
-    "Oslash", "Ugrave",     "Uacute",      "Ucircumflex", "Udieresis",   "Yacute",       "Thorn",         "germandbls",
-    "agrave", "aacute",     "acircumflex", "atilde",      "adieresis",   "aring",        "ae",            "ccedilla",
-    "egrave", "eacute",     "ecircumflex", "edieresis",   "igrave",      "iacute",       "icircumflex",   "idieresis",
-    "eth",    "ntilde",     "ograve",      "oacute",      "ocircumflex", "otilde",       "odieresis",     "divide",
-    "oslash", "ugrave",     "uacute",      "ucircumflex", "udieresis",   "yacute",       "thorn",         "ydieresis",
+    "space",    "exclamdown",  "cent",         "sterling",       "currency",    "yen",     "brokenbar",     "section",
+    "dieresis", "copyright",   "ordfeminine",  "guillemotleft",  "logicalnot",  "hyphen",  "registered",    "macron",
+    "degree",   "plusminus",   "twosuperior",  "threesuperior",  "acute",       "mu",      "paragraph",     "periodcentered",
+    "cedilla",  "onesuperior", "ordmasculine", "guillemotright", "onequarter",  "onehalf", "threequarters", "questiondown",
+    "Agrave",   "Aacute",      "Acircumflex",  "Atilde",         "Adieresis",   "Aring",   "AE",            "Ccedilla",
+    "Egrave",   "Eacute",      "Ecircumflex",  "Edieresis",      "Igrave",      "Iacute",  "Icircumflex",   "Idieresis",
+    "Eth",      "Ntilde",      "Ograve",       "Oacute",         "Ocircumflex", "Otilde",  "Odieresis",     "multiply",
+    "Oslash",   "Ugrave",      "Uacute",       "Ucircumflex",    "Udieresis",   "Yacute",  "Thorn",         "germandbls",
+    "agrave",   "aacute",      "acircumflex",  "atilde",         "adieresis",   "aring",   "ae",            "ccedilla",
+    "egrave",   "eacute",      "ecircumflex",  "edieresis",      "igrave",      "iacute",  "icircumflex",   "idieresis",
+    "eth",      "ntilde",      "ograve",       "oacute",         "ocircumflex", "otilde",  "odieresis",     "divide",
+    "oslash",   "ugrave",      "uacute",       "ucircumflex",    "udieresis",   "yacute",  "thorn",         "ydieresis",
 };
 
 /// The text of a page.

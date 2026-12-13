@@ -206,11 +206,11 @@ fn parseTk(s: []const u8) ?TkLocale {
 test "locale: the -locale values of Tk 9.1" {
     var buf: [24]u8 = undefined;
     const cases = [_][2][]const u8{
-        .{ "AB", "ab" },                .{ "AB_cd.utf8", "ab_CD" },
-        .{ "ABC_de", "abc_DE" },        .{ "AB_Trad_de", "ab_Trad_DE" },
+        .{ "AB", "ab" },                         .{ "AB_cd.utf8", "ab_CD" },
+        .{ "ABC_de", "abc_DE" },                 .{ "AB_Trad_de", "ab_Trad_DE" },
         .{ "ca_es_valencia", "ca_ES@valencia" }, .{ "qps-Ploc", "qps@ploc" },
-        .{ "qps-Ploca", "qps@ploca" },  .{ "PRG_001", "prg_001" },
-        .{ "c", "C" },                  .{ "posix", "C" },
+        .{ "qps-Ploca", "qps@ploca" },           .{ "PRG_001", "prg_001" },
+        .{ "c", "C" },                           .{ "posix", "C" },
         .{ "Tcl8", "tcl8" },
     };
     for (cases) |c| try std.testing.expectEqualStrings(c[1], normalizeTk(c[0], &buf).?);

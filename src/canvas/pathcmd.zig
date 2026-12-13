@@ -202,11 +202,11 @@ fn outline(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!?Value {
     if (out.items.len == 0) return null;
     const data = pathdata.format(a, out.items) catch return error.OutOfMemory;
     const id = try createItem(w, it, &.{
-        .{ .str = w.path },        .{ .str = "create" },
-        .{ .str = "path" },        .{ .str = data },
-        .{ .str = "-fill" },       .{ .str = color },
-        .{ .str = "-outline" },    .{ .str = "" },
-        .{ .str = "-fillrule" },   .{ .str = "nonzero" },
+        .{ .str = w.path },      .{ .str = "create" },
+        .{ .str = "path" },      .{ .str = data },
+        .{ .str = "-fill" },     .{ .str = color },
+        .{ .str = "-outline" },  .{ .str = "" },
+        .{ .str = "-fillrule" }, .{ .str = "nonzero" },
     });
     return id;
 }

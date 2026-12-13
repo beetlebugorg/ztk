@@ -37,7 +37,6 @@ pub fn inputTime(now_us: i64, time_ms: ?u32) i64 {
     return now_us - @as(i64, ago) * 1000;
 }
 
-
 /// The time between two frames that the render thread draws by itself
 /// while a transition runs: 120 frames in each second.
 const anim_step_us: i64 = 8333;

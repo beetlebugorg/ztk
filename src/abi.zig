@@ -46,18 +46,8 @@ pub const codes = [_][]const u8{ "Destroyed", "NoWidget", "NotANotebook", "Canno
 /// lookup of the path.
 pub const Entry = struct { handle: ?*widget_mod.Handle, path: [:0]u8 };
 
-/// A command that a fast path looked up, and the epoch of the interp of
-/// the lookup (`abi_fast.ownCommand`).
-pub const CommandCache = struct {
-    epoch: u32 = 0,
-    cmd: ?*ztcl.interp.Command = null,
-};
-
 pub const Ui = struct {
     app: *App,
-    /// The commands `pack` and `grid` of the fast paths, for one epoch.
-    pack_cmd: CommandCache = .{},
-    grid_cmd: CommandCache = .{},
     gpa: std.mem.Allocator,
     /// The widget and the path of each handle that this Ui gave.
     paths: std.AutoHashMapUnmanaged(u64, Entry) = .empty,
@@ -462,6 +452,8 @@ pub const Ui = struct {
 
 /// The precompiled paths of the calls (abi_fast.zig).
 pub const fast = @import("abi_fast.zig");
+/// The adapter of the calls with a typed core function (`ztkCall`).
+pub const adapt = @import("api/adapt.zig");
 
 pub const Error = error{ Destroyed, NoWidget, BadArgument, Refused, OutOfMemory };
 

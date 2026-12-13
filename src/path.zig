@@ -329,47 +329,47 @@ fn fillCore(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(scene.Quad), s:
             if (x == width or level != run_cov) {
                 if (run_cov != 255 and run_cov > 0 and x > run_start) {
                     if (shader) |sh| {
-                    const cv = @as(f32, @floatFromInt(run_cov)) / 16;
-                    const fy = @as(f32, @floatFromInt(y)) + 0.5;
-                    var xa = run_start;
-                    while (xa < x) {
-                        const xb = @min(x, xa + @max(sh.step, 1));
-                        const l = base + @as(f32, @floatFromInt(xa));
-                        const r = base + @as(f32, @floatFromInt(xb));
-                        var c0 = sh.at(sh.ctx, l, fy);
-                        var c1 = sh.at(sh.ctx, r, fy);
-                        c0[3] *= cv;
-                        c1[3] *= cv;
+                        const cv = @as(f32, @floatFromInt(run_cov)) / 16;
+                        const fy = @as(f32, @floatFromInt(y)) + 0.5;
+                        var xa = run_start;
+                        while (xa < x) {
+                            const xb = @min(x, xa + @max(sh.step, 1));
+                            const l = base + @as(f32, @floatFromInt(xa));
+                            const r = base + @as(f32, @floatFromInt(xb));
+                            var c0 = sh.at(sh.ctx, l, fy);
+                            var c1 = sh.at(sh.ctx, r, fy);
+                            c0[3] *= cv;
+                            c1[3] *= cv;
+                            try out.append(gpa, .{
+                                .rect = .{ l, @floatFromInt(y), r - l, 1 },
+                                .clip = clip,
+                                .radii = .{ 0, 0, 0, 0 },
+                                .border = .{ 0, 0, 0, 0 },
+                                .fill = c0,
+                                .fill2 = c1,
+                                .border_color = .{ 0, 0, 0, 0 },
+                                .uv = .{ 0, 0, 0, 0 },
+                                // A level gradient: from the left edge to the right edge.
+                                .params = .{ 1, 0, 0, opacity },
+                                .kind = @backingInt(scene.Kind.box),
+                            });
+                            xa = xb;
+                        }
+                    } else {
+                        var c = color;
+                        c[3] *= @as(f32, @floatFromInt(run_cov)) / 16;
                         try out.append(gpa, .{
-                            .rect = .{ l, @floatFromInt(y), r - l, 1 },
+                            .rect = .{ base + @as(f32, @floatFromInt(run_start)), @floatFromInt(y), @floatFromInt(x - run_start), 1 },
                             .clip = clip,
                             .radii = .{ 0, 0, 0, 0 },
                             .border = .{ 0, 0, 0, 0 },
-                            .fill = c0,
-                            .fill2 = c1,
+                            .fill = c,
+                            .fill2 = c,
                             .border_color = .{ 0, 0, 0, 0 },
                             .uv = .{ 0, 0, 0, 0 },
-                            // A level gradient: from the left edge to the right edge.
-                            .params = .{ 1, 0, 0, opacity },
+                            .params = .{ 0, 0, 0, opacity },
                             .kind = @backingInt(scene.Kind.box),
                         });
-                        xa = xb;
-                    }
-                } else {
-                    var c = color;
-                    c[3] *= @as(f32, @floatFromInt(run_cov)) / 16;
-                    try out.append(gpa, .{
-                        .rect = .{ base + @as(f32, @floatFromInt(run_start)), @floatFromInt(y), @floatFromInt(x - run_start), 1 },
-                        .clip = clip,
-                        .radii = .{ 0, 0, 0, 0 },
-                        .border = .{ 0, 0, 0, 0 },
-                        .fill = c,
-                        .fill2 = c,
-                        .border_color = .{ 0, 0, 0, 0 },
-                        .uv = .{ 0, 0, 0, 0 },
-                        .params = .{ 0, 0, 0, opacity },
-                        .kind = @backingInt(scene.Kind.box),
-                    });
                     }
                 }
                 run_start = x;

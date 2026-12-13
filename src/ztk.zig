@@ -181,6 +181,7 @@ pub const Grid = api.Grid;
 pub const Place = api.Place;
 pub const GridLine = api.GridLine;
 pub const BorderMode = api.BorderMode;
+pub const call_decls = api.call_decls;
 pub const calls = api.calls;
 pub const call_groups = api.call_groups;
 pub const CallTarget = api.CallTarget;

@@ -153,7 +153,7 @@ test "capask: Always allow writes one line, and the next run reads it" {
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
     const bits = capask.storedScript(std.testing.io, arena.allocator(), home, &key);
-    try t.expectEqual(@intFromEnum(@import("ztcl").interp.Capability.socket), bits);
+    try t.expectEqual(@backingInt(@import("ztcl").interp.Capability.socket), bits);
     // Another script has no line.
     const other = @import("ztcl").scriptallow.hash("/a/other.tcl", "socket");
     try t.expectEqual(@as(u32, 0), capask.storedScript(std.testing.io, arena.allocator(), home, &other));
@@ -163,7 +163,7 @@ test "capask: a refused connection asks; Allow once adds a rule, and Don't allow
     var h: Harness = undefined;
     try setup(&h, .none);
     defer finish(&h);
-    try h.app.it.allow(@intFromEnum(@import("ztcl").interp.Capability.socket) | @intFromEnum(@import("ztcl").interp.Capability.channels));
+    try h.app.it.allow(@backingInt(@import("ztcl").interp.Capability.socket) | @backingInt(@import("ztcl").interp.Capability.channels));
     try t.expect(h.app.it.net == .loopback);
     plan.button = 2;
     try t.expectStringStartsWith(try h.evalError("socket -async 192.0.2.1 9"), "couldn't open socket");

@@ -334,7 +334,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             setOrigin(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)), true);
             return Value.empty;
         }
-        return it.fail("bad scan option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        return it.fail("bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     }
     if (std.mem.eql(u8, sub, "focus")) {
         if (args.len > 1) return it.fail("wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});

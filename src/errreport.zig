@@ -39,15 +39,15 @@ pub fn ofCommand(name: []const u8) ?Missing {
     // A command of a capability, by its name or by its namespace: the
     // namespace `ztcl::audio` has `ztcl::audio` and `ztcl::audio::sound`.
     const table = [_]struct { []const u8, []const u8 }{
-        .{ "exec", "exec" },                .{ "socket", "socket" },
-        .{ "interp", "interp" },            .{ "sqlite3", "sqlite" },
-        .{ "after", "event" },              .{ "vwait", "event" },
-        .{ "fileevent", "event" },          .{ "ztcl::audio", "audio" },
-        .{ "ztcl::sysinfo", "sysinfo" },    .{ "ztcl::notify", "notify" },
-        .{ "ztcl::open", "launch" },        .{ "ztcl::device", "device" },
-        .{ "ztcl::location", "location" },  .{ "ztcl::motion", "sensors" },
-        .{ "ztcl::meter", "meter" },        .{ "thread::create", "thread" },
-        .{ "tsv::set", "thread" },          .{ "tsv::get", "thread" },
+        .{ "exec", "exec" },               .{ "socket", "socket" },
+        .{ "interp", "interp" },           .{ "sqlite3", "sqlite" },
+        .{ "after", "event" },             .{ "vwait", "event" },
+        .{ "fileevent", "event" },         .{ "ztcl::audio", "audio" },
+        .{ "ztcl::sysinfo", "sysinfo" },   .{ "ztcl::notify", "notify" },
+        .{ "ztcl::open", "launch" },       .{ "ztcl::device", "device" },
+        .{ "ztcl::location", "location" }, .{ "ztcl::motion", "sensors" },
+        .{ "ztcl::meter", "meter" },       .{ "thread::create", "thread" },
+        .{ "tsv::set", "thread" },         .{ "tsv::get", "thread" },
         .{ "ztk::hotkey", "hotkey" },
     };
     for (table) |row| {

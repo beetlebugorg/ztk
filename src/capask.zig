@@ -317,17 +317,17 @@ fn build(app: *App, st: *State, text: Text) !*Widget {
     app.gpa.free(wm.title);
     wm.title = title;
     const head = try widget.make(app, &label.class, try cat(a, path, ".m"), &.{ .{ .str = "-text" }, .{ .str = msg }, .{ .str = "-font" }, .{ .str = "TkHeadingFont" }, .{ .str = "-anchor" }, .{ .str = "w" }, .{ .str = "-justify" }, .{ .str = "left" }, .{ .str = "-wraplength" }, .{ .str = "360" } });
-    try pack.packWidget(it, app, head, .{ .fill = .{ .x = true }, .pady = .{ 0, 6 } });
+    try pack.configure(head, .{ .fill = .x, .pady = 0, .pady_bottom = 6 });
     const body = try widget.make(app, &label.class, try cat(a, path, ".d"), &.{ .{ .str = "-text" }, .{ .str = detail }, .{ .str = "-anchor" }, .{ .str = "w" }, .{ .str = "-justify" }, .{ .str = "left" }, .{ .str = "-wraplength" }, .{ .str = "360" } });
-    try pack.packWidget(it, app, body, .{ .fill = .{ .x = true }, .pady = .{ 0, 12 } });
+    try pack.configure(body, .{ .fill = .x, .pady = 0, .pady_bottom = 12 });
     const row = try widget.make(app, &frame.class, try cat(a, path, ".b"), &.{});
-    try pack.packWidget(it, app, row, .{ .fill = .{ .x = true } });
+    try pack.configure(row, .{ .fill = .x });
     const texts = [3][]const u8{ "Allow once", "Always allow", "Don't allow" };
     const names = [3][]const u8{ ".b.once", ".b.always", ".b.deny" };
     for (0..3) |i| {
         if (i == 1 and !text.always) continue;
         const b = try widget.make(app, &button.class, try cat(a, path, names[i]), &.{ .{ .str = "-text" }, .{ .str = texts[i] } });
-        try pack.packWidget(it, app, b, .{ .side = .right, .padx = .{ 6, 0 } });
+        try pack.configure(b, .{ .side = .right, .padx = 6, .padx_right = 0 });
         st.buttons[i] = b;
     }
     seal(top);

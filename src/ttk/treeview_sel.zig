@@ -70,7 +70,7 @@ pub fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     var all: std.ArrayList(Value) = .empty;
     try tv.selection(w, &all, d.root, a);
     if (argv.len == 2) return try ztcl.value.newList(a, all.items);
-    const op: Op = @enumFromInt(try ttk_style.pick(it, try it.str(argv[2]), &ops, "bad operation"));
+    const op: Op = @fromBackingInt(@intCast(try ttk_style.pick(it, try it.str(argv[2]), &ops, "bad operation")));
     const args = argv[3..];
     try checkCount(it, w, "selection", op, args.len, false);
     switch (op) {
@@ -238,7 +238,7 @@ pub fn cellselection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Err
         for (sel, out) |c, *o| o.* = try cellValue(it, d, c);
         return try ztcl.value.newList(a, out);
     }
-    const op: Op = @enumFromInt(try ttk_style.pick(it, try it.str(argv[2]), &ops, "bad operation"));
+    const op: Op = @fromBackingInt(@intCast(try ttk_style.pick(it, try it.str(argv[2]), &ops, "bad operation")));
     const args = argv[3..];
     try checkCount(it, w, "cellselection", op, args.len, true);
     switch (op) {

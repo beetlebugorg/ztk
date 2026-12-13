@@ -130,8 +130,7 @@ pub fn accessible(w: Widget, a: types.A11y) Error!void {
 
 /// Packs the widget in its container (`pack configure`).
 pub fn pack(w: Widget, opts: types.Pack) Error!void {
-    try w.alive();
-    try w.command(&.{ "pack", "configure", w.path }, opts);
+    return w.runCore(calls.pack, opts);
 }
 
 /// Takes the widget out of the packing of its container (`pack forget`).
@@ -142,8 +141,7 @@ pub fn packForget(w: Widget) Error!void {
 
 /// Puts the widget in the grid of its container (`grid configure`).
 pub fn grid(w: Widget, opts: types.Grid) Error!void {
-    try w.alive();
-    try w.command(&.{ "grid", "configure", w.path }, opts);
+    return w.runCore(calls.grid, opts);
 }
 
 /// Takes the widget out of the grid of its container (`grid forget`).
@@ -235,6 +233,26 @@ fn OptionsOf(comptime T: type) type {
         attrs = attrs ++ .{a};
     }
     return @Struct(.auto, null, names, tys, attrs);
+}
+
+/// Runs the typed core function `C.f` of the call `C` on the widget with
+/// the options `opts` of the model, with no words of Tcl (adapt.zig).
+fn runCore(w: Widget, comptime C: type, opts: C.Options) Error!void {
+    try w.alive();
+    const adapt = @import("adapt.zig");
+    const o = adapt.zigOptions(adapt.OptionsOf(C.f), opts, w.ui.app) catch |e| return switch (e) {
+        error.Destroyed => error.Destroyed,
+        error.BadArgument => error.Refused,
+    };
+    const n = try w.node();
+    const it = w.ui.app.it;
+    // One compute unit for the call, as the command of Tcl.
+    if (it.compute_limit == 0) it.limitOut() catch return error.Refused;
+    it.compute_limit -= 1;
+    C.f(n, o) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => error.Refused,
+    };
 }
 
 /// Runs the call `C` of api/calls.zig on the widget (or on the app,
@@ -617,8 +635,7 @@ pub fn classClear(w: Widget) Error!void {
 
 /// Places the widget in its container (`place configure`).
 pub fn place(w: Widget, opts: types.Place) Error!void {
-    try w.alive();
-    try w.command(&.{ "place", "configure", w.path }, opts);
+    return w.runCore(calls.place, opts);
 }
 
 /// Takes the widget out of the placing of its container (`place forget`).

@@ -34,9 +34,9 @@ pub fn sizeFor(scale: f32) u32 {
 pub const Picture = struct { width: u32, height: u32, pixels: []u8, hot: [2]u32 };
 
 pub fn draw(gpa: std.mem.Allocator, hand: Hand, size: u32) !Picture {
-    const img = try svg.decode(gpa, art[@intFromEnum(hand)], .{ .scale_to_width = size });
+    const img = try svg.decode(gpa, art[@backingInt(hand)], .{ .scale_to_width = size });
     const k = @as(f32, @floatFromInt(size)) / units;
-    const h = hot[@intFromEnum(hand)];
+    const h = hot[@backingInt(hand)];
     return .{
         .width = img.width,
         .height = img.height,

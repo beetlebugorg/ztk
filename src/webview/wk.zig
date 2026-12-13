@@ -560,7 +560,7 @@ fn inWindow(v: *const View, x: f32, y: f32) Point {
 
 /// A pointer event at `x`, `y` in logical pixels of the page.
 pub fn pointer(v: *View, kind: PointerKind, x: f32, y: f32, button: u8, count: u8, mods: Mods) void {
-    if (is_ios) return pageCall(v, "__ztkIn.p({d},{d},{d},{d},{d},{d})", .{ @intFromEnum(kind), x, y, button, count, @as(u8, @bitCast(mods)) });
+    if (is_ios) return pageCall(v, "__ztkIn.p({d},{d},{d},{d},{d},{d})", .{ @backingInt(kind), x, y, button, count, @as(u8, @bitCast(mods)) });
     const win = v.win orelse return;
     const pool = objc.Pool.push();
     defer pool.pop();

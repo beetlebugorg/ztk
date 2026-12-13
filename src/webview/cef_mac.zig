@@ -148,4 +148,3 @@ fn appProtocol() bool {
     _ = class_addMethod(cls, objc.sel("setHandlingSendEvent:"), @ptrCast(&setHandling), "v@:c");
     return true;
 }
-

@@ -620,7 +620,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (argv.len < 2) return it.wrongArgs("grid option arg ?arg ...?");
     const first = try strOf(it, argv[1]);
     if (first.len > 0 and (first[0] == '.' or std.mem.eql(u8, first, "x") or std.mem.eql(u8, first, "^"))) {
-        return configure(it, app, argv[1..]);
+        return configureCmd(it, app, argv[1..]);
     }
     if (argv.len < 3) return it.wrongArgs("grid option arg ?arg ...?");
     const found = findPrefix(Sub, &subcommands, first) orelse
@@ -629,7 +629,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const sub: Sub = @fromBackingInt(@intCast(found.idx));
     const rest = argv[2..];
     return switch (sub) {
-        .configure => configure(it, app, rest),
+        .configure => configureCmd(it, app, rest),
         .forget => forgetCmd(it, app, rest, true),
         .remove => forgetCmd(it, app, rest, false),
         .info => infoCmd(it, app, rest),
@@ -645,6 +645,25 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     };
 }
 
+/// The options of `grid configure` for one window, in typed form: the
+/// options of `types.Grid` of the API, with a widget in place of a
+/// handle. The pads are as in `pack.Options`.
+pub const Options = struct {
+    row: ?i32 = null,
+    column: ?i32 = null,
+    rowspan: ?i32 = null,
+    columnspan: ?i32 = null,
+    sticky: ?[]const u8 = null,
+    padx: ?i32 = null,
+    padx_right: ?i32 = null,
+    pady: ?i32 = null,
+    pady_bottom: ?i32 = null,
+    ipadx: ?i32 = null,
+    ipady: ?i32 = null,
+    in_: ?*Widget = null,
+};
+
+/// The options of a command after their checks.
 pub const Opts = struct {
     column: ?i64 = null,
     row: ?i64 = null,
@@ -717,8 +736,8 @@ pub fn parsePad(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error![2]i32 {
     return .{ a, b };
 }
 
-fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
-    var o: Opts = .{};
+fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Options {
+    var o: Options = .{};
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try strOf(it, args[i]);
@@ -728,16 +747,27 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
         const val = args[i + 1];
         const text = try strOf(it, val);
         switch (found.idx) {
-            0 => o.column = try parseIndexValue(it, "column", text, 0, "a non-negative integer"),
-            1 => o.columnspan = try parseIndexValue(it, "columnspan", text, 1, "a positive integer"),
-            2 => o.in = try findWidget(it, app, text),
+            0 => o.column = @intCast(try parseIndexValue(it, "column", text, 0, "a non-negative integer")),
+            1 => o.columnspan = @intCast(try parseIndexValue(it, "columnspan", text, 1, "a positive integer")),
+            2 => o.in_ = try findWidget(it, app, text),
             3 => o.ipadx = try parsePad1(it, app, text, "ipadx"),
             4 => o.ipady = try parsePad1(it, app, text, "ipady"),
-            5 => o.padx = try parsePad(it, app, val),
-            6 => o.pady = try parsePad(it, app, val),
-            7 => o.row = try parseIndexValue(it, "row", text, 0, "a non-negative integer"),
-            8 => o.rowspan = try parseIndexValue(it, "rowspan", text, 1, "a positive integer"),
-            9 => o.sticky = try parseSticky(it, text),
+            5 => {
+                const p = try parsePad(it, app, val);
+                o.padx = p[0];
+                o.padx_right = p[1];
+            },
+            6 => {
+                const p = try parsePad(it, app, val);
+                o.pady = p[0];
+                o.pady_bottom = p[1];
+            },
+            7 => o.row = @intCast(try parseIndexValue(it, "row", text, 0, "a non-negative integer")),
+            8 => o.rowspan = @intCast(try parseIndexValue(it, "rowspan", text, 1, "a positive integer")),
+            9 => {
+                _ = try parseSticky(it, text);
+                o.sticky = text;
+            },
             else => unreachable,
         }
     }
@@ -764,7 +794,7 @@ fn nextRow(c: *const Container) i64 {
     return r;
 }
 
-fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
+fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     // Split the words from the options.
     var n_words: usize = 0;
     while (n_words < args.len) : (n_words += 1) {
@@ -799,7 +829,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         const w = try findWidget(it, app, s);
         if (first_window == null) first_window = w;
     }
-    const o = try parseOpts(it, app, opt_args);
+    const o = try lower(it, try parseOpts(it, app, opt_args));
     // With `-in`, a line of `^` and `x` needs no window.
     if (first_window == null) if (o.in) |c| if (caret) return place(it, app, words, c, o);
     if (first_window == null) {
@@ -815,6 +845,45 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         }
     }
     return place(it, app, words, first_window.?, o);
+}
+
+/// The checks of the typed options of a call, and their form for
+/// `place`. A value out of the range of Tcl gives the message of its word.
+fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
+    inline for (.{ "padx", "padx_right", "pady", "pady_bottom", "ipadx", "ipady" }) |n| {
+        if (@field(o, n)) |v| if (v < 0) {
+            const word = comptime if (std.mem.indexOfScalar(u8, n, '_')) |k| n[0..k] else n;
+            return it.fail("bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
+        };
+    }
+    inline for (.{ "row", "column", "rowspan", "columnspan" }) |n| {
+        if (@field(o, n)) |v| {
+            const span = comptime std.mem.endsWith(u8, n, "span");
+            if (v < @intFromBool(span) or v > 10000)
+                return it.fail("bad " ++ n ++ " value \"{d}\": must be " ++ (if (span) "a positive integer" else "a non-negative integer"), .{v});
+        }
+    }
+    return .{
+        .column = if (o.column) |v| v else null,
+        .row = if (o.row) |v| v else null,
+        .columnspan = if (o.columnspan) |v| v else null,
+        .rowspan = if (o.rowspan) |v| v else null,
+        .padx = if (o.padx) |a| .{ a, o.padx_right orelse a } else if (o.padx_right) |b| .{ 0, b } else null,
+        .pady = if (o.pady) |a| .{ a, o.pady_bottom orelse a } else if (o.pady_bottom) |b| .{ 0, b } else null,
+        .ipadx = o.ipadx,
+        .ipady = o.ipady,
+        .sticky = if (o.sticky) |t| try parseSticky(it, t) else null,
+        .in = o.in_,
+    };
+}
+
+/// `grid configure` of one window with typed options: the core of the
+/// Tcl command and of the native API (src/api/adapt.zig).
+pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
+    const it = w.app.it;
+    const lo = try lower(it, o);
+    if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{w.path});
+    _ = try place(it, w.app, &.{.{ .str = w.path }}, w, lo);
 }
 
 /// Grids the windows and the relative words (`x`, `-`, `^`) of `words`

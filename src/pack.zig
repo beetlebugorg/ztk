@@ -319,7 +319,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return it.wrongArgs("pack option arg ?arg ...?");
     }
     const first = try it.str(argv[1]);
-    if (first.len > 0 and first[0] == '.') return configure(it, app, argv[1..]);
+    if (first.len > 0 and first[0] == '.') return configureCmd(it, app, argv[1..]);
     if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
     const found = grid.findPrefix(void, &subcommands, first) orelse
         return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
@@ -329,7 +329,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         0 => {
             const s0 = try it.str(rest[0]);
             if (s0.len == 0 or s0[0] != '.') return options.failCode(it, "TK VALUE WINDOW_PATH", null, "bad argument \"{s}\": must be name of window", .{s0});
-            return configure(it, app, rest);
+            return configureCmd(it, app, rest);
         },
         1, 5 => {
             if (rest.len != 1) return it.fail("wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
@@ -441,7 +441,7 @@ fn oldSyntax(it: *ztcl.Interp, app: *App, verb: OldVerb, args: []const Value) zt
             else => "-after",
         } };
         const cfg = [_]Value{ args[i], place, .{ .str = if (verb == .append) first.path else anchor.path } };
-        _ = try configure(it, app, &cfg);
+        _ = try configureCmd(it, app, &cfg);
         setOld(entryOf(w).?, o);
         // The next window of a `before` or `after` goes after this one.
         if (verb != .append) anchor = w;
@@ -529,6 +529,29 @@ fn info(it: *ztcl.Interp, e: *const Entry) ztcl.Error!Value {
     return ztcl.value.newList(a, &items);
 }
 
+/// The fill of `-fill`, as its word.
+pub const FillMode = enum { none, x, y, both };
+
+/// The options of `pack configure` for one window, in typed form: the
+/// options of `types.Pack` of the API, with widgets in place of handles.
+/// `padx` alone is both sides; with `padx_right`, `padx` is the left side.
+pub const Options = struct {
+    side: ?Side = null,
+    fill: ?FillMode = null,
+    expand: ?bool = null,
+    anchor: ?options.Anchor = null,
+    padx: ?i32 = null,
+    padx_right: ?i32 = null,
+    pady: ?i32 = null,
+    pady_bottom: ?i32 = null,
+    ipadx: ?i32 = null,
+    ipady: ?i32 = null,
+    in_: ?*Widget = null,
+    before: ?*Widget = null,
+    after: ?*Widget = null,
+};
+
+/// The options of a command after their checks.
 pub const Opts = struct {
     after: ?*Widget = null,
     before: ?*Widget = null,
@@ -549,8 +572,8 @@ fn packedEntry(it: *ztcl.Interp, w: *Widget) ztcl.Error!*Entry {
     return e;
 }
 
-fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
-    var o: Opts = .{};
+fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Options {
+    var o: Options = .{};
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
@@ -572,14 +595,21 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
             },
             3 => o.expand = try grid.boolArg(it, v),
             4 => {
-                const f: Fill = if (std.mem.eql(u8, text, "none")) .{} else if (std.mem.eql(u8, text, "x")) .{ .x = true } else if (std.mem.eql(u8, text, "y")) .{ .y = true } else if (std.mem.eql(u8, text, "both")) .{ .x = true, .y = true } else return it.fail("bad fill style \"{s}\": must be none, x, y, or both", .{text});
-                o.fill = f;
+                o.fill = std.meta.stringToEnum(FillMode, text) orelse return it.fail("bad fill style \"{s}\": must be none, x, y, or both", .{text});
             },
-            5 => o.in = try findWidget(it, app, text),
+            5 => o.in_ = try findWidget(it, app, text),
             6 => o.ipadx = try grid.parsePad1(it, app, text, "ipadx"),
             7 => o.ipady = try grid.parsePad1(it, app, text, "ipady"),
-            8 => o.padx = try grid.parsePad(it, app, v),
-            9 => o.pady = try grid.parsePad(it, app, v),
+            8 => {
+                const p = try grid.parsePad(it, app, v);
+                o.padx = p[0];
+                o.padx_right = p[1];
+            },
+            9 => {
+                const p = try grid.parsePad(it, app, v);
+                o.pady = p[0];
+                o.pady_bottom = p[1];
+            },
             10 => {
                 const k = for (side_words, 0..) |wd, k| {
                     if (std.mem.eql(u8, wd, text)) break k;
@@ -592,7 +622,7 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Opts {
     return o;
 }
 
-fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
+fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     var n: usize = 0;
     while (n < args.len) : (n += 1) {
         const s = try it.str(args[n]);
@@ -607,7 +637,7 @@ fn configure(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
         const w = try findWidget(it, app, try it.str(wd));
         if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
     }
-    const o = try parseOpts(it, app, args[n..]);
+    const o = try lower(it, try parseOpts(it, app, args[n..]));
     // The place in the list: after or before a packed widget, or at the end.
     var anchor_widget: ?*Widget = o.after orelse o.before;
     var after = o.after != null;
@@ -683,13 +713,47 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
     container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 
-/// `pack configure $w` with options that are parsed already: the typed
-/// path of the C ABI (src/abi_fast.zig).
-pub fn packWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts) ztcl.Error!void {
+/// The checks of the typed options of a call, and their form for
+/// `placeWidget`. A pad below 0 gives the message of the word.
+fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
+    inline for (.{ "padx", "padx_right", "pady", "pady_bottom", "ipadx", "ipady" }) |n| {
+        if (@field(o, n)) |v| if (v < 0) {
+            const word = comptime if (std.mem.indexOfScalar(u8, n, '_')) |k| n[0..k] else n;
+            return it.fail("bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
+        };
+    }
+    inline for (.{ "before", "after" }) |n| if (@field(o, n)) |w| {
+        _ = try packedEntry(it, w);
+    };
+    return .{
+        .after = o.after,
+        .before = o.before,
+        .in = o.in_,
+        .anchor = o.anchor,
+        .expand = o.expand,
+        .fill = if (o.fill) |f| switch (f) {
+            .none => .{},
+            .x => .{ .x = true },
+            .y => .{ .y = true },
+            .both => .{ .x = true, .y = true },
+        } else null,
+        .ipadx = o.ipadx,
+        .ipady = o.ipady,
+        .padx = if (o.padx) |a| .{ a, o.padx_right orelse a } else if (o.padx_right) |b| .{ 0, b } else null,
+        .pady = if (o.pady) |a| .{ a, o.pady_bottom orelse a } else if (o.pady_bottom) |b| .{ 0, b } else null,
+        .side = o.side,
+    };
+}
+
+/// `pack configure` of one window with typed options: the core of the
+/// Tcl command and of the native API (src/api/adapt.zig).
+pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
+    const it = w.app.it;
     if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
-    var anchor_widget: ?*Widget = o.after orelse o.before;
-    var after = o.after != null;
-    try placeWidget(it, app, w, o, &anchor_widget, &after);
+    const lo = try lower(it, o);
+    var anchor_widget: ?*Widget = lo.after orelse lo.before;
+    var after = lo.after != null;
+    try placeWidget(it, w.app, w, lo, &anchor_widget, &after);
 }
 
 /// True when the container manages a widget of another parent.

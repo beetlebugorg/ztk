@@ -428,6 +428,13 @@ fn glue(w: *Writer, comptime G: type) !void {
         }
         inline for (c.old) |o| try w.print("\ncomptime {{\n    @export(&ztk_{s}, .{{ .name = \"ztk_{s}\" }});\n}}\n", .{ c.name, o });
         try w.print("\nfn {s}Run(ui: *Ui{s}) ztk.abi.Error!{s} {{\n", .{ c.name, p, comptime zigResult(c.Result) });
+        // A call with a typed core function runs it through the adapter
+        // (src/api/adapt.zig), with no words of Tcl.
+        if (comptime @TypeOf(c.f) != @TypeOf(null)) {
+            if (comptime !onWidget(c) or c.Result != void or posNames(c).len != 0 or !hasOpts(c)) @compileError(c.name ++ ": ztkCall needs a widget and options");
+            try w.print("    return ztk.abi.adapt.ztkCall(ztk.api.call_decls.{s}).run(ui, w, o);\n}}\n", .{c.name});
+            continue;
+        }
         // A precompiled path (src/abi_fast.zig) runs first when it has one.
         if (comptime onWidget(c) and @hasDecl(common.abi_fast, c.name)) {
             try w.print("    if (try ztk.abi.fast.{s}(ui, w", .{c.name});

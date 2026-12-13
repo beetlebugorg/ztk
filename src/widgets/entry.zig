@@ -1457,7 +1457,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             d.view.jump(d.scan_pos - 10 * @as(f64, @floatFromInt(x - d.scan_x)));
             scroll.report(w, &d.view, "-xscrollcommand");
             changed(w);
-        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", opt, "bad scan option \"{s}\": must be {s}", .{opt, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", opt, "bad scan option \"{s}\": must be {s}", .{ opt, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "validate")) {

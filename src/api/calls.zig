@@ -24,6 +24,9 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const t = @import("types.zig");
+const pack_core = @import("../pack.zig");
+const grid_core = @import("../grid.zig");
+const place_core = @import("../place.zig");
 
 pub const Target = enum { widget, ui };
 
@@ -52,8 +55,21 @@ pub const Spec = struct {
     doc: []const u8,
 };
 
-pub fn Call(comptime s: Spec) type {
+/// A call of `s`, a `Spec` with an optional field `f`: the typed core
+/// function of the call, `f(w: *Widget, o: Options) Error!void`. The C ABI
+/// calls it through `ztkCall` (src/api/adapt.zig) with no words of Tcl.
+/// `head` stays the command of the call, for the docs and the methods.
+pub fn Call(comptime spec: anytype) type {
+    const s: Spec = comptime blk: {
+        var r: Spec = .{ .name = spec.name, .head = spec.head, .doc = spec.doc };
+        for (@typeInfo(Spec).@"struct".field_names) |n| {
+            if (@hasField(@TypeOf(spec), n)) @field(r, n) = @field(spec, n);
+        }
+        break :blk r;
+    };
+    const f_ = if (@hasField(@TypeOf(spec), "f")) spec.f else null;
     return struct {
+        pub const f = f_;
         pub const name = s.name;
         pub const head = s.head;
         pub const on = s.on;
@@ -80,13 +96,13 @@ pub fn Group(comptime name_: []const u8, comptime doc_: []const u8, comptime cal
 
 // geometry
 
-pub const pack = Call(.{ .name = "pack", .head = &.{ "pack", "configure" }, .Options = t.Pack, .doc = "Packs the widget in its container (pack configure)." });
+pub const pack = Call(.{ .name = "pack", .head = &.{ "pack", "configure" }, .f = pack_core.configure, .Options = t.Pack, .doc = "Packs the widget in its container (pack configure)." });
 pub const pack_forget = Call(.{ .name = "pack_forget", .head = &.{ "pack", "forget" }, .doc = "Takes the widget out of the packing of its container (pack forget)." });
-pub const grid = Call(.{ .name = "grid", .head = &.{ "grid", "configure" }, .Options = t.Grid, .doc = "Puts the widget in the grid of its container (grid configure)." });
+pub const grid = Call(.{ .name = "grid", .head = &.{ "grid", "configure" }, .f = grid_core.configure, .Options = t.Grid, .doc = "Puts the widget in the grid of its container (grid configure)." });
 pub const grid_forget = Call(.{ .name = "grid_forget", .head = &.{ "grid", "forget" }, .doc = "Takes the widget out of the grid of its container (grid forget)." });
 pub const grid_set_column = Call(.{ .name = "grid_set_column", .old = &.{"grid_columnconfigure"}, .head = &.{ "grid", "columnconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the column index of the grid of this container (grid columnconfigure)." });
 pub const grid_set_row = Call(.{ .name = "grid_set_row", .old = &.{"grid_rowconfigure"}, .head = &.{ "grid", "rowconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the row index of the grid of this container (grid rowconfigure)." });
-pub const place = Call(.{ .name = "place", .head = &.{ "place", "configure" }, .Options = t.Place, .doc = "Places the widget in its container (place configure)." });
+pub const place = Call(.{ .name = "place", .head = &.{ "place", "configure" }, .f = place_core.configure, .Options = t.Place, .doc = "Places the widget in its container (place configure)." });
 pub const place_forget = Call(.{ .name = "place_forget", .head = &.{ "place", "forget" }, .doc = "Takes the widget out of the placing of its container (place forget)." });
 pub const raise = Call(.{ .name = "raise", .head = &.{ "raise", "$w" }, .doc = "Puts the widget above its siblings (raise)." });
 pub const lower = Call(.{ .name = "lower", .head = &.{ "lower", "$w" }, .doc = "Puts the widget below its siblings (lower)." });

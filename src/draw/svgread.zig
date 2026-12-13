@@ -102,11 +102,11 @@ fn segsOf(gpa: std.mem.Allocator, name: []const u8, attrs: *const svg.Attrs) !?[
                 }
             }.f;
             try out.appendSlice(gpa, &.{
-                .{ .move = .{ x + rx, y } },                   .{ .line = .{ x + w - rx, y } },
-                arc(rx, ry, .{ x + w, y + ry }),               .{ .line = .{ x + w, y + h - ry } },
-                arc(rx, ry, .{ x + w - rx, y + h }),           .{ .line = .{ x + rx, y + h } },
-                arc(rx, ry, .{ x, y + h - ry }),               .{ .line = .{ x, y + ry } },
-                arc(rx, ry, .{ x + rx, y }),                   .close,
+                .{ .move = .{ x + rx, y } },         .{ .line = .{ x + w - rx, y } },
+                arc(rx, ry, .{ x + w, y + ry }),     .{ .line = .{ x + w, y + h - ry } },
+                arc(rx, ry, .{ x + w - rx, y + h }), .{ .line = .{ x + rx, y + h } },
+                arc(rx, ry, .{ x, y + h - ry }),     .{ .line = .{ x, y + ry } },
+                arc(rx, ry, .{ x + rx, y }),         .close,
             });
         }
     } else if (eql(u8, name, "circle") or eql(u8, name, "ellipse")) {

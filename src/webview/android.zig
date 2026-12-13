@@ -362,7 +362,7 @@ fn make(j: J, activity: Obj, c: Cmd) void {
     j.call(web, "setOnTouchListener", "(Landroid/view/View$OnTouchListener;)V", &.{.{ .l = listener }});
     j.call(frame, "setOnTouchListener", "(Landroid/view/View$OnTouchListener;)V", &.{.{ .l = listener }});
     const params = j.new("android/view/WindowManager$LayoutParams", "(IIIIIII)V", &.{
-        .{ .i = 1 },                                                                                                  .{ .i = 1 }, .{ .i = 0 }, .{ .i = 0 }, .{ .i = type_application_panel },
+        .{ .i = 1 },                                                                                            .{ .i = 1 },                        .{ .i = 0 }, .{ .i = 0 }, .{ .i = type_application_panel },
         .{ .i = flag_not_focusable | flag_not_touch_modal | flag_layout_no_limits | flag_watch_outside_touch }, .{ .i = pixel_format_translucent },
     });
     if (j.failed() or frame == null or params == null) return hub.push(c.id, .crashed, "no window for the web view", 0);

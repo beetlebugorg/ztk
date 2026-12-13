@@ -743,7 +743,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             d.vy.jump(d.mark_pos[1] - 10 * @as(f64, @floatFromInt(y - d.mark[1])));
             report(w);
             repaint(w);
-        } else return it.fail("bad option \"{s}\": must be {s}", .{op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        } else return it.fail("bad option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "see")) {

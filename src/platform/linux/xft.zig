@@ -159,7 +159,7 @@ fn integer(s: *Settings, name: []const u8, v: i32) void {
         s.autohint = v != 0;
     } else if (eq(k, "HintStyle")) {
         // A number of fontconfig, as some desktops write it.
-        if (v <= 3) s.hintstyle = @enumFromInt(v);
+        if (v <= 3) s.hintstyle = @fromBackingInt(@intCast(v));
     }
 }
 
