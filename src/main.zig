@@ -1531,7 +1531,15 @@ fn mainHost(init: std.process.Init) !void {
             if (in_bundle) |b| if (b.cwd.len > 0) {
                 it.fs.cwd = try it.alloc().dupe(u8, b.cwd);
             };
-        } else ztcl.fsroot.setHost(&it) catch fail(err, "ztk: this system has no host mode for the file commands\n", .{});
+        } else {
+            ztcl.fsroot.setHost(&it) catch fail(err, "ztk: this system has no host mode for the file commands\n", .{});
+            // Host mode gives the real values of `tcl_platform`, as wish
+            // does and as the `ztcl` program does in host mode (ztcl#1692),
+            // so `platform::identify` names the host. --root and the
+            // sandbox keep the fixed values `ztcl` and `generic`.
+            const user = init.environ_map.get("USER") orelse init.environ_map.get("USERNAME") orelse "";
+            ztcl.hostplatform.set(&it, user) catch {};
+        }
     }
 
     if (fake_native != null and !headless) fail(err, "ztk: --fake-native needs --headless\n", .{});

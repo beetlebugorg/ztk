@@ -120,4 +120,10 @@ printf '#!/bin/sh\necho found\n' >"$work/bin/ztk-path-prog"
 chmod +x "$work/bin/ztk-path-prog"
 printf 'puts "[exec ztk-path-prog] [auto_execok ztk-path-prog] [info exists env(PATH)]"\n' >"$work/path.tcl"
 check "exec and auto_execok search the PATH with --allow exec" "$(env PATH="$work/bin:$PATH" $cap "$ztk" --headless --allow exec "$work/path.tcl" 2>/dev/null | head -1)" "found $work/bin/ztk-path-prog 1"
+# Host mode gives the real values of tcl_platform, as wish does, and
+# --root keeps the fixed values of the sandbox.
+printf 'puts "$tcl_platform(os) [expr {$tcl_platform(machine) ne "generic"}]"\nexit\n' >"$work/plat.tcl"
+check "host mode gives the real tcl_platform" "$($cap "$ztk" --headless "$work/plat.tcl" 2>/dev/null | head -1)" "$(uname -s) 1"
+mkdir -p "$work/proot"; cp "$work/plat.tcl" "$work/proot/plat.tcl"
+check "--root keeps the fixed tcl_platform" "$($cap "$ztk" --headless --root "$work/proot" "$work/proot/plat.tcl" 2>/dev/null | head -1)" "ztcl 0"
 exit "$fail"
