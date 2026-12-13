@@ -65,7 +65,7 @@ pub fn main(init: std.process.Init) !void {
 
     try @import("go.zig").write(&g);
     try @import("templates.zig").render(&g, init.gpa, io, try cwd.openDir(io, args[3], .{}), try @import("model.zig").json(&g));
-    try @import("calls.zig").write(&g);
+    @import("calls.zig").check();
     try @import("langs.zig").write(&g);
 
     const bindings = try cwd.createDirPathOpen(io, args[1], .{});

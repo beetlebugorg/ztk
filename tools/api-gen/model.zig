@@ -276,11 +276,15 @@ fn callOf(s: *S, comptime c: type) !void {
         try field(s, "kind", @tagName(kd));
         try field(s, "ev", if (kd == .callback) comptime common.evSnake(FT) else "");
         try field(s, "ev_prefix", if (kd == .callback) comptime common.evPrefix(FT) else "");
+        try field(s, "ev_kind", if (kd == .callback) @tagName(comptime common.evOf(FT)) else "");
         try field(s, "enum", if (kd == .enumeration) comptime common.shortName(common.Child(FT)) else "");
         try s.endObject();
     }
     try s.endArray();
     try field(s, "pos_string", comptime calls.hasPos(c, .string));
+    try field(s, "batchable", comptime batch.batchable(c));
+    try field(s, "result_op", comptime batch.resultOp(c));
+    try field(s, "slot", if (comptime batch.resultOp(c)) comptime batch.slotWords(batch.resOf(c)) else 0);
     try field(s, "opts", if (comptime calls.hasOpts(c)) comptime common.shortName(c.Options) else "");
     try field(s, "result", switch (c.Result) {
         void => "none",

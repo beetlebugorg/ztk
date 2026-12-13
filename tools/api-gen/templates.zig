@@ -120,6 +120,10 @@ const partials = [_]struct { []const u8, []const u8 }{
     .{ "rssig", "rust/rssig.hbs" },
     .{ "rcparams", "rust/rcparams.hbs" },
     .{ "rcargs", "rust/rcargs.hbs" },
+    .{ "gcparams", "go/gcparams.hbs" },
+    .{ "gcwords", "go/gcwords.hbs" },
+    .{ "gcres", "go/gcres.hbs" },
+    .{ "gccall", "go/gccall.hbs" },
 };
 
 /// A template and its file. `each` names a list of the model: the
@@ -140,6 +144,7 @@ const outputs = [_]Output{
     .{ .tpl = "go/enums_gen.go.hbs", .file = "go/enums_gen.go" },
     .{ .tpl = "go/batch_gen.go.hbs", .file = "go/batch_gen.go" },
     .{ .tpl = "go/tk.go.hbs", .file = "go/tk/tk.go" },
+    .{ .tpl = "go/group_gen.go.hbs", .file = "go/%s_gen.go", .each = "groups" },
     .{ .tpl = "go/ztkgo.h.hbs", .file = "go/ztkgo.h" },
     .{ .tpl = "rust/batch_gen.rs.hbs", .file = "rust/src/batch_gen.rs" },
     .{ .tpl = "rust/calls_mod.rs.hbs", .file = "rust/src/calls/mod.rs" },

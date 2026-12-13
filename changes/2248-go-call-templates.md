@@ -1,0 +1,1 @@
+- **Go call files from templates (#2248).** api-gen writes the Go file of each group of calls from `tools/api-gen/templates/go/group_gen.go.hbs`. The output is the same.
