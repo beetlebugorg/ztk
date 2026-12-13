@@ -97,10 +97,17 @@ pub const spinbox_class = ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", 
 // ---- ttk::progressbar ----
 
 const progress_specs = [_]Spec{
+    // The text of a horizontal bar of Tk 9.1 (TIP 442): only in Tcl 9.
+    .{ .name = "-anchor", .db_name = "anchor", .db_class = "Anchor", .type = .anchor, .default = "", .allow_empty = true, .tk9 = true },
+    .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "", .allow_empty = true, .tk9 = true },
+    .{ .name = "-foreground", .db_name = "textColor", .db_class = "TextColor", .type = .color, .default = "", .allow_empty = true, .tk9 = true },
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "", .allow_empty = true, .tk9 = true },
+    .{ .name = "-text", .db_name = "text", .db_class = "Text", .type = .string, .default = "", .tk9 = true },
+    .{ .name = "-wraplength", .db_name = "wrapLength", .db_class = "WrapLength", .type = .pixels, .default = "", .allow_empty = true, .tk9 = true },
     orient("horizontal"),
-    .{ .name = "-length", .db_name = "length", .db_class = "Length", .type = .pixels, .default = "100" },
+    .{ .name = "-length", .db_name = "length", .db_class = "Length", .type = .pixels, .default = "100", .default9 = "75p" },
     .{ .name = "-mode", .db_name = "mode", .db_class = "ProgressMode", .type = .word, .default = "determinate", .words = &mode_words },
-    .{ .name = "-maximum", .db_name = "maximum", .db_class = "Maximum", .type = .double, .default = "100" },
+    .{ .name = "-maximum", .db_name = "maximum", .db_class = "Maximum", .type = .double, .default = "100", .default9 = "100.0" },
     s("-variable", "variable", "Variable", .variable, ""),
     .{ .name = "-value", .db_name = "value", .db_class = "Value", .type = .double, .default = "0.0" },
     .{ .name = "-phase", .db_name = "phase", .db_class = "Phase", .type = .int, .default = "0" },
@@ -299,7 +306,13 @@ fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(&w.style);
     const v = options.get(w, "-length").value;
     const length: i32 = if (v == .pixels) @max(v.pixels, 0) else 100;
-    const th = thickness(w);
+    var th = thickness(w);
+    // A horizontal bar of Tk 9.1 is as high as its text too: the text
+    // element is beside the bar in the trough (ttkProgress.c).
+    if (horizontal(w)) if (barText(w, &w.style)) |t| {
+        defer if (t.owned) w.app.gpa.free(t.text);
+        th = @max(th, paint.textSize(w.app, t.text, w.style.font).h);
+    };
     if (horizontal(w)) return .{ .w = num.add(length, ins.horizontal()), .h = num.add(th, ins.vertical()) };
     return .{ .w = num.add(th, ins.horizontal()), .h = num.add(length, ins.vertical()) };
 }
@@ -333,12 +346,41 @@ fn thin(w: *const Widget, t: geom.Rect, part: *const style_mod.Style) geom.Rect 
     return .{ .x = t.x + @divTrunc(t.w - v, 2), .y = t.y, .w = v, .h = t.h };
 }
 
+/// The text of a horizontal bar with Tcl 9, wrapped at `-wraplength`, or
+/// null for none.
+fn barText(w: *const Widget, st: *const style_mod.Style) ?struct { text: []const u8, owned: bool } {
+    if (!w.app.it.tcl9()) return null;
+    const t = options.get(w, "-text").text;
+    if (t.len == 0) return null;
+    const limit: i32 = switch (options.get(w, "-wraplength").value) {
+        .pixels => |px| px,
+        else => 0,
+    };
+    if (limit <= 0) return .{ .text = t, .owned = false };
+    const out = paint.wrapText(w.app, w.app.gpa, t, st.font, limit) catch return .{ .text = t, .owned = false };
+    return .{ .text = out, .owned = true };
+}
+
 fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
-    const app = w.app;
-    const st = anim.shown(app, w);
+    const st = anim.shown(w.app, w);
     try paint.box(w, b, st);
-    const d = data(w);
     const t = track(w, st);
+    try paintBar(w, b, t);
+    if (!horizontal(w)) return;
+    const shown = barText(w, st) orelse return;
+    defer if (shown.owned) w.app.gpa.free(shown.text);
+    // An empty -anchor or -justify takes the place of the text element of
+    // Tk: the center, and the left.
+    const an = options.get(w, "-anchor").value;
+    const ju = options.get(w, "-justify").value;
+    const anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
+    const justify: options.Justify = if (ju == .justify) ju.justify else .left;
+    try paint.label(w, b, t, shown.text, st, anchor, justify);
+}
+
+fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {
+    const app = w.app;
+    const d = data(w);
     const along = if (horizontal(w)) t.w else t.h;
     if (along <= 0) return;
     const trough = paint.partStyle(w, "trough", &d.trough).style;

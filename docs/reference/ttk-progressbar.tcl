@@ -35,6 +35,21 @@ command ttk::progressbar {
     } {window name "twice" already exists in parent} {TK VALUE WINDOW EXISTS}
     error {ttk::progressbar .no.p} {bad window path name ".no"} {TK LOOKUP WINDOW .no} -note {The parent .no does not exist.}
     error {ttk::progressbar} {wrong # args: should be "ttk::progressbar pathName ?-option value ...?"} {TCL WRONGARGS}
+    option -anchor {
+        value ANCHOR
+        type anchor
+        default {}
+        dbname anchor
+        dbclass Anchor
+        tcl 9.1
+        summary {Where the text goes in the track, in Tcl 9.1 mode.}
+        description {The place of the `-text` of a horizontal bar in its track, as for `-anchor` of a label. An empty value puts the text in the center. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpban -anchor e
+            .tpban cget -anchor
+        } e
+        error {ttk::progressbar .tpban2 -anchor x} {bad anchor "x": must be n, ne, e, se, s, sw, w, nw, center, or ""} {TCL LOOKUP INDEX anchor x}
+    }
     option -class {
         value CLASS
         type {class name}
@@ -71,6 +86,51 @@ command ttk::progressbar {
             ttk::progressbar .tpbcu -cursor hand2
             .tpbcu cget -cursor
         } hand2
+    }
+    option -font {
+        value FONT
+        type font
+        default {}
+        dbname font
+        dbclass Font
+        tcl 9.1
+        summary {The font of the text, in Tcl 9.1 mode.}
+        description {The font of the `-text` of a horizontal bar. An empty value takes the font of the style. A horizontal bar with a text is as high as the text too. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpbfo -text Hello -font {Helvetica 24}
+            expr {[winfo reqheight .tpbfo] > [font metrics {Helvetica 24} -linespace]}
+        } 1
+        error {ttk::progressbar .tpbfo2 -font {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}
+    }
+    option -foreground {
+        value COLOR
+        type color
+        default {}
+        dbname textColor
+        dbclass TextColor
+        tcl 9.1
+        summary {The color of the text, in Tcl 9.1 mode.}
+        description {The color of the `-text` of a horizontal bar. An empty value takes the color of the style. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpbfg -foreground green
+            .tpbfg cget -foreground
+        } green
+        error {ttk::progressbar .tpbfg2 -foreground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
+    option -justify {
+        value JUSTIFY
+        type justify
+        default {}
+        dbname justify
+        dbclass Justify
+        tcl 9.1
+        summary {How the lines of the text line up, in Tcl 9.1 mode.}
+        description {The justification of the lines of the `-text` of a horizontal bar: `left`, `center`, or `right`. An empty value lines them up on the left. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpbju -justify center
+            .tpbju cget -justify
+        } center
+        error {ttk::progressbar .tpbju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle}
     }
     option -length {
         look {60 100 200} -with {-value 40}
@@ -185,6 +245,21 @@ command ttk::progressbar {
             .tpbtf cget -takefocus
         } 1
     }
+    option -text {
+        value STRING
+        type string
+        default {}
+        dbname text
+        dbclass Text
+        tcl 9.1
+        summary {A text on the bar, in Tcl 9.1 mode.}
+        description {A text that a horizontal bar shows in its track, such as the percent done. A newline starts a new line. A vertical bar shows no text. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpbte -text "40 %" -value 40
+            .tpbte cget -text
+        } {40 %}
+        noerrors {Any string is a text.}
+    }
     option -value {
         look {0 40 100}
         value NUMBER
@@ -217,6 +292,21 @@ command ttk::progressbar {
         } 35.0
     }
 
+    option -wraplength {
+        value DISTANCE
+        type {screen distance}
+        default {}
+        dbname wrapLength
+        dbclass WrapLength
+        tcl 9.1
+        summary {The width at which the text breaks into lines, in Tcl 9.1 mode.}
+        description {A line of the `-text` of a horizontal bar that gets wider than this distance breaks at a space, as for `-wraplength` of a label. An empty value or 0 breaks no line. Tk 9 has this option, so it exists only in Tcl 9.1 mode.}
+        example {
+            ttk::progressbar .tpbwr -wraplength 100
+            .tpbwr cget -wraplength
+        } 100
+        error {ttk::progressbar .tpbwr2 -wraplength x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS}
+    }
     subcommand step {
         synopsis {PATHNAME step ?AMOUNT?}
         summary {Adds an amount to the value.}
@@ -361,7 +451,11 @@ command ttk::progressbar {
         example {
             ttk::progressbar .tpbcf3
             llength [.tpbcf3 configure]
-        } 11
+        } 11 -tcl 8.6
+        example {
+            ttk::progressbar .tpbcf3
+            llength [.tpbcf3 configure]
+        } 17 -tcl 9.1 -note {Tcl 9.1 mode has the six options of the text of Tk 9.1.}
         error {ttk::progressbar .tpbcf4; .tpbcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::progressbar .tpbcf5; .tpbcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

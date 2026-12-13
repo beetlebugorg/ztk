@@ -52,9 +52,11 @@ pub const Type = enum {
 };
 
 /// The text ` or ""` of a message of Tk 9 for an option that takes
-/// an empty value, or no text.
+/// an empty value, or no text. Most options of a ttk class take an empty
+/// value in ztk where Tk checks no value: only an option of Tk 9 alone
+/// there has the note, such as `-anchor` of `ttk::progressbar`.
 fn emptyNote(it: *ztcl.Interp, w: *const Widget, spec: Spec) []const u8 {
-    return if (it.tcl9() and spec.allow_empty and !w.class.ttk) " or \"\"" else "";
+    return if (it.tcl9() and spec.allow_empty and (!w.class.ttk or spec.tk9)) " or \"\"" else "";
 }
 
 pub const Spec = struct {
@@ -501,7 +503,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
         },
         .anchor => {
             const i = anchorIndex(text) orelse
-                return failCode(it, "TCL LOOKUP INDEX anchor", text, "{s} anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ badWord(text, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }), text });
+                return failCode(it, "TCL LOOKUP INDEX anchor", text, "{s} anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, {s}", .{ badWord(text, &.{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" }), text, if (emptyNote(it, w, spec).len > 0) "center, or \"\"" else "or center" });
             if (!w.class.ttk) norm.* = anchor_words[i];
             return .{ .anchor = @fromBackingInt(@intCast(i)) };
         },

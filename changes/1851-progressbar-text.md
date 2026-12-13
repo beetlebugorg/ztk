@@ -1,0 +1,1 @@
+- **Text on a progress bar with Tcl 9:** `ttk::progressbar` has the options `-anchor`, `-font`, `-foreground`, `-justify`, `-text`, and `-wraplength` of Tk 9.1. A horizontal bar shows the text in its track and is as high as the text. The defaults of `-length` and `-maximum` are `75p` and `100.0`, as in Tk 9.1 (#1851).
