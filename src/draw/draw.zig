@@ -459,16 +459,30 @@ pub const Picture = struct {
     /// each through the transforms of its states. Null for a picture
     /// with no points.
     pub fn bounds(pic: *const Picture, gpa: Allocator) ?[4]f64 {
+        return pic.boundsWith(gpa, null);
+    }
+
+    /// The box of the picture, with the box of each text from `tm`: the
+    /// width, the ascent, and the descent of the text at its baseline.
+    /// With no `tm`, a text is its start point (ztk#2359).
+    pub fn boundsWith(pic: *const Picture, gpa: Allocator, tm: ?TextMeasure) ?[4]f64 {
         var b: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
-        pic.boundsIn(gpa, .identity, &b, 0) catch return null;
+        pic.boundsIn(gpa, .identity, &b, 0, tm) catch return null;
         return if (b[0] <= b[2] and b[1] <= b[3]) b else null;
     }
+
+    /// The size of a text in a font: the width, the ascent, and the
+    /// descent, in the units of the picture.
+    pub const TextMeasure = struct {
+        ctx: *anyopaque,
+        measure: *const fn (ctx: *anyopaque, font: []const u8, str: []const u8) ?[3]f64,
+    };
 
     /// The most pictures inside pictures that a draw follows, so a
     /// picture that draws itself ends.
     pub const max_depth = 8;
 
-    fn boundsIn(pic: *const Picture, gpa: Allocator, m0: Mat, b: *[4]f64, depth: u32) !void {
+    fn boundsIn(pic: *const Picture, gpa: Allocator, m0: Mat, b: *[4]f64, depth: u32, tm: ?TextMeasure) !void {
         var stack: [32]Mat = undefined;
         var n: usize = 0;
         var m = m0;
@@ -494,8 +508,12 @@ pub const Picture = struct {
             },
             .rect => |r| add.box(b, m, r.r),
             .image => |im| add.box(b, m, im.r),
-            .text => |t| add.pt(b, m, t.x, t.y, 0),
-            .picture => |pp| if (pp.ref == .ptr and depth < max_depth) try pp.ref.ptr.boundsIn(gpa, m.mul(pp.m), b, depth + 1),
+            .text => |t| if (tm) |mm| {
+                if (mm.measure(mm.ctx, t.style.font, t.str)) |w| {
+                    add.box(b, m, .{ t.x, t.y - w[1], w[0], w[1] + w[2] });
+                } else add.pt(b, m, t.x, t.y, 0);
+            } else add.pt(b, m, t.x, t.y, 0),
+            .picture => |pp| if (pp.ref == .ptr and depth < max_depth) try pp.ref.ptr.boundsIn(gpa, m.mul(pp.m), b, depth + 1, tm),
             .push => |st| {
                 if (n < stack.len) stack[n] = m;
                 n += 1;

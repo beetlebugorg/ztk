@@ -1,0 +1,1 @@
+- **A picture with only text draws (#2359).** The box of a picture now holds the width, the ascent, and the descent of each text, in `ztk::draw info` and in the canvas. Before, a text was only its start point, so a picture with only text had a box of no size and the canvas drew nothing.

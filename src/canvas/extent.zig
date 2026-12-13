@@ -171,7 +171,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         },
         .picture => if (c.len >= 2) {
             // The box of the picture in its units, at the point.
-            if (w.app.pictures.get(item.style.attr.picture)) |pic| if (pic.bounds(w.app.gpa)) |bb| {
+            if (w.app.pictures.get(item.style.attr.picture)) |pic| if (pic.boundsWith(w.app.gpa, @import("../drawcmd.zig").textMeasure(w.app))) |bb| {
                 extra = .{ bb[0] + c[0], bb[1] + c[1], bb[2] + c[0], bb[3] + c[1] };
             };
         },

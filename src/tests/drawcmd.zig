@@ -51,6 +51,24 @@ test "draw: a picture item shows the fill and the stroke of its picture" {
     try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 125, 25));
 }
 
+test "draw: a picture with only text has the box of its text (ztk#2359)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::draw create alone
+        \\ztk::draw text alone 10 30 ALONE -font {Helvetica 16 bold} -color white
+        \\canvas .c -width 200 -height 60 -bg black -highlightthickness 0 -bd 0; pack .c
+        \\.c create picture 0 0 -picture alone -tags p
+        \\update
+    );
+    _ = try h.eval("lassign [dict get [ztk::draw info alone] bbox] x0 y0 x1 y1");
+    try t.expectEqualStrings("1", try h.eval("expr {$x0 == 10 && $y0 < 30 && $y1 > 30 && $x1 > 50}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.c bbox p] 2] > 50}"));
+    _ = try h.eval("image create photo shot -data [ztk::snapshot .c]");
+    try t.expectEqualStrings("1", try h.eval("set n 0; for {set x 10} {$x < 80} {incr x} { for {set y 10} {$y < 36} {incr y} { if {[lindex [shot get $x $y] 0] > 128} { incr n } } }; expr {$n > 100}"));
+}
+
 test "draw: the errors of ztk::draw" {
     var h: Harness = undefined;
     try h.init();
@@ -111,7 +129,7 @@ test "draw: a picture item shows the rects, the states, the images, and the pict
     };
     try t.expect(dark);
     // The box takes the moved rect before its clip, and no picture by name.
-    try t.expectEqualStrings("commands 7 bbox {0.0 0.0 90.0 70.0}", try h.eval("ztk::draw info p"));
+    try t.expectEqualStrings("commands 7 bbox {0.0 0.0 90.0 74.0}", try h.eval("ztk::draw info p"));
 }
 
 test "draw: svg gives the vectors of a picture" {

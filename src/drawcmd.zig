@@ -36,6 +36,18 @@ fn resText(ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shap
     return shape.cached(&app.fonts, f, str) catch null;
 }
 
+/// The size of the texts of a picture in the fonts of the app, at the
+/// scale 1, for `draw.Picture.boundsWith`.
+pub fn textMeasure(app: *App) draw.Picture.TextMeasure {
+    return .{ .ctx = app, .measure = measureText };
+}
+
+fn measureText(ctx: *anyopaque, font: []const u8, str: []const u8) ?[3]f64 {
+    const run = resText(ctx, font, str, 1) orelse return null;
+    const mt = @import("text/font.zig").Fonts.metrics(run.font);
+    return .{ @floatFromInt(run.width), @floatFromInt(mt.ascent), @floatFromInt(mt.descent) };
+}
+
 fn resImage(ctx: *anyopaque, name: []const u8) ?scene.ImageSrc {
     const app: *App = @ptrCast(@alignCast(ctx));
     const ph = app.images.find(name) orelse return null;
@@ -93,7 +105,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (std.mem.eql(u8, sub, "info")) {
         if (argv.len != 3) return it.wrongArgs("ztk::draw info NAME");
         const al = it.alloc();
-        const b = pic.bounds(gpa);
+        const b = pic.boundsWith(gpa, textMeasure(app));
         var bb: [4]Value = undefined;
         if (b) |v| for (&bb, v) |*o, x| {
             o.* = .{ .double = x };
