@@ -1,0 +1,1 @@
+- **Text scroll messages of Tk 9.1:** with Tcl 9, `xview scroll` and `yview scroll` of a text widget give the messages of Tk 9.1: the units in the order `pages|pixels|units`, and "expected floating-point number" for a bad count (#1851).

@@ -525,19 +525,25 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
         return Value.empty;
     }
     if (eq(u8, op, "scroll")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number units|pages|pixels\"", .{ w.path, word });
+        // Tk 9.1 orders the units by name, and reads a count of pages or
+        // units as a double (TextGetScrollInfoObj of tkTextDisp.c).
+        const t9 = it.tcl9();
+        const units_text = if (t9) "pages|pixels|units" else "units|pages|pixels";
+        const units_list = if (t9) "pages, pixels, or units" else "units, pages, or pixels";
+        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, word, units_text });
         const t = try it.str(argv[3]);
         // The unit comes first, as in Tk; "p" is pages or pixels.
         const what = try it.str(argv[4]);
         const Unit = enum { units, pages, pixels };
-        const unit: Unit = if (text.prefix(what, "units")) .units else if (what.len >= 2 and text.prefix(what, "pages")) .pages else if (what.len >= 2 and text.prefix(what, "pixels")) .pixels else if (eq(u8, what, "p")) return it.fail("ambiguous argument \"{s}\": must be units, pages, or pixels", .{what}) else return it.fail("bad argument \"{s}\": must be units, pages, or pixels", .{what});
+        const unit: Unit = if (text.prefix(what, "units")) .units else if (what.len >= 2 and text.prefix(what, "pages")) .pages else if (what.len >= 2 and text.prefix(what, "pixels")) .pixels else if (eq(u8, what, "p")) return it.fail("ambiguous argument \"{s}\": must be {s}", .{ what, units_list }) else return it.fail("bad argument \"{s}\": must be {s}", .{ what, units_list });
+        const number_kind = if (t9) "floating-point number" else "integer";
         // A count of pixels is a screen distance, such as 1.3i. ztk
         // accepts a fraction of a unit or a page, for a touchpad.
         const n: f64 = if (unit == .pixels)
             @floatFromInt(options.parsePixels(std.mem.trim(u8, t, " "), w.app.scaling) orelse return options.failPixels(it, null, t, false))
         else
-            std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
-        if (!std.math.isFinite(n)) return it.fail("expected integer but got \"{s}\"", .{t});
+            std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected {s} but got \"{s}\"", .{ number_kind, t });
+        if (!std.math.isFinite(n)) return it.fail("expected {s} but got \"{s}\"", .{ number_kind, t });
         const st = steps(w, axis);
         const delta = switch (unit) {
             .units => n * st.unit,
