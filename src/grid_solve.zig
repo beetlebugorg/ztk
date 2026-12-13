@@ -60,6 +60,9 @@ pub const Track = struct {
     /// The first part of `minmax(MIN, MAX)`, with `kind` and `v` as MAX.
     /// Null for a track of one size.
     min: ?Min = null,
+    /// `fit-content(MAX)`: the track grows with its items up to MAX,
+    /// with `min` as `auto`, and takes no share of the free space.
+    fit: bool = false,
 
     pub const Kind = enum { px, pct, fr, auto };
 
@@ -209,6 +212,12 @@ fn grows(t: Track, avail: ?f64) bool {
     return t.min != null or fixedSize(t.kind, t.v, avail) == null;
 }
 
+/// True when the track takes a share of the free space: a track that
+/// grows, but not `fit-content()`.
+fn stretches(t: Track, avail: ?f64) bool {
+    return !t.fit and grows(t, avail);
+}
+
 /// The largest size of a track: the maximum of a `minmax()`, or no limit.
 fn limit(t: Track, avail: ?f64) f64 {
     if (t.min == null) return std.math.inf(f64);
@@ -311,13 +320,13 @@ fn sizeOne(ts: []const Track, out: []f64, frozen: []bool, items: []const Item, c
     while (left > 0.0001 and round <= ts.len) : (round += 1) {
         var count: usize = 0;
         for (ts, out, frozen) |t, o, fz| {
-            if (!fz and grows(t, avail) and o < limit(t, avail)) count += 1;
+            if (!fz and stretches(t, avail) and o < limit(t, avail)) count += 1;
         }
         if (count == 0) return;
         const extra = left / @as(f64, @floatFromInt(count));
         var capped = false;
         for (ts, out, frozen) |t, o, *fz| {
-            if (fz.* or !grows(t, avail) or o >= limit(t, avail)) continue;
+            if (fz.* or !stretches(t, avail) or o >= limit(t, avail)) continue;
             if (o + extra > limit(t, avail)) {
                 left -= limit(t, avail) - o;
                 fz.* = true;
@@ -325,7 +334,7 @@ fn sizeOne(ts: []const Track, out: []f64, frozen: []bool, items: []const Item, c
             }
         }
         for (ts, out, frozen) |t, *o, *fz| {
-            if (!grows(t, avail)) continue;
+            if (!stretches(t, avail)) continue;
             if (fz.*) {
                 if (o.* < limit(t, avail)) o.* = limit(t, avail);
                 continue;
@@ -635,4 +644,18 @@ test "grid solve: grid-auto-rows and grid-auto-columns size the tracks past the 
     };
     // Two columns: 40 and an auto column of 20. Rows of 30 and 15 in turn.
     try tt.expectEqual([2]f64{ 60, 45 }, try measure(tt.allocator, &s, c, &items));
+}
+
+test "grid solve: fit-content() fits its items up to its limit and takes no free space" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const fit: Track = .{ .kind = .px, .v = 50, .min = .{ .kind = .auto }, .fit = true };
+    const c: Container = .{ .columns = trackList(&.{ fit, .{ .kind = .auto } }), .align_items = .start };
+    var items = [_]Item{ .{ .content = .{ 20, 10 } }, .{ .content = .{ 10, 10 } } };
+    var out: [2]Rect = undefined;
+    // 300 wide: the fit-content column stays at 20, and the auto column
+    // has the rest.
+    try arrange(tt.allocator, &s, c, &items, .{ 300, 10 }, &out);
+    try tt.expectEqual(Rect{ .x = 0, .y = 0, .w = 20, .h = 10 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 20, .y = 0, .w = 280, .h = 10 }, out[1]);
 }

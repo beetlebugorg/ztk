@@ -1,0 +1,1 @@
+- **`fit-content(MAX)` sizes a grid track (#2281).** The track has the size of its items up to MAX, a length or a percent, and takes no share of the space that is left. It works in `grid-template-columns`, `grid-template-rows`, `grid-auto-*`, and `repeat()`. Before, it gave a diagnostic.

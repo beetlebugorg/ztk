@@ -703,13 +703,34 @@ test "flex: minmax() tracks and grid-auto-rows (ztk#2281)" {
     try t.expectEqualStrings("200 0 200 30", try geo(&h, ".g.b"));
 }
 
+test "flex: fit-content() tracks (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #g { display: grid; grid-template-columns: fit-content(50px) fit-content(50px) auto; }
+        \\}
+        \\frame .g; place .g -x 0 -y 0 -width 200 -height 100
+        \\frame .g.a -width 10 -height 10; frame .g.b -width 80 -height 10; frame .g.c -width 10 -height 10
+        \\update
+    );
+    // The first column fits its item of 10 and takes no free space. A
+    // frame of 80 has a minimum of 80, above the limit of 50, as in
+    // CSS. The auto column takes the rest.
+    try t.expectEqualStrings("0", try h.eval("winfo x .g.a"));
+    try t.expectEqualStrings("10", try h.eval("winfo x .g.b"));
+    try t.expectEqualStrings("90 110", try h.eval("list [winfo x .g.c] [winfo width .g.c]"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);
     defer h.deinit();
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: grid; grid-template-columns: repeat(3, 1fr) 20px; grid-template-rows: none; }}]"));
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: minmax(10px, 1fr) repeat(2, minmax(auto, 50%)); grid-auto-rows: 20px minmax(5px, auto); grid-auto-columns: 1fr; }}]"));
-    try t.expectEqualStrings("{1 {grid-template-columns: fit-content() is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: fit-content(10px); }}]"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: fit-content(10px) repeat(2, fit-content(20%)); }}]"));
+    try t.expectEqualStrings("{1 {grid-template-columns: fold() is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-template-columns: fold(10px); }}]"));
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-column: 1 / 3; grid-row: span 2 / -1; grid-column-start: auto; grid-row-end: 3 span; }}]"));
     try t.expectEqualStrings("{1 {grid-column: named lines are not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-column: main / 3; }}]"));
     try t.expectEqualStrings("{1 {grid-row-start: this value is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-row-start: 0; }}]"));

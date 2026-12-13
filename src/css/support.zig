@@ -62,12 +62,13 @@ fn percentOk(prop: parse.Prop) bool {
 
 /// The subset of `grid-template-columns`, `grid-template-rows`, and
 /// `grid-auto-*`: lengths, percents, `fr`, `auto`, `minmax(MIN, MAX)`,
+/// `fit-content(MAX)`,
 /// and `repeat(N, ...)`.
 fn tracks(buf: []u8, name: []const u8, value: []const Token) ?[]const u8 {
     for (value) |t| switch (t) {
         .whitespace, .comma, .rparen, .number, .percentage => {},
         .dimension => {},
-        .function => |f| if (!std.ascii.eqlIgnoreCase(f, "repeat") and !std.ascii.eqlIgnoreCase(f, "minmax") and !std.ascii.eqlIgnoreCase(f, "var") and !std.ascii.eqlIgnoreCase(f, "calc")) {
+        .function => |f| if (!std.ascii.eqlIgnoreCase(f, "repeat") and !std.ascii.eqlIgnoreCase(f, "minmax") and !std.ascii.eqlIgnoreCase(f, "fit-content") and !std.ascii.eqlIgnoreCase(f, "var") and !std.ascii.eqlIgnoreCase(f, "calc")) {
             return std.fmt.bufPrint(buf, "{s}: {s}() is not supported", .{ name, f }) catch null;
         },
         .ident => |n| {

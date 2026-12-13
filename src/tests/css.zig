@@ -310,7 +310,7 @@ test "css: unsupported values give a diagnostic and keep the declaration" {
         .{ "display: table", "display" },                               .{ "display: inline-grid", "display" },        .{ "display: inline-flex", "display" },
         .{ "padding: 5%", "padding" },                                  .{ "border-width: 5%", "border-width" },       .{ "width: banana", "width" },
         .{ "padding: 4px 5%", "padding" },                              .{ "overflow: banana", "overflow" },           .{ "overflow-x: overlay", "overflow-x" },
-        .{ "grid-template-columns: fit-content(10px)", "fit-content" }, .{ "grid-template-rows: subgrid", "subgrid" },
+        .{ "grid-template-columns: [a] 10px", "grid-template-columns" }, .{ "grid-template-rows: subgrid", "subgrid" },
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r[0]});

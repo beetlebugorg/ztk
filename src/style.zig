@@ -1893,9 +1893,9 @@ const Ctx = struct {
             switch (tk) {
                 .whitespace => {},
                 .function => |name| {
-                    if (std.ascii.eqlIgnoreCase(name, "minmax")) {
+                    if (std.ascii.eqlIgnoreCase(name, "minmax") or std.ascii.eqlIgnoreCase(name, "fit-content")) {
                         if (ts.len == grid_solve.max_tracks) return null;
-                        ts.t[ts.len] = c.minmax(t, &i, em) orelse return null;
+                        ts.t[ts.len] = c.trackFunc(t, &i, em) orelse return null;
                         ts.len += 1;
                         continue;
                     }
@@ -1915,8 +1915,7 @@ const Ctx = struct {
                         else => {
                             if (count == null) return null;
                             if (ts.len == grid_solve.max_tracks) return null;
-                            const is_mm = t[j] == .function and std.ascii.eqlIgnoreCase(t[j].function, "minmax");
-                            ts.t[ts.len] = (if (is_mm) c.minmax(t, &j, em) else c.track(t[j], em)) orelse return null;
+                            ts.t[ts.len] = (if (t[j] == .function) c.trackFunc(t, &j, em) else c.track(t[j], em)) orelse return null;
                             ts.len += 1;
                         },
                     };
@@ -1940,6 +1939,37 @@ const Ctx = struct {
             }
         }
         return ts;
+    }
+
+    /// The track of `minmax()` or `fit-content()` at `t[i.*]`. Moves `i`
+    /// to its ")".
+    fn trackFunc(c: Ctx, t: []const Token, i: *usize, em: f32) ?grid_solve.Track {
+        const name = t[i.*].function;
+        if (std.ascii.eqlIgnoreCase(name, "minmax")) return c.minmax(t, i, em);
+        if (std.ascii.eqlIgnoreCase(name, "fit-content")) return c.fitContent(t, i, em);
+        return null;
+    }
+
+    /// The track of `fit-content(MAX)` at `t[i.*]`: MAX is a length or a
+    /// percent. Moves `i` to its ")".
+    fn fitContent(c: Ctx, t: []const Token, i: *usize, em: f32) ?grid_solve.Track {
+        var out: ?grid_solve.Track = null;
+        var j = i.* + 1;
+        while (j < t.len and t[j] != .rparen) : (j += 1) switch (t[j]) {
+            .whitespace => {},
+            else => {
+                if (out != null) return null;
+                const tr = c.track(t[j], em) orelse return null;
+                if (tr.kind != .px and tr.kind != .pct) return null;
+                out = tr;
+            },
+        };
+        if (j >= t.len) return null;
+        var tr = out orelse return null;
+        i.* = j;
+        tr.min = .{ .kind = .auto };
+        tr.fit = true;
+        return tr;
     }
 
     /// The track of `minmax(MIN, MAX)` at `t[i.*]`. Moves `i` to its ")".
