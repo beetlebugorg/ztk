@@ -273,7 +273,6 @@ var stdin_mode = false;
 /// and the event loop runs between the reads. Ends at the end of the
 /// input or when `.` is gone.
 fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
-    const linux = std.os.linux;
     var cmd: std.ArrayList(u8) = .empty;
     defer cmd.deinit(app.gpa);
     var buf: [4096]u8 = undefined;
@@ -281,15 +280,8 @@ fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
         var n_events: usize = 0;
         while (n_events < 64 and try app.doOneEvent(false)) n_events += 1;
         if (app.root == null) break;
-        var pfd = [1]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
         const ms: i32 = if (app.shared_display != null) 5 else 16;
-        const rc = linux.poll(&pfd, 1, ms);
-        if (@as(isize, @bitCast(rc)) <= 0 or pfd[0].revents == 0) continue;
-        const n = linux.read(0, &buf, buf.len);
-        if (@as(isize, @bitCast(n)) < 0) {
-            if (linux.errno(n) == .INTR) continue;
-            return error.ReadFailed;
-        }
+        const n = (try readStdin(&buf, ms)) orelse continue;
         if (n == 0) break;
         try cmd.appendSlice(app.gpa, buf[0..n]);
         // An event that came while the poll waited came before the
@@ -318,6 +310,28 @@ fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
         std.mem.copyForwards(u8, cmd.items, cmd.items[start..]);
         cmd.shrinkRetainingCapacity(cmd.items.len - start);
     }
+}
+
+/// Waits at most `ms` for stdin, and reads it: null when no input came,
+/// 0 at its end. The calls of POSIX on macOS and Linux: the system calls
+/// of Linux read nothing on macOS (ztk#1851). Windows keeps the calls of
+/// Linux, as before.
+fn readStdin(buf: []u8, ms: i32) !?usize {
+    if (comptime builtin.os.tag == .windows) {
+        const linux = std.os.linux;
+        var pfd = [1]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
+        const rc = linux.poll(&pfd, 1, ms);
+        if (@as(isize, @bitCast(rc)) <= 0 or pfd[0].revents == 0) return null;
+        const n = linux.read(0, buf.ptr, buf.len);
+        if (@as(isize, @bitCast(n)) < 0) {
+            if (linux.errno(n) == .INTR) return null;
+            return error.ReadFailed;
+        }
+        return n;
+    }
+    var pfd = [1]std.posix.pollfd{.{ .fd = 0, .events = std.posix.POLL.IN, .revents = 0 }};
+    if (try std.posix.poll(&pfd, ms) == 0 or pfd[0].revents == 0) return null;
+    return std.posix.read(0, buf) catch error.ReadFailed;
 }
 
 /// The class of "." for the name of -name: the name with a capital
