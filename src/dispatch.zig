@@ -1351,6 +1351,17 @@ fn warpScreen(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
         if (std.mem.eql(u8, opt, "-x")) x = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-y")) y = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-warp")) warp = try boolValue(it, args[i + 1]);
     }
-    if (warp) app.dispatch.pointer = .{ .x = x, .y = y };
+    if (!warp) return Value.empty;
+    // `pointer` is in the toplevel of the hover, and `winfo pointerxy`
+    // adds the place of that toplevel: the warp keeps the point of the
+    // screen (bind.test 34.5).
+    const top = if (app.dispatch.hover) |h| (if (h.alive()) h.toplevel() else app.root) else app.root;
+    const t = top orelse {
+        app.dispatch.pointer = .{ .x = x, .y = y };
+        return Value.empty;
+    };
+    const off = @import("wm.zig").rootOffset(app, t);
+    app.dispatch.pointer = .{ .x = x -| off.x, .y = y -| off.y };
+    if (fixPointer(app, t)) queueRehover(app);
     return Value.empty;
 }
