@@ -193,6 +193,21 @@ test "tk attribtable keeps attributes for each window, and the delete of a windo
     try t.expectEqualStrings("0", try h.eval("llength [info commands tb]"));
 }
 
+test "tk::pkgconfig of Tk 9.1 gives its keys, and Tk 8.6 has none (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("", try h.eval("info commands ::tk::pkgconfig"));
+    try h.it.setTclVersion(.v9_1);
+    const lib = @embedFile("../library/tk.tcl");
+    const start = std.mem.indexOf(u8, lib, "# `tk systray` and `tk sysnotify` of Tk 9").?;
+    const end = std.mem.indexOfPos(u8, lib, start, "\n}\n").?;
+    _ = try h.eval(lib[start .. end + 3]);
+    try t.expectEqualStrings("13 ztk {}", try h.eval("list [llength [tk::pkgconfig list]] [tk::pkgconfig get fontsystem] [tk::pkgconfig g libdir,runtime]"));
+    try t.expectEqualStrings("{key not known} {TCL LOOKUP CONFIG nope}", try h.eval("catch {tk::pkgconfig get nope} m o; list $m [dict get $o -errorcode]"));
+    try t.expectEqualStrings("wrong # args: should be \"::tk::pkgconfig get key\"", try h.eval("catch {tk::pkgconfig get} m; set m"));
+}
+
 test "tk::ScaleNum and ::tk::scalingPct of the Tk 9 library (ztk#1064)" {
     var h: Harness = undefined;
     try h.init();

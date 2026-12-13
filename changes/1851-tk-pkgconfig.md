@@ -1,0 +1,1 @@
+- **`tk::pkgconfig`:** with Tcl 9, `tk::pkgconfig list` and `tk::pkgconfig get KEY` give the keys of the build of Tk, as in Tk 9.1. The font system is `ztk`, and the paths are empty (#1851).
