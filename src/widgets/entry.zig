@@ -1987,7 +1987,9 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             // A word of a masked entry is the whole text, as in Tk: a jump
             // by word gives away no length of a word of a password.
             const masked = if (slot(w, "-show")) |sh| sh.set and sh.text.len > 0 else false;
-            const to = if (masked and step == .prev_word) 0 else if (masked and step == .next_word) e.len() else e.target(step);
+            // Tk 9.1 moves to the start of the next word, and a selection
+            // ends at the end of the word (tk::EntrySelectNextWord).
+            const to = if (masked and step == .prev_word) 0 else if (masked and step == .next_word) e.len() else if (step == .next_word and !extend and it.tcl9()) e.nextWordStart() else e.target(step);
             // With no selection, a select key starts at the insert cursor,
             // as `tk::EntryKeySelect` does.
             if (extend and !e.hasSelection()) e.anchor = e.caret;

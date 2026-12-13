@@ -1,0 +1,1 @@
+- **Next word of Tk 9.1:** with Tcl 9, `<<NextWord>>` in an entry, a spinbox, a themed entry, and a text moves to the start of the next word on each platform, as in Tk 9.1. `<<SelectNextWord>>` still ends at the end of the word (#1851).
