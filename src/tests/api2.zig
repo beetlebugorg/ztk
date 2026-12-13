@@ -1155,3 +1155,37 @@ test "api: ztk::style and ztk::class of the C ABI run their typed core" {
     try abi.adapt.ztkCall(D.class_clear).call(&c, .{f});
     try t.expectEqualStrings("", try abi.adapt.ztkCall(D.class_names).call(&c, .{f}));
 }
+
+test "api: the calls of pack, grid, and place of the C ABI run their typed functions" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    _ = try ui.it.eval("frame .p; frame .g; pack .p .g; label .p.a; label .p.b; pack .p.a .p.b; label .g.a; grid .g.a -row 1 -column 2; label .q; place .q -x 5 -y 6; update");
+    const D = api.call_decls;
+    // The commands of Tcl are not looked up.
+    _ = try ui.it.eval("foreach n {pack grid place raise lower} {rename $n tk_$n; proc $n args {error no}}");
+    defer _ = ui.it.eval("foreach n {pack grid place raise lower} {rename $n {}; rename tk_$n $n}") catch {};
+    const p = try c.handle(".p");
+    const g = try c.handle(".g");
+    try t.expectEqualStrings(".p.a .p.b", try abi.adapt.ztkCall(D.pack_slaves).call(&c, .{p}));
+    try t.expect(std.mem.startsWith(u8, try abi.adapt.ztkCall(D.pack_info).call(&c, .{try c.handle(".p.a")}), "-in .p"));
+    try abi.adapt.ztkCall(D.pack_forget).call(&c, .{try c.handle(".p.a")});
+    try t.expectEqualStrings(".p.b", try abi.adapt.ztkCall(D.pack_content).call(&c, .{p}));
+    try abi.adapt.ztkCall(D.pack_set_propagate).call(&c, .{ p, false });
+    try t.expectEqualStrings("3 2", try abi.adapt.ztkCall(D.grid_size).call(&c, .{g}));
+    try t.expect(std.mem.indexOf(u8, try abi.adapt.ztkCall(D.grid_info).call(&c, .{try c.handle(".g.a")}), "-column 2") != null);
+    try abi.adapt.ztkCall(D.grid_set_anchor).call(&c, .{ g, @as([*:0]const u8, "se") });
+    try t.expectError(error.Refused, abi.adapt.ztkCall(D.grid_set_anchor).call(&c, .{ g, @as([*:0]const u8, "bad") }));
+    try abi.adapt.ztkCall(D.grid_remove).call(&c, .{try c.handle(".g.a")});
+    try t.expectEqualStrings("", try abi.adapt.ztkCall(D.grid_slaves).call(&c, .{g}));
+    try t.expectEqualStrings("-in . -x 5 -relx 0 -y 6 -rely 0 -width {} -relwidth {} -height {} -relheight {} -anchor nw -bordermode inside", try abi.adapt.ztkCall(D.place_info).call(&c, .{try c.handle(".q")}));
+    try abi.adapt.ztkCall(D.place_forget).call(&c, .{try c.handle(".q")});
+    try t.expectEqualStrings("", try abi.adapt.ztkCall(D.place_slaves).call(&c, .{try c.handle(".")}));
+    try abi.adapt.ztkCall(D.lower).call(&c, .{p});
+    try abi.adapt.ztkCall(D.raise).call(&c, .{p});
+    _ = try ui.it.eval("foreach n {pack grid place raise lower} {rename $n {}; rename tk_$n $n}");
+    try t.expectEqualStrings("se 0", try ui.it.str(try ui.it.eval("list [grid anchor .g] [pack propagate .p]")));
+}

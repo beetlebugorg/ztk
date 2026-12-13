@@ -48,6 +48,7 @@ fn coreArgs(comptime O: type) []const type {
 }
 const clipboard_core = @import("../clipboard.zig");
 const style_core = @import("../style.zig");
+const geometry_calls = @import("geometry_calls.zig");
 
 pub const Target = enum { widget, ui };
 
@@ -118,15 +119,15 @@ pub fn Group(comptime name_: []const u8, comptime doc_: []const u8, comptime cal
 // geometry
 
 pub const pack = Call(.{ .name = "pack", .head = &.{ "pack", "configure" }, .f = pack_core.configure, .Options = t.Pack, .doc = "Packs the widget in its container (pack configure)." });
-pub const pack_forget = Call(.{ .name = "pack_forget", .head = &.{ "pack", "forget" }, .doc = "Takes the widget out of the packing of its container (pack forget)." });
+pub const pack_forget = Call(.{ .name = "pack_forget", .f = geometry_calls.packForget, .head = &.{ "pack", "forget" }, .doc = "Takes the widget out of the packing of its container (pack forget)." });
 pub const grid = Call(.{ .name = "grid", .head = &.{ "grid", "configure" }, .f = grid_core.configure, .Options = t.Grid, .doc = "Puts the widget in the grid of its container (grid configure)." });
-pub const grid_forget = Call(.{ .name = "grid_forget", .head = &.{ "grid", "forget" }, .doc = "Takes the widget out of the grid of its container (grid forget)." });
+pub const grid_forget = Call(.{ .name = "grid_forget", .f = geometry_calls.gridForget, .head = &.{ "grid", "forget" }, .doc = "Takes the widget out of the grid of its container (grid forget)." });
 pub const grid_set_column = Call(.{ .name = "grid_set_column", .old = &.{"grid_columnconfigure"}, .head = &.{ "grid", "columnconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the column index of the grid of this container (grid columnconfigure)." });
 pub const grid_set_row = Call(.{ .name = "grid_set_row", .old = &.{"grid_rowconfigure"}, .head = &.{ "grid", "rowconfigure" }, .index = true, .Options = t.GridLine, .doc = "Sets the row index of the grid of this container (grid rowconfigure)." });
 pub const place = Call(.{ .name = "place", .head = &.{ "place", "configure" }, .f = place_core.configure, .Options = t.Place, .doc = "Places the widget in its container (place configure)." });
-pub const place_forget = Call(.{ .name = "place_forget", .head = &.{ "place", "forget" }, .doc = "Takes the widget out of the placing of its container (place forget)." });
-pub const raise = Call(.{ .name = "raise", .head = &.{ "raise", "$w" }, .doc = "Puts the widget above its siblings (raise)." });
-pub const lower = Call(.{ .name = "lower", .head = &.{ "lower", "$w" }, .doc = "Puts the widget below its siblings (lower)." });
+pub const place_forget = Call(.{ .name = "place_forget", .f = geometry_calls.placeForget, .head = &.{ "place", "forget" }, .doc = "Takes the widget out of the placing of its container (place forget)." });
+pub const raise = Call(.{ .name = "raise", .f = geometry_calls.raise, .head = &.{ "raise", "$w" }, .doc = "Puts the widget above its siblings (raise)." });
+pub const lower = Call(.{ .name = "lower", .f = geometry_calls.lower, .head = &.{ "lower", "$w" }, .doc = "Puts the widget below its siblings (lower)." });
 
 // event
 
@@ -771,26 +772,26 @@ pub const winfo_vrootheight = Call(.{ .name = "winfo_vrootheight", .head = &.{ "
 pub const winfo_vrootwidth = Call(.{ .name = "winfo_vrootwidth", .head = &.{ "winfo", "vrootwidth", "$w" }, .f = winfo_core.winfoCall(.vrootwidth, i64), .Result = i64, .doc = "The width of the virtual root window (winfo vrootwidth)." });
 pub const winfo_vrootx = Call(.{ .name = "winfo_vrootx", .head = &.{ "winfo", "vrootx", "$w" }, .f = winfo_core.winfoCall(.vrootx, i64), .Result = i64, .doc = "The x of the virtual root window (winfo vrootx)." });
 pub const winfo_vrooty = Call(.{ .name = "winfo_vrooty", .head = &.{ "winfo", "vrooty", "$w" }, .f = winfo_core.winfoCall(.vrooty, i64), .Result = i64, .doc = "The y of the virtual root window (winfo vrooty)." });
-pub const grid_remove = Call(.{ .name = "grid_remove", .head = &.{ "grid", "remove" }, .doc = "Takes the widget out of the grid, and keeps its grid options for a later grid (grid remove)." });
-pub const grid_info = Call(.{ .name = "grid_info", .head = &.{ "grid", "info" }, .Result = []const u8, .doc = "The grid options of the widget, as a list (grid info)." });
-pub const grid_slaves = Call(.{ .name = "grid_slaves", .head = &.{ "grid", "slaves" }, .Result = []const u8, .doc = "The widgets in the grid of this container, as a list (grid slaves)." });
-pub const grid_content = Call(.{ .name = "grid_content", .head = &.{ "grid", "content" }, .Result = []const u8, .doc = "The widgets in the grid of this container, as a list (grid content)." });
-pub const grid_size = Call(.{ .name = "grid_size", .head = &.{ "grid", "size" }, .Result = []const u8, .doc = "The count of the columns and the rows of the grid of this container, as a list (grid size)." });
-pub const grid_bbox = Call(.{ .name = "grid_bbox", .head = &.{ "grid", "bbox" }, .Result = []const u8, .doc = "The box of the grid of this container, as a list x y width height (grid bbox)." });
-pub const grid_location = Call(.{ .name = "grid_location", .head = &.{ "grid", "location", "$w" }, .Options = t.Xy, .positional = 2, .Result = []const u8, .doc = "The column and the row of the grid at the point x y, as a list (grid location)." });
-pub const grid_set_anchor = Call(.{ .name = "grid_set_anchor", .head = &.{ "grid", "anchor", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the place of the grid in a container that is too large, such as nw or center (grid anchor)." });
-pub const grid_set_propagate = Call(.{ .name = "grid_set_propagate", .head = &.{ "grid", "propagate", "$w" }, .Options = t.Flag, .positional = 1, .doc = "Sets if the grid sets the size of this container (grid propagate)." });
-pub const pack_info = Call(.{ .name = "pack_info", .head = &.{ "pack", "info" }, .Result = []const u8, .doc = "The pack options of the widget, as a list (pack info)." });
-pub const pack_set_propagate = Call(.{ .name = "pack_set_propagate", .head = &.{ "pack", "propagate", "$w" }, .Options = t.Flag, .positional = 1, .doc = "Sets if pack sets the size of this container (pack propagate)." });
-pub const pack_slaves = Call(.{ .name = "pack_slaves", .head = &.{ "pack", "slaves" }, .Result = []const u8, .doc = "The packed widgets of this container, in order, as a list (pack slaves)." });
-pub const pack_content = Call(.{ .name = "pack_content", .head = &.{ "pack", "content" }, .Result = []const u8, .doc = "The packed widgets of this container, in order, as a list (pack content)." });
-pub const pack_append = Call(.{ .name = "pack_append", .head = &.{ "pack", "append", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs a widget at the end of this container, in the old form of pack (pack append)." });
-pub const pack_before = Call(.{ .name = "pack_before", .head = &.{ "pack", "before", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs the widget before another widget, in the old form of pack (pack before)." });
-pub const pack_after = Call(.{ .name = "pack_after", .head = &.{ "pack", "after", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs the widget after another widget, in the old form of pack (pack after)." });
-pub const pack_unpack = Call(.{ .name = "pack_unpack", .head = &.{ "pack", "unpack" }, .doc = "Takes the widget out of the packing of its container, in the old form of pack (pack unpack)." });
-pub const place_info = Call(.{ .name = "place_info", .head = &.{ "place", "info" }, .Result = []const u8, .doc = "The place options of the widget, as a list (place info)." });
-pub const place_slaves = Call(.{ .name = "place_slaves", .head = &.{ "place", "slaves" }, .Result = []const u8, .doc = "The placed widgets of this container, as a list (place slaves)." });
-pub const place_content = Call(.{ .name = "place_content", .head = &.{ "place", "content" }, .Result = []const u8, .doc = "The placed widgets of this container, as a list (place content)." });
+pub const grid_remove = Call(.{ .name = "grid_remove", .f = geometry_calls.gridRemove, .head = &.{ "grid", "remove" }, .doc = "Takes the widget out of the grid, and keeps its grid options for a later grid (grid remove)." });
+pub const grid_info = Call(.{ .name = "grid_info", .f = geometry_calls.gridInfo, .head = &.{ "grid", "info" }, .Result = []const u8, .doc = "The grid options of the widget, as a list (grid info)." });
+pub const grid_slaves = Call(.{ .name = "grid_slaves", .f = geometry_calls.gridSlaves, .head = &.{ "grid", "slaves" }, .Result = []const u8, .doc = "The widgets in the grid of this container, as a list (grid slaves)." });
+pub const grid_content = Call(.{ .name = "grid_content", .f = geometry_calls.gridContent, .head = &.{ "grid", "content" }, .Result = []const u8, .doc = "The widgets in the grid of this container, as a list (grid content)." });
+pub const grid_size = Call(.{ .name = "grid_size", .f = geometry_calls.gridSize, .head = &.{ "grid", "size" }, .Result = []const u8, .doc = "The count of the columns and the rows of the grid of this container, as a list (grid size)." });
+pub const grid_bbox = Call(.{ .name = "grid_bbox", .f = geometry_calls.gridBbox, .head = &.{ "grid", "bbox" }, .Result = []const u8, .doc = "The box of the grid of this container, as a list x y width height (grid bbox)." });
+pub const grid_location = Call(.{ .name = "grid_location", .f = geometry_calls.gridLocation, .head = &.{ "grid", "location", "$w" }, .Options = t.Xy, .positional = 2, .Result = []const u8, .doc = "The column and the row of the grid at the point x y, as a list (grid location)." });
+pub const grid_set_anchor = Call(.{ .name = "grid_set_anchor", .f = geometry_calls.gridSetAnchor, .head = &.{ "grid", "anchor", "$w" }, .Options = t.Word, .positional = 1, .doc = "Sets the place of the grid in a container that is too large, such as nw or center (grid anchor)." });
+pub const grid_set_propagate = Call(.{ .name = "grid_set_propagate", .f = geometry_calls.gridSetPropagate, .head = &.{ "grid", "propagate", "$w" }, .Options = t.Flag, .positional = 1, .doc = "Sets if the grid sets the size of this container (grid propagate)." });
+pub const pack_info = Call(.{ .name = "pack_info", .f = geometry_calls.packInfo, .head = &.{ "pack", "info" }, .Result = []const u8, .doc = "The pack options of the widget, as a list (pack info)." });
+pub const pack_set_propagate = Call(.{ .name = "pack_set_propagate", .f = geometry_calls.packSetPropagate, .head = &.{ "pack", "propagate", "$w" }, .Options = t.Flag, .positional = 1, .doc = "Sets if pack sets the size of this container (pack propagate)." });
+pub const pack_slaves = Call(.{ .name = "pack_slaves", .f = geometry_calls.packSlaves, .head = &.{ "pack", "slaves" }, .Result = []const u8, .doc = "The packed widgets of this container, in order, as a list (pack slaves)." });
+pub const pack_content = Call(.{ .name = "pack_content", .f = geometry_calls.packContent, .head = &.{ "pack", "content" }, .Result = []const u8, .doc = "The packed widgets of this container, in order, as a list (pack content)." });
+pub const pack_append = Call(.{ .name = "pack_append", .f = geometry_calls.packAppend, .head = &.{ "pack", "append", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs a widget at the end of this container, in the old form of pack (pack append)." });
+pub const pack_before = Call(.{ .name = "pack_before", .f = geometry_calls.packBefore, .head = &.{ "pack", "before", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs the widget before another widget, in the old form of pack (pack before)." });
+pub const pack_after = Call(.{ .name = "pack_after", .f = geometry_calls.packAfter, .head = &.{ "pack", "after", "$w" }, .Options = t.Other, .positional = 1, .doc = "Packs the widget after another widget, in the old form of pack (pack after)." });
+pub const pack_unpack = Call(.{ .name = "pack_unpack", .f = geometry_calls.packUnpack, .head = &.{ "pack", "unpack" }, .doc = "Takes the widget out of the packing of its container, in the old form of pack (pack unpack)." });
+pub const place_info = Call(.{ .name = "place_info", .f = geometry_calls.placeInfo, .head = &.{ "place", "info" }, .Result = []const u8, .doc = "The place options of the widget, as a list (place info)." });
+pub const place_slaves = Call(.{ .name = "place_slaves", .f = geometry_calls.placeSlaves, .head = &.{ "place", "slaves" }, .Result = []const u8, .doc = "The placed widgets of this container, as a list (place slaves)." });
+pub const place_content = Call(.{ .name = "place_content", .f = geometry_calls.placeContent, .head = &.{ "place", "content" }, .Result = []const u8, .doc = "The placed widgets of this container, as a list (place content)." });
 pub const tk_accessible_role = Call(.{ .name = "tk_accessible_role", .head = &.{ "tk", "accessible", "role", "$w" }, .Result = []const u8, .doc = "The accessible role of the widget (tk accessible role)." });
 pub const tk_appdata = Call(.{ .name = "tk_appdata", .head = &.{ "tk", "appdata" }, .Result = []const u8, .target = .ui, .doc = "The folder of the data of the app (tk appdata)." });
 pub const tk_insets = Call(.{ .name = "tk_insets", .head = &.{ "tk", "insets", "$w" }, .Result = []const u8, .doc = "The insets of the safe area of the window, as a list (tk insets)." });

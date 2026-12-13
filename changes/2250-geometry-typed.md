@@ -1,0 +1,1 @@
+- **Typed calls of pack, grid, place, raise, and lower (#2250).** The 25 calls of the geometry managers with no typed core run typed functions (`src/api/geometry_calls.zig`) that call the native command with values. A proc of the same name does not change them.

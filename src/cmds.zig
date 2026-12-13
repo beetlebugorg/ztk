@@ -574,11 +574,11 @@ pub fn winfoCall(comptime which: Winfo, comptime R: type) fn (*widget.Widget) zt
 
 // ---- raise and lower ----
 
-fn cmdRaise(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdRaise(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     return restack(it, argv, true);
 }
 
-fn cmdLower(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdLower(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     return restack(it, argv, false);
 }
 
