@@ -312,7 +312,7 @@ fn post(w: *Widget) ztcl.Error!void {
     const app = w.app;
     if (w.state.disabled) return;
     const cmd = options.get(w, "-postcommand");
-    if (cmd.text.len > 0) app.callback(cmd.text);
+    if (cmd.text.len > 0) app.callbackWith(options.scriptOf(cmd), "");
     if (!w.alive()) return;
     const count = (try values(w)).len;
     if (count == 0) return;

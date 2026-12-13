@@ -1015,3 +1015,40 @@ test "api: each enum of the options of a call is in the bindings and in the root
         };
     }
 }
+
+test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    const Count = struct {
+        fn press(data: ?*anyopaque, _: u64) callconv(.c) void {
+            const n: *u32 = @ptrCast(@alignCast(data.?));
+            n.* += 1;
+        }
+    };
+    var n: u32 = 0;
+    const h = try c.create("button", 0, &.{});
+    const v = try c.callbackValueOf(api.Press, Count.press, &n, h);
+    try c.configure(h, &.{ .{ .str = "-command" }, v });
+    const path = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
+    var buf: [128]u8 = undefined;
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} invoke; {s} invoke", .{ path, path }));
+    try t.expectEqual(@as(u32, 2), n);
+    // `cget` gives the text of the value, and no command has that name.
+    const text = try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} cget -command", .{path})));
+    try t.expectEqualStrings(try ui.it.str(v), text);
+    try t.expectEqualStrings("", try ui.it.str(try ui.it.eval("info commands ::ztk::abi::*")));
+    // The value of `cget` keeps the command, as Tk scripts use it.
+    for ([_][]const u8{ "{*}[{s} cget -command] x", "eval [{s} cget -command]", "uplevel #0 [{s} cget -command]" }) |f| {
+        const sc = try std.mem.replaceOwned(u8, t.allocator, f, "{s}", path);
+        defer t.allocator.free(sc);
+        _ = try ui.it.eval(sc);
+    }
+    try t.expectEqual(@as(u32, 5), n);
+    // The same text in a new string is a plain script.
+    try t.expectError(error.TclError, ui.it.eval(try std.fmt.bufPrint(&buf, "{s}", .{text})));
+    try t.expectEqual(@as(u32, 5), n);
+}

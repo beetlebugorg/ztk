@@ -342,7 +342,7 @@ fn Kind(comptime k: type) type {
                     .float => if (@field(o, "set_" ++ f)) Value{ .double = @field(o, f) } else null,
                     .boolean => if (@field(o, "set_" ++ f)) Value{ .int = @intFromBool(@field(o, f)) } else null,
                     .enumeration => if (@field(o, "set_" ++ f)) Value{ .str = try tag(Child(FT), @field(o, f)) } else null,
-                    .callback => if (@field(o, f) != null) try ui.callbackOf(Child(FT).Of, @field(o, f), @field(o, f ++ "_data"), h) else null,
+                    .callback => if (@field(o, f) != null) try ui.callbackValueOf(Child(FT).Of, @field(o, f), @field(o, f ++ "_data"), h) else null,
                     .variable => if (@field(o, f) != 0) try varWord(ui, @field(o, f)) else null,
                     .a11y => null,
                 };

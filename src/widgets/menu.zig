@@ -778,9 +778,14 @@ pub fn activate(w: *Widget, index: i64) void {
 
 /// Runs `-postcommand`. An error goes to the background error handler.
 pub fn runPostCommand(w: *Widget) ztcl.Error!void {
-    const cmd = options.get(w, "-postcommand").text;
+    const slot = options.get(w, "-postcommand");
+    const cmd = slot.text;
     data(w).post_result = Value.empty;
     if (cmd.len == 0) return;
+    if (slot.held) |v| {
+        w.app.callbackWith(v, "");
+        return;
+    }
     data(w).post_result = try evalGlobal(w.app, cmd);
 }
 

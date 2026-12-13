@@ -345,9 +345,7 @@ fn setValue(w: *Widget, v_in: f64, user: bool, animate: bool) ztcl.Error!void {
     const cmd = options.get(w, "-command");
     if (!cmd.set or cmd.text.len == 0) return;
     if (user) {
-        const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, text });
-        defer app.gpa.free(script);
-        app.callback(script);
+        app.callbackWith(options.scriptOf(cmd), text);
     } else if (!w.class.ttk and !d.cmd_pending) {
         // A `set` of a classic scale runs -command at idle with the value
         // then, once for the sets before it, as in Tk.
@@ -368,9 +366,7 @@ fn invokePending(w: *Widget) ztcl.Error!void {
     if (!cmd.set or cmd.text.len == 0) return;
     const app = w.app;
     const text = try format(w, app.it.alloc(), d.value);
-    const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, text });
-    defer app.gpa.free(script);
-    app.callback(script);
+    app.callbackWith(options.scriptOf(cmd), text);
 }
 
 const move_us: i64 = 160_000;

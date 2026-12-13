@@ -425,9 +425,7 @@ fn run(w: *Widget, comptime fmt: enum { moveto, units, pages }, n: f64) ztcl.Err
         .units => try std.fmt.allocPrint(a, "scroll {s} units", .{try printNum(a, n)}),
         .pages => try std.fmt.allocPrint(a, "scroll {s} pages", .{try printNum(a, n)}),
     };
-    const script = try std.fmt.allocPrint(app.gpa, "{s} {s}", .{ cmd.text, tail });
-    defer app.gpa.free(script);
-    app.callback(script);
+    app.callbackWith(options.scriptOf(cmd), tail);
 }
 
 /// The widget that `-command` scrolls, when it is `path xview` or `path yview`.

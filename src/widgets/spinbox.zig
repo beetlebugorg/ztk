@@ -330,8 +330,8 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     }
     if (w.life == .dead) return;
     const cmd = options.get(w, "-command");
-    if (cmd.text.len > 0 and w.class.ttk) {
-        w.app.callback(cmd.text);
+    if (cmd.text.len > 0 and (w.class.ttk or cmd.held != null)) {
+        w.app.callbackWith(options.scriptOf(cmd), "");
     } else if (cmd.text.len > 0) {
         const script = try entry.expand(w, it.alloc(), cmd.text, if (up) "up" else "down", "", 0, .button);
         w.app.callback(script);

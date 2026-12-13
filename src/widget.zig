@@ -651,6 +651,9 @@ fn commandWidget(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.interp.
 /// variable that holds the result keeps the copy.
 fn own(it: *ztcl.Interp, v: ztcl.Value) ztcl.Error!ztcl.Value {
     const a = it.alloc();
+    // A command value of an option is in the arena already. A copy of it
+    // is a plain string with no command (ztk#2247).
+    if (it.holdsCommandValue(v)) return v;
     switch (v) {
         .str => |s| return .{ .str = try a.dupe(u8, s) },
         .list => |l| {

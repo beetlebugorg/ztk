@@ -319,6 +319,28 @@ pub const Ui = struct {
         return .{ .str = try std.mem.concat(it.alloc(), u8, &.{ name, api_event.suffix(E) }) };
     }
 
+    /// The value of a callback option of a widget: a command value of
+    /// ztcl (ztcl#2395) with the text of `callbackOf`, so `cget` gives
+    /// the same text, and no command in a namespace. Only a press: the
+    /// other events add words to the script, and a compiled script of
+    /// `{*}$cmd moveto 0.5` copies the first word, so they still get
+    /// `callbackOf` (ztk#2247).
+    /// The hold lives as long as the Ui, as the command of `callbackOf`.
+    pub fn callbackValueOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
+        if (comptime E != api_types.Press) return ui.callbackOf(E, f, data, h);
+        const fp = f orelse return .{ .str = "" };
+        const hd = try ui.gpa.create(Hold);
+        errdefer ui.gpa.destroy(hd);
+        hd.* = .{ .ui = ui, .f = @ptrCast(fp), .data = data, .h = h };
+        try ui.holds.append(ui.gpa, hd);
+        errdefer _ = ui.holds.pop();
+        const it = ui.app.it;
+        ui.cb_count += 1;
+        const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
+        hd.name = "";
+        return it.commandValue(name, Trampoline(E).call, hd) catch error.OutOfMemory;
+    }
+
     /// A script that calls `f` one time and then deletes its command,
     /// which frees the callback: the script of `after`.
     pub fn callbackOnce(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {

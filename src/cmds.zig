@@ -170,7 +170,8 @@ pub fn register(app: *App) !void {
     // capability package, which the ztk library does not turn on.
     const p = try it.alloc().create(ztcl.pkg.Pkg);
     p.* = .{};
-    try p.needed.append(it.alloc(), .{ .{ .str = "2.5.9" }, .{ .str = tcltest_script } });
+    // The script provides 2.6.0 under Tcl 9 and 2.5.9 under Tcl 8.6.
+    try p.needed.append(it.alloc(), .{ .{ .str = if (it.tcl9()) "2.6.0" else "2.5.9" }, .{ .str = ztcl.testcmd.tcltest } });
     try it.pkg.table.put(it.alloc(), "tcltest", p);
 }
 
@@ -191,8 +192,6 @@ fn mountTkLibrary(it: *ztcl.Interp) !void {
     };
     try it.setVar("::tk_library", .{ .str = "//zipfs:/lib/tk" });
 }
-
-const tcltest_script = ztcl.testcmd.tcltest ++ "\npackage provide tcltest 2.5.9\n";
 
 /// `ztk::limit ?-compute units? ?-memory bytes? script`: runs the script in
 /// the frame of the caller with a lower compute limit and memory limit. A

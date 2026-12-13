@@ -107,6 +107,7 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
     if (!slot.set or slot.text.len == 0) return Value.empty;
     // The script text stays valid if the script deletes the button.
     const script = try it.alloc().dupe(u8, slot.text);
+    const held = slot.held;
     const saved_frame = it.frame;
     const saved_ns = it.ns;
     it.frame = &it.global;
@@ -117,6 +118,8 @@ pub fn invoke(w: *Widget, it: *ztcl.Interp) ztcl.Error!Value {
         it.frame = saved_frame;
         it.ns = saved_ns;
     }
+    // A command value of ztcl runs with no lookup of its text (ztk#2247).
+    if (held) |v| return it.evalScript(try it.heldScript(v));
     return it.eval(script);
 }
 

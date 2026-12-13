@@ -2758,6 +2758,41 @@ pub const App = struct {
         _ = it.eval(script) catch |e| app.finishedBackgroundError(e);
     }
 
+    /// Runs the script of a callback option with the words of `tail`
+    /// after it, at the global level. A script that holds a command value
+    /// of ztcl (ztcl#2395) runs as a list, so its first word keeps its
+    /// command; another script runs as its text and `tail` (ztk#2247).
+    pub fn callbackWith(app: *App, script: ztcl.Value, tail: []const u8) void {
+        const it = app.it;
+        if (!it.holdsCommandValue(script)) {
+            const text = it.str(script) catch return;
+            const all = if (tail.len == 0) text else std.fmt.allocPrint(it.alloc(), "{s} {s}", .{ text, tail }) catch return;
+            return app.callback(all);
+        }
+        const saved_frame = it.frame;
+        const saved_ns = it.ns;
+        const saved_result = it.result;
+        it.frame = &it.global;
+        it.ns = "";
+        app.enter();
+        defer {
+            it.frame = saved_frame;
+            it.ns = saved_ns;
+            it.result = saved_result;
+            app.leave();
+        }
+        const runList = struct {
+            fn f(i: *ztcl.Interp, v: ztcl.Value, t: []const u8) ztcl.Error!void {
+                var words: std.ArrayList(ztcl.Value) = .empty;
+                if (v == .list) try words.appendSlice(i.alloc(), v.list.items()) else try words.append(i.alloc(), v);
+                if (t.len > 0) try words.appendSlice(i.alloc(), (ztcl.Value{ .str = t }).asList(i.alloc()) catch return error.TclError);
+                const sc = try i.listScript(try ztcl.value.newList(i.alloc(), words.items));
+                _ = try i.evalScript(sc);
+            }
+        }.f;
+        runList(it, script, tail) catch |e| app.finishedBackgroundError(e);
+    }
+
     /// Calls the handler of `interp bgerror` with the message and the
     /// options dict. With no handler, calls `bgerror` with the message,
     /// or writes the trace.

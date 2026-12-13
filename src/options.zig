@@ -15,6 +15,7 @@
 const std = @import("std");
 const num = @import("base/num.zig");
 const ztcl = @import("ztcl");
+const Value = ztcl.Value;
 const geom = @import("base/geom.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
@@ -172,7 +173,20 @@ pub const Slot = struct {
     value: Parsed = .none,
     /// The last call that set the option, while `ztk::debug sources` is on.
     src: ?*debug.Source = null,
+    /// A script option set to a command value of ztcl (ztcl#2395), or a
+    /// list whose first item is one, held while the slot keeps it: its
+    /// text alone does not name the command (ztk#2247).
+    held: ?Value = null,
 };
+
+/// The script of a slot: its held command value, else its text.
+pub fn scriptOf(s: *const Slot) Value {
+    return s.held orelse .{ .str = s.text };
+}
+
+fn releaseHeld(w: *Widget, s: *const Slot) void {
+    if (s.held) |v| w.app.it.release(v);
+}
 
 /// The limit of a screen distance in logical pixels.
 const max_pixels: f64 = 1 << 24;
@@ -827,6 +841,9 @@ pub fn cget(w: *Widget, it: *ztcl.Interp, name: ztcl.Value) ztcl.Error!ztcl.Valu
     const specs = w.class.specs;
     const i = try findFor(w, it, try it.str(name));
     if (w.class.cget_value) |f| if (f(w, specs[i].name)) |v| return v;
+    // A command value keeps its command in the value of `cget`, so that
+    // `{*}[$w cget -command] moveto 0.5` runs it (ztk#2247).
+    if (w.opts[i].held) |v| return v;
     const text = try textOf(w, it, i);
     if (!w.class.ttk and textClass(w.class.tk_class)) return .{ .str = try it.alloc().dupe(u8, text) };
     return typed(it, specs[i].type, text) orelse .{ .str = try it.alloc().dupe(u8, text) };
@@ -882,7 +899,7 @@ pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error
     return applyEx(w, it, pairs, false);
 }
 
-const Pending = struct { index: usize, text: []const u8, parsed: Parsed };
+const Pending = struct { index: usize, text: []const u8, parsed: Parsed, held: ?Value = null };
 
 /// Gives the first `n` slots back, last first, and frees the new texts.
 fn rollback(w: *Widget, pend: []const Pending, olds: []const Slot, sames: []const bool, n: usize) void {
@@ -891,6 +908,7 @@ fn rollback(w: *Widget, pend: []const Pending, olds: []const Slot, sames: []cons
         j -= 1;
         const slot = &w.opts[pend[j].index];
         if (!sames[j]) w.app.gpa.free(slot.text);
+        releaseHeld(w, slot);
         slot.* = olds[j];
     }
 }
@@ -938,7 +956,8 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
             more.appendSliceAssumeCapacity(pending.items);
             pending = more;
         }
-        pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed });
+        const held: ?Value = if (specs[i].type == .script and it.holdsCommandValue(pairs[k + 1])) pairs[k + 1] else null;
+        pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = held });
     }
     if (pending.items.len == 0) return;
     if (optionTable(w)) try checkButtonSize(w, it, pending.items);
@@ -965,7 +984,8 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         // A text that changes once the widget shows gets tabular digits
         // (`style.autoNumeric`).
         if (!same and w.mapped and std.mem.eql(u8, w.class.specs[p.index].name, "-text")) w.text_changed = true;
-        slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src };
+        if (p.held) |v| try it.hold(v);
+        slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src, .held = p.held };
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };
         c.* = p.index;
@@ -983,11 +1003,13 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
             w.afterConfigure(changed) catch {};
         } else for (olds, sames) |old, same| {
             if (old.set and !same) w.app.gpa.free(old.text);
+            releaseHeld(w, &old);
         }
         return e;
     };
     for (olds, sames) |old, same| {
         if (old.set and !same) w.app.gpa.free(old.text);
+        releaseHeld(w, &old);
     }
     // A trace of a variable can delete a `ttk` widget in its own configure.
     // TtkWidgetConfigureCommand (ttkWidget.c) gives "widget has been destroyed" then.
@@ -1020,6 +1042,7 @@ pub fn setOne(w: *Widget, it: *ztcl.Interp, i: usize, text: []const u8, d: widge
     const slot = &w.opts[i];
     const prev = if (w.app.dbg.sources) try it.alloc().dupe(u8, try textOf(w, it, i)) else "";
     if (slot.set) gpa.free(slot.text);
+    releaseHeld(w, slot);
     slot.* = .{ .set = true, .text = owned, .value = parsed, .src = slot.src };
     if (parsed == .text) slot.value = .{ .text = owned };
     if (w.app.dbg.sources) debug.note(w, it, i, .animate, &.{}, prev);
@@ -1037,6 +1060,7 @@ pub fn store(w: *Widget, i: usize, text: []const u8, parsed: Parsed) !void {
     const owned = try gpa.dupe(u8, text);
     const slot = &w.opts[i];
     if (slot.set) gpa.free(slot.text);
+    releaseHeld(w, slot);
     slot.* = .{ .set = true, .text = owned, .value = if (parsed == .text) .{ .text = owned } else parsed, .src = slot.src };
     if (w.app.dbg.sources) debug.note(w, w.app.it, i, .internal, &.{}, "");
 }
@@ -1077,6 +1101,7 @@ pub fn freeSlots(w: *Widget) void {
     const gpa = w.app.gpa;
     for (w.opts) |s| {
         if (s.set) gpa.free(s.text);
+        releaseHeld(w, &s);
         if (s.src) |r| r.free(gpa);
     }
     gpa.free(w.opts);
