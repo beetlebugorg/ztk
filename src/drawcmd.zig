@@ -153,7 +153,9 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const segs = pathdata.parse(gpa, try it.str(argv[3])) catch return it.fail("bad path data \"{s}\"", .{try it.str(argv[3])});
     defer gpa.free(segs);
     var paint: draw.Paint = .{};
-    var st: draw.Stroke = .{ .width_px = 1, .miter_limit = 4 };
+    // The lengths of -dash are pixels, not multiples of the width
+    // (ztk#2355).
+    var st: draw.Stroke = .{ .width_px = 1, .miter_limit = 4, .dash_width_px = 1 };
     var dash: std.ArrayListUnmanaged(f32) = .empty;
     defer dash.deinit(gpa);
     var i: usize = 4;

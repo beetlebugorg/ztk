@@ -1,0 +1,1 @@
+- **The lengths of `-dash` of `ztk::draw stroke` are pixels (#2355).** The reference page says so. Before, each length was multiplied by the width: a line of the width 4 with `-dash {2 2}` had dashes of 8 pixels. The SVG and the PDF of the picture have the same dashes. The width of a stroke stays in pixels under a transform, as the reference page says.

@@ -69,6 +69,23 @@ test "draw: a picture with only text has the box of its text (ztk#2359)" {
     try t.expectEqualStrings("1", try h.eval("set n 0; for {set x 10} {$x < 80} {incr x} { for {set y 10} {$y < 36} {incr y} { if {[lindex [shot get $x $y] 0] > 128} { incr n } } }; expr {$n > 100}"));
 }
 
+test "draw: the lengths of -dash are pixels at each width (ztk#2355)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::draw create d1
+        \\ztk::draw rect d1 0 0 40 8 -color #000000
+        \\ztk::draw stroke d1 "M0 4 L40 4" -color #ffffff -width 4 -dash {2 2}
+        \\image create photo p1
+        \\ztk::draw render d1 p1 40 8
+        \\set row ""
+        \\for {set x 0} {$x < 40} {incr x} { append row [expr {[lindex [p1 get $x 4] 0] > 128 ? "#" : "."}] }
+    );
+    try t.expectEqualStrings("##..##..##..##..##..##..##..##..##..##..", try h.eval("set row"));
+    try t.expectEqualStrings("1", try h.eval("expr {[string first {stroke-dasharray=\"2 2\"} [ztk::draw svg d1 40 8]] >= 0}"));
+}
+
 test "draw: the errors of ztk::draw" {
     var h: Harness = undefined;
     try h.init();
