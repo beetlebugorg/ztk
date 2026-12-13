@@ -523,6 +523,8 @@ pub const Names = struct {
     /// Gives an error message for a bad bitmap name.
     bitmap: *const fn (ctx: *anyopaque, name: []const u8) ?[]const u8,
     window: *const fn (ctx: *anyopaque, name: []const u8) ?[]const u8,
+    /// The messages and the indices of Tk 9.1.
+    tcl9: bool = false,
 };
 
 /// Parses one option into the attributes. Returns an error message, or null.
@@ -645,6 +647,12 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             }
         },
         .spline_steps, .underline => {
+            // -underline of Tk 9 is an index (TK_OPTION_INDEX of
+            // generic/tkConfig.c at core-9-1-0).
+            if (field == .underline and names.tcl9) {
+                a.underline = options.index9(text, -1) orelse return std.fmt.bufPrint(buf, "bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{text}) catch "bad";
+                return null;
+            }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch return std.fmt.bufPrint(buf, "expected integer but got \"{s}\"", .{text}) catch "bad";
             if (field == .underline) a.underline = v else a.spline_steps = @intCast(std.math.clamp(v, 1, 100));
         },
@@ -669,7 +677,8 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             const words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
             _ = words;
             const found = @import("../options.zig").anchorIndex(text);
-            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text}) catch "bad"));
+            // Tk 9.1 says "bad anchor" (canvText.test 1.2).
+            a.anchor = @fromBackingInt(@intCast(found orelse return std.fmt.bufPrint(buf, "bad anchor{s} \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{ if (names.tcl9) "" else " position", text }) catch "bad"));
         },
         .justify => {
             const j = word(options.Justify, text, &.{ "left", "center", "right" }) orelse

@@ -2404,3 +2404,17 @@ test "canvas: svg writes the items as vectors in the area" {
     try t.expect(std.mem.indexOf(u8, out, "<text") == null);
     try t.expectEqualStrings("bad option \"-dpi\": must be -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
 }
+
+test "canvas: the text indices and messages of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create text 0 0 -tag test -text abcdefghijklmno -anchor nw");
+    try std.testing.expectEqualStrings("bad index \"\"", try h.eval("catch {.c index test {}} m; set m"));
+    try std.testing.expectEqualStrings("bad anchor position \"xyz\": must be n, ne, e, se, s, sw, w, nw, or center", try h.eval("catch {.c itemconfigure test -anchor xyz} m; set m"));
+    try h.it.setTclVersion(.v9_1);
+    // The expected texts are from canvText.test 1.2, 1.13, and 14.1 of Tk 9.1.
+    try std.testing.expectEqualStrings("0 10 15 14 5", try h.eval("list [.c index test {}] [.c index test 10] [.c index test 100] [.c index test end-1] [.c index test 2+3]"));
+    try std.testing.expectEqualStrings("bad anchor \"xyz\": must be n, ne, e, se, s, sw, w, nw, or center", try h.eval("catch {.c itemconfigure test -anchor xyz} m; set m"));
+    try std.testing.expectEqualStrings("bad index \"xyz\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", try h.eval("catch {.c itemconfigure test -underline xyz} m; set m"));
+}

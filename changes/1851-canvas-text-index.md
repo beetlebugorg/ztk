@@ -1,0 +1,1 @@
+- **Canvas text with Tcl 9:** an index of a text item can have the forms of Tcl 9, such as `end-1`, `2+3`, and an empty string, as in Tk 9.1. The messages of a bad `-anchor` and a bad `-underline` of an item are those of Tk 9.1 (#1851).

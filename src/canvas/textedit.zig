@@ -22,6 +22,7 @@ const setCoords = @import("create.zig").setCoords;
 const itemBox = @import("extent.zig").itemBox;
 const matching = @import("search.zig").matching;
 const readCoords = @import("create.zig").readCoords;
+const options = @import("../options.zig");
 const reparse = @import("create.zig").reparse;
 const ownVals = @import("create.zig").ownVals;
 const textFrame = @import("extent.zig").textFrame;
@@ -40,6 +41,9 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     const d = dataOf(w);
     const t = try it.str(v);
     const n = charLen(item.style.attr.text);
+    // Tk 9.1 reads an index of Tcl first: end-1, 2+3, and "" (before the
+    // first character) work (GetTextIndex of tkCanvText.c).
+    if (it.tcl9()) if (options.index9(t, @intCast(n))) |i| return @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
     if (std.mem.eql(u8, t, "end")) return n;
     if (std.mem.eql(u8, t, "insert")) return item.ex().insert;
     if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
