@@ -124,7 +124,7 @@ pub const Ui = struct {
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
         };
     }
-    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64, name: []const u8 = "", once: bool = false };
+    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64, cmd: ?*ztcl.interp.Command = null, once: bool = false };
 
     /// A C function that frees the data of a callback: the binding gives
     /// it with `ztk_set_release`.
@@ -313,6 +313,7 @@ pub const Ui = struct {
         const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
 
         const cv = it.commandValue(name, Trampoline(E).call, hd) catch return error.OutOfMemory;
+        hd.cmd = it.commandOfValue(cv);
         return api_event.withFields(it, cv, api_event.suffix(E));
     }
 
@@ -389,13 +390,20 @@ pub const Ui = struct {
         return it.alloc().dupe(u8, it.str(cb) catch |e| return refused(e)) catch error.OutOfMemory;
     }
 
-    /// Ends the watch `id` of `varWatch` of the variable `v`. Its callback
-    /// lives until the Ui ends.
+    /// Ends the watch `id` of `varWatch` of the variable `v`, and frees
+    /// its callback (ztk#2366).
     pub fn varUnwatch(ui: *Ui, v: u64, id: []const u8) Error!void {
         const it = ui.app.it;
         const name = try it.alloc().dupe(u8, try ui.varName(v));
         const cmd = try it.alloc().dupe(u8, id);
         try ui.run(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, .{ .str = cmd } });
+        for (ui.holds.items) |hd| {
+            const c = hd.cmd orelse continue;
+            if (!std.mem.eql(u8, c.name, cmd)) continue;
+            c.ctx = null;
+            holdDone(hd);
+            return;
+        }
     }
 
     /// The handle of the widget of `path`, or 0 when there is none.

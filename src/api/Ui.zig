@@ -47,9 +47,24 @@ pub const Hold = struct {
     data: *anyopaque,
     free: *const fn (std.mem.Allocator, *anyopaque) void,
     ui: *Ui = undefined,
-    /// The name of the command (in the arena).
-    name: []const u8 = "",
+    /// The command of the command value, whose ctx is the hold.
+    cmd: ?*ztcl.interp.Command = null,
 };
+
+/// Frees the hold of the command value whose text is `text`, as
+/// `unwatch` ends a watch (ztk#2366). A copy of the value that a script
+/// keeps then calls nothing.
+pub fn release(ui: *Ui, text: []const u8) void {
+    for (ui.holds.items, 0..) |h, i| {
+        const c = h.cmd orelse continue;
+        if (!std.mem.eql(u8, c.name, text)) continue;
+        _ = ui.holds.swapRemove(i);
+        c.ctx = null;
+        h.free(ui.gpa, h.data);
+        ui.gpa.destroy(h);
+        return;
+    }
+}
 
 pub const Options = struct {
     io: std.Io,
@@ -1257,11 +1272,13 @@ fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), once: boo
     const h = try ui.gpa.create(Hold);
     errdefer ui.gpa.destroy(h);
     ui.cb_count += 1;
-    const name = try std.fmt.allocPrint(ui.arena.allocator(), "::ztk::api::cb{d}", .{ui.cb_count});
-    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = "" };
+    var buf: [40]u8 = undefined;
+    const name = std.fmt.bufPrint(&buf, "::ztk::api::cb{d}", .{ui.cb_count}) catch unreachable;
+    h.* = .{ .data = on, .free = On.free, .ui = ui };
     try ui.holds.append(ui.gpa, h);
     errdefer _ = ui.holds.pop();
     const cv = ui.it.commandValue(name, On.call, h) catch return error.OutOfMemory;
+    h.cmd = ui.it.commandOfValue(cv);
     return event.withFields(&ui.it, cv, event.suffix(E));
 }
 

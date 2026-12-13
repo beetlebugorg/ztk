@@ -447,9 +447,12 @@ test "api: watch calls a command value after each write of a variable, until unw
     try v.set("d");
     try t.expectEqual(@as(u32, 2), st.n);
     // The trace runs a command value: no command has the name of the id
-    // (ztk#2247). Its callback lives until the Ui ends.
+    // (ztk#2247), and unwatch frees its callback (ztk#2366).
     try t.expect(ui.it.findCommand(id) == null);
-    try t.expectEqual(holds + 1, ui.holds.items.len);
+    try t.expectEqual(holds, ui.holds.items.len);
+    var i: u32 = 0;
+    while (i < 10_000) : (i += 1) try v.unwatch(try v.watch(api.Callback(api.Press).from(&st, State.press)));
+    try t.expectEqual(holds, ui.holds.items.len);
 }
 
 test "api: after runs a callback one time and frees it" {

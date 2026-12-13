@@ -1,0 +1,1 @@
+- **Unwatch frees the callback of a watch (#2366).** `Var.unwatch` of the Zig API and `ztk_var_unwatch` of the C ABI free the callback of the watch, so a program that watches and unwatches a variable many times keeps no callback of each watch. A copy of the command value that a script keeps then calls nothing.

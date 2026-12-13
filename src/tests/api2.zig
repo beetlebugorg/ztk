@@ -1089,3 +1089,33 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     try t.expectError(error.TclError, ui.it.eval(try std.fmt.bufPrint(&buf, "{s}", .{text})));
     try t.expectEqual(@as(u32, 5), n);
 }
+
+test "api: varUnwatch of the C ABI frees the callback of the watch (ztk#2366)" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    const S = struct {
+        var n: u32 = 0;
+        fn f(_: ?*anyopaque, _: u64) callconv(.c) void {
+            n += 1;
+        }
+    };
+    const v = try c.varNew("a");
+    const holds = c.holds.items.len;
+    const id = try t.allocator.dupe(u8, try c.varWatch(v, &S.f, null));
+    defer t.allocator.free(id);
+    _ = try ui.it.eval(try std.fmt.allocPrint(ui.it.alloc(), "set {s} b", .{try c.varName(v)}));
+    try t.expectEqual(@as(u32, 1), S.n);
+    try c.varUnwatch(v, id);
+    try t.expectEqual(holds, c.holds.items.len);
+    var i: u32 = 0;
+    while (i < 10_000) : (i += 1) {
+        const w = try t.allocator.dupe(u8, try c.varWatch(v, &S.f, null));
+        defer t.allocator.free(w);
+        try c.varUnwatch(v, w);
+    }
+    try t.expectEqual(holds, c.holds.items.len);
+}

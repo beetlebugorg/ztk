@@ -57,10 +57,10 @@ pub fn Var(comptime T: type) type {
             return id;
         }
 
-        /// Ends the watch `id` of `watch`. Its callback lives until the
-        /// `Ui` ends.
+        /// Ends the watch `id` of `watch`, and frees its callback.
         pub fn unwatch(v: Self, id: []const u8) Error!void {
             _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, .{ .str = id } });
+            v.ui.release(id);
         }
 
         /// The Tcl text of a value.
