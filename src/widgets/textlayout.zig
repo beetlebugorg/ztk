@@ -47,6 +47,7 @@ const options = @import("../options.zig");
 const paint = @import("../paint.zig");
 const widget = @import("../widget.zig");
 const font_mod = @import("../text/font.zig");
+const shape = @import("../text/shape.zig");
 const buffer = @import("../text_widget/buffer.zig");
 const tags_mod = @import("../text_widget/tags.zig");
 const text = @import("text.zig");
@@ -183,7 +184,7 @@ fn paraOpts(w: *Widget, line: u32) ParaOpts {
 /// that is not elided, as in Tk: `-lmargin1` (of the first display line),
 /// `-lmargin2`, `-spacing2`, and `-justify` (left, center,
 /// right as 0, 1, 2).
-const DLineOpts = struct { lm1: i32 = 0, lm2: i32 = 0, sp2: i32, justify: u8 = 0 };
+const DLineOpts = struct { lm1: i32 = 0, lm2: i32 = 0, sp2: i32, justify: u8 = 0, justify_set: bool = false };
 
 /// The first character in `c0..c1` that is not elided, or `c0`.
 fn firstShown(runs: []const Run, chars: []const Char, c0: u32, c1: u32) u32 {
@@ -201,7 +202,10 @@ fn dlineOpts(w: *Widget, at: Pos) DLineOpts {
         if (pixelsOf(tag.get(T.lmargin1))) |v| o.lm1 = v;
         if (pixelsOf(tag.get(T.lmargin2))) |v| o.lm2 = v;
         if (pixelsOf(tag.get(T.spacing2))) |v| o.sp2 = v;
-        if (tag.get(T.justify) == .word) o.justify = tag.get(T.justify).word;
+        if (tag.get(T.justify) == .word) {
+            o.justify = tag.get(T.justify).word;
+            o.justify_set = true;
+        }
     }
     return o;
 }
@@ -557,6 +561,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         d0 = d1;
         first = false;
     }
+    const rtl_para = shape.rtlParagraph(s);
     // The vertical places and the justification of the display lines.
     // Half of the `-spacing2` of a display line goes above it and half
     // below it, as in Tk.
@@ -570,8 +575,12 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         dl.y = y;
         y += dl.h;
         const room = @as(i32, @intFromFloat(limit)) - (dl.x + dl.w);
-        // The values of `options.Justify`: left, center, right.
-        const shift: i32 = switch (lo.justify) {
+        // The values of `options.Justify`: left, center, right. A
+        // paragraph whose first strong letter runs from right to left
+        // (Hebrew, Arabic) goes to the right edge when no tag sets
+        // `-justify` (ztk#2373).
+        const just: u8 = if (!lo.justify_set and rtl_para) 2 else lo.justify;
+        const shift: i32 = switch (just) {
             1 => @max(@divTrunc(room, 2), 0),
             2 => @max(room, 0),
             else => 0,

@@ -239,6 +239,41 @@ fn digitAt(gs: []const Glyph, text: []const u8, k: usize) bool {
     return gs[k].face == 0 and c < text.len and std.ascii.isDigit(text[c]) and alone(gs, k);
 }
 
+/// True when the first strong letter of `text`, outside the isolates,
+/// runs from right to left (rules P2 and P3 of UAX #9): the paragraph
+/// then has the level 1. It stops at a paragraph separator.
+pub fn rtlParagraph(text: []const u8) bool {
+    var depth: usize = 0;
+    var i: usize = 0;
+    while (i < text.len) {
+        var cp: u21 = text[i];
+        if (text[i] < 0xC2) {
+            i += 1;
+        } else {
+            const d = decode(text, i);
+            i += d.len;
+            cp = d.cp;
+        }
+        switch (bidi.classOf(cp)) {
+            .L => if (depth == 0) return false,
+            .R, .AL => if (depth == 0) return true,
+            .LRI, .RLI, .FSI => depth += 1,
+            .PDI => depth -|= 1,
+            .B => return false,
+            else => {},
+        }
+    }
+    return false;
+}
+
+test "textw: rtlParagraph, the first strong letter outside the isolates" {
+    try std.testing.expect(rtlParagraph("\u{5e9}\u{5dc}\u{5d5}\u{5dd} abc"));
+    try std.testing.expect(!rtlParagraph("abc \u{5e9}\u{5dc}"));
+    try std.testing.expect(rtlParagraph("12 \u{627}\u{644}"));
+    try std.testing.expect(!rtlParagraph("\u{2067}\u{5e9}\u{2069} abc"));
+    try std.testing.expect(!rtlParagraph("123 ..."));
+}
+
 /// True for text with a code point that the bidirectional algorithm can
 /// move: a letter of a right-to-left script, an Arabic digit, or a bidi
 /// control.

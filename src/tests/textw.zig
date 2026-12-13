@@ -262,6 +262,29 @@ test "textw: tag bindings with Enter and Leave, and the paint of tags" {
     try t.expect(!std.mem.eql(u8, x0, x1));
 }
 
+test "textw: a right-to-left paragraph goes to the right edge" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 40 -height 4; pack .t
+        \\.t insert end "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd\nhello\n12 \u05e9\u05dc\u05d5\u05dd\n"
+        \\update
+    );
+    // The end of the Hebrew line is at the right edge, within the
+    // border, the highlight, and the padding of the widget.
+    try expectEvals(&h, &.{
+        .{ "lassign [.t dlineinfo 1.0] x - w; expr {[winfo width .t] - ($x + $w) < 12}", "1" },
+        .{ "expr {[lindex [.t dlineinfo 3.0] 0] > 100}", "1" },
+        .{ "expr {[lindex [.t dlineinfo 2.0] 0] < 12}", "1" },
+    });
+    // A tag with -justify keeps its place.
+    _ = try h.eval(".t tag configure l -justify left; .t tag add l 1.0; update");
+    try expectEvals(&h, &.{
+        .{ "expr {[lindex [.t dlineinfo 1.0] 0] < 12}", "1" },
+    });
+}
+
 test "textw: the view, wrap, see, bbox, and dlineinfo" {
     var h: Harness = undefined;
     try h.init();
