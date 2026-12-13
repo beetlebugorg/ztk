@@ -35,6 +35,30 @@ if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedE
     .observe({ type: "layout-shift", buffered: true });
 }
 
+// The window of the app keeps the size of the stage. A `wm geometry .`
+// of the app, which can come after the first size, changes the canvas,
+// and a fallback of the renderer puts a new canvas in place of the old
+// one; each time the window gets the size of the stage again. ztk.js of
+// a release after 1.0.0-beta.19 does this too (ztk#2367).
+function keepFill(app) {
+  let watched = null;
+  const fit = () => {
+    if (watched !== app.canvas) {
+      if (watched) size.unobserve(watched);
+      watched = app.canvas;
+      size.observe(watched);
+    }
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!(w > 0 && h > 0)) return;
+    const r = watched.getBoundingClientRect();
+    if (Math.abs(r.width - w) > 0.5 || Math.abs(r.height - h) > 0.5) app.resize(w, h);
+  };
+  const size = new ResizeObserver(fit);
+  size.observe(stage);
+  new MutationObserver(fit).observe(stage, { childList: true });
+  fit();
+}
+
 async function startApp() {
   if (!wide()) {
     note.textContent = "The panel needs a window 760 pixels wide. This is a picture of it.";
@@ -45,6 +69,7 @@ async function startApp() {
     const css = await fetch(new URL("app.css", dir)).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`app.css: ${r.status}`))));
     const app = await m.mount(stage, { wasm: new URL(`${name}.wasm`, dir), fonts: new URL("fonts/", base), size: "fill", script: `set ::app_css ${braced(css)}` });
     app.canvas.setAttribute("aria-label", `The app ${name}, running live`);
+    keepFill(app);
     page.querySelector(".ap-still")?.remove();
     note.remove();
     page.classList.add("ap-live");

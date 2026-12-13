@@ -36,18 +36,21 @@ proc vector::view::create {c} {
     # The history starts after the page, so an undo never takes it away.
     $c history on -limit 200
     $c changes on
-    # As in a drawing app: the wheel and two fingers on a trackpad pan,
-    # Shift pans across, and Control or Alt with the wheel, or a pinch
-    # (a browser gives it as Control with the wheel), zooms about the
-    # pointer. A scroll in pixels is <TouchpadScroll>, a step of a wheel
-    # is <MouseWheel>; both stop the bindings of the class, which scroll
-    # only a canvas with a -scrollregion.
-    bind $c <MouseWheel> [list vector::view::pan $c 0 %D]
+    # Two fingers on a trackpad zoom about the pointer, and so does a
+    # pinch (a browser gives it as Control with the wheel). Space with a
+    # click and a drag moves the drawing (the hand). A scroll in pixels
+    # is <TouchpadScroll>; the wheel of a mouse in a browser is one too.
+    # A step of a native wheel is <MouseWheel>: it zooms, and Shift moves
+    # the drawing across. Each stops the bindings of the class, which
+    # scroll only a canvas with a -scrollregion.
+    bind $c <MouseWheel> [list vector::view::wheel $c %D %x %y]
     bind $c <Shift-MouseWheel> [list vector::view::pan $c %D 0]
-    bind $c <TouchpadScroll> [list vector::view::touch $c %D 0 %x %y]
+    bind $c <TouchpadScroll> [list vector::view::touch $c %D %x %y]
+    foreach m {Control Alt Shift} {
+        bind $c <$m-TouchpadScroll> [list vector::view::touch $c %D %x %y]
+    }
     foreach m {Control Alt} {
         bind $c <$m-MouseWheel> [list vector::view::wheel $c %D %x %y]
-        bind $c <$m-TouchpadScroll> [list vector::view::touch $c %D 1 %x %y]
     }
     hand $c
     bind $c <Button-2> [list vector::view::grab2 $c %x %y]
@@ -122,16 +125,11 @@ proc vector::view::move {c dx dy} {
     $c scan dragto [expr {round($dx)}] [expr {round($dy)}] 1
 }
 
-# A scroll in pixels, from a trackpad or the wheel of a browser. ZOOM is
-# 1 with Control or Alt, or a pinch: then up zooms in, 100 pixels for
-# 1.25 times. Else the drawing moves with the fingers.
-proc vector::view::touch {c d zoom x y} {
+# A scroll in pixels, from a trackpad or the wheel of a browser: up
+# zooms in, 100 pixels for 1.25 times, about the pointer.
+proc vector::view::touch {c d x y} {
     lassign [tk::PreciseScrollDeltas $d] dx dy
-    if {$zoom} {
-        if {$dy != 0} { zoom $c [expr {pow(1.25, $dy / 100.0)}] $x $y }
-    } else {
-        move $c $dx $dy
-    }
+    if {$dy != 0} { zoom $c [expr {pow(1.25, $dy / 100.0)}] $x $y }
     return -code break
 }
 

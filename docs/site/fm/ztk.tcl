@@ -2495,12 +2495,10 @@ proc z::appPage {name} {
 </head>
 <body class=\"app-body\">
 <a class=\"skip\" href=\"#content\">Skip to the content</a>
-<header class=\"bb-top\" data-current=\"\"></header>
 <main class=\"app-page\" id=\"content\" data-app=\"$name\">
 <div class=\"ap-bar\"><a href=\"$root[dict get $app back]\">&larr; [esc [dict get $app backTitle]]</a><h1>$title</h1></div>
 <div class=\"ap-stage\"><picture class=\"ap-still\"><source srcset=\"${root}assets/shots/$name-live-dark.png\" media=\"(prefers-color-scheme: dark)\"><img src=\"${root}assets/shots/$name-live-light.png\" alt=\"$alt\"></picture><p class=\"ap-note\" role=\"status\">The live app starts. It needs JavaScript and WebAssembly.</p></div>
 </main>
-<footer class=\"foot app-foot\"><div class=\"wrap\"><span>ztk · Code <a href=\"https://github.com/beetlebugorg/ztk/blob/main/LICENSE\">BSD-2-Clause</a> · Docs <a href=\"https://github.com/beetlebugorg/ztk/blob/main/LICENSE-docs\">CC BY-NC-SA 4.0</a></span><span class=\"right\"><a href=\"${root}\">Home</a><a href=\"https://github.com/beetlebugorg/ztk\">Source on GitHub</a></span></div></footer>
 </body>
 </html>
 "
