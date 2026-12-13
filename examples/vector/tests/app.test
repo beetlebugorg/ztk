@@ -31,13 +31,16 @@ proc tool {name} { vector::window::tool $name }
 
 test app-1 {the sample drawing has each kind of shape and no change} -body {
     list [lsort -unique [lmap id [shapes] { $c type $id }]] [$::vector::file modified] [$c history steps]
-} -result {{line oval polygon rectangle text} 0 {{} 0}}
+} -result {{line oval polygon rectangle} 0 {{} 0}}
 
 test app-2 {a rectangle snaps its corners to the grid, as one step} -body {
-    # In this part of the page no shape is near enough for a smart guide.
+    # The bands of the sample are near each point, so the smart guides are
+    # off for this test of the grid.
+    set ::vector::view::show(smart) 0
     tool rect
     drag 252.6 152.3 308.2 171.4
     tool select
+    set ::vector::view::show(smart) 1
     list [$c type [newest]] [$c coords [newest]] [lindex [$c history steps] 0 end] [$::vector::file modified]
 } -result {rectangle {250.0 150.0 310.0 170.0} {Draw Rect} 1}
 
@@ -134,10 +137,14 @@ test app-11 {a file of the drawing opens again the same} -body {
 } -result 1
 
 test app-12 {the SVG export has the page, the shapes, and the turn, and no grid} -body {
+    # A text, turned with the transform of the canvas.
+    set t [vector::doc::add $c text {40 40} {fill #0f172a stroke "" width 0 opacity 100} Dusk]
+    $c transform $t rotate -12 40 40
     set svg [vector::files::render svg]
-    # The page and the sky are the first two paths; the grid is not in it.
+    $c delete $t
+    # The page is the first path; the grid is not in it.
     list [string match <svg* [string trim $svg]] \
-        [string match {*<path d="M0 0 L640 0 L640 440 L0 440 Z" fill="#ffffff"*} $svg] \
+        [string match {*<path d="M0 0 L640 0 L640 400 L0 400 Z" fill="#ffffff"*} $svg] \
         [regexp {<g transform="matrix\(} $svg] [regexp -all {<text\M} $svg] [$c layer cget grid -visible]
 } -result {1 1 1 1 1}
 

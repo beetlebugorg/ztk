@@ -23,13 +23,24 @@ namespace eval vector::tools {
 proc vector::tools::attach {c} {
     ztk::canvas select $c -rotate 1 -groups group:* \
         -snap {-smart {edge center gap}} -command vector::panel::sync
-    bind $c <ButtonPress-1> [list vector::tools::press $c %x %y]
-    bind $c <B1-Motion> [list vector::tools::motion $c %x %y]
-    bind $c <ButtonRelease-1> [list vector::tools::release $c %x %y]
+    # The order of the tags: the hand of Space first, then the tools, then
+    # the selection. A tool that draws stops the event, so the selection
+    # does not also move the shape under the pointer.
+    set rest [lmap t [bindtags $c] { if {$t in [list VectorHand ZtkCanvasSelect $c]} continue; set t }]
+    bindtags $c [list VectorHand $c ZtkCanvasSelect {*}$rest]
+    bind $c <ButtonPress-1> "[list vector::tools::press $c %x %y]; vector::tools::own"
+    bind $c <B1-Motion> "[list vector::tools::motion $c %x %y]; vector::tools::own"
+    bind $c <ButtonRelease-1> "[list vector::tools::release $c %x %y]; vector::tools::own"
     bind $c <Motion> [list vector::tools::hover $c %x %y]
     bind $c <Double-Button-1> [list vector::tools::finish $c]
     bind $c <Return> [list vector::tools::finish $c]
     bind $c <Escape> [list vector::tools::cancel $c]
+}
+
+# Stops the event for the selection while a tool that draws is on.
+proc vector::tools::own {} {
+    variable tool
+    if {$tool ne "select"} { return -code break }
 }
 
 # Changes the tool; a shape in progress goes away.

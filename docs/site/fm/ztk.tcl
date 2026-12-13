@@ -2439,7 +2439,7 @@ namespace eval z {
             link "Open the live panel"
         }
         vector {
-            alt "The Vector drawing tool: a column of tools, rulers, a page with a grid and a drawing of a sun over two mountains, the panel of properties, and a console."
+            alt "The Vector drawing tool: a column of tools, rulers, a page with a grid and a drawing of a sunset over a lake, the panel of properties, and a console."
             page vector/app/
             title "Vector, live"
             description "The sample app of the canvas of ztk as one WebAssembly file: a drawing tool with snaps, guides, rulers, undo, and files in the browser."

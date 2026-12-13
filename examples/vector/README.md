@@ -8,7 +8,7 @@ items of the canvas are the drawing, and the app keeps no copy of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../docs/site/shots/example-vector-dark.png">
-  <img src="../../docs/site/shots/example-vector-light.png" width="960" alt="Vector: a column of tools, rulers, a page with a grid and a drawing of a sun over two mountains, the panel of properties, and a console">
+  <img src="../../docs/site/shots/example-vector-light.png" width="960" alt="Vector: a column of tools, rulers, a page with a grid and a drawing of a sunset over a lake, the panel of properties, and a console">
 </picture>
 
 On a small screen, such as a phone, the window starts with the canvas

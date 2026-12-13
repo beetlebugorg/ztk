@@ -43,7 +43,7 @@ You write the same Tcl and Tk commands as always. ztk runs them on a fresh inter
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://beetlebug.org/ztk/assets/shots/desk-vector-dashboard-dark.png">
-  <img src="https://beetlebug.org/ztk/assets/shots/desk-vector-dashboard-light.png" width="830" alt="Two windows side by side. On the left, the Vector example: a tool column, a drawing of a sun over two mountains, and a properties panel. On the right, a status board titled Print farm with three colored tiles and a list of five print jobs with status badges.">
+  <img src="https://beetlebug.org/ztk/assets/shots/desk-vector-dashboard-light.png" width="830" alt="Two windows side by side. On the left, the Vector example: a tool column, a drawing of a sunset over a lake, and a properties panel. On the right, a status board titled Print farm with three colored tiles and a list of five print jobs with status badges.">
 </picture>
 
 *A vector drawing tool and a status board: [`examples/vector`](examples/vector/) and [`examples/dashboard.tcl`](examples/dashboard.tcl).*

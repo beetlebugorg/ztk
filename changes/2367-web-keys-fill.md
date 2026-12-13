@@ -1,0 +1,3 @@
+<!-- area: Web -->
+- **The shortcuts of an app work in the browser.** Control or Command with a printable key, such as Ctrl+Z, Ctrl+S, or Ctrl+=, goes to Tk by its key symbol, and the browser does not zoom or save the page. Copy, Cut, and Paste keep their path through the clipboard. Space goes as a key press and a key release, so an app sees Space held down; a text widget still gets the space.
+- **An app that a page mounts with `size: "fill"` keeps the size of the page.** A `wm geometry .` of the script, which can come after the first size, no longer gives the window its own size. The fill also follows the new canvas after a fallback of the renderer.

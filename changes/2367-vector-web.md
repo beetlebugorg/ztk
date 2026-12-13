@@ -1,0 +1,3 @@
+<!-- area: Examples -->
+- **Vector works as a drawing app on the web and on a trackpad.** A tool that draws no longer also drags the shape under the pointer. The wheel and two fingers pan the drawing, Shift pans across, and Control or Alt with the wheel, or a pinch, zooms about the pointer. Space and a drag move the drawing. The view fits the page at each size of the window until the user zooms or pans.
+- **Vector shows its page as an artboard.** The page is 640 by 400 with an edge of one pixel, on a mid gray desk in both schemes. The first drawing is a sunset over a lake, with each part as one group.

@@ -319,6 +319,15 @@ void main() {
 }`;
 const ATLAS = 1024;
 
+// The X11 names of the printable keys that are not a letter or a digit.
+const CHARS = {
+  " ": "space", "=": "equal", "-": "minus", "+": "plus", "_": "underscore", "[": "bracketleft", "]": "bracketright",
+  "{": "braceleft", "}": "braceright", "/": "slash", "\\": "backslash", "|": "bar", ",": "comma", ".": "period",
+  "<": "less", ">": "greater", ";": "semicolon", ":": "colon", "'": "apostrophe", "\"": "quotedbl", "`": "grave",
+  "~": "asciitilde", "!": "exclam", "@": "at", "#": "numbersign", "$": "dollar", "%": "percent", "^": "asciicircum",
+  "&": "ampersand", "*": "asterisk", "(": "parenleft", ")": "parenright", "?": "question",
+};
+
 const KEYS = {
   Enter: "Return", Backspace: "BackSpace", Tab: "Tab", Escape: "Escape", Delete: "Delete",
   ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", Home: "Home", End: "End",
@@ -1629,9 +1638,33 @@ export async function start(firstCanvas, options = {}) {
     if (input.value) withBytes(input.value, (p, n) => ex.ztk_text(p, n));
     input.value = "";
   });
+  // A printable key goes to Tk by its key symbol, not as text, in two
+  // cases. With Control or Command it types no text, so this is the
+  // only way that a shortcut of the app, such as Ctrl+Z or Ctrl+=, gets
+  // to Tk; the browser then keeps its own action, such as the zoom of
+  // the page. Copy, Cut, and Paste keep the path of the clipboard below.
+  // Space goes as a key too, so the app sees its press and its release,
+  // as the hand of a drawing app needs; the key gives its text, so a
+  // text widget still gets the space. `held` gives the release the name
+  // of its press.
+  const held = new Map();
+  const printable = (e) => {
+    if (e.isComposing || e.key.length !== 1) return null;
+    const chord = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (chord && "cxv".includes(e.key.toLowerCase())) return null;
+    if (!chord && e.key !== " ") return null;
+    return CHARS[e.key] ?? e.key;
+  };
   const key = (e, down) => {
     mods(e);
-    const name = KEYS[e.key];
+    let name = KEYS[e.key];
+    if (!name && down) {
+      name = printable(e);
+      if (name) { held.set(e.code, name); e.preventDefault(); }
+    } else if (!name) {
+      name = held.get(e.code);
+      held.delete(e.code);
+    }
     if (!name) return;
     withBytes(name, (p, n) => ex.ztk_key(p, n, down));
     if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Backspace") e.preventDefault();
@@ -2171,14 +2204,34 @@ export async function mount(el, options = {}) {
   const destroy = app.destroy;
   let observer = null;
   if (size === "fill" && typeof ResizeObserver !== "undefined") {
-    observer = new ResizeObserver(([entry]) => {
-      const r = entry.contentRect;
-      if (r.width > 0 && r.height > 0) app.resize(r.width, r.height);
-    });
-    observer.observe(canvas.parentElement);
+    // The window keeps the size of the element: a `wm geometry .` of the
+    // script, which can come after the first size, such as from a
+    // document framework at idle, changes the canvas, and the observer of
+    // the canvas gives the window the size of the element again.
+    // A fallback of the renderer puts a new canvas in place of the old
+    // one, so the observer follows app.canvas.
+    const host = canvas.parentElement;
+    let watched = null;
+    const fit = () => {
+      if (watched !== app.canvas) {
+        if (watched) observer.unobserve(watched);
+        watched = app.canvas;
+        observer.observe(watched);
+      }
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!(w > 0 && h > 0)) return;
+      const r = watched.getBoundingClientRect();
+      if (Math.abs(r.width - w) > 0.5 || Math.abs(r.height - h) > 0.5) app.resize(w, h);
+    };
+    observer = new ResizeObserver(fit);
+    observer.observe(host);
+    const swap = new MutationObserver(fit);
+    swap.observe(host, { childList: true });
+    observer.swap = swap;
   }
   app.destroy = () => {
     observer?.disconnect();
+    observer?.swap?.disconnect();
     destroy();
     if (own) app.canvas.remove();
   };
