@@ -395,7 +395,9 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
             failPixels(it, "TK VALUE PIXELS", t, false)
         else
             failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{t});
-        it.startContext("\n    (processing {s} option)", .{n});
+        // Tk 9.1 quotes the name (ConfigureButton of tkButton.c and
+        // ConfigureMenuButton of tkMenubutton.c).
+        if (it.tcl9()) it.startContext("\n    (processing \"{s}\" option)", .{n}) else it.startContext("\n    (processing {s} option)", .{n});
         return r;
     }
 }

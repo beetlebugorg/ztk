@@ -60,8 +60,13 @@ command wm {
         example {
             toplevel .t
             wm attributes .t
-        } {-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}}
-        error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -topmost, -zoomed, -fullscreen, or -type} NONE
+        } {-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}} -tcl 8.6
+        example {
+            toplevel .t
+            wm attributes .t
+        } {-alpha 1.0 -fullscreen 0 -topmost 0 -type {} -zoomed 0} -tcl 9.1 -note {Tk 9.1 on X11 sorts the attributes.}
+        error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -topmost, -zoomed, -fullscreen, or -type} NONE -tcl 8.6
+        error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -fullscreen, -topmost, -type, or -zoomed} NONE -tcl 9.1
         error {wm attributes .t -alpha 0.5 -topmost} {wrong # args: should be "wm attributes window ?-option value ...?"} NONE
 
         option -alpha {
