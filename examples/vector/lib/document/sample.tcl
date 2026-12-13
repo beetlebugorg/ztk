@@ -1,14 +1,18 @@
 # The first drawing, dusk on a still lake: a sky in bands, stars, a low
 # sun, hills, the lake, the path of the sun on the water, and ripples.
-# Each part is one group, so a click selects the whole sky or the whole
-# lake. Each band of the sky and the lake is 3 units high over a step of
+# Each part is one group, so a click selects the whole sun or the whole
+# hills. The sky, the stars, and the lake are locked. Each band of the sky and the lake is 3 units high over a step of
 # 2, so no seam shows between two bands at any zoom. It is no step of the
 # history and no change of the document.
 namespace eval vector::sample {}
 
-# Makes the shapes IDS one group, when there is more than one.
-proc vector::sample::part {c ids} {
+# Makes the shapes IDS one group, when there is more than one. With LOCK
+# 1 the group is locked, as a backdrop: a click does not take it, and a
+# snap goes to the grid and to the other shapes, not to its many edges.
+# The eye and the lock of the Layers panel show it and change it.
+proc vector::sample::part {c ids {lock 0}} {
     if {[llength $ids] > 1} { vector::doc::group $c $ids }
+    if {$lock} { foreach id $ids { $c itemconfigure $id -state disabled } }
 }
 
 proc vector::sample::draw {c} {
@@ -23,7 +27,7 @@ proc vector::sample::draw {c} {
         set col [format #%02x%02x%02x {*}[lmap a $dark b $low {expr {int($a + ($b - $a) * $f)}}]]
         lappend ids [vector::doc::add $c rect [list 0 [expr {$top + $y}] $W [expr {$top + $y + 3}]] [dict create fill $col stroke "" width 0 opacity 100]]
     }
-    part $c $ids
+    part $c $ids 1
     # A few stars, high and faint, at the same places each time.
     expr {srand(7)}
     set ids {}
@@ -32,7 +36,7 @@ proc vector::sample::draw {c} {
         set r [expr {rand() < 0.15 ? 1.4 : 0.8}]
         lappend ids [vector::doc::add $c ellipse [list [expr {$x-$r}] [expr {$y-$r}] [expr {$x+$r}] [expr {$y+$r}]] {fill #f4ecd8 stroke "" width 0 opacity 100}]
     }
-    part $c $ids
+    part $c $ids 1
     # The sun, low and soft, with two halos.
     set sx 420; set sy [expr {$top + 228}]
     set sun {}
@@ -60,7 +64,7 @@ proc vector::sample::draw {c} {
         set col [format #%02x%02x%02x {*}[lmap a $low b {24 28 54} {expr {int($a*0.75 + ($b - $a*0.75) * $f)}}]]
         lappend ids [vector::doc::add $c rect [list 0 [expr {$top + $y}] $W [expr {$top + min($y + 3, $H)}]] [dict create fill $col stroke "" width 0 opacity 100]]
     }
-    part $c $ids
+    part $c $ids 1
     # The path of the sun on the water: short bright strokes that thin out.
     set ids {}
     for {set i 0} {$i < 26} {incr i} {

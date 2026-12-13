@@ -1,19 +1,21 @@
-# The window: the tool column at the left, the canvas, the properties
-# panel at the right, and the console at the bottom. A paned window holds
-# the canvas and the panel, so a drag of its sash gives the canvas room.
-# On a small screen, such as a phone, the window starts with the canvas
-# only; the View menu shows the panel and the console.
+# The window: the tool column at the left, the canvas, the dock of the
+# panels at one side (lib/ui/dock.tcl), and the console at the bottom. A
+# paned window holds the canvas and the dock, so a drag of its sash gives
+# the canvas room. On a small screen, such as a phone, the window starts
+# with the canvas only; the View menu opens the panels and the console.
 namespace eval vector::window {
     variable tool select
     variable console .con
-    variable show       ;# panel, console: 1 when the part is in the window
+    variable show       ;# console: 1 when the console is in the window
+    variable docked ""  ;# the side of the dock in the paned window, or ""
 }
 
 proc vector::window::create {} {
     variable console
     variable show
     set small [expr {[winfo screenwidth .] < 900 || [winfo screenheight .] < 560}]
-    array set show [list panel [expr {!$small}] console [expr {!$small}]]
+    array set show [list console [expr {!$small}]]
+    if {$small} { foreach name [array names ::vector::dock::shown] { set ::vector::dock::shown($name) 0 } }
     wm title . Vector
     if {!$small} { wm minsize . 640 420 }
     ttk::frame .tools -padding {6 8}
@@ -30,9 +32,9 @@ proc vector::window::create {} {
     vector::console::create $console
     panedwindow .main -sashwidth 4 -showhandle 0
     vector::view::create $::vector::c
-    vector::panel::create .props
     .main add $::vector::c -stretch always -minsize 240
     pack .main -side top -fill both -expand 1
+    vector::dock::create
     apply
     if {$small} {
         wm geometry . [winfo screenwidth .]x[winfo screenheight .]
@@ -41,15 +43,21 @@ proc vector::window::create {} {
     }
 }
 
-# Shows or hides the panel and the console, as `show` says.
+# Puts the dock at its side, or takes it away when no panel is open, and
+# shows or hides the console, as `show` says.
 proc vector::window::apply {} {
     variable show
     variable console
-    set in [expr {".props" in [.main panes]}]
-    if {$show(panel) && !$in} {
-        .main add .props -stretch never -minsize 180
-    } elseif {!$show(panel) && $in} {
-        .main forget .props
+    variable docked
+    set want [expr {[vector::dock::any] ? $::vector::dock::side : ""}]
+    if {$want ne $docked} {
+        if {".dock" in [.main panes]} { .main forget .dock }
+        if {$want eq "left"} {
+            .main add .dock -before $::vector::c -stretch never -minsize 200
+        } elseif {$want eq "right"} {
+            .main add .dock -stretch never -minsize 200
+        }
+        set docked $want
     }
     if {$show(console)} {
         pack $console -side bottom -fill x -before .main

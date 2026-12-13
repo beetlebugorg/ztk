@@ -1,9 +1,9 @@
-# The tests of the document (lib/doc.tcl): new shapes, the style, the
+# The tests of the document (lib/document/doc.tcl): new shapes, the style, the
 # text of a file and back, and the groups. They need no capability.
 package require tcltest
 namespace import ::tcltest::*
 set root [file dirname [file dirname [file normalize [info script]]]]
-source [file join $root lib doc.tcl]
+source [file join $root lib document doc.tcl]
 
 set style {fill #60a5fa stroke #1e3a8a width 2 opacity 100}
 
@@ -78,6 +78,6 @@ test doc-6 {a copy keeps the options and the coordinates} -setup {
     list [expr {$b > $a}] [.c coords $b] [vector::doc::options .c $b] [.c gettags $b]
 } -cleanup {
     destroy .c
-} -result {1 {0.0 0.0 10.0 0.0 5.0 8.0} {-fill #60a5fa -outline #1e3a8a -width 2.0 -opacity 1.0 -transform {} -smooth 0} shape}
+} -result {1 {0.0 0.0 10.0 0.0 5.0 8.0} {-fill #60a5fa -outline #1e3a8a -width 2.0 -opacity 1.0 -transform {} -smooth 0 -state {}} shape}
 
 cleanupTests

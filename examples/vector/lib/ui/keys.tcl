@@ -32,9 +32,6 @@ proc vector::keys::create {} {
     foreach {tool label key} $::vector::tools::list {
         ztk::shortcut add tool.$tool $key -label $label -command [list vector::window::tool $tool]
     }
-    foreach {key dx dy} {Left -1 0 Right 1 0 Up 0 -1 Down 0 1} {
-        ztk::shortcut add nudge.$key $key -label Nudge -command [list vector::edit::nudge $dx $dy]
-    }
     ztk::shortcut bind .
 }
 
@@ -58,7 +55,7 @@ proc vector::keys::menus {} {
         file File {new open recent - save saveas - exportsvg exportpdf exportpng}
         edit Edit {undo redo - duplicate delete selectall}
         arrange Arrange {raise lower - group ungroup}
-        view View {zoomin zoomout fit - rulers grid snap smart - panel console}
+        view View {zoomin zoomout fit - rulers grid snap smart - properties arrange layers dockleft - console}
     } {
         set m .menubar.$name
         menu $m -tearoff 0
@@ -81,8 +78,16 @@ proc vector::keys::menus {} {
                     $m add checkbutton -label $text -variable ::vector::view::show($e) \
                         -command {vector::view::apply $::vector::c}
                 }
-                panel - console {
-                    $m add checkbutton -label [dict get {panel Properties console Console} $e] \
+                properties - arrange - layers {
+                    $m add checkbutton -label [dict get $::vector::dock::titles $e] \
+                        -variable ::vector::dock::shown($e) -command vector::dock::layout
+                }
+                dockleft {
+                    $m add checkbutton -label "Panels at the Left" -variable ::vector::dock::side \
+                        -onvalue left -offvalue right -command vector::dock::layout
+                }
+                console {
+                    $m add checkbutton -label Console \
                         -variable ::vector::window::show($e) -command vector::window::apply
                 }
                 default { menuEntry $m $e }

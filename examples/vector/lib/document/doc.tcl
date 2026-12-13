@@ -9,11 +9,11 @@ namespace eval vector::doc {
     variable magic {ztk-vector 2}
     # The options of each item type that a file keeps.
     variable keep {
-        rectangle {-fill -outline -width -opacity -transform}
-        oval {-fill -outline -width -opacity -transform}
-        polygon {-fill -outline -width -opacity -transform -smooth}
-        line {-fill -width -opacity -transform -smooth -capstyle -joinstyle}
-        text {-text -fill -font -anchor -opacity -transform}
+        rectangle {-fill -outline -width -opacity -transform -state}
+        oval {-fill -outline -width -opacity -transform -state}
+        polygon {-fill -outline -width -opacity -transform -smooth -state}
+        line {-fill -width -opacity -transform -smooth -capstyle -joinstyle -state}
+        text {-text -fill -font -anchor -opacity -transform -state}
     }
     # The tools that make each item type.
     variable types {

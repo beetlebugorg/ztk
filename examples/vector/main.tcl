@@ -2,7 +2,13 @@
 # app: the code is in lib/, and README.md says where each feature of the
 # canvas is.
 set dir [file dirname [file normalize [info script]]]
-foreach f {doc view icons tools edit panel files keys console window sample} {
+# lib/document: the drawing and its files. lib/canvas: the view, the
+# tools, and the edits. lib/ui: the window, the dock, and its panels.
+foreach f {
+    document/doc canvas/view ui/icons canvas/tools canvas/edit
+    ui/panels/properties ui/panels/arrange ui/panels/layers ui/dock
+    document/files ui/keys ui/console ui/window document/sample
+} {
     source [file join $dir lib $f.tcl]
 }
 namespace eval vector {

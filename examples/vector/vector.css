@@ -50,3 +50,17 @@ Radiobutton.tool:checked {
   border-radius: 0px;
   padding: 0px;
 }
+
+/* A panel of the dock: a title bar with the buttons that fold and close
+   it, over its body. A line shows where a dragged panel goes. */
+.panel {
+  border-bottom: 1px solid var(--border);
+}
+
+.panelhead {
+  background-color: var(--bg);
+}
+
+.dropmark {
+  background-color: var(--accent);
+}

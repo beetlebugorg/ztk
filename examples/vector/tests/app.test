@@ -165,4 +165,87 @@ test app-14 {the document has the type Drawing, and Export asks for a file of it
     rename real_getSaveFile tk_getSaveFile
 } -result {Drawing 0 {{SVG .svg}/Untitled.svg} .menubar.file.recent}
 
+test app-15 {the arrow keys walk the rows of the Layers panel, one by one} -body {
+    set t $::vector::layers::tree
+    set top [lindex [$t children {}] 0]
+    $t selection set $top
+    $t focus $top
+    focus -force $t
+    update
+    set got {}
+    foreach n {1 2 3 4} {
+        event generate $t <KeyPress-Down>
+        update
+        lappend got [expr {[$t index [$t focus]] == $n}] [expr {[$t selection] eq [list [$t focus]]}] [expr {[focus] eq $t}]
+    }
+    list [lsort -unique $got] [llength [ztk::canvas selection $c]]
+} -result {1 4}
+
+test app-16 {the eye hides a group and the lock keeps a shape from a click; undo takes each back} -body {
+    set t $::vector::layers::tree
+    set row g:group:7
+    # The Layers panel gets the room of the Properties panel.
+    vector::dock::fold properties
+    update
+    $t see $row
+    update
+    lassign [$t bbox $row eye] x y
+    event generate $t <ButtonPress-1> -x [expr {$x + 4}] -y [expr {$y + 4}]
+    update
+    set ids [vector::layers::shapes $c $row]
+    set hidden [lsort -unique [lmap id $ids { $c itemcget $id -state }]]
+    set eye [$t set $row eye]
+    $c history undo
+    vector::panel::sync
+    lappend out $hidden $eye [lsort -unique [lmap id $ids { $c itemcget $id -state }]] [$t set $row eye]
+    $t see $row
+    update
+    # An undo can make the shapes again, with new ids.
+    set ids [vector::layers::shapes $c $row]
+    lassign [$t bbox $row lock] x y
+    event generate $t <ButtonPress-1> -x [expr {$x + 4}] -y [expr {$y + 4}]
+    update
+    lappend out [lsort -unique [lmap id $ids { $c itemcget $id -state }]] [$t set $row lock]
+    $c history undo
+    vector::panel::sync
+    vector::dock::fold properties
+    set out
+} -result {hidden ○ {{}} ● disabled ■}
+
+test app-17 {a panel closes and comes back from the View menu, and the dock moves to the left} -body {
+    vector::dock::close properties
+    update
+    set out [list [winfo ismapped .dock.properties] [expr {".dock" in [.main panes]}]]
+    foreach name {arrange layers} { vector::dock::close $name }
+    update
+    lappend out [expr {".dock" in [.main panes]}]
+    array set ::vector::dock::shown {properties 1 arrange 1 layers 1}
+    set ::vector::dock::side left
+    vector::dock::layout
+    update
+    lappend out [lindex [.main panes] 0] [winfo ismapped .dock.properties]
+    set ::vector::dock::side right
+    vector::dock::layout
+    update
+    lappend out [lindex [.main panes] end]
+} -result {0 1 0 .dock 1 .dock}
+
+test app-18 {a drag of a title bar puts the panel in a new place} -body {
+    update
+    set head .dock.layers.head
+    event generate $head <ButtonPress-1> -x 10 -y 5
+    set y [expr {[winfo rooty .dock.properties] + 2}]
+    event generate $head <B1-Motion> -x 10 -y 5 -rootx [winfo rootx .dock] -rooty $y
+    event generate $head <ButtonRelease-1> -x 10 -y 5 -rootx [winfo rootx .dock] -rooty $y
+    update
+    set got $::vector::dock::order
+    set ::vector::dock::order {properties arrange layers}
+    vector::dock::layout
+    set got
+} -result {layers properties arrange}
+
+test app-19 {a point over the locked sky snaps to the grid of the rulers} -body {
+    list [vector::view::snap $c 2.6 151.3] [vector::view::snap $c 318.2 41.7]
+} -result {{0.0 150.0} {320.0 40.0}}
+
 cleanupTests

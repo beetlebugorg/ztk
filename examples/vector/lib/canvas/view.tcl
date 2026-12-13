@@ -53,6 +53,11 @@ proc vector::view::create {c} {
         bind $c <$m-MouseWheel> [list vector::view::wheel $c %D %x %y]
     }
     hand $c
+    # The arrow keys move the selection by one unit, only while the
+    # canvas has the focus: in a list or a field they keep their work.
+    foreach {key dx dy} {Left -1 0 Right 1 0 Up 0 -1 Down 0 1} {
+        bind $c <Key-$key> "[list vector::edit::nudge $dx $dy]; break"
+    }
     bind $c <Button-2> [list vector::view::grab2 $c %x %y]
     bind $c <B2-Motion> [list $c scan dragto %x %y 1]
     bind $c <Configure> [list vector::view::follow $c]

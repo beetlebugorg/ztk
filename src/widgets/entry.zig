@@ -1966,6 +1966,14 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     }
     switch (act) {
         .all, .selectall => {
+            // A third fast click on an arrow of a spinbox steps it, as
+            // the first and the second click do; else it selects all.
+            if (act == .all and d.spin and argv.len > 4) {
+                const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -100000, 100000));
+                const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -100000, 100000));
+                app.ensureStyle(w);
+                if (try spinbox.pointer(w, true, false, false, x, y)) return Value.empty;
+            }
             e.select(0, e.len());
             e.caret = e.len();
             d.typing = false;
@@ -2075,7 +2083,7 @@ const bindings =
     \\bind TAG <Leave> {::ztk::priv::entry leave %W}
     \\bind TAG <Shift-MouseWheel> {%W xview scroll [expr {-%D / 30.0}] units}
     \\bind TAG <Double-Button-1> {::ztk::priv::entry word %W %x %y}
-    \\bind TAG <Triple-Button-1> {::ztk::priv::entry all %W}
+    \\bind TAG <Triple-Button-1> {::ztk::priv::entry all %W %x %y}
     \\bind TAG <Shift-Button-1> {::ztk::priv::entry extend %W %x %y}
     \\bind TAG <Key-Left> {::ztk::priv::entry move %W prev_char 0}
     \\bind TAG <Key-Right> {::ztk::priv::entry move %W next_char 0}

@@ -60,22 +60,30 @@ and saves a copy to the downloads.
 ## The files
 
 `main.tcl` only starts the app. Each part is a namespace in its own
-file of `lib/`.
+file of `lib/`, in three folders:
+
+- `lib/document/`: the drawing, its files, and the drawing at the start.
+- `lib/canvas/`: the view of the canvas, the tools, and the edits.
+- `lib/ui/`: the window, the menus, the console, the dock, and the
+  panels of the dock in `lib/ui/panels/`.
 
 | File | Namespace | What it does |
 |---|---|---|
 | `main.tcl` | `vector` | Loads the files and the style, and makes the window. |
-| `lib/doc.tcl` | `vector::doc` | The drawing: a new shape with the style of the panel, the text format of a file, copies, and groups. |
-| `lib/view.tcl` | `vector::view` | The page, the grid, the rulers, the zoom, and the snap with its guides. |
-| `lib/tools.tcl` | `vector::tools` | The drawing tools: a press, a drag, and a release for each tool, and the text entry. |
-| `lib/edit.tcl` | `vector::edit` | Undo, redo, delete, duplicate, nudge, the order, and groups. |
-| `lib/panel.tcl` | `vector::panel` | The panel of properties: fill, stroke, width, opacity, the order, and the list of shapes. |
-| `lib/files.tcl` | `vector::files` | New, Open, Save, and the export to SVG, PDF, and PNG. |
-| `lib/keys.tcl` | `vector::keys` | The table of the actions: the keys, the menus, and the tooltips. |
-| `lib/icons.tcl` | `vector::icons` | The icons, as paths on a grid of 24. |
-| `lib/console.tcl` | `vector::console` | A console that draws with commands, in a safe interpreter with a compute limit. |
-| `lib/window.tcl` | `vector::window` | The tool column, the canvas, the panel, and the console. |
-| `lib/sample.tcl` | `vector::sample` | The drawing at the start. |
+| `lib/document/doc.tcl` | `vector::doc` | The drawing: a new shape with the style of the panel, the text format of a file, copies, and groups. |
+| `lib/document/files.tcl` | `vector::files` | New, Open, Save, and the export to SVG, PDF, and PNG. |
+| `lib/document/sample.tcl` | `vector::sample` | The drawing at the start. |
+| `lib/canvas/view.tcl` | `vector::view` | The page, the grid, the rulers, the zoom, the pan, and the snap with its guides. |
+| `lib/canvas/tools.tcl` | `vector::tools` | The drawing tools: a press, a drag, and a release for each tool, and the text entry. |
+| `lib/canvas/edit.tcl` | `vector::edit` | Undo, redo, delete, duplicate, nudge, the order, and groups. |
+| `lib/ui/window.tcl` | `vector::window` | The tool column, the canvas, the dock, and the console. |
+| `lib/ui/dock.tcl` | `vector::dock` | The column of panels: fold, close, a drag to a new place, and the side of the window. |
+| `lib/ui/panels/properties.tcl` | `vector::panel` | The Properties panel: fill, stroke, width, and opacity. |
+| `lib/ui/panels/arrange.tcl` | `vector::arrange` | The Arrange panel: the order and the groups. |
+| `lib/ui/panels/layers.tcl` | `vector::layers` | The Layers panel: a tree of the shapes and the groups, with an eye and a lock on each row. |
+| `lib/ui/keys.tcl` | `vector::keys` | The table of the actions: the keys, the menus, and the tooltips. |
+| `lib/ui/icons.tcl` | `vector::icons` | The icons, as paths on a grid of 24. |
+| `lib/ui/console.tcl` | `vector::console` | A console that draws with commands, in a safe interpreter with a compute limit. |
 | `vector.css` | | The look, on the tokens of Ember, with no color of its own. |
 
 ## The canvas API, feature by feature
@@ -92,7 +100,8 @@ file of `lib/`.
 | Groups | tags `group:N`, `ztk::canvas select -groups` | `doc.tcl`, `group`, `ungroup` |
 | Undo and redo | `history on`, `history mark`, `history undo` | `edit.tcl`, `undo`, `redo` |
 | The modified flag | `changes on`, `<<CanvasChanged>>` | `files.tcl`, `changed` |
-| Opacity | the item option `-opacity` | `panel.tcl`, `apply` |
+| Opacity | the item option `-opacity` | `properties.tcl`, `apply` |
+| Hide and lock a shape | the item option `-state` (`hidden`, `disabled`) | `layers.tcl`, `press` |
 | Width that keeps its size at a zoom | the item option `-strokescale 0` | `view.tcl`, `sketch` |
 | Export | `svg`, `pdf`, `image -box -zoom`, and `DOCUMENT export` with the types of the role `none` | `files.tcl`, `export`, `write`, `render` |
 | Icons in the color of the text | `image create icon` | `icons.tcl`, `get` |
