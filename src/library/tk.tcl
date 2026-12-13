@@ -767,7 +767,7 @@ if {[string match 9.* [info tclversion]]} {
     proc ::tk::Sysnotify {title message} {
         return
     }
-    namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify}]
+    namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify attribtable ::ztk::priv::attribtable}]
 }
 
 proc ::ztk::priv::tk_appname {args} {
