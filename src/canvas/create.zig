@@ -94,7 +94,7 @@ const NameCheck = struct {
     }
 
     fn names(c: *NameCheck) items.Names {
-        return .{ .ctx = c, .image = image, .bitmap = bitmap, .window = window };
+        return .{ .ctx = c, .image = image, .bitmap = bitmap, .window = window, .tcl9 = c.w.app.it.tcl9() };
     }
 };
 
