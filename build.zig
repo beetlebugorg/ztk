@@ -644,12 +644,6 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
             .imports = &.{
                 .{ .name = "ztcl", .module = m.ztcl },
                 .{ .name = "ztk", .module = m.ztk },
-                // The functions of the native C ABI, from tools/api-gen/ in
-                // the cache: the files are not in git (ztk#2327).
-                .{ .name = "abi_gen", .module = b.createModule(.{
-                    .root_source_file = c_abi.path(b, "c/abi_gen.zig"),
-                    .imports = &.{.{ .name = "ztk", .module = m.ztk }},
-                }) },
             },
         }),
     });

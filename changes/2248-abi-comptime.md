@@ -1,0 +1,1 @@
+- **libztk makes the native C functions at comptime (#2248).** `src/abi_export.zig` reads the model of the API and exports each function of `ztk.h` with `@export`. api-gen no longer writes the 92 Zig files of `bindings/c/abi/` and only writes the headers and the Go and Rust files. The exports and the headers stay the same.

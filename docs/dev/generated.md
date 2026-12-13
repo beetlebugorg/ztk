@@ -8,7 +8,7 @@ api-gen (`tools/api-gen/`) writes the files of the bindings from the Zig API (`s
 
 | Files | Where |
 |---|---|
-| The C ABI: `bindings/c/ztk.h`, `bindings/c/ztk/`, `bindings/c/abi_gen.zig`, `bindings/c/abi/` | `zig build libztk` runs api-gen into a folder of the cache, compiles the C ABI from there, and installs the headers in `zig-out/include/`. |
+| The headers of the C ABI: `bindings/c/ztk.h`, `bindings/c/ztk/` | `zig build libztk` runs api-gen into a folder of the cache and installs the headers in `zig-out/include/`. libztk makes the functions at comptime (`src/abi_export.zig`). |
 | The Go files: `bindings/go/*_gen.go`, `bindings/go/tk/tk.go`, `bindings/go/tk/*_gen.go`, `bindings/go/ztkgo.h`, `bindings/go/include/` | `zig build bindings` writes them into `bindings/`. |
 | The Rust files: `bindings/rust/src/widgets/`, `bindings/rust/src/calls/`, `abi_gen.rs`, `batch_gen.rs`, `enums.rs` | `zig build bindings` writes them into `bindings/`. |
 | `bindings/langs.json` | `zig build bindings`. The docs build runs it. |

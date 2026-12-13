@@ -134,8 +134,6 @@ pub fn camel(w: *Writer, name: []const u8) !void {
 }
 
 pub const abi_codes = @import("ztk").abi.codes;
-/// The precompiled paths of the C ABI (src/abi_fast.zig).
-pub const abi_fast = @import("ztk").abi.fast;
 
 pub const Arg = enum { widget, size, enumeration, options };
 pub const Ret = enum { none, widget, size, string, enumeration };

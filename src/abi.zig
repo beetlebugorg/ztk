@@ -1,6 +1,6 @@
 //! The base of the native C ABI of ztk (`ztk_*`), beside the C API of Tcl
-//! and Tk that libztk also has. `bindings/c/abi_gen.zig`, which
-//! tools/api-gen/ writes from the Zig API, has one C function for
+//! and Tk that libztk also has. `src/abi_export.zig`, which makes at
+//! comptime from the Zig API one C function for
 //! each native call, such as `ztk_notebook_select`; this file has what those
 //! functions share.
 //!
@@ -454,6 +454,8 @@ pub const Ui = struct {
 pub const fast = @import("abi_fast.zig");
 /// The adapter of the calls with a typed core function (`ztkCall`).
 pub const adapt = @import("api/adapt.zig");
+/// The C exports of the native API, made at comptime (libztk only).
+pub const exports = @import("abi_export.zig");
 
 pub const Error = error{ Destroyed, NoWidget, BadArgument, Refused, OutOfMemory };
 

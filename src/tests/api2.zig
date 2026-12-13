@@ -109,7 +109,7 @@ test "api: the typed grid of the C ABI gives what grid of Tcl gives" {
     defer ui.deinit();
     var c = abi.Ui.init(t.allocator, ui.app);
     defer c.deinit();
-    // The fields of ztk_grid_options (bindings/c/abi/geometry.zig).
+    // The fields of ztk_grid_options (src/abi_export.zig).
     const Opts = struct {
         set_row: bool = false,
         row: i64 = 0,
@@ -173,7 +173,7 @@ test "api: the typed place of the C ABI gives what place of Tcl gives" {
     defer ui.deinit();
     var c = abi.Ui.init(t.allocator, ui.app);
     defer c.deinit();
-    // The fields of ztk_place_options (bindings/c/abi/geometry.zig).
+    // The fields of ztk_place_options (src/abi_export.zig).
     const Opts = struct {
         set_x: bool = false,
         x: i64 = 0,
@@ -256,7 +256,7 @@ test "api: the typed pack of the C ABI gives what pack of Tcl gives" {
     defer ui.deinit();
     var c = abi.Ui.init(t.allocator, ui.app);
     defer c.deinit();
-    // The fields of ztk_pack_options (bindings/c/abi/geometry.zig).
+    // The fields of ztk_pack_options (src/abi_export.zig).
     const Opts = struct {
         set_side: bool = false,
         side: c_int = 0,

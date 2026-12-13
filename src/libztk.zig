@@ -159,8 +159,8 @@ export fn ztk_ui_of(sh: *Shadow) ?*ztk.abi.Ui {
 }
 
 comptime {
-    // The functions of the native C ABI, from tools/api-gen/.
-    _ = @import("abi_gen");
+    // The functions of the native C ABI, made at comptime.
+    _ = @import("ztk").abi.exports;
 }
 
 /// The Apps of `Tk_Init`. Each thread uses only its own entries.

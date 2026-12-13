@@ -569,7 +569,7 @@ test {
         _ = @import("tests/review4.zig");
     }
     // The tests of the C ABI compile src/abi.zig and the generated code
-    // of bindings/c/abi, about 0.5 GB more than a part with no C ABI.
+    // of src/abi_export.zig, about 0.5 GB more than a part with no C ABI.
     if (comptime test_group == 0 or test_group == 5) {
         _ = @import("tests/api2.zig");
     }

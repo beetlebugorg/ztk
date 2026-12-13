@@ -14,9 +14,9 @@
 //!   package over the default app.
 //! - rust.zig: bindings/rust/src/widgets/KIND.rs and mod.rs, enums.rs,
 //!   abi_gen.rs.
-//! - c.zig: bindings/c/ztk.h, which includes ztk/core.h and ztk/KIND.h,
-//!   and the Zig functions of libztk: bindings/c/abi_gen.zig and
-//!   bindings/c/abi/KIND.zig.
+//! - c.zig: bindings/c/ztk.h, which includes ztk/core.h and ztk/KIND.h.
+//!   libztk makes the functions of the headers at comptime
+//!   (src/abi_export.zig).
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the
