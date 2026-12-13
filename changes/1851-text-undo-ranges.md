@@ -1,0 +1,1 @@
+- **Undo ranges of a text with Tcl 9:** `edit undo` and `edit redo` of a text give the ranges that they changed, as in Tk 9.1 (#1851).

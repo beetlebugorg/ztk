@@ -1025,13 +1025,15 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
             // of the insert cursor and `see`, as in Tk (text.test 8.22).
             at = try replayVia(w, ins, act.pos, act.text);
             if (!w.alive()) return true;
-            continue;
-        }
-        if (ins) {
+        } else if (ins) {
             at = try insertText(w, act.pos, act.text);
         } else {
             deleteRange(w, act.pos, d.buf.forward(act.pos, n));
             at = act.pos;
+        }
+        if (w.app.it.tcl9()) {
+            try undoMarks(w, act);
+            if (!w.alive()) return true;
         }
     }
     // The view of the peer comes back before the marks, the options, and
@@ -1052,6 +1054,59 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     undoStackChanged(w);
     w.app.historyChanged(w);
     return true;
+}
+
+/// Sets the marks tk::undoMarkL<id> and tk::undoMarkR<id> of a step of an
+/// undo or a redo with Tcl 9: at the indices of the edit when it was
+/// made, with gravity left and right (TextPushUndoAction of tkText.c).
+/// `::tk::TextUndoRedoProcessMarks` makes the ranges of the result from
+/// them.
+fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
+    const it = w.app.it;
+    const a = it.alloc();
+    const d = data(w);
+    // The end follows from the text, on the lines of the edit.
+    var end = act.pos;
+    var k: usize = 0;
+    while (k < act.text.len) {
+        const len = std.unicode.utf8ByteSequenceLength(act.text[k]) catch 1;
+        if (act.text[k] == '\n') {
+            end.line += 1;
+            end.ch = 0;
+        } else end.ch += 1;
+        k += len;
+    }
+    const first: i64 = d.buf.first;
+    const idx = [2][]const u8{
+        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.pos.line) - first + 1, act.pos.ch }),
+        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, end.line) - first + 1, end.ch }),
+    };
+    const names = [2][]const u8{
+        try std.fmt.allocPrint(a, "tk::undoMarkL{d}", .{act.id}),
+        try std.fmt.allocPrint(a, "tk::undoMarkR{d}", .{act.id}),
+    };
+    const sides = [2][]const u8{ "left", "right" };
+    if (widget.commandWrapped(w)) {
+        for (0..2) |i| {
+            _ = try it.eval(try it.str(try ztcl.value.newList(a, &.{ .{ .str = w.path }, .{ .str = "mark" }, .{ .str = "set" }, .{ .str = names[i] }, .{ .str = idx[i] } })));
+            if (!w.alive()) return;
+        }
+        for (0..2) |i| {
+            _ = try it.eval(try it.str(try ztcl.value.newList(a, &.{ .{ .str = w.path }, .{ .str = "mark" }, .{ .str = "gravity" }, .{ .str = names[i] }, .{ .str = sides[i] } })));
+            if (!w.alive()) return;
+        }
+        return;
+    }
+    for (0..2) |i| {
+        const at = try getIndex(w, it, .{ .str = idx[i] });
+        d.buf.setMark(names[i], at, if (i == 0) .left else .right) catch return it.memError();
+    }
+}
+
+/// The ranges of the last undo or redo with Tcl 9, from its marks.
+fn undoRanges(w: *Widget) ztcl.Error!Value {
+    const it = w.app.it;
+    return it.evalTopWords(&.{ .{ .str = "::tk::TextUndoRedoProcessMarks" }, .{ .str = w.path } }) catch Value.empty;
 }
 
 /// Runs one edit of an undo through the command of the widget: `insert`
@@ -1216,6 +1271,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         3, 6 => {
             if (!recordingOn(w)) return Value.empty;
             if (!try undoStep(w, which == 3)) return it.fail("nothing to {s}", .{if (which == 3) "redo" else "undo"});
+            if (it.tcl9() and w.alive()) return undoRanges(w);
             return Value.empty;
         },
         4 => {
