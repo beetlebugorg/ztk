@@ -990,7 +990,9 @@ func TestDraw(t *testing.T) {
 	if _, err := u.Eval(".c", "create", "picture", "10", "10", "-picture", "tri", "-tags", "t"); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := u.Eval(".c", "bbox", "t"); b != "9 10 31 31" {
+	// The text "Hi" at the baseline 20 goes down to its descent, 24
+	// (#2359): the item at 10 10 ends at 34.
+	if b, _ := u.Eval(".c", "bbox", "t"); b != "9 10 31 34" {
 		t.Fatalf("bbox %q", b)
 	}
 	if n, _ := u.DrawNames(); n != "tri" {
