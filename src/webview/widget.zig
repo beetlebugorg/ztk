@@ -689,7 +689,9 @@ fn navigate(w: *Widget, target: []const u8) bool {
     const cmd = text(w, "-navigate");
     if (cmd.len == 0) return true;
     const a = it.alloc();
-    const words = commandWords(it, cmd, &.{.{ .str = a.dupe(u8, target) catch return false }}) catch return false;
+    const where: Value = .{ .str = a.dupe(u8, target) catch return false };
+    // A command value of ztcl is the first word as it is (ztk#2247).
+    const words = if (options.get(w, "-navigate").held) |v| a.dupe(Value, &.{ v, where }) catch return false else commandWords(it, cmd, &.{where}) catch return false;
     const res = callGlobal(app, words) catch |e| {
         app.backgroundError(e);
         return false;

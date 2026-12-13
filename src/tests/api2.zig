@@ -1053,7 +1053,7 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     _ = m;
     const mp = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
     try c.run(&.{ .{ .str = mp }, .{ .str = "add" }, .{ .str = "command" }, .{ .str = "-label" }, .{ .str = "Go" }, .{ .str = "-command" }, v });
-    for ([_][]const u8{ "{s} invoke 1", "set ::x [{s} entrycget 1 -command]; $::x", "{s} clone {s}.c", "{s}.c invoke 1" }) |f| {
+    for ([_][]const u8{ "{s} invoke 1", "{*}[{s} entrycget 1 -command]", "{s} clone {s}.c", "{s}.c invoke 1" }) |f| {
         const ms = try std.mem.replaceOwned(u8, t.allocator, f, "{s}", mp);
         defer t.allocator.free(ms);
         _ = ui.it.eval(ms) catch |e| {
@@ -1063,6 +1063,27 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     }
     try t.expectEqual(@as(u32, 8), n);
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} delete 1; destroy {s}", .{ mp, mp }));
+    n = 5;
+    // A scrollbar gets the words of its view after the value, and a
+    // script that adds words to the value keeps its command (ztcl#2398).
+    const V = struct {
+        fn view(data: ?*anyopaque, _: u64, _: *const abi.Ui.View) callconv(.c) void {
+            const k: *u32 = @ptrCast(@alignCast(data.?));
+            k.* += 10;
+        }
+    };
+    const sv = try c.callbackValueOf(api.View, V.view, &n, 0);
+    _ = try c.create("scrollbar", 0, &.{ .{ .str = "-command" }, sv });
+    const sp = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
+    for ([_][]const u8{ "{*}[{s} cget -command] moveto 0.5", "eval [{s} cget -command] moveto 0.5", "eval {{*}[{s} cget -command] moveto 0.5}" }) |f| {
+        const sc = try std.mem.replaceOwned(u8, t.allocator, f, "{s}", sp);
+        defer t.allocator.free(sc);
+        _ = ui.it.eval(sc) catch |e| {
+            std.debug.print("{s}: {s}\n", .{ f, ui.lastError() });
+            return e;
+        };
+    }
+    try t.expectEqual(@as(u32, 35), n);
     n = 5;
     // The same text in a new string is a plain script.
     try t.expectError(error.TclError, ui.it.eval(try std.fmt.bufPrint(&buf, "{s}", .{text})));

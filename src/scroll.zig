@@ -383,8 +383,15 @@ pub fn report(w: *Widget, v: *View, comptime opt: []const u8) void {
     v.reported = f;
     const slot = options.get(w, opt);
     if (!slot.set or slot.text.len == 0) return;
-    const cmd = slot.text;
     const a = w.app.it.alloc();
+    // A command value of ztcl (ztcl#2395) has no name to put in the text
+    // of the idle script, so the script gets it from `cget`, which gives
+    // the value itself (ztk#2247).
+    const cmd = if (slot.held != null) blk: {
+        var c: std.ArrayList(u8) = .empty;
+        ztcl.value.appendElement(a, &c, w.path, false) catch return;
+        break :blk std.fmt.allocPrint(a, "{{*}}[{s} cget {s}]", .{ c.items, opt }) catch return;
+    } else slot.text;
     const first = options.formatDouble(a, f[0]) catch return;
     const last = options.formatDouble(a, f[1]) catch return;
     // A command that fails marks the widget for a new try; the error

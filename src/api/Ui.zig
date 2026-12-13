@@ -1225,10 +1225,12 @@ pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!V
 
 /// The value of a press option of a widget: a command value of ztcl
 /// (ztcl#2395) with the text of `hold`, so `cget` gives the same text,
-/// and no command in a namespace (ztk#2247). The other events add words
-/// to the script, so they get `hold`. The hold lives as long as the Ui.
+/// and no command in a namespace (ztk#2247). A validate callback and an
+/// event of `bind` get `hold`: their scripts are text after a
+/// substitution of `%`. So does a data callback: the tear-off code runs
+/// `uplevel #0 $cmd ...`, which joins the text of its words. The hold lives as long as the Ui.
 pub fn holdValue(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
-    return ui.holdAs(w, E, cb, E == types.Press);
+    return ui.holdAs(w, E, cb, E == types.Press or E == types.View or E == types.Scroll);
 }
 
 fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value: bool) Error!Value {

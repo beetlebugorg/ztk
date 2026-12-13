@@ -474,6 +474,8 @@ fn programEnded(w: *Widget) void {
     s.appendSlice(it.alloc(), script) catch return;
     s.append(it.alloc(), ' ') catch return;
     ztcl.value.appendElement(it.alloc(), &s, text, false) catch return;
+    // A command value of ztcl runs with its words as a list (ztk#2247).
+    if (options.get(w, "-exitcommand").held) |v| return w.app.callbackWith(v, s.items[script.len + 1 ..]);
     _ = it.eval(s.items) catch |e| w.app.backgroundError(e);
 }
 
@@ -540,6 +542,7 @@ fn send(w: *Widget, bytes: []const u8) void {
     s.appendSlice(it.alloc(), script) catch return;
     s.append(it.alloc(), ' ') catch return;
     ztcl.value.appendElement(it.alloc(), &s, bytes, false) catch return;
+    if (options.get(w, "-inputcommand").held) |v| return w.app.callbackWith(v, s.items[script.len + 1 ..]);
     _ = it.eval(s.items) catch |e| w.app.backgroundError(e);
 }
 

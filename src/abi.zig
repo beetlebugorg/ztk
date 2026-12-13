@@ -321,13 +321,14 @@ pub const Ui = struct {
 
     /// The value of a callback option of a widget: a command value of
     /// ztcl (ztcl#2395) with the text of `callbackOf`, so `cget` gives
-    /// the same text, and no command in a namespace. Only a press: the
-    /// other events add words to the script, and a compiled script of
-    /// `{*}$cmd moveto 0.5` copies the first word, so they still get
-    /// `callbackOf` (ztk#2247).
+    /// the same text, and no command in a namespace (ztk#2247). A
+    /// validate callback and an event of `bind` get `callbackOf`: their
+    /// scripts are text after a substitution of `%`. So does a data
+    /// callback: the tear-off code runs `uplevel #0 $cmd ...`, which
+    /// joins the text of its words.
     /// The hold lives as long as the Ui, as the command of `callbackOf`.
     pub fn callbackValueOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
-        if (comptime E != api_types.Press) return ui.callbackOf(E, f, data, h);
+        if (comptime E != api_types.Press and E != api_types.View and E != api_types.Scroll) return ui.callbackOf(E, f, data, h);
         const fp = f orelse return .{ .str = "" };
         const hd = try ui.gpa.create(Hold);
         errdefer ui.gpa.destroy(hd);
