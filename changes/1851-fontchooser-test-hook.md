@@ -1,0 +1,1 @@
+- **Font chooser in the tests of Tk 9.1:** under tcltest, the font dialog of ztk sets `::tk::test::dialog::testDialog`, as the font chooser of Tk 9.1 does, so the tests of Tk 9.1 find the dialog (#1851).
