@@ -1,0 +1,1 @@
+- **A padding in percent sizes a flex or a grid item (#2281).** Each side of `padding` takes its part of the width of the content box of the container, as a margin in percent does. Before, a padding in percent gave a diagnostic.
