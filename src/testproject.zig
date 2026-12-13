@@ -69,6 +69,8 @@ pub const usage =
     \\A file has only the capability embedded. --allow gives more to each
     \\file, and the lines "#: allow NAME ..." at the top of a file give more
     \\to that file. Each one must be in the key allow of the project.
+    \\--allow also takes the grants of ztk, hotkey, webview, and chromium, as
+    \\the run of a program does.
     \\
 ;
 
@@ -82,7 +84,7 @@ fn writeTo(ctx: ?*anyopaque, bytes: []const u8) void {
 /// Runs the test file `name` of the payload in a new interpreter and a
 /// new headless app, with the output to `out`. Gives the counts, or null
 /// after an error of the file, which goes to `out`.
-pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u64, loader: bool, out: *Io.Writer) !?Counts {
+pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.TclVersion, name: []const u8, grants: u64, ztk_grants: Grants, loader: bool, out: *Io.Writer) !?Counts {
     var it: ztcl.Interp = undefined;
     try it.init(gpa);
     defer it.deinit();
@@ -116,6 +118,9 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
         .app_name = std.fs.path.stem(name),
         .io = io,
         .animations = false,
+        .hotkeys = ztk_grants.hotkey,
+        .webview = ztk_grants.webview,
+        .chromium = ztk_grants.chromium,
     });
     defer app.deinit();
     _ = it.eval("package require tcltest") catch {
@@ -179,6 +184,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
         return 1;
     };
     var given: u64 = 0;
+    var grants: Grants = .{};
     var words: std.ArrayList([]const u8) = .empty;
     var k: usize = 0;
     while (k < args.len) : (k += 1) {
@@ -195,10 +201,22 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
             continue;
         };
         var it = std.mem.tokenizeAny(u8, list, ", ");
-        while (it.next()) |n| given |= ztcl.interp.Capability.parse(n) orelse {
-            try err.print("ztk test: --allow: unknown capability \"{s}\"\n", .{n});
-            return 2;
-        };
+        while (it.next()) |n| {
+            if (grantOf(n)) |g| {
+                // A grant of ztk, which the key allow must have too.
+                const proj_g = grantsOf(proj.allow);
+                if ((g.hotkey and !proj_g.hotkey) or (g.webview and !proj_g.webview) or (g.chromium and !proj_g.chromium)) {
+                    try err.print("ztk test: --allow: the grant {s} is not in the key allow of ztcl.project\n", .{n});
+                    return 1;
+                }
+                grants.add(g);
+                continue;
+            }
+            given |= ztcl.interp.Capability.parse(n) orelse {
+                try err.print("ztk test: --allow: unknown capability \"{s}\"\n", .{n});
+                return 2;
+            };
+        }
     }
     if (!try within(a, err, "--allow", given, proj_bits)) return 1;
     var names: std.ArrayList([]const u8) = .empty;
@@ -251,7 +269,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
             bad += 1;
             continue;
         }
-        const c = try runFile(gpa, io, payload, tcl, name, given | lines, loader, out) orelse {
+        const c = try runFile(gpa, io, payload, tcl, name, given | lines, grants, loader, out) orelse {
             bad += 1;
             try out.flush();
             continue;
@@ -271,8 +289,41 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
 /// The bits of the names of the key allow, or null with an unknown name.
 fn bitsOf(allow: []const []const u8) ?u64 {
     var bits: u64 = 0;
-    for (allow) |n| bits |= ztcl.interp.Capability.parse(std.mem.trim(u8, n, " \t")) orelse return null;
+    for (allow) |n| {
+        const t = std.mem.trim(u8, n, " \t");
+        if (grantOf(t) != null) continue;
+        bits |= ztcl.interp.Capability.parse(t) orelse return null;
+    }
     return bits;
+}
+
+/// The grants of ztk that a test can get, as the run of a program takes
+/// them: `hotkey`, `webview`, and `chromium`, which has the webview too
+/// (ztk#2364).
+pub const Grants = struct {
+    hotkey: bool = false,
+    webview: bool = false,
+    chromium: bool = false,
+
+    fn add(g: *Grants, o: Grants) void {
+        g.hotkey = g.hotkey or o.hotkey;
+        g.webview = g.webview or o.webview;
+        g.chromium = g.chromium or o.chromium;
+    }
+};
+
+fn grantOf(name: []const u8) ?Grants {
+    if (std.mem.eql(u8, name, "hotkey")) return .{ .hotkey = true };
+    if (std.mem.eql(u8, name, "webview")) return .{ .webview = true };
+    if (std.mem.eql(u8, name, "chromium")) return .{ .webview = true, .chromium = true };
+    return null;
+}
+
+/// The grants of the names of `allow`.
+fn grantsOf(allow: []const []const u8) Grants {
+    var g: Grants = .{};
+    for (allow) |n| if (grantOf(std.mem.trim(u8, n, " \t"))) |x| g.add(x);
+    return g;
 }
 
 /// True when each capability of `bits` is in `allowed`. Else it prints
@@ -298,6 +349,10 @@ fn counts(text: []const u8) !Counts {
 }
 
 fn countsWith(text: []const u8, grants: u64) !Counts {
+    return countsGrants(text, grants, .{});
+}
+
+fn countsGrants(text: []const u8, grants: u64, ztk_grants: Grants) !Counts {
     var out_buf: [8192]u8 = undefined;
     var out: Io.Writer = .fixed(&out_buf);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
@@ -306,7 +361,7 @@ fn countsWith(text: []const u8, grants: u64) !Counts {
         .{ .name = "lib/x.tcl", .data = "proc twice {n} { expr {2 * $n} }" },
         .{ .name = "tests/x.test", .data = text },
     }, false);
-    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", grants, false, &out)) orelse error.TestUnexpectedResult;
+    return (try runFile(std.testing.allocator, std.testing.io, payload, ztcl.interp.TclVersion.host_default, "tests/x.test", grants, ztk_grants, false, &out)) orelse error.TestUnexpectedResult;
 }
 
 test "ztk test: a file with widgets, the project, and the counts of each kind" {
@@ -360,4 +415,17 @@ test "ztk test: a grant must be in the key allow of the project" {
     defer arena.deinit();
     try std.testing.expect(!try within(arena.allocator(), &w, "--allow", audio | exec, audio));
     try std.testing.expectEqualStrings("ztk test: --allow: the capability exec is not in the key allow of ztcl.project\n", w.buffered());
+}
+
+test "ztk test: a grant of ztk reaches the app of the file (ztk#2364)" {
+    const t1 = "test hotkey-1 {} -body { catch {ztk::hotkey add <Control-a> {}} m; string match *grant* $m } -result 0";
+    try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
+    try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsGrants(t1, 0, .{ .hotkey = true }));
+}
+
+test "ztk test: the names of the key allow are capabilities and grants" {
+    try std.testing.expectEqual(@backingInt(ztcl.interp.Capability.clock), bitsOf(&.{ "clock", "webview" }).?);
+    try std.testing.expect(bitsOf(&.{"nosuch"}) == null);
+    const g = grantsOf(&.{ "clock", "chromium", " hotkey" });
+    try std.testing.expect(g.hotkey and g.webview and g.chromium);
 }

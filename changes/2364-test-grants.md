@@ -1,0 +1,1 @@
+- **`ztk test --allow` takes the grants `hotkey`, `webview`, and `chromium` (#2364).** The run of a program takes them, and a test of an app that uses them can now run. Each grant must be in the key `allow` of `ztcl.project`. Before, `ztk test` stopped with "unknown capability".
