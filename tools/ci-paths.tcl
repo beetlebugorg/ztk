@@ -52,9 +52,9 @@ namespace eval ci {
     # workflows.
     variable quiet {
         LICENSE licenses/** .github/ISSUE_TEMPLATE/**
-        .github/DISCUSSION_TEMPLATE/** docs/dev/** ci/** bench/** skills/**
+        docs/dev/** ci/** bench/** skills/**
         tools/release-* tools/modmap.* .gitignore .gitattributes AGENTS.md
-        PROCESS.md WRITING.md DISCUSSIONS.md
+        PROCESS.md WRITING.md ISSUES.md
     }
 
     # The site and the pages of the commands.

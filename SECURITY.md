@@ -156,7 +156,7 @@ The rules of the interpreter, such as the capabilities, the root folder, the net
 
 ## Report a vulnerability
 
-Send a private report through the GitHub **Security** tab of [beetlebugorg/ztk](https://github.com/beetlebugorg/ztk/security/advisories/new). Do not file a public issue or start a public Discussion.
+Send a private report through the GitHub **Security** tab of [beetlebugorg/ztk](https://github.com/beetlebugorg/ztk/security/advisories/new). Do not file a public issue.
 
 You can also write to [opensource@beetlebug.org](mailto:opensource@beetlebug.org). Put "security" in the subject.
 

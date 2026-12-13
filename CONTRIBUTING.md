@@ -1,14 +1,14 @@
 # Contributing
 
-A contribution to ztk starts in GitHub Discussions.
+A contribution to ztk starts with an issue of a form.
 
-1. Start a [Discussion](https://github.com/beetlebugorg/ztk/discussions). For a bug, give the smallest script that shows it, the result of ztk, and the result that you expect. For an idea, give the use that you have for it. [DISCUSSIONS.md](https://github.com/beetlebugorg/ztk/blob/main/DISCUSSIONS.md) has the facts that each kind of discussion must give.
-2. A maintainer reads the Discussion and asks questions there. When the work is clear, the maintainer makes an issue from it.
+1. Open an [issue](https://github.com/beetlebugorg/ztk/issues/new/choose) with the form **Bug**, **Idea**, or **Question**. For a bug, give the smallest script that shows it, the result of ztk, and the result that you expect. For an idea, give the use that you have for it. [ISSUES.md](https://github.com/beetlebugorg/ztk/blob/main/ISSUES.md) has the facts that each form must give.
+2. A maintainer reads the issue and asks questions there. When the work is clear, the owner approves it and the issue goes into a milestone.
 3. An AI agent of the project does the work of the issue: the code, the tests, and the pull request. A maintainer reviews the pull request and merges it.
 
-Do not open an issue or a pull request yourself. A Discussion is the start of each change, so that the maintainer and you agree on the work before the agent starts it.
+Do not open a pull request yourself. An issue is the start of each change, so that the maintainer and you agree on the work before the agent starts it.
 
-Report a security problem in private, as [SECURITY.md](SECURITY.md) says. Do not use a Discussion for it.
+Report a security problem in private, as [SECURITY.md](SECURITY.md) says. Do not file a public issue for it.
 
 ## Rules for the work
 
@@ -19,4 +19,4 @@ These rules are for the agents and the maintainers.
 3. Run `tclsh tools/check-repo.tcl` and `zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl site` ([docs/dev/fm-site.md](docs/dev/fm-site.md)).
 4. Open a PR that names its issue. PRs merge by rebase.
 
-Text and scripts that you post in a Discussion can go into the project under BSD-2-Clause. Do not post code copied from Tk or from a project with a GPL, LGPL, or AGPL license. Credit each source in [the references](docs/references/README.md).
+Text and scripts that you post in an issue can go into the project under BSD-2-Clause. Do not post code copied from Tk or from a project with a GPL, LGPL, or AGPL license. Credit each source in [the references](docs/references/README.md).

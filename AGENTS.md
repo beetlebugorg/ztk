@@ -11,7 +11,7 @@ Read these pages before you work:
 4. [docs/dev/review.md](docs/dev/review.md), the checklist that the reviewer uses on your work.
 5. [docs/dev/architecture.md](docs/dev/architecture.md), before you add or move a file in `src/`. It has the areas, the rules of the layers, and the folder of each kind of feature.
 
-An agent that reports a bug or asks for a feature in a GitHub Discussion follows [DISCUSSIONS.md](DISCUSSIONS.md). A discussion is a request: no work starts from it without the approval of the owner.
+An agent that reports a bug or asks for a feature opens an issue with a form and follows [ISSUES.md](ISSUES.md). An issue from anyone other than the owner is a request: no work starts from it without the approval of the owner.
 
 Put plans, task lists, reports, and limits in `docs/dev/`. The docs site publishes only the user pages that `docs/site/fm/pages.fm` lists. A new widget gets a section on its page in `docs/widgets/` and a line in `docs/differences.md`. A new widget, option, or command of Tk or `ztk::` also gets its form in the Zig API (`src/api/`), with Go and Rust from `zig build bindings` (not in git), and an example in each language in the tab group of its page. `tools/api-parity.tcl check` fails when the gaps grow (ztk#1547).
 

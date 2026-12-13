@@ -70,9 +70,9 @@ namespace eval land {
     variable ztk zig-out/bin/ztk
     variable deep {build.zig build.zig.zon .github/workflows/** .github/actions/** tools/land.tcl}
     variable quiet {
-        LICENSE licenses/** .github/ISSUE_TEMPLATE/** .github/DISCUSSION_TEMPLATE/**
+        LICENSE licenses/** .github/ISSUE_TEMPLATE/**
         docs/dev/** ci/** bench/** skills/** tools/release-* tools/modmap.* .gitignore
-        .gitattributes AGENTS.md PROCESS.md WRITING.md DISCUSSIONS.md
+        .gitattributes AGENTS.md PROCESS.md WRITING.md ISSUES.md
     }
     # The files of the quiet paths that a check reads.
     variable loud {docs/dev/tksuite-*.tsv}

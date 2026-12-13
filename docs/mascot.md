@@ -42,7 +42,7 @@ You can use the lamplighter with no request:
 - In articles, posts, videos, talks, courses, and books about ztk or ztcl.
 - On the page or in the README of a project that uses ztk, next to the words "Made with ztk", with a link to this site.
 - At a meetup, a workshop, or an event about ztk.
-- In an issue, a pull request, a discussion, or a document of the ztk project.
+- In an issue, a pull request, or a document of the ztk project.
 
 ## Where you need permission
 
@@ -54,7 +54,7 @@ Ask first for each of these uses:
 - In a new pose, a new outfit, or a new style, made by hand or by a program.
 - In a way that tells people that the ztk project supports, approves, or works with you.
 
-To ask, open a [discussion](https://github.com/beetlebugorg/ztk/discussions) in the ztk repository. Say who you are, the use, and where people will see it.
+To ask, open an [issue](https://github.com/beetlebugorg/ztk/issues/new/choose) in the ztk repository. Say who you are, the use, and where people will see it.
 
 Do not use the lamplighter in a way that is illegal, hateful, or that attacks a person or a group.
 
