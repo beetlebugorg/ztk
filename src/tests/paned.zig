@@ -438,3 +438,15 @@ test "ttk::panedwindow: sashpos works from -height before the map" {
     );
     try t.expectEqualStrings("30 60 90", try h.eval("list [.pw sashpos 0] [.pw sashpos 1] [.pw sashpos 2]"));
 }
+
+test "panedwindow: -minsize, -padx, and -pady of a pane keep their text with Tcl 9 (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("panedwindow .p; button .b; .p add .b -padx 1.3");
+    try std.testing.expectEqualStrings("1", try h.eval(".p panecget .b -padx"));
+    try h.it.setTclVersion(.v9_1);
+    // The expected texts are from panedwindow.test 1.49 and 1.51 of Tk 9.1.
+    _ = try h.eval(".p paneconfigure .b -padx 1.3 -pady 1.3 -minsize 2.6");
+    try std.testing.expectEqualStrings("1.3 1.3 1.3 2.6", try h.eval("list [lindex [.p paneconfigure .b -padx] 4] [.p panecget .b -padx] [.p panecget .b -pady] [.p panecget .b -minsize]"));
+}

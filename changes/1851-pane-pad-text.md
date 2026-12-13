@@ -1,0 +1,1 @@
+- **Pane options with Tcl 9:** `-minsize`, `-padx`, and `-pady` of a pane of a `panedwindow` give back the text that the script set, such as `1.3`, as in Tk 9.1 (#1851).
