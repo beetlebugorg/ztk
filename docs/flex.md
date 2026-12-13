@@ -196,6 +196,7 @@ Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px;
 | `grid-template-areas` | strings of names, one for each row and one name or `.` for each column; each name covers a rectangle of cells |
 | `grid-area` | the name of an area of `grid-template-areas` of the container |
 | `grid-auto-flow` | `row` or `column`, and `dense`: the order in which the items with no line fill the cells |
+| `justify-items`, `justify-self` | `start`, `end`, `center`, or `stretch` (the default): the place of a grid item across its cell on the row |
 | `grid-auto-columns`, `grid-auto-rows` | tracks, as in a template, for the columns and the rows past the template, in turn |
 | `gap`, `row-gap`, `column-gap` | lengths or percents |
 | `grid-column`, `grid-row` | `START / END`, or `START` alone. Each part is a line number, a negative line number from the end, `span N`, or `auto` |
@@ -213,7 +214,7 @@ Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px;
 - The requested size of the container is the tracks at the size of their items, with the gaps. A percent track counts as `auto` in it.
 - `overflow` scrolls a grid as it scrolls a flex container.
 
-These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-area` with lines, named lines, `justify-items`, `subgrid`, and `inline-grid`.
+These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-area` with lines, named lines, `subgrid`, and `inline-grid`.
 
 ## Limits
 

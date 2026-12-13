@@ -98,6 +98,9 @@ pub const Container = struct {
     row_gap: f64 = 0,
     column_gap: f64 = 0,
     align_items: flex.Align = .stretch,
+    /// `justify-items`: the place of the items across their cells on
+    /// the row.
+    justify_items: flex.Align = .stretch,
     /// `grid-auto-flow`: `column` fills the columns, and `dense` puts
     /// each automatic item in the first free cells from the start.
     flow_column: bool = false,
@@ -515,9 +518,16 @@ pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const
         for (r.rows[0..ri]) |h| y += h + c.row_gap;
         const cw = total(r.cols[ci .. ci + s.col_span.items[i]], c.column_gap);
         const ch = total(r.rows[ri .. ri + s.row_span.items[i]], c.row_gap);
-        var w = it.size[0] orelse cw - it.margin[1] - it.margin[3];
+        const jl = if (it.justify_self == .auto) c.justify_items else it.justify_self;
+        const wide = cw - it.margin[1] - it.margin[3];
+        var w = it.size[0] orelse if (jl == .stretch) wide else it.content[0];
         if (it.max[0]) |m| w = @min(w, m);
         w = @max(w, it.min[0]);
+        const dx: f64 = switch (jl) {
+            .center => (wide - w) / 2,
+            .end => wide - w,
+            else => 0,
+        };
         const al = if (it.align_self == .auto) c.align_items else it.align_self;
         const full = ch - it.margin[0] - it.margin[2];
         var h = it.size[1] orelse if (al == .stretch) full else it.content[1];
@@ -528,7 +538,7 @@ pub fn arrange(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const
             .end => full - h,
             else => 0,
         };
-        o.* = .{ .x = px(x + it.margin[3]), .y = px(y + it.margin[0] + dy), .w = @max(px(w), 0), .h = @max(px(h), 0) };
+        o.* = .{ .x = px(x + it.margin[3] + dx), .y = px(y + it.margin[0] + dy), .w = @max(px(w), 0), .h = @max(px(h), 0) };
     }
 }
 
@@ -706,4 +716,16 @@ test "grid solve: grid-auto-flow dense fills a hole before the cursor" {
     try tt.expectEqual(@as(i32, 20), out[2].y);
     try arrange(tt.allocator, &s, .{ .columns = cols, .dense = true, .align_items = .start }, &items, .{ 30, 30 }, &out);
     try tt.expectEqual(Rect{ .x = 10, .y = 0, .w = 10, .h = 10 }, out[2]);
+}
+
+test "grid solve: justify-items and justify-self place an item across its cell" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const c: Container = .{ .columns = trackList(&.{.{ .kind = .px, .v = 100 }}), .justify_items = .center, .align_items = .start };
+    var items = [_]Item{ .{ .content = .{ 20, 10 } }, .{ .content = .{ 20, 10 }, .justify_self = .end }, .{ .content = .{ 20, 10 }, .justify_self = .stretch } };
+    var out: [3]Rect = undefined;
+    try arrange(tt.allocator, &s, c, &items, .{ 100, 30 }, &out);
+    try tt.expectEqual(Rect{ .x = 40, .y = 0, .w = 20, .h = 10 }, out[0]);
+    try tt.expectEqual(Rect{ .x = 80, .y = 10, .w = 20, .h = 10 }, out[1]);
+    try tt.expectEqual(Rect{ .x = 0, .y = 20, .w = 100, .h = 10 }, out[2]);
 }
