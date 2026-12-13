@@ -145,7 +145,12 @@ fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
     if (@import("../options.zig").get(w, "-confine").value.boolean) {
         const left = o + in - lo;
         const right = hi - (o + size - in);
-        if (left < 0 and right > 0) {
+        if (w.app.it.tcl9() and hi - lo <= size - 2 * in) {
+            // Tk 9.1: a region that fits in the window stays at its left
+            // or top edge, and a scroll does not move it (canvas.test
+            // 32.1, bug 2148529).
+            o = lo - in;
+        } else if (left < 0 and right > 0) {
             var delta = if (right > -left) -left else right;
             if (inc > 0) delta -= @rem(delta, inc);
             o += delta;

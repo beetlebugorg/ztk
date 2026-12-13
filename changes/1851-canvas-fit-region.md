@@ -1,0 +1,1 @@
+- **Canvas scroll region with Tcl 9:** a `-scrollregion` that fits in the window stays at the left or top edge, and a scroll does not move it, as in Tk 9.1 (#1851).
