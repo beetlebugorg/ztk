@@ -74,6 +74,8 @@ fn tracks(buf: []u8, name: []const u8, value: []const Token) ?[]const u8 {
         .ident => |n| {
             var ok = false;
             for ([_][]const u8{ "auto", "none", "min-content", "max-content", "inherit", "initial" }) |k| ok = ok or std.ascii.eqlIgnoreCase(n, k);
+            // `subgrid` alone, in a template of a grid item.
+            if (std.ascii.eqlIgnoreCase(n, "subgrid") and value.len == 1 and (std.mem.eql(u8, name, "grid-template-columns") or std.mem.eql(u8, name, "grid-template-rows"))) ok = true;
             if (!ok) return std.fmt.bufPrint(buf, "{s}: {s} is not supported", .{ name, n }) catch null;
         },
         else => return std.fmt.bufPrint(buf, "{s}: the value is not supported", .{name}) catch null,

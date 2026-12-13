@@ -215,7 +215,9 @@ Frame.form { display: grid; grid-template-columns: 120px 1fr 25%; gap: 8px 12px;
 - The requested size of the container is the tracks at the size of their items, with the gaps. A percent track counts as `auto` in it.
 - `overflow` scrolls a grid as it scrolls a flex container.
 
-These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-area` with lines, named lines, `subgrid`, and `inline-grid`.
+`grid-template-columns: subgrid` (or `rows`) on a grid item that is a grid gives it the tracks and the gap of its parent across the lines it spans.
+
+These parts of CSS grid are not in ztk, and each one gives a diagnostic: `grid-area` with lines, named lines, and `inline-grid`.
 
 ## Limits
 
