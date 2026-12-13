@@ -2,32 +2,34 @@
 
 Python's `tkinter` is a small C module, `_tkinter`, over the libraries libtcl8.6 and libtk8.6. libztk is one shared library with ztcl and ztk that has the C API of Tcl 8.6 and the part of the C API of Tk 8.6 that `_tkinter` and common extensions call. A tkinter program runs on ztk with no change to the program and no change to Python.
 
+`zig build libztk` builds Tcl and Tk 9.1 by default (ztk#2368). The `_tkinter` of Python 3.13 and older links Tcl and Tk 8.6, so build libztk for it with `-Dtcl-api=8.6`, as the steps below do. Python 3.14 and later can link Tk 9; the [level of Tcl and Tk](#the-level-of-tcl-and-tk) gives the names of each build.
+
 > [!WARNING]
 > libztk is new. It runs on Linux, macOS, and Windows. The table below gives the programs that were checked and the gaps that are known.
 
 ## Build and run
 
 ```sh
-zig build libztk
+zig build libztk -Dtcl-api=8.6
 LD_LIBRARY_PATH=zig-out/lib python3 your_app.py
 ```
 
 On macOS the step writes `libtcl8.6.dylib` and `libtk8.6.dylib`. The `_tkinter` of Homebrew links Tk 9, and the `_tkinter` of the system links Tk 8.5, so build a `_tkinter` for libztk once, and put its folder on the path of Python:
 
 ```sh
-zig build libztk
+zig build libztk -Dtcl-api=8.6
 TCL_INCLUDE=../ztcl/packaging/libztcl/include tools/libztk/build-tkinter.sh python3
 PYTHONPATH=zig-out/tkinter python3 your_app.py
 ```
 
 `tools/libztk/build-tkinter.sh` fetches `_tkinter.c` and its files from CPython at the tag of the version of `python3`, and builds them against libztk with an rpath to `zig-out/lib`. It needs the Tcl headers of libztcl, in a checkout of ztcl.
 
-The step writes two files. `zig-out/lib/libtcl8.6.so` has ztcl and ztk, the Tcl functions, and the Tk functions with the prefix `ztk_`. `zig-out/lib/libtk8.6.so` is small: it links libtcl8.6.so and has the names of the Tk functions, each a jump to its `ztk_` function. So `_tkinter` gets one copy of ztcl, and a C program built against libztk records both libraries, as with Tcl and Tk, and also runs on the libraries of Tcl and Tk.
+With `-Dtcl-api=8.6` the step writes two files. `zig-out/lib/libtcl8.6.so` has ztcl and ztk, the Tcl functions, and the Tk functions with the prefix `ztk_`. `zig-out/lib/libtk8.6.so` is small: it links libtcl8.6.so and has the names of the Tk functions, each a jump to its `ztk_` function. So `_tkinter` gets one copy of ztcl, and a C program built against libztk records both libraries, as with Tcl and Tk, and also runs on the libraries of Tcl and Tk.
 
-On Windows the step writes `zig-out/bin/tcl86t.dll` and `zig-out/bin/tk86t.dll`, the names of a Tcl and Tk 8.6 with threads, and their import libraries `tcl86t.lib` and `tk86t.lib` in `zig-out/lib`. `tk86t.dll` imports `tcl86t.dll` by name, and it also has `Tk_GetHINSTANCE`, the module handle of `tk86t.dll`, which `_tkinter` gives to `GetModuleFileNameW`. Put both DLLs in the folder of the program, or in a folder of `PATH`:
+On Windows the step with `-Dtcl-api=8.6` writes `zig-out/bin/tcl86t.dll` and `zig-out/bin/tk86t.dll`, the names of a Tcl and Tk 8.6 with threads, and their import libraries `tcl86t.lib` and `tk86t.lib` in `zig-out/lib`. `tk86t.dll` imports `tcl86t.dll` by name, and it also has `Tk_GetHINSTANCE`, the module handle of `tk86t.dll`, which `_tkinter` gives to `GetModuleFileNameW`. Put both DLLs in the folder of the program, or in a folder of `PATH`:
 
 ```sh
-zig build libztk
+zig build libztk -Dtcl-api=8.6
 zig cc -o app.exe app.c zig-out/lib/tcl86t.lib zig-out/lib/tk86t.lib
 cp zig-out/bin/tcl86t.dll zig-out/bin/tk86t.dll .
 ```
@@ -38,9 +40,9 @@ The step also installs `zig-out/include/tk.h`, a header with the part of the Tk 
 
 ### The level of Tcl and Tk
 
-`zig build libztk -Dtcl-api=9.0` or `-Dtcl-api=9.1` builds the libraries of that level in place of 8.6 (ztk#883), with the ztcl of the same `-Dtcl-api`:
+`zig build libztk -Dtcl-api=8.6` or `-Dtcl-api=9.0` builds the libraries of that level in place of 9.1, the default (ztk#883, ztk#2368), with the ztcl of the same `-Dtcl-api`:
 
-| | 8.6 (default) | 9.0 | 9.1 |
+| | 8.6 | 9.0 | 9.1 (default) |
 |---|---|---|---|
 | Linux | `libtcl8.6.so`, `libtk8.6.so` | `libtcl9.0.so`, `libtcl9tk9.0.so` | `libtcl9.1.so`, `libtcl9tk9.1.so` |
 | macOS | `libtcl8.6.dylib`, `libtk8.6.dylib` | `libtcl9.0.dylib`, `libtcl9tk9.0.dylib` | `libtcl9.1.dylib`, `libtcl9tk9.1.dylib` |

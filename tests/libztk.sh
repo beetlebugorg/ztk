@@ -4,13 +4,15 @@
 # Runs a C program and the Python programs of tkinter on libztk with the
 # headless backend, and compares their output with the files .want
 # beside them.
-# Use: tests/libztk.sh [libdir]   (default zig-out/lib, from zig build libztk)
+# Use: tests/libztk.sh [libdir]   (default zig-out/lib, from zig build
+# libztk -Dtcl-api=8.6 and zig build libztk)
 # On macOS, python3 needs a _tkinter built against libztk: set TKINTER_DIR
 # to the folder of tools/libztk/build-tkinter.sh. With no such _tkinter,
 # only the C program runs.
 # The folder can have the libraries of each level of -Dtcl-api (8.6,
 # 9.0, 9.1, ztk#883): version.c runs on each level there, and the other
-# programs on 8.6.
+# programs on 8.6. 9.1 is the default level (ztk#2368), so the 8.6
+# programs need a build with -Dtcl-api=8.6.
 # Exit status: 0 passed, 1 failed, 77 when nothing could run.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"

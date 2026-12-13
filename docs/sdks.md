@@ -44,7 +44,7 @@ The release has `ztk-runtime-VERSION-TARGET.gz` for each target: Linux, macOS, a
 
 ## The libztk SDK
 
-The libztk SDK is ztk in the form of the libraries of Tcl and Tk 8.6, `libtcl8.6` and `libtk8.6`, with the C ABI of the widgets (`ztk.h`), the headers, `ztk.pc` for pkg-config, and the Rust crate. A Go, Rust, or C app links it.
+The libztk SDK is ztk in the form of the libraries of Tcl and Tk 9.1, `libtcl9.1` and `libtcl9tk9.1` (`tcl91.dll` and `tcl9tk91.dll` on Windows), with the C ABI of the widgets (`ztk.h`), the headers, `ztk.pc` for pkg-config, and the Rust crate. A Go, Rust, or C app links it. The Go and Rust bindings take the ABI of Tcl 9 from the SDK: `ztk.pc` gives it to Go, and the build script of the crate reads the names of the libraries.
 
 1. Get the SDK: `ztk sdk install`. It downloads one archive of about 8 MB for your platform, checks it, and keeps it in the cache of your user.
 2. Give the SDK to your tools in each new shell: `eval "$(ztk sdk env)"`. It sets `CGO_LDFLAGS`, `PKG_CONFIG_PATH`, `ZTK_LIB_DIR`, `ZTK_SDK`, and `RUSTFLAGS`.
@@ -52,7 +52,7 @@ The libztk SDK is ztk in the form of the libraries of Tcl and Tk 8.6, `libtcl8.6
 
 A `go build` with no SDK stops with `ld: library 'tcl8.6' not found`: do step 1 and step 2. ztk#1854 makes `go get` and `go build` work with no `ztk` program.
 
-The release has the same SDK as `libztk-VERSION-TARGET.tar.gz` for Linux and macOS, and `libztk-VERSION-x86_64-windows.zip`, for a computer with no `ztk` program. [Go, Rust, or C](zig-api.md#start-an-app-in-go-rust-or-c) has the steps for each language, and [Python tkinter](python-tkinter.md) has the wheel that makes the `_tkinter` of Python use libztk.
+The release has the same SDK as `libztk-VERSION-TARGET.tar.gz` for Linux and macOS, and `libztk-VERSION-x86_64-windows.zip`, for a computer with no `ztk` program. A program of Tcl and Tk 8.6 takes the SDK of 8.6, `libztk-tcl8.6-VERSION-TARGET.tar.gz` and `libztk-tcl8.6-VERSION-x86_64-windows.zip`, with `libtcl8.6` and `libtk8.6` (`tcl86t.dll` and `tk86t.dll`). [Go, Rust, or C](zig-api.md#start-an-app-in-go-rust-or-c) has the steps for each language, and [Python tkinter](python-tkinter.md) has the wheel that makes the `_tkinter` of Python use libztk.
 
 ## The Zig package
 

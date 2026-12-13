@@ -139,11 +139,11 @@ cc -o app entry.c $(pkg-config --cflags --libs ztk)
 ./app
 ```
 
-With no pkg-config, give the folders yourself: `cc -o app entry.c -I"$ZTK_SDK/include" -L"$ZTK_SDK/lib" -Wl,-rpath,"$ZTK_SDK/lib" -ltk8.6 -ltcl8.6`. On Windows the libraries are `-ltk86t -ltcl86t`, and the DLLs are in `$ZTK_SDK/bin`.
+With no pkg-config, give the folders yourself: `cc -o app entry.c -I"$ZTK_SDK/include" -L"$ZTK_SDK/lib" -Wl,-rpath,"$ZTK_SDK/lib" -ltcl9tk9.1 -ltcl9.1`. On Windows the libraries are `-ltcl9tk91 -ltcl91`, and the DLLs are in `$ZTK_SDK/bin`. The SDK of Tcl and Tk 8.6 has `-ltk8.6 -ltcl8.6` (`-ltk86t -ltcl86t` on Windows).
 
 <!-- end tabs -->
 
-A program that you give to other people needs the libraries of the SDK: on Linux and macOS, `libtcl8.6` and `libtk8.6` from `lib/`, and on Windows, `tcl86t.dll` and `tk86t.dll` from `bin/`. Put them next to the program, or use [ztk bundle](cli.md) for a Tcl app. The release also has each SDK as an archive, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), for a machine with no `ztk` program.
+A program that you give to other people needs the libraries of the SDK: on Linux and macOS, `libtcl9.1` and `libtcl9tk9.1` from `lib/`, and on Windows, `tcl91.dll` and `tcl9tk91.dll` from `bin/` (with the SDK of 8.6: `libtcl8.6` and `libtk8.6`, or `tcl86t.dll` and `tk86t.dll`). Put them next to the program, or use [ztk bundle](cli.md) for a Tcl app. The release also has each SDK as an archive, `libztk-VERSION-TARGET.tar.gz` (`.zip` for Windows), for a machine with no `ztk` program.
 
 ## The rules
 
@@ -342,7 +342,7 @@ A call in the function that gives a result, such as `GetText`, first runs the ca
 
 ## Tcl in a Go or Rust app
 
-The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:
+The bindings of Go and Rust run on the C API of Tcl and Tk in libztk: the same API as Tcl/Tk 9.1, or 8.6 with the libztk of 8.6. Each app has a Tcl interpreter. `Eval` runs one Tcl command, with each word as one word and no substitution:
 
 <!-- tabs for: Go, Rust -->
 <!-- tabs -->
@@ -398,7 +398,7 @@ One program can have parts in more than one language on one interpreter. `Interp
 
 This part is for the work on ztk itself. An app uses the SDK of the release ([Start an app in Go, Rust, or C](#start-an-app-in-go-rust-or-c)).
 
-1. Build libztk: `zig build libztk`. It writes `libtcl8.6` and `libtk8.6` in `zig-out/lib`. It builds on Linux and macOS. Windows comes next (ztk#1517), and then Tcl 9 and Tk 9 (ztcl#1904).
+1. Build libztk: `zig build libztk`. It writes `libtcl9.1` and `libtcl9tk9.1` in `zig-out/lib`, and `-Dtcl-api=8.6` writes `libtcl8.6` and `libtk8.6`. The Go binding gets the level from `ztk.pc`, and the Rust crate from the names of the libraries (ztk#2368).
 2. Go: give the folder to the linker, `CGO_LDFLAGS="-L$PWD/zig-out/lib -Wl,-rpath,$PWD/zig-out/lib" go test ./bindings/go`.
 3. Rust: set the folder, `ZTK_LIB_DIR=$PWD/zig-out/lib cargo test --manifest-path bindings/rust/Cargo.toml`.
 

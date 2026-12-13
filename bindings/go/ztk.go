@@ -15,8 +15,9 @@
 // With the ztk program, `ztk sdk install` and `eval "$(ztk sdk env)"` do
 // the same (docs/zig-api.md). With no SDK, go build stops with "Package
 // ztk was not found". The headers of the C ABI are in include/, a copy
-// that `zig build bindings` writes. The build tag tcl9 gives the ABI of
-// Tcl 9 (ztcl#1904).
+// that `zig build bindings` writes. The ztk.pc of a level of Tcl 9 (9.1,
+// the default of libztk) defines ZTK_TCL9, the ABI of Tcl 9 (ztk#2368).
+// With no pkg-config, the build tag tcl9 links the libraries of 9.0.
 //
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
@@ -52,11 +53,12 @@ extern void Tk_MainLoop(void);
 extern Tcl_Obj *Tcl_NewStringObj(const char *s, ztk_size n);
 extern Tcl_Obj *Tcl_NewListObj(ztk_size n, Tcl_Obj *const objv[]);
 extern int Tcl_EvalObjEx(Tcl_Interp *in, Tcl_Obj *o, int flags);
-extern const char *Tcl_GetStringResult(Tcl_Interp *in);
 extern Tcl_Obj *Tcl_GetObjResult(Tcl_Interp *in);
 extern char *Tcl_GetStringFromObj(Tcl_Obj *o, ztk_size *n);
 extern void *Tcl_CreateObjCommand(Tcl_Interp *in, const char *name, Tcl_ObjCmdProc *f, void *cd, void (*del)(void *));
-extern char *Tcl_GetString(Tcl_Obj *o);
+// Tcl 9 has Tcl_GetString and Tcl_GetStringResult as macros only, so
+// the binding calls the functions under them, which 8.6 has too.
+static const char *ztk_string_result(Tcl_Interp *in) { return Tcl_GetStringFromObj(Tcl_GetObjResult(in), NULL); }
 extern void Tcl_SetObjResult(Tcl_Interp *in, Tcl_Obj *o);
 
 // The client data of a command of Go is a cgo.Handle, an integer: it
@@ -76,7 +78,7 @@ static void ztk_go_command(Tcl_Interp *in, const char *name, uintptr_t h) {
 extern int ztkGoFn(uintptr_t h, Tcl_Interp *in, int n, char **words);
 static int ztk_go_fn(void *cd, Tcl_Interp *in, int objc, Tcl_Obj *const objv[]) {
 	char *words[objc > 0 ? objc : 1];
-	for (int i = 0; i < objc; i++) words[i] = Tcl_GetString(objv[i]);
+	for (int i = 0; i < objc; i++) words[i] = Tcl_GetStringFromObj(objv[i], NULL);
 	return ztkGoFn((uintptr_t)cd, in, objc, words);
 }
 static void ztk_go_function(Tcl_Interp *in, const char *name, uintptr_t h) {
@@ -185,7 +187,7 @@ func New(o Options) (*App, error) {
 	in := C.Tcl_CreateInterp()
 	u := &App{in: in}
 	if C.Tcl_Init(in) != 0 || C.Tk_Init(in) != 0 {
-		msg := C.GoString(C.Tcl_GetStringResult(in))
+		msg := C.GoString(C.ztk_string_result(in))
 		C.Tcl_DeleteInterp(in)
 		return nil, fmt.Errorf("%w: %s", ErrNoDisplay, msg)
 	}

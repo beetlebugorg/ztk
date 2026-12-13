@@ -7,7 +7,8 @@
 //!
 //! The program links libztk from the kit of the release: `ztk sdk
 //! install` downloads it, and build.rs finds it (docs/zig-api.md). The
-//! feature `tcl9` gives the ABI of Tcl 9 (ztcl#1904).
+//! ABI of Tcl follows the level of the libraries of libztk: Tcl 9.1 by
+//! default, or 8.6 (ztk#2368, build.rs). The feature `tcl9` gives 9.0.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -40,9 +41,9 @@ pub mod tk {
     pub use crate::widgets::*;
 }
 
-#[cfg(not(feature = "tcl9"))]
+#[cfg(not(ztk_tcl9))]
 type TclSize = c_int;
-#[cfg(feature = "tcl9")]
+#[cfg(ztk_tcl9)]
 type TclSize = isize;
 
 #[repr(C)]
@@ -63,8 +64,10 @@ extern "C" {
     fn Tcl_NewStringObj(s: *const c_char, n: TclSize) -> *mut TclObj;
     fn Tcl_NewListObj(n: TclSize, v: *const *mut TclObj) -> *mut TclObj;
     fn Tcl_EvalObjEx(i: *mut TclInterp, o: *mut TclObj, flags: c_int) -> c_int;
-    fn Tcl_GetStringResult(i: *mut TclInterp) -> *const c_char;
-    fn Tcl_GetString(o: *mut TclObj) -> *const c_char;
+    // Tcl 9 has Tcl_GetString and Tcl_GetStringResult as macros only, so
+    // the crate calls the functions under them, which 8.6 has too.
+    fn Tcl_GetObjResult(i: *mut TclInterp) -> *mut TclObj;
+    fn Tcl_GetStringFromObj(o: *mut TclObj, n: *mut TclSize) -> *const c_char;
     fn Tcl_SetObjResult(i: *mut TclInterp, o: *mut TclObj);
     fn Tcl_CreateObjCommand(i: *mut TclInterp, name: *const c_char, f: ObjCmdProc, cd: *mut c_void, del: extern "C" fn(*mut c_void)) -> *mut c_void;
 }
@@ -141,7 +144,7 @@ fn cstr(s: &str) -> CString {
 }
 
 fn result(i: *mut TclInterp) -> String {
-    unsafe { CStr::from_ptr(Tcl_GetStringResult(i)) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(Tcl_GetStringFromObj(Tcl_GetObjResult(i), std::ptr::null_mut())) }.to_string_lossy().into_owned()
 }
 
 fn eval(i: *mut TclInterp, words: &[&str]) -> Result<String> {
@@ -430,7 +433,7 @@ fn set_result(i: *mut TclInterp, s: &str) {
 extern "C" fn call_fn(cd: *mut c_void, i: *mut TclInterp, objc: c_int, objv: *const *mut TclObj) -> c_int {
     let f = unsafe { &mut *(cd as *mut Fn) };
     let args: Vec<String> = (1..objc as usize)
-        .map(|k| unsafe { CStr::from_ptr(Tcl_GetString(*objv.add(k))) }.to_string_lossy().into_owned())
+        .map(|k| unsafe { CStr::from_ptr(Tcl_GetStringFromObj(*objv.add(k), std::ptr::null_mut())) }.to_string_lossy().into_owned())
         .collect();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&args))) {
         Ok(Ok(r)) => {

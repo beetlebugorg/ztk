@@ -282,7 +282,7 @@ fn ndkIncludes(b: *std.Build, t: std.Target) ?[2][]const u8 {
 /// `cext`: the ztcl of the module has the C API of Tcl (libztk).
 /// `tcl_api`: the Tcl C API level of the ztcl of libztk (`-Dtcl-api` of
 /// ztcl, ztk#883).
-const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "8.6" };
+const Config = struct { backends: []const u8, vulkan: bool, test_group: u8 = 0, drop: []const u8 = "", ztcl_drop: []const u8 = "", cext: bool = false, heif: bool = false, tcl_api: []const u8 = "9.1" };
 
 /// The full GUI backend of each platform: Wayland, X11, and the direct
 /// backend with Vulkan on Linux, AppKit with Metal on macOS, and Win32
@@ -599,12 +599,13 @@ fn tkHeader(b: *std.Build, l: TkLevel) std.Build.LazyPath {
     return b.addWriteFiles().add("tk.h", text);
 }
 
-/// `zig build libztk` (ztk#223): libtcl8.6 with ztcl and ztk, and a small
-/// libtk8.6 with the Tk names, for Python's `_tkinter` and other programs
-/// that link Tk. `-Dtcl-api=9.0` or `9.1` builds the libraries of that
+/// `zig build libztk` (ztk#223): libtcl9.1 with ztcl and ztk, and a small
+/// libtcl9tk9.1 with the Tk names, for Python's `_tkinter` and other
+/// programs that link Tk (ztk#2368). `-Dtcl-api=8.6` or `9.0` builds the
+/// libraries of that
 /// level (ztk#883). `docs/python-tkinter.md` has the steps.
 fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, strip: ?bool, shaders: Shaders) void {
-    const step = b.step("libztk", "Build libztk: the Tcl and Tk libraries of -Dtcl-api (libtcl8.6 and libtk8.6, tcl86t.dll and tk86t.dll by default) for Python's tkinter");
+    const step = b.step("libztk", "Build libztk: the Tcl and Tk libraries of -Dtcl-api (libtcl9.1 and libtcl9tk9.1, tcl91.dll and tcl9tk91.dll by default) for Python's tkinter");
     const os = target.result.os.tag;
     if (os != .linux and os != .macos and os != .windows) {
         step.dependOn(&b.addFail("libztk builds for Linux, macOS, and Windows only for now").step);
@@ -689,9 +690,9 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
         \\Version: {s}
         \\URL: https://beetlebug.org/ztk/
         \\Libs: -L${{libdir}}{s} -l{s} -l{s}
-        \\Cflags: -I${{includedir}}
+        \\Cflags: -I${{includedir}}{s}
         \\
-    , .{ @import("build.zig.zon").version, rpath, tk_name, tcl_name }));
+    , .{ @import("build.zig.zon").version, rpath, tk_name, tcl_name, if (std.mem.eql(u8, level.major, "9")) " -DZTK_TCL9" else "" }));
     step.dependOn(&b.addInstallFileWithDir(pc, .lib, "pkgconfig/ztk.pc").step);
 }
 
@@ -787,7 +788,7 @@ pub fn build(b: *std.Build) void {
     // the system has no decoder: off by default (heifCodec).
     const heif_on = b.option(bool, "heif", "Compile in libheif and libde265 (LGPL-3.0) for HEIC where the system has no decoder (default: false)") orelse false;
     // `-Dtcl-api`: the Tcl and Tk level of `zig build libztk` (ztk#883).
-    const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 8.6 (the default), 9.0, or 9.1") orelse "8.6";
+    const tcl_api = b.option([]const u8, "tcl-api", "The Tcl and Tk level of libztk: 9.1 (the default), 9.0, or 8.6") orelse "9.1";
     const cfg: Config = .{ .backends = backends, .vulkan = vulkan_on, .drop = drop.ztk, .ztcl_drop = drop.ztcl, .heif = heif_on, .tcl_api = tcl_api, .test_group = test_group };
     const shaders: Shaders = .{
         .vert = shader(b, target, "vertex", "src/render/shaders/quad.vert", "quad.vert.spv"),

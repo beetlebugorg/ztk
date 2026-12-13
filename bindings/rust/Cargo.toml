@@ -6,5 +6,6 @@ license = "BSD-2-Clause"
 description = "The Rust binding of ztk: Tk on the C API of Tcl and Tk in libztk"
 
 [features]
-# The ABI of Tcl 9 (ztcl#1904).
+# The libraries and the ABI of Tcl 9.0 (ztcl#1904). With no feature, the
+# level is the level of the libraries of libztk (build.rs).
 tcl9 = []

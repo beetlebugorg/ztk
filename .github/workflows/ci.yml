@@ -468,11 +468,12 @@ jobs:
         run: |
           printf 'puts [expr {6 * 7}]\n' > "$RUNNER_TEMP/t.tcl"
           test "$(zig build run -- --headless "$RUNNER_TEMP/t.tcl" | tr -d '\r')" = 42
-      # libtcl8.6.dylib and libtk8.6.dylib, and a C program that links
+      # libztk of 8.6 and of 9.1, the default, and a C program that links
       # them by name (tests/libztk.sh). tkinter needs a _tkinter built
       # against libztk (tools/libztk/build-tkinter.sh), so it runs by hand.
       - name: Build libztk and run a C program on it
         run: |
+          zig build libztk -Dtcl-api=8.6
           zig build libztk
           sh tests/libztk.sh
       - name: Run the demo in a window

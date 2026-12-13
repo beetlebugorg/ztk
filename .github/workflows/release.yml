@@ -14,6 +14,8 @@ name: release
 #   ztk-runtimes-VERSION.json.sig
 #   libztk-VERSION-{x86_64,aarch64}-{linux,macos}.tar.gz
 #   libztk-VERSION-x86_64-windows.zip
+#   libztk-tcl8.6-VERSION-{x86_64,aarch64}-{linux,macos}.tar.gz
+#   libztk-tcl8.6-VERSION-x86_64-windows.zip
 #   SHA256SUMS
 #
 # docs/sdks.md has a row for each file (tools/check-repo.tcl).
@@ -284,7 +286,11 @@ jobs:
         env:
           VERSION: ${{ needs.tag.outputs.version }}
           T: ${{ matrix.target }}
-        run: tclsh tools/libztk-kit.tcl "$VERSION" "$T" kit -runtime rt
+        # The kit of Tcl and Tk 9.1, the default, and the kit of 8.6 for an
+        # older program (ztk#2368).
+        run: |
+          tclsh tools/libztk-kit.tcl "$VERSION" "$T" kit -runtime rt
+          tclsh tools/libztk-kit.tcl "$VERSION" "$T" kit -tcl-api 8.6
       - name: Keep the archive
         # A target has a .tar.gz or a .zip, so one of the two patterns
         # matches nothing: nullglob drops it, and mv gets only the files.
