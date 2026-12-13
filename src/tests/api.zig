@@ -541,6 +541,11 @@ test "api: a validate callback gets the fields of Tk and its result is used" {
     try t.expectEqualStrings("ab7", state.last[0..state.n]);
     const got = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} get", .{e.widget.path}));
     try t.expectEqualStrings("ab", try ui.it.str(got));
+    // The callback is a command value that gets its fields as words, so a
+    // brace or a space in the text reaches it as typed (ztk#2247).
+    try t.expectEqualStrings("", try ui.it.str(try ui.it.eval("info commands ::ztk::api::*")));
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} insert end \" \\{{x\"", .{e.widget.path}));
+    try t.expectEqualStrings("ab {x", state.last[0..state.n]);
 }
 
 test "api: tk accessible of Tk 9.1 is an alias of ztk::accessible" {

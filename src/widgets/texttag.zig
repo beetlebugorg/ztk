@@ -396,9 +396,13 @@ fn cmdBind(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
         .key_press, .key_release, .button_press, .button_release, .motion, .enter, .leave, .virtual, .mouse_wheel => {},
         else => return it.fail("requested illegal events; only key, button, motion, enter, leave, and virtual events may be used", .{}),
     }
-    if (args.len == 2) return .{ .str = try a.dupe(u8, d.bindings.get(name, p) orelse "") };
+    if (args.len == 2) {
+        const v = d.bindings.getValue(name, p) orelse return Value.empty;
+        if (it.holdsCommandValue(v)) return v;
+        return .{ .str = try a.dupe(u8, try it.str(v)) };
+    }
     _ = try d.buf.tags.ensure(w.app.gpa, name);
-    d.bindings.set(name, p, try it.str(args[2])) catch return error.OutOfMemory;
+    d.bindings.setValue(it, name, p, args[2]) catch return error.OutOfMemory;
     return Value.empty;
 }
 

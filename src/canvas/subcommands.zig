@@ -546,7 +546,11 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
         .key_press, .key_release, .button_press, .button_release, .motion, .enter, .leave, .virtual, .mouse_wheel => {},
         else => return it.fail("requested illegal events; only key, button, motion, enter, leave, and virtual events may be used", .{}),
     }
-    if (args.len == 2) return .{ .str = try a.dupe(u8, d.bindings.get(tag, p) orelse "") };
-    d.bindings.set(tag, p, try it.str(args[2])) catch return error.OutOfMemory;
+    if (args.len == 2) {
+        const v = d.bindings.getValue(tag, p) orelse return Value.empty;
+        if (it.holdsCommandValue(v)) return v;
+        return .{ .str = try a.dupe(u8, try it.str(v)) };
+    }
+    d.bindings.setValue(it, tag, p, args[2]) catch return error.OutOfMemory;
     return Value.empty;
 }

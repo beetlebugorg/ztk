@@ -1037,7 +1037,6 @@ fn appendQuoted(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !v
 /// The `%` fields of `-validatecommand`, `-invalidcommand`, and the
 /// `-command` of a spinbox, as `ExpandPercents` of Tk.
 pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error![]u8 {
-    const d = dataOf(w);
     var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     var nb: [24]u8 = undefined;
@@ -1055,36 +1054,68 @@ pub fn expand(w: *Widget, a: std.mem.Allocator, script: []const u8, change: []co
             ch = script[i..@min(i + n, script.len)];
             i += ch.len;
         }
-        const s: []const u8 = if (r == .button) switch (ch[0]) {
-            's' => d.edit.text(),
-            'd' => change,
-            'W' => w.path,
-            else => ch,
-        } else switch (ch[0]) {
-            'd' => if (r == .insert) "1" else if (r == .delete) "0" else "-1",
-            'i' => if (r == .insert or r == .delete) std.fmt.bufPrint(&nb, "{d}", .{index}) catch "-1" else "-1",
-            'P' => new,
-            's' => d.edit.text(),
-            'S' => change,
-            'v' => validate_words[@backingInt(d.mode)],
-            'V' => switch (r) {
-                .insert, .delete => "key",
-                .focusin => "focusin",
-                .focusout => "focusout",
-                .forced => "forced",
-                .button => "all",
-            },
-            'W' => w.path,
-            else => ch,
-        };
+        const s = field(w, ch, change, new, index, r, &nb);
         try appendQuoted(a, &out, s);
     }
     return out.items;
 }
 
+/// The value of the field `%ch` of a validation (or of the `-command`
+/// of a classic spinbox, `r` .button).
+fn field(w: *Widget, ch: []const u8, change: []const u8, new: []const u8, index: i64, r: Reason, nb: *[24]u8) []const u8 {
+    const d = dataOf(w);
+    return if (r == .button) switch (ch[0]) {
+        's' => d.edit.text(),
+        'd' => change,
+        'W' => w.path,
+        else => ch,
+    } else switch (ch[0]) {
+        'd' => if (r == .insert) "1" else if (r == .delete) "0" else "-1",
+        'i' => if (r == .insert or r == .delete) std.fmt.bufPrint(nb, "{d}", .{index}) catch "-1" else "-1",
+        'P' => new,
+        's' => d.edit.text(),
+        'S' => change,
+        'v' => validate_words[@backingInt(d.mode)],
+        'V' => switch (r) {
+            .insert, .delete => "key",
+            .focusin => "focusin",
+            .focusout => "focusout",
+            .forced => "forced",
+            .button => "all",
+        },
+        'W' => w.path,
+        else => ch,
+    };
+}
+
+/// Runs a script of `scriptOf`: a text, or a list that holds a command
+/// value.
+fn evalValue(it: *ztcl.Interp, script: Value) ztcl.Error!Value {
+    if (it.holdsCommandValue(script)) return it.evalScript(try it.heldScript(script));
+    return it.eval(try it.str(script));
+}
+
+/// The script of a validation option: its text after `expand`, or, for a
+/// command value of ztcl (ztk#2247), the list of the value with each
+/// field word `%X` replaced by the value of the field, so the command
+/// gets its fields as words, and no script text is parsed.
+pub fn scriptOf(w: *Widget, a: std.mem.Allocator, sl: *const options.Slot, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error!Value {
+    const held = sl.held orelse return .{ .str = try expand(w, a, sl.text, change, new, index, r) };
+    if (held != .list) return held;
+    const items = held.list.items();
+    const out = try a.alloc(Value, items.len);
+    var nb: [24]u8 = undefined;
+    for (items, out, 0..) |x, *o, k| {
+        o.* = x;
+        if (k == 0 or x != .str or x.str.len != 2 or x.str[0] != '%') continue;
+        o.* = .{ .str = try a.dupe(u8, field(w, x.str[1..], change, new, index, r, &nb)) };
+    }
+    return ztcl.value.newList(a, out);
+}
+
 /// Runs a script at the global level and gives its result. An error goes
 /// to the background error handler and gives null.
-fn evalGlobal(app: *App, script: []const u8) ?[]const u8 {
+fn evalGlobal(app: *App, script: Value) ?[]const u8 {
     const it = app.it;
     const saved_frame = it.frame;
     const saved_ns = it.ns;
@@ -1098,7 +1129,7 @@ fn evalGlobal(app: *App, script: []const u8) ?[]const u8 {
         it.result = saved_result;
         app.leave();
     }
-    const v = it.eval(script) catch |e| {
+    const v = evalValue(it, script) catch |e| {
         app.backgroundError(e);
         return null;
     };
@@ -1125,7 +1156,7 @@ fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
     const vcmd = slot(w, "-validatecommand").?;
     if (vcmd.text.len == 0) return true;
     const text = try a.dupe(u8, d.edit.text());
-    const script = expand(w, a, vcmd.text, "", text, -1, .forced) catch return error.TclError;
+    const script = scriptOf(w, a, vcmd, "", text, -1, .forced) catch return error.TclError;
     d.validating = true;
     const res = evalGlobalErr(app, script) catch |e| {
         if (w.life != .dead) d.validating = false;
@@ -1136,14 +1167,14 @@ fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
     const ok = options.parseBool(res) orelse return it.fail("expected boolean value but got \"{s}\"", .{res});
     setInvalid(w, !ok);
     if (!ok) if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
-        const s2 = expand(w, a, inv.text, "", text, -1, .forced) catch return error.TclError;
+        const s2 = scriptOf(w, a, inv, "", text, -1, .forced) catch return error.TclError;
         _ = try evalGlobalErr(app, s2);
     };
     return ok;
 }
 
 /// `evalGlobal` that gives the error of the script to the caller.
-fn evalGlobalErr(app: *App, script: []const u8) ztcl.Error![]const u8 {
+fn evalGlobalErr(app: *App, script: Value) ztcl.Error![]const u8 {
     const it = app.it;
     const saved_frame = it.frame;
     const saved_ns = it.ns;
@@ -1155,7 +1186,7 @@ fn evalGlobalErr(app: *App, script: []const u8) ztcl.Error![]const u8 {
         it.ns = saved_ns;
         app.leave();
     }
-    const v = try it.eval(script);
+    const v = try evalValue(it, script);
     return try it.alloc().dupe(u8, try it.str(v));
 }
 
@@ -1183,7 +1214,7 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
     d.validating = true;
     const a = app.it.alloc();
     var code: Code = .err;
-    if (expand(w, a, vcmd.text, change, new, index, r)) |script| {
+    if (scriptOf(w, a, vcmd, change, new, index, r)) |script| {
         if (evalGlobal(app, script)) |res| {
             if (w.life == .dead) return .err;
             if (options.parseBool(res)) |ok| {
@@ -1201,7 +1232,7 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
         if (var_validate) {
             validateOff(w);
         } else if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
-            if (expand(w, a, inv.text, change, new, index, r)) |script| {
+            if (scriptOf(w, a, inv, change, new, index, r)) |script| {
                 if (evalGlobal(app, script) == null) {
                     code = .err;
                     if (w.life != .dead) validateOff(w);

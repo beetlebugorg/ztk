@@ -1225,12 +1225,12 @@ pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!V
 
 /// The value of a press option of a widget: a command value of ztcl
 /// (ztcl#2395) with the text of `hold`, so `cget` gives the same text,
-/// and no command in a namespace (ztk#2247). A validate callback and an
-/// event of `bind` get `hold`: their scripts are text after a
-/// substitution of `%`. So does a data callback: the tear-off code runs
-/// `uplevel #0 $cmd ...`, which joins the text of its words. The hold lives as long as the Ui.
+/// and no command in a namespace (ztk#2247). A callback of an event with
+/// fields is the list of the value and its field words (" %x %y"), which
+/// the run site replaces with the values of the event. An action of the
+/// tray gets `hold`. The hold lives as long as the Ui.
 pub fn holdValue(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
-    return ui.holdAs(w, E, cb, E == types.Press or E == types.View or E == types.Scroll);
+    return ui.holdAs(w, E, cb, E == types.Press or E == types.View or E == types.Scroll or E == types.Validate or E == types.Data or E == types.Event);
 }
 
 fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value: bool) Error!Value {
@@ -1265,7 +1265,10 @@ fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value:
     h.* = .{ .data = on, .free = On.free, .ui = ui, .name = if (as_value) "" else name[2..] };
     try ui.holds.append(ui.gpa, h);
     errdefer _ = ui.holds.pop();
-    if (as_value) return ui.it.commandValue(name, On.call, h) catch error.OutOfMemory;
+    if (as_value) {
+        const cv = ui.it.commandValue(name, On.call, h) catch return error.OutOfMemory;
+        return event.withFields(&ui.it, cv, event.suffix(E));
+    }
     ui.it.register(name[2..], On.call) catch return error.OutOfMemory;
     const c = ui.it.commands.get(name[2..]).?;
     c.ctx = h;

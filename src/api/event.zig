@@ -20,6 +20,8 @@
 
 const std = @import("std");
 const t = @import("types.zig");
+const ztcl = @import("ztcl");
+const Value = ztcl.Value;
 
 /// The words after the name of the command in the value of the option.
 pub fn suffix(comptime E: type) []const u8 {
@@ -29,6 +31,20 @@ pub fn suffix(comptime E: type) []const u8 {
         t.Event => " %x %y %X %Y %b %K %A %D %w %h %s %d",
         else => "",
     };
+}
+
+/// The value `cv`, or with the field words of `suffix` (" %d %i"),
+/// the list of `cv` and those words: its text is the text of
+/// `callbackOf`, and the run site replaces each field word with the
+/// value of its field (entry.scriptOf of ztk).
+pub fn withFields(it: *ztcl.Interp, cv: Value, comptime fields: []const u8) std.mem.Allocator.Error!Value {
+    if (fields.len == 0) return cv;
+    var words: [16]Value = undefined;
+    words[0] = cv;
+    var n: usize = 1;
+    var parts = std.mem.tokenizeScalar(u8, fields, ' ');
+    while (parts.next()) |p| : (n += 1) words[n] = .{ .str = p };
+    return ztcl.value.newList(it.alloc(), words[0..n]);
 }
 
 /// The most words of an event.

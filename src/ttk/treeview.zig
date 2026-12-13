@@ -1787,9 +1787,13 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 .enter, .leave => if (!it.tcl9()) return it.fail("unsupported event {s}\nonly key, button, motion, and virtual events supported", .{try it.str(argv[4])}),
                 else => return it.fail("unsupported event {s}\nonly key, button, motion, {s}and virtual events supported", .{ try it.str(argv[4]), if (it.tcl9()) "enter, leave, " else "" }),
             }
-            if (argv.len == 5) return .{ .str = try a.dupe(u8, d.bindings.get(tn, p) orelse "") };
+            if (argv.len == 5) {
+                const v = d.bindings.getValue(tn, p) orelse return Value.empty;
+                if (it.holdsCommandValue(v)) return v;
+                return .{ .str = try a.dupe(u8, try it.str(v)) };
+            }
             _ = try ensureTag(w, tn);
-            d.bindings.set(tn, p, try it.str(argv[5])) catch return error.OutOfMemory;
+            d.bindings.setValue(it, tn, p, argv[5]) catch return error.OutOfMemory;
             return Value.empty;
         },
         2 => {

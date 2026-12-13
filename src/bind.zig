@@ -682,10 +682,17 @@ const Entry = struct {
     /// Owned.
     script: []u8,
     has_percent: bool,
+    /// The parts of a binding that holds a command value of ztcl
+    /// (ztcl#2395, ztk#2247), in order: a text, or the command value
+    /// with the field words of its event. Owned, each part held. Null
+    /// for a binding of text alone.
+    parts: ?[]Value = null,
 };
 
 pub const Table = struct {
     gpa: std.mem.Allocator,
+    /// The interpreter of the held parts, from the first `setValue`.
+    it: ?*ztcl.Interp = null,
     tags: std.StringHashMapUnmanaged(std.ArrayListUnmanaged(Entry)) = .empty,
 
     pub fn init(gpa: std.mem.Allocator) Table {
@@ -695,16 +702,66 @@ pub const Table = struct {
     pub fn deinit(t: *Table) void {
         var it = t.tags.iterator();
         while (it.next()) |e| {
-            for (e.value_ptr.items) |*en| freeEntry(t.gpa, en);
+            for (e.value_ptr.items) |*en| t.freeEntry(en);
             e.value_ptr.deinit(t.gpa);
             t.gpa.free(e.key_ptr.*);
         }
         t.tags.deinit(t.gpa);
     }
 
-    fn freeEntry(gpa: std.mem.Allocator, e: *Entry) void {
-        gpa.free(e.script);
-        e.pattern.free(gpa);
+    fn freeEntry(t: *Table, e: *Entry) void {
+        t.dropParts(e);
+        t.gpa.free(e.script);
+        e.pattern.free(t.gpa);
+    }
+
+    fn dropParts(t: *Table, e: *Entry) void {
+        const parts = e.parts orelse return;
+        for (parts) |v| t.it.?.release(v);
+        t.gpa.free(parts);
+        e.parts = null;
+    }
+
+    fn entryOf(t: *Table, tag: []const u8, p: Pattern) ?*Entry {
+        const l = t.tags.getPtr(tag) orelse return null;
+        for (l.items) |*e| if (e.pattern.eql(p)) return e;
+        return null;
+    }
+
+    /// `set` of a script value. A command value, or a list whose first
+    /// item is one, keeps its command: the binding holds it as a part,
+    /// and an append ("+script") to such a binding adds a part.
+    pub fn setValue(t: *Table, it: *ztcl.Interp, tag: []const u8, p: Pattern, v: Value) !void {
+        const text = it.str(v) catch return error.OutOfMemory;
+        const append = text.len > 0 and text[0] == '+';
+        const held = !append and it.holdsCommandValue(v);
+        const prev = t.entryOf(tag, p);
+        const prev_parts = if (prev) |e| e.parts else null;
+        if (!held and prev_parts == null) return t.set(tag, p, text);
+        const a = it.alloc();
+        var parts: std.ArrayList(Value) = .empty;
+        if (held) {
+            try parts.append(a, v);
+        } else if (append) {
+            if (prev_parts) |pp| try parts.appendSlice(a, pp) else if (prev) |e| try parts.append(a, .{ .str = try a.dupe(u8, e.script) });
+            if (text.len > 1) try parts.append(a, .{ .str = try a.dupe(u8, text[1..]) });
+        }
+        if (prev) |e| t.dropParts(e);
+        try t.set(tag, p, text);
+        if (parts.items.len == 0) return;
+        const e = t.entryOf(tag, p) orelse return;
+        t.it = it;
+        const own = try t.gpa.dupe(Value, parts.items);
+        for (own) |x| try it.hold(x);
+        e.parts = own;
+    }
+
+    /// The value of a binding for a query: its held command value when
+    /// it has one part, else its text.
+    pub fn getValue(t: *Table, tag: []const u8, p: Pattern) ?Value {
+        const e = t.entryOf(tag, p) orelse return null;
+        if (e.parts) |pp| if (pp.len == 1) return pp[0];
+        return .{ .str = e.script };
     }
 
     /// Sets, appends to ("+script"), or deletes ("") a binding.
@@ -725,7 +782,7 @@ pub const Table = struct {
         for (entries.items, 0..) |*e, i| {
             if (!e.pattern.eql(p)) continue;
             if (body.len == 0 and !append) {
-                freeEntry(gpa, e);
+                t.freeEntry(e);
                 _ = entries.orderedRemove(i);
                 return;
             }
@@ -853,7 +910,7 @@ pub const Table = struct {
     pub fn removeTag(t: *Table, tag: []const u8) void {
         if (t.tags.fetchRemove(tag)) |kv| {
             var l = kv.value;
-            for (l.items) |*e| freeEntry(t.gpa, e);
+            for (l.items) |*e| t.freeEntry(e);
             l.deinit(t.gpa);
             t.gpa.free(kv.key);
         }
@@ -885,6 +942,12 @@ fn appendField(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !vo
 
 /// Replaces the `%` fields of a script.
 pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEvent) ![]u8 {
+    return substituteAs(gpa, script, ev, false);
+}
+
+/// `substitute`; with `raw`, a field is its value with no quotes, for a
+/// word of a list.
+fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEvent, raw: bool) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
     var i: usize = 0;
@@ -905,7 +968,7 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
         const crossing = ev.type == .enter or ev.type == .leave or ev.type == .focus_in or ev.type == .focus_out;
         switch (f) {
             '%' => try out.append(gpa, '%'),
-            'W' => try appendField(gpa, &out, ev.widget.path),
+            'W' => try field(gpa, &out, raw, ev.widget.path),
             'x' => if (has_xy) try out.print(gpa, "{d}", .{ev.x}) else try out.appendSlice(gpa, "??"),
             'y' => if (has_xy) try out.print(gpa, "{d}", .{ev.y}) else try out.appendSlice(gpa, "??"),
             // The core keeps the place in the window; Tcl gets the screen.
@@ -919,7 +982,7 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
                 const name = if (ev.widget.app.it.tcl9()) keysym.toName9(ev.keysym, &name_buf) else keysym.toName(ev.keysym);
                 if (name) |n| try out.appendSlice(gpa, n) else try out.print(gpa, "{d}", .{ev.keysym});
             } else try out.appendSlice(gpa, "??"),
-            'A' => if (is_key) try appendField(gpa, &out, ev.text) else try out.appendSlice(gpa, "??"),
+            'A' => if (is_key) try field(gpa, &out, raw, ev.text) else try out.appendSlice(gpa, "??"),
             's' => if (ev.state_name.len > 0) try out.appendSlice(gpa, ev.state_name) else if (has_state) try out.print(gpa, "{d}", .{@as(u16, @bitCast(ev.mods))}) else try out.appendSlice(gpa, "??"),
             't' => if (has_state or ev.type == .property) try out.print(gpa, "{d}", .{ev.time_ms}) else try out.appendSlice(gpa, "??"),
             'T' => try out.print(gpa, "{d}", .{@backingInt(ev.type)}),
@@ -946,12 +1009,17 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
                 try out.print(gpa, "{d}", .{ev.touch});
             } else if (wheel) {
                 if (ev.delta == @trunc(ev.delta)) try out.print(gpa, "{d}", .{@as(i64, @intFromFloat(ev.delta))}) else try out.print(gpa, "{d}", .{ev.delta});
-            } else if (ev.type == .virtual) try appendField(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
-            'd' => if (crossing and ev.detail.len > 0) try out.appendSlice(gpa, ev.detail) else if (ev.type == .virtual) try appendField(gpa, &out, ev.data) else try out.appendSlice(gpa, "??"),
+            } else if (ev.type == .virtual) try field(gpa, &out, raw, ev.data) else try out.appendSlice(gpa, "??"),
+            'd' => if (crossing and ev.detail.len > 0) try out.appendSlice(gpa, ev.detail) else if (ev.type == .virtual) try field(gpa, &out, raw, ev.data) else try out.appendSlice(gpa, "??"),
             else => try out.append(gpa, f),
         }
     }
     return out.toOwnedSlice(gpa);
+}
+
+fn field(gpa: std.mem.Allocator, out: *std.ArrayList(u8), raw: bool, v: []const u8) !void {
+    if (raw) return out.appendSlice(gpa, v);
+    return appendField(gpa, out, v);
 }
 
 // ---- Delivery ----
@@ -959,6 +1027,7 @@ pub fn substitute(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetE
 const Code = enum { ok, brk, cont, err };
 
 fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
+    if (e.parts) |pp| return runParts(app, pp, ev);
     const it = app.it;
     const saved_frame = it.frame;
     const saved_ns = it.ns;
@@ -992,6 +1061,52 @@ fn runEntry(app: *App, e: *Entry, ev: *const WidgetEvent) Code {
         };
     }
     return code;
+}
+
+/// Runs the parts of a binding in order, at the global level, until one
+/// breaks or fails. A command value gets its field words as words with
+/// the values of the event, and its command runs with no parse.
+fn runParts(app: *App, parts: []const Value, ev: *const WidgetEvent) Code {
+    const it = app.it;
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    const saved_result = it.result;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+        it.result = saved_result;
+    }
+    // A script can change the binding while it runs: the parts stay in
+    // the arena of the call.
+    const copy = it.alloc().dupe(Value, parts) catch return .err;
+    for (copy) |v| {
+        const sc = partScript(it, v, ev) catch |err| return handle(app, err);
+        _ = it.evalScript(sc) catch |err| {
+            const code = handle(app, err);
+            if (code != .ok) return code;
+        };
+    }
+    return .ok;
+}
+
+fn partScript(it: *ztcl.Interp, v: Value, ev: *const WidgetEvent) ztcl.Error!*ztcl.interp.Script {
+    const a = it.alloc();
+    if (!it.holdsCommandValue(v)) {
+        const text = try it.str(v);
+        if (std.mem.indexOfScalar(u8, text, '%') == null) return it.scriptOfText(text);
+        return it.compile(try substituteAs(a, text, ev, false));
+    }
+    if (v != .list) return it.heldScript(v);
+    const items = v.list.items();
+    const out = try a.alloc(Value, items.len);
+    for (items, out, 0..) |x, *o, k| {
+        o.* = x;
+        if (k == 0 or x != .str or std.mem.indexOfScalar(u8, x.str, '%') == null) continue;
+        o.* = .{ .str = try substituteAs(a, x.str, ev, true) };
+    }
+    return it.heldScript(try ztcl.value.newList(a, out));
 }
 
 fn handle(app: *App, err: ztcl.Error) Code {
@@ -1150,9 +1265,12 @@ pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (quiet and e == error.TclError) return Value.empty;
         return e;
     };
-    if (argv.len == 3) return .{ .str = try a.dupe(u8, app.bindings.get(tag, p) orelse "") };
-    const script = try it.str(argv[3]);
-    app.bindings.set(tag, p, script) catch return error.OutOfMemory;
+    if (argv.len == 3) {
+        const v = app.bindings.getValue(tag, p) orelse return Value.empty;
+        if (it.holdsCommandValue(v)) return v;
+        return .{ .str = try a.dupe(u8, try it.str(v)) };
+    }
+    app.bindings.setValue(it, tag, p, argv[3]) catch return error.OutOfMemory;
     return Value.empty;
 }
 

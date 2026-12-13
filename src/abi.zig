@@ -322,13 +322,12 @@ pub const Ui = struct {
     /// The value of a callback option of a widget: a command value of
     /// ztcl (ztcl#2395) with the text of `callbackOf`, so `cget` gives
     /// the same text, and no command in a namespace (ztk#2247). A
-    /// validate callback and an event of `bind` get `callbackOf`: their
-    /// scripts are text after a substitution of `%`. So does a data
-    /// callback: the tear-off code runs `uplevel #0 $cmd ...`, which
-    /// joins the text of its words.
+    /// callback of an event with fields is the list of the value and its
+    /// field words (" %d %i"), which the run site replaces with the
+    /// values of the event. An action of the tray gets `callbackOf`.
     /// The hold lives as long as the Ui, as the command of `callbackOf`.
     pub fn callbackValueOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
-        if (comptime E != api_types.Press and E != api_types.View and E != api_types.Scroll) return ui.callbackOf(E, f, data, h);
+        if (comptime E != api_types.Press and E != api_types.View and E != api_types.Scroll and E != api_types.Validate and E != api_types.Data and E != api_types.Event) return ui.callbackOf(E, f, data, h);
         const fp = f orelse return .{ .str = "" };
         const hd = try ui.gpa.create(Hold);
         errdefer ui.gpa.destroy(hd);
@@ -339,7 +338,8 @@ pub const Ui = struct {
         ui.cb_count += 1;
         const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
         hd.name = "";
-        return it.commandValue(name, Trampoline(E).call, hd) catch error.OutOfMemory;
+        const cv = it.commandValue(name, Trampoline(E).call, hd) catch return error.OutOfMemory;
+        return api_event.withFields(it, cv, api_event.suffix(E));
     }
 
     /// A script that calls `f` one time and then deletes its command,
