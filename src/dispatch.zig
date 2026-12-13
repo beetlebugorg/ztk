@@ -54,6 +54,23 @@ pub const State = struct {
     cursor_win: ?*const anyopaque = null,
     /// The last position of the pointer, in the coordinates of its toplevel.
     pointer: struct { x: i32 = 0, y: i32 = 0 } = .{},
+    /// The place of the pointer on the screen, for the Leave and Enter
+    /// of the idle time: after a warp, after the hovered window is
+    /// deleted, and after a toplevel maps or unmaps under the pointer.
+    root_ptr: struct { x: i32 = 0, y: i32 = 0 } = .{},
+    ptr_known: bool = false,
+    rehover_pending: bool = false,
+    /// A warp or a deleted window fixed `root_ptr` and `ptr_top`, the
+    /// toplevel of `pointer`. An input of the pointer clears it.
+    root_fixed: bool = false,
+    ptr_top: [256]u8 = undefined,
+    ptr_top_len: usize = 0,
+    /// The hovered window was deleted: the path of its parent, for the
+    /// crossing from it (TkPointerDeadWindow of tkPointer.c). An empty
+    /// parent: the window was a toplevel.
+    lost: bool = false,
+    lost_parent: [256]u8 = undefined,
+    lost_parent_len: usize = 0,
     /// The fingers on a touch screen and the widget where each began, for
     /// `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>`.
     fingers: [10]Finger = @splat(.{}),
@@ -277,29 +294,219 @@ fn hitIn(app: *App, top: *Widget, rx: i64, ry: i64) ?Hit {
 
 /// After a toplevel with the pointer goes away, the window under the
 /// pointer gets Enter, as in Tk (bug b1d115fa60, event-9.1 of event.test).
-pub fn reenter(app: *App, rx: i64, ry: i64) void {
-    const h = widgetAtRoot(app, rx, ry) orelse return;
-    updateHover(app, h.widget, @floatFromInt(h.x), @floatFromInt(h.y), .{}, 0);
-}
-
 /// Moves the hover to `under`: Leave for the old widget, Enter for the new one.
 fn updateHover(app: *App, under: ?*Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
+    if (app.dispatch.hover == under) return;
+    moveHover(app, .{ .from = app.dispatch.hover }, under, x, y, mods, time_ms);
+}
+
+/// Where the pointer comes from: a window, a window that is gone with
+/// `from` as its nearest parent that is left, or the root of the screen.
+const From = struct { from: ?*Widget, gone: bool = false };
+
+/// The details of crossing events of X (XCrossingEvent).
+const Detail = enum {
+    ancestor,
+    virtual,
+    inferior,
+    nonlinear,
+    nonlinear_virtual,
+    fn name(d: Detail) []const u8 {
+        return switch (d) {
+            .ancestor => "NotifyAncestor",
+            .virtual => "NotifyVirtual",
+            .inferior => "NotifyInferior",
+            .nonlinear => "NotifyNonlinear",
+            .nonlinear_virtual => "NotifyNonlinearVirtual",
+        };
+    }
+};
+
+/// A window and its parents, up to its toplevel: the windows that a
+/// crossing event can reach.
+fn chain(w: ?*Widget, buf: []*Widget) []*Widget {
+    var n: usize = 0;
+    var p = w;
+    while (p) |x| : (p = x.parent) {
+        if (n == buf.len) break;
+        buf[n] = x;
+        n += 1;
+        if (x.class.is_toplevel) break;
+    }
+    return buf[0..n];
+}
+
+/// Moves the hover from `src` to `under` with the Leave and Enter events
+/// of the X server: the old window, the windows between it and the
+/// common parent, then the windows from there down to the new one, each
+/// with its detail (the Xlib manual, "Window Entry/Exit Events", and
+/// GenerateEnterLeave of tkPointer.c). A window that is gone gets no
+/// event.
+fn moveHover(app: *App, src: From, under: ?*Widget, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
     const d = &app.dispatch;
-    if (d.hover == under) return;
     grab.hover(app, under);
-    if (d.hover) |old| {
+    var abuf: [64]*Widget = undefined;
+    var bbuf: [64]*Widget = undefined;
+    const ca = chain(src.from, &abuf);
+    const to: ?*Widget = if (under) |u| (if (u.alive()) u else null) else null;
+    const cb = chain(to, &bbuf);
+    // The index in each chain of the common window, if any. A window that
+    // is gone sits under ca[0], so its chain is ca shifted by one.
+    var ci: ?usize = null;
+    var cj: ?usize = null;
+    outer: for (ca, 0..) |a, i| for (cb, 0..) |b, j| if (a == b) {
+        ci = i;
+        cj = j;
+        break :outer;
+    };
+    const off: usize = @intFromBool(src.gone);
+    const from_root = src.from == null and !src.gone;
+    // The old window is a parent of the new one, or the reverse.
+    const down = from_root or (ci != null and ci.? + off == 0);
+    const up = to == null or (cj != null and cj.? == 0);
+    if (src.from) |old| if (d.hover == old) {
         d.hover = null;
         setHover(app, old, false);
-        var ev = pointerEvent(app, .leave, old, x, y, mods, time_ms);
-        bind.deliver(app, &ev);
+    };
+    // The Leave events, from the old window up.
+    if (!down) {
+        const stop = ci orelse ca.len;
+        for (ca[0..stop], 0..) |w, i| {
+            const det: Detail = if (up) (if (i + off == 0) .ancestor else .virtual) else if (i + off == 0) .nonlinear else .nonlinear_virtual;
+            crossEvent(app, .leave, w, det, x, y, mods, time_ms);
+        }
+    } else if (!from_root) {
+        crossEvent(app, .leave, ca[0], .inferior, x, y, mods, time_ms);
     }
-    if (under) |nw| {
-        if (!nw.alive()) return;
-        d.hover = nw;
-        setHover(app, nw, true);
-        var ev = pointerEvent(app, .enter, nw, x, y, mods, time_ms);
-        bind.deliver(app, &ev);
+    const nw = to orelse return;
+    if (!nw.alive()) return;
+    d.hover = nw;
+    setHover(app, nw, true);
+    // The Enter events, from the top down to the new window.
+    if (up) {
+        crossEvent(app, .enter, nw, .inferior, x, y, mods, time_ms);
+        return;
     }
+    const stop = if (from_root) cb.len else cj orelse cb.len;
+    var j = stop;
+    while (j > 0) {
+        j -= 1;
+        const det: Detail = if (down) (if (j == 0) .ancestor else .virtual) else if (j == 0) .nonlinear else .nonlinear_virtual;
+        crossEvent(app, .enter, cb[j], det, x, y, mods, time_ms);
+    }
+}
+
+fn crossEvent(app: *App, t: bind.EventType, w: *Widget, det: Detail, x: f32, y: f32, mods: event.Mods, time_ms: u32) void {
+    if (!w.alive()) return;
+    var ev = pointerEvent(app, t, w, x, y, mods, time_ms);
+    ev.detail = det.name();
+    bind.deliver(app, &ev);
+}
+
+/// The hovered window `w` is being deleted: the window under the pointer
+/// gets the Enter events at the idle time, as from a window that is gone.
+pub fn hoverGone(app: *App, w: *Widget) void {
+    const d = &app.dispatch;
+    d.lost = false;
+    if (!fixPointer(app, w.toplevel())) return;
+    const parent: []const u8 = if (w.class.is_toplevel) "" else if (w.parent) |p| p.path else "";
+    if (parent.len > d.lost_parent.len) return;
+    @memcpy(d.lost_parent[0..parent.len], parent);
+    d.lost_parent_len = parent.len;
+    d.lost = true;
+    queueRehover(app);
+}
+
+/// Keeps the place of the pointer, in `pointer` of the toplevel `top`, for
+/// the idle step.
+fn fixPointer(app: *App, top: *Widget) bool {
+    const d = &app.dispatch;
+    if (top.path.len > d.ptr_top.len) return false;
+    const o = @import("wm.zig").rootOffset(app, top);
+    d.root_ptr = .{ .x = o.x +| d.pointer.x, .y = o.y +| d.pointer.y };
+    d.ptr_known = true;
+    @memcpy(d.ptr_top[0..top.path.len], top.path);
+    d.ptr_top_len = top.path.len;
+    d.root_fixed = true;
+    return true;
+}
+
+/// Finds the window under the pointer again at the idle time.
+pub fn queueRehover(app: *App) void {
+    const d = &app.dispatch;
+    if (d.rehover_pending) return;
+    if (!d.ptr_known and d.hover == null) return;
+    d.rehover_pending = true;
+    _ = app.loop.addNativeIdle(fireRehover, app) catch {
+        d.rehover_pending = false;
+    };
+}
+
+/// The nearest parent of the deleted window that is left, inside its
+/// toplevel.
+fn lostParent(app: *App) ?*Widget {
+    const d = &app.dispatch;
+    var path = d.lost_parent[0..d.lost_parent_len];
+    const top = d.ptr_top[0..d.ptr_top_len];
+    while (path.len > 0) {
+        if (app.find(path)) |w| return w;
+        if (std.mem.eql(u8, path, top)) return null;
+        const cut = std.mem.lastIndexOfScalar(u8, path, '.') orelse return null;
+        path = path[0..@max(cut, 1)];
+        if (cut == 0 and !std.mem.eql(u8, top, ".")) return null;
+    }
+    return null;
+}
+
+fn fireRehover(ctx: ?*anyopaque) void {
+    const app: *App = @ptrCast(@alignCast(ctx.?));
+    const d = &app.dispatch;
+    d.rehover_pending = false;
+    const lost = d.lost;
+    d.lost = false;
+    const fixed = d.root_fixed;
+    d.root_fixed = false;
+    if (app.closing) return;
+    // The toplevel of `pointer`.
+    var top: ?*Widget = null;
+    if (fixed) {
+        top = app.find(d.ptr_top[0..d.ptr_top_len]);
+    } else if (d.hover) |h| {
+        if (h.alive()) top = h.toplevel();
+    }
+    var under: ?*Widget = null;
+    var x: f32 = 0;
+    var y: f32 = 0;
+    if (headless(app)) {
+        // ztk keeps the screen of the headless backend: the toplevel on
+        // top at the point gets the pointer.
+        if (!fixed) {
+            if (top) |t| {
+                const o = @import("wm.zig").rootOffset(app, t);
+                d.root_ptr = .{ .x = o.x +| d.pointer.x, .y = o.y +| d.pointer.y };
+                d.ptr_known = true;
+            } else if (!d.ptr_known) return;
+        }
+        if (widgetAtRoot(app, d.root_ptr.x, d.root_ptr.y)) |h| {
+            under = h.widget;
+            x = @floatFromInt(h.x);
+            y = @floatFromInt(h.y);
+        }
+    } else {
+        // Another backend gives the Leave and Enter of its windows: only
+        // the windows inside the toplevel of the pointer change here.
+        const t = top orelse return;
+        const at = d.pointer;
+        if (at.x >= 0 and at.y >= 0 and at.x < t.geom.w and at.y < t.geom.h) under = widgetAt(t, at.x, at.y);
+        x = @floatFromInt(at.x);
+        y = @floatFromInt(at.y);
+    }
+    if (lost and d.hover == null) {
+        moveHover(app, .{ .from = lostParent(app), .gone = true }, under, x, y, .{}, 0);
+        return;
+    }
+    if (under == d.hover) return;
+    moveHover(app, .{ .from = d.hover }, under, x, y, .{}, 0);
 }
 
 /// How far apart, in logical pixels on each axis, two taps of a finger are
@@ -486,6 +693,9 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
     defer if ((ev == .motion or ev == .leave) and root.alive()) syncCursor(app, root);
     switch (ev) {
         .motion => |m| {
+            // A move of the pointer of the system wins over the place of a
+            // warp or of a deleted window.
+            d.root_fixed = false;
             if (d.thumb) |t| {
                 flex.thumbMove(t, m.x, m.y);
                 return;
@@ -999,12 +1209,9 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         }
         app.dispatch.pointer = .{ .x = rx +| ev.x, .y = ry +| ev.y };
         // The widget under the new place gets the hover, with Leave and
-        // Enter, as a move of the pointer of the system gives in Tk.
-        const top = w.toplevel();
-        const at = app.dispatch.pointer;
-        if (top.alive() and at.x >= 0 and at.y >= 0 and at.x < top.geom.w and at.y < top.geom.h) {
-            updateHover(app, widgetAt(top, at.x, at.y), @floatFromInt(at.x), @floatFromInt(at.y), .{}, 0);
-        }
+        // Enter, as a move of the pointer of the system gives in Tk: at
+        // the idle time, after a script binds to them.
+        if (fixPointer(app, w.toplevel())) queueRehover(app);
     }
     return Value.empty;
 }

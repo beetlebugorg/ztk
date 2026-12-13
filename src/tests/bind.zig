@@ -199,6 +199,38 @@ test "dispatch: pointer movement runs Enter and Leave" {
     try t.expect(b.state.hover);
 }
 
+test "dispatch: crossing events reach the windows between and give the detail of X (ztk#1851)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\toplevel .t; wm geometry .t 200x200+0+0
+        \\frame .t.a -width 100 -height 100; place .t.a -x 0 -y 0
+        \\frame .t.a.b -width 50 -height 50; place .t.a.b -x 0 -y 0
+        \\frame .t.c -width 40 -height 40; place .t.c -x 150 -y 150
+        \\update
+        \\set log {}
+        \\bind all <Enter> {lappend log "E %d %W"}
+        \\bind all <Leave> {lappend log "L %d %W"}
+        \\proc to {x y} {set ::log {}; event generate .t <Motion> -warp 1 -x $x -y $y; update; return $::log}
+    );
+    // From the root of the screen down to a window.
+    try t.expectEqualStrings("{E NotifyVirtual .t} {E NotifyVirtual .t.a} {E NotifyAncestor .t.a.b}", try h.eval("to 10 10"));
+    // To a window of another branch: up to the common parent, then down.
+    try t.expectEqualStrings("{L NotifyNonlinear .t.a.b} {L NotifyNonlinearVirtual .t.a} {E NotifyNonlinear .t.c}", try h.eval("to 160 160"));
+    // To a parent, then to its child.
+    try t.expectEqualStrings("{L NotifyNonlinear .t.c} {E NotifyNonlinear .t.a}", try h.eval("to 70 70"));
+    try t.expectEqualStrings("{L NotifyInferior .t.a} {E NotifyAncestor .t.a.b}", try h.eval("to 10 10"));
+    try t.expectEqualStrings("{L NotifyAncestor .t.a.b} {E NotifyInferior .t.a}", try h.eval("to 70 70"));
+    // The Enter of a warp comes at the idle time, after a binding.
+    try t.expectEqualStrings("", try h.eval("set log {}; event generate .t <Motion> -warp 1 -x 10 -y 10; set log"));
+    _ = try h.eval("update");
+    // A deleted window under the pointer: its parent gets Enter at the
+    // idle time, and the deleted window gets no Leave.
+    try t.expectEqualStrings("", try h.eval("set log {}; destroy .t.a.b; set log"));
+    try t.expectEqualStrings("{E NotifyInferior .t.a}", try h.eval("update; set log"));
+}
+
 test "dispatch: a press holds the pointer until the release" {
     var h: Harness = undefined;
     try setup(&h);

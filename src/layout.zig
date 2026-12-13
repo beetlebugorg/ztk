@@ -344,6 +344,7 @@ pub fn mapTop(top: *Widget) void {
     top.dirty.measure = true;
     top.dirty.layout = true;
     top.dirty.paint = true;
+    @import("dispatch.zig").queueRehover(top.app);
 }
 
 /// Measures bottom-up and arranges top-down, for the widgets with the
@@ -359,6 +360,9 @@ pub fn run(top: *Widget) bool {
         arrangeNode(top, &changed, false);
         if (!top.dirty.measure) break;
     }
+    // A window that moves under the pointer, or away from it, gets Enter
+    // or Leave, as the X server gives them after a map or a move.
+    if (changed and top.mapped) @import("dispatch.zig").queueRehover(top.app);
     return changed;
 }
 
