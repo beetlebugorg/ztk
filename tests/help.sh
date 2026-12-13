@@ -59,4 +59,7 @@ printf 'format 1\nkind app\nname p\nversion 0.1.0\nmain main.tcl\n' > "$work/pro
 printf 'puts [list $argv]\nexit\n' > "$work/proj/main.tcl"
 check "run drops a -- after its flags" "$(cd "$work/proj" && "$ztk" run --headless -- --check 2>/dev/null)" "--check"
 check "run keeps a -- after the first argument" "$(cd "$work/proj" && "$ztk" run --headless a -- b 2>/dev/null)" "{a -- b}"
+check "doc of a Tcl command" "$(cd "$work" && "$ztk" doc lindex 2>/dev/null | head -1 | cut -c1-6)" "lindex"
+check "doc of a ztk command" "$(cd "$work" && "$ztk" doc ztk::flex 2>/dev/null)" "ztk::flex: see https://beetlebug.org/ztk/commands/flex/"
+check "doc -all lists set" "$(cd "$work" && "$ztk" doc -all 2>/dev/null | grep -cx set)" "1"
 exit $fail

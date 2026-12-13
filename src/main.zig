@@ -43,6 +43,7 @@ const usage =
     \\       ztk [flags] code claude [options] [-- claude-arg ...]   (Claude Code in the harness of ztcl)
     \\       ztk [flags] top PID|ADDRESS                         the observe panel of a program that runs with --observe
     \\       ztk run [FOLDER] [flags] [--] [ARG...]              run the project of FOLDER or of this folder (ztcl.project), with its capabilities
+    \\       ztk doc NAME | -all                                  the reference entry of a Tcl command, or the page of a ztk command
     \\       ztk help [COMMAND]                                  the usage of ztk, or of run, test, bundle, runtime, get, or sdk
     \\       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
     \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
@@ -894,6 +895,27 @@ fn mainHost(init: std.process.Init) !void {
             std.process.exit(2);
         };
         try out.writeAll(text);
+        try out.flush();
+        std.process.exit(0);
+    }
+    // `ztk doc NAME` prints the reference entry of a Tcl command, and
+    // `ztk doc -all` lists the entries, as `ztcl doc` does (ztk#2358).
+    // A ztk or Tk command gets the address of its page. A file named
+    // doc in this folder is the script, as before.
+    if (plain and args.len == 3 and std.mem.eql(u8, args[1], "doc") and if (Io.Dir.cwd().access(io, "doc", .{})) |_| false else |_| true) {
+        const name = args[2];
+        if (std.mem.eql(u8, name, "-all")) {
+            for (try ztcl.reftable.allNames(arena)) |n| try out.print("{s}\n", .{n});
+            try out.flush();
+            std.process.exit(0);
+        }
+        if (try ztcl.reftable.page(arena, name)) |text| {
+            try out.writeAll(text);
+            try out.flush();
+            std.process.exit(0);
+        }
+        const base = if (std.mem.startsWith(u8, name, "ztk::")) name[5..] else name;
+        try out.print("{s}: see https://beetlebug.org/ztk/commands/{s}/\n", .{ name, base });
         try out.flush();
         std.process.exit(0);
     }

@@ -1,0 +1,1 @@
+- **`ztk doc NAME` prints a reference entry (#2358).** It prints the entry of a Tcl command, as `ztcl doc` does, and `ztk doc -all` lists the entries. A ztk or Tk command gets the address of its page. Before, `ztk doc` read a script named `doc` and gave `FileNotFound`. A file named `doc` in the current folder is the script, as before.
