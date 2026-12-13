@@ -1119,3 +1119,39 @@ test "api: varUnwatch of the C ABI frees the callback of the watch (ztk#2366)" {
     }
     try t.expectEqual(holds, c.holds.items.len);
 }
+
+test "api: ztk::style and ztk::class of the C ABI run their typed core" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    _ = try ui.it.eval("frame .f; pack .f; update");
+    const f = try c.handle(".f");
+    // The commands of Tcl are not looked up.
+    _ = try ui.it.eval("rename ztk::style tk_style; proc ztk::style args {error no}; rename ztk::class tk_class; proc ztk::class args {error no}");
+    defer _ = ui.it.eval("rename ztk::style {}; rename tk_style ztk::style; rename ztk::class {}; rename tk_class ztk::class") catch {};
+    const D = api.call_decls;
+    const id = try t.allocator.dupeSentinel(u8, try abi.adapt.ztkCall(D.style_add).call(&c, .{@as([*:0]const u8, ".big { font-size: 30px; } {")}), 0);
+    defer t.allocator.free(id);
+    try t.expect(std.mem.startsWith(u8, id, "style"));
+    try t.expect((try abi.adapt.ztkCall(D.style_diagnostics).call(&c, .{id.ptr})).len > 0);
+    try abi.adapt.ztkCall(D.style_remove).call(&c, .{id.ptr});
+    try t.expectError(error.Refused, abi.adapt.ztkCall(D.style_remove).call(&c, .{@as([*:0]const u8, "nope")}));
+    try t.expectEqualStrings("bad style id \"nope\"", try ui.it.str(ui.it.result));
+    try abi.adapt.ztkCall(D.style_set_scheme).call(&c, .{@as([*:0]const u8, "dark")});
+    try t.expectEqualStrings("dark", try abi.adapt.ztkCall(D.style_get_scheme).call(&c, .{}));
+    try abi.adapt.ztkCall(D.style_set_cursors).call(&c, .{@as([*:0]const u8, "web")});
+    try t.expectEqualStrings("web", try abi.adapt.ztkCall(D.style_get_cursors).call(&c, .{}));
+    try abi.adapt.ztkCall(D.style_set_theme).call(&c, .{@as([*:0]const u8, "classic")});
+    try t.expectEqualStrings("classic", try abi.adapt.ztkCall(D.style_get_theme).call(&c, .{}));
+    try t.expect(std.mem.indexOf(u8, try abi.adapt.ztkCall(D.style_themes).call(&c, .{}), "classic") != null);
+    try t.expect(std.mem.startsWith(u8, try abi.adapt.ztkCall(D.style_system).call(&c, .{}), "scheme dark"));
+    try abi.adapt.ztkCall(D.class_add).call(&c, .{ f, @as([*:0]const u8, "a") });
+    try abi.adapt.ztkCall(D.class_add).call(&c, .{ f, @as([*:0]const u8, "b") });
+    try abi.adapt.ztkCall(D.class_remove).call(&c, .{ f, @as([*:0]const u8, "a") });
+    try t.expectEqualStrings("b", try abi.adapt.ztkCall(D.class_names).call(&c, .{f}));
+    try abi.adapt.ztkCall(D.class_clear).call(&c, .{f});
+    try t.expectEqualStrings("", try abi.adapt.ztkCall(D.class_names).call(&c, .{f}));
+}

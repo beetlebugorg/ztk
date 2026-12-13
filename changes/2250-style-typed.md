@@ -1,0 +1,1 @@
+- **Typed calls of ztk::style and ztk::class (#2250).** The style and class calls of the C ABI and the bindings run typed functions of `src/style.zig`, with no words of Tcl. A typed function of a call on the app gets the app in place of a widget.

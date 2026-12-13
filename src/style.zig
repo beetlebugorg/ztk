@@ -2681,139 +2681,233 @@ pub fn loadName(root: []const u8, name: []const u8) []const u8 {
     return name;
 }
 
+// The typed functions of `ztk::style` and `ztk::class`: the calls of the
+// model (src/api/calls.zig) run them with no words of Tcl (ztk#2250), and
+// the commands below parse their words and call them. A text result is in
+// the arena of the interpreter, valid until the next call.
+
+const App = @import("app.zig").App;
+
+/// Draws each window again after a change of the sheets, with no other
+/// event. The caller reads the generation before the change.
+fn redrawAfter(app: *App, gen0: u32) void {
+    if (app.styles.generation != gen0) app.requestFrame();
+}
+
+/// The id of the text `style1`.
+fn sheetId(app: *App, text: []const u8) ztcl.Error!u32 {
+    const id = if (std.mem.startsWith(u8, text, "style")) std.fmt.parseInt(u32, text[5..], 10) catch 0 else 0;
+    if (id == 0) return app.it.fail("bad style id \"{s}\"", .{text});
+    return id;
+}
+
+/// The text of the list of `items`.
+fn listText(app: *App, items: []const ztcl.Value) ztcl.Error![]const u8 {
+    return app.it.str(try ztcl.value.newList(app.it.alloc(), items));
+}
+
+/// `ztk::style add CSS`: adds a stylesheet and gives its id, such as style1.
+pub fn styleAdd(app: *App, css: []const u8) ztcl.Error![]const u8 {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    const id = app.styles.add(.app, "script", css) catch return error.OutOfMemory;
+    try loadFontFaces(app, id, "");
+    return std.fmt.allocPrint(app.it.alloc(), "style{d}", .{id});
+}
+
+/// `ztk::style load FILE`: adds the stylesheet of a file of the style
+/// folder and gives its id.
+pub fn styleLoad(app: *App, given: []const u8) ztcl.Error![]const u8 {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    const it = app.it;
+    const a = it.alloc();
+    const root = app.style_root orelse return it.fail("ztk::style load is not allowed", .{});
+    var name = loadName(root, given);
+    // A full path on the disk of a file of the folder, with the folder
+    // spelled in another way.
+    // On Windows a full path starts with a drive, as `C:/app/a.css`.
+    // A path of a network share (`//host/share`, `\\host\share`) is
+    // outside, with no look at the network.
+    const share = name.len >= 2 and std.fs.path.isSep(name[0]) and std.fs.path.isSep(name[1]) and !ztcl.vfs.isOurs(name);
+    if (share) return it.fail("file \"{s}\" is outside the style folder", .{given});
+    if (std.fs.path.isAbsolute(name) and !ztcl.vfs.isOurs(name) and std.mem.indexOf(u8, name, "..") == null) {
+        if (app.styleRel(name, a) catch null) |rel| name = rel;
+    }
+    if (name.len == 0 or std.fs.path.isAbsolute(name) or std.mem.indexOf(u8, name, "..") != null) {
+        return it.fail("file \"{s}\" is outside the style folder", .{given});
+    }
+    const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ root, name });
+    const text = app.readFile(path, a) catch |e| {
+        if (e == error.OutsideStyleFolder) return it.fail("file \"{s}\" is outside the style folder", .{given});
+        return it.fail("cannot read \"{s}\": {s}", .{ given, @errorName(e) });
+    };
+    const id = app.styles.add(.app, name, text) catch return error.OutOfMemory;
+    try loadFontFaces(app, id, std.fs.path.dirname(name) orelse "");
+    return std.fmt.allocPrint(a, "style{d}", .{id});
+}
+
+/// `ztk::style remove ID`.
+pub fn styleRemove(app: *App, id: []const u8) ztcl.Error!void {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    app.styles.remove(try sheetId(app, id));
+}
+
+/// The list of the {LINE MESSAGE} pairs of `ztk::style diagnostics ID`.
+fn diagnosticsList(app: *App, id: []const u8) ztcl.Error!ztcl.Value {
+    const a = app.it.alloc();
+    const diags = app.styles.diagnostics(try sheetId(app, id));
+    const items = try a.alloc(ztcl.Value, diags.len);
+    for (diags, items) |dg, *slot| {
+        slot.* = try ztcl.value.newList(a, &.{ .{ .int = dg.line }, .{ .str = try a.dupe(u8, dg.message) } });
+    }
+    return ztcl.value.wrapList(a, items);
+}
+
+/// `ztk::style diagnostics ID`, as text.
+pub fn styleDiagnostics(app: *App, id: []const u8) ztcl.Error![]const u8 {
+    return app.it.str(try diagnosticsList(app, id));
+}
+
+/// `ztk::style theme`: the look.
+pub fn styleGetTheme(app: *App) ztcl.Error![]const u8 {
+    return if (app.tk_look) |t| @tagName(t) else if (app.skin) |k| themes.list[k].name else "modern";
+}
+
+/// `ztk::style theme NAME`. `modern` selects the `ttk` theme `default`;
+/// `classic` and each theme of `themes.list` select the `ttk` theme of the
+/// same name.
+pub fn styleSetTheme(app: *App, name: []const u8) ztcl.Error!void {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    if (!themes.valid(name)) return app.it.fail("bad theme \"{s}\": must be {s}", .{ name, themes.choices });
+    _ = try @import("ttk/style.zig").useTheme(app, name);
+}
+
+/// The list of `ztk::style themes`: the name of each theme, Ember first.
+fn themesList(app: *App) ztcl.Error!ztcl.Value {
+    const a = app.it.alloc();
+    var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
+    var words = std.mem.splitScalar(u8, themes.names, ' ');
+    while (words.next()) |w| try items.append(a, .{ .str = w });
+    return ztcl.value.wrapList(a, items.items);
+}
+
+/// `ztk::style themes`, as text.
+pub fn styleThemes(app: *App) ztcl.Error![]const u8 {
+    return app.it.str(try themesList(app));
+}
+
+/// `ztk::style cursors`: web or tk.
+pub fn styleGetCursors(app: *App) ztcl.Error![]const u8 {
+    return if (app.web_cursor_sheet != 0) "web" else "tk";
+}
+
+/// `ztk::style cursors web|tk`. `web` adds the hand over a control that
+/// acts on a click, as on a web page.
+pub fn styleSetCursors(app: *App, name: []const u8) ztcl.Error!void {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    const on = if (std.mem.eql(u8, name, "web")) true else if (std.mem.eql(u8, name, "tk")) false else return app.it.fail("bad cursors \"{s}\": must be tk or web", .{name});
+    try app.setWebCursors(on);
+}
+
+/// `ztk::style scheme`: light or dark.
+pub fn styleGetScheme(app: *App) ztcl.Error![]const u8 {
+    return if (app.env.dark) "dark" else "light";
+}
+
+/// `ztk::style scheme light|dark|system`: `light` or `dark` sets the
+/// scheme and keeps it at a change of the system; `system` follows the
+/// system again.
+pub fn styleSetScheme(app: *App, name: []const u8) ztcl.Error!void {
+    const gen0 = app.styles.generation;
+    defer redrawAfter(app, gen0);
+    if (std.mem.eql(u8, name, "system")) {
+        app.scheme_set = false;
+        app.followSystem();
+        return;
+    }
+    const dark = if (std.mem.eql(u8, name, "dark")) true else if (std.mem.eql(u8, name, "light")) false else return app.it.fail("bad scheme \"{s}\": must be dark, light, or system", .{name});
+    app.scheme_set = true;
+    app.setScheme(dark);
+}
+
+/// The dict of `ztk::style system`: the settings of the system that the
+/// styles follow, with the values of the media features of CSS.
+fn systemList(app: *App) ztcl.Error!ztcl.Value {
+    const a = app.it.alloc();
+    var scale_buf: [32]u8 = undefined;
+    const scale = std.fmt.bufPrint(&scale_buf, "{d}", .{app.env.font_scale}) catch "1";
+    const pairs = [_][]const u8{
+        "scheme",       if (app.env.dark) "dark" else "light",
+        "contrast",     if (app.env.more_contrast) "more" else "no-preference",
+        "transparency", if (app.env.less_transparency) "reduce" else "no-preference",
+        "motion",       if (app.env.less_motion) "reduce" else "no-preference",
+        "text-scale",   scale,
+    };
+    var out: [pairs.len]ztcl.Value = undefined;
+    for (pairs, 0..) |p, i| out[i] = .{ .str = try a.dupe(u8, p) };
+    return ztcl.value.newList(a, &out);
+}
+
+/// `ztk::style system`, as text.
+pub fn styleSystem(app: *App) ztcl.Error![]const u8 {
+    return app.it.str(try systemList(app));
+}
+
 fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
 
 /// `ztk::style add|load|remove|diagnostics|scheme|theme`
 pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    const app = @import("app.zig").App.of(it);
+    const app = App.of(it);
     app.enter();
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("ztk::style option ?arg ...?");
     const sub = try it.str(argv[1]);
-    const a = it.alloc();
-    // A change of the sheets draws each window again, with no other event.
-    const gen0 = app.styles.generation;
-    defer if (app.styles.generation != gen0) app.requestFrame();
     if (std.mem.eql(u8, sub, "add")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style add cssText");
-        const id = app.styles.add(.app, "script", try it.str(argv[2])) catch return error.OutOfMemory;
-        try loadFontFaces(app, id, "");
-        return stringResult(it, try std.fmt.allocPrint(a, "style{d}", .{id}));
+        return stringResult(it, try styleAdd(app, try it.str(argv[2])));
     }
     if (std.mem.eql(u8, sub, "load")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style load fileName");
-        const root = app.style_root orelse return it.fail("ztk::style load is not allowed", .{});
-        const given = try it.str(argv[2]);
-        var name = loadName(root, given);
-        // A full path on the disk of a file of the folder, with the folder
-        // spelled in another way.
-        // On Windows a full path starts with a drive, as `C:/app/a.css`.
-        // A path of a network share (`//host/share`, `\\host\share`) is
-        // outside, with no look at the network.
-        const share = name.len >= 2 and std.fs.path.isSep(name[0]) and std.fs.path.isSep(name[1]) and !ztcl.vfs.isOurs(name);
-        if (share) return it.fail("file \"{s}\" is outside the style folder", .{given});
-        if (std.fs.path.isAbsolute(name) and !ztcl.vfs.isOurs(name) and std.mem.indexOf(u8, name, "..") == null) {
-            if (app.styleRel(name, a) catch null) |rel| name = rel;
-        }
-        if (name.len == 0 or std.fs.path.isAbsolute(name) or std.mem.indexOf(u8, name, "..") != null) {
-            return it.fail("file \"{s}\" is outside the style folder", .{given});
-        }
-        const path = try std.fmt.allocPrint(a, "{s}/{s}", .{ root, name });
-        const text = app.readFile(path, a) catch |e| {
-            if (e == error.OutsideStyleFolder) return it.fail("file \"{s}\" is outside the style folder", .{given});
-            return it.fail("cannot read \"{s}\": {s}", .{ given, @errorName(e) });
-        };
-        const id = app.styles.add(.app, name, text) catch return error.OutOfMemory;
-        try loadFontFaces(app, id, std.fs.path.dirname(name) orelse "");
-        return stringResult(it, try std.fmt.allocPrint(a, "style{d}", .{id}));
+        return stringResult(it, try styleLoad(app, try it.str(argv[2])));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"ztk::style {s} id\"", .{sub});
-        const text = try it.str(argv[2]);
-        const id = if (std.mem.startsWith(u8, text, "style")) std.fmt.parseInt(u32, text[5..], 10) catch 0 else 0;
-        if (id == 0) return it.fail("bad style id \"{s}\"", .{text});
-        if (std.mem.eql(u8, sub, "remove")) {
-            app.styles.remove(id);
-            return ztcl.Value.empty;
-        }
-        const diags = app.styles.diagnostics(id);
-        const items = try a.alloc(ztcl.Value, diags.len);
-        for (diags, items) |dg, *slot| {
-            slot.* = try ztcl.value.newList(a, &.{ .{ .int = dg.line }, .{ .str = try a.dupe(u8, dg.message) } });
-        }
-        return ztcl.value.wrapList(a, items);
+        const id = try it.str(argv[2]);
+        if (std.mem.eql(u8, sub, "diagnostics")) return diagnosticsList(app, id);
+        try styleRemove(app, id);
+        return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "theme")) {
-        // `ztk::style theme ?NAME?`: the look. `modern` selects the `ttk`
-        // theme `default`; `classic` and each theme of `themes.list`
-        // select the `ttk` theme of the same name.
         if (argv.len > 3) return it.wrongArgs("ztk::style theme ?name?");
-        if (argv.len == 3) {
-            const name = try it.str(argv[2]);
-            if (!themes.valid(name)) return it.fail("bad theme \"{s}\": must be {s}", .{ name, themes.choices });
-            _ = try @import("ttk/style.zig").useTheme(app, name);
-            return ztcl.Value.empty;
-        }
-        return stringResult(it, if (app.tk_look) |t| @tagName(t) else if (app.skin) |k| themes.list[k].name else "modern");
+        if (argv.len == 2) return stringResult(it, try styleGetTheme(app));
+        try styleSetTheme(app, try it.str(argv[2]));
+        return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "themes")) {
-        // `ztk::style themes`: the name of each theme, Ember first.
         if (argv.len != 2) return it.wrongArgs("ztk::style themes");
-        var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-        var words = std.mem.splitScalar(u8, themes.names, ' ');
-        while (words.next()) |w| try items.append(a, .{ .str = w });
-        return ztcl.value.wrapList(a, items.items);
+        return themesList(app);
     }
-    // The color scheme, for the colors of canvas items.
     if (std.mem.eql(u8, sub, "cursors")) {
-        // `ztk::style cursors ?web|tk?`: the default cursors. `web` adds the
-        // hand over a control that acts on a click, as on a web page.
         if (argv.len > 3) return it.wrongArgs("ztk::style cursors ?web|tk?");
-        if (argv.len == 3) {
-            const name = try it.str(argv[2]);
-            const on = if (std.mem.eql(u8, name, "web")) true else if (std.mem.eql(u8, name, "tk")) false else return it.fail("bad cursors \"{s}\": must be tk or web", .{name});
-            try app.setWebCursors(on);
-            return ztcl.Value.empty;
-        }
-        return stringResult(it, if (app.web_cursor_sheet != 0) "web" else "tk");
+        if (argv.len == 2) return stringResult(it, try styleGetCursors(app));
+        try styleSetCursors(app, try it.str(argv[2]));
+        return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "scheme")) {
-        // `ztk::style scheme ?light|dark|system?`: `light` or `dark` sets
-        // the scheme and keeps it at a change of the system; `system`
-        // follows the system again.
         if (argv.len > 3) return it.wrongArgs("ztk::style scheme ?light|dark|system?");
-        if (argv.len == 3) {
-            const name = try it.str(argv[2]);
-            if (std.mem.eql(u8, name, "system")) {
-                app.scheme_set = false;
-                app.followSystem();
-            } else {
-                const dark = if (std.mem.eql(u8, name, "dark")) true else if (std.mem.eql(u8, name, "light")) false else return it.fail("bad scheme \"{s}\": must be dark, light, or system", .{name});
-                app.scheme_set = true;
-                app.setScheme(dark);
-            }
-            return ztcl.Value.empty;
-        }
-        return stringResult(it, if (app.env.dark) "dark" else "light");
+        if (argv.len == 2) return stringResult(it, try styleGetScheme(app));
+        try styleSetScheme(app, try it.str(argv[2]));
+        return ztcl.Value.empty;
     }
     if (std.mem.eql(u8, sub, "system")) {
-        // `ztk::style system`: the settings of the system that the styles
-        // follow, with the values of the media features of CSS.
         if (argv.len != 2) return it.wrongArgs("ztk::style system");
-        var scale_buf: [32]u8 = undefined;
-        const scale = std.fmt.bufPrint(&scale_buf, "{d}", .{app.env.font_scale}) catch "1";
-        const pairs = [_][]const u8{
-            "scheme",       if (app.env.dark) "dark" else "light",
-            "contrast",     if (app.env.more_contrast) "more" else "no-preference",
-            "transparency", if (app.env.less_transparency) "reduce" else "no-preference",
-            "motion",       if (app.env.less_motion) "reduce" else "no-preference",
-            "text-scale",   scale,
-        };
-        var out: [pairs.len]ztcl.Value = undefined;
-        for (pairs, 0..) |p, i| out[i] = .{ .str = try a.dupe(u8, p) };
-        return ztcl.value.newList(a, &out);
+        return systemList(app);
     }
     return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
 }
@@ -2838,8 +2932,64 @@ fn appendClass(w: *Widget, name: []const u8) !void {
     try w.classes.append(gpa, owned);
 }
 
+/// The style classes of `w`, as the text of a Tcl list (`ztk::class W`).
+pub fn classNames(w: *Widget) ztcl.Error![]const u8 {
+    const it = w.app.it;
+    const a = it.alloc();
+    var out: std.ArrayListUnmanaged(ztcl.Value) = .empty;
+    for (w.classes.items) |cl| try out.append(a, .{ .str = try a.dupe(u8, cl) });
+    return it.str(try ztcl.value.newList(a, out.items));
+}
+
+const ClassEdit = enum { add, remove, set };
+
+/// `ztk::class W add|remove|set NAME...`.
+fn classEdit(w: *Widget, sub: ClassEdit, names: []const []const u8) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    const had_segmented = w.hasClass("segmented");
+    if (sub == .set) {
+        for (w.classes.items) |cl| gpa.free(cl);
+        w.classes.clearRetainingCapacity();
+    }
+    for (names) |name| {
+        var idx: ?usize = null;
+        for (w.classes.items, 0..) |cl, i| if (std.mem.eql(u8, cl, name)) {
+            idx = i;
+        };
+        // An app class `segmented` overrides the row check of `segments.zig`.
+        if (std.mem.eql(u8, name, "segmented")) {
+            w.segment_auto = false;
+            w.segment_off = sub == .remove;
+        }
+        if (sub == .remove) {
+            if (idx) |i| gpa.free(w.classes.orderedRemove(i));
+        } else if (idx == null) try appendClass(w, name);
+    }
+    // `set` with no class `segmented` turns the class off like `remove`.
+    if (sub == .set and had_segmented and !w.hasClass("segmented")) {
+        w.segment_auto = false;
+        w.segment_off = true;
+    }
+    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+}
+
+/// `ztk::class W add NAME`.
+pub fn classAdd(w: *Widget, name: []const u8) ztcl.Error!void {
+    return classEdit(w, .add, &.{name});
+}
+
+/// `ztk::class W remove NAME`.
+pub fn classRemove(w: *Widget, name: []const u8) ztcl.Error!void {
+    return classEdit(w, .remove, &.{name});
+}
+
+/// `ztk::class W set`: no class.
+pub fn classClear(w: *Widget) ztcl.Error!void {
+    return classEdit(w, .set, &.{});
+}
+
 pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    const app = @import("app.zig").App.of(it);
+    const app = App.of(it);
     app.enter();
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("ztk::class path ?add|remove|set? ?name ...?");
@@ -2852,34 +3002,9 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.value.newList(a, out.items);
     }
     const sub = try it.str(argv[2]);
-    const gpa = app.gpa;
-    const had_segmented = w.hasClass("segmented");
-    if (std.mem.eql(u8, sub, "set")) {
-        for (w.classes.items) |cl| gpa.free(cl);
-        w.classes.clearRetainingCapacity();
-    } else if (!std.mem.eql(u8, sub, "add") and !std.mem.eql(u8, sub, "remove")) {
-        return it.fail("bad option \"{s}\": must be add, remove, or set", .{sub});
-    }
-    for (argv[3..]) |nv| {
-        const name = try it.str(nv);
-        var idx: ?usize = null;
-        for (w.classes.items, 0..) |cl, i| if (std.mem.eql(u8, cl, name)) {
-            idx = i;
-        };
-        // An app class `segmented` overrides the row check of `segments.zig`.
-        if (std.mem.eql(u8, name, "segmented")) {
-            w.segment_auto = false;
-            w.segment_off = std.mem.eql(u8, sub, "remove");
-        }
-        if (std.mem.eql(u8, sub, "remove")) {
-            if (idx) |i| gpa.free(w.classes.orderedRemove(i));
-        } else if (idx == null) try appendClass(w, name);
-    }
-    // `set` with no class `segmented` turns the class off like `remove`.
-    if (std.mem.eql(u8, sub, "set") and had_segmented and !w.hasClass("segmented")) {
-        w.segment_auto = false;
-        w.segment_off = true;
-    }
-    w.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+    const e = std.meta.stringToEnum(ClassEdit, sub) orelse return it.fail("bad option \"{s}\": must be add, remove, or set", .{sub});
+    const names = try a.alloc([]const u8, argv.len - 3);
+    for (argv[3..], names) |nv, *n| n.* = try it.str(nv);
+    try classEdit(w, e, names);
     return ztcl.Value.empty;
 }

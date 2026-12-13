@@ -2,7 +2,9 @@
 //! that gives the C ABI function of a call of the model (src/api/calls.zig)
 //! from the typed core function of the call (`.f`), with no words of Tcl.
 //!
-//! The core function is `f(w: *Widget, o: Options) Error!void`. The
+//! The core function is `f(w: *Widget, o: Options) Error!void`, or
+//! `f(app: *App, ...)` for a call on the app (`.target = .ui`), which
+//! has no handle. The
 //! adapter reads the type of `o` with `@typeInfo` and fills each field
 //! from the field of the same name of the C struct of the call, by its
 //! type: a handle goes to `*Widget` through `Ui.widget`, an enum of the
@@ -20,6 +22,7 @@
 const std = @import("std");
 const abi = @import("../abi.zig");
 const Widget = @import("../widget.zig").Widget;
+const App = @import("../app.zig").App;
 
 const Ui = abi.Ui;
 const Error = abi.Error;
@@ -96,10 +99,13 @@ pub fn ztkCall(comptime C: type) type {
 
         pub fn call(ui: *Ui, a: anytype) Error!R {
             var args: std.meta.ArgsTuple(@TypeOf(C.f)) = undefined;
-            args[0] = try ui.widget(a[0]);
+            // A call on the app has no handle: its arguments start at a[0].
+            const on_app = comptime params[0].? == *App;
+            const skip = comptime @intFromBool(on_app);
+            if (on_app) args[0] = ui.app else args[0] = try ui.widget(a[0]);
             inline for (params[1..], 1..) |P, i| {
                 const T = P.?;
-                const v = a[i];
+                const v = a[i - skip];
                 args[i] = switch (@typeInfo(T)) {
                     .@"struct" => try coreOptions(T, C.Options, ui, v),
                     .pointer => if (T == *Widget) try ui.widget(v) else std.mem.span(v),
