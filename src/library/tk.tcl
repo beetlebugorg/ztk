@@ -768,6 +768,8 @@ if {[string match 9.* [info tclversion]]} {
         return
     }
     namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify attribtable ::ztk::priv::attribtable}]
+    # `::tk::pkgconfig` of Tk 9.1 (src/pkgconfig.zig).
+    rename ::ztk::priv::tk_pkgconfig ::tk::pkgconfig
 }
 
 proc ::ztk::priv::tk_appname {args} {
