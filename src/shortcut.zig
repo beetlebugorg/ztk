@@ -168,6 +168,7 @@ pub fn resolve(k: Key, mac: bool) ?Resolved {
 /// look: iOS, or `tk windowingsystem` aqua (the default of a build
 /// for macOS).
 pub fn isMac(app: *App) bool {
+    if (app.host_mac) return true;
     if (app.platform.nativeLook()) |look| return eq(look, "macos") or eq(look, "ios");
     if (builtin.os.tag == .ios) return true;
     return eq(@import("wm.zig").windowingOf(app), "aqua");

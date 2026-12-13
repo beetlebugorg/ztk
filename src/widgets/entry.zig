@@ -2199,7 +2199,7 @@ const win_bindings =
 /// platform with the macOS or the Windows look.
 pub fn bindClass(app: *App, tag: []const u8) !void {
     const look = app.platform.nativeLook() orelse "";
-    const extra: []const u8 = if (std.mem.eql(u8, look, "macos")) mac_bindings else if (std.mem.eql(u8, look, "windows")) win_bindings else "";
+    const extra: []const u8 = if (std.mem.eql(u8, look, "macos") or app.host_mac) mac_bindings else if (std.mem.eql(u8, look, "windows")) win_bindings else "";
     for ([_][]const u8{ bindings, extra }) |b| {
         const script = try std.mem.replaceOwned(u8, app.gpa, b, "TAG", tag);
         defer app.gpa.free(script);

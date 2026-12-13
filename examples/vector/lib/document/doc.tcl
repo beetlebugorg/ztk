@@ -7,6 +7,8 @@ namespace eval vector::doc {
     # The first words of a file. Version 2 holds canvas items; version 1
     # was the format of the single-file example before it.
     variable magic {ztk-vector 2}
+    # The names that the user gave the groups: a dict of tag and name.
+    variable names {}
     # The options of each item type that a file keeps.
     variable keep {
         rectangle {-fill -outline -width -opacity -transform -state}
@@ -63,12 +65,31 @@ proc vector::doc::restyle {c ids key value} {
     }
 }
 
+# The name of the group TAG, as the Layers panel shows it: the name that
+# the user gave, else "Group N". With NAME, gives the group that name; an
+# empty NAME takes it away.
+proc vector::doc::name {tag args} {
+    variable names
+    if {[llength $args]} {
+        set n [string trim [lindex $args 0]]
+        if {$n eq ""} { dict unset names $tag } else { dict set names $tag $n }
+    }
+    if {[dict exists $names $tag]} { return [dict get $names $tag] }
+    return "Group [string range $tag 6 end]"
+}
+
 # The text of the drawing on C: a first line with the size W by H of the
-# page, then one line for each shape from the bottom to the top: its
-# type, its coordinates, its options, and its groups.
+# page, a line `names DICT` with the names of the groups when there is
+# one, then one line for each shape from the bottom to the top: its type,
+# its coordinates, its options, and its groups.
 proc vector::doc::text {c w h} {
     variable magic
+    variable names
     set out "$magic $w $h\n"
+    # Only the names of groups that are in the drawing.
+    set kept {}
+    dict for {tag n} $names { if {[llength [$c find withtag $tag]]} { dict set kept $tag $n } }
+    if {[dict size $kept]} { append out [list names $kept] \n }
     foreach id [$c find withtag shape] {
         append out [list [$c type $id] [$c coords $id] [options $c $id] [groups $c $id]] \n
     }
@@ -87,7 +108,13 @@ proc vector::doc::read {c text} {
         error "this is not a drawing of Vector"
     }
     set shapes {}
+    set named {}
     foreach line [lrange $lines 1 end] {
+        if {![catch {llength $line} n] && $n == 2 && [lindex $line 0] eq "names"} {
+            if {[catch {dict size [lindex $line 1]}]} { error "a bad line in the drawing: [string range $line 0 40]" }
+            set named [lindex $line 1]
+            continue
+        }
         if {[catch {llength $line} n] || $n != 4 || ![dict exists $keep [lindex $line 0]]} {
             error "a bad line in the drawing: [string range $line 0 40]"
         }
@@ -98,6 +125,7 @@ proc vector::doc::read {c text} {
         lappend shapes $line
     }
     $c delete shape
+    variable names $named
     foreach s $shapes {
         lassign $s type xy opts groups
         $c create $type {*}$xy {*}$opts -tags [list shape {*}$groups]

@@ -215,7 +215,7 @@ test app-16 {the eye hides a group and the lock keeps a shape from a click; undo
 test app-17 {a panel closes and comes back from the View menu, and the dock moves to the left} -body {
     vector::dock::close properties
     update
-    set out [list [winfo ismapped .dock.properties] [expr {".dock" in [.main panes]}]]
+    set out [list [winfo ismapped [vector::dock::panel properties]] [expr {".dock" in [.main panes]}]]
     foreach name {arrange layers} { vector::dock::close $name }
     update
     lappend out [expr {".dock" in [.main panes]}]
@@ -223,7 +223,7 @@ test app-17 {a panel closes and comes back from the View menu, and the dock move
     set ::vector::dock::side left
     vector::dock::layout
     update
-    lappend out [lindex [.main panes] 0] [winfo ismapped .dock.properties]
+    lappend out [lindex [.main panes] 0] [winfo ismapped [vector::dock::panel properties]]
     set ::vector::dock::side right
     vector::dock::layout
     update
@@ -232,9 +232,9 @@ test app-17 {a panel closes and comes back from the View menu, and the dock move
 
 test app-18 {a drag of a title bar puts the panel in a new place} -body {
     update
-    set head .dock.layers.head
+    set head [vector::dock::panel layers].head
     event generate $head <ButtonPress-1> -x 10 -y 5
-    set y [expr {[winfo rooty .dock.properties] + 2}]
+    set y [expr {[winfo rooty [vector::dock::panel properties]] + 2}]
     event generate $head <B1-Motion> -x 10 -y 5 -rootx [winfo rootx .dock] -rooty $y
     event generate $head <ButtonRelease-1> -x 10 -y 5 -rootx [winfo rootx .dock] -rooty $y
     update
@@ -247,5 +247,15 @@ test app-18 {a drag of a title bar puts the panel in a new place} -body {
 test app-19 {a point over the locked sky snaps to the grid of the rulers} -body {
     list [vector::view::snap $c 2.6 151.3] [vector::view::snap $c 318.2 41.7]
 } -result {{0.0 150.0} {320.0 40.0}}
+
+test app-20 {the layers of the sample have names; a rename goes in the file and back} -body {
+    set t $::vector::layers::tree
+    set got [lmap g {group:1 group:2 group:3 group:4 group:5 group:6 group:7} { $t item g:$g -text }]
+    vector::doc::name group:1 "Night Sky"
+    set text [vector::doc::text $c {*}$::vector::view::size]
+    set back [lindex [split $text \n] 1]
+    vector::doc::name group:1 Sky
+    list $got $back
+} -result {{Sky Stars Sun Hills Lake {Sun Path} Ripples} {names {group:1 {Night Sky} group:2 Stars group:3 Sun group:4 Hills group:5 Lake group:6 {Sun Path} group:7 Ripples}}}
 
 cleanupTests

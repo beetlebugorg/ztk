@@ -30,6 +30,7 @@ proc vector::layers::create {w} {
     $tree tag configure hidden -foreground #8b95a3
     bind $tree <<TreeviewSelect>> vector::layers::pick
     bind $tree <ButtonPress-1> {vector::layers::press %x %y}
+    bind $tree <Double-Button-1> {vector::layers::rename %x %y}
     grid $tree -row 0 -column 0 -sticky nsew
     grid $w.sb -row 0 -column 1 -sticky ns
     grid columnconfigure $w 0 -weight 1
@@ -91,8 +92,7 @@ proc vector::layers::sync {} {
             foreach g [chain $c $id] {
                 set row g:$g
                 if {![$tree exists $row]} {
-                    set n [string range $g 6 end]
-                    $tree insert $parent end -id $row -text "Group $n" -open [expr {$row in $open}]
+                    $tree insert $parent end -id $row -text [vector::doc::name $g] -open [expr {$row in $open}]
                 }
                 set parent $row
             }
@@ -177,4 +177,50 @@ proc vector::layers::press {x y} {
     $c history mark $step
     sync
     return -code break
+}
+
+# A double-click on the name of a group puts a field over it; Return or a
+# click away gives the group the new name, and Escape leaves it.
+proc vector::layers::rename {x y} {
+    variable tree
+    set row [$tree identify item $x $y]
+    if {![string match g:* $row] || [$tree identify column $x $y] ne "#0"} return
+    lassign [$tree bbox $row #0] bx by bw bh
+    # The text starts after the indent and the arrow of the row.
+    set indent [expr {([llength [ancestors $row]] + 1) * 20}]
+    set e $tree.name
+    destroy $e
+    ttk::entry $e
+    $e insert 0 [$tree item $row -text]
+    $e selection range 0 end
+    place $e -x [expr {$bx + $indent}] -y $by -width [expr {max(60, $bw - $indent)}] -height $bh
+    focus $e
+    bind $e <Return> [list vector::layers::named $row 1]
+    bind $e <KP_Enter> [list vector::layers::named $row 1]
+    bind $e <FocusOut> [list vector::layers::named $row 1]
+    bind $e <Escape> [list vector::layers::named $row 0]
+    return -code break
+}
+
+# The parents of ROW in the tree.
+proc vector::layers::ancestors {row} {
+    variable tree
+    set out {}
+    while {[set row [$tree parent $row]] ne ""} { lappend out $row }
+    return $out
+}
+
+# Ends a rename of ROW: with KEEP the group takes the text of the field.
+proc vector::layers::named {row keep} {
+    variable tree
+    set e $tree.name
+    if {![winfo exists $e]} return
+    set text [$e get]
+    destroy $e
+    focus $tree
+    if {!$keep || ![$tree exists $row]} return
+    set tag [string range $row 2 end]
+    $tree item $row -text [vector::doc::name $tag $text]
+    # A new name is a change of the document.
+    $::vector::file modified 1
 }

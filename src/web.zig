@@ -280,7 +280,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // the files in memory; tk_chooseDirectory is the picker of the browser.
     var pl = head.platform();
     pl.file_dialogs = .{ .open = false, .save = false };
-    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend() }) catch return false;
+    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
@@ -596,8 +596,27 @@ export fn ztk_caret(out: *[3]f32) bool {
     return true;
 }
 
-export fn ztk_mods(shift: bool, ctrl: bool, alt: bool) void {
-    head.setMods(.{ .shift = shift, .control = ctrl, .mod1 = alt });
+/// The modifiers of a key or a pointer event. In a browser on a Mac,
+/// Command is Mod1 and Option is Mod2, as in Tk on macOS, so `<Command-z>`
+/// and Primary see the key of the Mac. Elsewhere Alt is Mod1 and the logo
+/// key is Mod4. A page of an older ztk.js gives no META.
+export fn ztk_mods(shift: bool, ctrl: bool, alt: bool, meta: bool) void {
+    if (host_mac) {
+        head.setMods(.{ .shift = shift, .control = ctrl, .mod1 = meta, .mod2 = alt });
+    } else {
+        head.setMods(.{ .shift = shift, .control = ctrl, .mod1 = alt, .mod4 = meta });
+    }
+}
+
+/// True when the page said that the browser runs on macOS or iOS.
+var host_mac = false;
+
+/// Tells ztk that the browser runs on macOS or iOS. A page calls it
+/// before `ztk_init`, so the text widgets get the keys of the Mac; a call
+/// after it changes the shortcuts only.
+export fn ztk_host_mac(on: bool) void {
+    host_mac = on;
+    if (ready) app.host_mac = on;
 }
 
 export fn ztk_dark(dark: bool) void {

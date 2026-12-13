@@ -51,6 +51,7 @@ proc vector::files::changed {} {
 proc vector::files::blank {} {
     set c $::vector::c
     $c delete shape
+    set ::vector::doc::names {}
     $c history clear
     $c changes get
     vector::panel::sync

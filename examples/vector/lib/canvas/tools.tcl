@@ -107,6 +107,9 @@ proc vector::tools::hover {c x y} {
 proc vector::tools::release {c x y} {
     variable tool
     variable start
+    # The text tool puts its field at the press: the guides of its snap
+    # go away here.
+    if {$tool eq "text"} { vector::view::guides $c {} }
     if {$tool in {select polyline polygon text}} return
     set start {}
     finish $c

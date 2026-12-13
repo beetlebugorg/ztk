@@ -146,6 +146,14 @@ pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
     const b = (try selBox(w, it, e)) orelse return;
     const h = handle_px / view.zoom(w) / 2;
     const a = it.alloc();
+    // With more than one item, each item has a thin box of its own, so
+    // the user sees which items the box of the selection holds (ztk#2369).
+    const items = try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s(e.tag) }));
+    if (items.len > 1) for (items) |id| {
+        const ib = try it.list(try run(it, &.{ s(w.path), s("bbox"), id }));
+        if (ib.len != 4) continue;
+        _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), ib[0], ib[1], ib[2], ib[3], s("-outline"), s("#2a7fff"), s("-strokescale"), s("0"), s("-tags"), s(handle_tag) });
+    };
     _ = try quiet(w, it, &.{ s(w.path), s("create"), s("rectangle"), try num(it, b[0]), try num(it, b[1]), try num(it, b[2]), try num(it, b[3]), s("-outline"), s("#2a7fff"), s("-dash"), s("4 2"), s("-tags"), s(handle_tag) });
     for (0..8) |k| {
         const p = handlePoint(b, @intCast(k));
@@ -324,10 +332,12 @@ fn motion(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, state: i64) ztcl.
 fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void {
     const drag = e.drag;
     e.drag = .none;
+    // The guides of a snap go away at each release: a drag that ends at
+    // its start drew them too (ztk#2369).
+    if (drag != .none) try dragsnap.clearGuides(w, it);
     switch (drag) {
         .none => {},
         .move, .scale, .rotate => if (e.changed) {
-            try dragsnap.clearGuides(w, it);
             const on = try it.int(try run(it, &.{ s(w.path), s("history") }));
             const label = switch (drag) {
                 .move => "Move",

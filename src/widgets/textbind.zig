@@ -602,6 +602,6 @@ pub fn register(app: *App) !void {
     try app.it.register("ztk::priv::text", cmdText);
     _ = try app.it.eval(bindings);
     const look = app.platform.nativeLook() orelse "";
-    if (std.mem.eql(u8, look, "macos")) _ = try app.it.eval(mac_bindings);
+    if (std.mem.eql(u8, look, "macos") or app.host_mac) _ = try app.it.eval(mac_bindings);
     if (std.mem.eql(u8, look, "windows")) _ = try app.it.eval(win_bindings);
 }

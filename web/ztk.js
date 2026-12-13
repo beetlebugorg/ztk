@@ -1205,6 +1205,9 @@ export async function start(firstCanvas, options = {}) {
     }
   }
   ex.ztk_share_has?.(canShare);
+  // The keys follow the system of the user: Command on a Mac, as in a
+  // native app there, and Control elsewhere (ztk#2369).
+  ex.ztk_host_mac?.(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
   if (!ex.ztk_init(w0, h0, scaleNow(), forceDark ?? pageDark(), reduce.matches, Boolean(touch))) throw new Error("ztk_init failed");
   ex.ztk_fs_epoch?.(Date.now() - performance.now());
   dark.addEventListener("change", () => forceDark == null && ex.ztk_dark(pageDark()), { signal });
@@ -1504,7 +1507,7 @@ export async function start(firstCanvas, options = {}) {
   };
   // A finger after the first on a touch screen.
   const second = (e) => e.pointerType === "touch" && !e.isPrimary;
-  const mods = (e) => ex.ztk_mods(e.shiftKey, e.ctrlKey || e.metaKey, e.altKey);
+  const mods = (e) => ex.ztk_mods(e.shiftKey, e.ctrlKey, e.altKey, e.metaKey);
   // The listeners of the canvas. A fallback of the renderer puts them on the new canvas.
   const bindCanvas = () => {
     on(canvas, "pointermove", (e) => { if (second(e)) return; mods(e); ex.ztk_pointer(...pos(e)); });

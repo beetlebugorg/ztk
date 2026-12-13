@@ -64,3 +64,8 @@ Radiobutton.tool:checked {
 .dropmark {
   background-color: var(--accent);
 }
+
+/* A panel that the user drags: a crisp line in the accent around it. */
+.lifted {
+  border: 1px solid var(--accent);
+}

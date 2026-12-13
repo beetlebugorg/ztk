@@ -110,7 +110,10 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
     const bg = if (dark) "#26272b" else "#f2f2f2";
     const line = if (dark) "#6b6d73" else "#9a9a9a";
     const text = if (dark) "#b4b6bc" else "#555555";
-    const font = "TkSmallCaptionFont";
+    // The numbers take the family of TkSmallCaptionFont at 8 points, so
+    // they fit the band with room around them (ztk#2369).
+    const font = "ztk::rulerfont";
+    _ = it.eval("if {\"ztk::rulerfont\" ni [font names]} {font create ztk::rulerfont {*}[font actual TkSmallCaptionFont] -size 8}") catch {};
     const rect = struct {
         fn f(ww_: *Widget, it_: *ztcl.Interp, x0: f64, y0: f64, x1: f64, y1: f64, fill: []const u8) ztcl.Error!void {
             _ = try quiet(ww_, it_, &.{ s(ww_.path), s("create"), s("rectangle"), try num(it_, x0), try num(it_, y0), try num(it_, x1), try num(it_, y1), s("-fill"), s(fill), s("-outline"), s(""), s("-tags"), s(ruler_tag) });
