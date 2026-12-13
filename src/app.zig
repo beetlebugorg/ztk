@@ -1174,9 +1174,20 @@ pub const App = struct {
         }
     }
 
+    fn keepPadding(new: *style_mod.Style, old: *const style_mod.Style) void {
+        const pc = new.flex.pct.padding;
+        if (pc[0] >= 0) new.padding.top = old.padding.top;
+        if (pc[1] >= 0) new.padding.right = old.padding.right;
+        if (pc[2] >= 0) new.padding.bottom = old.padding.bottom;
+        if (pc[3] >= 0) new.padding.left = old.padding.left;
+    }
+
     fn computeOne(app: *App, w: *widget.Widget) void {
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
-        const new = app.styles.compute(w, null, parent_style, app.env);
+        var new = app.styles.compute(w, null, parent_style, app.env);
+        // A side of the padding in percent keeps the size that the flex
+        // or grid layout gave it, until the next layout (ztk#2281).
+        if (w.styled) keepPadding(&new, &w.style);
         const now = app.platform.nowUs();
         // A change of the stylesheets, such as a switch of the theme,
         // shows at once in each widget (#938). A transition would show

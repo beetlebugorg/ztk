@@ -780,6 +780,30 @@ test "flex: justify-items and justify-self in a grid (ztk#2281)" {
     try t.expectEqualStrings("40 20 20 10", try geo(&h, ".g.b"));
 }
 
+test "flex: padding in percent of the width of the container (ztk#2281)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #f { display: flex; align-items: start; }
+        \\  #f > #p { padding: 10%; }
+        \\  #f > #q { padding-left: 5%; }
+        \\}
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 100
+        \\frame .f.p; frame .f.p.in -width 30 -height 10; pack .f.p.in
+        \\frame .f.q -width 10 -height 10
+        \\update
+    );
+    // 10% of 200 is 20 on each side: 30 + 40 wide, 10 + 40 high.
+    try t.expectEqualStrings("0 0 70 50", try geo(&h, ".f.p"));
+    try t.expectEqualStrings("20 20 30 10", try geo(&h, ".f.p.in"));
+    // At 400 wide the padding is 40.
+    _ = try h.eval("place .f -width 400; update");
+    try t.expectEqualStrings("40 40 30 10", try geo(&h, ".f.p.in"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#f > #p { padding: 4px 5%; }}]"));
+}
+
 test "flex: the diagnostics of grid values" {
     var h: Harness = undefined;
     try setup(&h);
