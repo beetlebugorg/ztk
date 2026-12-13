@@ -792,9 +792,15 @@ export function browserText(memory) {
   const joins = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Adlam}\p{Script=Mandaic}\p{Script=Samaritan}]/u;
   const emoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
   const generic = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "emoji", "math"]);
-  const font = (face, px) => {
+  // A script that joins or runs from right to left (`joins`) has no
+  // monospaced form in common use: in the monospace face the browser
+  // gives each letter of such a font one wide cell, so a Hebrew word
+  // shows gaps between its letters (ztk#2373). Its text takes the
+  // sans-serif face of the browser in place of the monospace one.
+  const font = (face, px, text) => {
     const f = faces[face] || faces[0];
-    return `${f.style} ${f.weight} ${px}px ${f.family}`;
+    const family = f.family === "monospace" && text && joins.test(text) ? "sans-serif" : f.family;
+    return `${f.style} ${f.weight} ${px}px ${family}`;
   };
   const idOf = (text) => {
     let id = ids.get(text);
@@ -827,14 +833,14 @@ export function browserText(memory) {
     ztk_text_glyph: (cp) => (ctx && cp >= 0x20 && !(cp >= 0x7f && cp < 0xa0) ? idOf(String.fromCodePoint(cp)) : 0),
     ztk_text_advance(face, g) {
       if (!ctx || !glyphs[g]) return 0;
-      ctx.font = font(face, 1000);
+      ctx.font = font(face, 1000, glyphs[g]);
       return Math.round(ctx.measureText(glyphs[g]).width);
     },
     ztk_text_shape(face, em, p, n, widthOut) {
       shaped = [];
       if (!ctx) return 0;
       const text = dec.decode(new Uint8Array(mem(), p, n));
-      ctx.font = font(face, em);
+      ctx.font = font(face, em, text);
       // The pieces: one cluster each, but a run of clusters of a script
       // that joins, with the spaces between them, is one piece.
       const pieces = [];
@@ -880,7 +886,7 @@ export function browserText(memory) {
       pixels = null;
       const text = glyphs[g];
       if (!ctx || !text) return;
-      ctx.font = font(face, em);
+      ctx.font = font(face, em, text);
       const m = ctx.measureText(text);
       const left = Math.floor(subX - (m.actualBoundingBoxLeft || 0)) - 1;
       const right = Math.ceil(subX + (m.actualBoundingBoxRight || m.width)) + 1;
@@ -892,7 +898,7 @@ export function browserText(memory) {
       if (canvas.width < w) canvas.width = w;
       if (canvas.height < h) canvas.height = h;
       ctx.clearRect(0, 0, w, h);
-      ctx.font = font(face, em);
+      ctx.font = font(face, em, text);
       ctx.fillStyle = "#fff";
       ctx.textBaseline = "alphabetic";
       ctx.fillText(text, subX - left, -top);
@@ -908,7 +914,7 @@ export function browserText(memory) {
       if (canvas.width < w) canvas.width = w;
       if (canvas.height < h) canvas.height = h;
       ctx.clearRect(0, 0, w, h);
-      ctx.font = font(face, em);
+      ctx.font = font(face, em, text);
       ctx.fillStyle = "#000";
       ctx.textBaseline = "alphabetic";
       ctx.fillText(text, 0, -top);
