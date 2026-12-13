@@ -267,7 +267,9 @@ pub fn appDestroyed(app: *App) void {
 }
 
 fn cmdDead(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return it.fail("can't invoke \"{s}\" command: application has been destroyed", .{try it.str(argv[0])});
+    // Tk 9.1 says "cannot" (TkDeadAppObjCmd of tkCmds.c).
+    const word = if (it.tcl9()) "cannot" else "can't";
+    return it.fail("{s} invoke \"{s}\" command: application has been destroyed", .{ word, try it.str(argv[0]) });
 }
 
 fn cmdExit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {

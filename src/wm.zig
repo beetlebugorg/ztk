@@ -507,9 +507,13 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             setIconic(app, w, st, true);
             followMaster(app, w, true);
         } else {
-            // Tk on X11 lists no zoomed state, as Tk on Windows and macOS do.
-            const z = if (eq(windowingSystem(), "x11")) "iconic, or withdrawn" else "iconic, withdrawn, or zoomed";
-            return it.fail("bad argument \"{s}\": must be normal, {s}", .{ t, z });
+            // Tk on X11 lists no zoomed state, as Tk on Windows and macOS
+            // do. Tk 9.1 sorts the states (WmStateCmd of tkUnixWm.c).
+            const x11 = eq(windowingOf(app), "x11");
+            const z = if (it.tcl9())
+                (if (x11) "iconic, normal, or withdrawn" else "iconic, normal, withdrawn, or zoomed")
+            else if (x11) "normal, iconic, or withdrawn" else "normal, iconic, withdrawn, or zoomed";
+            return it.fail("bad argument \"{s}\": must be {s}", .{ t, z });
         }
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
@@ -750,7 +754,11 @@ fn checkIconify(app: *App, it: *ztcl.Interp, w: *Widget, st: *State) ztcl.Error!
     if (options.parseBool(st.prop("overrideredirect")) orelse false)
         return it.fail("can't iconify \"{s}\": override-redirect flag is set", .{w.path});
     if (masterOf(app, w) != null) return it.fail("can't iconify \"{s}\": it is a transient", .{w.path});
-    if (iconOwner(app, w)) |o| return it.fail("can't iconify {s}: it is an icon for {s}", .{ w.path, o.path });
+    // Tk 9.1 quotes both names (WmIconifyCmd of tkUnixWm.c).
+    if (iconOwner(app, w)) |o| {
+        if (it.tcl9()) return it.fail("can't iconify \"{s}\": it is an icon for \"{s}\"", .{ w.path, o.path });
+        return it.fail("can't iconify {s}: it is an icon for {s}", .{ w.path, o.path });
+    }
 }
 
 /// The words of each subcommand that stores a value, as `wm` of Tk 8.6
@@ -866,6 +874,8 @@ fn applyState(app: *App, w: *Widget, st: *State) void {
 /// the error of an unknown name give these.
 const Attr = struct { name: []const u8, default: []const u8 };
 const x11_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-zoomed", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-type", .default = "" } };
+/// Tk 9.1 on X11 sorts the attributes (WmAttributeNames of tkUnixWm.c).
+const x11_attrs9 = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-type", .default = "" }, .{ .name = "-zoomed", .default = "0" } };
 const win32_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-transparentcolor", .default = "" }, .{ .name = "-disabled", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-toolwindow", .default = "0" }, .{ .name = "-topmost", .default = "0" } };
 /// The attributes of Tk on macOS, in the order of WmAttributeNames of
 /// macosx/tkMacOSXWm.c (Tk 8.6.16). Tk gives "unsupported" for -type and
@@ -878,7 +888,7 @@ const ztk_attrs = [_]Attr{ .{ .name = "-orientation", .default = "any" }, .{ .na
 
 fn tkAttrs(app: *App) []const Attr {
     const ws = windowingOf(app);
-    return if (eq(ws, "win32")) &win32_attrs else if (eq(ws, "aqua")) &aqua_attrs else &x11_attrs;
+    return if (eq(ws, "win32")) &win32_attrs else if (eq(ws, "aqua")) &aqua_attrs else if (app.it.tcl9()) &x11_attrs9 else &x11_attrs;
 }
 
 /// The attribute of a name or of a unique prefix of one, as Tk takes it.
