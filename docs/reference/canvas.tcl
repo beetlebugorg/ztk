@@ -709,6 +709,14 @@ command canvas {
             .cr2 create text 20 20 -text Hello -anchor nw
             .cr2 type 1
         } text
+        example {
+            canvas .cr7
+            ztk::draw create cr7pic
+            ztk::draw text cr7pic 0 20 Label -font {Helvetica 12}
+            ztk::draw stroke cr7pic {M 0 30 L 40 30} -width 2
+            .cr7 create picture 10 10 -picture cr7pic -tags p
+            .cr7 bbox p
+        } {9 14 52 41}
         error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {NONE}
         error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {NONE}
         error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {NONE}

@@ -56,13 +56,35 @@ command ztk::draw {
         synopsis {ztk::draw stroke NAME PATHDATA ?-color COLOR? ?-width N? ?-cap butt|round|square? ?-join miter|round|bevel? ?-miterlimit N? ?-dash LIST? ?-opacity N?}
         summary {Adds the stroke of a path.}
         description {
-            `-width` is the width of the line in pixels; the default is 1. `-cap` sets the ends of an open subpath; the default is `butt`. `-join` sets the corners; the default is `miter`, with a bevel past `-miterlimit` (default 4). `-dash` is a list of lengths in pixels: on, off, on, and so on. A closed subpath has a join at its first point.
+            `-width` is the width of the line in pixels; the default is 1. `-cap` sets the ends of an open subpath; the default is `butt`. `-join` sets the corners; the default is `miter`, with a bevel past `-miterlimit` (default 4). `-dash` is a list of lengths in pixels, at each width: on, off, on, and so on. A transform of `push` moves the path, and the width stays in pixels. A closed subpath has a join at its first point.
         }
         returns {An empty string.}
         example {
             ztk::draw create s1
             ztk::draw stroke s1 {M 0 0 Q 50 40 100 0} -color #303030 -width 3 -cap round -dash {8 4}
         } {}
+        example {
+            ztk::draw create s3
+            ztk::draw rect s3 0 0 40 8 -color #000000
+            ztk::draw stroke s3 {M 0 4 L 40 4} -color #ffffff -width 4 -dash {4 4}
+            image create photo s3p
+            ztk::draw render s3 s3p 40 8
+            set row ""
+            for {set x 0} {$x < 40} {incr x} { append row [expr {[lindex [s3p get $x 4] 0] > 128 ? "#" : "."}] }
+            set row
+        } {####....####....####....####....####....}
+        example {
+            ztk::draw create s4
+            ztk::draw rect s4 0 0 80 40 -color #000000
+            ztk::draw push s4 -transform {4 0 0 4 0 0}
+            ztk::draw stroke s4 {M 0 5 L 20 5} -color #ffffff -width 2
+            ztk::draw pop s4
+            image create photo s4p
+            ztk::draw render s4 s4p 80 40
+            set n 0
+            for {set y 0} {$y < 40} {incr y} { if {[lindex [s4p get 40 $y] 0] > 128} { incr n } }
+            set n
+        } {2}
         error {ztk::draw create s2; ztk::draw stroke s2 {M 0 0 L 1 1} -cap flat} {bad cap "flat": must be butt, round, or square} NONE
     }
 
@@ -93,7 +115,7 @@ command ztk::draw {
             ztk::draw create t1
             ztk::draw text t1 4 14 Depth -font {Helvetica 12}
             ztk::draw info t1
-        } {commands 1 bbox {4.0 14.0 4.0 14.0}}
+        } {commands 1 bbox {4.0 -2.0 50.0 18.0}}
         error {ztk::draw create e5; ztk::draw text e5 0 0 hi -size 3} {bad option "-size": must be -font, -color, or -opacity} NONE
     }
 
@@ -265,7 +287,7 @@ command ztk::draw {
         synopsis {ztk::draw info NAME}
         summary {Gives the count of commands and the box of a picture.}
         description {
-            A dict: `commands`, the count of commands, and `bbox`, the box x0 y0 x1 y1 in the units of the picture, with half the width of each stroke: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip and no other picture. `bbox` is empty for a picture with no points.
+            A dict: `commands`, the count of commands, and `bbox`, the box x0 y0 x1 y1 in the units of the picture, with half the width of each stroke: the paths, the rects, the images, and the box of each text in its font (its width, and its ascent and descent at the base line), through the transforms of the states, with no clip and no other picture. `bbox` is empty for a picture with no points.
         }
         returns {A dict.}
         example {
@@ -273,6 +295,18 @@ command ztk::draw {
             ztk::draw fill i1 {M 0 0 L 10 0 L 10 5 Z}
             ztk::draw info i1
         } {commands 1 bbox {0.0 0.0 10.0 5.0}}
+        example {
+            ztk::draw create i3
+            ztk::draw stroke i3 {M 0 10 L 100 10} -width 4
+            ztk::draw info i3
+        } {commands 1 bbox {-2.0 8.0 102.0 12.0}}
+        example {
+            ztk::draw create i4
+            ztk::draw fill i4 {M 0 0 L 10 0 L 10 5 Z}
+            ztk::draw create i5
+            ztk::draw picture i5 i4
+            ztk::draw info i5
+        } {commands 1 bbox {}}
         error {ztk::draw info i2} {picture "i2" does not exist} NONE
     }
 }

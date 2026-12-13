@@ -48,6 +48,15 @@ pack .l
 ztk::animate .l -background #2563eb -duration 400
 ztk::clock set [expr {[ztk::clock get] + 200}]
 update
+# After a set, the clock moves only with set, and after still runs.
+ztk::clock set 1234
+after 300 {set done 1}
+vwait done
+puts [ztk::clock get]
+```
+
+```text
+1234
 ```
 
 ## See also

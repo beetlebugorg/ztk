@@ -20,7 +20,9 @@
 #    in the docs").
 # 5. With a ztk program, the block of the section Example of each page
 #    runs in `ztk --headless` with no error, in a new folder, or in
-#    tests/wasm for the pages of ztk::wasm::, which run hello.wasm. The
+#    tests/wasm for the pages of ztk::wasm::, which run hello.wasm. A
+#    `text` block after the code is its output, and the run must print
+#    it (ztk#2363). The
 #    pages of ztk::ios and ztk::android are skipped: each namespace
 #    exists only in an app on its phone.
 #
@@ -198,14 +200,22 @@ dict for {n src} $listed {
     set ex [string trimleft [section $text Example]]
     regsub {^<!-- [^\n]* -->\n+} $ex "" ex
     set code ""
+    set want ""
     if {[string match "```tcl\n*" $ex]} {
         set end [string first "\n```" $ex 6]
         if {$end >= 0} { set code [string range $ex 7 $end] }
+        # A text block after the code is its output, which the run must
+        # print (ztk#2363).
+        set rest [string trimleft [string range $ex [expr {$end + 4}] end]]
+        if {[string match "```text\n*" $rest]} {
+            set e2 [string first "\n```" $rest 7]
+            if {$e2 >= 0} { set want [string range $rest 8 $e2-1] }
+        }
     }
     if {$code eq ""} {
         lappend bad "$src: the section Example has no tcl block"
     } elseif {![string match ztk::ios* $n] && ![string match ztk::android* $n]} {
-        lappend examples $src $code
+        lappend examples $src [list $code $want]
     }
 }
 if {$ztk ne ""} {
@@ -213,7 +223,8 @@ if {$ztk ne ""} {
     file delete -force $work
     file mkdir $work
     set file [file join $work example.tcl]
-    foreach {src code} $examples {
+    foreach {src ex} $examples {
+        lassign $ex code want
         # LF on each system: a CR after a backslash at the end of a line
         # would end the line on Windows.
         set f [open $file w]
@@ -228,7 +239,11 @@ if {$ztk ne ""} {
         set grant {}
         set failed [catch {exec $ztk --headless {*}$grant $file 2>@1} out]
         cd $here
-        if {$failed} { lappend bad "$src: the example fails: [string range [string trim $out] end-299 end]" }
+        if {$failed} {
+            lappend bad "$src: the example fails: [string range [string trim $out] end-299 end]"
+        } elseif {$want ne "" && [string trim $out] ne [string trim $want]} {
+            lappend bad "$src: the example prints \"[string trim $out]\", and the page shows \"[string trim $want]\""
+        }
     }
     file delete -force $work
 }

@@ -32,7 +32,7 @@ ztk::style system
 
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: grid` or a width in percent. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: table`. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
 
 ## Errors
 
@@ -89,7 +89,23 @@ set id [ztk::style add {
 button .go -text Go
 ztk::class .go add big
 pack .go
-ztk::style diagnostics $id
+puts [ztk::style diagnostics $id]
+# A value with no effect, and a value that ztk does not support.
+puts [ztk::style diagnostics [ztk::style add {Label { color: nocolor; display: grid; width: 50%; }}]]
+puts [ztk::style diagnostics [ztk::style add {Frame { display: table; }}]]
+puts [ztk::style themes]
+ztk::style scheme dark
+puts [ztk::style scheme]
+puts [dict keys [ztk::style system]]
+```
+
+```text
+
+{1 {bad value nocolor for color}}
+{1 {display: table is not supported}}
+ember modern classic pixel mono phosphor blueprint
+dark
+scheme contrast transparency motion text-scale
 ```
 
 ## See also
