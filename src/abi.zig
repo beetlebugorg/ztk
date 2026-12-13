@@ -31,6 +31,7 @@ const widget_mod = @import("widget.zig");
 const options = @import("options.zig");
 const api_types = @import("api/types.zig");
 const api_event = @import("api/event.zig");
+const natives = @import("api/natives.zig");
 const event_words = api_event.max_words;
 const Widget = widget_mod.Widget;
 pub const Value = ztcl.Value;
@@ -263,6 +264,42 @@ pub const Ui = struct {
             it.heap.scopes -= 1;
         }
         return widget_mod.runOn(w, it, words, null);
+    }
+
+    /// Runs the native command `f` with `words`, whose first word is its
+    /// name, and gives the text of its result, valid until the next call.
+    /// The call looks up no command (src/api/natives.zig): a proc of the
+    /// same name does not run. With a trace of execution on, the call goes
+    /// through Tcl, so the trace sees it.
+    pub fn runNativeText(ui: *Ui, comptime f: *const natives.Native, words: []const Value) Error![]const u8 {
+        const it = ui.app.it;
+        if (it.exec_hooks.items.len != 0) return ui.runText(words);
+        const app = ui.app;
+        app.enter();
+        defer app.leave();
+        const r = callNative(f, it, words) catch |e| return refused(e);
+        return it.str(r) catch |e| refused(e);
+    }
+
+    /// `runNativeText` with no result.
+    pub fn runNative(ui: *Ui, comptime f: *const natives.Native, words: []const Value) Error!void {
+        _ = try ui.runNativeText(f, words);
+    }
+
+    /// Calls `f` with the count of one compute unit and the frame of a
+    /// host, as `callWidget` does.
+    noinline fn callNative(comptime f: *const natives.Native, it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
+        if (it.compute_limit == 0) try it.limitOut();
+        it.compute_limit -= 1;
+        if (it.nest != 0) return f(it, words, null);
+        it.native_base = @frameAddress();
+        it.heap.scopes += 1;
+        it.nest += 1;
+        defer {
+            it.nest -= 1;
+            it.heap.scopes -= 1;
+        }
+        return f(it, words, null);
     }
 
     /// Runs the Tk command of `words` and gives the text of its result,

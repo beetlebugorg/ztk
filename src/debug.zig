@@ -268,7 +268,7 @@ const short_cmds = [_]struct { name: []const u8, usage: []const u8, min: usize, 
 
 const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | style pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
 
-fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 2) return it.wrongArgs(usage);
     const app = App.of(it);
     const sub = try it.str(argv[1]);

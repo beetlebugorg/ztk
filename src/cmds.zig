@@ -202,7 +202,7 @@ fn mountTkLibrary(it: *ztcl.Interp) !void {
 /// compute units that the script used count against the limit of the caller, and
 /// the old memory limit comes back at the end. A script inside cannot
 /// catch the end of its limit, and the caller of `ztk::limit` can.
-fn cmdLimit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdLimit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const usage = "ztk::limit ?-compute units? ?-memory bytes? script";
     if (argv.len < 2 or argv.len % 2 != 0) return it.wrongArgs(usage);
     var units: u64 = it.compute_limit;
@@ -350,7 +350,7 @@ fn parseId(text: []const u8) ?i64 {
     return std.fmt.parseInt(i64, t, 10) catch null;
 }
 
-fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     app.enter();
     defer app.leave();

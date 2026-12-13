@@ -59,7 +59,7 @@ pub fn posInTop(w: *const widget.Widget) [2]i32 {
     return p;
 }
 
-fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len != 2) return it.wrongArgs("ztk::snapshot pathName");
     return .{ .str = try snapshotBase64(it, try it.str(argv[1])) };
 }
@@ -229,7 +229,7 @@ fn clampPx(v: f64, max: u32) u32 {
     return @intFromFloat(r);
 }
 
-fn cmdTree(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdTree(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len > 2) return it.wrongArgs("ztk::tree ?pathName?");
     const app = App.of(it);
     const path = if (argv.len == 2) try it.str(argv[1]) else ".";

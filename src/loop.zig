@@ -386,7 +386,7 @@ fn sleepMs(l: *Loop, ms: i64) void {
     }
 }
 
-fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const l = &app.loop;
     if (argv.len < 2) return it.wrongArgs("after option ?arg ...?");
@@ -572,7 +572,7 @@ fn cmdVwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     return vwait(it, try it.str(argv[1]));
 }
 
-fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     const usage = "tkwait variable|visibility|window name";
     if (argv.len != 3) return it.wrongArgs(usage);

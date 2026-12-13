@@ -1189,3 +1189,34 @@ test "api: the calls of pack, grid, and place of the C ABI run their typed funct
     _ = try ui.it.eval("foreach n {pack grid place raise lower} {rename $n {}; rename tk_$n $n}");
     try t.expectEqualStrings("se 0", try ui.it.str(try ui.it.eval("list [grid anchor .g] [pack propagate .p]")));
 }
+
+test "api: each command of the native table is registered with its function" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    inline for (api.natives.table) |e| {
+        const cmd = ui.it.findCommand(e.name) orelse return error.TestUnexpectedResult;
+        switch (cmd.impl) {
+            .native => |f| if (f != e.f) {
+                std.debug.print("native table: {s}\n", .{e.name});
+                return error.TestUnexpectedResult;
+            },
+            else => return error.TestUnexpectedResult,
+        }
+    }
+}
+
+test "api: a call of a native command of the C ABI looks up no command" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    _ = try ui.it.eval("frame .f; pack .f; update");
+    const f = try c.handle(".f");
+    _ = try ui.it.eval("rename bindtags tk_bindtags; proc bindtags args {error no}");
+    defer _ = ui.it.eval("rename bindtags {}; rename tk_bindtags bindtags") catch {};
+    const exp = @import("../abi_export.zig");
+    try t.expectEqualStrings(".f Frame . all", try exp.CallOf(api.call_decls.bindtags_get).run(&c, .{f}));
+}

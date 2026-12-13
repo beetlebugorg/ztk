@@ -752,11 +752,14 @@ pub fn CallOf(comptime c: type) type {
             // A call of the command of the widget itself ($w first) runs it
             // from the handle, with no lookup of the command (Ui.runWidget).
             const own_cmd = comptime on_widget and c.head.len > 0 and std.mem.eql(u8, c.head[0], "$w");
+            // A native command runs with no lookup (src/api/natives.zig).
+            const native = comptime if (c.head.len > 0) api.natives.of(c.head[0]) else null;
             if (c.Result == void) {
                 if (own_cmd) return ui.runWidget(a[0], out.items());
+                if (native) |f| return ui.runNative(f, out.items());
                 return ui.run(out.items());
             }
-            const text = if (own_cmd) try ui.runWidgetText(a[0], out.items()) else try ui.runText(out.items());
+            const text = if (own_cmd) try ui.runWidgetText(a[0], out.items()) else if (native) |f| try ui.runNativeText(f, out.items()) else try ui.runText(out.items());
             return switch (c.Result) {
                 []const u8 => text,
                 i64 => parseInt(text),

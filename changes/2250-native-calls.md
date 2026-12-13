@@ -1,0 +1,1 @@
+- **Calls of native commands (#2250).** A call of the C ABI whose command is a native command of ztk runs its function with no lookup of the command name.

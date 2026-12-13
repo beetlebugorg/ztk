@@ -81,7 +81,7 @@ pub fn register(it: *ztcl.Interp) !void {
 const usage = "configure|cget|open|new|list|current|closeall|find|typeof|recent ?arg ...?";
 const option_names = [_][]const u8{ "-types", "-opencommand", "-newcommand" };
 
-fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("ztk::documents " ++ usage);
     const sub = try it.str(argv[1]);

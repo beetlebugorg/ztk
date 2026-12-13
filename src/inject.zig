@@ -61,7 +61,7 @@ pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::inject", cmdInject);
 }
 
-fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+pub fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 3) return it.wrongArgs(usage);
     const app = App.of(it);
     // A drag from a binding of this event is an in-app drag (dnd.zig).

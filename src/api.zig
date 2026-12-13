@@ -87,6 +87,7 @@ pub const binding_enums = .{ Side, Fill, BorderMode, Anchor, Relief, State, Entr
 pub const calls = @import("api/calls.zig").list;
 /// The declarations of the calls, by name (the ABI of `ztkCall`).
 pub const call_decls = @import("api/calls.zig");
+pub const natives = @import("api/natives.zig");
 /// The groups of the calls: one file of each binding for each.
 pub const call_groups = @import("api/calls.zig").groups;
 pub const CallTarget = @import("api/calls.zig").Target;
