@@ -13,10 +13,12 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 ## Steps
 
 1. Run `tclsh tools/changelog.tcl --release VERSION` to copy the entries of `changes/` into `CHANGELOG.md` and move their files into `changes/VERSION/`, then name the section and give it a summary.
-2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ. Set `ZTK_VERSION` and `ZTCL_VERSION` of `.github/workflows/docs.yml` to the new releases, so the site uses them.
+2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ.
 3. Run `zig build test`.
-4. Run `tclsh tools/release-tag.tcl VERSION` in a clean checkout of main. The commit of the tag is on top of main and adds the files of the bindings that api-gen writes, which are not in git on main (ztk#2327): `go get` and a Cargo dependency on git read the tree of the tag. The tool pushes the tag `vVERSION`, and `.github/workflows/release.yml` runs.
-5. The tool also pushes the tag of the Go module on the same commit, `bindings/go/vVERSION`. With it, `go get github.com/beetlebugorg/ztk/bindings/go@vVERSION` gives that release, and not a pseudo-version of a commit. The `go.mod` in the root of the repository keeps the go command from a download of the whole repository (its comment has the reason).
+4. Land the release commit, then run a dry run on main: `gh workflow run release.yml --ref main -f tag=main -f dry_run=true`. It builds and checks each archive and each runtime, and publishes nothing. Tag only when it passes. The release of ztcl 1.0.0-beta.19 stopped twice on checks that only the release workflow runs.
+5. Run `tclsh tools/release-tag.tcl VERSION` in a clean checkout of main. The commit of the tag is on top of main and adds the files of the bindings that api-gen writes, which are not in git on main (ztk#2327): `go get` and a Cargo dependency on git read the tree of the tag. The tool pushes the tag `vVERSION`, and `.github/workflows/release.yml` runs.
+6. The tool also pushes the tag of the Go module on the same commit, `bindings/go/vVERSION`. With it, `go get github.com/beetlebugorg/ztk/bindings/go@vVERSION` gives that release, and not a pseudo-version of a commit. The `go.mod` in the root of the repository keeps the go command from a download of the whole repository (its comment has the reason).
+7. When the releases of ztk and ztcl are published, set `ZTK_VERSION` and `ZTCL_VERSION` of `.github/workflows/docs.yml` to them, in a land of its own. The Docs run of a land downloads those releases, so the change cannot go in before they exist.
 
 The workflow runs `tclsh tools/release-build.tcl`. The script builds `ztk` for Linux (x86_64, aarch64), macOS (x86_64, aarch64), and Windows (x86_64). The workflow publishes the archives and `SHA256SUMS`, then writes `Formula/ztk.rb` in `beetlebugorg/homebrew-tap`.
 
