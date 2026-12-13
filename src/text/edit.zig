@@ -188,6 +188,22 @@ pub const Edit = struct {
         return best;
     }
 
+    /// The start of the word after the end of the word at or after the
+    /// caret, else the end: the move to the next word of Tk 9.1
+    /// (tk::EntryNextWord of entry.tcl, tk::startOfNextWord).
+    pub fn nextWordStart(e: *const Edit) usize {
+        var r: [2]usize = undefined;
+        const end = e.words(&r, e.caret, true);
+        var w: seg.Words = .{ .s = e.buf.items };
+        var at: usize = 0;
+        while (w.next()) |part| {
+            const a = at;
+            at += countChars(part);
+            if (a >= end and seg.wordLike(part)) return a;
+        }
+        return e.chars;
+    }
+
     pub fn target(e: *const Edit, step: Step) usize {
         var r: [2]usize = undefined;
         switch (step) {
@@ -339,6 +355,17 @@ test "edit: the caret, Backspace, and Delete step by grapheme clusters" {
     e.moveTo(0, false);
     e.deleteForward();
     try t.expectEqualStrings("\u{1F1FA}\u{1F1F8}", e.text());
+}
+
+test "edit: the next word of Tk 9.1 starts after the end of the word (ztk#1851)" {
+    var e = Edit.init(t.allocator);
+    defer e.deinit();
+    try e.setText("A sample text");
+    e.moveTo(2, false);
+    try t.expectEqual(@as(usize, 8), e.target(.next_word));
+    try t.expectEqual(@as(usize, 9), e.nextWordStart());
+    e.moveTo(9, false);
+    try t.expectEqual(@as(usize, 13), e.nextWordStart());
 }
 
 test "edit: words of UAX #29" {

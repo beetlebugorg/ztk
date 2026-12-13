@@ -170,6 +170,18 @@ fn wordRight(buf: *const buffer.Buffer, p0: Pos) Pos {
     return index.wordEnd(buf, p);
 }
 
+/// The start of the word at or after `p0`, else the end.
+fn nextWordStart(buf: *const buffer.Buffer, p0: Pos) Pos {
+    var p = p0;
+    const end = buf.last();
+    while (p.lt(end)) {
+        const c = buf.charAt(p);
+        if (c == '_' or (c < 0x80 and std.ascii.isAlphanumeric(@intCast(c))) or c >= 0xC0) break;
+        p = buf.forward(p, 1);
+    }
+    return p;
+}
+
 fn doMove(w: *Widget, how: Move, select: bool) void {
     const d = text.data(w);
     const p = insertPos(w);
@@ -184,7 +196,13 @@ fn doMove(w: *Widget, how: Move, select: bool) void {
         .home => textview.displayEdge(w, p, false),
         .end => textview.displayEdge(w, p, true),
         .wordleft => wordLeft(buf, p),
-        .wordright => wordRight(buf, p),
+        .wordright => blk: {
+            const e = wordRight(buf, p);
+            // Tk 9.1 moves to the start of the next word, and a selection
+            // ends at the end of the word (tk::TextNextWord of text.tcl).
+            if (select or !w.app.it.tcl9()) break :blk e;
+            break :blk nextWordStart(buf, e);
+        },
         .docstart => .{},
         .docend => buf.last(),
         .up, .down, .pageup, .pagedown => blk: {
