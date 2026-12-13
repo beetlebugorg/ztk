@@ -8,7 +8,8 @@
 //! The interpreter has the payload at `//zipfs:/app` and the capability
 //! `embedded` only, as in `ztcl test`: the file reads the files of the
 //! project, and it has no file of the host, no channel, no process, no
-//! socket, and no clock. So `[info script]` is
+//! socket, and no clock. A file with the capability clock reads the
+//! clock and the time zones of the system. So `[info script]` is
 //! `//zipfs:/app/tests/NAME.test`.
 //!
 //! Before the file, the interpreter runs `package require tcltest`, the
@@ -38,6 +39,23 @@ const ztcl = @import("ztcl");
 const runcmd = ztcl.runcmd;
 const App = @import("app.zig").App;
 const Headless = @import("platform/headless.zig").Headless;
+const timezone = @import("sys/timezone.zig");
+
+/// The Io of the clock functions of a file with the capability clock.
+var clock_io: Io = undefined;
+
+fn hostNow(_: ?*anyopaque) i64 {
+    const t = Io.Clock.real.now(clock_io);
+    return @intCast(@divFloor(t.toNanoseconds(), 1000));
+}
+
+fn hostZone(_: ?*anyopaque, name: []const u8, a: Allocator) ?[]const u8 {
+    return timezone.named(clock_io, name, a);
+}
+
+fn hostLocal(_: ?*anyopaque, a: Allocator) ?[]const u8 {
+    return timezone.system(clock_io, a);
+}
 
 pub const usage =
     \\usage: ztk test [--allow NAME,...] [FILE ...]
@@ -76,6 +94,12 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
     };
     try it.setTclVersion(tcl);
     try it.allow(@backingInt(ztcl.interp.Capability.embedded) | grants);
+    // The capability clock reads the clock and the zones of the system,
+    // as in the ztk program (ztk#2357).
+    if (grants & @backingInt(ztcl.interp.Capability.clock) != 0) {
+        clock_io = io;
+        it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+    }
     // A file with the capability file or channels uses the paths of the
     // host, as `ztk` does with no --root.
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
@@ -314,6 +338,11 @@ test "ztk test: a grant gives the file the commands of a capability" {
     const t1 = "test audio-1 {} -body { llength [info commands ztcl::audio] } -result 1";
     try std.testing.expectEqual(Counts{ .total = 1, .failed = 1 }, try counts(t1));
     try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.audio)));
+}
+
+test "ztk test: a grant of clock gives the file the clock of the system (ztk#2357)" {
+    const t1 = "test clock-1 {} -body { expr {[clock milliseconds] > 0} } -result 1";
+    try std.testing.expectEqual(Counts{ .total = 1, .passed = 1 }, try countsWith(t1, @backingInt(ztcl.interp.Capability.clock)));
 }
 
 test "ztk test: a grant of file gives the file commands the paths of the host" {

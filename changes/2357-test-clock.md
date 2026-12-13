@@ -1,0 +1,1 @@
+- **`ztk test --allow clock` gives the test files the clock of the system (#2357).** Before, the command `clock` was there and each call failed with "the embedder gave no clock".

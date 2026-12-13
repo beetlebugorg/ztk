@@ -212,6 +212,8 @@ test "anim2: ztk::clock" {
     _ = try h.eval("ztk::clock set 1234");
     try t.expectEqualStrings("1234", try h.eval("ztk::clock get"));
     try t.expectEqualStrings("wrong # args: should be \"ztk::clock get|set ?ms?\"", try h.evalError("ztk::clock"));
+    // After set, the clock stays there while the timers go on (ztk#2360).
+    try t.expectEqualStrings("1234", try h.eval("after 300 {set ::b 1}; vwait ::b; ztk::clock get"));
 }
 
 test "anim2: the render thread moves a transition while the script is busy" {

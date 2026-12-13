@@ -1,0 +1,1 @@
+- **`ztk::clock set` stops the clock of the animations (#2360).** After `set`, `ztk::clock get` and the frames stay at the time that was set, with a real or a virtual clock, and only the next `set` moves them. The timers of `after` go on with the clock of the backend.

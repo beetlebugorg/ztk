@@ -749,6 +749,10 @@ pub const Platform = struct {
         target: *const fn (ptr: *anyopaque, w: *Window) Target,
         /// Sets the clock. Only a backend with a manual clock has it.
         setTimeUs: ?*const fn (ptr: *anyopaque, us: i64) void = null,
+        /// The clock of the timers of the loop, when it differs from
+        /// `nowUs` after `setTimeUs` (ztk#2360). Null: the timers use
+        /// `nowUs`.
+        timerUs: ?*const fn (ptr: *anyopaque) i64 = null,
         /// Sets the pointer shape over the client area of a window. Null:
         /// the backend keeps its own shape.
         setCursor: ?*const fn (ptr: *anyopaque, w: *Window, shape: Cursor) void = null,
@@ -1391,6 +1395,7 @@ pub const Platform = struct {
 
     fn clockNow(ctx: ?*anyopaque) i64 {
         const p: *const Platform = @ptrCast(@alignCast(ctx.?));
+        if (p.vtable.timerUs) |f| return f(p.ptr);
         return p.nowUs();
     }
 

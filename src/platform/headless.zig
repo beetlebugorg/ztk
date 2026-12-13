@@ -77,6 +77,9 @@ pub const ShareRec = struct {
 pub const Headless = struct {
     gpa: std.mem.Allocator,
     now_us: i64 = 0,
+    /// The time of `ztk::clock set`: the clock of the animations and of
+    /// `ztk::clock get` stays there, and the timers go on with `now_us`.
+    set_us: ?i64 = null,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
     /// The wake of another thread (#827): a wait with `real_clock` polls
@@ -383,6 +386,7 @@ pub const Headless = struct {
         .target = vTarget,
         .external_images = true,
         .setTimeUs = vSetTime,
+        .timerUs = vTimerUs,
         .setCursor = vSetCursor,
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
@@ -897,13 +901,18 @@ pub const Headless = struct {
         h.cursor_calls += 1;
     }
 
-    /// `ztk::clock set`: the clock stops at `us`, and a real clock (an
-    /// app of libztk, or --real-clock) becomes a manual one, so the time
-    /// stays as the script set it.
+    /// `ztk::clock set`: the clock of the animations stops at `us`, and
+    /// moves only with the next `set`. The timers of `after` go on with
+    /// the clock of the backend, real or virtual.
     fn vSetTime(ptr: *anyopaque, us: i64) void {
         const h = self(ptr);
-        h.real_clock = false;
-        h.now_us = us;
+        h.set_us = us;
+    }
+
+    fn vTimerUs(ptr: *anyopaque) i64 {
+        const h = self(ptr);
+        if (h.real_clock) h.now_us = host.nowUs();
+        return h.now_us;
     }
 
     fn self(ptr: *anyopaque) *Headless {
@@ -1028,14 +1037,14 @@ pub const Headless = struct {
         h.queue.clearRetainingCapacity();
         for (h.windows.items) |*r| if (r.frame_wanted) {
             r.frame_wanted = false;
-            try out.append(gpa, .{ .frame = .{ .window = r.win, .time_us = h.now_us } });
+            try out.append(gpa, .{ .frame = .{ .window = r.win, .time_us = h.set_us orelse h.now_us } });
         };
     }
 
     fn vNowUs(ptr: *anyopaque) i64 {
         const h = self(ptr);
         if (h.real_clock) h.now_us = host.nowUs();
-        return h.now_us;
+        return h.set_us orelse h.now_us;
     }
 
     fn freeSurface(h: *Headless, surf: *Surface) void {
@@ -1118,6 +1127,7 @@ pub const Headless = struct {
     /// Moves the clock.
     pub fn advance(h: *Headless, ms: i64) void {
         h.now_us += ms * 1000;
+        if (h.set_us) |*t| t.* += ms * 1000;
     }
 
     pub fn pointerMove(h: *Headless, w: *Window, x: f32, y: f32) void {
