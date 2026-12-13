@@ -465,6 +465,8 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (!st.withdrawn and hidden and st.geom_seen and w.mapped) st.map_seen = true;
         showWindow(app, w, !st.withdrawn);
         followMaster(app, w, st.withdrawn);
+        // The window under the pointer can change.
+        if (hidden != st.withdrawn) @import("dispatch.zig").queueRehover(app);
         // On Windows, Tk raises a window that it deiconifies and gives it
         // the focus.
         if (!st.withdrawn and eq(windowingOf(app), "win32")) {

@@ -890,13 +890,9 @@ pub fn destroy(w: *Widget) void {
     w.life = .destroying;
     app.segmentsChanged();
     @import("widgets/textdebug.zig").windowGone(w);
-    // A toplevel with the pointer: the window under the pointer gets
-    // Enter when it is gone.
-    var back: ?[2]i64 = null;
-    if (w.class.is_toplevel) if (app.dispatch.hover) |h| if (h.toplevel() == w) {
-        const o = @import("wm.zig").rootOffset(app, w);
-        back = .{ @as(i64, o.x) + app.dispatch.pointer.x, @as(i64, o.y) + app.dispatch.pointer.y };
-    };
+    // The window with the pointer: the window under the pointer gets
+    // Enter at the idle time, when this one is gone.
+    if (app.dispatch.hover == w and !app.closing) @import("dispatch.zig").hoverGone(app, w);
     release(w);
     while (firstAliveChild(w)) |c| destroy(c);
     // Each child that is left is destroying in an outer call of this function.
@@ -909,7 +905,6 @@ pub fn destroy(w: *Widget) void {
         bind.deliver(app, &ev);
     }
     finish(w);
-    if (back) |p| if (!app.closing) @import("dispatch.zig").reenter(app, p[0], p[1]);
 }
 
 /// Removes each reference to the widget from the input, focus, animation, and layout state.

@@ -298,7 +298,10 @@ pub fn ask(app: *App, st: *State, text: Text) !Answer {
     if (st.buttons[2]) |b| focus.set(app, b);
     if (st.shown) |f| f(app, st.buttons);
     while (st.answer == null and top.alive() and !app.closing) {
-        if (!try app.doOneEvent(true)) break;
+        // A wait can end before a timer is due, such as for a frame to
+        // draw. Only a loop with no timer and no live backend can get no
+        // answer.
+        if (!try app.doOneEvent(true) and app.loop.nextTimeoutUs() == null and !app.platform.live) break;
     }
     return st.answer orelse .deny;
 }
