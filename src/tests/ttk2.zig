@@ -462,3 +462,18 @@ test "ttk: a toggleswitch, its switch state, its variable, and the style of its 
         .{ ".sw configure -size 4", "bad size \"4\": must be 1, 2, or 3" },
     });
 }
+
+test "ttk::progressbar: the text options of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("unknown option \"-text\"", try h.eval("catch {ttk::progressbar .p8 -text x} m; set m"));
+    try h.it.setTclVersion(.v9_1);
+    // The expected texts are from progressbar.test 3.1 and 3.2 of Tk 9.1.
+    try t.expectEqualStrings("{} {} {} {} {} {} 75p 100.0", try h.eval("ttk::progressbar .d; lmap o {-anchor -foreground -justify -style -text -wraplength -length -maximum} {.d cget $o}"));
+    _ = try h.eval("ttk::progressbar .p; set h0 [winfo reqheight .p]; .p configure -text Hello -font {Helvetica 24}");
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqheight .p] > $h0 && [winfo reqheight .p] >= [font metrics {Helvetica 24} -linespace]}"));
+    _ = try h.eval(".p configure -orient vertical");
+    try t.expectEqualStrings("Hello", try h.eval(".p cget -text"));
+    try t.expectEqualStrings("bad anchor \"x\": must be n, ne, e, se, s, sw, w, nw, center, or \"\"", try h.eval("catch {.p configure -anchor x} m; set m"));
+}
