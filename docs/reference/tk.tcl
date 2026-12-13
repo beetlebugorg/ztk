@@ -21,7 +21,7 @@ command tk {
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
     error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 8.6
-    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 9.1
+    error {tk print .} {unknown or ambiguous subcommand "print": must be appname, attribtable, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem} {TCL LOOKUP SUBCOMMAND print} -tcl 9.1
 
     subcommand accessible {
         synopsis {tk accessible SUBCOMMAND PATHNAME ?VALUE?}
@@ -46,6 +46,24 @@ command tk {
         example {tk appname editor} editor
         example {tk appname editor; tk appname} editor
         error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} NONE
+    }
+
+    subcommand attribtable {
+        tcl 9.1
+        synopsis {tk attribtable TABLENAME}
+        summary {Makes a command that keeps attributes for each window, as Tk 9.1 does.}
+        description {
+            With Tcl 9, as in Tk 9.1. Makes the command TABLENAME, in the current namespace when the name is not qualified, and gives its full name. A table of the same name goes first, with its attributes. `TABLENAME set PATHNAME NAME VALUE ?NAME VALUE ...?` sets attributes of a window. `TABLENAME get PATHNAME ?NAME ?DEFAULT??` gives one value, or DEFAULT, or an empty string; with no NAME it gives each name and value. `unset PATHNAME NAME ?NAME ...?` removes attributes, `clear PATHNAME` removes each attribute of the window, `exists PATHNAME ?NAME?` gives 1 or 0, `names PATHNAME` gives the names, and `pathnames` gives the windows with attributes. The delete of a window removes its attributes, and the delete of TABLENAME removes the table.
+        }
+        returns {The full name of the command.}
+        difference {Tk 8.6.16 has no `tk attribtable`.}
+        example {tk attribtable table} ::table
+        example {tk attribtable table; table set . saved yes; table get . saved} yes
+        example {tk attribtable table; table get . saved no} no
+        example {tk attribtable table; frame .f; table set .f a 1 b 2; destroy .f; table pathnames} {}
+        error {tk attribtable} {wrong # args: should be "tk attribtable tableName"} NONE
+        error {tk attribtable table; table get .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {tk attribtable table; table set . a} {wrong # args: should be "table set pathName name value ?name value ...?"} NONE
     }
 
     subcommand scaling {

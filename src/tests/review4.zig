@@ -161,6 +161,38 @@ test "tk is a namespace ensemble: a script adds a subcommand to its map (#1066)"
     try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
 }
 
+test "tk attribtable keeps attributes for each window, and the delete of a window or the table removes them (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The library adds the subcommands of Tk 9 at the start in 9.1 mode.
+    const lib = @embedFile("../library/tk.tcl");
+    const start = std.mem.indexOf(u8, lib, "# `tk systray` and `tk sysnotify` of Tk 9").?;
+    const end = std.mem.indexOfPos(u8, lib, start, "\n}\n").?;
+    _ = try h.eval(lib[start .. end + 3]);
+    try t.expectEqualStrings("::ns::tb", try h.eval("namespace eval ns {tk attribtable tb}"));
+    try t.expectEqualStrings("::tb", try h.eval("tk attribtable tb"));
+    _ = try h.eval("frame .f; frame .g; tb set .f a 1 b 2; tb set .f a 3; tb set .g c 4");
+    try t.expectEqualStrings("a 3 b 2", try h.eval("tb get .f"));
+    try t.expectEqualStrings("3 {} dflt", try h.eval("list [tb get .f a] [tb get .f z] [tb get .f z dflt]"));
+    try t.expectEqualStrings("1 0 0", try h.eval("list [tb exists .f] [tb exists .f z] [tb exists .nope]"));
+    try t.expectEqualStrings(".f .g", try h.eval("tb pathnames"));
+    // An abbreviation of a subcommand works, as with Tcl_GetIndexFromObj.
+    try t.expectEqualStrings("a b", try h.eval("tb na .f"));
+    try t.expectEqualStrings("ambiguous subcommand \"\": must be set, get, unset, clear, exists, names, or pathnames", try h.eval("catch {tb {} .f} e; set e"));
+    try t.expectEqualStrings("bad subcommand \"x\": must be set, get, unset, clear, exists, names, or pathnames", try h.eval("catch {tb x .f} e; set e"));
+    _ = try h.eval("destroy .g; frame .g");
+    try t.expectEqualStrings(".f", try h.eval("tb pathnames"));
+    _ = try h.eval("tb unset .f a b");
+    try t.expectEqualStrings("{} 0", try h.eval("list [tb pathnames] [tb exists .f]"));
+    // A new table of the same name starts empty.
+    _ = try h.eval("tb set .f a 1; tk attribtable tb");
+    try t.expectEqualStrings("", try h.eval("tb pathnames"));
+    _ = try h.eval("tb set .f a 1; rename tb {}");
+    try t.expectEqualStrings("0", try h.eval("llength [info commands tb]"));
+}
+
 test "tk::ScaleNum and ::tk::scalingPct of the Tk 9 library (ztk#1064)" {
     var h: Harness = undefined;
     try h.init();

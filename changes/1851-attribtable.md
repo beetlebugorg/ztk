@@ -1,0 +1,1 @@
+- **`tk attribtable`:** with Tcl 9, `tk attribtable NAME` makes a command that keeps attributes for each window, as in Tk 9.1: `set`, `get`, `unset`, `clear`, `exists`, `names`, and `pathnames`. The delete of a window removes its attributes (#1851).

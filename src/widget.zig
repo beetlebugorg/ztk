@@ -931,6 +931,7 @@ fn finish(w: *Widget) void {
     @import("scroll.zig").forget(w);
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);
+    @import("attribtable.zig").forget(app, w.path);
     _ = app.widgets.remove(w.path);
     app.styles.forget(w);
     if (w.parent) |p| {

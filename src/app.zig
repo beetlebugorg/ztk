@@ -450,6 +450,8 @@ pub const App = struct {
     shortcuts: @import("shortcut.zig").State = .{},
     /// The documents of `ztk::document`.
     documents: @import("document.zig").State = .{},
+    /// The tables of `tk attribtable` (Tk 9.1).
+    attribs: @import("attribtable.zig").State = .{},
     /// The controller of the documents (`ztk::documents`).
     doc_controller: @import("documents.zig").Controller = .{},
     /// The drop targets of `tkdnd::drop_target`.
@@ -883,6 +885,7 @@ pub const App = struct {
         app.hotkeys.deinit(app);
         app.shortcuts.deinit(app.gpa);
         app.documents.deinit(app);
+        app.attribs.deinit(app);
         app.doc_controller.deinit(app.gpa);
         app.dnd.deinit(app);
         while (app.handles) |h| {
