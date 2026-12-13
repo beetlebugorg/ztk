@@ -163,6 +163,11 @@ pub const Widget = struct {
     has_window: bool = false,
     /// A geometry manager has set the geometry once (`layout.setGeom`).
     laid: bool = false,
+    /// Pack or grid took the last content of this container away: it
+    /// keeps its requested size until it gets content again or a
+    /// configure, as in Tk, where Unlink of tkPack.c and tkGrid.c makes
+    /// no new request.
+    keep_req: bool = false,
     /// The script changed `-text` after the widget was shown: the style
     /// gives its digits one width (`style.autoNumeric`).
     text_changed: bool = false,
@@ -349,6 +354,7 @@ pub const Widget = struct {
     }
 
     pub fn afterConfigure(w: *Widget, changed: []const usize) ztcl.Error!void {
+        w.keep_req = false;
         if (w.class.configured) |f| try f(w, changed);
     }
 

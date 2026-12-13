@@ -423,3 +423,19 @@ test "labelframe: the widget of -labelwidget gives its own height" {
     // The content starts below the label widget, which has its own height.
     try t.expectEqualStrings("1", try h.eval("expr {[winfo y .lf.f] >= 30}"));
 }
+
+test "pack and grid: a container keeps its requested size after its last content goes (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // As pack-20.3 and grid-24.4 of Tk 9.1: no new request, so no <Configure>.
+    _ = try h.eval("frame .c -width 200 -height 200; place .c -x 0 -y 0; pack [frame .c.1 -width 30 -height 20] -in .c; update");
+    try t.expectEqualStrings("30x20", try h.eval("return [winfo reqwidth .c]x[winfo reqheight .c]"));
+    _ = try h.eval("pack forget .c.1; update");
+    try t.expectEqualStrings("30x20", try h.eval("return [winfo reqwidth .c]x[winfo reqheight .c]"));
+    _ = try h.eval("grid [frame .c.2 -width 40 -height 10] -in .c; update; grid forget .c.2; update");
+    try t.expectEqualStrings("40x10", try h.eval("return [winfo reqwidth .c]x[winfo reqheight .c]"));
+    // A configure of the container asks for its own size again.
+    _ = try h.eval(".c configure -width 200; update");
+    try t.expectEqualStrings("200x200", try h.eval("return [winfo reqwidth .c]x[winfo reqheight .c]"));
+}

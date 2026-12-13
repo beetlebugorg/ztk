@@ -266,7 +266,9 @@ fn measureNode(w: *Widget) void {
     // A container with `display: flex` in its style manages its children
     // with no manager before its measure.
     flex.sync(w);
-    if (size.w > 0 or size.h > 0 or !hasContent(w) or propagates(w)) setReq(w, size);
+    const content = hasContent(w);
+    if (content) w.keep_req = false;
+    if (!w.keep_req and (size.w > 0 or size.h > 0 or !content or propagates(w))) setReq(w, size);
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.shared_manager) |m| m.measure(w);
     if (w.class.req_floor) |f| {
@@ -426,12 +428,15 @@ fn conflict(c: *Widget, m: *const Manager, old: *const Manager) ztcl.Error {
     return it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
 }
 
-/// Sends `<<NoManagedChild>>` to `c` at the next idle time, in Tcl 9
-/// mode, when grid or pack took the last content away from it, as
-/// Unlink of generic/tkGrid.c and generic/tkPack.c at core-9-1-0 do.
+/// Grid or pack took the last content away from `c`: `c` keeps its
+/// requested size (`Widget.keep_req`), and gets `<<NoManagedChild>>` at
+/// the next idle time in Tcl 9 mode, as Unlink of generic/tkGrid.c and
+/// generic/tkPack.c at core-9-1-0 do.
 pub fn noManagedChild(c: *Widget) void {
     const app = c.app;
-    if (!app.it.tcl9() or !c.alive()) return;
+    if (!c.alive()) return;
+    c.keep_req = true;
+    if (!app.it.tcl9()) return;
     if (std.mem.indexOfAny(u8, c.path, "{}\\ \t\n") != null) return;
     const script = std.fmt.allocPrint(app.gpa, "if {{[winfo exists {{{s}}}]}} {{event generate {{{s}}} <<NoManagedChild>>}}", .{ c.path, c.path }) catch return;
     defer app.gpa.free(script);

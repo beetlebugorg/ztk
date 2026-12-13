@@ -1,0 +1,1 @@
+- **Size of an empty container:** after `pack forget`, `grid forget`, or the destroy of the last window of a container, the container keeps its requested size, as in Tk, until it gets content again or a configure. It asked for its own size again, which could resize a toplevel and send `<Configure>` (#1851).
