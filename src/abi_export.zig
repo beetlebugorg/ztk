@@ -742,9 +742,9 @@ pub fn CallOf(comptime c: type) type {
                     .widget => try out.add(try path(ui, a[j])),
                     .enumeration => try out.add(.{ .str = @tagName(std.enums.fromInt(Child(FT), a[j]) orelse return error.BadArgument) }),
                     .callback => try out.add(if (c.once)
-                        try ui.callbackOnceOf(Child(FT).Of, a[j], a[j + 1], if (on_widget) a[0] else 0)
+                        try ui.callbackValueOnceOf(Child(FT).Of, a[j], a[j + 1], if (on_widget) a[0] else 0)
                     else
-                        try ui.callbackOf(Child(FT).Of, a[j], a[j + 1], if (on_widget) a[0] else 0)),
+                        try ui.callbackValueOf(Child(FT).Of, a[j], a[j + 1], if (on_widget) a[0] else 0)),
                 };
                 j += if (comptime ckindOf(FT) == .callback) 2 else 1;
             }

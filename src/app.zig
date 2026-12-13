@@ -2412,7 +2412,11 @@ pub const App = struct {
 
     /// Runs the `WM_DELETE_WINDOW` script of a toplevel, or destroys it.
     pub fn closeTop(app: *App, top: *Widget) void {
-        if (app.wmOf(top).delete_script) |script| {
+        const st = app.wmOf(top);
+        if (st.delete_held) |v| {
+            if (st.delete_script != null) return app.callbackWith(v, "");
+        }
+        if (st.delete_script) |script| {
             const copy = app.gpa.dupe(u8, script) catch return;
             defer app.gpa.free(copy);
             app.callback(copy);

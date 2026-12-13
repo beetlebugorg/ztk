@@ -51,19 +51,6 @@ pub const Hold = struct {
     name: []const u8 = "",
 };
 
-/// The delete of the command of a callback: frees the callback.
-fn holdGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
-    const h: *Hold = @ptrCast(@alignCast(c.ctx orelse return));
-    const ui = h.ui;
-    for (ui.holds.items, 0..) |x, i| if (x == h) {
-        _ = ui.holds.swapRemove(i);
-        break;
-    };
-    h.free(ui.gpa, h.data);
-    ui.gpa.destroy(h);
-    c.ctx = null;
-}
-
 pub const Options = struct {
     io: std.Io,
     /// The environment of the process (`init.environ_map`): with no
@@ -106,8 +93,6 @@ pub fn deinit(ui: *Ui) void {
     ui.app.deinit();
     if (ui.own) |b| b.deinit();
     for (ui.holds.items) |h| {
-        // The interp goes after the Ui: no delete of a command frees h.
-        if (ui.it.commands.get(h.name)) |c| c.on_delete = null;
         h.free(ui.gpa, h.data);
         ui.gpa.destroy(h);
     }
@@ -1216,27 +1201,28 @@ pub fn create(ui: *Ui, comptime class: []const u8, parent: Widget, opts: anytype
     return w;
 }
 
-/// A Tcl command that calls `cb` with `w` and the words of Tk
-/// (event.zig): the value of an option such as `-command` or
-/// `-xscrollcommand`.
-pub fn hold(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
+/// The value of a callback, which calls `cb` with `w` and the words of
+/// Tk (event.zig): a command value of ztcl (ztcl#2395) with the text
+/// ::ztk::api::cbN, and no command in
+/// a namespace (ztk#2247). A callback of an event with fields is the
+/// list of the value and its field words (" %x %y"), which the run site
+/// replaces with the values of the event. The hold lives as long as the
+/// Ui.
+pub fn holdValue(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
     return ui.holdAs(w, E, cb, false);
 }
 
-/// The value of a press option of a widget: a command value of ztcl
-/// (ztcl#2395) with the text of `hold`, so `cget` gives the same text,
-/// and no command in a namespace (ztk#2247). A callback of an event with
-/// fields is the list of the value and its field words (" %x %y"), which
-/// the run site replaces with the values of the event. An action of the
-/// tray gets `hold`. The hold lives as long as the Ui.
-pub fn holdValue(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E)) Error!Value {
-    return ui.holdAs(w, E, cb, E == types.Press or E == types.View or E == types.Scroll or E == types.Validate or E == types.Data or E == types.Event);
+/// `holdValue` of a callback that runs one time, the command of `after`:
+/// the hold is freed after the call.
+pub fn holdValueOnce(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value {
+    return ui.holdAs(w, types.Press, cb, true);
 }
 
-fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value: bool) Error!Value {
+fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), once: bool) Error!Value {
     const On = struct {
         cb: types.Callback(E),
         widget: Widget,
+        once: bool = false,
 
         fn free(gpa: std.mem.Allocator, p: *anyopaque) void {
             gpa.destroy(@as(*@This(), @ptrCast(@alignCast(p))));
@@ -1252,36 +1238,37 @@ fn holdAs(ui: *Ui, w: Widget, comptime E: type, cb: types.Callback(E), as_value:
             var ev = event.parse(E, words[0..n]) orelse return Value.empty;
             ev.widget = on.widget;
             const r = on.cb.f(on.cb.ctx, ev);
+            if (on.once) {
+                const u = h.ui;
+                for (u.holds.items, 0..) |x, i| if (x == h) {
+                    _ = u.holds.swapRemove(i);
+                    break;
+                };
+                h.free(u.gpa, h.data);
+                u.gpa.destroy(h);
+                c.?.ctx = null;
+            }
             return if (@TypeOf(r) == bool) .{ .int = @intFromBool(r) } else Value.empty;
         }
     };
     const on = try ui.gpa.create(On);
     errdefer ui.gpa.destroy(on);
-    on.* = .{ .cb = cb, .widget = w };
+    on.* = .{ .cb = cb, .widget = w, .once = once };
     const h = try ui.gpa.create(Hold);
     errdefer ui.gpa.destroy(h);
     ui.cb_count += 1;
     const name = try std.fmt.allocPrint(ui.arena.allocator(), "::ztk::api::cb{d}", .{ui.cb_count});
-    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = if (as_value) "" else name[2..] };
+    h.* = .{ .data = on, .free = On.free, .ui = ui, .name = "" };
     try ui.holds.append(ui.gpa, h);
     errdefer _ = ui.holds.pop();
-    if (as_value) {
-        const cv = ui.it.commandValue(name, On.call, h) catch return error.OutOfMemory;
-        return event.withFields(&ui.it, cv, event.suffix(E));
-    }
-    ui.it.register(name[2..], On.call) catch return error.OutOfMemory;
-    const c = ui.it.commands.get(name[2..]).?;
-    c.ctx = h;
-    c.on_delete = holdGone;
-    return .{ .str = try std.mem.concat(ui.arena.allocator(), u8, &.{ name, event.suffix(E) }) };
+    const cv = ui.it.commandValue(name, On.call, h) catch return error.OutOfMemory;
+    return event.withFields(&ui.it, cv, event.suffix(E));
 }
 
-/// A script that calls `cb` one time and then deletes its command, which
-/// frees it: the script of `after`.
+/// A callback that runs one time, the command of `after`: the hold is
+/// freed after the call (`holdValueOnce`).
 pub fn holdOnce(ui: *Ui, w: Widget, cb: types.Callback(types.Press)) Error!Value {
-    const v = try ui.hold(w, types.Press, cb);
-    const name = v.str;
-    return .{ .str = try std.fmt.allocPrint(ui.arena.allocator(), "{s}; rename {s} {{}}", .{ name, name }) };
+    return ui.holdValueOnce(w, cb);
 }
 
 /// The values of the options of a style for each state, as a list (ttk::style map).

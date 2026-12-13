@@ -54,6 +54,11 @@ pub const Controller = struct {
     types: []u8 = &.{},
     opencommand: []u8 = &.{},
     newcommand: []u8 = &.{},
+    /// `-opencommand` and `-newcommand` when each is a command value of
+    /// ztcl (ztcl#2395), held: its text alone does not name the command
+    /// (ztk#2247).
+    open_held: ?Value = null,
+    new_held: ?Value = null,
     /// True after the open of the files of `::argv` is planned.
     argv_planned: bool = false,
     /// The recent documents of the app (`recent`).
@@ -88,14 +93,14 @@ fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             for (option_names) |o| try out.append(a, try ztcl.value.newList(it.alloc(), &.{ .{ .str = o }, .{ .str = try a.dupe(u8, field(app, o).*) } }));
             return ztcl.value.newList(it.alloc(), out.items);
         }
-        if (argv.len == 3) return .{ .str = try a.dupe(u8, (try optionField(app, it, try it.str(argv[2]))).*) };
+        if (argv.len == 3) return cgetOf(app, it, argv[2]);
         if (argv.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
         try configure(app, it, argv[2..]);
         return .{ .str = "" };
     }
     if (eq(u8, sub, "cget")) {
         if (argv.len != 3) return it.wrongArgs("ztk::documents cget option");
-        return .{ .str = try a.dupe(u8, (try optionField(app, it, try it.str(argv[2]))).*) };
+        return cgetOf(app, it, argv[2]);
     }
     if (eq(u8, sub, "open")) {
         var names: std.ArrayListUnmanaged(Value) = .empty;
@@ -149,6 +154,21 @@ fn field(app: *App, opt: []const u8) *[]u8 {
     return &c.newcommand;
 }
 
+/// The held value of the command field `f`, or null for `-types`.
+fn heldSlot(app: *App, f: *[]u8) ?*?Value {
+    const c = &app.doc_controller;
+    if (f == &c.opencommand) return &c.open_held;
+    if (f == &c.newcommand) return &c.new_held;
+    return null;
+}
+
+/// `cget`: the held command value of an option, else its text.
+fn cgetOf(app: *App, it: *ztcl.Interp, opt: Value) ztcl.Error!Value {
+    const f = try optionField(app, it, try it.str(opt));
+    if (heldSlot(app, f)) |slot| if (slot.*) |v| return v;
+    return .{ .str = try it.alloc().dupe(u8, f.*) };
+}
+
 fn optionField(app: *App, it: *ztcl.Interp, opt: []const u8) ztcl.Error!*[]u8 {
     for (option_names) |o| if (std.mem.eql(u8, o, opt)) return field(app, o);
     return it.fail("unknown option \"{s}\": must be -types, -opencommand, or -newcommand", .{opt});
@@ -169,6 +189,12 @@ fn configure(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!void {
         const v = try gpa.dupe(u8, try it.str(args[i + 1]));
         gpa.free(f.*);
         f.* = v;
+        if (heldSlot(app, f)) |slot| {
+            const held: ?Value = if (it.holdsCommandValue(args[i + 1])) args[i + 1] else null;
+            if (held) |x| try it.hold(x);
+            if (slot.*) |x| it.release(x);
+            slot.* = held;
+        }
     }
     const c = &app.doc_controller;
     if (c.opencommand.len > 0 and !c.argv_planned) {
@@ -326,10 +352,10 @@ fn openDialogWords(app: *App, it: *ztcl.Interp) ztcl.Error![]const Value {
 
 /// Runs the command prefix `cmd` with `word` and gives the name of its
 /// document: the result, or the last document that it made.
-fn callMaker(app: *App, it: *ztcl.Interp, cmd: []const u8, opt: []const u8, word: []const u8) ztcl.Error![]const u8 {
+fn callMaker(app: *App, it: *ztcl.Interp, cmd: []const u8, held: ?Value, opt: []const u8, word: []const u8) ztcl.Error![]const u8 {
     if (cmd.len == 0) return it.fail("ztk::documents has no {s}", .{opt});
     const before = app.documents.list.items.len;
-    const v = try callGlobal(it, cmd, word);
+    const v = try callGlobal(it, cmd, held, word);
     const r = try it.str(v);
     if (document.find(it, r)) |d| return it.alloc().dupe(u8, d.name);
     const list = app.documents.list.items;
@@ -337,8 +363,9 @@ fn callMaker(app: *App, it: *ztcl.Interp, cmd: []const u8, opt: []const u8, word
     return it.fail("{s} made no document", .{opt});
 }
 
-fn callGlobal(it: *ztcl.Interp, prefix: []const u8, word: []const u8) ztcl.Error!Value {
-    const words = try it.list(.{ .str = try it.alloc().dupe(u8, prefix) });
+fn callGlobal(it: *ztcl.Interp, prefix: []const u8, held: ?Value, word: []const u8) ztcl.Error!Value {
+    // A command value is the first word as it is (ztk#2247).
+    const words = if (held) |hv| &[_]Value{hv} else try it.list(.{ .str = try it.alloc().dupe(u8, prefix) });
     const all = try it.alloc().alloc(Value, words.len + 1);
     @memcpy(all[0..words.len], words);
     all[words.len] = .{ .str = word };
@@ -364,7 +391,7 @@ fn openPath(app: *App, it: *ztcl.Interp, path_in: []const u8) ztcl.Error!?[]cons
     }
     if (app.doc_controller.types.len > 0 and try typeOf(app, it, path) == null)
         return it.fail("no document type for \"{s}\"", .{path});
-    const name = try callMaker(app, it, app.doc_controller.opencommand, "-opencommand", path);
+    const name = try callMaker(app, it, app.doc_controller.opencommand, app.doc_controller.open_held, "-opencommand", path);
     const ok = it.callWords(&.{ .{ .str = name }, .{ .str = "open" }, .{ .str = path } }) catch |e| {
         const msg = try a.dupe(u8, it.str(it.result) catch "");
         drop(app, it, name);
@@ -391,7 +418,7 @@ fn newDocument(app: *App, it: *ztcl.Interp, type_name: ?[]const u8) ztcl.Error![
             break;
         };
     }
-    return callMaker(app, it, app.doc_controller.newcommand, "-newcommand", try it.alloc().dupe(u8, name));
+    return callMaker(app, it, app.doc_controller.newcommand, app.doc_controller.new_held, "-newcommand", try it.alloc().dupe(u8, name));
 }
 
 /// Deletes a document and its window, but not `.`.
@@ -494,7 +521,7 @@ fn recover(app: *App, it: *ztcl.Interp, file: []const u8) ztcl.Error![]const u8 
         if (std.mem.eql(u8, full, file)) break e;
     } else return it.fail("no recovery file \"{s}\"", .{file});
     const name = if (entry.path.len > 0)
-        try callMaker(app, it, app.doc_controller.opencommand, "-opencommand", entry.path)
+        try callMaker(app, it, app.doc_controller.opencommand, app.doc_controller.open_held, "-opencommand", entry.path)
     else
         try newDocument(app, it, null);
     const d = document.find(it, name) orelse return it.fail("{s} made no document", .{if (entry.path.len > 0) "-opencommand" else "-newcommand"});

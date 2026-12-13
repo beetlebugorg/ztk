@@ -29,6 +29,10 @@ pub const Tray = struct {
     tooltip: []u8 = &.{},
     menu: []u8 = &.{},
     command: []u8 = &.{},
+    /// A `-command` that is a command value of ztcl (ztcl#2395) with the
+    /// field word %a, held: its text alone does not name the command
+    /// (ztk#2247).
+    held: ?Value = null,
 
     fn deinit(t: *Tray, gpa: std.mem.Allocator) void {
         gpa.free(t.name);
@@ -46,6 +50,7 @@ pub const State = struct {
     pub fn deinit(s: *State, app: *App) void {
         for (s.list.items) |t| {
             app.platform.trayDrop(t.id);
+            if (t.held) |x| app.it.release(x);
             t.deinit(app.gpa);
             app.gpa.destroy(t);
         }
@@ -82,7 +87,13 @@ fn setOptions(app: *App, it: *ztcl.Interp, t: *Tray, args: []const Value) ztcl.E
             if (std.mem.eql(u8, o, name)) break k;
         } else return it.fail("bad option \"{s}\": must be {s}", .{ name, option_list });
         switch (which) {
-            0 => try replace(app, &t.command, v),
+            0 => {
+                try replace(app, &t.command, v);
+                const held: ?Value = if (it.holdsCommandValue(args[i + 1])) args[i + 1] else null;
+                if (held) |x| try it.hold(x);
+                if (t.held) |x| it.release(x);
+                t.held = held;
+            },
             1 => {
                 if (v.len > 0 and app.images.find(v) == null) return it.fail("image \"{s}\" doesn't exist", .{v});
                 try replace(app, &t.image, v);
@@ -136,12 +147,14 @@ pub fn cmdTray(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return error.OutOfMemory;
         }, .id = 0 };
         setOptions(app, it, t, argv[2..]) catch |e| {
+            if (t.held) |x| app.it.release(x);
             t.deinit(app.gpa);
             app.gpa.destroy(t);
             return e;
         };
         t.id = app.platform.trayCreate(win, icon(app, t), t.template, t.tooltip);
         if (t.id == 0) {
+            if (t.held) |x| app.it.release(x);
             t.deinit(app.gpa);
             app.gpa.destroy(t);
             return it.fail("the system has no tray", .{});
@@ -160,6 +173,7 @@ pub fn cmdTray(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len != 3) return it.wrongArgs("ztk::tray destroy name");
             app.platform.trayDrop(t.id);
             _ = s.list.orderedRemove(i);
+            if (t.held) |x| app.it.release(x);
             t.deinit(app.gpa);
             app.gpa.destroy(t);
             return Value.empty;
@@ -177,10 +191,21 @@ pub fn cmdTray(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     return it.fail("bad option \"{s}\": must be configure, create, destroy, or names", .{sub});
 }
 
+/// Runs a held `-command` with the action in place of its word %a.
+fn runHeld(app: *App, hv: Value, action: []const u8) void {
+    const it = app.it;
+    if (hv != .list) return app.callbackWith(hv, "");
+    const items = hv.list.items();
+    const out = it.alloc().alloc(Value, items.len) catch return;
+    for (items, out, 0..) |x, *o, k| o.* = if (k > 0 and x == .str and std.mem.eql(u8, x.str, "%a")) .{ .str = action } else x;
+    app.callbackWith(ztcl.value.newList(it.alloc(), out) catch return, "");
+}
+
 /// Runs the command of a tray for an action of the backend.
 pub fn handleEvent(app: *App, id: plat.TrayId, action: event.TrayAction) void {
     for (app.trays.list.items) |t| if (t.id == id) {
         if (t.command.len == 0) return;
+        if (t.held) |hv| return runHeld(app, hv, @tagName(action));
         var out: std.ArrayListUnmanaged(u8) = .empty;
         defer out.deinit(app.gpa);
         var i: usize = 0;

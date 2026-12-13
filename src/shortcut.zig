@@ -72,6 +72,9 @@ pub const Action = struct {
     text: []u8,
     keys: []Key,
     command: ?[]u8,
+    /// A command that is a command value of ztcl (ztcl#2395), held: its
+    /// text alone does not name the command (ztk#2247).
+    held: ?Value = null,
     label: ?[]u8,
 
     fn free(a: *Action, gpa: std.mem.Allocator) void {
@@ -335,6 +338,19 @@ fn bindAction(it: *ztcl.Interp, act: *const Action, on: bool) ztcl.Error!void {
     }
 }
 
+/// Runs a held command value at the global level and gives its result.
+fn runHeld(it: *ztcl.Interp, v: Value) ztcl.Error!Value {
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+    }
+    return it.evalScript(try it.heldScript(v));
+}
+
 /// Runs a script at the global level and gives its result.
 fn runGlobal(it: *ztcl.Interp, script: []const u8) ztcl.Error!Value {
     const saved_frame = it.frame;
@@ -387,11 +403,15 @@ pub fn cmdShortcut(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         const name = try it.str(argv[2]);
         const i = s.find(name) orelse return noAction(it, name);
         const act = &s.list.items[i];
-        if (argv.len == 3) return .{ .str = try a.dupe(u8, act.command orelse "") };
+        if (argv.len == 3) return act.held orelse .{ .str = try a.dupe(u8, act.command orelse "") };
         const script = try it.str(argv[3]);
         const copy: ?[]u8 = if (script.len == 0) null else try app.gpa.dupe(u8, script);
+        const held: ?Value = if (it.holdsCommandValue(argv[3])) argv[3] else null;
+        if (held) |v| try it.hold(v);
+        if (act.held) |v| it.release(v);
         if (act.command) |c| app.gpa.free(c);
         act.command = copy;
+        act.held = held;
         return Value.empty;
     }
     if (eq(sub, "remove")) {
@@ -400,6 +420,7 @@ pub fn cmdShortcut(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         const i = s.find(name) orelse return noAction(it, name);
         try bindAction(it, &s.list.items[i], false);
         var act = s.list.orderedRemove(i);
+        if (act.held) |v| it.release(v);
         act.free(app.gpa);
         return Value.empty;
     }
@@ -457,6 +478,7 @@ pub fn cmdShortcut(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             return ztcl.value.newList(a, out.items);
         }
         const cmd = act.command orelse return Value.empty;
+        if (act.held) |v| return runHeld(it, v);
         return runGlobal(it, try a.dupe(u8, cmd));
     }
     return it.fail("bad option \"{s}\": must be accelerator, add, bind, command, invoke, list, remove, sequence, or tip", .{sub});
@@ -534,6 +556,10 @@ pub fn cmdFire(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (text_inputs) |c| if (eq(w.tk_class, c) and inputKeeps(r, mac)) return .{ .int = 0 };
     }
     const cmd = act.command orelse return .{ .int = 1 };
+    if (act.held) |v| {
+        _ = try runHeld(it, v);
+        return .{ .int = 1 };
+    }
     _ = try runGlobal(it, try it.alloc().dupe(u8, cmd));
     return .{ .int = 1 };
 }

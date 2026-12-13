@@ -57,6 +57,10 @@ const Entry = struct {
     script: []u8 = &.{},
     native: ?Native = null,
     ctx: ?*anyopaque = null,
+    /// A script that holds a command value of ztcl (ztcl#2395), held
+    /// until the entry runs or is canceled: its text alone does not name
+    /// the command (ztk#2247).
+    held: ?Value = null,
 };
 
 const Wait = struct { id: u64, done: bool = false };
@@ -90,8 +94,8 @@ pub const Loop = struct {
 
     pub fn deinit(l: *Loop) void {
         const gpa = l.app.gpa;
-        for (l.timers.items) |e| gpa.free(e.script);
-        for (l.idles.items) |e| gpa.free(e.script);
+        for (l.timers.items) |e| l.drop(e);
+        for (l.idles.items) |e| l.drop(e);
         l.clearParked();
         l.timers.deinit(gpa);
         l.idles.deinit(gpa);
@@ -161,15 +165,32 @@ pub const Loop = struct {
         return e.id;
     }
 
+    /// Frees the script of an entry and releases its held value.
+    fn drop(l: *Loop, e: Entry) void {
+        l.app.gpa.free(e.script);
+        if (e.held) |v| l.app.it.release(v);
+    }
+
+    /// Makes the last entry of `id` hold `v`.
+    fn holdIn(l: *Loop, id: TimerId, v: Value) !void {
+        try l.app.it.hold(v);
+        for ([_][]Entry{ l.timers.items, l.idles.items }) |list| {
+            for (list) |*e| if (e.id == id) {
+                e.held = v;
+                return;
+            };
+        }
+        l.app.it.release(v);
+    }
+
     pub fn cancel(l: *Loop, id: TimerId) bool {
-        const gpa = l.app.gpa;
         for (l.timers.items, 0..) |e, i| if (e.id == id) {
-            gpa.free(e.script);
+            l.drop(e);
             _ = l.timers.orderedRemove(i);
             return true;
         };
         for (l.idles.items, 0..) |e, i| if (e.id == id) {
-            gpa.free(e.script);
+            l.drop(e);
             _ = l.idles.orderedRemove(i);
             return true;
         };
@@ -219,7 +240,8 @@ pub const Loop = struct {
         if (e.native) |f| {
             f(e.ctx);
         } else {
-            defer l.app.gpa.free(e.script);
+            defer l.drop(e);
+            if (e.held) |v| return l.app.callbackWith(v, "");
             l.app.callback(e.script);
         }
     }
@@ -376,11 +398,13 @@ fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         }
         const script = try joinScripts(it, argv[2..]);
         const id = l.addTimer(ms, script) catch return error.OutOfMemory;
+        if (argv.len == 3 and it.holdsCommandValue(argv[2])) l.holdIn(id, argv[2]) catch return error.OutOfMemory;
         return .{ .str = try idName(it, id) };
     }
     if (startsWith("idle", first) and first.len >= 2) {
         if (argv.len < 3) return it.wrongArgs("after idle script ?script ...?");
         const id = l.addIdle(try joinScripts(it, argv[2..])) catch return error.OutOfMemory;
+        if (argv.len == 3 and it.holdsCommandValue(argv[2])) l.holdIn(id, argv[2]) catch return error.OutOfMemory;
         return .{ .str = try idName(it, id) };
     }
     if (startsWith("cancel", first)) {
@@ -410,7 +434,8 @@ fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
                 for (list) |e| if (e.native == null and id != null and e.id == id.?) {
                     const kind: []const u8 = if (e.idle) "idle" else "timer";
-                    return ztcl.value.newList(a, &.{ .{ .str = try a.dupe(u8, e.script) }, .{ .str = kind } });
+                    const sc: Value = e.held orelse .{ .str = try a.dupe(u8, e.script) };
+                    return ztcl.value.newList(a, &.{ sc, .{ .str = kind } });
                 };
             }
             return it.fail("event \"{s}\" doesn't exist", .{name});

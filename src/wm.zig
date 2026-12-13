@@ -46,6 +46,10 @@ pub const State = struct {
     resizable: [2]bool = .{ true, true },
     /// The script of WM_DELETE_WINDOW, owned.
     delete_script: ?[]u8 = null,
+    /// The script of WM_DELETE_WINDOW when it is a command value of ztcl
+    /// (ztcl#2395), held: its text alone does not name the command
+    /// (ztk#2247). It is the `held` of its protocol.
+    delete_held: ?Value = null,
     withdrawn: bool = false,
     /// True while the window is withdrawn because its master is withdrawn
     /// or iconic: it comes back with the master, as a transient of Tk.
@@ -117,7 +121,7 @@ pub const State = struct {
     /// again, as in Tk.
     grid_hidden: bool = false,
 
-    pub const Protocol = struct { name: []u8, script: []u8 };
+    pub const Protocol = struct { name: []u8, script: []u8, held: ?Value = null };
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         gpa.free(s.title);
@@ -417,25 +421,32 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         for (st.protocols.items, 0..) |p, i| if (eq(p.name, proto)) {
             at = i;
         };
-        if (args.len == 1) return .{ .str = if (at) |i| try a.dupe(u8, st.protocols.items[i].script) else "" };
+        if (args.len == 1) {
+            const i = at orelse return Value.empty;
+            return st.protocols.items[i].held orelse .{ .str = try a.dupe(u8, st.protocols.items[i].script) };
+        }
         // A new command puts the protocol first, as in Tk.
         if (at) |i| {
             const old = st.protocols.orderedRemove(i);
             app.gpa.free(old.name);
             app.gpa.free(old.script);
+            if (old.held) |v| it.release(v);
         }
+        const held: ?Value = if (it.holdsCommandValue(args[1])) args[1] else null;
         const script_text = try it.str(args[1]);
         if (script_text.len > 0) {
             const nm = try app.gpa.dupe(u8, proto);
             errdefer app.gpa.free(nm);
             const sc = try app.gpa.dupe(u8, script_text);
             errdefer app.gpa.free(sc);
-            try st.protocols.insert(app.gpa, 0, .{ .name = nm, .script = sc });
+            try st.protocols.insert(app.gpa, 0, .{ .name = nm, .script = sc, .held = held });
+            if (held) |v| try it.hold(v);
         }
         if (is_delete) {
             const script = try it.str(args[1]);
             if (st.delete_script) |old| app.gpa.free(old);
             st.delete_script = if (script.len == 0) null else try app.gpa.dupe(u8, script);
+            st.delete_held = held;
         }
         return Value.empty;
     }

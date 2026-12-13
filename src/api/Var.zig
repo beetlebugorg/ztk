@@ -48,18 +48,19 @@ pub fn Var(comptime T: type) type {
 
         /// Calls `cb` after each write of the variable, by a widget or by
         /// `set` (`trace add variable NAME write`), and gives the id of the
-        /// watch for `unwatch`, valid while the `Ui` lives.
+        /// watch for `unwatch`, valid while the `Ui` lives. The trace runs
+        /// a command value (ztk#2247), and the id is its text.
         pub fn watch(v: Self, cb: types.Callback(types.Press)) Error![]const u8 {
-            const c = try v.ui.hold(v.ui.root(), types.Press, cb);
-            const id = try v.ui.arena.allocator().dupe(u8, c.str);
-            _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "add" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, .{ .str = id } });
+            const c = try v.ui.holdValue(v.ui.root(), types.Press, cb);
+            const id = try v.ui.arena.allocator().dupe(u8, v.ui.it.str(c) catch return error.Refused);
+            _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "add" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, c });
             return id;
         }
 
-        /// Ends the watch `id` of `watch`, and frees its callback.
+        /// Ends the watch `id` of `watch`. Its callback lives until the
+        /// `Ui` ends.
         pub fn unwatch(v: Self, id: []const u8) Error!void {
             _ = try v.ui.call(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = v.name }, .{ .str = "write" }, .{ .str = id } });
-            _ = try v.ui.call(&.{ .{ .str = "rename" }, .{ .str = id }, .{ .str = "" } });
         }
 
         /// The Tcl text of a value.

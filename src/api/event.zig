@@ -35,7 +35,7 @@ pub fn suffix(comptime E: type) []const u8 {
 
 /// The value `cv`, or with the field words of `suffix` (" %d %i"),
 /// the list of `cv` and those words: its text is the text of
-/// `callbackOf`, and the run site replaces each field word with the
+/// `callbackValueOf`, and the run site replaces each field word with the
 /// value of its field (entry.scriptOf of ztk).
 pub fn withFields(it: *ztcl.Interp, cv: Value, comptime fields: []const u8) std.mem.Allocator.Error!Value {
     if (fields.len == 0) return cv;

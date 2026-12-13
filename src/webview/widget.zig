@@ -126,6 +126,9 @@ const Request = struct {
     /// The command prefixes of `-command` and `-errorcommand`, or empty.
     command: []u8 = &.{},
     errcommand: []u8 = &.{},
+    /// `-command` and `-errorcommand` when each is a command value of
+    /// ztcl (ztcl#2395), held (ztk#2247).
+    held: [2]?Value = .{ null, null },
     /// True while a call with no `-command` waits in `wait`.
     sync: bool = false,
     /// True while the app owes the answer (`App.inbox_owed`).
@@ -167,6 +170,10 @@ const Data = struct {
     /// keeps the code of the widget small.
     binds: std.StringArrayHashMapUnmanaged([]u8) = .empty,
     ons: std.StringArrayHashMapUnmanaged([]u8) = .empty,
+    /// The commands of `bind` ("b" and the name) and `on` ("o" and the
+    /// name) that are command values of ztcl (ztcl#2395), held: their
+    /// text alone does not name the command (ztk#2247). Owned keys.
+    held: std.StringArrayHashMapUnmanaged(Value) = .empty,
     requests: std.ArrayListUnmanaged(*Request) = .empty,
     next_request: u32 = 1,
     /// The time of `created`, for ZTK_WEBVIEW_STATS.
@@ -288,6 +295,11 @@ fn deinit(w: *Widget) void {
     d.pixels.deinit(gpa);
     freeMap(gpa, &d.binds);
     freeMap(gpa, &d.ons);
+    for (d.held.keys(), d.held.values()) |k, v| {
+        gpa.free(k);
+        w.app.it.release(v);
+    }
+    d.held.deinit(gpa);
     for (d.requests.items) |r| freeRequest(w.app, r);
     d.requests.deinit(gpa);
     gpa.destroy(d);
@@ -304,6 +316,7 @@ fn freeMap(gpa: std.mem.Allocator, map: *std.StringArrayHashMapUnmanaged([]u8)) 
 }
 
 fn freeRequest(app: *App, r: *Request) void {
+    for (r.held) |h| if (h) |v| app.it.release(v);
     app.gpa.free(r.command);
     app.gpa.free(r.errcommand);
     app.gpa.free(r.value);
@@ -750,7 +763,8 @@ fn message(w: *Widget, json: []const u8) !void {
     if (std.mem.eql(u8, t, "e")) {
         const name = it.str(dictGet(it, dict, "n") orelse return) catch return;
         const cmd = data(w).ons.get(name) orelse return;
-        const words = try commandWords(it, cmd, &.{dictGet(it, dict, "d") orelse Value.empty});
+        const arg = dictGet(it, dict, "d") orelse Value.empty;
+        const words = if (heldOf(w, 'o', name)) |hv| try it.alloc().dupe(Value, &.{ hv, arg }) else try commandWords(it, cmd, &.{arg});
         _ = callGlobal(app, words) catch |e| app.backgroundError(e);
         return;
     }
@@ -775,7 +789,12 @@ fn pageCall(w: *Widget, dict: []const Value) !void {
         try js.appendSlice(a, "\\\"\",\"ZTK WEBVIEW NONAME\")");
         return run(w, js.items);
     };
-    const words = try commandWords(it, b[1..], args);
+    const words = if (heldOf(w, 'b', name)) |hv| blk: {
+        const all = try a.alloc(Value, args.len + 1);
+        all[0] = hv;
+        @memcpy(all[1..], args);
+        break :blk all;
+    } else try commandWords(it, b[1..], args);
     if (callGlobal(app, words)) |res| {
         const s = try it.str(res);
         try js.print(a, "ztk._r({d},true,", .{id});
@@ -845,7 +864,8 @@ fn answer(w: *Widget, dict: []const Value) !void {
         return;
     }
     const a = it.alloc();
-    const words = try commandWords(it, cmd, &.{.{ .str = try a.dupe(u8, value) }});
+    const arg: Value = .{ .str = try a.dupe(u8, value) };
+    const words = if (r.held[if (ok) 0 else 1]) |hv| try a.dupe(Value, &.{ hv, arg }) else try commandWords(it, cmd, &.{arg});
     _ = callGlobal(app, words) catch |e| app.backgroundError(e);
 }
 
@@ -928,9 +948,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "on")) {
         if (argv.len != 3 and argv.len != 4) return wrong(it, w, "on event ?cmd?");
         const name = try it.str(argv[2]);
-        if (argv.len == 3) return .{ .str = if (d.ons.get(name)) |c| try a.dupe(u8, c) else "" };
+        if (argv.len == 3) {
+            if (heldOf(w, 'o', name)) |hv| return hv;
+            return .{ .str = if (d.ons.get(name)) |c| try a.dupe(u8, c) else "" };
+        }
         const cmd = try it.str(argv[3]);
         try putOwned(app, &d.ons, name, cmd);
+        try setHeld(w, 'o', name, argv[3]);
         return Value.empty;
     }
     if (eq(u8, sub, "emit")) {
@@ -978,6 +1002,37 @@ fn putOwned(app: *App, map: *std.StringArrayHashMapUnmanaged([]u8), name: []cons
     };
 }
 
+/// The held command value of `bind` (`kind` 'b') or `on` ('o') of `name`.
+fn heldOf(w: *Widget, kind: u8, name: []const u8) ?Value {
+    var buf: [256]u8 = undefined;
+    if (name.len + 1 > buf.len) return null;
+    buf[0] = kind;
+    @memcpy(buf[1..][0..name.len], name);
+    return data(w).held.get(buf[0 .. name.len + 1]);
+}
+
+/// Holds `v` for `bind` or `on` of `name` when it is a command value,
+/// and releases the value before it.
+fn setHeld(w: *Widget, kind: u8, name: []const u8, v: Value) ztcl.Error!void {
+    const d = data(w);
+    const app = w.app;
+    const key = try std.mem.concat(app.gpa, u8, &.{ &.{kind}, name });
+    if (d.held.fetchSwapRemove(key)) |old| {
+        app.gpa.free(old.key);
+        app.it.release(old.value);
+    }
+    if (!app.it.holdsCommandValue(v)) {
+        app.gpa.free(key);
+        return;
+    }
+    try app.it.hold(v);
+    d.held.put(app.gpa, key, v) catch {
+        app.it.release(v);
+        app.gpa.free(key);
+        return error.OutOfMemory;
+    };
+}
+
 fn bindSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const d = data(w);
     var i: usize = 2;
@@ -988,10 +1043,14 @@ fn bindSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value 
     }
     if (argv.len - i != 1 and argv.len - i != 2) return wrong(it, w, "bind ?-json? name ?cmd?");
     const name = try it.str(argv[i]);
-    if (argv.len - i == 1) return .{ .str = if (d.binds.get(name)) |b| try it.alloc().dupe(u8, b[1..]) else "" };
+    if (argv.len - i == 1) {
+        if (heldOf(w, 'b', name)) |hv| return hv;
+        return .{ .str = if (d.binds.get(name)) |b| try it.alloc().dupe(u8, b[1..]) else "" };
+    }
     const cmd = try it.str(argv[i + 1]);
     const tagged = if (cmd.len == 0) "" else try std.mem.concat(it.alloc(), u8, &.{ if (json) "j" else "s", cmd });
     try putOwned(w.app, &d.binds, name, tagged);
+    try setHeld(w, 'b', name, argv[i + 1]);
     return Value.empty;
 }
 
@@ -1003,6 +1062,7 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
     const usage = if (is_call) "call ?-json? ?-command cmd? ?-errorcommand cmd? ?-timeout ms? function ?arg ...?" else "eval ?-command cmd? ?-errorcommand cmd? ?-timeout ms? script";
     var command: []const u8 = "";
     var errcommand: []const u8 = "";
+    var held: [2]?Value = .{ null, null };
     var timeout_ms: i64 = 10_000;
     var json = false;
     var i: usize = 2;
@@ -1026,8 +1086,14 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
             return it.fail("bad option \"{s}\": must be {s}-command, -errorcommand, or -timeout", .{ o, if (is_call) "-json, " else "" });
         }
         if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{o});
-        if (std.mem.eql(u8, o, "-command")) command = try it.str(argv[i + 1]);
-        if (std.mem.eql(u8, o, "-errorcommand")) errcommand = try it.str(argv[i + 1]);
+        if (std.mem.eql(u8, o, "-command")) {
+            command = try it.str(argv[i + 1]);
+            held[0] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;
+        }
+        if (std.mem.eql(u8, o, "-errorcommand")) {
+            errcommand = try it.str(argv[i + 1]);
+            held[1] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;
+        }
         if (std.mem.eql(u8, o, "-timeout")) timeout_ms = try it.int(argv[i + 1]);
         i += 2;
     }
@@ -1045,6 +1111,8 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
         freeRequest(app, r);
         return error.OutOfMemory;
     };
+    for (held) |h| if (h) |hv| try it.hold(hv);
+    r.held = held;
     d.requests.append(app.gpa, r) catch {
         freeRequest(app, r);
         return error.OutOfMemory;

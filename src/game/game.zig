@@ -68,6 +68,11 @@ const library = @embedFile("../library/game.tcl");
 pub const Game = struct {
     update: []u8 = &.{},
     draw: []u8 = &.{},
+    /// `-update` and `-draw` when each is a command value of ztcl
+    /// (ztcl#2395), held: its text alone does not name the command
+    /// (ztk#2247).
+    update_held: ?Value = null,
+    draw_held: ?Value = null,
     rate: u32 = 60,
     maxsteps: u32 = 5,
     budget: u64 = 0,
@@ -122,6 +127,8 @@ fn deinit(app: *App) void {
     const gpa = app.gpa;
     gpa.free(g.update);
     gpa.free(g.draw);
+    if (g.update_held) |v| app.it.release(v);
+    if (g.draw_held) |v| app.it.release(v);
     gpa.free(g.view);
     g.input.deinit(gpa);
     g.saves.deinit(gpa);
@@ -232,7 +239,7 @@ fn step(app: *App, g: *Game) bool {
     const dt = it.str(.{ .double = 1.0 / @as(f64, @floatFromInt(g.rate)) }) catch return true;
     const text = std.fmt.allocPrint(app.gpa, "{s} {s}", .{ g.update, dt }) catch return true;
     defer app.gpa.free(text);
-    return run(app, g, text, g.budget);
+    return run(app, g, text, g.update_held, dt, g.budget);
 }
 
 fn drawCall(app: *App, g: *Game) bool {
@@ -243,12 +250,27 @@ fn drawCall(app: *App, g: *Game) bool {
     const alpha = it.str(.{ .double = f }) catch return true;
     const text = std.fmt.allocPrint(app.gpa, "{s} {s}", .{ g.draw, alpha }) catch return true;
     defer app.gpa.free(text);
-    return run(app, g, text, 0);
+    return run(app, g, text, g.draw_held, alpha, 0);
+}
+
+fn runHeld(it: *ztcl.Interp, hv: Value, arg: []const u8) ztcl.Error!Value {
+    const l = try ztcl.value.newList(it.alloc(), &.{ hv, .{ .str = arg } });
+    return it.evalScript(try it.heldScript(l));
+}
+
+/// Holds `v` in `slot` when it is a command value, and releases the
+/// value before it.
+fn swapHeld(it: *ztcl.Interp, slot: *?Value, v: Value) !void {
+    const held: ?Value = if (it.holdsCommandValue(v)) v else null;
+    if (held) |x| try it.hold(x);
+    if (slot.*) |x| it.release(x);
+    slot.* = held;
 }
 
 /// Runs a script of the loop at the global level, as an event handler.
-/// An error stops the loop and goes to `bgerror`.
-fn run(app: *App, g: *Game, text: []const u8, budget: u64) bool {
+/// An error stops the loop and goes to `bgerror`. A held command value
+/// runs as the list of the value and `arg`, with no parse.
+fn run(app: *App, g: *Game, text: []const u8, held: ?Value, arg: []const u8, budget: u64) bool {
     const it = app.it;
     const saved_frame = it.frame;
     const saved_ns = it.ns;
@@ -267,7 +289,7 @@ fn run(app: *App, g: *Game, text: []const u8, budget: u64) bool {
     const old = it.compute_limit;
     const limit = if (budget > 0) @min(old, budget) else old;
     it.compute_limit = limit;
-    const r = it.eval(text);
+    const r = if (held) |hv| runHeld(it, hv, arg) else it.eval(text);
     const used = limit - it.compute_limit;
     it.compute_limit = old -| used;
     if (r) |_| return true else |e| {
@@ -471,6 +493,8 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     // Check each value before the first change.
     var update: ?[]const u8 = null;
     var draw: ?[]const u8 = null;
+    var update_v: Value = Value.empty;
+    var draw_v: Value = Value.empty;
     var rate = g.rate;
     var budget = g.budget;
     var maxsteps = g.maxsteps;
@@ -483,8 +507,10 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
         const v = args[i + 1];
         if (eq(o, "-update")) {
             update = try it.str(v);
+            update_v = v;
         } else if (eq(o, "-draw")) {
             draw = try it.str(v);
+            draw_v = v;
         } else if (eq(o, "-rate")) {
             const n = try it.int(v);
             if (n < 1 or n > 1000) return it.failWords(&.{ "ZTK", "GAME", "RATE" }, "expected a rate from 1 to 1000 but got \"{d}\"", .{n});
@@ -514,8 +540,10 @@ fn cmdLoop(app: *App, g: *Game, it: *ztcl.Interp, args: []const Value) ztcl.Erro
         const copy = try gpa.dupe(u8, u);
         gpa.free(g.update);
         g.update = copy;
+        try swapHeld(it, &g.update_held, update_v);
     }
     if (draw) |d| {
+        try swapHeld(it, &g.draw_held, draw_v);
         const copy = try gpa.dupe(u8, d);
         gpa.free(g.draw);
         g.draw = copy;

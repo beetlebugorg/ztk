@@ -302,7 +302,7 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
         const info = @typeInfo(C.Options).@"struct";
         inline for (info.field_names[skip..C.positional]) |f| {
             buf[n] = if (comptime C.once and @import("event.zig").isCallback(@TypeOf(@field(args, f))))
-                try w.ui.holdOnce(w, @field(args, f))
+                try w.ui.holdValueOnce(w, @field(args, f))
             else
                 try w.word(@field(args, f));
             n += 1;
@@ -706,7 +706,7 @@ fn word(w: Widget, x: anytype) Error!Value {
         .@"struct" => if (T == Widget)
             .{ .str = x.path }
         else if (comptime @import("event.zig").isCallback(T))
-            try w.ui.hold(w, T.Of, x)
+            try w.ui.holdValue(w, T.Of, x)
         else if (@hasDecl(T, "is_var"))
             .{ .str = x.name }
         else

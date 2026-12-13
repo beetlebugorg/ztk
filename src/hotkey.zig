@@ -31,6 +31,9 @@ pub const Hotkey = struct {
     name: []u8,
     id: plat.HotkeyId,
     script: []u8,
+    /// A script that is a command value of ztcl (ztcl#2395), held: its
+    /// text alone does not name the command (ztk#2247).
+    held: ?Value = null,
 };
 
 pub const State = struct {
@@ -118,12 +121,14 @@ pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
             app.gpa.free(name);
             return error.OutOfMemory;
         };
-        s.list.append(app.gpa, .{ .name = name, .id = id, .script = script }) catch {
+        const held: ?Value = if (it.holdsCommandValue(argv[3])) argv[3] else null;
+        s.list.append(app.gpa, .{ .name = name, .id = id, .script = script, .held = held }) catch {
             app.gpa.free(name);
             app.gpa.free(script);
             app.platform.hotkeyRemove(id);
             return error.OutOfMemory;
         };
+        if (held) |v| try it.hold(v);
         s.next += 1;
         return .{ .str = try it.alloc().dupe(u8, name) };
     }
@@ -134,6 +139,7 @@ pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
             app.platform.hotkeyRemove(k.id);
             app.gpa.free(k.name);
             app.gpa.free(k.script);
+            if (k.held) |v| it.release(v);
             _ = s.list.orderedRemove(i);
             return .{ .str = "" };
         };
@@ -154,6 +160,7 @@ pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
 /// Runs the script of a shortcut for a `hotkey` event.
 pub fn handleEvent(app: *App, id: plat.HotkeyId) void {
     for (app.hotkeys.list.items) |k| if (k.id == id) {
+        if (k.held) |v| return app.callbackWith(v, "");
         app.callback(k.script);
         return;
     };

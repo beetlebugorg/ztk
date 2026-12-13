@@ -124,23 +124,22 @@ pub const Ui = struct {
             else => @compileError("abi: no C callback for " ++ @typeName(E)),
         };
     }
-    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64, name: []const u8 = "" };
+    const Hold = struct { ui: *Ui, f: *const anyopaque, data: ?*anyopaque, h: u64, name: []const u8 = "", once: bool = false };
 
     /// A C function that frees the data of a callback: the binding gives
     /// it with `ztk_set_release`.
     pub const Release = ?*const fn (data: ?*anyopaque) callconv(.c) void;
 
     /// The delete of the command of a callback: frees the callback.
-    fn holdGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
-        const hd: *Hold = @ptrCast(@alignCast(c.ctx orelse return));
+    /// Frees a hold of a callback that ran its one time.
+    pub fn holdDone(hd: *Hold) void {
         const ui = hd.ui;
         for (ui.holds.items, 0..) |x, i| if (x == hd) {
             _ = ui.holds.orderedRemove(i);
             break;
         };
-        if (ui.release) |r| r(hd.data);
+        if (ui.release) |rel| rel(hd.data);
         ui.gpa.destroy(hd);
-        c.ctx = null;
     }
 
     pub fn init(gpa: std.mem.Allocator, app: *App) Ui {
@@ -169,8 +168,6 @@ pub const Ui = struct {
         while (it.next()) |p| ui.gpa.free(p.path);
         ui.paths.deinit(ui.gpa);
         for (ui.holds.items) |h| {
-            // The interp goes after the Ui: no delete of a command frees h.
-            if (ui.app.it.findCommand(h.name)) |c| c.on_delete = null;
             if (ui.release) |r| r(h.data);
             ui.gpa.destroy(h);
         }
@@ -295,39 +292,16 @@ pub const Ui = struct {
 
     /// The value of a callback option: a command that calls `f(data, h)`.
     pub fn callback(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
-        return ui.callbackOf(api_types.Press, f, data, h);
-    }
-
-    /// The value of a callback option of the event `E` (api/event.zig): a
-    /// command that calls `f` with the handle and the words of Tk.
-    pub fn callbackOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
-        const fp = f orelse return .{ .str = "" };
-        const hd = try ui.gpa.create(Hold);
-        errdefer ui.gpa.destroy(hd);
-        hd.* = .{ .ui = ui, .f = @ptrCast(fp), .data = data, .h = h };
-        try ui.holds.append(ui.gpa, hd);
-        errdefer _ = ui.holds.pop();
-        const it = ui.app.it;
-        _ = try it.internNs("ztk::abi");
-        ui.cb_count += 1;
-        const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
-        hd.name = name;
-        it.register(name, Trampoline(E).call) catch return error.OutOfMemory;
-        const c = it.findCommand(name).?;
-        c.ctx = hd;
-        c.on_delete = holdGone;
-        return .{ .str = try std.mem.concat(it.alloc(), u8, &.{ name, api_event.suffix(E) }) };
+        return ui.callbackValueOf(api_types.Press, f, data, h);
     }
 
     /// The value of a callback option of a widget: a command value of
-    /// ztcl (ztcl#2395) with the text of `callbackOf`, so `cget` gives
-    /// the same text, and no command in a namespace (ztk#2247). A
+    /// ztcl (ztcl#2395) with the text ::ztk::abi::cbN, so `cget` gives
+    /// a text, and no command in a namespace (ztk#2247). A
     /// callback of an event with fields is the list of the value and its
     /// field words (" %d %i"), which the run site replaces with the
-    /// values of the event. An action of the tray gets `callbackOf`.
-    /// The hold lives as long as the Ui, as the command of `callbackOf`.
+    /// values of the event. The hold lives as long as the Ui.
     pub fn callbackValueOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
-        if (comptime E != api_types.Press and E != api_types.View and E != api_types.Scroll and E != api_types.Validate and E != api_types.Data and E != api_types.Event) return ui.callbackOf(E, f, data, h);
         const fp = f orelse return .{ .str = "" };
         const hd = try ui.gpa.create(Hold);
         errdefer ui.gpa.destroy(hd);
@@ -337,24 +311,23 @@ pub const Ui = struct {
         const it = ui.app.it;
         ui.cb_count += 1;
         const name = try std.fmt.allocPrint(it.alloc(), "::ztk::abi::cb{d}", .{ui.cb_count});
-        hd.name = "";
+
         const cv = it.commandValue(name, Trampoline(E).call, hd) catch return error.OutOfMemory;
         return api_event.withFields(it, cv, api_event.suffix(E));
     }
 
-    /// A script that calls `f` one time and then deletes its command,
-    /// which frees the callback: the script of `after`.
-    pub fn callbackOnce(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
-        return ui.callbackOnceOf(api_types.Press, f, data, h);
+    /// `callbackValueOf` of a callback that runs one time, the command of
+    /// `after`: the hold is freed after the call.
+    pub fn callbackValueOnceOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
+        const v = try ui.callbackValueOf(E, f, data, h);
+        if (ui.holds.items.len > 0 and f != null) ui.holds.items[ui.holds.items.len - 1].once = true;
+        return v;
     }
 
-    /// The script of `callbackOnce` for a callback of the event `E`: the
-    /// command gets the words of `E`, and the rename names the command only.
-    pub fn callbackOnceOf(ui: *Ui, comptime E: type, f: CallbackOf(E), data: ?*anyopaque, h: u64) Error!Value {
-        const v = try ui.callbackOf(E, f, data, h);
-        if (v.str.len == 0) return v;
-        const name = v.str[0 .. v.str.len - api_event.suffix(E).len];
-        return .{ .str = try std.fmt.allocPrint(ui.app.it.alloc(), "{s}; rename {s} {{}}", .{ v.str, name }) };
+    /// A callback that runs one time, the command of `after`: the hold
+    /// is freed after the call.
+    pub fn callbackOnce(ui: *Ui, f: Callback, data: ?*anyopaque, h: u64) Error!Value {
+        return ui.callbackValueOnceOf(api_types.Press, f, data, h);
     }
 
     /// Sets what a screen reader says about the widget of `h`.
@@ -405,25 +378,24 @@ pub const Ui = struct {
 
     /// Calls `f(data, 0)` after each write of the variable `v` (`trace
     /// add variable NAME write`), and gives the id of the watch for
-    /// `varUnwatch`: the name of the command of the callback.
+    /// `varUnwatch`: the text of the command value of the callback
+    /// (ztk#2247).
     pub fn varWatch(ui: *Ui, v: u64, f: Callback, data: ?*anyopaque) Error![]const u8 {
         const it = ui.app.it;
         const name = try it.alloc().dupe(u8, try ui.varName(v));
         if (f == null) return error.BadArgument;
-        const cb = try ui.callbackOf(api_types.Press, f, data, 0);
-        errdefer ui.run(&.{ .{ .str = "rename" }, cb, .{ .str = "" } }) catch {};
+        const cb = try ui.callbackValueOf(api_types.Press, f, data, 0);
         try ui.run(&.{ .{ .str = "trace" }, .{ .str = "add" }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, cb });
-        return cb.str;
+        return it.alloc().dupe(u8, it.str(cb) catch |e| return refused(e)) catch error.OutOfMemory;
     }
 
-    /// Ends the watch `id` of `varWatch` of the variable `v`, and frees
-    /// its callback.
+    /// Ends the watch `id` of `varWatch` of the variable `v`. Its callback
+    /// lives until the Ui ends.
     pub fn varUnwatch(ui: *Ui, v: u64, id: []const u8) Error!void {
         const it = ui.app.it;
         const name = try it.alloc().dupe(u8, try ui.varName(v));
         const cmd = try it.alloc().dupe(u8, id);
         try ui.run(&.{ .{ .str = "trace" }, .{ .str = "remove" }, .{ .str = "variable" }, .{ .str = name }, .{ .str = "write" }, .{ .str = cmd } });
-        try ui.run(&.{ .{ .str = "rename" }, .{ .str = cmd }, .{ .str = "" } });
     }
 
     /// The handle of the widget of `path`, or 0 when there is none.
@@ -499,7 +471,13 @@ fn Trampoline(comptime E: type) type {
             const ev = api_event.parse(E, words[0..n]) orelse return Value.empty;
             const f: @typeInfo(Ui.CallbackOf(E)).optional.child = @ptrCast(@alignCast(h.f));
             switch (E) {
-                api_types.Press => f(h.data, h.h),
+                api_types.Press => {
+                    f(h.data, h.h);
+                    if (h.once) {
+                        Ui.holdDone(h);
+                        c.?.ctx = null;
+                    }
+                },
                 api_types.Scroll => f(h.data, h.h, ev.first, ev.last),
                 api_types.View => {
                     const v: Ui.View = .{ .action = @backingInt(ev.action), .fraction = ev.fraction, .number = ev.number, .what = @backingInt(ev.what) };

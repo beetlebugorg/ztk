@@ -425,7 +425,7 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectError(error.Refused, ui.styleSetScheme("purple"));
 }
 
-test "api: watch calls a callback after each write of a variable, until unwatch" {
+test "api: watch calls a command value after each write of a variable, until unwatch" {
     var ui: api.Ui = undefined;
     try start(&ui);
     defer ui.deinit();
@@ -446,9 +446,10 @@ test "api: watch calls a callback after each write of a variable, until unwatch"
     try v.unwatch(id);
     try v.set("d");
     try t.expectEqual(@as(u32, 2), st.n);
+    // The trace runs a command value: no command has the name of the id
+    // (ztk#2247). Its callback lives until the Ui ends.
     try t.expect(ui.it.findCommand(id) == null);
-    // The callback is free.
-    try t.expectEqual(holds, ui.holds.items.len);
+    try t.expectEqual(holds + 1, ui.holds.items.len);
 }
 
 test "api: after runs a callback one time and frees it" {

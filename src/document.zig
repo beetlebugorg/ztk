@@ -121,6 +121,13 @@ pub const Document = struct {
     write: []u8,
     new: []u8,
     changed: []u8,
+    /// `-read`, `-write`, `-new`, and `-changed` when each is a command
+    /// value of ztcl (ztcl#2395), held: its text alone does not name the
+    /// command (ztk#2247).
+    read_held: ?Value = null,
+    write_held: ?Value = null,
+    new_held: ?Value = null,
+    changed_held: ?Value = null,
     path: []u8,
     history: []u8,
     autosave: []u8,
@@ -160,6 +167,7 @@ pub const Document = struct {
         // The interp closes its watches when it ends.
         stopWatch(d, null);
         inline for (string_fields) |f| gpa.free(@field(d, f));
+        inline for (.{ d.read_held, d.write_held, d.new_held, d.changed_held }) |h| if (h) |v| d.app.it.release(v);
         gpa.free(d.name);
         gpa.free(d.path);
         gpa.destroy(d);
@@ -337,7 +345,11 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             }
             return try ztcl.value.newList(it.alloc(), &out);
         }
-        if (argv.len == 3) return .{ .str = try it.alloc().dupe(u8, (try field(d, it, try it.str(argv[2]))).*) };
+        if (argv.len == 3) {
+            const p = try field(d, it, try it.str(argv[2]));
+            if (heldSlot(d, p)) |slot| if (slot.*) |v| return v;
+            return .{ .str = try it.alloc().dupe(u8, p.*) };
+        }
         if (argv.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
         detach(d, it);
         const r = configure(d, it, argv[2..]);
@@ -435,6 +447,12 @@ fn configure(d: *Document, it: *ztcl.Interp, args: []const Value) ztcl.Error!voi
         const v = try d.app.gpa.dupe(u8, try it.str(args[i + 1]));
         d.app.gpa.free(p.*);
         p.* = v;
+        if (heldSlot(d, p)) |slot| {
+            const held: ?Value = if (it.holdsCommandValue(args[i + 1])) args[i + 1] else null;
+            if (held) |x| try it.hold(x);
+            if (slot.*) |x| it.release(x);
+            slot.* = held;
+        }
         // The state of the new widget is the state of the document: its
         // position is the save point when the document is not modified.
         if (p == &d.history) d.saved_pos = if (d.modified) null else historyPos(d);
@@ -542,7 +560,7 @@ pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: 
         d.busy -= 1;
         if (d.dead and d.busy == 0) d.free();
     }
-    _ = try callPrefix(it, d.read, try fileArgs(it, data_path, d.doc_type));
+    _ = try callPrefix(it, d.read, d.read_held, try fileArgs(it, data_path, d.doc_type));
     if (d.dead) return it.fail("document \"{s}\" was deleted", .{d.name});
     const gpa = d.app.gpa;
     const p = try gpa.dupe(u8, path);
@@ -606,8 +624,18 @@ pub fn setType(d: *Document, name: []const u8) error{OutOfMemory}!void {
     d.doc_type = n;
 }
 
-fn callPrefix(it: *ztcl.Interp, prefix: []const u8, extra: []const Value) ztcl.Error!Value {
-    const words = try it.list(.{ .str = prefix });
+/// The held value of the command field `p`, or null for another field.
+fn heldSlot(d: *Document, p: *[]u8) ?*?Value {
+    if (p == &d.read) return &d.read_held;
+    if (p == &d.write) return &d.write_held;
+    if (p == &d.new) return &d.new_held;
+    if (p == &d.changed) return &d.changed_held;
+    return null;
+}
+
+fn callPrefix(it: *ztcl.Interp, prefix: []const u8, held: ?Value, extra: []const Value) ztcl.Error!Value {
+    // A command value is the first word as it is (ztk#2247).
+    const words = if (held) |hv| &[_]Value{hv} else try it.list(.{ .str = prefix });
     const all = try it.alloc().alloc(Value, words.len + extra.len);
     @memcpy(all[0..words.len], words);
     @memcpy(all[words.len..], extra);
@@ -663,7 +691,7 @@ fn detach(d: *Document, it: *ztcl.Interp) void {
 /// Shows the new state, and runs `-changed`.
 fn changed(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
     try showState(d, it);
-    if (d.changed.len > 0 and !d.dead) _ = try callPrefix(it, d.changed, &.{});
+    if (d.changed.len > 0 and !d.dead) _ = try callPrefix(it, d.changed, d.changed_held, &.{});
 }
 
 /// Sets the path and clears the modified flag after a read or a write.
@@ -834,7 +862,7 @@ fn fileChanged(d: *Document, it: *ztcl.Interp, deleted: bool) ztcl.Error!void {
         if (d.dead) return;
         if (std.mem.eql(u8, r, "yes")) {
             const path = try a.dupe(u8, d.path);
-            if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
+            if (d.read.len > 0) _ = try callPrefix(it, d.read, d.read_held, try fileArgs(it, path, d.doc_type));
             if (d.dead) return;
             d.modified = true;
             return settle(d, it, path);
@@ -883,7 +911,7 @@ fn dialogWords(d: *Document, it: *ztcl.Interp, cmd: []const u8) ztcl.Error!std.A
 
 fn actNew(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
     if (!try askSave(d, it)) return false;
-    if (d.new.len > 0) _ = try callPrefix(it, d.new, &.{});
+    if (d.new.len > 0) _ = try callPrefix(it, d.new, d.new_held, &.{});
     if (d.dead) return false;
     try settle(d, it, "");
     return true;
@@ -899,7 +927,7 @@ fn open(d: *Document, it: *ztcl.Interp, path_in: []const u8) ztcl.Error!bool {
     }
     path = try it.alloc().dupe(u8, path);
     if (d.doc_type.len > 0) if (try documents.typeNameOf(d.app, it, path, .open)) |ty| try setType(d, ty);
-    if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, d.read_held, try fileArgs(it, path, d.doc_type));
     if (d.dead) return false;
     try settle(d, it, path);
     return true;
@@ -961,7 +989,7 @@ fn exportTo(d: *Document, it: *ztcl.Interp, ty_in: []const u8, path_in: []const 
         return it.fail("no document type for \"{s}\"", .{path});
     if (it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0 and (it.fs.host or it.fs.fd >= 0)) {
         try atomicWrite(d, it, path, ty);
-    } else _ = try callPrefix(it, d.write, try fileArgs(it, path, ty));
+    } else _ = try callPrefix(it, d.write, d.write_held, try fileArgs(it, path, ty));
     return !d.dead;
 }
 
@@ -969,7 +997,7 @@ fn writeTo(d: *Document, it: *ztcl.Interp, path: []const u8) ztcl.Error!bool {
     if (d.write.len > 0) {
         if (it.capabilities & @backingInt(ztcl.interp.Capability.file) != 0 and (it.fs.host or it.fs.fd >= 0)) {
             try atomicWrite(d, it, path, d.doc_type);
-        } else _ = try callPrefix(it, d.write, try fileArgs(it, path, d.doc_type));
+        } else _ = try callPrefix(it, d.write, d.write_held, try fileArgs(it, path, d.doc_type));
     }
     if (d.dead) return false;
     try settle(d, it, path);
@@ -996,7 +1024,7 @@ fn atomicWrite(d: *Document, it: *ztcl.Interp, path: []const u8, ty: []const u8)
         if (!std.mem.eql(u8, ex, "1")) break;
     }
     const tmp_v: Value = .{ .str = try a.dupe(u8, tmp) };
-    _ = callPrefix(it, d.write, try fileArgs(it, tmp, ty)) catch |e| {
+    _ = callPrefix(it, d.write, d.write_held, try fileArgs(it, tmp, ty)) catch |e| {
         // Keep the error of -write: the delete runs with the result saved.
         const res = it.result;
         _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "delete" }, .{ .str = "-force" }, .{ .str = "--" }, tmp_v }) catch {};
@@ -1033,7 +1061,7 @@ fn revert(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
         if (d.dead or !std.mem.eql(u8, r, "ok")) return false;
     }
     const path = try it.alloc().dupe(u8, d.path);
-    if (d.read.len > 0) _ = try callPrefix(it, d.read, try fileArgs(it, path, d.doc_type));
+    if (d.read.len > 0) _ = try callPrefix(it, d.read, d.read_held, try fileArgs(it, path, d.doc_type));
     if (d.dead) return false;
     try settle(d, it, path);
     return true;
