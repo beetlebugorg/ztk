@@ -60,6 +60,11 @@ pub fn arrange(c: *Widget) void {
     var cw: i32 = c.geom.w;
     var ch: i32 = c.geom.h;
     for (c.placed.items) |s| {
+        // A widget with `display: none` is not mapped.
+        if (layout.styleHidden(s)) {
+            layout.setMapped(s, false);
+            continue;
+        }
         const e = entryOf(s).?;
         ox = 0;
         oy = 0;

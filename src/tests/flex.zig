@@ -605,6 +605,31 @@ test "flex: the diagnostics of overflow" {
     try t.expectEqualStrings("{1 {overflow-y: banana is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#f { overflow-y: banana }}]"));
 }
 
+test "flex: display none under pack, grid, and place, and the values with no effect (#2374)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\set id [ztk::style add {
+        \\  Frame.gone { display: none; }
+        \\  Frame.half { width: 50%; }
+        \\}]
+        \\frame .a -width 200 -height 40; frame .b -width 200 -height 40
+        \\frame .g; frame .g.c -width 50 -height 30; frame .p -width 30 -height 30
+        \\pack .a .b .g; grid .g.c; place .p -x 0 -y 0
+        \\foreach w {.a .g.c .p} { ztk::class $w add gone }
+        \\ztk::class .b add half
+        \\update
+    );
+    try t.expectEqualStrings("0 0 0 1 200", try h.eval("list [winfo ismapped .a] [winfo ismapped .g.c] [winfo ismapped .p] [winfo ismapped .b] [winfo width .b]"));
+    // A hidden widget has no space: .b is at the top.
+    try t.expectEqualStrings("0", try h.eval("winfo y .b"));
+    try t.expectEqualStrings("{3 {width: a percent has no effect on .b: its parent has no display: flex or grid}}", try h.eval("ztk::style diagnostics $id"));
+    // The widgets come back when the class goes away.
+    _ = try h.eval("foreach w {.a .g.c .p} { ztk::class $w remove gone }; update");
+    try t.expectEqualStrings("1 1 1 200 50", try h.eval("list [winfo ismapped .a] [winfo ismapped .g.c] [winfo ismapped .p] [winfo width .a] [winfo width .g.c]"));
+}
+
 // ---- percent lengths and display: grid (#754) ----
 
 test "flex: lengths in percent of the content box of the container" {

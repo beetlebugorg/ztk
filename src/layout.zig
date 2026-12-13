@@ -214,6 +214,13 @@ pub fn setGeomIn(container: *const Widget, w: *Widget, r: geom.Rect, mapped: boo
     return setGeom(w, .{ .x = x, .y = y, .w = r.w, .h = r.h }, mapped);
 }
 
+/// True when the style of `s` has `display: none`: each geometry manager
+/// gives it no space and does not map it (docs/styling.md).
+pub fn styleHidden(s: *Widget) bool {
+    s.app.ensureStyle(s);
+    return s.style.flex.none;
+}
+
 /// Sets the mapped flag only.
 pub fn setMapped(w: *Widget, mapped: bool) void {
     if (w.mapped == mapped) return;

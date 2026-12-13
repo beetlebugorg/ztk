@@ -779,6 +779,31 @@ pub const StyleSet = struct {
         return st;
     }
 
+    /// Adds a diagnostic to each sheet of `matches` for each value that
+    /// has an effect only on an item of a flex or a grid container, when
+    /// `w` is not one: its parent style has no `display: flex` or `grid`.
+    /// A value of the same line of a sheet gets one diagnostic.
+    fn noteNoEffect(s: *StyleSet, w: *const Widget, parent: ?*const Style, matches: []const Match) void {
+        if (parent) |p| if (p.flex.display or p.flex.grid) return;
+        for (matches) |m| for (m.decls) |d| {
+            const what = noEffectWhat(d) orelse continue;
+            const id = s.sheets.items[m.sheet_index].id;
+            var buf: [256]u8 = undefined;
+            const msg = std.fmt.bufPrint(&buf, "{s}: {s} has no effect on {s}: its parent has no display: flex or grid", .{ d.name, what, w.path }) catch continue;
+            if (s.hasDiagnostic(id, d.line, d.name)) continue;
+            s.addDiagnostic(id, d.line, msg) catch {};
+        };
+    }
+
+    /// True when the sheet `id` has a diagnostic of the property `name` on
+    /// `line`.
+    fn hasDiagnostic(s: *const StyleSet, id: u32, line: u32, name: []const u8) bool {
+        for (s.sheets.items) |sh| if (sh.id == id) {
+            for (sh.sheet.diagnostics) |dg| if (dg.line == line and std.mem.startsWith(u8, dg.message, name) and dg.message.len > name.len and dg.message[name.len] == ':') return true;
+        };
+        return false;
+    }
+
     /// Adds a diagnostic to the sheet `id`, after its parse.
     pub fn addDiagnostic(s: *StyleSet, id: u32, line: u32, message: []const u8) !void {
         for (s.sheets.items) |*sh| if (sh.id == id) {
@@ -922,6 +947,8 @@ pub const StyleSet = struct {
                 entry = e;
             }
         }
+
+        if (part == null) s.noteNoEffect(w, parent, matches_items);
 
         // The variables of this widget: its own declarations over those of its ancestors.
         var own: ?*Vars = null;
@@ -2590,6 +2617,20 @@ const Ctx = struct {
         }
     }
 };
+
+/// The kind of value of `d` that has an effect only on an item of a flex
+/// or a grid container (docs/flex.md), or null: a length in percent, or
+/// a property of an item.
+fn noEffectWhat(d: css_parse.Decl) ?[]const u8 {
+    switch (d.prop) {
+        .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .align_self, .justify_self, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_area => return "the value",
+        .width, .height, .min_width, .min_height, .max_width, .max_height, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left => {
+            for (d.value) |tk| if (tk == .percentage) return "a percent";
+            return null;
+        },
+        else => return null,
+    }
+}
 
 // ---- the commands ----
 

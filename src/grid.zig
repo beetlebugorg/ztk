@@ -424,6 +424,11 @@ fn solveAxis(gpa: std.mem.Allocator, c: *const Container, axis: Axis, n: usize, 
     }
     for (c.slaves.items, items) |s, *it| {
         const cell = cellOf(s).?;
+        // A widget with `display: none` gets no space.
+        if (layout.styleHidden(s)) {
+            it.* = .{ .first = if (axis == .x) cell.column else cell.row, .span = if (axis == .x) cell.columnspan else cell.rowspan, .size = 0 };
+            continue;
+        }
         if (axis == .x) {
             it.* = .{ .first = cell.column, .span = cell.columnspan, .size = num.px(@as(i64, widget_mod.layoutWidth(s)) + 2 * @as(i64, cell.ipadx) + cell.padx[0] + cell.padx[1]) };
         } else {
@@ -486,6 +491,10 @@ fn arrange(w: *Widget) void {
     var l = computeLayout(w, c, true) catch return;
     defer l.deinit();
     for (c.slaves.items) |s| {
+        if (layout.styleHidden(s)) {
+            layout.setMapped(s, false);
+            continue;
+        }
         const cell = cellOf(s).?;
         const c0: usize = cell.column;
         const r0: usize = cell.row;

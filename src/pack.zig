@@ -123,6 +123,7 @@ fn measure(w: *Widget) void {
     var most_w: i32 = 0;
     var most_h: i32 = 0;
     for (c.list.items) |s| {
+        if (layout.styleHidden(s)) continue;
         const e = entryOf(s).?;
         if (vertical(e.side)) {
             most_w = @max(most_w, num.add(need(s, e, true), used_w));
@@ -147,6 +148,7 @@ fn expansion(list: []const *Widget, start: usize, free_in: i32, x_axis: bool) i3
     var count: i32 = 0;
     var limit: i32 = free_in;
     for (list[start..]) |s| {
+        if (layout.styleHidden(s)) continue;
         const e = entryOf(s).?;
         const own = need(s, e, x_axis);
         // A widget of this axis uses space. A widget of the other axis
@@ -172,6 +174,11 @@ fn arrange(w: *Widget) void {
     var cw: i32 = @max(w.geom.w - ins.horizontal(), 0);
     var ch: i32 = @max(w.geom.h - ins.vertical(), 0);
     for (c.list.items, 0..) |s, i| {
+        // A widget with `display: none` gets no space and is not mapped.
+        if (layout.styleHidden(s)) {
+            layout.setMapped(s, false);
+            continue;
+        }
         const e = entryOf(s).?;
         var px: i32 = undefined;
         var py: i32 = undefined;
