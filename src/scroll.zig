@@ -301,7 +301,6 @@ pub fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
     }
 }
 
-
 /// The size of one unit, one page, and one window pixel of a view, for
 /// `scroll N units|pages|pixels`: `pixel` is 1 / zoom for a canvas view.
 pub const Steps = struct { unit: f64, page: f64, pixel: f64 = 1 };
