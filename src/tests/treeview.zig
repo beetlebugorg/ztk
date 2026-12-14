@@ -362,3 +362,35 @@ test "treeview: the view fractions leave out the title columns (ztk#2387)" {
     _ = try h.eval("ttk::treeview .t -columns {a b} -titlecolumns 5; .t column #0 -width 300; pack .t; .t insert {} end -id q -text Q; update");
     try t.expectEqualStrings("0.0 1.0", try h.eval("lmap f [.t xview] {format %.1f $f}"));
 }
+
+test "treeview: with Tcl 9.1 the rows count whole in yview and a heading is at least its natural height (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(
+        \\ttk::treeview .t -height 3 -rowheight 20 -headingheight 1
+        \\pack .t
+        \\for {set i 0} {$i < 10} {incr i} {.t insert {} end -text $i}
+        \\update
+        \\.t configure -height 0
+        \\pack configure .t -fill y
+        \\wm geometry . 200x[expr {[winfo height .t] + 10}]
+        \\update
+    );
+    try t.expectEqualStrings("1", try h.eval("expr {[.t cget -headingheight] > 1}"));
+    // Each fraction is a whole count of rows of the ten.
+    try t.expectEqualStrings("1", try h.eval("set f [lindex [.t yview] 1]; expr {abs($f * 10 - round($f * 10)) < 1e-9}"));
+    _ = try h.eval(".t yview moveto 0.25");
+    try t.expectEqualStrings("0.3", try h.eval("lindex [.t yview] 0"));
+}
+
+test "ttk::style: a theme of theme create has no settings of its parent (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::style theme use default; ttk::style configure Treeview -rowheight 20; ttk::style theme create kid -parent default");
+    try t.expectEqualStrings("20", try h.eval("ttk::style lookup Treeview -rowheight"));
+    try t.expectEqualStrings("", try h.eval("ttk::style theme use kid; ttk::style lookup Treeview -rowheight"));
+    _ = try h.eval("ttk::style theme use default");
+}

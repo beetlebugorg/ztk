@@ -639,10 +639,13 @@ fn headH(w: *Widget) i32 {
 /// a `-headingheight` of the style over 0 comes after the one of the
 /// widget.
 fn headHeight(w: *Widget) i32 {
-    if (optPx(w, "-headingheight")) |h| return h;
-    if (w.app.it.tcl9()) if (dims(w).style_headingheight) |h| if (h > 0) return h;
     const st = headingStyle(w);
-    return paint.lineHeight(w.app, st.font) + st.padding.top + st.padding.bottom;
+    const natural = paint.lineHeight(w.app, st.font) + st.padding.top + st.padding.bottom;
+    // In Tk 9.1 a height that the widget or the style gives is the least
+    // height: a heading with a larger font or padding is higher.
+    if (optPx(w, "-headingheight")) |h| return if (w.app.it.tcl9()) @max(h, natural) else h;
+    if (w.app.it.tcl9()) if (dims(w).style_headingheight) |h| if (h > 0) return @max(h, natural);
+    return natural;
 }
 
 /// The content of the widget: inside the border and `-padding`.
@@ -856,7 +859,10 @@ fn sync(w: *Widget) void {
     // columns that scroll: the title rows and title columns are out of them.
     const tr: i64 = @intCast(titleRows(w, n));
     const band_y = @min(tr * rh, r.h);
-    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rh - tr * rh), @floatFromInt(r.h - band_y));
+    // In Tk 9.1 the view of rows counts only the rows that show whole.
+    var view_y: i64 = r.h - band_y;
+    if (w.app.it.tcl9() and rh > 0) view_y = @divFloor(view_y, rh) * rh;
+    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rh - tr * rh), @floatFromInt(view_y));
     d.synced_rowh = rh;
     d.synced_headh = headHeight(w);
     stretch(w);
@@ -1486,6 +1492,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             const n = it.int(argv[2]) catch return it.fail("expected integer but got \"{s}\"", .{try it.str(argv[2])});
             v.moveTo(w, @as(f64, @floatFromInt(@max(n, 0))) * idx_unit, scroll.step_us);
         }
+        // In Tk 9.1 the view of rows starts at a whole row.
+        if (y and argv.len > 2 and it.tcl9() and st.unit > 0) v.moveTo(w, @round(v.pos / st.unit) * st.unit, scroll.step_us);
         if (argv.len > 2) {
             report(w);
             repaint(w);

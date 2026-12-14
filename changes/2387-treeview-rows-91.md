@@ -1,0 +1,1 @@
+- **Treeview rows in Tk 9.1 (#2387).** With Tcl 9.1, the `yview` of a treeview counts only the rows that show whole, `yview moveto` starts at a whole row, and `-headingheight` is the least height of the heading, as in Tk 9.1.
