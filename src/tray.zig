@@ -100,12 +100,12 @@ fn setOptions(app: *App, it: *ztcl.Interp, t: *Tray, args: []const Value) ztcl.E
             },
             2 => {
                 if (v.len > 0) {
-                    const w = app.find(v) orelse return it.fail("bad window path name \"{s}\"", .{v});
+                    const w = app.find(v) orelse return @import("options.zig").badWindow(it, v);
                     if (w.class != &menu.class) return it.fail("\"{s}\" is not a menu", .{v});
                 }
                 try replace(app, &t.menu, v);
             },
-            3 => t.template = @import("options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v}),
+            3 => t.template = @import("options.zig").parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
             else => try replace(app, &t.tooltip, v),
         }
     }

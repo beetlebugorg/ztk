@@ -371,7 +371,7 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
 
 fn canvasArg(it: *ztcl.Interp, app: *App, v: Value) ztcl.Error!*Widget {
     const path = try it.str(v);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return @import("../options.zig").badWindow(it, path);
     if (!canvas.isCanvas(w)) return it.fail("\"{s}\" is not a canvas", .{path});
     return w;
 }
@@ -424,7 +424,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 e.tag = c;
             } else if (eql(u8, opt, "-handles")) {
                 const t = try it.str(v);
-                e.handles = @import("../options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+                e.handles = @import("../options.zig").parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
             } else if (eql(u8, opt, "-marquee")) {
                 const t = try it.str(v);
                 e.marquee = std.meta.stringToEnum(Marquee, t) orelse return it.fail("bad marquee \"{s}\": must be enclosed, overlapping, or none", .{t});
@@ -434,7 +434,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 e.command = c;
             } else if (eql(u8, opt, "-rotate")) {
                 const t = try it.str(v);
-                e.rotate = @import("../options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+                e.rotate = @import("../options.zig").parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
             } else if (eql(u8, opt, "-groups")) {
                 const c = try gpa.dupe(u8, try it.str(v));
                 gpa.free(e.groups);

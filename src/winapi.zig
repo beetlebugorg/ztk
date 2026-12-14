@@ -51,7 +51,7 @@ pub fn cmdBackdrop(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (argv.len != 2 and argv.len != 3) return it.wrongArgs(usage);
     const f = entry(app, "winBackdrop") orelse return unavailable(it, "ztk::win::backdrop");
     const path = try it.str(argv[1]);
-    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const top = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     const st = app.wmOf(top);
@@ -152,7 +152,7 @@ pub fn cmdThumbBar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (argv.len < 2) return it.wrongArgs("ztk::win::thumbbar window ?button ...?");
     const f = entry(app, "winThumbBar") orelse return unavailable(it, "ztk::win::thumbbar");
     const path = try it.str(argv[1]);
-    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const top = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     const items = argv[2..];
@@ -175,7 +175,7 @@ pub fn cmdThumbBar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             } else if (std.mem.eql(u8, key, "command")) {
                 scripts[i] = val;
             } else if (std.mem.eql(u8, key, "disabled")) {
-                buttons[i].enabled = !(@import("options.zig").parseBool(val) orelse return it.fail("expected boolean value but got \"{s}\"", .{val}));
+                buttons[i].enabled = !(@import("options.zig").parseBool(val) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{val}));
             } else return it.fail("bad key \"{s}\" of a button: must be command, disabled, image, or tooltip", .{key});
         }
     }

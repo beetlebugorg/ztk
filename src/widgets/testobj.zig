@@ -187,7 +187,7 @@ fn specOf(o: *const Opt) options.Spec {
 fn checked(w: *Widget, it: *ztcl.Interp, o: *const Opt, text: []const u8) Error![]const u8 {
     switch (o.kind) {
         .window => {
-            if (text.len != 0 and w.app.find(text) == null) return it.fail("bad window path name \"{s}\"", .{text});
+            if (text.len != 0 and w.app.find(text) == null) return options.badWindow(it, text);
             return text;
         },
         .custom => {

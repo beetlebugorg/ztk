@@ -310,13 +310,13 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // As in Tk, an option can be a unique short form (#699).
         const names = [_][]const u8{ "-displayof", "-force", "-lastfor" };
         const found = @import("grid.zig").findPrefix(void, &names, first) orelse
-            return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
-        if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ focus_opts, .{first});
+            return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", first }, "bad option \"{s}\": must be " ++ focus_opts, .{first});
+        if (found.ambiguous) return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", first }, "ambiguous option \"{s}\": must be " ++ focus_opts, .{first});
         const which: u8 = @intCast(found.idx);
         if (argv.len != 3) return it.fail("wrong # args: should be \"focus {s} window\"", .{first});
         const path = try it.str(argv[2]);
         if (path.len == 0 and which == 1) return Value.empty;
-        const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        const w = app.lookup(path) orelse return options.badWindow(it, path);
         switch (which) {
             0 => {
                 const c = app.focus.current orelse return Value.empty;
@@ -342,9 +342,9 @@ pub fn cmdFocus(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             },
         }
     }
-    if (argv.len != 2) return it.fail("bad option \"{s}\": must be " ++ focus_opts, .{first});
+    if (argv.len != 2) return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", first }, "bad option \"{s}\": must be " ++ focus_opts, .{first});
     if (first.len == 0) return Value.empty;
-    const w = app.lookup(first) orelse return it.fail("bad window path name \"{s}\"", .{first});
+    const w = app.lookup(first) orelse return options.badWindow(it, first);
     try focus(w);
     return Value.empty;
 }

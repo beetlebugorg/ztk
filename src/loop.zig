@@ -599,7 +599,7 @@ pub fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         // The wait ends when the widget and its ancestors are mapped, as
         // after the first VisibilityNotify of Tk.
         const path = try it.str(argv[2]);
-        if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+        if (app.find(path) == null) return @import("options.zig").badWindow(it, path);
         while (true) {
             // A frame reports the maps, and the wait ends before the idle
             // scripts of their bindings run, as at the event of Tk.
@@ -635,7 +635,7 @@ pub fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     }
     if (startsWith("window", sub)) {
         const path = try it.str(argv[2]);
-        if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+        if (app.find(path) == null) return @import("options.zig").badWindow(it, path);
         if (atScriptTop(it)) {
             app.loop.parked = .{ .window = try app.gpa.dupe(u8, path) };
             return Value.empty;

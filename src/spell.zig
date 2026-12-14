@@ -213,7 +213,7 @@ fn cmdSpell(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const app = @import("app.zig").App.of(it);
     const sub = try it.str(argv[1]);
     const name = try it.str(argv[2]);
-    const w = app.lookup(name) orelse return it.fail("bad window path name \"{s}\"", .{name});
+    const w = app.lookup(name) orelse return @import("options.zig").badWindow(it, name);
     const a = it.alloc();
     const eql = std.mem.eql;
     if (eql(u8, sub, "word")) {

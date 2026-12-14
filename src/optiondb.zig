@@ -177,7 +177,7 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (eq(sub, "get")) {
         if (argv.len != 5) return it.wrongArgs("option get window name class");
         const path = try it.str(argv[2]);
-        const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        const w = app.lookup(path) orelse return @import("options.zig").badWindow(it, path);
         const v = lookup(app, w, try it.str(argv[3]), try it.str(argv[4]), a) orelse return Value.empty;
         return .{ .str = try a.dupe(u8, v) };
     }

@@ -313,7 +313,7 @@ const side_words = [_][]const u8{ "top", "bottom", "left", "right" };
 const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `pack option arg ?arg ...?`
@@ -495,7 +495,7 @@ fn oldWords(it: *ztcl.Interp, app: *App, list: Value, o: *Old) ztcl.Error!void {
             k += 1;
             if (k >= words.len) return it.fail("wrong # args: \"frame\" option must be followed by anchor point", .{});
             const text = try it.str(words[k]);
-            const a = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+            const a = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
             o.anchor = @fromBackingInt(@intCast(a));
         } else if (pre(wd, "expand")) {
             o.expand = true;
@@ -597,12 +597,12 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Option
                 if (found.idx == 0) o.after = other else o.before = other;
             },
             1 => {
-                const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
                 o.anchor = @fromBackingInt(@intCast(k));
             },
             3 => o.expand = try grid.boolArg(it, v),
             4 => {
-                o.fill = std.meta.stringToEnum(FillMode, text) orelse return it.fail("bad fill style \"{s}\": must be none, x, y, or both", .{text});
+                o.fill = std.meta.stringToEnum(FillMode, text) orelse return it.failCode("TK VALUE FILL", "bad fill style \"{s}\": must be none, x, y, or both", .{text});
             },
             5 => o.in_ = try findWidget(it, app, text),
             6 => o.ipadx = try grid.parsePad1(it, app, text, "ipadx"),
@@ -726,7 +726,7 @@ fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
     inline for (.{ "padx", "padx_right", "pady", "pady_bottom", "ipadx", "ipady" }) |n| {
         if (@field(o, n)) |v| if (v < 0) {
             const word = comptime if (std.mem.indexOfScalar(u8, n, '_')) |k| n[0..k] else n;
-            return it.fail("bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
+            return it.failCode("TK VALUE PADDING DIST", "bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
         };
     }
     inline for (.{ "before", "after" }) |n| if (@field(o, n)) |w| {

@@ -1037,7 +1037,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         } else if (eq(u8, n, "-values") or eq(u8, n, "-tags")) {
             _ = try it.list(args[i + 1]);
         } else if (eq(u8, n, "-open") or eq(u8, n, "-hidden")) {
-            _ = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
         } else if (eq(u8, n, "-height")) {
             const h = it.int(args[i + 1]) catch return it.fail("expected integer but got \"{s}\"", .{v});
             if (h <= 0) return it.fail("Invalid item height {d}", .{h});
@@ -1652,7 +1652,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                     }
                 },
                 2 => {
-                    const b = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+                    const b = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
                     if (apply) {
                         c.stretch = b;
                         queueStretch(w);
@@ -1664,7 +1664,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                 },
                 4 => return it.fail("Attempt to change read-only option", .{}),
                 else => {
-                    const b = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+                    const b = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
                     if (apply) c.separator = b;
                 },
             }
@@ -1684,7 +1684,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
 }
 
 fn parseAnchor(it: *ztcl.Interp, v: []const u8) ztcl.Error!options.Anchor {
-    return std.meta.stringToEnum(options.Anchor, v) orelse it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
+    return std.meta.stringToEnum(options.Anchor, v) orelse options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
 }
 
 fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {

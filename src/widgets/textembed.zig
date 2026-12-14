@@ -395,11 +395,11 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
                 const px = options.parsePixels(v, w.app.scaling) orelse return options.failPixels(it, null, v, false);
                 if (o == .padx) p.padx = px else p.pady = px;
             },
-            .stretch => p.stretch = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v}),
+            .stretch => p.stretch = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
             .create => p.create = v,
             .window => {
                 if (v.len > 0) {
-                    const c = w.app.find(v) orelse return it.fail("bad window path name \"{s}\"", .{v});
+                    const c = w.app.find(v) orelse return options.badWindow(it, v);
                     if (c == w or c.isToplevel() or !inside(w, c)) return it.fail("can't embed {s} in {s}", .{ v, w.path });
                 }
                 p.window = v;
@@ -589,7 +589,7 @@ fn runCreate(ctx: ?*anyopaque) void {
         // A result that is no window, or a window that the text cannot
         // hold, is a background error, as in Tk.
         const c = app.find(name) orelse {
-            app.backgroundError(app.it.fail("bad window path name \"{s}\"", .{name}));
+            app.backgroundError(options.badWindow(app.it, name));
             if (!w.alive()) return;
             retryCreate(w, e, before);
             continue;

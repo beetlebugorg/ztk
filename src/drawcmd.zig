@@ -217,7 +217,7 @@ fn colorArg(it: *ztcl.Interp, v: Value) ztcl.Error![4]f32 {
 
 fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const t = try it.str(v);
-    return @import("options.zig").parseBool(t) orelse it.fail("expected boolean value but got \"{s}\"", .{t});
+    return @import("options.zig").parseBool(t) orelse it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
 }
 
 fn opacityArg(it: *ztcl.Interp, v: Value) ztcl.Error!f32 {

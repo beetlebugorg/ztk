@@ -431,8 +431,8 @@ pub fn dropData(c: *Widget, m: *const Manager) void {
 
 fn conflict(c: *Widget, m: *const Manager, old: *const Manager) ztcl.Error {
     const it = c.app.it;
-    if (it.tcl9()) return it.fail("cannot use geometry manager \"{s}\" inside \"{s}\": {s} is already managing its content windows", .{ m.name, c.path, old.name });
-    return it.fail("cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
+    if (it.tcl9()) return it.failCode("TK GEOMETRY FIGHT", "cannot use geometry manager \"{s}\" inside \"{s}\": {s} is already managing its content windows", .{ m.name, c.path, old.name });
+    return it.failCode("TK GEOMETRY FIGHT", "cannot use geometry manager {s} inside {s} which already has slaves managed by {s}", .{ m.name, c.path, old.name });
 }
 
 /// Grid or pack took the last content away from `c`: `c` keeps its

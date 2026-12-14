@@ -70,7 +70,7 @@ pub fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     app.synthetic += 1;
     defer app.synthetic -= 1;
     const path = try it.str(argv[1]);
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return @import("options.zig").badWindow(it, path);
     const top = w.toplevel();
     const win = app.winOf(top) orelse return it.fail("window \"{s}\" is not shown", .{path});
     const form = try it.str(argv[2]);

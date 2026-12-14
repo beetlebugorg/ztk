@@ -81,7 +81,7 @@ pub fn cmdSheet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     if (items.text.len == 0 and items.url.len == 0 and items.file.len == 0)
         return it.failCode("ZTK SHARE SHEET EMPTY", "nothing to share: give -text, -url, or -file", .{});
-    const w = app.lookup(parent) orelse return it.fail("bad window path name \"{s}\"", .{parent});
+    const w = app.lookup(parent) orelse return @import("options.zig").badWindow(it, parent);
     if (!app.platform.hasShare())
         return it.failCode("ZTK SHARE SHEET UNSUPPORTED", "this platform has no share sheet", .{});
     if (app.share.open)

@@ -1180,7 +1180,7 @@ fn ttkRevalidate(w: *Widget, it: *ztcl.Interp) ztcl.Error!bool {
     };
     if (w.life == .dead) return false;
     d.validating = false;
-    const ok = options.parseBool(res) orelse return it.fail("expected boolean value but got \"{s}\"", .{res});
+    const ok = options.parseBool(res) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res});
     setInvalid(w, !ok);
     if (!ok) if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
         const s2 = scriptOf(w, a, inv, "", text, -1, .forced) catch return error.TclError;
@@ -1236,7 +1236,7 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
             if (options.parseBool(res)) |ok| {
                 code = if (ok) .ok else .brk;
             } else {
-                app.backgroundError(app.it.fail("expected boolean value but got \"{s}\"", .{res}));
+                app.backgroundError(app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res}));
             }
         }
     } else |_| {}

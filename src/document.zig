@@ -302,7 +302,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (argv.len > 3) return it.fail("wrong # args: should be \"{s} modified ?boolean?\"", .{name});
         if (argv.len == 3) {
             const text = try it.str(argv[2]);
-            const b = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text});
+            const b = options.parseBool(text) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
             if (b) {
                 d.saved_count = null;
             } else savePoint(d);
@@ -579,7 +579,7 @@ pub fn recoverFrom(d: *Document, it: *ztcl.Interp, data_path: []const u8, path: 
 /// An error unless `path` is empty, a text widget, or a canvas.
 fn checkHistory(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
     if (path.len == 0) return;
-    const w = app.widgets.get(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.widgets.get(path) orelse return options.badWindow(it, path);
     if (w.class != &@import("widgets/text.zig").class and w.class != &@import("canvas/canvas.zig").class)
         return it.fail("bad history \"{s}\": must be a text or a canvas", .{path});
 }

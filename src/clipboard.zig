@@ -169,7 +169,7 @@ fn option(it: *ztcl.Interp, text: []const u8, names: []const []const u8, list: [
 }
 
 fn checkWindow(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
-    if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+    if (app.find(path) == null) return @import("options.zig").badWindow(it, path);
 }
 
 /// `::ztk::priv::sel::serial window`: the serial of the widget, which

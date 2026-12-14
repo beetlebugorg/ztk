@@ -202,7 +202,7 @@ pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const app = App.of(it);
     if (argv.len != 2) return it.wrongArgs("ztk::titlebar window");
     const path = try it.str(argv[1]);
-    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const top = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
     const bar = try barOf(app, top) orelse return it.failCode("ZTK TITLEBAR UNAVAILABLE", "the title bar of this platform takes no widgets", .{});
     return .{ .str = try it.alloc().dupe(u8, bar.path) };

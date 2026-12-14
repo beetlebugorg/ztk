@@ -241,10 +241,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             only = try search.matching(w, it, v);
         } else if (std.mem.eql(u8, opt, "-visible")) {
             const t = try it.str(v);
-            visible = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            visible = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         } else if (std.mem.eql(u8, opt, "-unlocked")) {
             const t = try it.str(v);
-            unlocked = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            unlocked = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         } else if (std.mem.eql(u8, opt, "-box")) {
             const l = try it.list(v);
             if (l.len != 4) return it.fail("bad box \"{s}\": must be x0 y0 x1 y1", .{try it.str(v)});

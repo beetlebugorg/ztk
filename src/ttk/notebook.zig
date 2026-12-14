@@ -813,7 +813,7 @@ fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
 /// options are read.
 fn pageArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Widget {
     const path = try it.str(v);
-    const c = w.app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const c = w.app.find(path) orelse return options.badWindow(it, path);
     if (indexOf(data(w), c) == null and !canManage(w, c)) return options.failMaintain(it, c.path, w.path);
     return c;
 }

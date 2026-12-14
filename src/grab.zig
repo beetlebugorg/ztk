@@ -44,7 +44,7 @@ pub fn forget(app: *App, w: *const Widget) void {
 }
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse @import("options.zig").badWindow(it, path);
 }
 
 /// `grab ?-global? window` and `grab current|release|set|status ...`
@@ -69,7 +69,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const which = for (subs, 0..) |s, i| {
         if (std.mem.eql(u8, s, first)) break i;
     } else if (first.len > 0 and first[0] == '-') {
-        return it.fail("bad option \"{s}\": must be -global", .{first});
+        return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", first }, "bad option \"{s}\": must be -global", .{first});
     } else return it.fail("bad option \"{s}\": must be current, release, set, or status", .{first});
     switch (which) {
         0 => {
@@ -93,7 +93,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         2 => {
             if (argv.len == 4) {
                 const opt = try it.str(argv[2]);
-                if (!std.mem.eql(u8, opt, "-global")) return it.fail("bad option \"{s}\": must be -global", .{opt});
+                if (!std.mem.eql(u8, opt, "-global")) return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", opt }, "bad option \"{s}\": must be -global", .{opt});
                 return set(app, try findWidget(it, app, try it.str(argv[3])), true);
             }
             if (argv.len != 3) return it.wrongArgs("grab set ?-global? window");

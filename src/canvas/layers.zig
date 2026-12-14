@@ -241,7 +241,7 @@ fn layerArg(s: *Set, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
 
 fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const t = try it.str(v);
-    return options.parseBool(t) orelse it.fail("expected boolean value but got \"{s}\"", .{t});
+    return options.parseBool(t) orelse it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
 }
 
 /// Sets the options of the layer at `i` from `pairs`.

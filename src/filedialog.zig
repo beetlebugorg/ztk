@@ -113,13 +113,13 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
         } else if (std.mem.eql(u8, opt, "-initialfile")) {
             opts.initial_file = s;
         } else if (std.mem.eql(u8, opt, "-multiple")) {
-            opts.multiple = @import("options.zig").parseBool(s) orelse return it.fail("expected boolean value but got \"{s}\"", .{s});
+            opts.multiple = @import("options.zig").parseBool(s) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{s});
         } else if (std.mem.eql(u8, opt, "-confirmoverwrite")) {
-            opts.confirm_overwrite = @import("options.zig").parseBool(s) orelse return it.fail("expected boolean value but got \"{s}\"", .{s});
+            opts.confirm_overwrite = @import("options.zig").parseBool(s) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{s});
         } else if (std.mem.eql(u8, opt, "-mustexist")) {
-            _ = @import("options.zig").parseBool(s) orelse return it.fail("expected boolean value but got \"{s}\"", .{s});
+            _ = @import("options.zig").parseBool(s) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{s});
         } else if (std.mem.eql(u8, opt, "-parent")) {
-            const w = app.find(s) orelse return it.fail("bad window path name \"{s}\"", .{s});
+            const w = app.find(s) orelse return @import("options.zig").badWindow(it, s);
             opts.parent = app.winOf(w.toplevel());
         } else if (std.mem.eql(u8, opt, "-title")) {
             opts.title = s;

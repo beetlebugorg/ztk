@@ -272,7 +272,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             if (argv.len > 3) return it.wrongArgs("ztk::animate reduce ?boolean?");
             if (argv.len == 3) {
                 const t = try it.str(argv[2]);
-                app.reduce_motion = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+                app.reduce_motion = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
                 app.reduce_motion_set = true;
                 app.requestFrame();
             }
@@ -287,7 +287,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             return animateCanvas(app, it, cw, parts[1], argv[2..]);
         };
     }
-    const w = app.find(first) orelse return it.fail("bad window path name \"{s}\"", .{first});
+    const w = app.find(first) orelse return options.badWindow(it, first);
     var a: OptAnim = .{ .id = 0, .widget = w, .start_us = now, .duration_ms = 300, .delay_ms = 0, .timing = easing.Timing.ease, .repeat = 1 };
     var tracks: std.ArrayListUnmanaged(Track) = .empty;
     defer tracks.deinit(app.gpa);

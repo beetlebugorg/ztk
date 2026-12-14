@@ -342,7 +342,7 @@ fn afterDisplayof(it: *ztcl.Interp, words: []const Value) ztcl.Error![]const Val
     const w0 = try it.str(words[0]);
     if (w0.len < 2 or !std.mem.startsWith(u8, "-displayof", w0)) return words;
     const p = try it.str(words[1]);
-    if (App.of(it).find(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+    if (App.of(it).find(p) == null) return options.badWindow(it, p);
     return words[2..];
 }
 
@@ -364,7 +364,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         // `winfo rgb window color`: the color as three 16-bit values.
         if (argv.len != 4) return it.fail("wrong # args: should be \"winfo rgb window colorName\"", .{});
         const p = try it.str(argv[2]);
-        if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+        if (app.lookup(p) == null) return options.badWindow(it, p);
         const name = try it.str(argv[3]);
         const c = geom.Color.parseTk(name) orelse return options.colorError(it, name);
         const vals = [_]Value{ .{ .int = @as(i64, c.r) * 257 }, .{ .int = @as(i64, c.g) * 257 }, .{ .int = @as(i64, c.b) * 257 } };
@@ -375,7 +375,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         .fpixels, .pixels => {
             if (argv.len != 4) return it.fail("wrong # args: should be \"winfo {s} window number\"", .{sub});
             const p = try it.str(argv[2]);
-            if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            if (app.lookup(p) == null) return options.badWindow(it, p);
             const t = std.mem.trim(u8, try it.str(argv[3]), " ");
             const fpx = options.parseFPixels(t, app.scaling) orelse return options.failPixels(it, null, t, false);
             if (which == .fpixels) return .{ .double = fpx };
@@ -426,7 +426,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         .visualsavailable => {
             if (argv.len != 3 and argv.len != 4) return it.wrongArgs("winfo visualsavailable window ?includeids?");
             const p = try it.str(argv[2]);
-            if (app.lookup(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            if (app.lookup(p) == null) return options.badWindow(it, p);
             // With includeids, each visual has its id, the id of `winfo visualid`.
             if (argv.len == 4) {
                 const word = try it.str(argv[3]);
@@ -441,7 +441,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const path = try it.str(argv[2]);
     if (which == .exists) return .{ .int = @intFromBool(app.find(path) != null) };
     // `wish` answers for a widget that is being deleted, and `exists` gives 0.
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return options.badWindow(it, path);
     return winfoOf(w, which);
 }
 
@@ -599,11 +599,11 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     const word = if (up) "raise" else "lower";
     if (argv.len != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} window ?{s}?\"", .{ word, if (up) "aboveThis" else "belowThis" });
     const p = try it.str(argv[1]);
-    const w = app.find(p) orelse return it.fail("bad window path name \"{s}\"", .{p});
+    const w = app.find(p) orelse return options.badWindow(it, p);
     var ref: ?*widget.Widget = null;
     if (argv.len == 3) {
         const rp = try it.str(argv[2]);
-        ref = app.find(rp) orelse return it.fail("bad window path name \"{s}\"", .{rp});
+        ref = app.find(rp) orelse return options.badWindow(it, rp);
     }
     // A toplevel goes to the top or the bottom of the stacking order of
     // the display.

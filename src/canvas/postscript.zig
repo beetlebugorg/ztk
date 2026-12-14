@@ -112,7 +112,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
         } else if (std.mem.eql(u8, name, "-pageanchor")) {
             o.anchor = std.meta.stringToEnum(options.Anchor, v) orelse return it.fail("bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
         } else if (std.mem.eql(u8, name, "-rotate")) {
-            o.rotate = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            o.rotate = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
         } else if (name[1] == 'p') {
             const p = pagePoints(v) orelse return .{ .result = try std.fmt.allocPrint(it.alloc(), "bad distance \"{s}\"", .{v}) };
             if (std.mem.eql(u8, name, "-pagex")) o.pagex = p else if (std.mem.eql(u8, name, "-pagey")) o.pagey = p else if (std.mem.eql(u8, name, "-pagewidth")) o.pagewidth = p else o.pageheight = p;

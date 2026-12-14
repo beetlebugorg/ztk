@@ -617,7 +617,7 @@ fn masterWord(it: *ztcl.Interp) []const u8 {
 }
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `grid option arg ?arg ...?`
@@ -697,7 +697,7 @@ pub fn parseSticky(it: *ztcl.Interp, text: []const u8) ztcl.Error!Sticky {
         's', 'S' => s.s = true,
         'w', 'W' => s.w = true,
         ' ', ',', '\t', '\n' => {},
-        else => return it.fail("bad stickyness value \"{s}\": must be a string containing n, e, s, and/or w", .{text}),
+        else => return it.failCode("TK VALUE STICKY", "bad stickyness value \"{s}\": must be a string containing n, e, s, and/or w", .{text}),
     };
     return s;
 }
@@ -732,7 +732,7 @@ fn parseIndexValue(it: *ztcl.Interp, what: []const u8, text: []const u8, min: i6
 
 pub fn parsePad1(it: *ztcl.Interp, app: *App, text: []const u8, which: []const u8) ztcl.Error!i32 {
     const v = options.parsePixels(text, app.scaling);
-    if (v == null or v.? < 0) return it.fail("bad {s} value \"{s}\": must be positive screen distance", .{ which, text });
+    if (v == null or v.? < 0) return it.failCode("TK VALUE PADDING DIST", "bad {s} value \"{s}\": must be positive screen distance", .{ which, text });
     return v.?;
 }
 
@@ -751,8 +751,8 @@ fn parseOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Option
     while (i < args.len) : (i += 2) {
         const name = try strOf(it, args[i]);
         const found = findPrefix(void, &opt_names, name) orelse
-            return it.fail("bad option \"{s}\": must be " ++ opt_list, .{name});
-        if (found.ambiguous) return it.fail("ambiguous option \"{s}\": must be " ++ opt_list, .{name});
+            return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "bad option \"{s}\": must be " ++ opt_list, .{name});
+        if (found.ambiguous) return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "ambiguous option \"{s}\": must be " ++ opt_list, .{name});
         const val = args[i + 1];
         const text = try strOf(it, val);
         switch (found.idx) {
@@ -809,8 +809,11 @@ fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     while (n_words < args.len) : (n_words += 1) {
         const s = try strOf(it, args[n_words]);
         if (s.len > 1 and s[0] == '-') break;
+        // Tk looks up each window as it reads it, so a bad window before a
+        // bad shortcut gives its own error.
+        if (s.len > 1 and s[0] == '.' and app.find(s) == null) return options.badWindow(it, s);
         if (s.len == 0 or !(s[0] == '.' or isRelative(s))) {
-            if (s.len == 1) return it.fail("invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
+            if (s.len == 1) return it.failCode("TK GRID SHORTCUT_USAGE", "invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
             if (n_words == 0) return it.fail("bad argument \"{s}\": must be name of window", .{s});
             return it.fail("unexpected parameter \"{s}\" in configure list: should be window name or option", .{s});
         }
@@ -842,8 +845,8 @@ fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     // With `-in`, a line of `^` and `x` needs no window.
     if (first_window == null) if (o.in) |c| if (caret) return place(it, app, words, c, o);
     if (first_window == null) {
-        if (it.tcl9()) return it.fail("{s}", .{if (caret) "can't use '^', can't find container window" else "can't determine container window"});
-        return it.fail("{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
+        if (it.tcl9()) return it.failCode(if (caret) "TK GRID SHORTCUT_USAGE" else "TK GRID NO_MASTER", "{s}", .{if (caret) "can't use '^', can't find container window" else "can't determine container window"});
+        return it.failCode(if (caret) "TK GRID SHORTCUT_USAGE" else "TK GRID NO_MASTER", "{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
     }
     // Check each window name before the options.
     for (words) |wd| {
@@ -862,7 +865,7 @@ fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
     inline for (.{ "padx", "padx_right", "pady", "pady_bottom", "ipadx", "ipady" }) |n| {
         if (@field(o, n)) |v| if (v < 0) {
             const word = comptime if (std.mem.indexOfScalar(u8, n, '_')) |k| n[0..k] else n;
-            return it.fail("bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
+            return it.failCode("TK VALUE PADDING DIST", "bad " ++ word ++ " value \"{d}\": must be positive screen distance", .{v});
         };
     }
     inline for (.{ "row", "column", "rowspan", "columnspan" }) |n| {
@@ -1129,7 +1132,7 @@ fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const 
             want_col = try it.int(args[i + 1]);
         } else return it.fail("bad option \"{s}\": must be -column or -row", .{name});
         const v = (if (name[1] == 'r') want_row else want_col).?;
-        if (v < 0) return it.fail("{d} is an invalid value: should NOT be < 0", .{v});
+        if (v < 0) return it.failCode("TK GRID NEG_INDEX", "{d} is an invalid value: should NOT be < 0", .{v});
     }
     const a = it.alloc();
     var list: std.ArrayListUnmanaged(Value) = .empty;
@@ -1151,7 +1154,7 @@ pub fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const text = try strOf(it, v);
     if (options.parseBool(text)) |b| return b;
     if (std.fmt.parseInt(i64, text, 0)) |n| return n != 0 else |_| {}
-    return it.fail("expected boolean value but got \"{s}\"", .{text});
+    return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
 }
 
 fn propagateCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
@@ -1180,7 +1183,7 @@ fn anchorCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value 
     }
     const text = try strOf(it, args[1]);
     const an: options.Anchor = @fromBackingInt(@intCast(options.anchorIndex(text) orelse
-        return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
+        return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text})));
     const c = try ensureContainer(w);
     if (c.anchor != an) {
         c.anchor = an;

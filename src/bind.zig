@@ -501,8 +501,8 @@ pub fn parsePattern(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
                 return it.fail("missing \">\" in binding", .{});
             });
         } else {
-            n = std.unicode.utf8ByteSequenceLength(rest[0]) catch return it.fail("bad event type or keysym \"{s}\"", .{text});
-            if (n > rest.len) return it.fail("bad event type or keysym \"{s}\"", .{text});
+            n = std.unicode.utf8ByteSequenceLength(rest[0]) catch return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{text});
+            if (n > rest.len) return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{text});
         }
         try list.append(a, try parseOne(it, rest[0..n]));
         rest = rest[n..];
@@ -516,7 +516,7 @@ pub fn parsePattern(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
 fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
     if (text[0] != '<') {
         // A plain character is a key press.
-        const view = std.unicode.Utf8View.init(text) catch return it.fail("bad event type or keysym \"{s}\"", .{text});
+        const view = std.unicode.Utf8View.init(text) catch return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{text});
         var cps = view.iterator();
         const first = cps.nextCodepoint() orelse return it.fail("no event type or button # or keysym", .{});
         if (first < 0x20 or first == 0x7f) return it.fail("bad ASCII character 0x{x}", .{first});
@@ -547,7 +547,7 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
             // is the key M, as in wish, where M alone is also Meta. With
             // a dash after it, it is a modifier with no event type.
             if (findMod(tok, p.tcl9)) |m| if (i < n - 1 or open_end or keysymOf(tok) == null) {
-                if (i == n - 1 and !open_end) return it.fail("bad event type or keysym \"{s}\"", .{tok});
+                if (i == n - 1 and !open_end) return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{tok});
                 m.set(&p.mods, &count);
                 if (m.mod1) |name| p.mod1_name = name;
                 if (std.mem.eql(u8, m.name, "Extended")) p.extended = true;
@@ -577,7 +577,7 @@ fn parseOne(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
                 } else return it.fail("bad button number \"{s}\"", .{tok});
             } else {
                 p.type = .key_press;
-                p.detail = keysymOf(tok) orelse return it.fail("bad event type or keysym \"{s}\"", .{tok});
+                p.detail = keysymOf(tok) orelse return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{tok});
             }
             have_type = true;
             if (i + 1 < n) return it.fail("extra characters after detail in binding", .{});
@@ -604,7 +604,7 @@ fn parseDetail(it: *ztcl.Interp, p: *Pattern, tok: []const u8) ztcl.Error!void {
         if (v < 1 or v > @as(u32, if (p.tcl9) 9 else 5)) return it.fail("bad button number \"{s}\"", .{tok});
         p.detail = v;
     } else if (isKeyType(p.type)) {
-        p.detail = keysymOf(tok) orelse return it.fail("bad event type or keysym \"{s}\"", .{tok});
+        p.detail = keysymOf(tok) orelse return it.failCode("TK EVENT KEYSYM", "bad event type or keysym \"{s}\"", .{tok});
     } else if (tok.len == 1 and std.ascii.isDigit(tok[0])) {
         return it.fail("specified button \"{s}\" for non-button event", .{tok});
     } else if (keysymOf(tok) != null) {
@@ -1280,7 +1280,7 @@ pub fn cmdBindtags(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     defer app.leave();
     if (argv.len < 2 or argv.len > 3) return it.wrongArgs("bindtags window ?taglist?");
     const path = try it.str(argv[1]);
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return options.badWindow(it, path);
     const a = it.alloc();
     if (argv.len == 2) {
         var buf: [4][]const u8 = undefined;

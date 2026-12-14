@@ -279,11 +279,11 @@ pub fn cmdWm(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         const ambiguous = sub.len > 0 and for (list) |n| {
             if (std.mem.startsWith(u8, n, sub)) break true;
         } else false;
-        return it.fail("{s} option \"{s}\": must be {s}", .{ if (ambiguous) "ambiguous" else "bad", sub, if (it.tcl9()) option_list9 else option_list });
+        return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", sub }, "{s} option \"{s}\": must be {s}", .{ if (ambiguous) "ambiguous" else "bad", sub, if (it.tcl9()) option_list9 else option_list });
     };
     if (argv.len < 3) return it.wrongArgs("wm option window ?arg ...?");
     const path = try it.str(argv[2]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return options.badWindow(it, path);
     return wmOn(w, name, argv[3..]);
 }
 
@@ -416,7 +416,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (args.len != 2) return it.fail("wrong # args: should be \"wm resizable window ?width height?\"", .{});
         for (args, 0..) |v, i| {
             const t = try it.str(v);
-            st.resizable[i] = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            st.resizable[i] = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         }
         // A drawn title bar has the maximize button only for a resizable window.
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
@@ -527,7 +527,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             const z = if (it.tcl9())
                 (if (x11) "iconic, normal, or withdrawn" else "iconic, normal, withdrawn, or zoomed")
             else if (x11) "normal, iconic, or withdrawn" else "normal, iconic, withdrawn, or zoomed";
-            return it.fail("bad argument \"{s}\": must be {s}", .{ t, z });
+            return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "argument", t }, "bad argument \"{s}\": must be {s}", .{ t, z });
         }
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
@@ -552,7 +552,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (args.len > 1) return it.fail("wrong # args: should be \"wm overrideredirect window ?boolean?\"", .{});
         if (args.len == 0) return .{ .int = @intFromBool(options.parseBool(st.prop("overrideredirect")) orelse false) };
         const t = try it.str(args[0]);
-        const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         try st.setProp(app.gpa, "overrideredirect", if (b) "1" else "0");
         // A window with override-redirect has no title bar: no drawn one,
         // and no frame of the system.
@@ -577,7 +577,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             try st.setProp(app.gpa, "transient", "");
             return Value.empty;
         }
-        const given = app.find(t) orelse return it.fail("bad window path name \"{s}\"", .{t});
+        const given = app.find(t) orelse return options.badWindow(it, t);
         // The master is the toplevel of the window.
         const m = given.toplevel();
         if (iconOwner(app, w)) |o| return it.fail("can't make \"{s}\" a transient: it is an icon for {s}", .{ w.path, o.path });
@@ -586,7 +586,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         var c: ?*Widget = m;
         var steps: usize = 0;
         while (c) |cw| : (steps += 1) {
-            if (cw == w or steps > app.tops.items.len + 1) return if (it.tcl9()) it.fail("can't set \"{s}\" as container: would cause management loop", .{m.path}) else it.fail("setting \"{s}\" as master creates a transient/master cycle", .{m.path});
+            if (cw == w or steps > app.tops.items.len + 1) return if (it.tcl9()) it.failCode("TK WM TRANSIENT SELF", "can't set \"{s}\" as container: would cause management loop", .{m.path}) else it.failCode("TK WM TRANSIENT SELF", "setting \"{s}\" as master creates a transient/master cycle", .{m.path});
             c = masterOf(app, cw);
         }
         try st.setProp(app.gpa, "transient", m.path);
@@ -823,17 +823,17 @@ fn checkValue(app: *App, it: *ztcl.Interp, w: *Widget, name: []const u8, args: [
         const items = try it.list(args[0]);
         if (eq(name, "colormapwindows")) for (items) |item| {
             const p = try it.str(item);
-            if (app.find(p) == null) return it.fail("bad window path name \"{s}\"", .{p});
+            if (app.find(p) == null) return options.badWindow(it, p);
         };
     } else if (eq(name, "group") and text.len > 0) {
-        if (app.find(text) == null) return it.fail("bad window path name \"{s}\"", .{text});
+        if (app.find(text) == null) return options.badWindow(it, text);
     } else if ((eq(name, "iconbitmap") or eq(name, "iconmask")) and text.len > 0) {
         if (!options.isBitmap(text)) return it.fail("bitmap \"{s}\" not defined", .{text});
     } else if ((eq(name, "positionfrom") or eq(name, "sizefrom")) and text.len > 0) {
         if (!std.mem.startsWith(u8, "user", text) and !std.mem.startsWith(u8, "program", text))
-            return it.fail("bad argument \"{s}\": must be program or user", .{text});
+            return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "argument", text }, "bad argument \"{s}\": must be program or user", .{text});
     } else if (eq(name, "iconwindow") and text.len > 0) {
-        const icon = app.find(text) orelse return it.fail("bad window path name \"{s}\"", .{text});
+        const icon = app.find(text) orelse return options.badWindow(it, text);
         if (!icon.isToplevel()) return it.fail("can't use {s} as icon window: not at top level", .{text});
         if (iconOwner(app, icon)) |o| if (o != w) return it.fail("{s} is already an icon for {s}", .{ text, o.path });
     }
@@ -973,7 +973,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-disabled") or eq(at.name, "-toolwindow") or eq(at.name, "-zoomed") or
             eq(at.name, "-modified") or eq(at.name, "-notify") or eq(at.name, "-transparent"))
         {
-            const on = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            const on = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
             // Tk on macOS gives these back as 1 or 0.
             if (eq(at.name, "-modified") or eq(at.name, "-notify") or eq(at.name, "-transparent")) v = if (on) "1" else "0";
             if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-zoomed")) state_changed = true;
@@ -1254,7 +1254,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         if (rest.len > 0 and eq(try it.str(rest[0]), "-displayof")) {
             if (rest.len < 2) return it.fail("value for \"-displayof\" missing", .{});
             const path = try it.str(rest[1]);
-            if (app.find(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+            if (app.find(path) == null) return options.badWindow(it, path);
             rest = rest[2..];
         }
         if (rest.len == 0) return .{ .double = app.scaling };
@@ -1302,7 +1302,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // the system and the soft keyboard, from its last `insets` event.
         if (argv.len > 3) return it.wrongArgs("tk insets ?window?");
         const path = if (argv.len == 3) try it.str(argv[2]) else ".";
-        const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        const w = app.find(path) orelse return options.badWindow(it, path);
         if (!w.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{path});
         const st = app.wmOf(w);
         const text = try std.fmt.allocPrint(it.alloc(), "top {d} left {d} bottom {d} right {d} keyboard {d}", .{ st.insets.top, st.insets.left, st.insets.bottom, st.insets.right, st.keyboard });
@@ -1478,7 +1478,7 @@ fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl
         if (above and below) return it.fail("ambiguous argument \"{s}\": must be isabove or isbelow", .{op});
         if (!above and !below) return it.fail("bad argument \"{s}\": must be isabove or isbelow", .{op});
         const p = try it.str(args[1]);
-        const other = app.find(p) orelse return it.fail("bad window path name \"{s}\"", .{p});
+        const other = app.find(p) orelse return options.badWindow(it, p);
         if (!other.isToplevel()) return it.fail("window \"{s}\" isn't a top-level window", .{p});
         if (!onScreen(app, w)) return it.fail("window \"{s}\" isn't mapped", .{w.path});
         if (!onScreen(app, other)) return it.fail("window \"{s}\" isn't mapped", .{p});

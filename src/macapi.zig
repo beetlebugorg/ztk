@@ -45,7 +45,7 @@ pub fn cmdDockMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         f(app.platform.ptr, 0);
         return Value.empty;
     }
-    const w = app.find(name) orelse return it.fail("bad window path name \"{s}\"", .{name});
+    const w = app.find(name) orelse return options.badWindow(it, name);
     const id = menu.nativeMenuOf(w) orelse return it.fail("\"{s}\" is not a menu", .{name});
     f(app.platform.ptr, id);
     return Value.empty;
@@ -57,7 +57,7 @@ pub fn cmdTabbing(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     if (argv.len < 2 or argv.len % 2 != 0) return it.wrongArgs(usage);
     const f = entry(app, "macTabbing") orelse return unavailable(it, "ztk::mac::tabbing");
     const path = try it.str(argv[1]);
-    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const top = app.find(path) orelse return options.badWindow(it, path);
     if (!top.isToplevel()) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     var mode: plat.Tabbing = .automatic;
@@ -82,7 +82,7 @@ pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (argv.len < 2 or argv.len % 2 != 0) return it.wrongArgs(usage);
     const f = entry(app, "macTitlebar") orelse return unavailable(it, "ztk::mac::titlebar");
     const path = try it.str(argv[1]);
-    const top = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const top = app.find(path) orelse return options.badWindow(it, path);
     if (!top.class.is_toplevel) return it.fail("\"{s}\" is not a toplevel", .{path});
     const win = app.winOf(top) orelse return it.fail("\"{s}\" has no window", .{path});
     var tb: plat.Titlebar = .{};
@@ -109,7 +109,7 @@ pub fn cmdLookup(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     if (argv.len != 5) return it.wrongArgs("ztk::mac::lookup window text x y");
     const f = entry(app, "macLookUp") orelse return unavailable(it, "ztk::mac::lookup");
     const path = try it.str(argv[1]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return options.badWindow(it, path);
     const win = app.winOf(w) orelse return it.fail("\"{s}\" has no window", .{path});
     const text = try it.str(argv[2]);
     const x = try number(it, argv[3]);
@@ -125,5 +125,5 @@ fn number(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
 
 fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const text = try it.str(v);
-    return options.parseBool(text) orelse it.fail("expected boolean value but got \"{s}\"", .{text});
+    return options.parseBool(text) orelse it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
 }

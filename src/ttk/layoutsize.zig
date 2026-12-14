@@ -60,7 +60,7 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
                     'n', 's', 'e', 'w' => {},
                     else => return it.fail("Bad -sticky specification {s}", .{v}),
                 },
-                2, 3, 4 => _ = options.parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v}),
+                2, 3, 4 => _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
                 5 => {
                     const kids = parse(it, words[i], pick) catch return it.fail("Invalid -children value", .{});
                     if (kids.len == 0) return it.fail("Invalid -children value", .{});

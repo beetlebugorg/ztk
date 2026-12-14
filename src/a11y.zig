@@ -188,7 +188,7 @@ pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.inter
     const app = App.of(it);
     if (argv.len < 2 or argv.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::accessible pathName ?-name text? ?-description text?\"", .{});
     const path = try it.str(argv[1]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (argv.len == 2) {
         const words = [_]ztcl.Value{ .{ .str = "-name" }, .{ .str = getText(w, .name) }, .{ .str = "-description" }, .{ .str = getText(w, .description) } };
         return ztcl.value.wrapList(it.alloc(), try it.alloc().dupe(ztcl.Value, &words));
@@ -226,7 +226,7 @@ pub fn tkAccessible(it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.
     }
     if (argv.len < 4) return it.wrongArgs("tk accessible subcommand window ?arg?");
     const path = try it.str(argv[3]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     for ([_][]const u8{ "add_acc_object", "emit_selection_change", "emit_focus_change" }) |n| {
         if (std.mem.eql(u8, sub, n)) {
             if (argv.len != 4) return it.fail("wrong # args: should be \"tk accessible {s} window\"", .{n});

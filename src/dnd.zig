@@ -436,7 +436,7 @@ pub fn cmdDropTarget(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd
     if (argv.len < 3) return it.wrongArgs("tkdnd::drop_target register|unregister window ?types?");
     const sub = try it.str(argv[1]);
     const path = try it.str(argv[2]);
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return @import("options.zig").badWindow(it, path);
     const s = &app.dnd;
     if (std.mem.eql(u8, sub, "register")) {
         if (argv.len > 4) return it.wrongArgs("tkdnd::drop_target register window ?types?");
@@ -638,7 +638,7 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     if (argv.len < 3 or !std.mem.eql(u8, try it.str(argv[1]), "drag")) return it.wrongArgs("ztk::dnd drag window ?-option value ...?\" or \"ztk::dnd read path");
     if (argv.len % 2 != 1) return it.wrongArgs(usage);
     const path = try it.str(argv[2]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     var d: plat.DragData = .{};
     var command: []const u8 = "";
     var image: []const u8 = "";
@@ -655,7 +655,7 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
             d.text = try it.str(v);
         } else if (std.mem.eql(u8, opt, "-move")) {
             const t = try it.str(v);
-            d.allow_move = @import("options.zig").parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            d.allow_move = @import("options.zig").parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         } else if (std.mem.eql(u8, opt, "-command")) {
             command = try it.str(v);
         } else if (std.mem.eql(u8, opt, "-image")) {

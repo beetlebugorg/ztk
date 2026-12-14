@@ -191,7 +191,7 @@ const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", 
 const mode_words = [_][]const u8{ "inside", "outside", "ignore" };
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// `place option|pathName args`
@@ -248,7 +248,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 }
 
 fn fmtF(a: std.mem.Allocator, v: f64) !Value {
-    if (std.math.isInf(v)) return .{ .str = if (v > 0) "Inf" else "-Inf" };
+    if (std.math.isInf(v)) return .{ .str = if (v > 0) "inf" else "-inf" };
     return .{ .str = try std.fmt.allocPrint(a, "{d}", .{v}) };
 }
 
@@ -388,13 +388,13 @@ fn configureCmd(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) zt
         const text = try it.str(args[i + 1]);
         switch (found.?.idx) {
             0 => {
-                const k = options.anchorIndex(text) orelse return it.fail("bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
+                const k = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
                 e.anchor = @fromBackingInt(@intCast(k));
             },
             1 => {
                 const k = for (mode_words, 0..) |wd, k| {
                     if (std.mem.startsWith(u8, wd, text) and text.len > 0) break k;
-                } else return it.fail("bad bordermode \"{s}\": must be {s}", .{ text, if (it.tcl9()) "inside, ignore, or outside" else "inside, outside, or ignore" });
+                } else return options.failCode(it, "TCL LOOKUP INDEX bordermode", text, "bad bordermode \"{s}\": must be {s}", .{ text, if (it.tcl9()) "inside, ignore, or outside" else "inside, outside, or ignore" });
                 e.border_mode = @fromBackingInt(@intCast(k));
             },
             2, 8 => {

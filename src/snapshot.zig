@@ -103,13 +103,13 @@ pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
 /// interpreter.
 fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
     const app = App.of(it);
-    if (app.lookup(path) == null) return it.fail("bad window path name \"{s}\"", .{path});
+    if (app.lookup(path) == null) return @import("options.zig").badWindow(it, path);
     try app.flush();
     // The render thread can still have the frame of the flush: wait for
     // it, so the last frame is complete.
     app.flushRender();
     // A script in the flush can delete the widget.
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return @import("options.zig").badWindow(it, path);
     const gpa = app.gpa;
     // With a native screen of ztk::ios, UIKit draws the window: the
     // backend gives its picture, which has the native views.
@@ -233,7 +233,7 @@ pub fn cmdTree(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (argv.len > 2) return it.wrongArgs("ztk::tree ?pathName?");
     const app = App.of(it);
     const path = if (argv.len == 2) try it.str(argv[1]) else ".";
-    const w = app.lookup(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.lookup(path) orelse return @import("options.zig").badWindow(it, path);
     var items: std.ArrayList(Value) = .empty;
     try walk(it, w, &items);
     return ztcl.value.wrapList(it.alloc(), items.items);

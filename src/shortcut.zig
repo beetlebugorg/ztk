@@ -428,7 +428,7 @@ pub fn cmdShortcut(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     if (eq(sub, "bind")) {
         if (argv.len != 3) return it.wrongArgs("ztk::shortcut bind window");
         const win = try it.str(argv[2]);
-        if (app.lookup(win) == null) return it.fail("bad window path name \"{s}\"", .{win});
+        if (app.lookup(win) == null) return @import("options.zig").badWindow(it, win);
         for (s.windows.items) |w| if (eq(w, win)) return Value.empty;
         const copy = try app.gpa.dupe(u8, win);
         s.windows.append(app.gpa, copy) catch {

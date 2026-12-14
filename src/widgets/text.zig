@@ -1268,7 +1268,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             if (argv.len > 4) return it.fail("wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
             if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
             const t = try it.str(argv[3]);
-            const b = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+            const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
             // A set sends `<<Modified>>` only when the flag changes.
             setModified(w, b);
             return Value.empty;
@@ -1533,7 +1533,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // The flag is global, as in Tk: each text traces.
         if (argv.len == 2) return .{ .int = @intFromBool(textdebug.enabled) };
         const t = try it.str(argv[2]);
-        textdebug.enabled = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        textdebug.enabled = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         return Value.empty;
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);

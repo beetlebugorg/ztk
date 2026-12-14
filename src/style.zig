@@ -3035,7 +3035,7 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("ztk::class path ?add|remove|set? ?name ...?");
     const path = try it.str(argv[1]);
-    const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+    const w = app.find(path) orelse return options.badWindow(it, path);
     const a = it.alloc();
     if (argv.len == 2) {
         var out: std.ArrayListUnmanaged(ztcl.Value) = .empty;

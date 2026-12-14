@@ -247,7 +247,7 @@ pub fn testTypesOn() bool {
 pub fn cmdTestImages(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len != 2) return it.wrongArgs("::ztk::priv::testimages on|off");
     const v = try it.str(argv[1]);
-    test_types = @import("options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+    test_types = @import("options.zig").parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
     return Value.empty;
 }
 
@@ -1590,7 +1590,7 @@ fn transparency9(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv:
         p.pixels[o + 3] = @intCast(v);
     } else {
         const t = try it.str(argv[5]);
-        const on = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        const on = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         p.pixels[o + 3] = if (on) 0 else 255;
     }
     changed(app, p);

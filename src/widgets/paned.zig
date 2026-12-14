@@ -1001,7 +1001,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
         const text = try it.str(args[i + 1]);
         switch (k) {
             0, 1 => {
-                const ref: ?*Widget = if (text.len == 0) null else app.find(text) orelse return it.fail("bad window path name \"{s}\"", .{text});
+                const ref: ?*Widget = if (text.len == 0) null else app.find(text) orelse return options.badWindow(it, text);
                 // tkPanedWindow.c, ConfigurePanes: a -after or -before window must be a pane.
                 if (ref) |r| if (indexOf(data(w), r) == null) return options.failCode(it, "TK PANEDWINDOW UNMANAGED", null, "window \"{s}\" is not managed by {s}", .{ text, w.path });
                 if (k == 0) {
@@ -1013,7 +1013,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
                 }
             },
             2 => o.height = text,
-            3 => o.hide = options.parseBool(text) orelse return it.fail("expected boolean value but got \"{s}\"", .{text}),
+            3 => o.hide = options.parseBool(text) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text}),
             4 => {
                 o.minsize = try parsePix(it, app, text);
                 o.pad_text[0] = text;
@@ -1148,7 +1148,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             }
             const o = try parsePaneOpts(it, w, argv[n..]);
             for (argv[2..n]) |v| {
-                const c = app.find(try it.str(v)) orelse return it.fail("bad window path name \"{s}\"", .{try it.str(v)});
+                const c = app.find(try it.str(v)) orelse return options.badWindow(it, try it.str(v));
                 try checkPane(it, w, c);
             }
             var last: ?*Widget = null;
@@ -1209,7 +1209,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         5 => {
             if (argv.len != 4) return it.fail("wrong # args: should be \"{s} panecget pane option\"", .{w.path});
             const path = try it.str(argv[2]);
-            const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+            const c = app.find(path) orelse return options.badWindow(it, path);
             const i = indexOf(d, c) orelse return it.fail("not managed by this window", .{});
             const name = try it.str(argv[3]);
             const opt = optIndex(it, name) catch return it.fail("not managed by this window", .{});
@@ -1218,7 +1218,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         6 => {
             if (argv.len < 3) return it.fail("wrong # args: should be \"{s} paneconfigure pane ?option? ?value option value ...?\"", .{w.path});
             const path = try it.str(argv[2]);
-            const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+            const c = app.find(path) orelse return options.badWindow(it, path);
             // tkPanedWindow.c, PanedWindowWidgetObjCmd: a query of a window that
             // this panedwindow does not manage is empty. A set takes the window.
             const found = indexOf(d, c);
@@ -1390,7 +1390,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
             return it.fail("wrong # args: should be \"{s} add window\"", .{w.path});
         }
         const path = try it.str(argv[first]);
-        const c = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        const c = app.find(path) orelse return options.badWindow(it, path);
         try checkPane(it, w, c);
         const weight = try ttkPaneOpts(w, it, null, argv[first + 1 ..]);
         if (!ins) {

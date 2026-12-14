@@ -1059,9 +1059,6 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // gives the event to no window.
     if (path.len == 0) return warpScreen(app, it, argv[3..]);
     const w = try nameToWindow(app, it, path);
-    // `wish` delivers no event to a widget that is being deleted, or to
-    // a widget that has no window yet: one never mapped (#1105).
-    if (!w.alive() or !w.has_window) return Value.empty;
     const ptext = try it.str(argv[3]);
     const pat = try bind.parsePattern(it, ptext);
     if (pat.prefix.len > 0) return it.fail("only one event specification allowed", .{});
@@ -1075,7 +1072,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     var i: usize = 4;
     while (i < argv.len) : (i += 1) {
         const name = try it.str(argv[i]);
-        const opt = genOption(name) orelse return it.fail("bad option \"{s}\": must be " ++ gen_list, .{name});
+        const opt = genOption(name) orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "bad option \"{s}\": must be " ++ gen_list, .{name});
         if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
         i += 1;
         const val = try it.str(argv[i]);
@@ -1099,7 +1096,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 const cp = cps.nextCodepoint() orelse break :blk null;
                 if (cps.nextCodepoint() != null) break :blk null;
                 break :blk keysym.fromCodepoint(cp);
-            } orelse return it.fail("unknown keysym \"{s}\"", .{val});
+            } orelse return it.failWords(&.{ "TK", "LOOKUP", "KEYSYM", val }, "unknown keysym \"{s}\"", .{val});
         } else if (std.mem.eql(u8, opt, "-state")) {
             if (pat.type == .visibility) {
                 const names = [_][]const u8{ "VisibilityUnobscured", "VisibilityPartiallyObscured", "VisibilityFullyObscured" };
@@ -1154,6 +1151,10 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             warp = try boolValue(it, argv[i]);
         }
     }
+    // `wish` delivers no event to a widget that is being deleted, or to
+    // a widget that has no window yet: one never mapped (#1105). It
+    // checks the options first.
+    if (!w.alive() or !w.has_window) return Value.empty;
     // -when head, mark, or tail: the next pass of the loop gives the
     // event (App.runQueued), as the queue of Tcl does in Tk.
     if (!std.mem.eql(u8, when, "now")) {
@@ -1282,7 +1283,7 @@ fn windowId(it: *ztcl.Interp, w: *Widget) ztcl.Error![]const u8 {
 /// window path name" for a name that starts with ".", else "bad window
 /// name/identifier".
 fn nameToWindow(app: *App, it: *ztcl.Interp, text: []const u8) ztcl.Error!*Widget {
-    if (text.len > 0 and text[0] == '.') return app.lookup(text) orelse it.fail("bad window path name \"{s}\"", .{text});
+    if (text.len > 0 and text[0] == '.') return app.lookup(text) orelse options.badWindow(it, text);
     const id = std.fmt.parseInt(u64, text, 0) catch return it.fail("bad window name/identifier \"{s}\"", .{text});
     var wi = app.widgets.valueIterator();
     while (wi.next()) |w| if (!w.*.sealed and widget_mod.windowId(w.*) == id) return w.*;
@@ -1344,7 +1345,7 @@ fn boolValue(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     const text = try it.str(v);
     if (options.parseBool(text)) |b| return b;
     if (std.fmt.parseInt(i64, text, 0)) |n| return n != 0 else |_| {}
-    return it.fail("expected boolean value but got \"{s}\"", .{text});
+    return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
 }
 
 /// `event generate {} EVENT ?-option value ...?`: with `-warp 1`, the
@@ -1357,7 +1358,7 @@ fn warpScreen(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value
     var i: usize = 1;
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
-        const opt = genOption(name) orelse return it.fail("bad option \"{s}\": must be " ++ gen_list, .{name});
+        const opt = genOption(name) orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "bad option \"{s}\": must be " ++ gen_list, .{name});
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
         if (std.mem.eql(u8, opt, "-x")) x = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-y")) y = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-warp")) warp = try boolValue(it, args[i + 1]);
     }

@@ -923,7 +923,7 @@ const cont_opts = [_][]const u8{ "-align", "-aligncontent", "-direction", "-gap"
 const cont_list = "-align, -aligncontent, -direction, -gap, -justify, -padding, or -wrap";
 
 fn findWidget(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.find(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.find(path) orelse options.badWindow(it, path);
 }
 
 /// The Tcl name of an enum value: `space_between` is `space-between`.

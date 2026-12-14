@@ -592,6 +592,12 @@ pub fn failPixels(it: *ztcl.Interp, code8: ?[]const u8, text: []const u8, empty_
     return it.failCode("TK VALUE PIXELS", "expected screen distance{s} but got \"{s}\"", .{ or_empty, text[0..@min(end, text.len)] });
 }
 
+/// The error of a window path that names no widget, with the code
+/// `TK LOOKUP WINDOW path` of Tk.
+pub fn badWindow(it: *ztcl.Interp, path: []const u8) ztcl.Error {
+    return it.failWords(&.{ "TK", "LOOKUP", "WINDOW", path }, "bad window path name \"{s}\"", .{path});
+}
+
 pub fn failCode(it: *ztcl.Interp, code: []const u8, word: ?[]const u8, comptime fmt: []const u8, args: anytype) ztcl.Error {
     const last = word orelse return it.failCode(code, fmt, args);
     const a = it.alloc();

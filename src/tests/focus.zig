@@ -234,7 +234,7 @@ test "focus: place takes an infinite -relx, and pack gives the code of a bad sid
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    try t.expectEqualStrings("Inf", try h.eval("frame .a; place .a -relx inf; update; dict get [place info .a] -relx"));
+    try t.expectEqualStrings("inf", try h.eval("frame .a; place .a -relx inf; update; dict get [place info .a] -relx"));
     try t.expectEqualStrings("TCL LOOKUP INDEX side middle", try h.eval("frame .b; catch {pack .b -side middle} m o; dict get $o -errorcode"));
     try t.expectEqualStrings("TCL LOOKUP INDEX option bogus", try h.eval("catch {pack bogus .b} m o; dict get $o -errorcode"));
     try t.expectEqualStrings("expected boolean value but got \"x\"", try h.evalError("toplevel .t; wm attributes .t -zoomed x"));
@@ -246,4 +246,42 @@ test "focus: two widgets never share the id of winfo id (#2316)" {
     defer h.deinit();
     try t.expectEqualStrings("1", try h.eval("set ids {}; for {set i 0} {$i < 200} {incr i} { frame .f$i; lappend ids [winfo id .f$i]; destroy .f$i }; frame .last; expr {[llength [lsort -unique [lappend ids [winfo id .last]]]] == 201}"));
     try t.expectEqualStrings("window \".plain\" doesn't have -container option set", try h.evalError("frame .plain; toplevel .use4 -use [winfo id .plain]"));
+}
+
+test "focus: the errors of pack, grid, place, focus, grab, event, and wm have the codes of Tk (#699)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval("frame .w; pack .w; frame .w.g; grid .w.g; frame .p; toplevel .t; proc code {s} {catch {uplevel #0 $s} r o; dict get $o -errorcode}");
+    const cases = [_][2][]const u8{
+        .{ "grab current .nope", "TK LOOKUP WINDOW .nope" },
+        .{ "grid .w.f.a 3", "TK LOOKUP WINDOW .w.f.a" },
+        .{ "grid .w.g 3", "TK GRID SHORTCUT_USAGE" },
+        .{ "grid slaves .w -row -1", "TK GRID NEG_INDEX" },
+        .{ "grid .w.g -bogus 1", "TCL LOOKUP INDEX option -bogus" },
+        .{ "grid .w.g -sticky q", "TK VALUE STICKY" },
+        .{ "pack .w -fill sideways", "TK VALUE FILL" },
+        .{ "pack .w -anchor zz", "TCL LOOKUP INDEX anchor zz" },
+        .{ "pack .w -padx -1", "TK VALUE PADDING DIST" },
+        .{ "pack .p; grid .p", "TK GEOMETRY FIGHT" },
+        .{ "place .p -bordermode q", "TCL LOOKUP INDEX bordermode q" },
+        .{ "focus -bogus .", "TCL LOOKUP INDEX option -bogus" },
+        .{ "grab -bogus .", "TCL LOOKUP INDEX option -bogus" },
+        .{ "bind . <Bogus> x", "TK EVENT KEYSYM" },
+        .{ "event generate .p <Key> -keysym nosuch", "TK LOOKUP KEYSYM nosuch" },
+        .{ "wm state . bogus", "TCL LOOKUP INDEX argument bogus" },
+        .{ "wm positionfrom .t bad", "TCL LOOKUP INDEX argument bad" },
+        .{ "wm transient .t .t", "TK WM TRANSIENT SELF" },
+        .{ "wm bogus .", "TCL LOOKUP INDEX option bogus" },
+    };
+    for (cases) |c| {
+        const s = try std.fmt.allocPrint(t.allocator, "code {{{s}}}", .{c[0]});
+        defer t.allocator.free(s);
+        const got = try h.eval(s);
+        t.expectEqualStrings(c[1], got) catch |e| {
+            std.debug.print("{s}\n", .{c[0]});
+            return e;
+        };
+    }
 }

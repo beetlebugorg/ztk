@@ -165,7 +165,7 @@ pub fn cmd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
         const v = argv[i + 1];
         if (std.mem.eql(u8, n, "-enabled")) {
             const s = try it.str(v);
-            next.enabled = options.parseBool(s) orelse return it.fail("expected boolean value but got \"{s}\"", .{s});
+            next.enabled = options.parseBool(s) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{s});
         } else if (std.mem.eql(u8, n, "-color")) {
             const s = try it.str(v);
             if (s.len == 0) {

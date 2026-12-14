@@ -595,7 +595,7 @@ fn cmdRecent(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
     if (eq(u8, sub, "menu")) {
         if (args.len != 2) return it.wrongArgs("ztk::documents recent menu menu");
         const m = try it.str(args[1]);
-        const class = it.callWords(&.{ .{ .str = "winfo" }, .{ .str = "class" }, .{ .str = m } }) catch return it.fail("bad window path name \"{s}\"", .{m});
+        const class = it.callWords(&.{ .{ .str = "winfo" }, .{ .str = "class" }, .{ .str = m } }) catch return @import("options.zig").badWindow(it, m);
         if (!eq(u8, try it.str(class), "Menu")) return it.fail("\"{s}\" is not a menu", .{m});
         var known = false;
         for (app.doc_controller.recents.menus.items) |x| known = known or eq(u8, x, m);

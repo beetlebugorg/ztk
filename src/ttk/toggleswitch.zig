@@ -179,7 +179,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 2) return .{ .int = @intFromBool(w.state.selected) };
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} switchstate ?boolean?\"", .{w.path});
         const t = try it.str(argv[2]);
-        const on = options.parseBool(t) orelse return it.fail("expected boolean value but got \"{s}\"", .{t});
+        const on = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
         return try switchTo(w, it, on);
     }

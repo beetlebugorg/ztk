@@ -322,7 +322,7 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
 }
 
 fn widgetOf(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
-    return app.lookup(path) orelse it.fail("bad window path name \"{s}\"", .{path});
+    return app.lookup(path) orelse options.badWindow(it, path);
 }
 
 fn cmdWhy(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
