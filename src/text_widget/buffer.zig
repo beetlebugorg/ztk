@@ -56,8 +56,183 @@ pub const Pos = struct {
     }
 };
 
+/// A block of the bytes of the lines of one insert: the lines of a
+/// large insert share one allocation, so a load of a text makes one
+/// allocation in place of one for each line (ztk#2321). Each line owns
+/// its part of the block alone, and the block is freed with its last
+/// line.
+const Block = struct {
+    mem: []u8,
+    live: u32,
+};
+
+/// The bytes of a line: in an allocation of the line itself, or in a
+/// part of a block. A delete or a shrink changes the bytes in place, and
+/// a growth past the room of a part moves the line to an allocation of
+/// its own.
+pub const Bytes = struct {
+    items: []u8 = &.{},
+    /// The room of an allocation of the line itself. 0 in a block.
+    cap: usize = 0,
+    block: ?*Block = null,
+
+    pub fn deinit(x: *Bytes, gpa: std.mem.Allocator) void {
+        x.release(gpa);
+        x.* = .{};
+    }
+
+    fn release(x: *Bytes, gpa: std.mem.Allocator) void {
+        if (x.block) |bl| {
+            bl.live -= 1;
+            if (bl.live == 0) {
+                gpa.free(bl.mem);
+                gpa.destroy(bl);
+            }
+        } else if (x.cap != 0) gpa.free(x.items.ptr[0..x.cap]);
+    }
+
+    /// Makes room for `n` bytes in an allocation of the line itself.
+    fn ensure(x: *Bytes, gpa: std.mem.Allocator, n: usize) !void {
+        if (x.block == null and n <= x.cap) return;
+        const cap = if (x.block == null) @max(n, x.cap +| x.cap / 2, 8) else n;
+        const mem = try gpa.alloc(u8, cap);
+        @memcpy(mem[0..x.items.len], x.items);
+        const len = x.items.len;
+        x.release(gpa);
+        x.* = .{ .items = mem[0..len], .cap = cap };
+    }
+
+    pub fn insertSlice(x: *Bytes, gpa: std.mem.Allocator, i: usize, s: []const u8) !void {
+        const len = x.items.len;
+        try x.ensure(gpa, len + s.len);
+        x.items = x.items.ptr[0 .. len + s.len];
+        std.mem.copyBackwards(u8, x.items[i + s.len ..], x.items[i..len]);
+        @memcpy(x.items[i..][0..s.len], s);
+    }
+
+    pub fn appendSlice(x: *Bytes, gpa: std.mem.Allocator, s: []const u8) !void {
+        try x.insertSlice(gpa, x.items.len, s);
+    }
+
+    pub fn shrinkRetainingCapacity(x: *Bytes, n: usize) void {
+        x.items = x.items[0..n];
+    }
+
+    /// Takes `n` bytes from byte `i` out, in place.
+    pub fn removeRange(x: *Bytes, i: usize, n: usize) void {
+        const len = x.items.len;
+        std.mem.copyForwards(u8, x.items[i .. len - n], x.items[i + n .. len]);
+        x.items = x.items[0 .. len - n];
+    }
+};
+
+/// The newlines and the bytes that start a character in up to 32 bytes:
+/// bit k of `nl` is set when byte k is a newline, and bit k of `start`
+/// when byte k is no continuation byte (10xxxxxx).
+const Masks = struct { nl: u32, start: u32 };
+
+fn masksOf(s: []const u8) Masks {
+    if (s.len == 32) {
+        const V = @Vector(32, u8);
+        const v: V = s[0..32].*;
+        return .{
+            .nl = @bitCast(v == @as(V, @splat('\n'))),
+            .start = @bitCast((v & @as(V, @splat(0xC0))) != @as(V, @splat(0x80))),
+        };
+    }
+    var m: Masks = .{ .nl = 0, .start = 0 };
+    for (s, 0..) |c, k| {
+        const bit = @as(u32, 1) << @intCast(k);
+        if (c == '\n') m.nl |= bit;
+        if (c & 0xC0 != 0x80) m.start |= bit;
+    }
+    return m;
+}
+
+/// Makes the lines of `block.mem[0..len]` into `out`, one for each
+/// newline and the last one up to `len` and to the end of the block, in
+/// one pass of 32 bytes at a time that finds the newlines and counts the
+/// characters together (ztk#2321). Gives the count of the characters of
+/// the last line up to `len`.
+fn splitLines(block: *Block, len: usize, out: []Line) u32 {
+    const mem = block.mem;
+    var made: usize = 0;
+    var line_start: usize = 0;
+    // The count of the characters before the block of 32 bytes, and
+    // before the start of the line.
+    var before: u64 = 0;
+    var line_before: u64 = 0;
+    var i: usize = 0;
+    while (i < len) : (i += 32) {
+        const n = @min(32, len - i);
+        const m = masksOf(mem[i..][0..n]);
+        var nls = m.nl;
+        while (nls != 0) : (nls &= nls - 1) {
+            const bit: u5 = @intCast(@ctz(nls));
+            const at = before + @popCount(m.start & ((@as(u32, 1) << bit) - 1));
+            out[made] = .{ .bytes = .{ .items = mem[line_start .. i + bit], .block = block }, .chars = @intCast(at - line_before) };
+            made += 1;
+            line_start = i + bit + 1;
+            line_before = at + 1;
+        }
+        before += @popCount(m.start);
+    }
+    const last: u32 = @intCast(before - line_before);
+    out[made] = .{ .bytes = .{ .items = mem[line_start..], .block = block }, .chars = last };
+    return last;
+}
+
+/// `splitLines` one line at a time, for the tests.
+fn splitLinesScalar(block: *Block, len: usize, out: []Line) u32 {
+    var it = std.mem.splitScalar(u8, block.mem[0..len], '\n');
+    var made: usize = 0;
+    var start: usize = 0;
+    var last: u32 = 0;
+    while (it.next()) |piece| : (made += 1) {
+        const end = if (made + 1 == out.len) block.mem.len else start + piece.len;
+        last = countCharsScalar(piece);
+        out[made] = .{ .bytes = .{ .items = block.mem[start..end], .block = block }, .chars = last };
+        start += piece.len + 1;
+    }
+    return last;
+}
+
+test "buffer: splitLines gives the lines of the scalar split on random text" {
+    var prng = std.Random.DefaultPrng.init(2321);
+    const r = prng.random();
+    var mem: [400]u8 = undefined;
+    var a: [400]Line = undefined;
+    var b: [400]Line = undefined;
+    var k: usize = 0;
+    while (k < 3000) : (k += 1) {
+        const len = r.uintLessThan(usize, 300);
+        const extra = r.uintLessThan(usize, 50);
+        for (mem[0 .. len + extra]) |*c| c.* = switch (r.uintLessThan(u8, 6)) {
+            0 => '\n',
+            1 => 0x80 | r.uintLessThan(u8, 0x40),
+            2 => 0xC0 | r.uintLessThan(u8, 0x20),
+            3 => '\r',
+            else => 'a' + r.uintLessThan(u8, 26),
+        };
+        // A long line now and then: a run of 40 to 80 bytes with no newline.
+        if (r.boolean()) for (mem[0..@min(len, r.uintLessThan(usize, 80))]) |*c| if (c.* == '\n') {
+            c.* = 'x';
+        };
+        var block: Block = .{ .mem = mem[0 .. len + extra], .live = 0 };
+        const n = std.mem.count(u8, mem[0..len], "\n") + 1;
+        const la = splitLines(&block, len, a[0..n]);
+        const lb = splitLinesScalar(&block, len, b[0..n]);
+        try std.testing.expectEqual(lb, la);
+        for (a[0..n], b[0..n]) |x, y| {
+            try std.testing.expectEqual(y.chars, x.chars);
+            try std.testing.expectEqual(y.bytes.items.ptr, x.bytes.items.ptr);
+            try std.testing.expectEqual(y.bytes.items.len, x.bytes.items.len);
+        }
+    }
+}
+
 pub const Line = struct {
-    bytes: std.ArrayListUnmanaged(u8) = .empty,
+    bytes: Bytes = .{},
     chars: u32 = 0,
 
     fn ascii(l: *const Line) bool {
@@ -102,9 +277,24 @@ pub const Lines = struct {
     /// Puts `new` before line `i`. With no room in the gap, the buffer
     /// grows to more than two times its size, with the gap at `i`.
     pub fn insertSlice(l: *Lines, gpa: std.mem.Allocator, i: usize, new: []const Line) !void {
-        if (new.len > l.gap_len) {
+        @memcpy(try l.reserve(gpa, i, new.len), new);
+    }
+
+    /// Makes `n` new records before line `i` and gives them, to be filled
+    /// by the caller: a large insert writes its records once (ztk#2321).
+    pub fn reserve(l: *Lines, gpa: std.mem.Allocator, i: usize, n: usize) ![]Line {
+        try l.room(gpa, i, n);
+        const out = l.buf[l.gap..][0..n];
+        l.gap += n;
+        l.gap_len -= n;
+        return out;
+    }
+
+    /// Puts the gap at line `i` with room for `n` records.
+    fn room(l: *Lines, gpa: std.mem.Allocator, i: usize, n: usize) !void {
+        if (n > l.gap_len) {
             const count = l.len();
-            const size = @max(16, (count + new.len) * 2);
+            const size = @max(16, (count + n) * 2);
             const buf = try gpa.alloc(Line, size);
             const after = count - i;
             for (0..i) |k| buf[k] = l.at(k).*;
@@ -114,9 +304,6 @@ pub const Lines = struct {
             l.gap = i;
             l.gap_len = size - count;
         } else l.moveGap(i);
-        @memcpy(l.buf[l.gap..][0..new.len], new);
-        l.gap += new.len;
-        l.gap_len -= new.len;
     }
 
     /// Takes `count` lines from line `i` out. The caller freed their
@@ -442,27 +629,23 @@ pub const Buffer = struct {
         } else {
             // The new lines: the pieces after the first newline, and the
             // tail of the split line on the last one.
-            var fresh = try gpa.alloc(Line, nl);
-            defer gpa.free(fresh);
-            var made: usize = 0;
-            errdefer for (fresh[0..made]) |*l| l.bytes.deinit(gpa);
-            var pieces = std.mem.splitScalar(u8, text, '\n');
-            const head = pieces.next().?;
-            while (pieces.next()) |piece| : (made += 1) {
-                fresh[made] = .{};
-                // The size of the line, with the tail of the split line on
-                // the last one: one allocation for each line.
-                const extra = if (made + 1 == nl) first.bytes.items.len - split else 0;
-                try fresh[made].bytes.ensureTotalCapacityPrecise(gpa, piece.len + extra);
-                fresh[made].bytes.appendSliceAssumeCapacity(piece);
-                fresh[made].chars = countChars(piece);
-            }
-            const lastl = &fresh[nl - 1];
-            const last_ch = lastl.chars;
+            const head_len = std.mem.indexOfScalar(u8, text, '\n').?;
+            const head = text[0..head_len];
             const tail = first.bytes.items[split..];
-            try lastl.bytes.appendSlice(gpa, tail);
-            lastl.chars += countChars(tail);
-            try b.lines.insertSlice(gpa, p.line + 1, fresh);
+            // One block for the bytes of the new lines: the text after the
+            // first newline in one copy, with the tail of the split line
+            // after it. Each line is a part of the block, and a newline
+            // stays in the block between two lines.
+            const rest = text[head_len + 1 ..];
+            const block = try gpa.create(Block);
+            errdefer gpa.destroy(block);
+            block.* = .{ .mem = try gpa.alloc(u8, rest.len + tail.len), .live = @intCast(nl) };
+            errdefer gpa.free(block.mem);
+            @memcpy(block.mem[0..rest.len], rest);
+            @memcpy(block.mem[rest.len..], tail);
+            const fresh = try b.lines.reserve(gpa, p.line + 1, nl);
+            const last_ch = splitLines(block, rest.len, fresh);
+            fresh[nl - 1].chars += countChars(tail);
             const f = b.lines.at(p.line);
             f.bytes.shrinkRetainingCapacity(split);
             try f.bytes.appendSlice(gpa, head);
@@ -501,7 +684,7 @@ pub const Buffer = struct {
         const zb = b.byteAt(z);
         if (a.line == z.line) {
             const l = b.lines.at(a.line);
-            l.bytes.replaceRangeAssumeCapacity(fb, zb - fb, "");
+            l.bytes.removeRange(fb, zb - fb);
             l.chars -= z.ch - a.ch;
         } else {
             const zl = b.lines.at(z.line);
@@ -746,4 +929,48 @@ test "buffer: inserts at the first line and deletes of the first line" {
     try std.testing.expectEqualStrings("line 100", b.lineText(0));
     try std.testing.expectEqualStrings("line 0", b.lineText(100));
     try std.testing.expectEqualStrings("last", b.lineText(101));
+}
+
+test "buffer: random edits of lines in shared blocks match a plain text, with no leak" {
+    const gpa = std.testing.allocator;
+    var b = try Buffer.init(gpa);
+    defer b.deinit();
+    var model: std.ArrayList(u8) = .empty;
+    defer model.deinit(gpa);
+    var prng = std.Random.DefaultPrng.init(2321);
+    const r = prng.random();
+    const words = [_][]const u8{ "a", "bc\n", "\n", "d\ne\nf", "\u{e9}\u{5d0}", "gh\n\n", "" };
+    var k: usize = 0;
+    while (k < 3000) : (k += 1) {
+        const total: usize = model.items.len;
+        if (r.uintLessThan(u8, 3) != 0 or total == 0) {
+            // An insert of a few words at a random byte that starts a character.
+            var add: std.ArrayList(u8) = .empty;
+            defer add.deinit(gpa);
+            for (0..r.uintLessThan(usize, 6)) |_| try add.appendSlice(gpa, words[r.uintLessThan(usize, words.len)]);
+            var at = r.uintLessThan(usize, total + 1);
+            while (at < total and model.items[at] & 0xC0 == 0x80) at += 1;
+            _ = try b.insert(posOfByte(model.items, at), add.items);
+            try model.insertSlice(gpa, at, add.items);
+        } else {
+            var a = r.uintLessThan(usize, total);
+            while (a < total and model.items[a] & 0xC0 == 0x80) a += 1;
+            var z = a + r.uintLessThan(usize, @min(total - a, 40) + 1);
+            while (z < total and model.items[z] & 0xC0 == 0x80) z += 1;
+            b.delete(posOfByte(model.items, a), posOfByte(model.items, z));
+            model.replaceRangeAssumeCapacity(a, z - a, "");
+        }
+        if (k % 100 == 0 or k + 1 == 3000) {
+            const got = try allText(&b);
+            defer gpa.free(got);
+            try std.testing.expectEqualStrings(model.items, got[0 .. got.len - 1]);
+        }
+    }
+}
+
+/// The position of byte `at` of `s`: its line and the count of the
+/// characters before it in that line.
+fn posOfByte(s: []const u8, at: usize) Pos {
+    const line_start = if (std.mem.lastIndexOfScalar(u8, s[0..at], '\n')) |i| i + 1 else 0;
+    return .{ .line = @intCast(std.mem.count(u8, s[0..at], "\n")), .ch = countChars(s[line_start..at]) };
 }

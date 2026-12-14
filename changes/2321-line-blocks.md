@@ -1,0 +1,1 @@
+- **A faster insert of a large text (#2321).** The lines of one insert share one block of bytes, the newlines and the characters of the lines are found in one pass of 32 bytes at a time, and the records of the lines are written once.
