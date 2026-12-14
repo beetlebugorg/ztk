@@ -299,3 +299,15 @@ test "treeview: a stretch queued before a destroy does not run on the freed widg
     try t.expect(!h.app.loop.hasCtx(w));
     _ = try h.eval("update; ttk::treeview .tv2; .tv2 insert {} end -text Z; pack .tv2; update");
 }
+
+test "treeview: the tree area starts at the edge with Tcl 9, inside the border with Tcl 8.6 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .tv -columns a; .tv insert {} end -id x -text X; pack .tv; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.tv bbox x] 0] > 0}"));
+    try h.it.setTclVersion(.v9_1);
+    // The box of Bbox-15.6 of treeview.test of Tk 9.1 starts at x 0.
+    _ = try h.eval("destroy .tv; ttk::treeview .tv -columns a; .tv insert {} end -id x -text X; pack .tv; update");
+    try t.expectEqualStrings("0", try h.eval("lindex [.tv bbox x] 0"));
+}

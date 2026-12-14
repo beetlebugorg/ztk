@@ -645,7 +645,9 @@ fn headHeight(w: *Widget) i32 {
 
 /// The content of the widget: inside the border and `-padding`.
 fn content(w: *Widget) geom.Rect {
-    const ins = paint.insets(&w.style);
+    // Tk 9.1 draws the field of a treeview with no border: the tree area
+    // starts at the edge of the widget.
+    const ins: geom.Insets = if (w.app.it.tcl9()) .{} else paint.insets(&w.style);
     const pad = parsePadding(w, optText(w, "-padding")) catch geom.Insets{};
     const l = ins.left + pad.left;
     const t = ins.top + pad.top;
