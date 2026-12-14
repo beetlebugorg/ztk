@@ -1,0 +1,1 @@
+- **Treeview view fractions (#2387).** `xview` and `yview` of a treeview leave the title columns and title rows out of the fractions, as in Tk 9.1, so a treeview whose title columns are all of its columns gives `0.0 1.0`.

@@ -354,3 +354,11 @@ test "treeview: identify element past the end of the item text is padding (ztk#2
         \\list [.t identify element $x $y] [.t identify element 250 $y]
     ));
 }
+
+test "treeview: the view fractions leave out the title columns (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .t -columns {a b} -titlecolumns 5; .t column #0 -width 300; pack .t; .t insert {} end -id q -text Q; update");
+    try t.expectEqualStrings("0.0 1.0", try h.eval("lmap f [.t xview] {format %.1f $f}"));
+}

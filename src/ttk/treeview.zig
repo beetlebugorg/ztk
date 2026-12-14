@@ -852,12 +852,17 @@ fn sync(w: *Widget) void {
     const n = all.len;
     const r = rowsRect(w);
     const rh = rowH(w);
-    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rh), @floatFromInt(r.h));
+    // As in Tk, the fractions of the view count only the rows and the
+    // columns that scroll: the title rows and title columns are out of them.
+    const tr: i64 = @intCast(titleRows(w, n));
+    const band_y = @min(tr * rh, r.h);
+    d.vy.setSize(@floatFromInt(@as(i64, @intCast(n)) * rh - tr * rh), @floatFromInt(r.h - band_y));
     d.synced_rowh = rh;
     d.synced_headh = headHeight(w);
     stretch(w);
     const cols = shownCols(w, arena.allocator()) catch &.{};
-    d.vx.setSize(@floatFromInt(totalWidth(w, cols)), @floatFromInt(r.w));
+    const band_x = @min(columnX(w, cols, titleCols(w, cols)), r.w);
+    d.vx.setSize(@floatFromInt(totalWidth(w, cols) - columnX(w, cols, titleCols(w, cols))), @floatFromInt(r.w - band_x));
 }
 
 fn report(w: *Widget) void {
@@ -1722,8 +1727,8 @@ pub fn see(w: *Widget, item: *Item) bool {
     const vis = d.vy.visible;
     if (top - band < d.vy.pos) {
         d.vy.moveTo(w, @max(top - band, 0), scroll.step_us);
-    } else if (top + rh > d.vy.pos + vis) {
-        d.vy.moveTo(w, top + rh - vis, scroll.step_us);
+    } else if (top + rh - band > d.vy.pos + vis) {
+        d.vy.moveTo(w, top + rh - band - vis, scroll.step_us);
     }
     report(w);
     repaint(w);
@@ -1746,8 +1751,8 @@ fn seeColumn(w: *Widget, col: usize) void {
     const right = left + @as(f64, @floatFromInt(d.cols.items[col].width));
     if (left - band < d.vx.pos) {
         d.vx.moveTo(w, @max(left - band, 0), scroll.step_us);
-    } else if (right > d.vx.pos + d.vx.visible) {
-        d.vx.moveTo(w, right - d.vx.visible, scroll.step_us);
+    } else if (right - band > d.vx.pos + d.vx.visible) {
+        d.vx.moveTo(w, right - band - d.vx.visible, scroll.step_us);
     }
     report(w);
     repaint(w);
