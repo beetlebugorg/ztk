@@ -361,3 +361,13 @@ test "menu: a bad -state of an entry lists the states in the order of Tk 9.1 (zt
     _ = try h.eval(".m1 entryconfigure 1 -state disabled");
     try t.expectEqualStrings("disabled", try h.eval(".m1 entrycget 1 -state"));
 }
+
+test "menu: postcascade of a cascade to its own menu fails at Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // menuDraw-16.7 of menuDraw.test of Tk 9.1.
+    _ = try h.eval("menu .m1; .m1 add cascade -label test -menu .m1; .m1 post 100 100");
+    try t.expectEqualStrings("cannot add recursive cascade menu \".m1\"", try h.evalError(".m1 postcascade 0"));
+}

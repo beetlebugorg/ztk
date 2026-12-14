@@ -204,8 +204,10 @@ pub fn postCascade(w: *Widget, index: i64) ztcl.Error!void {
     if (index >= 0 and index < d.entries.items.len) {
         const en = &d.entries.items[@intCast(index)];
         if (en.kind == .cascade and en.usable()) {
-            if (app.find(en.get(.menu))) |m| if (m.class == &menu.class and m != w) {
-                sub = m;
+            if (app.find(en.get(.menu))) |m| if (m.class == &menu.class) {
+                // Tk 9.1 refuses a cascade of a menu to itself.
+                if (m == w and app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
+                if (m != w) sub = m;
             };
         }
     }
