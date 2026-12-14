@@ -45,6 +45,9 @@ pub const Kind = enum(u8) {
     /// The page asks for a pointer shape: the shape in `text`, a CSS
     /// name such as `pointer` or `text`.
     cursor,
+    /// A request of the page ended, with `traffic on`: the fields of
+    /// `traffic.zig`, each after a byte 0x1f.
+    request,
 };
 
 pub const Msg = struct {

@@ -91,7 +91,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "400" },
 };
 
-const subcommands = [_][]const u8{ "back", "bind", "call", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "url" };
+const subcommands = [_][]const u8{ "back", "bind", "call", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "traffic", "url" };
 
 pub const class: widget.Class = .{
     .command = "ztk::webview",
@@ -151,6 +151,8 @@ const Data = struct {
     fallback: []const u8 = "",
     /// True when the widget shows the placeholder: no engine runs.
     placeholder: bool = false,
+    /// `.w traffic on`: each request of the page gives <<WebviewRequest>>.
+    traffic: bool = false,
     /// The URL and the title that the engine gave last.
     url: std.ArrayListUnmanaged(u8) = .empty,
     title: std.ArrayListUnmanaged(u8) = .empty,
@@ -692,7 +694,30 @@ fn handle(w: *Widget, m: hub.Msg) !void {
             if (envOn("ZTK_WEBVIEW_STATS")) stats("ztk::webview: cursor {s}\n", .{m.text});
         },
         .message => try message(w, m.text),
+        .request => try requestEvent(w, m.text),
     }
+}
+
+/// The keys of the dict of <<WebviewRequest>>, in the order of the
+/// fields of the engine.
+const request_keys = [_][]const u8{ "id", "method", "url", "type", "status", "mime", "bytes", "start", "response", "end", "error" };
+
+/// <<WebviewRequest>> with the dict of one request: its fields come
+/// from the engine, each after a byte 0x1f.
+fn requestEvent(w: *Widget, fields: []const u8) !void {
+    if (!data(w).traffic) return;
+    const a = w.app.gpa;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(a);
+    var parts = std.mem.splitScalar(u8, fields, 0x1f);
+    for (request_keys, 0..) |k, i| {
+        const val = parts.next() orelse "";
+        if (i > 0) try out.append(a, ' ');
+        try ztcl.value.appendElement(a, &out, k, i == 0);
+        try out.append(a, ' ');
+        try ztcl.value.appendElement(a, &out, val, false);
+    }
+    w.app.virtualEventData(w, "WebviewRequest", out.items);
 }
 
 /// Runs `-navigate` with the URL. False blocks the navigation.
@@ -978,8 +1003,24 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (ensureView(w)) |v| engine.run(v, js.items);
         return Value.empty;
     }
+    if (eq(u8, sub, "traffic")) {
+        if (argv.len == 2) return .{ .str = if (d.traffic) "1" else "0" };
+        if (argv.len != 3) return wrong(it, w, "traffic ?on|off?");
+        const on = options.parseBool(try it.str(argv[2])) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(argv[2])});
+        const v = ensureView(w) orelse return unsupported(it, w, "traffic");
+        if (!engine.setTraffic(v, on)) return unsupported(it, w, "traffic");
+        d.traffic = on;
+        return Value.empty;
+    }
     if (eq(u8, sub, "eval") or eq(u8, sub, "call")) return request(w, it, argv, eq(u8, sub, "call"));
     return null;
+}
+
+/// The error of a subcommand that the engine of the view does not have.
+fn unsupported(it: *ztcl.Interp, w: *Widget, comptime sub: []const u8) ztcl.Error {
+    const d = data(w);
+    const n = if (d.placeholder) "none" else engine.name(d.kind);
+    return it.failCode("ZTK WEBVIEW UNSUPPORTED", "ztk::webview: the engine {s} has no " ++ sub, .{n});
 }
 
 fn badJson(it: *ztcl.Interp, s: []const u8) ztcl.Error {

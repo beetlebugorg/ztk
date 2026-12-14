@@ -430,6 +430,15 @@ pub const View = struct {
     load: c.cef_load_handler_t = .{},
     display: c.cef_display_handler_t = .{},
     request: c.cef_request_handler_t = .{},
+    /// `.w traffic on`: the handler of the resources gives each request
+    /// to the hub. It runs on the IO thread of CEF.
+    resource: c.cef_resource_request_handler_t = .{},
+    traffic: std.atomic.Value(bool) = .init(false),
+    /// The time of `traffic on`, and the start and the response of each
+    /// request in flight, by the id of the request.
+    traffic_t0: std.atomic.Value(i64) = .init(0),
+    times_mu: std.atomic.Mutex = .unlocked,
+    times: std.AutoHashMapUnmanaged(u64, [2]i64) = .empty,
     /// The browser, from `on_after_created`, on the UI thread.
     browser: [*c]c.cef_browser_t = null,
     /// The size of the page in logical pixels, and the scale.
@@ -521,6 +530,7 @@ fn viewBase(comptime field: []const u8) c.cef_base_ref_counted_t {
 /// Drops a reference to a view, and frees the view at the last one.
 fn unref(v: *View) bool {
     if (v.refs.fetchSub(1, .acq_rel) != 1) return false;
+    v.times.deinit(gpa);
     gpa.destroy(v);
     return true;
 }
@@ -543,7 +553,8 @@ pub fn create(id: u32, o: Options) !*View {
     v.life = .{ .base = viewBase("life"), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
     v.load = .{ .base = viewBase("load"), .on_load_end = onLoadEnd };
     v.display = .{ .base = viewBase("display"), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
-    v.request = .{ .base = viewBase("request"), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated };
+    v.request = .{ .base = viewBase("request"), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated, .get_resource_request_handler = getResource };
+    v.resource = .{ .base = viewBase("resource"), .on_before_resource_load = onResourceStart, .on_resource_response = onResourceResponse, .on_resource_load_complete = onResourceEnd };
     post(.{ .v = v, .op = .create, .bg = o.background });
     return v;
 }
@@ -1210,6 +1221,90 @@ fn onBeforeBrowse(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, fr: [*
 fn onTerminated(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, status: c.cef_termination_status_t, _: c_int, _: [*c]const c.cef_string_t) callconv(.c) void {
     const v = viewOf("request", p);
     hub.push(v.id, .crashed, if (status == c.TS_PROCESS_OOM) "memory" else "crash", 0);
+}
+
+// ---- Traffic ----
+
+/// `.w traffic on|off`. A request that starts before `on` has no start
+/// time: its times count from `on`.
+pub fn setTraffic(v: *View, on: bool) void {
+    if (on and !v.traffic.load(.acquire)) v.traffic_t0.store(mac.nowNs(), .release);
+    v.traffic.store(on, .release);
+}
+
+fn getResource(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, _: [*c]c.cef_request_t, _: c_int, _: c_int, _: [*c]const c.cef_string_t, _: [*c]c_int) callconv(.c) [*c]c.cef_resource_request_handler_t {
+    const v = viewOf("request", p);
+    if (!v.traffic.load(.acquire)) return null;
+    return share(v, "resource");
+}
+
+fn lockTimes(v: *View) void {
+    while (!v.times_mu.tryLock()) std.atomic.spinLoopHint();
+}
+
+/// Keeps the time `slot` (0 the start, 1 the response) of a request.
+fn keepTime(v: *View, req: [*c]c.cef_request_t, slot: usize) void {
+    const id = req.*.get_identifier.?(req);
+    const now = mac.nowNs();
+    lockTimes(v);
+    defer v.times_mu.unlock();
+    const e = v.times.getOrPut(gpa, id) catch return;
+    if (!e.found_existing) e.value_ptr.* = .{ 0, 0 };
+    e.value_ptr[slot] = now;
+}
+
+fn onResourceStart(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, _: [*c]c.struct__cef_callback_t) callconv(.c) c.cef_return_value_t {
+    keepTime(viewOf("resource", p), req, 0);
+    return @intCast(c.RV_CONTINUE);
+}
+
+fn onResourceResponse(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, _: [*c]c.cef_response_t) callconv(.c) c_int {
+    keepTime(viewOf("resource", p), req, 1);
+    return 0;
+}
+
+/// The names of `cef_resource_type_t`, in its order.
+const resource_types = [_][]const u8{ "mainframe", "subframe", "stylesheet", "script", "image", "font", "subresource", "object", "media", "worker", "sharedworker", "prefetch", "favicon", "xhr", "ping", "serviceworker", "cspreport", "plugin", "", "navigationpreload", "navigationpreload" };
+
+/// The end of a request: its fields go to the hub as one message.
+fn onResourceEnd(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, resp: [*c]c.cef_response_t, status: c.cef_urlrequest_status_t, bytes: i64) callconv(.c) void {
+    const v = viewOf("resource", p);
+    const id = req.*.get_identifier.?(req);
+    const end = mac.nowNs();
+    lockTimes(v);
+    const t = if (v.times.fetchRemove(id)) |kv| kv.value else [2]i64{ 0, 0 };
+    v.times_mu.unlock();
+    const t0 = v.traffic_t0.load(.acquire);
+    const method = utf8Free(gpa, req.*.get_method.?(req));
+    defer gpa.free(method);
+    const url = utf8Free(gpa, req.*.get_url.?(req));
+    defer gpa.free(url);
+    const kind: usize = @intCast(req.*.get_resource_type.?(req));
+    var code: c_int = 0;
+    var mime: []u8 = &.{};
+    var net_error: c_int = 0;
+    if (resp != null) {
+        code = resp.*.get_status.?(resp);
+        mime = utf8Free(gpa, resp.*.get_mime_type.?(resp));
+        net_error = resp.*.get_error.?(resp);
+    }
+    defer gpa.free(mime);
+    var err_buf: [32]u8 = undefined;
+    const err: []const u8 = if (status == c.UR_SUCCESS) "" else if (status == c.UR_CANCELED) "canceled" else std.fmt.bufPrint(&err_buf, "net error {d}", .{net_error}) catch "failed";
+    const ms = struct {
+        fn of(at: i64, from: i64) f64 {
+            if (at == 0) return 0;
+            return @as(f64, @floatFromInt(@max(at - from, 0))) / std.time.ns_per_ms;
+        }
+    };
+    const line = std.fmt.allocPrint(gpa, "{d}\x1f{s}\x1f{s}\x1f{s}\x1f{d}\x1f{s}\x1f{d}\x1f{d:.3}\x1f{d:.3}\x1f{d:.3}\x1f{s}", .{
+        id,                                                          method,          url,
+        if (kind < resource_types.len) resource_types[kind] else "", code,            mime,
+        @max(bytes, 0),                                              ms.of(t[0], t0), ms.of(t[1], t0),
+        ms.of(end, t0),                                              err,
+    }) catch return;
+    defer gpa.free(line);
+    hub.push(v.id, .request, line, 0);
 }
 
 /// Premultiplied BGRA to straight RGBA.

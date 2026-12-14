@@ -74,6 +74,7 @@ command ztk::webview {
     error {ztk::webview} {wrong # args: should be "ztk::webview pathName ?-option value ...?"} {TCL WRONGARGS}
     event <<WebviewLoaded>> {A page finished its load. `%d` is the URL.}
     event <<WebviewTitle>> {The title of the page changed. `%d` is the title.}
+    event <<WebviewRequest>> {A request of the page ended, after `traffic on` with Chromium. `%d` is a dict of the request: see `traffic`.}
     event <<WebviewNavigate>> {The main frame moved to a new URL, after `-navigate` allowed it. `%d` is the URL.}
     option -background {
         value COLOR
@@ -480,6 +481,33 @@ command ztk::webview {
             .eg engine
         } none
         error {ztk::webview .eg2; .eg2 engine now} {wrong # args: should be ".eg2 engine ?-reason?"} NONE
+    }
+    subcommand traffic {
+        synopsis {PATHNAME traffic}
+        synopsis {PATHNAME traffic BOOLEAN}
+        summary {Turns on or off the events of the requests of the page.}
+        description {
+            With a true value, each request of the page sends `<<WebviewRequest>>` when it ends, and `%d` is a dict with these keys:
+
+            - `id`: the id of the request in the engine.
+            - `method`: the HTTP method, such as `GET`.
+            - `url`: the URL.
+            - `type`: the kind of resource: `mainframe`, `subframe`, `stylesheet`, `script`, `image`, `font`, `xhr`, `media`, `favicon`, or another name.
+            - `status`: the HTTP status, or 0 when the request got no response.
+            - `mime`: the MIME type of the response.
+            - `bytes`: the bytes of the body that the page got.
+            - `start`, `response`, `end`: the times of the start, of the response, and of the end, in milliseconds after `traffic on`.
+            - `error`: an empty string, `canceled`, or `net error N` with the error number N of Chromium.
+
+            With no value, `traffic` gives 1 or 0. Only the Chromium engine (`-engine chromium`) has the events of the requests. Other engines give an error with the code `ZTK WEBVIEW UNSUPPORTED`.
+        }
+        returns {An empty string, or 1 or 0 with no value.}
+        see {{ztk::webview engine}}
+        example {
+            ztk::webview .tr
+            .tr traffic
+        } 0
+        error {ztk::webview .tr2; .tr2 traffic on} {ztk::webview: the engine none has no traffic} {ZTK WEBVIEW UNSUPPORTED}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

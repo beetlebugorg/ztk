@@ -117,6 +117,14 @@ pub fn stop(v: View) void {
 pub fn setIntercept(v: View, on: bool) void {
     call(v, "setIntercept", .{on});
 }
+/// `.w traffic on|off`. False where the engine has no traffic.
+pub fn setTraffic(v: View, on: bool) bool {
+    switch (v) {
+        .system => |s| if (comptime @hasDecl(system, "setTraffic")) system.setTraffic(s, on) else return false,
+        .chromium => |c| if (comptime @hasDecl(cef, "setTraffic")) cef.setTraffic(c, on) else return false,
+    }
+    return true;
+}
 pub fn setDevtools(v: View, on: bool) void {
     call(v, "setDevtools", .{on});
 }

@@ -116,6 +116,15 @@ package require ztcl::json
 
 With Chromium, the widget draws the open list of a `<select>` over the page, and the pointer takes the shape that the page asks for: a hand over a link, a text cursor over text. A `-cursor` of the widget comes first.
 
+With Chromium, `.w traffic on` sends `<<WebviewRequest>>` at the end of each request of the page, with a dict of its URL, type, status, MIME type, bytes, and times:
+
+```tcl
+ztk::webview .w -engine chromium
+.w traffic on
+bind .w <<WebviewRequest>> {puts [dict get %d status]\t[dict get %d url]}
+.w load https://example.com/
+```
+
 The other platforms come in later releases. [`ztk::webview`](../reference/ztk-webview.tcl) has the state of each.
 
 The frame of an engine that draws offscreen has the size of the widget in device pixels, so a page on a Retina screen gets a `devicePixelRatio` of 2. On macOS, iOS, and the headless backend the frame has a texture of its own, up to 8192 pixels on a side, and a new frame of Chromium uploads only the part of the page that changed. The other backends hold the frame in the image page of the atlas, at most 1020 pixels on a side, so a larger widget there gets a frame at a smaller scale.
