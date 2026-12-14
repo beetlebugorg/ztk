@@ -138,6 +138,8 @@ pub const Meta = struct {
     disposal: u3 = 0,
     user: bool = false,
     region: ?[4]u16 = null,
+    /// The pHYs chunk of a PNG file, for the keys DPI and aspect of Tk 9.
+    phys: ?@import("png.zig").Phys = null,
 };
 
 /// The frame `index` of a GIF, as FileReadGIF of Tk reads it: the image

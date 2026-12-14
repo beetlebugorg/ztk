@@ -216,7 +216,8 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
                 px[n..][0..4].* = pixel(p, @intCast(x), @intCast(y), o, pl);
                 n += 4;
             };
-            const bytes = png.encode(a, .{ .width = w, .height = h, .pixels = px }) catch |e| {
+            const phys = if (it.tcl9()) try metaPhys(it, p, o) else null;
+            const bytes = png.encodePhys(a, .{ .width = w, .height = h, .pixels = px }, phys) catch |e| {
                 if (e == error.OutOfMemory) return error.OutOfMemory;
                 return it.fail("couldn't write the PNG: {s}", .{@errorName(e)});
             };
@@ -283,6 +284,32 @@ fn metaComment(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error!?[]const u
     }
     const v = found orelse return null;
     return try @import("image.zig").binaryBytes(it, v);
+}
+
+/// The pHYs chunk of the keys DPI and aspect of -metadata of the call,
+/// else of the photo, as WritePNG of Tk 9 writes it: with DPI, the pixels
+/// per meter; with only aspect, the unit 0 and 1000 on the short axis.
+fn metaPhys(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error!?png.Phys {
+    const md: Value = o.metadata orelse .{ .str = p.metadata };
+    const words = try it.list(md);
+    var dpi: ?f64 = null;
+    var aspect: ?f64 = null;
+    var k: usize = 0;
+    while (k + 1 < words.len) : (k += 2) {
+        const key = try it.str(words[k]);
+        if (std.mem.eql(u8, key, "DPI")) dpi = try it.real(words[k + 1]);
+        if (std.mem.eql(u8, key, "aspect")) aspect = try it.real(words[k + 1]);
+    }
+    const ratio = aspect orelse 1.0;
+    if (!(ratio > 0)) return null;
+    if (dpi) |d| {
+        if (!(d > 0)) return null;
+        const x = std.math.lossyCast(u32, @round(d / 0.0254));
+        return .{ .unit = 1, .x = x, .y = std.math.lossyCast(u32, @round(@as(f64, @floatFromInt(x)) * ratio)) };
+    }
+    if (aspect == null) return null;
+    if (ratio >= 1) return .{ .unit = 0, .x = 1000, .y = std.math.lossyCast(u32, @round(1000 * ratio)) };
+    return .{ .unit = 0, .x = std.math.lossyCast(u32, @round(1000 / ratio)), .y = 1000 };
 }
 
 /// `PHOTO data ?-option value ...?`.

@@ -868,6 +868,12 @@ fn mergeMeta(it: *ztcl.Interp, p: *Photo, m: imagefile.gif.Meta) ztcl.Error!void
         if (m.disposal >= 1 and m.disposal <= 3) try words.appendSlice(a, &.{ .{ .str = "disposal method" }, .{ .str = names[m.disposal] } });
         if (m.user) try words.appendSlice(a, &.{ .{ .str = "user interaction" }, .{ .int = 1 } });
     }
+    // The pHYs chunk of a PNG, as ReadPNG of Tk 9 gives it: DPI for the
+    // unit of the meter, and aspect when the two axes differ.
+    if (m.phys) |ph| if (ph.x > 0 and ph.y > 0) {
+        if (ph.unit == 1) try words.appendSlice(a, &.{ .{ .str = "DPI" }, .{ .double = @as(f64, @floatFromInt(ph.x)) * 0.0254 } });
+        if (ph.x != ph.y) try words.appendSlice(a, &.{ .{ .str = "aspect" }, .{ .double = @as(f64, @floatFromInt(ph.y)) / @as(f64, @floatFromInt(ph.x)) } });
+    };
     if (words.items.len == 3) return;
     const v = try it.evalWords(words.items);
     const gpa = App.of(it).gpa;
@@ -902,6 +908,7 @@ fn gifIndex(it: *ztcl.Interp, format: []const u8) ztcl.Error!u32 {
 fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u8, src: Source, meta: ?*imagefile.gif.Meta) ztcl.Error!@import("render/renderer.zig").Image {
     const gif = imagefile.gif;
     const svg_opts = try svgOptions(it, format);
+    if (meta) |m| m.phys = png.readPhys(bytes);
     if (bytes.len >= 10 and gif.isGif(bytes)) {
         const index = try gifIndex(it, format);
         // FileReadGIF names data "inline data".

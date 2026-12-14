@@ -28,7 +28,36 @@ fn chunk(w: *Io.Writer, kind: *const [4]u8, data: []const u8) !void {
     try w.writeAll(&c);
 }
 
+/// The pHYs chunk: the pixels per unit on each axis; the unit 1 is the
+/// meter, 0 gives only the aspect.
+pub const Phys = struct { unit: u8, x: u32, y: u32 };
+
+/// The pHYs chunk of a PNG file, if it has one before its first IDAT.
+pub fn readPhys(bytes: []const u8) ?Phys {
+    if (bytes.len < 8 or !std.mem.eql(u8, bytes[0..8], &signature)) return null;
+    var at: usize = 8;
+    while (at + 12 <= bytes.len) {
+        const len = std.mem.readInt(u32, bytes[at..][0..4], .big);
+        const kind = bytes[at + 4 ..][0..4];
+        if (len > bytes.len - at - 12) return null;
+        const body = bytes[at + 8 ..][0..len];
+        if (std.mem.eql(u8, kind, "IDAT")) return null;
+        if (std.mem.eql(u8, kind, "pHYs") and len == 9) return .{
+            .x = std.mem.readInt(u32, body[0..4], .big),
+            .y = std.mem.readInt(u32, body[4..8], .big),
+            .unit = body[8],
+        };
+        at += 12 + len;
+    }
+    return null;
+}
+
 pub fn encode(gpa: std.mem.Allocator, img: Image) ![]u8 {
+    return encodePhys(gpa, img, null);
+}
+
+/// A PNG file of the image, with a pHYs chunk when `phys` is given.
+pub fn encodePhys(gpa: std.mem.Allocator, img: Image, phys: ?Phys) ![]u8 {
     var out: Io.Writer.Allocating = .init(gpa);
     errdefer out.deinit();
     const w = &out.writer;
@@ -42,6 +71,13 @@ pub fn encode(gpa: std.mem.Allocator, img: Image) ![]u8 {
     ihdr[11] = 0;
     ihdr[12] = 0;
     try chunk(w, "IHDR", &ihdr);
+    if (phys) |ph| {
+        var b: [9]u8 = undefined;
+        std.mem.writeInt(u32, b[0..4], ph.x, .big);
+        std.mem.writeInt(u32, b[4..8], ph.y, .big);
+        b[8] = ph.unit;
+        try chunk(w, "pHYs", &b);
+    }
 
     // The zlib stream of the filtered rows.
     var z: Io.Writer.Allocating = try .initCapacity(gpa, 4096);
@@ -226,4 +262,16 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
         }
     }
     return .{ .width = width, .height = height, .pixels = pixels };
+}
+
+test "png: the pHYs chunk goes out and comes back" {
+    const px = [_]u8{ 1, 2, 3, 255 };
+    const bytes = try encodePhys(std.testing.allocator, .{ .width = 1, .height = 1, .pixels = @constCast(&px) }, .{ .unit = 1, .x = 3937, .y = 7874 });
+    defer std.testing.allocator.free(bytes);
+    const ph = readPhys(bytes).?;
+    try std.testing.expectEqual(@as(u32, 7874), ph.y);
+    try std.testing.expectEqual(@as(u8, 1), ph.unit);
+    const plain = try encode(std.testing.allocator, .{ .width = 1, .height = 1, .pixels = @constCast(&px) });
+    defer std.testing.allocator.free(plain);
+    try std.testing.expect(readPhys(plain) == null);
 }
