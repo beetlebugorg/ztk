@@ -131,6 +131,22 @@ command text {
         } hand2
         error {text .cursor2 -cursor nocursor} {bad cursor spec "nocursor"} {TK VALUE CURSOR}
     }
+    option -direction {
+        value {auto|ltr|rtl}
+        type word
+        default auto
+        dbname direction
+        dbclass Direction
+        summary {The direction of each paragraph: from its first strong letter, left to right, or right to left.}
+        description {
+            With `auto`, each paragraph gets the direction of its first strong letter, as in the bidirectional algorithm of Unicode (UAX #9): a paragraph that starts with Hebrew or Arabic goes to the right edge when no tag sets `-justify`. `ltr` and `rtl` set the direction of each paragraph. In each direction a run of the other direction keeps its own order. A bare `configure` does not list the option. This option is an addition of ztk.
+        }
+        example {
+            text .direction -direction rtl
+            .direction cget -direction
+        } rtl
+        error {text .direction2 -direction up} {bad direction "up": must be auto, ltr, or rtl} {TCL LOOKUP INDEX direction up}
+    }
     option -endline {
         value LINE
         type integer
@@ -1435,11 +1451,11 @@ command text {
         example {
             text .cfa
             llength [.cfa configure -all]
-        } 46 -tcl 8.6
+        } 47 -tcl 8.6
         example {
             text .cfb
             llength [.cfb configure -all]
-        } 47 -tcl 9.1
+        } 48 -tcl 9.1
         error {text .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {text .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

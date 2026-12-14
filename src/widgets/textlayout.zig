@@ -569,7 +569,7 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         d0 = d1;
         first = false;
     }
-    const rtl_para = shape.rtlParagraph(s);
+    const rtl_para = rtlPara(w, s);
     // The vertical places and the justification of the display lines.
     // Half of the `-spacing2` of a display line goes above it and half
     // below it, as in Tk.
@@ -606,16 +606,36 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
 /// The bidi levels of the characters `d0..d1` of the paragraph `s`, or
 /// null for a line with no character that the algorithm can move. The
 /// direction of the paragraph comes from its first strong letter.
-fn lineLevels(s: []const u8, byte_of: []const usize, d0: u32, d1: u32, a: std.mem.Allocator) !?[]u8 {
-    if (d1 <= d0 or !shape.needsBidi(s[byte_of[d0]..byte_of[d1]])) return null;
+fn lineLevels(w: *Widget, s: []const u8, byte_of: []const usize, d0: u32, d1: u32, a: std.mem.Allocator) !?[]u8 {
+    const forced = direction(w);
+    if (d1 <= d0 or (forced != .rtl and !shape.needsBidi(s[byte_of[d0]..byte_of[d1]]))) return null;
     const n = d1 - d0;
     const cps = try a.alloc(u21, n);
     for (cps, d0..) |*cp, k| {
         cp.* = std.unicode.utf8Decode(s[byte_of[k]..byte_of[k + 1]]) catch 0xFFFD;
     }
     const levels = try a.alloc(u8, n);
-    _ = try bidi.resolve(a, cps, if (shape.rtlParagraph(s)) .rtl else .ltr, levels);
+    _ = try bidi.resolve(a, cps, if (rtlPara(w, s)) .rtl else .ltr, levels);
     return levels;
+}
+
+const Direction = enum { auto, ltr, rtl };
+
+/// The option `-direction` of the text widget.
+fn direction(w: *Widget) Direction {
+    const v = options.get(w, "-direction").value;
+    if (v != .word) return .auto;
+    return @fromBackingInt(@intCast(@min(v.word, 2)));
+}
+
+/// True when the paragraph `s` runs from right to left: by `-direction`,
+/// else by its first strong letter.
+fn rtlPara(w: *Widget, s: []const u8) bool {
+    return switch (direction(w)) {
+        .auto => shape.rtlParagraph(s),
+        .ltr => false,
+        .rtl => true,
+    };
 }
 
 fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, byte_of: []const usize, o: ParaOpts, d0: u32, d1: u32, margin: f32, line: u32, a: std.mem.Allocator) !DLine {
@@ -632,7 +652,7 @@ fn buildLine(w: *Widget, s: []const u8, runs: []const Run, chars: []const Char, 
     // The bidi levels of the characters of a line with right-to-left
     // text: a piece has one level, and the pieces go in the order of
     // the screen (L2 of UAX #9, ztk#1036).
-    const levels = try lineLevels(s, byte_of, d0, d1, a);
+    const levels = try lineLevels(w, s, byte_of, d0, d1, a);
     var i = d0;
     while (i < d1) {
         const c = chars[i];

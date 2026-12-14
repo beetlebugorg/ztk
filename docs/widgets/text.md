@@ -36,6 +36,7 @@ focus .t
 - `search` finds exact text or a regular expression, forwards or backwards, with `-all`, `-count`, and `-nocase`. `dump` lists the text, the marks, and the tag edges of a range.
 - Marks keep a place in the text with their gravity. `insert` is the caret and `current` is the character under the pointer.
 - `-wrap char`, `word`, and `none` wrap the lines, and tabs go to the stops of `-tabs`. A buffer of 1 MB scrolls at the full frame rate: the widget lays out only the lines in the window.
+- Right-to-left text follows the bidirectional algorithm of Unicode (UAX #9): Hebrew and Arabic go from right to left, a paragraph whose first strong letter runs from right to left goes to the right edge, and Left and Right move in the order of the screen. `-direction` is a ztk option: with `auto` (the default) each paragraph gets the direction of its first strong letter, and `ltr` and `rtl` set it. A bare `configure` does not list it, as Tk has no such option.
 - `-undo 1` turns on undo and redo, with `edit undo`, `edit redo`, `edit separator`, and Control-z. `<<Modified>>` comes when the text changes.
 - The keys and the pointer edit the text as in `wish`. A scroll eases, and a touchpad scrolls by pixels with momentum. The caret blinks while the widget has the focus. Text from an input method shows at the caret until it is committed.
 - The part `::selection` gives the colors of the tag `sel` in the modern theme.

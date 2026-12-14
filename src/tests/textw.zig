@@ -49,7 +49,7 @@ test "textw: options and the messages of wish" {
         .{ ".t configure -tabstyle", "-tabstyle tabStyle TabStyle tabular tabular" },
         .{ ".t configure -autoseparators", "-autoseparators autoSeparators AutoSeparators 1 1" },
         .{ "llength [.t configure]", "44" },
-        .{ "llength [.t configure -all]", "46" },
+        .{ "llength [.t configure -all]", "47" },
         .{ ".t index end", "2.0" },
         .{ ".t index end-1c", "1.0" },
         .{ ".t get 1.0 end", "\n" },
@@ -1132,4 +1132,21 @@ fn unmeasured(d: anytype) usize {
         n += 1;
     };
     return n;
+}
+
+test "text: -direction sets the direction of each paragraph (ztk#1036)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -width 30 -height 3; pack .t; .t insert end \"abc\\n\\u05e9\\u05dc\\u05d5\\u05dd\"; update");
+    try t.expectEqualStrings("auto", try h.eval(".t cget -direction"));
+    // auto: the English line at the left edge, the Hebrew line at the right.
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.t bbox 1.0] 0] < 20 && [lindex [.t bbox 2.0] 0] > 100}"));
+    _ = try h.eval(".t configure -direction rtl; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.t bbox 1.0] 0] > 100}"));
+    _ = try h.eval(".t configure -direction ltr; update");
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.t bbox 2.3] 0] < 20 && [lindex [.t bbox 2.3] 0] < [lindex [.t bbox 2.0] 0]}"));
+    try t.expectEqualStrings("bad direction \"up\": must be auto, ltr, or rtl", try h.evalError(".t configure -direction up"));
+    // A bare configure lists only the options of Tk.
+    try t.expectEqualStrings("0", try h.eval("llength [lsearch -all -index 0 [.t configure] -direction]"));
 }

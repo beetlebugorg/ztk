@@ -1,0 +1,1 @@
+- **The option -direction of the text widget (#1036).** `-direction auto`, `ltr`, or `rtl` sets the direction of the paragraphs of a text widget. With `auto`, the default, each paragraph gets the direction of its first strong letter.

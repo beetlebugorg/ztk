@@ -56,6 +56,7 @@ const Pos = buffer.Pos;
 const state_words = [_][]const u8{ "disabled", "normal" };
 const wrap_words = [_][]const u8{ "char", "none", "word" };
 const tabstyle_words = [_][]const u8{ "tabular", "wordprocessor" };
+pub const direction_words = [_][]const u8{ "auto", "ltr", "rtl" };
 const unfocussed_words = [_][]const u8{ "hollow", "none", "solid" };
 
 /// The options of `wish` 8.6.16 for `text`, in its order.
@@ -92,6 +93,10 @@ pub const specs = [_]Spec{
     .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .allow_empty = true, .empty8 = true },
     .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000" },
     .{ .name = "-setgrid", .db_name = "setGrid", .db_class = "SetGrid", .type = .boolean, .default = "0" },
+    // The direction of each paragraph: from its first strong letter, or
+    // left to right, or right to left (UAX #9, ztk#1036). Tk has no such
+    // option.
+    .{ .name = "-direction", .db_name = "direction", .db_class = "Direction", .type = .word, .default = "auto", .words = &direction_words, .extra = true },
     .{ .name = "-spacing1", .db_name = "spacing1", .db_class = "Spacing", .type = .pixels, .default = "0" },
     .{ .name = "-spacing2", .db_name = "spacing2", .db_class = "Spacing", .type = .pixels, .default = "0" },
     .{ .name = "-spacing3", .db_name = "spacing3", .db_class = "Spacing", .type = .pixels, .default = "0" },
@@ -524,7 +529,7 @@ fn configured(w: *Widget, changed_opts: []const usize) ztcl.Error!void {
     // change of the tags, so a `see` or a `yview` reads no old height.
     for (changed_opts) |i| {
         const n = w.class.specs[i].name;
-        inline for (.{ "-wrap", "-font", "-spacing1", "-spacing2", "-spacing3", "-tabs", "-tabstyle" }) |name| {
+        inline for (.{ "-wrap", "-font", "-spacing1", "-spacing2", "-spacing3", "-tabs", "-tabstyle", "-direction" }) |name| {
             if (std.mem.eql(u8, n, name)) {
                 data(w).view.width = -1;
                 break;
