@@ -711,6 +711,7 @@ proc land::refused {item res why} {
     append text ". The branch stays. Fix it and push it again."
     if {[llength [dict get $res rows]]} {append text "\n\n[table [dict get $res rows] [dict get $res onMain]]"}
     tell $dir [issuesOf $item $base] $text 0
+    set ::land::bad 1
     if {!$::land::quiet} {addLine [file join $dir failed] $commit}
     puts "land: [dict get $item ref] failed: $why[expr {[llength $bad] ? " ([join $bad {, }])" : ""}]"
 }
@@ -732,7 +733,7 @@ proc land::stack {items o} {
         }
         failed {
             if {[llength $items] == 1} {
-                if {[dict get $o dry]} {puts "land: [names $items] failed (-dry)"; return}
+                if {[dict get $o dry]} {puts "land: [names $items] failed (-dry)"; set ::land::bad 1; return}
                 refused [lindex $items 0] $res "the checks failed (logs: [file join [gitdir] ztk-land logs])"
                 return
             }
@@ -948,7 +949,11 @@ proc land::main {argv} {
             puts stderr "use: tclsh tools/land.tcl REF... ?-dry? ?-full? ?-tksuite? ?-wrap CMD? ?-tries N? ?-keep? | -watch ?-every S? | -why FILE"
             exit 2
         }
+        # A land or a dry run that fails, or a branch that does not rebase
+        # on main, exits with 1, so a script can gate a push on the code.
+        set ::land::bad 0
         if {[catch {many $refs $o} err]} {puts stderr "land: $err"; exit 1}
+        if {$::land::bad} {exit 1}
         return
     }
     set dir [file join [gitdir] ztk-land]
