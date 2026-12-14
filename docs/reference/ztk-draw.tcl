@@ -21,7 +21,7 @@ command ztk::draw {
         ztk::draw delete tri
         set r
     } {2}
-    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|names|info ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::draw} {wrong # args: should be "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|pdfpage|names|info ?arg ...?"} {TCL WRONGARGS}
     error {ztk::draw fill nope {M 0 0 L 1 0 L 0 1 Z}} {picture "nope" does not exist} NONE
     error {ztk::draw create e1; ztk::draw fill e1 {L 1 1}} {bad path data "L 1 1"} NONE
 
@@ -265,6 +265,27 @@ command ztk::draw {
             string match {*<path d="M0 0 L4 0 L4 4 Z" fill="#ff0000" fill-rule="evenodd"/>*} [ztk::draw svg sv 10 10]
         } {1}
         error {ztk::draw create sv2; ztk::draw svg sv2 0 10} {the size must be more than 0} NONE
+    }
+
+    subcommand pdfpage {
+        synopsis {ztk::draw pdfpage NAME DOC PAGE ?-scale S?}
+        summary {Sets a picture to a page of a PDF document.}
+        description {
+            Sets the picture to page PAGE, from 1, of DOC, a document of `ztcl::pdf open` or `create`. The top-left corner of the crop box is at 0 0, and one point is S pixels (default 1). The picture has each fill with its rule, each stroke, the outline of each glyph, the clip paths of the page, the opacity of its transparency groups, each image as a photo, and each shading as bands and cells of flat color in its clip.
+
+            A stroke keeps its width at the scale of the command, so a new scale needs the command again. A clip path clips an image only to the box of the path. Tiling patterns and the rotation of the page are not drawn yet.
+        }
+        returns {The width and the height of the page in pixels.}
+        see {{ztk::draw render} {ztk::draw picture}}
+        example {
+            package require ztcl::pdf
+            set doc [ztcl::pdf create]
+            set page [ztcl::pdf page $doc 100 50]
+            ztcl::pdf rect $doc $page 10 10 30 20 -fill {1 0 0}
+            ztk::draw create pp
+            ztk::draw pdfpage pp $doc 1 -scale 2
+        } {200.0 100.0}
+        error {package require ztcl::pdf; ztk::draw create pp2; ztk::draw pdfpage pp2 [ztcl::pdf create] 1} {the document has no page 1} {ZTCL PDF INDEX}
     }
 
     subcommand names {
