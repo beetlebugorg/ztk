@@ -155,6 +155,24 @@ fn inset(w: *const Widget) i32 {
 fn measure(w: *Widget) geom.Size {
     const i = inset(w);
     const across = num.add(@max(pixels(w, "-width"), 0), 2 * i);
+    // A ttk::scrollbar of a theme of Tk 9.1 has the size that wish 9.1
+    // gives at each scale, from the sizes in points of the theme.
+    if (w.class.ttk and w.app.it.tcl9()) if (@import("../ttk/style.zig").tkLook(w.app)) |look| {
+        const s = w.app.scaling;
+        const up = struct {
+            fn f(v: f64) i32 {
+                return @intFromFloat(@ceil(v - 1e-9));
+            }
+        }.f;
+        const def = up(10.75 * s);
+        const a: i32, const l: i32 = switch (look) {
+            .default => .{ def, up(22 * s + 8) },
+            .clam => .{ def, 3 * def },
+            .alt => .{ def + 1, up(22 * s + 8) },
+            .classic => .{ up(9 * s + 2), up(18 * s + 12) },
+        };
+        return if (horizontal(w)) .{ .w = l, .h = a } else .{ .w = a, .h = l };
+    };
     // The length is three times the width, as Tk 8.6 requests (26 by 78
     // on Windows at a scale of 2): room for the shortest thumb, two
     // widths long, and its trough (#775).

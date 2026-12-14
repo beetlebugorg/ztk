@@ -782,6 +782,12 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
 }
 
+/// The theme of Tk whose look the current theme has, or null.
+pub fn tkLook(app: *App) ?Tk {
+    const d = data(app);
+    return d.themes.items[d.current].tk;
+}
+
 /// The value of an option of a style in a state: the map and then the
 /// settings of the style, of each style that it builds on, and of ".",
 /// in the current theme and the built-in themes that it builds on. As in

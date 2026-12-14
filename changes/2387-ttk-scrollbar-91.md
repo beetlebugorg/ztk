@@ -1,0 +1,1 @@
+- **Scrollbar size in Tk 9.1 (#2387).** With Tcl 9.1, a `ttk::scrollbar` of the themes default, clam, alt, and classic has the size that wish 9.1 gives at each scale.

@@ -552,3 +552,22 @@ test "scroll: the momentum of a flick at an end gives a short band that springs 
     try std.testing.expectApproxEqAbs(s0 + 10, v.stretch, 1e-9);
     try std.testing.expectEqual(@as(f64, 0), v.pos);
 }
+
+test "ttk::scrollbar: the size of each theme of Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The sizes that wish 9.1.0 gives at tk scaling 1.3333.
+    try std.testing.expectEqualStrings("default 15 38 clam 15 45 alt 16 38 classic 14 36", try h.eval(
+        \\tk scaling 1.3333
+        \\set r {}
+        \\foreach th {default clam alt classic} {
+        \\    ttk::style theme use $th
+        \\    destroy .s; ttk::scrollbar .s
+        \\    lappend r $th [winfo reqwidth .s] [winfo reqheight .s]
+        \\}
+        \\ttk::style theme use default
+        \\set r
+    ));
+}
