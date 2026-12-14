@@ -102,6 +102,11 @@ if {![llength $argv]} {
 
 # The work folder: a new folder with a name that no other run has.
 set tmp [expr {[info exists env(TMPDIR)] && $env(TMPDIR) ne "" ? $env(TMPDIR) : "/tmp"}]
+# On Windows /tmp is a folder of the drive, and cp of a POSIX shell reads
+# it as another folder: the temp folder of Windows serves both.
+if {$tcl_platform(platform) eq "windows" && ![info exists env(TMPDIR)] && [info exists env(TEMP)]} {
+    set tmp [file normalize $env(TEMP)]
+}
 set work [file join $tmp ztk-tksuite.[pid][format %06d [expr {int(rand() * 1000000)}]]]
 file mkdir [file join $work out] [file join $work run]
 proc cleanup {} {
@@ -123,17 +128,25 @@ proc runFile {f} {
     set flags [list --headless --clock real --windowingsystem x11 --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
     set disp [file join $work disp $n]
     file mkdir $disp
-    set bg [file join $work disp $n.sh]
-    set fd [open $bg w]
-    puts $fd "#!/bin/sh\nexec '[join [list $ztk {*}$flags] {' '}]' \"\$@\""
-    close $fd
-    file attributes $bg -permissions 0755
+    if {$::tcl_platform(platform) eq "windows"} {
+        # Windows runs a .cmd file, with no mode bits.
+        set bg [file join $work disp $n.cmd]
+        set fd [open $bg w]
+        puts $fd "@\"[file nativename [file normalize $ztk]]\" [join $flags { }] %*"
+        close $fd
+    } else {
+        set bg [file join $work disp $n.sh]
+        set fd [open $bg w]
+        puts $fd "#!/bin/sh\nexec '[join [list $ztk {*}$flags] {' '}]' \"\$@\""
+        close $fd
+        file attributes $bg -permissions 0755
+    }
     set old [pwd]
     cd $dir
     # A fixed DISPLAY gives the same constraint haveDISPLAY on each
     # machine, so the counts do not depend on the shell of the run.
     set ch [open |[list env HOME=$dir DISPLAY=:0 ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
-        [file join $here tktest.tcl] $f < /dev/null 2>@1] r]
+        [file join $here tktest.tcl] $f < $::null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0
     set out [open [file join $work out $n.txt] wb]
@@ -159,6 +172,8 @@ proc pump {ch out n dir} {
     startNext
 }
 
+# The null device of the host.
+set null [expr {$tcl_platform(platform) eq "windows" ? "NUL" : "/dev/null"}]
 set queue $argv
 set running 0
 proc startNext {} {
