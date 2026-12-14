@@ -34,7 +34,13 @@ eval "$(ztk sdk env --target linux-arm64)"
 go build -o app-linux-arm64 .
 ```
 
-The targets are `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, and `windows-x64` (or `x86_64-linux` and the other names of Zig). For macOS, `env` adds two settings. Go links `/usr/lib/libresolv.9.dylib`, and Zig has no SDK of macOS, so `CGO_LDFLAGS` gets the folder of the stub `lib/stub/libresolv.tbd` of the SDK. `GOFLAGS=-ldflags=-w` keeps go from running the `strip` of the host on the Mach-O file. A Windows program needs the DLLs of `bin/` of the SDK next to it.
+The targets are `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, and `windows-x64` (or `x86_64-linux` and the other names of Zig). For macOS, `env` adds two settings. Go links `/usr/lib/libresolv.9.dylib`, and Zig has no SDK of macOS, and the framework CoreFoundation, and Zig has no SDK of macOS, so `CGO_LDFLAGS` gets the folder of the stubs `lib/stub/libresolv.tbd` and `lib/stub/CoreFoundation.framework` of the SDK. `GOFLAGS=-ldflags=-w` keeps go from running the `strip` of the host on the Mach-O file. A Windows program needs the DLLs of `bin/` of the SDK next to it.
+
+`ztk sdk build` does each step for a Go module or a Rust crate: it installs the SDK of each target, builds, and puts the program with the libraries in `dist/TARGET`. A Linux program gets `lib/` with the run path `$ORIGIN/lib`, a Windows program gets the DLLs next to it, and a macOS program goes in `NAME.app` with the libraries in `Contents/Frameworks` and an ad hoc signature.
+
+```sh
+ztk sdk build --target linux-arm64 --target macos-arm64 --target windows-x64
+```
 
 Cargo needs a linker program for each target: give one that runs `zig cc -target T` with the arguments, as `CARGO_TARGET_<TRIPLE>_LINKER`.
 

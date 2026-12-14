@@ -123,6 +123,9 @@ close $f
 if {[string match *macos* $target]} {
     file mkdir [file join $kit lib stub]
     file copy -force src/bundle/sdk/libresolv.tbd [file join $kit lib stub libresolv.tbd]
+    # Go also links -framework CoreFoundation.
+    file mkdir [file join $kit lib stub CoreFoundation.framework]
+    file copy -force src/bundle/sdk/CoreFoundation.tbd [file join $kit lib stub CoreFoundation.framework CoreFoundation.tbd]
 }
 file mkdir [file join $kit rust]
 file copy bindings/rust/Cargo.toml bindings/rust/build.rs bindings/rust/src [file join $kit rust]

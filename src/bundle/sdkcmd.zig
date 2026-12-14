@@ -10,14 +10,18 @@
 //!   ztk sdk env [--target T] [-shell sh|pwsh|cmd]
 //!                         the lines of the shell that give the SDK to
 //!                         go, cargo, cc, and pkg-config
+//!   ztk sdk build [FOLDER] [--target T ...] [-o OUT]
+//!                         build a Go or Rust app for each target
+//!                         (`sdkbuild.zig`)
 //!
 //! `--target T` takes the SDK of another platform (ztk#2376), such as
 //! `aarch64-linux` or `linux-arm64`, for a cross build with `zig cc`:
 //! `env` then also writes CC, CGO_ENABLED, GOOS, GOARCH, and
 //! CARGO_BUILD_TARGET. Go links /usr/lib/libresolv.9.dylib on macOS and
 //! Zig has no SDK of macOS, so `env` of a macOS target writes the stub
-//! `lib/stub/libresolv.tbd` into the SDK and puts its folder in
-//! CGO_LDFLAGS, and it writes GOFLAGS=-ldflags=-w: else go runs the
+//! `lib/stub/libresolv.tbd` and `lib/stub/CoreFoundation.framework`
+//! (Go also links the framework) into the SDK and puts the folder in
+//! CGO_LDFLAGS with -L and -F, and it writes GOFLAGS=-ldflags=-w: else go runs the
 //! `strip` of the host on the Mach-O file, which fails.
 //!
 //! `env` writes ZTK_SDK (the folder), ZTK_LIB_DIR (the libraries, for
@@ -38,6 +42,7 @@ pub const usage =
     \\usage: ztk sdk install [--target T]
     \\       ztk sdk path [--target T]
     \\       ztk sdk env [--target T] [-shell sh|pwsh|cmd]
+    \\       ztk sdk build [FOLDER] [--target T ...] [-o OUT]
     \\
     \\The SDK of libztk links a program in C, Go, or Rust with ztk: the
     \\libraries, the headers, ztk.pc of pkg-config, and the Rust binding.
@@ -106,12 +111,17 @@ pub fn crossOf(word: []const u8) ?Cross {
 /// The stub of libresolv of the SDK of macOS.
 pub const libresolv_tbd = @embedFile("sdk/libresolv.tbd");
 
+/// The stub of the framework CoreFoundation, which Go also links on
+/// macOS: its folder goes in CGO_LDFLAGS with -F.
+pub const corefoundation_tbd = @embedFile("sdk/CoreFoundation.tbd");
+
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
     if (args.len == 0) {
         try err.writeAll(usage);
         return 2;
     }
     const sub = args[0];
+    if (std.mem.eql(u8, sub, "build")) return @import("sdkbuild.zig").run(io, a, env, args[1..], err);
     // --target T, anywhere after the command.
     var cross: ?Cross = null;
     var rest: std.ArrayList([:0]const u8) = .empty;
@@ -184,12 +194,18 @@ fn folder(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, t: 
 
 /// Writes the stub of libresolv into lib/stub of the SDK in `dir`, when
 /// it is not there: an SDK of an older release has none.
-fn writeStub(io: Io, a: std.mem.Allocator, dir: []const u8) !void {
+pub fn writeStub(io: Io, a: std.mem.Allocator, dir: []const u8) !void {
     const stub = try std.fs.path.join(a, &.{ dir, "lib", "stub" });
-    const file = try std.fs.path.join(a, &.{ stub, "libresolv.tbd" });
-    if (runtimes.exists(io, file)) return;
-    try Io.Dir.cwd().createDirPath(io, stub);
-    try Io.Dir.cwd().writeFile(io, .{ .sub_path = file, .data = libresolv_tbd });
+    const fw = try std.fs.path.join(a, &.{ stub, "CoreFoundation.framework" });
+    const files = [_][2][]const u8{
+        .{ try std.fs.path.join(a, &.{ stub, "libresolv.tbd" }), libresolv_tbd },
+        .{ try std.fs.path.join(a, &.{ fw, "CoreFoundation.tbd" }), corefoundation_tbd },
+    };
+    for (files) |f| {
+        if (runtimes.exists(io, f[0])) continue;
+        try Io.Dir.cwd().createDirPath(io, std.fs.path.dirname(f[0]).?);
+        try Io.Dir.cwd().writeFile(io, .{ .sub_path = f[0], .data = f[1] });
+    }
 }
 
 /// Writes the lines of `shell` for the SDK in `dir`. `windows`: the SDK
@@ -211,7 +227,7 @@ pub fn writeEnvFor(out: *Io.Writer, a: std.mem.Allocator, dir: []const u8, shell
     else
         try std.fmt.allocPrint(a, "-L{s} -Wl,-rpath,{s}", .{ lib, lib });
     if (cross) |c| if (c.macos()) {
-        ld = try std.fmt.allocPrint(a, "{s} -L{s}{s}stub", .{ ld, lib, sep });
+        ld = try std.fmt.allocPrint(a, "{s} -L{s}{s}stub -F{s}{s}stub", .{ ld, lib, sep, lib, sep });
     };
     const vars = [_][2][]const u8{
         .{ "ZTK_SDK", dir },
@@ -292,7 +308,7 @@ test "sdkcmd: the lines of a cross build with --target" {
     try t.expectEqualStrings(
         \\export ZTK_SDK='/c/sdk'
         \\export ZTK_LIB_DIR='/c/sdk/lib'
-        \\export CGO_LDFLAGS='-L/c/sdk/lib -Wl,-rpath,/c/sdk/lib -L/c/sdk/lib/stub'
+        \\export CGO_LDFLAGS='-L/c/sdk/lib -Wl,-rpath,/c/sdk/lib -L/c/sdk/lib/stub -F/c/sdk/lib/stub'
         \\export PKG_CONFIG_PATH='/c/sdk'
         \\export RUSTFLAGS='-C link-arg=-Wl,-rpath,/c/sdk/lib'
         \\export CC='zig cc -target aarch64-macos'

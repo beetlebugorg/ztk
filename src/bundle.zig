@@ -1360,7 +1360,7 @@ fn shellWord(out: *Io.Writer, w: []const u8) !void {
 
 /// Signs the app in `app` with `machosign`: writes
 /// `Contents/_CodeSignature/CodeResources` and the signed program.
-fn signApp(io: Io, a: std.mem.Allocator, app: Io.Dir, exe_path: []const u8, exe: []const u8, id: []const u8) !void {
+pub fn signApp(io: Io, a: std.mem.Allocator, app: Io.Dir, exe_path: []const u8, exe: []const u8, id: []const u8) !void {
     var res: std.ArrayList(machosign.Resource) = .empty;
     var contents = try app.openDir(io, "Contents", .{ .iterate = true });
     defer contents.close(io);

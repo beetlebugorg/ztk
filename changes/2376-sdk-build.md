@@ -1,0 +1,2 @@
+- **`ztk sdk build`:** builds a Go module or a Rust crate for each `--target` with `zig cc` and the SDK of the target, and puts the program with the libraries of ztk in `dist/TARGET`: `lib/` with the run path `$ORIGIN/lib` on Linux, the DLLs next to the program on Windows, and `NAME.app` with the libraries in `Contents/Frameworks` and an ad hoc signature on macOS. The SDK of macOS gets a stub of the framework CoreFoundation, which Go links (#2376).
+<!-- area: Tools -->

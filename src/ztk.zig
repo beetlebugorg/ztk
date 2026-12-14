@@ -342,6 +342,7 @@ test {
         _ = @import("bundle/opentypes.zig");
         _ = @import("bundle/runtimes.zig");
         _ = @import("bundle/sdkcmd.zig");
+        _ = @import("bundle/sdkbuild.zig");
         _ = @import("bundle/plist.zig");
         _ = @import("bundle/axml.zig");
         _ = @import("bundle/apksign.zig");
