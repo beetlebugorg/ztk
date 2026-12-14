@@ -439,6 +439,13 @@ pub const View = struct {
     traffic_t0: std.atomic.Value(i64) = .init(0),
     times_mu: std.atomic.Mutex = .unlocked,
     times: std.AutoHashMapUnmanaged(u64, [2]i64) = .empty,
+    /// `-request`: each request waits for the answer of the script. The
+    /// requests that wait, by token, and the responses of Tcl, by the id
+    /// of the request, are under `times_mu` too.
+    control: std.atomic.Value(bool) = .init(false),
+    asks: std.AutoHashMapUnmanaged(u64, Ask) = .empty,
+    served: std.AutoHashMapUnmanaged(u64, Reply) = .empty,
+    next_ask: u64 = 1,
     /// The observer of the DevTools Protocol, added at the first call or
     /// event handler, on the UI thread.
     devtools: c.cef_dev_tools_message_observer_t = .{},
@@ -535,6 +542,10 @@ fn viewBase(comptime field: []const u8) c.cef_base_ref_counted_t {
 fn unref(v: *View) bool {
     if (v.refs.fetchSub(1, .acq_rel) != 1) return false;
     v.times.deinit(gpa);
+    v.asks.deinit(gpa);
+    var sv = v.served.valueIterator();
+    while (sv.next()) |r| r.free();
+    v.served.deinit(gpa);
     gpa.destroy(v);
     return true;
 }
@@ -559,7 +570,7 @@ pub fn create(id: u32, o: Options) !*View {
     v.display = .{ .base = viewBase("display"), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
     v.request = .{ .base = viewBase("request"), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated, .get_resource_request_handler = getResource };
     v.devtools = .{ .base = viewBase("devtools"), .on_dev_tools_message = onDevtoolsMessage, .on_dev_tools_method_result = onDevtoolsResult, .on_dev_tools_event = onDevtoolsEvent };
-    v.resource = .{ .base = viewBase("resource"), .on_before_resource_load = onResourceStart, .on_resource_response = onResourceResponse, .on_resource_load_complete = onResourceEnd };
+    v.resource = .{ .base = viewBase("resource"), .on_before_resource_load = onResourceStart, .get_resource_handler = getServed, .on_resource_response = onResourceResponse, .on_resource_load_complete = onResourceEnd };
     post(.{ .v = v, .op = .create, .bg = o.background });
     return v;
 }
@@ -972,6 +983,8 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     const v = viewOf("life", p);
     release(v.devtools_reg);
     v.devtools_reg = null;
+    // A request that waits for `-request` ends with the browser.
+    postIo(v, .{ .token = 0 });
     release(v.browser);
     v.browser = null;
     var it = v.waits.valueIterator();
@@ -1250,7 +1263,7 @@ pub fn setTraffic(v: *View, on: bool) void {
 
 fn getResource(p: [*c]c.cef_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, _: [*c]c.cef_request_t, _: c_int, _: c_int, _: [*c]const c.cef_string_t, _: [*c]c_int) callconv(.c) [*c]c.cef_resource_request_handler_t {
     const v = viewOf("request", p);
-    if (!v.traffic.load(.acquire)) return null;
+    if (!v.traffic.load(.acquire) and !v.control.load(.acquire)) return null;
     return share(v, "resource");
 }
 
@@ -1269,9 +1282,263 @@ fn keepTime(v: *View, req: [*c]c.cef_request_t, slot: usize) void {
     e.value_ptr[slot] = now;
 }
 
-fn onResourceStart(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, _: [*c]c.struct__cef_callback_t) callconv(.c) c.cef_return_value_t {
-    keepTime(viewOf("resource", p), req, 0);
-    return @intCast(c.RV_CONTINUE);
+fn onResourceStart(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, cb: [*c]c.struct__cef_callback_t) callconv(.c) c.cef_return_value_t {
+    const v = viewOf("resource", p);
+    keepTime(v, req, 0);
+    if (!v.control.load(.acquire)) return @intCast(c.RV_CONTINUE);
+    return ask(v, req, cb);
+}
+
+// ---- Request control ----
+
+/// A request that waits for the answer of `-request`, with a reference
+/// to each struct.
+const Ask = struct {
+    req: [*c]c.cef_request_t,
+    cb: [*c]c.struct__cef_callback_t,
+};
+
+/// The answer of `-request` for one request, with texts of the engine.
+const Decision = struct {
+    token: u64,
+    block: bool = false,
+    url: []u8 = &.{},
+    /// Name and value of each header, each after a byte 0x1f.
+    headers: []u8 = &.{},
+    /// A response of Tcl in place of the network.
+    serve: bool = false,
+    status: i32 = 200,
+    mime: []u8 = &.{},
+    body: []u8 = &.{},
+
+    fn free(d: *Decision) void {
+        gpa.free(d.url);
+        gpa.free(d.headers);
+        gpa.free(d.mime);
+        gpa.free(d.body);
+    }
+};
+
+/// `-request`: on or off. A request that waits when it goes off waits
+/// for its answer still.
+pub fn setControl(v: *View, on: bool) void {
+    v.control.store(on, .release);
+}
+
+/// Keeps the request and its callback, and gives the request to Tcl.
+fn ask(v: *View, req: [*c]c.cef_request_t, cb: [*c]c.struct__cef_callback_t) c.cef_return_value_t {
+    const method = utf8Free(gpa, req.*.get_method.?(req));
+    defer gpa.free(method);
+    const url = utf8Free(gpa, req.*.get_url.?(req));
+    defer gpa.free(url);
+    const kind: usize = @intCast(req.*.get_resource_type.?(req));
+    const line = std.fmt.allocPrint(gpa, "{d}\x1f{s}\x1f{s}\x1f{s}", .{ req.*.get_identifier.?(req), method, url, if (kind < resource_types.len) resource_types[kind] else "" }) catch return @intCast(c.RV_CONTINUE);
+    defer gpa.free(line);
+    req.*.base.add_ref.?(@ptrCast(req));
+    cb.*.base.add_ref.?(@ptrCast(cb));
+    lockTimes(v);
+    const token = v.next_ask;
+    v.next_ask += 1;
+    v.asks.put(gpa, token, .{ .req = req, .cb = cb }) catch {
+        v.times_mu.unlock();
+        release(req);
+        release(cb);
+        return @intCast(c.RV_CONTINUE);
+    };
+    v.times_mu.unlock();
+    hub.push(v.id, .resource_ask, line, token);
+    return @intCast(c.RV_CONTINUE_ASYNC);
+}
+
+/// The answer of Tcl for the request of `token`: the engine copies the
+/// texts of `d`.
+pub fn decideRequest(v: *View, d: Answer) void {
+    var own: Decision = .{ .token = d.token, .block = d.block, .serve = d.serve, .status = d.status };
+    own.url = gpa.dupe(u8, d.url) catch &.{};
+    own.headers = gpa.dupe(u8, d.headers) catch &.{};
+    own.mime = gpa.dupe(u8, d.mime) catch &.{};
+    own.body = gpa.dupe(u8, d.body) catch &.{};
+    postIo(v, own);
+}
+
+/// The answer of `-request`, with texts of the caller.
+pub const Answer = @import("engines.zig").Answer;
+
+/// A task on the IO thread of CEF with a decision. The token 0 ends
+/// each request that waits.
+const IoTask = struct {
+    task: c.cef_task_t,
+    refs: std.atomic.Value(u32) = .init(1),
+    v: *View,
+    d: Decision,
+
+    fn of(b: anytype) *IoTask {
+        return @alignCast(@fieldParentPtr("task", @as(*c.cef_task_t, @ptrCast(b))));
+    }
+    fn add(b: [*c]c.cef_base_ref_counted_t) callconv(.c) void {
+        _ = of(b).refs.fetchAdd(1, .monotonic);
+    }
+    fn rel(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        const t = of(b);
+        if (t.refs.fetchSub(1, .acq_rel) != 1) return 0;
+        t.d.free();
+        _ = unref(t.v);
+        gpa.destroy(t);
+        return 1;
+    }
+    fn one(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        return @intFromBool(of(b).refs.load(.acquire) == 1);
+    }
+    fn any(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        return @intFromBool(of(b).refs.load(.acquire) >= 1);
+    }
+    fn run(p: [*c]c.cef_task_t) callconv(.c) void {
+        const t = of(p);
+        if (t.d.token == 0) return endAsks(t.v);
+        applyDecision(t.v, &t.d);
+    }
+};
+
+fn postIo(v: *View, d: Decision) void {
+    var dd = d;
+    const t = gpa.create(IoTask) catch return dd.free();
+    _ = v.refs.fetchAdd(1, .monotonic);
+    t.* = .{ .task = .{ .base = .{ .size = @sizeOf(c.cef_task_t), .add_ref = IoTask.add, .release = IoTask.rel, .has_one_ref = IoTask.one, .has_at_least_one_ref = IoTask.any }, .execute = IoTask.run }, .v = v, .d = d };
+    _ = f.cef_post_task(c.TID_IO, &t.task);
+}
+
+/// On the IO thread: blocks, changes, or answers the request, and lets
+/// it go on.
+fn applyDecision(v: *View, d: *Decision) void {
+    lockTimes(v);
+    const kv = v.asks.fetchRemove(d.token);
+    v.times_mu.unlock();
+    const a = (kv orelse return).value;
+    defer release(a.req);
+    defer release(a.cb);
+    if (d.block) return a.cb.*.cancel.?(a.cb);
+    const req = a.req;
+    if (d.url.len > 0) {
+        var u = str(d.url);
+        defer freeStr(&u);
+        req.*.set_url.?(req, &u);
+    }
+    var it = std.mem.splitScalar(u8, d.headers, 0x1f);
+    while (it.next()) |header| {
+        const value = it.next() orelse break;
+        if (header.len == 0) continue;
+        var n = str(header);
+        defer freeStr(&n);
+        var val = str(value);
+        defer freeStr(&val);
+        req.*.set_header_by_name.?(req, &n, &val, 1);
+    }
+    if (d.serve) {
+        const reply: Reply = .{ .status = d.status, .mime = d.mime, .body = d.body };
+        lockTimes(v);
+        const ok = if (v.served.put(gpa, req.*.get_identifier.?(req), reply)) true else |_| false;
+        v.times_mu.unlock();
+        // The served map owns the texts now.
+        if (ok) {
+            d.mime = &.{};
+            d.body = &.{};
+        }
+    }
+    a.cb.*.cont.?(a.cb);
+}
+
+/// On the IO thread, when the browser closes: each request that waits
+/// stops.
+fn endAsks(v: *View) void {
+    lockTimes(v);
+    var asks = v.asks;
+    v.asks = .empty;
+    v.times_mu.unlock();
+    var it = asks.valueIterator();
+    while (it.next()) |a| {
+        a.cb.*.cancel.?(a.cb);
+        release(a.req);
+        release(a.cb);
+    }
+    asks.deinit(gpa);
+}
+
+/// A response of Tcl: the status, the MIME type, and the body.
+const Reply = struct {
+    status: i32,
+    mime: []u8,
+    body: []u8,
+
+    fn free(r: *Reply) void {
+        gpa.free(r.mime);
+        gpa.free(r.body);
+    }
+};
+
+/// The handler of a response of Tcl, for one request.
+const Served = struct {
+    handler: c.cef_resource_handler_t,
+    refs: std.atomic.Value(u32) = .init(1),
+    reply: Reply,
+    off: usize = 0,
+
+    fn of(b: anytype) *Served {
+        return @alignCast(@fieldParentPtr("handler", @as(*c.cef_resource_handler_t, @ptrCast(b))));
+    }
+    fn add(b: [*c]c.cef_base_ref_counted_t) callconv(.c) void {
+        _ = of(b).refs.fetchAdd(1, .monotonic);
+    }
+    fn rel(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        const s = of(b);
+        if (s.refs.fetchSub(1, .acq_rel) != 1) return 0;
+        s.reply.free();
+        gpa.destroy(s);
+        return 1;
+    }
+    fn one(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        return @intFromBool(of(b).refs.load(.acquire) == 1);
+    }
+    fn any(b: [*c]c.cef_base_ref_counted_t) callconv(.c) c_int {
+        return @intFromBool(of(b).refs.load(.acquire) >= 1);
+    }
+    fn open(_: [*c]c.cef_resource_handler_t, _: [*c]c.cef_request_t, handle: [*c]c_int, _: [*c]c.struct__cef_callback_t) callconv(.c) c_int {
+        handle.* = 1;
+        return 1;
+    }
+    fn headers(p: [*c]c.cef_resource_handler_t, resp: [*c]c.cef_response_t, len: [*c]i64, _: [*c]c.cef_string_t) callconv(.c) void {
+        const s = of(p);
+        resp.*.set_status.?(resp, s.reply.status);
+        var m = str(if (s.reply.mime.len > 0) s.reply.mime else "text/plain");
+        defer freeStr(&m);
+        resp.*.set_mime_type.?(resp, &m);
+        len.* = @intCast(s.reply.body.len);
+    }
+    fn read(p: [*c]c.cef_resource_handler_t, out: ?*anyopaque, want: c_int, got: [*c]c_int, _: [*c]c.cef_resource_read_callback_t) callconv(.c) c_int {
+        const s = of(p);
+        const n = @min(@as(usize, @intCast(@max(want, 0))), s.reply.body.len - s.off);
+        if (n > 0) @memcpy(@as([*]u8, @ptrCast(out.?))[0..n], s.reply.body[s.off..][0..n]);
+        s.off += n;
+        got.* = @intCast(n);
+        return @intFromBool(n > 0);
+    }
+    fn cancel(_: [*c]c.cef_resource_handler_t) callconv(.c) void {}
+};
+
+/// On the IO thread: the handler of a response of Tcl for the request,
+/// or none.
+fn getServed(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t) callconv(.c) [*c]c.cef_resource_handler_t {
+    const v = viewOf("resource", p);
+    lockTimes(v);
+    const kv = v.served.fetchRemove(req.*.get_identifier.?(req));
+    v.times_mu.unlock();
+    const reply = (kv orelse return null).value;
+    const s = gpa.create(Served) catch {
+        var r = reply;
+        r.free();
+        return null;
+    };
+    s.* = .{ .handler = .{ .base = .{ .size = @sizeOf(c.cef_resource_handler_t), .add_ref = Served.add, .release = Served.rel, .has_one_ref = Served.one, .has_at_least_one_ref = Served.any }, .open = Served.open, .get_response_headers = Served.headers, .read = Served.read, .cancel = Served.cancel }, .reply = reply };
+    return &s.handler;
 }
 
 fn onResourceResponse(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_frame_t, req: [*c]c.cef_request_t, _: [*c]c.cef_response_t) callconv(.c) c_int {

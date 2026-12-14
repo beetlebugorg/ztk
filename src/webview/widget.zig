@@ -85,6 +85,7 @@ pub const specs = [_]Spec{
     .{ .name = "-height", .db_name = "height", .db_class = "Height", .type = .pixels, .default = "300" },
     .{ .name = "-html", .db_name = "html", .db_class = "Html", .type = .string, .allow_empty = true },
     .{ .name = "-navigate", .db_name = "navigate", .db_class = "Command", .type = .script, .allow_empty = true },
+    .{ .name = "-request", .db_name = "request", .db_class = "Command", .type = .script, .allow_empty = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "1", .allow_empty = true },
     .{ .name = "-url", .db_name = "url", .db_class = "Url", .type = .string, .allow_empty = true },
@@ -410,6 +411,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             if (std.mem.eql(u8, n, "-html") and text(w, "-html").len > 0) engine.html(v, text(w, "-html"), "");
             if (std.mem.eql(u8, n, "-navigate")) engine.setIntercept(v, text(w, "-navigate").len > 0);
             if (std.mem.eql(u8, n, "-devtools")) engine.setDevtools(v, optBool(w, "-devtools"));
+            if (std.mem.eql(u8, n, "-request")) _ = engine.setControl(v, text(w, "-request").len > 0);
         } else if (d.placeholder and (std.mem.eql(u8, n, "-url") or std.mem.eql(u8, n, "-html"))) {
             try setText(w.app, &d.url, if (std.mem.eql(u8, n, "-url")) text(w, "-url") else "about:blank");
             w.invalidate(.{});
@@ -433,6 +435,7 @@ fn ensureView(w: *Widget) ?engine.View {
     const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = .{ bg.r, bg.g, bg.b, 255 } }) catch return null;
     d.view = v;
     w.app.inbox_sources += 1;
+    if (text(w, "-request").len > 0) _ = engine.setControl(v, true);
     if (text(w, "-url").len > 0) {
         engine.load(v, text(w, "-url"));
     } else if (text(w, "-html").len > 0) {
@@ -704,6 +707,12 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         .request => try requestEvent(w, m.text),
         .devtools_result => try devtoolsResult(w, m),
         .devtools_event => try devtoolsEvent(w, m.text),
+        .resource_ask => {
+            const v = d.view orelse return;
+            var ans: engine.Answer = .{ .token = m.token };
+            requestAnswer(w, m.text, &ans);
+            engine.decideRequest(v, ans);
+        },
     }
 }
 
@@ -737,6 +746,77 @@ fn devtoolsEvent(w: *Widget, line: []const u8) !void {
     const arg = ztcl.json.build.parse(it, owned, .{ .null_value = Value.empty }) catch Value.empty;
     const words = if (heldOf(w, 'd', name)) |hv| try it.alloc().dupe(Value, &.{ hv, arg }) else try commandWords(it, cmd, &.{arg});
     _ = callGlobal(app, words) catch |e| app.backgroundError(e);
+}
+
+/// The keys of the dict of `-request`, in the order of the fields of the
+/// engine.
+const ask_keys = [_][]const u8{ "id", "method", "url", "type" };
+
+/// Runs `-request` with the dict of a request, and reads the dict of its
+/// answer into `ans`. An error of the script lets the request go on.
+fn requestAnswer(w: *Widget, fields: []const u8, ans: *engine.Answer) void {
+    const app = w.app;
+    const it = app.it;
+    const cmd = text(w, "-request");
+    if (cmd.len == 0) return;
+    const a = it.alloc();
+    var dict: std.ArrayList(u8) = .empty;
+    var parts = std.mem.splitScalar(u8, fields, 0x1f);
+    for (ask_keys, 0..) |k, i| {
+        if (i > 0) dict.append(a, ' ') catch return;
+        ztcl.value.appendElement(a, &dict, k, i == 0) catch return;
+        dict.append(a, ' ') catch return;
+        ztcl.value.appendElement(a, &dict, parts.next() orelse "", false) catch return;
+    }
+    const arg: Value = .{ .str = dict.items };
+    const words = if (options.get(w, "-request").held) |hv| a.dupe(Value, &.{ hv, arg }) catch return else commandWords(it, cmd, &.{arg}) catch return;
+    const saved = it.result;
+    defer it.result = saved;
+    const res = callGlobal(app, words) catch |e| return app.backgroundError(e);
+    readAnswer(it, res, ans) catch |e| {
+        // A bad answer lets the request go on as it is.
+        ans.* = .{ .token = ans.token };
+        app.backgroundError(e);
+    };
+}
+
+/// The dict of an answer of `-request`: `block`, `url`, `headers`,
+/// `status`, `mime`, and `body`.
+fn readAnswer(it: *ztcl.Interp, res: Value, ans: *engine.Answer) ztcl.Error!void {
+    const a = it.alloc();
+    const items = try it.list(res);
+    if (items.len % 2 != 0) return it.failCode("ZTK WEBVIEW REQUEST", "ztk::webview: the answer of -request is no dict", .{});
+    var k: usize = 0;
+    while (k < items.len) : (k += 2) {
+        const key = try it.str(items[k]);
+        const val = items[k + 1];
+        const eq = std.mem.eql;
+        if (eq(u8, key, "block")) {
+            ans.block = options.parseBool(try it.str(val)) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(val)});
+        } else if (eq(u8, key, "url")) {
+            ans.url = try it.str(val);
+        } else if (eq(u8, key, "headers")) {
+            const hs = try it.list(val);
+            if (hs.len % 2 != 0) return it.failCode("ZTK WEBVIEW REQUEST", "ztk::webview: the headers of -request are no dict", .{});
+            var out: std.ArrayList(u8) = .empty;
+            for (hs, 0..) |h, i| {
+                if (i > 0) try out.append(a, 0x1f);
+                try out.appendSlice(a, try it.str(h));
+            }
+            ans.headers = out.items;
+        } else if (eq(u8, key, "status")) {
+            const n = try it.int(val);
+            if (n < 100 or n > 999) return it.failCode("ZTK WEBVIEW REQUEST", "ztk::webview: bad status {d} of -request", .{n});
+            ans.status = @intCast(n);
+            ans.serve = true;
+        } else if (eq(u8, key, "mime")) {
+            ans.mime = try it.str(val);
+            ans.serve = true;
+        } else if (eq(u8, key, "body")) {
+            ans.body = try it.str(val);
+            ans.serve = true;
+        } else return it.failCode("ZTK WEBVIEW REQUEST", "ztk::webview: bad key \"{s}\" of -request: must be block, url, headers, status, mime, or body", .{key});
+    }
 }
 
 /// The keys of the dict of <<WebviewRequest>>, in the order of the

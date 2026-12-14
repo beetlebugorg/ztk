@@ -133,6 +133,19 @@ bind .w <<WebviewRequest>> {puts [dict get %d status]\t[dict get %d url]}
 set png [dict get [.w devtools call Page.captureScreenshot {{"format": "png"}}] data]
 ```
 
+`-request` answers each request of the page from Tcl: the command can block it, send it to another URL, add headers, or give the response itself:
+
+```tcl
+proc answer {r} {
+    switch -glob -- [dict get $r url] {
+        *://ads.* {return {block 1}}
+        app://* {return [list mime text/html body [readPage [dict get $r url]]]}
+    }
+    return {headers {X-App 1}}
+}
+ztk::webview .w -engine chromium -request answer
+```
+
 The other platforms come in later releases. [`ztk::webview`](../reference/ztk-webview.tcl) has the state of each.
 
 The frame of an engine that draws offscreen has the size of the widget in device pixels, so a page on a Retina screen gets a `devicePixelRatio` of 2. On macOS, iOS, and the headless backend the frame has a texture of its own, up to 8192 pixels on a side, and a new frame of Chromium uploads only the part of the page that changed. The other backends hold the frame in the image page of the atlas, at most 1020 pixels on a side, so a larger widget there gets a frame at a smaller scale.

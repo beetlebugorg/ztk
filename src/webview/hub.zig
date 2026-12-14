@@ -55,6 +55,10 @@ pub const Kind = enum(u8) {
     /// An event of the DevTools Protocol: its name, a byte 0x1f, and the
     /// JSON text of its parameters.
     devtools_event,
+    /// A request of the page waits for `-request`: the fields id,
+    /// method, URL, and type, each after a byte 0x1f, in `text`, and the
+    /// token of the answer in `token`.
+    resource_ask,
 };
 
 pub const Msg = struct {

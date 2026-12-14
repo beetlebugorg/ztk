@@ -134,6 +134,37 @@ pub fn devtoolsCall(v: View, id: u32, msg: []const u8) bool {
     }
     return true;
 }
+/// `-request` on or off. False where the engine has no control of the
+/// requests.
+pub fn setControl(v: View, on: bool) bool {
+    switch (v) {
+        .system => |s| if (comptime @hasDecl(system, "setControl")) system.setControl(s, on) else return false,
+        .chromium => |c| if (comptime @hasDecl(cef, "setControl")) cef.setControl(c, on) else return false,
+    }
+    return true;
+}
+/// The answer of `-request` for the request of `token`. The engine
+/// copies the texts.
+pub const Answer = struct {
+    token: u64,
+    /// The request stops.
+    block: bool = false,
+    /// A new URL, or empty.
+    url: []const u8 = "",
+    /// Name and value of each header to set, each after a byte 0x1f.
+    headers: []const u8 = "",
+    /// A response of Tcl in place of the network.
+    serve: bool = false,
+    status: i32 = 200,
+    mime: []const u8 = "",
+    body: []const u8 = "",
+};
+pub fn decideRequest(v: View, d: Answer) void {
+    switch (v) {
+        .system => {},
+        .chromium => |c| if (comptime @hasDecl(cef, "decideRequest")) cef.decideRequest(c, d),
+    }
+}
 pub fn setDevtools(v: View, on: bool) void {
     call(v, "setDevtools", .{on});
 }

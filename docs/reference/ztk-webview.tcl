@@ -210,6 +210,31 @@ command ztk::webview {
         } {string match https://*}
         noerrors {The widget stores each string and runs it at the navigation.}
     }
+    option -request {
+        value COMMAND
+        type {command prefix}
+        default {}
+        dbname request
+        dbclass Command
+        summary {A command that answers each request of the page, with Chromium.}
+        description {
+            Runs before each request of the page with the Chromium engine, with a dict appended: `id`, `method`, `url`, and `type` (as in `traffic`). The request waits for the result, a dict with these keys, each one optional:
+
+            - `block`: a true value stops the request.
+            - `url`: the request goes to this URL.
+            - `headers`: a dict of headers that the request gets.
+            - `status`, `mime`, `body`: the response comes from Tcl, with the HTTP status (200 by default), the MIME type, and the body as UTF-8 text, and the request goes to no server.
+
+            An empty result lets the request go on. An error, or a bad dict, lets the request go on as it is and goes to `bgerror`. An empty value turns it off. Other engines do not run it.
+        }
+        example {
+            ztk::webview .rq -request {apply {{r} {
+                if {[string match *.png [dict get $r url]]} {return {block 1}}
+            }}}
+            winfo class .rq
+        } Webview
+        noerrors {The widget stores each string and runs it at each request.}
+    }
     option -relief {
         value RELIEF
         type relief
