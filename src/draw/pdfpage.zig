@@ -26,7 +26,14 @@
 //!   push with that matrix in the space of the picture, and the photo in
 //!   the rect 0 0 1 1, its first row at the top. A clip path around an
 //!   image clips it to its box only, as a push of the drawing API.
-//! - Shadings and tiling patterns are not drawn here yet.
+//! - A shading is fills of flat colors in the clip of its item, so the
+//!   clip paths cut it: an axial shading is 128 bands across its axis,
+//!   over the box of its clip, a radial shading 128 discs from the large
+//!   end to the small one, a function shading the 16 by 16 cells of its
+//!   grid, a triangle 16 smaller triangles, and a patch 8 by 8 cells of
+//!   its surface. A band or a cell takes the color at its middle.
+//!   `/Extend` paints the color of an end on the far side of it.
+//! - Tiling patterns are not drawn here yet.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -149,7 +156,11 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
                 try pic.image(gpa, name, .{ 0, 0, 1, 1 }, .{});
                 try pic.pop(gpa);
             },
-            .shading, .pattern => {
+            .shading => |sh| {
+                const cover = clipBox(list, item.clip) orelse place.box;
+                try shade(gpa, pic, &path, sh, cover, place, paint.opacity, clip);
+            },
+            .pattern => {
                 counts.skipped += 1;
                 continue;
             },
@@ -157,6 +168,192 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
         counts.drawn += 1;
     }
     return counts;
+}
+
+const shading = display.shading;
+
+/// The box in the space of the page of the innermost clip of an item, or
+/// null for none.
+fn clipBox(list: display.List, k: u32) ?[4]f64 {
+    if (k == 0 or k > list.clips.len) return null;
+    var b: [4]f64 = .{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
+    for (list.clips[k - 1].path) |sg| {
+        const pts: []const f64 = switch (sg) {
+            .move, .line => |p| &p,
+            .curve => |c| &c,
+            .close => &.{},
+        };
+        var i: usize = 0;
+        while (i + 1 < pts.len) : (i += 2) b = .{ @min(b[0], pts[i]), @min(b[1], pts[i + 1]), @max(b[2], pts[i]), @max(b[3], pts[i + 1]) };
+    }
+    return if (b[0] <= b[2]) b else null;
+}
+
+fn mix(a: [3]f32, b: [3]f32, t: f64) [3]f32 {
+    const u: f32 = @floatCast(std.math.clamp(t, 0, 1));
+    return .{ a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u };
+}
+
+/// The color of the stops at t from 0 to 1.
+fn stopColor(stops: []const shading.Stop, t: f64) [3]f32 {
+    if (stops.len == 0) return .{ 0, 0, 0 };
+    if (t <= stops[0].t) return stops[0].rgb;
+    for (stops[1..], 1..) |st, i| if (t <= st.t) {
+        const a = stops[i - 1];
+        return mix(a.rgb, st.rgb, if (st.t > a.t) (t - a.t) / (st.t - a.t) else 0);
+    };
+    return stops[stops.len - 1].rgb;
+}
+
+fn applyM(m: display.M, x: f64, y: f64) [2]f64 {
+    return .{ x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5] };
+}
+
+/// Fills one polygon of the page in a flat color.
+fn flat(gpa: Allocator, pic: *draw.Picture, path: *draw.Path, pts: []const [2]f64, rgb: [3]f32, opacity: f32, place: Place, clip: u32) !void {
+    path.segs.clearRetainingCapacity();
+    for (pts, 0..) |p, i| try path.segs.append(gpa, if (i == 0) .{ .move = place.at(p[0], p[1]) } else .{ .line = place.at(p[0], p[1]) });
+    try path.segs.append(gpa, .close);
+    try pic.fillIn(gpa, path, .{ .color = .{ rgb[0], rgb[1], rgb[2], 1 }, .opacity = opacity }, .nonzero, clip);
+}
+
+const bands = 128;
+
+/// The fills of a shading over `cover`, a box of the page, in the clip.
+fn shade(gpa: Allocator, pic: *draw.Picture, path: *draw.Path, sh: shading.Shading, cover: [4]f64, place: Place, opacity: f32, clip: u32) !void {
+    switch (sh.kind) {
+        .axial => {
+            // The axis in the space of the page, and the box seen along it.
+            const p0 = applyM(sh.matrix, sh.coords[0], sh.coords[1]);
+            const p1 = applyM(sh.matrix, sh.coords[2], sh.coords[3]);
+            const dx = p1[0] - p0[0];
+            const dy = p1[1] - p0[1];
+            const len2 = dx * dx + dy * dy;
+            if (!(len2 > 0)) return;
+            const corners = [4][2]f64{ .{ cover[0], cover[1] }, .{ cover[2], cover[1] }, .{ cover[2], cover[3] }, .{ cover[0], cover[3] } };
+            var tlo: f64 = 0;
+            var thi: f64 = 1;
+            var slo: f64 = std.math.inf(f64);
+            var shi: f64 = -std.math.inf(f64);
+            for (corners) |c| {
+                const t = ((c[0] - p0[0]) * dx + (c[1] - p0[1]) * dy) / len2;
+                const sv = ((c[0] - p0[0]) * -dy + (c[1] - p0[1]) * dx) / len2;
+                if (sh.extend[0]) tlo = @min(tlo, t);
+                if (sh.extend[1]) thi = @max(thi, t);
+                slo = @min(slo, sv);
+                shi = @max(shi, sv);
+            }
+            const at = struct {
+                fn f(q0: [2]f64, ddx: f64, ddy: f64, t: f64, sv: f64) [2]f64 {
+                    return .{ q0[0] + t * ddx - sv * ddy, q0[1] + t * ddy + sv * ddx };
+                }
+            }.f;
+            // The ends beyond 0 and 1, then the bands between.
+            if (tlo < 0) try flat(gpa, pic, path, &.{ at(p0, dx, dy, tlo, slo), at(p0, dx, dy, 0, slo), at(p0, dx, dy, 0, shi), at(p0, dx, dy, tlo, shi) }, stopColor(sh.stops, 0), opacity, place, clip);
+            if (thi > 1) try flat(gpa, pic, path, &.{ at(p0, dx, dy, 1, slo), at(p0, dx, dy, thi, slo), at(p0, dx, dy, thi, shi), at(p0, dx, dy, 1, shi) }, stopColor(sh.stops, 1), opacity, place, clip);
+            for (0..bands) |i| {
+                const t0 = @as(f64, @floatFromInt(i)) / bands;
+                const t1 = @as(f64, @floatFromInt(i + 1)) / bands;
+                try flat(gpa, pic, path, &.{ at(p0, dx, dy, t0, slo), at(p0, dx, dy, t1, slo), at(p0, dx, dy, t1, shi), at(p0, dx, dy, t0, shi) }, stopColor(sh.stops, (t0 + t1) / 2), opacity, place, clip);
+            }
+        },
+        .radial => {
+            const c = sh.coords;
+            const r0 = c[2];
+            const r1 = c[5];
+            const k = @sqrt(@abs(sh.matrix[0] * sh.matrix[3] - sh.matrix[1] * sh.matrix[2]));
+            // The far end first, so each disc goes on top of a larger one.
+            const up = r1 >= r0;
+            if ((up and sh.extend[1]) or (!up and sh.extend[0])) {
+                const corners = [4][2]f64{ .{ cover[0], cover[1] }, .{ cover[2], cover[1] }, .{ cover[2], cover[3] }, .{ cover[0], cover[3] } };
+                try flat(gpa, pic, path, &corners, stopColor(sh.stops, if (up) 1 else 0), opacity, place, clip);
+            }
+            for (0..bands + 1) |j| {
+                const i = if (up) bands - j else j;
+                const t = @as(f64, @floatFromInt(i)) / bands;
+                const cx = c[0] + (c[3] - c[0]) * t;
+                const cy = c[1] + (c[4] - c[1]) * t;
+                const r = (r0 + (r1 - r0) * t) * k;
+                if (!(r > 0)) continue;
+                const ctr = applyM(sh.matrix, cx, cy);
+                var pts: [48][2]f64 = undefined;
+                for (&pts, 0..) |*p, n| {
+                    const a = @as(f64, @floatFromInt(n)) * std.math.tau / pts.len;
+                    p.* = .{ ctr[0] + r * @cos(a), ctr[1] + r * @sin(a) };
+                }
+                try flat(gpa, pic, path, &pts, stopColor(sh.stops, t), opacity, place, clip);
+            }
+        },
+        .function => {
+            const n = 16;
+            if (sh.grid.len < n * n) return;
+            const d = sh.domain;
+            for (0..n) |iy| for (0..n) |ix| {
+                const x0 = d[0] + (d[1] - d[0]) * @as(f64, @floatFromInt(ix)) / n;
+                const x1 = d[0] + (d[1] - d[0]) * @as(f64, @floatFromInt(ix + 1)) / n;
+                const y0 = d[2] + (d[3] - d[2]) * @as(f64, @floatFromInt(iy)) / n;
+                const y1 = d[2] + (d[3] - d[2]) * @as(f64, @floatFromInt(iy + 1)) / n;
+                try flat(gpa, pic, path, &.{ applyM(sh.matrix, x0, y0), applyM(sh.matrix, x1, y0), applyM(sh.matrix, x1, y1), applyM(sh.matrix, x0, y1) }, sh.grid[iy * n + ix], opacity, place, clip);
+            };
+        },
+        .triangles => for (sh.triangles) |tri| {
+            // 16 triangles: a grid of 4 on each side.
+            const n = 4;
+            const pt = struct {
+                fn f(tr: shading.Tri, u: f64, v: f64) [2]f64 {
+                    const w = 1 - u - v;
+                    return .{ w * tr.p[0][0] + u * tr.p[1][0] + v * tr.p[2][0], w * tr.p[0][1] + u * tr.p[1][1] + v * tr.p[2][1] };
+                }
+                fn col(tr: shading.Tri, u: f64, v: f64) [3]f32 {
+                    const w: f32 = @floatCast(1 - u - v);
+                    const uf: f32 = @floatCast(u);
+                    const vf: f32 = @floatCast(v);
+                    return .{ w * tr.c[0][0] + uf * tr.c[1][0] + vf * tr.c[2][0], w * tr.c[0][1] + uf * tr.c[1][1] + vf * tr.c[2][1], w * tr.c[0][2] + uf * tr.c[1][2] + vf * tr.c[2][2] };
+                }
+            };
+            for (0..n) |i| for (0..n - i) |j| {
+                const ua = @as(f64, @floatFromInt(i)) / n;
+                const v0 = @as(f64, @floatFromInt(j)) / n;
+                const e = 1.0 / @as(f64, n);
+                try flat(gpa, pic, path, &.{ pt.f(tri, ua, v0), pt.f(tri, ua + e, v0), pt.f(tri, ua, v0 + e) }, pt.col(tri, ua + e / 3, v0 + e / 3), opacity, place, clip);
+                if (i + j + 1 < n) try flat(gpa, pic, path, &.{ pt.f(tri, ua + e, v0), pt.f(tri, ua + e, v0 + e), pt.f(tri, ua, v0 + e) }, pt.col(tri, ua + 2 * e / 3, v0 + 2 * e / 3), opacity, place, clip);
+            };
+        },
+        .patches => for (sh.patches) |pa| {
+            const n = 8;
+            for (0..n) |iy| for (0..n) |ix| {
+                const ua = @as(f64, @floatFromInt(ix)) / n;
+                const ub = @as(f64, @floatFromInt(ix + 1)) / n;
+                const v0 = @as(f64, @floatFromInt(iy)) / n;
+                const v1 = @as(f64, @floatFromInt(iy + 1)) / n;
+                try flat(gpa, pic, path, &.{ bezier(pa, ua, v0), bezier(pa, ub, v0), bezier(pa, ub, v1), bezier(pa, ua, v1) }, patchColor(pa, (ua + ub) / 2, (v0 + v1) / 2), opacity, place, clip);
+            };
+        },
+    }
+}
+
+/// The point of a patch at u along a row and v across the rows.
+fn bezier(pa: shading.Patch, u: f64, v: f64) [2]f64 {
+    const b = struct {
+        fn f(t: f64) [4]f64 {
+            const s = 1 - t;
+            return .{ s * s * s, 3 * t * s * s, 3 * t * t * s, t * t * t };
+        }
+    }.f;
+    const bu = b(u);
+    const bv = b(v);
+    var p: [2]f64 = .{ 0, 0 };
+    for (0..4) |i| for (0..4) |j| {
+        const w = bv[i] * bu[j];
+        p[0] += w * pa.p[4 * i + j][0];
+        p[1] += w * pa.p[4 * i + j][1];
+    };
+    return p;
+}
+
+/// The color of a patch: the corners p00, p03, p33, and p30 mixed.
+fn patchColor(pa: shading.Patch, u: f64, v: f64) [3]f32 {
+    return mix(mix(pa.c[0], pa.c[1], u), mix(pa.c[3], pa.c[2], u), v);
 }
 
 /// The alpha of the transparency groups around an item, or null when a

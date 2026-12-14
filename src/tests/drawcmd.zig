@@ -196,7 +196,28 @@ test "draw: pdfpage draws a page of a PDF into a picture (ztk#1756)" {
         \\ztk::draw render pg out 200 100
     );
     try t.expectEqualStrings("255 0 0|0 255 0|0 0 255|255 255 255", try h.eval("join [lmap {x y} {25 45 95 45 25 75 95 75} {out get $x $y}] |"));
-    try t.expectEqualStrings("the document has no page 3", try h.evalError("ztk::draw pdfpage pg $d 3"));
+    // An axial shading from red to blue in a band of a third page, and
+    // a radial one from white to black on a fourth.
+    _ = try h.eval(
+        \\set p3 [ztcl::pdf page $d 200 100]
+        \\set fade [ztcl::pdf shading $d -coords {0 0 200 0} -stops {0 {1 0 0} 1 {0 0 1}}]
+        \\ztcl::pdf path $d $p3 {M 0 20 h 200 v 60 h -200 z} -paint $fade
+        \\ztk::draw pdfpage pg $d 3
+        \\image create photo out3
+        \\ztk::draw render pg out3 200 100
+        \\set p4 [ztcl::pdf page $d 100 100]
+        \\set rad [ztcl::pdf shading $d -type radial -coords {50 50 0 50 50 40} -stops {0 {1 1 1} 1 {0 0 0}}]
+        \\ztcl::pdf path $d $p4 {M 0 0 h 100 v 100 h -100 z} -paint $rad
+        \\ztk::draw pdfpage pg $d 4
+        \\image create photo out4
+        \\ztk::draw render pg out4 100 100
+    );
+    // A band of 128 takes the color at its middle: within 3 of the line.
+    try t.expectEqualStrings("1 1 1 1", try h.eval(
+        \\proc near {got want} {foreach g $got w $want {if {abs($g - $w) > 3} {return 0}}; return 1}
+        \\list [near [out3 get 2 50] {253 0 2}] [near [out3 get 100 50] {127 0 128}] [near [out4 get 70 50] {124 124 124}] [out3 transparency get 100 10]
+    ));
+    try t.expectEqualStrings("the document has no page 5", try h.evalError("ztk::draw pdfpage pg $d 5"));
     try t.expectEqualStrings("can not find document \"pdf9\"", try h.evalError("ztk::draw pdfpage pg pdf9 1"));
     try t.expectEqualStrings("bad option \"-zoom\": must be -scale", try h.evalError("ztk::draw pdfpage pg $d 1 -zoom 2"));
     try t.expectEqualStrings("the scale must be more than 0 and at most 64", try h.evalError("ztk::draw pdfpage pg $d 1 -scale 0"));
