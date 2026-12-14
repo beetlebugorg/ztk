@@ -326,3 +326,15 @@ test "notebook: -tabposition puts the tabs on each side and at each end, as in w
     // A value with no side puts the tabs on top, as in wish.
     try t.expectEqualStrings("1 21", try h.eval("ttk::style configure TNotebook -tabposition x; update; list [winfo x .nb.f1] [winfo y .nb.f1]"));
 }
+
+test "notebook: an index past the last tab names the index in quotes at Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // notebook-9.1 and 9.2 of notebook.test of Tk 9.1.
+    _ = try h.eval("ttk::notebook .n; foreach n {a b c} {ttk::entry .n.$n; .n add .n.$n -text $n}; .n insert 0 2");
+    try t.expectEqualStrings("Managed window index \"3\" out of bounds", try h.evalError(".n insert 0 3"));
+    try t.expectEqualStrings("Managed window index \"3\" out of bounds", try h.evalError(".n insert 3 0"));
+    try t.expectEqualStrings(".n.c .n.a .n.b", try h.eval(".n tabs"));
+}

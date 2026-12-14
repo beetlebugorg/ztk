@@ -692,7 +692,11 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!u
 fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
     const d = data(w);
     if (std.fmt.parseInt(i64, t, 0)) |i| {
-        if (i < 0 or i >= d.tabs.items.len) return it.fail("Slave index {d} out of bounds", .{i});
+        if (i < 0 or i >= d.tabs.items.len) {
+            // Tk 9 names the index as given, in quotes.
+            if (it.tcl9()) return it.fail("Managed window index \"{s}\" out of bounds", .{t});
+            return it.fail("Slave index {d} out of bounds", .{i});
+        }
         return @intCast(i);
     } else |_| {}
     if (t.len > 0 and t[0] == '.') if (w.app.find(t)) |c| {
