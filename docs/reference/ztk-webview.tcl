@@ -225,14 +225,12 @@ command ztk::webview {
             - `headers`: a dict of headers that the request gets.
             - `status`, `mime`, `body`: the response comes from Tcl, with the HTTP status (200 by default), the MIME type, and the body as UTF-8 text, and the request goes to no server.
 
-            An empty result lets the request go on. An error, or a bad dict, lets the request go on as it is and goes to `bgerror`. An empty value turns it off. Other engines do not run it.
+            An empty result lets the request go on. An error, or a bad dict, lets the request go on as it is and goes to `bgerror`. An empty value turns it off. Other engines do not run it. In Zig, Go, and Rust the callback gets the dict and cannot answer.
         }
         example {
-            ztk::webview .rq -request {apply {{r} {
-                if {[string match *.png [dict get $r url]]} {return {block 1}}
-            }}}
-            winfo class .rq
-        } Webview
+            ztk::webview .rq -request answer
+            .rq cget -request
+        } answer
         noerrors {The widget stores each string and runs it at each request.}
     }
     option -relief {

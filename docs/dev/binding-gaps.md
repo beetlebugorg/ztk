@@ -269,3 +269,7 @@ and the bindings differ, and prints the rows that differ.
 | `ztk::webview` | `-navigate` | Go | no getter for a callback |
 | `ztk::webview` | `-navigate` | Rust | no getter for a callback |
 | `ztk::webview` | `-navigate` | Zig | no getter for a callback |
+| `ztk::webview` | `-request` | C | no getter for a callback |
+| `ztk::webview` | `-request` | Go | no getter for a callback |
+| `ztk::webview` | `-request` | Rust | no getter for a callback |
+| `ztk::webview` | `-request` | Zig | no getter for a callback |

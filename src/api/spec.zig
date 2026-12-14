@@ -121,7 +121,7 @@ fn eventOf(comptime command: []const u8, comptime name: []const u8) ?type {
     if (eq(u8, name, "command") and (eq(u8, command, "scrollbar") or eq(u8, command, "ttk::scrollbar"))) return t.View;
     if (eq(u8, name, "command") or eq(u8, name, "postcommand")) return t.Press;
     if (eq(u8, name, "xscrollcommand") or eq(u8, name, "yscrollcommand")) return t.Scroll;
-    if (eq(u8, name, "exitcommand") or eq(u8, name, "inputcommand") or eq(u8, name, "tearoffcommand") or eq(u8, name, "navigate")) return t.Data;
+    if (eq(u8, name, "exitcommand") or eq(u8, name, "inputcommand") or eq(u8, name, "tearoffcommand") or eq(u8, name, "navigate") or eq(u8, name, "request")) return t.Data;
     if (eq(u8, name, "validatecommand") or eq(u8, name, "invalidcommand")) return t.Validate;
     return null;
 }
