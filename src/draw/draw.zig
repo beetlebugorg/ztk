@@ -301,6 +301,15 @@ pub const Picture = struct {
     gradients: std.ArrayList(Gradient) = .empty,
     /// The clip paths of `addClip`, as a tree by `Clip.parent`.
     clips: std.ArrayList(Clip) = .empty,
+    /// The outlines of `addGlyph`, and their index by id.
+    glyphs: std.ArrayList(Glyph) = .empty,
+    glyph_ids: std.AutoHashMapUnmanaged(u64, u32) = .empty,
+
+    /// The outline of a glyph of size 1, with the y axis down, its
+    /// origin at 0 0: a fill by the nonzero rule (`cmd`, for its mesh),
+    /// and its points flattened for the glyph atlas, x and y in turn,
+    /// with the index after the last point of each contour.
+    pub const Glyph = struct { id: u64, cmd: Cmd, pts: []f32, ends: []u16 };
 
     pub const Op = union(enum) {
         shape: u32,
@@ -314,6 +323,10 @@ pub const Picture = struct {
         pop,
         /// Another picture, with a transform inside the current one.
         picture: struct { ref: Ref, m: Mat },
+        /// The outline `glyph` (an index in `glyphs`) at the size `size`
+        /// with its origin at (x, y). A drawer puts a glyph that keeps
+        /// its axes and a small size as one quad of the glyph atlas.
+        glyph: struct { glyph: u32, x: f64, y: f64, size: f64, paint: Paint },
     };
 
     /// A picture that another one draws: a pointer, which must live as
@@ -348,6 +361,8 @@ pub const Picture = struct {
     pub fn deinit(pic: *Picture, gpa: Allocator) void {
         pic.clear(gpa);
         pic.clips.deinit(gpa);
+        pic.glyphs.deinit(gpa);
+        pic.glyph_ids.deinit(gpa);
         pic.cmds.deinit(gpa);
         pic.ops.deinit(gpa);
         pic.gradients.deinit(gpa);
@@ -362,6 +377,89 @@ pub const Picture = struct {
         pic.gradients.clearRetainingCapacity();
         for (pic.clips.items) |*c| c.path.deinit(gpa);
         pic.clips.clearRetainingCapacity();
+        for (pic.glyphs.items) |*g| {
+            freeCmd(gpa, &g.cmd);
+            gpa.free(g.pts);
+            gpa.free(g.ends);
+        }
+        pic.glyphs.clearRetainingCapacity();
+        pic.glyph_ids.clearRetainingCapacity();
+    }
+
+    /// The most points of the outline of one glyph.
+    pub const max_glyph_points = 16384;
+
+    /// Keeps a copy of the outline of a glyph of size 1 (y down, origin
+    /// at 0 0) under `id`, and gives its index for `glyph`. An id that
+    /// the picture has keeps its first outline.
+    pub fn addGlyph(pic: *Picture, gpa: Allocator, id: u64, path: *const Path) !u32 {
+        if (pic.glyph_ids.get(id)) |i| return i;
+        for (path.segs.items) |seg| if (seg == .arc) return error.BadGlyph;
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        // A thousandth of the size from the curve: under a quarter of a
+        // pixel up to the sizes that the atlas holds.
+        var flat = try pathdata.flatten(gpa, path.segs.items, 1e-3);
+        defer flat.deinit(gpa);
+        var pts: std.ArrayList(f32) = .empty;
+        defer pts.deinit(gpa);
+        var ends: std.ArrayList(u16) = .empty;
+        defer ends.deinit(gpa);
+        for (flat.subs) |sub| {
+            if (sub.pts.len < 3) continue;
+            if (pts.items.len / 2 + sub.pts.len > max_glyph_points) return error.GlyphTooLarge;
+            for (sub.pts) |q| try pts.appendSlice(gpa, &.{ @floatCast(q[0]), @floatCast(q[1]) });
+            try ends.append(gpa, @intCast(pts.items.len / 2));
+        }
+        try pic.glyph_ids.ensureUnusedCapacity(gpa, 1);
+        try pic.glyphs.ensureUnusedCapacity(gpa, 1);
+        const pts_s = try pts.toOwnedSlice(gpa);
+        errdefer gpa.free(pts_s);
+        const ends_s = try ends.toOwnedSlice(gpa);
+        const i: u32 = @intCast(pic.glyphs.items.len);
+        pic.glyphs.appendAssumeCapacity(.{ .id = id, .cmd = .{ .path = p, .op = .fill, .rule = .nonzero, .exact = true, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = .{} }, .pts = pts_s, .ends = ends_s });
+        pic.glyph_ids.putAssumeCapacity(id, i);
+        return i;
+    }
+
+    /// The glyph `glyph` of `addGlyph` at the size `size`, with its
+    /// origin at (x, y).
+    pub fn glyph(pic: *Picture, gpa: Allocator, g: u32, x: f64, y: f64, size: f64, paint: Paint) !void {
+        if (g >= pic.glyphs.items.len) return error.BadGlyph;
+        try pic.ops.append(gpa, .{ .glyph = .{ .glyph = g, .x = x, .y = y, .size = size, .paint = paint } });
+    }
+
+    /// The transform of a glyph op from the outline to the picture.
+    pub fn glyphMat(g: anytype) Mat {
+        return Mat.translate(g.x, g.y).mul(Mat.scale(g.size, g.size));
+    }
+
+    /// The mesh of glyph `i` at `ppu` pixels for each unit of its outline.
+    pub fn glyphMesh(pic: *Picture, gpa: Allocator, i: u32, ppu: f64) !*const Mesh {
+        return pic.cmdMesh(gpa, &pic.glyphs.items[i].cmd, ppu);
+    }
+
+    /// A copy of the command of a glyph op, with its path in the units of
+    /// the picture, for the writers of files. The caller frees its path.
+    pub fn glyphCmd(pic: *const Picture, gpa: Allocator, g: anytype) Allocator.Error!Cmd {
+        const m = glyphMat(g);
+        var c = pic.glyphs.items[g.glyph].cmd;
+        var p: Path = .{};
+        errdefer p.deinit(gpa);
+        for (c.path.segs.items) |seg| try p.segs.append(gpa, switch (seg) {
+            .move => |q| .{ .move = m.apply(q[0], q[1]) },
+            .line => |q| .{ .line = m.apply(q[0], q[1]) },
+            .quad => |q| .{ .quad = .{ m.apply(q[0][0], q[0][1]), m.apply(q[1][0], q[1][1]) } },
+            .cubic => |q| .{ .cubic = .{ m.apply(q[0][0], q[0][1]), m.apply(q[1][0], q[1][1]), m.apply(q[2][0], q[2][1]) } },
+            .close => .close,
+            // `addGlyph` keeps no arc.
+            .arc => unreachable,
+        });
+        c.path = p;
+        c.paint = g.paint;
+        c.mesh = .{};
+        c.ppu = 0;
+        return c;
     }
 
     /// Keeps a copy of a clip path inside the clip `parent` (0 for none),
@@ -558,6 +656,12 @@ pub const Picture = struct {
                     add.box(b, m, .{ t.x, t.y - w[1], w[0], w[1] + w[2] });
                 } else add.pt(b, m, t.x, t.y, 0);
             } else add.pt(b, m, t.x, t.y, 0),
+            .glyph => |g| {
+                const gm = m.mul(glyphMat(g));
+                const pts = pic.glyphs.items[g.glyph].pts;
+                var k: usize = 0;
+                while (k + 1 < pts.len) : (k += 2) add.pt(b, gm, pts[k], pts[k + 1], 0);
+            },
             .picture => |pp| if (pp.ref == .ptr and depth < max_depth) try pp.ref.ptr.boundsIn(gpa, m.mul(pp.m), b, depth + 1, tm),
             .push => |st| {
                 if (n < stack.len) stack[n] = m;
@@ -614,7 +718,10 @@ pub const Picture = struct {
     }
 
     pub fn meshOf(pic: *Picture, gpa: Allocator, i: usize, ppu: f64) !*const Mesh {
-        const c = &pic.cmds.items[i];
+        return pic.cmdMesh(gpa, &pic.cmds.items[i], ppu);
+    }
+
+    fn cmdMesh(pic: *Picture, gpa: Allocator, c: *Cmd, ppu: f64) !*const Mesh {
         const want = if (ppu > 0 and std.math.isFinite(ppu)) ppu else 1;
         if (c.ppu == 0 or want > c.ppu * 2 or want < c.ppu / 2) {
             c.mesh.clear();

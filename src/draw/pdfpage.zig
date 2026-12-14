@@ -18,6 +18,12 @@
 //! - A glyph fills its outline by the nonzero rule in the render modes
 //!   that fill (0, 2, 4, 6), and strokes it with a width of one pixel in
 //!   the modes that stroke (1, 2, 5, 6). Modes 3 and 7 draw nothing.
+//!   A glyph of mode 0 or 4 whose text matrix keeps the axes with the
+//!   same scale on both, in no clip or in rects, is a glyph op of the
+//!   picture (`draw.Picture.glyph`): its outline at size 1, kept once
+//!   by the hash of its points, which a drawer puts in the glyph atlas
+//!   at each size and quarter pixel. A page of text is then one quad for
+//!   each glyph, and a few images in the atlas.
 //! - The opacity of an item is its alpha times the alpha of each
 //!   transparency group around it. An item inside a soft mask or the
 //!   cell of a tiling pattern does not show by itself, and is skipped.
@@ -139,6 +145,7 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
                     counts.skipped += 1;
                     continue;
                 }
+                if (g.mode == 0 or g.mode == 4) if (try atlasGlyph(gpa, pic, &path, g, place, paint, list, item.clip, &counts)) continue;
                 try pathOf(gpa, &path, g.path, place);
                 const fills = g.mode == 0 or g.mode == 2 or g.mode == 4 or g.mode == 6;
                 const strokes = g.mode == 1 or g.mode == 2 or g.mode == 5 or g.mode == 6;
@@ -179,6 +186,106 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
 }
 
 const shading = display.shading;
+
+/// The box of a clip in the picture when each clip of its chain is a
+/// rect with the axes of the page, or null.
+fn rectClip(list: display.List, first: u32, place: Place) ?[4]f64 {
+    var box: [4]f64 = .{ -std.math.inf(f64), -std.math.inf(f64), std.math.inf(f64), std.math.inf(f64) };
+    var c = first;
+    var depth: usize = 0;
+    while (c != 0) : (depth += 1) {
+        if (c > list.clips.len or depth > list.clips.len) return null;
+        const cl = list.clips[c - 1];
+        const r = rectOf(cl.path) orelse return null;
+        const a = place.at(r[0], r[3]);
+        const b = place.at(r[2], r[1]);
+        box = .{ @max(box[0], a[0]), @max(box[1], a[1]), @min(box[2], b[0]), @min(box[3], b[1]) };
+        c = cl.parent;
+    }
+    return box;
+}
+
+/// The box x0 y0 x1 y1 of a path that is one rect with the axes, or null.
+fn rectOf(segs: []const display.Seg) ?[4]f64 {
+    var pts: [5][2]f64 = undefined;
+    var n: usize = 0;
+    for (segs, 0..) |s, i| switch (s) {
+        .move => |p| {
+            if (i != 0) return null;
+            pts[0] = p;
+            n = 1;
+        },
+        .line => |p| {
+            if (n == 5) return null;
+            pts[n] = p;
+            n += 1;
+        },
+        .close => if (i != segs.len - 1) return null,
+        .curve => return null,
+    };
+    if (n == 5 and pts[4][0] == pts[0][0] and pts[4][1] == pts[0][1]) n = 4;
+    if (n != 4) return null;
+    var lo = pts[0];
+    var hi = pts[0];
+    for (pts[0..4], 0..) |p, i| {
+        const q = pts[(i + 1) % 4];
+        if (p[0] != q[0] and p[1] != q[1]) return null;
+        lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+        hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+    }
+    return .{ lo[0], lo[1], hi[0], hi[1] };
+}
+
+fn qz(v: f64) i32 {
+    return @intFromFloat(std.math.clamp(@round(v * 4096), -1e9, 1e9));
+}
+
+/// A filled glyph as one glyph of the atlas (`draw.Picture.glyph`): its
+/// text matrix keeps the axes with the same scale on both, and its clip
+/// is none or rects. False when it is not such a glyph.
+fn atlasGlyph(gpa: Allocator, pic: *draw.Picture, path: *draw.Path, g: display.Glyph, place: Place, paint: draw.Paint, list: display.List, item_clip: u32, counts: *Counts) !bool {
+    const m = g.matrix;
+    if (!(m[1] == 0 and m[2] == 0 and m[0] > 0 and @abs(m[3] - m[0]) <= m[0] * 1e-6)) return false;
+    const box: ?[4]f64 = if (item_clip == 0) null else rectClip(list, item_clip, place) orelse return false;
+    // The outline in the space of a glyph of size 1, y down. Its hash
+    // is its id: the pictures of each document share the atlas.
+    const inv = 1 / m[0];
+    path.segs.clearRetainingCapacity();
+    const at = struct {
+        fn f(mm: display.M, sc: f64, x: f64, y: f64) pathdata.P {
+            return .{ (x - mm[4]) * sc, -(y - mm[5]) * sc };
+        }
+    }.f;
+    for (g.path) |s| try path.segs.append(gpa, switch (s) {
+        .move => |p| .{ .move = at(m, inv, p[0], p[1]) },
+        .line => |p| .{ .line = at(m, inv, p[0], p[1]) },
+        .curve => |c| .{ .cubic = .{ at(m, inv, c[0], c[1]), at(m, inv, c[2], c[3]), at(m, inv, c[4], c[5]) } },
+        .close => .close,
+    });
+    var h = std.hash.Wyhash.init(0x6c79);
+    for (path.segs.items) |s| {
+        // Rounded to 1/4096 of the size, so the same glyph at another
+        // place gets the same id.
+        var q: [7]i32 = .{ @backingInt(s), 0, 0, 0, 0, 0, 0 };
+        switch (s) {
+            .move, .line => |p| q[1..3].* = .{ qz(p[0]), qz(p[1]) },
+            .cubic => |c| q[1..7].* = .{ qz(c[0][0]), qz(c[0][1]), qz(c[1][0]), qz(c[1][1]), qz(c[2][0]), qz(c[2][1]) },
+            else => {},
+        }
+        h.update(std.mem.asBytes(&q));
+    }
+    const id = h.final();
+    const k = pic.addGlyph(gpa, id, path) catch |e| switch (e) {
+        error.GlyphTooLarge, error.BadGlyph => return false,
+        else => return e,
+    };
+    const o = place.at(m[4], m[5]);
+    if (box) |b| try pic.push(gpa, .{ .clip = .{ b[0], b[1], b[2] - b[0], b[3] - b[1] } });
+    try pic.glyph(gpa, k, o[0], o[1], m[0] * place.scale, paint);
+    if (box != null) try pic.pop(gpa);
+    counts.drawn += 1;
+    return true;
+}
 
 /// The box in the space of the page of the innermost clip of an item, or
 /// null for none.
@@ -547,4 +654,41 @@ test "pdfpage: a tiling pattern repeats its cell over its clip" {
         }
     }
     try testing.expectApproxEqAbs(@as(f64, 100), area, 1e-3);
+}
+
+test "pdfpage: a level glyph is a glyph of the atlas, and a turned one a path" {
+    const gpa = testing.allocator;
+    // The same outline at 10 10 and at 30 10 with a size of 10, then
+    // turned a quarter at 50 10.
+    const at = struct {
+        fn f(comptime ox: f64) [5]display.Seg {
+            return .{ .{ .move = .{ ox, 10 } }, .{ .line = .{ ox + 5, 10 } }, .{ .line = .{ ox + 5, 17 } }, .{ .line = .{ ox, 17 } }, .close };
+        }
+    }.f;
+    const a = at(10);
+    const b = at(30);
+    const c = at(50);
+    const red: display.Paint = .{ .rgb = .{ 1, 0, 0 }, .alpha = 1, .blend = 0 };
+    const glyph = struct {
+        fn f(path: []const display.Seg, m: display.M) display.Kind {
+            return .{ .glyph = .{ .code = 65, .text = "A", .font = "F", .font_ref = null, .matrix = m, .mode = 0, .path = path } };
+        }
+    }.f;
+    var items = [_]display.Item{
+        .{ .kind = glyph(&a, .{ 10, 0, 0, 10, 10, 10 }), .paint = red, .clip = 0 },
+        .{ .kind = glyph(&b, .{ 10, 0, 0, 10, 30, 10 }), .paint = red, .clip = 0 },
+        .{ .kind = glyph(&c, .{ 0, 10, -10, 0, 50, 10 }), .paint = red, .clip = 0 },
+    };
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    const n = try build(gpa, &pic, .{ .items = &items, .clips = &.{} }, .{ .box = .{ 0, 0, 100, 100 }, .scale = 2 }, null);
+    try testing.expectEqual(Counts{ .drawn = 3, .skipped = 0 }, n);
+    // One outline for the two level glyphs, and one path for the turned.
+    try testing.expectEqual(@as(usize, 1), pic.glyphs.items.len);
+    try testing.expectEqual(@as(usize, 1), pic.cmds.items.len);
+    const g0 = pic.ops.items[0].glyph;
+    try testing.expectEqual(@as(f64, 20), g0.size);
+    try testing.expectEqual(@as(f64, 20), g0.x);
+    try testing.expectEqual(@as(f64, 180), g0.y);
+    try testing.expectEqual(@as(f64, 60), pic.ops.items[1].glyph.x);
 }

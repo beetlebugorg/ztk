@@ -684,6 +684,7 @@ pub const Builder = struct {
             .rect => |r| try b.pictureRect(r.r, r.style, m, opacity),
             .text => |tx| if (res) |rs| try b.pictureText(rs, tx.x, tx.y, tx.str, tx.style, m, opacity),
             .image => |im| if (res) |rs| try b.pictureImage(rs, im.name, im.r, im.style, m, opacity),
+            .glyph => |g| try b.pictureGlyph(pic, g, m, opacity, res),
             .picture => |pp| if (depth < draw.Picture.max_depth) {
                 const other: *draw.Picture = switch (pp.ref) {
                     .ptr => |p| p,
@@ -814,6 +815,53 @@ pub const Builder = struct {
         q.uv[0] = @bitCast(hash.final());
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
+    }
+
+    /// The largest glyph of a picture in the atlas, in device pixels.
+    pub const max_atlas_glyph = 200;
+
+    /// A glyph of a picture: one glyph quad of its image in the atlas,
+    /// when the transform keeps the axes with the same scale on both and
+    /// the size is at most `max_atlas_glyph`, else one quad of the kind
+    /// mesh of its outline. The image has a size in quarter pixels and
+    /// an x offset in quarter pixels, as the glyphs of a text.
+    fn pictureGlyph(b: *Builder, pic: *draw.Picture, g: anytype, m: draw.Mat, opacity: f32, res: ?*const PictureRes) !void {
+        const shape = &pic.glyphs.items[g.glyph];
+        const gm = m.mul(draw.Picture.glyphMat(g));
+        const color = b.tint orelse g.paint.color;
+        const alpha = g.paint.opacity * opacity;
+        const sc: f64 = b.scale;
+        const size = gm.a * sc;
+        const level = gm.b == 0 and gm.c == 0 and gm.a > 0 and @abs(gm.d - gm.a) <= gm.a * 1e-6;
+        if (res) |rs| if (level and size <= max_atlas_glyph and size > 0) {
+            if (color[3] * alpha <= 0) return;
+            const ox = (gm.e + @as(f64, @floatFromInt(b.off.x))) * sc;
+            const oy = (gm.f + @as(f64, @floatFromInt(b.off.y))) * sc;
+            const q4 = num.pxRound(ox * 4);
+            const whole: i32 = @divFloor(q4, 4);
+            const sub: u2 = @intCast(@mod(q4, 4));
+            const size4: u32 = @intFromFloat(@max(@round(size * 4), 1));
+            const ag = rs.atlas.getOutline(shape.id, size4, sub, shape.pts, shape.ends) catch |e| switch (e) {
+                error.GlyphTooLarge => return,
+                error.AtlasFull => {
+                    rs.atlas.dropped +%= 1;
+                    return;
+                },
+                else => return e,
+            };
+            if (ag.w == 0 or ag.h == 0) return;
+            const rect = [4]f32{ @as(f32, @floatFromInt(whole)) + ag.left, @as(f32, @floatFromInt(num.pxRound(oy))) + ag.top, ag.w, ag.h };
+            const vis = intersect(rect, b.clip);
+            if (b.cull and (vis[2] <= 0 or vis[3] <= 0)) return;
+            var q = b.base(.glyph, rect);
+            q.fill = .{ color[0], color[1], color[2], color[3] * alpha };
+            q.fill2 = q.fill;
+            q.uv = ag.uv;
+            try b.scene.quads.append(b.gpa, q);
+            return;
+        };
+        const mesh = try pic.glyphMesh(b.gpa, g.glyph, gm.unit() * sc);
+        try b.pictureMesh(mesh, gm, color, alpha, 0);
     }
 
     fn pictureRect(b: *Builder, r: [4]f64, st: draw.RectStyle, m: draw.Mat, opacity: f32) !void {

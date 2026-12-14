@@ -1416,3 +1416,103 @@ test "scene: a node that scales draws what the same content at that scale draws"
         };
     }
 }
+
+/// The outline k of the glyph test: a box with a hole and a curve on its
+/// top that grows with k, in a glyph of size 1 with the y axis down.
+fn testGlyph(gpa: std.mem.Allocator, p: *draw.Path, k: usize, size: f64, x: f64, y: f64) !void {
+    const kf: f64 = @floatFromInt(k);
+    const at = struct {
+        fn f(s: f64, ox: f64, oy: f64, u: f64, v: f64) [2]f64 {
+            return .{ ox + u * s, oy + v * s };
+        }
+    }.f;
+    p.segs.clearRetainingCapacity();
+    var q = at(size, x, y, 0.05, 0);
+    try p.moveTo(gpa, q[0], q[1]);
+    q = at(size, x, y, 0.55, 0);
+    try p.lineTo(gpa, q[0], q[1]);
+    q = at(size, x, y, 0.55, -0.7);
+    try p.lineTo(gpa, q[0], q[1]);
+    const c1 = at(size, x, y, 0.45, -0.7 - kf * 0.01);
+    const c2 = at(size, x, y, 0.15, -0.7 - kf * 0.01);
+    q = at(size, x, y, 0.05, -0.7);
+    try p.cubicTo(gpa, c1[0], c1[1], c2[0], c2[1], q[0], q[1]);
+    try p.close(gpa);
+    // The hole goes the other way.
+    q = at(size, x, y, 0.2, -0.2);
+    try p.moveTo(gpa, q[0], q[1]);
+    q = at(size, x, y, 0.2, -0.5);
+    try p.lineTo(gpa, q[0], q[1]);
+    q = at(size, x, y, 0.4, -0.5);
+    try p.lineTo(gpa, q[0], q[1]);
+    q = at(size, x, y, 0.4, -0.2);
+    try p.lineTo(gpa, q[0], q[1]);
+    try p.close(gpa);
+}
+
+test "scene: 2,000 glyphs of a picture are glyph quads of a few atlas images (ztk#1756)" {
+    const gpa = t.allocator;
+    var atlas = atlas_mod.Atlas.init(gpa);
+    defer atlas.deinit();
+    var dr = try DrawRes.init(&atlas);
+    defer dr.deinit();
+    const res = dr.res();
+    // 50 outlines, 40 rows of 50 glyphs at 12 pixels, with a pen that
+    // does not stop on whole pixels.
+    var glyphs: draw.Picture = .{};
+    defer glyphs.deinit(gpa);
+    var paths: draw.Picture = .{};
+    defer paths.deinit(gpa);
+    var p: draw.Path = .{};
+    defer p.deinit(gpa);
+    const size = 12;
+    const paint: draw.Paint = .{ .color = .{ 0.1, 0.1, 0.4, 1 } };
+    for (0..40) |row| for (0..50) |col| {
+        const k = (row * 7 + col) % 50;
+        const x = 4 + @as(f64, @floatFromInt(col)) * 7.3;
+        const y = 14 + @as(f64, @floatFromInt(row)) * 14;
+        try testGlyph(gpa, &p, k, 1, 0, 0);
+        const g = try glyphs.addGlyph(gpa, 0x1756_0000 + k, &p);
+        try glyphs.glyph(gpa, g, x, y, size, paint);
+        try testGlyph(gpa, &p, k, size, x, y);
+        try paths.fillIn(gpa, &p, paint, .nonzero, 0);
+    };
+    try t.expectEqual(@as(usize, 50), glyphs.glyphs.items.len);
+    var imgs: [2]r.Image = undefined;
+    for ([2]*draw.Picture{ &glyphs, &paths }, 0..) |pic, i| {
+        var s: Scene = .{};
+        defer s.deinit(gpa);
+        s.reset(380, 580);
+        var b = Builder.init(gpa, &s, 1);
+        try b.box(.{ .x = 0, .y = 0, .w = 380, .h = 580 }, .{ .fill = c(0xffffff, 255) });
+        try b.pictureWith(pic, .identity, &res);
+        if (i == 0) {
+            var n: usize = 0;
+            for (s.quads.items) |q| {
+                if (q.kind == @backingInt(scene_mod.Kind.glyph)) n += 1;
+                try t.expect(q.kind != @backingInt(scene_mod.Kind.mesh));
+            }
+            try t.expectEqual(@as(usize, 2000), n);
+            // An image for each outline and quarter pixel at most.
+            try t.expect(atlas.outlines.count() <= 200);
+        }
+        imgs[i] = try newImage(gpa, 380, 580);
+        cpu.render(&s, &atlas, &imgs[i]);
+    }
+    defer for (imgs) |im| gpa.free(im.pixels);
+    // The glyphs of the atlas and the paths differ only at the edges: a
+    // glyph of the atlas starts on a quarter pixel, at most an eighth of
+    // a pixel from its pen. On quarter pixels the mean is under 0.5.
+    var sum: u64 = 0;
+    var worst: u32 = 0;
+    var i: usize = 0;
+    while (i < imgs[0].pixels.len) : (i += 4) for (0..3) |ch| {
+        const d = @abs(@as(i32, imgs[0].pixels[i + ch]) - @as(i32, imgs[1].pixels[i + ch]));
+        sum += d;
+        worst = @max(worst, d);
+    };
+    const mean = @as(f64, @floatFromInt(sum)) / @as(f64, @floatFromInt(imgs[0].pixels.len / 4 * 3));
+    if (tst.verbose()) std.debug.print("glyph atlas vs paths: mean {d:.3} worst {d}\n", .{ mean, worst });
+    try t.expect(mean < 4);
+    try t.expect(worst <= 64);
+}

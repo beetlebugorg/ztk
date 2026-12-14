@@ -91,6 +91,11 @@ const State = struct {
         defer open.deinit(s.gpa);
         for (pic.ops.items) |op| switch (op) {
             .shape => |i| try s.shape(pic, &pic.cmds.items[i]),
+            .glyph => |g| {
+                var c = try pic.glyphCmd(s.gpa, g);
+                defer c.path.deinit(s.gpa);
+                try s.shape(pic, &c);
+            },
             .rect => |r| try s.rect(r.r, r.style),
             .text => |t| try s.text(t.x, t.y, t.str, t.style),
             .image => |im| try s.image(im.name, im.r, im.style),

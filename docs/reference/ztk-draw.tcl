@@ -271,7 +271,7 @@ command ztk::draw {
         synopsis {ztk::draw pdfpage NAME DOC PAGE ?-scale S?}
         summary {Sets a picture to a page of a PDF document.}
         description {
-            Sets the picture to page PAGE, from 1, of DOC, a document of `ztcl::pdf open` or `create`. The top-left corner of the crop box is at 0 0, and one point is S pixels (default 1). The picture has each fill with its rule, each stroke, the outline of each glyph, the clip paths of the page, the opacity of its transparency groups, each image as a photo, and each shading as bands and cells of flat color in its clip.
+            Sets the picture to page PAGE, from 1, of DOC, a document of `ztcl::pdf open` or `create`. The top-left corner of the crop box is at 0 0, and one point is S pixels (default 1). The picture has each fill with its rule, each stroke, each glyph as one image of the glyph atlas (the outline of a turned, skewed, stroked, or clip glyph), the clip paths of the page, the opacity of its transparency groups, each image as a photo, and each shading as bands and cells of flat color in its clip.
 
             A stroke keeps its width at the scale of the command, so a new scale needs the command again. A clip path clips an image only to the box of the path. The rotation of the page is not drawn yet.
         }

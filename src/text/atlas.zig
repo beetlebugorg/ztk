@@ -35,6 +35,7 @@ const raster = @import("raster.zig");
 const fontrender = @import("fontrender.zig");
 const hint = @import("hint.zig");
 const lcd = @import("lcd.zig");
+const ttf = @import("ttf.zig");
 const AtlasPatch = @import("../scene.zig").AtlasPatch;
 const Font = font_mod.Font;
 
@@ -54,12 +55,18 @@ pub const AtlasGlyph = struct {
 /// and y, and its turn in 1/4096 of a full turn (0 for a level glyph).
 const Key = struct { font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn: u16 = 0 };
 
+/// The image of an outline of a picture (`draw.Picture.addGlyph`): its
+/// id, its size in quarter pixels, and its offset in quarter pixels in x.
+const OutlineKey = struct { id: u64, size: u32, sub: u2 };
+
 pub const Atlas = struct {
     pub const page_size = 1024;
 
     gpa: std.mem.Allocator,
     pixels: []u8 = &.{},
     map: std.AutoHashMapUnmanaged(Key, AtlasGlyph) = .empty,
+    /// The images of `getOutline`, on the same page.
+    outlines: std.AutoHashMapUnmanaged(OutlineKey, AtlasGlyph) = .empty,
     shelf_y: u32 = 1,
     shelf_h: u32 = 0,
     cursor_x: u32 = 1,
@@ -100,6 +107,7 @@ pub const Atlas = struct {
 
     pub fn deinit(a: *Atlas) void {
         a.map.deinit(a.gpa);
+        a.outlines.deinit(a.gpa);
         a.pending.deinit(a.gpa);
         a.gpa.free(a.pixels);
         a.images.deinit(a.gpa);
@@ -256,8 +264,40 @@ pub const Atlas = struct {
         return a.put(key, bm);
     }
 
+    /// The image of an outline of size 1 with the y axis down (`pts` x
+    /// and y in turn, `ends` the index after the last point of each
+    /// contour) at `size4` quarter pixels, moved right by `sub` quarter
+    /// pixels. `id` names the outline for each size.
+    pub fn getOutline(a: *Atlas, id: u64, size4: u32, sub: u2, pts: []const f32, ends: []const u16) !AtlasGlyph {
+        const key: OutlineKey = .{ .id = id, .size = size4, .sub = sub };
+        if (a.outlines.get(key)) |g| return g;
+        const n = pts.len / 2;
+        const points = try a.gpa.alloc(ttf.Point, n);
+        defer a.gpa.free(points);
+        for (points, 0..) |*p, i| p.* = .{ .x = pts[2 * i], .y = pts[2 * i + 1], .on_curve = true };
+        const last = try a.gpa.alloc(u16, ends.len);
+        defer a.gpa.free(last);
+        for (last, ends) |*l, e| {
+            if (e == 0 or e > n) return error.GlyphTooLarge;
+            l.* = e - 1;
+        }
+        const s = @as(f32, @floatFromInt(size4)) * 0.25;
+        const bm = try raster.rasterizeXf(a.gpa, .{ .points = points, .contour_ends = last }, .{ .a = s, .d = s, .e = @as(f32, @floatFromInt(sub)) * 0.25 });
+        defer bm.deinit(a.gpa);
+        const entry = try a.place(bm);
+        try a.outlines.put(a.gpa, key, entry);
+        return entry;
+    }
+
     /// Puts the image of a glyph in the page under `key`.
     fn put(a: *Atlas, key: Key, bm: raster.Bitmap) !AtlasGlyph {
+        const entry = try a.place(bm);
+        try a.map.put(a.gpa, key, entry);
+        return entry;
+    }
+
+    /// Puts an image in the page, and gives its place.
+    fn place(a: *Atlas, bm: raster.Bitmap) !AtlasGlyph {
         var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
         if (bm.width > 0 and bm.height > 0) {
             if (a.pixels.len == 0) {
@@ -292,7 +332,6 @@ pub const Atlas = struct {
             a.shelf_h = @max(a.shelf_h, bm.height);
             a.generation += 1;
         }
-        try a.map.put(a.gpa, key, entry);
         return entry;
     }
 
@@ -301,6 +340,7 @@ pub const Atlas = struct {
     fn empty(a: *Atlas) void {
         a.restarts +%= 1;
         a.map.clearRetainingCapacity();
+        a.outlines.clearRetainingCapacity();
         a.pending.clearRetainingCapacity();
         a.shelf_y = 1;
         a.shelf_h = 0;
