@@ -28,7 +28,12 @@
 //! `spring_us`. With the phases of the system (AppKit), the band holds
 //! while the fingers stay on the trackpad (`App.touch_held`), up to
 //! `hold_us` after the last event of the gesture, and the wait of
-//! `settle_us` starts when they lift. Reduce motion turns the band off.
+//! `settle_us` starts when they lift. With no phases (the web), the
+//! momentum after a lift comes as more steps: the stretch is bound by the
+//! speed of the step that reached the end (`bounce_k`), and a step that
+//! is slower than half of the fastest step of the stretch does not start
+//! the wait of `settle_us` again, so the band springs back soon after
+//! the speed falls (ztk#2378). Reduce motion turns the band off.
 //!
 //! A drag of a scrollbar thumb sets `App.scroll_link`. The view that the
 //! thumb scrolls jumps with no ease during the drag, and its paint adds
@@ -60,6 +65,9 @@ const glide_s: f64 = 0.18;
 /// came for `settle_us`, in `spring_us`.
 const band_k: f64 = 0.55;
 pub const settle_us: i64 = 80_000;
+/// The stretch is at most this count of the pixels of the fastest step
+/// of the stretch: a flick gives a short bounce, as a native view does.
+pub const bounce_k: f64 = 6;
 pub const spring_us: i64 = 300_000;
 /// The longest hold of the band with the fingers down and no event: an
 /// end of the gesture that never comes does not keep the band.
@@ -104,6 +112,8 @@ pub const View = struct {
     /// changed them.
     stretch: f64 = 0,
     stretch_us: i64 = 0,
+    /// The pixels of the fastest step of the stretch.
+    stretch_peak: f64 = 0,
 
     /// True for the view of a canvas: content shorter than the window
     /// can move inside the window, as in wish, so `pos` can be negative.
@@ -259,15 +269,21 @@ pub const View = struct {
     }
 };
 
-/// A pixel step at an end goes into the stretch. A step back toward the
-/// content uses up the stretch first, and the rest moves the view.
-fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
+/// A pixel step at an end goes into the stretch, up to `bounce_k` times
+/// the fastest step of the stretch. A step back toward the content uses
+/// up the stretch first, and the rest moves the view. Only a step that is
+/// not slower than half of the fastest step starts the wait of
+/// `settle_us` again: the steps of a momentum slow down.
+pub fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
     if (v.stretch != 0) {
         // The band shows now: the step changes it.
         const s = v.stretch + d;
         if (std.math.sign(s) == std.math.sign(v.stretch)) {
-            v.stretch = s;
-            v.stretch_us = now;
+            const a = @abs(d);
+            if (a * 2 >= v.stretch_peak) v.stretch_us = now;
+            v.stretch_peak = @max(v.stretch_peak, a);
+            const bound = v.stretch_peak * bounce_k;
+            v.stretch = std.math.clamp(s, -bound, bound);
             return;
         }
         v.stretch = 0;
@@ -278,10 +294,13 @@ fn stretchBy(v: *View, base: f64, d: f64, now: i64) void {
     v.jump(to);
     const past = to - v.pos;
     if (past != 0) {
-        v.stretch = past;
+        v.stretch_peak = @abs(d);
+        const bound = v.stretch_peak * bounce_k;
+        v.stretch = std.math.clamp(past, -bound, bound);
         v.stretch_us = now;
     }
 }
+
 
 /// The size of one unit, one page, and one window pixel of a view, for
 /// `scroll N units|pages|pixels`: `pixel` is 1 / zoom for a canvas view.

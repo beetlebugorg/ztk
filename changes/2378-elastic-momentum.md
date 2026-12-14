@@ -1,0 +1,1 @@
+- **A short elastic band after a flick (#2378).** At the end of a list, a text, a tree, or a canvas, the momentum of a flick on the web stretched the band far into the blank space, and it sprang back only after the momentum ended. The stretch is now bound by the speed of the flick, and the band springs back soon after the steps slow down.

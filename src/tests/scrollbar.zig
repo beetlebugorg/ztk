@@ -520,3 +520,35 @@ test "scrollbar: the render thread moves content no further than its paint cover
     try t.expectEqual(@as(f32, -40), f[0]);
     try t.expectEqual(@as(f32, 120), f[1]);
 }
+
+test "scroll: the momentum of a flick at an end gives a short band that springs back when it slows (#2378)" {
+    var v: scroll.View = .{ .elastic = true };
+    v.setSize(1000, 100);
+    // A flick at the top: steps of 30 pixels each 16 ms, then a momentum
+    // of 60 steps that slow down by 5 % each, as the wheel events of a
+    // browser after a lift.
+    var now: i64 = 0;
+    var d: f64 = -30;
+    for (0..4) |_| {
+        scroll.stretchBy(&v, v.pos, d, now);
+        now += 16_000;
+    }
+    const fast_end = now - 16_000;
+    for (0..60) |_| {
+        d *= 0.95;
+        scroll.stretchBy(&v, v.pos, d, now);
+        now += 16_000;
+    }
+    // The stretch is bound by the speed of the flick.
+    try std.testing.expect(v.stretch < 0);
+    try std.testing.expect(-v.stretch <= 30 * scroll.bounce_k);
+    // The wait of settle_us started when the steps fell under half of
+    // their speed, after 14 steps of momentum, and before the last step.
+    try std.testing.expect(v.stretch_us < fast_end + 16 * 16_000);
+    try std.testing.expect(v.stretch_us >= fast_end);
+    // A step back toward the content uses up the stretch first.
+    const s0 = v.stretch;
+    scroll.stretchBy(&v, v.pos, 10, now);
+    try std.testing.expectApproxEqAbs(s0 + 10, v.stretch, 1e-9);
+    try std.testing.expectEqual(@as(f64, 0), v.pos);
+}
