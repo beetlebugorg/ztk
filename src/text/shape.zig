@@ -519,6 +519,14 @@ fn pick(font: *Font, first: Picked, cp: u21) Picked {
     }
     const g = font.glyph(cp);
     if (g != 0 or font.system != null) return .{ .font = font, .gid = g, .face = 0 };
+    if (fromChain(font, cp)) |p| return p;
+    // A face of the system that has the code point (ztk#2392).
+    if (font.fonts) |fs| if (fs.coverMiss(cp)) if (fromChain(font, cp)) |p| return p;
+    return .{ .font = font, .gid = 0, .face = 0 };
+}
+
+/// The glyph of `cp` from the first fallback font of `font` that has it.
+fn fromChain(font: *Font, cp: u21) ?Picked {
     var f = font.fallback;
     var k: u8 = 1;
     while (f) |x| : (k += 1) {
@@ -526,7 +534,7 @@ fn pick(font: *Font, first: Picked, cp: u21) Picked {
         if (fg != 0) return .{ .font = x, .gid = fg, .face = k };
         f = x.fallback;
     }
-    return .{ .font = font, .gid = 0, .face = 0 };
+    return null;
 }
 
 /// The end of the stretch of clusters from the cluster that ends at

@@ -1875,3 +1875,41 @@ test "atlas: slight hinting puts the x-height and the baseline of each letter on
         }
     };
 }
+
+/// A finder of one face, JetBrains Mono, for each code point it has.
+const CoverFinder = struct {
+    asked: u32 = 0,
+    const fd = @import("../text/fontdir.zig");
+    const vt: fd.Finder.VTable = .{ .find = find, .families = families, .cover = cover };
+    fn find(_: *anyopaque, _: []const u8, _: u16, _: bool) ?fd.Found {
+        return null;
+    }
+    fn families(_: *anyopaque) []const []const u8 {
+        return &.{};
+    }
+    fn cover(ctx: *anyopaque, cp: u21) ?fd.Found {
+        const self: *CoverFinder = @ptrCast(@alignCast(ctx));
+        self.asked += 1;
+        const data = @embedFile("mono_regular");
+        const face = @import("../text/ttf.zig").Face.initIndex(data, 0) catch return null;
+        if (face.glyphIndex(cp) == 0) return null;
+        return .{ .id = 0, .data = data, .index = 0, .family = "JetBrains Mono" };
+    }
+};
+
+test "shape: a code point that no face has comes from a face of the finder (ztk#2392)" {
+    const gpa = std.testing.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    var cf: CoverFinder = .{};
+    fonts.finder = .{ .ctx = &cf, .vtable = &CoverFinder.vt };
+    const font = try fonts.get(.{ .size = 20 }, 1);
+    // U+2500: Inter lacks it, and the face of the finder has it.
+    var run = try shape_mod.shape(gpa, font, "a\u{2500}\u{2502}b");
+    defer run.deinit(gpa);
+    try t.expect(run.glyphs[1].id != 0);
+    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expect(run.glyphs[2].id != 0);
+    // One question for the block of U+2500 to U+257F.
+    try t.expectEqual(@as(u32, 1), cf.asked);
+}

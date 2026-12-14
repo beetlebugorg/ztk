@@ -41,7 +41,15 @@ pub const Finder = struct {
         find: *const fn (ctx: *anyopaque, family: []const u8, weight: u16, italic: bool) ?Found,
         /// The family names, sorted. The list stays valid until the finder ends.
         families: *const fn (ctx: *anyopaque) []const []const u8,
+        /// A face that has a glyph for `cp`, for a code point that no face
+        /// of the text has, or null.
+        cover: ?*const fn (ctx: *anyopaque, cp: u21) ?Found = null,
     };
+
+    pub fn cover(f: Finder, cp: u21) ?Found {
+        const c = f.vtable.cover orelse return null;
+        return c(f.ctx, cp);
+    }
 
     pub fn find(f: Finder, family: []const u8, weight: u16, italic: bool) ?Found {
         return f.vtable.find(f.ctx, family, weight, italic);

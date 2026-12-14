@@ -206,6 +206,9 @@ pub const Fonts = struct {
     twins: std.ArrayListUnmanaged(*Font) = .empty,
     /// The installed fonts, when the program gives them.
     finder: ?Finder = null,
+    /// The blocks of 128 code points that `coverMiss` asked the finder
+    /// for, so each block asks once.
+    covered: std.AutoHashMapUnmanaged(u32, void) = .empty,
     /// The number in `faces` of each face of the finder, by its id.
     found: std.AutoHashMapUnmanaged(u32, u8) = .empty,
     /// Each advance of `shape.layout` is a whole logical pixel, as in
@@ -349,6 +352,7 @@ pub const Fonts = struct {
         f.app_data.deinit(f.gpa);
         for (f.fallbacks.items) |face| f.gpa.destroy(face);
         f.fallbacks.deinit(f.gpa);
+        f.covered.deinit(f.gpa);
         f.clearWidths();
         f.widths.deinit(f.gpa);
         f.runs.deinit(f.gpa);
@@ -563,6 +567,20 @@ pub const Fonts = struct {
         defer list.deinit(f.gpa);
         while (it.next()) |e| if (e.key_ptr.face < fallback_base and e.value_ptr.*.system == null) try list.append(f.gpa, e.value_ptr.*);
         for (list.items) |font| try f.link(font);
+    }
+
+    /// For a code point that no face of a font has: asks the finder for
+    /// a face of the system that has it, and adds that face as a
+    /// fallback. True when it added one. Each block of 128 code points
+    /// asks once. The headless backend has no finder, so its output stays
+    /// the same on each machine.
+    pub fn coverMiss(f: *Fonts, cp: u21) bool {
+        const fd = f.finder orelse return false;
+        const gop = f.covered.getOrPut(f.gpa, cp >> 7) catch return false;
+        if (gop.found_existing) return false;
+        const hit = fd.cover(cp) orelse return false;
+        f.addFallback(hit.data, hit.index) catch return false;
+        return true;
     }
 
     /// The most fallback faces.

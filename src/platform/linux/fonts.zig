@@ -8,13 +8,15 @@
 //! unmaps it. A family in an earlier folder hides the same face in a
 //! later folder. A lookup maps the file of the chosen face, and the map
 //! stays until `deinit`, so a run reads only the pages of the glyphs
-//! that it draws.
+//! that it draws. `cover` finds a face for a code point that no face
+//! of the text has (ztk#2392).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const Io = std.Io;
 const fontdir = @import("../../text/fontdir.zig");
+const ttf = @import("../../text/ttf.zig");
 
 /// The most files that the walk reads, and the largest file.
 const max_files = 8192;
@@ -76,7 +78,27 @@ pub const SystemFonts = struct {
         return .{ .ctx = s, .vtable = &vtable };
     }
 
-    const vtable: fontdir.Finder.VTable = .{ .find = find, .families = families };
+    const vtable: fontdir.Finder.VTable = .{ .find = find, .families = families, .cover = cover };
+
+    /// The first face of the index with a glyph for `cp`: a face of
+    /// weight 400, upright, and with no "mono" in its family first (the
+    /// text around it is not of fixed width), then a face of weight 400
+    /// and upright, then any face.
+    fn cover(ctx: *anyopaque, cp: u21) ?fontdir.Found {
+        const s: *SystemFonts = @ptrCast(@alignCast(ctx));
+        const ix = s.ensureIndex() orelse return null;
+        for (0..3) |pass| {
+            for (ix.entries.items, 0..) |*e, id| {
+                if (pass < 2 and (e.weight != 400 or e.italic)) continue;
+                if (pass == 0 and std.ascii.findIgnoreCase(e.family, "mono") != null) continue;
+                const data = s.mapped(e.file) orelse continue;
+                const face = ttf.Face.initIndex(data, e.index) catch continue;
+                if (face.glyphIndex(cp) == 0) continue;
+                return .{ .id = @intCast(id), .data = data, .index = e.index, .family = e.family };
+            }
+        }
+        return null;
+    }
 
     fn find(ctx: *anyopaque, family: []const u8, weight: u16, italic: bool) ?fontdir.Found {
         const s: *SystemFonts = @ptrCast(@alignCast(ctx));
