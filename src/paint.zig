@@ -185,6 +185,35 @@ pub fn box(w: *const Widget, b: *scene.Builder, style: *const Style) !void {
     try boxIn(w, b, style, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
 }
 
+/// The ring of -highlightthickness of a classic widget, as Tk draws it: the outer pixels of the widget in -highlightcolor with
+/// the focus, else in -highlightbackground (#763). Gives the rect inside
+/// the ring, for the box. A ttk widget, a width of 0, and the default
+/// width draw no ring.
+pub fn highlightRing(w: *const Widget, b: *scene.Builder, st: *const Style, r: geom.Rect) !geom.Rect {
+    if (w.class.ttk) return r;
+    // The theme draws the focus ring of the default: the ring of Tk is
+    // for a -highlightthickness of the script.
+    const t = optSlot(w, "-highlightthickness") orelse return r;
+    if (!t.set) return r;
+    const n: i32 = if (t.value == .pixels) t.value.pixels else 0;
+    if (n <= 0 or r.w <= 2 * n or r.h <= 2 * n) return r;
+    const name = if (w.state.focus) "-highlightcolor" else "-highlightbackground";
+    const c = optSlot(w, name) orelse return r;
+    if (c.value != .color) return r;
+    const ln: Style = .{ .background = c.value.color, .opacity = st.opacity };
+    try styledBox(b, .{ .x = r.x, .y = r.y, .w = r.w, .h = n }, &ln);
+    try styledBox(b, .{ .x = r.x, .y = r.y + r.h - n, .w = r.w, .h = n }, &ln);
+    try styledBox(b, .{ .x = r.x, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
+    try styledBox(b, .{ .x = r.x + r.w - n, .y = r.y + n, .w = n, .h = r.h - 2 * n }, &ln);
+    return r.inset(.{ .top = n, .right = n, .bottom = n, .left = n });
+}
+
+/// The slot of an option, or null when the class does not have it.
+fn optSlot(w: *const Widget, name: []const u8) ?*const options.Slot {
+    for (w.class.specs, 0..) |s, i| if (std.mem.eql(u8, s.name, name)) return &w.opts[i];
+    return null;
+}
+
 /// `box` in the rectangle `r` of the widget, such as the box inside the
 /// margin of a combobox.
 pub fn boxIn(w: *const Widget, b: *scene.Builder, style: *const Style, r: geom.Rect) !void {

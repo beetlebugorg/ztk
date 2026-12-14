@@ -106,6 +106,7 @@ fn paintMessage(w: *Widget, b: *scene.Builder) anyerror!void {
     const an = options.get(w, "-anchor").value;
     const ju = options.get(w, "-justify").value;
     try paint.label(w, b, paint.contentRect(w, st), joined, st, if (an == .anchor) an.anchor else .center, if (ju == .justify) ju.justify else .left);
+    _ = try paint.highlightRing(w, b, st, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
 }
 
 pub fn register(app: *App) !void {

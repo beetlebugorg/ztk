@@ -1,0 +1,1 @@
+- **The ring of `-highlightthickness` (#787).** The `message`, `labelframe`, and `menubutton` widgets draw the ring of a `-highlightthickness` that the script sets, in `-highlightcolor` with the focus and in `-highlightbackground` without it, as the classic entry does. A `-indicatoron 0` of the script hides the chevron of a `menubutton`.

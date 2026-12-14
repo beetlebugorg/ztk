@@ -332,6 +332,7 @@ fn paintFrame(w: *Widget, b: *scene.Builder) anyerror!void {
         else => .{ .{ .x = 0, .y = ts.h, .w = gw, .h = gh - ts.h }, .{ .x = 0, .y = 0, .w = gw, .h = ts.h } },
     };
     try paint.styledBox(b, box, st);
+    _ = try paint.highlightRing(w, b, st, .{ .x = 0, .y = 0, .w = gw, .h = gh });
     if (ts.h == 0 or labelWidget(w) != null) return;
     const ls = labelStyle(w);
     const ins = paint.insets(&ls);

@@ -1,6 +1,7 @@
 //! Tests of the look of the entry widgets (#763): -justify places the
 //! text in a field wider than the text, and the classic entry and
-//! spinbox draw the ring of -highlightthickness.
+//! spinbox draw the ring of -highlightthickness, and so do the message,
+//! labelframe, and menubutton (#787).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -175,4 +176,52 @@ test "entry look: the button options of the classic spinbox change the buttons" 
             return e;
         };
     };
+}
+
+test "entry look: the message, labelframe, and menubutton draw the highlight ring (#787)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\. configure -background white
+        \\message .m -text Hi -highlightthickness 4 -highlightbackground #ff0000
+        \\labelframe .l -text L -width 40 -height 30 -highlightthickness 4 -highlightbackground #ff0000
+        \\menubutton .b -text M -highlightthickness 4 -highlightbackground #ff0000
+        \\pack .m .l .b -padx 10 -pady 10
+        \\focus .
+        \\update
+    );
+    for ([_][]const u8{ ".m", ".l", ".b" }) |p| {
+        const w = h.app.find(p).?;
+        const at = px(&h, @intCast(w.geom.x + 1), @intCast(w.geom.y + w.geom.h - 2));
+        t.expect(at[0] > 200 and at[1] < 60 and at[2] < 60) catch |e| {
+            std.debug.print("{s}: {any}\n", .{ p, at });
+            return e;
+        };
+    }
+}
+
+test "entry look: -indicatoron 0 of the script hides the chevron of a menubutton (#787)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menubutton .a -text M -background white -foreground white
+        \\menubutton .b -text M -background white -foreground white -indicatoron 0
+        \\pack .a .b
+        \\update
+    );
+    var counts: [2]usize = .{ 0, 0 };
+    for ([_][]const u8{ ".a", ".b" }, 0..) |p, k| {
+        const w = h.app.find(p).?;
+        const ox: usize = @intCast(w.geom.x);
+        const oy: usize = @intCast(w.geom.y);
+        const x0: usize = @intCast(@divTrunc(w.geom.w * 2, 3));
+        for (x0..@intCast(w.geom.w - 3)) |x| for (3..@intCast(w.geom.h - 3)) |y| {
+            const c = px(&h, ox + x, oy + y);
+            if (@as(u32, c[0]) + c[1] + c[2] < 700) counts[k] += 1;
+        };
+    }
+    try t.expect(counts[0] > 0);
+    try t.expectEqual(@as(usize, 0), counts[1]);
 }

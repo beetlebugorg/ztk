@@ -108,6 +108,11 @@ fn teardown(w: *Widget) void {
 fn paintButton(w: *Widget, b: *scene.Builder) anyerror!void {
     try label.paintLabel(w, b);
     const app = w.app;
+    _ = try paint.highlightRing(w, b, &w.style, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+    // An -indicatoron of the script turns the chevron off; the look
+    // shows it by default.
+    const ind = options.get(w, "-indicatoron");
+    if (ind.set and ind.value == .boolean and !ind.value.boolean) return;
     const st = app.styles.compute(w, "indicator", &w.style, app.env);
     const ins = paint.insets(&w.style);
     if (ins.right < 14) return;
