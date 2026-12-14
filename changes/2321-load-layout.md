@@ -1,0 +1,1 @@
+- **Faster first layout of a large text (#2321).** With no selection, a text widget lays out its lines without the style of the selection. That style reads the clock, once for each line.

@@ -211,9 +211,15 @@ fn dlineOpts(w: *Widget, at: Pos) DLineOpts {
     return o;
 }
 
-/// The colors of the part `::selection`, for `sel` with no colors of its own.
+/// The colors of the part `::selection`, for `sel` with no colors of its
+/// own. With no selection, none: the style of the part reads the clock
+/// for its animation, and a load lays out each line (ztk#2321).
 fn selColors(w: *Widget) [2]?geom.Color {
     const d = text.data(w);
+    const has_sel = for (d.buf.tags.order.items) |tag| {
+        if (std.mem.eql(u8, tag.name, "sel")) break tag.ranges.items.len != 0;
+    } else false;
+    if (!has_sel) return .{ null, null };
     if (!w.state.focus) {
         const inact = options.get(w, "-inactiveselectbackground");
         if (inact.set) return .{ if (inact.value == .color) inact.value.color else null, null };
