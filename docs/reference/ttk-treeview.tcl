@@ -1091,7 +1091,7 @@ command ttk::treeview {
         tcl 9.1
         synopsis {PATHNAME expand ?-recurse? ITEMS}
         summary {Opens items.}
-        description {Sets `-open` of each item of the list ITEMS, as `item ITEM -open` does. With `-recurse`, it also opens each item under them. An empty list is the root.}
+        description {Sets `-open` of each item of the list ITEMS that has children, as `item ITEM -open` does. With `-recurse`, it also opens each item under them that has children. An item with no children stays closed, as in Tk 9.1. An empty list is the root.}
         returns {An empty string.}
         see {{ttk::treeview item}}
         example {
@@ -1101,7 +1101,7 @@ command ttk::treeview {
             .ttvex insert {} end -id b
             .ttvex expand -recurse {}
             list [.ttvex item a -open] [.ttvex item a1 -open]
-        } {1 1}
+        } {1 0}
         error {ttk::treeview .ttvex2; .ttvex2 expand} {wrong # args: should be ".ttvex2 expand ?-recurse? items"} NONE
     }
     subcommand collapse {
