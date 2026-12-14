@@ -1,0 +1,1 @@
+- **The browser example says why it does not use Chromium** (#1871): with `-engine chromium` and no package of Chromium, it prints the reason of the fallback to the web view of the system, such as "the Chromium engine is not installed".

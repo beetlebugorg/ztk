@@ -41,6 +41,10 @@ proc web::init {box engine onload ontitle} {
         set on 0
         return 0
     }
+    # The widget falls back to the web view of the system when the engine
+    # cannot open, such as with no package of Chromium. Say why.
+    set why [$box.probe engine -reason]
+    if {$why ne ""} { puts stderr "browser: -engine $engine: $why" }
     destroy $box.probe
     set on 1
     return 1
