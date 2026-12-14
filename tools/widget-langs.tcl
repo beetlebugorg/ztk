@@ -121,8 +121,10 @@ proc runShot {env args} {
 # The share of the pixels in percent that may differ in an example whose
 # picture depends on the time of the shot. The loop of game-frames moves a
 # ball and writes the count in each frame of the display, and a compiled
-# program reaches the shot one or two frames after the Tcl version.
-set loose {game-frames 3.0}
+# program reaches the shot one or two frames after the Tcl version. The
+# thumb of the scrollbar eases to its first view over 160 ms, so its
+# length depends on the frame of the shot.
+set loose {game-frames 3.0 scrollbar 3.0}
 
 # Compares two PNG files. Gives the empty string, or the reason of a
 # difference. LIMIT is the share of the pixels in percent that may differ.
