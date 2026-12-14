@@ -13,7 +13,9 @@
 //! mark with an advance of 0 stays at the pen (fonts draw such marks to
 //! the left of the origin), and a mark with an advance is centered on
 //! the base. ZWJ and the variation selectors get no glyph. The layout of
-//! ztk has no ligatures; a shaper of the system has them.
+//! ztk has no ligatures; a shaper of the system has them. An Arabic
+//! letter gets the glyph of its contextual form from the Presentation
+//! Forms-B of a face that has them (`arabic.zig`).
 //!
 //! A line with right-to-left text (Arabic, Hebrew, and the other scripts
 //! of Bidi_Class R and AL, Arabic digits, or a bidi control) goes in the
@@ -31,6 +33,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const arabic = @import("arabic.zig");
 const num = @import("../base/num.zig");
 const font_mod = @import("font.zig");
 const Font = font_mod.Font;
@@ -537,6 +540,22 @@ fn fromChain(font: *Font, cp: u21) ?Picked {
     return null;
 }
 
+/// The glyph of `cp`, the code point at byte `i` of `text`: an Arabic
+/// letter gets the glyph of its contextual form (`arabic.form`) when a
+/// face has one (ztk#2391).
+fn pickForm(font: *Font, base: Picked, text: []const u8, i: usize, cp: u21) Picked {
+    if (arabic.lamAlef(text, i, cp)) |lig| {
+        const p = pick(font, base, lig);
+        if (p.gid != 0) return p;
+    }
+    const f = arabic.form(text, i, cp);
+    if (f != cp) {
+        const p = pick(font, base, f);
+        if (p.gid != 0) return p;
+    }
+    return pick(font, base, cp);
+}
+
 /// The end of the stretch of clusters from the cluster that ends at
 /// `end`, whose first code points fall to the fallback font `last`, with
 /// the spaces between them: a phrase of Arabic or Hebrew stays one
@@ -705,12 +724,20 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
                 j += d.len;
                 continue;
             }
+            // An alef after a lam is in the glyph of the ligature of the
+            // lam, when a face has it (ztk#2391).
+            if (d.valid) if (arabic.afterLam(text, j, d.cp)) |li| {
+                if (pick(font, base, arabic.lamAlef(text, li, 0x0644).?).gid != 0) {
+                    j += d.len;
+                    continue;
+                }
+            };
             const got: Picked = if (!d.valid)
                 .{ .font = font, .gid = 0, .face = 0 }
             else if (emoji and j == i)
                 pickColor(font, d.cp) orelse pick(font, base, d.cp)
             else
-                pick(font, base, d.cp);
+                pickForm(font, base, text, j, d.cp);
             const us = got.font.unitScale();
             const raw = @as(f32, @floatFromInt(got.font.advance(got.gid))) * us;
             const adv = if (whole) wholePx(raw, font.scale) else raw;
@@ -823,4 +850,8 @@ fn computeWidth(gpa: std.mem.Allocator, font: *Font, text: []const u8) i32 {
     };
     const pen = layout(font, text, gpa, null) catch return 0;
     return ceilWidth(pen, font.scale);
+}
+
+test {
+    _ = arabic;
 }

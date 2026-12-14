@@ -1,0 +1,1 @@
+- **Arabic letters join (#2391).** The layout of ztk gives each Arabic letter its initial, medial, final, or isolated form from its neighbors, with the glyphs of the Arabic Presentation Forms-B of a font that has them, such as DejaVu Sans. A lam before an alef makes one glyph with it. Each letter showed its isolated form.
