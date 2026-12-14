@@ -593,3 +593,13 @@ test "bind: the deltas of a trackpad fling move the content by their sum (#830)"
     _ = try h.eval("set ::fling [lmap v $::fling {expr {-$v}}]; replay .c; replay .l");
     try t.expectEqualStrings("1 0", try h.eval("list [expr {[.c canvasy 0] <= 1}] [.l nearest 0]"));
 }
+
+test "bind: selection own gives a widget its window for event generate" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // As in wish: no window, no event. The owner of a selection has one.
+    try t.expectEqualStrings("", try h.eval("set ::r {}; frame .f; bind .f <<X>> {set ::r fired}; event generate .f <<X>>; set ::r"));
+    try t.expectEqualStrings("fired", try h.eval("selection own .f; event generate .f <<X>>; set ::r"));
+    try t.expectEqualStrings("1", try h.eval("set ::n 0; listbox .l; .l insert end a; bind .l <<ListboxSelect>> {incr ::n}; .l selection set 0; event generate .l <<ListboxSelect>>; set ::n"));
+}

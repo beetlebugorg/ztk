@@ -1776,6 +1776,8 @@ proc ::selection {args} {
             if {[llength $args] == 2} {dict set o -command [lindex $args 1]}
             set w [lindex $args 0]
             ::ztk::priv::sel::Window $w
+            # The owner gets its window now, as Tk_OwnSelection makes it.
+            winfo id $w
             if {[info exists owner($s)] && $owner($s) ne $w && [info exists lost($s)] && $lost($s) ne ""} {
                 set cmd $lost($s)
                 unset lost($s)
