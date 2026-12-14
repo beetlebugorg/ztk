@@ -348,3 +348,16 @@ test "font: the messages of actual and metrics at Tk 9.1 (ztk#2387)" {
     try t.expectEqualStrings("wrong # args: should be \"font metrics font ?-displayof window? ?-option?\"", try h.evalError("font metrics"));
     try t.expectEqualStrings("bad metric \"abc\": must be -ascent, -descent, -fixed, or -linespace", try h.evalError("font metrics {Courier 12} abc"));
 }
+
+test "menu: a bad -state of an entry lists the states in the order of Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("menu .m1; .m1 add command -label foo");
+    try t.expectEqualStrings("bad state \"foo\": must be active, normal, or disabled", try h.evalError(".m1 entryconfigure 1 -state foo"));
+    try h.it.setTclVersion(.v9_1);
+    // menuDraw-6.6 of menuDraw.test of Tk 9.1.
+    try t.expectEqualStrings("bad state \"foo\": must be active, disabled, or normal", try h.evalError(".m1 entryconfigure 1 -state foo"));
+    _ = try h.eval(".m1 entryconfigure 1 -state disabled");
+    try t.expectEqualStrings("disabled", try h.eval(".m1 entrycget 1 -state"));
+}

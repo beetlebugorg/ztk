@@ -70,6 +70,8 @@ pub const Opt = enum { activebackground, activeforeground, accelerator, backgrou
 const n_opts = @typeInfo(Opt).@"enum".field_names.len;
 
 const state_words = [_][]const u8{ "active", "normal", "disabled" };
+/// Tk 9 lists the states of an entry in the order of the alphabet.
+const state_words9 = [_][]const u8{ "active", "disabled", "normal" };
 const compound_words = [_][]const u8{ "bottom", "center", "left", "none", "right", "top" };
 
 fn e(comptime name: []const u8, t: options.Type, default: []const u8) Spec {
@@ -91,7 +93,7 @@ const opt_specs = [n_opts]Spec{
     e("-hidemargin", .boolean, "0"),
     e("-image", .image, ""),
     e("-label", .string, ""),
-    .{ .name = "-state", .type = .word, .default = "normal", .words = &state_words },
+    .{ .name = "-state", .type = .word, .default = "normal", .words = &state_words, .words9 = &state_words9 },
     e("-underline", .int, "-1"),
     e("-indicatoron", .boolean, "1"),
     e("-offvalue", .string, "0"),
