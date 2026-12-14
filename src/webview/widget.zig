@@ -433,8 +433,7 @@ fn ensureView(w: *Widget) ?engine.View {
     if (d.view) |v| return v;
     if (d.placeholder or d.gone) return null;
     const st = &w.style;
-    const bg = st.background;
-    const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = .{ bg.r, bg.g, bg.b, 255 } }) catch return null;
+    const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = pageBackground(st.background) }) catch return null;
     d.view = v;
     w.app.inbox_sources += 1;
     if (text(w, "-request").len > 0) _ = engine.setControl(v, true);
@@ -445,6 +444,25 @@ fn ensureView(w: *Widget) ?engine.View {
         engine.html(v, text(w, "-html"), "");
     }
     return v;
+}
+
+/// The color of a page with no background of its own: the background of
+/// the widget over white. A theme can give the widget a transparent
+/// background, and a page of Chrome with no background is white
+/// (ztk#2384).
+pub fn pageBackground(c: geom.Color) [4]u8 {
+    const blend = struct {
+        fn of(x: u8, a: u8) u8 {
+            return @intCast((@as(u32, x) * a + 255 * (255 - @as(u32, a)) + 127) / 255);
+        }
+    };
+    return .{ blend.of(c.r, c.a), blend.of(c.g, c.a), blend.of(c.b, c.a), 255 };
+}
+
+test "a transparent background of the widget gives a white page" {
+    try std.testing.expectEqual([4]u8{ 255, 255, 255, 255 }, pageBackground(.{ .r = 0, .g = 0, .b = 0, .a = 0 }));
+    try std.testing.expectEqual([4]u8{ 10, 20, 30, 255 }, pageBackground(.{ .r = 10, .g = 20, .b = 30 }));
+    try std.testing.expectEqual([4]u8{ 128, 128, 128, 255 }, pageBackground(.{ .r = 0, .g = 0, .b = 0, .a = 127 }));
 }
 
 fn measure(w: *Widget) geom.Size {
