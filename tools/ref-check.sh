@@ -10,7 +10,10 @@
 #   tools/ref-check.sh [ztk]      (after: zig build)
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
-ztk="${1:-$root/zig-out/bin/ztk}"
+ztk="$root/zig-out/bin/ztk"
+# On Windows the program is ztk.exe, and exec of Tcl needs that name.
+[ -f "$ztk.exe" ] && ztk="$ztk.exe"
+ztk="${1:-$ztk}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$root"
