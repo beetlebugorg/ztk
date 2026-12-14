@@ -2528,3 +2528,12 @@ test "canvas: with Tcl 9.1 a polygon has an outline by default, as Tk 9.1 (ztk#2
     _ = try h.eval(".c create polygon 0 0 10 0 5 10 -tags q");
     try t.expectEqualStrings("", try h.eval(".c itemcget q -outline"));
 }
+
+test "canvas: with Tcl 9.1 the bbox of an arc counts each point at its nearest pixel (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("canvas .c; .c create arc 50 125 75 150 -start 45 -extent 90");
+    try t.expectEqualStrings("52 123 73 140", try h.eval(".c bbox all"));
+}

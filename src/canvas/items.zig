@@ -796,7 +796,7 @@ pub fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Pt), c: [4
 }
 
 /// The bounding box of an item for `bbox`, with the rules of Tk.
-pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64) ?Box {
+pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64, tcl9: bool) ?Box {
     switch (t) {
         .rectangle, .oval => {
             if (coords.len < 4) return null;
@@ -811,13 +811,20 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             var buf: [8192]u8 = undefined;
             var fba = std.heap.FixedBufferAllocator.init(&buf);
             arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
-            // Each point counts with the pixel that holds it (its floor);
-            // the margin below covers the rest of that pixel.
-            var b: Box = .{ fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2), fl((c[0] + c[2]) / 2), fl((c[1] + c[3]) / 2) };
-            if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ fl(pts.items[0].x), fl(pts.items[0].y), fl(pts.items[0].x), fl(pts.items[0].y) };
+            // Tk 9.1 counts each point at its nearest pixel, and Tk 8.6 at
+            // the pixel below it; the margin covers the width and one more
+            // pixel.
+            const half: f64 = if (tcl9) 0.5 else 0;
+            const nr = struct {
+                fn f(v: f64, h: f64) i32 {
+                    return fl(v + h);
+                }
+            }.f;
+            var b: Box = .{ nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half), nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half) };
+            if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ nr(pts.items[0].x, half), nr(pts.items[0].y, half), nr(pts.items[0].x, half), nr(pts.items[0].y, half) };
             for (pts.items) |p| {
-                const px = fl(p.x);
-                const py = fl(p.y);
+                const px = nr(p.x, half);
+                const py = nr(p.y, half);
                 b = .{ @min(b[0], px), @min(b[1], py), @max(b[2], px), @max(b[3], py) };
             }
             const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((width + 1) / 2));
@@ -1083,15 +1090,15 @@ const testing = std.testing;
 
 test "canvas items: bbox follows the rules of wish" {
     var a: Attr = .{ .outline = .{ .r = 0, .g = 0, .b = 0 } };
-    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }).?);
-    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }, false).?);
     var l: Attr = .{};
-    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }, false).?);
     l.arrow = .last;
-    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }, false).?);
     var p: Attr = .{};
-    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }).?);
-    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }, false).?);
 }
 
 test "canvas arc: the steps have a limit for a huge and for a non-finite radius" {

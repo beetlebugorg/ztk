@@ -1,0 +1,1 @@
+- **Arc bounding box (#2387).** The bounding box of an arc counts each point of the arc at its nearest pixel with Tcl 9.1, as Tk 9.1 does, so `canvas-22.1` passes. Some arcs still differ from Tk by one pixel at an edge.

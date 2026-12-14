@@ -193,7 +193,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
+    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer, w.app.it.tcl9());
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
