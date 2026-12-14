@@ -727,7 +727,7 @@ pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!
 }
 
 /// True when a script cannot name the option in the Tcl release of `it`.
-fn hiddenIn(s: Spec, it: *const ztcl.Interp) bool {
+pub fn hiddenIn(s: Spec, it: *const ztcl.Interp) bool {
     return s.hidden or (s.tk9 and !it.tcl9());
 }
 

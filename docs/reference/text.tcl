@@ -1105,7 +1105,7 @@ command text {
             text .lc
             .lc insert end "hello"
             .lc locale 1.0
-        } {}
+        } C -note {The -locale of the widget, "C" by default.}
         error {text .lc2; .lc2 locale} {wrong # args: should be ".lc2 locale index"} {TCL WRONGARGS} -tcl 9.1
         error {text .lc3; .lc3 locale bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX} -tcl 9.1
     }

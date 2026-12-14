@@ -1913,3 +1913,20 @@ test "shape: a code point that no face has comes from a face of the finder (ztk#
     // One question for the block of U+2500 to U+257F.
     try t.expectEqual(@as(u32, 1), cf.asked);
 }
+
+test "text: the -locale of a tag and locale of an index at Tk 9.1 (ztk#2387)" {
+    var h: testing_h.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk 8.6 has no -locale of a tag.
+    _ = try h.eval("text .t0");
+    try t.expectEqualStrings("unknown option \"-locale\"", try h.evalError(".t0 tag configure x -locale en_US"));
+    try t.expectEqualStrings("0", try h.eval("expr {[lsearch -index 0 [.t0 tag configure x] -locale] >= 0}"));
+    try h.it.setTclVersion(.v9_1);
+    // textTag-1.38 and 1.39 of textTag.test of Tk 9.1.
+    _ = try h.eval("text .t; .t insert end abcdef; .t tag configure x -locale en_US; .t tag add x 1.0 1.3");
+    try t.expectEqualStrings("en_US en_US C", try h.eval("list [.t locale 1.0] [.t locale 1.2] [.t locale 1.3]"));
+    _ = try h.eval(".t configure -locale TCL8; .t tag configure x -locale nl_NL");
+    try t.expectEqualStrings("nl_NL nl_NL tcl8", try h.eval("list [.t locale 1.0] [.t locale 1.2] [.t locale 1.3]"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lsearch -index 0 [.t tag configure x] -locale] >= 0}"));
+}
