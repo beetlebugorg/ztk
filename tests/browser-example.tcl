@@ -204,4 +204,34 @@ ok "each tab shows in the smallest window" [expr {[winfo x $::tabs::bar.new] + [
 wm geometry . 1000x600
 update
 
+# The Network panel (network.tcl) with requests made here: the views of
+# Chromium give them in a run with the grant.
+toplevel .nt
+network::init .nt.net
+pack .nt.net -fill both -expand 1
+frame .nt.view
+foreach id {a b} { network::watch $id .nt.view }
+set ::network::on 1
+network::show a
+proc req {url type status bytes {error ""}} {
+    dict create id 1 method GET url $url type $type status $status mime text/plain bytes $bytes start 10.0 response 20.0 end 42.4 error $error
+}
+network::add a [req https://example.com/ mainframe 200 512]
+network::add a [req https://example.com/app.js?v=2 script 200 4096]
+network::add a [req https://example.com/gone.png image 0 0 canceled]
+network::add b [req https://other.example/ mainframe 200 100]
+set rows [.nt.net.list children {}]
+ok "the panel lists the 3 requests of tab a" [expr {[llength $rows] == 3}]
+ok "the name of the page is its host" [expr {[.nt.net.list item [lindex $rows 0] -text] eq "example.com"}]
+ok "the name of a file is the last part of its path" [expr {[.nt.net.list item [lindex $rows 1] -text] eq "app.js"}]
+ok "the values of a request" [expr {[.nt.net.list item [lindex $rows 1] -values] eq {200 script {4.0 kB} {32 ms}}}]
+ok "a request with an error shows the error" [expr {[lindex [.nt.net.list item [lindex $rows 2] -values] 0] eq "canceled"}]
+network::show b
+ok "tab b shows its own request" [expr {[llength [.nt.net.list children {}]] == 1}]
+network::add b [req https://other.example/next mainframe 200 100]
+ok "a new page of the tab starts a new list" [expr {[llength [.nt.net.list children {}]] == 1 && [.nt.net.list item [lindex [.nt.net.list children {}] 0] -text] eq "next"}]
+network::clear
+ok "Clear empties the list" [expr {[llength [.nt.net.list children {}]] == 0}]
+destroy .nt
+
 exit $::failed

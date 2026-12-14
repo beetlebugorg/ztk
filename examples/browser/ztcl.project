@@ -8,5 +8,5 @@ name     browser
 version  0.1.0
 tcl      9.1
 main     main.tcl
-files    {address.tcl bookmarks.tcl data.tcl icons.tcl tabs.tcl toolbar.tcl web.tcl browser.css}
+files    {address.tcl bookmarks.tcl data.tcl icons.tcl tabs.tcl toolbar.tcl web.tcl network.tcl browser.css}
 allow    {event file channels webview chromium}

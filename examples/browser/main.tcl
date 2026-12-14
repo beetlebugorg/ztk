@@ -13,6 +13,9 @@
 #!   the bookmarks     bookmarks.tcl
 #!   the page          a text widget, below
 #!
+#! With `-engine chromium`, the Network panel (network.tcl) shows the
+#! requests of the page below it: Ctrl+Alt+I, or Cmd+Alt+I on macOS.
+#!
 #! Each row is its own module with a small interface: the tab strip calls
 #! back with the id of a tab, and the address bar and the bookmarks with
 #! an address. This file joins them: the history of each tab, the page
@@ -42,7 +45,7 @@
 #! made-up ones of data.tcl, and the example loads nothing.
 
 set here [file dirname [info script]]
-foreach part {data icons tabs address toolbar bookmarks web} { source [file join $here $part.tcl] }
+foreach part {data icons tabs address toolbar bookmarks web network} { source [file join $here $part.tcl] }
 ztk::style load browser.css
 icons::init
 
@@ -109,6 +112,11 @@ frame .view -borderwidth 0
 if {[web::init .view [opt -engine webkit] app::webLoaded app::webTitled]} {
     pack forget .page
     pack .view -side top -fill both -expand 1
+    if {[opt -engine webkit] eq "chromium"} {
+        network::init .net
+        set ::web::onview network::watch
+        bind all <[app::mod]-Alt-i> {network::toggle .view; break}
+    }
 }
 
 # ---- the history of each tab ----
@@ -282,6 +290,7 @@ proc app::title {url} {
 proc app::renderWeb {} {
     set id $::tabs::current
     web::show $id
+    network::show $id
     set url [web::url $id]
     address::show $url
     lassign [web::canStep $id] b f
@@ -381,7 +390,7 @@ proc app::newTab {} {
 
 tabs::init $strip \
     onselect {apply {{id} { app::render }}} \
-    onclose {apply {{id} { unset -nocomplain app::page($id); if {$::web::on} { web::close $id } }}} \
+    onclose {apply {{id} { unset -nocomplain app::page($id); if {$::web::on} { web::close $id; network::forget $id } }}} \
     onnew app::newTab
 
 set layout [opt -layout [file join [tk appdata] toolbar.txt]]

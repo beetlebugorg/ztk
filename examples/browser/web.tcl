@@ -22,6 +22,7 @@ namespace eval web {
     variable engine webkit ;# the value of -engine of each view
     variable onload {}     ;# command prefix: id url, after a load
     variable ontitle {}    ;# command prefix: id title
+    variable onview {}     ;# command prefix: id view, after a new view
     variable hist          ;# per tab: {pos urls}, from the loads
     variable step          ;# per tab: the step of back or forward that waits
     array set hist {}
@@ -57,6 +58,7 @@ proc web::ensure {id} {
     bind $w <<WebviewTitle>> [list web::titled $id %d]
     $w bind open [list web::openFromPage $id]
     set ::web::hist($id) {-1 {}}
+    if {$::web::onview ne ""} { {*}$::web::onview $id $w }
     return $w
 }
 
