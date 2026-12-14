@@ -50,6 +50,14 @@ command ztk::draw {
             ztk::draw fill f1 {M 0 0 h 20 v 20 h -20 Z M 5 5 v 10 h 10 v -10 Z} -color #2060c0
         } {}
         error {ztk::draw create f2; ztk::draw fill f2 {M 0 0 L 1 0 L 0 1 Z} -width 2} {bad option "-width": must be -color or -opacity} NONE
+        option -color {
+            type {color}
+            summary {Sets the color of the fill, which is black by default.}
+        }
+        option -opacity {
+            type {number}
+            summary {Sets the opacity of the fill, from 0 to 1.}
+        }
     }
 
     subcommand stroke {
@@ -86,6 +94,34 @@ command ztk::draw {
             set n
         } {2}
         error {ztk::draw create s2; ztk::draw stroke s2 {M 0 0 L 1 1} -cap flat} {bad cap "flat": must be butt, round, or square} NONE
+        option -color {
+            type {color}
+            summary {Sets the color of the line.}
+        }
+        option -width {
+            type {number}
+            summary {Sets the width of the line in pixels, which is 1 by default.}
+        }
+        option -cap {
+            type {butt, round, or square}
+            summary {Sets the ends of an open subpath.}
+        }
+        option -join {
+            type {miter, round, or bevel}
+            summary {Sets the corners.}
+        }
+        option -miterlimit {
+            type {number}
+            summary {Sets the limit of a miter join, which is 4 by default.}
+        }
+        option -dash {
+            type {list}
+            summary {Sets the lengths of the dashes in pixels: on, off, on, and so on.}
+        }
+        option -opacity {
+            type {number}
+            summary {Sets the opacity of the line.}
+        }
     }
 
     subcommand rect {
@@ -102,6 +138,30 @@ command ztk::draw {
         } {commands 1 bbox {0.0 0.0 40.0 20.0}}
         error {ztk::draw create e3; ztk::draw rect e3 0 0 1 1 -radius {1 2}} {bad radius "1 2": must be 1 or 4 numbers} NONE
         error {ztk::draw create e4; ztk::draw rect e4 0 0 1} {wrong # args: should be "ztk::draw rect NAME X Y WIDTH HEIGHT ?-color COLOR? ?-radius RADII? ?-smooth BOOL? ?-borderwidth N? ?-bordercolor COLOR? ?-opacity N?"} {TCL WRONGARGS}
+        option -color {
+            type {color}
+            summary {Sets the color of the box.}
+        }
+        option -radius {
+            type {list}
+            summary {Sets one radius or four radii of the corners.}
+        }
+        option -smooth {
+            type {boolean}
+            summary {Makes the corners smooth, as superellipses.}
+        }
+        option -borderwidth {
+            type {number}
+            summary {Sets the width of the border inside the box.}
+        }
+        option -bordercolor {
+            type {color}
+            summary {Sets the color of the border, which is black by default.}
+        }
+        option -opacity {
+            type {number}
+            summary {Sets the opacity of the box.}
+        }
     }
 
     subcommand text {
@@ -117,6 +177,18 @@ command ztk::draw {
             ztk::draw info t1
         } {commands 1 bbox {4.0 -2.0 50.0 18.0}}
         error {ztk::draw create e5; ztk::draw text e5 0 0 hi -size 3} {bad option "-size": must be -font, -color, or -opacity} NONE
+        option -font {
+            type {string}
+            summary {Sets the font, which is `TkDefaultFont` by default.}
+        }
+        option -color {
+            type {color}
+            summary {Sets the color of the text.}
+        }
+        option -opacity {
+            type {number}
+            summary {Sets the opacity of the text.}
+        }
     }
 
     subcommand image {
@@ -133,6 +205,14 @@ command ztk::draw {
             ztk::draw info m1
         } {commands 1 bbox {0.0 0.0 16.0 16.0}}
         error {ztk::draw create e6; ztk::draw image e6 ph1 0 0 1 1 -filter x} {bad option "-filter": must be -opacity or -nearest} NONE
+        option -opacity {
+            type {number}
+            summary {Sets the opacity of the image.}
+        }
+        option -nearest {
+            type {boolean}
+            summary {Gives each pixel the nearest pixel of the photo, in place of the bilinear filter.}
+        }
     }
 
     subcommand push {
@@ -150,6 +230,18 @@ command ztk::draw {
             ztk::draw info u1
         } {commands 3 bbox {10.0 10.0 40.0 40.0}}
         error {ztk::draw create e7; ztk::draw push e7 -transform {1 0 0}} {bad transform "1 0 0": must be a list of 6 numbers} NONE
+        option -transform {
+            type {list}
+            summary {Sets the matrix `a b c d e f` of the state.}
+        }
+        option -clip {
+            type {list}
+            summary {Sets the clip rectangle `X Y WIDTH HEIGHT` of the state.}
+        }
+        option -opacity {
+            type {number}
+            summary {Multiplies the opacity of each next command.}
+        }
     }
 
     subcommand pop {
@@ -183,6 +275,10 @@ command ztk::draw {
             dict get [ztk::draw info row] commands
         } {2}
         error {ztk::draw create e9; ztk::draw picture e9 star -scale 2} {bad option "-scale": must be -transform} NONE
+        option -transform {
+            type {list}
+            summary {Applies a matrix inside the transform of the current state.}
+        }
     }
 
     subcommand clear {
@@ -231,6 +327,10 @@ command ztk::draw {
             list [image width rrp] [rrp get 1 1]
         } {8 {255 0 0}}
         error {ztk::draw create rr2; ztk::draw render rr2 nophoto 8 8} {image "nophoto" doesn't exist} NONE
+        option -scale {
+            type {integer}
+            summary {Gives that many pixels for each unit.}
+        }
     }
 
     subcommand pdf {
@@ -286,6 +386,10 @@ command ztk::draw {
             ztk::draw pdfpage pp $doc 1 -scale 2
         } {200.0 100.0}
         error {package require ztcl::pdf; ztk::draw create pp2; ztk::draw pdfpage pp2 [ztcl::pdf create] 1} {the document has no page 1} {ZTCL PDF INDEX}
+        option -scale {
+            type {number}
+            summary {Sets the count of pixels for each point.}
+        }
     }
 
     subcommand names {

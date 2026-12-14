@@ -379,6 +379,10 @@ command ttk::treeview {
         } {b a c} -tcl 9.1 -note {With `--tcl 9.1`, `before ITEM` and `after ITEM` put the new item next to ITEM, as in Tk 9.1.}
         error {ttk::treeview .ttvin2; .ttvin2 insert {} end -id a; .ttvin2 insert {} end -id a} {Item a already exists} NONE
         error {ttk::treeview .ttvin3; .ttvin3 insert nosuch end} {Item nosuch not found} NONE
+        option -id {
+            type {string}
+            summary {Sets the ID of the new item.}
+        }
     }
     subcommand item {
         synopsis {PATHNAME item ITEM}
@@ -664,6 +668,22 @@ command ttk::treeview {
         } {{{a x} {a y} {b x} {b y}} 4 1}
         error {ttk::treeview .ttvcs2; .ttvcs2 cellselection add bogus} {Cell id must be a list of two elements} NONE
         error {ttk::treeview .ttvcs3 -columns {x y} -displaycolumns {x}; .ttvcs3 insert {} end -id a; .ttvcs3 cellselection set {a x} {a y}} {Cell id must be in a visible column} NONE
+        option -hidden {
+            type {flag}
+            summary {Walks the hidden items and the children of a closed item too.}
+        }
+        option -nohidden {
+            type {flag}
+            summary {Skips the hidden items.}
+        }
+        option -recurse {
+            type {flag}
+            summary {Also walks the items under each open item.}
+        }
+        option -norecurse {
+            type {flag}
+            summary {Walks only the siblings.}
+        }
     }
     subcommand cellfocus {
         tcl 9.1
@@ -954,6 +974,18 @@ command ttk::treeview {
         } {a1 b b}
         error {ttk::treeview .ttvaf2; .ttvaf2 after -bogus {}} {bad option "-bogus": must be -hidden, -nohidden, -recurse, -recursive, or -norecurse} NONE
         error {ttk::treeview .ttvaf3; .ttvaf3 after} {wrong # args: should be ".ttvaf3 after ?-hidden? ?-norecurse? item"} NONE
+        option -hidden {
+            type {flag}
+            summary {Walks the hidden items and the children of a closed item too.}
+        }
+        option -nohidden {
+            type {flag}
+            summary {Skips the hidden items, which is the default.}
+        }
+        option -norecurse {
+            type {flag}
+            summary {Walks only the siblings of ITEM.}
+        }
     }
     subcommand before {
         tcl 9.1
@@ -971,6 +1003,18 @@ command ttk::treeview {
             list [.ttvbe before b] [.ttvbe before a1] [.ttvbe before -norecurse b]
         } {a1 a a}
         error {ttk::treeview .ttvbe2; .ttvbe2 before nosuch} {Item nosuch not found} NONE
+        option -hidden {
+            type {flag}
+            summary {Walks the hidden items and the children of a closed item too.}
+        }
+        option -nohidden {
+            type {flag}
+            summary {Skips the hidden items, which is the default.}
+        }
+        option -norecurse {
+            type {flag}
+            summary {Walks only the siblings of ITEM.}
+        }
     }
     subcommand range {
         tcl 9.1
@@ -988,6 +1032,18 @@ command ttk::treeview {
             list [.ttvra range a b] [.ttvra range b a]
         } {{a a1 b} {b a1 a}}
         error {ttk::treeview .ttvra2; .ttvra2 range {}} {wrong # args: should be ".ttvra2 range ?-hidden? ?-norecurse? first last"} NONE
+        option -hidden {
+            type {flag}
+            summary {Walks the hidden items and the children of a closed item too.}
+        }
+        option -nohidden {
+            type {flag}
+            summary {Skips the hidden items, which is the default.}
+        }
+        option -norecurse {
+            type {flag}
+            summary {Walks only the siblings of FIRST.}
+        }
     }
     subcommand size {
         tcl 9.1
@@ -1005,6 +1061,14 @@ command ttk::treeview {
             list [.ttvsz size {}] [.ttvsz size -hidden {}] [.ttvsz size -hidden -recurse {}]
         } {1 2 3}
         error {ttk::treeview .ttvsz2; .ttvsz2 size nosuch} {Item nosuch not found} NONE
+        option -hidden {
+            type {flag}
+            summary {Counts the hidden children too.}
+        }
+        option -recurse {
+            type {flag}
+            summary {Counts the items under each open child too.}
+        }
     }
     subcommand visible {
         tcl 9.1
@@ -1070,6 +1134,10 @@ command ttk::treeview {
             list [.ttvdd detached] [lsort [.ttvdd detached -all]] [.ttvdd detached a1] [.ttvdd detached b]
         } {a {a a1} 1 0}
         error {ttk::treeview .ttvdd2; .ttvdd2 detached {} x} {wrong # args: should be ".ttvdd2 detached ?-all|item?"} NONE
+        option -all {
+            type {flag}
+            summary {Gives each detached item and each item under it.}
+        }
     }
     subcommand identifier {
         tcl 9.1
@@ -1103,6 +1171,10 @@ command ttk::treeview {
             list [.ttvex item a -open] [.ttvex item a1 -open]
         } {1 0}
         error {ttk::treeview .ttvex2; .ttvex2 expand} {wrong # args: should be ".ttvex2 expand ?-recurse? items"} NONE
+        option -recurse {
+            type {flag}
+            summary {Also opens each item with children under ITEMS.}
+        }
     }
     subcommand collapse {
         tcl 9.1
@@ -1121,6 +1193,10 @@ command ttk::treeview {
             list [.ttvco item a -open] [.ttvco item a1 -open]
         } {0 0}
         error {ttk::treeview .ttvco2; .ttvco2 collapse} {wrong # args: should be ".ttvco2 collapse ?-recurse? items"} NONE
+        option -recurse {
+            type {flag}
+            summary {Also closes each item under ITEMS.}
+        }
     }
     subcommand hide {
         tcl 9.1
@@ -1138,6 +1214,10 @@ command ttk::treeview {
             list [.ttvhid item a -hidden] [.ttvhid item a1 -hidden]
         } {1 1}
         error {ttk::treeview .ttvhid2; .ttvhid2 hide nosuch} {Item nosuch not found} NONE
+        option -recurse {
+            type {flag}
+            summary {Also hides each item under ITEMS.}
+        }
     }
     subcommand unhide {
         tcl 9.1
@@ -1156,6 +1236,10 @@ command ttk::treeview {
             list [.ttvunh item a -hidden] [.ttvunh item a1 -hidden]
         } {0 0}
         error {ttk::treeview .ttvunh2; .ttvunh2 unhide nosuch} {Item nosuch not found} NONE
+        option -recurse {
+            type {flag}
+            summary {Also shows each item under ITEMS.}
+        }
     }
     subcommand current {
         tcl 9.1

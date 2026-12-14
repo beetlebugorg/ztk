@@ -64,6 +64,38 @@ command ztk::canvas {
             list [ztk::canvas selection .ed4.c] [llength [.ed4.c find withtag ztk::handler]]
         } {{1 2} 1}
         error {canvas .ed3; ztk::canvas select .ed3 -size 9} {bad option "-size": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag} NONE
+        option -tag {
+            type {string}
+            summary {Names the tag of the selection.}
+        }
+        option -handles {
+            type {boolean}
+            summary {Shows the handles that scale the selection.}
+        }
+        option -rotate {
+            type {boolean}
+            summary {Shows the handle that turns the selection.}
+        }
+        option -groups {
+            type {pattern}
+            summary {Selects each item with a tag that matches this glob pattern together.}
+        }
+        option -marquee {
+            type {enclosed, overlapping, or none}
+            summary {Sets the marquee that selects the items in a dragged rectangle.}
+        }
+        option -command {
+            type {script}
+            summary {Runs after each change of the selection and after each move or scale.}
+        }
+        option -snap {
+            type {list}
+            summary {Snaps a move of the selection with these options of `canvas snap`.}
+        }
+        option -nosnapkey {
+            type {string}
+            summary {Names the key that turns the snap off.}
+        }
     }
 
     subcommand selection {
@@ -100,6 +132,10 @@ command ztk::canvas {
         } {1 screen 1}
         error {canvas .ru2; ztk::canvas rulers .ru2 -size 2} {the size must be from 8 to 100 pixels} NONE
         error {canvas .ru3; ztk::canvas rulers .ru3 -color red} {bad option "-color": must be -size} NONE
+        option -size {
+            type {integer}
+            summary {Sets the width of the rulers in window pixels.}
+        }
     }
 
     subcommand drag {
@@ -118,5 +154,13 @@ command ztk::canvas {
         } {1}
         error {canvas .dr2; ztk::canvas drag .dr2 box -nosnapkey Hyper} {bad key "Hyper": must be Alt, Command, Control, Option, Shift, or none} NONE
         error {canvas .dr3; ztk::canvas drag .dr3 box -speed 2} {bad option "-speed": must be -nosnapkey or -snap} NONE
+        option -snap {
+            type {list}
+            summary {Snaps the box of the moving items with these options of `canvas snap`.}
+        }
+        option -nosnapkey {
+            type {string}
+            summary {Names the key that turns the snap off.}
+        }
     }
 }

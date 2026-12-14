@@ -33,6 +33,10 @@ command winfo {
         returns {An integer.}
         example {expr {[winfo atom foo] == [winfo atom foo]}} {1}
         error {winfo atom a b c} {wrong # args: should be "winfo atom ?-displayof window? name"} {TCL WRONGARGS}
+        option -displayof {
+            type {window}
+            summary {Names the window of the display, which must be a widget.}
+        }
     }
 
     subcommand atomname {
@@ -42,6 +46,10 @@ command winfo {
         returns {An atom name.}
         example {list [winfo atomname [winfo atom foo]] [winfo atomname 2]} {foo SECONDARY}
         error {winfo atomname 99999} {no atom exists with id "99999"} NONE
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 
     subcommand cells {
@@ -116,6 +124,10 @@ command winfo {
         example {winfo containing -100000 -100000} {}
         error {winfo containing 1 2 3} {wrong # args: should be "winfo containing ?-displayof window? rootX rootY"} {TCL WRONGARGS}
         error {winfo containing x 1} {expected integer but got "x"} {TCL VALUE NUMBER}
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 
     subcommand depth {
@@ -207,6 +219,10 @@ command winfo {
         returns {A list of names.}
         example {expr {[winfo name .] in [winfo interps]}} {1}
         error {winfo interps a b} {wrong # args: should be "winfo interps ?-displayof window?"} {TCL WRONGARGS}
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 
     subcommand ismapped {
@@ -282,6 +298,10 @@ command winfo {
         } {.pn}
         error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} NONE -tcl 8.6
         error {winfo pathname 0x1} {window id "0x1" does not exist in this application} NONE -tcl 9.1
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 
     subcommand pixels {

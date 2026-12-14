@@ -301,6 +301,18 @@ command ztk::game {
         error {ztk::game action jump -keys Nokey} {bad key "Nokey"} {ZTK GAME KEY Nokey}
         error {ztk::game action jump -touch top} {bad zone "top": must be tap, left-half, right-half, left-third, middle-third, right-third, swipe-up, swipe-down, swipe-left, swipe-right, or a box {x0 y0 x1 y1}} {ZTK GAME ZONE top}
         error {ztk::game action nosuch} {no action "nosuch"} {ZTK GAME ACTION nosuch}
+        option -keys {
+            type {list}
+            summary {Sets the key names that trigger the action.}
+        }
+        option -touch {
+            type {list}
+            summary {Sets the touch zones that trigger the action.}
+        }
+        option -pad {
+            type {list}
+            summary {Sets the buttons of a controller that trigger the action.}
+        }
     }
 
     subcommand pressed {
@@ -379,6 +391,22 @@ command ztk::game {
         } -1.0
         error {ztk::game axis move -drag z} {bad drag "z": must be x or y} {ZTK GAME DRAG z}
         error {ztk::game axis nosuch} {no axis "nosuch"} {ZTK GAME AXIS nosuch}
+        option -keys {
+            type {list}
+            summary {Sets the two lists of keys that give -1 and 1.}
+        }
+        option -drag {
+            type {x or y}
+            summary {Adds the drag of the first pointer or finger on that axis.}
+        }
+        option -pad {
+            type {string}
+            summary {Sets the axis of a controller, which has no effect yet.}
+        }
+        option -tilt {
+            type {x or y}
+            summary {Sets the tilt axis, which has no effect yet.}
+        }
     }
 
     subcommand pointers {

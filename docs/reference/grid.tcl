@@ -381,6 +381,14 @@ command grid {
         } {{.sl.d .sl.c .sl.b .sl.a} {.sl.b .sl.a} {.sl.d .sl.b}}
         error {grid slaves .sl -foo 1} {bad option "-foo": must be -column or -row} NONE
         error {grid slaves .sl -row x} {expected integer but got "x"} {TCL VALUE NUMBER}
+        option -row {
+            type {integer}
+            summary {Keeps only the widgets whose cells include that row.}
+        }
+        option -column {
+            type {integer}
+            summary {Keeps only the widgets whose cells include that column.}
+        }
     }
 
     subcommand content {
@@ -398,6 +406,14 @@ command grid {
             grid content .ct
         } .ct.a
         error {grid content .ct -bad 1} {bad option "-bad": must be -column or -row} NONE
+        option -row {
+            type {integer}
+            summary {Keeps only the widgets whose cells include that row.}
+        }
+        option -column {
+            type {integer}
+            summary {Keeps only the widgets whose cells include that column.}
+        }
     }
 
     subcommand size {

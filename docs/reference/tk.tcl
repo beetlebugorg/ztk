@@ -210,6 +210,18 @@ command tk {
         error {tk caret .nope} {bad window path name ".nope"} NONE
         error {tk caret . -size 2} {bad caret option "-size": must be -x, -y, or -height} NONE
         error {tk caret} {wrong # args: should be "tk caret window ?-x x? ?-y y? ?-height height?"} NONE
+        option -x {
+            type {integer}
+            summary {Sets the x of the caret.}
+        }
+        option -y {
+            type {integer}
+            summary {Sets the y of the caret.}
+        }
+        option -height {
+            type {integer}
+            summary {Sets the height of the caret.}
+        }
     }
 
     subcommand fontchooser {
@@ -256,6 +268,10 @@ command tk {
         example {tk inactive reset} {}
         error {tk inactive now} {bad option "now": must be reset} NONE
         error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} NONE
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 
     subcommand systray {
@@ -281,6 +297,22 @@ command tk {
         } {1 Ready}
         error {tk systray create -text Ready} {missing required option "-image"} {TK SYSTRAY CREATE}
         error {tk systray configure} {systray not created} {TK SYSTRAY CREATE}
+        option -image {
+            type {string}
+            summary {Sets the Tk image of the icon.}
+        }
+        option -text {
+            type {string}
+            summary {Sets the tooltip text of the icon.}
+        }
+        option -button1 {
+            type {script}
+            summary {Sets the script of a click of button 1.}
+        }
+        option -button3 {
+            type {script}
+            summary {Sets the script of a click of button 3.}
+        }
     }
 
     subcommand sysnotify {
@@ -307,5 +339,9 @@ command tk {
         example {tk useinputmethods} 0
         example {tk useinputmethods yes} 1
         error {tk useinputmethods maybe} {expected boolean value but got "maybe"} NONE
+        option -displayof {
+            type {window}
+            summary {Names the window of the display.}
+        }
     }
 }

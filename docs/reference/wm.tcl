@@ -418,6 +418,10 @@ command wm {
         } {}
         error {wm iconphoto .t} {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"} NONE
         error {wm iconphoto .t noimage} {can't use "noimage" as iconphoto: not a photo image} NONE
+        option -default {
+            type {flag}
+            summary {Also gives the photos to the backend as the default icon of the application.}
+        }
     }
 
     subcommand iconposition {

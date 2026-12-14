@@ -440,6 +440,14 @@ command image {
         error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE -tcl 8.6
         error {image create photo p4; p4 put {{red nocolor}}} {invalid color name "nocolor"} NONE -tcl 9.1
         error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} NONE
+        option -to {
+            type {list}
+            summary {Sets the place of the pixels, or the rectangle to fill.}
+        }
+        option -format {
+            type {string}
+            summary {Sets the format of the image data.}
+        }
     }
 
     subcommand get {
@@ -490,6 +498,22 @@ command image {
             binary encode hex [d5 data -format gif]
         } {47494638396102000100910000d9d9d9ff00000000ffffffff21f90401000000002c00000000020001000002028c0a003b}
         error {image create photo d4; d4 data -format bmp} {image string format "bmp" is unknown} NONE
+        option -background {
+            type {color}
+            summary {Sets the color that shows through a pixel with some alpha.}
+        }
+        option -format {
+            type {string}
+            summary {Sets the format of the bytes: `ppm`, `png`, or `gif`.}
+        }
+        option -from {
+            type {list}
+            summary {Sets the region to give.}
+        }
+        option -grayscale {
+            type {flag}
+            summary {Gives the pixels as shades of gray.}
+        }
     }
 
     subcommand write {
@@ -511,6 +535,22 @@ command image {
         } {{#ff0000 #0000ff}}
         error {image create photo w3; w3 write} {wrong # args: should be "w3 write fileName ?-option value ...?"} NONE
         error {image create photo w4; w4 write a.bmp -format bmp} {image file format "bmp" is unknown} NONE
+        option -background {
+            type {color}
+            summary {Sets the color that shows through a pixel with some alpha.}
+        }
+        option -format {
+            type {string}
+            summary {Sets the format of the file: PNG, GIF, or PPM.}
+        }
+        option -from {
+            type {list}
+            summary {Sets the region to write.}
+        }
+        option -grayscale {
+            type {flag}
+            summary {Writes the pixels as shades of gray.}
+        }
     }
 
     subcommand blank {
@@ -585,6 +625,30 @@ command image {
         error {image create photo c3 -width 2 -height 2; image create photo c4; c4 copy c3 -from 0 0 3 3} {coordinates for -from option extend outside source image} NONE
         error {image create photo c5; image create photo c6; c6 copy c5 -zoom 0} {value(s) for the -zoom option must be positive} NONE
         error {image create photo c7; image create photo c8; c8 copy c7 -bogus} {unrecognized option "-bogus": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom} NONE
+        option -from {
+            type {list}
+            summary {Sets the region of SOURCE to copy.}
+        }
+        option -to {
+            type {list}
+            summary {Sets the place in the photo for the copy.}
+        }
+        option -zoom {
+            type {list}
+            summary {Repeats each pixel of the copy that many times.}
+        }
+        option -subsample {
+            type {list}
+            summary {Copies every Nth pixel.}
+        }
+        option -shrink {
+            type {flag}
+            summary {Gives the photo the size of the copy.}
+        }
+        option -compositingrule {
+            type {overlay or set}
+            summary {Sets how the copy joins the pixels that are there.}
+        }
     }
 
     subcommand read {
@@ -609,6 +673,22 @@ command image {
         error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -shrink, or -to} NONE -tcl 8.6
         error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -metadata, -shrink, or -to} NONE -tcl 9.1
         error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} NONE
+        option -format {
+            type {string}
+            summary {Sets the format of the file.}
+        }
+        option -from {
+            type {list}
+            summary {Sets the part of the pixels of the file to read.}
+        }
+        option -to {
+            type {list}
+            summary {Sets the place of the pixels in the photo.}
+        }
+        option -shrink {
+            type {flag}
+            summary {Gives the photo the size of X Y plus the part.}
+        }
     }
 
     subcommand cget {

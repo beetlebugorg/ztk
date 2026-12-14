@@ -130,6 +130,14 @@ command ttk::style {
         error {ttk::style theme create default} {Theme default already exists} NONE
         error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} NONE -tcl 8.6
         error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, styles, or use} NONE -tcl 9.1
+        option -parent {
+            type {string}
+            summary {Sets the theme whose styles the new theme starts with.}
+        }
+        option -settings {
+            type {script}
+            summary {Sets the script that sets the styles of the new theme.}
+        }
     }
     subcommand element {
         synopsis {ttk::style element names}

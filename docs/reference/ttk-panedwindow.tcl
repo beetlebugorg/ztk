@@ -175,6 +175,10 @@ command ttk::panedwindow {
         } 2
         error {ttk::panedwindow .tpwad2; .tpwad2 add .nosuch} {bad window path name ".nosuch"} NONE
         error {ttk::panedwindow .tpwad3; .tpwad3 add} {wrong # args: should be ".tpwad3 add window"} NONE
+        option -weight {
+            type {integer}
+            summary {Sets the share of the pane in a change of the size.}
+        }
     }
     subcommand insert {
         synopsis {PATHNAME insert POSITION PANE ?-weight WEIGHT?}
@@ -192,6 +196,10 @@ command ttk::panedwindow {
         } {.tpwin.c .tpwin.a .tpwin.b}
         error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Slave index 9 out of bounds} NONE -tcl 8.6
         error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Managed window index "9" out of bounds} NONE -tcl 9.1
+        option -weight {
+            type {integer}
+            summary {Sets the share of the pane in a change of the size.}
+        }
     }
     subcommand forget {
         synopsis {PATHNAME forget PANE}

@@ -186,6 +186,10 @@ command font {
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"} {TCL WRONGARGS} -tcl 9.1
         error {font actual {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}
         error {font actual {Helvetica 12} -foo} {bad option "-foo": must be -family, -size, -weight, -slant, -underline, or -overstrike} NONE
+        option -displayof {
+            type {window}
+            summary {Names the window of the display, which has no effect on the result.}
+        }
     }
 
     subcommand delete {
@@ -217,6 +221,10 @@ command font {
         see {{font actual}}
         example {font families} {Courier Helvetica Inter {JetBrains Mono} Times} -note {The headless backend gives the built-in names only.}
         error {font families all} {wrong # args: should be "font families ?-displayof window?"} {TCL WRONGARGS}
+        option -displayof {
+            type {window}
+            summary {Names the window of the display, which has no effect on the result.}
+        }
     }
 
     subcommand load {
@@ -240,6 +248,10 @@ command font {
         error {font load ../shared/a.ttf} {file "../shared/a.ttf" is outside the app folder} NONE
         error {font load a.ttf -size 3} {bad option "-size": must be -family} NONE
         error {font load} {wrong # args: should be "font load fileName ?-family name?"} {TCL WRONGARGS}
+        option -family {
+            type {string}
+            summary {Sets the family name of the faces of the file.}
+        }
     }
 
     subcommand measure {
@@ -253,6 +265,10 @@ command font {
         example {font measure {Courier 12} abc} 29
         example {font measure TkDefaultFont {}} 0
         error {font measure x} {wrong # args: should be "font measure font ?-displayof window? text"} {TCL WRONGARGS}
+        option -displayof {
+            type {window}
+            summary {Names the window of the display, which has no effect on the result.}
+        }
     }
 
     subcommand metrics {
@@ -278,6 +294,10 @@ command font {
         error {font metrics {Courier 12} -width} {bad metric "-width": must be -ascent, -descent, -fixed, or -linespace} NONE -tcl 9.1
         error {font metrics {Courier 12} -ascent -descent} {wrong # args: should be "font metrics font ?-displayof window? ?option?"} {TCL WRONGARGS} -tcl 8.6
         error {font metrics {Courier 12} -ascent -descent} {wrong # args: should be "font metrics font ?-displayof window? ?-option?"} {TCL WRONGARGS} -tcl 9.1
+        option -displayof {
+            type {window}
+            summary {Names the window of the display, which has no effect on the result.}
+        }
     }
 
     subcommand names {

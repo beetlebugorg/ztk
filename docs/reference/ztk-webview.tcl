@@ -361,6 +361,18 @@ command ztk::webview {
             list [catch {.ev eval {1 + 1}} msg] $msg
         } {1 {ztk::webview: the placeholder runs no JavaScript}} -note {In a page with an engine, `.ev eval {1 + 1}` gives 2.}
         error {ztk::webview .ev2; .ev2 eval {1 + 1}} {ztk::webview: the placeholder runs no JavaScript} {ZTK WEBVIEW NOENGINE}
+        option -command {
+            type {script}
+            summary {Returns at once and runs CMD later with the value appended.}
+        }
+        option -errorcommand {
+            type {script}
+            summary {Runs CMD with the message of the JavaScript error appended.}
+        }
+        option -timeout {
+            type {integer}
+            summary {Sets the longest wait in milliseconds of a call with no `-command`.}
+        }
     }
     subcommand call {
         synopsis {PATHNAME call ?-json? ?-command CMD? ?-errorcommand CMD? ?-timeout MS? FUNCTION ?ARG ...?}
@@ -377,6 +389,22 @@ command ztk::webview {
             list [catch {.cl call app.update 1} msg] $msg
         } {1 {ztk::webview: the placeholder runs no JavaScript}} -note {In a page with an engine, `.cl call app.update 1` gives the result of `app.update(1)`.}
         error {ztk::webview .cl2; .cl2 call app.update} {ztk::webview: the placeholder runs no JavaScript} {ZTK WEBVIEW NOENGINE}
+        option -json {
+            type {flag}
+            summary {Takes each ARG as JSON text.}
+        }
+        option -command {
+            type {script}
+            summary {Returns at once and runs CMD later with the result appended.}
+        }
+        option -errorcommand {
+            type {script}
+            summary {Runs CMD with the message of an error appended.}
+        }
+        option -timeout {
+            type {integer}
+            summary {Sets the longest wait in milliseconds.}
+        }
     }
     subcommand emit {
         synopsis {PATHNAME emit ?-json? EVENT ?DATA?}
@@ -391,6 +419,10 @@ command ztk::webview {
             .em emit tick 5
         } {}
         error {ztk::webview .em2; .em2 emit -json tick {x y}} {ztk::webview: bad JSON text "x y"} {ZTK WEBVIEW JSON}
+        option -json {
+            type {flag}
+            summary {Takes DATA as JSON text.}
+        }
     }
     subcommand bind {
         synopsis {PATHNAME bind ?-json? NAME ?CMD?}
@@ -406,6 +438,10 @@ command ztk::webview {
             .bd bind add
         } expr
         error {ztk::webview .bd2; .bd2 bind} {wrong # args: should be ".bd2 bind ?-json? name ?cmd?"} NONE
+        option -json {
+            type {flag}
+            summary {Makes the result of CMD JSON text.}
+        }
     }
     subcommand on {
         synopsis {PATHNAME on EVENT ?CMD?}
@@ -565,6 +601,18 @@ command ztk::webview {
         } {}
         error {ztk::webview .dt2; .dt2 devtools call Runtime.enable} {ztk::webview: the engine none has no DevTools Protocol} {ZTK WEBVIEW UNSUPPORTED}
         error {ztk::webview .dt3; .dt3 devtools call Runtime.evaluate {[1}} {ztk::webview: bad JSON text "[1"} {ZTK WEBVIEW JSON}
+        option -command {
+            type {script}
+            summary {Returns at once and runs CMD later with the result appended.}
+        }
+        option -errorcommand {
+            type {script}
+            summary {Runs CMD with the message of an error appended.}
+        }
+        option -timeout {
+            type {integer}
+            summary {Sets the longest wait in milliseconds, 10000 by default.}
+        }
     }
     subcommand traffic {
         synopsis {PATHNAME traffic}

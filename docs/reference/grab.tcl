@@ -64,6 +64,10 @@ command grab {
         } global
         error {grab set} {wrong # args: should be "grab set ?-global? window"} {TCL WRONGARGS}
         error {grab set .nope} {bad window path name ".nope"} NONE
+        option -global {
+            type {flag}
+            summary {Sets a global grab in place of a local grab.}
+        }
     }
 
     subcommand release {

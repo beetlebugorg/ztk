@@ -601,6 +601,10 @@ command canvas {
         } {first second}
         error {canvas .bk3; .bk3 bulk create line {0 0 5 5 1}} {5 coordinates are not a whole count of items of 4} {NONE}
         error {canvas .bk4; .bk4 create line 0 0 1 1; .bk4 bulk configure {1} -fill {red blue}} {the list of "-fill" has 2 values for 1 items} {NONE}
+        option -stride {
+            type {integer}
+            summary {Sets the count of numbers of COORDS for each item.}
+        }
     }
 
     subcommand bind {
@@ -907,6 +911,14 @@ command canvas {
         } {40 20 {255 0 0}}
         error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {NONE}
         error {canvas .ci5; image create photo ci_e; .ci5 image ci_e -zoom 0} {bad zoom "0": must be from 0.01 to 64} {NONE}
+        option -box {
+            type {list}
+            summary {Draws that area of the canvas in place of the scroll region or the widget.}
+        }
+        option -zoom {
+            type {number}
+            summary {Draws the items at that scale.}
+        }
     }
 
     subcommand path {
@@ -950,6 +962,10 @@ command canvas {
         } {path blue}
         error {canvas .pd3; .pd3 create path {L 1 1}} {bad path data "L 1 1"} {NONE}
         error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, fromtext, outline, point, or reverse} {NONE}
+        option -canvas {
+            type {flag}
+            summary {Gives the data in canvas space.}
+        }
     }
 
     subcommand paint {
@@ -1014,6 +1030,26 @@ command canvas {
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
         error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
         error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {NONE}
+        option -x {
+            type {number}
+            summary {Sets the left edge of the area in canvas units.}
+        }
+        option -y {
+            type {number}
+            summary {Sets the top edge of the area in canvas units.}
+        }
+        option -width {
+            type {number}
+            summary {Sets the width of the area in canvas units.}
+        }
+        option -height {
+            type {number}
+            summary {Sets the height of the area in canvas units.}
+        }
+        option -tags {
+            type {list}
+            summary {Sets the tags of the new items.}
+        }
     }
 
     subcommand transform {
@@ -1095,6 +1131,10 @@ command canvas {
         } {{Draw 1} 2}
         error {canvas .hi2; .hi2 history get 0} {bad step "0": must be from 0 to the count of steps less 1} {NONE}
         error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, quiet, redo, steps, or undo} {NONE}
+        option -limit {
+            type {integer}
+            summary {Keeps at most that many steps, and 0 keeps all of them.}
+        }
     }
 
 
@@ -1308,6 +1348,26 @@ command canvas {
         } {%PDF-}
         error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
         error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {NONE}
+        option -file {
+            type {string}
+            summary {Writes the PDF to this file.}
+        }
+        option -x {
+            type {number}
+            summary {Sets the left edge of the area in canvas units.}
+        }
+        option -y {
+            type {number}
+            summary {Sets the top edge of the area in canvas units.}
+        }
+        option -width {
+            type {number}
+            summary {Sets the width of the area in canvas units.}
+        }
+        option -height {
+            type {number}
+            summary {Sets the height of the area in canvas units.}
+        }
     }
 
     subcommand pick {
@@ -1332,6 +1392,22 @@ command canvas {
             list [.pk pick 40 40] [.pk pick 50 30 -all] [.pk pick 60 60]
         } {1 {2 1} {}}
         error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {NONE}
+        option -halo {
+            type {integer}
+            summary {Sets the distance from the point in window pixels.}
+        }
+        option -all {
+            type {flag}
+            summary {Gives each item at the point, from the top down.}
+        }
+        option -hidden {
+            type {flag}
+            summary {Tests the hidden items too.}
+        }
+        option -locked {
+            type {flag}
+            summary {Tests the disabled items too.}
+        }
     }
 
     subcommand snap {
@@ -1378,6 +1454,50 @@ command canvas {
         error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid} NONE
         error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} NONE
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
+        option -radius {
+            type {integer}
+            summary {Sets the distance to look for targets in window pixels.}
+        }
+        option -targets {
+            type {list}
+            summary {Sets the kinds of targets to look for.}
+        }
+        option -exclude {
+            type {string}
+            summary {Takes the items of this tag or id away from the targets.}
+        }
+        option -tags {
+            type {string}
+            summary {Keeps only the items that match this tag or id.}
+        }
+        option -visible {
+            type {boolean}
+            summary {Takes hidden items as targets when it is 0.}
+        }
+        option -unlocked {
+            type {boolean}
+            summary {Takes disabled items as targets when it is 0.}
+        }
+        option -box {
+            type {list}
+            summary {Looks for targets with the corners, the middles of the edges, and the center of this box.}
+        }
+        option -smart {
+            type {list}
+            summary {Turns on the smart guides of these kinds.}
+        }
+        option -from {
+            type {list}
+            summary {Sets the point that the guides `size` and `angle` start from.}
+        }
+        option -angles {
+            type {list}
+            summary {Sets the angles of the guide `angle` in degrees counterclockwise.}
+        }
+        option -all {
+            type {flag}
+            summary {Gives each candidate in the order of the best.}
+        }
     }
 
     subcommand layer {
@@ -1436,6 +1556,30 @@ command canvas {
         error {canvas .ly5; .ly5 layer delete default} {can't delete the only layer} NONE
         error {canvas .ly6; .ly6 layer flip} {bad layer subcommand "flip": must be create, configure, cget, current, delete, items, move, names, of, rename, or set} NONE
         error {canvas .ly7; .ly7 layer configure default -opacity 1} {bad option "-opacity": must be -locked, -space, or -visible} NONE
+        option -above {
+            type {string}
+            summary {Puts the new layer just above that layer.}
+        }
+        option -below {
+            type {string}
+            summary {Puts the new layer just below that layer.}
+        }
+        option -visible {
+            type {boolean}
+            summary {Shows or hides the items of the layer.}
+        }
+        option -locked {
+            type {boolean}
+            summary {Keeps the items of the layer from `pick`, the bindings, and the snap targets.}
+        }
+        option -space {
+            type {canvas or screen}
+            summary {Sets the coordinates of the items of the layer to canvas units or to window pixels.}
+        }
+        option -into {
+            type {string}
+            summary {Moves the items of the deleted layer to the top of that layer.}
+        }
     }
 
     subcommand postscript {

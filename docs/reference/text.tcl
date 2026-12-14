@@ -1008,6 +1008,10 @@ command text {
             .ge2 get 1.0 1.2 2.0 2.1
         } {ab d}
         error {text .ge3; .ge3 get} {wrong # args: should be ".ge3 get ?-displaychars? ?--? index1 ?index2 ...?"} {NONE}
+        option -displaychars {
+            type {flag}
+            summary {Leaves out the elided text.}
+        }
     }
 
     subcommand image {
@@ -1284,6 +1288,10 @@ command text {
             .sy sync
         } {}
         noerrors {`sync` ignores a bad argument.}
+        option -command {
+            type {script}
+            summary {Runs SCRIPT when the layout is current, and returns at once.}
+        }
     }
 
     subcommand tag {

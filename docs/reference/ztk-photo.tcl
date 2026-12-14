@@ -50,6 +50,10 @@ command ztk::photo {
         error {image create photo e1 -width 2 -height 2; ztk::photo resize e1 e1 0 0} {bad size "0 0": the width and the height must be 0 or more, and one more than 0} NONE
         error {image create photo e2 -width 2 -height 2; ztk::photo resize e2 e2 4 4 -filter cubic} {bad filter "cubic": must be smooth or nearest} NONE
         error {image create photo e3 -width 2 -height 2; ztk::photo resize e3 e3 4} {wrong # args: should be "ztk::photo resize src dst width height ?-filter smooth|nearest?"} NONE
+        option -filter {
+            type {smooth or nearest}
+            summary {Sets the filter that makes the new pixels.}
+        }
     }
 
     subcommand crop {
@@ -88,6 +92,10 @@ command ztk::photo {
             list [image width r2] [r2 get 0 0]
         } {15 {255 255 255}}
         error {image create photo r3 -width 2 -height 2; ztk::photo rotate r3 r3 x} {expected floating-point number but got "x"} NONE
+        option -background {
+            type {color}
+            summary {Sets the color of the corners, which are clear by default.}
+        }
     }
 
     subcommand flip {
