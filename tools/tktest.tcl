@@ -272,6 +272,9 @@ if {[package vsatisfies [info tclversion] 9-]} {
     interp alias {} testphotostringmatch {} ::ztk::priv::photostringmatch
 }
 
+# testobjconfig of tkTest.c: the option tables of config.test.
+interp alias {} testobjconfig {} ::ztk::priv::testobjconfig
+
 # constraints.tcl starts a second wish through a pipeline to test the
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.

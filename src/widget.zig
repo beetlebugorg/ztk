@@ -467,6 +467,9 @@ pub const Class = struct {
     /// The value that `cget` gives for an option, when it differs from
     /// the stored text; null gives the stored text.
     cget_value: ?*const fn (w: *Widget, name: []const u8) ?ztcl.Value = null,
+    /// True: `subcommand` has `configure` and `cget` too, with options of
+    /// its own (the test command `testobjconfig`, widgets/testobj.zig).
+    own_options: bool = false,
     /// A widget subcommand other than `configure` and `cget`. It returns
     /// null when the class does not have the subcommand.
     subcommand: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value = null,
@@ -714,7 +717,7 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
     const sub = try it.str(argv[1]);
     // A start of `configure` or `cget` names it when no other subcommand
     // starts with it: `.t co` is ambiguous with `compare` and `count`.
-    const short_ok = sub.len >= 2 and (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "cget") or !(try startsMany(w, it, sub)));
+    const short_ok = !w.class.own_options and sub.len >= 2 and (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "cget") or !(try startsMany(w, it, sub)));
     if (short_ok and std.mem.startsWith(u8, "configure", sub)) {
         if (app.dbg.sources) app.dbg.site = cmd;
         return own(it, try options.configure(w, it, argv[2..]));
@@ -730,8 +733,8 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
         if (w.alive()) if (try expandSub(w, it, sub)) |full| {
             const words = try it.alloc().dupe(ztcl.Value, argv);
             words[1] = .{ .str = full };
-            if (std.mem.eql(u8, full, "configure")) return own(it, try options.configure(w, it, words[2..]));
-            if (std.mem.eql(u8, full, "cget")) {
+            if (!w.class.own_options and std.mem.eql(u8, full, "configure")) return own(it, try options.configure(w, it, words[2..]));
+            if (!w.class.own_options and std.mem.eql(u8, full, "cget")) {
                 if (words.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} cget option\"", .{w.path});
                 return own(it, try options.cget(w, it, words[2]));
             }
