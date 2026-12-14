@@ -1131,9 +1131,9 @@ pub const PathArg = struct { newpath: []const u8 };
 /// The y of a point of a widget, in pixels.
 pub const YArg = struct { y: i32 };
 /// A new entry of a menu: its kind, such as command, and its options.
-pub const MenuEntry = struct { kind: []const u8, label: ?[]const u8 = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
+pub const MenuEntry = struct { kind: []const u8, label: ?[]const u8 = null, command: ?Callback(Press) = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
 /// A new entry of a menu at an index: its kind and its options.
-pub const MenuInsert = struct { index: []const u8, kind: []const u8, label: ?[]const u8 = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
+pub const MenuInsert = struct { index: []const u8, kind: []const u8, label: ?[]const u8 = null, command: ?Callback(Press) = null, accelerator: ?[]const u8 = null, underline: ?i32 = null, state: ?[]const u8 = null, variable: ?[]const u8 = null, value: ?[]const u8 = null, menu: ?[]const u8 = null, image: ?[]const u8 = null };
 /// A pane of a panedwindow and an option.
 pub const PaneOption = struct { pane: []const u8, option: []const u8 };
 /// A pane of a panedwindow, an option, and its value.

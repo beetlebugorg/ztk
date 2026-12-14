@@ -15,10 +15,14 @@ use std::ffi::{ {{~#if has_string}}c_char, {{/if}}c_int{{#if has_callback}}, c_v
 /// The options of a call.
 {{/if}}
 /// A `None` field keeps its value.
+{{#if has_callback}}
+#[derive(Default)]
+{{else}}
 #[derive(Default, Clone, Debug)]
+{{/if}}
 pub struct {{{name}}} {
 {{#each fields}}
-    pub {{{rid}}}: {{#if (eq kind "string")}}Option<String>{{else if (eq kind "int")}}Option<i32>{{else if (eq kind "float")}}Option<f64>{{else if (eq kind "boolean")}}Option<bool>{{else if (eq kind "enumeration")}}Option<{{{enum}}}>{{else}}Option<Widget>{{/if}},
+    pub {{{rid}}}: {{#if (eq kind "string")}}Option<String>{{else if (eq kind "int")}}Option<i32>{{else if (eq kind "float")}}Option<f64>{{else if (eq kind "boolean")}}Option<bool>{{else if (eq kind "enumeration")}}Option<{{{enum}}}>{{else if (eq kind "callback")}}Option<{{{ev_prefix}}}Command>{{else}}Option<Widget>{{/if}},
 {{/each}}
 }
 
@@ -29,6 +33,9 @@ pub(crate) struct C{{{name}}} {
     {{{rid}}}: *const c_char,
 {{else if (eq kind "widget")}}
     {{{rid}}}: u64,
+{{else if (eq kind "callback")}}
+    {{{rid}}}: C{{{ev_prefix}}}Callback,
+    {{{name}}}_data: *mut c_void,
 {{else}}
     set_{{{name}}}: bool,
     {{{rid}}}: {{#if (eq kind "int")}}i64{{else if (eq kind "float")}}f64{{else if (eq kind "boolean")}}bool{{else}}c_int{{/if}},
@@ -37,10 +44,18 @@ pub(crate) struct C{{{name}}} {
 }
 
 impl {{{name}}} {
-    pub(crate) fn c(&self, u: *mut ZtkUi, keep: &mut Keep) -> Result<C{{{name}}}> {
+    pub(crate) fn c(self, u: *mut ZtkUi, interp: *mut TclInterp, keep: &mut Keep) -> Result<C{{{name}}}> {
 {{#unless has_widget}}
         let _ = u;
 {{/unless}}
+{{#unless has_callback}}
+        let _ = interp;
+{{/unless}}
+{{#each fields}}
+{{#if (eq kind "callback")}}
+        let ({{{rid}}}, {{{name}}}_data) = self.{{{rid}}}.map_or((None, std::ptr::null_mut()), |f| {{{ev}}}callback(interp, f));
+{{/if}}
+{{/each}}
 {{#unless has_string}}
         let _ = keep;
 {{/unless}}
@@ -48,6 +63,9 @@ impl {{{name}}} {
 {{#each fields}}
 {{#if (eq kind "string")}}
             {{{rid}}}: keep.opt(&self.{{{rid}}}),
+{{else if (eq kind "callback")}}
+            {{{rid}}},
+            {{{name}}}_data,
 {{else if (eq kind "widget")}}
             {{{rid}}}: match &self.{{{rid}}} {
                 Some(w) => handle(u, w)?,
@@ -93,7 +111,7 @@ impl {{{impl}}} {
 {{/if}}
 {{/each}}
 {{#if opts}}
-        let c = o.c(u, &mut keep)?;
+        let c = o.c(u, self.interp, &mut keep)?;
 {{/if}}
 {{#if (eq result "text")}}
         let mut out: *const u8 = std::ptr::null();

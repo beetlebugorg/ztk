@@ -34,4 +34,11 @@ fn notebook_and_menu() {
     assert_eq!(opened.get(), 1);
     assert!(wrap.get().unwrap());
     assert_eq!(file.count().unwrap(), 2);
+    // An entry of menu_add with an accelerator and a command.
+    let n = opened.clone();
+    file.w.menu_add("command", MenuEntry { label: Some("New".into()), accelerator: Some("Ctrl+N".into()),
+        command: Some(Box::new(move |_| n.set(n.get() + 10))), ..Default::default() }).unwrap();
+    file.w.menu_invoke("2").unwrap();
+    assert_eq!(opened.get(), 11);
+    assert_eq!(file.w.menu_get_entry("2", "-accelerator").unwrap(), "Ctrl+N");
 }

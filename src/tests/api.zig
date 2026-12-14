@@ -322,6 +322,24 @@ test "api: a tab of a notebook sets and keeps its underline" {
     try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} tab 0 -underline", .{nb.widget.path}))));
 }
 
+test "api: menuAdd gives an entry a command and an accelerator" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const Count = struct {
+        n: u32 = 0,
+        fn press(c: *@This(), _: api.Press) void {
+            c.n += 1;
+        }
+    };
+    var picks: Count = .{};
+    const m = try api.Menu.create(&ui, ui.root(), .{ .tearoff = false });
+    try m.widget.menuAdd(.{ .kind = "command", .label = "New", .accelerator = "Ctrl+N", .command = .from(&picks, Count.press) });
+    try m.invoke(0);
+    try t.expectEqual(@as(u32, 1), picks.n);
+    try t.expectEqualStrings("Ctrl+N", try m.widget.menuGetEntry("0", "-accelerator"));
+}
+
 test "api: a menu bar with a cascade, a command, a check, and choices" {
     var ui: api.Ui = undefined;
     try start(&ui);

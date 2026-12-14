@@ -226,6 +226,7 @@ fn groupOf(g: *Gen, s: *S, comptime G: type) !void {
         try doc(s, g.docs.get("types.{s}", .{comptime common.shortName(O)}));
         try field(s, "has_widget", comptime calls.hasKind(O, .widget));
         try field(s, "has_string", comptime calls.hasKind(O, .string));
+        try field(s, "has_callback", comptime calls.hasKind(O, .callback));
         try s.objectField("fields");
         try s.beginArray();
         const R = calls.Rest(O);
@@ -236,6 +237,9 @@ fn groupOf(g: *Gen, s: *S, comptime G: type) !void {
             try field(s, "kind", @tagName(kd));
             try field(s, "rid", comptime calls.rid(n));
             try field(s, "enum", if (kd == .enumeration) comptime common.shortName(common.Child(@FieldType(R, n))) else "");
+            try field(s, "ev", if (kd == .callback) comptime common.evSnake(@FieldType(R, n)) else "");
+            try field(s, "ev_prefix", if (kd == .callback) comptime common.evPrefix(@FieldType(R, n)) else "");
+            try field(s, "ev_kind", if (kd == .callback) @tagName(comptime common.evOf(@FieldType(R, n))) else "");
             try s.endObject();
         }
         try s.endArray();

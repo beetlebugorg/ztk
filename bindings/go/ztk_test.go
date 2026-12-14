@@ -198,6 +198,12 @@ func TestNotebookMenu(t *testing.T) {
 	if n, _ := file.Count(); n != 2 {
 		t.Fatalf("count %d", n)
 	}
+	// An entry of MenuAdd with an accelerator and a command.
+	file.MenuAdd("command", MenuEntry{Label: Ptr("New"), Accelerator: Ptr("Ctrl+N"), Command: func(Widget) { opened += 10 }})
+	file.MenuInvoke("2")
+	if acc, _ := file.MenuGetEntry("2", "-accelerator"); opened != 11 || acc != "Ctrl+N" {
+		t.Fatalf("menu add: opened %d accelerator %q", opened, acc)
+	}
 }
 
 // The widgets go through the C ABI: create, set, the getters, a

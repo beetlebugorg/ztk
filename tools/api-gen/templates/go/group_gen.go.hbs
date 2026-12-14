@@ -23,7 +23,7 @@ import "unsafe"
 // A nil field keeps its value.
 type {{{name}}} struct {
 {{#each fields}}
-    {{{camel name}}} {{#if (eq kind "string")}}*string{{else if (eq kind "int")}}*int{{else if (eq kind "float")}}*float64{{else if (eq kind "boolean")}}*bool{{else if (eq kind "enumeration")}}{{{enum}}}{{else}}*Widget{{/if}}
+    {{{camel name}}} {{#if (eq kind "string")}}*string{{else if (eq kind "int")}}*int{{else if (eq kind "float")}}*float64{{else if (eq kind "boolean")}}*bool{{else if (eq kind "enumeration")}}{{{enum}}}{{else if (eq kind "callback")}}{{#if (eq ev_kind "press")}}func(Widget){{else}}func(w Widget, e Event){{/if}}{{else}}*Widget{{/if}}
 {{/each}}
 }
 
@@ -41,6 +41,10 @@ func (o {{{name}}}) c(u *App) (*C.ztk_{{{snake name}}}_options, error) {
     if i, ok := o.{{{camel name}}}.index(); ok {
         c.set_{{{name}}} = true
         c.{{{name}}} = C.int(i)
+    }
+{{else if (eq kind "callback")}}
+    if o.{{{camel name}}} != nil {
+        c.{{{name}}}, c.{{{name}}}_data = u.{{#if (eq ev_kind "press")}}callback{{else}}{{{ev_kind}}}Callback{{/if}}(o.{{{camel name}}})
     }
 {{else if (eq kind "widget")}}
     if o.{{{camel name}}} != nil {

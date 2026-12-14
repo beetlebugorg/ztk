@@ -28,5 +28,6 @@ listbox yview: 0 ok
 checkbutton: 0 ok
 checkbutton mixed: 0 ok
 checkbutton value mixed 1
+menu: 0 0 picks 1 accelerator Ctrl+N
 destroy: 0 ok
 label after destroy: 1 Destroyed

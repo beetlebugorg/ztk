@@ -30,6 +30,9 @@ typedef struct {
 {{else if (eq kind "enumeration")}}
     bool set_{{{name}}};
     int {{{name}}};
+{{else if (eq kind "callback")}}
+    ztk_{{{ev}}}callback {{{name}}};
+    void *{{{name}}}_data;
 {{else}}
     ztk_widget {{{name}}};
 {{/if}}

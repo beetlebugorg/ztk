@@ -631,14 +631,19 @@ fn CallOptions(comptime O: type) type {
                     names = names ++ .{n};
                     types = types ++ .{u64};
                 },
-                .callback => unreachable,
+                // An optional callback: the function and its data, as in
+                // the options of a widget. NULL keeps none.
+                .callback => {
+                    names = names ++ .{ n, n ++ "_data" };
+                    types = types ++ .{ Ui.CallbackOf(Child(@FieldType(O, n)).Of), ?*anyopaque };
+                },
             }
         }
         return Extern(names, types);
     }
 }
 
-fn callPairs(comptime O: type, ui: *Ui, o: *const CallOptions(O), ws: *Words) Error!void {
+fn callPairs(comptime O: type, ui: *Ui, o: *const CallOptions(O), h: u64, ws: *Words) Error!void {
     inline for (comptime restNames(O)) |n| {
         if (comptime api.Widget.padBase(n) != null) continue;
         const t = "-" ++ comptime tkName(n);
@@ -655,7 +660,7 @@ fn callPairs(comptime O: type, ui: *Ui, o: *const CallOptions(O), ws: *Words) Er
             .boolean => if (@field(o, "set_" ++ n)) try ws.pair(t, .{ .int = @intFromBool(@field(o, n)) }),
             .enumeration => if (@field(o, "set_" ++ n)) try ws.pair(t, .{ .str = try tag(Child(@FieldType(O, n)), @field(o, n)) }),
             .widget => if (@field(o, n) != 0) try ws.pair(t, try path(ui, @field(o, n))),
-            .callback => unreachable,
+            .callback => if (@field(o, n) != null) try ws.pair(t, try ui.callbackValueOf(Child(@FieldType(O, n)).Of, @field(o, n), @field(o, n ++ "_data"), h)),
         };
     }
 }
@@ -741,7 +746,7 @@ pub fn CallOf(comptime c: type) type {
                 };
                 j += if (comptime ckindOf(FT) == .callback) 2 else 1;
             }
-            if (comptime hasOpts(c)) try callPairs(c.Options, ui, a[a.len - 1], &out);
+            if (comptime hasOpts(c)) try callPairs(c.Options, ui, a[a.len - 1], if (on_widget) a[0] else 0, &out);
             // A call of the command of the widget itself ($w first) runs it
             // from the handle, with no lookup of the command (Ui.runWidget).
             const own_cmd = comptime on_widget and c.head.len > 0 and std.mem.eql(u8, c.head[0], "$w");

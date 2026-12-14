@@ -124,6 +124,16 @@ int main(int argc, char **argv) {
     int tri = -1;
     ztk_checkbutton_get_value(ui, chk, &tri);
     printf("checkbutton value mixed %d\n", tri == ZTK_CHECKBUTTON_TRISTATE_MIXED);
+    ztk_widget menu;
+    int picks = 0;
+    printf("menu: %d", ztk_menu_create(ui, handle("."), &(ztk_menu_options){.set_tearoff = true, .tearoff = false}, &menu));
+    printf(" %d", ztk_menu_add(ui, menu, "command", &(ztk_menu_entry_options){.label = "New", .accelerator = "Ctrl+N",
+        .command = pressed, .command_data = &picks}));
+    const char *acc;
+    size_t acc_len;
+    ztk_menu_invoke(ui, menu, "0", &acc, &acc_len);
+    ztk_menu_get_entry(ui, menu, "0", "-accelerator", &acc, &acc_len);
+    printf(" picks %d accelerator %.*s\n", picks, (int)acc_len, acc);
     ztk_label_options lo = {.text = "x"};
     ztk_widget lab = 0;
     ztk_label_create(ui, 0, &lo, &lab);
