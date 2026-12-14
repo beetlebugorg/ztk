@@ -329,3 +329,22 @@ test "entry: update idletasks runs the scroll command of each change" {
     _ = try h.eval(".e configure -xscrollcommand {destroy .e}; update idletasks");
     try t.expectEqualStrings("0", try h.eval("winfo exists .e"));
 }
+
+test "entry: bbox of a Hebrew word gives the box of each letter (#1036)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(".e insert end \"ab \\u05e9\\u05dc\\u05d5\\u05dd cd\"; update");
+    // The letters 3 to 6 go from right to left, each at the left edge of
+    // the one before it, between the spaces 2 and 7.
+    const check =
+        \\set ok 1
+        \\proc r {i} { lassign [.e bbox $i] x y w; list $x [expr {$x + $w}] $w }
+        \\foreach i {0 1 2 3 4 5 6 7 8 9} { if {[lindex [r $i] 2] <= 0} { set ok 0 } }
+        \\if {[lindex [r 2] 1] != [lindex [r 6] 0]} { set ok 0 }
+        \\foreach i {3 4 5} { if {[lindex [r [expr {$i + 1}]] 1] != [lindex [r $i] 0]} { set ok 0 } }
+        \\if {[lindex [r 3] 1] != [lindex [r 7] 0]} { set ok 0 }
+        \\set ok
+    ;
+    try t.expectEqualStrings("1", try h.eval(check));
+}

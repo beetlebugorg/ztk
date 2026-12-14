@@ -1466,8 +1466,15 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         syncView(w);
         const content = areas(w, &w.style).content;
         const left = num.pxRound(d.view.pos);
-        const x0 = indexX(w, index);
-        const x1 = if (index < d.edit.len()) indexX(w, index + 1) else x0;
+        var x0 = indexX(w, index);
+        var x1 = if (index < d.edit.len()) indexX(w, index + 1) else x0;
+        // In text with a run from right to left, the cursor places of a
+        // character and the next one can be at two ends of a run: the box
+        // comes from the glyph of the character (ztk#1036).
+        if (charBox(w, index)) |b| {
+            x0 = b[0];
+            x1 = b[1];
+        }
         const lh = paint.lineHeight(w.app, w.style.font);
         const y = content.y + @divTrunc(content.h - lh, 2);
         const shift = justifyShift(w, indexX(w, d.edit.len()), content.w, insertWidth(w));
@@ -1796,6 +1803,21 @@ fn indexX(w: *Widget, index: usize) i32 {
     var run = shape.shape(a, mfont, shown) catch return 0;
     defer run.deinit(a);
     return run.caretX(shown, shownByte(w, shown, index));
+}
+
+/// The left and right x of the glyph of the character `index`, in text
+/// with a run from right to left; else null.
+fn charBox(w: *Widget, index: usize) ?[2]i32 {
+    const d = dataOf(w);
+    const a = w.app.gpa;
+    const shown = shownText(w, a) catch return null;
+    defer if (shown.ptr != d.edit.text().ptr) a.free(shown);
+    if (!shape.needsBidi(shown)) return null;
+    const boxes = paint.charBoxes(w.app, a, shown, w.style.font) catch return null;
+    defer a.free(boxes);
+    if (index >= boxes.len) return null;
+    const b = boxes[index];
+    return .{ num.pxRound(b.l), num.pxRound(b.r) };
 }
 
 /// Gives the view the size of the text and of the window, as the paint does.

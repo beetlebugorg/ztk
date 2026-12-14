@@ -1,0 +1,1 @@
+- **Entry boxes of right-to-left letters (#1036).** `bbox` of an entry gives the box of the glyph of each character in text with a run from right to left: a Hebrew letter or the space next to it no longer gets the width of the whole run.
