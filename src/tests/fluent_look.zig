@@ -284,8 +284,8 @@ test "fluent look: a progress bar has a track of 1 px under a bar of 3 px (ztk#1
     try h.update();
     const img = h.head.image(h.win).?;
     const bg = img.pixels[(1 * img.width + 1) * 4 ..][0..3].*;
-    const hx: usize = @intCast(h.app.find(".h").?.rect.x);
-    const vy: usize = @intCast(h.app.find(".v").?.rect.y);
+    const hx: usize = @intCast(h.app.find(".h").?.geom.x);
+    const vy: usize = @intCast(h.app.find(".v").?.geom.y);
     // Columns through the bar and through the track of the horizontal
     // bar, and rows through the track and the bar of the vertical one.
     try t.expectEqual(@as(usize, 3), inkRun(&h, hx + 20, true, bg));
