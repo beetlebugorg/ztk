@@ -13,3 +13,7 @@ for {set i 1} {$i <= 40} {incr i} {
     .t insert end [format "%02d  GET /items/%d?sort=name&page=%d  200 OK\n" $i $i [expr {$i / 10 + 1}]]
 }
 .t yview moveto 0.2
+# The thumb of an overlay bar shows only while the view scrolls or the
+# pointer is on the bar (ztk#1447): the pointer rests on the vertical bar.
+update
+ztk::inject . motion [expr {[winfo x .ys] + [winfo width .ys] / 2}] [expr {[winfo y .ys] + [winfo height .ys] / 2}]
