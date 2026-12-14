@@ -44,7 +44,6 @@ fn lock() void {
 /// of the user and the source of the releases.
 const env_keys = .{ "HOME", "XDG_CACHE_HOME", "LOCALAPPDATA", "ZTK_PACKAGE_URL", "ZTK_PACKAGE_DOWNLOAD", "HTTPS_PROXY", "https_proxy" };
 
-
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::get", cmdGet);
     try it.register("ztk::priv::get_tick", cmdTick);
