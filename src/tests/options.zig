@@ -222,3 +222,13 @@ test "options: the checks and the results of ztk#692 match wish" {
         };
     }
 }
+
+test "options: testobjconfig makes the option tables of config.test (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings(".foo", try h.eval("ztk::priv::testobjconfig alltypes .foo -boolean 0"));
+    try t.expectEqualStrings("0", try h.eval(".foo cget -boolean"));
+    try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError(".foo configure -boolean maybe"));
+    try t.expectEqualStrings("bad screen distance \"3x\"", try h.evalError(".foo configure -pixel 3x"));
+}
