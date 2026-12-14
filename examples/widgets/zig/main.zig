@@ -24,6 +24,7 @@ const examples = .{
     .{ "radiobutton", @import("radiobutton.zig") },
     .{ "checkbutton", @import("checkbutton.zig") },
     .{ "listbox", @import("listbox.zig") },
+    .{ "menu", @import("menu.zig") },
     .{ "notebook", @import("notebook.zig") },
     .{ "scrollbar", @import("scrollbar.zig") },
     .{ "scale", @import("scale.zig") },
