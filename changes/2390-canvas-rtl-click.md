@@ -1,0 +1,1 @@
+- **A click on text from right to left in a canvas text item gives the character under it (#2390).** `index @x,y` gave the end of the text at each place of a line from right to left.

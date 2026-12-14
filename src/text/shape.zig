@@ -98,6 +98,33 @@ pub const Run = struct {
         return best;
     }
 
+    /// The byte index of the character under x, as Tk picks it for a
+    /// click: the cluster whose box holds x. Left of the run it is the
+    /// start of the text, or its end when the leftmost glyph goes from
+    /// right to left; right of the run it is the end, or the start of
+    /// the rightmost cluster when that one goes from right to left.
+    pub fn charUnder(r: *const Run, text: []const u8, x: i32) usize {
+        if (!r.mixed()) {
+            if (x >= r.caretX(text, text.len)) return text.len;
+            var at: usize = 0;
+            for (r.glyphs) |g| {
+                if (g.cluster > at and r.caretX(text, g.cluster) <= x) at = g.cluster;
+            }
+            return at;
+        }
+        if (r.glyphs.len == 0) return text.len;
+        const fx: f32 = @floatFromInt(x);
+        const first = r.glyphs[0];
+        if (fx < first.x / r.font.scale) return if (first.rtl) text.len else first.cluster;
+        for (r.glyphs, 0..) |g, k| {
+            const left = r.glyphs[r.groupStart(k)].x / r.font.scale;
+            const right = r.groupEnd(k) / r.font.scale;
+            if (fx >= left and fx < right) return g.cluster;
+        }
+        const last = r.glyphs[r.glyphs.len - 1];
+        return if (last.rtl) last.cluster else text.len;
+    }
+
     /// True when a glyph of the run goes from right to left.
     fn mixed(r: *const Run) bool {
         for (r.glyphs) |g| if (g.rtl) return true;

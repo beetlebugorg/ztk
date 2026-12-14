@@ -2428,3 +2428,34 @@ test "canvas: a scroll region that fits stays at its edge in Tcl 9.1 mode (ztk#1
     _ = try h.eval("canvas .c -width 200 -height 200 -scrollregion {0 0 50 50} -highlightthickness 0; pack .c; update");
     try std.testing.expectEqualStrings("0.0", try h.eval("set res {}; foreach cmd {{xview scroll -1 units} {xview scroll -5 pages} {xview moveto -0.5} {yview scroll -1 units} {yview moveto -0.5}} {.c {*}$cmd; update; lappend res [.c canvasx 0] [.c canvasy 0]}; lsort -unique $res"));
 }
+
+test "canvas: a click on text from right to left gives the character under it (ztk#2390)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 60
+        \\pack .c
+        \\.c create text 10 10 -anchor nw -text "שלום עולם" -tags t
+        \\update
+        \\set b [.c bbox t]
+        \\proc at {f} {
+        \\    set b [.c bbox t]
+        \\    .c index t @[expr {int([lindex $b 0] + ([lindex $b 2] - [lindex $b 0]) * $f)}],[expr {([lindex $b 1] + [lindex $b 3]) / 2}]
+        \\}
+    );
+    // The first character is at the right: a click at the left gives a
+    // late index, and the indices fall from left to right.
+    const got = try h.eval("list [at 0.05] [at 0.5] [at 0.95]");
+    var it = std.mem.splitScalar(u8, got, ' ');
+    const a = try std.fmt.parseInt(i32, it.next().?, 10);
+    const m = try std.fmt.parseInt(i32, it.next().?, 10);
+    const z = try std.fmt.parseInt(i32, it.next().?, 10);
+    try t.expect(a >= 7 and a <= 8);
+    try t.expect(a > m and m > z);
+    try t.expectEqual(@as(i32, 0), z);
+    // Text from left to right keeps the index of the character under the point.
+    _ = try h.eval(".c dchars t 0 end; .c insert t 0 abcdef");
+    const l = try h.eval("list [at 0.05] [at 0.95]");
+    try t.expectEqualStrings("0 5", l);
+}
