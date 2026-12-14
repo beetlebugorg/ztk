@@ -1538,13 +1538,18 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);
     if (eq(u8, sub, "pendingsync")) return try textsync.cmdPending(w, it, argv);
-    // `locale index` of Tk 9.1: the locale of the text at the index. ztk
-    // has no -locale of a tag, and Tk 9.1 gives the empty string when
-    // no tag sets one (TkTextIndexLocale of generic/tkTextDisp.c).
+    // `locale index` of Tk 9.1: the -locale of the tag of the highest
+    // priority at the index that has one, else the -locale of the widget.
     if (eq(u8, sub, "locale") and it.tcl9()) {
         if (argv.len != 3) return it.fail("wrong # args: should be \"{s} locale index\"", .{w.path});
-        _ = try getIndex(w, it, argv[2]);
-        return Value.empty;
+        const p = try getIndex(w, it, argv[2]);
+        const slot = options.get(w, "-locale");
+        var loc: []const u8 = if (slot.value == .text) slot.value.text else slot.text;
+        for (data(w).buf.tags.order.items) |t| {
+            const i = @backingInt(tags_mod.Opt.locale);
+            if (t.text[i].len > 0 and t.has(p)) loc = t.text[i];
+        }
+        return .{ .str = try it.alloc().dupe(u8, loc) };
     }
     if (eq(u8, sub, "window")) return try textembed.cmdEmbed(w, it, argv, .window);
     if (eq(u8, sub, "image")) return try textembed.cmdEmbed(w, it, argv, .image);
