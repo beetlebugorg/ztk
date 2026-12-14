@@ -154,6 +154,24 @@ for (const [url, name] of [["reference/place/", "button"], ["search/?q=button", 
   const errs = errors();
   check(errs.length === 0, `${where}: no error in the console ${errs.join(" | ")}`);
 }
+// The pane of an option shows the block "Set and get" in the language of
+// the menu (ztk#1868): the create, the set, and the get of -activebackground
+// in Go, and the note of the binding that has no getter for -textvariable.
+for (const [q, text, what] of [["button -activebackground", "GetActivebackground", "the getter in Go"], ["button -textvariable", "no getter", "the note of the missing getter"]]) {
+  const where = `Go option ${q}`;
+  events.length = 0;
+  await send("Page.navigate", { url: new URL(`search/?q=${encodeURIComponent(q)}`, root).href });
+  check(await until(`document.documentElement.dataset.fmReady === "1"`), `${where}: the panel starts`);
+  check(await until(`document.documentElement.dataset.fmData === "1"`), `${where}: the panel has its data`);
+  const pane = paneOf(".fm-pane-body");
+  check(await until(`(${paneOf(".fm-pane-head a")}?.textContent ?? "") === ${JSON.stringify(q)}`), `${where}: the pane shows the option`);
+  check(await until(`(${pane}?.querySelector(".ref-sg")?.textContent ?? "") === "Set and get"`), `${where}: the block Set and get`);
+  check(await until(`(${pane}?.textContent ?? "").includes(${JSON.stringify(text)})`), `${where}: ${what}`);
+  const err = await js(`${pane}?.querySelector("[data-ztk-error]")?.dataset.ztkError ?? ""`);
+  check(err === "", `${where}: no error in the pane ${err}`);
+  const errs = errors();
+  check(errs.length === 0, `${where}: no error in the console ${errs.join(" | ")}`);
+}
 await js(`localStorage.removeItem("ztk-docs-lang")`);
 child.kill();
 console.log(failed ? `site-panel: ${failed} failed` : "site-panel: ok");
