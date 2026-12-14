@@ -1218,7 +1218,8 @@ proc ::ztk::priv::sendImpl {args} {
     set async 0
     set n [llength $args]
     set i 0
-    while {$i < $n} {
+    # The last word is never an option, as in Tk_SendCmd.
+    while {$i < $n - 1} {
         set a [lindex $args $i]
         set len [string length $a]
         if {$a eq "--"} {
@@ -1234,6 +1235,11 @@ proc ::ztk::priv::sendImpl {args} {
                     "bad window path name \"$w\""
             }
             incr i 2
+        } elseif {[string index $a 0] eq "-" && [string match 9.* [info tclversion]]} {
+            # Tk 9: another word with a "-" is a bad option (Tk_SendCmd).
+            # Tk 8.6 takes it as the name of the application.
+            return -code error -errorcode [list TCL LOOKUP INDEX option $a] \
+                "bad option \"$a\": must be -async, -displayof, or --"
         } else {
             break
         }

@@ -110,6 +110,17 @@ test "r4 style: a failed allocation in each step of a style compute" {
     }
 }
 
+test "send: an unknown option is an error at Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("tk appname sendtest");
+    // send-8.4 of send.test of Tk 9.1.
+    try t.expectEqualStrings("1 {bad option \"-gorp\": must be -async, -displayof, or --}", try h.eval("list [catch {send -gorp foo bar baz} m] $m"));
+    try t.expectEqualStrings("0 3", try h.eval("list [catch {send -- sendtest expr 1 + 2} m] $m"));
+}
+
 test "send: a script runs in the application of the caller, with the results of wish" {
     var h: Harness = undefined;
     try h.init();
