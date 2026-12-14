@@ -26,7 +26,9 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const sys = if (builtin.os.tag == .linux) std.os.linux else Darwin;
+// Each other system keeps the calls of Linux, so the file compiles
+// there: `open` gives `error.Unsupported` before a call.
+const sys = if (builtin.os.tag.isDarwin()) Darwin else std.os.linux;
 
 pub const supported = builtin.os.tag == .linux or builtin.os.tag.isDarwin();
 
