@@ -22,6 +22,7 @@ const examples = .{
     .{ "labelframe", @import("labelframe.zig") },
     .{ "panedwindow", @import("panedwindow.zig") },
     .{ "radiobutton", @import("radiobutton.zig") },
+    .{ "checkbutton", @import("checkbutton.zig") },
     .{ "scale", @import("scale.zig") },
     .{ "spinbox", @import("spinbox.zig") },
     .{ "terminal", @import("terminal.zig") },
