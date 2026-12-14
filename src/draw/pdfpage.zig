@@ -162,7 +162,13 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
                     continue;
                 };
                 try pic.push(gpa, .{ .transform = imageMat(im.matrix, place), .opacity = item.paint.alpha * alpha });
-                try pic.image(gpa, name, .{ 0, 0, 1, 1 }, .{});
+                // An image at 2 or more pixels for each texel has hard
+                // texel edges, as a viewer draws an image with no
+                // `/Interpolate`.
+                const im_w = @sqrt(im.matrix[0] * im.matrix[0] + im.matrix[1] * im.matrix[1]) * place.scale;
+                const im_h = @sqrt(im.matrix[2] * im.matrix[2] + im.matrix[3] * im.matrix[3]) * place.scale;
+                const up = im.width > 0 and im.height > 0 and im_w >= 2 * @as(f64, @floatFromInt(im.width)) and im_h >= 2 * @as(f64, @floatFromInt(im.height));
+                try pic.image(gpa, name, .{ 0, 0, 1, 1 }, .{ .nearest = up });
                 try pic.pop(gpa);
             },
             .shading => |sh| {
@@ -369,7 +375,10 @@ fn shade(gpa: Allocator, pic: *draw.Picture, path: *draw.Path, sh: shading.Shadi
             for (0..bands) |i| {
                 const t0 = @as(f64, @floatFromInt(i)) / bands;
                 const t1 = @as(f64, @floatFromInt(i + 1)) / bands;
-                try flat(gpa, pic, path, &.{ at(p0, dx, dy, t0, slo), at(p0, dx, dy, t1, slo), at(p0, dx, dy, t1, shi), at(p0, dx, dy, t0, shi) }, stopColor(sh.stops, (t0 + t1) / 2), opacity, place, clip);
+                // An opaque band reaches into the next one, which covers
+                // it: two edges that meet leave no light seam.
+                const te = if (opacity >= 1 and i + 1 < bands) t1 + 1.0 / @as(f64, bands) else t1;
+                try flat(gpa, pic, path, &.{ at(p0, dx, dy, t0, slo), at(p0, dx, dy, te, slo), at(p0, dx, dy, te, shi), at(p0, dx, dy, t0, shi) }, stopColor(sh.stops, (t0 + t1) / 2), opacity, place, clip);
             }
         },
         .radial => {
