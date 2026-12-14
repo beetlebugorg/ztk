@@ -94,3 +94,85 @@ test "entry look: the classic entry and spinbox draw the highlight ring" {
         return e;
     };
 }
+
+/// The colors of the left column of the border of `path`, from the top
+/// down, as one hash.
+fn borderSig(h: *Harness, path: []const u8) u64 {
+    const w = h.app.find(path).?;
+    var hs = std.hash.Wyhash.init(0);
+    var y = w.geom.y;
+    while (y < w.geom.y + w.geom.h) : (y += 1) {
+        var x = w.geom.x;
+        while (x < w.geom.x + 3) : (x += 1) hs.update(&px(h, @intCast(x), @intCast(y)));
+        var x2 = w.geom.x + w.geom.w - 3;
+        while (x2 < w.geom.x + w.geom.w) : (x2 += 1) hs.update(&px(h, @intCast(x2), @intCast(y)));
+    }
+    return hs.final();
+}
+
+test "entry look: each -relief of the classic entry and spinbox has its own border" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\foreach c {entry spinbox} n {e s} {
+        \\    foreach r {flat raised sunken groove ridge solid} {
+        \\        $c .$n$r -relief $r -borderwidth 3 -width 10
+        \\        pack .$n$r -pady 4
+        \\    }
+        \\}
+        \\focus .
+        \\update
+    );
+    const rs = [_][]const u8{ "flat", "raised", "sunken", "groove", "ridge", "solid" };
+    for ([_][]const u8{ "e", "s" }) |n| {
+        var sigs: [rs.len]u64 = undefined;
+        for (rs, 0..) |r, i| {
+            var buf: [16]u8 = undefined;
+            sigs[i] = borderSig(&h, try std.fmt.bufPrint(&buf, ".{s}{s}", .{ n, r }));
+        }
+        for (0..rs.len) |i| for (i + 1..rs.len) |j| {
+            t.expect(sigs[i] != sigs[j]) catch |e| {
+                std.debug.print("{s}: {s} and {s} look the same\n", .{ n, rs[i], rs[j] });
+                return e;
+            };
+        };
+    }
+}
+
+/// A hash of the right part of `path`, where the spinbox has its buttons.
+fn buttonSig(h: *Harness, path: []const u8) u64 {
+    const w = h.app.find(path).?;
+    var hs = std.hash.Wyhash.init(0);
+    var y = w.geom.y + 2;
+    while (y < w.geom.y + w.geom.h - 2) : (y += 1) {
+        var x = w.geom.x + w.geom.w - 18;
+        while (x < w.geom.x + w.geom.w - 2) : (x += 1) hs.update(&px(h, @intCast(x), @intCast(y)));
+    }
+    return hs.final();
+}
+
+test "entry look: the button options of the classic spinbox change the buttons" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\spinbox .a
+        \\spinbox .b -buttonbackground #ff8800
+        \\spinbox .c -buttonuprelief sunken
+        \\spinbox .d -buttondownrelief sunken
+        \\spinbox .e -buttonuprelief raised -buttondownrelief raised
+        \\pack .a .b .c .d .e -pady 4
+        \\focus .
+        \\update
+    );
+    const ps = [_][]const u8{ ".a", ".b", ".c", ".d", ".e" };
+    var sigs: [ps.len]u64 = undefined;
+    for (ps, 0..) |p, i| sigs[i] = buttonSig(&h, p);
+    for (0..ps.len) |i| for (i + 1..ps.len) |j| {
+        t.expect(sigs[i] != sigs[j]) catch |e| {
+            std.debug.print("{s} and {s} look the same\n", .{ ps[i], ps[j] });
+            return e;
+        };
+    };
+}

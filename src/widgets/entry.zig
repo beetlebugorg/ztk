@@ -712,6 +712,11 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     } else if (w.state.readonly) {
         if (setColor(w, "-readonlybackground")) |c| box_st.background = c;
     }
+    // A -relief of the script draws the bevel of Tk, which needs square
+    // corners: the rounded box of the theme has one flat border.
+    if (!w.class.ttk) if (slot(w, "-relief")) |rs| if (rs.set) {
+        box_st.radius = .{ 0, 0, 0, 0 };
+    };
     const st = &box_st;
     try paint.boxIn(w, b, st, try highlightRing(w, b, st, frameRect(w)));
     const d = dataOf(w);

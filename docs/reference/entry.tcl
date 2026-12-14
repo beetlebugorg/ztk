@@ -25,12 +25,11 @@ command entry {
     }
     returns {PATHNAME.}
     difference {`-insertborderwidth` is stored with no effect, and `cget` gives the value of the script. Tk 8.6.16 limits the value to half of `-insertwidth`.}
-    difference {`-exportselection`, `-highlightbackground`, `-highlightcolor`, and `-selectborderwidth` are stored with no effect.}
+    difference {`-exportselection` and `-selectborderwidth` are stored with no effect.}
     difference {The selection of an entry is not the `PRIMARY` selection, so `selection get` gives an error. In Tk 8.6.16, with `-exportselection 1`, `selection get` gives the selected text.}
     difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage` are additions of ztk. Tk 8.6.16 has no such options.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
     see {label {entry get} {entry insert} {entry configure}}
-    difference {The reliefs other than `flat` draw the same border (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}

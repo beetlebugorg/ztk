@@ -427,13 +427,33 @@ pub fn buttonWidth(w: *const Widget, st: *const style_mod.Style) i32 {
     return @max(@divTrunc(paint.lineHeight(app, st.font) * 5, 4), 14);
 }
 
+/// The options of the buttons of the classic spinbox that the script set:
+/// -buttonbackground fills the button, and -buttonuprelief and
+/// -buttondownrelief draw the bevel of Tk with square corners. The
+/// defaults keep the look of the theme.
+fn classicButton(w: *Widget, st: *style_mod.Style, up: bool) void {
+    if (w.class.ttk) return;
+    if (entry.slot(w, "-buttonbackground")) |c| if (c.set and c.value == .color) {
+        st.background = c.value.color;
+    };
+    if (entry.slot(w, if (up) "-buttonuprelief" else "-buttondownrelief")) |r| if (r.set and r.value == .relief) {
+        // A flat button has no border.
+        const bw: f32 = if (r.value.relief == .flat) 0 else 2;
+        st.relief = style_mod.reliefOf(@tagName(r.value.relief)) orelse .solid;
+        st.radius = .{ 0, 0, 0, 0 };
+        st.border_width = .{ bw, bw, bw, bw };
+        if (st.background.a != 255) st.background = .{ .r = 0xd9, .g = 0xd9, .b = 0xd9, .a = 255 };
+    };
+}
+
 pub fn paintButtons(w: *Widget, b: *scene.Builder, ar: entry.Areas) !void {
     const d = entry.dataOf(w);
     const gpa = w.app.gpa;
     for ([_]?geom.Rect{ ar.up, ar.down }, [_]Elem{ .buttonup, .buttondown }) |r0, e| {
         const r = r0 orelse continue;
         const up = e == .buttonup;
-        const st = entry.partStyleAs(w, if (up) "buttonup" else "buttondown", if (up) &d.up else &d.down, d.hover == e, d.sel_elem == e);
+        var st = entry.partStyleAs(w, if (up) "buttonup" else "buttondown", if (up) &d.up else &d.down, d.hover == e, d.sel_elem == e);
+        classicButton(w, &st, up);
         const inner: geom.Rect = .{ .x = r.x + 2, .y = r.y + 2, .w = @max(r.w - 4, 0), .h = @max(r.h - 3, 0) };
         try paint.styledBox(b, inner, &st);
         // A chevron that points up or down.

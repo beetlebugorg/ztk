@@ -16,11 +16,10 @@ command spinbox {
     }
     returns {PATHNAME.}
     difference {The errors of `identify`, `invoke`, `selection element`, `set`, `-format`, and `-from` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL LOOKUP INDEX element bogus` or `TCL WRONGARGS`.}
-    difference {`-activebackground`, `-buttonbackground`, `-buttoncursor`, `-buttondownrelief`, `-buttonuprelief`, `-exportselection`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the arrows.}
+    difference {`-activebackground`, `-buttoncursor`, `-exportselection`, `-insertborderwidth`, and `-selectborderwidth` are stored with no effect. The theme gives the look of the arrows, apart from `-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief` of the script.}
     difference {The selection of a spinbox is not the `PRIMARY` selection, so `selection get` gives an error.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 has no such options.}
     see {entry scale scrollbar {spinbox invoke} {spinbox configure}}
-    difference {`-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief` have no visible effect yet, and the reliefs other than `flat` draw the same border (ztk#763).}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
     binding <Key-Delete> {Deletes the selection, or the character after the insert cursor.}
