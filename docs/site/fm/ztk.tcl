@@ -1825,7 +1825,8 @@ proc z::langOptBlocks {slug w body} {
         set end [lindex $e 0]
         set sec [string range $body $from [expr {$end - 1}]]
         set row [dict get $opts $o]
-        set v [langOptExample $o $sec]
+        set v [ztk::langopt::fixed [dict get $w command] $o]
+        if {$v eq ""} { set v [langOptExample $o $sec] }
         if {$v eq ""} { set v [ztk::langopt::default [ztk::langopt::kind [lindex $row 3]] [lindex $row 3]] }
         # The pane of the search panel makes the same block
         # (z::paneLangFile).
@@ -1877,7 +1878,7 @@ proc z::langOptExample {o sec} {
     }
     foreach {- code} [regexp -all -inline {<code>([^<]*)</code></span>} $sec] {
         set c [unesc $code]
-        if {![catch {llength $c}] && [llength $c] == 2 && [lindex $c 0] eq $o} { return [list [lindex $c 1]] }
+        if {![catch {llength $c}] && [llength $c] == 2 && [lindex $c 0] eq $o && [lindex $c 1] ne ""} { return [list [lindex $c 1]] }
     }
     return ""
 }

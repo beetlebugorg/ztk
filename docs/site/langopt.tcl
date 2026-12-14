@@ -156,6 +156,15 @@ proc ztk::langopt::createOnly {o} { expr {$o in {-class -colormap -container -sc
 # The path of the widget W in the blocks: .b for button and ttk::button.
 proc ztk::langopt::path {w} { return .[string index [namespace tail [dict get $w command]] 0] }
 
+# The value of an option when the examples of its page give none that
+# the block can use. A scale rounds -to to its -resolution, so 0.5 reads
+# back as 1.0. A text drops an -endline past its last line, so a block
+# with a new text needs a line that exists.
+proc ztk::langopt::fixed {command o} {
+    set d {scale,-to 50 text,-endline 2}
+    return [expr {[dict exists $d $command,$o] ? [list [dict get $d $command,$o]] : ""}]
+}
+
 # A value of an option of the kind KIND (ztk::langopt::kind) and the Zig type
 # TYPE, for an option with no value in its section.
 proc ztk::langopt::default {kind type} {
