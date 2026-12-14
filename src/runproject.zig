@@ -43,6 +43,8 @@ pub const Prepared = struct {
     name: []const u8 = "",
     /// The capabilities of the key `allow`.
     allow: u64 = 0,
+    /// The grants of ztk of the key `allow` (`runperm.Grant` bits).
+    grants: u8 = 0,
     /// The hash of the code (`runcmd.codeHash`), for the stored answer.
     code: [64]u8 = @splat('0'),
     /// The text of the key `net`, checked by `ztcl.sock.parsePolicy`,
@@ -86,7 +88,8 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.proces
             .payload = p,
             .net = net,
             .name = try titleOf(a, proj.name orelse std.fs.path.basename(Io.Dir.cwd().realPathFileAlloc(io, ".", a) catch "app")),
-            .allow = @import("runperm.zig").bitsOf(proj.allow) orelse 0,
+            .allow = if (@import("runperm.zig").allowOf(proj.allow)) |al| al.caps else 0,
+            .grants = if (@import("runperm.zig").allowOf(proj.allow)) |al| al.grants else 0,
             .code = runcmd.codeHash(m, main_data, files.items),
         },
         .err => |msg| {

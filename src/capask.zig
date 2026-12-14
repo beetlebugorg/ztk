@@ -158,7 +158,7 @@ fn save(st: *State, a: std.mem.Allocator, bit: u64) bool {
         .none => return false,
         .script => |k| return saveScript(st, a, &k, bit),
         .project => |code| {
-            const p = (runperm.pending(st.io, a, st.home, bit, null, null, code) catch return false) orelse return true;
+            const p = (runperm.pending(st.io, a, st.home, bit, 0, null, null, code) catch return false) orelse return true;
             return runperm.save(st.io, a, st.home, p) catch false;
         },
     }

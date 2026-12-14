@@ -118,6 +118,21 @@ printf 'puts [file exists [file join [file dirname [info script]] extra.tcl]]\np
 echo 'set x 1' >"$work/proj/extra.tcl"
 r=$(cd "$work/proj" && "$ztk" run --headless 2>/dev/null)
 check "ztk run: only the listed files, and no capability past allow" '[ "$r" = "$(printf "0\n1")" ]'
+# The grants of ztk in the key allow (ztk#2386): with no terminal, the
+# command line gives them; with no answer, the run stops.
+mkdir -p "$work/grants" "$work/ghome"
+printf 'format 1\nkind app\nname g\nversion 0.1.0\nmain main.tcl\nallow {event chromium}\n' >"$work/grants/ztcl.project"
+printf 'puts [catch {ztk::webview .p -engine chromium}]\nexit 0\n' >"$work/grants/main.tcl"
+r=$(cd "$work/grants" && HOME="$work/ghome" "$ztk" run --headless --allow event </dev/null 2>&1)
+check "ztk run: the grants of ztk of allow need an answer" 'echo "$r" | grep -q "give them on the command line: --allow webview,chromium"'
+r=$(cd "$work/grants" && HOME="$work/ghome" "$ztk" run --headless --allow event,chromium </dev/null 2>&1)
+check "ztk run: --allow gives the grants of ztk of allow" '[ "$r" = "0" ]'
+if command -v expect >/dev/null; then
+    r=$(cd "$work/grants" && HOME="$work/ghome" expect -c "set timeout 60; spawn $ztk run --headless --allow event; expect {> }; send a\r; expect eof" 2>&1)
+    check "ztk run: the answer always to the grants of ztk" 'echo "$r" | grep -qx "0.*"'
+    r=$(cd "$work/grants" && HOME="$work/ghome" "$ztk" run --headless --allow event </dev/null 2>&1)
+    check "ztk run: the stored answer gives the grants of ztk" '[ "$r" = "0" ]'
+fi
 shot usecase-csv-window one "$cw" --root . csv-window.tcl -drop sample/bank.csv -shot
 
 # ---- the pictures of the other pages ----

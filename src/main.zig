@@ -1811,7 +1811,7 @@ fn mainHost(init: std.process.Init) !void {
         const home = init.environ_map.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME");
         const given_net = cli_net;
         if (!headless and !mcp) {
-            if (try ztk.runperm.pending(io, arena, home, prep.allow & ~run_given_allow, prep.net, given_net, prep.code)) |p| {
+            if (try ztk.runperm.pending(io, arena, home, prep.allow & ~run_given_allow, prep.grants & ~givenGrants(app), prep.net, given_net, prep.code)) |p| {
                 _ = try it.eval(ztk.runperm.dialog_script);
                 _ = try it.eval(try ztk.runperm.showCommand(arena, prep.name, p));
                 app.runScript("tkwait variable ::ztk::priv::perm::answer\n::ztk::priv::perm::done") catch {};
@@ -1825,6 +1825,9 @@ fn mainHost(init: std.process.Init) !void {
                     std.process.exit(1);
                 }
             }
+            // A grant of the key `allow` with the answer, or with a
+            // stored answer (ztk#2386).
+            setGrants(app, prep.grants);
         } else {
             var in_buf: [256]u8 = undefined;
             var in = Io.File.stdin().reader(io, &in_buf);
@@ -1843,6 +1846,14 @@ fn mainHost(init: std.process.Init) !void {
             if (outcome != .run) {
                 err.flush() catch {};
                 std.process.exit(outcome.status());
+            }
+            const left = prep.grants & ~givenGrants(app);
+            if (left != 0) {
+                if (!try askGrants(io, arena, home, &in.interface, err, left, prep.code)) {
+                    err.flush() catch {};
+                    std.process.exit(1);
+                }
+                setGrants(app, left);
             }
         }
     }
@@ -2086,4 +2097,46 @@ fn recordMode(env: *const std.process.Environ.Map) ztk.record.Mode {
     if (env.get("ZTK_RECORD_CHECK")) |v| if (std.mem.eql(u8, v, "1")) return .check;
     if (env.get("ZTK_RECORD")) |v| if (std.mem.eql(u8, v, "0")) return .off;
     return .on;
+}
+
+/// The grants of ztk that the command line gave (`runperm.Grant` bits).
+fn givenGrants(app: *ztk.App) u8 {
+    const G = ztk.runperm.Grant;
+    var g: u8 = 0;
+    if (app.webview_allowed) g |= @backingInt(G.webview);
+    if (app.chromium_allowed) g |= @backingInt(G.chromium);
+    if (app.hotkeys_allowed) g |= @backingInt(G.hotkey);
+    return g;
+}
+
+fn setGrants(app: *ztk.App, g: u8) void {
+    const G = ztk.runperm.Grant;
+    if (g & @backingInt(G.webview) != 0) app.webview_allowed = true;
+    if (g & @backingInt(G.chromium) != 0) app.chromium_allowed = true;
+    if (g & @backingInt(G.hotkey) != 0) app.hotkeys_allowed = true;
+}
+
+/// The terminal question for the grants of ztk `g` of a project, with no
+/// window. True to run. The answer "always" goes in the store.
+fn askGrants(io: Io, a: std.mem.Allocator, home: ?[]const u8, in: *Io.Reader, err: *Io.Writer, g: u8, code: [64]u8) !bool {
+    const folder = Io.Dir.cwd().realPathFileAlloc(io, ".", a) catch return false;
+    const key = ztk.runperm.grantKey(folder);
+    const q = ztk.runperm.asker(io, a, home);
+    const store = ztcl.consent.readStore(q);
+    if (try ztk.runperm.grantsLeft(a, store.text, &key, g, &code) == 0) return true;
+    if (!(Io.File.stdin().isTty(io) catch false)) {
+        try err.print("ztcl.project asks for the grants of ztk {s}. With no terminal for a question, give them on the command line: --allow {s}\n", .{ try ztk.runperm.grantNames(a, g, ", "), try ztk.runperm.grantNames(a, g, ",") });
+        return false;
+    }
+    try err.print("ztcl.project asks for the grants of ztk: {s}.\nRun it with them? y: yes  a: always  n: no\n> ", .{try ztk.runperm.grantNames(a, g, ", ")});
+    try err.flush();
+    const line = in.takeDelimiterInclusive('\n') catch return false;
+    const ans = std.mem.trim(u8, line, " \t\r\n");
+    if (std.mem.eql(u8, ans, "a")) {
+        const path = store.path orelse return true;
+        const all = try ztcl.scriptallow.netStore(a, store.text, &key, try ztk.runperm.grantNames(a, g, ","), &code);
+        if (!ztcl.consent.saveStore(q, path, all)) err.writeAll("the answer is not stored: the file of the answers cannot be written\n") catch {};
+        return true;
+    }
+    return std.mem.eql(u8, ans, "y");
 }

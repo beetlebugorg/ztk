@@ -38,6 +38,9 @@ namespace eval ::ztk::priv::perm {
         keychain  {Read saved passwords}
         credential {Read saved passwords}
         registry  {Read the registry}
+        webview   {Show web pages}
+        chromium  {Show web pages with the Chromium engine}
+        hotkey    {Listen to keys in other apps}
         defaults  {Read app settings}
         vm        {Run virtual machines}
         embedded  {Read its own built-in files}
