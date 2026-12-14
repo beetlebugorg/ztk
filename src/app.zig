@@ -1938,7 +1938,12 @@ pub const App = struct {
             app.env.coarse = app.platform.touch;
             app.styles.generation +%= 1;
         }
-        if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) return false;
+        // An input that changes nothing, as the release of a key, makes no
+        // frame, and its time does not count for a later frame (ztk#1344).
+        if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) {
+            rend.dropInput();
+            return false;
+        }
         if (wms.bar_pending) {
             wms.bar_pending = false;
             try @import("widgets/menu.zig").setBar(top, @import("options.zig").get(top, "-menu").text);
@@ -1987,6 +1992,7 @@ pub const App = struct {
         if (wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
+            rend.dropInput();
             return false;
         }
         const scale = win.scale;
@@ -2231,6 +2237,14 @@ pub const App = struct {
         if (@import("widgets/menupop.zig").handleEvent(app, ev)) return;
         if (@import("popover.zig").handleEvent(app, ev)) return;
         const top = app.topOfWindow(ev.window() orelse return) orelse return;
+        // An input that changes nothing, as the release of a key, makes no
+        // frame, so its time does not wait for the frame of a later blink
+        // or timer (ztk#1344).
+        const input = switch (ev) {
+            .motion, .button, .key, .scroll, .touch, .preedit, .commit => true,
+            else => false,
+        };
+        defer if (input and top.alive() and !top.dirty.any() and !app.style_pending) app.renderOf(top).dropInput();
         switch (ev) {
             .motion => |m| {
                 app.renderOf(top).noteInput(m.time_ms);

@@ -263,6 +263,12 @@ pub const RenderThread = struct {
         r.back_frame.input_us = inputTime(host.nowUs(), time_ms);
     }
 
+    /// Drops the input that `noteInput` noted, when it changed nothing to
+    /// draw: a later frame of a timer or a blink does not count it.
+    pub fn dropInput(r: *RenderThread) void {
+        r.back_frame.input_us = 0;
+    }
+
     /// Gives a new pointer position in logical pixels of the window. It can
     /// run on any thread. A held frame with a drag is drawn again.
     pub fn pointer(r: *RenderThread, x: f32, y: f32) void {

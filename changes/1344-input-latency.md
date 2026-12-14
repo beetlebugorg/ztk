@@ -1,0 +1,1 @@
+- **The latency of input (#1344).** With `ZTK_FRAME_STATS`, an input that changes nothing, such as the release of a key, no longer counts for the next frame of a timer or a blink. A burst of 23 keys on Wayland gave a p99 of 600 ms from that, in place of 16 ms.

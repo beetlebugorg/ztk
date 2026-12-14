@@ -453,3 +453,21 @@ test "label: the spaces at the end of a line count when the line fits its wrap l
         try t.expectEqualStrings("1", try h.eval(want));
     }
 }
+
+test "frame stats: an input that changes nothing gives no latency to a later frame (ztk#1344)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("label .l -text a; pack .l; update");
+    const app = h.app;
+    const win = app.winOf(app.root.?).?;
+    const r = app.render;
+    const n0 = r.input_count;
+    // The release of a key with no binding changes nothing to draw.
+    const k: @import("../base/event.zig").Event = .{ .key = .{ .window = win, .keysym = 'x', .keycode = 0, .pressed = false, .repeat = false, .mods = .{}, .time_ms = 0 } };
+    try h.head.queue.append(h.head.gpa, k);
+    while (try app.doOneEvent(false)) {}
+    // A later frame of a timer is not the frame of that input.
+    _ = try h.eval(".l configure -text b; update");
+    try t.expectEqual(n0, r.input_count);
+}
