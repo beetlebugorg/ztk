@@ -33,7 +33,9 @@
 //!   grid, a triangle 16 smaller triangles, and a patch 8 by 8 cells of
 //!   its surface. A band or a cell takes the color at its middle.
 //!   `/Extend` paints the color of an end on the far side of it.
-//! - Tiling patterns are not drawn here yet.
+//! - A tiling pattern draws the fills, strokes, and glyphs of its cell
+//!   once for each step over the box of its clip, at most 4096 times;
+//!   more steps skip the item.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -160,9 +162,15 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
                 const cover = clipBox(list, item.clip) orelse place.box;
                 try shade(gpa, pic, &path, sh, cover, place, paint.opacity, clip);
             },
-            .pattern => {
-                counts.skipped += 1;
-                continue;
+            .pattern => |cell| {
+                const cover = clipBox(list, item.clip) orelse place.box;
+                tiles(gpa, pic, &path, list, cell, cover, place, paint.opacity, clip) catch |e| switch (e) {
+                    error.TooManyTiles => {
+                        counts.skipped += 1;
+                        continue;
+                    },
+                    else => return e,
+                };
             },
         }
         counts.drawn += 1;
@@ -373,13 +381,93 @@ fn groupAlpha(groups: []const display.Group, first: u32) ?f32 {
 
 /// Sets `path` to the segments of the list at the place of the page.
 fn pathOf(gpa: Allocator, path: *draw.Path, segs: []const display.Seg, place: Place) !void {
+    return pathIn(gpa, path, segs, place, display.identity);
+}
+
+/// As `pathOf`, with the points through `pre` first.
+fn pathIn(gpa: Allocator, path: *draw.Path, segs: []const display.Seg, place: Place, pre: display.M) !void {
     path.segs.clearRetainingCapacity();
+    const at = struct {
+        fn f(pl: Place, m: display.M, x: f64, y: f64) pathdata.P {
+            const q = applyM(m, x, y);
+            return pl.at(q[0], q[1]);
+        }
+    }.f;
     for (segs) |s| try path.segs.append(gpa, switch (s) {
-        .move => |p| .{ .move = place.at(p[0], p[1]) },
-        .line => |p| .{ .line = place.at(p[0], p[1]) },
-        .curve => |c| .{ .cubic = .{ place.at(c[0], c[1]), place.at(c[2], c[3]), place.at(c[4], c[5]) } },
+        .move => |p| .{ .move = at(place, pre, p[0], p[1]) },
+        .line => |p| .{ .line = at(place, pre, p[0], p[1]) },
+        .curve => |c| .{ .cubic = .{ at(place, pre, c[0], c[1]), at(place, pre, c[2], c[3]), at(place, pre, c[4], c[5]) } },
         .close => .close,
     });
+}
+
+/// The most tiles of one tiling pattern.
+const max_tiles = 4096;
+
+/// True when the group `g` is `cell` or inside it.
+fn inGroup(groups: []const display.Group, g0: u32, cell: u32) bool {
+    var g = g0;
+    var depth: usize = 0;
+    while (g != 0 and g <= groups.len and depth <= groups.len) : (depth += 1) {
+        if (g == cell) return true;
+        g = groups[g - 1].parent;
+    }
+    return false;
+}
+
+/// The fills, strokes, and glyphs of the cell of a tiling pattern, once
+/// for each step of the pattern over `cover`, in the clip.
+fn tiles(gpa: Allocator, pic: *draw.Picture, path: *draw.Path, list: display.List, cell: u32, cover: [4]f64, place: Place, opacity: f32, clip: u32) !void {
+    if (cell == 0 or cell > list.groups.len) return;
+    const g = list.groups[cell - 1];
+    if (g.xstep == 0 or g.ystep == 0) return;
+    // The box of the cover in the space of the pattern, by the inverse of
+    // its matrix.
+    const m = g.matrix;
+    const det = m[0] * m[3] - m[1] * m[2];
+    if (det == 0) return;
+    const inv: display.M = .{ m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det };
+    var lo: [2]f64 = .{ std.math.inf(f64), std.math.inf(f64) };
+    var hi: [2]f64 = .{ -std.math.inf(f64), -std.math.inf(f64) };
+    for ([4][2]f64{ .{ cover[0], cover[1] }, .{ cover[2], cover[1] }, .{ cover[2], cover[3] }, .{ cover[0], cover[3] } }) |c| {
+        const q = applyM(inv, c[0], c[1]);
+        lo = .{ @min(lo[0], q[0]), @min(lo[1], q[1]) };
+        hi = .{ @max(hi[0], q[0]), @max(hi[1], q[1]) };
+    }
+    const xs = @abs(g.xstep);
+    const ys = @abs(g.ystep);
+    const ia = @floor((lo[0] - g.bbox[2]) / xs);
+    const ib = @ceil((hi[0] - g.bbox[0]) / xs);
+    const ja = @floor((lo[1] - g.bbox[3]) / ys);
+    const jb = @ceil((hi[1] - g.bbox[1]) / ys);
+    if (!((ib - ia + 1) * (jb - ja + 1) <= max_tiles)) return error.TooManyTiles;
+    var j = ja;
+    while (j <= jb) : (j += 1) {
+        var i = ia;
+        while (i <= ib) : (i += 1) {
+            const pre = display.mul(.{ 1, 0, 0, 1, i * xs, j * ys }, m);
+            for (list.items) |item| {
+                if (!inGroup(list.groups, item.group, cell)) continue;
+                const paint: draw.Paint = .{ .color = .{ item.paint.rgb[0], item.paint.rgb[1], item.paint.rgb[2], 1 }, .opacity = item.paint.alpha * opacity };
+                switch (item.kind) {
+                    .fill => |f| {
+                        try pathIn(gpa, path, f.path, place, pre);
+                        try pic.fillIn(gpa, path, paint, if (f.evenodd) .evenodd else .nonzero, clip);
+                    },
+                    .glyph => |gl| if (gl.path.len > 0 and gl.mode != 3 and gl.mode != 7) {
+                        try pathIn(gpa, path, gl.path, place, pre);
+                        try pic.fillIn(gpa, path, paint, .nonzero, clip);
+                    },
+                    .stroke => |st| {
+                        try pathIn(gpa, path, st.path, place, pre);
+                        const k = @sqrt(@abs(pre[0] * pre[3] - pre[1] * pre[2]));
+                        try pic.strokeIn(gpa, path, .{ .width_px = @floatCast(@max(st.style.width * k * place.scale, 1)) }, paint, clip);
+                    },
+                    else => {},
+                }
+            }
+        }
+    }
 }
 
 const testing = std.testing;
@@ -428,4 +516,35 @@ test "pdfpage: the matrix of an image puts its first row at the top" {
     const m = imageMat(.{ 20, 0, 0, 10, 5, 5 }, .{ .box = .{ 0, 0, 100, 100 }, .scale = 2 });
     try testing.expectEqual([2]f64{ 10, 170 }, m.apply(0, 0));
     try testing.expectEqual([2]f64{ 50, 190 }, m.apply(1, 1));
+}
+
+test "pdfpage: a tiling pattern repeats its cell over its clip" {
+    const gpa = testing.allocator;
+    // A cell of 10 by 10 points with a square of 5 by 5 in it, and a
+    // fill of the pattern over a page of 20 by 20: four squares.
+    const sq = [_]display.Seg{ .{ .move = .{ 0, 0 } }, .{ .line = .{ 5, 0 } }, .{ .line = .{ 5, 5 } }, .{ .line = .{ 0, 5 } }, .close };
+    const page = [_]display.Seg{ .{ .move = .{ 0, 0 } }, .{ .line = .{ 20, 0 } }, .{ .line = .{ 20, 20 } }, .{ .line = .{ 0, 20 } }, .close };
+    const red: display.Paint = .{ .rgb = .{ 1, 0, 0 }, .alpha = 1, .blend = 0 };
+    var items = [_]display.Item{
+        .{ .kind = .{ .fill = .{ .path = &sq, .evenodd = false } }, .paint = red, .clip = 0, .group = 1 },
+        .{ .kind = .{ .pattern = 1 }, .paint = red, .clip = 1 },
+    };
+    var clips = [_]display.Clip{.{ .parent = 0, .path = &page, .evenodd = false }};
+    var groups = [_]display.Group{.{ .kind = .tiling, .parent = 0, .bbox = .{ 0, 0, 10, 10 }, .xstep = 10, .ystep = 10 }};
+    var pic: draw.Picture = .{};
+    defer pic.deinit(gpa);
+    const n = try build(gpa, &pic, .{ .items = &items, .clips = &clips, .groups = &groups }, .{ .box = .{ 0, 0, 20, 20 }, .scale = 1 }, null);
+    try testing.expectEqual(Counts{ .drawn = 1, .skipped = 1 }, n);
+    var area: f64 = 0;
+    for (0..pic.cmds.items.len) |k| {
+        const m = try pic.meshOf(gpa, k, 1);
+        var i: usize = 0;
+        while (i + 2 < m.indices.items.len) : (i += 3) {
+            const a = m.verts.items[m.indices.items[i]];
+            const b = m.verts.items[m.indices.items[i + 1]];
+            const c = m.verts.items[m.indices.items[i + 2]];
+            area += @abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
+        }
+    }
+    try testing.expectApproxEqAbs(@as(f64, 100), area, 1e-3);
 }
