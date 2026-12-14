@@ -291,6 +291,19 @@ test "api: a notebook: the Tcl command and the API end in the same state" {
     }
 }
 
+test "api: a tab of a notebook sets and keeps its underline" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const nb = try api.Notebook.create(&ui, ui.root(), .{});
+    const a = try api.Frame.create(&ui, nb, .{});
+    try nb.add(a, .{ .text = "General", .underline = 0 });
+    try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} tab 0 -underline", .{nb.widget.path}))));
+    // A null underline keeps the value.
+    try nb.setTab(a, .{ .text = "Main" });
+    try t.expectEqualStrings("0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} tab 0 -underline", .{nb.widget.path}))));
+}
+
 test "api: a menu bar with a cascade, a command, a check, and choices" {
     var ui: api.Ui = undefined;
     try start(&ui);

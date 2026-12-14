@@ -83,9 +83,13 @@ pub const Notebook = struct {
     pub const Tab = struct {
         text: ?[]const u8 = null,
         state: ?TabState = null,
+        /// The index of the letter of the text to underline, from 0, and
+        /// the key of the tab with ttk::notebook::enableTraversal. -1 is
+        /// none.
+        underline: ?i64 = null,
 
         fn native_(tab: Tab) native.TabOptions {
-            return .{ .text = tab.text, .state = tab.state };
+            return .{ .text = tab.text, .state = tab.state, .underline = tab.underline };
         }
     };
 
