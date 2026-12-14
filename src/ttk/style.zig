@@ -54,6 +54,8 @@ const Theme = struct {
     tk: ?Tk,
     /// The theme of `themes.list` that the look draws, or null.
     skin: ?u8 = null,
+    /// A theme of `theme create`: it has no settings of its parent.
+    made: bool = false,
     conf: std.ArrayListUnmanaged(Setting) = .empty,
     map: std.ArrayListUnmanaged(Setting) = .empty,
     layouts: std.ArrayListUnmanaged(Layout) = .empty,
@@ -782,11 +784,12 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 
 /// The value of an option of a style in a state: the map and then the
 /// settings of the style, of each style that it builds on, and of ".",
-/// in the current theme and its parents.
+/// in the current theme and the built-in themes that it builds on. As in
+/// Tk, a theme of `theme create` has no settings of its parent.
 pub fn lookup(app: *App, st: []const u8, opt: []const u8, bits: u16) !?[]const u8 {
     const d = data(app);
     var t: ?usize = d.current;
-    while (t) |i| : (t = d.themes.items[i].parent) {
+    while (t) |i| : (t = if (d.themes.items[i].made) null else d.themes.items[i].parent) {
         const th = &d.themes.items[i];
         var name = st;
         while (true) {
@@ -952,7 +955,7 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);
-            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin });
+            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin, .made = true });
             if (script) |s| return settings(app, it, d.themes.items.len - 1, s);
             return Value.empty;
         },

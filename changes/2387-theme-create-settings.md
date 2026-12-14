@@ -1,0 +1,1 @@
+- **Theme settings (#2387).** `ttk::style lookup` in a theme of `ttk::style theme create` gives no setting of its parent theme, as in Tk.
