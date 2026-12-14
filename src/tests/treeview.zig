@@ -136,7 +136,7 @@ test "treeview: identify, bbox, the keys, the pointer, the events, and a column 
         .{ "expr {$py - $qy == $qh}", "1" },
         .{ ".t identify region 5 [expr {$qy + 2}]", "tree" },
         .{ ".t identify item 5 [expr {$py + 2}]", "p" },
-        .{ ".t identify column [expr {[lindex [.t bbox q #1] 0] + 3}] [expr {$qy + 2}]", "#1" },
+        .{ ".t identify column [expr {[lindex [.t bbox q #1] 0] + 5}] [expr {$qy + 2}]", "#1" },
         .{ ".t identify region 5 $hy", "heading" },
         .{ ".t identify 5 $hy", "heading #0" },
         .{ ".t identify region [expr {[lindex [.t bbox q #1] 0]}] $hy", "separator" },
@@ -328,4 +328,17 @@ test "treeview: expand -recurse opens only the items with children (ztk#2387)" {
     try t.expectEqualStrings("1 0", try h.eval("list [.tv item red -open] [.tv item pink -open]"));
     _ = try h.eval(".tv expand pink");
     try t.expectEqualStrings("0", try h.eval(".tv item pink -open"));
+}
+
+test "treeview: a point up to 4 pixels past the right edge of a column is in that column (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The columns that wish 8.6 gives at 0, 3, 4, 5, and 6 pixels into #1.
+    _ = try h.eval("ttk::treeview .t -columns a; pack .t; .t insert {} end -id q -text Q -values v; update");
+    try t.expectEqualStrings("{#0} #0 #0 #1 #1", try h.eval(
+        \\set x [lindex [.t bbox q #1] 0]
+        \\set y [expr {[lindex [.t bbox q] 1] + 2}]
+        \\lmap d {0 3 4 5 6} {.t identify column [expr {$x + $d}] $y}
+    ));
 }

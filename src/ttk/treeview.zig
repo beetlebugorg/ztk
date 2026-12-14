@@ -133,6 +133,8 @@ const arrow_size = 9;
 /// The half width of the area of a heading border that starts a resize:
 /// 11 pixels in all, so a drag on a trackpad finds it.
 const halo = 5;
+/// The pixels past the right edge of a column that still hit the column.
+const col_halo = 4;
 const open_us: i64 = 200_000;
 
 // ---- The data ----
@@ -1770,9 +1772,11 @@ fn hitTest(w: *Widget, x: i64, y: i64) Hit {
     const cx: i64 = x - c.x + xoff;
     // The column under the point, and a heading border near it.
     var edge: i64 = 0;
+    // As in Tk, the first column from its left edge to 4 pixels past its
+    // right edge: a point on the edge of two columns is in the left one.
     for (cols, 0..) |k, i| {
         const cw = d.cols.items[k].width;
-        if (cx >= edge and cx < edge + cw) {
+        if (h.col == null and cx >= edge and cx <= edge + cw + col_halo) {
             h.col = k;
             h.shown_col = i;
             h.x_in = @intCast(cx - edge);
