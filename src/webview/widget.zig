@@ -92,7 +92,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "400" },
 };
 
-const subcommands = [_][]const u8{ "back", "bind", "call", "devtools", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "traffic", "url" };
+const subcommands = [_][]const u8{ "back", "bind", "call", "cookies", "devtools", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "traffic", "url" };
 
 pub const class: widget.Class = .{
     .command = "ztk::webview",
@@ -1132,6 +1132,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, sub, "devtools")) return devtoolsSub(w, it, argv);
+    if (eq(u8, sub, "cookies")) return cookiesSub(w, it, argv);
     if (eq(u8, sub, "traffic")) {
         if (argv.len == 2) return .{ .str = if (d.traffic) "1" else "0" };
         if (argv.len != 3) return wrong(it, w, "traffic ?on|off?");
@@ -1200,6 +1201,25 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
     if (argv.len - i != 1 and argv.len - i != 2) return it.fail("wrong # args: should be \"{s} devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\"", .{w.path});
     const params = if (argv.len - i == 2) try it.str(argv[i + 1]) else "{}";
     if (!validJson(it, params) or std.mem.trimStart(u8, params, " \t\r\n")[0] != '{') return badJson(it, params);
+    return devtoolsRequest(w, it, try it.str(argv[i]), params, .{ .command = command, .errcommand = errcommand, .held = held, .timeout_ms = timeout_ms });
+}
+
+const CallOpts = struct {
+    command: []const u8 = "",
+    errcommand: []const u8 = "",
+    held: [2]?Value = .{ null, null },
+    timeout_ms: i64 = 10_000,
+};
+
+/// Calls METHOD of the DevTools Protocol with the JSON object PARAMS:
+/// waits for the result, or gives it to `-command` later.
+fn devtoolsRequest(w: *Widget, it: *ztcl.Interp, method: []const u8, params: []const u8, o: CallOpts) ztcl.Error!?Value {
+    const d = data(w);
+    const app = w.app;
+    const a = it.alloc();
+    const command = o.command;
+    const errcommand = o.errcommand;
+    const held = o.held;
     const v = ensureView(w) orelse return unsupported(it, w, "DevTools Protocol");
     const r = app.gpa.create(Request) catch return error.OutOfMemory;
     r.* = .{ .id = d.next_request, .sync = command.len == 0 and errcommand.len == 0, .devtools = true };
@@ -1215,7 +1235,7 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
     };
     var msg: std.ArrayList(u8) = .empty;
     try msg.print(a, "{{\"id\":{d},\"method\":", .{r.id});
-    try jsonString(a, &msg, try it.str(argv[i]));
+    try jsonString(a, &msg, method);
     try msg.print(a, ",\"params\":{s}}}", .{params});
     if (!engine.devtoolsCall(v, r.id, msg.items)) {
         freeRequest(app, r);
@@ -1229,7 +1249,73 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
     };
     app.inbox_owed += 1;
     if (!r.sync) return Value.empty;
-    return try wait(w, r, timeout_ms);
+    return try wait(w, r, o.timeout_ms);
+}
+
+/// `.w cookies get ?url?`, `.w cookies set name value ?-option value
+/// ...?`, and `.w cookies delete name ?-option value ...?`, through the
+/// methods of the domain Network of the DevTools Protocol.
+fn cookiesSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+    const a = it.alloc();
+    const usage = "wrong # args: should be \"{s} cookies get ?url?\" or \"{s} cookies set name value ?-option value ...?\" or \"{s} cookies delete name ?-option value ...?\"";
+    if (argv.len < 3) return it.fail(usage, .{ w.path, w.path, w.path });
+    const what = try it.str(argv[2]);
+    const eq = std.mem.eql;
+    if (eq(u8, what, "get")) {
+        if (argv.len > 4) return it.fail("wrong # args: should be \"{s} cookies get ?url?\"", .{w.path});
+        var params: std.ArrayList(u8) = .empty;
+        try params.append(a, '{');
+        if (argv.len == 4) {
+            try params.appendSlice(a, "\"urls\":[");
+            try jsonString(a, &params, try it.str(argv[3]));
+            try params.append(a, ']');
+        }
+        try params.append(a, '}');
+        const res = (try devtoolsRequest(w, it, "Network.getCookies", params.items, .{})).?;
+        const dict = try it.list(res);
+        return dictGet(it, dict, "cookies") orelse Value.empty;
+    }
+    const set = eq(u8, what, "set");
+    if (!set and !eq(u8, what, "delete")) return it.fail("bad option \"{s}\": must be delete, get, or set", .{what});
+    const first: usize = if (set) 5 else 4;
+    if (argv.len < first or (argv.len - first) % 2 != 0) {
+        return if (set) it.fail("wrong # args: should be \"{s} cookies set name value ?-option value ...?\"", .{w.path}) else it.fail("wrong # args: should be \"{s} cookies delete name ?-option value ...?\"", .{w.path});
+    }
+    var params: std.ArrayList(u8) = .empty;
+    try params.appendSlice(a, "{\"name\":");
+    try jsonString(a, &params, try it.str(argv[3]));
+    if (set) {
+        try params.appendSlice(a, ",\"value\":");
+        try jsonString(a, &params, try it.str(argv[4]));
+    }
+    var k = first;
+    while (k < argv.len) : (k += 2) {
+        const o = try it.str(argv[k]);
+        const val = argv[k + 1];
+        const strings = [_][2][]const u8{ .{ "-url", "url" }, .{ "-domain", "domain" }, .{ "-path", "path" } };
+        const key = for (strings) |s| {
+            if (eq(u8, o, s[0])) break s[1];
+        } else "";
+        if (key.len > 0) {
+            try params.print(a, ",\"{s}\":", .{key});
+            try jsonString(a, &params, try it.str(val));
+        } else if (set and (eq(u8, o, "-secure") or eq(u8, o, "-httponly"))) {
+            const b = options.parseBool(try it.str(val)) orelse return it.fail("expected boolean value but got \"{s}\"", .{try it.str(val)});
+            try params.print(a, ",\"{s}\":{s}", .{ if (eq(u8, o, "-secure")) "secure" else "httpOnly", if (b) "true" else "false" });
+        } else if (set and eq(u8, o, "-expires")) {
+            try params.print(a, ",\"expires\":{d}", .{try it.int(val)});
+        } else {
+            return if (set) it.fail("bad option \"{s}\": must be -domain, -expires, -httponly, -path, -secure, or -url", .{o}) else it.fail("bad option \"{s}\": must be -domain, -path, or -url", .{o});
+        }
+    }
+    try params.append(a, '}');
+    const res = (try devtoolsRequest(w, it, if (set) "Network.setCookie" else "Network.deleteCookies", params.items, .{})).?;
+    if (set) {
+        const dict = try it.list(res);
+        const ok = if (dictGet(it, dict, "success")) |s| options.parseBool(try it.str(s)) orelse false else true;
+        if (!ok) return it.failCode("ZTK WEBVIEW COOKIE", "ztk::webview: the engine did not set the cookie \"{s}\"", .{try it.str(argv[3])});
+    }
+    return Value.empty;
 }
 
 /// The error of a subcommand that the engine of the view does not have.

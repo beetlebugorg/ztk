@@ -505,6 +505,29 @@ command ztk::webview {
         } none
         error {ztk::webview .eg2; .eg2 engine now} {wrong # args: should be ".eg2 engine ?-reason?"} NONE
     }
+    subcommand cookies {
+        synopsis {PATHNAME cookies get ?URL?}
+        synopsis {PATHNAME cookies set NAME VALUE ?-option value ...?}
+        synopsis {PATHNAME cookies delete NAME ?-option value ...?}
+        summary {Reads, sets, and deletes the cookies of the web view.}
+        description {
+            `cookies get` gives a list of the cookies, each a dict with the keys of the DevTools Protocol, such as `name`, `value`, `domain`, `path`, `expires`, `secure`, and `httpOnly`. With URL it gives only the cookies that a request to URL sends.
+
+            `cookies set` sets the cookie NAME to VALUE. Its options are `-url`, `-domain`, `-path`, `-secure`, `-httponly`, and `-expires`, the time of the end in seconds since 1970; a cookie with no `-expires` ends with the session. `-url` or `-domain` names the site of the cookie.
+
+            `cookies delete` deletes the cookies NAME of `-url`, or of `-domain` and `-path`.
+
+            Only the Chromium engine (`-engine chromium`) has the cookies: it uses the domain Network of the DevTools Protocol. Other engines give an error with the code `ZTK WEBVIEW UNSUPPORTED`.
+        }
+        returns {The list of the cookies, or an empty string.}
+        see {{ztk::webview devtools}}
+        example {
+            ztk::webview .ck
+            catch {.ck cookies get}
+        } 1
+        error {ztk::webview .ck2; .ck2 cookies get} {ztk::webview: the engine none has no DevTools Protocol} {ZTK WEBVIEW UNSUPPORTED}
+        error {ztk::webview .ck3; .ck3 cookies set a b -nope 1} {bad option "-nope": must be -domain, -expires, -httponly, -path, -secure, or -url} NONE
+    }
     subcommand devtools {
         synopsis {PATHNAME devtools call ?-command CMD? ?-errorcommand CMD? ?-timeout MS? METHOD ?PARAMS?}
         synopsis {PATHNAME devtools on EVENT ?SCRIPT?}

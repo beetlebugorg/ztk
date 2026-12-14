@@ -133,6 +133,8 @@ bind .w <<WebviewRequest>> {puts [dict get %d status]\t[dict get %d url]}
 set png [dict get [.w devtools call Page.captureScreenshot {{"format": "png"}}] data]
 ```
 
+`.w cookies get ?URL?` gives the cookies of the web view as a list of dicts, and `.w cookies set NAME VALUE -url URL` and `.w cookies delete NAME -url URL` change them.
+
 `-request` answers each request of the page from Tcl: the command can block it, send it to another URL, add headers, or give the response itself:
 
 ```tcl
