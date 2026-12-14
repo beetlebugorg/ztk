@@ -439,6 +439,10 @@ pub const View = struct {
     traffic_t0: std.atomic.Value(i64) = .init(0),
     times_mu: std.atomic.Mutex = .unlocked,
     times: std.AutoHashMapUnmanaged(u64, [2]i64) = .empty,
+    /// The observer of the DevTools Protocol, added at the first call or
+    /// event handler, on the UI thread.
+    devtools: c.cef_dev_tools_message_observer_t = .{},
+    devtools_reg: [*c]c.cef_registration_t = null,
     /// The browser, from `on_after_created`, on the UI thread.
     browser: [*c]c.cef_browser_t = null,
     /// The size of the page in logical pixels, and the scale.
@@ -554,6 +558,7 @@ pub fn create(id: u32, o: Options) !*View {
     v.load = .{ .base = viewBase("load"), .on_load_end = onLoadEnd };
     v.display = .{ .base = viewBase("display"), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
     v.request = .{ .base = viewBase("request"), .on_before_browse = onBeforeBrowse, .on_render_process_terminated = onTerminated, .get_resource_request_handler = getResource };
+    v.devtools = .{ .base = viewBase("devtools"), .on_dev_tools_message = onDevtoolsMessage, .on_dev_tools_method_result = onDevtoolsResult, .on_dev_tools_event = onDevtoolsEvent };
     v.resource = .{ .base = viewBase("resource"), .on_before_resource_load = onResourceStart, .on_resource_response = onResourceResponse, .on_resource_load_complete = onResourceEnd };
     post(.{ .v = v, .op = .create, .bg = o.background });
     return v;
@@ -561,7 +566,7 @@ pub fn create(id: u32, o: Options) !*View {
 
 // ---- Tasks on the UI thread ----
 
-const Op = enum { create, destroy, resize, load, html, run, back, forward, reload, stop, intercept, decide, pointer, scroll, key, focus };
+const Op = enum { create, destroy, resize, load, html, run, back, forward, reload, stop, intercept, decide, pointer, scroll, key, focus, devtools };
 
 const Cmd = struct {
     v: *View,
@@ -719,6 +724,15 @@ fn runOn(v: *View, cmd: *const Cmd) void {
             setOwned(&v.data_url, buf);
             setOwned(&v.page_url, dupe(if (cmd.b.len > 0) cmd.b else "about:blank"));
             loadUrl(v, buf);
+        },
+        .devtools => {
+            const h = host(v);
+            defer release(h);
+            if (v.devtools_reg == null) v.devtools_reg = h.*.add_dev_tools_message_observer.?(h, share(v, "devtools"));
+            if (cmd.a.len == 0) return;
+            if (h.*.send_dev_tools_message.?(h, cmd.a.ptr, cmd.a.len) == 0) {
+                hub.push(v.id, .devtools_result, "{\"message\":\"the engine did not take the message\"}", @intCast(cmd.i[0]));
+            }
         },
         .run => {
             const fr = b.*.get_main_frame.?(b);
@@ -956,6 +970,8 @@ fn onCreated(p: [*c]c.cef_life_span_handler_t, b: [*c]c.cef_browser_t) callconv(
 
 fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callconv(.c) void {
     const v = viewOf("life", p);
+    release(v.devtools_reg);
+    v.devtools_reg = null;
     release(v.browser);
     v.browser = null;
     var it = v.waits.valueIterator();
@@ -1305,6 +1321,37 @@ fn onResourceEnd(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t
     }) catch return;
     defer gpa.free(line);
     hub.push(v.id, .request, line, 0);
+}
+
+// ---- The DevTools Protocol ----
+
+/// Sends the JSON text `msg`, a call of the DevTools Protocol with the
+/// id `id`, to the browser. An empty `msg` only adds the observer of
+/// the events.
+pub fn devtoolsCall(v: *View, id: u32, msg: []const u8) void {
+    post(.{ .v = v, .op = .devtools, .a = if (msg.len > 0) dupe(msg) else &.{}, .i = .{ id, 0, 0, 0, 0, 0 } });
+}
+
+/// CEF parses each message, and gives a result or an event below.
+fn onDevtoolsMessage(_: [*c]c.cef_dev_tools_message_observer_t, _: [*c]c.cef_browser_t, _: ?*const anyopaque, _: usize) callconv(.c) c_int {
+    return 0;
+}
+
+fn onDevtoolsResult(p: [*c]c.cef_dev_tools_message_observer_t, _: [*c]c.cef_browser_t, id: c_int, success: c_int, result: ?*const anyopaque, size: usize) callconv(.c) void {
+    const v = viewOf("devtools", p);
+    const text: []const u8 = if (result) |r| @as([*]const u8, @ptrCast(r))[0..size] else "{}";
+    const token = @as(u64, @as(u32, @bitCast(id))) | (@as(u64, @intFromBool(success != 0)) << 32);
+    hub.push(v.id, .devtools_result, text, token);
+}
+
+fn onDevtoolsEvent(p: [*c]c.cef_dev_tools_message_observer_t, _: [*c]c.cef_browser_t, method: [*c]const c.cef_string_t, params: ?*const anyopaque, size: usize) callconv(.c) void {
+    const v = viewOf("devtools", p);
+    const event = utf8(gpa, method);
+    defer gpa.free(event);
+    const body: []const u8 = if (params) |r| @as([*]const u8, @ptrCast(r))[0..size] else "{}";
+    const line = std.mem.concat(gpa, u8, &.{ event, "\x1f", body }) catch return;
+    defer gpa.free(line);
+    hub.push(v.id, .devtools_event, line, 0);
 }
 
 /// Premultiplied BGRA to straight RGBA.

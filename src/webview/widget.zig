@@ -91,7 +91,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "400" },
 };
 
-const subcommands = [_][]const u8{ "back", "bind", "call", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "traffic", "url" };
+const subcommands = [_][]const u8{ "back", "bind", "call", "devtools", "emit", "engine", "eval", "forward", "html", "load", "on", "reload", "stop", "title", "traffic", "url" };
 
 pub const class: widget.Class = .{
     .command = "ztk::webview",
@@ -137,6 +137,9 @@ const Request = struct {
     ok: bool = false,
     /// The string of the value, or the message of the error.
     value: []u8 = &.{},
+    /// A call of the DevTools Protocol: its error has the code
+    /// ZTK WEBVIEW DEVTOOLS.
+    devtools: bool = false,
 };
 
 const Data = struct {
@@ -172,6 +175,9 @@ const Data = struct {
     /// keeps the code of the widget small.
     binds: std.StringArrayHashMapUnmanaged([]u8) = .empty,
     ons: std.StringArrayHashMapUnmanaged([]u8) = .empty,
+    /// `.w devtools on EVENT SCRIPT`: the script of each event of the
+    /// DevTools Protocol.
+    devtools_ons: std.StringArrayHashMapUnmanaged([]u8) = .empty,
     /// The commands of `bind` ("b" and the name) and `on` ("o" and the
     /// name) that are command values of ztcl (ztcl#2395), held: their
     /// text alone does not name the command (ztk#2247). Owned keys.
@@ -297,6 +303,7 @@ fn deinit(w: *Widget) void {
     d.pixels.deinit(gpa);
     freeMap(gpa, &d.binds);
     freeMap(gpa, &d.ons);
+    freeMap(gpa, &d.devtools_ons);
     for (d.held.keys(), d.held.values()) |k, v| {
         gpa.free(k);
         w.app.it.release(v);
@@ -695,7 +702,41 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         },
         .message => try message(w, m.text),
         .request => try requestEvent(w, m.text),
+        .devtools_result => try devtoolsResult(w, m),
+        .devtools_event => try devtoolsEvent(w, m.text),
     }
+}
+
+/// The answer of a call of the DevTools Protocol: the result as a Tcl
+/// value, or the message of the error.
+fn devtoolsResult(w: *Widget, m: hub.Msg) !void {
+    const it = w.app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    const ok = (m.token >> 32) & 1 == 1;
+    const id: u32 = @truncate(m.token);
+    const owned = try it.alloc().dupe(u8, m.text);
+    const parsed = ztcl.json.build.parse(it, owned, .{ .null_value = Value.empty }) catch Value{ .str = owned };
+    if (ok) return finish(w, id, true, try it.str(parsed));
+    const dict = it.list(parsed) catch &.{};
+    const msg = if (dictGet(it, dict, "message")) |mv| try it.str(mv) else m.text;
+    return finish(w, id, false, msg);
+}
+
+/// An event of the DevTools Protocol: the script of `devtools on` runs
+/// with the parameters as a Tcl value.
+fn devtoolsEvent(w: *Widget, line: []const u8) !void {
+    const app = w.app;
+    const it = app.it;
+    const cut = std.mem.indexOfScalar(u8, line, 0x1f) orelse return;
+    const name = line[0..cut];
+    const cmd = data(w).devtools_ons.get(name) orelse return;
+    const saved = it.result;
+    defer it.result = saved;
+    const owned = try it.alloc().dupe(u8, line[cut + 1 ..]);
+    const arg = ztcl.json.build.parse(it, owned, .{ .null_value = Value.empty }) catch Value.empty;
+    const words = if (heldOf(w, 'd', name)) |hv| try it.alloc().dupe(Value, &.{ hv, arg }) else try commandWords(it, cmd, &.{arg});
+    _ = callGlobal(app, words) catch |e| app.backgroundError(e);
 }
 
 /// The keys of the dict of <<WebviewRequest>>, in the order of the
@@ -861,13 +902,20 @@ fn validJson(it: *ztcl.Interp, s: []const u8) bool {
 
 /// The answer of `eval` or `call`.
 fn answer(w: *Widget, dict: []const Value) !void {
-    const app = w.app;
-    const it = app.it;
-    const d = data(w);
+    const it = w.app.it;
     const id = it.int(dictGet(it, dict, "i") orelse return) catch return;
     const ok_word = it.str(dictGet(it, dict, "ok") orelse return) catch return;
     const ok = std.mem.eql(u8, ok_word, "true");
     const value = try it.str(dictGet(it, dict, "v") orelse Value.empty);
+    return finish(w, @intCast(id), ok, value);
+}
+
+/// The answer of the request `id`: a waiting call gets it, or its
+/// `-command` or `-errorcommand` runs.
+fn finish(w: *Widget, id: u32, ok: bool, value: []const u8) !void {
+    const app = w.app;
+    const it = app.it;
+    const d = data(w);
     const idx = for (d.requests.items, 0..) |r, i| {
         if (r.id == id) break i;
     } else return;
@@ -885,7 +933,7 @@ fn answer(w: *Widget, dict: []const Value) !void {
     const cmd = if (ok) r.command else r.errcommand;
     if (cmd.len == 0) {
         if (ok) return;
-        app.backgroundError(it.failCode("ZTK WEBVIEW JS", "{s}", .{value}));
+        app.backgroundError(it.failCode(if (r.devtools) "ZTK WEBVIEW DEVTOOLS" else "ZTK WEBVIEW JS", "{s}", .{value}));
         return;
     }
     const a = it.alloc();
@@ -1003,6 +1051,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (ensureView(w)) |v| engine.run(v, js.items);
         return Value.empty;
     }
+    if (eq(u8, sub, "devtools")) return devtoolsSub(w, it, argv);
     if (eq(u8, sub, "traffic")) {
         if (argv.len == 2) return .{ .str = if (d.traffic) "1" else "0" };
         if (argv.len != 3) return wrong(it, w, "traffic ?on|off?");
@@ -1014,6 +1063,93 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "eval") or eq(u8, sub, "call")) return request(w, it, argv, eq(u8, sub, "call"));
     return null;
+}
+
+/// `.w devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms?
+/// method ?params?` and `.w devtools on event ?script?`.
+fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
+    const d = data(w);
+    const app = w.app;
+    const a = it.alloc();
+    const usage = "devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\" or \"{s} devtools on event ?script?";
+    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{ w.path, w.path });
+    const what = try it.str(argv[2]);
+    if (std.mem.eql(u8, what, "on")) {
+        if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} devtools on event ?script?\"", .{w.path});
+        const name = try it.str(argv[3]);
+        if (argv.len == 4) {
+            if (heldOf(w, 'd', name)) |hv| return hv;
+            return .{ .str = if (d.devtools_ons.get(name)) |c| try a.dupe(u8, c) else "" };
+        }
+        const cmd = try it.str(argv[4]);
+        if (cmd.len > 0) {
+            const v = ensureView(w) orelse return unsupported(it, w, "DevTools Protocol");
+            if (!engine.devtoolsCall(v, 0, "")) return unsupported(it, w, "DevTools Protocol");
+        }
+        try putOwned(app, &d.devtools_ons, name, cmd);
+        try setHeld(w, 'd', name, argv[4]);
+        return Value.empty;
+    }
+    if (!std.mem.eql(u8, what, "call")) return it.fail("bad option \"{s}\": must be call or on", .{what});
+    var command: []const u8 = "";
+    var errcommand: []const u8 = "";
+    var held: [2]?Value = .{ null, null };
+    var timeout_ms: i64 = 10_000;
+    var i: usize = 3;
+    while (i < argv.len) {
+        const o = try it.str(argv[i]);
+        if (o.len == 0 or o[0] != '-') break;
+        if (std.mem.eql(u8, o, "--")) {
+            i += 1;
+            break;
+        }
+        const known = std.mem.eql(u8, o, "-command") or std.mem.eql(u8, o, "-errorcommand") or std.mem.eql(u8, o, "-timeout");
+        if (!known) return it.fail("bad option \"{s}\": must be -command, -errorcommand, or -timeout", .{o});
+        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{o});
+        if (std.mem.eql(u8, o, "-command")) {
+            command = try it.str(argv[i + 1]);
+            held[0] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;
+        }
+        if (std.mem.eql(u8, o, "-errorcommand")) {
+            errcommand = try it.str(argv[i + 1]);
+            held[1] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;
+        }
+        if (std.mem.eql(u8, o, "-timeout")) timeout_ms = try it.int(argv[i + 1]);
+        i += 2;
+    }
+    if (argv.len - i != 1 and argv.len - i != 2) return it.fail("wrong # args: should be \"{s} devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\"", .{w.path});
+    const params = if (argv.len - i == 2) try it.str(argv[i + 1]) else "{}";
+    if (!validJson(it, params) or std.mem.trimStart(u8, params, " \t\r\n")[0] != '{') return badJson(it, params);
+    const v = ensureView(w) orelse return unsupported(it, w, "DevTools Protocol");
+    const r = app.gpa.create(Request) catch return error.OutOfMemory;
+    r.* = .{ .id = d.next_request, .sync = command.len == 0 and errcommand.len == 0, .devtools = true };
+    d.next_request +%= 1;
+    if (d.next_request == 0) d.next_request = 1;
+    r.command = app.gpa.dupe(u8, command) catch {
+        app.gpa.destroy(r);
+        return error.OutOfMemory;
+    };
+    r.errcommand = app.gpa.dupe(u8, errcommand) catch {
+        freeRequest(app, r);
+        return error.OutOfMemory;
+    };
+    var msg: std.ArrayList(u8) = .empty;
+    try msg.print(a, "{{\"id\":{d},\"method\":", .{r.id});
+    try jsonString(a, &msg, try it.str(argv[i]));
+    try msg.print(a, ",\"params\":{s}}}", .{params});
+    if (!engine.devtoolsCall(v, r.id, msg.items)) {
+        freeRequest(app, r);
+        return unsupported(it, w, "DevTools Protocol");
+    }
+    for (held) |h| if (h) |hv| try it.hold(hv);
+    r.held = held;
+    d.requests.append(app.gpa, r) catch {
+        freeRequest(app, r);
+        return error.OutOfMemory;
+    };
+    app.inbox_owed += 1;
+    if (!r.sync) return Value.empty;
+    return try wait(w, r, timeout_ms);
 }
 
 /// The error of a subcommand that the engine of the view does not have.
@@ -1221,7 +1357,7 @@ fn wait(w: *Widget, r: *Request, timeout_ms: i64) ztcl.Error!Value {
     }
     defer dropRequest(w, r);
     if (d.gone) return it.failCode("ZTK WEBVIEW DESTROYED", "ztk::webview: the widget was destroyed", .{});
-    if (!r.ok) return it.failCode("ZTK WEBVIEW JS", "{s}", .{r.value});
+    if (!r.ok) return it.failCode(if (r.devtools) "ZTK WEBVIEW DEVTOOLS" else "ZTK WEBVIEW JS", "{s}", .{r.value});
     return .{ .str = try it.alloc().dupe(u8, r.value) };
 }
 

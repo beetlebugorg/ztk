@@ -48,6 +48,13 @@ pub const Kind = enum(u8) {
     /// A request of the page ended, with `traffic on`: the fields of
     /// `traffic.zig`, each after a byte 0x1f.
     request,
+    /// The answer of a method of the DevTools Protocol: the JSON text of
+    /// the result, or of the error, in `text`; the id of the call in the
+    /// low 32 bits of `token`, and bit 32 set on success.
+    devtools_result,
+    /// An event of the DevTools Protocol: its name, a byte 0x1f, and the
+    /// JSON text of its parameters.
+    devtools_event,
 };
 
 pub const Msg = struct {

@@ -482,6 +482,26 @@ command ztk::webview {
         } none
         error {ztk::webview .eg2; .eg2 engine now} {wrong # args: should be ".eg2 engine ?-reason?"} NONE
     }
+    subcommand devtools {
+        synopsis {PATHNAME devtools call ?-command CMD? ?-errorcommand CMD? ?-timeout MS? METHOD ?PARAMS?}
+        synopsis {PATHNAME devtools on EVENT ?SCRIPT?}
+        summary {Calls a method of the Chrome DevTools Protocol, or runs a script at its events.}
+        description {
+            `devtools call` sends METHOD of the Chrome DevTools Protocol, such as `Runtime.evaluate` or `Page.captureScreenshot`, with PARAMS, a JSON object (`{}` by default). It waits for the result and gives it as a Tcl value: a JSON object becomes a dict, and an array a list. With `-command`, the call does not wait: CMD runs later with the result appended, and `-errorcommand` with the message of an error. `-timeout` gives the longest wait in milliseconds, 10000 by default.
+
+            `devtools on` runs SCRIPT with the parameters of each event EVENT, such as `Network.responseReceived`, appended as a dict. A domain sends its events after its method `enable`, such as `Network.enable`. An empty SCRIPT removes it, and with no SCRIPT `devtools on` gives the script.
+
+            Only the Chromium engine (`-engine chromium`) has the DevTools Protocol. Other engines give an error with the code `ZTK WEBVIEW UNSUPPORTED`. An error of the method has the code `ZTK WEBVIEW DEVTOOLS`.
+        }
+        returns {The result of the method as a Tcl value, an empty string, or the script of the event.}
+        see {{ztk::webview eval} {ztk::webview traffic}}
+        example {
+            ztk::webview .dt
+            .dt devtools on Network.requestWillBeSent
+        } {}
+        error {ztk::webview .dt2; .dt2 devtools call Runtime.enable} {ztk::webview: the engine none has no DevTools Protocol} {ZTK WEBVIEW UNSUPPORTED}
+        error {ztk::webview .dt3; .dt3 devtools call Runtime.evaluate {[1}} {ztk::webview: bad JSON text "[1"} {ZTK WEBVIEW JSON}
+    }
     subcommand traffic {
         synopsis {PATHNAME traffic}
         synopsis {PATHNAME traffic BOOLEAN}

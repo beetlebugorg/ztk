@@ -125,6 +125,14 @@ bind .w <<WebviewRequest>> {puts [dict get %d status]\t[dict get %d url]}
 .w load https://example.com/
 ```
 
+`.w devtools call` sends a method of the [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/) and gives its result as a dict, and `.w devtools on` runs a script at each event of a domain, such as the console of the page or a screenshot of the full page:
+
+```tcl
+.w devtools on Runtime.consoleAPICalled {apply {{p} {puts [dict get $p type]}}}
+.w devtools call Runtime.enable
+set png [dict get [.w devtools call Page.captureScreenshot {{"format": "png"}}] data]
+```
+
 The other platforms come in later releases. [`ztk::webview`](../reference/ztk-webview.tcl) has the state of each.
 
 The frame of an engine that draws offscreen has the size of the widget in device pixels, so a page on a Retina screen gets a `devicePixelRatio` of 2. On macOS, iOS, and the headless backend the frame has a texture of its own, up to 8192 pixels on a side, and a new frame of Chromium uploads only the part of the page that changed. The other backends hold the frame in the image page of the atlas, at most 1020 pixels on a side, so a larger widget there gets a frame at a smaller scale.

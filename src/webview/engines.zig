@@ -125,6 +125,15 @@ pub fn setTraffic(v: View, on: bool) bool {
     }
     return true;
 }
+/// Sends a call of the DevTools Protocol. False where the engine has
+/// no DevTools Protocol.
+pub fn devtoolsCall(v: View, id: u32, msg: []const u8) bool {
+    switch (v) {
+        .system => |s| if (comptime @hasDecl(system, "devtoolsCall")) system.devtoolsCall(s, id, msg) else return false,
+        .chromium => |c| if (comptime @hasDecl(cef, "devtoolsCall")) cef.devtoolsCall(c, id, msg) else return false,
+    }
+    return true;
+}
 pub fn setDevtools(v: View, on: bool) void {
     call(v, "setDevtools", .{on});
 }
