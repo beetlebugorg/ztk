@@ -258,13 +258,21 @@ fn resolve(w: *Widget, it: *ztcl.Interp, i: usize) Error!usize {
     return find(w, it, opts[i].target);
 }
 
+/// The slot of the value of option `i`: the first option of the chain
+/// with its name. Two options of one name in a chain of tables keep one
+/// value, as config-10.4 of Tk 8.6.16 shows.
+fn slot(opts: []const *const Opt, i: usize) usize {
+    for (opts[0..i], 0..) |o, k| if (std.mem.eql(u8, o.name, opts[i].name)) return k;
+    return i;
+}
+
 fn infoOf(w: *Widget, it: *ztcl.Interp, i: usize) Error!Value {
     var buf: [32]*const Opt = undefined;
     const opts = eachOpt(dataOf(w).table, &buf);
     const o = opts[i];
     const a = it.alloc();
     if (o.kind == .synonym) return ztcl.value.newList(a, &.{ .{ .str = o.name }, .{ .str = o.target } });
-    return ztcl.value.newList(a, &.{ .{ .str = o.name }, .{ .str = o.db_name }, .{ .str = o.db_class }, .{ .str = o.default orelse "" }, .{ .str = dataOf(w).values[i] orelse "" } });
+    return ztcl.value.newList(a, &.{ .{ .str = o.name }, .{ .str = o.db_name }, .{ .str = o.db_class }, .{ .str = o.default orelse "" }, .{ .str = dataOf(w).values[slot(opts, i)] orelse "" } });
 }
 
 /// Sets the pairs of `args`. With `restore`, a failure puts back each
@@ -335,7 +343,7 @@ fn initValues(w: *Widget, it: *ztcl.Interp) Error!void {
     var buf: [32]*const Opt = undefined;
     const opts = eachOpt(dataOf(w).table, &buf);
     for (opts, 0..) |o, i| {
-        if (o.kind == .synonym) continue;
+        if (o.kind == .synonym or slot(opts, i) != i) continue;
         if (o.db_name.len != 0) {
             if (optiondb.lookup(w.app, w, o.db_name, o.db_class, it.alloc())) |v| {
                 const text = checked(w, it, o, v) catch |e| {
