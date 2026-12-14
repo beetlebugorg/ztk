@@ -551,6 +551,27 @@ pub fn lineHeight(app: *App, desc: font_mod.FontDesc) i32 {
 
 /// Draws lines of text in a rectangle with an anchor and a justification.
 pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify) !void {
+    return labelUnderline(w, b, r, text, style, anchor, justify, -1);
+}
+
+/// The `-underline` of `w`: the index of the character with a line
+/// under it, or -1 with no option or no index.
+pub fn underlineOf(w: *const Widget) i64 {
+    for (w.class.specs, 0..) |sp, k| {
+        if (!std.mem.eql(u8, sp.name, "-underline")) continue;
+        const o = w.opts[k];
+        return switch (o.value) {
+            .int => |n| n,
+            else => std.fmt.parseInt(i64, std.mem.trim(u8, o.text, " "), 0) catch -1,
+        };
+    }
+    return -1;
+}
+
+/// `label` with a line under the character at index `under` of `text`
+/// (`-underline` of Tk), counted across the lines. A negative index
+/// draws no line.
+pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, style: *const Style, anchor: options.Anchor, justify: options.Justify, under: i64) !void {
     const app = w.app;
     if (text.len == 0 or r.w <= 0 or r.h <= 0) return;
     const win_scale: f32 = b.scale;
@@ -588,8 +609,12 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
         .nw, .n, .ne => {},
     }
     var i: i32 = 0;
+    // The index of the first character of the line, for `under`.
+    var first_char: i64 = 0;
     var it = std.mem.splitScalar(u8, text, '\n');
     while (it.next()) |whole| : (i += 1) {
+        const line_chars: i64 = @intCast(std.unicode.utf8CountCodepoints(whole) catch whole.len);
+        defer first_char += line_chars + 1;
         if (whole.len == 0) continue;
         const line = if (cut) fitLine(app, mfont, whole, r.w, &buf) else whole;
         const lw = lineWidth(app, mfont, line);
@@ -598,6 +623,15 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
             .center => @divTrunc(size.w - lw, 2),
             .right => size.w - lw,
         };
+        if (under >= first_char and under < first_char + line_chars and std.mem.indexOfScalar(u8, line, '\t') == null) {
+            if (charSpan(line, under - first_char)) |sp| {
+                const x0 = shape.measure(&app.fonts, mfont, line[0..sp[0]]);
+                const cw = shape.measure(&app.fonts, mfont, line[sp[0]..sp[1]]);
+                const y = by + i * m.line_height + m.ascent + 1 - @as(i32, @intFromFloat(@round(lift)));
+                const ln: Style = .{ .background = style.color, .opacity = style.opacity };
+                try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
+            }
+        }
         if (std.mem.indexOfScalar(u8, line, '\t') == null) {
             var run = try shape.cached(&app.fonts, pfont, line);
             try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
@@ -617,6 +651,19 @@ pub fn label(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []const u8
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
+}
+
+/// The bytes of the character at index `k` of `line`, or null past its end.
+fn charSpan(line: []const u8, k: i64) ?[2]usize {
+    var view = std.unicode.Utf8View.init(line) catch return null;
+    var cps = view.iterator();
+    var n: i64 = 0;
+    var at: usize = 0;
+    while (cps.nextCodepointSlice()) |cs| : (n += 1) {
+        if (n == k) return .{ at, at + cs.len };
+        at += cs.len;
+    }
+    return null;
 }
 
 /// The size of a block of `size` turned by `deg` degrees: the box around it.

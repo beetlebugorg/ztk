@@ -540,7 +540,7 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 const r = switchRect(w);
                 try paintIndicator(w, b, r);
                 content.w = @max(r.x - content.x, 0);
-                try paint.label(w, b, content, label.text(w), &st, .w, justify);
+                try paint.labelUnderline(w, b, content, label.text(w), &st, .w, justify, paint.underlineOf(w));
                 return;
             }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
@@ -551,12 +551,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 .n, .center, .s, .ne, .e, .se => .w,
                 else => anchor,
             };
-            try paint.label(w, b, content, label.text(w), &st, anchor, justify);
+            try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
         }
     } else if (photo) |ph| {
         try label.paintContent(w, b, content, &st, anchor, justify, ph);
     } else {
-        try paint.label(w, b, content, label.text(w), &st, anchor, justify);
+        try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
     }
 }
 

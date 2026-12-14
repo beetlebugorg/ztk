@@ -615,7 +615,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
             try paint.styledBox(b, r, &flush);
         } else try paint.styledBox(b, r, ts);
         const ins = paint.insets(ts);
-        try paint.label(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center);
+        try paint.labelUnderline(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center, t.underline);
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);

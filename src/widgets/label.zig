@@ -442,7 +442,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     const cs = contentSize(w, st);
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
-    if (!cs.show_image) return paint.label(w, b, rect, shown_text.text, st, anchor, justify);
+    if (!cs.show_image) return paint.labelUnderline(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w));
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
     var img_at: geom.Rect = .{ .x = blk.x + @divTrunc(blk.w - cs.img.w, 2), .y = blk.y + @divTrunc(blk.h - cs.img.h, 2), .w = cs.img.w, .h = cs.img.h };
@@ -469,7 +469,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     if (photo) |ph| {
         try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
-    if (cs.show_text) try paint.label(w, b, txt_at, shown_text.text, st, .center, justify);
+    if (cs.show_text) try paint.labelUnderline(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w));
 }
 
 /// The text of the widget with a line break where a line gets longer
