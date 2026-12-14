@@ -90,4 +90,7 @@ grep -q '^command error 1$' "$tmp/out" && ok script-error || { bad script-error;
 grep -q '^unknown 1 ZTK GET UNKNOWN$' "$tmp/out" && ok script-unknown || bad script-unknown
 printf 'puts [catch {ztk::get chromium} m o][dict get $o -errorcode]\nexit\n' > "$tmp/grant.tcl"
 "$ztk" --headless "$tmp/grant.tcl" 2>&1 | grep -q '^1ZTK GET GRANT$' && ok script-grant || bad script-grant
+# 8. The offer of the codecs, with no grant (ztk#1900).
+timeout 60 "$ztk" --headless --clock real tests/codecs-offer.tcl > "$tmp/out" 2>&1 || true
+grep -q '^codecs offer: [0-9]* pass, 0 fail$' "$tmp/out" && ok codecs-offer || { bad codecs-offer; cat "$tmp/out"; }
 exit $fail

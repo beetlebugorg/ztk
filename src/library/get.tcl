@@ -39,3 +39,44 @@ proc ::ztk::priv::get::poll {id cmd} {
     }
     uplevel #0 [list {*}$cmd {*}$r]
 }
+
+# ztk::webview::offerCodecs W TYPE: the offer of the package
+# chromium-codecs, for a binding of <<WebviewCodecs>>:
+#   bind .w <<WebviewCodecs>> {ztk::webview::offerCodecs %W %d}
+# It asks once for each run of the app, downloads the package with a
+# progress window, and says that the next start uses it. It returns
+# asked, installed, or skipped.
+namespace eval ::ztk::webview {}
+namespace eval ::ztk::priv::codecs {variable asked 0}
+
+proc ::ztk::webview::offerCodecs {w type} {
+    upvar #0 ::ztk::priv::codecs::asked asked
+    if {$asked} {return skipped}
+    set asked 1
+    if {![catch {$w engine} engine] && [string match "* codecs" $engine]} {return installed}
+    set answer [tk_messageBox -parent [winfo toplevel $w] -type yesno -icon question \
+        -title "Video codecs" -message "This page plays video in a format that needs the codecs H.264 and AAC." \
+        -detail "Download the Chromium engine with these codecs? The app uses it from its next start. ($type)"]
+    if {$answer ne "yes"} {return asked}
+    set t .__ztk_codecs
+    destroy $t
+    toplevel $t
+    wm title $t "Video codecs"
+    ttk::label $t.l -text "Downloading the Chromium engine with the codecs..."
+    ttk::progressbar $t.p -mode indeterminate -length 280
+    pack $t.l $t.p -padx 16 -pady 8
+    $t.p start
+    if {[catch {ztk::get chromium-codecs -command [list ::ztk::priv::codecs::done $t]} msg]} {
+        after idle [list ::ztk::priv::codecs::done $t error $msg]
+    }
+    return asked
+}
+
+proc ::ztk::priv::codecs::done {t how text} {
+    destroy $t
+    if {$how eq "ok"} {
+        tk_messageBox -type ok -icon info -title "Video codecs" -message "The codecs are installed." -detail "Start the app again to play this video."
+    } else {
+        tk_messageBox -type ok -icon error -title "Video codecs" -message "The download failed." -detail $text
+    }
+}

@@ -123,6 +123,8 @@ group "Commands/The ztk module"
 docs/commands/has.md commands/has/ ztk::has
 docs/commands/platform.md commands/platform/ ztk::platform
 docs/commands/limit.md commands/limit/ ztk::limit
+docs/commands/get.md commands/get/ ztk::get
+docs/commands/offercodecs.md commands/offercodecs/ ztk::webview::offerCodecs
 docs/commands/clock.md commands/clock/ ztk::clock
 docs/commands/game.md commands/game/ ztk::game
 docs/commands/animate.md commands/animate/ ztk::animate

@@ -76,7 +76,7 @@ command ztk::webview {
     event <<WebviewTitle>> {The title of the page changed. `%d` is the title.}
     event <<WebviewRequest>> {A request of the page ended, after `traffic on` with Chromium. `%d` is a dict of the request: see `traffic`.}
     event <<WebviewDownload>> {A download started, went on, or ended, with `-downloads` and Chromium. `%d` is a dict: `id`, `url`, `file`, `state` (`progress`, `complete`, `canceled`, or `interrupted`), `received` and `total` in bytes, and `percent`.}
-    event <<WebviewCodecs>> {A page asked for a media type of H.264, H.265, or AAC that the engine does not play, such as `video/mp4; codecs="avc1.42E01E"`: with `canPlayType`, `MediaSource.isTypeSupported`, or a `<video>` or `<audio>` source. `%d` is the type. It comes once for each type and page. The package `chromium-codecs` plays these types.}
+    event <<WebviewCodecs>> {A page asked for a media type of H.264, H.265, or AAC that the engine does not play, such as `video/mp4; codecs="avc1.42E01E"`: with `canPlayType`, `MediaSource.isTypeSupported`, or a `<video>` or `<audio>` source. `%d` is the type. It comes once for each type and page. The package `chromium-codecs` plays these types. `bind .w <<WebviewCodecs>> {ztk::webview::offerCodecs %W %d}` offers its download: it asks once for each run of the app, downloads the package with [`ztk::get`](commands/get/), and says that the next start of the app uses it.}
     event <<WebviewNavigate>> {The main frame moved to a new URL, after `-navigate` allowed it. `%d` is the URL.}
     option -background {
         value COLOR

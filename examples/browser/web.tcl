@@ -55,6 +55,7 @@ proc web::ensure {id} {
     if {[winfo exists $w]} { return $w }
     ztk::webview $w -engine $engine -borderwidth 0
     bind $w <<WebviewLoaded>> [list web::loaded $id %d]
+    bind $w <<WebviewCodecs>> {ztk::webview::offerCodecs %W %d}
     bind $w <<WebviewTitle>> [list web::titled $id %d]
     $w bind open [list web::openFromPage $id]
     set ::web::hist($id) {-1 {}}
