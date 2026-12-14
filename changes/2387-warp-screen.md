@@ -1,0 +1,2 @@
+- **A pointer warp of the screen gives Enter and Leave.** `event generate {} <Motion> -warp 1` moves the pointer in the coordinates of the screen, and the window under the new place gets the crossing events at the idle time, as a warp of a window does. `winfo pointerxy` gives the place of the pointer also after it leaves each window (event-c3f5c85322 and bind-34.5 of the Tk 9.1 suite).
+<!-- area: Compatibility -->

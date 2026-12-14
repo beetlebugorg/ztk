@@ -501,6 +501,16 @@ fn fireRehover(ctx: ?*anyopaque) void {
         x = @floatFromInt(at.x);
         y = @floatFromInt(at.y);
     }
+    // The events of the move set `pointer` to their place; the headless
+    // screen keeps the place of the pointer, in the coordinates of the
+    // toplevel that `winfo pointerxy` reads.
+    defer if (headless(app) and d.ptr_known) {
+        const base = if (d.hover) |h| h.toplevel() else app.root;
+        if (base) |b| {
+            const o = @import("wm.zig").rootOffset(app, b);
+            d.pointer = .{ .x = d.root_ptr.x -| o.x, .y = d.root_ptr.y -| o.y };
+        }
+    };
     if (lost and d.hover == null) {
         moveHover(app, .{ .from = lostParent(app), .gone = true }, under, x, y, .{}, 0);
         return;
@@ -1351,6 +1361,19 @@ fn warpScreen(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value
         if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
         if (std.mem.eql(u8, opt, "-x")) x = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-y")) y = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-warp")) warp = try boolValue(it, args[i + 1]);
     }
-    if (warp) app.dispatch.pointer = .{ .x = x, .y = y };
+    if (!warp) return Value.empty;
+    // -x and -y are of the screen; `pointer` is in the coordinates of a
+    // toplevel: the one at the point, else the one of the hover, else `.`.
+    const d = &app.dispatch;
+    const top: *Widget = blk: {
+        if (widgetAtRoot(app, x, y)) |h| break :blk h.widget.toplevel();
+        if (d.hover) |h| if (h.alive()) break :blk h.toplevel();
+        break :blk app.root orelse return Value.empty;
+    };
+    const o = @import("wm.zig").rootOffset(app, top);
+    d.pointer = .{ .x = x -| o.x, .y = y -| o.y };
+    // The window under the new place gets the hover at the idle time, as
+    // for the warp of a window.
+    if (fixPointer(app, top)) queueRehover(app);
     return Value.empty;
 }

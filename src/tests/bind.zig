@@ -603,3 +603,24 @@ test "bind: selection own gives a widget its window for event generate" {
     try t.expectEqualStrings("fired", try h.eval("selection own .f; event generate .f <<X>>; set ::r"));
     try t.expectEqualStrings("1", try h.eval("set ::n 0; listbox .l; .l insert end a; bind .l <<ListboxSelect>> {incr ::n}; .l selection set 0; event generate .l <<ListboxSelect>>; set ::n"));
 }
+
+test "bind: a warp of the screen and out of a window gives Enter and Leave (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A warp of the screen and a warp out of the window give Enter and
+    // Leave, and `winfo pointerxy` keeps the place: event-c3f5c85322 of
+    // event.test of Tk 9.1.
+    _ = try h.eval(
+        \\wm geometry . 200x200+100+100
+        \\pack [frame .g -width 100 -height 200] -side right
+        \\update
+        \\event generate {} <Motion> -warp 1 -x 50 -y 50
+        \\update
+        \\set ::cr {}
+        \\bind all <Enter> {append ::cr "E %W "}
+        \\bind all <Leave> {append ::cr "L %W "}
+    );
+    try t.expectEqualStrings("E . 150 150", try h.eval("event generate {} <Motion> -warp 1 -x 150 -y 150; update; concat $::cr [winfo pointerxy .]"));
+    try t.expectEqualStrings("L . 50 250", try h.eval("set ::cr {}; event generate . <Motion> -warp 1 -x -50 -y 150; update; concat $::cr [winfo pointerxy .]"));
+}

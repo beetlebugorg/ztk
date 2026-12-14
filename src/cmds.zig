@@ -465,8 +465,10 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
             return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{widget.windowId(w)}) };
         },
         .pointerx, .pointery, .pointerxy => {
-            // The pointer is in the window of the widget under it.
-            const off = wm.rootOffset(app, app.dispatch.hover orelse app.root orelse return .{ .int = -1 });
+            // The pointer is in the coordinates of the toplevel of the
+            // widget under it.
+            const under = app.dispatch.hover orelse app.root orelse return .{ .int = -1 };
+            const off = wm.rootOffset(app, under.toplevel());
             const p: geom.Point = .{ .x = app.dispatch.pointer.x +| off.x, .y = app.dispatch.pointer.y +| off.y };
             if (which == .pointerx) return .{ .int = p.x };
             if (which == .pointery) return .{ .int = p.y };
