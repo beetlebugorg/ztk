@@ -2502,3 +2502,17 @@ test "canvas: the bbox of a new window item has the size that its window asks fo
         \\.c bbox all
     ));
 }
+
+test "canvas: the bbox of a polygon has its width and its miter points, as wish 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The boxes that wish 9.1.0 gives for the same items.
+    try t.expectEqualStrings("47 47 78 78 48 48 77 77 46 48 104 62", try h.eval(
+        \\canvas .c
+        \\.c create polygon 50 50 75 50 75 75 50 75 -outline black -width 4 -tags a
+        \\.c create polygon 50 50 75 50 75 75 50 75 -outline black -width 2 -tags b
+        \\.c create polygon 50 50 100 50 75 60 -outline black -joinstyle miter -tags c
+        \\concat [.c bbox a] [.c bbox b] [.c bbox c]
+    ));
+}

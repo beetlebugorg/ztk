@@ -1,0 +1,1 @@
+- **Polygon bbox (#2387).** The bbox of a polygon with an outline grows by half its width, and with `-joinstyle miter` it holds the miter points of its corners, as in Tk.

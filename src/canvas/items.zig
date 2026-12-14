@@ -832,8 +832,38 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             if (coords.len < 4) return null;
             var b = boxOfPoints(coords);
             if (a.outline != null) {
-                const wd: i32 = @intFromFloat(@floor(width + 0.5));
+                const wd: i32 = @intFromFloat(@floor((width + 1) / 2));
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
+            }
+            // A miter join reaches past the corner, along the bisector of
+            // its angle, half the width over the sine of half the angle.
+            // A corner sharper than 11 degrees has a bevel, as in X11.
+            if (a.outline != null and a.join == .miter) {
+                const n = coords.len / 2;
+                for (0..n) |k| {
+                    const px = coords[2 * k];
+                    const py = coords[2 * k + 1];
+                    const pk = (k + n - 1) % n;
+                    const nk = (k + 1) % n;
+                    const ux = coords[2 * pk] - px;
+                    const uy = coords[2 * pk + 1] - py;
+                    const vx = coords[2 * nk] - px;
+                    const vy = coords[2 * nk + 1] - py;
+                    const lu = @sqrt(ux * ux + uy * uy);
+                    const lv = @sqrt(vx * vx + vy * vy);
+                    if (lu == 0 or lv == 0) continue;
+                    const cosa = std.math.clamp((ux * vx + uy * vy) / (lu * lv), -1, 1);
+                    const ang = std.math.acos(cosa);
+                    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) continue;
+                    var bx = ux / lu + vx / lv;
+                    var by = uy / lu + vy / lv;
+                    const lb = @sqrt(bx * bx + by * by);
+                    if (lb == 0) continue;
+                    bx /= lb;
+                    by /= lb;
+                    const len = (width / 2) / @sin(ang / 2);
+                    include(&b, px - bx * len, py - by * len);
+                }
             }
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
