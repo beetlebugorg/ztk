@@ -532,6 +532,7 @@ test {
         _ = @import("tests/pdfview.zig");
         _ = @import("tests/align.zig");
         _ = @import("tests/underline.zig");
+        _ = @import("tests/entry_look.zig");
         _ = @import("tests/grapheme.zig");
         _ = @import("tests/debug.zig");
         _ = @import("debugtrace.zig");
