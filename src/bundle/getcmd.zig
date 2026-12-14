@@ -83,7 +83,7 @@ fn unknown(err: *Io.Writer, name: []const u8) !u8 {
     return 2;
 }
 
-fn get(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, target: []const u8, spec: packages.Spec, pre: bool, out: *Io.Writer, err: *Io.Writer) !u8 {
+pub fn get(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, target: []const u8, spec: packages.Spec, pre: bool, out: *Io.Writer, err: *Io.Writer) !u8 {
     inline for (packages.all) |p| {
         if (std.mem.eql(u8, p.name, spec.name)) return install(p, io, a, env, target, spec.version, pre, out, err);
     }

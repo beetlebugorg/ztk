@@ -69,4 +69,25 @@ printf ' ' >> "$tmp/dist/v1.0.0/ztk-runtimes-1.0.0.json"
 if ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.0.0" "$ztk" get chromium@1.0.0 > "$tmp/out" 2>&1; then bad changed-manifest; else grep -q "signature" "$tmp/out" && ok changed-manifest || { bad changed-manifest; cat "$tmp/out"; }; fi
 # 6. remove: each version.
 "$ztk" get remove chromium > /dev/null && ! "$ztk" get path chromium > /dev/null 2>&1 && ok remove || bad remove
+# 7. ztk::get from a script (ztk#1900): the install in a thread, with
+# the event loop running, and the grant chromium.
+cat > "$tmp/get.tcl" <<'TCL'
+set ticks 0
+proc tick {} {incr ::ticks; after 10 tick}
+tick
+set dir [ztk::get chromium@1.1.0]
+puts "folder [file exists $dir/package.json] [expr {$ticks > 0}]"
+# Version 1.0.0 is not in the folder of v1.1.0: the error comes to -command.
+ztk::get chromium@1.0.0 -command {lappend ::got}
+vwait ::got
+puts "command [lindex $::got 0] [expr {[lindex $::got 1] ne ""}]"
+puts "unknown [catch {ztk::get nope} m o] [dict get $o -errorcode]"
+exit
+TCL
+ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.1.0" timeout 120 "$ztk" --headless --clock real --allow chromium "$tmp/get.tcl" > "$tmp/out" 2>&1 || true
+grep -q '^folder 1 1$' "$tmp/out" && ok script-get || { bad script-get; cat "$tmp/out"; }
+grep -q '^command error 1$' "$tmp/out" && ok script-error || { bad script-error; cat "$tmp/out"; }
+grep -q '^unknown 1 ZTK GET UNKNOWN$' "$tmp/out" && ok script-unknown || bad script-unknown
+printf 'puts [catch {ztk::get chromium} m o][dict get $o -errorcode]\nexit\n' > "$tmp/grant.tcl"
+"$ztk" --headless "$tmp/grant.tcl" 2>&1 | grep -q '^1ZTK GET GRANT$' && ok script-grant || bad script-grant
 exit $fail

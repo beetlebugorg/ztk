@@ -149,6 +149,7 @@ pub fn register(app: *App) !void {
     try it.register("tk", wm.cmdTk);
     try it.register("ztk::priv::attribtable", @import("attribtable.zig").cmdAttribtable);
     try it.register("ztk::priv::tk_pkgconfig", @import("pkgconfig.zig").cmdPkgconfig);
+    try @import("bundle/getjob.zig").register(it);
     app.root = try widget.makeNode(app, &toplevel.root_class, ".", null);
     try toplevel.register(app);
     // The title of a window with no `wm title` is the name of the app, as
