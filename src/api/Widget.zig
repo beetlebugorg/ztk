@@ -392,6 +392,11 @@ pub fn wmSetTitle(w: Widget, title: []const u8) Error!void {
     return w.run(calls.wm_set_title, types.Title{ .title = title });
 }
 
+/// The title of the window of a toplevel (`wm title`).
+pub fn wmGetTitle(w: Widget) Error![]const u8 {
+    return w.run(calls.wm_get_title, .{});
+}
+
 /// The old name of `wmSetTitle`, for one release.
 pub const wmTitle = wmSetTitle;
 /// Sets the size and the place of the window (`wm geometry`).
@@ -1594,6 +1599,11 @@ pub fn textEditUndo(w: Widget) Error!void {
 /// Does again the last change that undo undid (edit redo).
 pub fn textEditRedo(w: Widget) Error!void {
     return w.run(calls.text_edit_redo, .{});
+}
+
+/// Clears the undo and redo stacks (edit reset).
+pub fn textEditReset(w: Widget) Error!void {
+    return w.run(calls.text_edit_reset, .{});
 }
 
 /// The text or the items from first to last (get).

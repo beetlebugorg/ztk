@@ -709,3 +709,17 @@ test "api: a get of a value that the field can not hold says why (ztk#1868)" {
     try t.expectError(error.Refused, x.get(.endline));
     try t.expectEqualStrings("expected integer but got \"\"", ui.lastError());
 }
+
+test "api: wmGetTitle reads the title and textEditReset clears the undo stack" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    try root.wmSetTitle("Notes");
+    try t.expectEqualStrings("Notes", try root.wmGetTitle());
+    const x = try api.Text.create(&ui, root, .{ .undo = true });
+    try x.widget.textInsert("end", "Plant");
+    try x.widget.textEditReset();
+    try t.expectError(error.Refused, x.widget.textEditUndo());
+    try t.expectEqualStrings("Plant", try x.widget.textGet("1.0", "end-1c"));
+}
