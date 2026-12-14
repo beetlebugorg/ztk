@@ -42,3 +42,16 @@ test "svg photo: the errors of -format svg and of a bad file" {
     try t.expectEqualStrings("expected floating-point number but got \"x\"", try h.evalError("image create photo -data $svg -format {svg -scale x}"));
     try t.expectEqualStrings("couldn't recognize image data", try h.evalError("image create photo -data {<svg width='4' height='4'><path d='Q'/></svg>}"));
 }
+
+test "svg photo: configure -format reads the -data again at Tk 9.1 (ztk#2388)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(
+        \\set svg {<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="50" height="50"/></svg>}
+        \\image create photo foo -format {svg -scaletoheight 16} -data $svg
+        \\foo configure -format {svg -scale 2}
+    );
+    try t.expectEqualStrings("200 200", try h.eval("list [image width foo] [image height foo]"));
+}

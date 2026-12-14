@@ -1038,6 +1038,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     var k: usize = 0;
     var load: enum { none, file, data } = .none;
     var format: []const u8 = "";
+    var format_set = false;
     while (k < args.len) : (k += 2) {
         const name = try photoOption(it, try it.str(args[k]));
         if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
@@ -1063,6 +1064,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             // The decoder finds the format from the data; the options of
             // svg set the size of an SVG image.
             format = v;
+            format_set = true;
             gpa.free(p.format);
             p.format = try gpa.dupe(u8, v);
         } else if (std.mem.eql(u8, name, "-gamma")) {
@@ -1079,6 +1081,10 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     // The options of an svg format are checked also with no data.
     _ = try svgOptions(it, format);
     const tcl9 = it.tcl9();
+    // Tk 9: a new -format reads the -file, else the -data, again.
+    if (tcl9 and load == .none and format_set) {
+        if (p.file.len > 0) load = .file else if (p.data.len > 0) load = .data;
+    }
     // The metadata of a GIF that Tk 9 adds to -metadata.
     var meta: imagefile.gif.Meta = .{};
     defer if (meta.comment) |c| pixelGpa(app).free(c);
