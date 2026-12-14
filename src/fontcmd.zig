@@ -456,8 +456,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
     const a = it.alloc();
     if (eq(c, "actual")) {
-        if (argv.len < 3) return it.wrongArgs("font actual font ?-displayof window? ?option? ?--? ?char?");
-        const usage = "font actual font ?-displayof window? ?option? ?--? ?char?";
+        if (argv.len < 3) return actualUsage(it);
         const rest = try dropDisplayof(app, argv[3..]);
         // The words after the font: ?option? ?--? ?char?, in the order of
         // FONT_ACTUAL in tkFont.c. An option starts with one dash.
@@ -476,7 +475,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             char = try it.str(rest[n]);
             n += 1;
         }
-        if (n < rest.len) return it.wrongArgs(usage);
+        if (n < rest.len) return actualUsage(it);
         if (char) |ch| {
             var count: usize = 0;
             for (ch) |b| count += @intFromBool(b & 0xC0 != 0x80);
@@ -593,7 +592,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return .{ .int = paint.textAdvance(app, try it.str(argv[text_at]), d) };
     }
     if (eq(c, "metrics")) {
-        if (argv.len < 3) return it.wrongArgs("font metrics font ?-displayof window? ?option?");
+        if (argv.len < 3) return metricsUsage(it);
         const rest = try dropDisplayof(app, argv[3..]);
         const d = try resolve(app, argv[2]);
         const m = paint.fontMetrics(app, d);
@@ -607,9 +606,11 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (rest.len == 1) {
             const o = try it.str(rest[0]);
             for (items) |p| if (eq(p[0].str, o)) return p[1];
+            // Tk 9 lists the metrics in the order of the alphabet.
+            if (it.tcl9()) return it.fail("bad metric \"{s}\": must be -ascent, -descent, -fixed, or -linespace", .{o});
             return it.fail("bad metric \"{s}\": must be -ascent, -descent, -linespace, or -fixed", .{o});
         }
-        if (rest.len > 1) return it.wrongArgs("font metrics font ?-displayof window? ?option?");
+        if (rest.len > 1) return metricsUsage(it);
         var out = try a.alloc(Value, 8);
         for (items, 0..) |p, k| {
             out[2 * k] = p[0];
@@ -690,4 +691,16 @@ fn worldChanged(ctx: ?*anyopaque) void {
 
 fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
+}
+
+/// The usage of `font actual`: Tk 9 writes the option as ?-option?.
+fn actualUsage(it: *ztcl.Interp) ztcl.Error {
+    if (it.tcl9()) return it.wrongArgs("font actual font ?-displayof window? ?-option? ?--? ?char?");
+    return it.wrongArgs("font actual font ?-displayof window? ?option? ?--? ?char?");
+}
+
+/// The usage of `font metrics`, as `actualUsage`.
+fn metricsUsage(it: *ztcl.Interp) ztcl.Error {
+    if (it.tcl9()) return it.wrongArgs("font metrics font ?-displayof window? ?-option?");
+    return it.wrongArgs("font metrics font ?-displayof window? ?option?");
 }

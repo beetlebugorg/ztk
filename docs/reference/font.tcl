@@ -182,7 +182,8 @@ command font {
         example {font actual -adobe-times-medium-i-*-*-*-120-* -family} Times
         example {font actual -adobe-times-medium-i-*-*-*-120-* -slant} italic
         example {font actual TkFixedFont -family} {JetBrains Mono}
-        error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS}
+        error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS} -tcl 8.6
+        error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"} {TCL WRONGARGS} -tcl 9.1
         error {font actual {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}
         error {font actual {Helvetica 12} -foo} {bad option "-foo": must be -family, -size, -weight, -slant, -underline, or -overstrike} NONE
     }
@@ -273,8 +274,10 @@ command font {
             lassign [font metrics {Helvetica 12}] - a - d - l
             expr {$a + $d == $l}
         } 1
-        error {font metrics {Courier 12} -width} {bad metric "-width": must be -ascent, -descent, -linespace, or -fixed} NONE
-        error {font metrics {Courier 12} -ascent -descent} {wrong # args: should be "font metrics font ?-displayof window? ?option?"} {TCL WRONGARGS}
+        error {font metrics {Courier 12} -width} {bad metric "-width": must be -ascent, -descent, -linespace, or -fixed} NONE -tcl 8.6
+        error {font metrics {Courier 12} -width} {bad metric "-width": must be -ascent, -descent, -fixed, or -linespace} NONE -tcl 9.1
+        error {font metrics {Courier 12} -ascent -descent} {wrong # args: should be "font metrics font ?-displayof window? ?option?"} {TCL WRONGARGS} -tcl 8.6
+        error {font metrics {Courier 12} -ascent -descent} {wrong # args: should be "font metrics font ?-displayof window? ?-option?"} {TCL WRONGARGS} -tcl 9.1
     }
 
     subcommand names {

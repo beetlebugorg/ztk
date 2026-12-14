@@ -335,3 +335,16 @@ test "wm: the messages of transient, iconify, minsize, and maxsize at Tk 9.1 (zt
     _ = try h.eval("toplevel .top; toplevel .t2; wm transient .t2 .top");
     try t.expectEqualStrings("can't set \".t2\" as container: would cause management loop", try h.evalError("wm transient .top .t2"));
 }
+
+test "font: the messages of actual and metrics at Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("wrong # args: should be \"font metrics font ?-displayof window? ?option?\"", try h.evalError("font metrics"));
+    try t.expectEqualStrings("bad metric \"abc\": must be -ascent, -descent, -linespace, or -fixed", try h.evalError("font metrics {Courier 12} abc"));
+    try h.it.setTclVersion(.v9_1);
+    // font-4.2, 10.3, and 10.5 of font.test of Tk 9.1.
+    try t.expectEqualStrings("wrong # args: should be \"font actual font ?-displayof window? ?-option? ?--? ?char?\"", try h.evalError("font actual"));
+    try t.expectEqualStrings("wrong # args: should be \"font metrics font ?-displayof window? ?-option?\"", try h.evalError("font metrics"));
+    try t.expectEqualStrings("bad metric \"abc\": must be -ascent, -descent, -fixed, or -linespace", try h.evalError("font metrics {Courier 12} abc"));
+}
