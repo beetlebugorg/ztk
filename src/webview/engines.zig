@@ -165,6 +165,15 @@ pub fn decideRequest(v: View, d: Answer) void {
         .chromium => |c| if (comptime @hasDecl(cef, "decideRequest")) cef.decideRequest(c, d),
     }
 }
+/// `-downloads`: the folder of the downloads, or empty to block them.
+/// False where the engine has no downloads.
+pub fn setDownloads(v: View, dir: []const u8) bool {
+    switch (v) {
+        .system => |s| if (comptime @hasDecl(system, "setDownloads")) system.setDownloads(s, dir) else return false,
+        .chromium => |c| if (comptime @hasDecl(cef, "setDownloads")) cef.setDownloads(c, dir) else return false,
+    }
+    return true;
+}
 pub fn setDevtools(v: View, on: bool) void {
     call(v, "setDevtools", .{on});
 }

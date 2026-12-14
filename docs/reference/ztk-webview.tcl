@@ -75,6 +75,7 @@ command ztk::webview {
     event <<WebviewLoaded>> {A page finished its load. `%d` is the URL.}
     event <<WebviewTitle>> {The title of the page changed. `%d` is the title.}
     event <<WebviewRequest>> {A request of the page ended, after `traffic on` with Chromium. `%d` is a dict of the request: see `traffic`.}
+    event <<WebviewDownload>> {A download started, went on, or ended, with `-downloads` and Chromium. `%d` is a dict: `id`, `url`, `file`, `state` (`progress`, `complete`, `canceled`, or `interrupted`), `received` and `total` in bytes, and `percent`.}
     event <<WebviewNavigate>> {The main frame moved to a new URL, after `-navigate` allowed it. `%d` is the URL.}
     option -background {
         value COLOR
@@ -140,6 +141,22 @@ command ztk::webview {
             .dt cget -devtools
         } 1
         error {ztk::webview .dt2 -devtools maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+    }
+    option -downloads {
+        value FOLDER
+        type string
+        default {}
+        dbname downloads
+        dbclass Downloads
+        summary {The folder of the downloads of the page, with Chromium.}
+        description {
+            The absolute path of the folder where a download of the page goes, with the Chromium engine. The file gets the name that the server suggests, in that folder. `<<WebviewDownload>>` gives the progress. An empty value, the default, stops each download. Other engines do not use it.
+        }
+        example {
+            ztk::webview .dl -downloads /tmp
+            .dl cget -downloads
+        } /tmp
+        noerrors {The widget stores each string.}
     }
     option -engine {
         value ENGINE

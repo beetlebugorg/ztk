@@ -135,6 +135,8 @@ set png [dict get [.w devtools call Page.captureScreenshot {{"format": "png"}}] 
 
 `.w cookies get ?URL?` gives the cookies of the web view as a list of dicts, and `.w cookies set NAME VALUE -url URL` and `.w cookies delete NAME -url URL` change them.
 
+With `-downloads FOLDER`, a download of the page goes into FOLDER, and `<<WebviewDownload>>` gives its progress; with no folder, each download of the page stops.
+
 `-request` answers each request of the page from Tcl: the command can block it, send it to another URL, add headers, or give the response itself:
 
 ```tcl

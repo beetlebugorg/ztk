@@ -81,6 +81,7 @@ pub const specs = [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-devtools", .db_name = "devtools", .db_class = "Devtools", .type = .boolean, .default = "0" },
+    .{ .name = "-downloads", .db_name = "downloads", .db_class = "Downloads", .type = .string, .allow_empty = true },
     .{ .name = "-engine", .db_name = "engine", .db_class = "Engine", .type = .string, .default = "system" },
     .{ .name = "-height", .db_name = "height", .db_class = "Height", .type = .pixels, .default = "300" },
     .{ .name = "-html", .db_name = "html", .db_class = "Html", .type = .string, .allow_empty = true },
@@ -412,6 +413,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             if (std.mem.eql(u8, n, "-navigate")) engine.setIntercept(v, text(w, "-navigate").len > 0);
             if (std.mem.eql(u8, n, "-devtools")) engine.setDevtools(v, optBool(w, "-devtools"));
             if (std.mem.eql(u8, n, "-request")) _ = engine.setControl(v, text(w, "-request").len > 0);
+            if (std.mem.eql(u8, n, "-downloads")) _ = engine.setDownloads(v, text(w, "-downloads"));
         } else if (d.placeholder and (std.mem.eql(u8, n, "-url") or std.mem.eql(u8, n, "-html"))) {
             try setText(w.app, &d.url, if (std.mem.eql(u8, n, "-url")) text(w, "-url") else "about:blank");
             w.invalidate(.{});
@@ -436,6 +438,7 @@ fn ensureView(w: *Widget) ?engine.View {
     d.view = v;
     w.app.inbox_sources += 1;
     if (text(w, "-request").len > 0) _ = engine.setControl(v, true);
+    if (text(w, "-downloads").len > 0) _ = engine.setDownloads(v, text(w, "-downloads"));
     if (text(w, "-url").len > 0) {
         engine.load(v, text(w, "-url"));
     } else if (text(w, "-html").len > 0) {
@@ -707,6 +710,7 @@ fn handle(w: *Widget, m: hub.Msg) !void {
         .request => try requestEvent(w, m.text),
         .devtools_result => try devtoolsResult(w, m),
         .devtools_event => try devtoolsEvent(w, m.text),
+        .download => try fieldsEvent(w, "WebviewDownload", &download_keys, m.text),
         .resource_ask => {
             const v = d.view orelse return;
             var ans: engine.Answer = .{ .token = m.token };
@@ -746,6 +750,26 @@ fn devtoolsEvent(w: *Widget, line: []const u8) !void {
     const arg = ztcl.json.build.parse(it, owned, .{ .null_value = Value.empty }) catch Value.empty;
     const words = if (heldOf(w, 'd', name)) |hv| try it.alloc().dupe(Value, &.{ hv, arg }) else try commandWords(it, cmd, &.{arg});
     _ = callGlobal(app, words) catch |e| app.backgroundError(e);
+}
+
+/// The keys of the dict of <<WebviewDownload>>, in the order of the
+/// fields of the engine.
+const download_keys = [_][]const u8{ "id", "url", "file", "state", "received", "total", "percent" };
+
+/// The virtual event NAME with a dict of KEYS and the fields of the
+/// engine, each after a byte 0x1f.
+fn fieldsEvent(w: *Widget, name: []const u8, keys: []const []const u8, fields: []const u8) !void {
+    const a = w.app.gpa;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(a);
+    var parts = std.mem.splitScalar(u8, fields, 0x1f);
+    for (keys, 0..) |k, i| {
+        if (i > 0) try out.append(a, ' ');
+        try ztcl.value.appendElement(a, &out, k, i == 0);
+        try out.append(a, ' ');
+        try ztcl.value.appendElement(a, &out, parts.next() orelse "", false);
+    }
+    w.app.virtualEventData(w, name, out.items);
 }
 
 /// The keys of the dict of `-request`, in the order of the fields of the

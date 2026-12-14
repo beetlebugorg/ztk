@@ -450,6 +450,10 @@ pub const View = struct {
     /// event handler, on the UI thread.
     devtools: c.cef_dev_tools_message_observer_t = .{},
     devtools_reg: [*c]c.cef_registration_t = null,
+    /// `-downloads`: the folder of the downloads, or null to block them.
+    /// The UI thread uses it.
+    download: c.cef_download_handler_t = .{},
+    downloads_dir: ?[]u8 = null,
     /// The browser, from `on_after_created`, on the UI thread.
     browser: [*c]c.cef_browser_t = null,
     /// The size of the page in logical pixels, and the scale.
@@ -563,7 +567,8 @@ pub fn create(id: u32, o: Options) !*View {
     if (state != .ready) return error.Unavailable;
     const v = try gpa.create(View);
     v.* = .{ .id = id, .intercept = o.intercept };
-    v.client = .{ .base = viewBase("client"), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .on_process_message_received = onMessage };
+    v.client = .{ .base = viewBase("client"), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .get_download_handler = getDownload, .on_process_message_received = onMessage };
+    v.download = .{ .base = viewBase("download"), .can_download = canDownload, .on_before_download = onBeforeDownload, .on_download_updated = onDownloadUpdated };
     v.render = .{ .base = viewBase("render"), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize };
     v.life = .{ .base = viewBase("life"), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
     v.load = .{ .base = viewBase("load"), .on_load_end = onLoadEnd };
@@ -577,7 +582,7 @@ pub fn create(id: u32, o: Options) !*View {
 
 // ---- Tasks on the UI thread ----
 
-const Op = enum { create, destroy, resize, load, html, run, back, forward, reload, stop, intercept, decide, pointer, scroll, key, focus, devtools };
+const Op = enum { create, destroy, resize, load, html, run, back, forward, reload, stop, intercept, decide, pointer, scroll, key, focus, devtools, downloads };
 
 const Cmd = struct {
     v: *View,
@@ -663,6 +668,10 @@ fn runTask(p: [*c]c.cef_task_t) callconv(.c) void {
         },
         .intercept => {
             v.intercept = cmd.i[0] != 0;
+            return;
+        },
+        .downloads => {
+            setOwned(&v.downloads_dir, if (cmd.a.len > 0) dupe(cmd.a) else null);
             return;
         },
         else => {},
@@ -783,7 +792,7 @@ fn runOn(v: *View, cmd: *const Cmd) void {
             defer release(h);
             h.*.set_focus.?(h, @intCast(cmd.i[0]));
         },
-        .create, .decide, .intercept => {},
+        .create, .decide, .intercept, .downloads => {},
     }
 }
 
@@ -993,6 +1002,8 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     if (v.allowed) |a| gpa.free(a);
     if (v.data_url) |a| gpa.free(a);
     if (v.page_url) |a| gpa.free(a);
+    if (v.downloads_dir) |a| gpa.free(a);
+    v.downloads_dir = null;
     v.lock();
     gpa.free(v.frame);
     gpa.free(v.page);
@@ -1588,6 +1599,51 @@ fn onResourceEnd(p: [*c]c.cef_resource_request_handler_t, _: [*c]c.cef_browser_t
     }) catch return;
     defer gpa.free(line);
     hub.push(v.id, .request, line, 0);
+}
+
+// ---- Downloads ----
+
+/// `-downloads`: the folder of the downloads, or empty to block them.
+pub fn setDownloads(v: *View, dir: []const u8) void {
+    post(.{ .v = v, .op = .downloads, .a = if (dir.len > 0) dupe(dir) else &.{} });
+}
+
+fn getDownload(p: [*c]c.cef_client_t) callconv(.c) [*c]c.cef_download_handler_t {
+    return share(viewOf("client", p), "download");
+}
+
+fn canDownload(p: [*c]c.cef_download_handler_t, _: [*c]c.cef_browser_t, _: [*c]const c.cef_string_t, _: [*c]const c.cef_string_t) callconv(.c) c_int {
+    return @intFromBool(viewOf("download", p).downloads_dir != null);
+}
+
+/// The file of a download: the last part of the suggested name, in the
+/// folder of `-downloads`.
+fn onBeforeDownload(p: [*c]c.cef_download_handler_t, _: [*c]c.cef_browser_t, _: [*c]c.cef_download_item_t, suggested: [*c]const c.cef_string_t, cb: [*c]c.cef_before_download_callback_t) callconv(.c) c_int {
+    const v = viewOf("download", p);
+    const dir = v.downloads_dir orelse return 0;
+    const full = utf8(gpa, suggested);
+    defer gpa.free(full);
+    var base: []const u8 = full;
+    if (std.mem.lastIndexOfAny(u8, base, "/\\")) |k| base = base[k + 1 ..];
+    if (base.len == 0 or std.mem.eql(u8, base, ".") or std.mem.eql(u8, base, "..")) base = "download";
+    const path = std.fs.path.join(gpa, &.{ dir, base }) catch return 0;
+    defer gpa.free(path);
+    var s = str(path);
+    defer freeStr(&s);
+    cb.*.cont.?(cb, &s, 0);
+    return 1;
+}
+
+fn onDownloadUpdated(p: [*c]c.cef_download_handler_t, _: [*c]c.cef_browser_t, item: [*c]c.cef_download_item_t, _: [*c]c.cef_download_item_callback_t) callconv(.c) void {
+    const v = viewOf("download", p);
+    const url = utf8Free(gpa, item.*.get_url.?(item));
+    defer gpa.free(url);
+    const file = utf8Free(gpa, item.*.get_full_path.?(item));
+    defer gpa.free(file);
+    const phase: []const u8 = if (item.*.is_complete.?(item) != 0) "complete" else if (item.*.is_canceled.?(item) != 0) "canceled" else if (item.*.is_interrupted.?(item) != 0) "interrupted" else "progress";
+    const line = std.fmt.allocPrint(gpa, "{d}\x1f{s}\x1f{s}\x1f{s}\x1f{d}\x1f{d}\x1f{d}", .{ item.*.get_id.?(item), url, file, phase, @max(item.*.get_received_bytes.?(item), 0), @max(item.*.get_total_bytes.?(item), 0), @max(item.*.get_percent_complete.?(item), 0) }) catch return;
+    defer gpa.free(line);
+    hub.push(v.id, .download, line, 0);
 }
 
 // ---- The DevTools Protocol ----

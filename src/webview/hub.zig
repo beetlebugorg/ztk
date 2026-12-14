@@ -59,6 +59,10 @@ pub const Kind = enum(u8) {
     /// method, URL, and type, each after a byte 0x1f, in `text`, and the
     /// token of the answer in `token`.
     resource_ask,
+    /// A download started, went on, or ended: the fields id, URL, file,
+    /// state, received bytes, total bytes, and percent, each after a
+    /// byte 0x1f.
+    download,
 };
 
 pub const Msg = struct {
