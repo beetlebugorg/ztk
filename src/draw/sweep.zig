@@ -27,12 +27,20 @@ const P = pathdata.P;
 
 pub const Rule = enum { nonzero, evenodd };
 
+/// Closed rings with their rule. `fillSets` keeps the inside of each set.
+pub const Set = struct { rings: []const []const P, rule: Rule };
+
+/// The most sets of one fill: a path and the clips around it.
+pub const max_sets = 32;
+
 const Edge = struct {
     x0: f64,
     y0: f64,
     x1: f64,
     y1: f64,
     dir: i32,
+    /// The set of the ring of the edge (`Set`).
+    set: u8 = 0,
 
     fn xAt(e: Edge, y: f64) f64 {
         if (e.y1 == e.y0) return e.x0;
@@ -60,21 +68,27 @@ fn lessCut(_: void, a: Cut, b: Cut) bool {
 }
 
 /// Fills the slab from ya to yb, with no crossing inside, for the
-/// edges of `act`.
-fn slab(gpa: std.mem.Allocator, m: Mesh, edges: []const Edge, act: []const usize, cuts: *std.ArrayListUnmanaged(Cut), ya: f64, yb: f64, rule: Rule) !void {
+/// edges of `act`. A span is inside when it is inside each set, by the
+/// winding of the edges of that set and its rule.
+fn slab(gpa: std.mem.Allocator, m: Mesh, edges: []const Edge, act: []const usize, cuts: *std.ArrayListUnmanaged(Cut), ya: f64, yb: f64, sets: []const Set) !void {
     if (!(yb > ya)) return;
     const ym = (ya + yb) / 2;
     cuts.clearRetainingCapacity();
     for (act) |k| try cuts.append(gpa, .{ .x = edges[k].xAt(ym), .k = k });
     std.mem.sort(Cut, cuts.items, {}, lessCut);
-    var wind: i32 = 0;
+    var wind: [max_sets]i32 = @splat(0);
     for (cuts.items, 0..) |c, i| {
-        wind += edges[c.k].dir;
-        const in = switch (rule) {
-            .nonzero => wind != 0,
-            .evenodd => @mod(wind, 2) != 0,
-        };
-        if (!in or i + 1 >= cuts.items.len) continue;
+        wind[edges[c.k].set] += edges[c.k].dir;
+        if (i + 1 >= cuts.items.len) continue;
+        const in = for (sets, 0..) |st, n| {
+            const w = wind[n];
+            const ok = switch (st.rule) {
+                .nonzero => w != 0,
+                .evenodd => @mod(w, 2) != 0,
+            };
+            if (!ok) break false;
+        } else true;
+        if (!in) continue;
         const l = edges[c.k];
         const r = edges[cuts.items[i + 1].k];
         try trap(gpa, m, ya, yb, l.xAt(ya), l.xAt(yb), r.xAt(ya), r.xAt(yb));
@@ -87,11 +101,19 @@ fn lessF(_: void, a: f64, b: f64) bool {
 
 /// Appends the triangles of the inside of the rings by `rule`.
 pub fn fill(gpa: std.mem.Allocator, rings: []const []const P, rule: Rule, verts: *std.ArrayList(Vertex), indices: *std.ArrayList(u32)) !void {
+    return fillSets(gpa, &.{.{ .rings = rings, .rule = rule }}, verts, indices);
+}
+
+/// Appends the triangles of the part of the plane that is inside each
+/// set: a fill in its clips. More than `max_sets` sets is an error.
+pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList(Vertex), indices: *std.ArrayList(u32)) !void {
+    if (sets.len == 0) return;
+    if (sets.len > max_sets) return error.TooManySets;
     var edges: std.ArrayListUnmanaged(Edge) = .empty;
     defer edges.deinit(gpa);
     var ys: std.ArrayListUnmanaged(f64) = .empty;
     defer ys.deinit(gpa);
-    for (rings) |r| {
+    for (sets, 0..) |st, n| for (st.rings) |r| {
         if (r.len < 3) continue;
         for (r, 0..) |a, i| {
             const b = r[(i + 1) % r.len];
@@ -99,11 +121,11 @@ pub fn fill(gpa: std.mem.Allocator, rings: []const []const P, rule: Rule, verts:
             try ys.append(gpa, a[1]);
             if (a[1] == b[1] or !(std.math.isFinite(b[0]) and std.math.isFinite(b[1]))) continue;
             try edges.append(gpa, if (a[1] < b[1])
-                .{ .x0 = a[0], .y0 = a[1], .x1 = b[0], .y1 = b[1], .dir = 1 }
+                .{ .x0 = a[0], .y0 = a[1], .x1 = b[0], .y1 = b[1], .dir = 1, .set = @intCast(n) }
             else
-                .{ .x0 = b[0], .y0 = b[1], .x1 = a[0], .y1 = a[1], .dir = -1 });
+                .{ .x0 = b[0], .y0 = b[1], .x1 = a[0], .y1 = a[1], .dir = -1, .set = @intCast(n) });
         }
-    }
+    };
     if (edges.items.len < 2) return;
     std.mem.sort(f64, ys.items, {}, lessF);
     // The edges in the order of their tops, for the active list.
@@ -167,7 +189,7 @@ pub fn fill(gpa: std.mem.Allocator, rings: []const []const P, rule: Rule, verts:
         }
         try sub.append(gpa, yb);
         std.mem.sort(f64, sub.items, {}, lessF);
-        for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, rule);
+        for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, sets);
     }
 }
 
@@ -216,4 +238,35 @@ test "sweep: two overlapping squares and a star cross" {
     const bow = [_]P{ .{ 0, 0 }, .{ 2, 2 }, .{ 2, 0 }, .{ 0, 2 } };
     try fill(gpa, &.{&bow}, .nonzero, &v, &ix);
     try std.testing.expectApproxEqAbs(@as(f64, 2), areaOf(v.items, ix.items), 1e-6);
+}
+
+test "sweep: a fill in a clip keeps only the part inside each set" {
+    const gpa = std.testing.allocator;
+    var v: std.ArrayList(Vertex) = .empty;
+    defer v.deinit(gpa);
+    var ix: std.ArrayList(u32) = .empty;
+    defer ix.deinit(gpa);
+    // A square of 10 in a clip of a square of 10 moved by 4 and 6: 6 by 4.
+    const a = [_]P{ .{ 0, 0 }, .{ 10, 0 }, .{ 10, 10 }, .{ 0, 10 } };
+    const b = [_]P{ .{ 4, 6 }, .{ 14, 6 }, .{ 14, 16 }, .{ 4, 16 } };
+    try fillSets(gpa, &.{ .{ .rings = &.{&a}, .rule = .nonzero }, .{ .rings = &.{&b}, .rule = .nonzero } }, &v, &ix);
+    try std.testing.expectApproxEqAbs(@as(f64, 24), areaOf(v.items, ix.items), 1e-6);
+    // A second clip with a hole by even-odd: the ring from 5 to 7 cuts
+    // 2 by 2 out of the 6 by 4.
+    v.clearRetainingCapacity();
+    ix.clearRetainingCapacity();
+    const out = [_]P{ .{ -20, -20 }, .{ 30, -20 }, .{ 30, 30 }, .{ -20, 30 } };
+    const hole = [_]P{ .{ 5, 7 }, .{ 7, 7 }, .{ 7, 9 }, .{ 5, 9 } };
+    try fillSets(gpa, &.{
+        .{ .rings = &.{&a}, .rule = .nonzero },
+        .{ .rings = &.{&b}, .rule = .nonzero },
+        .{ .rings = &.{ &out, &hole }, .rule = .evenodd },
+    }, &v, &ix);
+    try std.testing.expectApproxEqAbs(@as(f64, 20), areaOf(v.items, ix.items), 1e-6);
+    // No overlap gives no triangles.
+    v.clearRetainingCapacity();
+    ix.clearRetainingCapacity();
+    const far = [_]P{ .{ 50, 50 }, .{ 60, 50 }, .{ 60, 60 }, .{ 50, 60 } };
+    try fillSets(gpa, &.{ .{ .rings = &.{&a}, .rule = .nonzero }, .{ .rings = &.{&far}, .rule = .nonzero } }, &v, &ix);
+    try std.testing.expectEqual(@as(usize, 0), ix.items.len);
 }

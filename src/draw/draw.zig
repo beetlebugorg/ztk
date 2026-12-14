@@ -46,6 +46,7 @@ const Allocator = std.mem.Allocator;
 pub const pathdata = @import("pathdata.zig");
 pub const earcut = @import("earcut.zig");
 pub const strokes = @import("stroke.zig");
+pub const sweeps = @import("sweep.zig");
 
 pub const Vertex = strokes.Vertex;
 pub const Stroke = strokes.Options;
@@ -298,6 +299,8 @@ pub const Picture = struct {
     ops: std.ArrayList(Op) = .empty,
     /// The gradients of the paints, with copies of their stops.
     gradients: std.ArrayList(Gradient) = .empty,
+    /// The clip paths of `addClip`, as a tree by `Clip.parent`.
+    clips: std.ArrayList(Clip) = .empty,
 
     pub const Op = union(enum) {
         shape: u32,
@@ -328,13 +331,23 @@ pub const Picture = struct {
         /// The dashes are a copy of the dashes of the call.
         stroke: Stroke = .{ .width_px = 1 },
         paint: Paint,
+        /// The clip of the command (`Picture.addClip`): 0 for none, else
+        /// the index in `clips` plus 1.
+        clip: u32 = 0,
+        /// The mesh of a fill keeps `rule` (`fillIn`), not even-odd.
+        exact: bool = false,
         mesh: Mesh = .{},
         /// The pixels of one unit of the mesh; 0 before the first mesh.
         ppu: f64 = 0,
     };
 
+    /// A clip path of `addClip`: the clip around it as `Cmd.clip`, its
+    /// path, and its rule.
+    pub const Clip = struct { parent: u32, path: Path, rule: Rule };
+
     pub fn deinit(pic: *Picture, gpa: Allocator) void {
         pic.clear(gpa);
+        pic.clips.deinit(gpa);
         pic.cmds.deinit(gpa);
         pic.ops.deinit(gpa);
         pic.gradients.deinit(gpa);
@@ -347,6 +360,38 @@ pub const Picture = struct {
         pic.ops.clearRetainingCapacity();
         for (pic.gradients.items) |g| gpa.free(g.stops);
         pic.gradients.clearRetainingCapacity();
+        for (pic.clips.items) |*c| c.path.deinit(gpa);
+        pic.clips.clearRetainingCapacity();
+    }
+
+    /// Keeps a copy of a clip path inside the clip `parent` (0 for none),
+    /// for `fillIn` and `strokeIn`. It gives the clip as `Cmd.clip`.
+    pub fn addClip(pic: *Picture, gpa: Allocator, parent: u32, path: *const Path, rule: Rule) !u32 {
+        if (parent > pic.clips.items.len) return error.BadClip;
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        try pic.clips.append(gpa, .{ .parent = parent, .path = p, .rule = rule });
+        return @intCast(pic.clips.items.len);
+    }
+
+    /// A fill by `rule` in the clip `clip` (0 for none), with the mesh of
+    /// `sweep.zig`.
+    pub fn fillIn(pic: *Picture, gpa: Allocator, path: *const Path, paint: Paint, rule: Rule, clip: u32) !void {
+        if (clip > pic.clips.items.len) return error.BadClip;
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        try pic.addShape(gpa, .{ .path = p, .op = .fill, .rule = rule, .clip = clip, .exact = true, .stroke = .{ .width_px = 1, .dasharray = &.{} }, .paint = paint });
+    }
+
+    /// A stroke in the clip `clip` (0 for none).
+    pub fn strokeIn(pic: *Picture, gpa: Allocator, path: *const Path, st: Stroke, paint: Paint, clip: u32) !void {
+        if (clip > pic.clips.items.len) return error.BadClip;
+        var p = try copyPath(gpa, path);
+        errdefer p.deinit(gpa);
+        var o = st;
+        o.dasharray = try gpa.dupe(f32, st.dasharray);
+        errdefer gpa.free(o.dasharray);
+        try pic.addShape(gpa, .{ .path = p, .op = .stroke, .stroke = o, .paint = paint, .clip = clip });
     }
 
     /// Keeps a gradient, with a copy of its stops, for `Paint.gradient`.
@@ -529,6 +574,45 @@ pub const Picture = struct {
     /// The mesh of command `i` at `ppu` pixels for each unit of the path.
     /// It makes the mesh again only when `ppu` is more than 2 times, or
     /// less than half, the `ppu` of the mesh that it has.
+    /// The mesh of a command with a clip or an exact rule: the sweep of
+    /// its rings (the triangles of a stroke, each turned the same way)
+    /// and the rings of each clip around it.
+    fn clippedMesh(pic: *Picture, gpa: Allocator, c: *Cmd, tol: f64, ppu: f64) !void {
+        var arena = std.heap.ArenaAllocator.init(gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        var sets: std.ArrayList(sweeps.Set) = .empty;
+        switch (c.op) {
+            .fill => try sets.append(a, .{ .rings = try ringsOf(a, &c.path, tol), .rule = sweepRule(c.rule) }),
+            .stroke => {
+                var m: Mesh = .{};
+                defer m.deinit(gpa);
+                try strokeMesh(gpa, &c.path, tol, ppu, c.stroke, &m);
+                var tris: std.ArrayList([]const pathdata.P) = .empty;
+                var i: usize = 0;
+                while (i + 2 < m.indices.items.len) : (i += 3) {
+                    var t = try a.alloc(pathdata.P, 3);
+                    for (0..3) |k| {
+                        const v = m.verts.items[m.indices.items[i + k]];
+                        t[k] = .{ v.x + (v.ox + v.ex) / ppu, v.y + (v.oy + v.ey) / ppu };
+                    }
+                    const area = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]);
+                    if (area < 0) std.mem.swap(pathdata.P, &t[1], &t[2]);
+                    try tris.append(a, t);
+                }
+                try sets.append(a, .{ .rings = tris.items, .rule = .nonzero });
+            },
+        }
+        var k = c.clip;
+        while (k != 0) {
+            const cl = pic.clips.items[k - 1];
+            if (sets.items.len == sweeps.max_sets) break;
+            try sets.append(a, .{ .rings = try ringsOf(a, &cl.path, tol), .rule = sweepRule(cl.rule) });
+            k = cl.parent;
+        }
+        try sweeps.fillSets(gpa, sets.items, &c.mesh.verts, &c.mesh.indices);
+    }
+
     pub fn meshOf(pic: *Picture, gpa: Allocator, i: usize, ppu: f64) !*const Mesh {
         const c = &pic.cmds.items[i];
         const want = if (ppu > 0 and std.math.isFinite(ppu)) ppu else 1;
@@ -536,15 +620,30 @@ pub const Picture = struct {
             c.mesh.clear();
             // A quarter of a pixel from the curve.
             const tol = 0.25 / want;
-            switch (c.op) {
+            if (c.clip == 0 and !c.exact) switch (c.op) {
                 .fill => try fillMesh(gpa, &c.path, tol, &c.mesh),
                 .stroke => try strokeMesh(gpa, &c.path, tol, want, c.stroke, &c.mesh),
-            }
+            } else try pic.clippedMesh(gpa, c, tol, want);
             c.ppu = want;
         }
         return &c.mesh;
     }
 };
+
+fn sweepRule(r: Rule) sweeps.Rule {
+    return switch (r) {
+        .evenodd => .evenodd,
+        .nonzero => .nonzero,
+    };
+}
+
+/// The closed rings of the flattened subpaths of `path`, in `a`.
+fn ringsOf(a: Allocator, path: *const Path, tol: f64) ![]const []const pathdata.P {
+    const flat = try pathdata.flatten(a, path.segs.items, tol);
+    var rings: std.ArrayList([]const pathdata.P) = .empty;
+    for (flat.subs) |sub| if (sub.pts.len >= 3) try rings.append(a, sub.pts);
+    return rings.items;
+}
 
 /// Appends the triangles of the inside of `path` to `mesh`. `tol` is the
 /// most distance from a curve to its points, in the units of the path.
@@ -869,4 +968,55 @@ test "the bounds of a picture follow the transforms of its states and of its pic
     try pic.pop(gpa);
     try pic.picture(gpa, .{ .ptr = &sym }, Mat.translate(-4, 0).mul(Mat.scale(2, 2)));
     try testing.expectEqual([4]f64{ -4, 0, 15, 25 }, pic.bounds(gpa).?);
+}
+
+fn meshArea(m: *const Mesh) f64 {
+    var sum: f64 = 0;
+    var i: usize = 0;
+    while (i + 2 < m.indices.items.len) : (i += 3) {
+        const a = m.verts.items[m.indices.items[i]];
+        const b = m.verts.items[m.indices.items[i + 1]];
+        const c = m.verts.items[m.indices.items[i + 2]];
+        sum += @abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
+    }
+    return sum;
+}
+
+test "draw: fillIn keeps the nonzero rule and a fill and a stroke keep to their clips" {
+    const gpa = testing.allocator;
+    var pic: Picture = .{};
+    defer pic.deinit(gpa);
+    // Two squares the same way: nonzero fills the inner one too.
+    var sq: Path = .{};
+    defer sq.deinit(gpa);
+    try sq.rect(gpa, 0, 0, 10, 10);
+    try sq.rect(gpa, 3, 3, 4, 4);
+    try pic.fillIn(gpa, &sq, .{}, .nonzero, 0);
+    try testing.expectApproxEqAbs(@as(f64, 100), meshArea(try pic.meshOf(gpa, 0, 1)), 1e-3);
+    // The clip of 0 to 5 by 0 to 5 inside the clip of 0 to 10 by 4 to 6
+    // leaves 0 to 5 by 4 to 5. By even-odd the inner square is a hole,
+    // which takes 3 to 5 by 4 to 5 of it: 5 - 2.
+    var c1: Path = .{};
+    defer c1.deinit(gpa);
+    try c1.rect(gpa, 0, 4, 10, 2);
+    var c2: Path = .{};
+    defer c2.deinit(gpa);
+    try c2.rect(gpa, 0, 0, 5, 5);
+    const outer = try pic.addClip(gpa, 0, &c1, .nonzero);
+    const inner = try pic.addClip(gpa, outer, &c2, .nonzero);
+    try pic.fillIn(gpa, &sq, .{}, .evenodd, inner);
+    try testing.expectApproxEqAbs(@as(f64, 3), meshArea(try pic.meshOf(gpa, 1, 1)), 1e-3);
+    // A stroke of width 2 on y = 5, from 0 to 10, in the clip 0 to 5 by
+    // 4 to 6: 5 by 2.
+    var ln: Path = .{};
+    defer ln.deinit(gpa);
+    try ln.moveTo(gpa, 0, 5);
+    try ln.lineTo(gpa, 10, 5);
+    var box: Path = .{};
+    defer box.deinit(gpa);
+    try box.rect(gpa, 0, 4, 5, 2);
+    const k = try pic.addClip(gpa, 0, &box, .nonzero);
+    try pic.strokeIn(gpa, &ln, .{ .width_px = 2 }, .{}, k);
+    try testing.expectApproxEqAbs(@as(f64, 10), meshArea(try pic.meshOf(gpa, 2, 1)), 0.05);
+    try testing.expectError(error.BadClip, pic.fillIn(gpa, &sq, .{}, .nonzero, 9));
 }
