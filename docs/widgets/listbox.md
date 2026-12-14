@@ -20,12 +20,13 @@ listbox .side -width 8 -activestyle none -exportselection 0
 ztk::class .side add sidebar
 listbox .mail -yscrollcommand {.sb set} -emptytext "No messages"
 scrollbar .sb -command {.mail yview}
-bind .side <<ListboxSelect>> {
+proc show {} {
     .mail delete 0 end
-    .mail insert end {*}$box([.side get [.side curselection]])
+    .mail insert end {*}$::box([.side get [.side curselection]])
 }
+bind .side <<ListboxSelect>> show
 .side selection set 0
-event generate .side <<ListboxSelect>>
+show
 pack .side -side left -fill y -padx 8 -pady 8
 pack .sb -side right -fill y -pady 8
 pack .mail -side left -fill both -expand 1 -pady 8
