@@ -1099,7 +1099,7 @@ fn step(d: *const Data, from: usize, dir: i32) ?usize {
     return null;
 }
 
-const Action = enum { press, motion, leave, step, cycle, mnemonic };
+const Action = enum { press, motion, leave, step, cycle, mnemonic, activate };
 
 /// `::ztk::priv::notebook action path ?args?`
 fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -1126,6 +1126,15 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             }
             const k = i orelse return Value.empty;
             if (d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
+            selectAt(w, k);
+            if (focus.accepts(w)) focus.set(app, w);
+        },
+        // `ttk::notebook::ActivateTab`: a click on tab N with no place. A
+        // notebook with -takefocus 0 leaves the focus where it is.
+        .activate => {
+            if (argv.len < 4) return Value.empty;
+            const k = try tabArg(w, it, argv[3], false);
+            if (k >= d.tabs.items.len or d.tabs.items[k].state == .disabled or w.state.disabled) return Value.empty;
             selectAt(w, k);
             if (focus.accepts(w)) focus.set(app, w);
         },
@@ -1212,6 +1221,10 @@ pub fn register(app: *App) !void {
         \\    foreach nb $TLNotebooks($top) {
         \\        if {[winfo exists $nb] && [::ztk::priv::notebook mnemonic $nb $key] eq "1"} return
         \\    }
+        \\}
+        \\# Selects a tab as a click on it does (Tk 9.1).
+        \\proc ::ttk::notebook::ActivateTab {w tab} {
+        \\    ::ztk::priv::notebook activate $w $tab
         \\}
         \\proc ::ttk::notebook::Cleanup {nb} {
         \\    variable TLNotebooks

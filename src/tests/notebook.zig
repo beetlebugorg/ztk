@@ -338,3 +338,22 @@ test "notebook: an index past the last tab names the index in quotes at Tk 9.1 (
     try t.expectEqualStrings("Managed window index \"3\" out of bounds", try h.evalError(".n insert 3 0"));
     try t.expectEqualStrings(".n.c .n.a .n.b", try h.eval(".n tabs"));
 }
+
+test "notebook: ttk::notebook::ActivateTab selects a tab and keeps the focus with -takefocus 0 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // notebook-10.1 of ttk/notebook.test of Tk 9.1.
+    _ = try h.eval(
+        \\pack [ttk::entry .e]
+        \\pack [ttk::notebook .nb -takefocus 0 -width 100 -height 40]
+        \\.nb add [frame .nb.f1] -text One
+        \\.nb add [frame .nb.f2] -text Two
+        \\update
+        \\focus -force .e
+        \\update
+    );
+    try t.expectEqualStrings("1 .e .e", try h.eval("ttk::notebook::ActivateTab .nb 1; set r [list [.nb index current] [focus]]; ttk::notebook::ActivateTab .nb 1; lappend r [focus]"));
+    _ = try h.eval(".nb configure -takefocus 1; ttk::notebook::ActivateTab .nb 0");
+    try t.expectEqualStrings("0 .nb", try h.eval("list [.nb index current] [focus]"));
+}
