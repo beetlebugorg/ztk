@@ -450,3 +450,22 @@ test "panedwindow: -minsize, -padx, and -pady of a pane keep their text with Tcl
     _ = try h.eval(".p paneconfigure .b -padx 1.3 -pady 1.3 -minsize 2.6");
     try std.testing.expectEqualStrings("1.3 1.3 1.3 2.6", try h.eval("list [lindex [.p paneconfigure .b -padx] 4] [.p panecget .b -padx] [.p panecget .b -pady] [.p panecget .b -minsize]"));
 }
+
+test "panedwindow: the messages of Tk 9.1 for a bad pane and a bad distance (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("panedwindow .p; button .p.b; .p add .p.b");
+    // Tk 8.6 keeps its texts.
+    try t.expectEqualStrings("can't add .p to itself", try h.evalError(".p add .p"));
+    try t.expectEqualStrings("bad screen distance \"badValue\"", try h.evalError(".p paneconfigure .p.b -minsize badValue"));
+    try h.it.setTclVersion(.v9_1);
+    // panedwindow-1.24, 1.44, 1.48, 23.1, and 23.24 of panedwindow.test of Tk 9.1.
+    try t.expectEqualStrings("bad relief \"1.5\": must be flat, groove, raised, ridge, solid, sunken, or \"\"", try h.evalError(".p configure -proxyrelief 1.5"));
+    try t.expectEqualStrings("expected screen distance or \"\" but got \"badValue\"", try h.evalError(".p paneconfigure .p.b -height badValue"));
+    try t.expectEqualStrings("expected screen distance but got \"badValue\"", try h.evalError(".p paneconfigure .p.b -minsize badValue"));
+    try t.expectEqualStrings("cannot add .p to itself", try h.evalError(".p add .p"));
+    try t.expectEqualStrings("cannot add toplevel .t to .p", try h.evalError("toplevel .t; .p add .t"));
+    // notebook-1.3 of ttk/notebook.test of Tk 9.1.
+    try t.expectEqualStrings("cannot add \".nb.t\" as content of \".nb\"", try h.evalError("ttk::notebook .nb; toplevel .nb.t; .nb add .nb.t"));
+}

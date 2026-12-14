@@ -235,7 +235,8 @@ command panedwindow {
             panedwindow .proxyrelief -proxyrelief groove
             .proxyrelief cget -proxyrelief
         } groove
-        error {panedwindow .proxyrelief2 -proxyrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {panedwindow .proxyrelief2 -proxyrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 8.6
+        error {panedwindow .proxyrelief2 -proxyrelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, sunken, or ""} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken groove ridge solid} -with {-width 160 -height 60 -borderwidth 4}

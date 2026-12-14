@@ -814,7 +814,7 @@ fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
 fn pageArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Widget {
     const path = try it.str(v);
     const c = w.app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
-    if (indexOf(data(w), c) == null and !canManage(w, c)) return it.fail("can't add {s} as slave of {s}", .{ c.path, w.path });
+    if (indexOf(data(w), c) == null and !canManage(w, c)) return options.failMaintain(it, c.path, w.path);
     return c;
 }
 
@@ -822,7 +822,7 @@ fn pageArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Widget {
 fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
     return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
-        error.CannotManage => it.fail("can't add {s} as slave of {s}", .{ c.path, w.path }),
+        error.CannotManage => options.failMaintain(it, c.path, w.path),
         error.NotAPage => it.fail("{s} is not managed by {s}", .{ c.path, w.path }),
         error.NotANotebook, error.PageDisabled => it.fail("{s}: {s}", .{ w.path, @errorName(e) }),
     };

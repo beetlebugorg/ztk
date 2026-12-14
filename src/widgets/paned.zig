@@ -67,7 +67,7 @@ pub const specs = [_]Spec{
     .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "horizontal", .words = &orient_words },
     .{ .name = "-proxybackground", .db_name = "proxyBackground", .db_class = "ProxyBackground", .type = .color, .allow_empty = true },
     .{ .name = "-proxyborderwidth", .db_name = "proxyBorderWidth", .db_class = "ProxyBorderWidth", .type = .pixels, .keep_text = true, .default = "2" },
-    .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat" },
+    .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat", .empty9 = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-sashcursor", .db_name = "sashCursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-sashpad", .db_name = "sashPad", .db_class = "SashPad", .type = .pixels, .default = "0" },
@@ -614,12 +614,14 @@ fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Pane {
 /// Checks that `c` can be a pane of `w`.
 fn checkPane(it: *ztcl.Interp, w: *Widget, c: *Widget) ztcl.Error!void {
     if (w.class.ttk) {
-        if (c == w or c.isToplevel() or !grid.isDescendant(w, c.parent.?)) return it.fail("can't add {s} as slave of {s}", .{ c.path, w.path });
+        if (c == w or c.isToplevel() or !grid.isDescendant(w, c.parent.?)) return options.failMaintain(it, c.path, w.path);
         return;
     }
-    if (c == w) return it.fail("can't add {s} to itself", .{c.path});
-    if (c.isToplevel()) return it.fail("can't add toplevel {s} to {s}", .{ c.path, w.path });
-    if (!grid.isDescendant(w, c.parent.?)) return it.fail("can't add {s} to {s}", .{ c.path, w.path });
+    // Tk 9 says "cannot" in place of "can't".
+    const cant = if (it.tcl9()) "cannot" else "can't";
+    if (c == w) return it.fail("{s} add {s} to itself", .{ cant, c.path });
+    if (c.isToplevel()) return it.fail("{s} add toplevel {s} to {s}", .{ cant, c.path, w.path });
+    if (!grid.isDescendant(w, c.parent.?)) return it.fail("{s} add {s} to {s}", .{ cant, c.path, w.path });
 }
 
 // ---- Sash moves ----
@@ -938,7 +940,15 @@ fn stickyText(a: std.mem.Allocator, v: u4) ![]const u8 {
 }
 
 fn parsePix(it: *ztcl.Interp, app: *App, text: []const u8) ztcl.Error!i32 {
-    return options.parsePixels(text, app.scaling) orelse it.fail("bad screen distance \"{s}\"", .{text});
+    return parsePixOr(it, app, text, false);
+}
+
+/// A screen distance of a pane option. Tk 9 gives another message, with
+/// `or ""` for an option that takes the empty string (-width, -height).
+fn parsePixOr(it: *ztcl.Interp, app: *App, text: []const u8, empty_ok: bool) ztcl.Error!i32 {
+    if (options.parsePixels(text, app.scaling)) |v| return v;
+    if (it.tcl9()) return it.fail("expected screen distance {s}but got \"{s}\"", .{ if (empty_ok) "or \"\" " else "", text });
+    return it.fail("bad screen distance \"{s}\"", .{text});
 }
 
 /// The parsed pane options of one command, before they change a pane.
@@ -1023,10 +1033,10 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
         }
     }
     if (o.width) |t| if (t.len > 0) {
-        _ = try parsePix(it, app, t);
+        _ = try parsePixOr(it, app, t, true);
     };
     if (o.height) |t| if (t.len > 0) {
-        _ = try parsePix(it, app, t);
+        _ = try parsePixOr(it, app, t, true);
     };
     return o;
 }

@@ -1,0 +1,2 @@
+- **panedwindow and the ttk managers give the messages of Tk 9.1.** At Tk 9.1 `panedwindow` says "cannot add", a bad screen distance of a pane gives `expected screen distance but got "X"`, `-proxyrelief` lists `""`, and `ttk::notebook`, `ttk::panedwindow`, and the label widget of `ttk::labelframe` give `cannot add "CHILD" as content of "PARENT"`. Tk 8.6 keeps its texts.
+<!-- area: Compatibility -->

@@ -234,7 +234,14 @@ pub fn checkTtkLabelWidget(w: *const Widget, it: *ztcl.Interp, text: []const u8)
         }
         break :blk false;
     };
-    if (!ok) return failCode(it, "TTK GEOMETRY MAINTAINABLE", null, "can't add {s} as slave of {s}", .{ text, w.path });
+    if (!ok) return failMaintain(it, text, w.path);
+}
+
+/// The error of a ttk widget that cannot manage a window, as
+/// Ttk_Maintainable gives it: Tk 9 names both windows in quotes.
+pub fn failMaintain(it: *ztcl.Interp, child: []const u8, parent: []const u8) ztcl.Error {
+    if (it.tcl9()) return failCode(it, "TTK GEOMETRY MAINTAINABLE", null, "cannot add \"{s}\" as content of \"{s}\"", .{ child, parent });
+    return failCode(it, "TTK GEOMETRY MAINTAINABLE", null, "can't add {s} as slave of {s}", .{ child, parent });
 }
 
 /// A number with an optional unit: c (centimeter), i (inch), m
