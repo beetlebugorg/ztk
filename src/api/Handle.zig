@@ -25,6 +25,7 @@ const std = @import("std");
 const types = @import("types.zig");
 const Ui = @import("Ui.zig");
 const Widget = @import("Widget.zig");
+const spec = @import("spec.zig");
 const Error = types.Error;
 
 pub fn Handle(comptime class_name: []const u8, comptime Opts: type) type {
@@ -69,7 +70,7 @@ pub fn Base(comptime Self: type, comptime class_name: []const u8, comptime Opts:
         /// until the next call on the `Ui`.
         pub fn get(h: Self, comptime field: Field) Error!Value(field) {
             const T = Value(field);
-            const s = try h.widget.cget(@tagName(field));
+            const s = try h.widget.cget(spec.tkName(@tagName(field)));
             return switch (@typeInfo(T)) {
                 .int => std.fmt.parseInt(T, s, 10) catch badValue(h.widget.ui, "integer", s),
                 .float => std.fmt.parseFloat(T, s) catch badValue(h.widget.ui, "floating-point number", s),

@@ -36,6 +36,14 @@ test "api: create, set, typed get, pack, and destroy" {
     try t.expectError(error.Destroyed, l.get(.text));
 }
 
+test "api: get of a field with a trailing underscore" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const f = try api.Frame.create(&ui, ui.root(), .{ .class_ = "Card" });
+    try t.expectEqualStrings("Card", try f.get(.class_));
+}
+
 test "api: grid" {
     var ui: api.Ui = undefined;
     try start(&ui);
