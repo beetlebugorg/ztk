@@ -5,8 +5,10 @@
 //! `ztk get NAME` (getcmd.zig), with the same manifest, signature, and
 //! checks, and gives the id of the job. `ztk::priv::get_poll ID` gives
 //! `running`, or `ok FOLDER` or `error TEXT` once and forgets the job.
-//! The Tcl part (`library/get.tcl`) polls with `after`, so the event loop
-//! runs during the download. A download needs the grant `chromium` of
+//! `ztk::get` polls with `after`, so the event loop runs during the
+//! download. `ztk::webview::offerCodecs` and `ztk::webview::offerEngine`
+//! ask the user with `tk_messageBox`, show a window with a progress bar,
+//! and download with `ztk::get -command`. A download needs the grant `chromium` of
 //! the embedder: each package is a part of the Chromium engine.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -42,17 +44,74 @@ fn lock() void {
 /// of the user and the source of the releases.
 const env_keys = .{ "HOME", "XDG_CACHE_HOME", "LOCALAPPDATA", "ZTK_PACKAGE_URL", "ZTK_PACKAGE_DOWNLOAD", "HTTPS_PROXY", "https_proxy" };
 
-pub const script = @embedFile("../library/get.tcl");
 
 pub fn register(it: *ztcl.Interp) !void {
+    try it.register("ztk::get", cmdGet);
+    try it.register("ztk::priv::get_tick", cmdTick);
     try it.register("ztk::priv::get_start", cmdStart);
     try it.register("ztk::priv::get_poll", cmdPoll);
     try it.register("ztk::priv::get_ci", cmdCi);
-    _ = try it.eval(script);
+    try it.register("ztk::webview::offerCodecs", cmdOfferCodecs);
+    try it.register("ztk::webview::offerEngine", cmdOfferEngine);
+    try it.register("ztk::priv::get_offerdone", cmdOfferDone);
+    _ = try it.eval("namespace eval " ++ state_ns ++ " {variable asked {}; variable spec; array set spec {chromium chromium chromium-codecs chromium-codecs}}");
 }
 
 fn fail(it: *ztcl.Interp, code: []const u8, comptime fmt: []const u8, args: anytype) ztcl.Error!Value {
     return it.failCode(code, fmt, args);
+}
+
+/// `ztk::get NAME ?-command SCRIPT?`: with -command it returns at once,
+/// and `ztk::priv::get_tick` polls the job each 100 ms from a timer; with
+/// no -command it waits in the event loop (`vwait` on a timer) and gives
+/// the folder or raises the error.
+fn cmdGet(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const usage = "ztk::get name ?-command script?";
+    if (argv.len != 2 and argv.len != 4) return it.wrongArgs(usage);
+    if (argv.len == 4 and !std.mem.eql(u8, try it.str(argv[2]), "-command")) return it.wrongArgs(usage);
+    const idv = try cmdStart(it, argv[0..2], null);
+    const id = idv.int;
+    if (argv.len == 4) {
+        const cmd = [_]Value{ .{ .str = "ztk::priv::get_tick" }, .{ .int = id }, argv[3] };
+        const words = [_]Value{ .{ .str = "after" }, .{ .str = "100" }, try ztcl.value.newList(it.alloc(), &cmd) };
+        _ = try it.evalWords(&words);
+        return .{ .str = "" };
+    }
+    while (true) {
+        const r = try poll(it, id);
+        if (r) |done| {
+            if (done.ok) return .{ .str = done.text };
+            return it.failCode("ZTK GET FAILED", "{s}", .{done.text});
+        }
+        _ = try it.eval("after 50 {set ::ztk::priv::get_wake 1}; vwait ::ztk::priv::get_wake");
+    }
+}
+
+/// `ztk::priv::get_tick ID SCRIPT`: the timer of `ztk::get -command`.
+fn cmdTick(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 3) return it.wrongArgs("ztk::priv::get_tick id script");
+    const id = try it.int(argv[1]);
+    const a = it.alloc();
+    const r = try poll(it, id) orelse {
+        const words = [_]Value{ .{ .str = "after" }, .{ .str = "100" }, try ztcl.value.newList(a, argv[0..3]) };
+        _ = try it.evalWords(&words);
+        return .{ .str = "" };
+    };
+    const call = [_]Value{ .{ .str = if (r.ok) "ok" else "error" }, .{ .str = r.text } };
+    const text = try std.fmt.allocPrint(a, "{s} {s}", .{ try it.str(argv[2]), try it.str(try ztcl.value.newList(a, &call)) });
+    const g = [_]Value{ .{ .str = "uplevel" }, .{ .str = "#0" }, .{ .str = text } };
+    _ = try it.evalWords(&g);
+    return .{ .str = "" };
+}
+
+const Done = struct { ok: bool, text: []const u8 };
+
+/// The end of job `id`, once, or null while it runs.
+fn poll(it: *ztcl.Interp, id: i64) ztcl.Error!?Done {
+    const v = try cmdPoll(it, &.{ .{ .str = "" }, .{ .int = id } }, null);
+    const l = try it.list(v);
+    if (l.len != 2) return null;
+    return .{ .ok = std.mem.eql(u8, try it.str(l[0]), "ok"), .text = try it.str(l[1]) };
 }
 
 /// `ztk::priv::get_start NAME`
@@ -148,4 +207,112 @@ fn cmdPoll(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     const a = it.alloc();
     const words = [_]Value{ .{ .str = if (job.state == .ok) "ok" else "error" }, .{ .str = try a.dupe(u8, job.text) } };
     return try ztcl.value.newList(a, &words);
+}
+
+// ---- The offers of a package of the engine (ztk#1900, ztk#1871) ----
+//
+// The state is in Tcl variables, so a test can set it: `asked` has the
+// packages that an offer asked for in this run, and `spec(PKG)` the word
+// of `ztk::get` for each package (a test with a mirror of one release
+// gives it a version, such as chromium@1.1.0).
+const state_ns = "::ztk::priv::codecs";
+
+/// The value of the Tcl expression or command `text`, or "" on an error.
+fn evalOr(it: *ztcl.Interp, text: []const u8) []const u8 {
+    const v = it.eval(text) catch return "";
+    return it.str(v) catch "";
+}
+
+fn run3(it: *ztcl.Interp, words: []const Value) ztcl.Error!Value {
+    return it.evalWords(words);
+}
+
+const Offer = struct {
+    pkg: []const u8,
+    title: []const u8,
+    message: []const u8,
+    detail: []const u8,
+    after: []const u8,
+    ask: bool = true,
+};
+
+fn offer(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
+    const a = it.alloc();
+    const asked = try it.list(try it.eval("set " ++ state_ns ++ "::asked"));
+    for (asked) |x| if (std.mem.eql(u8, try it.str(x), o.pkg)) return .{ .str = "skipped" };
+    if ((try cmdCi(it, &.{}, null)).int != 0) return .{ .str = "skipped" };
+    _ = try run3(it, &.{ .{ .str = "lappend" }, .{ .str = state_ns ++ "::asked" }, .{ .str = o.pkg } });
+    if (o.ask) {
+        const ans = try run3(it, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-parent" }, .{ .str = parent }, .{ .str = "-type" }, .{ .str = "yesno" }, .{ .str = "-icon" }, .{ .str = "question" }, .{ .str = "-title" }, .{ .str = o.title }, .{ .str = "-message" }, .{ .str = o.message }, .{ .str = "-detail" }, .{ .str = o.detail } });
+        if (!std.mem.eql(u8, try it.str(ans), "yes")) return .{ .str = "asked" };
+    }
+    const t = ".__ztk_codecs";
+    _ = it.eval("destroy " ++ t) catch {};
+    _ = try it.eval("toplevel " ++ t);
+    _ = try run3(it, &.{ .{ .str = "wm" }, .{ .str = "title" }, .{ .str = t }, .{ .str = o.title } });
+    _ = try run3(it, &.{ .{ .str = "ttk::label" }, .{ .str = t ++ ".l" }, .{ .str = "-text" }, .{ .str = try std.fmt.allocPrint(a, "Downloading the {s}...", .{o.title}) } });
+    _ = try it.eval("ttk::progressbar " ++ t ++ ".p -mode indeterminate -length 280; pack " ++ t ++ ".l " ++ t ++ ".p -padx 16 -pady 8; " ++ t ++ ".p start");
+    const spec = try run3(it, &.{ .{ .str = "set" }, .{ .str = try std.fmt.allocPrint(a, state_ns ++ "::spec({s})", .{o.pkg}) } });
+    const done = try ztcl.value.newList(a, &.{ .{ .str = "ztk::priv::get_offerdone" }, .{ .str = t }, .{ .str = o.title }, .{ .str = o.after } });
+    const get = try ztcl.value.newList(a, &.{ .{ .str = "ztk::get" }, spec, .{ .str = "-command" }, done });
+    const caught = try run3(it, &.{ .{ .str = "catch" }, get, .{ .str = state_ns ++ "::msg" } });
+    if ((try it.int(caught)) != 0) {
+        const msg = try run3(it, &.{ .{ .str = "set" }, .{ .str = state_ns ++ "::msg" } });
+        const call = try ztcl.value.newList(a, &.{ .{ .str = "error" }, msg });
+        const script = try std.fmt.allocPrint(a, "{s} {s}", .{ try it.str(done), try it.str(call) });
+        _ = try run3(it, &.{ .{ .str = "after" }, .{ .str = "idle" }, .{ .str = script } });
+    }
+    return .{ .str = "asked" };
+}
+
+/// `ztk::priv::get_offerdone T TITLE AFTER HOW TEXT`: the end of the
+/// download of an offer.
+fn cmdOfferDone(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 6) return it.wrongArgs("ztk::priv::get_offerdone t title after how text");
+    _ = try run3(it, &.{ .{ .str = "destroy" }, argv[1] });
+    const ok = std.mem.eql(u8, try it.str(argv[4]), "ok");
+    _ = try run3(it, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-type" }, .{ .str = "ok" }, .{ .str = "-icon" }, .{ .str = if (ok) "info" else "error" }, .{ .str = "-title" }, argv[2], .{ .str = "-message" }, .{ .str = if (ok) "The download is complete." else "The download failed." }, .{ .str = "-detail" }, if (ok) argv[3] else argv[5] });
+    return .{ .str = "" };
+}
+
+/// `ztk::webview::offerCodecs W TYPE`
+fn cmdOfferCodecs(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 3) return it.wrongArgs("ztk::webview::offerCodecs w type");
+    const a = it.alloc();
+    const w = try it.str(argv[1]);
+    if (it.evalWords(&.{ argv[1], .{ .str = "engine" } })) |e| {
+        if (std.mem.endsWith(u8, try it.str(e), " codecs")) return .{ .str = "installed" };
+    } else |_| {}
+    const top = evalOr(it, try std.fmt.allocPrint(a, "winfo toplevel {s}", .{w}));
+    return offer(it, if (top.len > 0) top else ".", .{
+        .pkg = "chromium-codecs",
+        .title = "Video codecs",
+        .message = "This page plays video in a format that needs the codecs H.264 and AAC.",
+        .detail = try std.fmt.allocPrint(a, "Download the Chromium engine with these codecs? The app uses it from its next start. ({s})", .{try it.str(argv[2])}),
+        .after = "Start the app again to play this video.",
+    });
+}
+
+/// `ztk::webview::offerEngine W ?-ask BOOLEAN?`
+fn cmdOfferEngine(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    const usage = "ztk::webview::offerEngine w ?-ask boolean?";
+    if (argv.len != 2 and argv.len != 4) return it.wrongArgs(usage);
+    var ask = true;
+    if (argv.len == 4) {
+        if (!std.mem.eql(u8, try it.str(argv[2]), "-ask")) return it.wrongArgs(usage);
+        const word = try it.str(argv[3]);
+        ask = @import("../options.zig").parseBool(word) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{word});
+    }
+    const a = it.alloc();
+    const reason = if (it.evalWords(&.{ argv[1], .{ .str = "engine" }, .{ .str = "-reason" } })) |r| try it.str(r) else |_| "";
+    if (std.mem.indexOf(u8, reason, "not installed") == null) return .{ .str = "installed" };
+    const top = evalOr(it, try std.fmt.allocPrint(a, "winfo toplevel {s}", .{try it.str(argv[1])}));
+    return offer(it, if (top.len > 0) top else ".", .{
+        .pkg = "chromium",
+        .title = "Chromium engine",
+        .message = "This app shows its pages with the Chromium engine. This computer does not have it.",
+        .detail = "Download it? It is about 120 MB. The app uses it from its next start, and until then it uses the web view of the system.",
+        .after = "Start the app again to use the Chromium engine.",
+        .ask = ask,
+    });
 }

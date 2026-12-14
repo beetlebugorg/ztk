@@ -101,7 +101,7 @@ foreach file {src/api/Ui.zig src/api/Widget.zig} {
 set covers {
     pack pack grid grid place place bind bind eventGenerate event focus focus grabSet grab
     raise raise lower lower bell bell clipboardGet clipboard winfoWidth winfo destroy destroy update update title wm
-    accessible ztk::accessible toast ztk::toast has ztk::has platformOs ztk::platform
+    accessible ztk::accessible toast ztk::toast has ztk::has getPackage ztk::get platformOs ztk::platform
     tooltip ztk::tooltip popup tk_popup messageBox tk_messageBox chooseColor tk_chooseColor
     getOpenFile tk_getOpenFile getSaveFile tk_getSaveFile chooseDirectory tk_chooseDirectory
     styleAdd ztk::style classAdd ztk::class ttkStyleSet ttk::style

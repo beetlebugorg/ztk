@@ -20,6 +20,6 @@ command ztk::get {
     example {
         catch {ztk::get no-such-package} msg
     } 1
-    error {ztk::get} {wrong # args: should be "ztk::get name ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::get} {wrong # args: should be "ztk::get name ?-command script?"} {TCL WRONGARGS}
     error {ztk::get chromium -foo 1} {wrong # args: should be "ztk::get name ?-command script?"} {TCL WRONGARGS}
 }

@@ -221,6 +221,13 @@ pub fn toast(ui: *Ui, opts: types.Toast) Error![]const u8 {
 
 /// True when the system and the backend have `feature`, such as "tray"
 /// (`ztk::has`).
+/// Downloads and installs a package of `ztk get` (`ztk::get`), such as
+/// `chromium-codecs`, while the event loop runs, and gives its folder.
+/// The embedder gives the grant `chromium`.
+pub fn getPackage(ui: *Ui, name: []const u8) Error![]const u8 {
+    return ui.runCall(calls.get_package, types.Package{ .name = name });
+}
+
 pub fn has(ui: *Ui, feature: []const u8) Error!bool {
     return ui.runCall(calls.has, types.Feature{ .feature = feature });
 }

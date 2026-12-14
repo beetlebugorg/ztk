@@ -332,6 +332,10 @@ pub const TtkLookup = struct { style: []const u8, option: []const u8 };
 /// A feature of `ztk::has`, such as "tray" or "native-menus".
 pub const Feature = struct { feature: []const u8 };
 
+/// A package of `ztk get`, with an optional version: `chromium@156.0.34`
+/// (`ztk::get`).
+pub const Package = struct { name: []const u8 };
+
 /// The binding tags of a widget, as a Tcl list in their order, such as
 /// ".b Button . all" (`bindtags`).
 pub const Tags = struct { tags: []const u8 };

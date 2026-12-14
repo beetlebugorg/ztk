@@ -14,5 +14,5 @@ command ztk::webview::offerEngine {
     example {
         ztk::webview::offerEngine .
     } installed
-    error {ztk::webview::offerEngine} {wrong # args: should be "ztk::webview::offerEngine w ?arg ...?"} {TCL WRONGARGS}
+    error {ztk::webview::offerEngine} {wrong # args: should be "ztk::webview::offerEngine w ?-ask boolean?"} {TCL WRONGARGS}
 }
