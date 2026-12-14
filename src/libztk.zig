@@ -573,4 +573,3 @@ const first = struct {
         lib.app.slots.Tcl_DeleteInterp(sh);
     }
 };
-
