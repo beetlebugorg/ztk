@@ -652,6 +652,9 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     // A program finds the libraries through its run path (`ztk sdk env`):
     // on macOS each library names itself @rpath/NAME, and libtk finds
     // libtcl in its own folder.
+    // A native build adds each library folder, such as the stubs of
+    // macOS, to the run path, unless each_lib_rpath is off (ztk#2382).
+    lib.each_lib_rpath = false;
     if (os == .macos) {
         lib.install_name = b.fmt("@rpath/lib{s}.dylib", .{tcl_name});
         lib.headerpad_size = 0x1000;
@@ -669,7 +672,10 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
         .pic = true,
         .strip = strip,
     }) });
-    tk.root_module.linkLibrary(lib);
+    // linkLibrary adds the folder of libtcl in .zig-cache to the run path
+    // of libtk. The file of libtcl links with no run path (ztk#2382).
+    tk.root_module.addObjectFile(lib.getEmittedBin());
+    tk.each_lib_rpath = false;
     if (os == .macos) {
         tk.install_name = b.fmt("@rpath/lib{s}.dylib", .{tk_name});
         tk.root_module.addRPathSpecial("@loader_path");

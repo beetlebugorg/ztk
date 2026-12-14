@@ -65,6 +65,13 @@ file delete -force $kit
 file mkdir $out
 
 exec zig build libztk -Dtarget=$target -Doptimize=ReleaseFast -Dstrip=true -Dtcl-api=$level --prefix $kit >@ stdout 2>@ stderr
+# No library of the kit loads from a folder of the build (ztk#2382).
+source [file join [file dirname [info script]] kitpaths.tcl]
+set faults [kitpaths::check [file join $kit lib]]
+if {[llength $faults]} {
+    puts stderr "libztk-kit.tcl: a path of the build in a load command:\n[join $faults \n]"
+    exit 1
+}
 # ztk.pc of the build has the paths of zig-out: the kit has its own.
 file delete -force [file join $kit lib pkgconfig]
 
