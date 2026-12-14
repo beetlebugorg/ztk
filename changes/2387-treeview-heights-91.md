@@ -1,0 +1,1 @@
+- **Treeview heights in Tk 9.1 (#2387).** With Tcl 9.1, a `-rowheight` or `-headingheight` that `configure` sets holds until a change of the styles, and a heading has the height of its line, its padding (2.25 points by default), and its border, as in wish 9.1.

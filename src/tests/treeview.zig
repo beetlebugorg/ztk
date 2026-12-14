@@ -394,3 +394,18 @@ test "ttk::style: a theme of theme create has no settings of its parent (ztk#238
     try t.expectEqualStrings("", try h.eval("ttk::style theme use kid; ttk::style lookup Treeview -rowheight"));
     _ = try h.eval("ttk::style theme use default");
 }
+
+test "treeview: with Tcl 9.1 a configured -headingheight holds until a change of the styles (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The steps of wish 9.1.0: the value of the creation does not count,
+    // a configure sets the height, and a change of a style drops it.
+    _ = try h.eval("ttk::treeview .t -headingheight 40; .t insert {} end -id r -text R; pack .t; update; set a [.t cget -headingheight]");
+    try t.expectEqualStrings("1", try h.eval("expr {$a != 40}"));
+    try t.expectEqualStrings("10", try h.eval(".t configure -headingheight 10; update; .t cget -headingheight"));
+    try t.expectEqualStrings("1", try h.eval("ttk::style configure Treeview -rowheight 25; update; .t bbox r; expr {[.t cget -headingheight] == $a}"));
+    try t.expectEqualStrings("50", try h.eval("ttk::style configure Treeview -headingheight 50; update; .t bbox r; .t cget -headingheight"));
+    _ = try h.eval("ttk::style configure Treeview -headingheight 0 -rowheight 0");
+}

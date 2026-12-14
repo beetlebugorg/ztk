@@ -261,6 +261,12 @@ pub const Data = struct {
     /// gives in Tk 9.1 until the next layout.
     synced_rowh: ?i32 = null,
     synced_headh: ?i32 = null,
+    /// Tk 9.1: the `-rowheight` and `-headingheight` that `configure`
+    /// set, which hold until the layout sees a change of the styles.
+    fixed_rowh: ?i32 = null,
+    fixed_headh: ?i32 = null,
+    /// The generations of the styles at the last layout.
+    synced_key: ?u64 = null,
     style_indent: ?i32 = null,
 };
 
@@ -404,6 +410,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                 if (it.tcl9()) return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, single, browse, extended, or multiple", .{t});
                 return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, browse, or extended", .{t});
             }
+        } else if (it.tcl9() and (std.mem.eql(u8, name, "-rowheight") or std.mem.eql(u8, name, "-headingheight"))) {
+            // A value over 0 holds until a change of the styles; 0 lets the
+            // style or the font give the height.
+            if (name[1] == 'r') d.fixed_rowh = optPx(w, "-rowheight") else d.fixed_headh = optPx(w, "-headingheight");
         } else if (std.mem.eql(u8, name, "-titlecolumns") or std.mem.eql(u8, name, "-titleitems")) {
             const v = w.opts[i].value;
             const n: i64 = if (v == .int) v.int else 0;
@@ -560,7 +570,13 @@ fn styleDistance(w: *Widget, opt: []const u8) ?i32 {
 /// four distances, left top right bottom as in Tk.
 fn cellPadV(w: *Widget) i32 {
     if (!w.app.it.tcl9()) return 0;
-    const v = (ttk_style.lookup(w.app, "Cell", "-padding", 0) catch return 0) orelse return 0;
+    return padV(w, "Cell", null);
+}
+
+/// The top and the bottom `-padding` of the style `name`, one to four
+/// distances, left top right bottom as in Tk, or `none` with no setting.
+fn padV(w: *Widget, name: []const u8, none: ?[]const u8) i32 {
+    const v = (ttk_style.lookup(w.app, name, "-padding", 0) catch return 0) orelse (none orelse return 0);
     const it = w.app.it;
     const words = it.list(.{ .str = v }) catch return 0;
     var px: [4]i32 = .{ 0, 0, 0, 0 };
@@ -605,9 +621,26 @@ fn indentOf(w: *Widget) i32 {
     return dims(w).style_indent orelse default_indent;
 }
 
+/// Drops the heights that `configure` set after a change of the styles
+/// (Tk 9.1). A layout calls it, as the event of a theme change of Tk
+/// comes at the next update: a `configure` after the change and before
+/// the update does not hold.
+fn checkStyles(w: *Widget) void {
+    const d = data(w);
+    const key = (@as(u64, w.app.ttk.gen) << 32) | w.app.styles.generation;
+    if (d.synced_key != key) {
+        d.fixed_rowh = null;
+        d.fixed_headh = null;
+        d.synced_key = key;
+    }
+}
+
 pub fn rowH(w: *Widget) i32 {
-    // `-rowheight` of the widget (Tk 9) comes before the style.
-    if (optPx(w, "-rowheight")) |h| return h;
+    // In Tk 9.1 a `-rowheight` that `configure` set holds until a change
+    // of the styles; the value of the creation does not count.
+    if (w.app.it.tcl9()) {
+        if (data(w).fixed_rowh) |h| return h;
+    } else if (optPx(w, "-rowheight")) |h| return h;
     // Tk clamps a `-rowheight` under 1 to 1 (TreeviewInitialize and
     // TreeviewGetLayout of generic/ttk/ttkTreeview.c).
     // In Tk 9.1 a `-rowheight` of 0 in the style gives the height of the
@@ -621,12 +654,11 @@ pub fn rowH(w: *Widget) i32 {
 }
 
 /// In Tk 9.1 `cget -rowheight` and `cget -headingheight` give the
-/// height of the last layout, also when the font or the style sets it.
+/// height in use, also when the font or the style sets it.
 fn cgetValue(w: *Widget, name: []const u8) ?Value {
     if (!w.app.it.tcl9()) return null;
-    const d = data(w);
-    if (std.mem.eql(u8, name, "-rowheight")) return .{ .int = d.synced_rowh orelse rowH(w) };
-    if (std.mem.eql(u8, name, "-headingheight")) return .{ .int = d.synced_headh orelse headHeight(w) };
+    if (std.mem.eql(u8, name, "-rowheight")) return .{ .int = rowH(w) };
+    if (std.mem.eql(u8, name, "-headingheight")) return .{ .int = headHeight(w) };
     return null;
 }
 
@@ -641,10 +673,20 @@ fn headH(w: *Widget) i32 {
 fn headHeight(w: *Widget) i32 {
     const st = headingStyle(w);
     const natural = paint.lineHeight(w.app, st.font) + st.padding.top + st.padding.bottom;
-    // In Tk 9.1 a height that the widget or the style gives is the least
-    // height: a heading with a larger font or padding is higher.
-    if (optPx(w, "-headingheight")) |h| return if (w.app.it.tcl9()) @max(h, natural) else h;
-    if (w.app.it.tcl9()) if (dims(w).style_headingheight) |h| if (h > 0) return @max(h, natural);
+    // In Tk 9.1 a `-headingheight` that `configure` set holds until a
+    // change of the styles, then the style or the font gives the height.
+    if (w.app.it.tcl9()) {
+        if (data(w).fixed_headh) |h| return h;
+        if (dims(w).style_headingheight) |h| if (h > 0) return h;
+        // The line, the padding (2.25 points with no setting), the border
+        // on each side, and 2 pixels, as wish 9.1 gives.
+        const bw_text = (ttk_style.lookup(w.app, "Heading", "-borderwidth", 0) catch null) orelse "1";
+        const bw = options.parsePixels(bw_text, w.app.scaling) orelse 1;
+        var font = st.font;
+        if (ttk_style.lookup(w.app, "Heading", "-font", 0) catch null) |fname| font = font_mod.Fonts.parseTk(fname, st.font, w.app.scaling) orelse font;
+        return paint.lineHeight(w.app, font) + padV(w, "Heading", "2.25p") + 2 * @max(bw, 0) + 2;
+    }
+    if (optPx(w, "-headingheight")) |h| return h;
     return natural;
 }
 
@@ -791,6 +833,7 @@ fn distributeWidth(w: *Widget, cols: []const usize, n_in: i32) i32 {
 }
 
 fn measure(w: *Widget) geom.Size {
+    checkStyles(w);
     w.app.ensureStyle(w);
     var buf: [256]usize = undefined;
     var fba = std.heap.FixedBufferAllocator.init(std.mem.sliceAsBytes(&buf));
@@ -848,6 +891,7 @@ fn rowIndex(w: *Widget, item: *const Item, a: std.mem.Allocator) ?usize {
 
 fn sync(w: *Widget) void {
     w.app.ensureStyle(w);
+    checkStyles(w);
     const d = data(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
@@ -2188,6 +2232,7 @@ fn runCellTags(w: *Widget, item: *Item, col: ?usize, ev: *const bind.WidgetEvent
 // ---- Paint ----
 
 fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
+    checkStyles(w);
     const app = w.app;
     const st = anim.shown(app, w);
     try paint.box(w, b, st);
