@@ -130,7 +130,7 @@ command image {
                 image create photo vec2 -format {svg -scaletowidth 40} -data {<svg xmlns="http://www.w3.org/2000/svg" width="10" height="5"/>}
                 list [image width vec2] [image height vec2]
             } {40 20}
-            error {image create photo vec3 -format {svg -scale 0}} {bad value "0" for -scale: must be more than 0} NONE
+            error {image create photo vec3 -format {svg -scale 0}} {-scale value must be positive} NONE
             error {image create photo vec4 -format {svg -size 2}} {bad option "-size": must be -dpi, -scale, -scaletoheight, or -scaletowidth} NONE
         }
         option -width {

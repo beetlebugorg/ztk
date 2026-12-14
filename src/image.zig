@@ -820,22 +820,36 @@ fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Opt
     var o: imagefile.svg.Options = .{};
     const words = try it.list(.{ .str = format });
     if (words.len == 0 or !std.ascii.eqlIgnoreCase(try it.str(words[0]), "svg")) return o;
+    // The messages of the option parse of tkImgSVGnano.c at core-9-1-0:
+    // a word "svg" is skipped anywhere, and only one of the three scale
+    // options may be given.
+    const names = [_][]const u8{ "-dpi", "-scale", "-scaletoheight", "-scaletowidth" };
+    var scale_seen = false;
     var k: usize = 1;
-    while (k < words.len) : (k += 2) {
+    while (k < words.len) : (k += 1) {
         const name = try it.str(words[k]);
-        if (k + 1 >= words.len) return it.fail("value for \"{s}\" missing", .{name});
-        const v = words[k + 1];
-        const eql = std.mem.eql;
-        if (eql(u8, name, "-dpi") or eql(u8, name, "-scale")) {
+        if (std.ascii.eqlIgnoreCase(name, "svg")) continue;
+        const i = for (names, 0..) |n, j| {
+            if (std.mem.eql(u8, n, name)) break j;
+        } else return it.fail("bad option \"{s}\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", .{name});
+        if (k + 1 >= words.len) return it.fail("wrong # args: should be \"{s} value\"", .{name});
+        k += 1;
+        if (i != 0) {
+            if (scale_seen) return it.fail("only one of -scale, -scaletoheight, -scaletowidth may be given", .{});
+            scale_seen = true;
+        }
+        const v = words[k];
+        if (i < 2) {
             const num = v.asNumber() orelse return it.fail("expected floating-point number but got \"{s}\"", .{try it.str(v)});
             const x: f64 = if (num == .int) @floatFromInt(num.int) else num.double;
-            if (!(x > 0)) return it.fail("bad value \"{s}\" for {s}: must be more than 0", .{ try it.str(v), name });
-            if (name[1] == 'd') o.dpi = @floatCast(x) else o.scale = @floatCast(x);
-        } else if (eql(u8, name, "-scaletowidth") or eql(u8, name, "-scaletoheight")) {
+            if (!(x > 0)) return it.fail("{s} value must be positive", .{name});
+            if (i == 0) o.dpi = @floatCast(x) else o.scale = @floatCast(x);
+        } else {
             const n = try it.int(v);
-            if (n < 1 or n > imagefile.svg.max_side) return it.fail("bad value \"{d}\" for {s}: must be 1 to {d}", .{ n, name, imagefile.svg.max_side });
-            if (name[8] == 'w') o.scale_to_width = @intCast(n) else o.scale_to_height = @intCast(n);
-        } else return it.fail("bad option \"{s}\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", .{name});
+            if (n < 1) return it.fail("{s} value must be positive", .{name});
+            const side: u32 = @intCast(@min(n, imagefile.svg.max_side));
+            if (i == 3) o.scale_to_width = side else o.scale_to_height = side;
+        }
     }
     return o;
 }

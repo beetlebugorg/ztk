@@ -1,0 +1,1 @@
+- **SVG format options give the errors of Tk 9.1 (#2387).** A value of 0 for `-dpi`, `-scale`, `-scaletoheight`, or `-scaletowidth` gives "-scale value must be positive", two scale options give "only one of -scale, -scaletoheight, -scaletowidth may be given", an option with no value gives "wrong # args", and a very small scale gives a photo of 1 by 1 pixel.

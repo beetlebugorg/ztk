@@ -922,8 +922,8 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
     var k = opts.scale;
     if (opts.scale_to_width) |sw| k = @as(f32, @floatFromInt(sw)) / bw else if (opts.scale_to_height) |sh| k = @as(f32, @floatFromInt(sh)) / bh;
     if (!(k > 0)) return error.BadImage;
-    const fw = @round(bw * k);
-    const fh = @round(bh * k);
+    const fw = @max(1, @round(bw * k));
+    const fh = @max(1, @round(bh * k));
     if (!(fw >= 1 and fh >= 1 and fw <= max_side and fh <= max_side)) return error.BadImage;
     const w: usize = @intFromFloat(fw);
     const h: usize = @intFromFloat(fh);

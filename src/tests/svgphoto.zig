@@ -35,7 +35,10 @@ test "svg photo: the errors of -format svg and of a bad file" {
     defer h.deinit();
     _ = try h.eval("set svg {<svg width='4' height='4'><rect width='4' height='4'/></svg>}");
     try t.expectEqualStrings("bad option \"-zoom\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", try h.evalError("image create photo -data $svg -format {svg -zoom 2}"));
-    try t.expectEqualStrings("bad value \"0\" for -scale: must be more than 0", try h.evalError("image create photo -data $svg -format {svg -scale 0}"));
+    try t.expectEqualStrings("-scale value must be positive", try h.evalError("image create photo -data $svg -format {svg -scale 0}"));
+    try t.expectEqualStrings("only one of -scale, -scaletoheight, -scaletowidth may be given", try h.evalError("image create photo -data $svg -format {svg -scale 1 -scaletowidth 20}"));
+    try t.expectEqualStrings("wrong # args: should be \"-dpi value\"", try h.evalError("image create photo -data $svg -format {svg -dpi}"));
+    try t.expectEqualStrings("1 1", try h.eval("image create photo tiny -data $svg -format {svg -scale 0.000001}; list [image width tiny] [image height tiny]"));
     try t.expectEqualStrings("expected floating-point number but got \"x\"", try h.evalError("image create photo -data $svg -format {svg -scale x}"));
     try t.expectEqualStrings("couldn't recognize image data", try h.evalError("image create photo -data {<svg width='4' height='4'><path d='Q'/></svg>}"));
 }
