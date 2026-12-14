@@ -1,0 +1,1 @@
+- **The first paint of a large text (#2321).** After an insert, `update` measures one round of lines and returns. The other lines measure from a timer of the event loop, as in Tk, so an `update` after an insert of 100 MB no longer waits for the layout of each line.

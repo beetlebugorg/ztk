@@ -107,7 +107,17 @@ const idle_lines = 2000;
 fn runIdle(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     state(w).idle = null;
-    if (!textview.measureSome(w, idle_lines)) return scheduleIdle(w);
+    // The rest of the lines measure from a timer of 1 ms of the event
+    // loop, as the AsyncUpdateLineMetrics of Tk does: an `update` after a
+    // large insert returns after one round (ztk#2321).
+    if (!textview.measureSome(w, idle_lines)) {
+        const s = state(w);
+        // The measure can ask for an idle measure again (a new width):
+        // the timer takes its place.
+        if (s.idle) |id| _ = w.app.loop.cancel(id);
+        s.idle = w.app.loop.addNativeAfterWait(1000, runIdle, w) catch null;
+        return;
+    }
     if (!w.alive()) return;
     finish(w, false);
     if (w.alive()) runCmds(w);

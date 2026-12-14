@@ -2535,6 +2535,7 @@ pub const App = struct {
     /// the first two did no work. With `wait`, it blocks until work exists.
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
+        if (wait) app.loop.waits_done +%= 1;
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
         if (try app.passAll()) return true;

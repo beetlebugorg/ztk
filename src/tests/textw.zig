@@ -1107,3 +1107,29 @@ test "text: a layout with no selection reads no style of the selection (ztk#2321
     _ = try h.eval(".t tag add sel 2.0 4.0; update");
     try t.expect(d.view.sel_styles > 0);
 }
+
+test "text: update after a large insert measures the rest of the lines from a timer (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // `text debug` is global and lays out each changed line: an earlier
+    // test can leave it on.
+    _ = try h.eval("text .t -wrap word -width 20 -height 5; pack .t; .t debug 0; update");
+    const d = @import("../widgets/text.zig").data(h.app.find(".t").?);
+    _ = try h.eval(".t insert end [string repeat \"a line of text\\n\" 20000]; update");
+    // One round of the measure: the lines past it wait for the timer, as
+    // in Tk, so the update returns.
+    try t.expect(unmeasured(d) > 0);
+    _ = try h.eval(".t sync");
+    try t.expectEqual(@as(usize, 0), unmeasured(d));
+    try t.expectEqualStrings("1", try h.eval("expr {[.t count -update -ypixels 1.0 end] > 0}"));
+}
+
+/// The count of the lines of a text with no measured height.
+fn unmeasured(d: anytype) usize {
+    var n: usize = 0;
+    for (d.view.h.items) |x| if (x < 0) {
+        n += 1;
+    };
+    return n;
+}

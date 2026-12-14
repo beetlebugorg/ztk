@@ -61,6 +61,9 @@ const Entry = struct {
     /// until the entry runs or is canceled: its text alone does not name
     /// the command (ztk#2247).
     held: ?Value = null,
+    /// The entry runs only when `Loop.waits_done` is past this count: a
+    /// pass of the loop that can wait came after it was set.
+    after_wait: u64 = 0,
 };
 
 const Wait = struct { id: u64, done: bool = false };
@@ -83,6 +86,9 @@ pub const Loop = struct {
     next_native_id: u64 = 1 << 32,
     waits: std.ArrayListUnmanaged(Wait) = .empty,
     next_wait: u64 = 0,
+    /// The count of the passes of the loop that can wait (`vwait`, the
+    /// main loop). `update` makes none.
+    waits_done: u64 = 0,
     /// Set by a top-level `vwait` or `tkwait window`. `App.runScript` runs it.
     parked: ?Parked = null,
     /// True when a compact dropped the trace of the parked `vwait` and it could not come back.
@@ -144,6 +150,17 @@ pub const Loop = struct {
     pub fn addNative(l: *Loop, delay_us: i64, f: Native, ctx: ?*anyopaque) !TimerId {
         var e = l.nativeEntry(false, f, ctx);
         e.due = l.clock.now(l.clock.ctx) +| @max(delay_us, 0);
+        try l.insertTimer(e);
+        return e.id;
+    }
+
+    /// A native timer that runs only after the loop next can wait: an
+    /// `update` does not run it, as the timer of a long job of Tk is not
+    /// due inside the update that starts it.
+    pub fn addNativeAfterWait(l: *Loop, delay_us: i64, f: Native, ctx: ?*anyopaque) !TimerId {
+        var e = l.nativeEntry(false, f, ctx);
+        e.due = l.clock.now(l.clock.ctx) +| @max(delay_us, 0);
+        e.after_wait = l.waits_done +| 1;
         try l.insertTimer(e);
         return e.id;
     }
@@ -313,7 +330,7 @@ pub const Loop = struct {
             var pick: ?usize = null;
             for (l.timers.items, 0..) |e, i| {
                 if (e.due > now) break;
-                if (e.seq < limit) {
+                if (e.seq < limit and e.after_wait <= l.waits_done) {
                     pick = i;
                     break;
                 }
