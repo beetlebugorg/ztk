@@ -521,3 +521,26 @@ test "photo: a GIF keeps the comment of -metadata in Tcl 9.1 mode" {
         .{ "k configure -data [g data -format gif]; k cget -metadata", "A 1 comment hi" },
     });
 }
+
+test "photo: two photos that the image page cannot hold together each show their own pixels (#2381)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A photo of 960 by 710 and one of 812 by 740: the page of 1024 by
+    // 1024 holds one of them. The first comes from a copy of a deleted
+    // photo, as in the photoOf of tools/desk-shots.tcl.
+    _ = try h.eval(
+        \\set p [image create photo -width 1920 -height 1420]
+        \\$p put red -to 0 0 1920 1420
+        \\set a [image create photo]
+        \\$a copy $p -subsample 2 2
+        \\image delete $p
+        \\set b [image create photo -width 812 -height 740]
+        \\$b put blue -to 0 0 812 740
+        \\pack [label .a -image $a -bd 0] [label .b -image $b -bd 0] -side left
+        \\update
+        \\set s [image create photo -data [ztk::snapshot .]]
+    );
+    try t.expectEqualStrings("255 0 0", try h.eval("$s get [expr {[winfo x .a] + 400}] [expr {[winfo y .a] + 300}]"));
+    try t.expectEqualStrings("0 0 255", try h.eval("$s get [expr {[winfo x .b] + 400}] [expr {[winfo y .b] + 300}]"));
+}

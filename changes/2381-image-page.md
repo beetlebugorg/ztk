@@ -1,0 +1,1 @@
+- **Each photo keeps its own pixels when the image page fills (#2381).** Two photos that the image page cannot hold together in one paint no longer show the pixels of the other.

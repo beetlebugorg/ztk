@@ -80,6 +80,10 @@ pub const Atlas = struct {
     /// (`beginPaint`): a second fill of the page in the paint is
     /// `error.AtlasFull`.
     glyph_restarted: bool = false,
+    /// The image page started again in this paint: it does not start
+    /// again, so the quads of the paint keep the places of their images
+    /// (ztk#2381).
+    image_restarted: bool = false,
     /// The tries of the current paint (`paintAgain`).
     tries: u8 = 0,
     /// Counts the glyphs that a frame left out because the page was full.
@@ -110,8 +114,11 @@ pub const Atlas = struct {
     /// keeps the place of an image that is gone.
     pub fn image(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.put(a.gpa, key, width, height, rgba);
-        if (a.images.restarts != before) a.restarted = true;
+        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, .{ 0, 0, width, height }, !a.image_restarted);
+        if (a.images.restarts != before) {
+            a.restarted = true;
+            a.image_restarted = true;
+        }
         return uv;
     }
 
@@ -121,8 +128,11 @@ pub const Atlas = struct {
     /// sample at the edge of a tile reads the next tile.
     pub fn imagePart(a: *Atlas, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
         const before = a.images.restarts;
-        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, part);
-        if (a.images.restarts != before) a.restarted = true;
+        const uv = try a.images.putPart(a.gpa, key, width, height, rgba, part, !a.image_restarted);
+        if (a.images.restarts != before) {
+            a.restarted = true;
+            a.image_restarted = true;
+        }
         return uv;
     }
 
@@ -365,6 +375,7 @@ pub const Atlas = struct {
     pub fn beginPaint(a: *Atlas) void {
         a.restarted = false;
         a.glyph_restarted = false;
+        a.image_restarted = false;
         a.tries = 0;
     }
 
@@ -423,11 +434,9 @@ pub const ImagePage = struct {
         p.cursor_x = 0;
     }
 
-    fn put(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8) !?[4]f32 {
-        return p.putPart(gpa, key, width, height, rgba, .{ 0, 0, width, height });
-    }
-
-    fn putPart(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32) !?[4]f32 {
+    /// With `may_restart` false, a part that the page cannot hold gives
+    /// null: the page keeps the images that the paint placed.
+    fn putPart(p: *ImagePage, gpa: std.mem.Allocator, key: u64, width: u32, height: u32, rgba: []const u8, part: [4]u32, may_restart: bool) !?[4]f32 {
         if (p.map.get(key)) |uv| return uv;
         // The part with its border of one texel on each side, from the
         // image around it or its own edge.
@@ -442,8 +451,9 @@ pub const ImagePage = struct {
             p.cursor_x = 0;
         }
         if (p.shelf_y + h > page_size) {
+            if (!may_restart) return null;
             p.empty();
-            return p.putPart(gpa, key, width, height, rgba, part);
+            return p.putPart(gpa, key, width, height, rgba, part, false);
         }
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
