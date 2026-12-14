@@ -182,7 +182,21 @@ test "draw: pdfpage draws a page of a PDF into a picture (ztk#1756)" {
     try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 50, 60));
     try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 50, 20));
     try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 100, 60));
-    try t.expectEqualStrings("the document has no page 2", try h.evalError("ztk::draw pdfpage pg $d 2"));
+    // An image of 4 by 2 pixels, red and green over blue and white, at
+    // 10 10 to 50 30 of a second page: 20 40 to 100 80 of the picture.
+    _ = try h.eval(
+        \\image create photo src -width 4 -height 2
+        \\src put {{#ff0000 #ff0000 #00ff00 #00ff00} {#0000ff #0000ff #ffffff #ffffff}}
+        \\set png [src data -format png]
+        \\if {![string match "\x89PNG*" $png]} {set png [binary decode base64 $png]}
+        \\set p2 [ztcl::pdf page $d 100 50]
+        \\ztcl::pdf place $d $p2 [lindex [ztcl::pdf image $d $png] 0] 10 10 40 20
+        \\ztk::draw pdfpage pg $d 2 -scale 2
+        \\image create photo out
+        \\ztk::draw render pg out 200 100
+    );
+    try t.expectEqualStrings("255 0 0|0 255 0|0 0 255|255 255 255", try h.eval("join [lmap {x y} {25 45 95 45 25 75 95 75} {out get $x $y}] |"));
+    try t.expectEqualStrings("the document has no page 3", try h.evalError("ztk::draw pdfpage pg $d 3"));
     try t.expectEqualStrings("can not find document \"pdf9\"", try h.evalError("ztk::draw pdfpage pg pdf9 1"));
     try t.expectEqualStrings("bad option \"-zoom\": must be -scale", try h.evalError("ztk::draw pdfpage pg $d 1 -zoom 2"));
     try t.expectEqualStrings("the scale must be more than 0 and at most 64", try h.evalError("ztk::draw pdfpage pg $d 1 -scale 0"));

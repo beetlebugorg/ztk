@@ -19,6 +19,8 @@ const pathdata = @import("draw/pathdata.zig");
 const svg = @import("draw/svg.zig");
 const pdf = @import("draw/pdf.zig");
 const pdfpage = @import("draw/pdfpage.zig");
+const image = @import("image.zig");
+const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const shape = @import("text/shape.zig");
@@ -395,6 +397,48 @@ pub fn renderPixels(app: *App, pic: *draw.Picture, w: u32, h: u32, scale: f32) !
 
 /// `ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?`: puts the picture
 /// into the photo, which gets WIDTH by HEIGHT units at N pixels each.
+/// The photos of the images of a page of `pdfpage`: the photo of image
+/// K of the picture NAME is `::ztk::priv::pdf::NAME::K`, made again at
+/// each command.
+const PdfImages = struct {
+    app: *App,
+    d: *ztcl.pdf.Document,
+    a: std.mem.Allocator,
+    pic: []const u8,
+    n: usize = 0,
+
+    fn photo(ctx: *anyopaque, im: ztcl.pdf.display.Image, fill: [3]f32) anyerror!?[]const u8 {
+        const self: *PdfImages = @ptrCast(@alignCast(ctx));
+        const ref = im.ref orelse return null;
+        const px = try ztcl.pdf.display.imagePixels(self.d, self.a, ref, fill);
+        const pg = image.pixelGpa(self.app);
+        var w: u32 = 0;
+        var h: u32 = 0;
+        var data: []u8 = undefined;
+        switch (px) {
+            .none => return null,
+            .rgba => |r| {
+                w = r.width;
+                h = r.height;
+                data = try pg.dupe(u8, r.data);
+            },
+            .jpeg => |j| {
+                const dec = imagefile.decode(pg, j.data) catch return null;
+                w = dec.width;
+                h = dec.height;
+                data = dec.pixels;
+            },
+        }
+        errdefer pg.free(data);
+        const name = try std.fmt.allocPrint(self.a, "::ztk::priv::pdf::{s}::{d}", .{ self.pic, self.n });
+        self.n += 1;
+        if (self.app.images.find(name)) |p| {
+            image.replacePixels(self.app, p, w, h, data, 1);
+        } else try image.addPhoto(self.app, try self.app.gpa.dupe(u8, name), w, h, data);
+        return name;
+    }
+};
+
 /// `ztk::draw pdfpage NAME DOC PAGE ?-scale S?`: sets the picture to
 /// page PAGE (from 1) of the document of `ztcl::pdf` (draw/pdfpage.zig),
 /// at S pixels for each point, with the crop box at 0 0. It gives the
@@ -424,7 +468,11 @@ fn cmdPdfPage(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Val
     };
     try it.spendUnits((list.items.len + list.clips.len) / 16 + 1);
     pic.clear(app.gpa);
-    _ = pdfpage.build(app.gpa, pic, list, .{ .box = box, .scale = scale }) catch return error.OutOfMemory;
+    var sink: PdfImages = .{ .app = app, .d = d, .a = arena.allocator(), .pic = try it.str(argv[2]) };
+    _ = pdfpage.build(app.gpa, pic, list, .{ .box = box, .scale = scale }, .{ .ctx = &sink, .photo = PdfImages.photo }) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => it.fail("can not draw the page: {s}", .{@errorName(e)}),
+    };
     repaint(app);
     const al = it.alloc();
     const size = [_]Value{ .{ .double = (box[2] - box[0]) * scale }, .{ .double = (box[3] - box[1]) * scale } };
@@ -434,7 +482,6 @@ fn cmdPdfPage(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Val
 fn cmdRender(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
     const use = "ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?";
     if (argv.len != 6 and argv.len != 8) return it.wrongArgs(use);
-    const image = @import("image.zig");
     const name = try it.str(argv[3]);
     const ph = app.images.find(name) orelse return it.fail("image \"{s}\" doesn't exist", .{name});
     if (!ph.isPhoto()) return it.fail("image \"{s}\" is not a photo", .{name});

@@ -21,7 +21,12 @@
 //! - The opacity of an item is its alpha times the alpha of each
 //!   transparency group around it. An item inside a soft mask or the
 //!   cell of a tiling pattern does not show by itself, and is skipped.
-//! - Images, shadings, and tiling patterns are not drawn here yet.
+//! - An image is a photo of the app, from the sink of the caller
+//!   (`Images`), at the unit square of the image matrix of the list: a
+//!   push with that matrix in the space of the picture, and the photo in
+//!   the rect 0 0 1 1, its first row at the top. A clip path around an
+//!   image clips it to its box only, as a push of the drawing API.
+//! - Shadings and tiling patterns are not drawn here yet.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -47,8 +52,32 @@ pub const Place = struct {
 /// The counts of the items of the list that the picture drew and skipped.
 pub const Counts = struct { drawn: usize = 0, skipped: usize = 0 };
 
+/// The photos of the images of a page: `photo` gives the name of a photo
+/// with the pixels of an image item, or null to skip it. `fill` is the
+/// fill color of an image mask.
+pub const Images = struct {
+    ctx: *anyopaque,
+    photo: *const fn (ctx: *anyopaque, im: display.Image, fill: [3]f32) anyerror!?[]const u8,
+};
+
+/// The matrix of the drawing API from the unit square of an image, with
+/// its first row at y = 0, to the picture.
+pub fn imageMat(m: display.M, place: Place) draw.Mat {
+    const s = place.scale;
+    // A point (u, y) of the square is the point (u, 1 - y) of the image
+    // space of PDF, then the page by m, then the picture.
+    return .{
+        .a = s * m[0],
+        .b = -s * m[1],
+        .c = -s * m[2],
+        .d = s * m[3],
+        .e = s * (m[2] + m[4] - place.box[0]),
+        .f = s * (place.box[3] - m[3] - m[5]),
+    };
+}
+
 /// Appends the commands of the list to `pic`.
-pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Place) !Counts {
+pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Place, images: ?Images) !Counts {
     // The clip of the picture of each clip of the list. A clip names a
     // parent that comes before it.
     const clips = try gpa.alloc(u32, list.clips.len);
@@ -107,7 +136,20 @@ pub fn build(gpa: Allocator, pic: *draw.Picture, list: display.List, place: Plac
                 if (fills) try pic.fillIn(gpa, &path, paint, .nonzero, clip);
                 if (strokes) try pic.strokeIn(gpa, &path, .{ .width_px = 1 }, paint, clip);
             },
-            .image, .shading, .pattern => {
+            .image => |im| {
+                const sink = images orelse {
+                    counts.skipped += 1;
+                    continue;
+                };
+                const name = (try sink.photo(sink.ctx, im, item.paint.rgb)) orelse {
+                    counts.skipped += 1;
+                    continue;
+                };
+                try pic.push(gpa, .{ .transform = imageMat(im.matrix, place), .opacity = item.paint.alpha * alpha });
+                try pic.image(gpa, name, .{ 0, 0, 1, 1 }, .{});
+                try pic.pop(gpa);
+            },
+            .shading, .pattern => {
                 counts.skipped += 1;
                 continue;
             },
@@ -159,7 +201,7 @@ test "pdfpage: a fill, a stroke, and a glyph in a clip, and a mask skipped" {
     var groups = [_]display.Group{ .{ .kind = .transparency, .parent = 0, .alpha = 0.5 }, .{ .kind = .luminosity, .parent = 0 } };
     var pic: draw.Picture = .{};
     defer pic.deinit(gpa);
-    const n = try build(gpa, &pic, .{ .items = &items, .clips = &clips, .groups = &groups }, .{ .box = .{ 0, 0, 10, 10 }, .scale = 2 });
+    const n = try build(gpa, &pic, .{ .items = &items, .clips = &clips, .groups = &groups }, .{ .box = .{ 0, 0, 10, 10 }, .scale = 2 }, null);
     try testing.expectEqual(Counts{ .drawn = 2, .skipped = 1 }, n);
     try testing.expectEqual(@as(usize, 2), pic.cmds.items.len);
     // The y axis turns down and the scale is 2: the point (0, 0) of the
@@ -180,4 +222,13 @@ test "pdfpage: a fill, a stroke, and a glyph in a clip, and a mask skipped" {
     try testing.expectEqual(@as(f32, 4), pic.cmds.items[1].stroke.width_px);
     try testing.expectEqual(@as(f32, 0.5), pic.cmds.items[1].paint.opacity);
     try testing.expectEqual(draw.Cap.round, pic.cmds.items[1].stroke.cap);
+}
+
+test "pdfpage: the matrix of an image puts its first row at the top" {
+    // An image of 20 by 10 points at 5 5 on a page of 100 by 100, at the
+    // scale 2: the top left of the photo is at (10, 170) and its bottom
+    // right at (50, 190).
+    const m = imageMat(.{ 20, 0, 0, 10, 5, 5 }, .{ .box = .{ 0, 0, 100, 100 }, .scale = 2 });
+    try testing.expectEqual([2]f64{ 10, 170 }, m.apply(0, 0));
+    try testing.expectEqual([2]f64{ 50, 190 }, m.apply(1, 1));
 }
