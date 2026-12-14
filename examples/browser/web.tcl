@@ -56,6 +56,8 @@ proc web::ensure {id} {
     ztk::webview $w -engine $engine -borderwidth 0
     bind $w <<WebviewLoaded>> [list web::loaded $id %d]
     bind $w <<WebviewCodecs>> {ztk::webview::offerCodecs %W %d}
+    # With no Chromium on this computer, offer its download once.
+    if {$engine eq "chromium"} { after idle [list ztk::webview::offerEngine $w] }
     bind $w <<WebviewTitle>> [list web::titled $id %d]
     $w bind open [list web::openFromPage $id]
     set ::web::hist($id) {-1 {}}

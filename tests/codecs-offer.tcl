@@ -13,7 +13,7 @@ ztk::inject . dialog no
 check "a no" {[ztk::webview::offerCodecs . video/mp4] eq "asked"}
 check "it asks once" {[ztk::webview::offerCodecs . video/mp4] eq "skipped"}
 check "no window" {![winfo exists .__ztk_codecs]}
-set ::ztk::priv::codecs::asked 0
+set ::ztk::priv::codecs::asked {}
 # A yes: the download needs the grant chromium, so it fails, and the
 # error shows in a dialog.
 rename tk_messageBox real_messageBox
@@ -27,5 +27,9 @@ after cancel $id
 after 300 {set ::t 1}; vwait ::t
 check "the error shows: $::boxes" {[lindex $::boxes end] eq "The download failed."}
 check "the progress window is gone" {![winfo exists .__ztk_codecs]}
+# offerEngine: a view of the system engine with no reason is installed.
+ztk::webview .s
+check "no offer with no reason: [.s engine -reason]" {[ztk::webview::offerEngine .s] eq "installed"}
+destroy .s
 puts "codecs offer: $pass pass, $fail fail"
 exit

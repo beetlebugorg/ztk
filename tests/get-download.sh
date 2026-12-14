@@ -91,6 +91,27 @@ grep -q '^unknown 1 ZTK GET UNKNOWN$' "$tmp/out" && ok script-unknown || bad scr
 printf 'puts [catch {ztk::get chromium} m o][dict get $o -errorcode]\nexit\n' > "$tmp/grant.tcl"
 "$ztk" --headless "$tmp/grant.tcl" 2>&1 | grep -q '^1ZTK GET GRANT$' && ok script-grant || bad script-grant
 # 8. The offer of the codecs, with no grant (ztk#1900).
-timeout 60 "$ztk" --headless --clock real tests/codecs-offer.tcl > "$tmp/out" 2>&1 || true
+timeout 60 "$ztk" --headless --clock real --allow webview tests/codecs-offer.tcl > "$tmp/out" 2>&1 || true
 grep -q '^codecs offer: [0-9]* pass, 0 fail$' "$tmp/out" && ok codecs-offer || { bad codecs-offer; cat "$tmp/out"; }
+# 9. The offer of the engine on first use (ztk#1871): no package, a
+# yes, and the download from the local release.
+"$ztk" get remove chromium > /dev/null 2>&1 || true
+cat > "$tmp/engine.tcl" <<'TCL'
+ztk::webview .w -engine chromium
+puts "reason [string match "*not installed*" [.w engine -reason]]"
+set ::ztk::priv::codecs::spec(chromium) chromium@1.1.0
+rename tk_messageBox real_messageBox
+proc tk_messageBox {args} {lappend ::boxes [dict get $args -message]; return [real_messageBox {*}$args]}
+ztk::inject . dialog yes
+puts "offer [ztk::webview::offerEngine .w]"
+ztk::inject . dialog ok
+vwait ::boxes
+after 300 {set ::t 1}; vwait ::t
+puts "end [lindex $::boxes end]"
+puts "again [ztk::webview::offerEngine .w]"
+exit
+TCL
+env -u CI ZTK_WEBVIEW_ENGINE=1 ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.1.0" timeout 120 "$ztk" --headless --clock real --allow chromium,webview "$tmp/engine.tcl" > "$tmp/out" 2>&1 || true
+grep -q '^reason 1$' "$tmp/out" && grep -q '^offer asked$' "$tmp/out" && grep -q '^end The download is complete.$' "$tmp/out" && grep -q '^again skipped$' "$tmp/out" && ok engine-offer || { bad engine-offer; cat "$tmp/out"; }
+"$ztk" get path chromium > /dev/null 2>&1 && ok engine-installed || bad engine-installed
 exit $fail

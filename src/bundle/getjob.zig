@@ -47,6 +47,7 @@ pub const script = @embedFile("../library/get.tcl");
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::priv::get_start", cmdStart);
     try it.register("ztk::priv::get_poll", cmdPoll);
+    try it.register("ztk::priv::get_ci", cmdCi);
     _ = try it.eval(script);
 }
 
@@ -112,6 +113,14 @@ fn run(job: *Job, io: std.Io, name: []const u8) void {
     const mark = ": installed ";
     const folder = if (std.mem.indexOf(u8, line, mark)) |i| line[i + mark.len ..] else line;
     finish(job, .ok, folder);
+}
+
+/// `ztk::priv::get_ci`: 1 when the variable CI of the environment is set,
+/// as in a run of CI, where the offers of a download show no dialog.
+fn cmdCi(_: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (comptime !builtin.link_libc) return .{ .int = 0 };
+    const v = std.c.getenv("CI") orelse return .{ .int = 0 };
+    return .{ .int = @intFromBool(std.mem.span(v).len > 0) };
 }
 
 /// `ztk::priv::get_poll ID`
