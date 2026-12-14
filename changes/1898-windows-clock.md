@@ -1,0 +1,1 @@
+- **The Chromium engine builds on Windows again** (#1898): its clock counts with QueryPerformanceCounter on Windows, as Windows has no clock_gettime.

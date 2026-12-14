@@ -112,7 +112,20 @@ fn onWork(_: ?*anyopaque) callconv(.c) void {
     if (@atomicLoad(i64, &next_ns, .acquire) == 0) schedule(max_delay_ms);
 }
 
+/// A monotonic clock in nanoseconds. Windows has no clock_gettime: it
+/// counts with QueryPerformanceCounter.
 pub fn nowNs() i64 {
+    if (@import("builtin").os.tag == .windows) {
+        const k32 = struct {
+            extern "kernel32" fn QueryPerformanceCounter(count: *i64) callconv(.winapi) c_int;
+            extern "kernel32" fn QueryPerformanceFrequency(freq: *i64) callconv(.winapi) c_int;
+        };
+        var count: i64 = 0;
+        var freq: i64 = 1;
+        _ = k32.QueryPerformanceCounter(&count);
+        _ = k32.QueryPerformanceFrequency(&freq);
+        return @intCast(@divTrunc(@as(i128, count) * std.time.ns_per_s, freq));
+    }
     var ts: std.c.timespec = undefined;
     _ = std.c.clock_gettime(.MONOTONIC, &ts);
     return @as(i64, ts.sec) * std.time.ns_per_s + @as(i64, ts.nsec);
