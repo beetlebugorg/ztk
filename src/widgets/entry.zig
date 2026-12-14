@@ -794,12 +794,16 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         var prun1 = try shape.shape(a, mfont, ti.preedit.items);
         defer prun1.deinit(a);
         const pw = prun1.width;
-        const cx = x0 + caret_x;
+        // A composition past the right edge moves the text left until
+        // it and the caret show (ztk#1884); the view of the entry stays.
+        const shift = @min(0, content.x + content.w - (x0 + caret_x + pw + insw));
+        const x0p = x0 + shift;
+        const cx = x0p + caret_x;
         b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(cx - content.x, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+        try b.textLifted(&app.atlas, &run, x0p, base_y, lift, st.color);
         b.popClip();
         b.pushClip(.{ .x = cx + pw, .y = content.y, .w = @max(content.x + content.w - cx - pw, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0 + pw, base_y, lift, st.color);
+        try b.textLifted(&app.atlas, &run, x0p + pw, base_y, lift, st.color);
         b.popClip();
         try b.textLifted(&app.atlas, &prun, cx, base_y, lift, st.color);
         try b.box(.{ .x = cx, .y = base_y + @max(@divTrunc(m.descent, 2), 1), .w = pw, .h = 1 }, .{ .fill = st.color });

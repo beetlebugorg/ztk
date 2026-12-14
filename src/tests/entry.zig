@@ -371,3 +371,23 @@ test "entry: a selection across a run from right to left draws a box for each pi
     try h.update();
     try t.expectEqual(@as(usize, 2), redBoxes(&h));
 }
+
+test "entry: a composition at the end of a full field shows inside it (ztk#1884)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e -width 10; pack .e; .e insert 0 mmmmmmmmmmmmmmmmmmmm; .e icursor end; .e xview end; focus -force .e");
+    try h.update();
+    @import("../textinput.zig").setPreedit(h.app, "WW", 2);
+    try h.update();
+    const w = h.app.find(".e").?;
+    const right: f32 = @floatFromInt(w.geom.x + w.geom.w);
+    // The underline of the composition ends inside the entry.
+    var under_end: f32 = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == 0 and q.rect[3] == 1 and q.rect[2] > 4) under_end = @max(under_end, q.rect[0] + q.rect[2]);
+    }
+    try t.expect(under_end > 0);
+    try t.expect(under_end <= right);
+    @import("../textinput.zig").setPreedit(h.app, "", 0);
+}

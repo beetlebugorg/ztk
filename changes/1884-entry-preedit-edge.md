@@ -1,0 +1,1 @@
+- **A composition at the end of a full entry shows inside it (#1884).** The text of an input method at the right edge was cut off until the commit; the text now moves left while it composes.
