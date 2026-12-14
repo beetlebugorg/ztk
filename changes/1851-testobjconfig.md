@@ -1,0 +1,1 @@
+- **Tk suite runner (#1851).** The runner of the Tk test suite has the test commands testobjconfig and testtext, and two options of one name in a chain share one value, so config.test passes 240 of 242 tests and textIndex.test 179 of 190.
