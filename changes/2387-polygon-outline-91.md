@@ -1,0 +1,1 @@
+- **Polygon outline in Tk 9.1 (#2387).** With Tcl 9.1, a canvas polygon has a black outline by default, as in Tk 9.1. With Tcl 8.6 it has none, as before.

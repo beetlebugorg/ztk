@@ -219,6 +219,13 @@ const arc_opts = shape_common ++ [_]Opt{
     o("-tags", "", .tags),                       o("-width", "1.0", .width),
 } ++ ext_common ++ shape_ext;
 
+/// The default text of the option `o` of an item of type `t`. With Tcl
+/// 9.1 a polygon has an outline in the item color, as Tk 9.1 has.
+pub fn defaultOf(t: Type, op: Opt, tcl9: bool) []const u8 {
+    if (tcl9 and t == .polygon and op.field == .outline) return @import("canvas.zig").item_color;
+    return op.default;
+}
+
 const polygon_opts = shape_common ++ [_]Opt{
     o("-fill", "black", .fill),                  o("-joinstyle", "round", .join),
     o("-offset", "0,0", .offset),                o("-outline", "", .outline),

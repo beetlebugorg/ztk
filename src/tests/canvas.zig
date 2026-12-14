@@ -2516,3 +2516,15 @@ test "canvas: the bbox of a polygon has its width and its miter points, as wish 
         \\concat [.c bbox a] [.c bbox b] [.c bbox c]
     ));
 }
+
+test "canvas: with Tcl 9.1 a polygon has an outline by default, as Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("canvas .c; .c create polygon 0 0 10 0 5 10 -tags p");
+    try t.expectEqualStrings("black", try h.eval(".c itemcget p -outline"));
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval(".c create polygon 0 0 10 0 5 10 -tags q");
+    try t.expectEqualStrings("", try h.eval(".c itemcget q -outline"));
+}

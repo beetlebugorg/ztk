@@ -125,16 +125,16 @@ fn restyle(w: *Widget, item: *ItemT) void {
         parseStyle(w, s);
         std.debug.assert(std.meta.eql(got, s.attr));
     }
-    themeFlags(s);
+    themeFlags(s, w.app.it.tcl9());
     item.style = dataOf(w).styles.intern(w.app.gpa, s);
 }
 
 /// Sets the flags of the options that take the color of the theme: an
 /// option with no text and the default item color.
-fn themeFlags(s: *styles_mod.Style) void {
+fn themeFlags(s: *styles_mod.Style, tcl9: bool) void {
     s.fill_theme = false;
     s.outline_theme = false;
-    for (items.optsOf(s.type), s.vals) |o, v| if (v == null and std.mem.eql(u8, o.default, item_color)) {
+    for (items.optsOf(s.type), s.vals) |o, v| if (v == null and std.mem.eql(u8, items.defaultOf(s.type, o, tcl9), item_color)) {
         if (o.field == .fill or o.field == .foreground) s.fill_theme = true;
         if (o.field == .outline) s.outline_theme = true;
     };
@@ -147,12 +147,12 @@ fn parseStyle(w: *Widget, s: *styles_mod.Style) void {
     var a: items.Attr = .{};
     const opts = items.optsOf(s.type);
     for (opts, s.vals) |o, v| {
-        const text = v orelse o.default;
+        const text = v orelse items.defaultOf(s.type, o, w.app.it.tcl9());
         // A name that goes away (a deleted image) keeps its text, and the item draws no quad.
         _ = items.parse(&a, o.field, text, s.scaling, nc.names(), &buf);
     }
     s.attr = a;
-    themeFlags(s);
+    themeFlags(s, w.app.it.tcl9());
 }
 
 /// The option texts of `item` to change, in a private copy of its style
@@ -336,7 +336,7 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
         const segs = @constCast(item).pathSegs(it.alloc());
         return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
     }
-    return item.style.vals[i] orelse o.default;
+    return item.style.vals[i] orelse items.defaultOf(item.type, o, it.tcl9());
 }
 
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {
