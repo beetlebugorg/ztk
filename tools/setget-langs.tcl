@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
 #
 # Runs the blocks "Set and get" of the widget pages of the reference
-# (ztk#1868) in C, Go, and Rust, and compares the value that each block
+# (ztk#1868) in C, Zig, Go, and Rust, and compares the value that each block
 # reads with the value of Tcl. Run it from the top of the repo, after
-# `zig build`, `zig build libztk`, and a build of the site:
+# `zig build`, `zig build libztk`, and a build of the site. The Zig blocks
+# build with `zig build doc-snippets`:
 #
 #   zig-out/bin/ztk --headless --allow file,channels,exec,env tools/setget-langs.tcl SITE ?-strict? ?COMMAND ...?
 #
@@ -98,8 +99,7 @@ proc setup {list} {
 
 # The Tcl program of the widget W with the blocks LIST: the value of
 # `cget` of each option after the create and the `configure` of its
-# block, or an error. It runs with `ztk --tcl 8.6`, the level of the
-# libztk that the bindings use by default.
+# block, or an error. It runs at the Tcl level of libztk (`ztk --tcl LEVEL`).
 proc tclProgram {w list} {
     set out "wm withdraw .\n"
     foreach c [setup $list] { append out "$c\n" }
@@ -197,6 +197,44 @@ proc rustProgram {w list} {
     return $out
 }
 
+# The Zig program of all widgets: one namespace for each widget, and
+# `ztk-doc-snippets NAME` runs the blocks of the widget NAME. A block is
+# a function of its own, so a block that fails does not stop the others.
+proc zigProgram {names} {
+    global widgets
+    set out "// Made by tools/setget-langs.tcl from the blocks Set and get of the reference.\nconst std = @import(\"std\");\nconst ztk = @import(\"ztk\");\n\n"
+    append out "fn show(o: \[\]const u8, v: anytype) void {\n    switch (@typeInfo(@TypeOf(v))) {\n"
+    append out "        .pointer => std.debug.print(\"{s}\\t{s}\\n\", .{ o, v }),\n"
+    append out "        .@\"enum\" => std.debug.print(\"{s}\\t{s}\\n\", .{ o, @tagName(v) }),\n"
+    append out "        .bool => std.debug.print(\"{s}\\t{d}\\n\", .{ o, @intFromBool(v) }),\n"
+    append out "        else => std.debug.print(\"{s}\\t{d}\\n\", .{ o, v }),\n    }\n}\n\n"
+    set calls {}
+    foreach cmd $names {
+        lassign [dict get $widgets $cmd] w list
+        set id [ident $cmd]
+        append out "const w_$id = struct {\n    var ui: ztk.Ui = undefined;\n\n"
+        set run {}
+        set n 0
+        foreach b $list {
+            lassign $b o row v
+            lassign [ztk::langopt::code zig $w $row $v] form text
+            if {$form ne "pre"} { continue }
+            incr n
+            append out "    fn b${n}(parent: ztk.Widget) !void {\n        " [string map [list \n "\n        "] $text] "\n        show(\"$o\", v);\n    }\n\n"
+            lappend run "        b${n}(parent) catch |e| std.debug.print(\"$o\\terror {s} {s}\\n\", .{ @errorName(e), ui.lastError() });\n"
+        }
+        append out "    fn run(init: std.process.Init) !void {\n"
+        append out "        try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map, .headless = true });\n        defer ui.deinit();\n        const parent = ui.root();\n"
+        foreach c [setup $list] {
+            append out "        _ = try ui.call(&.{ [join [lmap x $c {string cat ".{ .str = \"" $x "\" }"}] {, }] });\n"
+        }
+        append out [join $run ""] "    }\n};\n\n"
+        lappend calls ".{ \"$id\", w_$id.run }"
+    }
+    append out "pub fn main(init: std.process.Init) !void {\n    const args = try init.minimal.args.toSlice(init.arena.allocator());\n    inline for (.{ [join $calls {, }] }) |e| {\n        if (args.len == 2 and std.mem.eql(u8, args\[1\], e\[0\])) return e\[1\](init);\n    }\n    std.process.exit(2);\n}\n"
+    return $out
+}
+
 # The values that a program printed: a dict of option and value.
 proc parseOut {text} {
     set got [dict create]
@@ -237,6 +275,9 @@ catch {
     }
     close $f
 }
+# The Tcl level of libztk: the Tcl program runs at the same level, so an
+# option of Tcl 9.1 is an option of both.
+set tclLevel [expr {[lsearch -glob $cLibs *8.6*] >= 0 ? "8.6" : "9.1"}]
 set tmp [file join $top zig-out setget-langs]
 file delete -force $tmp
 file mkdir $tmp
@@ -253,6 +294,12 @@ foreach cmd $names {
     writeFile [file join $tmp c $id.c] [cProgram $w $list]
     writeFile [file join $tmp go $id main.go] [goProgram $w $list]
     writeFile [file join $tmp rust src bin $id.rs] [rustProgram $w $list]
+}
+set zigErr ""
+set zigExe [file join $tmp zig bin ztk-doc-snippets]
+if {$zig ne ""} {
+    writeFile [file join $tmp zig setget.zig] [zigProgram $names]
+    if {[catch {exec sh -c "$zig build doc-snippets -Dtcl-api=$tclLevel -Ddoc-snippets=[file join $tmp zig setget.zig] --prefix [file join $tmp zig] 2>&1"} out]} { set zigErr "zig build: $out" }
 }
 set goErr ""
 if {$go ne ""} {
@@ -274,7 +321,7 @@ foreach cmd $names {
     # block. An option that Tcl 8.6 does not have is an option of Tcl 9.1
     # (a line `tcl 9.1` of the reference): the bindings refuse it too.
     writeFile [file join $tmp tcl $id.tcl] [tclProgram $w $list]
-    if {[catch {exec $ztk --headless --tcl 8.6 [file join $tmp tcl $id.tcl] 2>@1} out]} {
+    if {[catch {exec $ztk --headless --tcl $tclLevel [file join $tmp tcl $id.tcl] 2>@1} out]} {
         say $cmd tcl FAIL "the program failed: [string range $out 0 400]"
         continue
     }
@@ -313,7 +360,7 @@ foreach cmd $names {
         continue
     }
     say $cmd tcl [expr {[llength $bad] ? "FAIL" : "ok"}] [join [concat $bad [lmap o $only9 {expr {"$o: only Tcl 9.1"}}] [lmap o $context {expr {"$o: needs the context of its section"}}]] "; "]
-    foreach lang {c go rust} {
+    foreach lang {c zig go rust} {
         set out ""
         switch -- $lang {
             c {
@@ -323,6 +370,11 @@ foreach cmd $names {
                     say $cmd c FAIL "zig cc: [string range $err 0 600]"
                     continue
                 }
+            }
+            zig {
+                if {$zig eq ""} { say $cmd zig [expr {$strict ? "FAIL" : "skip"}] "no zig on the PATH"; continue }
+                if {$zigErr ne ""} { say $cmd zig FAIL [string range $zigErr 0 600]; continue }
+                set exe [list $zigExe $id]
             }
             go {
                 if {$go eq ""} { say $cmd go [expr {$strict ? "FAIL" : "skip"}] "no go on the PATH"; continue }
@@ -335,7 +387,7 @@ foreach cmd $names {
                 set exe [file join $tmp cargo debug $id]
             }
         }
-        if {[catch {run $exe} out]} {
+        if {[catch {run {*}[expr {$lang eq "zig" ? $exe : [list $exe]}]} out]} {
             say $cmd $lang FAIL "the program failed: [string range $out 0 400]"
             continue
         }
@@ -358,6 +410,13 @@ foreach cmd $names {
             # so. That is a gap of the binding, not a wrong value.
             if {$t eq "" && $kind ne "string" && [string match "*expected * but got*" $g]} {
                 lappend gaps "$o: the getter has no empty value"
+                continue
+            }
+            # The Zig API runs at the default Tcl level of ztcl (8.6), so it
+            # refuses an option that only Tcl 9.1 has. That is a gap of the
+            # Zig API, not a wrong value.
+            if {$lang eq "zig" && [string match "error*unknown option*" $g]} {
+                lappend gaps "$o: the Zig API has no Tcl 9.1 options"
                 continue
             }
             if {![same $kind $g $t]} { lappend bad "$o: {$g}, Tcl {$t}" }
