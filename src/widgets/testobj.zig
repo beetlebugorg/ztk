@@ -76,9 +76,16 @@ const all_opts = [_]Opt{
 };
 
 const alltypes: Table = .{ .name = "alltypes", .opts = &all_opts };
-const internal: Table = .{ .name = "internal", .opts = &(all_opts[0 .. all_opts.len - 1].* ++ [_]Opt{
+/// The options of the table "internal": those of "alltypes" with the
+/// default 148962237 of -integer, as tkTest.c of Tk 8.6.16 has it.
+const internal_opts = blk: {
+    var o = all_opts;
+    o[1].default = "148962237";
+    break :blk o;
+};
+const internal: Table = .{ .name = "internal", .opts = &(internal_opts[0 .. internal_opts.len - 1].* ++ [_]Opt{
     .{ .name = "-window", .db_name = "window", .db_class = "Window", .kind = .window },
-    all_opts[all_opts.len - 1],
+    internal_opts[internal_opts.len - 1],
 }) };
 const chain1: Table = .{ .name = "chain1", .opts = &.{
     .{ .name = "-one", .db_name = "one", .db_class = "One", .default = "one", .kind = .string },
@@ -187,6 +194,23 @@ fn checked(w: *Widget, it: *ztcl.Interp, o: *const Opt, text: []const u8) Error!
             const up = try std.ascii.allocUpperString(it.alloc(), text);
             if (std.mem.eql(u8, up, "BAD")) return it.fail("expected good value, got \"{s}\"", .{up});
             return up;
+        },
+        // An option of the table "internal" keeps the pixels, and the
+        // other tables keep the text of a distance with a unit.
+        .pixel => {
+            if (text.len == 0) return text;
+            const v = options.parsePixels(text, w.app.scaling) orelse return it.fail("bad screen distance \"{s}\"", .{text});
+            const plain = if (std.fmt.parseFloat(f64, text)) |_| true else |_| false;
+            if (dataOf(w).table != &internal and !plain) return text;
+            return std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+        },
+        .relief => {
+            var norm: []const u8 = text;
+            _ = options.parseValue(w, it, specOf(o), text, &norm) catch |e| {
+                if (e != error.TclError) return e;
+                return it.fail("bad relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{text});
+            };
+            return norm;
         },
         else => {},
     }
