@@ -51,6 +51,8 @@ pub const specs = [_]Spec{
     .{ .name = "-lmargin1", .type = .pixels, .allow_empty = true },
     .{ .name = "-lmargin2", .type = .pixels, .allow_empty = true },
     .{ .name = "-lmargincolor", .type = .color, .allow_empty = true },
+    // Tk 9.1: the locale of the text of the tag, for `pathName locale`.
+    .{ .name = "-locale", .type = .locale, .allow_empty = true, .tk9 = true },
     .{ .name = "-offset", .type = .pixels, .allow_empty = true, .neg_ok = true },
     .{ .name = "-overstrike", .type = .boolean, .allow_empty = true },
     .{ .name = "-overstrikefg", .type = .color, .allow_empty = true },
@@ -268,9 +270,9 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
             const tag = try d.buf.tags.ensure(gpa, try it.str(args[0]));
             if (args.len == 1) {
-                const vals = try a.alloc(Value, specs.len);
-                for (vals, 0..) |*v, i| v.* = try optItem(a, tag, i);
-                return try ztcl.value.wrapList(a, vals);
+                var vals: std.ArrayListUnmanaged(Value) = .empty;
+                for (specs, 0..) |s, i| if (!options.hiddenIn(s, it)) try vals.append(a, try optItem(a, tag, i));
+                return try ztcl.value.wrapList(a, vals.items);
             }
             if (args.len == 2) return try optItem(a, tag, try findOpt(it, try it.str(args[1])));
             var k: usize = 1;

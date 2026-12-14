@@ -25,7 +25,7 @@ pub const Range = struct { a: Pos, z: Pos };
 pub const option_names = [_][]const u8{
     "-background",   "-bgstipple",    "-borderwidth",      "-elide",            "-fgstipple",
     "-font",         "-foreground",   "-justify",          "-lmargin1",         "-lmargin2",
-    "-lmargincolor", "-offset",       "-overstrike",       "-overstrikefg",     "-relief",
+    "-lmargincolor", "-locale",       "-offset",       "-overstrike",       "-overstrikefg",     "-relief",
     "-rmargin",      "-rmargincolor", "-selectbackground", "-selectforeground", "-spacing1",
     "-spacing2",     "-spacing3",     "-tabs",             "-tabstyle",         "-underline",
     "-underlinefg",  "-wrap",
@@ -43,6 +43,7 @@ pub const Opt = enum(u8) {
     lmargin1,
     lmargin2,
     lmargincolor,
+    locale,
     offset,
     overstrike,
     overstrikefg,
