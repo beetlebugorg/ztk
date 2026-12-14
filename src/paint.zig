@@ -452,8 +452,10 @@ pub fn textSize(app: *App, text: []const u8, desc: font_mod.FontDesc) geom.Size 
     var width: i32 = 0;
     var lines: i64 = 0;
     var it = std.mem.splitScalar(u8, text, '\n');
+    // The spaces at the end of a line count, as in Tk_ComputeTextLayout:
+    // a break of `wrapText` has already dropped those of a wrap.
     while (it.next()) |line| {
-        width = @max(width, lineWidth(app, font, line));
+        width = @max(width, lineAdvance(app, font, line));
         lines += 1;
     }
     return .{ .w = width, .h = num.px(@as(i64, lines) * m.line_height) };
@@ -517,13 +519,15 @@ pub fn wrapText(app: *App, gpa: std.mem.Allocator, text: []const u8, desc: font_
             if (line.len == 0) break;
             try out.append(gpa, '\n');
         }
+        // The spaces at the end of the line stay when the whole line fits,
+        // and else go away, as in wish.
+        if (lineAdvance(app, font, line) > limit) line = std.mem.trimEnd(u8, line, " ");
         try out.appendSlice(gpa, line);
     }
     return out.toOwnedSlice(gpa);
 }
 
-/// The width of a space. `textSize` gives a space at the end of a line
-/// no width.
+/// The width of a space.
 pub fn spaceWidth(app: *App, desc: font_mod.FontDesc) i32 {
     const font = measureFont(app, desc) orelse return 0;
     return shape.measure(&app.fonts, font, " ");

@@ -429,3 +429,27 @@ test "label: -textangle turns the text in each release" {
     try t.expectEqualStrings("expected floating-point number but got \"\"", try h.evalError(".l configure -textangle {}"));
     try t.expectEqualStrings("expected floating-point number or \"\" but got \"A\"", try h.evalError(".t configure -textangle A"));
 }
+
+test "label: the spaces at the end of a line count when the line fits its wrap length (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The widths that wish 8.6 on Xvfb gives, as in unixfont-5.12 and
+    // font-24.11 of the Tk suites.
+    _ = try h.eval("set f {Courier -12}; set w5 [font measure $f 00000]; label .l -font $f -bd 0 -padx 0 -pady 0 -highlightthickness 0; pack .l");
+    // Each case and the text whose width the label must have.
+    const cases = [_][2][]const u8{
+        .{ ".l config -text {000   } -wraplength 0", "000   " },
+        .{ ".l config -text \"000   \\n000\" -wraplength 0", "000   " },
+        .{ ".l config -text {000  } -wraplength $w5", "000  " },
+        .{ ".l config -text {000   } -wraplength $w5", "000" },
+        .{ ".l config -text {000            } -wraplength $w5", "000" },
+        .{ ".l config -text {000            000} -wraplength $w5", "000" },
+    };
+    for (cases) |c| {
+        _ = try h.eval(c[0]);
+        const want = try std.fmt.allocPrint(t.allocator, "update; expr {{[winfo reqwidth .l] == [font measure $f {{{s}}}]}}", .{c[1]});
+        defer t.allocator.free(want);
+        try t.expectEqualStrings("1", try h.eval(want));
+    }
+}
