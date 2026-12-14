@@ -23,6 +23,9 @@
 #   # size: WxH     the size of "." in logical pixels (default 280x180)
 #   # dialog: 1     the picture is the newest toplevel after 500 ms, for
 #                   a dialog such as tk_messageBox, not "."
+#   # wait: MS      the picture is taken MS milliseconds after the script,
+#                   for a widget that shows after a delay, such as a
+#                   tooltip (default: after 10 frames)
 #
 # The file dialogs are the ones that ztk draws (ZTK_FILE_DIALOGS=0), and
 # a dialog sample shows the fixed folder of `fakefs` below in place of
@@ -86,7 +89,9 @@ foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
     close $fh
     set size 280x180
     set dialog 0
+    set wait 0
     regexp -line {^# size: (\d+x\d+)$} $body -> size
+    regexp -line {^# wait: (\d+)$} $body -> wait
     regexp -line {^# dialog: (1)$} $body -> dialog
     # A ztk with no drawn file dialog on a fixed folder, such as the
     # release that builds the site before it has `::ztk::dialog::Fs`,
@@ -96,7 +101,7 @@ foreach path [lsort [glob -directory [file join $root docs samples] *.tcl]] {
         lappend skipped $name
         continue
     }
-    lappend samples [list $name $size $dialog $body]
+    lappend samples [list $name $size $dialog $body $wait]
 }
 
 # The folder of the file dialogs in the samples: a home folder with the
@@ -115,7 +120,7 @@ foreach {path v} {
 
 # The script of one job: the sample in a window of its size. A dialog
 # job writes the picture of the newest toplevel with ztk::snapshot.
-proc script {size dialog body file} {
+proc script {size dialog body file wait} {
     set s "wm geometry . $size\n"
     if {$dialog} {
         append s [list set ::ztk::dialog::fakefs $::fakefs] \n
@@ -159,6 +164,8 @@ proc ::sampleGaps {w} {
 }
 sampleGaps .
 }
+    # With `# wait: MS`, --screenshot writes the last frame at the exit.
+    if {$wait > 0} { append s "after $wait {update; exit}\n" }
     return $s
 }
 
@@ -167,7 +174,7 @@ set jobs {}
 proc queue {dir} {
     global samples looks schemes tmp jobs
     foreach sample $samples {
-        lassign $sample name size dialog body
+        lassign $sample name size dialog body wait
         file mkdir [file join $dir $name]
         foreach {look flags} $looks {
             foreach scheme $schemes {
@@ -175,11 +182,12 @@ proc queue {dir} {
                 set script [file join $tmp $name-$look-$scheme.tcl]
                 set fh [open $script w]
                 fconfigure $fh -encoding utf-8
-                puts -nonewline $fh [script $size $dialog $body $file]
+                puts -nonewline $fh [script $size $dialog $body $file $wait]
                 close $fh
                 set cmd [list --headless {*}$flags {*}[expr {$scheme eq "dark" ? "--dark" : ""}] \
                     --allow file,channels,event,webview]
-                if {!$dialog} { lappend cmd --exit-after-frames 10 --screenshot $file }
+                if {!$dialog && $wait > 0} { lappend cmd --screenshot $file }
+                if {!$dialog && $wait == 0} { lappend cmd --exit-after-frames 10 --screenshot $file }
                 lappend jobs [list $name $look $scheme $file [list {*}$cmd $script]]
             }
         }
