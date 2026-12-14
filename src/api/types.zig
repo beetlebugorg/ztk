@@ -150,6 +150,15 @@ pub const EventGenerate = struct {
 
 /// The text of `clipboard append`.
 pub const TextArg = struct { text: []const u8 };
+/// The options of `ztk::pdfview`: the path of the new widget, the document of `ztcl::pdf open` or
+/// `create`, the zoom (`fitwidth`, `fitpage`, or a percent), and the
+/// pixels between two pages.
+pub const PdfView = struct {
+    path: []const u8,
+    document: ?[]const u8 = null,
+    zoom: ?[]const u8 = null,
+    gap: ?i32 = null,
+};
 /// The title of `wm title`.
 pub const Title = struct { title: []const u8 };
 /// The size and the place of `wm geometry`, such as "400x300+10+20".

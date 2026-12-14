@@ -837,6 +837,18 @@ pub fn debugMarks(ui: *Ui) Error![]const u8 {
     return ui.runCall(calls.debug_marks, .{});
 }
 
+/// A viewer of the pages of a PDF document of `ztcl::pdf`, a new child
+/// of `parent` (`ztk::pdfview`). It builds a page only when the page
+/// comes into view. The `path` of `opts` is not used.
+pub fn pdfview(ui: *Ui, parent: Widget, opts: types.PdfView) Error!Widget {
+    const base = if (std.mem.eql(u8, parent.path, ".")) "" else parent.path;
+    ui.next_name += 1;
+    var o = opts;
+    o.path = try std.fmt.allocPrint(ui.arena.allocator(), "{s}.w{d}", .{ base, ui.next_name });
+    try ui.runCall(calls.pdfview, o);
+    return .{ .ui = ui, .path = o.path };
+}
+
 /// Names an action of the game (`ztk::game action`).
 pub fn gameAction(ui: *Ui, a: types.ActionSources) Error!void {
     return ui.runCall(calls.game_action, a);

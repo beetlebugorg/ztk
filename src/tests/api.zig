@@ -723,3 +723,22 @@ test "api: wmGetTitle reads the title and textEditReset clears the undo stack" {
     try t.expectError(error.Refused, x.widget.textEditUndo());
     try t.expectEqualStrings("Plant", try x.widget.textGet("1.0", "end-1c"));
 }
+
+test "api: pdfview makes a viewer of a PDF document (ztk#1756)" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const root = ui.root();
+    const doc = try ui.it.str(try ui.it.eval(
+        \\package require ztcl::pdf
+        \\set d [ztcl::pdf create]
+        \\ztcl::pdf page $d 200 300
+        \\ztcl::pdf page $d 200 300
+        \\ztcl::pdf open [ztcl::pdf bytes $d]
+    ));
+    const v = try ui.pdfview(root, .{ .path = "", .document = doc, .zoom = "50", .gap = 4 });
+    const script = try std.fmt.allocPrint(t.allocator, "list [{s} cget -zoom] [{s} cget -gap] [{s} pages]", .{ v.path, v.path, v.path });
+    defer t.allocator.free(script);
+    try t.expectEqualStrings("50 4 2", try ui.it.str(try ui.it.eval(script)));
+    try t.expectError(error.Refused, ui.pdfview(root, .{ .path = "", .zoom = "5" }));
+}

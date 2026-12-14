@@ -137,6 +137,7 @@ docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
 docs/commands/titlebar.md commands/titlebar/ ztk::titlebar
 docs/commands/accessible.md commands/accessible/ ztk::accessible
 docs/commands/draw.md commands/draw/ ztk::draw
+docs/commands/pdfview.md commands/pdfview/ ztk::pdfview
 docs/commands/scene.md commands/scene/ ztk::scene
 docs/commands/terminal.md commands/terminal/ ztk::terminal
 docs/commands/dnd.md commands/dnd/ ztk::dnd

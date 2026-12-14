@@ -81,6 +81,7 @@ pub fn register(app: *App) !void {
     try @import("inject.zig").register(it);
     try @import("spell.zig").register(it);
     try @import("debug.zig").register(it);
+    try @import("pdfview.zig").register(it);
     try it.register("interp", cmdInterp);
     // `load {} Tk`. It takes the place of the `load` of ztcl with no
     // loader of C packages (the capability package), and passes the

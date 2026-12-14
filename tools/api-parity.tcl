@@ -113,6 +113,7 @@ set covers {
     trayCreate ztk::tray dndDrag ztk::dnd titlebar ztk::titlebar
     debugWhy ztk::debug gameLoop ztk::game sceneCreate ztk::scene drawCreate ztk::draw
     canvasEditorSelect ztk::canvas lamplightSet ztk::lamplight documentCreate ztk::document documentsOpen ztk::documents
+    pdfview ztk::pdfview
 }
 set zigcmds {}
 foreach {fn cmd} $covers {
