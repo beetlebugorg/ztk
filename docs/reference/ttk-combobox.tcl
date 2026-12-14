@@ -508,8 +508,10 @@ command ttk::combobox {
             .tcbcu2 set purple
             .tcbcu2 current
         } -1
-        error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {Index 5 out of range} {TTK COMBOBOX IDX_RANGE}
-        error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} {TTK COMBOBOX IDX_VALUE}
+        error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {Index 5 out of range} {TTK COMBOBOX IDX_RANGE} -tcl 8.6
+        error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {index "5" out of range} {TTK COMBOBOX IDX_RANGE} -tcl 9.1
+        error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} {TTK COMBOBOX IDX_VALUE} -tcl 8.6
+        error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {bad index "x"} {TTK COMBOBOX IDX_VALUE} -tcl 9.1
         error {ttk::combobox .tcbcu5; .tcbcu5 current 1 2} {wrong # args: should be ".tcbcu5 current ?newIndex?"} NONE
     }
     subcommand delete {

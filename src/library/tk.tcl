@@ -721,7 +721,7 @@ if {[string match 9.* [info tclversion]]} {
     }
     proc ::tk::systray::Image {words} {
         if {[dict exists $words -image] && [dict get $words -image] ni [image names]} {
-            return -code error -errorcode [list TK LOOKUP IMAGE [dict get $words -image]] "image \"[dict get $words -image]\" doesn't exist"
+            return -code error -errorcode [list TK LOOKUP IMAGE [dict get $words -image]] "image \"[dict get $words -image]\" does not exist"
         }
     }
     proc ::tk::systray::create {args} {

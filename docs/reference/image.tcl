@@ -296,7 +296,8 @@ command image {
                 image create bitmap mf
                 mf cget -maskfile
             } {}
-            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {can't have mask without bitmap} NONE
+            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {can't have mask without bitmap} NONE -tcl 8.6
+            error {image create bitmap mf2 -maskfile /nonexistent/m.xbm} {cannot have a mask without a bitmap} NONE -tcl 9.1
             error {image create bitmap mf3 -file /nonexistent/m.xbm} {couldn't read bitmap file "/nonexistent/m.xbm": no such file or directory} NONE
         }
     }

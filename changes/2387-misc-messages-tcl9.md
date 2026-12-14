@@ -1,0 +1,2 @@
+- **Bitmap images, scales, ttk image elements, systray, and comboboxes give the messages of Tk 9.1.** At Tk 9.1 a mask with no bitmap gives `cannot have a mask without a bitmap`, a scale variable gives `cannot assign a non-numeric value to a scale variable`, a missing image of a ttk element or of `tk systray` `does not exist`, and `ttk::combobox current` gives `bad index "X"` and `index "N" out of range`. Tk 8.6 keeps its texts.
+<!-- area: Compatibility -->

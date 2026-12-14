@@ -145,9 +145,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // list gives the message of INDEX_END and the code IDX_RANGE.
         const is_end = t.len > 0 and std.mem.startsWith(u8, "end", t);
         const i: i64 = if (is_end) @as(i64, @intCast(list.len)) - 1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
-            return it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
+            return if (it.tcl9()) it.failCode("TTK COMBOBOX IDX_VALUE", "bad index \"{s}\"", .{t}) else it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
         if (i < 0 or i >= list.len) {
             if (is_end) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"end\" out of range", .{});
+            // Tk 9 puts the index in quotes, as for `end`.
+            if (it.tcl9()) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"{s}\" out of range", .{t});
             return it.failCode("TTK COMBOBOX IDX_RANGE", "Index {s} out of range", .{t});
         }
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(i)])));

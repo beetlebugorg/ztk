@@ -957,7 +957,7 @@ fn cmdScalevar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (w.class.ttk) return Value.empty;
         // The classic scale refuses the text and puts the old value back.
         if (format(w, it.alloc(), d.value)) |old| varlink.write(w, d.var_name, old) catch {} else |_| {}
-        return it.fail("can't assign non-numeric value to scale variable", .{});
+        return it.fail("{s}", .{if (it.tcl9()) "cannot assign a non-numeric value to a scale variable" else "can't assign non-numeric value to scale variable"});
     };
     if (w.class.ttk) try options.store(w, options.index(w, "-value"), t, .{ .double = v });
     const r = round(w, v);

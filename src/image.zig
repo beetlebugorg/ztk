@@ -489,7 +489,7 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
     var mask: ?Xbm = null;
     // ImgBmapConfigureModel of tkImgBmap.c: the check comes before the
     // read of the mask.
-    if ((b.opts[4].len > 0 or b.opts[5].len > 0) and src.len == 0) return it.fail("can't have mask without bitmap", .{});
+    if ((b.opts[4].len > 0 or b.opts[5].len > 0) and src.len == 0) return it.fail("{s}", .{if (it.tcl9()) "cannot have a mask without a bitmap" else "can't have mask without bitmap"});
     const mask_src = try bitmapText(it, b.opts[4], b.opts[5]);
     if (mask_src.len > 0) {
         mask = readXbm(a, mask_src) catch |e| return xbmFail(it, e);

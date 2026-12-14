@@ -371,3 +371,20 @@ test "menu: postcascade of a cascade to its own menu fails at Tk 9.1 (ztk#2387)"
     _ = try h.eval("menu .m1; .m1 add cascade -label test -menu .m1; .m1 post 100 100");
     try t.expectEqualStrings("cannot add recursive cascade menu \".m1\"", try h.evalError(".m1 postcascade 0"));
 }
+
+test "the messages of Tk 9.1 for a bitmap mask, a scale variable, a missing image, and a combobox index (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("can't have mask without bitmap", try h.evalError("image create bitmap i0 -maskdata {#define m_width 1\n#define m_height 1\nstatic char m_bits[] = {0x01};}"));
+    try t.expectEqualStrings("Incorrect index x", try h.evalError("ttk::combobox .c0 -values {a b}; .c0 current x"));
+    try h.it.setTclVersion(.v9_1);
+    // imageBmap-3.4, scale-15.3, image-1.1 of ttk/image.test, and
+    // combobox-2.6 and 2.7 of the Tk 9.1 suite.
+    try t.expectEqualStrings("cannot have a mask without a bitmap", try h.evalError("image create bitmap i1 -maskdata {#define m_width 1\n#define m_height 1\nstatic char m_bits[] = {0x01};}"));
+    _ = try h.eval("set y -130; scale .s -from -200 -to 0 -variable y -orient horizontal -length 150; pack .s; update");
+    try t.expectEqualStrings("can't set \"y\": cannot assign a non-numeric value to a scale variable", try h.evalError("set y 40q"));
+    try t.expectEqualStrings("image \"badimage\" does not exist", try h.evalError("ttk::style element create BadImage image badimage"));
+    try t.expectEqualStrings("bad index \"notanindex\"", try h.evalError("ttk::combobox .cb; .cb current notanindex"));
+    try t.expectEqualStrings("index \"0\" out of range", try h.evalError(".cb current 0"));
+}

@@ -1011,7 +1011,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 const ex = [_]Value{ .{ .str = "image" }, .{ .str = "type" }, spec[0] };
                 if (it.callWords(&ex)) |_| {} else |e| {
                     if (e != error.TclError) return e;
-                    return it.fail("image \"{s}\" doesn't exist", .{first});
+                    return it.fail("image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
             const owned = try app.gpa.dupe(u8, name);
@@ -1085,7 +1085,7 @@ fn checkImageElement(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Erro
 /// Tk_GetImage of tkImage.c: an image that does not exist is an error
 /// with the code {TK LOOKUP IMAGE name}.
 fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void {
-    if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" doesn't exist", .{name});
+    if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
 }
 
 fn elementKnown(d: *const Data, name: []const u8) bool {
