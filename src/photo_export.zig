@@ -287,8 +287,8 @@ fn metaComment(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error!?[]const u
 }
 
 /// The pHYs chunk of the keys DPI and aspect of -metadata of the call,
-/// else of the photo: with DPI, the pixels per meter; with only aspect,
-/// the unit 0 and 1000 on the short axis.
+/// else of the photo, as WritePNG of Tk 9 writes it: with DPI, the pixels
+/// per meter; with only aspect, the unit 0 and 1000 on the short axis.
 fn metaPhys(it: *ztcl.Interp, p: *const Photo, o: Opts) ztcl.Error!?png.Phys {
     const md: Value = o.metadata orelse .{ .str = p.metadata };
     const words = try it.list(md);
