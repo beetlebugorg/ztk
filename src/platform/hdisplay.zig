@@ -18,15 +18,122 @@
 //! so two apps that ask each other do not wait forever. The App calls
 //! `serve` in each pass of its event loop.
 //!
-//! It runs on Linux only: `open` gives `error.Unsupported` elsewhere.
+//! It runs on Linux and macOS: `open` gives `error.Unsupported` elsewhere.
+//! On macOS, `Darwin` gives the calls of libc the form of the system
+//! calls of Linux: a result below 0 as a usize holds the errno.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const builtin = @import("builtin");
-const linux = std.os.linux;
+const sys = if (builtin.os.tag == .linux) std.os.linux else Darwin;
 
-pub const supported = builtin.os.tag == .linux;
+pub const supported = builtin.os.tag == .linux or builtin.os.tag.isDarwin();
+
+/// The calls of `std.os.linux` that this file uses, on libc of macOS.
+const Darwin = struct {
+    const c = std.c;
+    pub const E = c.E;
+    pub const sockaddr = c.sockaddr;
+    pub const AF = c.AF;
+    pub const pollfd = c.pollfd;
+    pub const POLL = c.POLL;
+    pub const F = c.F;
+    pub const MSG = struct {
+        pub const NOSIGNAL: u32 = 0;
+    };
+    /// SOCK.CLOEXEC and SOCK.NONBLOCK are flags of `socket` on Linux
+    /// only: here `socket` sets them with `fcntl`.
+    pub const SOCK = struct {
+        pub const STREAM: u32 = c.SOCK.STREAM;
+        pub const CLOEXEC: u32 = 1 << 28;
+        pub const NONBLOCK: u32 = 1 << 29;
+    };
+
+    fn ret(rc: anytype) usize {
+        if (rc != -1) return @intCast(rc);
+        const e: isize = @backingInt(c.errno(@as(c_int, -1)));
+        return @bitCast(-e);
+    }
+    pub fn errno(rc: usize) E {
+        const v: isize = @bitCast(rc);
+        return if (v < 0 and v > -4096) @fromBackingInt(@intCast(-v)) else .SUCCESS;
+    }
+    pub fn mkdir(p: [*:0]const u8, mode: u32) usize {
+        return ret(c.mkdir(p, @intCast(mode)));
+    }
+    pub fn rmdir(p: [*:0]const u8) usize {
+        return ret(c.rmdir(p));
+    }
+    pub fn unlink(p: [*:0]const u8) usize {
+        return ret(c.unlink(p));
+    }
+    pub fn getpid() c.pid_t {
+        return c.getpid();
+    }
+    pub fn close(fd: i32) usize {
+        return ret(c.close(fd));
+    }
+    fn setFlags(fd: i32, flags: u32) usize {
+        if (flags & SOCK.CLOEXEC != 0 and c.fcntl(fd, c.F.SETFD, @as(c_int, c.FD_CLOEXEC)) == -1) return ret(@as(c_int, -1));
+        // macOS gives SIGPIPE on a write to a closed socket: Linux uses MSG_NOSIGNAL.
+        const one: c_int = 1;
+        _ = c.setsockopt(fd, c.SOL.SOCKET, c.SO.NOSIGPIPE, std.mem.asBytes(&one), @sizeOf(c_int));
+        const fl = c.fcntl(fd, c.F.GETFL, @as(c_int, 0));
+        if (fl == -1) return ret(@as(c_int, -1));
+        // An accepted socket gets O_NONBLOCK of the listener on macOS, and none on Linux.
+        const want: c_int = if (flags & SOCK.NONBLOCK != 0) fl | @as(c_int, @bitCast(c.O{ .NONBLOCK = true })) else fl & ~@as(c_int, @bitCast(c.O{ .NONBLOCK = true }));
+        return ret(c.fcntl(fd, c.F.SETFL, want));
+    }
+    pub fn socket(domain: u32, ty: u32, proto: u32) usize {
+        const fd = c.socket(@intCast(domain), @intCast(ty & ~(SOCK.CLOEXEC | SOCK.NONBLOCK)), @intCast(proto));
+        if (fd == -1) return ret(fd);
+        if (errno(setFlags(fd, ty)) != .SUCCESS) {
+            _ = c.close(fd);
+            return ret(@as(c_int, -1));
+        }
+        return @intCast(fd);
+    }
+    pub fn accept4(fd: i32, addr: ?*c.sockaddr, len: ?*c.socklen_t, flags: u32) usize {
+        const r = c.accept(fd, addr, len);
+        if (r == -1) return ret(r);
+        _ = setFlags(r, flags);
+        return @intCast(r);
+    }
+    pub fn bind(fd: i32, addr: *const c.sockaddr, len: c.socklen_t) usize {
+        return ret(c.bind(fd, addr, len));
+    }
+    pub fn listen(fd: i32, n: u32) usize {
+        return ret(c.listen(fd, @intCast(n)));
+    }
+    pub fn connect(fd: i32, addr: *const anyopaque, len: c.socklen_t) usize {
+        return ret(c.connect(fd, @ptrCast(@alignCast(addr)), len));
+    }
+    pub fn fcntl(fd: i32, cmd: i32, arg: usize) usize {
+        return ret(c.fcntl(fd, cmd, @as(c_int, @intCast(arg))));
+    }
+    pub fn open(p: [*:0]const u8, flags: c.O, mode: c.mode_t) usize {
+        return ret(c.open(p, flags, mode));
+    }
+    pub fn flock(fd: i32, op: i32) usize {
+        return ret(c.flock(fd, op));
+    }
+    pub fn read(fd: i32, buf: [*]u8, n: usize) usize {
+        return ret(c.read(fd, buf, n));
+    }
+    pub fn pwrite(fd: i32, buf: [*]const u8, n: usize, off: i64) usize {
+        return ret(c.pwrite(fd, buf, n, off));
+    }
+    pub fn ftruncate(fd: i32, len: i64) usize {
+        return ret(c.ftruncate(fd, len));
+    }
+    pub fn sendto(fd: i32, buf: [*]const u8, n: usize, flags: u32, addr: ?*const c.sockaddr, len: c.socklen_t) usize {
+        return ret(c.sendto(fd, buf, n, flags, addr, len));
+    }
+    pub fn poll(fds: [*]c.pollfd, n: usize, timeout: i32) usize {
+        return ret(c.poll(fds, @intCast(n), timeout));
+    }
+};
 
 pub const Error = error{ OutOfMemory, Unsupported, PathTooLong, SystemFailed, NoAnswer, BadFrame, Died };
 
@@ -70,7 +177,7 @@ pub const Display = struct {
         if (!supported) return error.Unsupported;
         var dbuf: [256]u8 = undefined;
         const dz = try zpath(&dbuf, &.{dir});
-        _ = linux.mkdir(dz, 0o700);
+        _ = sys.mkdir(dz, 0o700);
         const d = try gpa.create(Display);
         errdefer gpa.destroy(d);
         const owned_dir = try gpa.dupe(u8, dir);
@@ -79,19 +186,19 @@ pub const Display = struct {
         // A second display of the process, for the app of a child
         // interpreter, gets a socket of its own.
         const n = opened.fetchAdd(1, .monotonic);
-        const leaf = (if (n == 0) std.fmt.bufPrint(&nbuf, "s{d}", .{linux.getpid()}) else std.fmt.bufPrint(&nbuf, "s{d}-{d}", .{ linux.getpid(), n })) catch unreachable;
+        const leaf = (if (n == 0) std.fmt.bufPrint(&nbuf, "s{d}", .{sys.getpid()}) else std.fmt.bufPrint(&nbuf, "s{d}-{d}", .{ sys.getpid(), n })) catch unreachable;
         const sock = try std.mem.concatWithSentinel(gpa, u8, &.{ dir, "/", leaf }, 0);
         errdefer gpa.free(sock);
-        var addr: linux.sockaddr.un = .{ .path = @splat(0) };
+        var addr: sys.sockaddr.un = .{ .path = @splat(0) };
         if (sock.len >= addr.path.len) return error.PathTooLong;
         @memcpy(addr.path[0..sock.len], sock);
-        _ = linux.unlink(sock);
-        const rc = linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK, 0);
+        _ = sys.unlink(sock);
+        const rc = sys.socket(sys.AF.UNIX, sys.SOCK.STREAM | sys.SOCK.CLOEXEC | sys.SOCK.NONBLOCK, 0);
         if (isErr(rc)) return error.SystemFailed;
         const fd: i32 = @intCast(rc);
-        errdefer _ = linux.close(fd);
-        if (isErr(linux.bind(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un)))) return error.SystemFailed;
-        if (isErr(linux.listen(fd, 16))) return error.SystemFailed;
+        errdefer _ = sys.close(fd);
+        if (isErr(sys.bind(fd, @ptrCast(&addr), @sizeOf(sys.sockaddr.un)))) return error.SystemFailed;
+        if (isErr(sys.listen(fd, 16))) return error.SystemFailed;
         d.* = .{ .gpa = gpa, .dir = owned_dir, .sock = sock, .fd = fd, .host = host, .next_local = local };
         local = d;
         return d;
@@ -106,8 +213,8 @@ pub const Display = struct {
             break;
         };
         d.dropMine() catch {};
-        _ = linux.close(d.fd);
-        _ = linux.unlink(d.sock);
+        _ = sys.close(d.fd);
+        _ = sys.unlink(d.sock);
         if (d.name) |n| d.gpa.free(n);
         d.gpa.free(d.sock);
         d.gpa.free(d.dir);
@@ -132,21 +239,21 @@ pub const Display = struct {
     fn lockTable(d: *Display, a: std.mem.Allocator) Error!Table {
         var buf: [256]u8 = undefined;
         const p = try zpath(&buf, &.{ d.dir, "/table" });
-        const rc = linux.open(p, .{ .ACCMODE = .RDWR, .CREAT = true, .CLOEXEC = true }, 0o600);
+        const rc = sys.open(p, .{ .ACCMODE = .RDWR, .CREAT = true, .CLOEXEC = true }, 0o600);
         if (isErr(rc)) return error.SystemFailed;
         const fd: i32 = @intCast(rc);
-        errdefer _ = linux.close(fd);
+        errdefer _ = sys.close(fd);
         while (true) {
-            const lr = linux.flock(fd, std.posix.LOCK.EX);
+            const lr = sys.flock(fd, std.posix.LOCK.EX);
             if (!isErr(lr)) break;
-            if (linux.errno(lr) != .INTR) return error.SystemFailed;
+            if (sys.errno(lr) != .INTR) return error.SystemFailed;
         }
         var text: std.ArrayListUnmanaged(u8) = .empty;
         var chunk: [4096]u8 = undefined;
         while (true) {
-            const n = linux.read(fd, &chunk, chunk.len);
+            const n = sys.read(fd, &chunk, chunk.len);
             if (isErr(n)) {
-                if (linux.errno(n) == .INTR) continue;
+                if (sys.errno(n) == .INTR) continue;
                 return error.SystemFailed;
             }
             if (n == 0) break;
@@ -167,18 +274,18 @@ pub const Display = struct {
     /// Writes the rows, with no row of a socket that does not answer, and
     /// gives up the lock.
     fn writeTable(t: *Table, a: std.mem.Allocator) Error!void {
-        defer _ = linux.close(t.fd);
+        defer _ = sys.close(t.fd);
         var out: std.ArrayListUnmanaged(u8) = .empty;
         for (t.rows.items) |r| {
             if (!alive(r.sock)) continue;
             try out.print(a, "{s}\t{s}\t{s}\n", .{ r.kind, r.key, r.sock });
         }
-        if (isErr(linux.ftruncate(t.fd, 0))) return error.SystemFailed;
+        if (isErr(sys.ftruncate(t.fd, 0))) return error.SystemFailed;
         var off: usize = 0;
         while (off < out.items.len) {
-            const n = linux.pwrite(t.fd, out.items[off..].ptr, out.items.len - off, @intCast(off));
+            const n = sys.pwrite(t.fd, out.items[off..].ptr, out.items.len - off, @intCast(off));
             if (isErr(n)) {
-                if (linux.errno(n) == .INTR) continue;
+                if (sys.errno(n) == .INTR) continue;
                 return error.SystemFailed;
             }
             off += n;
@@ -186,7 +293,7 @@ pub const Display = struct {
     }
 
     fn unlockTable(t: *Table) void {
-        _ = linux.close(t.fd);
+        _ = sys.close(t.fd);
     }
 
     fn dropMine(d: *Display) Error!void {
@@ -466,28 +573,28 @@ pub const Display = struct {
                 error.Busy => {
                     if (tries * 20 >= request_timeout_ms) return error.NoAnswer;
                     tries += 1;
-                    var pfd = [1]linux.pollfd{.{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 }};
-                    if (linux.poll(&pfd, 1, 20) == 1) d.serve();
+                    var pfd = [1]sys.pollfd{.{ .fd = d.fd, .events = sys.POLL.IN, .revents = 0 }};
+                    if (sys.poll(&pfd, 1, 20) == 1) d.serve();
                     d.serveLocal();
                     continue;
                 },
                 else => |e2| return e2,
             };
         };
-        defer _ = linux.close(fd);
+        defer _ = sys.close(fd);
         try writeFrame(a, fd, fields);
         if (wait == .no) return .{ .ok = true, .data = "" };
         var waited: i32 = 0;
         while (wait == .forever or waited < request_timeout_ms) {
-            var pfd = [2]linux.pollfd{
-                .{ .fd = fd, .events = linux.POLL.IN, .revents = 0 },
-                .{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 },
+            var pfd = [2]sys.pollfd{
+                .{ .fd = fd, .events = sys.POLL.IN, .revents = 0 },
+                .{ .fd = d.fd, .events = sys.POLL.IN, .revents = 0 },
             };
             const step: i32 = 20;
-            const rc = linux.poll(&pfd, 2, if (local != null and local.?.next_local != null) 1 else step);
+            const rc = sys.poll(&pfd, 2, if (local != null and local.?.next_local != null) 1 else step);
             d.serveLocal();
             if (isErr(rc)) {
-                if (linux.errno(rc) == .INTR) continue;
+                if (sys.errno(rc) == .INTR) continue;
                 return error.SystemFailed;
             }
             if (rc == 0) {
@@ -516,11 +623,11 @@ pub const Display = struct {
         d.depth += 1;
         defer d.depth -= 1;
         while (true) {
-            const rc = linux.accept4(d.fd, null, null, linux.SOCK.CLOEXEC);
+            const rc = sys.accept4(d.fd, null, null, sys.SOCK.CLOEXEC);
             if (isErr(rc)) return;
             const fd: i32 = @intCast(rc);
             d.answer(fd);
-            _ = linux.close(fd);
+            _ = sys.close(fd);
         }
     }
 
@@ -569,34 +676,60 @@ fn zpath(buf: []u8, parts: []const []const u8) Error![*:0]const u8 {
 /// `error.Busy`: the app lives, but it has not taken its connections.
 /// The socket blocks after the connect.
 fn connectTo(sock: []const u8) (Error || error{Busy})!i32 {
-    var addr: linux.sockaddr.un = .{ .path = @splat(0) };
+    var addr: sys.sockaddr.un = .{ .path = @splat(0) };
     if (sock.len >= addr.path.len) return error.PathTooLong;
     @memcpy(addr.path[0..sock.len], sock);
-    const rc = linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK, 0);
+    const rc = sys.socket(sys.AF.UNIX, sys.SOCK.STREAM | sys.SOCK.CLOEXEC | sys.SOCK.NONBLOCK, 0);
     if (isErr(rc)) return error.SystemFailed;
     const fd: i32 = @intCast(rc);
-    const cr = linux.connect(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un));
+    const cr = sys.connect(fd, @ptrCast(&addr), @sizeOf(sys.sockaddr.un));
     if (isErr(cr)) {
-        _ = linux.close(fd);
-        return if (linux.errno(cr) == .AGAIN) error.Busy else error.NoAnswer;
+        _ = sys.close(fd);
+        const e = sys.errno(cr);
+        if (e == .AGAIN) return error.Busy;
+        // macOS refuses a connect when the queue of the listener is
+        // full, where Linux gives EAGAIN: a socket of a live process is
+        // busy, and a socket of a process that ended is stale.
+        if (builtin.os.tag.isDarwin() and e == .CONNREFUSED and processLives(sock)) return error.Busy;
+        return error.NoAnswer;
     }
-    _ = linux.fcntl(fd, linux.F.SETFL, 0);
+    _ = sys.fcntl(fd, sys.F.SETFL, 0);
     return fd;
+}
+
+/// True when the process of a socket `.../sPID` or `.../sPID-N` runs.
+fn processLives(sock: []const u8) bool {
+    const leaf = std.fs.path.basename(sock);
+    if (leaf.len < 2 or leaf[0] != 's') return false;
+    const end = std.mem.indexOfScalar(u8, leaf, '-') orelse leaf.len;
+    const pid = std.fmt.parseInt(i32, leaf[1..end], 10) catch return false;
+    if (pid <= 0) return false;
+    if (std.c.kill(pid, @fromBackingInt(@intCast(0))) == 0) return true;
+    return std.c.errno(@as(c_int, -1)) == .PERM;
+}
+
+test "processLives reads the process of a socket" {
+    if (!builtin.os.tag.isDarwin()) return error.SkipZigTest;
+    var buf: [64]u8 = undefined;
+    try std.testing.expect(processLives(try std.fmt.bufPrint(&buf, "/d/s{d}", .{std.c.getpid()})));
+    try std.testing.expect(processLives(try std.fmt.bufPrint(&buf, "/d/s{d}-2", .{std.c.getpid()})));
+    try std.testing.expect(!processLives("/d/s999999999"));
+    try std.testing.expect(!processLives("/d/table"));
 }
 
 /// True when a process listens on the socket.
 fn alive(sock: []const u8) bool {
     const fd = connectTo(sock) catch |e| return e == error.Busy;
-    _ = linux.close(fd);
+    _ = sys.close(fd);
     return true;
 }
 
 fn writeAll(fd: i32, b: []const u8) Error!void {
     var off: usize = 0;
     while (off < b.len) {
-        const rc = linux.sendto(fd, b[off..].ptr, b.len - off, linux.MSG.NOSIGNAL, null, 0);
+        const rc = sys.sendto(fd, b[off..].ptr, b.len - off, sys.MSG.NOSIGNAL, null, 0);
         if (isErr(rc)) {
-            if (linux.errno(rc) == .INTR) continue;
+            if (sys.errno(rc) == .INTR) continue;
             return error.SystemFailed;
         }
         off += rc;
@@ -619,18 +752,18 @@ fn writeFrame(a: std.mem.Allocator, fd: i32, fields: []const []const u8) Error!v
 fn readExact(fd: i32, out: []u8, timeout_ms: i32) Error!void {
     var off: usize = 0;
     while (off < out.len) {
-        var pfd = [1]linux.pollfd{.{ .fd = fd, .events = linux.POLL.IN, .revents = 0 }};
-        const pr = linux.poll(&pfd, 1, timeout_ms);
+        var pfd = [1]sys.pollfd{.{ .fd = fd, .events = sys.POLL.IN, .revents = 0 }};
+        const pr = sys.poll(&pfd, 1, timeout_ms);
         if (isErr(pr)) {
-            if (linux.errno(pr) == .INTR) continue;
+            if (sys.errno(pr) == .INTR) continue;
             return error.SystemFailed;
         }
         if (pr == 0) return error.NoAnswer;
-        const rc = linux.read(fd, out[off..].ptr, out.len - off);
+        const rc = sys.read(fd, out[off..].ptr, out.len - off);
         if (isErr(rc)) {
-            if (linux.errno(rc) == .INTR) continue;
+            if (sys.errno(rc) == .INTR) continue;
             // An app that ends with the request unread resets the socket.
-            if (linux.errno(rc) == .CONNRESET) return error.Died;
+            if (sys.errno(rc) == .CONNRESET) return error.Died;
             return error.SystemFailed;
         }
         // The other end closed: before the frame, the app ended.
@@ -689,7 +822,7 @@ const TestHost = struct {
 };
 
 fn testDir(buf: []u8) ![]const u8 {
-    return std.fmt.bufPrint(buf, "/tmp/ztk-hdisplay-test-{d}", .{linux.getpid()});
+    return std.fmt.bufPrint(buf, "/tmp/ztk-hdisplay-test-{d}", .{sys.getpid()});
 }
 
 test "hdisplay: names, a selection, and a send between two displays" {
@@ -701,8 +834,8 @@ test "hdisplay: names, a selection, and a send between two displays" {
     var hb: TestHost = .{ .value = "from b" };
     defer {
         var pbuf: [96]u8 = undefined;
-        if (zpath(&pbuf, &.{ dir, "/table" })) |p| _ = linux.unlink(p) else |_| {}
-        if (zpath(&pbuf, &.{dir})) |p| _ = linux.rmdir(p) else |_| {}
+        if (zpath(&pbuf, &.{ dir, "/table" })) |p| _ = sys.unlink(p) else |_| {}
+        if (zpath(&pbuf, &.{dir})) |p| _ = sys.rmdir(p) else |_| {}
     }
     const a = try Display.open(gpa, dir, ha.host());
     defer a.close();
@@ -711,12 +844,12 @@ test "hdisplay: names, a selection, and a send between two displays" {
         const d = try gpa.create(Display);
         errdefer gpa.destroy(d);
         const sock = try std.mem.concatWithSentinel(gpa, u8, &.{ dir, "/second" }, 0);
-        var addr: linux.sockaddr.un = .{ .path = @splat(0) };
+        var addr: sys.sockaddr.un = .{ .path = @splat(0) };
         @memcpy(addr.path[0..sock.len], sock);
-        _ = linux.unlink(sock);
-        const fd: i32 = @intCast(linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC | linux.SOCK.NONBLOCK, 0));
-        try std.testing.expect(!isErr(linux.bind(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un))));
-        try std.testing.expect(!isErr(linux.listen(fd, 16)));
+        _ = sys.unlink(sock);
+        const fd: i32 = @intCast(sys.socket(sys.AF.UNIX, sys.SOCK.STREAM | sys.SOCK.CLOEXEC | sys.SOCK.NONBLOCK, 0));
+        try std.testing.expect(!isErr(sys.bind(fd, @ptrCast(&addr), @sizeOf(sys.sockaddr.un))));
+        try std.testing.expect(!isErr(sys.listen(fd, 16)));
         d.* = .{ .gpa = gpa, .dir = try gpa.dupe(u8, dir), .sock = sock, .fd = fd, .host = hb.host() };
         break :blk d;
     };
@@ -732,8 +865,8 @@ test "hdisplay: names, a selection, and a send between two displays" {
         fn run(d: *Display, stop: *std.atomic.Value(bool)) void {
             while (!stop.load(.acquire)) {
                 d.serve();
-                var pfd = [1]linux.pollfd{.{ .fd = d.fd, .events = linux.POLL.IN, .revents = 0 }};
-                _ = linux.poll(&pfd, 1, 10);
+                var pfd = [1]sys.pollfd{.{ .fd = d.fd, .events = sys.POLL.IN, .revents = 0 }};
+                _ = sys.poll(&pfd, 1, 10);
             }
         }
     };

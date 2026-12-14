@@ -287,7 +287,7 @@ proc tcltest::loadTestedCommands {args} {
     }
     uplevel #0 $text
     # The second app needs the shared headless display, which ztk has on
-    # Linux only (ZTK_HEADLESS_DISPLAY). Elsewhere, as Tk gives each
+    # Linux and macOS (ZTK_HEADLESS_DISPLAY). Elsewhere, as Tk gives each
     # platform its constraints, the constraint sharedDisplay is false, and
     # a test that starts a second app with setupbg or dobg is a skip. A
     # setupbg outside a test, at the top of focus.test, does nothing.
@@ -297,10 +297,10 @@ proc tcltest::loadTestedCommands {args} {
     if {![tcltest::testConstraint sharedDisplay]} {
         proc ::setupbg args {
             if {!$::tt_in_test} return
-            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux"
+            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux or macOS"
         }
         proc ::dobg args {
-            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux"
+            return -code error -errorcode {TKTEST SHAREDDISPLAY} "a second app needs the shared headless display of Linux or macOS"
         }
         proc ::cleanupbg args {}
         # The tests of send need the registry of the shared display, as

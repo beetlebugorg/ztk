@@ -1443,7 +1443,7 @@ pub const SharedHost = struct {
 
 /// A display that several apps share, as apps share an X server: the
 /// names of the apps for `send` and `winfo interps`, and the owners of
-/// the selections. The headless backend has one on Linux when
+/// the selections. The headless backend has one on Linux and macOS when
 /// ZTK_HEADLESS_DISPLAY names a folder (platform/hdisplay.zig).
 pub const Shared = struct {
     ctx: *anyopaque,
