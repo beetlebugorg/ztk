@@ -239,7 +239,11 @@ fn offer(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
     const a = it.alloc();
     const asked = try it.list(try it.eval("set " ++ state_ns ++ "::asked"));
     for (asked) |x| if (std.mem.eql(u8, try it.str(x), o.pkg)) return .{ .str = "skipped" };
-    if ((try cmdCi(it, &.{}, null)).int != 0) return .{ .str = "skipped" };
+    // In CI no dialog shows, unless a test gave the answer of the next
+    // dialog with `ztk::inject . dialog` (headless).
+    const injected = (it.eval("info exists " ++ @import("../inject.zig").answer_var) catch Value{ .int = 0 });
+    const has_answer = std.mem.eql(u8, it.str(injected) catch "0", "1");
+    if (!has_answer and (try cmdCi(it, &.{}, null)).int != 0) return .{ .str = "skipped" };
     _ = try run3(it, &.{ .{ .str = "lappend" }, .{ .str = state_ns ++ "::asked" }, .{ .str = o.pkg } });
     if (o.ask) {
         const ans = try run3(it, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-parent" }, .{ .str = parent }, .{ .str = "-type" }, .{ .str = "yesno" }, .{ .str = "-icon" }, .{ .str = "question" }, .{ .str = "-title" }, .{ .str = o.title }, .{ .str = "-message" }, .{ .str = o.message }, .{ .str = "-detail" }, .{ .str = o.detail } });

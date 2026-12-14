@@ -15,7 +15,7 @@ ztk::webview::offerEngine W ?-ask BOOLEAN?
 | `W` | widget path | | A web view of `-engine chromium`. |
 | `-ask BOOLEAN` | boolean | 1 | With 0, no question: the download starts at once. |
 
-When `W engine -reason` says that the Chromium engine is not installed, the command asks once for each run of the app. On a yes, it downloads the package `chromium` with [`ztk::get`](get.md) and a window with a progress bar, and says that the next start of the app uses it. Until then, the view uses the web view of the system. With `-ask 0`, the app gave the consent of its user before: the download starts with no question. With the variable `CI` of the environment set, no dialog shows, and the command gives `skipped`. A download needs the grant `chromium` of the embedder.
+When `W engine -reason` says that the Chromium engine is not installed, the command asks once for each run of the app. On a yes, it downloads the package `chromium` with [`ztk::get`](get.md) and a window with a progress bar, and says that the next start of the app uses it. Until then, the view uses the web view of the system. With `-ask 0`, the app gave the consent of its user before: the download starts with no question. With the variable `CI` of the environment set, no dialog shows, unless `ztk::inject . dialog` gave its answer, and the command gives `skipped`. A download needs the grant `chromium` of the embedder.
 
 ## Return value
 
