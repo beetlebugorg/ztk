@@ -109,8 +109,18 @@ if {$tcl_platform(platform) eq "windows" && ![info exists env(TMPDIR)] && [info 
 }
 set work [file join $tmp ztk-tksuite.[pid][format %06d [expr {int(rand() * 1000000)}]]]
 file mkdir [file join $work out] [file join $work run]
+# The folders of the headless displays hold a Unix socket, and its path
+# has a limit: 104 bytes on macOS, where the temp folder alone is about
+# 50. So they go in a short folder of /tmp, one for each file by number.
+set dispdir [file join $work disp]
+if {$tcl_platform(platform) ne "windows"} {
+    set dispdir /tmp/ztk-d[pid]
+}
+file mkdir $dispdir
+set dispn 0
 proc cleanup {} {
-    global work
+    global work dispdir
+    catch {file delete -force -- $dispdir}
     catch {file delete -force -- $work}
 }
 
@@ -126,16 +136,16 @@ proc runFile {f} {
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
     set flags [list --headless --clock real --windowingsystem x11 --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
-    set disp [file join $work disp $n]
+    set disp [file join $::dispdir [incr ::dispn]]
     file mkdir $disp
     if {$::tcl_platform(platform) eq "windows"} {
         # Windows runs a .cmd file, with no mode bits.
-        set bg [file join $work disp $n.cmd]
+        set bg [file join $::dispdir $::dispn.cmd]
         set fd [open $bg w]
         puts $fd "@\"[file nativename [file normalize $ztk]]\" [join $flags { }] %*"
         close $fd
     } else {
-        set bg [file join $work disp $n.sh]
+        set bg [file join $::dispdir $::dispn.sh]
         set fd [open $bg w]
         puts $fd "#!/bin/sh\nexec '[join [list $ztk {*}$flags] {' '}]' \"\$@\""
         close $fd
