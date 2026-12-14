@@ -1362,11 +1362,17 @@ pub const Painter = struct {
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s0)))) / scale;
-                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s1)))) / scale;
+                    // A box for each piece of the selection on the screen
+                    // (shape.Run.rangeSpans, ztk#2390).
+                    var spans: [16][2]i32 = undefined;
+                    const ns = run.rangeSpans(line, @intCast(s0), @intCast(s1), &spans);
                     const sb = options.get(w, "-selectbackground");
                     const sel_bg = if (sb.set and sb.value == .color) sb.value.color else app.styles.compute(w, "selection", &w.style, app.env).background;
-                    try p.turnedBox(t, lx + x0, top, x1 - x0, lh, sel_bg, null);
+                    for (spans[0..ns]) |sp| {
+                        const x0 = @as(f64, @floatFromInt(sp[0])) / scale;
+                        const x1 = @as(f64, @floatFromInt(sp[1])) / scale;
+                        try p.turnedBox(t, lx + x0, top, x1 - x0, lh, sel_bg, null);
+                    }
                 }
             }
             const ox: f64 = p.xf.x(lx);
@@ -1512,11 +1518,15 @@ pub const Painter = struct {
                 const s0 = std.math.clamp(@as(isize, @intCast(a0)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 const s1 = std.math.clamp(@as(isize, @intCast(a1)) - @as(isize, @intCast(start)), 0, @as(isize, @intCast(line.len)));
                 if (s1 > s0) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s0)))) / scale;
-                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @intCast(s1)))) / scale;
+                    var spans: [16][2]i32 = undefined;
+                    const ns = run.rangeSpans(line, @intCast(s0), @intCast(s1), &spans);
                     const sb = options.get(w, "-selectbackground");
                     const sel_bg = if (sb.set and sb.value == .color) sb.value.color else app.styles.compute(w, "selection", &w.style, app.env).background;
-                    try p.add(quad(.{ p.xf.x(lx + x0), p.xf.y(top), @floatCast((x1 - x0) * p.xf.s), @floatCast(lh * p.xf.s) }, p.xf.clip, colorF(sel_bg)));
+                    for (spans[0..ns]) |sp| {
+                        const x0 = @as(f64, @floatFromInt(sp[0])) / scale;
+                        const x1 = @as(f64, @floatFromInt(sp[1])) / scale;
+                        try p.add(quad(.{ p.xf.x(lx + x0), p.xf.y(top), @floatCast((x1 - x0) * p.xf.s), @floatCast(lh * p.xf.s) }, p.xf.clip, colorF(sel_bg)));
+                    }
                 }
             }
             p.b.pushClip(.{ .x = -100000, .y = -100000, .w = 200000, .h = 200000 });

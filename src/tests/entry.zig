@@ -348,3 +348,26 @@ test "entry: bbox of a Hebrew word gives the box of each letter (#1036)" {
     ;
     try t.expectEqualStrings("1", try h.eval(check));
 }
+
+/// The boxes of pure red fill of the last scene.
+fn redBoxes(h: *Harness) usize {
+    var n: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == 0 and q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] == 1) n += 1;
+    }
+    return n;
+}
+
+test "entry: a selection across a run from right to left draws a box for each piece (ztk#2390)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e -selectbackground #ff0000 -exportselection 0; pack .e; .e insert 0 {abc שלום}; .e selection range 0 2");
+    try h.update();
+    try t.expectEqual(@as(usize, 1), redBoxes(&h));
+    // "c", the space, and the first Hebrew letter: the letter is at the
+    // right end of the Hebrew word, apart from "c ".
+    _ = try h.eval(".e selection range 2 5");
+    try h.update();
+    try t.expectEqual(@as(usize, 2), redBoxes(&h));
+}

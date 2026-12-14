@@ -755,8 +755,6 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
     defer scroll.paintDrag(w, b, &d.view, first_quad, 0) catch {};
     b.pushClip(content);
     defer b.popClip();
-    var sel_x0: i32 = 0;
-    var sel_x1: i32 = 0;
     const has_sel = d.edit.hasSelection();
     // The text of an input method shows at the caret, underlined: the
     // text after the caret moves right to make room for it.
@@ -782,25 +780,34 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         return;
     }
     if (has_sel) {
-        sel_x0 = x0 + run1.caretX(shown, shownByte(w, shown, d.edit.sel_first));
-        sel_x1 = x0 + run1.caretX(shown, shownByte(w, shown, d.edit.sel_last));
+        // The boxes of the selection, from left to right: more than one
+        // when it crosses a run of the other direction (ztk#2390).
+        var spans: [16][2]i32 = undefined;
+        const ns = run1.rangeSpans(shown, shownByte(w, shown, d.edit.sel_first), shownByte(w, shown, d.edit.sel_last), &spans);
         const ss = app.styles.compute(w, "selection", st, app.env);
         var bg = ss.background;
         var fg = ss.color;
         if (setColor(w, "-selectbackground")) |c| bg = c;
         if (setColor(w, "-selectforeground")) |c| fg = c;
         const line_top = base_y - m.ascent;
-        try b.box(.{ .x = sel_x0, .y = line_top, .w = sel_x1 - sel_x0, .h = m.line_height }, .{ .fill = bg });
-        // The glyphs outside the selection, then the glyphs inside it.
-        b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(sel_x0 - content.x, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
-        b.popClip();
-        b.pushClip(.{ .x = sel_x1, .y = content.y, .w = @max(content.x + content.w - sel_x1, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
-        b.popClip();
-        b.pushClip(.{ .x = sel_x0, .y = content.y, .w = sel_x1 - sel_x0, .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, fg);
-        b.popClip();
+        for (spans[0..ns]) |sp| {
+            try b.box(.{ .x = x0 + sp[0], .y = line_top, .w = sp[1] - sp[0], .h = m.line_height }, .{ .fill = bg });
+        }
+        // The glyphs outside the selection, in the gaps between its boxes,
+        // then the glyphs inside it.
+        var prev = content.x;
+        for (0..ns + 1) |k| {
+            const end = if (k < ns) x0 + spans[k][0] else content.x + content.w;
+            b.pushClip(.{ .x = prev, .y = content.y, .w = @max(end - prev, 0), .h = content.h });
+            try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+            b.popClip();
+            if (k < ns) prev = @max(prev, x0 + spans[k][1]);
+        }
+        for (spans[0..ns]) |sp| {
+            b.pushClip(.{ .x = x0 + sp[0], .y = content.y, .w = sp[1] - sp[0], .h = content.h });
+            try b.textLifted(&app.atlas, &run, x0, base_y, lift, fg);
+            b.popClip();
+        }
     } else {
         try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
     }

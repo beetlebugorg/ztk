@@ -1,0 +1,1 @@
+- **A selection across text of two directions draws each of its pieces (#2390).** In the entries, the spinboxes, the combobox, and the canvas text item, a selection over a run from right to left drew one box from the caret of its first character to the caret of its last one, over characters out of the selection.

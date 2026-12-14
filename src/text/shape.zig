@@ -125,6 +125,33 @@ pub const Run = struct {
         return if (last.rtl) last.cluster else text.len;
     }
 
+    /// The boxes on the screen of the clusters with a byte index in
+    /// [lo, hi), from left to right, in logical pixels: one box for a
+    /// line in one direction, and a box for each piece of a selection
+    /// that crosses a run of the other direction. Boxes that touch join.
+    /// Past the length of `out`, the last box grows to hold the rest.
+    pub fn rangeSpans(r: *const Run, text: []const u8, lo: usize, hi: usize, out: [][2]i32) usize {
+        if (hi <= lo or out.len == 0) return 0;
+        if (!r.mixed()) {
+            out[0] = .{ r.caretX(text, lo), r.caretX(text, hi) };
+            return 1;
+        }
+        var n: usize = 0;
+        for (r.glyphs, 0..) |g, k| {
+            if (k > 0 and r.glyphs[k - 1].cluster == g.cluster) continue;
+            if (g.cluster < lo or g.cluster >= hi) continue;
+            const left = r.logical(g.x);
+            const right = r.logical(r.groupEnd(k));
+            if (n > 0 and (left <= out[n - 1][1] or n == out.len)) {
+                out[n - 1][1] = @max(out[n - 1][1], right);
+            } else {
+                out[n] = .{ left, right };
+                n += 1;
+            }
+        }
+        return n;
+    }
+
     /// True when a glyph of the run goes from right to left.
     fn mixed(r: *const Run) bool {
         for (r.glyphs) |g| if (g.rtl) return true;

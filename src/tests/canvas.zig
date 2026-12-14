@@ -2459,3 +2459,16 @@ test "canvas: a click on text from right to left gives the character under it (z
     const l = try h.eval("list [at 0.05] [at 0.95]");
     try t.expectEqualStrings("0 5", l);
 }
+
+test "canvas: a selection across a run from right to left draws a box for each piece (ztk#2390)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 300 -height 60 -selectbackground #ff0000; pack .c; .c create text 10 10 -anchor nw -text {abc שלום} -tags t; .c select from t 2; .c select to t 4");
+    try h.update();
+    var n: usize = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == 0 and q.fill[0] == 1 and q.fill[1] == 0 and q.fill[2] == 0 and q.fill[3] == 1) n += 1;
+    }
+    try t.expectEqual(@as(usize, 2), n);
+}
