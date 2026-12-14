@@ -138,7 +138,9 @@ set spec::space  {1 4 2 8 3 12 4 16 5 24}
 set spec::radius {s 2 m 3 l 7 flare 3 full 999}
 # Where each radius goes. The guide prints this; theme.tcl uses the same steps.
 # The widget commands of ztk that each page of the guide covers. check.tcl
-# fails when ztk has a widget command that no page covers.
+# fails when ztk has a widget command that no page covers. ztk::pdfview
+# is a canvas with two scrollbars and no rules of its own: the page of the
+# canvas covers it.
 set spec::covers {
     button {button ttk::button} entry {entry ttk::entry} spinbox {spinbox ttk::spinbox}
     combobox ttk::combobox check {checkbutton ttk::checkbutton} radio {radiobutton ttk::radiobutton}
@@ -146,7 +148,7 @@ set spec::covers {
     listbox listbox text text scrollbar {scrollbar ttk::scrollbar} panel {frame ttk::frame}
     label {label ttk::label} labelframe {labelframe ttk::labelframe} menubutton {menubutton ttk::menubutton}
     menu menu message message paned {panedwindow ttk::panedwindow} separator ttk::separator
-    sizegrip ttk::sizegrip canvas canvas window toplevel
+    sizegrip ttk::sizegrip canvas {canvas ztk::pdfview} window toplevel
     badge ztk::badge terminal ztk::terminal switch ttk::toggleswitch
 }
 set spec::radiusUse {s "check boxes, list rows" m "controls, panels, tabs" l "the outer edge of the ring of a panel" flare "the concave foot of a folder tab, where its line turns into the line of the page" full "badges, radio buttons, switches"}
