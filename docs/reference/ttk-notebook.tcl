@@ -195,7 +195,8 @@ command ttk::notebook {
             .tnbin insert 0 .tnbin.c
             .tnbin tabs
         } {.tnbin.c .tnbin.a .tnbin.b}
-        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Slave index 9 out of bounds} NONE
+        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Slave index 9 out of bounds} NONE -tcl 8.6
+        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Managed window index "9" out of bounds} NONE -tcl 9.1
     }
     subcommand forget {
         synopsis {PATHNAME forget TAB}
@@ -211,7 +212,8 @@ command ttk::notebook {
             .tnbfo forget .tnbfo.a
             list [.tnbfo tabs] [winfo exists .tnbfo.a]
         } {.tnbfo.b 1}
-        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Slave index 5 out of bounds} NONE
+        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Slave index 5 out of bounds} NONE -tcl 8.6
+        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Managed window index "5" out of bounds} NONE -tcl 9.1
     }
     subcommand hide {
         synopsis {PATHNAME hide TAB}
