@@ -239,6 +239,21 @@ test "tk::ScaleNum and ::tk::scalingPct of the Tk 9 library (ztk#1064)" {
     try t.expectEqualStrings("125 24", try h.eval("tk scaling 1.6; list [tk::ScalingPct] [tk::ScaleNum 20]"));
 }
 
+test "wm iconbadge with --windowingsystem x11 needs the photo of base_icon, as in Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // tk.tcl made the namespace at the start of a run of Tk 9.1.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; namespace eval ::tk::icons {}");
+    // wm-iconbadge-1.2 to 1.5 of wm.test of Tk 9.1.
+    try t.expectEqualStrings("window \".f\" isn't a top-level window", try h.evalError("frame .f; set ::tk::icons::base_icon(.f) icon; wm iconbadge .f icon"));
+    try t.expectEqualStrings("::tk::icons::base_icon(.) must be set on X11", try h.evalError("wm iconbadge . !"));
+    try t.expectEqualStrings("can't use \"book\" as iconphoto: not a photo image", try h.evalError("set ::tk::icons::base_icon(.) book; wm iconbadge . 27"));
+    try t.expectEqualStrings("can't use \"illegal\" as icon badge", try h.evalError("image create photo book -width 4 -height 4; wm iconbadge . illegal"));
+    _ = try h.eval("wm iconbadge . 3");
+}
+
 test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     var h: Harness = undefined;
     try h.init();

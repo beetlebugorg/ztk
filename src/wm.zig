@@ -303,6 +303,18 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     if (eq(name, "iconbadge")) {
         if (args.len != 1) return it.wrongArgs("wm iconbadge window badge");
         const badge = try it.str(args[0]);
+        // On X11, Tk 9 draws the badge on the photo of
+        // ::tk::icons::base_icon(WINDOW), which the script sets. ztk asks
+        // for it only with `--windowingsystem x11`: its own backends show
+        // the badge with no photo.
+        const asked = (try it.getVarQuiet("::ztk::priv::windowingsystem")) != null;
+        if (asked and std.mem.eql(u8, windowingOf(app), "x11")) {
+            const key = try std.fmt.allocPrint(it.alloc(), "::tk::icons::base_icon({s})", .{path});
+            const v = try it.getVarQuiet(key) orelse return it.fail("::tk::icons::base_icon({s}) must be set on X11", .{path});
+            const img = try it.str(v);
+            const photo = app.images.find(img);
+            if (photo == null or !photo.?.isPhoto()) return it.fail("can't use \"{s}\" as iconphoto: not a photo image", .{img});
+        }
         if (!@import("taskbar.zig").iconBadge(app, badge)) return it.fail("can't use \"{s}\" as icon badge", .{badge});
         return Value.empty;
     }

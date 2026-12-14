@@ -334,11 +334,23 @@ command wm {
         tcl 9.1
         synopsis {wm iconbadge WINDOW BADGE}
         summary {Shows a badge on the icon of the app, as Tk 9 does.}
-        description {With Tcl 9, as in Tk 9. BADGE is a count of 1 or more, `!` for a request for attention, or an empty string to remove the badge. The count goes to the taskbar button or the Dock icon, as `ztk::taskbar badge` does, and `!` asks for attention as `ztk::taskbar attention` does.}
+        description {With Tcl 9, as in Tk 9. BADGE is a count of 1 or more, `!` for a request for attention, or an empty string to remove the badge. The count goes to the taskbar button or the Dock icon, as `ztk::taskbar badge` does, and `!` asks for attention as `ztk::taskbar attention` does. With `--windowingsystem x11`, as in Tk 9 on X11, the script first sets `::tk::icons::base_icon(WINDOW)` to a photo image.}
         returns {An empty string.}
         difference {`!` asks for attention and draws no badge. Tk 9.1 draws an exclamation point. Tk 8.6.16 has no `wm iconbadge`.}
-        example {wm iconbadge . 3} {}
-        error {wm iconbadge . 0} {can't use "0" as icon badge} NONE
+        example {
+            image create photo book -width 16 -height 16
+            set ::tk::icons::base_icon(.) book
+            wm iconbadge . 3
+        } {}
+        error {
+            image create photo book -width 16 -height 16
+            set ::tk::icons::base_icon(.) book
+            wm iconbadge . 0
+        } {can't use "0" as icon badge} NONE
+        error {
+            unset -nocomplain ::tk::icons::base_icon(.)
+            wm iconbadge . 3
+        } {::tk::icons::base_icon(.) must be set on X11} NONE
         error {wm iconbadge .} {wrong # args: should be "wm iconbadge window badge"} {TCL WRONGARGS}
     }
 

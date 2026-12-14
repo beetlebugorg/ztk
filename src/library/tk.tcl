@@ -41,6 +41,8 @@ namespace eval ::tk {}
 # comes from the tcl_* word procs, and a cluster is one character. An
 # index below 0 is -1, and a result below 0 is the empty string.
 if {[string match 9.* [info tclversion]]} {
+    # The base_icon array of `wm iconbadge` on X11 lives here, as in Tk 9.
+    namespace eval ::tk::icons {}
     foreach {name base} {
         endOfWord tcl_endOfWord startOfNextWord tcl_startOfNextWord
         startOfPreviousWord tcl_startOfPreviousWord
