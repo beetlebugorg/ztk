@@ -409,7 +409,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
 /// under it.
 fn setTree(w: *Widget, item: *Item, name: []const u8, recurse: bool, self: bool) void {
     if (self) switch (name[0]) {
-        'e' => tv.setOpen(w, item, true),
+        // `expand` opens only an item with children, as in Tk 9.1: a
+        // leaf stays closed.
+        'e' => if (item.children.items.len > 0) tv.setOpen(w, item, true),
         'c' => tv.setOpen(w, item, false),
         'h' => item.hidden = true,
         else => item.hidden = false,

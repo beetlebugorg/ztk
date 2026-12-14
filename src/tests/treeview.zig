@@ -311,3 +311,21 @@ test "treeview: the tree area starts at the edge with Tcl 9, inside the border w
     _ = try h.eval("destroy .tv; ttk::treeview .tv -columns a; .tv insert {} end -id x -text X; pack .tv; update");
     try t.expectEqualStrings("0", try h.eval("lindex [.tv bbox x] 0"));
 }
+
+test "treeview: expand -recurse opens only the items with children (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // As in Button_Events-47.5 of treeview.test of Tk 9.1: the leaf pink
+    // stays closed after `expand -recurse {}`.
+    _ = try h.eval(
+        \\ttk::treeview .tv
+        \\.tv insert {} end -id red
+        \\.tv insert red end -id pink
+        \\.tv expand -recurse {}
+    );
+    try t.expectEqualStrings("1 0", try h.eval("list [.tv item red -open] [.tv item pink -open]"));
+    _ = try h.eval(".tv expand pink");
+    try t.expectEqualStrings("0", try h.eval(".tv item pink -open"));
+}
