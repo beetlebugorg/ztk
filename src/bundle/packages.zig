@@ -119,6 +119,35 @@ pub fn installed(comptime p: Info, io: Io, a: std.mem.Allocator, env: *const std
     return out.items;
 }
 
+/// The ABI of the packages that this ztk loads: the field `abi` of
+/// `package.json`. A package with another ABI stays in the cache, and
+/// ztk uses an older version with this ABI (ztk#1871).
+pub const abi: i64 = 1;
+
+/// The field `abi` of `package.json` of the folder `dir`, or null.
+pub fn abiOf(io: Io, a: std.mem.Allocator, dir: []const u8) ?i64 {
+    const path = std.fs.path.join(a, &.{ dir, marker }) catch return null;
+    const text = Io.Dir.cwd().readFileAlloc(io, path, a, .limited(1 << 16)) catch return null;
+    const v = std.json.parseFromSliceLeaky(std.json.Value, a, text, .{}) catch return null;
+    if (v != .object) return null;
+    const x = v.object.get("abi") orelse return null;
+    return if (x == .integer) x.integer else null;
+}
+
+test "packages: the field abi of package.json" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try tmp.dir.writeFile(io, .{ .sub_path = marker, .data = "{\"name\":\"chromium\",\"abi\":1}" });
+    const dir = try tmp.dir.realPathFileAlloc(io, ".", a);
+    try std.testing.expectEqual(@as(?i64, 1), abiOf(io, a, dir));
+    try tmp.dir.writeFile(io, .{ .sub_path = marker, .data = "{\"name\":\"chromium\"}" });
+    try std.testing.expectEqual(@as(?i64, null), abiOf(io, a, dir));
+}
+
 /// The folder of version `v` of a package for `target` in the cache.
 pub fn folder(comptime p: Info, a: std.mem.Allocator, env: *const std.process.Environ.Map, v: []const u8, target: []const u8) ![]const u8 {
     return std.fs.path.join(a, &.{ try Of(p).cacheBase(a, env), v, target });

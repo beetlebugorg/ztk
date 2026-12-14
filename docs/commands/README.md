@@ -18,6 +18,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::get`](get.md): downloads a package of `ztk get` from a script.
 - [`ztk::webview::offerCodecs`](offercodecs.md): offers the download of the codecs of the Chromium engine.
 - [`ztk::webview::offerEngine`](offerengine.md): offers the download of the Chromium engine on its first use.
+- [`ztk::webview::engineUpdates`](engineupdates.md): turns the daily update of the Chromium engine on or off.
 - [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
 - [`ztk::game`](game.md): runs the loop of a 2D game at a fixed step, reads its input as actions, and keeps its random numbers, its fit, and its saves.
 - [`ztk::accessible`](accessible.md): sets what a screen reader says about a widget: its name and its description.

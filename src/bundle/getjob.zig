@@ -20,11 +20,15 @@ const App = @import("../app.zig").App;
 const packages = @import("packages.zig");
 const getcmd = @import("getcmd.zig");
 const Value = ztcl.Value;
+const Io = std.Io;
 
 const State = enum { running, ok, failed };
 
 const Job = struct {
     id: u32,
+    /// A job of the update on its own: no script polls it, so its thread
+    /// frees it at the end.
+    quiet: bool = false,
     state: State = .running,
     /// The folder of the package, or the text of the error. Owned by
     /// the arena of the job.
@@ -53,6 +57,7 @@ pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::webview::offerCodecs", cmdOfferCodecs);
     try it.register("ztk::webview::offerEngine", cmdOfferEngine);
     try it.register("ztk::priv::get_offerdone", cmdOfferDone);
+    try it.register("ztk::webview::engineUpdates", cmdUpdates);
     _ = try it.eval("namespace eval " ++ state_ns ++ " {variable asked {}; variable spec; array set spec {chromium chromium chromium-codecs chromium-codecs}}");
 }
 
@@ -123,31 +128,92 @@ fn cmdStart(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (packages.find(spec.name) == null) return fail(it, "ZTK GET UNKNOWN", "ztk::get: no package \"{s}\"", .{spec.name});
     if (comptime !builtin.link_libc) return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
     const io = app.io orelse return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
-    const job = std.heap.page_allocator.create(Job) catch return error.OutOfMemory;
-    job.* = .{ .id = 0, .arena = .init(std.heap.page_allocator) };
-    const a = job.arena.allocator();
-    const word = a.dupe(u8, name) catch return error.OutOfMemory;
-    lock();
-    job.id = next_id;
-    next_id += 1;
-    jobs.append(std.heap.page_allocator, job) catch {
-        mutex.unlock();
-        return error.OutOfMemory;
-    };
-    mutex.unlock();
-    const t = std.Thread.spawn(.{}, run, .{ job, io, word }) catch {
-        finish(job, .failed, "ztk::get: no thread for the download");
-        return .{ .int = job.id };
-    };
-    t.detach();
+    const job = start(io, name, false) orelse return error.OutOfMemory;
     return .{ .int = job.id };
 }
 
 fn finish(job: *Job, state: State, text: []const u8) void {
     lock();
+    if (job.quiet) {
+        for (jobs.items, 0..) |j, k| if (j == job) {
+            _ = jobs.orderedRemove(k);
+            break;
+        };
+        mutex.unlock();
+        job.arena.deinit();
+        std.heap.page_allocator.destroy(job);
+        return;
+    }
     defer mutex.unlock();
     job.text = text;
     job.state = state;
+}
+
+/// Starts a job for the package spec `name`; null when no job starts.
+fn start(io: std.Io, name: []const u8, quiet: bool) ?*Job {
+    const job = std.heap.page_allocator.create(Job) catch return null;
+    job.* = .{ .id = 0, .quiet = quiet, .arena = .init(std.heap.page_allocator) };
+    const word = job.arena.allocator().dupe(u8, name) catch {
+        job.arena.deinit();
+        std.heap.page_allocator.destroy(job);
+        return null;
+    };
+    lock();
+    job.id = next_id;
+    next_id += 1;
+    jobs.append(std.heap.page_allocator, job) catch {
+        mutex.unlock();
+        job.arena.deinit();
+        std.heap.page_allocator.destroy(job);
+        return null;
+    };
+    mutex.unlock();
+    const t = std.Thread.spawn(.{}, run, .{ job, io, word }) catch {
+        finish(job, .failed, "ztk::get: no thread for the download");
+        return job;
+    };
+    t.detach();
+    return job;
+}
+
+// ---- The update on its own (ztk#1871) ----
+
+/// Off after `ztk::webview::engineUpdates off`, for the rest of the run.
+pub var updates_on: bool = true;
+var update_checked: std.atomic.Value(bool) = .init(false);
+/// The time between two checks of a newer release, in seconds.
+pub const update_every: i64 = 24 * 3600;
+
+/// Called at the create of a Chromium view: at most once a day, and once
+/// for each run, a quiet job downloads the newest release of each
+/// installed package of the engine. The new version loads at the next
+/// start; the old one stays in the cache, so a failed download changes
+/// no start. Never in CI, and only with the grant `chromium`.
+pub fn autoUpdate(app: *App) void {
+    if (comptime !builtin.link_libc) return;
+    if (!updates_on or !app.chromium_allowed) return;
+    if (std.c.getenv("CI")) |v| if (std.mem.span(v).len > 0) return;
+    if (update_checked.swap(true, .acq_rel)) return;
+    const io = app.io orelse return;
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var env: std.process.Environ.Map = .init(a);
+    inline for (env_keys) |k| {
+        if (std.c.getenv(k)) |v| env.put(k, std.mem.span(v)) catch {};
+    }
+    const target = packages.hostTarget() orelse return;
+    const base = packages.Of(packages.find("chromium").?).cacheBase(a, &env) catch return;
+    const stamp = std.fs.path.join(a, &.{ std.fs.path.dirname(base) orelse return, "last-update" }) catch return;
+    const now: i64 = @intCast(@divFloor(Io.Clock.real.now(io).toNanoseconds(), std.time.ns_per_s));
+    const last = Io.Dir.cwd().readFileAlloc(io, stamp, a, .limited(64)) catch "";
+    if (!due(now, last)) return;
+    const text = std.fmt.allocPrint(a, "{d}\n", .{now}) catch return;
+    Io.Dir.cwd().writeFile(io, .{ .sub_path = stamp, .data = text }) catch return;
+    inline for (.{ "chromium", "chromium-codecs" }) |n| {
+        const vs = packages.installed(comptime packages.find(n).?, io, a, &env, target) catch &[_][]const u8{};
+        if (vs.len > 0) _ = start(io, n, true);
+    }
 }
 
 /// The thread of a job: the install of `ztk get NAME`.
@@ -179,6 +245,16 @@ fn cmdCi(_: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Val
     if (comptime !builtin.link_libc) return .{ .int = 0 };
     const v = std.c.getenv("CI") orelse return .{ .int = 0 };
     return .{ .int = @intFromBool(std.mem.span(v).len > 0) };
+}
+
+/// `ztk::webview::engineUpdates ?on|off?`
+fn cmdUpdates(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len > 2) return it.wrongArgs("ztk::webview::engineUpdates ?on|off?");
+    if (argv.len == 2) {
+        const w = try it.str(argv[1]);
+        updates_on = @import("../options.zig").parseBool(w) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{w});
+    }
+    return .{ .str = if (updates_on) "on" else "off" };
 }
 
 /// `ztk::priv::get_poll ID`
@@ -318,4 +394,19 @@ fn cmdOfferEngine(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
         .after = "Start the app again to use the Chromium engine.",
         .ask = ask,
     });
+}
+
+/// True when the check of a newer release is due: no time of the last
+/// check, a day since it, or a time in the future (a changed clock).
+fn due(now: i64, last: []const u8) bool {
+    const then = std.fmt.parseInt(i64, std.mem.trim(u8, last, " \n"), 10) catch return true;
+    return now - then >= update_every or now < then;
+}
+
+test "getjob: the check of an update is due once a day" {
+    try std.testing.expect(due(1000, ""));
+    try std.testing.expect(due(1000, "junk"));
+    try std.testing.expect(!due(1000 + update_every - 1, "1000\n"));
+    try std.testing.expect(due(1000 + update_every, "1000\n"));
+    try std.testing.expect(due(500, "1000"));
 }

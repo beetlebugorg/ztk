@@ -83,8 +83,8 @@ fn setReason(comptime fmt: []const u8, args: anytype) void {
     reason_text = std.fmt.bufPrint(&reason_buf, fmt, args) catch "the Chromium engine is not available";
 }
 
-/// The folder of the newest version of the package in the cache, or
-/// null. The package `chromium-codecs` (H.264 and AAC, ztk#1900) comes
+/// The folder of the newest version of the package in the cache with the
+/// ABI of this ztk (`packages.abi`), or null. The package `chromium-codecs` (H.264 and AAC, ztk#1900) comes
 /// first when it is installed, then `chromium`. The cache comes from
 /// HOME, XDG_CACHE_HOME, and LOCALAPPDATA.
 pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
@@ -97,7 +97,12 @@ pub fn packageFolder(io: std.Io, a: std.mem.Allocator) ?[]const u8 {
     inline for (.{ "chromium-codecs", "chromium" }) |n| {
         const p = comptime packages.find(n).?;
         const vs = packages.installed(p, io, a, &env, target) catch &[_][]const u8{};
-        if (vs.len > 0) return packages.folder(p, a, &env, vs[0], target) catch null;
+        // The newest version with the ABI of this ztk: a newer major
+        // version of the package waits for a newer ztk.
+        for (vs) |v| {
+            const dir = packages.folder(p, a, &env, v, target) catch continue;
+            if (packages.abiOf(io, a, dir) == packages.abi) return dir;
+        }
     }
     return null;
 }

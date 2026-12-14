@@ -387,6 +387,7 @@ fn created(w: *Widget) ztcl.Error!void {
         if (want == .chromium and app.chromium_allowed) {
             if (engine.open(.chromium, app.io)) |_| {
                 d.kind = .chromium;
+                @import("../bundle/getjob.zig").autoUpdate(app);
             } else |_| {
                 d.fallback = engine.reason(.chromium);
             }
