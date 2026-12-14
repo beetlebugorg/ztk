@@ -1,0 +1,1 @@
+- **The text after the caret moves right while an input method composes in a text widget (#1884).** The composition was drawn over the text after the caret, and the rest of the line moved only at the commit; the entry already moved it.

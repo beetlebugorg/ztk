@@ -1150,3 +1150,29 @@ test "text: -direction sets the direction of each paragraph (ztk#1036)" {
     // A bare configure lists only the options of Tk.
     try t.expectEqualStrings("0", try h.eval("llength [lsearch -all -index 0 [.t configure] -direction]"));
 }
+
+/// The right edge of the rightmost glyph quad of the last scene.
+fn glyphRight(h: *Harness) f32 {
+    var r: f32 = 0;
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.kind == @backingInt(@import("../scene.zig").Kind.glyph)) r = @max(r, q.rect[0] + q.rect[2]);
+    }
+    return r;
+}
+
+test "text: the text after the caret moves right by the width of a composition (ztk#1884)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -width 30 -height 3; pack .t; .t insert end {faster now.}; .t mark set insert 1.3; focus -force .t");
+    try h.update();
+    const before = glyphRight(&h);
+    @import("../textinput.zig").setPreedit(h.app, "WW", 2);
+    try h.update();
+    const during = glyphRight(&h);
+    // "r now." moves right by the width of "WW", so the line ends further right.
+    try std.testing.expect(during > before + 10);
+    @import("../textinput.zig").setPreedit(h.app, "", 0);
+    try h.update();
+    try std.testing.expectEqual(before, glyphRight(&h));
+}

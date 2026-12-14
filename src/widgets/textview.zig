@@ -976,40 +976,60 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     var y: i32 = c.y + num.pxRound(@as(f64, @floatFromInt(lineY(w, line))) - yoff);
     while (line < d.buf.lineCount() and y < c.y + c.h) : (line += 1) {
         const para = try layoutLine(w, line, a);
-        for (para.lines) |dl| {
+        // The caret and the text of an input method are in the paragraph
+        // of the insert mark.
+        const in_para = para.lines.len > 0 and ins.line >= line and ins.line - line < para.starts.len;
+        const ins_ch = if (in_para) tl.charOf(line, para.starts, ins) else 0;
+        // The text of an input method shows at the caret, and the text
+        // after the caret on its line moves right by its width, as in the
+        // entry (ztk#1884).
+        const ti = &app.text_input;
+        const pre = in_para and ti.preedit_widget == w and ti.preedit.items.len > 0;
+        const pre_line = if (pre) tl.lineOf(para, ins_ch) else 0;
+        const pre_w: i32 = if (pre) paint.textSize(app, ti.preedit.items, w.style.font).w else 0;
+        for (para.lines, 0..) |dl, dli| {
             const s = dl.s;
             const top = y + dl.y;
             if (top + dl.h <= c.y) continue;
             if (top >= c.y + c.h) break;
             const base_y = top + dl.ascent;
+            const pre_x: i32 = if (pre and dli == pre_line) c.x + tl.xOf(w, dl, ins_ch, a) - xoff else 0;
             for (dl.pieces) |pc| {
                 if (pc.attrs.elide or pc.c0 == pc.c1) continue;
-                const x = c.x + pc.x - xoff;
-                if (x > c.x + c.w) break;
-                if (x + pc.w < c.x) continue;
-                if (pc.attrs.bg) |bg| try b.box(.{ .x = x, .y = top, .w = pc.w, .h = dl.h }, .{ .fill = bg });
-                if (pc.tab) continue;
-                if (pc.emb) |e| {
-                    if (e.kind == .image) if (app.images.find(e.image)) |ph| {
-                        const r = textembed.box(w, e, dl, pc);
-                        try label.drawImage(b, &w.app.atlas, ph, c.x + r.x - xoff, top + r.y, 1, st.color);
-                    };
-                    continue;
+                const after = pre and dli == pre_line and pc.c1 > ins_ch;
+                const split = after and pc.c0 < ins_ch;
+                // A piece across the caret draws twice: its part before
+                // the caret in place, and its part after it moved.
+                for (0..@as(usize, if (split) 2 else 1)) |pass| {
+                    const moved = after and (pass == 1 or !split);
+                    const x = c.x + pc.x - xoff + (if (moved) pre_w else 0);
+                    if (split) b.pushClip(if (pass == 0)
+                        .{ .x = c.x, .y = top, .w = @max(pre_x - c.x, 0), .h = dl.h }
+                    else
+                        .{ .x = pre_x + pre_w, .y = top, .w = @max(c.x + c.w - pre_x - pre_w, 0), .h = dl.h });
+                    defer if (split) b.popClip();
+                    if (x > c.x + c.w) break;
+                    if (x + pc.w < c.x) continue;
+                    if (pc.attrs.bg) |bg| try b.box(.{ .x = x, .y = top, .w = pc.w, .h = dl.h }, .{ .fill = bg });
+                    if (pc.tab) continue;
+                    if (pc.emb) |e| {
+                        if (e.kind == .image) if (app.images.find(e.image)) |ph| {
+                            const r = textembed.box(w, e, dl, pc);
+                            try label.drawImage(b, &w.app.atlas, ph, c.x + r.x - xoff, top + r.y, 1, st.color);
+                        };
+                        continue;
+                    }
+                    const fg = pc.attrs.fg orelse st.color;
+                    const by = base_y - pc.attrs.offset;
+                    try paint.textAtFrac(app, b, x, pc.fx, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
+                    if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
+                    if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
                 }
-                const fg = pc.attrs.fg orelse st.color;
-                const by = base_y - pc.attrs.offset;
-                try paint.textAtFrac(app, b, x, pc.fx, by, s[pc.b0..pc.b1], pc.attrs.font, fg);
-                if (pc.attrs.underline) try b.box(.{ .x = x, .y = by + 1, .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.underline_fg orelse fg });
-                if (pc.attrs.overstrike) try b.box(.{ .x = x, .y = by - @divTrunc(pc.ascent * 3, 10), .w = pc.w, .h = 1 }, .{ .fill = pc.attrs.overstrike_fg orelse fg });
             }
             if (spell_on) if (d.spell.?.ranges(spell.language(w), s)) |list| {
                 try paintSpelling(w, b, list, s, dl, c.x - xoff, base_y, spell_color);
             };
         }
-        // The caret and the text of an input method are in the paragraph
-        // of the insert mark.
-        const in_para = para.lines.len > 0 and ins.line >= line and ins.line - line < para.starts.len;
-        const ins_ch = if (in_para) tl.charOf(line, para.starts, ins) else 0;
         // An `-insertwidth` of 0 or less draws no caret, as in Tk.
         if (show_caret and in_para and text.int(w, "-insertwidth") > 0) {
             const dl = para.lines[tl.lineOf(para, ins_ch)];
@@ -1018,11 +1038,10 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
             try b.box(.{ .x = cx, .y = y + dl.y, .w = text.int(w, "-insertwidth"), .h = dl.h }, .{ .fill = color });
         }
         // The text of an input method shows at the caret, underlined.
-        const ti = &app.text_input;
-        if (in_para and ti.preedit_widget == w and ti.preedit.items.len > 0) {
-            const dl = para.lines[tl.lineOf(para, ins_ch)];
+        if (pre) {
+            const dl = para.lines[pre_line];
             const cx = c.x + tl.xOf(w, dl, ins_ch, a) - xoff;
-            const pw = paint.textSize(app, ti.preedit.items, w.style.font).w;
+            const pw = pre_w;
             try b.box(.{ .x = cx, .y = y + dl.y, .w = pw, .h = dl.h }, .{ .fill = st.background });
             try paint.textAt(app, b, cx, y + dl.y + dl.ascent, ti.preedit.items, w.style.font, st.color);
             try b.box(.{ .x = cx, .y = y + dl.y + dl.ascent + 2, .w = pw, .h = 1 }, .{ .fill = st.color });
