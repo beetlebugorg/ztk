@@ -6,7 +6,7 @@ ztk is a new implementation of the script commands of Tk. It has no code of Tk.
 
 Tk, John Ousterhout and the Tcl Core Team. https://www.tcl-lang.org/ and https://github.com/tcltk/tk, tag `core-8-6-16`.
 
-**License:** Tcl/Tk License (BSD style), in the file `license.terms` of the Tk source.
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** the manual pages `doc/*.n` define the commands, the options, the algorithms of the geometry managers, and the rules of `bind`. The authors run `wish` 8.6.16 to get the exact results and error messages. The authors read the C source of Tk only for a rule that the tests and the manual pages leave open, and the sections below name each file and function that they read. They copy no code and no default binding script.
 
@@ -14,7 +14,7 @@ Tk, John Ousterhout and the Tcl Core Team. https://www.tcl-lang.org/ and https:/
 
 Tk 9.1.0, the Tcl Core Team. https://www.tcl-lang.org/man/tcl9.1/TkCmd/ and the source release `tk9.1.0`.
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** the parts of Tk 9 that ztk has (`<TouchpadScroll>` and its `%D`, `tk::PreciseScrollDeltas`, `canvas rotate`) follow the manual pages of 9.1 (`bind.n`, `canvas.n`) and the results that the test files of 9.1 record for `wish` (`tests/canvas.test`, canvas-21 and canvas-22). No build of `wish` 9.1 runs here yet. The C source and the library scripts of 9.1 are no source for ztk: `tk::PreciseScrollDeltas` came in once from `library/tk.tcl` of 9.1, and a new body from the text of `bind.n` replaced it.
 
@@ -22,7 +22,7 @@ Tk 9.1.0, the Tcl Core Team. https://www.tcl-lang.org/man/tcl9.1/TkCmd/ and the 
 
 The `tests/*.test` and `tests/ttk/*.test` files of the Tk source. https://github.com/tcltk/tk/tree/core-8-6-16/tests
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** the test files measure compatibility. The repository has no copy of them. `tools/fetch-tk.tcl` downloads a release into an ignored folder. `tools/tk-count.tcl`, `tools/tk-introspect.tcl`, and `tools/tk-run.tcl` made the counts in [The size of Tk](../dev/tk-size.md). `tools/tksuite.tcl` runs the test files of 8.6.16 on ztk with `tools/tktest.tcl`, a small stand-in for the tcltest package that follows `tools/tcltest.tcl` of ztcl (BSD-2-Clause). The results are in `docs/dev/tksuite-files.tsv` and `docs/dev/tksuite-tests.tsv`, and the counts of a real `wish` 8.6.16 are in `tools/tksuite-wish.tsv`, with the result of each test in `tools/tksuite-wish-tests.tsv`. `tools/tksuite-bucket.tcl` gives each test that does not pass on ztk a bucket (`docs/dev/tksuite-open.tsv`).
 
@@ -30,7 +30,7 @@ The `tests/*.test` and `tests/ttk/*.test` files of the Tk source. https://github
 
 Tk, `generic/ttk/ttkTreeview.c` at the tag `core-8-6-16`. https://github.com/tcltk/tk/blob/core-8-6-16/generic/ttk/ttkTreeview.c
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How it is used:** `src/ttk/treeview.zig` follows the rules of these functions with its own code, and names each one in a comment. `GetColumn` gives the check of a column number and the message `Column index N out of bounds`. `TreeviewColumnCommand` gives the change of the size with `-stretch` (`RecomputeSlack`, `ResizeColumns`). `TreeviewSelectionCommand` gives the order of the checks of the count of words and of the operation. `TreeviewDeleteCommand` and `TreeviewDetachCommand` refuse the root item. `TreeviewIdentifyCommand` reads a screen distance. `TreeviewInitialize` and `TreeviewGetLayout` read `-rowheight` and `-indent` of the style.
 
@@ -38,7 +38,7 @@ Tk, `generic/ttk/ttkTreeview.c` at the tag `core-8-6-16`. https://github.com/tcl
 
 The key symbol names and numbers (`keysyms.n`), the color names and values (`colors.n`), and the event types and `%` fields (`bind.n`).
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** ztk has its own tables with the same names and values, because a script uses these names. Stage 1 has a small part of each table.
 
@@ -136,7 +136,7 @@ Three rules of `ttk::panedwindow` come from the C code of Tk at `core-8-6-16`. `
 
 Tk, the Tcl Core Team. https://github.com/tcltk/tk, tag `core-8-6-16`, file `generic/tkListbox.c`.
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** `src/widgets/listbox.zig` and `applyEx` of `src/options.zig` write the same rules in the structure of ztk, with no copied code. The comments name the function of Tk for each rule: the restore of the old options and the second `ConfigureListbox` after a failed configure (`Tk_RestoreSavedOptions`), the top row after `ListboxInsertSubCmd` and `ListboxDeleteSubCmd`, the ignored error of the variable in those two commands, the reset of the variable and the message "invalid listvar value" (`ListboxListVarProc`), the messages of a bad `-listvariable` (`ConfigureListbox`), the clear of the rows when PRIMARY is lost (`ListboxLostSelection`), the whole rows in the view (`ListboxUpdateVScrollbar`), the prefix of the `selection` option, and the integer of `xview` (`ListboxXviewSubCmd`).
 ## pack: keep the place, forget, and the toplevel size

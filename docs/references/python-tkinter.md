@@ -6,7 +6,7 @@ libztk (`src/libztk.zig`, `src/libztk_tk.zig`, `packaging/libztk/include/tk.h`) 
 
 Tk 8.6.16, `doc/Tk_Init.3`, `doc/MainWin.3`, `doc/MainLoop.3`, `doc/CrtWindow.3`, and `doc/FindPhoto.3`. https://github.com/tcltk/tk/tree/core-8-6-16/doc
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tk-license.txt`](../../licenses/tk-license.txt).
 
 **How ztk uses it:** the names, the arguments, the results, and the structure `Tk_PhotoImageBlock` of these pages. `tk.h` of libztk has its own text with the declarations of these pages. The repetition of a block in a region larger than the block, and the composite rules of `Tk_PhotoPutBlock`, come from `FindPhoto.3`.
 
@@ -14,7 +14,7 @@ Tk 8.6.16, `doc/Tk_Init.3`, `doc/MainWin.3`, `doc/MainLoop.3`, `doc/CrtWindow.3`
 
 Tcl 8.6.16, `doc/DoOneEvent.3`, `doc/CrtTimerHdlr.3`, `doc/CrtFileHdlr.3`, `doc/Notifier.3`, `doc/Thread.3`, and `doc/tclvars.n`. https://github.com/tcltk/tcl/tree/core-8-6-16/doc
 
-**License:** Tcl/Tk License (BSD style)
+**License:** Tcl/Tk License (BSD style). The terms are in [`licenses/tcl-license.txt` of ztcl](https://github.com/beetlebugorg/ztcl/blob/main/licenses/tcl-license.txt).
 
 **How ztk uses it:** the flags of `Tcl_DoOneEvent` and its result, the timer and file handlers, `Tcl_ThreadQueueEvent` with its positions, the mutex, condition, and thread data functions, and the `env` array.
 
