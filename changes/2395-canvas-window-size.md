@@ -1,0 +1,1 @@
+- **Canvas window out of view (#2395).** A window item out of view of its canvas stays unmapped, but its window takes the size that it asks for and gets a `<Configure>`.

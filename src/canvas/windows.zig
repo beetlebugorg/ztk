@@ -86,10 +86,12 @@ fn arrange(container: *Widget) void {
         var r: geom.Rect = .{ .x = num.pxRound(at[0]), .y = num.pxRound(at[1]), .w = num.pxRound(s[0]), .h = num.pxRound(s[1]) };
         // A window shows when a part of it is in the window of the canvas,
         // its border included, as DisplayWinItem of generic/tkCanvWind.c.
-        // A window out of it goes away at its last place.
+        // A window out of it goes away at its last place, but takes its
+        // new size, so it gets a <Configure> as in Tk.
         const visible = effState(container, item) != .hidden and r.x + r.w > 0 and r.y + r.h > 0 and r.x < container.geom.w and r.y < container.geom.h;
         if (!visible) {
             layout.setMapped(c, false);
+            _ = layout.setGeom(c, .{ .x = c.geom.x, .y = c.geom.y, .w = r.w, .h = r.h }, false);
             @import("extent.zig").markStale(container, item);
             continue;
         }

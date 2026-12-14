@@ -2472,3 +2472,22 @@ test "canvas: a selection across a run from right to left draws a box for each p
     }
     try t.expectEqual(@as(usize, 2), n);
 }
+
+test "canvas: a window item out of view takes its new size and gets <Configure> (ztk#2395)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -height 200; pack .c; frame .c.f
+        \\.c create window 0 0 -window .c.f -anchor nw
+        \\for {set i 0} {$i < 60} {incr i} { grid [label .c.f.l$i -text "line $i"] -row $i }
+        \\update
+        \\.c configure -scrollregion [list 0 0 200 [winfo reqheight .c.f]]
+        \\.c yview moveto 1; update
+        \\set n 0
+        \\bind .c.f <Configure> {incr n}
+        \\for {set i 20} {$i < 60} {incr i} { grid forget .c.f.l$i }
+        \\update
+    );
+    try t.expectEqualStrings("1 0 1", try h.eval("list [expr {[winfo height .c.f] == [winfo reqheight .c.f]}] [winfo ismapped .c.f] [expr {$n > 0}]"));
+}
