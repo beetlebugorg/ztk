@@ -20,6 +20,7 @@ ztk::draw clear NAME
 ztk::draw delete NAME
 ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?
 ztk::draw svg NAME WIDTH HEIGHT
+ztk::draw pdfpage NAME DOC PAGE ?-scale S?
 ztk::draw names
 ztk::draw info NAME
 PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-state STATE?
@@ -60,6 +61,7 @@ PATHNAME create picture X Y -picture NAME ?-transform MATRIX? ?-tags TAGS? ?-sta
 | `render NAME PHOTO WIDTH HEIGHT` | subcommand | | Draws the picture into the photo image PHOTO with the CPU renderer. The photo gets WIDTH by HEIGHT units (1 to 4096), with the point 0 0 of the picture at its top-left corner. A pixel where the picture draws nothing is clear. |
 | `-scale N` | 1, 2, or 3 | 1 | The pixels for each unit. The photo gets the density N, so a widget shows it at WIDTH by HEIGHT. |
 | `svg NAME WIDTH HEIGHT` | subcommand | | Gives the picture as an SVG document of vectors, WIDTH by HEIGHT units, with the point 0 0 of the picture at its top-left corner. A fill is a path with the even-odd rule. A stroke keeps its width in pixels at each zoom (`vector-effect="non-scaling-stroke"`). A text is a `<text>` with the family, the size, the weight, and the slant of its font. An image is an `<image>` with the PNG of the photo in a data URI. A push is a group with its transform, its opacity, and its clip. |
+| `pdfpage NAME DOC PAGE ?-scale S?` | subcommand | | Sets the picture to page PAGE, from 1, of DOC, a document of `ztcl::pdf open` or `create`. The corner of the crop box at the top left is at 0 0, and one point is S pixels (default 1). The picture has each fill with its rule, each stroke, the outline of each glyph, the clip paths of the page, and the opacity of its transparency groups. Images, shadings, tiling patterns, and the rotation of the page are not drawn yet. A stroke keeps its width at the scale of the command, so a new scale needs the command again. |
 | `names` | subcommand | | The names of the pictures, in the order of their creation. |
 | `info NAME` | subcommand | | A dict: `commands`, the count of commands, and `bbox`, the box in the units of the picture: the paths, the rects, the images, and the start of each text, through the transforms of the states, with no clip. |
 
@@ -69,7 +71,7 @@ The point 0 0 of the picture is at the point X Y of the item. The `-transform` o
 
 ## Return value
 
-`create` gives NAME. `names` gives a list. `info` gives a dict. The others give an empty string.
+`create` gives NAME. `pdfpage` gives the width and the height of the page in pixels. `names` gives a list. `info` gives a dict. The others give an empty string.
 
 ## Errors
 
@@ -83,10 +85,13 @@ The point 0 0 of the picture is at the point X Y of the item. The `-transform` o
 | `bad radius "TEXT": must be 1 or 4 numbers` | `-radius` with another count. |
 | `bad transform "TEXT": must be a list of 6 numbers` | `-transform` that is not 6 numbers. |
 | `bad clip "TEXT": must be a list of 4 numbers` | `-clip` that is not 4 numbers. |
+| `can not find document "DOC"` | `pdfpage` with a name that is no document of `ztcl::pdf` (error code `ZTCL PDF HANDLE`). |
+| `the document has no page N` | `pdfpage` with a page out of range (`ZTCL PDF INDEX`). |
+| `the scale must be more than 0 and at most 64` | `pdfpage` with another `-scale`. |
 
 ## Platforms
 
-All platforms and the headless backend. The GPU renderers (Vulkan, Metal, Direct3D 12, WebGL 2, WebGPU) and the CPU renderer draw the triangles of a picture. The command needs no capability.
+All platforms and the headless backend. The GPU renderers (Vulkan, Metal, Direct3D 12, WebGL 2, WebGPU) and the CPU renderer draw the triangles of a picture. The command needs no capability. `pdfpage` needs the package `ztcl::pdf` for its document.
 
 ## Example
 

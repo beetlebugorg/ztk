@@ -96,7 +96,7 @@ test "draw: the errors of ztk::draw" {
     try t.expectEqualStrings("bad path data \"L 1 1\"", try h.evalError("ztk::draw fill a {L 1 1}"));
     try t.expectEqualStrings("bad option \"-width\": must be -color or -opacity", try h.evalError("ztk::draw fill a {M 0 0 L 1 0 L 0 1 Z} -width 2"));
     try t.expectEqualStrings("bad join \"x\": must be miter, round, or bevel", try h.evalError("ztk::draw stroke a {M 0 0 L 1 1} -join x"));
-    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, pdf, names, or info", try h.evalError("ztk::draw bogus a"));
+    try t.expectEqualStrings("bad subcommand \"bogus\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, pdf, pdfpage, names, or info", try h.evalError("ztk::draw bogus a"));
     try t.expectEqualStrings("bad radius \"1 2\": must be 1 or 4 numbers", try h.evalError("ztk::draw rect a 0 0 10 10 -radius {1 2}"));
     try t.expectEqualStrings("bad transform \"1 0 0\": must be a list of 6 numbers", try h.evalError("ztk::draw push a -transform {1 0 0}"));
     try t.expectEqualStrings("bad option \"-font\": must be -opacity or -nearest", try h.evalError("ztk::draw image a ph 0 0 4 4 -font x"));
@@ -159,4 +159,31 @@ test "draw: svg gives the vectors of a picture" {
     try t.expect(std.mem.indexOf(u8, out, "<path d=\"M0 0 L4 0 L4 4 Z\" fill=\"#ff0000\" fill-rule=\"evenodd\"/>") != null);
     try t.expect(std.mem.indexOf(u8, out, ">a&amp;b</text>") != null);
     try t.expectEqualStrings("the size must be more than 0", try h.evalError("ztk::draw svg p 0 10"));
+}
+
+test "draw: pdfpage draws a page of a PDF into a picture (ztk#1756)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\package require ztcl::pdf
+        \\set d [ztcl::pdf create]
+        \\set p [ztcl::pdf page $d 100 50]
+        \\ztcl::pdf rect $d $p 10 10 30 20 -fill {1 0 0}
+        \\ztk::draw create pg
+        \\set size [ztk::draw pdfpage pg $d 1 -scale 2]
+        \\canvas .c -width 200 -height 100 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create picture 0 0 -picture pg
+        \\update
+    );
+    try t.expectEqualStrings("200.0 100.0", try h.eval("set size"));
+    // The rect of the page from 10 10 to 40 30, with the y axis up, is
+    // from 20 40 to 80 80 at the scale 2.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, pixel(&h, 50, 60));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 50, 20));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, pixel(&h, 100, 60));
+    try t.expectEqualStrings("the document has no page 2", try h.evalError("ztk::draw pdfpage pg $d 2"));
+    try t.expectEqualStrings("can not find document \"pdf9\"", try h.evalError("ztk::draw pdfpage pg pdf9 1"));
+    try t.expectEqualStrings("bad option \"-zoom\": must be -scale", try h.evalError("ztk::draw pdfpage pg $d 1 -zoom 2"));
+    try t.expectEqualStrings("the scale must be more than 0 and at most 64", try h.evalError("ztk::draw pdfpage pg $d 1 -scale 0"));
 }

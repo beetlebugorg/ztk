@@ -18,6 +18,7 @@ const draw = @import("draw/draw.zig");
 const pathdata = @import("draw/pathdata.zig");
 const svg = @import("draw/svg.zig");
 const pdf = @import("draw/pdf.zig");
+const pdfpage = @import("draw/pdfpage.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const shape = @import("text/shape.zig");
@@ -60,8 +61,8 @@ fn resPicture(ctx: *anyopaque, name: []const u8) ?*draw.Picture {
     return app.picture(name);
 }
 
-const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|names|info ?arg ...?";
-const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, pdf, names, or info";
+const usage = "ztk::draw create|fill|stroke|rect|text|image|push|pop|picture|clear|delete|render|svg|pdf|pdfpage|names|info ?arg ...?";
+const bad_sub = "bad subcommand \"{s}\": must be create, fill, stroke, rect, text, image, push, pop, picture, clear, delete, render, svg, pdf, pdfpage, names, or info";
 
 pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
@@ -75,7 +76,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         for (app.pictures.keys(), out) |k, *o| o.* = .{ .str = try al.dupe(u8, k) };
         return ztcl.value.newList(al, out);
     }
-    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "svg", "pdf", "info" };
+    const subs = [_][]const u8{ "create", "fill", "stroke", "rect", "text", "image", "push", "pop", "picture", "clear", "delete", "render", "svg", "pdf", "pdfpage", "info" };
     for (subs) |x| {
         if (std.mem.eql(u8, sub, x)) break;
     } else return it.fail(bad_sub, .{sub});
@@ -117,6 +118,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         return ztcl.value.newList(al, &items);
     }
     if (std.mem.eql(u8, sub, "render")) return cmdRender(it, app, pic, argv);
+    if (std.mem.eql(u8, sub, "pdfpage")) return cmdPdfPage(it, app, pic, argv);
     if (std.mem.eql(u8, sub, "pdf")) {
         if (argv.len != 5) return it.wrongArgs("ztk::draw pdf NAME WIDTH HEIGHT");
         const wd = try it.real(argv[3]);
@@ -393,6 +395,42 @@ pub fn renderPixels(app: *App, pic: *draw.Picture, w: u32, h: u32, scale: f32) !
 
 /// `ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?`: puts the picture
 /// into the photo, which gets WIDTH by HEIGHT units at N pixels each.
+/// `ztk::draw pdfpage NAME DOC PAGE ?-scale S?`: sets the picture to
+/// page PAGE (from 1) of the document of `ztcl::pdf` (draw/pdfpage.zig),
+/// at S pixels for each point, with the crop box at 0 0. It gives the
+/// size of the page in pixels.
+fn cmdPdfPage(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
+    const use = "ztk::draw pdfpage NAME DOC PAGE ?-scale S?";
+    if (argv.len != 5 and argv.len != 7) return it.wrongArgs(use);
+    var scale: f64 = 1;
+    if (argv.len == 7) {
+        const o = try it.str(argv[5]);
+        if (!std.mem.eql(u8, o, "-scale")) return it.failWord("TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -scale", .{o});
+        scale = try it.real(argv[6]);
+        if (!(scale > 0 and scale <= 64)) return it.fail("the scale must be more than 0 and at most 64", .{});
+    }
+    const d = try ztcl.pdf_cmd.readDocument(it, argv[3]);
+    const pages = d.pageList() catch return it.failCode("ZTCL PDF DAMAGED", "the document has no page tree", .{});
+    const n = try it.int(argv[4]);
+    if (n < 1 or n > pages.len) return it.failCode("ZTCL PDF INDEX", "the document has no page {d}", .{n});
+    const pg = pages[@intCast(n - 1)];
+    const box = pg.crop_box orelse pg.media_box;
+    var arena = std.heap.ArenaAllocator.init(app.gpa);
+    defer arena.deinit();
+    var cache: std.AutoHashMapUnmanaged(u32, *ztcl.pdf.fonts.Font) = .empty;
+    const list = ztcl.pdf.display.page(d, arena.allocator(), @intCast(n - 1), &cache, true) catch |e| return switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.TooLarge => it.failCode("ZTCL PDF SIZE", "the content of the page is larger than the limit", .{}),
+    };
+    try it.spendUnits((list.items.len + list.clips.len) / 16 + 1);
+    pic.clear(app.gpa);
+    _ = pdfpage.build(app.gpa, pic, list, .{ .box = box, .scale = scale }) catch return error.OutOfMemory;
+    repaint(app);
+    const al = it.alloc();
+    const size = [_]Value{ .{ .double = (box[2] - box[0]) * scale }, .{ .double = (box[3] - box[1]) * scale } };
+    return ztcl.value.newList(al, &size);
+}
+
 fn cmdRender(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value) ztcl.Error!Value {
     const use = "ztk::draw render NAME PHOTO WIDTH HEIGHT ?-scale N?";
     if (argv.len != 6 and argv.len != 8) return it.wrongArgs(use);
