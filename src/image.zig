@@ -868,7 +868,7 @@ fn mergeMeta(it: *ztcl.Interp, p: *Photo, m: imagefile.gif.Meta) ztcl.Error!void
         if (m.disposal >= 1 and m.disposal <= 3) try words.appendSlice(a, &.{ .{ .str = "disposal method" }, .{ .str = names[m.disposal] } });
         if (m.user) try words.appendSlice(a, &.{ .{ .str = "user interaction" }, .{ .int = 1 } });
     }
-    // The pHYs chunk of a PNG, as ReadPNG of Tk 9 gives it: DPI for the
+    // The pHYs chunk of a PNG, as Tk 9.1 reads it: DPI for the
     // unit of the meter, and aspect when the two axes differ.
     if (m.phys) |ph| if (ph.x > 0 and ph.y > 0) {
         if (ph.unit == 1) try words.appendSlice(a, &.{ .{ .str = "DPI" }, .{ .double = @as(f64, @floatFromInt(ph.x)) * 0.0254 } });
