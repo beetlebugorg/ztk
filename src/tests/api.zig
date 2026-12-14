@@ -44,6 +44,16 @@ test "api: get of a field with a trailing underscore" {
     try t.expectEqualStrings("Card", try f.get(.class_));
 }
 
+test "api: the Tcl level of the Ui" {
+    var ui: api.Ui = undefined;
+    try ui.init(t.allocator, .{ .headless = true, .io = t.io, .tcl = "9.1" });
+    defer ui.deinit();
+    const e = try api.Entry.create(&ui, ui.root(), .{ .locale = "abc_DE" });
+    try t.expectEqualStrings("abc_DE", try e.get(.locale));
+    var bad: api.Ui = undefined;
+    try t.expectError(error.BadTclLevel, bad.init(t.allocator, .{ .headless = true, .io = t.io, .tcl = "7.0" }));
+}
+
 test "api: grid" {
     var ui: api.Ui = undefined;
     try start(&ui);

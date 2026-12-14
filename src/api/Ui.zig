@@ -80,15 +80,23 @@ pub const Options = struct {
     /// Turns on `ztk::webview`, a capability of the embedder: a page can
     /// reach the network and the files of its origin.
     webview: bool = false,
+    /// The Tcl level of the script language: "8.6", "9.0", or "9.1". Null
+    /// keeps the default of ztcl. An option of Tcl 9.1, such as `-locale`
+    /// of an entry, needs "9.1" (ztk#1868).
+    tcl: ?[]const u8 = null,
 };
 
-pub const InitError = error{ NoPlatform, OutOfMemory } || backend.Error || ztcl.Error;
+pub const InitError = error{ NoPlatform, BadTclLevel, OutOfMemory } || backend.Error || ztcl.Error;
 
 pub fn init(ui: *Ui, gpa: std.mem.Allocator, opts: Options) !void {
     ui.* = .{ .gpa = gpa, .arena = .init(gpa), .it = undefined, .app = undefined };
     errdefer ui.arena.deinit();
     try ui.it.init(gpa);
     errdefer ui.it.deinit();
+    if (opts.tcl) |text| {
+        const v = ztcl.interp.TclVersion.parse(text) orelse return error.BadTclLevel;
+        try ui.it.setTclVersion(v);
+    }
     const platform = opts.platform orelse blk: {
         var env: backend.Env = if (opts.environ_map) |m| .fromMap(m) else .{};
         if (opts.headless) env.headless = true;

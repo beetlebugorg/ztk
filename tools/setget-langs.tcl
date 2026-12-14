@@ -224,7 +224,7 @@ proc zigProgram {names} {
             lappend run "        b${n}(parent) catch |e| std.debug.print(\"$o\\terror {s} {s}\\n\", .{ @errorName(e), ui.lastError() });\n"
         }
         append out "    fn run(init: std.process.Init) !void {\n"
-        append out "        try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map, .headless = true });\n        defer ui.deinit();\n        const parent = ui.root();\n"
+        append out "        try ui.init(init.gpa, .{ .io = init.io, .environ_map = init.environ_map, .headless = true, .tcl = \"$::tclLevel\" });\n        defer ui.deinit();\n        const parent = ui.root();\n"
         foreach c [setup $list] {
             append out "        _ = try ui.call(&.{ [join [lmap x $c {string cat ".{ .str = \"" $x "\" }"}] {, }] });\n"
         }
@@ -410,13 +410,6 @@ foreach cmd $names {
             # so. That is a gap of the binding, not a wrong value.
             if {$t eq "" && $kind ne "string" && [string match "*expected * but got*" $g]} {
                 lappend gaps "$o: the getter has no empty value"
-                continue
-            }
-            # The Zig API runs at the default Tcl level of ztcl (8.6), so it
-            # refuses an option that only Tcl 9.1 has. That is a gap of the
-            # Zig API, not a wrong value.
-            if {$lang eq "zig" && [string match "error*unknown option*" $g]} {
-                lappend gaps "$o: the Zig API has no Tcl 9.1 options"
                 continue
             }
             if {![same $kind $g $t]} { lappend bad "$o: {$g}, Tcl {$t}" }
