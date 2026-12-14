@@ -69,6 +69,9 @@ pub const Heights = struct {
     images: u32 = 0,
     /// The count of the lines that `shownWidth` laid out, for the tests.
     width_layouts: u32 = 0,
+    /// The count of the reads of the style of the selection by the
+    /// layout, for the tests.
+    sel_styles: u32 = 0,
 
     pub fn deinit(hs: *Heights, gpa: std.mem.Allocator) void {
         hs.h.deinit(gpa);

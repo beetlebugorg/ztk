@@ -220,6 +220,7 @@ fn selColors(w: *Widget) [2]?geom.Color {
         if (std.mem.eql(u8, tag.name, "sel")) break tag.ranges.items.len != 0;
     } else false;
     if (!has_sel) return .{ null, null };
+    d.view.sel_styles +%= 1;
     if (!w.state.focus) {
         const inact = options.get(w, "-inactiveselectbackground");
         if (inact.set) return .{ if (inact.value == .color) inact.value.color else null, null };

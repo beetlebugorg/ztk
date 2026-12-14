@@ -1093,3 +1093,17 @@ test "textw: the arrow keys go in the order of the screen in right-to-left text"
         .{ "expr {[lindex [.e bbox 0] 2] > 0 && [lindex [.e bbox 0] 0] > [lindex [.e bbox 1] 0]}", "1" },
     });
 }
+
+test "text: a layout with no selection reads no style of the selection (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -wrap word -width 20 -height 5; pack .t; update");
+    const d = @import("../widgets/text.zig").data(h.app.find(".t").?);
+    d.view.sel_styles = 0;
+    _ = try h.eval("for {set i 0} {$i < 500} {incr i} {.t insert end \"line $i\\n\"}; update");
+    try t.expectEqual(@as(u32, 0), d.view.sel_styles);
+    // A selection gives its colors to the lines that it covers.
+    _ = try h.eval(".t tag add sel 2.0 4.0; update");
+    try t.expect(d.view.sel_styles > 0);
+}
