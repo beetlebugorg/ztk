@@ -332,7 +332,7 @@ test "document: an atomic save keeps the old file on an error, and the mode" {
             \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c }
             \\ztk::document create doc -window {} -write wr -read rd
             \\set c [open $::f w]; puts -nonewline $c first; close $c
-            \\file attributes $::f -permissions 0600
+            \\if {$::tcl_platform(platform) eq "unix"} { file attributes $::f -permissions 0600 }
             \\doc open $::f
             \\set ::text
             ,
@@ -342,7 +342,8 @@ test "document: an atomic save keeps the old file on an error, and the mode" {
         .{ "set ::text second; doc save", "1" },
         .{ "set c [open $::f]; set s [read $c]; close $c; set s", "second" },
         .{ "expr {[file dirname [lindex $::paths end]] eq $::dir && [lindex $::paths end] ne $::f}", "1" },
-        .{ "file attributes $::f -permissions", "00600" },
+        // Windows has no mode bits (ztk#2394).
+        .{ "expr {$::tcl_platform(platform) ne \"unix\" || [file attributes $::f -permissions] eq \"00600\"}", "1" },
         .{ "llength [glob -nocomplain -directory $::dir -types hidden *.ztk-save]", "0" },
         // An error of -write leaves the file and deletes the new file.
         .{ "set ::text fail; catch {doc save} m; set m", "disk full" },

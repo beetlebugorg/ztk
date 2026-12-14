@@ -269,13 +269,16 @@ test "sdkbuild: the variables of a cross build" {
     const vars = try buildVars(a, "/s", mac);
     var got: std.StringHashMapUnmanaged([]const u8) = .empty;
     for (vars) |v| try got.put(a, v[0], v[1]);
-    try std.testing.expectEqualStrings("-L/s/lib -Wl,-rpath,@executable_path/../Frameworks -L/s/lib/stub -F/s/lib/stub", got.get("CGO_LDFLAGS").?);
+    // The SDK folder is a path of the host, joined with its separator
+    // (ztk#2394).
+    const sep = std.fs.path.sep_str;
+    try std.testing.expectEqualStrings("-L/s" ++ sep ++ "lib -Wl,-rpath,@executable_path/../Frameworks -L/s" ++ sep ++ "lib" ++ sep ++ "stub -F/s" ++ sep ++ "lib" ++ sep ++ "stub", got.get("CGO_LDFLAGS").?);
     try std.testing.expectEqualStrings("-ldflags=-w", got.get("GOFLAGS").?);
     try std.testing.expectEqualStrings("zig-cc-aarch64-macos", got.get("CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER").?);
     const lin = try buildVars(a, "/s", sdkcmd.crossOf("linux-arm64").?);
-    try std.testing.expectEqualStrings("-L/s/lib -Wl,-rpath,$ORIGIN/lib", lin[2][1]);
+    try std.testing.expectEqualStrings("-L/s" ++ sep ++ "lib -Wl,-rpath,$ORIGIN/lib", lin[2][1]);
     const win = try buildVars(a, "/s", sdkcmd.crossOf("windows-x64").?);
-    try std.testing.expectEqualStrings("-L/s/lib", win[2][1]);
+    try std.testing.expectEqualStrings("-L/s" ++ sep ++ "lib", win[2][1]);
 }
 
 test "sdkbuild: ztk.pc of an app folder has no run path" {
