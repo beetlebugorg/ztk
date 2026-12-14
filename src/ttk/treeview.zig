@@ -648,6 +648,10 @@ pub fn rowH(w: *Widget) i32 {
     if (dims(w).style_rowheight) |h| if (h > 0 or !w.app.it.tcl9()) return @max(h, 1);
     const st = itemStyle(w);
     const line = paint.lineHeight(w.app, w.style.font);
+    // A theme of Tk in Tk 9.1: the line, 2 pixels, and the padding of the
+    // styles Item and Cell, as wish 9.1 gives.
+    if (w.app.it.tcl9() and ttk_style.tkLook(w.app) != null)
+        return @max(line + 2 + padV(w, "Item", null) + dims(w).cell_pad_v, st.min_height, 1);
     // `min-height` of the part `item`: the rows of a touch screen. In Tk
     // 9.1 the padding of the style Cell can make a row higher.
     return @max(line + st.padding.top + st.padding.bottom, line + dims(w).cell_pad_v, st.min_height, 1);

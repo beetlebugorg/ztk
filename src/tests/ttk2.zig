@@ -266,6 +266,7 @@ test "ttk: the title rows and columns of a tree view stay in place, and see scro
         \\foreach c {#0 a b c} {.t column $c -width 200 -stretch 0}
         \\for {set i 0} {$i < 30} {incr i} {.t insert {} end -id r$i -text r$i -values {x y z}}
         \\pack .t; wm geometry . 300x160; update
+        \\.t configure -rowheight 20; update
         \\set y0 [lindex [.t bbox r0] 1]; set x0 [lindex [.t bbox r0 #0] 0]
         \\.t yview moveto 1.0; .t xview moveto 1.0; update
     );

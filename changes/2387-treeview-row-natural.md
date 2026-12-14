@@ -1,0 +1,1 @@
+- **Treeview rows in a Tk theme (#2387).** With Tcl 9.1, in a theme of Tk, a treeview row is as high as its line, 2 pixels, and the padding of the styles Item and Cell, as in wish 9.1.
