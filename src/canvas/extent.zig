@@ -120,6 +120,12 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
         },
         .window => {
             const c = item.ex().win orelse return .{ 0, 0 };
+            // The size that the window asks for, also before the first
+            // update, as Tk gives in the bbox of a new window item.
+            if (a.win_width <= 0 or a.win_height <= 0) {
+                w.app.ensureStyle(c);
+                @import("../layout.zig").measureNow(c);
+            }
             return .{ if (a.win_width > 0) a.win_width else @floatFromInt(c.req.w), if (a.win_height > 0) a.win_height else @floatFromInt(c.req.h) };
         },
         else => return .{ 0, 0 },

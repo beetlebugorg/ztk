@@ -1,0 +1,1 @@
+- **Canvas window bbox (#2387).** The bbox of a new window item has the size that its window asks for, also before the first update, as in Tk.

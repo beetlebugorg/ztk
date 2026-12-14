@@ -2491,3 +2491,14 @@ test "canvas: a window item out of view takes its new size and gets <Configure> 
     );
     try t.expectEqualStrings("1 0 1", try h.eval("list [expr {[winfo height .c.f] == [winfo reqheight .c.f]}] [winfo ismapped .c.f] [expr {$n > 0}]"));
 }
+
+test "canvas: the bbox of a new window item has the size that its window asks for (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("25 25 50 50", try h.eval(
+        \\pack [canvas .c]
+        \\.c create window 50 50 -window [frame .c.f -width 25 -height 25] -anchor se
+        \\.c bbox all
+    ));
+}
