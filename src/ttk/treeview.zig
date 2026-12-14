@@ -1860,9 +1860,18 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             if (h.col.? != 0) return .{ .str = "text" };
             const indent = indentOf(w);
             const ind = levelPx(h.depth, indent);
-            _ = item;
             if (h.x_in >= ind and h.x_in < ind + indent) return .{ .str = "Treeitem.indicator" };
             if (h.x_in < ind) return .{ .str = "padding" };
+            // As in Tk, the text element is as wide as the text: a point
+            // past its end is on the padding of the item.
+            var end = ind + indent;
+            if (item.image.len > 0) if (w.app.images.find(item.image)) |ph| {
+                end += @as(i32, @intCast(ph.logicalWidth())) + 4;
+            };
+            var font = w.style.font;
+            if (lookOf(w, item).font) |fname| font = font_mod.Fonts.parseTk(fname, w.style.font, w.app.scaling) orelse font;
+            end += paint.textAdvance(w.app, item.text, font);
+            if (h.x_in >= end) return .{ .str = "padding" };
             return .{ .str = "text" };
         },
     }

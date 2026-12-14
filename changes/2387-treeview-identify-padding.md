@@ -1,0 +1,1 @@
+- **Treeview identify element (#2387).** `identify element` gives `padding` for a point past the end of the text of an item, as in Tk.

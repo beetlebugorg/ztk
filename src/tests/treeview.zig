@@ -342,3 +342,15 @@ test "treeview: a point up to 4 pixels past the right edge of a column is in tha
         \\lmap d {0 3 4 5 6} {.t identify column [expr {$x + $d}] $y}
     ));
 }
+
+test "treeview: identify element past the end of the item text is padding (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .t -show tree; .t column #0 -width 300; pack .t; .t insert {} end -id q -text Q; update");
+    try t.expectEqualStrings("text padding", try h.eval(
+        \\set y [expr {[lindex [.t bbox q] 1] + 2}]
+        \\set x [expr {[lindex [.t bbox q #0] 0] + 22}]
+        \\list [.t identify element $x $y] [.t identify element 250 $y]
+    ));
+}
