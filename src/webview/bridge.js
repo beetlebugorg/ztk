@@ -6,6 +6,7 @@
 //   {"t":"c","i":ID,"n":NAME,"a":[ARGS]}   ztk.call
 //   {"t":"e","n":EVENT,"d":DATA}           ztk.emit
 //   {"t":"r","i":ID,"ok":BOOL,"v":VALUE}   the answer of eval and call
+//   {"t":"m","m":TYPE}                     a media type that does not play
 // Tcl runs ztk._r (an answer of a call), ztk._e (an event), ztk._x (an
 // eval), and ztk._f (a call of a function) with the run of the engine.
 (() => {
@@ -74,6 +75,49 @@
       });
     },
   };
+  // A media type of H.264, H.265, or AAC that the engine does not play
+  // (ztk#1900): an empty answer of canPlayType or isTypeSupported, or a
+  // <video> or <audio> whose source does not play. Each type goes to
+  // Tcl once for each page.
+  const patented = /avc1|avc3|hvc1|hev1|mp4a|^video\/mp4|^audio\/mp4|^audio\/aac|^audio\/x-m4a/i;
+  const told = new Set();
+  const tell = (type) => {
+    type = String(type || '');
+    if (!patented.test(type) || told.has(type)) return;
+    told.add(type);
+    send({ t: 'm', m: type });
+  };
+  const media = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
+  if (media && media.canPlayType) {
+    const canPlay = media.canPlayType;
+    media.canPlayType = function (type) {
+      const r = canPlay.call(this, type);
+      if (r === '') tell(type);
+      return r;
+    };
+  }
+  if (w.MediaSource && w.MediaSource.isTypeSupported) {
+    const supported = w.MediaSource.isTypeSupported.bind(w.MediaSource);
+    w.MediaSource.isTypeSupported = (type) => {
+      const r = supported(type);
+      if (!r) tell(type);
+      return r;
+    };
+  }
+  const byName = { mp4: 'video/mp4', m4v: 'video/mp4', m4a: 'audio/mp4', aac: 'audio/aac', mov: 'video/mp4' };
+  w.addEventListener('error', (e) => {
+    const el = e.target;
+    const src = el && el.tagName === 'SOURCE' ? el : null;
+    const player = src ? src.parentElement : el;
+    if (!media || !(player instanceof w.HTMLMediaElement)) return;
+    if (player.error && player.error.code !== 4 && !src) return;
+    const url = (src || player).src || player.currentSrc || '';
+    const ext = (url.split(/[?#]/)[0].split('.').pop() || '').toLowerCase();
+    // A missing file gives the same error: only a type that the engine
+    // does not play counts.
+    const type = (src && src.type) || byName[ext] || '';
+    if (type && media.canPlayType.call(player, type) === '') tell(type);
+  }, true);
   // An iframe of the web build (src/webview/web.zig) sets __ztkWeb: the
   // parent sends each script of Tcl with postMessage, and the title of
   // the page goes to the parent at each change.

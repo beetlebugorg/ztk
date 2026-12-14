@@ -957,6 +957,10 @@ fn message(w: *Widget, json: []const u8) !void {
         return;
     }
     if (std.mem.eql(u8, t, "r")) return answer(w, dict);
+    if (std.mem.eql(u8, t, "m")) {
+        const ty = it.str(dictGet(it, dict, "m") orelse return) catch return;
+        app.virtualEventData(w, "WebviewCodecs", ty);
+    }
 }
 
 /// `ztk.call(NAME, ...)` of the page.
