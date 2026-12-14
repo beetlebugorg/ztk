@@ -275,6 +275,63 @@ if {[package vsatisfies [info tclversion] 9-]} {
 # testobjconfig of tkTest.c: the option tables of config.test.
 interp alias {} testobjconfig {} ::ztk::priv::testobjconfig
 
+# testtext of the Tk test binary, with the subcommands that the tests
+# call: byteindex LINE BYTE, forwbytes INDEX COUNT, and backbytes INDEX
+# COUNT. Each one sets the insert mark to the index and gives
+# "LINE.CHAR BYTE", BYTE the offset in its line. A line before the first
+# gives 1.0, a line past the last gives the line of `end`, a byte past
+# the end of a line gives its end, and a byte inside a character gives
+# the next character (textIndex.test). A move of bytes counts the
+# newline as one byte, and stops at 1.0 and at the line of `end`.
+proc tt_lineBytes {w line} {
+    string length [encoding convertto utf-8 [$w get $line.0 "$line.0 lineend"]]
+}
+proc tt_textAt {w line byte} {
+    set text [$w get $line.0 "$line.0 lineend"]
+    set b 0
+    set c 0
+    foreach ch [split $text {}] {
+        if {$b >= $byte} break
+        incr b [string length [encoding convertto utf-8 $ch]]
+        incr c
+    }
+    $w mark set insert $line.$c
+    return [list $line.$c $b]
+}
+proc testtext {w cmd args} {
+    set end [lindex [split [$w index end] .] 0]
+    switch -- $cmd {
+        byteindex {
+            lassign $args line byte
+            if {$line < 1} { set line 1; set byte 0 }
+            if {$line >= $end} { $w mark set insert $end.0; return [list $end.0 0] }
+            if {$byte < 0} { set byte 0 }
+            set len [tt_lineBytes $w $line]
+            if {$byte > $len} { set byte $len }
+            return [tt_textAt $w $line $byte]
+        }
+        forwbytes - backbytes {
+            lassign $args index count
+            if {$cmd eq "backbytes"} { set count [expr {-$count}] }
+            lassign [split [$w index $index] .] line ch
+            set byte [string length [encoding convertto utf-8 [$w get $line.0 $line.$ch]]]
+            incr byte $count
+            while {$byte < 0} {
+                incr line -1
+                if {$line < 1} { $w mark set insert 1.0; return {1.0 0} }
+                incr byte [expr {[tt_lineBytes $w $line] + 1}]
+            }
+            while {$line < $end && $byte > [set len [tt_lineBytes $w $line]]} {
+                incr byte [expr {-$len - 1}]
+                incr line
+            }
+            if {$line >= $end} { $w mark set insert $end.0; return [list $end.0 0] }
+            return [tt_textAt $w $line $byte]
+        }
+        default { error "bad option \"$cmd\": must be byteindex, forwbytes, or backbytes" }
+    }
+}
+
 # constraints.tcl starts a second wish through a pipeline to test the
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.
