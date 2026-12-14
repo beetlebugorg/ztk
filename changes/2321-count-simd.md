@@ -1,0 +1,1 @@
+- **A faster insert of a large text (#2321).** The text widget counts the characters of each new line 32 bytes at a time, and gives each line one allocation of its size.

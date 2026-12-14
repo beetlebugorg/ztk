@@ -139,11 +139,48 @@ pub const Mark = struct {
 /// The count of characters in UTF-8 text. A byte that does not start a
 /// sequence counts as one character.
 pub fn countChars(s: []const u8) u32 {
+    // 32 bytes at a time: a byte starts a character unless it is a
+    // continuation byte (10xxxxxx). A load of a large text counts each
+    // line (ztk#2321).
+    const L = 32;
+    const V = @Vector(L, u8);
+    var n: u32 = 0;
+    var i: usize = 0;
+    while (i + L <= s.len) : (i += L) {
+        const v: V = s[i..][0..L].*;
+        const cont = (v & @as(V, @splat(0xC0))) == @as(V, @splat(0x80));
+        n += L - @as(u32, @popCount(@as(u32, @bitCast(cont))));
+    }
+    return n + countCharsScalar(s[i..]);
+}
+
+/// `countChars` one byte at a time, for the tail and the tests.
+pub fn countCharsScalar(s: []const u8) u32 {
     var n: u32 = 0;
     for (s) |c| {
         if (c & 0xC0 != 0x80) n += 1;
     }
     return n;
+}
+
+test "buffer: countChars gives the count of the scalar loop on random text" {
+    var prng = std.Random.DefaultPrng.init(2321);
+    const r = prng.random();
+    var buf: [700]u8 = undefined;
+    var k: usize = 0;
+    while (k < 2000) : (k += 1) {
+        const len = r.uintLessThan(usize, buf.len + 1);
+        for (buf[0..len]) |*c| c.* = switch (r.uintLessThan(u8, 4)) {
+            0 => r.int(u8),
+            1 => 0x80 | r.uintLessThan(u8, 0x40),
+            2 => if (r.boolean()) '\n' else '\r',
+            else => 'a' + r.uintLessThan(u8, 26),
+        };
+        // Each start in the buffer: the edges of the 32-byte blocks move.
+        const start = r.uintLessThan(usize, @min(len, 33) + 1);
+        const s = buf[@min(start, len)..len];
+        try std.testing.expectEqual(countCharsScalar(s), countChars(s));
+    }
 }
 
 /// The byte offset of character `ch` in UTF-8 text, or the length.
@@ -413,7 +450,11 @@ pub const Buffer = struct {
             const head = pieces.next().?;
             while (pieces.next()) |piece| : (made += 1) {
                 fresh[made] = .{};
-                try fresh[made].bytes.appendSlice(gpa, piece);
+                // The size of the line, with the tail of the split line on
+                // the last one: one allocation for each line.
+                const extra = if (made + 1 == nl) first.bytes.items.len - split else 0;
+                try fresh[made].bytes.ensureTotalCapacityPrecise(gpa, piece.len + extra);
+                fresh[made].bytes.appendSliceAssumeCapacity(piece);
                 fresh[made].chars = countChars(piece);
             }
             const lastl = &fresh[nl - 1];
