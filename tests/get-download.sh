@@ -109,9 +109,24 @@ vwait ::boxes
 after 300 {set ::t 1}; vwait ::t
 puts "end [lindex $::boxes end]"
 puts "again [ztk::webview::offerEngine .w]"
+puts "badarg [catch {ztk::webview::offerEngine .w -foo 1}]"
 exit
 TCL
 env -u CI ZTK_WEBVIEW_ENGINE=1 ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.1.0" timeout 120 "$ztk" --headless --clock real --allow chromium,webview "$tmp/engine.tcl" > "$tmp/out" 2>&1 || true
-grep -q '^reason 1$' "$tmp/out" && grep -q '^offer asked$' "$tmp/out" && grep -q '^end The download is complete.$' "$tmp/out" && grep -q '^again skipped$' "$tmp/out" && ok engine-offer || { bad engine-offer; cat "$tmp/out"; }
+grep -q '^reason 1$' "$tmp/out" && grep -q '^offer asked$' "$tmp/out" && grep -q '^end The download is complete.$' "$tmp/out" && grep -q '^again skipped$' "$tmp/out" && grep -q '^badarg 1$' "$tmp/out" && ok engine-offer || { bad engine-offer; cat "$tmp/out"; }
 "$ztk" get path chromium > /dev/null 2>&1 && ok engine-installed || bad engine-installed
+# With -ask 0 the app gave the consent: no question, then the download.
+"$ztk" get remove chromium > /dev/null 2>&1 || true
+cat > "$tmp/consent.tcl" <<'TCL'
+ztk::webview .w -engine chromium
+set ::ztk::priv::codecs::spec(chromium) chromium@1.1.0
+rename tk_messageBox real_messageBox
+proc tk_messageBox {args} {lappend ::boxes [dict get $args -message]; return ok}
+puts "offer [ztk::webview::offerEngine .w -ask 0]"
+vwait ::boxes
+puts "boxes [llength $::boxes] [lindex $::boxes 0]"
+exit
+TCL
+env -u CI ZTK_WEBVIEW_ENGINE=1 ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.1.0" timeout 120 "$ztk" --headless --clock real --allow chromium,webview "$tmp/consent.tcl" > "$tmp/out" 2>&1 || true
+grep -q '^boxes 1 The download is complete.$' "$tmp/out" && "$ztk" get path chromium > /dev/null 2>&1 && ok engine-consent || { bad engine-consent; cat "$tmp/out"; }
 exit $fail

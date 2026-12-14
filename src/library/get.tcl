@@ -64,20 +64,29 @@ proc ::ztk::webview::offerCodecs {w type} {
         "Start the app again to play this video."
 }
 
-proc ::ztk::webview::offerEngine {w} {
+proc ::ztk::webview::offerEngine {w args} {
+    set ask 1
+    foreach {k v} $args {
+        if {$k ne "-ask" || [llength $args] != 2} {
+            return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"ztk::webview::offerEngine w ?-ask boolean?\""
+        }
+        set ask [expr {!!$v}]
+    }
     if {[catch {$w engine -reason} reason] || ![string match "*not installed*" $reason]} {return installed}
     ::ztk::priv::codecs::offer chromium [winfo toplevel $w] "Chromium engine" \
         "This app shows its pages with the Chromium engine. This computer does not have it." \
         "Download it? It is about 120 MB. The app uses it from its next start, and until then it uses the web view of the system." \
-        "Start the app again to use the Chromium engine."
+        "Start the app again to use the Chromium engine." $ask
 }
 
-proc ::ztk::priv::codecs::offer {pkg parent title message detail after} {
+proc ::ztk::priv::codecs::offer {pkg parent title message detail after {ask 1}} {
     variable asked
     if {$pkg in $asked || [::ztk::priv::get_ci]} {return skipped}
     lappend asked $pkg
-    set answer [tk_messageBox -parent $parent -type yesno -icon question -title $title -message $message -detail $detail]
-    if {$answer ne "yes"} {return asked}
+    if {$ask} {
+        set answer [tk_messageBox -parent $parent -type yesno -icon question -title $title -message $message -detail $detail]
+        if {$answer ne "yes"} {return asked}
+    }
     set t .__ztk_codecs
     destroy $t
     toplevel $t
