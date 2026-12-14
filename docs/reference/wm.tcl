@@ -500,7 +500,8 @@ command wm {
             wm maxsize .t
         } {300 200}
         error {wm maxsize .t 1} {wrong # args: should be "wm maxsize window ?width height?"} NONE
-        error {wm maxsize .t x 1} {expected integer but got "x"} NONE
+        error {wm maxsize .t x 1} {expected integer but got "x"} NONE -tcl 8.6
+        error {wm maxsize .t x 1} {expected screen distance but got "x"} NONE -tcl 9.1
     }
 
     subcommand minsize {
@@ -514,7 +515,8 @@ command wm {
             wm minsize .t
         } {50 40}
         error {wm minsize .t 1} {wrong # args: should be "wm minsize window ?width height?"} NONE
-        error {wm minsize .t x 1} {expected integer but got "x"} NONE
+        error {wm minsize .t x 1} {expected integer but got "x"} NONE -tcl 8.6
+        error {wm minsize .t x 1} {expected screen distance but got "x"} NONE -tcl 9.1
     }
 
     subcommand overrideredirect {
@@ -660,7 +662,8 @@ command wm {
             wm transient .t
         } {}
         error {wm transient .t .nope} {bad window path name ".nope"} NONE
-        error {wm transient .t .t} {setting ".t" as master creates a transient/master cycle} NONE
+        error {wm transient .t .t} {setting ".t" as master creates a transient/master cycle} NONE -tcl 8.6
+        error {wm transient .t .t} {can't set ".t" as container: would cause management loop} NONE -tcl 9.1
     }
 
     subcommand withdraw {

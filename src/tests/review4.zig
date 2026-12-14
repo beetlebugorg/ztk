@@ -319,3 +319,19 @@ test "tk_library has the console of ztk, which a script makes as wish does (ztk#
     try t.expectEqualStrings("% incr x\n42\nout\n% expr 1/0\ndivide by zero\n% ", try h.eval("$c eval {.console get 1.0 end-1c}"));
     try t.expectEqualStrings("5.0 6.0", try h.eval("$c eval {.console tag ranges stderr}"));
 }
+
+test "wm: the messages of transient, iconify, minsize, and maxsize at Tk 9.1 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Tk 8.6 keeps its own texts.
+    try t.expectEqualStrings("wrong # args: should be \"wm transient window ?master?\"", try h.evalError("wm transient . a b"));
+    try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError("wm minsize . x 1"));
+    try h.it.setTclVersion(.v9_1);
+    // wm-transient-1.1, 1.7, wm-minsize-1.4, and wm-maxsize-1.5 of wm.test of Tk 9.1.
+    try t.expectEqualStrings("wrong # args: should be \"wm transient window ?window?\"", try h.evalError("wm transient . a b"));
+    try t.expectEqualStrings("expected screen distance but got \"x\"", try h.evalError("wm minsize . x 1"));
+    try t.expectEqualStrings("expected screen distance but got \"bogus\"", try h.evalError("wm maxsize . 1 bogus"));
+    _ = try h.eval("toplevel .top; toplevel .t2; wm transient .t2 .top");
+    try t.expectEqualStrings("can't set \".t2\" as container: would cause management loop", try h.evalError("wm transient .top .t2"));
+}

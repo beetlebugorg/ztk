@@ -401,8 +401,10 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         }
         if (args.len == 0) return .{ .str = try sizeText(a, cur.w, cur.h) };
         if (args.len != 2) return it.fail("wrong # args: should be \"wm {s} window ?width height?\"", .{name});
-        const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[0])});
-        const ht = options.parsePixels(try it.str(args[1]), app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{try it.str(args[1])});
+        // Tk 9 reads a screen distance, and names it in the message.
+        const what = if (it.tcl9()) "screen distance" else "integer";
+        const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected {s} but got \"{s}\"", .{ what, try it.str(args[0]) });
+        const ht = options.parsePixels(try it.str(args[1]), app.scaling) orelse return it.fail("expected {s} but got \"{s}\"", .{ what, try it.str(args[1]) });
         cur.* = .{ .w = wd, .h = ht };
         // The next frame gives the backend the least size (App.syncMinSize).
         if (is_min) st.minsize_set = true else st.maxsize_set = true;
@@ -532,7 +534,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
-        if (embedded(st)) return it.fail("can't iconify {s}: it is an embedded window", .{w.path});
+        if (embedded(st)) return if (it.tcl9()) it.fail("can't iconify \"{s}\": it is an embedded window", .{w.path}) else it.fail("can't iconify {s}: it is an embedded window", .{w.path});
         try checkIconify(app, it, w, st);
         // A withdrawn window becomes iconic, as in Tk.
         st.withdrawn = false;
@@ -567,7 +569,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "transient")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm transient window ?master?\"", .{});
+        if (args.len > 1) return it.fail("wrong # args: should be \"wm transient window {s}\"", .{if (it.tcl9()) "?window?" else "?master?"});
         // A master that is gone leaves no transient, as in Tk.
         if (args.len == 0) return .{ .str = try a.dupe(u8, if (masterOf(app, w)) |m| m.path else "") };
         const t = try it.str(args[0]);
@@ -579,12 +581,12 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         // The master is the toplevel of the window.
         const m = given.toplevel();
         if (iconOwner(app, w)) |o| return it.fail("can't make \"{s}\" a transient: it is an icon for {s}", .{ w.path, o.path });
-        if (iconOwner(app, m)) |o| return it.fail("can't make \"{s}\" a master: it is an icon for {s}", .{ m.path, o.path });
+        if (iconOwner(app, m)) |o| return it.fail("can't make \"{s}\" a {s}: it is an icon for {s}", .{ m.path, if (it.tcl9()) "container" else "master", o.path });
         // The chain of masters from M must not reach W.
         var c: ?*Widget = m;
         var steps: usize = 0;
         while (c) |cw| : (steps += 1) {
-            if (cw == w or steps > app.tops.items.len + 1) return it.fail("setting \"{s}\" as master creates a transient/master cycle", .{m.path});
+            if (cw == w or steps > app.tops.items.len + 1) return if (it.tcl9()) it.fail("can't set \"{s}\" as container: would cause management loop", .{m.path}) else it.fail("setting \"{s}\" as master creates a transient/master cycle", .{m.path});
             c = masterOf(app, cw);
         }
         try st.setProp(app.gpa, "transient", m.path);
