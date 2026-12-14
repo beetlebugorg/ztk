@@ -553,6 +553,7 @@ test {
         _ = @import("draw/glyphs.zig");
         _ = @import("draw/svgread.zig");
         _ = @import("draw/sweep.zig");
+        _ = @import("draw/pdfpage.zig");
         _ = @import("draw/snap.zig");
         _ = @import("draw/smartguide.zig");
         _ = @import("canvas/rulers.zig");
