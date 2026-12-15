@@ -9,7 +9,8 @@
 //! - A fill is a path with its rule. A fill with a linear or a radial
 //!   gradient is a shading of type 2 or 3 under the path as a clip; a
 //!   conic gradient and a stroke with a gradient use the color of the
-//!   paint. A stroke is a path with its
+//!   paint. A stop with alpha gives the fill a soft mask: the same shading
+//!   with the gray of the alpha of each stop (ztk#2404). A stroke is a path with its
 //!   width, caps, joins, miter limit, and dashes. The width of a stroke is
 //!   in pixels at each zoom, so the writer divides it by the scale of the
 //!   transforms of the pushes and the nested pictures. An arc becomes
@@ -143,13 +144,14 @@ const State = struct {
 
     /// The shading of a linear or radial gradient, in the units of the
     /// picture: the points of the gradient go through its matrix, and the
-    /// radius by the scale of the matrix. A spread other than pad pads,
-    /// and the alpha of the stops is not used.
-    fn shading(s: *State, g: draw.Gradient) Error!?u32 {
+    /// radius by the scale of the matrix. A spread other than pad pads.
+    /// With `alpha`, the color of each stop is the gray of its alpha, for
+    /// the soft mask of the gradient (ztk#2404).
+    fn shading(s: *State, g: draw.Gradient, alpha: bool) Error!?u32 {
         if (g.kind == .conic or g.stops.len == 0) return null;
         var stops: [64]pw.Stop = undefined;
         const n = @min(g.stops.len, stops.len);
-        for (g.stops[0..n], stops[0..n]) |a, *b| b.* = .{ .offset = @floatCast(std.math.clamp(a.offset, 0, 1)), .color = rgb(a.color) };
+        for (g.stops[0..n], stops[0..n]) |a, *b| b.* = .{ .offset = @floatCast(std.math.clamp(a.offset, 0, 1)), .color = if (alpha) rgb(.{ a.color[3], a.color[3], a.color[3], 1 }) else rgb(a.color) };
         const f = struct {
             fn p(m: draw.Mat, q: [2]f64) [2]f32 {
                 const r = m.apply(q[0], q[1]);
@@ -167,16 +169,32 @@ const State = struct {
         return try s.doc.addShading(true, .{ o[0], o[1], 0, c[0], c[1], r }, stops[0..n], .{ true, true });
     }
 
+    fn hasAlpha(g: draw.Gradient) bool {
+        for (g.stops) |st| if (st.color[3] < 1) return true;
+        return false;
+    }
+
     fn shape(s: *State, pic: *const draw.Picture, c: *const draw.Picture.Cmd) Error!void {
         var ops: std.ArrayListUnmanaged(u8) = .empty;
         defer ops.deinit(s.gpa);
         try pathOps(s.gpa, &ops, c.path.segs.items);
         const a = c.paint.color[3] * c.paint.opacity * s.opacity;
-        const grad: ?u32 = if (c.op == .fill) if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) try s.shading(pic.gradients.items[gi]) else null) else null else null;
+        const gr: ?draw.Gradient = if (c.op == .fill) if (c.paint.gradient) |gi| (if (gi < pic.gradients.items.len) pic.gradients.items[gi] else null) else null else null;
+        const grad: ?u32 = if (gr) |g| try s.shading(g, false) else null;
         switch (c.op) {
             .fill => if (grad) |sh| {
                 const ga = c.paint.opacity * s.opacity;
+                // A stop with alpha: the gray of the alphas is the soft
+                // mask of the fill, in a saved state.
+                const mask: ?u32 = if (hasAlpha(gr.?)) try s.shading(gr.?, true) else null;
+                if (mask) |m| {
+                    try s.doc.save(s.pg);
+                    try s.doc.begin(s.pg, true, null, null, false);
+                    try s.doc.path(s.pg, ops.items, .{ .paint = m, .evenodd = c.rule == .evenodd });
+                    try s.doc.end(s.pg, true);
+                }
                 try s.doc.path(s.pg, ops.items, .{ .paint = sh, .evenodd = c.rule == .evenodd, .fill_opacity = if (ga < 1) ga else null });
+                if (mask != null) try s.doc.restore(s.pg);
             } else try s.doc.path(s.pg, ops.items, .{ .fill = rgb(c.paint.color), .evenodd = c.rule == .evenodd, .fill_opacity = if (a < 1) a else null }),
             .stroke => {
                 const st = c.stroke;

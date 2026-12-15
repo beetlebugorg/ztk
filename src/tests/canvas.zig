@@ -2263,6 +2263,21 @@ test "canvas: pick follows the true shape, the transform, the state, and the hal
     try t.expectEqualStrings("bad option \"-group\": must be -all, -halo, -hidden, or -locked", try h.evalError(".c pick 1 2 -group"));
 }
 
+test "canvas: pdf keeps the alpha of the stops of a gradient as a soft mask (ztk#2404)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 300 -height 300
+        \\.c paint create soft -type radial -center {0.5 0.5} -radius 0.5 -stops {0 #ffffffff 1 #ffffff00}
+        \\.c paint create hard -type radial -center {0.5 0.5} -radius 0.5 -stops {0 #ffffff 1 #000000}
+        \\.c create oval 50 50 250 250 -outline {} -fills {{paint soft}} -tags o
+    );
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -x 0 -y 0 -width 300 -height 300"), "/SMask") != null);
+    _ = try h.eval(".c itemconfigure o -fills {{paint hard}}");
+    try t.expect(std.mem.indexOf(u8, try h.eval(".c pdf -x 0 -y 0 -width 300 -height 300"), "/SMask") == null);
+}
+
 test "canvas: pdf writes a page of vectors in the area" {
     var h: Harness = undefined;
     try h.init();
