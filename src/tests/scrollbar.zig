@@ -571,3 +571,15 @@ test "ttk::scrollbar: the size of each theme of Tk 9.1 (ztk#2387)" {
         \\set r
     ));
 }
+
+test "scrollbar: min-width and min-height of a sheet set the thickness (ztk#1074)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Scrollbar { min-width: 17px; min-height: 17px; }}");
+    _ = try h.eval("scrollbar .v; scrollbar .h -orient horizontal; pack .v -side right -fill y; pack .h -side bottom -fill x; update");
+    try t.expectEqualStrings("17 17", try h.eval("list [winfo reqwidth .v] [winfo reqheight .h]"));
+    // A thinner minimum leaves the size of -width.
+    _ = try h.eval("ztk::style add {Scrollbar { min-width: 4px; min-height: 4px; }}; update");
+    try t.expectEqualStrings("13", try h.eval("winfo reqwidth .v"));
+}

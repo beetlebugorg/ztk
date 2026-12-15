@@ -513,15 +513,22 @@ TSizegrip {
   color: transparent;
 }
 
-/* NSScroller, regular (capture, macOS 27): a track of 11 points with
-   round ends, and a knob as wide as the track. An overlay scroller shows
+/* NSScroller, regular (rectForPart: of AppKit, macOS 27): a scroller of
+   17 points (scrollerWidthForControlSize:scrollerStyle:), and a knob of
+   11 points with round ends, 3 points inside each side and each end of
+   the scroller: the inset of 1 point of the scrollbar and the padding of
+   2 points of the knob. An overlay scroller shows
    the same track and knob while the view scrolls and on hover, and fades
    out after the scroll (the timing of the modern theme). With "Show
    scroll bars: Always", or a mouse with no trackpad when the setting is
    automatic, the legacy scroller always shows (-ztk-scrollbars: always). */
+Scrollbar {
+  min-width: 17px;
+  min-height: 17px;
+}
 Scrollbar::thumb {
   background-color: var(--scroller-knob);
-  padding: 0;
+  padding: 2px;
 }
 Scrollbar:hover::thumb, Scrollbar:active::thumb {
   background-color: var(--scroller-knob);

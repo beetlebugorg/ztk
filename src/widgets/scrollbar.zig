@@ -176,8 +176,14 @@ fn measure(w: *Widget) geom.Size {
     // The length is three times the width, as Tk 8.6 requests (26 by 78
     // on Windows at a scale of 2): room for the shortest thumb, two
     // widths long, and its trough (#775).
-    const along = across *| 3;
-    return if (horizontal(w)) .{ .w = along, .h = across } else .{ .w = across, .h = along };
+    // A sheet sets the thickness with min-width (a vertical bar) or
+    // min-height (a horizontal bar): NSScroller is 17 points thick in
+    // aqua-macos.css (ztk#1074).
+    w.app.ensureStyle(w);
+    const thick = num.add(@max(if (horizontal(w)) w.style.min_height else w.style.min_width, 0), 0);
+    const across2 = @max(across, thick);
+    const along = across2 *| 3;
+    return if (horizontal(w)) .{ .w = along, .h = across2 } else .{ .w = across2, .h = along };
 }
 
 // ---- Geometry ----
