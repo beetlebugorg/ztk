@@ -475,6 +475,9 @@ pub const Class = struct {
     subcommand: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value = null,
     /// The names of the subcommands that `subcommand` has, in order, for the error message.
     extra_subcommands: []const []const u8 = &.{},
+    /// Runs after each restyle of the widget, for a size that a ttk style
+    /// lookup gives and the computed style does not hold.
+    restyled: ?*const fn (*Widget) void = null,
     /// The complete list of subcommand names for the error message. It replaces `extra_subcommands`.
     bad_option_list: []const u8 = "",
     /// The list of Tcl 9 mode, when Tk 9 has other subcommands.

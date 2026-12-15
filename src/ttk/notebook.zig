@@ -77,6 +77,7 @@ const base: widget.Class = .{
     .configured = configured,
     .measure = measureSelf,
     .paint = paintNotebook,
+    .restyled = restyled,
     .overlay = paintOver,
     .subcommand = subcommand,
 };
@@ -110,6 +111,8 @@ const Tab = struct {
 
 const Data = struct {
     tabs: std.ArrayListUnmanaged(*Tab) = .empty,
+    /// The `-textangle` of the tabs at the last restyle.
+    angle: f64 = 0,
     current: ?usize = null,
     /// The tab under the pointer.
     hot: ?usize = null,
@@ -268,7 +271,44 @@ fn rowHeight(w: *Widget) i32 {
     w.app.ensureStyle(w);
     const st = tabStyle(w);
     const ins = paint.insets(&st);
-    return paint.lineHeight(w.app, st.font) + ins.vertical();
+    const deg = tabAngle(w);
+    if (deg == 0) return paint.lineHeight(w.app, st.font) + ins.vertical();
+    // A turned label: the highest box of the turned texts.
+    var h: i32 = paint.lineHeight(w.app, st.font);
+    for (data(w).tabs.items) |t| {
+        if (t.state == .hidden) continue;
+        h = @max(h, turnedText(w, t.text, &st, deg).h);
+    }
+    return h + ins.vertical();
+}
+
+/// A change of the `-textangle` of the tabs in the ttk styles lays out
+/// the notebook again: the computed style does not hold it.
+fn restyled(w: *Widget) void {
+    const d = data(w);
+    const deg = tabAngle(w);
+    if (deg == d.angle) return;
+    d.angle = deg;
+    w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+}
+
+/// The `-textangle` of the tabs in degrees, from `ttk::style configure
+/// STYLE.Tab -textangle` (Tk 9.1), or 0.
+fn tabAngle(w: *Widget) f64 {
+    if (!w.app.it.tcl9()) return 0;
+    const given = options.get(w, "-style").text;
+    var buf: [256]u8 = undefined;
+    const name = std.fmt.bufPrint(&buf, "{s}.Tab", .{if (given.len > 0) given else "TNotebook"}) catch return 0;
+    const v = (ttk_style.lookup(w.app, name, "-textangle", 0) catch return 0) orelse return 0;
+    const deg = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return 0;
+    if (!std.math.isFinite(deg)) return 0;
+    return @mod(deg, 360);
+}
+
+/// The size of the text of a tab, turned by `deg`.
+fn turnedText(w: *Widget, text: []const u8, st: *const style_mod.Style, deg: f64) geom.Size {
+    const size = paint.textSize(w.app, text, st.font);
+    return if (deg == 0) size else paint.turnedSize(size, deg);
 }
 
 /// Sets the place of each tab, and returns the length of the row. The
@@ -287,10 +327,11 @@ fn placeTabs(w: *Widget) i32 {
     const vert = sd == .e or sd == .w;
     const line = rowHeight(w);
     const depth = rowDepth(w);
+    const deg = tabAngle(w);
     var len: i32 = 0;
     for (d.tabs.items) |t| {
         if (t.state == .hidden) continue;
-        len += if (vert) line else paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
+        len += if (vert) line else turnedText(w, t.text, &st, deg).w + ins.horizontal();
     }
     // The start and the length of the side, along the row.
     const lo = if (vert) o.top + p.top else o.left + p.left;
@@ -309,7 +350,7 @@ fn placeTabs(w: *Widget) i32 {
     };
     var at: i32 = at0;
     for (d.tabs.items) |t| {
-        const tw = paint.textSize(w.app, t.text, st.font).w + ins.horizontal();
+        const tw = turnedText(w, t.text, &st, deg).w + ins.horizontal();
         if (vert) {
             t.x = if (sd == .w) near - tw else near;
             t.y = at;
@@ -615,7 +656,12 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
             try paint.styledBox(b, r, &flush);
         } else try paint.styledBox(b, r, ts);
         const ins = paint.insets(ts);
-        try paint.labelUnderline(w, b, .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() }, t.text, ts, .center, .center, t.underline);
+        const inner: geom.Rect = .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() };
+        const deg = tabAngle(w);
+        if (deg != 0)
+            try paint.labelTurned(w, b, inner, t.text, ts, .center, .center, deg)
+        else
+            try paint.labelUnderline(w, b, inner, t.text, ts, .center, .center, t.underline);
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);

@@ -1193,6 +1193,7 @@ pub const App = struct {
     }
 
     fn computeOne(app: *App, w: *widget.Widget) void {
+        defer if (w.class.restyled) |f| f(w);
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
         var new = app.styles.compute(w, null, parent_style, app.env);
         // A side of the padding in percent keeps the size that the flex

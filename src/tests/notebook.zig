@@ -357,3 +357,17 @@ test "notebook: ttk::notebook::ActivateTab selects a tab and keeps the focus wit
     _ = try h.eval(".nb configure -takefocus 1; ttk::notebook::ActivateTab .nb 0");
     try t.expectEqualStrings("0 .nb", try h.eval("list [.nb index current] [focus]"));
 }
+
+test "notebook: with Tcl 9.1 a -textangle of the style of the tabs turns their labels (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::notebook .nb -style M.TNotebook; ttk::frame .nb.f; .nb add .nb.f -text One; pack .nb; update");
+    const flat = try h.app.it.int(try h.app.it.eval("winfo height .nb"));
+    _ = try h.eval("ttk::style configure M.TNotebook.Tab -textangle 90; update");
+    const turned = try h.app.it.int(try h.app.it.eval("winfo height .nb"));
+    try t.expect(turned > flat);
+    _ = try h.eval("ttk::style configure M.TNotebook.Tab -textangle {}; update");
+    try t.expectEqual(flat, try h.app.it.int(try h.app.it.eval("winfo height .nb")));
+}

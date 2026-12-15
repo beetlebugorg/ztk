@@ -657,6 +657,9 @@ pub fn rebuild(app: *App) !void {
     if (d.sheet != 0) app.styles.remove(d.sheet);
     d.sheet = 0;
     if (text.len > 0) d.sheet = try app.styles.add(.ttk, "ttk", text);
+    // A setting that the sheet does not hold, such as the -textangle of a
+    // tab, still restyles each widget, for its `restyled` hook.
+    app.styles.generation +%= 1;
     try app.setLook(d.tkLook(), d.skin());
 }
 

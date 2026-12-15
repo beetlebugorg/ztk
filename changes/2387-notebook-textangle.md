@@ -1,0 +1,1 @@
+- **Turned tab labels of `ttk::notebook` (#2387).** With Tcl 9.1, `ttk::style configure STYLE.Tab -textangle DEGREES` turns the labels of the tabs, and the tabs take the size of the turned text, as in Tk 9.1. A change of a ttk style setting that the style sheet does not hold now lays out the widgets again.
