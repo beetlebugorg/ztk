@@ -75,6 +75,19 @@ touch panel needs one.
   500 ms, every 50 ms. A pressed key shows a mark above the finger.
   Colors and font come from the theme of the app.
 
+## Emoji
+
+The emoji key of the bottom row opens a picker in the place of the keys
+(ztk#2430, `src/osk/emoji.zig`). `tools/emoji-gen` writes its table at
+build time from `assets/unicode/emoji-test.txt` of Unicode: the groups
+but `Component`, the fully-qualified emoji in the order of the file, the
+CLDR short name of each, and the five skin tones of a base. The grid
+shows the recent emoji, then each group, and scrolls by a drag and by the
+wheel. A tab of the bar scrolls to a group. The search view has a field,
+its results, and letters that type into the field. A long press on an
+emoji with tones shows the tones. Each emoji goes to the field as one
+`.commit` event.
+
 ## Input methods
 
 Chinese, Japanese, Korean, and other languages that need an input method

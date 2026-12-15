@@ -23,6 +23,7 @@ ztk credits each source of an idea, a table, a method, or a library here. Each p
 | [GIF](gif.md) | The specification that the GIF decoder and encoder follow |
 | [Photo operations](photo-operations.md) | The specifications of the EXIF orientation and the methods of `ztk::photo` |
 | [Games](games.md) | The methods of the loop and of the random generator of `ztk::game` |
+| [Unicode emoji data](unicode-emoji.md) | The file of the Unicode emoji that the picker of the on-screen keyboard uses, and its license |
 | [Fonts](fonts.md) | The fonts of the docs site, their release, and their license |
 | [Not used](not-used.md) | Sources that ztk does not use, and why |
 

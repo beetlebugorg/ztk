@@ -453,6 +453,8 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     // The faces of Courier, Helvetica, and Times in the Tk themes
     // (src/text/font.zig): Liberation, in assets/fonts as Inter is.
     for (tk_font_files) |tf| ztk.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
+    // The emoji of the on-screen keyboard (src/osk/emoji.zig).
+    ztk.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
 
     // Android links bionic of the NDK, and its binaries link with LLVM and LLD (`androidLink`).
     const libc_on = vulkan_on or appkit_on or uikit_on or target.result.abi.isAndroid();
@@ -711,6 +713,24 @@ fn addLibztk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
 /// build.
 var api_gen: ?*std.Build.Step.Compile = null;
 
+var emoji_table: ?std.Build.LazyPath = null;
+
+/// The emoji table of the on-screen keyboard: tools/emoji-gen writes it
+/// from the Unicode file assets/unicode/emoji-test.txt (ztk#2430).
+fn emojiTable(b: *std.Build) std.Build.LazyPath {
+    if (emoji_table) |t| return t;
+    const gen = b.addExecutable(.{ .name = "emoji-gen", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/emoji-gen/main.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    }) });
+    const run = b.addRunArtifact(gen);
+    run.addFileArg(b.path("assets/unicode/emoji-test.txt"));
+    const out = run.addOutputFileArg("emoji_table.zig");
+    emoji_table = out;
+    return out;
+}
+
 fn apiGen(b: *std.Build, cfg: Config, shaders: Shaders) *std.Build.Step.Compile {
     if (api_gen) |g| return g;
     const host = b.graph.host;
@@ -936,6 +956,7 @@ pub fn build(b: *std.Build) void {
         wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
         wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
         wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+        wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
         const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
         wasm.entry = .disabled;
         wasm.rdynamic = true;

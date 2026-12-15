@@ -26,18 +26,19 @@ const keysym = @import("../base/keysym.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
+const emoji = @import("emoji.zig");
 const Value = ztcl.Value;
 
 pub const Mode = enum { auto, on, off };
 
 /// The size of a key and the room between keys, in logical pixels.
-const key_h: i32 = 48;
-const pad: i32 = 4;
+pub const key_h: i32 = 48;
+pub const pad: i32 = 4;
 const rows_n: i32 = 4;
 /// The height of the layer.
 pub const height: i32 = rows_n * (key_h + pad) + pad;
 /// The time of a long press, in microseconds.
-const long_us: i64 = 500_000;
+pub const long_us: i64 = 500_000;
 
 /// The finger on a key.
 const Press = struct {
@@ -63,6 +64,8 @@ pub const State = struct {
     /// The dead key that waits for the next character.
     dead: ?[]const u8 = null,
     press: ?Press = null,
+    /// The emoji picker, in the place of the keys while it is open.
+    emoji: emoji.State = .{},
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         for (s.langs.items) |l| gpa.free(l);
@@ -113,12 +116,12 @@ fn ofLocale(app: *App) ?*const layouts.Layout {
     return null;
 }
 
-fn nowUs(app: *App) i64 {
+pub fn nowUs(app: *App) i64 {
     return app.platform.nowUs();
 }
 
 /// The window of the layer, when it shows in `top`.
-fn shows(app: *App, top: *Widget) bool {
+pub fn shows(app: *App, top: *Widget) bool {
     const s = &app.osk;
     if (!s.visible) return false;
     const win = app.winOf(top) orelse return false;
@@ -130,7 +133,7 @@ fn weight(k: layouts.Key) i32 {
     return switch (k) {
         .text, .dead => 10,
         .shift, .backspace, .@"return" => 15,
-        .symbols, .globe => 12,
+        .symbols, .globe, .emoji => 12,
         .space => 40,
     };
 }
@@ -211,6 +214,7 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.win = win;
     s.shifted = false;
     s.dead = null;
+    s.emoji.close();
     sendInsets(app, win, height);
 }
 
@@ -236,12 +240,12 @@ pub fn focus(app: *App, win: *plat.Window, on: bool) void {
 
 // ---- Keys ----
 
-fn commitText(app: *App, win: *plat.Window, text: []const u8) void {
+pub fn commitText(app: *App, win: *plat.Window, text: []const u8) void {
     app.handleEvent(.{ .commit = .{ .window = win, .text = text } });
 }
 
 /// A press and a release of a special key, as `ztk::inject key` builds them.
-fn sendKey(app: *App, win: *plat.Window, name: []const u8) void {
+pub fn sendKey(app: *App, win: *plat.Window, name: []const u8) void {
     const sym = keysym.fromName(name) orelse return;
     const now: u32 = @truncate(@as(u64, @intCast(@max(nowUs(app), 0))) / 1000);
     var k: event.Event = .{ .key = .{ .window = win, .keysym = sym, .keycode = 0, .pressed = true, .repeat = false, .mods = .{}, .time_ms = now } };
@@ -297,6 +301,7 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .@"return" => sendKey(app, win, "Return"),
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
+        .emoji => s.emoji.show(),
         // The symbols level comes in step 3.
         .symbols => {},
     }
@@ -310,6 +315,7 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
 pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, y: f32) bool {
     const s = &app.osk;
     if (!shows(app, top)) return false;
+    if (s.emoji.open) return emoji.touch(app, top, id, phase, x, y);
     const win = app.winOf(top).?;
     var buf: [max_keys]KeyBox = undefined;
     const list = keys(app, top.geom.w, top.geom.h, &buf);
@@ -372,6 +378,7 @@ pub fn pointer(app: *App, top: *Widget, ev: event.Event) bool {
     return switch (ev) {
         .button => |b| b.button == 1 and touch(app, top, id, if (b.pressed) .began else .ended, b.x, b.y),
         .motion => |m| m.mods.button1 and touch(app, top, id, .moved, m.x, m.y),
+        .scroll => |sc| emoji.wheel(app, top, sc),
         else => false,
     };
 }
@@ -399,7 +406,7 @@ fn variantAt(key: geom.Rect, vs: []const u8, w: i32, x: f32, y: f32) ?usize {
     return null;
 }
 
-fn invalidate(top: *Widget) void {
+pub fn invalidate(top: *Widget) void {
     top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
@@ -414,13 +421,14 @@ fn label(l: *const layouts.Layout, k: layouts.Key) []const u8 {
         .backspace => "\u{232b}",
         .symbols => "?123",
         .globe => l.label,
+        .emoji => "\u{1f600}",
         .space => "",
         .@"return" => "\u{23ce}",
     };
 }
 
 /// A mixed with B, by N of 255 parts of B.
-fn mix(a: geom.Color, c: geom.Color, n: u16) geom.Color {
+pub fn mix(a: geom.Color, c: geom.Color, n: u16) geom.Color {
     const m = struct {
         fn f(x: u8, y: u8, k: u16) u8 {
             return @intCast((@as(u16, x) * (255 - k) + @as(u16, y) * k) / 255);
@@ -429,13 +437,14 @@ fn mix(a: geom.Color, c: geom.Color, n: u16) geom.Color {
     return .{ .r = m.f(a.r, c.r, n), .g = m.f(a.g, c.g, n), .b = m.f(a.b, c.b, n), .a = 255 };
 }
 
-fn opaque_(c: geom.Color) geom.Color {
+pub fn opaque_(c: geom.Color) geom.Color {
     return .{ .r = c.r, .g = c.g, .b = c.b, .a = 255 };
 }
 
 /// Paints the layer after the widgets of `top`.
 pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     if (!shows(app, top)) return;
+    if (app.osk.emoji.open) return emoji.paint(app, top, b);
     const s = &app.osk;
     const l = current(app);
     var buf: [max_keys]KeyBox = undefined;
@@ -586,6 +595,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         }
         return str(it, if (s.shifted) "shift" else "base");
     }
+    if (eq(u8, sub, "emoji")) return emoji.cmd(app, it, argv);
     if (eq(u8, sub, "layouts")) {
         var out: std.ArrayListUnmanaged(Value) = .empty;
         for (layouts.all) |l| try out.append(it.alloc(), try str(it, l.name));
@@ -622,7 +632,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         };
         return ztcl.value.newList(it.alloc(), out.items);
     }
-    return it.fail("bad option \"{s}\": must be configure, hide, language, show, or state", .{sub});
+    return it.fail("bad option \"{s}\": must be configure, emoji, hide, language, show, or state", .{sub});
 }
 
 test "the keys of each layout fit a window and are 48 high" {

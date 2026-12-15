@@ -34,7 +34,7 @@ pub const Layout = struct {
 };
 
 /// The bottom row of each letters layout.
-pub const bottom = "{symbols} {globe} {space} {return}";
+pub const bottom = "{symbols} {globe} {emoji} {space} {return}";
 
 pub const all = [_]Layout{
     .{
@@ -169,6 +169,8 @@ pub const Key = union(enum) {
     backspace,
     symbols,
     globe,
+    /// Opens the emoji picker (emoji.zig).
+    emoji,
     space,
     @"return",
     dead: []const u8,
@@ -179,7 +181,7 @@ pub fn parse(word: []const u8) Key {
     if (word.len < 2 or word[0] != '{' or word[word.len - 1] != '}') return .{ .text = word };
     const n = word[1 .. word.len - 1];
     if (std.mem.startsWith(u8, n, "dead:")) return .{ .dead = n[5..] };
-    inline for (.{ "shift", "backspace", "symbols", "globe", "space", "return" }) |s|
+    inline for (.{ "shift", "backspace", "symbols", "globe", "emoji", "space", "return" }) |s|
         if (std.mem.eql(u8, n, s)) return @field(Key, s);
     return .{ .text = word };
 }
