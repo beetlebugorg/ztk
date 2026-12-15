@@ -328,6 +328,19 @@ test "compact: info script survives a compact" {
     try t.expectEqualStrings("main.tcl", try h.eval("info script"));
 }
 
+// ztk#2409: a compact dropped the probes of ztcl::probe (ztcl#2461).
+test "compact: a probe and its records survive a compact" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.compact_threshold = 0;
+    _ = try h.eval("package require ztcl::probe; proc f {} {}; ztcl::probe add -proc f; f");
+    try t.expect(h.app.maybeCompact());
+    _ = try h.eval("f");
+    try t.expectEqualStrings("1", try h.eval("llength [ztcl::probe list]"));
+    try t.expectEqualStrings("2", try h.eval("llength [ztcl::probe records]"));
+}
+
 // ztk#1462: the runner ran each top command with no scan range, so the
 // collector never ran and a long script kept each value.
 test "gc: a long loop at the top of a script file stays under a cap" {

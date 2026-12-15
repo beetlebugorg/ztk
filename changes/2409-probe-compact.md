@@ -1,0 +1,1 @@
+- **Probes through a compact (#2409).** A probe of `ztcl::probe` and its records stay after ztk compacts the memory of the interpreter.
