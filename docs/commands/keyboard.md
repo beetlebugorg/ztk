@@ -18,6 +18,14 @@ The headless backend of ztk, with `-mode on`.
 
 Windows 11, with `-mode on`.
 
+![The same form and keyboard in a window with a title bar on macOS](../site/shots/keyboard-macos-light.png)
+
+macOS, with `-mode on`.
+
+![The same form and keyboard in a web page](../site/shots/keyboard-web-light.png)
+
+A web page in Chrome, with `-mode on`.
+
 ## Synopsis
 
 ```tcl
