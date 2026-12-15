@@ -598,7 +598,7 @@ pub fn findPrefix(comptime T: type, names: []const []const u8, text: []const u8)
     var count: usize = 0;
     for (names, 0..) |n, i| {
         if (std.mem.eql(u8, n, text)) return .{ .idx = i, .ambiguous = false };
-        if (text.len > 0 and std.mem.startsWith(u8, n, text)) {
+        if (std.mem.startsWith(u8, n, text)) {
             found = i;
             count += 1;
         }

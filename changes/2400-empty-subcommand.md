@@ -1,0 +1,1 @@
+- **An empty subcommand of grid, pack, and place (#2400).** `place {} .` gives `ambiguous option ""`, as in Tk.

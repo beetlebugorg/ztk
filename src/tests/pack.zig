@@ -133,6 +133,7 @@ test "place: info, configure, forget, and the messages" {
         .{ "place .a -bordermode q", "bad bordermode \"q\": must be inside, outside, or ignore" },
         .{ "place bogus", "wrong # args: should be \"place option|pathName args\"" },
         .{ "place bogus .a", "bad option \"bogus\": must be configure, content, forget, info, or slaves" },
+        .{ "place {} .a", "ambiguous option \"\": must be configure, content, forget, info, or slaves" },
         .{ "place .a -in .zz", "bad window path name \".zz\"" },
         .{ "place .a -in .a", "can't place .a relative to itself" },
         .{ "place .a -width q", "bad screen distance \"q\"" },
