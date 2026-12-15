@@ -339,7 +339,7 @@ fn setPairs(w: *Widget, it: *ztcl.Interp, args: []const Value, restore: bool) Er
     while (k < args.len) : (k += 2) {
         const word = try it.str(args[k]);
         const i = try resolve(w, it, try find(w, it, word));
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{word});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{word});
         const text = checked(w, it, opts[i], try it.str(args[k + 1])) catch |e| {
             if (e == error.TclError) it.startContext("\n    (processing \"{s}\" option)", .{word});
             if (restore) {

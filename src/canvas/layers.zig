@@ -246,7 +246,7 @@ fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
 
 /// Sets the options of the layer at `i` from `pairs`.
 fn configure(w: *Widget, s: *Set, it: *ztcl.Interp, i: usize, pairs: []const Value) ztcl.Error!void {
-    if (pairs.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
+    if (pairs.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const opt = try it.str(pairs[k]);
@@ -307,7 +307,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         var k: usize = 1;
         while (k < rest.len) : (k += 2) {
             const opt = try it.str(rest[k]);
-            if (k + 1 >= rest.len) return it.fail("value for \"{s}\" missing", .{opt});
+            if (k + 1 >= rest.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{opt});
             if (std.mem.eql(u8, opt, "-above")) {
                 at = try layerArg(s, it, rest[k + 1]) + 1;
             } else if (std.mem.eql(u8, opt, "-below")) {

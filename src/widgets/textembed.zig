@@ -387,7 +387,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
     while (i < pairs.len) : (i += 2) {
         const name = try it.str(pairs[i]);
         const o = try findOpt(it, kind, name);
-        if (i + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = try it.str(pairs[i + 1]);
         switch (o) {
             .valign => p.valign = @fromBackingInt(@intCast(text.unique(&align_words, v) orelse return it.fail("bad align \"{s}\": must be baseline, bottom, center, or top", .{v}))),
@@ -405,7 +405,7 @@ fn parse(w: *Widget, it: *ztcl.Interp, kind: Kind, pairs: []const Value) ztcl.Er
                 p.window = v;
             },
             .image => {
-                if (v.len > 0 and w.app.images.find(v) == null) return it.fail("image \"{s}\" {s}", .{ v, options.notExist(it) });
+                if (v.len > 0 and w.app.images.find(v) == null) return options.failCode(it, "TK LOOKUP IMAGE", v, "image \"{s}\" {s}", .{ v, options.notExist(it) });
                 p.image = v;
             },
             .name => p.name = v,

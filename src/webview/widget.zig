@@ -1233,7 +1233,7 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
         }
         const known = std.mem.eql(u8, o, "-command") or std.mem.eql(u8, o, "-errorcommand") or std.mem.eql(u8, o, "-timeout");
         if (!known) return it.fail("bad option \"{s}\": must be -command, -errorcommand, or -timeout", .{o});
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{o});
+        if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{o});
         if (std.mem.eql(u8, o, "-command")) {
             command = try it.str(argv[i + 1]);
             held[0] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;
@@ -1475,7 +1475,7 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
             if (!is_call and i + 1 == argv.len) break;
             return it.fail("bad option \"{s}\": must be {s}-command, -errorcommand, or -timeout", .{ o, if (is_call) "-json, " else "" });
         }
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{o});
+        if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{o});
         if (std.mem.eql(u8, o, "-command")) {
             command = try it.str(argv[i + 1]);
             held[0] = if (it.holdsCommandValue(argv[i + 1])) argv[i + 1] else null;

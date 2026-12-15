@@ -303,7 +303,7 @@ command place {
         error {
             frame .cf3
             place .cf3 -x
-        } {value for "-x" missing} NONE
+        } {value for "-x" missing} {TK VALUE_MISSING}
         error {
             frame .cf4
             place .cf4 -bogus 1

@@ -717,16 +717,16 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!u
     const t = try it.str(v);
     if (std.mem.eql(u8, t, "end")) {
         if (for_insert) return d.tabs.items.len;
-        return it.fail("Invalid slave specification {s}", .{t});
+        return options.badManagedSpec(it, t);
     }
-    if (std.mem.eql(u8, t, "current")) return d.current orelse it.fail("tab '{s}' not found", .{t});
+    if (std.mem.eql(u8, t, "current")) return d.current orelse tabNotFound(it, t);
     if (t.len > 0 and t[0] == '@') {
         var parts = std.mem.splitScalar(u8, t[1..], ',');
         const xs = parts.next() orelse "";
         const ys = parts.next() orelse "";
         if (std.fmt.parseInt(i32, xs, 10)) |x| {
             if (std.fmt.parseInt(i32, ys, 10)) |y| {
-                return tabAt(w, x, y) orelse it.fail("tab '{s}' not found", .{t});
+                return tabAt(w, x, y) orelse tabNotFound(it, t);
             } else |_| {}
         } else |_| {}
     }
@@ -740,15 +740,15 @@ fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
     if (std.fmt.parseInt(i64, t, 0)) |i| {
         if (i < 0 or i >= d.tabs.items.len) {
             // Tk 9 names the index as given, in quotes.
-            if (it.tcl9()) return it.fail("Managed window index \"{s}\" out of bounds", .{t});
-            return it.fail("Slave index {d} out of bounds", .{i});
+            if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
+            return it.failCode("TTK SLAVE INDEX", "Slave index {d} out of bounds", .{i});
         }
         return @intCast(i);
     } else |_| {}
     if (t.len > 0 and t[0] == '.') if (w.app.find(t)) |c| {
         return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
     };
-    return it.fail("Invalid slave specification {s}", .{t});
+    return options.badManagedSpec(it, t);
 }
 
 fn tabAt(w: *Widget, x: i32, y: i32) ?usize {
@@ -800,7 +800,7 @@ fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
 /// pair gives an error before any change, so the tab stays as it was.
 /// The strings are the strings of the script, valid for the command.
 fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!TabOptions {
-    if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
+    if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
     var o: TabOptions = .{};
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
@@ -933,8 +933,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (std.mem.eql(u8, t, "current")) return if (d.current) |c| .{ .int = @intCast(c) } else Value.empty;
         if (t.len > 0 and t[0] == '@') {
             var parts = std.mem.splitScalar(u8, t[1..], ',');
-            const x = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return it.fail("Invalid slave specification {s}", .{t});
-            const y = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return it.fail("Invalid slave specification {s}", .{t});
+            const x = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return options.badManagedSpec(it, t);
+            const y = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return options.badManagedSpec(it, t);
             return if (tabAt(w, x, y)) |i| .{ .int = @intCast(i) } else Value.empty;
         }
         return .{ .int = @intCast(try tabArg(w, it, argv[2], std.mem.eql(u8, t, "end"))) };
@@ -1280,4 +1280,10 @@ pub fn register(app: *App) !void {
         \\    }
         \\}
     );
+}
+
+/// The error of a tab that does not exist: `Tab` in Tk 9.1.
+fn tabNotFound(it: *ztcl.Interp, t: []const u8) ztcl.Error {
+    if (it.tcl9()) return it.failCode("TTK NOTEBOOK TAB", "Tab '{s}' not found", .{t});
+    return it.failCode("TTK NOTEBOOK TAB", "tab '{s}' not found", .{t});
 }

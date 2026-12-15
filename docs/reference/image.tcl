@@ -64,8 +64,8 @@ command image {
             image create photo pic -width 40 -height 30
             list [image width pic] [image height pic]
         } {40 30}
-        error {image create vector} {image type "vector" doesn't exist} NONE -tcl 8.6
-        error {image create vector} {image type "vector" does not exist} NONE -tcl 9.1
+        error {image create vector} {image type "vector" doesn't exist} {TK LOOKUP IMAGE_TYPE vector} -tcl 8.6
+        error {image create vector} {image type "vector" does not exist} {TK LOOKUP IMAGE_TYPE vector} -tcl 9.1
         error {image create} {wrong # args: should be "image create type ?name? ?-option value ...?"} {TCL WRONGARGS}
         error {image create photo p -size 3} {unknown option "-size"} NONE
         option -data {
@@ -147,7 +147,8 @@ command image {
                 wide put red -to 0 0 1 1
                 list $before [image width wide] [image height wide]
             } {{0 0} 64 1}
-            error {image create photo w2 -width x} {expected integer but got "x"} NONE
+            error {image create photo w2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+            error {image create photo w2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
         }
         option -height {
             value PIXELS
@@ -161,7 +162,8 @@ command image {
                 image create photo tall -width 10 -height 48
                 image height tall
             } 48
-            error {image create photo h2 -height x} {expected integer but got "x"} NONE
+            error {image create photo h2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+            error {image create photo h2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
         }
         option -density {
             value N
@@ -215,7 +217,7 @@ command image {
                 image create bitmap fg -foreground red
                 fg cget -foreground
             } red
-            error {image create bitmap fg2 -foreground} {value for "-foreground" missing} NONE
+            error {image create bitmap fg2 -foreground} {value for "-foreground" missing} {TK VALUE_MISSING}
         }
         option -size {
             value PIXELS
@@ -267,7 +269,7 @@ command image {
                 image create bitmap bg -background yellow
                 bg cget -background
             } yellow
-            error {image create bitmap bg2 -background} {value for "-background" missing} NONE
+            error {image create bitmap bg2 -background} {value for "-background" missing} {TK VALUE_MISSING}
         }
         option -maskdata {
             value DATA
@@ -315,8 +317,8 @@ command image {
             image delete gone
             info commands gone
         } {}
-        error {image delete nope} {image "nope" doesn't exist} NONE -tcl 8.6
-        error {image delete nope} {image "nope" does not exist} NONE -tcl 9.1
+        error {image delete nope} {image "nope" doesn't exist} {TK LOOKUP IMAGE nope} -tcl 8.6
+        error {image delete nope} {image "nope" does not exist} {TK LOOKUP IMAGE nope} -tcl 9.1
     }
 
     subcommand width {
@@ -331,8 +333,8 @@ command image {
             image create photo w -width 20 -height 10
             image width w
         } 20
-        error {image width nope} {image "nope" doesn't exist} NONE -tcl 8.6
-        error {image width nope} {image "nope" does not exist} NONE -tcl 9.1
+        error {image width nope} {image "nope" doesn't exist} {TK LOOKUP IMAGE nope} -tcl 8.6
+        error {image width nope} {image "nope" does not exist} {TK LOOKUP IMAGE nope} -tcl 9.1
         error {image width} {wrong # args: should be "image width name"} {TCL WRONGARGS}
     }
 
@@ -348,8 +350,8 @@ command image {
             image create photo h -width 20 -height 10
             image height h
         } 10
-        error {image height nope} {image "nope" doesn't exist} NONE -tcl 8.6
-        error {image height nope} {image "nope" does not exist} NONE -tcl 9.1
+        error {image height nope} {image "nope" doesn't exist} {TK LOOKUP IMAGE nope} -tcl 8.6
+        error {image height nope} {image "nope" does not exist} {TK LOOKUP IMAGE nope} -tcl 9.1
     }
 
     subcommand type {
@@ -364,8 +366,8 @@ command image {
             image create bitmap b
             image type b
         } bitmap
-        error {image type nope} {image "nope" doesn't exist} NONE -tcl 8.6
-        error {image type nope} {image "nope" does not exist} NONE -tcl 9.1
+        error {image type nope} {image "nope" doesn't exist} {TK LOOKUP IMAGE nope} -tcl 8.6
+        error {image type nope} {image "nope" does not exist} {TK LOOKUP IMAGE nope} -tcl 9.1
     }
 
     subcommand types {
@@ -409,8 +411,8 @@ command image {
             label .l -image u
             image inuse u
         } 1
-        error {image inuse nope} {image "nope" doesn't exist} NONE -tcl 8.6
-        error {image inuse nope} {image "nope" does not exist} NONE -tcl 9.1
+        error {image inuse nope} {image "nope" doesn't exist} {TK LOOKUP IMAGE nope} -tcl 8.6
+        error {image inuse nope} {image "nope" does not exist} {TK LOOKUP IMAGE nope} -tcl 9.1
     }
 
     subcommand put {

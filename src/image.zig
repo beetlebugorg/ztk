@@ -265,7 +265,7 @@ fn checkTestOptions(it: *ztcl.Interp, args: []const Value) ztcl.Error!void {
     while (i < args.len) : (i += 2) {
         const o = try it.str(args[i]);
         if (!std.mem.eql(u8, o, "-variable")) return it.fail("bad option name \"{s}\"", .{o});
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{o});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{o});
     }
 }
 
@@ -550,7 +550,7 @@ pub fn bitmapText(it: *ztcl.Interp, data: []const u8, file: []const u8) ztcl.Err
 
 fn configureBitmap(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) ztcl.Error!void {
     const b = p.bitmap.?;
-    if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
+    if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
@@ -1048,7 +1048,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     var format_set = false;
     while (k < args.len) : (k += 2) {
         const name = try photoOption(it, try it.str(args[k]));
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = try it.str(args[k + 1]);
         if (std.mem.eql(u8, name, "-file")) {
             gpa.free(p.file);
@@ -1060,11 +1060,11 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             p.data = try gpa.dupe(u8, v);
             load = .data;
         } else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) {
-            const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{v});
+            const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
             const c: u32 = @intCast(std.math.clamp(n, 0, 8192));
             if (name[1] == 'w') p.set_w = c else p.set_h = c;
         } else if (std.mem.eql(u8, name, "-density")) {
-            const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{v});
+            const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
             if (n < 1 or n > 4) return it.fail("bad density \"{s}\": must be 1 to 4", .{v});
             p.density = @intCast(n);
         } else if (std.mem.eql(u8, name, "-format")) {
@@ -1909,7 +1909,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const is_bitmap = std.mem.eql(u8, ty, "bitmap");
         const is_icon = std.mem.eql(u8, ty, "icon");
         const is_test = test_types and (std.mem.eql(u8, ty, "test") or std.mem.eql(u8, ty, "oldtest"));
-        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon and !is_test) return it.fail("image type \"{s}\" {s}", .{ ty, options.notExist(it) });
+        if (!std.mem.eql(u8, ty, "photo") and !is_bitmap and !is_icon and !is_test) return options.failCode(it, "TK LOOKUP IMAGE_TYPE", ty, "image type \"{s}\" {s}", .{ ty, options.notExist(it) });
         var rest = argv[3..];
         var name: []const u8 = undefined;
         var buf: [32]u8 = undefined;
@@ -1979,7 +1979,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for (argv[2..]) |v| {
             const n = try it.str(v);
             @import("tkicons.zig").ensure(app, n);
-            const i = reg.index(n) orelse return it.fail("image \"{s}\" {s}", .{ n, options.notExist(it) });
+            const i = reg.index(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
             const p = reg.list.items[i];
             if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
             testLog(it, p, "delete");
@@ -2011,7 +2011,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"image {s} name\"", .{o});
         const n = try it.str(argv[2]);
         @import("tkicons.zig").ensure(app, n);
-        const p = reg.find(n) orelse return it.fail("image \"{s}\" {s}", .{ n, options.notExist(it) });
+        const p = reg.find(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
         // The size in logical pixels, as a widget lays the image out.
         if (o[0] == 'w') return .{ .int = p.logicalWidth() };
         if (o[0] == 'h') return .{ .int = p.logicalHeight() };

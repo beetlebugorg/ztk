@@ -94,7 +94,7 @@ pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
             return ztcl.value.newList(it.alloc(), out.items);
         }
         if (argv.len == 3) return cgetOf(app, it, argv[2]);
-        if (argv.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
+        if (argv.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
         try configure(app, it, argv[2..]);
         return .{ .str = "" };
     }

@@ -241,7 +241,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 }
                 const o = try option(it, s, &.{ "-displayof", "-format", "-type" }, "-displayof, -format, or -type");
                 i += 1;
-                if (i >= argv.len) return it.fail("value for \"{s}\" missing", .{s});
+                if (i >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{s});
                 const v = try it.str(argv[i]);
                 switch (o) {
                     0 => try checkWindow(app, it, v),
@@ -274,7 +274,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 }
                 const o = try option(it, s, &.{ "-displayof", "-type" }, "-displayof or -type");
                 i += 1;
-                if (i >= argv.len) return it.fail("value for \"{s}\" missing", .{s});
+                if (i >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{s});
                 const v = try it.str(argv[i]);
                 if (o == 0) try checkWindow(app, it, v) else typ = v;
             }

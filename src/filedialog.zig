@@ -100,7 +100,7 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
         const which = for (names, 0..) |n, k| {
             if (std.mem.eql(u8, n, name)) break k;
         } else return it.fail("bad option \"{s}\": must be {s}", .{ name, optionList(a, names) catch return error.OutOfMemory });
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = argv[i + 1];
         const s = try it.str(v);
         const opt = names[which];

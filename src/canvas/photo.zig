@@ -45,7 +45,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     var k = npos;
     while (k < args.len) : (k += 2) {
         const opt = try it.str(args[k]);
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{opt});
         if (std.mem.eql(u8, opt, "-box")) {
             const l = try it.list(args[k + 1]);
             if (l.len != 4) return it.fail("bad box \"{s}\": must be x0 y0 x1 y1", .{try it.str(args[k + 1])});
@@ -61,7 +61,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const app = w.app;
     const name = try it.str(args[0]);
     @import("../tkicons.zig").ensure(app, name);
-    const photo = app.images.find(name) orelse return it.fail("image \"{s}\" {s}", .{ name, options.notExist(it) });
+    const photo = app.images.find(name) orelse return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
     const sub: u32 = if (npos >= 2) try factor(it, args[1]) else 1;
     const zoom: u32 = if (npos >= 3) try factor(it, args[2]) else 1;
     const d = dataOf(w);
@@ -132,7 +132,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
 /// A subsample or a zoom: a whole number of 1 or more.
 fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!u32 {
     const text = try it.str(v);
-    const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return it.fail("expected integer but got \"{s}\"", .{text});
+    const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return options.notInt(it, text);
     if (n < 1 or n > 64) return it.fail("bad factor \"{s}\": must be 1 to 64", .{text});
     return @intCast(n);
 }

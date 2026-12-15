@@ -25,6 +25,6 @@ command ztk::toast {
     } Label
     error {ztk::toast} {wrong # args: should be "ztk::toast text ?arg ...?"} {TCL WRONGARGS}
     error {ztk::toast hi -duration x} {expected integer but got "x"} {TCL VALUE NUMBER}
-    error {ztk::toast hi -duration} {value for "-duration" missing} NONE
+    error {ztk::toast hi -duration} {value for "-duration" missing} {TK VALUE_MISSING}
     error {ztk::toast hi -foo 1} {bad option "-foo": must be -duration} NONE -note {`-duration` is the only option.}
 }

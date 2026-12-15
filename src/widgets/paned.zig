@@ -997,7 +997,7 @@ fn parsePaneOpts(it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!P
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         const k = try optIndex(it, name);
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(args[i + 1]);
         switch (k) {
             0, 1 => {
@@ -1349,12 +1349,12 @@ fn paneArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usiz
     // `end` is the index after the last pane: an insert puts a pane
     // there, and any other subcommand finds no pane at it.
     const i: i64 = if (std.mem.eql(u8, t, "end")) @intCast(n) else if (t.len > 0 and t[0] == '.') {
-        const c = w.app.find(t) orelse return it.fail("Invalid slave specification {s}", .{t});
+        const c = w.app.find(t) orelse return options.badManagedSpec(it, t);
         return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
-    } else std.fmt.parseInt(i64, t, 10) catch return it.fail("Invalid slave specification {s}", .{t});
+    } else std.fmt.parseInt(i64, t, 10) catch return options.badManagedSpec(it, t);
     if (i < 0 or i > n or (!insert and i == n)) {
-        if (it.tcl9()) return it.fail("Managed window index \"{s}\" out of bounds", .{t});
-        return it.fail("Slave index {s} out of bounds", .{t});
+        if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
+        return it.failCode("TTK SLAVE INDEX", "Slave index {s} out of bounds", .{t});
     }
     return @intCast(i);
 }
@@ -1367,7 +1367,7 @@ fn ttkPaneOpts(w: *Widget, it: *ztcl.Interp, p: ?*Pane, args: []const Value) ztc
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         if (!(name.len > 1 and std.mem.startsWith(u8, "-weight", name))) return it.fail("unknown option \"{s}\"", .{name});
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         // A weight above this limit has the limit: the sum of the weights
         // of the panes and the share of each pane stay inside 64 bits.
         const v = try it.int(args[i + 1]);

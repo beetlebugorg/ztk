@@ -64,7 +64,7 @@ fn cmdToast(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         const k = try it.str(opts[i]);
         if (!std.mem.eql(u8, k, "-duration")) return it.fail("bad option \"{s}\": must be -duration", .{k});
     }
-    if (opts.len % 2 == 1) return it.fail("value for \"{s}\" missing", .{try it.str(opts[opts.len - 1])});
+    if (opts.len % 2 == 1) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(opts[opts.len - 1])});
     var ms: i64 = 2500;
     i = 0;
     while (i < opts.len) : (i += 2) ms = try it.int(opts[i + 1]);

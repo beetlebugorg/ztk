@@ -295,7 +295,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     var k: usize = 2;
     while (k < argv.len) : (k += 2) {
         const name = try it.str(argv[k]);
-        if (k + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (k + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = argv[k + 1];
         if (std.mem.eql(u8, name, "-duration") or std.mem.eql(u8, name, "-delay") or std.mem.eql(u8, name, "-repeat")) {
             const n = try it.int(v);
@@ -365,7 +365,7 @@ fn animateCanvas(app: *App, it: *ztcl.Interp, w: *Widget, target: Value, args: [
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = args[k + 1];
         if (std.mem.eql(u8, name, "-duration") or std.mem.eql(u8, name, "-delay") or std.mem.eql(u8, name, "-repeat")) {
             const n = try it.int(v);

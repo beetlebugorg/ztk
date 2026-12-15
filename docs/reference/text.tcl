@@ -823,7 +823,7 @@ command text {
             update
             llength [.bb bbox 1.0]
         } 4
-        error {text .bb2; .bb2 bbox bogus} {bad text index "bogus"} {NONE}
+        error {text .bb2; .bb2 bbox bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX}
     }
 
     subcommand compare {
@@ -920,7 +920,7 @@ command text {
             update
             llength [.dl dlineinfo 1.0]
         } 5
-        error {text .dl2; .dl2 dlineinfo bogus} {bad text index "bogus"} {NONE}
+        error {text .dl2; .dl2 dlineinfo bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX}
     }
 
     subcommand dump {
@@ -1046,7 +1046,7 @@ command text {
             .im2 image cget dot2 -padx
         } 3
         error {text .im3; .im3 image bogus} {bad option "bogus": must be cget, configure, create, or names} {NONE}
-        error {text .im4; .im4 image cget nope -padx} {bad text index "nope"} {NONE}
+        error {text .im4; .im4 image cget nope -padx} {bad text index "nope"} {TK TEXT BAD_INDEX}
     }
 
     subcommand index {
@@ -1067,7 +1067,7 @@ command text {
             .ix2 insert end "abc\ndef"
             .ix2 index "end - 1 chars"
         } 2.3
-        error {text .ix3; .ix3 index bogus} {bad text index "bogus"} {NONE}
+        error {text .ix3; .ix3 index bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX}
     }
 
     subcommand insert {
@@ -1107,7 +1107,7 @@ command text {
             .lc locale 1.0
         } {}
         error {text .lc2; .lc2 locale} {wrong # args: should be ".lc2 locale index"} {TCL WRONGARGS} -tcl 9.1
-        error {text .lc3; .lc3 locale bogus} {bad text index "bogus"} {NONE} -tcl 9.1
+        error {text .lc3; .lc3 locale bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX} -tcl 9.1
     }
 
     subcommand mark {
@@ -1271,7 +1271,7 @@ command text {
             .se insert end [string repeat "line\n" 50]
             .se see end
         } {}
-        error {text .se2; .se2 see bogus} {bad text index "bogus"} {NONE}
+        error {text .se2; .se2 see bogus} {bad text index "bogus"} {TK TEXT BAD_INDEX}
     }
 
     subcommand sync {

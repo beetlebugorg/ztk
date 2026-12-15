@@ -1048,7 +1048,7 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
 
 fn virtualName(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
     if (text.len < 5 or !std.mem.startsWith(u8, text, "<<") or !std.mem.endsWith(u8, text, ">>"))
-        return it.fail("virtual event \"{s}\" is badly formed", .{text});
+        return it.failCode("TK EVENT VIRTUAL MALFORMED", "virtual event \"{s}\" is badly formed", .{text});
     return text[2 .. text.len - 2];
 }
 
@@ -1087,7 +1087,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     while (i < argv.len) : (i += 1) {
         const name = try it.str(argv[i]);
         const opt = genOption(name) orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "bad option \"{s}\": must be " ++ gen_list, .{name});
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         i += 1;
         const val = try it.str(argv[i]);
         if (!accepts(opt, pat.type)) return it.fail("<{s}> event doesn't accept \"{s}\" option", .{ if (pat.type == .virtual) pat.virtual else bind.typeName(pat.type), opt });
@@ -1122,7 +1122,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         } else if (std.mem.eql(u8, opt, "-data")) {
             ev.data = try it.alloc().dupe(u8, val);
         } else if (std.mem.eql(u8, opt, "-delta")) {
-            ev.delta = @floatCast(std.fmt.parseFloat(f64, val) catch return it.fail("expected integer but got \"{s}\"", .{val}));
+            ev.delta = @floatCast(std.fmt.parseFloat(f64, val) catch return options.notInt(it, val));
             // The packed deltas of <TouchpadScroll>.
             ev.touch = @truncate(std.math.clamp(@as(i64, @intFromFloat(@trunc(ev.delta))), std.math.minInt(i32), std.math.maxInt(i32)));
         } else if (std.mem.eql(u8, opt, "-width")) {
@@ -1373,7 +1373,7 @@ fn warpScreen(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         const opt = genOption(name) orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", name }, "bad option \"{s}\": must be " ++ gen_list, .{name});
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         if (std.mem.eql(u8, opt, "-x")) x = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-y")) y = num.px(try it.int(args[i + 1])) else if (std.mem.eql(u8, opt, "-warp")) warp = try boolValue(it, args[i + 1]);
     }
     if (!warp) return Value.empty;

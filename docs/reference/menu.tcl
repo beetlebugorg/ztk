@@ -503,7 +503,7 @@ command menu {
             menu .ix2 -tearoff 0
             .ix2 index end
         } {} -tcl 9.1 -note {Tk 9 gives the empty string for no entry.}
-        error {menu .ix3; .ix3 index bogus} {bad menu entry index "bogus"} {NONE}
+        error {menu .ix3; .ix3 index bogus} {bad menu entry index "bogus"} {TK MENU INDEX}
         error {menu .ix4; .ix4 index} {wrong # args: should be ".ix4 index string"} {TCL WRONGARGS}
     }
 

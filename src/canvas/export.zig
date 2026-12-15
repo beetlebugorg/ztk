@@ -241,7 +241,7 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const opt = try it.str(args[k]);
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{opt});
         if (with_file and std.mem.eql(u8, opt, "-file")) {
             file = args[k + 1];
             continue;

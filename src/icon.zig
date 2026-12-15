@@ -54,7 +54,7 @@ const opts_text = "-data, -foreground, -size, -stroke, or -viewbox";
 pub fn configure(app: *App, it: *ztcl.Interp, p: *image.Photo, args: []const Value) ztcl.Error!void {
     const ic = p.icon.?;
     const gpa = app.gpa;
-    if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
+    if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);

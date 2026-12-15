@@ -43,7 +43,7 @@ command event {
             event info <<Copy2>>
         } {<Control-Key-c> <Key-F5> <Button-1>}
         error {event add <<A>>} {wrong # args: should be "event add virtual sequence ?sequence ...?"} {TCL WRONGARGS}
-        error {event add A <1>} {virtual event "A" is badly formed} NONE
+        error {event add A <1>} {virtual event "A" is badly formed} {TK EVENT VIRTUAL MALFORMED}
         error {event add <<A>> <<B>>} {virtual event not allowed in definition of another virtual event} NONE
         error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} {TK EVENT KEYSYM}
     }
@@ -81,7 +81,7 @@ command event {
             expr {"<<Open2>>" in [event info]}
         } 1
         example {event info <<Nope>>} {}
-        error {event info x} {virtual event "x" is badly formed} NONE
+        error {event info x} {virtual event "x" is badly formed} {TK EVENT VIRTUAL MALFORMED}
         error {event info a b} {wrong # args: should be "event info ?virtual?"} {TCL WRONGARGS}
     }
 
@@ -105,7 +105,7 @@ command event {
         error {event generate .nope <1>} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {event generate .gf <1><2>} {only one event specification allowed} NONE
         error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} NONE
-        error {event generate .gf <1> -x} {value for "-x" missing} NONE
+        error {event generate .gf <1> -x} {value for "-x" missing} {TK VALUE_MISSING}
         error {event generate .gf <Key> -button 1} {<Key> event doesn't accept "-button" option} NONE -note {Each option is for the event types of Tk, such as `-button` for a button event.}
         error {event generate zzz <1>} {bad window name/identifier "zzz"} NONE -note {WINDOW is a path name or an id of `winfo id`.}
         option -above {
@@ -191,7 +191,8 @@ command event {
                 event generate .gf <MouseWheel> -delta 120
                 set d
             } 120
-            error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} NONE
+            error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+            error {event generate .gf <MouseWheel> -delta x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
         }
         option -detail {
             value DETAIL

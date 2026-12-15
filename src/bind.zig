@@ -479,7 +479,7 @@ pub fn parsePattern(it: *ztcl.Interp, text: []const u8) ztcl.Error!Pattern {
     if (text.len >= 4 and std.mem.startsWith(u8, text, "<<") and std.mem.endsWith(u8, text, ">>")) {
         const name = text[2 .. text.len - 2];
         if (std.mem.indexOf(u8, name, ">>") != null) return it.fail("virtual events may not be composed", .{});
-        if (name.len == 0 or std.mem.indexOfAny(u8, name, "<>") != null) return it.fail("virtual event \"{s}\" is badly formed", .{text});
+        if (name.len == 0 or std.mem.indexOfAny(u8, name, "<>") != null) return it.failCode("TK EVENT VIRTUAL MALFORMED", "virtual event \"{s}\" is badly formed", .{text});
         return .{ .type = .virtual, .virtual = try it.alloc().dupe(u8, name) };
     }
     if (text.len == 0) return it.fail("no events specified in binding", .{});

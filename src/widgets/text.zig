@@ -781,7 +781,7 @@ pub fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Pos {
     var lk: Lookup = .{ .w = w };
     const c: index.Ctx = .{ .buf = data(w).buf, .ptr = &lk, .named = named, .at = atPoint, .display = displayMove, .hidden = hiddenAt, .embeds = data(w).embeds.items.len > 0 };
     return index.parse(c, s) catch |e| switch (e) {
-        error.BadIndex => it.fail("bad text index \"{s}\"", .{s}),
+        error.BadIndex => it.failCode("TK TEXT BAD_INDEX", "bad text index \"{s}\"", .{s}),
         error.NoTag => it.fail("text doesn't contain any characters tagged with \"{s}\"", .{lk.tag}),
     };
 }
@@ -1212,12 +1212,12 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     var xy: [2]i64 = undefined;
     for (0..2) |k| {
         const t = try it.str(argv[3 + k]);
-        xy[k] = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{t});
+        xy[k] = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return options.notInt(it, t);
     }
     var gain: i64 = 10;
     if (argv.len == 6) {
         const t = try it.str(argv[5]);
-        gain = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{t});
+        gain = std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch return options.notInt(it, t);
     }
     const op = try it.str(argv[2]);
     const mark = prefix(op, "mark");

@@ -195,8 +195,8 @@ command ttk::notebook {
             .tnbin insert 0 .tnbin.c
             .tnbin tabs
         } {.tnbin.c .tnbin.a .tnbin.b}
-        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Slave index 9 out of bounds} NONE -tcl 8.6
-        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Managed window index "9" out of bounds} NONE -tcl 9.1
+        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Slave index 9 out of bounds} {TTK SLAVE INDEX} -tcl 8.6
+        error {ttk::notebook .tnbin2; ttk::frame .tnbin2.a; .tnbin2 insert 9 .tnbin2.a} {Managed window index "9" out of bounds} {TTK MANAGED INDEX} -tcl 9.1
     }
     subcommand forget {
         synopsis {PATHNAME forget TAB}
@@ -212,8 +212,8 @@ command ttk::notebook {
             .tnbfo forget .tnbfo.a
             list [.tnbfo tabs] [winfo exists .tnbfo.a]
         } {.tnbfo.b 1}
-        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Slave index 5 out of bounds} NONE -tcl 8.6
-        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Managed window index "5" out of bounds} NONE -tcl 9.1
+        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Slave index 5 out of bounds} {TTK SLAVE INDEX} -tcl 8.6
+        error {ttk::notebook .tnbfo2; .tnbfo2 forget 5} {Managed window index "5" out of bounds} {TTK MANAGED INDEX} -tcl 9.1
     }
     subcommand hide {
         synopsis {PATHNAME hide TAB}
@@ -229,7 +229,8 @@ command ttk::notebook {
             .tnbhi hide 0
             list [.tnbhi tab 0 -state] [.tnbhi select]
         } {hidden .tnbhi.b}
-        error {ttk::notebook .tnbhi2; .tnbhi2 hide bogus} {Invalid slave specification bogus} NONE
+        error {ttk::notebook .tnbhi2; .tnbhi2 hide bogus} {Invalid slave specification bogus} {TTK SLAVE SPEC} -tcl 8.6
+        error {ttk::notebook .tnbhi2; .tnbhi2 hide bogus} {Invalid managed window specification bogus} {TTK MANAGED SPEC} -tcl 9.1
     }
     subcommand index {
         synopsis {PATHNAME index TAB}
@@ -244,7 +245,8 @@ command ttk::notebook {
             foreach p {a b} {ttk::frame .tnbix.$p; .tnbix add .tnbix.$p}
             list [.tnbix index .tnbix.b] [.tnbix index end] [.tnbix index current]
         } {1 2 0}
-        error {ttk::notebook .tnbix2; .tnbix2 index bogus} {Invalid slave specification bogus} NONE
+        error {ttk::notebook .tnbix2; .tnbix2 index bogus} {Invalid slave specification bogus} {TTK SLAVE SPEC} -tcl 8.6
+        error {ttk::notebook .tnbix2; .tnbix2 index bogus} {Invalid managed window specification bogus} {TTK MANAGED SPEC} -tcl 9.1
     }
     subcommand select {
         synopsis {PATHNAME select ?TAB?}

@@ -89,7 +89,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
         const given = try it.str(args[k]);
         const found = optName(given) catch return it.fail("ambiguous option \"{s}\"", .{given});
         const name = found orelse return it.fail("unknown option \"{s}\"", .{given});
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{given});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{given});
         const v = try it.str(args[k + 1]);
         if (std.mem.eql(u8, name, "-channel")) {
             o.channel = v;

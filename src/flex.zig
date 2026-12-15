@@ -1128,7 +1128,7 @@ fn parseItemOpts(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!It
             2 => o.grow = try parseNumber(it, v, "grow"),
             3 => o.margin = try parseSides(it, app, v, "margin"),
             4 => {
-                const n = std.fmt.parseInt(i32, std.mem.trim(u8, text, " \t"), 0) catch return it.fail("expected integer but got \"{s}\"", .{text});
+                const n = std.fmt.parseInt(i32, std.mem.trim(u8, text, " \t"), 0) catch return options.notInt(it, text);
                 o.order = std.math.clamp(n, -1_000_000, 1_000_000);
             },
             5 => o.shrink = try parseNumber(it, v, "shrink"),

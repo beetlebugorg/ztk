@@ -72,7 +72,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             const i = try option(it, try it.str(args[2]));
             return try ztcl.value.newList(a, &.{ .{ .str = paints.option_names[i] }, .{ .str = try a.dupe(u8, paints.optionText(p, i)) } });
         }
-        if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
+        if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
         try configure(w, it, p, args[2..]);
         touched(w);
         return Value.empty;

@@ -258,7 +258,7 @@ fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             if (k + 1 < pairs.len) try rest.append(it.alloc(), pairs[k + 1]);
             continue;
         }
-        if (k + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
         height = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch blk: {
             const px = options.parsePixels(text, w.app.scaling) orelse return it.fail("expected screen distance but got \"{s}\"", .{text});
@@ -321,7 +321,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     while (k < pairs.len) : (k += 2) {
         const name = try it.str(pairs[k]);
         const i = try findOpt(it, opts, name);
-        if (k + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
         if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, m);
     }

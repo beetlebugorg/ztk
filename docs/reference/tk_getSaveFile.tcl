@@ -38,7 +38,7 @@ command tk_getSaveFile {
         tk_getSaveFile -initialfile report.md
     } /u/ada/report.md -note {The headless backend gives the answer of `ztk::inject`.}
     error {tk_getSaveFile -name a.txt} {bad option "-name": must be -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typevariable} NONE -note {The list of the headless backend, which has the options of a dialog of the platform.}
-    error {tk_getSaveFile -title} {value for "-title" missing} NONE
+    error {tk_getSaveFile -title} {value for "-title" missing} {TK VALUE_MISSING}
     option -confirmoverwrite {
         value BOOLEAN
         type boolean
@@ -124,7 +124,7 @@ command tk_getSaveFile {
             The default is `Save As`, in the language of msgcat for the dialog that ztk draws.
         }
         example {tk_getSaveFile -title "Export the picture"} {}
-        error {tk_getSaveFile -title} {value for "-title" missing} NONE
+        error {tk_getSaveFile -title} {value for "-title" missing} {TK VALUE_MISSING}
     }
     option -typevariable {
         value VARNAME

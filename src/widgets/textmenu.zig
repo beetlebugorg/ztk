@@ -65,7 +65,7 @@ fn truth(s: []const u8) bool {
 }
 
 fn int(it: *Interp, s: []const u8) Error!i64 {
-    return std.fmt.parseInt(i64, std.mem.trim(u8, s, " "), 10) catch it.fail("expected integer but got \"{s}\"", .{s});
+    return std.fmt.parseInt(i64, std.mem.trim(u8, s, " "), 10) catch options.notInt(it, s);
 }
 
 fn fmt(it: *Interp, comptime f: []const u8, args: anytype) Error![]const u8 {
@@ -238,7 +238,7 @@ fn cmdSpellWord(it: *Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) Error!Va
     const y = try it.alloc().dupe(u8, try it.str(argv[3]));
     if (try isText(it, w)) {
         const i = if (x.len == 0) try str(it, &.{ w, "index", "insert" }) else try str(it, &.{ w, "index", try fmt(it, "@{s},{s}", .{ x, y }) });
-        const dot = std.mem.indexOfScalar(u8, i, '.') orelse return it.fail("bad text index \"{s}\"", .{i});
+        const dot = std.mem.indexOfScalar(u8, i, '.') orelse return it.failCode("TK TEXT BAD_INDEX", "bad text index \"{s}\"", .{i});
         const line = i[0..dot];
         const start = try fmt(it, "{s}.0", .{line});
         const r = try items(it, try str(it, &.{ "::ztk::priv::spell", "word", w, try str(it, &.{ w, "get", start, try fmt(it, "{s} lineend", .{start}) }), i[dot + 1 ..] }));

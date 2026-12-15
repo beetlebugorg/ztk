@@ -278,7 +278,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             while (k < args.len) : (k += 2) {
                 const n = try it.str(args[k]);
                 const i = try findOpt(it, n);
-                if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{n});
+                if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{n});
                 try setOption(w, it, tag, i, try it.str(args[k + 1]));
                 if (tags_mod.isLayoutOpt(i)) layout = true;
             }

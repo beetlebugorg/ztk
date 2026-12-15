@@ -24,6 +24,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const ttk_style = @import("style.zig");
@@ -168,7 +169,7 @@ fn matches(it: *ztcl.Interp, o: Search, p: Pattern, s: []const u8) ztcl.Error!?b
     switch (o.kind) {
         .integer => {
             if (s.len == 0) return null;
-            const n = it.int(.{ .str = s }) catch return it.fail("expected integer but got \"{s}\"", .{s});
+            const n = it.int(.{ .str = s }) catch return options.notInt(it, s);
             return n == p.int;
         },
         .real => {
@@ -249,7 +250,7 @@ pub fn search(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     const ptext = try it.str(args[args.len - 1]);
     var pat: Pattern = .{ .text = ptext, .pts = try points(a, ptext) };
     switch (o.kind) {
-        .integer => pat.int = it.int(args[args.len - 1]) catch return it.fail("expected integer but got \"{s}\"", .{ptext}),
+        .integer => pat.int = it.int(args[args.len - 1]) catch return options.notInt(it, ptext),
         .real => pat.real = std.fmt.parseFloat(f64, std.mem.trim(u8, ptext, " \t\n")) catch return it.fail("expected floating-point number but got \"{s}\"", .{ptext}),
         .text => if (o.mode == .regexp) {
             _ = try ztcl.regex.matches(it, ptext, "", o.nocase);

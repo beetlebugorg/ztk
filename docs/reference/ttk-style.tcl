@@ -97,7 +97,7 @@ command ttk::style {
             ttk::style layout Plain.TButton {Button.label -sticky nswe}
             ttk::style layout Plain.TButton
         } {Button.label -sticky nswe}
-        error {ttk::style layout Nosuch} {Layout Nosuch not found} NONE
+        error {ttk::style layout Nosuch} {Layout Nosuch not found} {TTK LOOKUP LAYOUT Nosuch}
         error {ttk::style layout Empty.TEntry {Entry.field -children {}}} {Invalid -children value} NONE
         error {ttk::style layout} {wrong # args: should be "ttk::style layout name ?spec?"} {TCL WRONGARGS}
     }

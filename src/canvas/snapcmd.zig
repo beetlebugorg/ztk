@@ -223,7 +223,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             all = true;
             continue;
         }
-        if (k + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{opt});
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{opt});
         k += 1;
         const v = args[k];
         if (std.mem.eql(u8, opt, "-radius")) {

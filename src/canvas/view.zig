@@ -8,6 +8,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const geom = @import("../base/geom.zig");
 const widget = @import("../widget.zig");
@@ -174,7 +175,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
         const o = if (y) &d.free_y else &d.free_x;
         if (std.mem.eql(u8, op, "scroll") and argv.len == 5) {
             const t = try it.str(argv[3]);
-            const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected integer but got \"{s}\"", .{t});
+            const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return options.notInt(it, t);
             const what = try it.str(argv[4]);
             o.* += n * try scroll.scrollUnit(it, what, st);
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {

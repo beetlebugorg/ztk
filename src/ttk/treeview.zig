@@ -518,12 +518,12 @@ fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     if (it.tcl9()) {
         if (t.len == 0 or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false))
             return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
-        return it.fail("Invalid column index \"{s}\"", .{t});
+        return it.failCode("TTK TREE COLUMN", "Invalid column index \"{s}\"", .{t});
     }
     if (std.fmt.parseInt(i64, t, 10)) |_| {
         return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
     } else |_| {}
-    return it.fail("Invalid column index {s}", .{t});
+    return it.failCode("TTK TREE COLUMN", "Invalid column index {s}", .{t});
 }
 
 fn parsePadding(w: *Widget, text: []const u8) ztcl.Error!geom.Insets {
@@ -958,7 +958,7 @@ fn titleCols(w: *Widget, cols: []const usize) usize {
 
 pub fn find(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Item {
     const id = try it.str(v);
-    return data(w).items.get(id) orelse it.fail("Item {s} not found", .{id});
+    return data(w).items.get(id) orelse it.failCode("TTK TREE ITEM", "Item {s} not found", .{id});
 }
 
 pub fn findList(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error![]*Item {
@@ -973,7 +973,7 @@ pub fn columnArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const d = data(w);
     const t = try it.str(v);
     if (t.len > 0 and t[0] == '#') {
-        const n = std.fmt.parseInt(usize, t[1..], 10) catch return it.fail("Invalid column index {s}", .{t});
+        const n = std.fmt.parseInt(usize, t[1..], 10) catch return it.failCode("TTK TREE COLUMN", "Invalid column index {s}", .{t});
         if (n == 0) return 0;
         if (n > d.display.items.len) return it.fail("Column {s} out of range", .{t});
         return d.display.items[n - 1];
@@ -1029,7 +1029,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const n = names[try optIndex(it, names, try it.str(args[i]))];
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{n});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{n});
         const v = try it.str(args[i + 1]);
         if (eq(u8, n, "-image")) {
             if (v.len > 0) @import("../tkicons.zig").ensure(w.app, v);
@@ -1039,7 +1039,7 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         } else if (eq(u8, n, "-open") or eq(u8, n, "-hidden")) {
             _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
         } else if (eq(u8, n, "-height")) {
-            const h = it.int(args[i + 1]) catch return it.fail("expected integer but got \"{s}\"", .{v});
+            const h = it.int(args[i + 1]) catch return options.notInt(it, v);
             if (h <= 0) return it.fail("Invalid item height {d}", .{h});
         } else if (eq(u8, n, "-imageanchor")) {
             if (v.len > 0 and std.meta.stringToEnum(options.Anchor, v) == null) return options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be " ++ anchor_words, .{v});
@@ -1246,7 +1246,7 @@ fn indexArg(it: *ztcl.Interp, v: Value, n: usize) ztcl.Error!usize {
     if (it.tcl9()) return tree9.clampIndex(it, v, n);
     const t = try it.str(v);
     if (std.mem.eql(u8, t, "end")) return n;
-    const k = it.int(v) catch return it.fail("expected integer but got \"{s}\"", .{t});
+    const k = it.int(v) catch return options.notInt(it, t);
     return @intCast(std.math.clamp(k, 0, @as(i64, @intCast(n))));
 }
 
@@ -1537,7 +1537,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const idx_unit: f64 = if (y) st.unit else 1;
         const r = try scroll.command(w, it, argv, v, st, true);
         if (r == null) {
-            const n = it.int(argv[2]) catch return it.fail("expected integer but got \"{s}\"", .{try it.str(argv[2])});
+            const n = it.int(argv[2]) catch return options.notInt(it, try it.str(argv[2]));
             v.moveTo(w, @as(f64, @floatFromInt(@max(n, 0))) * idx_unit, scroll.step_us);
         }
         // In Tk 9.1 the view of rows starts at a whole row.
@@ -1610,7 +1610,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
         var i: usize = 3;
         while (i < argv.len) : (i += 2) {
             const n = try optIndex(it, names, try it.str(argv[i]));
-            if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{names[n]});
+            if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{names[n]});
             const v = try it.str(argv[i + 1]);
             const apply = pass == 1;
             if (heading) switch (n) {
@@ -1639,7 +1639,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                 },
             } else switch (n) {
                 0, 1 => {
-                    const px = options.parsePixels(v, w.app.scaling) orelse return it.fail("expected integer but got \"{s}\"", .{v});
+                    const px = options.parsePixels(v, w.app.scaling) orelse return options.notInt(it, v);
                     if (apply) {
                         const given: ?i32 = if (px < 0 and it.tcl9()) @intCast(@max(px, std.math.minInt(i32))) else null;
                         if (n == 0) {
@@ -2054,7 +2054,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             var i: usize = 4;
             while (i < argv.len) : (i += 2) {
                 const n = try optIndex(it, &tag_opts, try it.str(argv[i]));
-                if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{tag_opts[n]});
+                if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{tag_opts[n]});
                 const v = try it.str(argv[i + 1]);
                 if ((n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
             }
@@ -2130,7 +2130,7 @@ fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     var i: usize = 4;
     while (i < argv.len) : (i += 2) {
         const n = try optIndex(it, &tag9.opts, try it.str(argv[i]));
-        if (i + 1 >= argv.len) return it.fail("value for \"{s}\" missing", .{tag9.opts[n]});
+        if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{tag9.opts[n]});
         const v = try it.str(argv[i + 1]);
         if ((n == 2 or n == 3 or n == 4) and v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
     }

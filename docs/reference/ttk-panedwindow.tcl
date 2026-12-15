@@ -194,8 +194,8 @@ command ttk::panedwindow {
             .tpwin insert 0 .tpwin.c
             .tpwin panes
         } {.tpwin.c .tpwin.a .tpwin.b}
-        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Slave index 9 out of bounds} NONE -tcl 8.6
-        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Managed window index "9" out of bounds} NONE -tcl 9.1
+        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Slave index 9 out of bounds} {TTK SLAVE INDEX} -tcl 8.6
+        error {ttk::panedwindow .tpwin2; ttk::frame .tpwin2.a; .tpwin2 insert 9 .tpwin2.a} {Managed window index "9" out of bounds} {TTK MANAGED INDEX} -tcl 9.1
         option -weight {
             type {integer}
             summary {Sets the share of the pane in a change of the size.}
@@ -213,8 +213,8 @@ command ttk::panedwindow {
             .tpwfo forget .tpwfo.a
             .tpwfo panes
         } .tpwfo.b
-        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Slave index 9 out of bounds} NONE -tcl 8.6
-        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Managed window index "9" out of bounds} NONE -tcl 9.1
+        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Slave index 9 out of bounds} {TTK SLAVE INDEX} -tcl 8.6
+        error {ttk::panedwindow .tpwfo2; .tpwfo2 forget 9} {Managed window index "9" out of bounds} {TTK MANAGED INDEX} -tcl 9.1
     }
     subcommand pane {
         synopsis {PATHNAME pane PANE}

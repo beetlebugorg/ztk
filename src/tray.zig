@@ -78,7 +78,7 @@ fn send(app: *App, t: *const Tray) void {
 }
 
 fn setOptions(app: *App, it: *ztcl.Interp, t: *Tray, args: []const Value) ztcl.Error!void {
-    if (args.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
+    if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);

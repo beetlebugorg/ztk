@@ -113,8 +113,8 @@ command ttk::treeview {
             ttk::treeview .ttvdc -columns {a b c} -displaycolumns {c a}
             .ttvdc cget -displaycolumns
         } {c a}
-        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index zz} NONE -tcl 8.6
-        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index "zz"} NONE -tcl 9.1
+        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index zz} {TTK TREE COLUMN} -tcl 8.6
+        error {ttk::treeview .ttvdc2 -columns {a b} -displaycolumns {zz}} {Invalid column index "zz"} {TTK TREE COLUMN} -tcl 9.1
     }
     option -emptytext {
         value TEXT
@@ -378,7 +378,7 @@ command ttk::treeview {
             .ttvin9 children {}
         } {b a c} -tcl 9.1 -note {With `--tcl 9.1`, `before ITEM` and `after ITEM` put the new item next to ITEM, as in Tk 9.1.}
         error {ttk::treeview .ttvin2; .ttvin2 insert {} end -id a; .ttvin2 insert {} end -id a} {Item a already exists} NONE
-        error {ttk::treeview .ttvin3; .ttvin3 insert nosuch end} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvin3; .ttvin3 insert nosuch end} {Item nosuch not found} {TTK TREE ITEM}
         option -id {
             type {string}
             summary {Sets the ID of the new item.}
@@ -436,8 +436,8 @@ command ttk::treeview {
             .ttvse set a size 5
             .ttvse set a
         } {size 5 date 2} -tcl 8.6
-        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index nocol} NONE -tcl 8.6
-        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index "nocol"} NONE -tcl 9.1
+        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index nocol} {TTK TREE COLUMN} -tcl 8.6
+        error {ttk::treeview .ttvse2 -columns {a}; .ttvse2 insert {} end -id x; .ttvse2 set x nocol} {Invalid column index "nocol"} {TTK TREE COLUMN} -tcl 9.1
         error {ttk::treeview .ttvse3 -columns {a}; .ttvse3 insert {} end -id x; .ttvse3 set x #0} {Display column #0 cannot be set} NONE -tcl 8.6
         example {
             ttk::treeview .ttvse4 -columns {size date}
@@ -465,7 +465,7 @@ command ttk::treeview {
             .ttvch children a {a2 a1}
             .ttvch children a
         } {a2 a1}
-        error {ttk::treeview .ttvch2; .ttvch2 children nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvch2; .ttvch2 children nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand parent {
         synopsis {PATHNAME parent ITEM}
@@ -479,7 +479,7 @@ command ttk::treeview {
             .ttvpr insert a end -id a1
             list [.ttvpr parent a1] [.ttvpr parent a]
         } {a {}}
-        error {ttk::treeview .ttvpr2; .ttvpr2 parent nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvpr2; .ttvpr2 parent nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand next {
         synopsis {PATHNAME next ITEM}
@@ -493,7 +493,7 @@ command ttk::treeview {
             .ttvne insert {} end -id b
             list [.ttvne next a] [.ttvne next b]
         } {b {}}
-        error {ttk::treeview .ttvne2; .ttvne2 next nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvne2; .ttvne2 next nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand prev {
         synopsis {PATHNAME prev ITEM}
@@ -507,7 +507,7 @@ command ttk::treeview {
             .ttvpv insert {} end -id b
             list [.ttvpv prev b] [.ttvpv prev a]
         } {a {}}
-        error {ttk::treeview .ttvpv2; .ttvpv2 prev nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvpv2; .ttvpv2 prev nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand index {
         synopsis {PATHNAME index ITEM}
@@ -521,7 +521,7 @@ command ttk::treeview {
             .ttvix insert {} end -id b
             .ttvix index b
         } 1
-        error {ttk::treeview .ttvix2; .ttvix2 index nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvix2; .ttvix2 index nosuch} {Item nosuch not found} {TTK TREE ITEM}
         example {
             ttk::treeview .ttvix3
             .ttvix3 insert {} end -id a
@@ -562,7 +562,7 @@ command ttk::treeview {
             .ttvmo9 move c before a
             .ttvmo9 children {}
         } {c a b} -tcl 9.1
-        error {ttk::treeview .ttvmo2; .ttvmo2 insert {} end -id a; .ttvmo2 move a nosuch 0} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvmo2; .ttvmo2 insert {} end -id a; .ttvmo2 move a nosuch 0} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand detach {
         synopsis {PATHNAME detach ITEMLIST}
@@ -578,7 +578,7 @@ command ttk::treeview {
             .ttvdt detach a
             list [.ttvdt children {}] [.ttvdt exists a]
         } {b 1}
-        error {ttk::treeview .ttvdt2; .ttvdt2 detach nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvdt2; .ttvdt2 detach nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand delete {
         synopsis {PATHNAME delete ITEMLIST}
@@ -593,7 +593,7 @@ command ttk::treeview {
             .ttvde delete a
             list [.ttvde exists a] [.ttvde exists a1]
         } {0 0}
-        error {ttk::treeview .ttvde2; .ttvde2 delete nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvde2; .ttvde2 delete nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand focus {
         synopsis {PATHNAME focus ?ITEM?}
@@ -609,7 +609,7 @@ command ttk::treeview {
             .ttvfo focus a
             .ttvfo focus
         } a
-        error {ttk::treeview .ttvfo2; .ttvfo2 focus nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvfo2; .ttvfo2 focus nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand selection {
         synopsis {PATHNAME selection}
@@ -636,7 +636,7 @@ command ttk::treeview {
             update
             set ::ttvsel
         } a
-        error {ttk::treeview .ttvsl3; .ttvsl3 selection set nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvsl3; .ttvsl3 selection set nosuch} {Item nosuch not found} {TTK TREE ITEM}
         example {
             ttk::treeview .ttvsl4
             foreach id {a b c d} {.ttvsl4 insert {} end -id $id}
@@ -713,7 +713,8 @@ command ttk::treeview {
             list [.ttvsr1 search {} -glob b*] [.ttvsr1 search {} -all -columns n 3] [.ttvsr1 search {} -cell -columns n -integer 5]
         } {b {a c} {{b n}}}
         error {ttk::treeview .ttvsr2; .ttvsr2 search {} -columns x} {no column specified} NONE
-        error {ttk::treeview .ttvsr3; .ttvsr3 search {} -integer x} {expected integer but got "x"} NONE
+        error {ttk::treeview .ttvsr3; .ttvsr3 search {} -integer x} {expected integer but got "x"} NONE -tcl 8.6
+        error {ttk::treeview .ttvsr3; .ttvsr3 search {} -integer x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     subcommand sort {
         tcl 9.1
@@ -745,7 +746,7 @@ command ttk::treeview {
             update
             expr {[lindex [.ttvsee yview] 0] > 0}
         } 1
-        error {ttk::treeview .ttvsee2; .ttvsee2 see nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvsee2; .ttvsee2 see nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand bbox {
         synopsis {PATHNAME bbox ITEM ?COLUMN?}
@@ -762,7 +763,7 @@ command ttk::treeview {
             update
             list [llength [.ttvbb bbox r0]] [llength [.ttvbb bbox r0 size]] [.ttvbb bbox r29]
         } {4 4 {}}
-        error {ttk::treeview .ttvbb2; .ttvbb2 bbox nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvbb2; .ttvbb2 bbox nosuch} {Item nosuch not found} {TTK TREE ITEM}
     }
     subcommand identify {
         synopsis {PATHNAME identify region|item|column|row|element|cell X Y}
@@ -830,8 +831,8 @@ command ttk::treeview {
             ttk::treeview .ttvcl2 -columns {size}
             .ttvcl2 column #1 -id
         } size
-        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index nocol} NONE -tcl 8.6
-        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index "nocol"} NONE -tcl 9.1
+        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index nocol} {TTK TREE COLUMN} -tcl 8.6
+        error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index "nocol"} {TTK TREE COLUMN} -tcl 9.1
         error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index 7 out of bounds} {TTK TREE COLBOUND} -tcl 8.6
         error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index "7" out of bounds} {TTK TREE COLBOUND} -tcl 9.1
         error {ttk::treeview .ttvcl4 -columns {a}; .ttvcl4 column a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor bogus}
@@ -1002,7 +1003,8 @@ command ttk::treeview {
             .ttvbe item a -open 1
             list [.ttvbe before b] [.ttvbe before a1] [.ttvbe before -norecurse b]
         } {a1 a a}
-        error {ttk::treeview .ttvbe2; .ttvbe2 before nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvbe2; .ttvbe2 before nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvbe2; .ttvbe2 before nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
         option -hidden {
             type {flag}
             summary {Walks the hidden items and the children of a closed item too.}
@@ -1060,7 +1062,8 @@ command ttk::treeview {
             .ttvsz item b -hidden 1
             list [.ttvsz size {}] [.ttvsz size -hidden {}] [.ttvsz size -hidden -recurse {}]
         } {1 2 3}
-        error {ttk::treeview .ttvsz2; .ttvsz2 size nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvsz2; .ttvsz2 size nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvsz2; .ttvsz2 size nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
         option -hidden {
             type {flag}
             summary {Counts the hidden children too.}
@@ -1100,7 +1103,8 @@ command ttk::treeview {
             .ttvdp insert {} end -id b
             list [.ttvdp depth {}] [.ttvdp depth a] [.ttvdp depth a1]
         } {0 1 2}
-        error {ttk::treeview .ttvdp2; .ttvdp2 depth nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvdp2; .ttvdp2 depth nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvdp2; .ttvdp2 depth nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
     }
     subcommand haschildren {
         tcl 9.1
@@ -1116,7 +1120,8 @@ command ttk::treeview {
             .ttvhc insert {} end -id b
             list [.ttvhc haschildren a] [.ttvhc haschildren b]
         } {1 0}
-        error {ttk::treeview .ttvhc2; .ttvhc2 haschildren nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvhc2; .ttvhc2 haschildren nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvhc2; .ttvhc2 haschildren nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
     }
     subcommand detached {
         tcl 9.1
@@ -1213,7 +1218,8 @@ command ttk::treeview {
             .ttvhid hide -recurse {}
             list [.ttvhid item a -hidden] [.ttvhid item a1 -hidden]
         } {1 1}
-        error {ttk::treeview .ttvhid2; .ttvhid2 hide nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvhid2; .ttvhid2 hide nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvhid2; .ttvhid2 hide nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
         option -recurse {
             type {flag}
             summary {Also hides each item under ITEMS.}
@@ -1235,7 +1241,8 @@ command ttk::treeview {
             .ttvunh unhide -recurse {}
             list [.ttvunh item a -hidden] [.ttvunh item a1 -hidden]
         } {0 0}
-        error {ttk::treeview .ttvunh2; .ttvunh2 unhide nosuch} {Item nosuch not found} NONE
+        error {ttk::treeview .ttvunh2; .ttvunh2 unhide nosuch} {Item nosuch not found} NONE -tcl 8.6
+        error {ttk::treeview .ttvunh2; .ttvunh2 unhide nosuch} {Item nosuch not found} {TTK TREE ITEM} -tcl 9.1
         option -recurse {
             type {flag}
             summary {Also shows each item under ITEMS.}
@@ -1288,7 +1295,8 @@ command ttk::treeview {
             update
             expr {[lindex [.ttvyv yview] 0] > 0}
         } 1
-        error {ttk::treeview .ttvyv2; .ttvyv2 yview foo} {expected integer but got "foo"} NONE
+        error {ttk::treeview .ttvyv2; .ttvyv2 yview foo} {expected integer but got "foo"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::treeview .ttvyv2; .ttvyv2 yview foo} {expected integer but got "foo"} {TCL VALUE NUMBER} -tcl 9.1
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

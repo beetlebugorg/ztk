@@ -416,10 +416,10 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                     if (std.mem.eql(u8, mine, id)) return .{ .str = try a0.dupe(u8, w.*.path) };
                 }
                 // An id is a number, as a window id of X11.
-                if (parseId(id) == null) return it.fail("expected integer but got \"{s}\"", .{id});
+                if (parseId(id) == null) return options.notInt(it, id);
                 return it.fail("window id \"{s}\" {s} in this application", .{ id, options.notExist(it) });
             }
-            const n = parseId(id) orelse return it.fail("expected integer but got \"{s}\"", .{id});
+            const n = parseId(id) orelse return options.notInt(it, id);
             const nm = app.atoms.name(n) orelse return it.fail("no atom exists with id \"{s}\"", .{id});
             return .{ .str = try a0.dupe(u8, nm) };
         },

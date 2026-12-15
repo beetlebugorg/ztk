@@ -583,7 +583,7 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         if (std.fmt.parseInt(i32, ys, 0)) |y| return entryAtY(w, y) else |_| {}
     }
     if (std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0)) |i| {
-        if (i < 0) return it.fail("bad menu entry index \"{s}\"", .{text});
+        if (i < 0) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
         return @min(i, n - 1);
     } else |_| {}
     if (it.tcl9()) if (idIndex(w, text)) |i| return @intCast(i);
@@ -591,7 +591,7 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         if (!en.has(.label)) continue;
         if (globMatch(text, en.get(.label))) return @intCast(i);
     }
-    return it.fail("bad menu entry index \"{s}\"", .{text});
+    return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
 }
 
 fn entryAt(w: *Widget, i: i64) ?*Entry {
@@ -671,7 +671,7 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
     const list = kindOpts(en.kind);
     if (pairs.len % 2 != 0) {
         _ = try options.find(it, sp, try it.str(pairs[pairs.len - 1]));
-        return it.fail("value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
+        return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
     }
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {

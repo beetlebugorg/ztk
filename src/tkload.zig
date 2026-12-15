@@ -10,6 +10,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const childapp = @import("childapp.zig");
@@ -123,7 +124,7 @@ fn loadInto(it: *ztcl.Interp, target: Value, args: Value, safe_ok: bool) ztcl.Er
         if (std.mem.eql(u8, word, "-name")) name = try it.str(ws[i + 1]);
         if (std.mem.eql(u8, word, "-use")) {
             const v = try it.str(ws[i + 1]);
-            use = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return it.fail("expected integer but got \"{s}\"", .{v});
+            use = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
         }
     }
     try childapp.load(App.of(it), child, name, use);

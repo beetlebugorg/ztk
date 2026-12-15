@@ -777,7 +777,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 return Value.empty;
             }
             if (layoutOf(d, st)) |l| return str(it, l);
-            return it.fail("Layout {s} not found", .{st});
+            return options.failCode(it, "TTK LOOKUP LAYOUT", st, "Layout {s} not found", .{st});
         },
         4 => return theme(app, it, argv),
         5 => return element(app, it, argv),
@@ -1023,7 +1023,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 const ex = [_]Value{ .{ .str = "image" }, .{ .str = "type" }, spec[0] };
                 if (it.callWords(&ex)) |_| {} else |e| {
                     if (e != error.TclError) return e;
-                    return it.fail("image \"{s}\" {s}", .{ first, options.notExist(it) });
+                    return options.failCode(it, "TK LOOKUP IMAGE", first, "image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
             const owned = try app.gpa.dupe(u8, name);

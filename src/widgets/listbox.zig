@@ -833,7 +833,7 @@ fn itemConfigure(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value)
     while (i < args.len) : (i += 2) {
         const name = try it.str(args[i]);
         const k = try itemOption(it, name);
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const t = try it.str(args[i + 1]);
         var c: ?geom.Color = null;
         if (t.len > 0) {
@@ -880,7 +880,7 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
             // Tcl_GetIntFromObj in ListboxXviewSubCmd (listbox.c).
             const t = try it.str(argv[2]);
             xi = std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
-                return it.fail("expected integer but got \"{s}\"", .{t});
+                return options.notInt(it, t);
         }
         const i = if (y) try getIndex(w, it, argv[2], false) else xi;
         v.moveTo(w, @as(f64, @floatFromInt(@max(i, 0))) * st.unit, scroll.step_us);

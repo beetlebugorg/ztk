@@ -302,7 +302,7 @@ fn imgOf(p: *const image.Photo) Img {
 
 fn int(it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
     const t = try it.str(v);
-    return std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t"), 0) catch it.fail("expected integer but got \"{s}\"", .{t});
+    return std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t"), 0) catch options.notInt(it, t);
 }
 
 /// `ztk::photo subcommand ?arg ...?`.

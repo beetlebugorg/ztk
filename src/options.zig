@@ -1124,3 +1124,17 @@ pub fn freeSlots(w: *Widget) void {
     gpa.free(w.opts);
     w.opts = &.{};
 }
+
+/// The error of a word that names no managed window of a ttk notebook or
+/// panedwindow: `TTK SLAVE SPEC`, and in Tk 9.1 `TTK MANAGED SPEC` with
+/// the words "managed window".
+pub fn badManagedSpec(it: *ztcl.Interp, t: []const u8) ztcl.Error {
+    if (it.tcl9()) return it.failCode("TTK MANAGED SPEC", "Invalid managed window specification {s}", .{t});
+    return it.failCode("TTK SLAVE SPEC", "Invalid slave specification {s}", .{t});
+}
+
+/// The error of a word that is not an integer: `TCL VALUE INTEGER`, and
+/// `TCL VALUE NUMBER` in Tcl 9.1.
+pub fn notInt(it: *ztcl.Interp, text: []const u8) ztcl.Error {
+    return it.failCode(if (it.tcl9()) "TCL VALUE NUMBER" else "TCL VALUE INTEGER", "expected integer but got \"{s}\"", .{text});
+}

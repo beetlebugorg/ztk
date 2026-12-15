@@ -33,7 +33,7 @@ command tk_chooseDirectory {
         tk_chooseDirectory -title "Choose the folder of the project"
     } {} -note {The headless backend answers with a cancel.}
     error {tk_chooseDirectory -name a.txt} {bad option "-name": must be -initialdir, -mustexist, -parent, or -title} NONE
-    error {tk_chooseDirectory -title} {value for "-title" missing} NONE
+    error {tk_chooseDirectory -title} {value for "-title" missing} {TK VALUE_MISSING}
     option -initialdir {
         value FOLDER
         type path
@@ -75,6 +75,6 @@ command tk_chooseDirectory {
             The default is `Choose Directory`, in the language of msgcat for the dialog that ztk draws.
         }
         example {tk_chooseDirectory -title "Choose a folder"} {}
-        error {tk_chooseDirectory -title} {value for "-title" missing} NONE
+        error {tk_chooseDirectory -title} {value for "-title" missing} {TK VALUE_MISSING}
     }
 }

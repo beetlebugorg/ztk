@@ -350,7 +350,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             if (heldSlot(d, p)) |slot| if (slot.*) |v| return v;
             return .{ .str = try it.alloc().dupe(u8, p.*) };
         }
-        if (argv.len % 2 != 0) return it.fail("value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
+        if (argv.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(argv[argv.len - 1])});
         detach(d, it);
         const r = configure(d, it, argv[2..]);
         try attach(d, it);

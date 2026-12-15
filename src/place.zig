@@ -384,7 +384,7 @@ fn configureCmd(it: *ztcl.Interp, app: *App, w: *Widget, args: []const Value) zt
         const name = try it.str(args[i]);
         const found = grid.findPrefix(void, &opt_names, name);
         if (found == null or found.?.ambiguous or name.len < 2) return it.fail("unknown option \"{s}\"", .{name});
-        if (i + 1 >= args.len) return it.fail("value for \"{s}\" missing", .{name});
+        if (i + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(args[i + 1]);
         switch (found.?.idx) {
             0 => {

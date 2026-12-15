@@ -178,7 +178,7 @@ command clipboard {
                 clipboard clear
                 clipboard get -type FOO
             } {CLIPBOARD selection doesn't exist or form "FOO" not defined} NONE
-            error {clipboard get -type} {value for "-type" missing} NONE
+            error {clipboard get -type} {value for "-type" missing} {TK VALUE_MISSING}
         }
     }
 }
