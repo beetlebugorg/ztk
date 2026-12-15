@@ -667,7 +667,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         }
         if (std.mem.indexOfScalar(u8, line, '\t') == null) {
             var run = try shape.cached(&app.fonts, pfont, line);
-            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, style.color);
+            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
             continue;
         }
         // The parts between tabs start at the tab stops.
@@ -680,7 +680,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             first = false;
             if (seg.len == 0) continue;
             var run = try shape.cached(&app.fonts, pfont, seg);
-            try b.textLifted(&app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, style.color);
+            try b.textLifted(&app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, ink(style));
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
@@ -760,10 +760,18 @@ pub fn labelTurned(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []co
         const px = cx + x * cs + y * sn;
         const py = cy - x * sn + y * cs;
         var run = try shape.cached(&app.fonts, pfont, line);
-        if (!try b.textTurned(&app.atlas, &run, px * sc, py * sc, turn, style.color)) {
-            try b.text(&app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, style.color);
+        if (!try b.textTurned(&app.atlas, &run, px * sc, py * sc, turn, ink(style))) {
+            try b.text(&app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, ink(style));
         }
     }
+}
+
+/// The color of the text of a style, with its opacity, as the boxes of
+/// the style have it (ztk#2410).
+fn ink(style: *const Style) geom.Color {
+    var c = style.color;
+    if (style.opacity < 1) c.a = @intFromFloat(@round(@as(f32, @floatFromInt(c.a)) * std.math.clamp(style.opacity, 0, 1)));
+    return c;
 }
 
 /// The longest line that `fitLine` shortens; a longer line is clipped.
@@ -976,4 +984,11 @@ test "paint: centerRest is the half pixel that the middle of a space drops" {
     try std.testing.expectEqual(@as(f32, -0.5), centerRest(-5));
     try std.testing.expectEqual(@as(f32, 0), centerRest(4));
     try std.testing.expectEqual(@as(f32, 0), centerRest(0));
+}
+
+test "paint: the text of a style has the opacity of the style (ztk#2410)" {
+    const st: Style = .{ .color = .{ .r = 0, .g = 0, .b = 0, .a = 255 }, .opacity = 0.2 };
+    try std.testing.expectEqual(@as(u8, 51), ink(&st).a);
+    const full: Style = .{ .color = .{ .r = 9, .g = 9, .b = 9, .a = 128 } };
+    try std.testing.expectEqual(@as(u8, 128), ink(&full).a);
 }
