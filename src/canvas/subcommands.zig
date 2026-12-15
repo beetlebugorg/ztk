@@ -110,6 +110,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "itemcget")) {
         if (args.len != 2) return it.fail("wrong # args: should be \"{s} itemcget tagOrId option\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
+        // The -height of an arc of Tk 9.1 keeps no value.
+        if (item.type == .arc and it.tcl9() and @import("create.zig").isArcHeight(try it.str(args[1]))) return .{ .str = "0.0" };
         const i = try findOpt(it, items.optsOf(item.type), try it.str(args[1]));
         return .{ .str = try a.dupe(u8, try itemOptText(item, it, i)) };
     }

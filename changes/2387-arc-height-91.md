@@ -1,0 +1,1 @@
+- **Arc -height of Tk 9.1 (#2387).** With Tcl 9.1, `-height` of a canvas arc sets the circle through the two points of the chord, and the start and extent of the arc.

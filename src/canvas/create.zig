@@ -229,6 +229,78 @@ fn rebaseAll(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Att
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
 pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
+    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs);
+    return configureOpts(w, it, item, pairs);
+}
+
+/// True when `name` names the `-height` of an arc of Tk 9.1: the full
+/// name, or a start of it that no other option of an arc has.
+pub fn isArcHeight(name: []const u8) bool {
+    if (name.len < 2 or !std.mem.startsWith(u8, "-height", name)) return false;
+    if (name.len == "-height".len) return true;
+    for (items.optsOf(.arc)) |op| if (std.mem.startsWith(u8, op.name, name)) return false;
+    return true;
+}
+
+/// `-height DISTANCE` of an arc of Tk 9.1: the two points become the ends
+/// of a chord, and the arc is the part of a circle at DISTANCE from the
+/// middle of the chord, clockwise when DISTANCE is positive. The points
+/// become the box of the circle and the arc gets its -start and -extent;
+/// the option itself keeps no value, as in Tk.
+fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
+    var rest: std.ArrayListUnmanaged(Value) = .empty;
+    var height: ?f64 = null;
+    var k: usize = 0;
+    while (k < pairs.len) : (k += 2) {
+        const name = try it.str(pairs[k]);
+        if (!isArcHeight(name)) {
+            try rest.append(it.alloc(), pairs[k]);
+            if (k + 1 < pairs.len) try rest.append(it.alloc(), pairs[k + 1]);
+            continue;
+        }
+        if (k + 1 >= pairs.len) return it.fail("value for \"{s}\" missing", .{name});
+        const text = try it.str(pairs[k + 1]);
+        height = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch blk: {
+            const px = options.parsePixels(text, w.app.scaling) orelse return it.fail("expected screen distance but got \"{s}\"", .{text});
+            break :blk @floatFromInt(px);
+        };
+    }
+    try configureOpts(w, it, item, rest.items);
+    const h = height orelse return;
+    if (h == 0 or item.coords().len < 4) return;
+    const x1 = item.coords()[0];
+    const y1 = item.coords()[1];
+    const x2 = item.coords()[2];
+    const y2 = item.coords()[3];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = @sqrt(dx * dx + dy * dy);
+    var start: f64 = 0;
+    var extent: f64 = 0;
+    if (len > 0) {
+        // The normal on the side of a positive height, in screen units.
+        const nx = dy / len;
+        const ny = -dx / len;
+        const r = (len * len / 4 + h * h) / (2 * @abs(h));
+        const off = h - std.math.sign(h) * r;
+        const cx = (x1 + x2) / 2 + off * nx;
+        const cy = (y1 + y2) / 2 + off * ny;
+        try setCoords(w, item, &.{ cx - r, cy - r, cx + r, cy + r });
+        const deg: f64 = 180.0 / std.math.pi;
+        const a1 = @mod(std.math.atan2(-(y1 - cy), x1 - cx) * deg, 360);
+        const a2 = @mod(std.math.atan2(-(y2 - cy), x2 - cx) * deg, 360);
+        start = a1;
+        extent = if (h > 0) -@mod(a1 - a2, 360) else @mod(a2 - a1, 360);
+    }
+    var sb: [64]u8 = undefined;
+    var eb: [64]u8 = undefined;
+    try configureOpts(w, it, item, &.{
+        .{ .str = "-start" },  .{ .str = std.fmt.bufPrint(&sb, "{d}", .{start}) catch "0" },
+        .{ .str = "-extent" }, .{ .str = std.fmt.bufPrint(&eb, "{d}", .{extent}) catch "0" },
+    });
+}
+
+fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
     const gpa = w.app.gpa;
     // The image before the change, for the events of a test image.
     const old_image = if (item.type == .image) try it.alloc().dupe(u8, item.style.attr.image) else "";
