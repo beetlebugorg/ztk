@@ -137,6 +137,10 @@ pub fn windowId(w: *const Widget) u32 {
     return w.window_id;
 }
 
+/// The key of one image element of a ttk layout at its last draw: the
+/// image, the size, and the content of the image and of the nodes below.
+pub const NodeKey = struct { look: u64 = 0, content: u64 = 0 };
+
 pub const Widget = struct {
     app: *App,
     /// Owned by the App allocator, for example ".f.ok".
@@ -192,6 +196,12 @@ pub const Widget = struct {
     /// DirectColor visual (`winfo visualsavailable`).
     visual: Visual = .inherit,
     dirty: Dirty = .{},
+    /// The keys of the image elements of a ttk layout of the script at
+    /// their last draw (`ttk/style.zig` `paintElements`), owned.
+    node_keys: []NodeKey = &.{},
+    /// An Expose event came since the last paint: a node whose image
+    /// changed draws again (`paintElements`).
+    exposed: bool = false,
     /// Counts up at each change of the content of the widget: each
     /// `invalidate` that is not a scroll (`Dirty.scroll`).
     content_serial: u32 = 0,
@@ -1031,6 +1041,7 @@ pub fn free(w: *Widget) void {
     w.classes.deinit(gpa);
     w.freeBindtags();
     w.children.deinit(gpa);
+    gpa.free(w.node_keys);
     w.placed.deinit(gpa);
     if (w.a11y) |t| t.destroy(gpa);
     if (w.picture) |p| {

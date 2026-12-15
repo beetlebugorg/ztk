@@ -12,8 +12,9 @@
 //! of its element. A list adds the widths of its nodes with -side left or
 //! right and takes the largest of the others, and adds the heights of
 //! the nodes with -side top or bottom in the same way. ztk draws its
-//! widgets with its theme, not with elements, so only a layout of the
-//! script counts, and only when ztk knows the size of each of its
+//! widgets with its theme and only the image elements of a layout of the
+//! script (`style.zig` `paintElements`), so only a layout of the script
+//! counts, and only when ztk knows the size of each of its
 //! elements: an image element (the size of its image), `border` (the
 //! padding -borderwidth), `padding` (the padding -padding), and `null`.
 //! Each other layout keeps the size of the widget.
@@ -31,6 +32,8 @@ pub const Side = enum { left, right, top, bottom };
 pub const Node = struct {
     name: []const u8,
     side: ?Side = null,
+    /// The value of -sticky, or null for the default `nswe`.
+    sticky: ?[]const u8 = null,
     children: []const Node = &.{},
 };
 
@@ -56,9 +59,12 @@ pub fn parse(it: *ztcl.Interp, spec: Value, pick: anytype) ztcl.Error![]const No
             const v = try it.str(words[i]);
             switch (which) {
                 0 => n.side = @fromBackingInt(@intCast(try pick(it, v, &side_names, "bad side"))),
-                1 => for (v) |c| switch (c) {
-                    'n', 's', 'e', 'w' => {},
-                    else => return it.fail("Bad -sticky specification {s}", .{v}),
+                1 => {
+                    for (v) |c| switch (c) {
+                        'n', 's', 'e', 'w' => {},
+                        else => return it.fail("Bad -sticky specification {s}", .{v}),
+                    };
+                    n.sticky = v;
                 },
                 2, 3, 4 => _ = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v}),
                 5 => {

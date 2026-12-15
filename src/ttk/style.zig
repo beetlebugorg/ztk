@@ -34,6 +34,7 @@ const App = @import("../app.zig").App;
 const widget = @import("../widget.zig");
 const Value = ztcl.Value;
 const layoutsize = @import("layoutsize.zig");
+const scene = @import("../scene.zig");
 
 /// The state names of `ttk`, in the order of `state` with no argument.
 pub const state_names = [_][]const u8{ "active", "disabled", "focus", "pressed", "selected", "background", "alternate", "invalid", "readonly", "hover", "user6", "user5", "user4", "user3", "user2", "user1" };
@@ -90,8 +91,9 @@ pub const Data = struct {
     sheet: u32 = 0,
     /// The names of `element create`.
     elements: std.ArrayListUnmanaged([]u8) = .empty,
-    /// The element and the image of each `element create NAME image`.
-    element_images: std.ArrayListUnmanaged([2][]u8) = .empty,
+    /// Each `element create NAME image SPEC`: the element, the base image,
+    /// the spec with the map of states, and the value of -sticky.
+    element_images: std.ArrayListUnmanaged([4][]u8) = .empty,
     /// The bad settings (style, option, and value) that a background error
     /// reported already, owned, so a frame reports each one only once.
     reported: std.StringHashMapUnmanaged(void) = .empty,
@@ -104,10 +106,7 @@ pub const Data = struct {
         d.themes.deinit(gpa);
         for (d.elements.items) |e| gpa.free(e);
         d.elements.deinit(gpa);
-        for (d.element_images.items) |e| {
-            gpa.free(e[0]);
-            gpa.free(e[1]);
-        }
+        for (d.element_images.items) |e| for (e) |x| gpa.free(x);
         d.element_images.deinit(gpa);
     }
 
@@ -1036,7 +1035,11 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 errdefer app.gpa.free(e);
                 const im = try app.gpa.dupe(u8, img);
                 errdefer app.gpa.free(im);
-                try d.element_images.append(app.gpa, .{ e, im });
+                const sp = try app.gpa.dupe(u8, try it.str(argv[5]));
+                errdefer app.gpa.free(sp);
+                const st = try app.gpa.dupe(u8, imageSticky(it, argv[6..]));
+                errdefer app.gpa.free(st);
+                try d.element_images.append(app.gpa, .{ e, im, sp, st });
             }
             return Value.empty;
         },
@@ -1094,6 +1097,18 @@ fn checkImageElement(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     return base;
 }
 
+/// The value of -sticky of the options of an image element, `nswe` when
+/// the options have none (the default of ttkImage.c).
+fn imageSticky(it: *ztcl.Interp, args: []const Value) []const u8 {
+    var i: usize = 0;
+    var out: []const u8 = "nswe";
+    while (i + 1 < args.len) : (i += 2) {
+        const o = it.str(args[i]) catch continue;
+        if (o.len > 1 and std.mem.startsWith(u8, "-sticky", o)) out = it.str(args[i + 1]) catch out;
+    }
+    return out;
+}
+
 /// Tk_GetImage of tkImage.c: an image that does not exist is an error
 /// with the code {TK LOOKUP IMAGE name}.
 fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void {
@@ -1117,24 +1132,143 @@ pub fn elementImageSize(app: *App, name: []const u8) ?geom.Size {
     return null;
 }
 
-/// The requested size of a `ttk` widget from the layout of its style,
-/// when the script set that layout and ztk knows the size of each of its
-/// elements (layoutsize.zig), else null.
-pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
+/// The layout of the script for the style of `w` in the current theme or
+/// a parent of it, or null.
+fn scriptLayout(app: *App, w: *const widget.Widget) ?[]const u8 {
     const d = data(app);
     if (d.themes.items.len == 0) return null;
     var st = w.ttkStyle();
     if (st.len == 0) st = w.tk_class;
-    var spec: ?[]const u8 = null;
     var t: ?usize = d.current;
     while (t) |i| : (t = d.themes.items[i].parent) {
-        for (d.themes.items[i].layouts.items) |l| if (std.mem.eql(u8, l.style, st)) {
-            spec = l.spec;
-            break;
-        };
-        if (spec != null) break;
+        for (d.themes.items[i].layouts.items) |l| if (std.mem.eql(u8, l.style, st)) return l.spec;
     }
-    const nodes = layoutsize.parse(app.it, .{ .str = spec orelse return null }, pick) catch return null;
+    return null;
+}
+
+/// Draws the image elements of the layout of the script for the style of
+/// `w`, as Ttk_DrawLayout of ttkLayout.c places them: a node with -side
+/// takes its requested size from that edge of the parcel, another node
+/// the rest, and its children the same parcel. An image fills its parcel
+/// with copies from the top left, or sits at its center with -sticky {}.
+///
+/// The image of a node comes from the map of states of its spec. Each
+/// node keeps the key of its last draw: the image, the size, and the
+/// content of its image and of each node below it. A test image logs
+/// `display` when the image or the size changes, and after an Expose when
+/// the content changed, as the node cache of Tk 9.1 draws a node again
+/// (tests/ttk/nodecache.test).
+pub fn paintElements(w: *widget.Widget, b: *scene.Builder) !void {
+    const app = w.app;
+    const d = data(app);
+    if (d.element_images.items.len == 0) return;
+    const spec = scriptLayout(app, w) orelse return;
+    const nodes = layoutsize.parse(app.it, .{ .str = spec }, pick) catch return;
+    var p: Painter = .{ .w = w, .b = b, .bits = @import("widgets.zig").bits(w) };
+    defer w.exposed = false;
+    try p.list(nodes, .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+}
+
+const Painter = struct {
+    w: *widget.Widget,
+    b: *scene.Builder,
+    bits: u16,
+    index: usize = 0,
+    below: u64 = 0,
+
+    fn list(p: *Painter, nodes: []const layoutsize.Node, parcel: geom.Rect) anyerror!void {
+        var rest = parcel;
+        for (nodes) |n| {
+            var r = rest;
+            if (n.side) |side| {
+                const sz = layoutsize.sizeOf(&.{n}, SizeCtx{ .app = p.w.app }) orelse geom.Size{};
+                switch (side) {
+                    .left, .right => {
+                        r.w = @min(sz.w, rest.w);
+                        if (side == .right) r.x = rest.x + rest.w - r.w else rest.x += r.w;
+                        rest.w -= r.w;
+                    },
+                    .top, .bottom => {
+                        r.h = @min(sz.h, rest.h);
+                        if (side == .bottom) r.y = rest.y + rest.h - r.h else rest.y += r.h;
+                        rest.h -= r.h;
+                    },
+                }
+            }
+            try p.node(n, r);
+            try p.list(n.children, r);
+        }
+    }
+
+    fn node(p: *Painter, n: layoutsize.Node, r: geom.Rect) !void {
+        const app = p.w.app;
+        const it = app.it;
+        const d = data(app);
+        const e = for (d.element_images.items) |e| {
+            if (std.mem.eql(u8, e[0], n.name) or std.mem.eql(u8, e[0], layoutsize.baseName(n.name))) break e;
+        } else return;
+        // The image of the state: the first entry of the map that matches.
+        var name: []const u8 = e[1];
+        const words = it.list(.{ .str = e[2] }) catch return;
+        var i: usize = 1;
+        while (i + 1 < words.len) : (i += 2) {
+            const sp = parseSpec(it, words[i]) catch continue;
+            if (specMatches(sp, p.bits)) {
+                name = it.str(words[i + 1]) catch break;
+                break;
+            }
+        }
+        const ph = app.images.find(name) orelse return;
+        const iw: i32 = @intCast(ph.logicalWidth());
+        const ih: i32 = @intCast(ph.logicalHeight());
+        if (iw <= 0 or ih <= 0 or r.w <= 0 or r.h <= 0) return;
+        const centered = e[3].len == 0;
+        const area: geom.Rect = if (centered) .{ .x = r.x + @divTrunc(r.w - iw, 2), .y = r.y + @divTrunc(r.h - ih, 2), .w = iw, .h = ih } else r;
+        const st = @import("../anim.zig").shown(app, p.w);
+        const label = @import("../widgets/label.zig");
+        p.b.pushClip(r);
+        defer p.b.popClip();
+        var y = area.y;
+        while (y < area.y + area.h) : (y += ih) {
+            var x = area.x;
+            while (x < area.x + area.w) : (x += iw) try label.drawImage(p.b, &app.atlas, ph, x, y, st.opacity, st.color);
+        }
+        const k = p.index;
+        p.index += 1;
+        var h = std.hash.Wyhash.init(0);
+        h.update(name);
+        h.update(std.mem.asBytes(&area));
+        const look = h.final();
+        const content = std.hash.Wyhash.hash(p.below, std.mem.asBytes(&ph.version));
+        p.below = content;
+        if (ph.tst == null) return;
+        if (p.w.node_keys.len <= k) {
+            const more = try app.gpa.realloc(p.w.node_keys, k + 1);
+            for (more[p.w.node_keys.len..]) |*x| x.* = .{ .look = 0, .content = 0 };
+            p.w.node_keys = more;
+        }
+        const old = &p.w.node_keys[k];
+        if (old.look == look and (old.content == content or !p.w.exposed)) return;
+        old.* = .{ .look = look, .content = content };
+        @import("../image.zig").testDisplay(app, ph, .{ 0, 0, @min(iw, r.w), @min(ih, r.h) });
+    }
+};
+
+const SizeCtx = struct {
+    app: *App,
+    pub fn element(c: SizeCtx, name: []const u8) ?layoutsize.ElementSize {
+        return .{ .w = if (elementImageSize(c.app, name)) |s| s.w else 0, .h = if (elementImageSize(c.app, name)) |s| s.h else 0 };
+    }
+};
+
+/// The requested size of a `ttk` widget from the layout of its style,
+/// when the script set that layout and ztk knows the size of each of its
+/// elements (layoutsize.zig), else null.
+pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
+    var st = w.ttkStyle();
+    if (st.len == 0) st = w.tk_class;
+    const spec = scriptLayout(app, w) orelse return null;
+    const nodes = layoutsize.parse(app.it, .{ .str = spec }, pick) catch return null;
     const Ctx = struct {
         app: *App,
         st: []const u8,

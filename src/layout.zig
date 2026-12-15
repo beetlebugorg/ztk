@@ -265,7 +265,21 @@ fn measureNode(w: *Widget) void {
     if (w.class.measure) |f| size = f(w);
     // A layout of the script on the style of a `ttk` widget sets its size.
     if (w.class.ttk) {
-        if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| size = s;
+        if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| {
+            // A frame takes -width and -height above 0 over the size of
+            // its layout, each on its own (TtkFrameSize of ttkFrame.c).
+            const frame_like = std.mem.eql(u8, w.class.tk_class, "TFrame") or std.mem.eql(u8, w.class.tk_class, "TLabelframe");
+            size = s;
+            if (frame_like) {
+                const opts = @import("options.zig");
+                if (opts.maybe(w, "-width")) |o| if (o.value == .pixels and o.value.pixels > 0) {
+                    size.w = o.value.pixels;
+                };
+                if (opts.maybe(w, "-height")) |o| if (o.value == .pixels and o.value.pixels > 0) {
+                    size.h = o.value.pixels;
+                };
+            }
+        }
     }
     // As in Tk, a container with content, with propagation off, and with
     // no size of its own makes no request. It keeps the requested size

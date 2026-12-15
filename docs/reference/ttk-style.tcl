@@ -12,9 +12,9 @@ command ttk::style {
 
         `configure` sets the default value of an option, and `map` sets values for some states, such as `active` or `disabled`. `lookup` gives the value that applies. A theme is a named set of styles, and `theme use` changes the theme of each themed widget.
 
-        In ztk, CSS draws each widget. `configure` and `map` change the look through CSS for the options `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor`. ztk stores the other options for `lookup`. `layout` and `element create` store their data with no effect on the look. [Styling and themes](styling/) has the CSS of ztk.
+        In ztk, CSS draws each widget. `configure` and `map` change the look through CSS for the options `-foreground`, `-background`, `-fieldbackground`, `-bordercolor`, `-borderwidth`, `-relief`, `-padding`, `-font`, and `-indicatorcolor`. ztk stores the other options for `lookup`. `layout` and `element create` change the look only through image elements: ztk draws each image element of a layout of the script over the widget. [Styling and themes](styling/) has the CSS of ztk.
     }
-    difference {`configure`, `map`, and `lookup` change the look only for the options of the list above, through CSS. `layout` and `element create` have no effect on the look.}
+    difference {`configure`, `map`, and `lookup` change the look only for the options of the list above, through CSS. `layout` and `element create` change the look only through image elements.}
     difference {In `map`, a pair with more states wins over an earlier pair with fewer states. Tk 8.6.16 uses the first pair that matches.}
     difference {The themes `classic`, `default`, `clam`, and `alt` have the geometry of Tk on X11, and `default`, `clam`, and `alt` have the colors of the theme of that name of Tk. Their elements are those of `classic`: a `clam` button has no gradient. The theme `modern` and the themes of ztk, such as `ember`, have the look of ztk.}
     difference {The errors of `ttk::style` have the error code `NONE`, except the errors of a wrong count of arguments of `ttk::style`, `lookup`, `layout`, `theme`, and `element`. Tk 8.6.16 gives a code such as `TTK LOOKUP THEME` or `TCL WRONGARGS`.}
@@ -89,7 +89,7 @@ command ttk::style {
         synopsis {ttk::style layout STYLE ?LAYOUT?}
         summary {Gives or sets the layout of the elements of a style.}
         description {
-            A layout is a list of element names, each with options such as `-sticky`, `-side`, `-border`, and `-children`. With no LAYOUT, gives the layout of STYLE. With LAYOUT, checks it as Tk does and stores it. In ztk, CSS draws each part of a widget, so a layout has no effect on the look. A layout that the script sets gives the requested size of a widget of the style when ztk knows the size of each of its elements: an image element (the size of its image), `border` (the padding `-borderwidth`), `padding` (the padding `-padding`), and `null`. The sizes add as in Tk: the widths of the elements with `-side left` or `right`, and the heights of the elements with `-side top` or `bottom`.
+            A layout is a list of element names, each with options such as `-sticky`, `-side`, `-border`, and `-children`. With no LAYOUT, gives the layout of STYLE. With LAYOUT, checks it as Tk does and stores it. In ztk, CSS draws each part of a widget. Of a layout of the script, ztk draws only the image elements, over the widget: a node with `-side` takes its size from that edge, another node the rest, and an image fills its part with copies, or sits at its center with `-sticky {}`. A layout that the script sets gives the requested size of a widget of the style when ztk knows the size of each of its elements: an image element (the size of its image), `border` (the padding `-borderwidth`), `padding` (the padding `-padding`), and `null`. The sizes add as in Tk: the widths of the elements with `-side left` or `right`, and the heights of the elements with `-side top` or `bottom`.
         }
         returns {A layout, or an empty string.}
         see {{ttk::style element}}

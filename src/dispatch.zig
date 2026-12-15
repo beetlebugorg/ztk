@@ -1173,6 +1173,12 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // a widget that has no window yet: one never mapped (#1105). It
     // checks the options first.
     if (!w.alive() or !w.has_window) return Value.empty;
+    // An Expose draws the widget again, as Tk redraws its window: a node
+    // of a ttk layout whose image changed draws again (`paintElements`).
+    if (ev.type == .expose) {
+        w.exposed = true;
+        w.invalidate(.{ .measure = false, .layout = false, .paint = true });
+    }
     // -when head, mark, or tail: the next pass of the loop gives the
     // event (App.runQueued), as the queue of Tcl does in Tk.
     if (!std.mem.eql(u8, when, "now")) {

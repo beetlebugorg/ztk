@@ -1,0 +1,1 @@
+- **The image elements of a ttk layout (#2423).** ztk draws each image element of a `ttk::style layout` of the script, with the image of the state from its map, and draws a node again as the node cache of Tk 9.1 does. `-width` and `-height` of a `ttk::frame` win over the size of its layout.

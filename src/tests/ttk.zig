@@ -427,3 +427,24 @@ test "ttk themes: default, clam, and alt have the geometry of Tk, and an app sta
     _ = try h.eval("ztk::style theme modern");
     try t.expectEqualStrings("modern", try h.eval("ttk::style theme use"));
 }
+
+test "ttk: the image elements of a layout draw again as the node cache of Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    defer _ = h.eval("::ztk::priv::testimages off") catch {};
+    try expectAll(&h, &.{
+        .{ "::ztk::priv::testimages on; image create test nc.base -variable log; image create test nc.alt -variable log; set log {}", "" },
+        .{ "ttk::style element create Nc.map image {nc.base alternate nc.alt} -sticky nswe; ttk::style layout Nc.TFrame {Nc.map -sticky nswe}", "" },
+        .{ "pack [ttk::frame .f -style Nc.TFrame -width 60 -height 40]; update; list [winfo width .f] [winfo height .f] $log", "60 40 {{nc.base display 0 0 30 15}}" },
+        // A draw with nothing changed logs nothing.
+        .{ "set log {}; event generate .f <Expose>; update idletasks; set log", "" },
+        // The state picks the image of the map.
+        .{ ".f state alternate; update idletasks; set log", "{nc.alt display 0 0 30 15}" },
+        // A change of the content draws again only at an Expose.
+        .{ "set log {}; nc.alt changed 0 0 30 15 30 15; update; set log", "" },
+        .{ "event generate .f <Expose>; update idletasks; set log", "{nc.alt display 0 0 30 15}" },
+        // A new size draws again.
+        .{ "set log {}; .f configure -width 90; update; set log", "{nc.alt display 0 0 30 15}" },
+    });
+}

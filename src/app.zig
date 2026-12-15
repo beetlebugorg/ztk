@@ -1385,6 +1385,8 @@ pub const App = struct {
         }
         app.paint_count += 1;
         if (w.class.paint) |f| try app.paintOwn(w, b, f);
+        // The image elements of a layout of the script on a ttk style.
+        if (w.class.ttk) try @import("ttk/style.zig").paintElements(w, b);
         b.pushClip(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
         defer b.popClip();
         // A child toplevel has its own window and its own scene.
