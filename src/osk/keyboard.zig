@@ -419,6 +419,16 @@ fn label(l: *const layouts.Layout, k: layouts.Key) []const u8 {
     };
 }
 
+/// A mixed with B, by N of 255 parts of B.
+fn mix(a: geom.Color, c: geom.Color, n: u16) geom.Color {
+    const m = struct {
+        fn f(x: u8, y: u8, k: u16) u8 {
+            return @intCast((@as(u16, x) * (255 - k) + @as(u16, y) * k) / 255);
+        }
+    };
+    return .{ .r = m.f(a.r, c.r, n), .g = m.f(a.g, c.g, n), .b = m.f(a.b, c.b, n), .a = 255 };
+}
+
 fn opaque_(c: geom.Color) geom.Color {
     return .{ .r = c.r, .g = c.g, .b = c.b, .a = 255 };
 }
@@ -430,15 +440,21 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     const l = current(app);
     var buf: [max_keys]KeyBox = undefined;
     const list = keys(app, top.geom.w, top.geom.h, &buf);
-    var st = app.styles.compute(top, "button", &top.style, app.env);
+    // The colors come from the root of the theme: the keys have its
+    // background and its text color, on a bar of the two mixed.
+    const bg = opaque_(top.style.background);
+    const fg = opaque_(top.style.color);
+    var st = top.style;
+    st.background = bg;
+    st.background2 = null;
+    st.color = fg;
+    st.border_width = .{ 0, 0, 0, 0 };
+    st.radius = .{ 6, 6, 6, 6 };
     const bar: geom.Rect = .{ .x = 0, .y = top.geom.h - height, .w = top.geom.w, .h = height };
     var bar_st = st;
-    bar_st.background = opaque_(top.style.background);
-    bar_st.background2 = null;
-    bar_st.border_width = .{ 0, 0, 0, 0 };
+    bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
     try paint.styledBox(b, bar, &bar_st);
-    st.background = opaque_(st.background);
     for (list, 0..) |k, i| {
         try paint.styledBox(b, k.r, &st);
         const lit = (s.shifted and k.key == .shift) or (s.dead != null and k.key == .dead and std.mem.eql(u8, s.dead.?, k.key.dead));
