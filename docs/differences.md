@@ -100,6 +100,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `xview scroll` and `yview scroll` accept a fraction of a unit, and a scroll eases over 160 ms.
 - `<MouseWheel>` and `<Shift-MouseWheel>` follow Tk 8.7. The wheel does not send `<Button-4>` and `<Button-5>`.
 - `<<Paste>>` deletes the selection before it inserts, as Tk does on Windows and macOS.
+- `vwait` of Tcl 9.1 takes the options of TIP 455, such as `-readable` and `-timeout`. `-nofileevents`, `-notimerevents`, `-noidleevents`, and `-nowindowevents` hold back only the events of ztcl: the windows, the timers of `after`, and the idle scripts of ztk still run during the wait.
 - `grid` differs by one pixel from `wish` in a few layouts with overlapping spans.
 - The cursor `none` hides the pointer on each backend: on X11 with a blank cursor of one pixel, on Wayland with no cursor surface, on Windows with no cursor, on macOS with a blank cursor, and in `--direct` with no drawn arrow.
 - A `panedwindow` that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end. Over a sash, the pointer shape changes with no change of `-cursor`.

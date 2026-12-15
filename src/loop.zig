@@ -586,8 +586,37 @@ fn vwait(it: *ztcl.Interp, name: []const u8) ztcl.Error!Value {
 }
 
 fn cmdVwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (it.tcl9()) {
+        const plain = argv.len == 2 and !std.mem.startsWith(u8, try it.str(argv[1]), "-");
+        if (!plain) return vwaitOptions(it, argv);
+    }
     if (argv.len != 2) return it.wrongArgs("vwait name");
     return vwait(it, try it.str(argv[1]));
+}
+
+/// `vwait` of Tcl 9.1 with options (TIP 455): the command of ztcl, which
+/// runs one pass of this loop for each step of its wait (ztk#2412). The
+/// options `-no...events` hold back only the events of ztcl, not the
+/// windows, the timers, and the idle scripts of ztk.
+fn vwaitOptions(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
+    const saved = it.event_host;
+    var eh = saved orelse ztcl.event.Host{ .now = hostNow, .sleep = null };
+    eh.step = loopStep;
+    it.event_host = eh;
+    defer it.event_host = saved;
+    return ztcl.event.vwait9(it, argv);
+}
+
+fn hostNow(_: ?*anyopaque) i64 {
+    return ztcl.event.sourceNowUs();
+}
+
+/// One pass of the loop with a wait, for the `vwait` of ztcl. False when
+/// no event can come.
+fn loopStep(_: ?*anyopaque, it: *ztcl.Interp) ztcl.Error!bool {
+    const app = App.of(it);
+    if (try app.doOneEvent(true)) return true;
+    return app.canWait();
 }
 
 pub fn cmdTkwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {

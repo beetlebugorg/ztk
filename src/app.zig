@@ -2569,6 +2569,11 @@ pub const App = struct {
         // thread of chanwake.zig ends the wait then. With no such thread
         // the wait ends after 5 ms to look at it again.
         var armed = false;
+        // The timers of ztcl, such as the time of `vwait -timeout`.
+        if (try ztcl.event.nextDue(app.it)) |due| {
+            const us = @max(due - try ztcl.event.monotonicMicros(app.it), 0);
+            timeout = @min(timeout orelse us, us);
+        }
         if (ztcl.event.hasWatches(app.it)) {
             switch (app.armChannels()) {
                 .armed => armed = true,
@@ -2635,7 +2640,7 @@ pub const App = struct {
             while (root.parent) |p| root = p;
             break :blk root.events orelse return .poll;
         };
-        if (s.probes.items.len > 0 or s.watches.items.len * 2 > cwm.max) return .poll;
+        if ((s.watches.items.len + s.probes.items.len) * 2 > cwm.max) return .poll;
         var wants: [cwm.max]cwm.Want = undefined;
         var n: usize = 0;
         for (s.watches.items) |w| {
@@ -2652,6 +2657,17 @@ pub const App = struct {
                 wants[n] = .{ .fd = want.fd, .read = want.read, .write = want.write };
                 n += 1;
             }
+        }
+        // The channels of `vwait -readable` and `-writable`.
+        for (s.probes.items) |p| {
+            const fds = ztcl.chan.probeFds(p.it, p.name) orelse return .poll;
+            if (p.write) {
+                wants[n] = .{ .fd = fds.wfd, .read = false, .write = true };
+            } else {
+                if (fds.ready) return .ready;
+                wants[n] = .{ .fd = fds.fd, .read = true, .write = false };
+            }
+            n += 1;
         }
         if (app.chan_wake == null) app.chan_wake = cwm.ChanWake.init(app.gpa, threadWake, app);
         const cw = app.chan_wake orelse return .poll;

@@ -258,6 +258,31 @@ test "loop: argument errors" {
     try t.expectEqualStrings("wrong # args: should be \"tkwait variable|visibility|window name\"", try h.evalError("tkwait bogus x"));
 }
 
+// ztk#2412: the vwait of Tcl 9.1 takes the options of TIP 455, and its
+// wait runs the timers of ztk.
+test "loop: vwait of Tcl 9.1 with options" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("", try h.eval("vwait"));
+    try t.expectEqualStrings("-1", try h.eval("vwait -timeout 10"));
+    try t.expectEqualStrings("timeleft -1", try h.eval("vwait -extended -timeout 10"));
+    try t.expectEqualStrings("variable a", try h.eval("after 5 {set ::a 1}; vwait -extended a"));
+    try t.expectEqualStrings("variable a variable b", try h.eval("after 5 {set ::a 1}; after 10 {set ::b 1}; vwait -all -extended a b"));
+    try t.expectEqualStrings("1", try h.eval("after 5 {set ::c 1}; expr {[vwait -timeout 1000 c] > 0}"));
+    try t.expectEqualStrings("readable r", try h.eval(
+        \\lassign [chan pipe] r w; puts $w hi; flush $w
+        \\string map [list $r r] [vwait -extended -readable $r]
+    ));
+    try t.expectEqualStrings("timeleft -1", try h.eval("lassign [chan pipe] r2 w2; vwait -extended -timeout 20 -readable $r2"));
+    try t.expectEqualStrings("timeout must be positive", try h.evalError("vwait -timeout -5"));
+    // Tcl 8.6 keeps the one form.
+    try h.it.setTclVersion(.v8_6);
+    try t.expectEqualStrings("wrong # args: should be \"vwait name\"", try h.evalError("vwait -timeout 10 x"));
+}
+
 test "loop: native timers and idle calls" {
     var h: Harness = undefined;
     try h.init();
