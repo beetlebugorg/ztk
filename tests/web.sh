@@ -152,6 +152,15 @@ ok = len(web) == 2 and web == native and float(web[0]) > 0
 print(("ok" if ok else "FAIL") + ": a DOM wheel event of 37 pixels scrolls the listbox as the native pan does (web %r, native %r)" % (web, native))
 sys.exit(0 if ok else 1)
 PY
+# A pinch of a trackpad (ztk#2422): a DOM wheel event with ctrlKey over the
+# list runs a <Control-MouseWheel> binding and does not pan the list.
+pre="bind%20$lb%20%3CControl-MouseWheel%3E%20%7Bset%20::pinched%20%25D%3B%20break%7D"
+out="$(page "example=gallery&light&size=860x680&cssscale=1&pre=$pre&wheel=$lwhere,0,37,ctrl=1&test=list%20%5Binfo%20exists%20::pinched%5D%20%5B$lb%20yview%5D")"
+echo "$out" > "$work/pinch.json"
+case "$(tr -d '\n' < "$work/pinch.json")" in
+*'"check":"1 {0.0 '*) echo "ok: a pinch runs <Control-MouseWheel> and does not pan" ;;
+*) echo "FAIL: a pinch runs <Control-MouseWheel> and does not pan ($(cat "$work/pinch.json"))"; fail=1 ;;
+esac
 # The same on a canvas that the page draws at half its size, as a narrow
 # page does (#824): 37 pixels of the page are 74 pixels of the app, so the
 # list follows the fingers.

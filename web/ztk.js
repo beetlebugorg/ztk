@@ -1541,7 +1541,10 @@ export async function start(firstCanvas, options = {}) {
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       mods(e); ex.ztk_pointer(...pos(e));
-      if (e.deltaMode === 0 && ex.ztk_pan) {
+      // A pinch of a trackpad comes as a wheel with ctrlKey and deltaMode
+      // 0: it goes to the wheel with Control, so <Control-MouseWheel>
+      // zooms, as on the desktop (ztk#2422). Two fingers that scroll pan.
+      if (e.deltaMode === 0 && !e.ctrlKey && ex.ztk_pan) {
         const [fx, fy] = perCss(canvas.getBoundingClientRect());
         ex.ztk_pan(e.deltaX * fx, e.deltaY * fy);
         return;
@@ -1549,6 +1552,20 @@ export async function start(firstCanvas, options = {}) {
       const k = e.deltaMode === 1 ? 1 / 3 : e.deltaMode === 2 ? 10 : 1 / 100;
       ex.ztk_wheel(e.deltaX * k, e.deltaY * k);
     }, { passive: false, signal });
+    // Safari sends a pinch as gesture events with a scale from the
+    // start of the gesture, and zooms the page with no preventDefault.
+    // Each change goes to the wheel with Control as a pinch of the other
+    // browsers does: a change of 1 in the scale is one wheel step
+    // (ztk#2422).
+    let gestureScale = 1;
+    canvas.addEventListener("gesturestart", (e) => { e.preventDefault(); gestureScale = 1; }, { passive: false, signal });
+    canvas.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      ex.ztk_mods(e.shiftKey, true, e.altKey, e.metaKey); ex.ztk_pointer(...pos(e));
+      ex.ztk_wheel(0, -(e.scale - gestureScale));
+      gestureScale = e.scale;
+    }, { passive: false, signal });
+    canvas.addEventListener("gestureend", (e) => e.preventDefault(), { passive: false, signal });
     on(canvas, "contextmenu", (e) => e.preventDefault());
     // Drops of files and text from the desktop or another page
     // (docs/commands/dnd.md). They count only when a widget of the app
