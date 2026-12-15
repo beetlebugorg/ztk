@@ -1322,6 +1322,12 @@ export async function start(firstCanvas, options = {}) {
     }).catch((e) => log("ztk: the save of the files: " + e));
   };
   // Turns on open, file, and glob, for a page script with no manifest.
+  // Puts a file in the memory file system of the app (after allowFiles),
+  // with the folders above it: a project folder of an example (ztk#2424).
+  const putFile = (path, text) => {
+    if (!ex.ztk_fs_load) throw new Error("ztk_fs_load: no memory file system");
+    if (withBytes(path, (pp, pn) => withBytes(text, (pd, nd) => ex.ztk_fs_load(pp, pn, pd, nd, Date.now()))) !== 0) throw new Error(`ztk_fs_load: ${path}`);
+  };
   const allowFiles = () => { if (ex.ztk_fs_allow && ex.ztk_fs_allow() !== 0) throw new Error("ztk_fs_allow: out of memory"); };
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
@@ -2186,7 +2192,7 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
     if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
   };
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that

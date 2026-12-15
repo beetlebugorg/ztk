@@ -522,6 +522,37 @@ fn arm64Sdk(b: *std.Build, sdk: []const u8) []const u8 {
     return dir;
 }
 
+/// A project folder of examples/: its name, and its .tcl and .css files,
+/// one path for each line, from the folder.
+const ExampleFolder = struct { name: []const u8, files: []const u8 };
+
+/// The folders of examples/ with a main.tcl, for the web build.
+fn exampleFolders(b: *std.Build) []const ExampleFolder {
+    const io = b.graph.io;
+    var out: std.ArrayListUnmanaged(ExampleFolder) = .empty;
+    var top = b.root.root_dir.handle.openDir(io, b.root.joinString(b.allocator, "examples") catch @panic("OOM"), .{ .iterate = true }) catch return &.{};
+    defer top.close(io);
+    var it = top.iterate();
+    while (it.next(io) catch null) |e| {
+        if (e.kind != .directory) continue;
+        var dir = top.openDir(io, e.name, .{ .iterate = true }) catch continue;
+        defer dir.close(io);
+        dir.access(io, "main.tcl", .{}) catch continue;
+        var text: std.ArrayListUnmanaged(u8) = .empty;
+        var w = dir.walk(b.allocator) catch @panic("OOM");
+        defer w.deinit();
+        while (w.next(io) catch null) |f| {
+            if (f.kind != .file) continue;
+            const ext = std.fs.path.extension(f.path);
+            if (!std.mem.eql(u8, ext, ".tcl") and !std.mem.eql(u8, ext, ".css")) continue;
+            text.appendSlice(b.allocator, f.path) catch @panic("OOM");
+            text.append(b.allocator, '\n') catch @panic("OOM");
+        }
+        out.append(b.allocator, .{ .name = b.dupe(e.name), .files = text.items }) catch @panic("OOM");
+    }
+    return out.items;
+}
+
 /// The `ztk` program of one target.
 fn addProgram(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, strip: ?bool, shaders: Shaders) *std.Build.Step.Compile {
     const m = addZtk(b, target, optimize, cfg, shaders, false);
@@ -968,6 +999,14 @@ pub fn build(b: *std.Build) void {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
         }
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("examples"), .install_dir = .{ .custom = "web" }, .install_subdir = "examples", .include_extensions = &.{ ".tcl", ".css" } }).step);
+        // A project folder of examples/ has a main.tcl. The page of the
+        // web build lists its files in files.txt, and loads them before
+        // it runs main.tcl (ztk#2424).
+        for (exampleFolders(b)) |f| {
+            const wf = b.addWriteFiles();
+            const list = wf.add("files.txt", f.files);
+            wasm_step.dependOn(&b.addInstallFileWithDir(list, .{ .custom = "web" }, b.fmt("examples/{s}/files.txt", .{f.name})).step);
+        }
         // ztcl.mjs of the pinned ztcl, for the DomHost of `Interp` of
         // ztk.js with the grant "dom" (ztk#1404). Its checks match the
         // command `dom` of the same ztcl.

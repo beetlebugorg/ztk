@@ -979,7 +979,15 @@ pub const App = struct {
     /// from `info script` can spell the folder in another way than the
     /// embedder (ztk#952).
     pub fn styleRel(app: *App, path: []const u8, a: std.mem.Allocator) !?[]u8 {
-        if (comptime @import("builtin").os.tag == .freestanding) return null;
+        // The browser build has the style sheets that the page gives, by
+        // their names: a full path of the script, such as the folder of a
+        // project example, names the sheet by its last part (ztk#2424).
+        if (comptime @import("builtin").os.tag == .freestanding) {
+            const f = app.virtual_file orelse return null;
+            const base = std.fs.path.basename(path);
+            if (f(base) == null) return null;
+            return try a.dupe(u8, base);
+        }
         const io = app.io orelse return error.NoIo;
         const root = app.style_root orelse return error.NoIo;
         const dir = std.Io.Dir.cwd();

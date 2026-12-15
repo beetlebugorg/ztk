@@ -168,6 +168,14 @@ case "$(printf '%s' "$out" | tr -d '\n')" in
 *'"check":"0.884"'*) echo "ok: a pinch gives <<PinchMoved>> with its scale" ;;
 *) echo "FAIL: a pinch gives <<PinchMoved>> with its scale ($out)" | cut -c1-400; fail=1 ;;
 esac
+# A project folder of examples: main.tcl sources lib/*.tcl and loads
+# vector.css from the folder of [info script] (ztk#2424): an error of
+# either one makes "ok" false.
+out="$(page "example=vector&light&size=860x680&test=file%20tail%20%5Bfile%20dirname%20%5Binfo%20script%5D%5D")"
+case "$(printf '%s' "$out" | tr -d '\n')" in
+*'"ok":true'*'"check":"vector"'*) echo "ok: a project folder of examples runs" ;;
+*) echo "FAIL: a project folder of examples runs ($out)" | cut -c1-400; fail=1 ;;
+esac
 # The same on a canvas that the page draws at half its size, as a narrow
 # page does (#824): 37 pixels of the page are 74 pixels of the app, so the
 # list follows the fingers.
