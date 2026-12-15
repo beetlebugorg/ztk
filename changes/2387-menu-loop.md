@@ -1,0 +1,1 @@
+- **Recursive cascade of a clone (#2387).** A cascade entry of a cloned menu that names a menu above it made ztk clone without end and crash. In Tcl 9.1 mode it is the error of Tk 9.1, `cannot add recursive cascade menu`; in Tcl 8.6 mode the entry gets no clone.

@@ -805,3 +805,13 @@ test "menu: the entry ids, the index of no entry, and the defaults of Tk 9.1 in 
     try expectError(&h, ".m entryconfigure 0 -underline 3p", "bad index \"3p\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"");
     try expectError(&h, ".m foo", "bad option \"foo\": must be activate, add, cget, clone, configure, delete, entrycget, entryconfigure, id, index, insert, invoke, post, postcascade, type, unpost, xposition, or yposition");
 }
+
+test "menu: a cascade of a clone to a menu above it is refused, not cloned without end" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // From menuDraw-16.8 of Tk 9.1.0, and wish 9.1.0.
+    try expectEval(&h, "menu .mbar; menu .mbar.edit; .mbar.edit add cascade -label C -menu .foo; .mbar add cascade -label D -menu .mbar.edit; . configure -menu .mbar; update; winfo exists .#mbar.#mbar#edit", "1");
+    try expectError(&h, ".#mbar.#mbar#edit entryconfigure last -menu .mbar", "cannot add recursive cascade menu \".mbar\"");
+}

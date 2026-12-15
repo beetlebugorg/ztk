@@ -385,6 +385,20 @@ fn parentPath(path: []const u8) []const u8 {
     return if (i == 0) "." else path[0..i];
 }
 
+/// True when the clone c, or a clone above it in the tree of clones, is
+/// a clone of m.
+fn loops(c: *Widget, m: *Widget) bool {
+    var x: ?*Widget = c;
+    while (x) |w| {
+        if (w.class != &class) return false;
+        if (w == m) return true;
+        const master = data(w).master orelse return false;
+        if (std.mem.eql(u8, master, m.path)) return true;
+        x = w.app.find(parentPath(w.path));
+    }
+    return false;
+}
+
 /// Gives each cascade entry of the clone c a clone of its menu.
 fn syncCascades(c: *Widget) ztcl.Error!void {
     if (data(c).master == null) return;
@@ -398,6 +412,12 @@ fn syncCascades(c: *Widget) ztcl.Error!void {
         if (name.len == 0 or inside(name, c.path)) continue;
         const m = app.find(name) orelse continue;
         if (m.class != &class) continue;
+        // A cascade to a menu that has a clone above c would clone
+        // without end. Tk 9.1 refuses it; Tk 8.6 gets no clone.
+        if (loops(c, m)) {
+            if (app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
+            continue;
+        }
         const cn = cloneName(a, c.path, name) catch return error.OutOfMemory;
         if (app.find(cn) == null) try clone(m, app.it, cn, "normal");
         data(c).entries.items[i].set(app.gpa, .menu, cn) catch return error.OutOfMemory;
