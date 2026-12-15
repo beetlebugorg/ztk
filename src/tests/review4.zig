@@ -172,7 +172,7 @@ test "tk is a namespace ensemble: a script adds a subcommand to its map (#1066)"
     try t.expectEqualStrings("1 {unknown or ambiguous subcommand \"nope\": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmethods, or windowingsystem}", try h.eval("list [catch {tk nope} e] $e"));
 }
 
-test "tk attribtable keeps attributes for each window, and the delete of a window or the table removes them (ztk#1851)" {
+test "tk attribtable keeps attributes for each window, and the delete of a window or the table removes them (ztk#2418)" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -204,7 +204,7 @@ test "tk attribtable keeps attributes for each window, and the delete of a windo
     try t.expectEqualStrings("0", try h.eval("llength [info commands tb]"));
 }
 
-test "tk::pkgconfig of Tk 9.1 gives its keys, and Tk 8.6 has none (ztk#1851)" {
+test "tk::pkgconfig of Tk 9.1 gives its keys, and Tk 8.6 has none (ztk#2418)" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -387,4 +387,16 @@ test "the messages of Tk 9.1 for a bitmap mask, a scale variable, a missing imag
     try t.expectEqualStrings("image \"badimage\" does not exist", try h.evalError("ttk::style element create BadImage image badimage"));
     try t.expectEqualStrings("bad index \"notanindex\"", try h.evalError("ttk::combobox .cb; .cb current notanindex"));
     try t.expectEqualStrings("index \"0\" out of range", try h.evalError(".cb current 0"));
+}
+
+test "tk busy takes the cursor of the windowing system: watch on x11, wait on win32 (ztk#2418)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // busy-4.4 of busy.test of Tk 8.6.16, run with --windowingsystem x11
+    // on each host.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; frame .f; tk busy hold .f");
+    try t.expectEqualStrings("watch", try h.eval("tk busy cget .f -cursor"));
+    _ = try h.eval("tk busy forget .f; set ::ztk::priv::windowingsystem win32; tk busy hold .f");
+    try t.expectEqualStrings("wait", try h.eval("tk busy cget .f -cursor"));
 }

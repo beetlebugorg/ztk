@@ -974,9 +974,10 @@ proc ::ztk::priv::tk_busy {args} {
     }
 }
 
-# The cursor of a busy window with no -cursor: watch, or wait on Windows.
+# The cursor of a busy window with no -cursor: watch, or wait on the
+# windowing system win32, as Tk picks it.
 proc ::ztk::priv::BusyDefault {} {
-    return [expr {$::tcl_platform(platform) eq "windows" ? "wait" : "watch"}]
+    return [expr {[tk windowingsystem] eq "win32" ? "wait" : "watch"}]
 }
 
 proc ::ztk::priv::BusyWindow {w} {
