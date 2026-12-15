@@ -583,3 +583,18 @@ test "scrollbar: min-width and min-height of a sheet set the thickness (ztk#1074
     _ = try h.eval("ztk::style add {Scrollbar { min-width: 4px; min-height: 4px; }}; update");
     try t.expectEqualStrings("13", try h.eval("winfo reqwidth .v"));
 }
+
+test "scrollbar: the width of the part arrow of a sheet gives arrows on the hover (ztk#1079)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Scrollbar:hover::arrow { width: 12px; color: #000000; }}");
+    _ = try h.eval("ttk::scrollbar .v; place .v -x 0 -y 0 -width 16 -height 200; .v set 0.25 0.5; update");
+    // At rest the trough runs to the ends.
+    try t.expectEqualStrings("trough", try h.eval(".v identify 8 3"));
+    // On the hover each end has an arrow of 12 pixels.
+    _ = try h.eval("ztk::inject . motion 8 100; update");
+    try t.expectEqualStrings("uparrow", try h.eval(".v identify 8 3"));
+    try t.expectEqualStrings("downarrow", try h.eval(".v identify 8 196"));
+    try t.expectEqualStrings("trough", try h.eval(".v identify 8 14"));
+}

@@ -100,6 +100,7 @@ const Data = struct {
     timer: ?loop_mod.TimerId = null,
     trough: paint.PartAnim = .{},
     thumb: paint.PartAnim = .{},
+    arrow: paint.PartAnim = .{},
 };
 
 /// How long the thumb stays after a scroll, before it fades out.
@@ -204,8 +205,17 @@ fn geo(w: *const Widget) Geo {
     const inner = @max(along - 2 * i, 0);
     // An arrow of Tk is a square of the width, and 1 pixel longer; a
     // short scrollbar has shorter arrows and no trough.
-    const arrow: i32 = if (hasArrows(w)) @min(across + 1, @divTrunc(inner, 2)) else 0;
+    // A sheet gives other scrollbars arrows with the `width` of the part
+    // `arrow`, such as the arrows of WinUI on the hover (ztk#1079).
+    const arrow: i32 = if (hasArrows(w)) @min(across + 1, @divTrunc(inner, 2)) else sheetArrow(w, inner);
     return .{ .start = i + arrow, .len = inner - 2 * arrow, .across = across, .arrow = arrow };
+}
+
+/// The length of an arrow of the sheet: the `width` of the part `arrow`,
+/// or 0 with no width.
+fn sheetArrow(w: *const Widget, inner: i32) i32 {
+    const a = paint.partTarget(@constCast(w), "arrow", &data(w).arrow).flex.width;
+    return if (a > 0) @min(a, @divTrunc(inner, 2)) else 0;
 }
 
 /// The thumb from the fractions, in pixels from the start of the trough.
@@ -299,9 +309,13 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
     const all = g.len + 2 * g.arrow;
     const tr: geom.Rect = if (hz) .{ .x = i, .y = i, .w = all, .h = g.across } else .{ .x = i, .y = i, .w = g.across, .h = all };
     try paint.styledBox(b, tr, &trough);
-    if (g.arrow > 0) {
+    if (g.arrow > 0 and hasArrows(w)) {
         try paintArrow(w, b, g, i, false, th.background);
         try paintArrow(w, b, g, i, true, th.background);
+    } else if (g.arrow > 0) {
+        const ar = paint.partStyle(w, "arrow", &d.arrow).style;
+        try paintGlyph(w, b, g, i, false, ar.color);
+        try paintGlyph(w, b, g, i, true, ar.color);
     }
     const f = shownFractions(w);
     // A view that shows all of its content has no thumb.
@@ -358,6 +372,30 @@ fn paintArrow(w: *Widget, b: *scene.Builder, g: Geo, i: i32, last: bool, bg: geo
     try f.stroke(gpa, &.{ xy[2], xy[0] }, 1, false);
     if (!lit_base) try f.stroke(gpa, &.{ xy[1], xy[2] }, 1, false);
     try paint.fillShape(b, &f, s[1], 1);
+}
+
+/// Paints an arrow of a sheet: a flat triangle in the color of the part
+/// `arrow`, half the width of the bar, in the middle of its square.
+fn paintGlyph(w: *Widget, b: *scene.Builder, g: Geo, i: i32, last: bool, c: geom.Color) !void {
+    if (c.a == 0) return;
+    const gpa = w.app.gpa;
+    const hz = horizontal(w);
+    const n: f32 = @floatFromInt(g.arrow);
+    const al: f32 = @floatFromInt(if (last) g.start + g.len else i);
+    const c0: f32 = @floatFromInt(i);
+    const m: f32 = @floatFromInt(g.across);
+    const mid_a = al + n / 2;
+    const mid_c = c0 + m / 2;
+    const h = @min(n, m) / 4;
+    const tip: f32 = if (last) mid_a + h / 2 else mid_a - h / 2;
+    const base: f32 = if (last) mid_a - h / 2 else mid_a + h / 2;
+    const pts = [3][2]f32{ .{ tip, mid_c }, .{ base, mid_c - h }, .{ base, mid_c + h } };
+    var xy: [3]vpath.Pt = undefined;
+    for (pts, 0..) |p, k| xy[k] = if (hz) .{ .x = p[0], .y = p[1] } else .{ .x = p[1], .y = p[0] };
+    var sh: vpath.Shape = .{};
+    defer sh.deinit(gpa);
+    try sh.contour(gpa, &xy);
+    try paint.fillShape(b, &sh, c, 1);
 }
 
 /// The thumb on a -background of the script keeps 3 to 1 on its

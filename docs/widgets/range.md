@@ -98,4 +98,4 @@ pack .copy -anchor e -pady 8
 - The modern scrollbar is an overlay. Its thumb shows while the view scrolls, on hover, and during a drag, and then fades out. The `classic` theme draws the scrollbar of Tk.
 - A scroll by units or pages eases over 160 ms. A touchpad step adds momentum.
 - The mouse wheel sends `<MouseWheel>` with `%D` (120 for one step), and `<Shift-MouseWheel>` for a horizontal step, as in Tk 8.7. A touchpad gives fractions of 120.
-- The parts `::trough` and `::thumb` and the pseudo-class `:scrolling` accept CSS rules.
+- The parts `::trough` and `::thumb` and the pseudo-class `:scrolling` accept CSS rules. The part `::arrow` gives the modern scrollbar an arrow at each end: its `width` is the length of the arrow, and its `color` is the color of the triangle. A click on an arrow scrolls a unit. On Windows the modern theme shows the arrows on the hover, and the thumb grows in 167 ms, as in WinUI.

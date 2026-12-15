@@ -530,11 +530,18 @@ TProgressbar::bar {
 }
 
 /* ScrollBar: a thin thumb at rest (the panning indicator), and the wide
-   thumb on the hover. */
+   thumb with the arrows on the hover. The thumb grows in
+   ControlFastAnimationDuration (167 ms) with ControlFastOutSlowInKeySpline. */
 Scrollbar::thumb {
   background-color: var(--thumb);
   padding: 4px;
   opacity: 1;
+  transition: padding 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+Scrollbar:hover::arrow, Scrollbar:active::arrow {
+  width: 12px;
+  color: var(--thumb-hover);
 }
 
 Scrollbar:hover::thumb, Scrollbar:active::thumb {
