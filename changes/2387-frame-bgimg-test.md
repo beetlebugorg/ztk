@@ -1,0 +1,1 @@
+- **The test image of a frame background (#2387).** A frame or toplevel with a `-backgroundimage` of the test image type logs `get` and each `display`, as Tk 9.1 does, so the tests frame-15.6 to frame-15.14 pass.

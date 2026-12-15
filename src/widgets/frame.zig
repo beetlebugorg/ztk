@@ -78,11 +78,41 @@ pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
             var x = area.x;
             while (x < area.x + area.w) : (x += iw) try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
         }
+        // A test image logs each tile, a column at a time, as
+        // DrawFrameBackground draws them.
+        if (ph.tst != null) {
+            var x = area.x;
+            while (x < area.x + area.w) : (x += iw) {
+                var ty = area.y;
+                while (ty < area.y + area.h) : (ty += ih) testShown(w, ph, area, x, ty, iw, ih);
+            }
+        }
         return;
     }
     const x = if (area.w > iw) @divTrunc(w.geom.w - iw, 2) else bw - @divTrunc(iw - area.w, 2);
     const y = if (area.h > ih) @divTrunc(w.geom.h - ih, 2) else bw - @divTrunc(ih - area.h, 2);
     try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
+    if (ph.tst != null) testShown(w, ph, area, x, y, iw, ih);
+}
+
+/// Logs the part of a test image at `x`, `y` that `area` shows: the
+/// event `display` of the test image type of the Tk test suite.
+fn testShown(w: *widget.Widget, ph: *const @import("../image.zig").Photo, area: geom.Rect, x: i32, y: i32, iw: i32, ih: i32) void {
+    const x0 = @max(x, area.x);
+    const y0 = @max(y, area.y);
+    const x1 = @min(x + iw, area.x + area.w);
+    const y1 = @min(y + ih, area.y + area.h);
+    if (x1 <= x0 or y1 <= y0) return;
+    @import("../image.zig").testDisplay(w.app, ph, .{ x0 - x, y0 - y, x1 - x0, y1 - y0 });
+}
+
+/// Logs the event `get` of a test image that `-backgroundimage` names
+/// now, as Tk_GetImage does when the option changes.
+pub fn bgImageChanged(w: *widget.Widget, changed: []const usize) void {
+    for (changed) |i| {
+        if (!std.mem.eql(u8, w.class.specs[i].name, "-backgroundimage")) continue;
+        @import("../image.zig").testUse(w.app, w.opts[i].text, "get");
+    }
 }
 
 fn pixelsOf(w: *const widget.Widget, comptime name: []const u8) i32 {
@@ -105,6 +135,7 @@ fn measure(w: *widget.Widget) geom.Size {
 
 fn configured(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
     try checkCreate(w, changed);
+    bgImageChanged(w, changed);
     for (changed) |i| {
         if (std.mem.eql(u8, w.class.specs[i].name, "-class")) w.tk_class = w.opts[i].text;
     }
