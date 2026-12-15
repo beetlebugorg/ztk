@@ -142,7 +142,7 @@ document.addEventListener("keydown", (e) => {
 <script type="module">
 import { start } from "./ztk.js";
 import { panel } from "./download.js";
-const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd"];
+const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd", "vector"];
 const params = new URLSearchParams(location.search);
 const pick = document.getElementById("pick");
 for (const e of examples) pick.add(new Option(e, e));
@@ -303,9 +303,28 @@ let ztk = null;
 // A link with #code=TEXT (base64url of UTF-8) opens that code, for the
 // live snippets of the docs site.
 const shared = location.hash.startsWith("#code=") ? new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))) : null;
+// The files of a project folder of examples/ (ztk#2424): its path in the
+// file system of the app, and its text.
+let folder = [];
 async function load(name) {
-  const tcl = shared != null && name === "" ? shared : await (await fetch(`examples/${name}.tcl`)).text();
-  code.value = tcl;
+  folder = [];
+  if (shared != null && name === "") {
+    code.value = shared;
+    return name;
+  }
+  const one = await fetch(`examples/${name}.tcl`);
+  if (one.ok) {
+    code.value = await one.text();
+    return name;
+  }
+  // A project folder: examples/NAME/main.tcl, and the files of files.txt.
+  const list = await fetch(`examples/${name}/files.txt`);
+  const paths = list.ok ? (await list.text()).split("\n").filter((p) => p) : ["main.tcl"];
+  for (const p of paths) {
+    const r = await fetch(`examples/${name}/${p}`);
+    if (r.ok) folder.push([`/examples/${name}/${p}`, await r.text()]);
+  }
+  code.value = folder.find(([p]) => p.endsWith(`/${name}/main.tcl`))?.[1] ?? "";
   return name;
 }
 async function run() {
@@ -326,8 +345,12 @@ async function run() {
     const css = await fetch(`examples/${name}.css`);
     if (css.ok) ztk.addFile(name + ".css", await css.text());
   }
+  // The files of a project folder, and its main.tcl as the script: so
+  // [info script] names the folder, and the script sources its files.
+  for (const [p, text] of folder) ztk.addFile(p, text);
+  const main = folder.length ? `/examples/${pick.value}/main.tcl` : null;
   // evalAsync: a dialog at the top of the script waits for its answer.
-  const r = await ztk.evalAsync(code.value);
+  const r = await ztk.evalAsync(main ? `info script ${JSON.stringify(main)}\n${code.value}` : code.value);
   window.ztkResult = r;
   document.getElementById("renderer").textContent = ztk.renderer;
   document.title = r.ok ? "ztk: ok" : "ztk: error";
