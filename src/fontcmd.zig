@@ -384,7 +384,11 @@ fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
 }
 
 fn underlineOf(app: *App, v: Value) [2]bool {
-    const s = app.it.str(v) catch return .{ false, false };
+    return linesOf(app, app.it.str(v) catch return .{ false, false });
+}
+
+/// The underline and the overstrike of the font description `s`.
+pub fn linesOf(app: *App, s: []const u8) [2]bool {
     if (lookup(app, std.mem.trim(u8, s, " "))) |n| return .{ n.attrs.underline, n.attrs.overstrike };
     const t = std.mem.trim(u8, s, " \t\n");
     if (t.len > 0 and t[0] == '-' and !isXlfd(t)) {

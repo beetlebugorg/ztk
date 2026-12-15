@@ -665,6 +665,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
                 try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
             }
         }
+        try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
         if (std.mem.indexOfScalar(u8, line, '\t') == null) {
             var run = try shape.cached(&app.fonts, pfont, line);
             try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
@@ -684,6 +685,19 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
+}
+
+/// The lines of `text-decoration` across a line of text `w` wide, with
+/// its base line at `base`: one under the base line, and one through
+/// the middle of the lower case letters. Each is as thick as an
+/// underline of the font, one pixel or more (ztk#2411).
+fn decorate(b: *scene.Builder, style: *const Style, m: font_mod.Metrics, x: i32, base: i32, w: i32) !void {
+    const d = style.text_decoration;
+    if (!d.underline and !d.line_through) return;
+    const t: i32 = @max(1, @divTrunc(m.line_height + 8, 16));
+    const ln: Style = .{ .background = style.color, .opacity = style.opacity };
+    if (d.underline) try styledBox(b, .{ .x = x, .y = base + 1, .w = @max(w, 1), .h = t }, &ln);
+    if (d.line_through) try styledBox(b, .{ .x = x, .y = base - @divTrunc(m.ascent * 3, 10) - @divTrunc(t, 2), .w = @max(w, 1), .h = t }, &ln);
 }
 
 /// The bytes of the character at index `k` of `line`, or null past its end.

@@ -471,3 +471,20 @@ test "frame stats: an input that changes nothing gives no latency to a later fra
     _ = try h.eval(".l configure -text b; update");
     try t.expectEqual(n0, r.input_count);
 }
+
+test "label: text-decoration and an overstrike font set the lines of the text (ztk#2411)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Label.done { text-decoration: line-through; } Label.both { text-decoration: underline line-through; } Label.bad { text-decoration: wavy; }}");
+    _ = try h.eval("label .a -text A; label .b -text B -font {Helvetica 12 overstrike}; label .c -text C; label .d -text D; label .e -text E");
+    _ = try h.eval("ztk::class .a add done; ztk::class .c add both; ztk::class .d add bad");
+    const want = [_][3]u8{ .{ 'a', 0, 1 }, .{ 'b', 0, 1 }, .{ 'c', 1, 1 }, .{ 'd', 0, 0 }, .{ 'e', 0, 0 } };
+    for (want) |x| {
+        var path = [_]u8{ '.', x[0] };
+        const w = h.app.find(&path).?;
+        h.app.ensureStyle(w);
+        try t.expectEqual(x[1] == 1, w.style.text_decoration.underline);
+        try t.expectEqual(x[2] == 1, w.style.text_decoration.line_through);
+    }
+}

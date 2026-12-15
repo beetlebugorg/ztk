@@ -202,6 +202,9 @@ pub const GradStop = struct { offset: f32 = 0, color: geom.Color = .{ .r = 0, .g
 /// The value of `text-overflow`.
 pub const TextOverflow = enum { clip, ellipsis };
 
+/// The lines of `text-decoration`, drawn across the text in its color.
+pub const TextDecoration = struct { underline: bool = false, line_through: bool = false };
+
 pub const Style = struct {
     color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     background: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -260,6 +263,9 @@ pub const Style = struct {
     /// `text-overflow`: a line of a label wider than its box is clipped,
     /// or ends with an ellipsis in the box (`paint.label`). Not inherited.
     text_overflow: TextOverflow = .clip,
+    /// `text-decoration`: a line under the text or through it, or both
+    /// (`paint.label`). Not inherited, as in CSS.
+    text_decoration: TextDecoration = .{},
     /// The material of the system in place of the background
     /// (`backdrop`), on a backend with materials.
     backdrop: scene.Material = .none,
@@ -1151,6 +1157,11 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             }
         } else if (std.mem.eql(u8, n, "-font")) {
             if (@import("fontcmd.zig").parse(w.app, slot.text, st.font)) |d| st.font = d;
+            // A font with underline or overstrike draws its lines as
+            // text-decoration does (ztk#2411).
+            const lines = @import("fontcmd.zig").linesOf(w.app, slot.text);
+            if (lines[0]) st.text_decoration.underline = true;
+            if (lines[1]) st.text_decoration.line_through = true;
         } else if (std.mem.eql(u8, n, "-relief")) {
             if (slot.value == .relief) switch (slot.value.relief) {
                 .flat => st.border_width = .{ 0, 0, 0, 0 },
@@ -1497,6 +1508,7 @@ const Ctx = struct {
                 .cursor => st.cursor = src.cursor,
                 .text_align => st.text_align = src.text_align,
                 .text_overflow => st.text_overflow = src.text_overflow,
+                .text_decoration => st.text_decoration = src.text_decoration,
                 .backdrop => st.backdrop = src.backdrop,
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
@@ -1702,6 +1714,20 @@ const Ctx = struct {
                     const n = t[0].ident;
                     if (std.ascii.eqlIgnoreCase(n, "clip")) st.text_overflow = .clip else if (std.ascii.eqlIgnoreCase(n, "ellipsis")) st.text_overflow = .ellipsis;
                 }
+            },
+            // `none`, or `underline` and `line-through` in any order. The
+            // style and the color of the line are not supported.
+            .text_decoration => {
+                var deco: TextDecoration = .{};
+                var ok = true;
+                for (trim(v)) |tok| switch (tok) {
+                    .ident => |n| {
+                        if (std.ascii.eqlIgnoreCase(n, "underline")) deco.underline = true else if (std.ascii.eqlIgnoreCase(n, "line-through")) deco.line_through = true else if (!std.ascii.eqlIgnoreCase(n, "none")) ok = false;
+                    },
+                    .whitespace => {},
+                    else => ok = false,
+                };
+                if (ok) st.text_decoration = deco;
             },
             .backdrop => {
                 const t = trim(v);
