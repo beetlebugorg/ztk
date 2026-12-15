@@ -1433,7 +1433,9 @@ fn mainHost(init: std.process.Init) !void {
     else if (own_app != null or run_payload != null)
         try sourceAll(&it, arena, app_before, path)
     else if (source_encoding) |e|
-        try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = "-encoding" }, .{ .str = e }, .{ .str = path } }))
+        // A copy: the string of the interp goes away when --allow sets
+        // the capabilities of the interp (#2420).
+        try arena.dupe(u8, try it.str(try ztcl.value.newList(arena, &.{ .{ .str = "source" }, .{ .str = "-encoding" }, .{ .str = e }, .{ .str = path } })))
     else if (from_url)
         ztk.wasmapp.launch_remote
     else if (!shell_mode and path.len > 0 and ztk.wasmapp.isModule(path))

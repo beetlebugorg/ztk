@@ -133,4 +133,9 @@ printf 'puts "$tcl_platform(os) [expr {$tcl_platform(machine) ne "generic"}]"\ne
 check "host mode gives the real tcl_platform" "$($cap "$ztk" --headless "$work/plat.tcl" 2>/dev/null | head -1)" "$(uname -s) 1"
 mkdir -p "$work/proot"; cp "$work/plat.tcl" "$work/proot/plat.tcl"
 check "--root keeps the fixed tcl_platform" "$($cap "$ztk" --headless --root "$work/proot" "$work/proot/plat.tcl" 2>/dev/null | head -1)" "ztcl 0"
+# -encoding NAME FILE with --allow reads the script in NAME, as in
+# Tk_MainEx (main-2.1 of main.test of Tk 8.6.16, #2420): --allow sets the
+# capabilities after the command of the script is made.
+printf 'puts [string equal \342\202\254 \342\202\254]\nexit\n' >"$work/enc.tcl"
+check "-encoding utf-8 with --allow reads the script" "$($cap "$ztk" --headless --allow package -encoding utf-8 "$work/enc.tcl" 2>&1 | head -1)" "1"
 exit "$fail"
