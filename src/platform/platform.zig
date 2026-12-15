@@ -985,6 +985,11 @@ pub const Platform = struct {
         /// view draws its frame from the image page of the atlas, at a
         /// smaller scale when the frame is larger than the page.
         external_images: bool = false,
+        /// The backend shows a surface of the system under a hole of the
+        /// scene (`scene.Backdrop.surface`, with `setMaterials`): a web
+        /// view then draws into a surface of its own, and its pixels do
+        /// not go through ztk (ztk#2402).
+        native_surfaces: bool = false,
         /// The target of each window draws subpixel glyphs: the CPU
         /// renderer on an opaque window (ztk#2170). The core asks for
         /// them only then, and gray glyphs on the other targets.

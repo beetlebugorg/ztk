@@ -42,6 +42,8 @@ const Fns = struct {
     CFRunLoopWakeUp: *const fn (rl: *anyopaque) callconv(.c) void,
     dispatch_after_f: *const fn (when: u64, queue: *anyopaque, ctx: ?*anyopaque, work: *const fn (?*anyopaque) callconv(.c) void) callconv(.c) void,
     dispatch_time: *const fn (when: u64, delta: i64) callconv(.c) u64,
+    CFRetain: *const fn (cf: *anyopaque) callconv(.c) *anyopaque,
+    CFRelease: *const fn (cf: *anyopaque) callconv(.c) void,
 };
 
 var f: Fns = undefined;
@@ -110,6 +112,15 @@ fn onWork(_: ?*anyopaque) callconv(.c) void {
     // CEF asks for its next work when it has one; the longest wait
     // keeps timers of the page going when it does not.
     if (@atomicLoad(i64, &next_ns, .acquire) == 0) schedule(max_delay_ms);
+}
+
+/// Keeps an IOSurface of CEF past its paint call (ztk#2402).
+pub fn retain(cf: *anyopaque) *anyopaque {
+    return f.CFRetain(cf);
+}
+
+pub fn release(cf: *anyopaque) void {
+    f.CFRelease(cf);
 }
 
 /// A monotonic clock in nanoseconds. Windows has no clock_gettime: it

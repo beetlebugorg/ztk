@@ -40,6 +40,10 @@ pub const Backdrop = struct {
     clip: [4]f32,
     radii: [4]f32,
     material: Material,
+    /// A surface of the system in place of a material: an IOSurface of a
+    /// web view on macOS (ztk#2402). The backend shows it as a layer under
+    /// the hole, so the pixels never go through ztk.
+    surface: ?*anyopaque = null,
 };
 
 /// A node of the scene: a group of quads that move together. `tx` and
@@ -638,6 +642,22 @@ pub const Builder = struct {
         q.params = .{ 0, 0, 0, 1 };
         try b.scene.quads.append(b.gpa, q);
         try b.scene.backdrops.append(b.gpa, .{ .rect = rect, .clip = q.clip, .radii = q.radii, .material = material });
+    }
+
+    /// Erases a rect and puts the surface of the system `handle` there:
+    /// a backend with native surfaces shows it under the window
+    /// (`Platform.vtable.native_surfaces`). Logical pixels.
+    pub fn surface(b: *Builder, r: geom.Rect, handle: *anyopaque) !void {
+        if (b.failed) return error.NestingTooDeep;
+        const rect = b.deviceRect(r);
+        if (rect[2] <= 0 or rect[3] <= 0) return;
+        if (b.cull and (intersect(rect, b.clip)[2] <= 0 or intersect(rect, b.clip)[3] <= 0)) return;
+        var q = b.base(.hole, rect);
+        q.fill = .{ 0, 0, 0, 0 };
+        q.fill2 = q.fill;
+        q.params = .{ 0, 0, 0, 1 };
+        try b.scene.quads.append(b.gpa, q);
+        try b.scene.backdrops.append(b.gpa, .{ .rect = rect, .clip = q.clip, .radii = q.radii, .material = .none, .surface = handle });
     }
 
     /// An image of the image page of the atlas, stretched to `r` with a

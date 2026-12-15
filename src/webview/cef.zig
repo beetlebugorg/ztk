@@ -221,11 +221,13 @@ fn onCommandLine(_: [*c]c.cef_app_t, _: [*c]const c.cef_string_t, cl: [*c]c.stru
     // The headless platform of Ozone draws with no display, and the
     // offscreen path needs no GPU.
     // macOS: the keychain of the user is not asked for the storage of
-    // the profile.
-    const pairs = if (is_mac)
-        [_][2][]const u8{ .{ "use-mock-keychain", "" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } }
+    // the profile. The GPU stays on: the page draws on the GPU into an
+    // IOSurface that the window shows (ztk#2402); a view with no surface
+    // still gets its pixels from `on_paint`.
+    const pairs: []const [2][]const u8 = if (is_mac)
+        &.{.{ "use-mock-keychain", "" }}
     else
-        [_][2][]const u8{ .{ "ozone-platform", "headless" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } };
+        &.{ .{ "ozone-platform", "headless" }, .{ "disable-gpu", "" }, .{ "disable-gpu-compositing", "" } };
     for (pairs) |p| {
         var k = str(p[0]);
         defer freeStr(&k);
@@ -416,6 +418,9 @@ pub const Options = struct {
     devtools: bool = false,
     intercept: bool = false,
     background: [4]u8 = .{ 255, 255, 255, 255 },
+    /// Draws into an IOSurface of its own (`surface`) in place of a
+    /// frame of pixels, on macOS (ztk#2402).
+    surface: bool = false,
 };
 pub const Mods = packed struct(u8) { shift: bool = false, lock: bool = false, control: bool = false, alt: bool = false, super: bool = false, _pad: u3 = 0 };
 pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
@@ -512,6 +517,11 @@ pub const View = struct {
     ph: u32 = 0,
     popup_rect: c.cef_rect_t = .{},
     popup_on: bool = false,
+    /// With `Options.surface`: CEF draws into IOSurfaces, and the view
+    /// keeps a reference to the last one of the page and of the popup.
+    shared: bool = false,
+    surf: ?*anyopaque = null,
+    psurf: ?*anyopaque = null,
 
     fn lock(v: *View) void {
         while (!v.mutex.tryLock()) std.atomic.spinLoopHint();
@@ -571,10 +581,10 @@ pub fn create(id: u32, o: Options) !*View {
     if (comptime !supported) return error.Unavailable;
     if (state != .ready) return error.Unavailable;
     const v = try gpa.create(View);
-    v.* = .{ .id = id, .intercept = o.intercept };
+    v.* = .{ .id = id, .intercept = o.intercept, .shared = o.surface and is_mac };
     v.client = .{ .base = viewBase("client"), .get_render_handler = getRender, .get_life_span_handler = getLife, .get_load_handler = getLoad, .get_display_handler = getDisplay, .get_request_handler = getRequest, .get_download_handler = getDownload, .on_process_message_received = onMessage };
     v.download = .{ .base = viewBase("download"), .can_download = canDownload, .on_before_download = onBeforeDownload, .on_download_updated = onDownloadUpdated };
-    v.render = .{ .base = viewBase("render"), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize };
+    v.render = .{ .base = viewBase("render"), .get_view_rect = viewRect, .get_screen_info = screenInfo, .on_paint = onPaint, .on_popup_show = onPopupShow, .on_popup_size = onPopupSize, .on_accelerated_paint = onAcceleratedPaint };
     v.life = .{ .base = viewBase("life"), .on_after_created = onCreated, .on_before_close = onBeforeClose, .on_before_popup = onBeforePopup };
     v.load = .{ .base = viewBase("load"), .on_load_end = onLoadEnd };
     v.display = .{ .base = viewBase("display"), .on_title_change = onTitle, .on_address_change = onAddress, .on_cursor_change = onCursor };
@@ -648,6 +658,7 @@ fn runTask(p: [*c]c.cef_task_t) callconv(.c) void {
             var wi: c.cef_window_info_t = .{};
             wi.size = @sizeOf(c.cef_window_info_t);
             wi.windowless_rendering_enabled = 1;
+            wi.shared_texture_enabled = @intFromBool(v.shared);
             wi.runtime_style = c.CEF_RUNTIME_STYLE_ALLOY;
             var bs: c.cef_browser_settings_t = .{};
             bs.size = @sizeOf(c.cef_browser_settings_t);
@@ -1012,6 +1023,10 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     v.lock();
     gpa.free(v.frame);
     gpa.free(v.page);
+    if (comptime is_mac) {
+        if (v.surf) |x| mac.release(x);
+        if (v.psurf) |x| mac.release(x);
+    }
     gpa.free(v.popup);
     v.frame = &.{};
     v.page = &.{};
@@ -1048,6 +1063,9 @@ fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.c
 fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, rect_count: usize, rects: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
     if (w <= 0 or h <= 0) return;
     const v = viewOf("render", p);
+    // CEF calls `on_paint` too for a view with shared textures: the
+    // pixels go unused once the view has an IOSurface (ztk#2402).
+    if (v.shared and @atomicLoad(?*anyopaque, &v.surf, .acquire) != null) return;
     const fw: u32 = @intCast(w);
     const fh: u32 = @intCast(h);
     const n = @as(usize, fw) * fh * 4;
@@ -1084,6 +1102,40 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
         }
     } else return;
     compose(v);
+}
+
+/// A frame of CEF in an IOSurface (`Options.surface`): the view keeps a
+/// reference to it, and the widget shows it as a surface of the system.
+/// The pixels stay on the GPU (ztk#2402).
+fn onAcceleratedPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, _: usize, _: [*c]const c.cef_rect_t, info: [*c]const c.cef_accelerated_paint_info_t) callconv(.c) void {
+    if (comptime !is_mac) return;
+    const v = viewOf("render", p);
+    const h = info.*.shared_texture_io_surface orelse return;
+    const kept = mac.retain(@ptrCast(h));
+    v.lock();
+    defer v.mutex.unlock();
+    const slot = if (kind == c.PET_POPUP) &v.psurf else &v.surf;
+    if (slot.*) |old| mac.release(old);
+    slot.* = kept;
+    v.frame_new = true;
+    if (!v.frame_sent) {
+        v.frame_sent = true;
+        hub.push(v.id, .frame, "", 0);
+    }
+}
+
+/// The surfaces of a view with `Options.surface`: the page, and the popup
+/// with its place in logical pixels when one is open. Null before the
+/// first frame. Marks the frame as taken.
+pub fn surface(v: *View) ?struct { page: *anyopaque, popup: ?*anyopaque, popup_rect: [4]i32 } {
+    if (!v.shared) return null;
+    v.lock();
+    defer v.mutex.unlock();
+    v.frame_new = false;
+    v.frame_sent = false;
+    const page = v.surf orelse return null;
+    const r = v.popup_rect;
+    return .{ .page = page, .popup = if (v.popup_on) v.psurf else null, .popup_rect = .{ r.x, r.y, r.width, r.height } };
 }
 
 /// Adds the part R (x0, y0, x1, y1) of the frame to the part that the
@@ -1682,8 +1734,40 @@ fn onDevtoolsEvent(p: [*c]c.cef_dev_tools_message_observer_t, _: [*c]c.cef_brows
     hub.push(v.id, .devtools_event, line, 0);
 }
 
-/// Premultiplied BGRA to straight RGBA.
+/// Premultiplied BGRA to straight RGBA. A block of 16 opaque pixels, the
+/// most of a page, swaps its bytes in vectors; the others divide by the
+/// alpha one pixel at a time (ztk#2402).
 fn toRgba(dst: []u8, src: []const u8) void {
+    const block = 64;
+    const swap: @Vector(block, i32) = comptime blk: {
+        var m: [block]i32 = undefined;
+        for (0..block / 4) |p| {
+            m[p * 4] = p * 4 + 2;
+            m[p * 4 + 1] = p * 4 + 1;
+            m[p * 4 + 2] = p * 4;
+            m[p * 4 + 3] = p * 4 + 3;
+        }
+        break :blk m;
+    };
+    const alphas: @Vector(block / 4, i32) = comptime blk: {
+        var m: [block / 4]i32 = undefined;
+        for (0..block / 4) |p| m[p] = p * 4 + 3;
+        break :blk m;
+    };
+    var i: usize = 0;
+    while (i + block <= src.len) : (i += block) {
+        const v: @Vector(block, u8) = src[i..][0..block].*;
+        const a = @shuffle(u8, v, undefined, alphas);
+        if (!@reduce(.And, a == @as(@Vector(block / 4, u8), @splat(255)))) {
+            slowRgba(dst[i..][0..block], src[i..][0..block]);
+            continue;
+        }
+        dst[i..][0..block].* = @shuffle(u8, v, undefined, swap);
+    }
+    slowRgba(dst[i..src.len], src[i..]);
+}
+
+fn slowRgba(dst: []u8, src: []const u8) void {
     var i: usize = 0;
     while (i < src.len) : (i += 4) {
         const a = src[i + 3];
@@ -1824,6 +1908,22 @@ test "cef: premultiplied BGRA to straight RGBA" {
     var out: [12]u8 = undefined;
     toRgba(&out, &.{ 10, 20, 30, 255, 0, 0, 0, 0, 0, 0, 64, 128 });
     try std.testing.expectEqualSlices(u8, &.{ 30, 20, 10, 255, 0, 0, 0, 0, 128, 0, 0, 128 }, &out);
+}
+
+test "cef: the vector path of toRgba gives the bytes of the pixel path" {
+    // 50 pixels: three blocks of 16 and a tail of 2. The first block is
+    // opaque, the second has one pixel with alpha.
+    var src: [200]u8 = undefined;
+    for (&src, 0..) |*b, k| b.* = @truncate(k *% 37);
+    for (0..50) |p| src[p * 4 + 3] = 255;
+    src[20 * 4 + 3] = 128;
+    src[20 * 4] = 100;
+    src[45 * 4 + 3] = 0;
+    var fast: [200]u8 = undefined;
+    var slow: [200]u8 = undefined;
+    toRgba(&fast, &src);
+    slowRgba(&slow, &src);
+    try std.testing.expectEqualSlices(u8, &slow, &fast);
 }
 
 test "cef: the cursor types give CSS names" {

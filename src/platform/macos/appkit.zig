@@ -141,6 +141,9 @@ pub const Win = struct {
     /// the backdrops that they show.
     effects: std.ArrayListUnmanaged(Id) = .empty,
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
+    /// One layer-backed view for each surface of the last frame
+    /// (`Backdrop.surface`, ztk#2402), under the view of the layer.
+    surfaces: std.ArrayListUnmanaged(Id) = .empty,
     /// The widgets in the title bar (`ztk::titlebar`): the height of the
     /// bar in points, 0 when the system has it, the height of the title
     /// bar of the system, and the boxes of the widgets, where a press
@@ -314,6 +317,7 @@ pub const AppKit = struct {
         .nowUs = vNowUs,
         .target = vTarget,
         .external_images = true,
+        .native_surfaces = true,
         .setCursor = vSetCursor,
         .appearance = vAppearance,
         .reducedMotion = vReducedMotion,
@@ -638,9 +642,29 @@ pub const AppKit = struct {
     /// layer and the window stop being opaque while a material shows.
     /// Reduce transparency of the system turns a material into its solid
     /// color in AppKit.
-    fn vSetMaterials(ptr: *anyopaque, win: *Window, list: []const Backdrop) void {
+    fn vSetMaterials(ptr: *anyopaque, win: *Window, all: []const Backdrop) void {
         const a = self(ptr);
         const w = winOf(win);
+        // The surfaces first: each frame sets their contents again, as the
+        // engine draws into the same IOSurface.
+        var mats: std.ArrayListUnmanaged(Backdrop) = .empty;
+        defer mats.deinit(a.gpa);
+        var n_surf: usize = 0;
+        for (all) |bd| {
+            if (bd.surface == null) {
+                mats.append(a.gpa, bd) catch return;
+                continue;
+            }
+            setSurface(a, w, n_surf, bd);
+            n_surf += 1;
+        }
+        while (w.surfaces.items.len > n_surf) {
+            const e = w.surfaces.pop().?;
+            objc.send(e, "removeFromSuperview", .{});
+            objc.release(e);
+        }
+        const list = mats.items;
+        objc.send(w.layer, "setOpaque:", .{list.len == 0 and n_surf == 0});
         if (list.len == w.backdrops.items.len and std.mem.eql(u8, std.mem.sliceAsBytes(list), std.mem.sliceAsBytes(w.backdrops.items))) return;
         const pool = objc.Pool.push();
         defer pool.pop();
@@ -687,10 +711,52 @@ pub const AppKit = struct {
             }
         }
         const opaque_ = list.len == 0;
-        objc.send(w.layer, "setOpaque:", .{opaque_});
+        // A hole of a surface shows the view under the layer, so the
+        // layer keeps its alpha; the window stays opaque.
+        objc.send(w.layer, "setOpaque:", .{opaque_ and n_surf == 0});
         objc.send(w.ns_window, "setOpaque:", .{opaque_});
         const bg = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSColor").?, if (opaque_) "windowBackgroundColor" else "clearColor", .{});
         objc.send(w.ns_window, "setBackgroundColor:", .{bg});
+    }
+
+    /// Shows the surface of `bd` as surface `i` of the window: a view
+    /// with a layer under the view of ztk, its contents the IOSurface,
+    /// cut to the clip of the backdrop.
+    fn setSurface(a: *AppKit, w: *Win, i: usize, bd: Backdrop) void {
+        if (i == w.surfaces.items.len) {
+            const e = objc.new(objc.class("NSView").?);
+            objc.send(e, "setWantsLayer:", .{true});
+            // NSWindowBelow -1: under the view of the layer.
+            objc.call(fn (Id, Sel, Id, isize, ?Id) callconv(.c) void, w.container, "addSubview:positioned:relativeTo:", .{ e, -1, w.view });
+            w.surfaces.append(a.gpa, e) catch {
+                objc.send(e, "removeFromSuperview", .{});
+                objc.release(e);
+                return;
+            };
+        }
+        const e = w.surfaces.items[i];
+        const scale: f64 = @max(w.window.scale, 0.01);
+        const bounds = objc.callStruct(NSRect, w.container, "bounds");
+        const x0 = @max(bd.rect[0], bd.clip[0]);
+        const y0 = @max(bd.rect[1], bd.clip[1]);
+        const x1 = @min(bd.rect[0] + bd.rect[2], bd.clip[0] + bd.clip[2]);
+        const y1 = @min(bd.rect[1] + bd.rect[3], bd.clip[1] + bd.clip[3]);
+        const frame = NSRect{ .origin = .{ .x = x0 / scale, .y = bounds.size.h - y1 / scale }, .size = .{ .w = @max(x1 - x0, 0) / scale, .h = @max(y1 - y0, 0) / scale } };
+        objc.send(e, "setFrame:", .{frame});
+        const layer = objc.call(fn (Id, Sel) callconv(.c) ?Id, e, "layer", .{}) orelse return;
+        // The part of the surface in the clip: contentsRect in units of
+        // the surface, from the top left, as a layer of macOS counts it
+        // with the flipped geometry of an IOSurface.
+        const cr = NSRect{
+            .origin = .{ .x = (x0 - bd.rect[0]) / @max(bd.rect[2], 1), .y = (y0 - bd.rect[1]) / @max(bd.rect[3], 1) },
+            .size = .{ .w = (x1 - x0) / @max(bd.rect[2], 1), .h = (y1 - y0) / @max(bd.rect[3], 1) },
+        };
+        objc.send(layer, "setContentsRect:", .{cr});
+        const gravity = objc.nsString("resize");
+        defer objc.release(gravity);
+        objc.send(layer, "setContentsGravity:", .{gravity});
+        objc.send(layer, "setContents:", .{@as(Id, @ptrCast(bd.surface.?))});
+        objc.send(layer, "setContentsChanged", .{});
     }
 
     // ---- The native menus ----
@@ -963,6 +1029,8 @@ pub const AppKit = struct {
         objc.release(w.view);
         for (w.effects.items) |e| objc.release(e);
         w.effects.deinit(a.gpa);
+        for (w.surfaces.items) |e| objc.release(e);
+        w.surfaces.deinit(a.gpa);
         w.backdrops.deinit(a.gpa);
         w.sel_text.deinit(a.gpa);
         w.tb_holes.deinit(a.gpa);

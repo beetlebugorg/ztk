@@ -156,6 +156,8 @@ const Data = struct {
     fallback: []const u8 = "",
     /// True when the widget shows the placeholder: no engine runs.
     placeholder: bool = false,
+    /// The engine draws into a surface of the system (ztk#2402).
+    surface: bool = false,
     /// `.w traffic on`: each request of the page gives <<WebviewRequest>>.
     traffic: bool = false,
     /// The URL and the title that the engine gave last.
@@ -434,7 +436,7 @@ fn ensureView(w: *Widget) ?engine.View {
     if (d.view) |v| return v;
     if (d.placeholder or d.gone) return null;
     const st = &w.style;
-    const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = pageBackground(st.background) }) catch return null;
+    const v = engine.create(d.kind, d.id, .{ .bridge = bridge_js, .devtools = optBool(w, "-devtools"), .intercept = text(w, "-navigate").len > 0, .background = pageBackground(st.background), .surface = w.app.platform.vtable.native_surfaces }) catch return null;
     d.view = v;
     w.app.inbox_sources += 1;
     if (text(w, "-request").len > 0) _ = engine.setControl(v, true);
@@ -504,6 +506,18 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
             }
         }
     }
+    if (d.view) |v| if (engine.surface(v)) |sf| {
+        d.surface = true;
+        try b.surface(r, sf.page);
+        if (sf.popup) |pop| {
+            const pr = sf.popup_rect;
+            const pb: geom.Rect = .{ .x = r.x + pr[0], .y = r.y + pr[1], .w = pr[2], .h = pr[3] };
+            b.pushClip(r);
+            defer b.popClip();
+            try b.surface(pb, pop);
+        }
+        return;
+    };
     if (d.pw == 0 or d.ph == 0 or d.pixels.items.len < @as(usize, d.pw) * d.ph * 4) return;
     // While the engine draws a frame of a new size, as in a drag of the
     // window edge, the last frame keeps its own size at the top left of
@@ -700,6 +714,12 @@ fn handle(w: *Widget, m: hub.Msg) !void {
     switch (m.kind) {
         .frame => {
             const v = d.view orelse return;
+            // A view with a surface of its own has no pixels to take: the
+            // paint gives the surface to the backend (ztk#2402).
+            if (d.surface) {
+                w.invalidate(.{});
+                return;
+            }
             if (takeNewFrame(w, d, v)) w.invalidate(.{});
         },
         .title => {

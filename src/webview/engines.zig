@@ -41,6 +41,9 @@ pub const Options = struct {
     devtools: bool = false,
     intercept: bool = false,
     background: [4]u8 = .{ 255, 255, 255, 255 },
+    /// A surface of the system in place of a frame of pixels, on an
+    /// engine and a backend that can (`surface`, ztk#2402).
+    surface: bool = false,
 };
 pub const Mods = packed struct(u8) { shift: bool = false, lock: bool = false, control: bool = false, alt: bool = false, super: bool = false, _pad: u3 = 0 };
 pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
@@ -75,7 +78,7 @@ pub fn name(k: Kind) []const u8 {
 pub fn create(k: Kind, id: u32, o: Options) !View {
     return switch (k) {
         .system => .{ .system = try system.create(id, .{ .bridge = o.bridge, .devtools = o.devtools, .intercept = o.intercept, .background = o.background }) },
-        .chromium => .{ .chromium = try cef.create(id, .{ .bridge = o.bridge, .devtools = o.devtools, .intercept = o.intercept, .background = o.background }) },
+        .chromium => .{ .chromium = try cef.create(id, .{ .bridge = o.bridge, .devtools = o.devtools, .intercept = o.intercept, .background = o.background, .surface = o.surface }) },
     };
 }
 
@@ -229,6 +232,15 @@ pub fn awaitSize(v: View, w: u32, h: u32, timeout_ms: u32) bool {
     return switch (v) {
         .system => false,
         .chromium => |c| cef.awaitSize(c, w, h, timeout_ms),
+    };
+}
+
+/// The surfaces of the system of a view with `Options.surface`, or null.
+pub const Surface = struct { page: *anyopaque, popup: ?*anyopaque, popup_rect: [4]i32 };
+pub fn surface(v: View) ?Surface {
+    return switch (v) {
+        .chromium => |c| if (cef.surface(c)) |x| .{ .page = x.page, .popup = x.popup, .popup_rect = x.popup_rect } else null,
+        else => null,
     };
 }
 

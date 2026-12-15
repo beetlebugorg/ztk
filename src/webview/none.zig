@@ -27,7 +27,13 @@ pub const Options = struct {
     devtools: bool = false,
     intercept: bool = false,
     background: [4]u8 = .{ 255, 255, 255, 255 },
+    surface: bool = false,
 };
+
+/// No engine, so no surface of the system (`cef.surface`).
+pub fn surface(_: *View) ?struct { page: *anyopaque, popup: ?*anyopaque, popup_rect: [4]i32 } {
+    return null;
+}
 pub const Mods = packed struct(u8) { shift: bool = false, lock: bool = false, control: bool = false, alt: bool = false, super: bool = false, _pad: u3 = 0 };
 pub const PointerKind = enum(u8) { motion, press, release, enter, leave };
 
