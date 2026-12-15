@@ -125,6 +125,7 @@ pub fn register(app: *App) !void {
     try @import("widgets/menu.zig").register(app);
     try @import("widgets/menubutton.zig").register(app);
     try entry.register(app);
+    @import("widgets/keydict.zig").load(app);
     try @import("widgets/spinbox.zig").register(app);
     try @import("ttk/widgets.zig").register(app);
     try @import("ttk/range.zig").register(app);

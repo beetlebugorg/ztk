@@ -138,3 +138,45 @@ test "mackeys: the backend hears of the selected text for the Services" {
     try t.expectEqualStrings("", h.head.sel_text.items);
     try t.expect(!h.head.sel_editable);
 }
+
+const keydict = @import("../widgets/keydict.zig");
+
+test "keybinding: a dict of the user gives the bind lines" {
+    const dict =
+        \\/* my keys */
+        \\{
+        \\  // delete a word
+        \\  "^w" = "deleteWordBackward:";
+        \\  "~\UF702" = ("moveWordLeft:", "moveToBeginningOfLine:");
+        \\  "^x" = { "^c" = "copy:"; };
+        \\  "^q" = "frobnicate:";
+        \\  "$\UF703" = moveRightAndModifySelection:;
+        \\}
+    ;
+    const s = try keydict.script(t.allocator, dict);
+    defer t.allocator.free(s);
+    try t.expect(std.mem.indexOf(u8, s, "bind Text <Control-Key-w> {if {[%W tag ranges sel] eq \"\"} {%W mark set tk::anchor1 insert; ::ztk::priv::text move %W wordleft 1}; ::ztk::priv::text backspace %W}\n") != null);
+    try t.expect(std.mem.indexOf(u8, s, "bind Entry <Control-Key-w> {if {![%W selection present]}") != null);
+    try t.expect(std.mem.indexOf(u8, s, "bind Text <Option-Key-Left> {::ztk::priv::text move %W wordleft 0; ::ztk::priv::text move %W home 0}\n") != null);
+    try t.expect(std.mem.indexOf(u8, s, "bind Entry <Shift-Key-Right> {::ztk::priv::entry move %W next_char 1}\n") != null);
+    try t.expect(std.mem.indexOf(u8, s, "Key-x") == null);
+    try t.expect(std.mem.indexOf(u8, s, "Key-q") == null);
+    const bad = try keydict.script(t.allocator, "{ \"a\" = ");
+    defer t.allocator.free(bad);
+    try t.expectEqualStrings("", bad);
+}
+
+test "keybinding: a key of the dict deletes a word in the macOS look" {
+    var h: Harness = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    const s = try keydict.script(t.allocator, "{ \"^w\" = \"deleteWordBackward:\"; }");
+    defer t.allocator.free(s);
+    _ = try h.eval(s);
+    _ = try h.eval("text .t; entry .e; pack .t .e; .t insert 1.0 {one two}; .e insert 0 {one two}; focus -force .t; update");
+    try key(&h, ".t", "Control-Key-w");
+    try t.expectEqualStrings("one ", try h.eval(".t get 1.0 end-1c"));
+    _ = try h.eval("focus -force .e; update");
+    try key(&h, ".e", "Control-Key-w");
+    try t.expectEqualStrings("one ", try h.eval(".e get"));
+}
