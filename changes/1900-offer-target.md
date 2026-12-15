@@ -1,0 +1,1 @@
+- **`ztk::webview::offerCodecs` checks the release first (#1900).** Before it asks to download `chromium-codecs`, the command checks on a thread that the newest release has a build for this computer. When it has none, or the check fails, it asks nothing. The new result `checking` shows that the check runs.

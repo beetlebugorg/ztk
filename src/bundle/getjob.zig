@@ -29,6 +29,9 @@ const Job = struct {
     /// A job of the update on its own: no script polls it, so its thread
     /// frees it at the end.
     quiet: bool = false,
+    /// A check that the release has this target, with no download of the
+    /// package. It ends with `ok yes`, `ok no`, or an error.
+    check: bool = false,
     state: State = .running,
     /// The folder of the package, or the text of the error. Owned by
     /// the arena of the job.
@@ -53,6 +56,7 @@ pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::priv::get_tick", cmdTick);
     try it.register("ztk::priv::get_start", cmdStart);
     try it.register("ztk::priv::get_poll", cmdPoll);
+    try it.register("ztk::priv::get_offerchecked", cmdOfferChecked);
     try it.register("ztk::priv::get_ci", cmdCi);
     try it.register("ztk::webview::offerCodecs", cmdOfferCodecs);
     try it.register("ztk::webview::offerEngine", cmdOfferEngine);
@@ -128,7 +132,7 @@ fn cmdStart(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (packages.find(spec.name) == null) return fail(it, "ZTK GET UNKNOWN", "ztk::get: no package \"{s}\"", .{spec.name});
     if (comptime !builtin.link_libc) return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
     const io = app.io orelse return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
-    const job = start(io, name, false) orelse return error.OutOfMemory;
+    const job = start(io, name, false, false) orelse return error.OutOfMemory;
     return .{ .int = job.id };
 }
 
@@ -150,9 +154,9 @@ fn finish(job: *Job, state: State, text: []const u8) void {
 }
 
 /// Starts a job for the package spec `name`; null when no job starts.
-fn start(io: std.Io, name: []const u8, quiet: bool) ?*Job {
+fn start(io: std.Io, name: []const u8, quiet: bool, check: bool) ?*Job {
     const job = std.heap.page_allocator.create(Job) catch return null;
-    job.* = .{ .id = 0, .quiet = quiet, .arena = .init(std.heap.page_allocator) };
+    job.* = .{ .id = 0, .quiet = quiet, .check = check, .arena = .init(std.heap.page_allocator) };
     const word = job.arena.allocator().dupe(u8, name) catch {
         job.arena.deinit();
         std.heap.page_allocator.destroy(job);
@@ -212,11 +216,12 @@ pub fn autoUpdate(app: *App) void {
     Io.Dir.cwd().writeFile(io, .{ .sub_path = stamp, .data = text }) catch return;
     inline for (.{ "chromium", "chromium-codecs" }) |n| {
         const vs = packages.installed(comptime packages.find(n).?, io, a, &env, target) catch &[_][]const u8{};
-        if (vs.len > 0) _ = start(io, n, true);
+        if (vs.len > 0) _ = start(io, n, true, false);
     }
 }
 
-/// The thread of a job: the install of `ztk get NAME`.
+/// The thread of a job: the install of `ztk get NAME`, or the check of
+/// its release.
 fn run(job: *Job, io: std.Io, name: []const u8) void {
     const a = job.arena.allocator();
     var env: std.process.Environ.Map = .init(a);
@@ -226,6 +231,11 @@ fn run(job: *Job, io: std.Io, name: []const u8) void {
     var out: std.Io.Writer.Allocating = .init(a);
     var err: std.Io.Writer.Allocating = .init(a);
     const target = packages.hostTarget() orelse return finish(job, .failed, "ztk::get: this system has no packages");
+    if (job.check) {
+        const r = getcmd.probe(io, a, &env, target, packages.parseSpec(name), &err.writer) catch |e| return finish(job, .failed, @errorName(e));
+        if (r == .failed) return finish(job, .failed, std.mem.trim(u8, err.written(), " \n"));
+        return finish(job, .ok, if (r == .found) "yes" else "no");
+    }
     const code = getcmd.get(io, a, &env, target, packages.parseSpec(name), false, &out.writer, &err.writer) catch |e| return finish(job, .failed, @errorName(e));
     if (code != 0) {
         const msg = std.mem.trim(u8, err.written(), " \n");
@@ -309,10 +319,11 @@ const Offer = struct {
     detail: []const u8,
     after: []const u8,
     ask: bool = true,
+    /// Check first that the release has this target.
+    check: bool = false,
 };
 
 fn offer(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
-    const a = it.alloc();
     const asked = try it.list(try it.eval("set " ++ state_ns ++ "::asked"));
     for (asked) |x| if (std.mem.eql(u8, try it.str(x), o.pkg)) return .{ .str = "skipped" };
     // In CI no dialog shows, unless a test gave the answer of the next
@@ -321,6 +332,47 @@ fn offer(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
     const has_answer = std.mem.eql(u8, it.str(injected) catch "0", "1");
     if (!has_answer and (try cmdCi(it, &.{}, null)).int != 0) return .{ .str = "skipped" };
     _ = try run3(it, &.{ .{ .str = "lappend" }, .{ .str = state_ns ++ "::asked" }, .{ .str = o.pkg } });
+    if (o.check and startCheck(it, parent, o)) return .{ .str = "checking" };
+    return dialog(it, parent, o);
+}
+
+/// Starts the check that the newest release of the package has this
+/// target, and polls it with `after`. False when no check runs: with no
+/// grant, or on a system with no packages, the offer goes on at once.
+fn startCheck(it: *ztcl.Interp, parent: []const u8, o: Offer) bool {
+    if (comptime !builtin.link_libc) return false;
+    const app = App.of(it);
+    if (!app.chromium_allowed or packages.hostTarget() == null) return false;
+    const io = app.io orelse return false;
+    const a = it.alloc();
+    const spec = it.eval(std.fmt.allocPrint(a, "set " ++ state_ns ++ "::spec({s})", .{o.pkg}) catch return false) catch return false;
+    const job = start(io, it.str(spec) catch return false, false, true) orelse return false;
+    const fin = ztcl.value.newList(a, &.{ .{ .str = "ztk::priv::get_offerchecked" }, .{ .str = parent }, .{ .str = o.pkg }, .{ .str = o.title }, .{ .str = o.message }, .{ .str = o.detail }, .{ .str = o.after }, .{ .str = if (o.ask) "1" else "0" } }) catch return false;
+    const tick = ztcl.value.newList(a, &.{ .{ .str = "ztk::priv::get_tick" }, .{ .int = job.id }, fin }) catch return false;
+    _ = it.evalWords(&.{ .{ .str = "after" }, .{ .str = "100" }, tick }) catch return false;
+    return true;
+}
+
+/// `ztk::priv::get_offerchecked PARENT PKG TITLE MESSAGE DETAIL AFTER ASK HOW TEXT`:
+/// the end of the check of an offer. It shows the dialog only when the
+/// release has the target.
+fn cmdOfferChecked(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    if (argv.len != 10) return it.wrongArgs("ztk::priv::get_offerchecked parent pkg title message detail after ask how text");
+    if (!std.mem.eql(u8, try it.str(argv[8]), "ok") or !std.mem.eql(u8, try it.str(argv[9]), "yes")) return .{ .str = "" };
+    _ = try dialog(it, try it.str(argv[1]), .{
+        .pkg = try it.str(argv[2]),
+        .title = try it.str(argv[3]),
+        .message = try it.str(argv[4]),
+        .detail = try it.str(argv[5]),
+        .after = try it.str(argv[6]),
+        .ask = std.mem.eql(u8, try it.str(argv[7]), "1"),
+    });
+    return .{ .str = "" };
+}
+
+/// The question, the window with the progress bar, and the download.
+fn dialog(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
+    const a = it.alloc();
     if (o.ask) {
         const ans = try run3(it, &.{ .{ .str = "tk_messageBox" }, .{ .str = "-parent" }, .{ .str = parent }, .{ .str = "-type" }, .{ .str = "yesno" }, .{ .str = "-icon" }, .{ .str = "question" }, .{ .str = "-title" }, .{ .str = o.title }, .{ .str = "-message" }, .{ .str = o.message }, .{ .str = "-detail" }, .{ .str = o.detail } });
         if (!std.mem.eql(u8, try it.str(ans), "yes")) return .{ .str = "asked" };
@@ -369,6 +421,7 @@ fn cmdOfferCodecs(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
         .message = "This page plays video in a format that needs the codecs H.264 and AAC.",
         .detail = try std.fmt.allocPrint(a, "Download the Chromium engine with these codecs? The app uses it from its next start. ({s})", .{try it.str(argv[2])}),
         .after = "Start the app again to play this video.",
+        .check = true,
     });
 }
 

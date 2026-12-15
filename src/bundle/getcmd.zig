@@ -90,6 +90,38 @@ pub fn get(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ta
     return unknown(err, spec.name);
 }
 
+pub const Probe = enum { found, missing, failed };
+
+/// Checks that the release `spec` (the newest with no version) of a
+/// package has an entry for `target`. It downloads the list of releases
+/// and the manifest with its signature, and no package (ztk#1900).
+pub fn probe(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, target: []const u8, spec: packages.Spec, err: *Io.Writer) !Probe {
+    inline for (packages.all) |p| {
+        if (std.mem.eql(u8, p.name, spec.name)) return probeOf(p, io, a, env, target, spec.version, err);
+    }
+    try err.print("ztk get: no package \"{s}\"\n", .{spec.name});
+    return .failed;
+}
+
+fn probeOf(comptime p: packages.Info, io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, target: []const u8, want: ?[]const u8, err: *Io.Writer) !Probe {
+    const R = packages.Of(p);
+    var src = R.sourceOf(env);
+    if (src.key == null) {
+        try err.writeAll("ztk get: this build of ztk has no key for the signature of the packages\n");
+        return .failed;
+    }
+    const v = want orelse (if (src.fixed != null) null else R.latestRelease(io, a, src, false)) orelse {
+        try err.print("ztk get: {s}: no release found\n", .{p.name});
+        return .failed;
+    };
+    src.version = v;
+    const m = R.fetchFrom(io, a, src, v) catch |e| {
+        try err.print("ztk get: the manifest of {s} {s}: {s}\n", .{ p.name, v, R.describe(e) });
+        return .failed;
+    };
+    return if (m.entry(target) != null) .found else .missing;
+}
+
 /// Installs version `want` of `p`, or its newest release.
 fn install(comptime p: packages.Info, io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, target: []const u8, want: ?[]const u8, pre: bool, out: *Io.Writer, err: *Io.Writer) !u8 {
     const R = packages.Of(p);

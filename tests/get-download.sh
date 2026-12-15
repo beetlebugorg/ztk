@@ -129,4 +129,21 @@ exit
 TCL
 env -u CI ZTK_WEBVIEW_ENGINE=1 ZTK_PACKAGE_URL="http://127.0.0.1:$port/v1.1.0" timeout 120 "$ztk" --headless --clock real --allow chromium,webview "$tmp/consent.tcl" > "$tmp/out" 2>&1 || true
 grep -q '^boxes 1 The download is complete.$' "$tmp/out" && "$ztk" get path chromium > /dev/null 2>&1 && ok engine-consent || { bad engine-consent; cat "$tmp/out"; }
+# 10. The check of the offer of the codecs (ztk#1900): a release with
+# this target shows the dialog, and a release with no entry for it shows
+# nothing. The spec gives the version, as the release has no list.
+other=x86_64-windows
+[ "$target" = "$other" ] && other=aarch64-linux
+mkdir -p "$tmp/pkg-1.2.0/$other" "$tmp/dist/v1.2.0"
+cp "$tmp/pkg-1.1.0/$target/package.zip" "$tmp/pkg-1.2.0/$other/package.zip"
+cp "$tmp/dist/v1.1.0/ztk-runtime-1.1.0-$target.gz" "$tmp/dist/v1.2.0/ztk-runtime-1.2.0-$other.gz"
+ZTK_RUNTIME_SIGNING_KEY=$secret zig run tools/runtime-sign.zig -- sign-package 1.2.0 "$tmp/pkg-1.2.0" "$tmp/dist/v1.2.0" > /dev/null
+for c in found:1.1.0 missing:1.2.0; do
+    env -u CI ZTK_PACKAGE_URL="http://127.0.0.1:$port/v${c#*:}" timeout 60 "$ztk" --headless --clock real --allow chromium,webview tests/codecs-offer-check.tcl "${c%%:*}" "chromium-codecs@${c#*:}" > "$tmp/out" 2>&1 || true
+    if [ "${c%%:*}" = found ]; then
+        grep -q '^result checking$' "$tmp/out" && grep -q '^boxes 1$' "$tmp/out" && grep -q '^again skipped$' "$tmp/out" && ok codecs-check-found || { bad codecs-check-found; cat "$tmp/out"; }
+    else
+        grep -q '^result checking$' "$tmp/out" && grep -q '^boxes 0$' "$tmp/out" && grep -q '^again skipped$' "$tmp/out" && ok codecs-check-missing || { bad codecs-check-missing; cat "$tmp/out"; }
+    fi
+done
 exit $fail
