@@ -1302,8 +1302,13 @@ test "canvas: the bytes of one rectangle" {
     _ = try h.eval("proc fill {} { for {set i 0} {$i < 1000} {incr i} { .c create rectangle $i 0 [expr {$i + 8}] 8 -fill #4080c0 -outline {} } }");
     // No fill before: a deleted item leaves its slot to the next one, so
     // a second fill would take the slots of the first and count none.
+    // A collection before each count: the garbage that waits for the
+    // next collection depends on when the last one ran, so a change of
+    // the memory of the interpreter elsewhere changes the count.
+    try h.it.allow(@backingInt(ztcl.interp.Capability.meter));
+    _ = try h.eval("ztcl::gc collect");
     const before = c.live;
-    _ = try h.eval("fill; update");
+    _ = try h.eval("fill; update; ztcl::gc collect");
     const per = (c.live -| before) / 1000;
     if (@import("../testing.zig").verbose()) std.debug.print("bytes of one rectangle: {d}\n", .{per});
     try t.expect(per > 0);
