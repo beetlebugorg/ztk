@@ -166,6 +166,9 @@ pub const Event = union(enum) {
     /// events for a finger, and the core makes the pointer events of the
     /// first finger (`touch.zig`).
     touch: struct { window: *Window, id: u32, phase: TouchPhase, x: f32, y: f32, pressure: f32 = 1, time_ms: u32 },
+    /// A pinch of a trackpad (#2422): `scale` is the zoom since the
+    /// `began` event, 1 at the start, and `x` `y` the point of the pinch.
+    pinch: struct { window: *Window, phase: TouchPhase, scale: f32, x: f32, y: f32, mods: Mods, time_ms: u32 },
     /// A step of the life of the app on a phone. It has no window.
     lifecycle: struct { window: ?*Window = null, state: Lifecycle },
     /// The parts of the window under the bars of the system, a notch, or

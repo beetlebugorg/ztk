@@ -134,6 +134,25 @@ pub const WM_DPICHANGED: UINT = 0x02E0;
 pub const WM_DWMCOLORIZATIONCOLORCHANGED: UINT = 0x0320;
 pub const WM_USER: UINT = 0x0400;
 pub const WHEEL_DELTA: f32 = 120;
+pub const MK_CONTROL: usize = 0x0008;
+pub const WM_GESTURE: UINT = 0x0119;
+pub const GID_ZOOM: DWORD = 3;
+pub const GF_BEGIN: DWORD = 1;
+pub const GF_END: DWORD = 4;
+pub const GESTUREINFO = extern struct {
+    cbSize: UINT = @sizeOf(GESTUREINFO),
+    dwFlags: DWORD = 0,
+    dwID: DWORD = 0,
+    hwndTarget: ?HWND = null,
+    x: i16 = 0,
+    y: i16 = 0,
+    dwInstanceID: DWORD = 0,
+    dwSequenceID: DWORD = 0,
+    ullArguments: u64 = 0,
+    cbExtraArgs: UINT = 0,
+};
+pub extern "user32" fn GetGestureInfo(h: ?*anyopaque, info: *GESTUREINFO) callconv(.winapi) BOOL;
+pub extern "user32" fn CloseGestureInfoHandle(h: ?*anyopaque) callconv(.winapi) BOOL;
 pub const HTCLIENT: LRESULT = 1;
 
 // PeekMessage and MsgWaitForMultipleObjectsEx.
@@ -234,6 +253,7 @@ pub extern "user32" fn TrackMouseEvent(tme: *TRACKMOUSEEVENT) callconv(.winapi) 
 pub extern "user32" fn SetCapture(hwnd: HWND) callconv(.winapi) ?HWND;
 pub extern "user32" fn ReleaseCapture() callconv(.winapi) BOOL;
 pub extern "user32" fn ScreenToClient(hwnd: HWND, p: *POINT) callconv(.winapi) BOOL;
+pub extern "user32" fn GetCursorPos(p: *POINT) callconv(.winapi) BOOL;
 pub extern "user32" fn GetMessageTime() callconv(.winapi) LONG;
 pub extern "kernel32" fn GetTickCount() callconv(.winapi) DWORD;
 pub extern "user32" fn GetDC(hwnd: ?HWND) callconv(.winapi) ?HDC;

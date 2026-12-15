@@ -120,6 +120,8 @@ pub const State = struct {
     second: ?u32 = null,
     second_pt: [2]f32 = .{ 0, 0 },
     pinch_d0: f32 = 1,
+    /// The widget of a pinch of a trackpad, from its start (`trackpad`).
+    pad: ?*Widget = null,
 
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
@@ -183,9 +185,33 @@ fn distance(s: *const State) f32 {
 /// Sends a virtual event of the pinch to the widget under the first finger.
 fn pinch(app: *App, s: *State, name: []const u8) void {
     const w = s.under orelse return;
+    sendPinch(app, w, name, distance(s) / s.pinch_d0, (s.last[0] + s.second_pt[0]) / 2, (s.last[1] + s.second_pt[1]) / 2);
+}
+
+/// A pinch of a trackpad (#2422), with the phases and the scale that the
+/// backend gives: the widget under the point at `began` gets the same
+/// three events as for two fingers on a touch screen.
+pub fn trackpad(app: *App, p: @FieldType(@import("base/event.zig").Event, "pinch"), top: *Widget) void {
+    const s = &app.dispatch.gesture;
+    if (p.phase == .began) {
+        const num = @import("base/num.zig");
+        s.pad = dispatch.widgetAt(top, num.pxFloor(p.x), num.pxFloor(p.y));
+    }
+    const w = s.pad orelse return;
+    const name = switch (p.phase) {
+        .began => "PinchBegan",
+        .moved => "PinchMoved",
+        .ended, .cancelled => "PinchEnded",
+    };
+    if (p.phase == .ended or p.phase == .cancelled) s.pad = null;
+    sendPinch(app, w, name, p.scale, p.x, p.y);
+}
+
+/// Sends `<<name>>` with `%d` the scale and `%x %y` the point (`cx` `cy`
+/// in the toplevel).
+fn sendPinch(app: *App, w: *Widget, name: []const u8, scale: f32, cx: f32, cy: f32) void {
     if (!w.alive()) return;
     var buf: [32]u8 = undefined;
-    const scale = distance(s) / s.pinch_d0;
     const data = std.fmt.bufPrint(&buf, "{d:.3}", .{scale}) catch return;
     const o = dispatch.rootOrigin(w);
     const num = @import("base/num.zig");
@@ -194,8 +220,8 @@ fn pinch(app: *App, s: *State, name: []const u8) void {
         .widget = w,
         .virtual = name,
         .data = data,
-        .x = num.pxFloor((s.last[0] + s.second_pt[0]) / 2) - o.x,
-        .y = num.pxFloor((s.last[1] + s.second_pt[1]) / 2) - o.y,
+        .x = num.pxFloor(cx) - o.x,
+        .y = num.pxFloor(cy) - o.y,
         .serial = dispatch.nextSerial(app),
     };
     bind.deliver(app, &ev);

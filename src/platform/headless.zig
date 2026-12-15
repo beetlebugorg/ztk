@@ -1251,6 +1251,11 @@ pub const Headless = struct {
         h.push(.{ .touch = .{ .window = w, .id = id, .phase = phase, .x = x, .y = y, .time_ms = h.timeMs() } });
     }
 
+    /// Queues a step of the pinch of a trackpad, with the scale since its start.
+    pub fn pinch(h: *Headless, w: *Window, phase: event.TouchPhase, scale: f32, x: f32, y: f32) void {
+        h.push(.{ .pinch = .{ .window = w, .phase = phase, .scale = scale, .x = x, .y = y, .mods = .{}, .time_ms = h.timeMs() } });
+    }
+
     pub fn lifecycle(h: *Headless, state: event.Lifecycle) void {
         h.push(.{ .lifecycle = .{ .state = state } });
     }

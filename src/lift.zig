@@ -100,6 +100,7 @@ pub fn shift(app: *App, top: *Widget, ev: event.Event) event.Event {
         .button => |*b| b.y += l,
         .scroll => |*sc| sc.y += l,
         .touch => |*t| t.y += l,
+        .pinch => |*p| p.y += l,
         else => {},
     }
     return e;

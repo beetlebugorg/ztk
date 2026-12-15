@@ -13,7 +13,8 @@ const ztcl = @import("ztcl");
 const w32 = @import("../platform/win32.zig");
 const be = @import("../platform/windows.zig");
 const App = @import("../app.zig").App;
-const Event = @import("../base/event.zig").Event;
+const event = @import("../base/event.zig");
+const Event = event.Event;
 const host = @import("../sys/host.zig");
 const t = std.testing;
 
@@ -358,6 +359,51 @@ test "windows: pointer messages become motion, button, wheel, and leave events" 
     _ = w32.SendMessageW(o.hwnd, w32.WM_MOUSELEAVE, 0, 0);
     try pollAll(o.b, &events);
     try t.expect(has(events.items, .leave) != null);
+}
+
+test "windows: a wheel of a touchpad with MK_CONTROL and a fine step is a pinch" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const s = o.w.scale;
+    var pt: w32.POINT = .{ .x = @intFromFloat(@round(40 * s)), .y = @intFromFloat(@round(20 * s)) };
+    _ = w32.ClientToScreen(o.hwnd, &pt);
+    const screen: w32.LPARAM = @intCast((@as(u32, @bitCast(@as(i32, pt.y))) & 0xffff) << 16 | (@as(u32, @bitCast(@as(i32, pt.x))) & 0xffff));
+    // Two steps of 36 away from the user: the fingers move apart.
+    _ = w32.SendMessageW(o.hwnd, w32.WM_MOUSEWHEEL, 36 << 16 | w32.MK_CONTROL, screen);
+    _ = w32.SendMessageW(o.hwnd, w32.WM_MOUSEWHEEL, 36 << 16 | w32.MK_CONTROL, screen);
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .scroll) == null);
+    try t.expectEqual(@as(usize, 3), events.items.len);
+    try t.expectEqual(event.TouchPhase.began, events.items[0].pinch.phase);
+    try t.expectEqual(@as(f32, 1), events.items[0].pinch.scale);
+    try t.expectApproxEqAbs(@as(f32, 40), events.items[0].pinch.x, 0.5);
+    try t.expectEqual(event.TouchPhase.moved, events.items[2].pinch.phase);
+    try t.expectApproxEqAbs(@exp(@as(f32, 72) / 360), events.items[2].pinch.scale, 0.001);
+    // 150 ms with no step end the pinch: the timer of the end.
+    _ = w32.SendMessageW(o.hwnd, w32.WM_TIMER, 0x7a6d, 0);
+    try pollAll(o.b, &events);
+    try t.expectEqual(event.TouchPhase.ended, events.items[0].pinch.phase);
+    try t.expectApproxEqAbs(@exp(@as(f32, 72) / 360), events.items[0].pinch.scale, 0.001);
+}
+
+test "windows: a fine step of a wheel with no MK_CONTROL is a scroll and no pinch" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    var pt: w32.POINT = .{ .x = 40, .y = 20 };
+    _ = w32.ClientToScreen(o.hwnd, &pt);
+    const screen: w32.LPARAM = @intCast((@as(u32, @bitCast(@as(i32, pt.y))) & 0xffff) << 16 | (@as(u32, @bitCast(@as(i32, pt.x))) & 0xffff));
+    // The scroll of two fingers on a precision touchpad.
+    _ = w32.SendMessageW(o.hwnd, w32.WM_MOUSEWHEEL, 36 << 16, screen);
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .pinch) == null);
+    const sc = has(events.items, .scroll) orelse return error.NoScroll;
+    try t.expect(sc.scroll.pixels and sc.scroll.dy < 0);
 }
 
 fn keyLparam(scan: u32, extended: bool, up: bool) w32.LPARAM {

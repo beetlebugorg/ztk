@@ -112,6 +112,13 @@ const max_ranges = 16;
 /// The id of the timer of a window during its live resize, and its
 /// period: about one frame at 60 Hz.
 const live_timer: usize = 0x7a6c;
+/// The end of the pinch of a precision touchpad: 150 ms with no step.
+const pinch_timer: usize = 0x7a6d;
+const pinch_end_ms: u32 = 150;
+/// The steps of a wheel that zoom by e (#2422): the factor of a step of
+/// `raw` is exp(raw / pinch_k). A browser counts 100 for each 120 of
+/// Windows and zooms by exp(-deltaY / 300): 300 * 120 / 100 is 360.
+const pinch_k: f32 = 360;
 const live_tick_ms: u32 = 16;
 
 /// What the render thread owns for one window.
@@ -153,6 +160,11 @@ const WinRec = struct {
     /// The time of the last wheel message with a fine delta: a precision
     /// touchpad (#830). A message until 250 ms after it is pixels too.
     fine_ms: ?u32 = null,
+    /// The scale of the pinch that runs, since its start (#2422).
+    pinch: ?f32 = null,
+    /// The distance of the fingers at the start of a zoom gesture of a
+    /// touch screen.
+    zoom_d0: f32 = 1,
     /// The text store of the input method, when TSF exists.
     store: ?*tsf.Store = null,
     /// The dark scheme of the app, for the menu bar (`windark.zig`).
@@ -1458,6 +1470,20 @@ pub const Win32 = struct {
         return msgTimeAt(host.nowUs(), w32.GetTickCount(), @bitCast(w32.GetMessageTime()));
     }
 
+    /// Queues a step of a pinch at `pt`, a point of the client area.
+    fn pushPinch(b: *Win32, rec: *WinRec, phase: event.TouchPhase, scale: f32, pt: w32.POINT) void {
+        const w = rec.win;
+        b.push(.{ .pinch = .{
+            .window = w,
+            .phase = phase,
+            .scale = scale,
+            .x = @as(f32, @floatFromInt(pt.x)) / w.scale,
+            .y = @as(f32, @floatFromInt(pt.y)) / w.scale,
+            .mods = mods(rec),
+            .time_ms = msgTime(),
+        } });
+    }
+
     fn down(vk: c_int) bool {
         return w32.GetKeyState(vk) < 0;
     }
@@ -1687,6 +1713,17 @@ pub const Win32 = struct {
                 return 0;
             },
             w32.WM_TIMER => {
+                if (wp == pinch_timer) {
+                    _ = w32.KillTimer(rec.hwnd, pinch_timer);
+                    if (rec.pinch) |s| {
+                        rec.pinch = null;
+                        var pt: w32.POINT = .{};
+                        _ = w32.GetCursorPos(&pt);
+                        _ = w32.ScreenToClient(rec.hwnd, &pt);
+                        b.pushPinch(rec, .ended, s, pt);
+                    }
+                    return 0;
+                }
                 if (wp != live_timer) return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
                 if (rec.sizing and !rec.live_drawing) if (b.live_resize) |hook| if (hook.tick) |tick| {
                     rec.live_drawing = true;
@@ -1756,6 +1793,19 @@ pub const Win32 = struct {
                 // pixels, 100 for each 120 as a browser counts them.
                 if (@rem(raw, w32.WHEEL_DELTA) != 0) rec.fine_ms = now;
                 const fine = if (rec.fine_ms) |t| now -% t < 250 else false;
+                // A pinch of a precision touchpad comes as a wheel with
+                // MK_CONTROL and fine steps, or with no Ctrl key down; a
+                // wheel of a mouse with Ctrl gives whole steps of 120.
+                if (msg == w32.WM_MOUSEWHEEL and wp & w32.MK_CONTROL != 0 and (@rem(raw, w32.WHEEL_DELTA) != 0 or !down(w32.VK_CONTROL))) {
+                    if (rec.pinch == null) {
+                        rec.pinch = 1;
+                        b.pushPinch(rec, .began, 1, pt);
+                    }
+                    rec.pinch = rec.pinch.? * @exp(@as(f32, @floatFromInt(raw)) / pinch_k);
+                    b.pushPinch(rec, .moved, rec.pinch.?, pt);
+                    _ = w32.SetTimer(rec.hwnd, pinch_timer, pinch_end_ms, null);
+                    return 0;
+                }
                 const steps = @as(f32, @floatFromInt(raw)) / w32.WHEEL_DELTA;
                 const amount = if (fine) steps * 100 else steps;
                 // A scroll event has down and right positive.
@@ -1770,6 +1820,31 @@ pub const Win32 = struct {
                     .time_ms = now,
                     .pixels = fine,
                 } });
+                return 0;
+            },
+            w32.WM_GESTURE => {
+                // The zoom of two fingers on a touch screen (#2422).
+                var gi: w32.GESTUREINFO = .{};
+                const h: ?*anyopaque = @ptrFromInt(@as(usize, @bitCast(lp)));
+                if (w32.GetGestureInfo(h, &gi) == 0 or gi.dwID != w32.GID_ZOOM) return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+                _ = w32.CloseGestureInfoHandle(h);
+                var pt: w32.POINT = .{ .x = gi.x, .y = gi.y };
+                _ = w32.ScreenToClient(rec.hwnd, &pt);
+                const d: f32 = @floatFromInt(@as(u32, @truncate(gi.ullArguments)));
+                if (gi.dwFlags & w32.GF_BEGIN != 0) {
+                    rec.zoom_d0 = @max(d, 1);
+                    rec.pinch = 1;
+                    b.pushPinch(rec, .began, 1, pt);
+                    return 0;
+                }
+                const s = d / rec.zoom_d0;
+                if (gi.dwFlags & w32.GF_END != 0) {
+                    rec.pinch = null;
+                    b.pushPinch(rec, .ended, s, pt);
+                } else {
+                    rec.pinch = s;
+                    b.pushPinch(rec, .moved, s, pt);
+                }
                 return 0;
             },
             w32.WM_KEYDOWN, w32.WM_SYSKEYDOWN, w32.WM_KEYUP, w32.WM_SYSKEYUP => {

@@ -502,3 +502,24 @@ test "gesture: a tap next to a small canvas item with a binding of its own press
     try h.update();
     try t.expectEqualStrings("dot", try h.eval("set hits"));
 }
+
+test "gesture: the pinch of a trackpad gives the pinch events to the widget under its point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\frame .a -width 200 -height 300
+        \\frame .b -width 200 -height 300
+        \\pack .a .b -side left
+        \\set log {}
+        \\foreach w {.a .b} {foreach e {PinchBegan PinchMoved PinchEnded} {bind $w <<$e>> "lappend ::log {$w $e %d %x %y}"}}
+        \\update
+    );
+    h.head.pinch(h.win, .began, 1, 250, 40);
+    h.head.pinch(h.win, .moved, 1.5, 250, 40);
+    // The pinch stays with its widget when the point leaves it.
+    h.head.pinch(h.win, .ended, 2, 150, 40);
+    try h.update();
+    try t.expectEqualStrings("{.b PinchBegan 1.000 50 40} {.b PinchMoved 1.500 50 40} {.b PinchEnded 2.000 -50 40}", try h.eval("set log"));
+}

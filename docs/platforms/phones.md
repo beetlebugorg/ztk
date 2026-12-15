@@ -106,6 +106,13 @@ bind .c <<PinchMoved>> {
 
 A second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click.
 
+The pinch of a trackpad gives the same three events, to the widget under the pointer at `<<PinchBegan>>` (#2422), so one binding zooms on each device. `%d` is the scale since `<<PinchBegan>>`, and `%x` `%y` the point of the pointer.
+
+| Platform | Source | Begin and end | Scale |
+|---|---|---|---|
+| Windows | A precision touchpad: `WM_MOUSEWHEEL` with `MK_CONTROL`, and a step that is no whole step of 120 or no Ctrl key down | The first step; 150 ms with no step | The product of `exp(delta / 360)` of each step: 360 is the K of 300 of a browser, in the units of Windows (120 for each 100 of a browser) |
+| Windows | A touch screen: `WM_GESTURE` with `GID_ZOOM` | `GF_BEGIN`, `GF_END` | The distance of the fingers over the distance at the start |
+
 ## The soft keyboard
 
 The soft keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus. A tap on one of these widgets gives it the focus. The keyboard closes when the focus goes to a widget of another kind, so `focus .` closes it:
