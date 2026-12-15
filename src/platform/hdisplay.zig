@@ -18,9 +18,11 @@
 //! so two apps that ask each other do not wait forever. The App calls
 //! `serve` in each pass of its event loop.
 //!
-//! It runs on Linux and macOS: `open` gives `error.Unsupported` elsewhere.
-//! On macOS, `Darwin` gives the calls of libc the form of the system
-//! calls of Linux: a result below 0 as a usize holds the errno.
+//! It runs on Linux, macOS, and Windows: `open` gives `error.Unsupported`
+//! elsewhere. On macOS, `Darwin` gives the calls of libc the form of the
+//! system calls of Linux: a result below 0 as a usize holds the errno. On
+//! Windows, `Windows` does the same with the AF_UNIX sockets of Winsock
+//! (Windows 10 1803 and later) and LockFileEx (#2421).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -28,9 +30,243 @@ const std = @import("std");
 const builtin = @import("builtin");
 // Each other system keeps the calls of Linux, so the file compiles
 // there: `open` gives `error.Unsupported` before a call.
-const sys = if (builtin.os.tag.isDarwin()) Darwin else std.os.linux;
+const sys = if (builtin.os.tag.isDarwin()) Darwin else if (builtin.os.tag == .windows) Windows else std.os.linux;
 
-pub const supported = builtin.os.tag == .linux or builtin.os.tag.isDarwin();
+pub const supported = builtin.os.tag == .linux or builtin.os.tag.isDarwin() or builtin.os.tag == .windows;
+
+/// The calls of `std.os.linux` that this file uses, on Windows. A socket
+/// and a file are each a handle of the system, kept as an i32 as the
+/// handles are small numbers; `close` and `read` try the call of a socket
+/// first, and the call of a file when the handle is no socket.
+const Windows = struct {
+    const L = std.os.linux;
+    pub const E = L.E;
+    pub const sockaddr = L.sockaddr;
+    pub const AF = L.AF;
+    pub const pollfd = L.pollfd;
+    pub const POLL = L.POLL;
+    pub const F = L.F;
+    pub const MSG = struct {
+        pub const NOSIGNAL: u32 = 0;
+    };
+    pub const SOCK = struct {
+        pub const STREAM: u32 = L.SOCK.STREAM;
+        pub const CLOEXEC: u32 = L.SOCK.CLOEXEC;
+        pub const NONBLOCK: u32 = L.SOCK.NONBLOCK;
+    };
+
+    const HANDLE = *anyopaque;
+    const SOCKET = usize;
+    const INVALID_SOCKET: SOCKET = std.math.maxInt(usize);
+    const WSAPOLLFD = extern struct { fd: SOCKET, events: i16, revents: i16 };
+    const OVERLAPPED = extern struct { internal: usize = 0, internal_high: usize = 0, offset: u32 = 0, offset_high: u32 = 0, event: ?HANDLE = null };
+    const WSADATA = extern struct { data: [512]u8 = undefined };
+    const FIONBIO: i32 = @bitCast(@as(u32, 0x8004667e));
+    const WSA_FLAG_NO_HANDLE_INHERIT: u32 = 0x80;
+    const POLLRDNORM: i16 = 0x0100;
+    const POLLWRNORM: i16 = 0x0010;
+    const POLLERR: i16 = 0x0001;
+    const POLLHUP: i16 = 0x0002;
+    const POLLNVAL: i16 = 0x0004;
+
+    extern "ws2_32" fn WSAStartup(v: u16, d: *WSADATA) callconv(.winapi) i32;
+    extern "ws2_32" fn WSAGetLastError() callconv(.winapi) i32;
+    extern "ws2_32" fn WSASocketW(af: i32, ty: i32, proto: i32, info: ?*anyopaque, g: u32, flags: u32) callconv(.winapi) SOCKET;
+    extern "ws2_32" fn closesocket(s: SOCKET) callconv(.winapi) i32;
+    const bindFn = @extern(*const fn (SOCKET, *const anyopaque, i32) callconv(.winapi) i32, .{ .name = "bind", .library_name = "ws2_32" });
+    const listenFn = @extern(*const fn (SOCKET, i32) callconv(.winapi) i32, .{ .name = "listen", .library_name = "ws2_32" });
+    extern "ws2_32" fn accept(s: SOCKET, addr: ?*anyopaque, len: ?*i32) callconv(.winapi) SOCKET;
+    const connectFn = @extern(*const fn (SOCKET, *const anyopaque, i32) callconv(.winapi) i32, .{ .name = "connect", .library_name = "ws2_32" });
+    extern "ws2_32" fn recv(s: SOCKET, buf: [*]u8, n: i32, flags: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn send(s: SOCKET, buf: [*]const u8, n: i32, flags: i32) callconv(.winapi) i32;
+    extern "ws2_32" fn ioctlsocket(s: SOCKET, cmd: i32, arg: *u32) callconv(.winapi) i32;
+    extern "ws2_32" fn WSAPoll(fds: [*]WSAPOLLFD, n: u32, timeout: i32) callconv(.winapi) i32;
+    extern "kernel32" fn GetLastError() callconv(.winapi) u32;
+    extern "kernel32" fn GetCurrentProcessId() callconv(.winapi) u32;
+    extern "kernel32" fn CreateDirectoryW(p: [*:0]const u16, sa: ?*anyopaque) callconv(.winapi) i32;
+    extern "kernel32" fn RemoveDirectoryW(p: [*:0]const u16) callconv(.winapi) i32;
+    extern "kernel32" fn DeleteFileW(p: [*:0]const u16) callconv(.winapi) i32;
+    extern "kernel32" fn CreateFileW(p: [*:0]const u16, access: u32, share: u32, sa: ?*anyopaque, disp: u32, flags: u32, tmpl: ?HANDLE) callconv(.winapi) HANDLE;
+    extern "kernel32" fn CloseHandle(h: HANDLE) callconv(.winapi) i32;
+    extern "kernel32" fn ReadFile(h: HANDLE, buf: [*]u8, n: u32, read: ?*u32, ov: ?*OVERLAPPED) callconv(.winapi) i32;
+    extern "kernel32" fn WriteFile(h: HANDLE, buf: [*]const u8, n: u32, written: ?*u32, ov: ?*OVERLAPPED) callconv(.winapi) i32;
+    extern "kernel32" fn SetFilePointerEx(h: HANDLE, dist: i64, new: ?*i64, how: u32) callconv(.winapi) i32;
+    extern "kernel32" fn SetEndOfFile(h: HANDLE) callconv(.winapi) i32;
+    extern "kernel32" fn LockFileEx(h: HANDLE, flags: u32, r: u32, lo: u32, hi: u32, ov: *OVERLAPPED) callconv(.winapi) i32;
+    extern "kernel32" fn UnlockFileEx(h: HANDLE, r: u32, lo: u32, hi: u32, ov: *OVERLAPPED) callconv(.winapi) i32;
+
+    var started = std.atomic.Value(bool).init(false);
+    fn start() void {
+        if (started.swap(true, .acq_rel)) return;
+        var d: WSADATA = .{};
+        _ = WSAStartup(0x0202, &d);
+    }
+
+    fn fail(e: E) usize {
+        return @bitCast(-@as(isize, @intCast(@backingInt(e))));
+    }
+    /// The errno of Linux for the last error of Winsock.
+    fn wsaFail() usize {
+        return fail(switch (WSAGetLastError()) {
+            10035 => .AGAIN, // WSAEWOULDBLOCK
+            // WSAENOBUFS: the queue of the listener is full, where Linux
+            // gives EAGAIN, so the app of the socket is busy.
+            10055 => .AGAIN,
+            10004 => .INTR,
+            10054 => .CONNRESET,
+            10061 => .CONNREFUSED,
+            10038 => .NOTSOCK,
+            10048 => .ADDRINUSE,
+            else => .IO,
+        });
+    }
+    fn fileFail() usize {
+        return fail(switch (GetLastError()) {
+            2, 3 => .NOENT,
+            5 => .ACCES,
+            183 => .EXIST,
+            145 => .NOTEMPTY,
+            109 => .PIPE,
+            else => .IO,
+        });
+    }
+    fn sock(fd: i32) SOCKET {
+        return @as(u32, @bitCast(fd));
+    }
+    fn handle(fd: i32) HANDLE {
+        return @ptrFromInt(@as(u32, @bitCast(fd)));
+    }
+    fn wide(p: [*:0]const u8, buf: *[1024:0]u16) ?[*:0]const u16 {
+        const n = std.unicode.utf8ToUtf16Le(buf, std.mem.span(p)) catch return null;
+        if (n >= buf.len) return null;
+        buf[n] = 0;
+        return buf[0..n :0].ptr;
+    }
+
+    pub fn errno(rc: usize) E {
+        const v: isize = @bitCast(rc);
+        return if (v < 0 and v > -4096) @fromBackingInt(@intCast(@as(u16, @intCast(-v)))) else .SUCCESS;
+    }
+    pub fn mkdir(p: [*:0]const u8, _: u32) usize {
+        var b: [1024:0]u16 = undefined;
+        const w = wide(p, &b) orelse return fail(.NAMETOOLONG);
+        return if (CreateDirectoryW(w, null) != 0) 0 else fileFail();
+    }
+    pub fn rmdir(p: [*:0]const u8) usize {
+        var b: [1024:0]u16 = undefined;
+        const w = wide(p, &b) orelse return fail(.NAMETOOLONG);
+        return if (RemoveDirectoryW(w) != 0) 0 else fileFail();
+    }
+    pub fn unlink(p: [*:0]const u8) usize {
+        var b: [1024:0]u16 = undefined;
+        const w = wide(p, &b) orelse return fail(.NAMETOOLONG);
+        return if (DeleteFileW(w) != 0) 0 else fileFail();
+    }
+    pub fn getpid() i32 {
+        return @intCast(GetCurrentProcessId());
+    }
+    pub fn close(fd: i32) usize {
+        if (closesocket(sock(fd)) == 0) return 0;
+        return if (CloseHandle(handle(fd)) != 0) 0 else fileFail();
+    }
+    fn blocking(s: SOCKET, on: bool) void {
+        var v: u32 = if (on) 0 else 1;
+        _ = ioctlsocket(s, FIONBIO, &v);
+    }
+    pub fn socket(domain: u32, ty: u32, proto: u32) usize {
+        start();
+        const s = WSASocketW(@intCast(domain), @intCast(ty & 0xf), @intCast(proto), null, 0, WSA_FLAG_NO_HANDLE_INHERIT);
+        if (s == INVALID_SOCKET) return wsaFail();
+        if (ty & SOCK.NONBLOCK != 0) blocking(s, false);
+        return s;
+    }
+    pub fn accept4(fd: i32, _: ?*sockaddr, _: ?*u32, _: u32) usize {
+        const s = accept(sock(fd), null, null);
+        if (s == INVALID_SOCKET) return wsaFail();
+        // An accepted socket of Winsock keeps the mode of the listener;
+        // accept4 with no SOCK.NONBLOCK gives a blocking socket.
+        blocking(s, true);
+        return s;
+    }
+    pub fn bind(fd: i32, addr: *const sockaddr, len: u32) usize {
+        return if (Windows.bindFn(sock(fd), addr, @intCast(len)) == 0) 0 else wsaFail();
+    }
+    pub fn listen(fd: i32, n: u32) usize {
+        return if (Windows.listenFn(sock(fd), @intCast(n)) == 0) 0 else wsaFail();
+    }
+    /// A connect of Winsock on a nonblocking socket gives WSAEWOULDBLOCK
+    /// while it runs, where an AF_UNIX connect of Linux ends at once:
+    /// the socket blocks for the connect.
+    pub fn connect(fd: i32, addr: *const anyopaque, len: u32) usize {
+        blocking(sock(fd), true);
+        return if (Windows.connectFn(sock(fd), addr, @intCast(len)) == 0) 0 else wsaFail();
+    }
+    /// `fcntl(fd, F.SETFL, 0)` of a socket: a blocking socket.
+    pub fn fcntl(fd: i32, _: i32, _: usize) usize {
+        blocking(sock(fd), true);
+        return 0;
+    }
+    pub fn open(p: [*:0]const u8, _: anytype, _: u32) usize {
+        var b: [1024:0]u16 = undefined;
+        const w = wide(p, &b) orelse return fail(.NAMETOOLONG);
+        // GENERIC_READ | GENERIC_WRITE, shared, OPEN_ALWAYS.
+        const h = CreateFileW(w, 0xC0000000, 7, null, 4, 0x80, null);
+        if (@intFromPtr(h) == std.math.maxInt(usize)) return fileFail();
+        return @intFromPtr(h);
+    }
+    /// LOCK.EX takes the lock of the whole file, LOCK.UN gives it back.
+    pub fn flock(fd: i32, op: i32) usize {
+        var ov: OVERLAPPED = .{};
+        if (op & std.posix.LOCK.UN != 0) return if (UnlockFileEx(handle(fd), 0, 0xffff_ffff, 0xffff_ffff, &ov) != 0) 0 else fileFail();
+        // LOCKFILE_EXCLUSIVE_LOCK; with LOCK.NB, LOCKFILE_FAIL_IMMEDIATELY.
+        const flags: u32 = 2 | @as(u32, if (op & std.posix.LOCK.NB != 0) 1 else 0);
+        return if (LockFileEx(handle(fd), flags, 0, 0xffff_ffff, 0xffff_ffff, &ov) != 0) 0 else fileFail();
+    }
+    pub fn read(fd: i32, buf: [*]u8, n: usize) usize {
+        const m: i32 = @intCast(@min(n, std.math.maxInt(i32)));
+        const r = recv(sock(fd), buf, m, 0);
+        if (r >= 0) return @intCast(r);
+        if (WSAGetLastError() != 10038) return wsaFail();
+        // A file reads from its position, as read of Linux does.
+        var got: u32 = 0;
+        return if (ReadFile(handle(fd), buf, @intCast(m), &got, null) != 0) got else if (GetLastError() == 38) 0 else fileFail();
+    }
+    pub fn pwrite(fd: i32, buf: [*]const u8, n: usize, off: i64) usize {
+        var ov: OVERLAPPED = .{ .offset = @truncate(@as(u64, @bitCast(off))), .offset_high = @truncate(@as(u64, @bitCast(off)) >> 32) };
+        var put: u32 = 0;
+        return if (WriteFile(handle(fd), buf, @intCast(n), &put, &ov) != 0) put else fileFail();
+    }
+    pub fn ftruncate(fd: i32, len: i64) usize {
+        if (SetFilePointerEx(handle(fd), len, null, 0) == 0) return fileFail();
+        return if (SetEndOfFile(handle(fd)) != 0) 0 else fileFail();
+    }
+    pub fn sendto(fd: i32, buf: [*]const u8, n: usize, _: u32, _: ?*const sockaddr, _: u32) usize {
+        const r = send(sock(fd), buf, @intCast(@min(n, std.math.maxInt(i32))), 0);
+        return if (r >= 0) @intCast(r) else wsaFail();
+    }
+    pub fn poll(fds: [*]pollfd, n: usize, timeout: i32) usize {
+        var w: [8]WSAPOLLFD = undefined;
+        if (n > w.len) return fail(.INVAL);
+        for (fds[0..n], w[0..n]) |f, *x| {
+            var ev: i16 = 0;
+            if (f.events & POLL.IN != 0) ev |= POLLRDNORM;
+            if (f.events & POLL.OUT != 0) ev |= POLLWRNORM;
+            x.* = .{ .fd = sock(f.fd), .events = ev, .revents = 0 };
+        }
+        const r = WSAPoll(&w, @intCast(n), timeout);
+        if (r < 0) return wsaFail();
+        for (fds[0..n], w[0..n]) |*f, x| {
+            var rev: i16 = 0;
+            if (x.revents & POLLRDNORM != 0) rev |= POLL.IN;
+            if (x.revents & POLLWRNORM != 0) rev |= POLL.OUT;
+            if (x.revents & POLLERR != 0) rev |= POLL.ERR;
+            if (x.revents & POLLHUP != 0) rev |= POLL.HUP;
+            if (x.revents & POLLNVAL != 0) rev |= POLL.NVAL;
+            f.revents = rev;
+        }
+        return @intCast(r);
+    }
+};
 
 /// The calls of `std.os.linux` that this file uses, on libc of macOS.
 const Darwin = struct {
