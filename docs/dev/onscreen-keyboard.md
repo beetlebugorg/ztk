@@ -11,6 +11,7 @@ touch panel needs one.
   `ztk::keyboard`, turn it on. `auto` is the default: on for the direct
   backend, off for the other backends. On Wayland with a system keyboard,
   on Android, and on iOS, the system keyboard stays the default.
+- `-keyboard on -languages {en de fr}` sets the list of languages.
 - `ztk::keyboard show ?-layout NAME?`, `ztk::keyboard hide`, and
   `ztk::keyboard state` let a script show it and hide it.
 - With the keyboard on, it shows when an entry, a spinbox, a combobox, or
@@ -28,41 +29,80 @@ touch panel needs one.
   event as the soft keyboard of Android (`.insets`). The content moves
   up, or scrolls, so the field with the focus stays visible.
 
-## Layouts
+## Languages and layouts
 
-- Built in: letters (QWERTY), numbers and symbols, and a number pad.
+- A layout is data: one record for each language, all in one format.
+  The letters layout of English is one record of the table, with no
+  special case in the code. A record has:
+  - `name`, such as `en-US`, and the name to show on the globe key;
+  - `dir`, `ltr` or `rtl`;
+  - `rows`: for each level (base, shift, and symbols) a list of rows,
+    each a list of keys;
+  - `variants`: for each key, the list of characters of a long press,
+    such as `e` to `é è ê ë`;
+  - `dead`: the dead keys of the layout and the table of each, such as
+    `^` then `e` to `ê`;
+  - `case`: `script` (the case rules of Unicode for the script) or
+    `none` (a script with no case).
+- Step 1 ships en-US (QWERTY), de (QWERTZ), fr (AZERTY), es, a Nordic
+  layout, ru (Cyrillic), and el (Greek). The format holds he and ar
+  (right to left), which ship in a later step: a `rtl` layout puts its
+  keys from right to left, and the text widget orders the text.
+- The number pad and the symbols are records of the same table.
+- `ztk::keyboard define NAME RECORD` adds a layout from a script.
+- The default language follows the locale: `msgcat::mclocale`, else
+  `LANG`. `-languages` sets the list. A globe key goes to the next
+  language of the list. `ztk::keyboard language ?NAME?` reads or sets
+  the language.
 - A number pad is the default for a spinbox and for an entry with
-  `-inputmode numeric`. A script selects the layout of a field with
-  `ztk::keyboard layout WIDGET NAME`.
-- `ztk::keyboard define NAME ROWS` adds a layout: a list of rows, each a
-  list of keys. A key is a character, or a name of a special key
-  (`Shift`, `BackSpace`, `Return`, `space`, `layout:NAME`). A language
-  adds its layout this way.
+  `-inputmode numeric`. `ztk::keyboard layout WIDGET NAME` selects the
+  layout of a field.
 
 ## Keys
 
-- A press of a key goes through `App.handleEvent` as a `.key` event, and
-  text goes as a `.commit` event: the same path as a key of a real
-  keyboard, and the same as `ztk::inject`. Bindings, validation, and the
-  tests of `event generate` see no difference.
+- A press of a special key (`BackSpace`, `Return`, the arrows) goes
+  through `App.handleEvent` as a `.key` event. A press of a character
+  goes as a `.commit` event with its text, so each Unicode character
+  works. This is the path of a real keyboard and of `ztk::inject`:
+  bindings, validation, and the tests of `event generate` see no
+  difference.
+- A long press shows the variants of the key above the finger. A slide
+  to a variant and a release types it.
+- Shift and caps lock follow the case rules of the script of the layout
+  (Unicode case mapping), such as `ß` and the final sigma `ς` of
+  Greek.
 - Keys are at least 48 by 48 logical pixels. A held key repeats after
   500 ms, every 50 ms. A pressed key shows a mark above the finger.
   Colors and font come from the theme of the app.
 
+## Input methods
+
+Chinese, Japanese, Korean, and other languages that need an input method
+come in a later step. An input method is between the keys and the
+field: its keys send `.preedit` events with the composition text, as a
+system input method does (`src/textinput.zig`), and the choice of a
+candidate sends `.commit`. A layout record names its input method with
+a field `ime`. The design of step 1 leaves room for this: the keys send
+text events, never edits of the field.
+
 ## Tests and docs
 
-- Unit tests: a touch with `ztk::inject` at the position of each key of
-  each layout types its character in an entry. Show on focus, hide on
-  focus out, the inset, and key repeat each have a test.
+- For each shipped layout, a touch with `ztk::inject` at the position of
+  each key types its character in an entry, at each level, and each
+  long-press variant types its character.
+- Show on focus, hide on focus out, the inset, the globe key, the
+  language from the locale, dead keys, and key repeat each have a test.
 - A picture of each layout for the docs, from a headless run.
 - An example app: a small HMI screen with a number field and a text
   field, for the direct backend and a touch panel.
 
 ## Order of work
 
-1. The layer, the letters layout, show and hide on focus, keys through
-   `handleEvent`.
+1. The layer, the format of a layout record, the seven layouts, the
+   globe key, long press, dead keys, case, show and hide on focus, keys
+   through `handleEvent`.
 2. The inset and the scroll to the field.
 3. The number pad, the symbols, `define`, and the layout of a field.
 4. Key repeat and the mark of the pressed key.
 5. The example app, the pictures, and the page of the user docs.
+6. he and ar; then input methods.
