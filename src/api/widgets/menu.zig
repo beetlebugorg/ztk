@@ -82,7 +82,8 @@ pub const Menu = struct {
     /// The count of entries, with the tear-off line when there is one.
     pub fn count(m: Menu) Error!usize {
         const s = try m.widget.op(&.{ .{ .str = "index" }, .{ .str = "end" } });
-        if (std.mem.eql(u8, s, "none")) return 0;
+        // Tk 8.6 gives "none" for an empty menu, Tk 9 the empty string.
+        if (s.len == 0 or std.mem.eql(u8, s, "none")) return 0;
         return (std.fmt.parseInt(usize, s, 10) catch return error.Refused) + 1;
     }
 

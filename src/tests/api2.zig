@@ -251,7 +251,7 @@ test "api: the typed place of the C ABI gives what place of Tcl gives" {
     try t.expectEqualStrings(try ui.it.str(try ui.it.eval("place info .q.a")), try ui.it.str(try ui.it.eval("string map {.p .q} [place info .p.a]")));
     // The errors of Tcl, and a bad enum.
     try t.expectError(error.Refused, call.run(&c, try c.handle(".p.a"), Opts{ .in_ = try c.handle(".p.a") }));
-    try t.expectEqualStrings("can't place .p.a relative to itself", try ui.it.str(ui.it.result));
+    try t.expectEqualStrings("can't place \".p.a\" relative to itself", try ui.it.str(ui.it.result));
     try t.expectError(error.Refused, call.run(&c, try c.handle("."), Opts{}));
     try t.expectError(error.BadArgument, call.run(&c, try c.handle(".p.a"), Opts{ .set_bordermode = true, .bordermode = 7 }));
 }

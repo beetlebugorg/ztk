@@ -371,9 +371,9 @@ test "api: a menu bar with a cascade, a command, a check, and choices" {
     try file.invoke(3);
     try t.expectEqualStrings("s", try size.get());
     try t.expectEqualStrings(bar.widget.path, try ui.it.str(try ui.it.eval(". cget -menu")));
-    // A menu with the default tear-off line counts it as an entry, as Tk.
+    // Tk 9.1 gives a new menu no tear-off line: it has no entry.
     const pop = try api.Menu.create(&ui, ui.root(), .{});
-    try t.expectEqual(@as(usize, 1), try pop.count());
+    try t.expectEqual(@as(usize, 0), try pop.count());
 }
 
 test "api: a callback calls a method of the state" {

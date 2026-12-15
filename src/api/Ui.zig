@@ -80,10 +80,11 @@ pub const Options = struct {
     /// Turns on `ztk::webview`, a capability of the embedder: a page can
     /// reach the network and the files of its origin.
     webview: bool = false,
-    /// The Tcl level of the script language: "8.6", "9.0", or "9.1". Null
-    /// keeps the default of ztcl. An option of Tcl 9.1, such as `-locale`
-    /// of an entry, needs "9.1" (ztk#1868).
-    tcl: ?[]const u8 = null,
+    /// The Tcl level of the script language: "8.6", "9.0", or "9.1". The
+    /// default is "9.1", the level of the `ztk` program and of libztk, so
+    /// a window has the same sizes in each language (ztk#2413). Null keeps
+    /// the default of ztcl.
+    tcl: ?[]const u8 = "9.1",
 };
 
 pub const InitError = error{ NoPlatform, BadTclLevel, OutOfMemory } || backend.Error || ztcl.Error;
