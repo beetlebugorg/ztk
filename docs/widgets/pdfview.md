@@ -6,7 +6,7 @@
 
 ![A PDF view on a gray background with a page that has a blue band over three gray lines, most of the next page with an orange band below it, and a scrollbar at the right](../site/shots/widget-pdfview-light.png)
 
-<!-- widget: pdfview; shot: update; .v page 1; update -->
+<!-- widget: pdfview; title: PDF view; shot: update; .v page 1; update -->
 ```tcl
 package require ztcl::pdf
 wm title . "PDF view"

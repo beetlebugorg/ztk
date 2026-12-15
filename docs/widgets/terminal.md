@@ -4,7 +4,7 @@
 
 `ztk::terminal` is a terminal emulator widget. This one runs the shell of ztcl: click it, type `pu`, and press Tab. Up and Down go through the history.
 
-<!-- widget: terminal; shot: update idletasks; .t send "lsort {pear apple fig}\r"; .t send "string toupper hello\r"; update -->
+<!-- widget: terminal; title: Terminal; shot: update idletasks; .t send "lsort {pear apple fig}\r"; .t send "string toupper hello\r"; update -->
 ```tcl
 wm title . "ztcl shell"
 ztk::terminal .t -shell 1 -width 60 -height 14

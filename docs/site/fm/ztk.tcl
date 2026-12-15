@@ -1516,7 +1516,14 @@ proc z::widgetList {} {
         set n [llength $blocks]
         for {set i 0} {$i < $n} {incr i} {
             lassign [lindex $blocks $i] kind s e attrs btext
-            if {$kind eq "heading"} { set heading [string trim $btext]; continue }
+            # The text of the heading from the source, with each code span
+            # kept as plain text: the parsed text drops the code spans, so a
+            # heading such as `ztk::terminal` gave a card with no name.
+            if {$kind eq "heading"} {
+                regsub {^#+\s*} [string trim [string range $text $s [expr {$e - 1}]]] {} heading
+                set heading [string map [list "`" ""] $heading]
+                continue
+            }
             if {$kind ne "html"} { continue }
             set c [string trim [string range $text $s [expr {$e - 1}]]]
             if {![regexp {^<!-- widget: ([a-z0-9-]+);(.*) -->$} $c -> name m]} { continue }
@@ -1530,7 +1537,10 @@ proc z::widgetList {} {
                 if {$w ni {set proc bind after foreach wm}} { lappend words $w }
             }
             set kind Tk
-            if {"ztk::terminal" in $words || "ztk::tooltip" in $words} {
+            # A ztk widget: a ztk:: command other than ztk::style, which
+            # only styles a Tk or a ttk widget.
+            set own [lsearch -all -inline -not -exact $words ztk::style]
+            if {[llength [lsearch -all -inline -glob $own ztk::*]]} {
                 set kind ztk
             } elseif {[llength $words] && [string match ttk::* [lindex $words 0]]} {
                 set kind ttk
