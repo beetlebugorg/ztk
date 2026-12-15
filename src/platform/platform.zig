@@ -772,6 +772,11 @@ pub const Platform = struct {
         /// focus, or off. `rect` is the place of the text in logical pixels
         /// of the window, for the candidate window of the input method.
         textInput: ?*const fn (ptr: *anyopaque, w: *Window, on: bool, rect: geom.Rect) void = null,
+        /// The keyboard of ztk (`ztk::keyboard`) is on for the text input
+        /// of the window: a backend with a keyboard of the system on the
+        /// screen keeps it hidden, and still takes the keys of a hardware
+        /// keyboard (ztk#2428).
+        ownKeyboard: ?*const fn (ptr: *anyopaque, w: *Window, on: bool) void = null,
         /// The orientation of the screen that a phone keeps for the window
         /// (`wm attributes -orientation`).
         setOrientation: ?*const fn (ptr: *anyopaque, w: *Window, o: Orientation) void = null,
@@ -1332,6 +1337,10 @@ pub const Platform = struct {
     }
     pub fn setZoom(p: Platform, w: *Window, factor: f32) void {
         if (p.vtable.setZoom) |f| f(p.ptr, w, factor);
+    }
+
+    pub fn ownKeyboard(p: Platform, w: *Window, on: bool) void {
+        if (p.vtable.ownKeyboard) |f| f(p.ptr, w, on);
     }
 
     pub fn textInput(p: Platform, w: *Window, on: bool, rect: geom.Rect) void {

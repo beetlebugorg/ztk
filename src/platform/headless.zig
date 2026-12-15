@@ -115,6 +115,8 @@ pub const Headless = struct {
     clip_foreign: ?[]const u8 = null,
     /// The last call of `textInput`, and the count of the calls.
     ime_on: bool = false,
+    /// The last `ownKeyboard` of the core: the keyboard of ztk is on.
+    own_keyboard: bool = false,
     ime_rect: geom.Rect = .{},
     ime_calls: u32 = 0,
     /// True: the table has `textContext`, as a phone backend with a soft
@@ -391,6 +393,7 @@ pub const Headless = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .ownKeyboard = vOwnKeyboard,
         // A page moves its hidden text area to the caret, so the window of
         // an input method of the browser opens there (`ztk_caret`).
         .textCaret = if (web) vTextCaret else null,
@@ -855,6 +858,10 @@ pub const Headless = struct {
 
     fn vSetOrientation(ptr: *anyopaque, _: *Window, o: plat.Orientation) void {
         self(ptr).orientation = o;
+    }
+
+    fn vOwnKeyboard(ptr: *anyopaque, _: *Window, on: bool) void {
+        self(ptr).own_keyboard = on;
     }
 
     fn vTextInput(ptr: *anyopaque, _: *Window, on: bool, rect: geom.Rect) void {

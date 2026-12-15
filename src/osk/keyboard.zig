@@ -76,7 +76,7 @@ pub const KeyBox = struct { key: layouts.Key, r: geom.Rect };
 const max_keys = 64;
 
 /// True when the mode turns the keyboard on for this program.
-fn enabled(app: *App) bool {
+pub fn enabled(app: *App) bool {
     const s = &app.osk;
     return switch (s.mode) {
         .on => true,

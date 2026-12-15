@@ -190,6 +190,10 @@ pub const Win = struct {
     /// The document of `UITextInput`: the text of the focused widget for
     /// the keyboard (textinput.zig).
     text: textinput.State,
+    /// The keyboard of ztk is on: the view gives UIKit an empty input
+    /// view, so the keyboard of the system stays hidden (ztk#2428).
+    own_keyboard: bool = false,
+    empty_input: ?Id = null,
     /// The factor of `wm attributes -zoom`, and the scale of the screen.
     zoom: f32 = 1,
     screen_scale: f32 = 1,
@@ -353,6 +357,7 @@ pub const UIKit = struct {
         .setZoom = vSetZoom,
         .setOrientation = vSetOrientation,
         .textInput = vTextInput,
+        .ownKeyboard = vOwnKeyboard,
         .textContext = vTextContext,
         .textCaret = vTextCaret,
         .native = vNative,
@@ -1020,6 +1025,7 @@ pub const UIKit = struct {
         b.method("ztkKeyboard:", @ptrCast(&onKeyboard), "v@:@");
         b.method("ztkA11ySettings:", @ptrCast(&onTraits), "v@:@");
         b.method("canBecomeFirstResponder", @ptrCast(&onYes), "B@:");
+        b.method("inputView", @ptrCast(&onInputView), "@@:");
         textinput.install(b, TextGlue);
         return b.finish();
     }
@@ -1058,6 +1064,26 @@ pub const UIKit = struct {
         const z: f64 = w.zoom;
         w.text.rect = .{ .x = @as(f64, @floatFromInt(rect.x)) * z, .y = @as(f64, @floatFromInt(rect.y)) * z, .w = @as(f64, @floatFromInt(rect.w)) * z, .h = @as(f64, @floatFromInt(rect.h)) * z };
         _ = objc.call(fn (Id, Sel) callconv(.c) bool, w.view, if (on) "becomeFirstResponder" else "resignFirstResponder", .{});
+    }
+
+    fn vOwnKeyboard(_: *anyopaque, win: *Window, on: bool) void {
+        const w = winOf(win);
+        if (w.own_keyboard == on) return;
+        w.own_keyboard = on;
+        // A view that has the keys asks UIKit again for its input view.
+        objc.send(w.view, "reloadInputViews", .{});
+    }
+
+    /// The input view of UIKit: an empty view of no height when the
+    /// keyboard of ztk is on, else nil for the keyboard of the system.
+    fn onInputView(view: Id, _: Sel) callconv(.c) ?Id {
+        const w = dataOf(view) orelse return null;
+        if (!w.own_keyboard) return null;
+        if (w.empty_input == null) {
+            const a = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("UIView").?, "alloc", .{});
+            w.empty_input = objc.call(fn (Id, Sel, CGRect) callconv(.c) Id, a, "initWithFrame:", .{CGRect{ .origin = .{ .x = 0, .y = 0 }, .size = .{ .w = 0, .h = 0 } }});
+        }
+        return w.empty_input;
     }
 
     fn onYes(_: Id, _: Sel) callconv(.c) bool {

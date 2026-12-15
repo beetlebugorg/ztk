@@ -139,6 +139,7 @@ pub fn sync(app: *App) void {
         return;
     }
     s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .caret = s.caret, .caret_win = s.caret_win, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
+    app.platform.ownKeyboard(target, keyboard.enabled(app));
     app.platform.textInput(target, true, rect);
 }
 

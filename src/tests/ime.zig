@@ -105,3 +105,13 @@ test "ime: an entry draws the composition at its caret, and the commit ends it" 
     try t.expectEqualStrings("axyzb", try h.eval(".e get"));
     try t.expectEqual(before + 3, glyphQuads(&h));
 }
+
+test "ime: the backend hears that the keyboard of ztk is on, so a phone hides its own (ztk#2428)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("button .b -text B; entry .e; pack .b .e; ztk::keyboard configure -mode on; focus -force .e; update");
+    try t.expect(h.head.own_keyboard);
+    _ = try h.eval("focus -force .b; ztk::keyboard configure -mode off; focus -force .e; update");
+    try t.expect(!h.head.own_keyboard);
+}

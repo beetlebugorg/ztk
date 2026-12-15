@@ -26,6 +26,10 @@ macOS, with `-mode on`.
 
 A web page in Chrome, with `-mode on`.
 
+![The same form and keyboard on a phone, below its status bar](../site/shots/keyboard-ios-light.png)
+
+iOS, the iPhone 18 Pro simulator, with `-mode on`: the form keeps out of the status bar with `tk insets`.
+
 ## Synopsis
 
 ```tcl
