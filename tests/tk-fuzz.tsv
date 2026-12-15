@@ -10154,20 +10154,20 @@
 8.6	text	.w get .w	crc:3918313912	same
 8.6	text	.w get .	crc:112004021	same
 8.6	text	.w image	crc:3467201046	same
-8.6	text	.w image {}	1 crc:62:173272227 NONE	differs
-8.6	text	.w image x	1 crc:57:2497075661 NONE	differs
-8.6	text	.w image 99999999999999999999	1 crc:76:469987575 NONE	differs
-8.6	text	.w image 1.5	1 crc:59:2284040948 NONE	differs
-8.6	text	.w image -1	1 crc:58:2618862908 NONE	differs
-8.6	text	.w image end-1	1 crc:61:2772693822 NONE	differs
-8.6	text	.w image hé中	1 crc:59:3962029574 NONE	differs
-8.6	text	.w image -no_such_option	1 crc:71:254730595 NONE	differs
-8.6	text	.w image red	1 crc:59:709360521 NONE	differs
-8.6	text	.w image 10	1 crc:58:3257572691 NONE	differs
-8.6	text	.w image 1c	1 crc:58:589286832 NONE	differs
-8.6	text	.w image -3	1 crc:58:4586469 NONE	differs
-8.6	text	.w image .w	1 crc:58:2229694875 NONE	differs
-8.6	text	.w image .	1 crc:57:901679761 NONE	differs
+8.6	text	.w image {}	crc:1452663247	same
+8.6	text	.w image x	crc:141828059	same
+8.6	text	.w image 99999999999999999999	crc:1487499723	same
+8.6	text	.w image 1.5	crc:3164470984	same
+8.6	text	.w image -1	crc:1047675251	same
+8.6	text	.w image end-1	crc:2634528583	same
+8.6	text	.w image hé中	crc:4119589879	same
+8.6	text	.w image -no_such_option	crc:314000929	same
+8.6	text	.w image red	crc:1245462422	same
+8.6	text	.w image 10	crc:3132588379	same
+8.6	text	.w image 1c	crc:2467411541	same
+8.6	text	.w image -3	crc:797485706	same
+8.6	text	.w image .w	crc:356737985	same
+8.6	text	.w image .	crc:2778405771	same
 8.6	text	.w index	crc:1664927331	same
 8.6	text	.w index {}	crc:1071450032	same
 8.6	text	.w index x	crc:4024428211	same
@@ -10349,20 +10349,20 @@
 8.6	text	.w tag .w	1 crc:125:2603317598 NONE	differs
 8.6	text	.w tag .	1 crc:124:2348244703 NONE	differs
 8.6	text	.w window	crc:4178228692	same
-8.6	text	.w window {}	1 crc:69:1605150008 NONE	differs
-8.6	text	.w window x	1 crc:64:689265834 NONE	differs
-8.6	text	.w window 99999999999999999999	1 crc:83:3384025009 NONE	differs
-8.6	text	.w window 1.5	1 crc:66:3539273432 NONE	differs
-8.6	text	.w window -1	1 crc:65:1332976322 NONE	differs
-8.6	text	.w window end-1	1 crc:68:1350481363 NONE	differs
-8.6	text	.w window hé中	1 crc:66:845768069 NONE	differs
-8.6	text	.w window -no_such_option	1 crc:78:1211387645 NONE	differs
-8.6	text	.w window red	1 crc:66:1888571301 NONE	differs
-8.6	text	.w window 10	1 crc:65:289516205 NONE	differs
-8.6	text	.w window 1c	1 crc:65:4034198094 NONE	differs
-8.6	text	.w window -3	1 crc:65:3543059483 NONE	differs
-8.6	text	.w window .w	1 crc:65:1468876389 NONE	differs
-8.6	text	.w window .	1 crc:64:2289930230 NONE	differs
+8.6	text	.w window {}	crc:1089254498	same
+8.6	text	.w window x	crc:3114823529	same
+8.6	text	.w window 99999999999999999999	crc:2585112610	same
+8.6	text	.w window 1.5	crc:3894874860	same
+8.6	text	.w window -1	crc:637172302	same
+8.6	text	.w window end-1	crc:3860015062	same
+8.6	text	.w window hé中	crc:2283487945	same
+8.6	text	.w window -no_such_option	crc:2528099272	same
+8.6	text	.w window red	crc:1759836391	same
+8.6	text	.w window 10	crc:3117084616	same
+8.6	text	.w window 1c	crc:2316462374	same
+8.6	text	.w window -3	crc:2748012882	same
+8.6	text	.w window .w	crc:1984101355	same
+8.6	text	.w window .	crc:1664096670	same
 8.6	text	.w xview	crc:3817236668	same
 8.6	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
 8.6	text	.w xview x	crc:3562800077	same
@@ -10394,20 +10394,20 @@
 8.6	text	.w yview .w	crc:3918313912	same
 8.6	text	.w yview .	crc:112004021	same
 8.6		image	crc:1287585811	same
-8.6		image x	1 crc:83:703511007 NONE	differs
-8.6		image 99999999999999999999	1 crc:102:2191819644 NONE	differs
-8.6		image 1.5	1 crc:85:50202966 NONE	differs
-8.6		image -1	1 crc:84:1896149169 NONE	differs
-8.6		image end-1	1 crc:87:2338179936 NONE	differs
-8.6		image hé中	1 crc:85:1659933696 NONE	differs
-8.6		image -no_such_option	1 crc:97:3011413699 NONE	differs
-8.6		image red	1 crc:85:474314632 NONE	differs
-8.6		image 10	1 crc:84:4002806627 NONE	differs
-8.6		image 1c	1 crc:84:409207482 NONE	differs
-8.6		image -3	1 crc:84:503728928 NONE	differs
-8.6		image .w	1 crc:84:1683128917 NONE	differs
-8.6		image .	1 crc:83:3676563916 NONE	differs
-8.6		image a b c d e f g h	1 crc:83:1515937592 NONE	differs
+8.6		image x	crc:2332302931	same
+8.6		image 99999999999999999999	crc:3749326296	same
+8.6		image 1.5	crc:2674302938	same
+8.6		image -1	crc:1911357710	same
+8.6		image end-1	crc:2177448806	same
+8.6		image hé中	crc:4184552893	same
+8.6		image -no_such_option	crc:1816124551	same
+8.6		image red	crc:4202824995	same
+8.6		image 10	crc:1198583075	same
+8.6		image 1c	crc:1962666814	same
+8.6		image -3	crc:2235336115	same
+8.6		image .w	crc:774039413	same
+8.6		image .	crc:1695401482	same
+8.6		image a b c d e f g h	crc:1270823272	same
 8.6		image create	crc:3262205277	same
 8.6		image create {}	crc:1575342393	same
 8.6		image create x	crc:705302601	same
@@ -10528,171 +10528,171 @@
 8.6		image inuse -3	crc:523852216	same
 8.6		image inuse .w	crc:3122219815	same
 8.6		image inuse .	crc:1636822523	same
-8.6		image put	1 crc:85:104859409 NONE	differs
-8.6		image put {}	1 crc:85:104859409 NONE	differs
-8.6		image put x	1 crc:85:104859409 NONE	differs
-8.6		image put 99999999999999999999	1 crc:85:104859409 NONE	differs
-8.6		image put 1.5	1 crc:85:104859409 NONE	differs
-8.6		image put -1	1 crc:85:104859409 NONE	differs
-8.6		image put end-1	1 crc:85:104859409 NONE	differs
-8.6		image put hé中	1 crc:85:104859409 NONE	differs
-8.6		image put -no_such_option	1 crc:85:104859409 NONE	differs
-8.6		image put red	1 crc:85:104859409 NONE	differs
-8.6		image put 10	1 crc:85:104859409 NONE	differs
-8.6		image put 1c	1 crc:85:104859409 NONE	differs
-8.6		image put -3	1 crc:85:104859409 NONE	differs
-8.6		image put .w	1 crc:85:104859409 NONE	differs
-8.6		image put .	1 crc:85:104859409 NONE	differs
-8.6		image get	1 crc:85:814838687 NONE	differs
-8.6		image get {}	1 crc:85:814838687 NONE	differs
-8.6		image get x	1 crc:85:814838687 NONE	differs
-8.6		image get 99999999999999999999	1 crc:85:814838687 NONE	differs
-8.6		image get 1.5	1 crc:85:814838687 NONE	differs
-8.6		image get -1	1 crc:85:814838687 NONE	differs
-8.6		image get end-1	1 crc:85:814838687 NONE	differs
-8.6		image get hé中	1 crc:85:814838687 NONE	differs
-8.6		image get -no_such_option	1 crc:85:814838687 NONE	differs
-8.6		image get red	1 crc:85:814838687 NONE	differs
-8.6		image get 10	1 crc:85:814838687 NONE	differs
-8.6		image get 1c	1 crc:85:814838687 NONE	differs
-8.6		image get -3	1 crc:85:814838687 NONE	differs
-8.6		image get .w	1 crc:85:814838687 NONE	differs
-8.6		image get .	1 crc:85:814838687 NONE	differs
-8.6		image data	1 crc:86:1918465326 NONE	differs
-8.6		image data {}	1 crc:86:1918465326 NONE	differs
-8.6		image data x	1 crc:86:1918465326 NONE	differs
-8.6		image data 99999999999999999999	1 crc:86:1918465326 NONE	differs
-8.6		image data 1.5	1 crc:86:1918465326 NONE	differs
-8.6		image data -1	1 crc:86:1918465326 NONE	differs
-8.6		image data end-1	1 crc:86:1918465326 NONE	differs
-8.6		image data hé中	1 crc:86:1918465326 NONE	differs
-8.6		image data -no_such_option	1 crc:86:1918465326 NONE	differs
-8.6		image data red	1 crc:86:1918465326 NONE	differs
-8.6		image data 10	1 crc:86:1918465326 NONE	differs
-8.6		image data 1c	1 crc:86:1918465326 NONE	differs
-8.6		image data -3	1 crc:86:1918465326 NONE	differs
-8.6		image data .w	1 crc:86:1918465326 NONE	differs
-8.6		image data .	1 crc:86:1918465326 NONE	differs
-8.6		image write	1 crc:87:1718695373 NONE	differs
-8.6		image write {}	1 crc:87:1718695373 NONE	differs
-8.6		image write x	1 crc:87:1718695373 NONE	differs
-8.6		image write 99999999999999999999	1 crc:87:1718695373 NONE	differs
-8.6		image write 1.5	1 crc:87:1718695373 NONE	differs
-8.6		image write -1	1 crc:87:1718695373 NONE	differs
-8.6		image write end-1	1 crc:87:1718695373 NONE	differs
-8.6		image write hé中	1 crc:87:1718695373 NONE	differs
-8.6		image write -no_such_option	1 crc:87:1718695373 NONE	differs
-8.6		image write red	1 crc:87:1718695373 NONE	differs
-8.6		image write 10	1 crc:87:1718695373 NONE	differs
-8.6		image write 1c	1 crc:87:1718695373 NONE	differs
-8.6		image write -3	1 crc:87:1718695373 NONE	differs
-8.6		image write .w	1 crc:87:1718695373 NONE	differs
-8.6		image write .	1 crc:87:1718695373 NONE	differs
-8.6		image blank	1 crc:87:3438688576 NONE	differs
-8.6		image blank {}	1 crc:87:3438688576 NONE	differs
-8.6		image blank x	1 crc:87:3438688576 NONE	differs
-8.6		image blank 99999999999999999999	1 crc:87:3438688576 NONE	differs
-8.6		image blank 1.5	1 crc:87:3438688576 NONE	differs
-8.6		image blank -1	1 crc:87:3438688576 NONE	differs
-8.6		image blank end-1	1 crc:87:3438688576 NONE	differs
-8.6		image blank hé中	1 crc:87:3438688576 NONE	differs
-8.6		image blank -no_such_option	1 crc:87:3438688576 NONE	differs
-8.6		image blank red	1 crc:87:3438688576 NONE	differs
-8.6		image blank 10	1 crc:87:3438688576 NONE	differs
-8.6		image blank 1c	1 crc:87:3438688576 NONE	differs
-8.6		image blank -3	1 crc:87:3438688576 NONE	differs
-8.6		image blank .w	1 crc:87:3438688576 NONE	differs
-8.6		image blank .	1 crc:87:3438688576 NONE	differs
-8.6		image transparency	1 crc:94:518012028 NONE	differs
-8.6		image transparency {}	1 crc:94:518012028 NONE	differs
-8.6		image transparency x	1 crc:94:518012028 NONE	differs
-8.6		image transparency 99999999999999999999	1 crc:94:518012028 NONE	differs
-8.6		image transparency 1.5	1 crc:94:518012028 NONE	differs
-8.6		image transparency -1	1 crc:94:518012028 NONE	differs
-8.6		image transparency end-1	1 crc:94:518012028 NONE	differs
-8.6		image transparency hé中	1 crc:94:518012028 NONE	differs
-8.6		image transparency -no_such_option	1 crc:94:518012028 NONE	differs
-8.6		image transparency red	1 crc:94:518012028 NONE	differs
-8.6		image transparency 10	1 crc:94:518012028 NONE	differs
-8.6		image transparency 1c	1 crc:94:518012028 NONE	differs
-8.6		image transparency -3	1 crc:94:518012028 NONE	differs
-8.6		image transparency .w	1 crc:94:518012028 NONE	differs
-8.6		image transparency .	1 crc:94:518012028 NONE	differs
-8.6		image redither	1 crc:90:2950053735 NONE	differs
-8.6		image redither {}	1 crc:90:2950053735 NONE	differs
-8.6		image redither x	1 crc:90:2950053735 NONE	differs
-8.6		image redither 99999999999999999999	1 crc:90:2950053735 NONE	differs
-8.6		image redither 1.5	1 crc:90:2950053735 NONE	differs
-8.6		image redither -1	1 crc:90:2950053735 NONE	differs
-8.6		image redither end-1	1 crc:90:2950053735 NONE	differs
-8.6		image redither hé中	1 crc:90:2950053735 NONE	differs
-8.6		image redither -no_such_option	1 crc:90:2950053735 NONE	differs
-8.6		image redither red	1 crc:90:2950053735 NONE	differs
-8.6		image redither 10	1 crc:90:2950053735 NONE	differs
-8.6		image redither 1c	1 crc:90:2950053735 NONE	differs
-8.6		image redither -3	1 crc:90:2950053735 NONE	differs
-8.6		image redither .w	1 crc:90:2950053735 NONE	differs
-8.6		image redither .	1 crc:90:2950053735 NONE	differs
-8.6		image copy	1 crc:86:1502322275 NONE	differs
-8.6		image copy {}	1 crc:86:1502322275 NONE	differs
-8.6		image copy x	1 crc:86:1502322275 NONE	differs
-8.6		image copy 99999999999999999999	1 crc:86:1502322275 NONE	differs
-8.6		image copy 1.5	1 crc:86:1502322275 NONE	differs
-8.6		image copy -1	1 crc:86:1502322275 NONE	differs
-8.6		image copy end-1	1 crc:86:1502322275 NONE	differs
-8.6		image copy hé中	1 crc:86:1502322275 NONE	differs
-8.6		image copy -no_such_option	1 crc:86:1502322275 NONE	differs
-8.6		image copy red	1 crc:86:1502322275 NONE	differs
-8.6		image copy 10	1 crc:86:1502322275 NONE	differs
-8.6		image copy 1c	1 crc:86:1502322275 NONE	differs
-8.6		image copy -3	1 crc:86:1502322275 NONE	differs
-8.6		image copy .w	1 crc:86:1502322275 NONE	differs
-8.6		image copy .	1 crc:86:1502322275 NONE	differs
-8.6		image read	1 crc:86:358466358 NONE	differs
-8.6		image read {}	1 crc:86:358466358 NONE	differs
-8.6		image read x	1 crc:86:358466358 NONE	differs
-8.6		image read 99999999999999999999	1 crc:86:358466358 NONE	differs
-8.6		image read 1.5	1 crc:86:358466358 NONE	differs
-8.6		image read -1	1 crc:86:358466358 NONE	differs
-8.6		image read end-1	1 crc:86:358466358 NONE	differs
-8.6		image read hé中	1 crc:86:358466358 NONE	differs
-8.6		image read -no_such_option	1 crc:86:358466358 NONE	differs
-8.6		image read red	1 crc:86:358466358 NONE	differs
-8.6		image read 10	1 crc:86:358466358 NONE	differs
-8.6		image read 1c	1 crc:86:358466358 NONE	differs
-8.6		image read -3	1 crc:86:358466358 NONE	differs
-8.6		image read .w	1 crc:86:358466358 NONE	differs
-8.6		image read .	1 crc:86:358466358 NONE	differs
-8.6		image cget	1 crc:86:1925459729 NONE	differs
-8.6		image cget {}	1 crc:86:1925459729 NONE	differs
-8.6		image cget x	1 crc:86:1925459729 NONE	differs
-8.6		image cget 99999999999999999999	1 crc:86:1925459729 NONE	differs
-8.6		image cget 1.5	1 crc:86:1925459729 NONE	differs
-8.6		image cget -1	1 crc:86:1925459729 NONE	differs
-8.6		image cget end-1	1 crc:86:1925459729 NONE	differs
-8.6		image cget hé中	1 crc:86:1925459729 NONE	differs
-8.6		image cget -no_such_option	1 crc:86:1925459729 NONE	differs
-8.6		image cget red	1 crc:86:1925459729 NONE	differs
-8.6		image cget 10	1 crc:86:1925459729 NONE	differs
-8.6		image cget 1c	1 crc:86:1925459729 NONE	differs
-8.6		image cget -3	1 crc:86:1925459729 NONE	differs
-8.6		image cget .w	1 crc:86:1925459729 NONE	differs
-8.6		image cget .	1 crc:86:1925459729 NONE	differs
-8.6		image configure	1 crc:91:1561582879 NONE	differs
-8.6		image configure {}	1 crc:91:1561582879 NONE	differs
-8.6		image configure x	1 crc:91:1561582879 NONE	differs
-8.6		image configure 99999999999999999999	1 crc:91:1561582879 NONE	differs
-8.6		image configure 1.5	1 crc:91:1561582879 NONE	differs
-8.6		image configure -1	1 crc:91:1561582879 NONE	differs
-8.6		image configure end-1	1 crc:91:1561582879 NONE	differs
-8.6		image configure hé中	1 crc:91:1561582879 NONE	differs
-8.6		image configure -no_such_option	1 crc:91:1561582879 NONE	differs
-8.6		image configure red	1 crc:91:1561582879 NONE	differs
-8.6		image configure 10	1 crc:91:1561582879 NONE	differs
-8.6		image configure 1c	1 crc:91:1561582879 NONE	differs
-8.6		image configure -3	1 crc:91:1561582879 NONE	differs
-8.6		image configure .w	1 crc:91:1561582879 NONE	differs
-8.6		image configure .	1 crc:91:1561582879 NONE	differs
+8.6		image put	crc:671016188	same
+8.6		image put {}	crc:671016188	same
+8.6		image put x	crc:671016188	same
+8.6		image put 99999999999999999999	crc:671016188	same
+8.6		image put 1.5	crc:671016188	same
+8.6		image put -1	crc:671016188	same
+8.6		image put end-1	crc:671016188	same
+8.6		image put hé中	crc:671016188	same
+8.6		image put -no_such_option	crc:671016188	same
+8.6		image put red	crc:671016188	same
+8.6		image put 10	crc:671016188	same
+8.6		image put 1c	crc:671016188	same
+8.6		image put -3	crc:671016188	same
+8.6		image put .w	crc:671016188	same
+8.6		image put .	crc:671016188	same
+8.6		image get	crc:2541697097	same
+8.6		image get {}	crc:2541697097	same
+8.6		image get x	crc:2541697097	same
+8.6		image get 99999999999999999999	crc:2541697097	same
+8.6		image get 1.5	crc:2541697097	same
+8.6		image get -1	crc:2541697097	same
+8.6		image get end-1	crc:2541697097	same
+8.6		image get hé中	crc:2541697097	same
+8.6		image get -no_such_option	crc:2541697097	same
+8.6		image get red	crc:2541697097	same
+8.6		image get 10	crc:2541697097	same
+8.6		image get 1c	crc:2541697097	same
+8.6		image get -3	crc:2541697097	same
+8.6		image get .w	crc:2541697097	same
+8.6		image get .	crc:2541697097	same
+8.6		image data	crc:783595254	same
+8.6		image data {}	crc:783595254	same
+8.6		image data x	crc:783595254	same
+8.6		image data 99999999999999999999	crc:783595254	same
+8.6		image data 1.5	crc:783595254	same
+8.6		image data -1	crc:783595254	same
+8.6		image data end-1	crc:783595254	same
+8.6		image data hé中	crc:783595254	same
+8.6		image data -no_such_option	crc:783595254	same
+8.6		image data red	crc:783595254	same
+8.6		image data 10	crc:783595254	same
+8.6		image data 1c	crc:783595254	same
+8.6		image data -3	crc:783595254	same
+8.6		image data .w	crc:783595254	same
+8.6		image data .	crc:783595254	same
+8.6		image write	crc:3506262070	same
+8.6		image write {}	crc:3506262070	same
+8.6		image write x	crc:3506262070	same
+8.6		image write 99999999999999999999	crc:3506262070	same
+8.6		image write 1.5	crc:3506262070	same
+8.6		image write -1	crc:3506262070	same
+8.6		image write end-1	crc:3506262070	same
+8.6		image write hé中	crc:3506262070	same
+8.6		image write -no_such_option	crc:3506262070	same
+8.6		image write red	crc:3506262070	same
+8.6		image write 10	crc:3506262070	same
+8.6		image write 1c	crc:3506262070	same
+8.6		image write -3	crc:3506262070	same
+8.6		image write .w	crc:3506262070	same
+8.6		image write .	crc:3506262070	same
+8.6		image blank	crc:3681882179	same
+8.6		image blank {}	crc:3681882179	same
+8.6		image blank x	crc:3681882179	same
+8.6		image blank 99999999999999999999	crc:3681882179	same
+8.6		image blank 1.5	crc:3681882179	same
+8.6		image blank -1	crc:3681882179	same
+8.6		image blank end-1	crc:3681882179	same
+8.6		image blank hé中	crc:3681882179	same
+8.6		image blank -no_such_option	crc:3681882179	same
+8.6		image blank red	crc:3681882179	same
+8.6		image blank 10	crc:3681882179	same
+8.6		image blank 1c	crc:3681882179	same
+8.6		image blank -3	crc:3681882179	same
+8.6		image blank .w	crc:3681882179	same
+8.6		image blank .	crc:3681882179	same
+8.6		image transparency	crc:619330205	same
+8.6		image transparency {}	crc:619330205	same
+8.6		image transparency x	crc:619330205	same
+8.6		image transparency 99999999999999999999	crc:619330205	same
+8.6		image transparency 1.5	crc:619330205	same
+8.6		image transparency -1	crc:619330205	same
+8.6		image transparency end-1	crc:619330205	same
+8.6		image transparency hé中	crc:619330205	same
+8.6		image transparency -no_such_option	crc:619330205	same
+8.6		image transparency red	crc:619330205	same
+8.6		image transparency 10	crc:619330205	same
+8.6		image transparency 1c	crc:619330205	same
+8.6		image transparency -3	crc:619330205	same
+8.6		image transparency .w	crc:619330205	same
+8.6		image transparency .	crc:619330205	same
+8.6		image redither	crc:711766797	same
+8.6		image redither {}	crc:711766797	same
+8.6		image redither x	crc:711766797	same
+8.6		image redither 99999999999999999999	crc:711766797	same
+8.6		image redither 1.5	crc:711766797	same
+8.6		image redither -1	crc:711766797	same
+8.6		image redither end-1	crc:711766797	same
+8.6		image redither hé中	crc:711766797	same
+8.6		image redither -no_such_option	crc:711766797	same
+8.6		image redither red	crc:711766797	same
+8.6		image redither 10	crc:711766797	same
+8.6		image redither 1c	crc:711766797	same
+8.6		image redither -3	crc:711766797	same
+8.6		image redither .w	crc:711766797	same
+8.6		image redither .	crc:711766797	same
+8.6		image copy	crc:1636877744	same
+8.6		image copy {}	crc:1636877744	same
+8.6		image copy x	crc:1636877744	same
+8.6		image copy 99999999999999999999	crc:1636877744	same
+8.6		image copy 1.5	crc:1636877744	same
+8.6		image copy -1	crc:1636877744	same
+8.6		image copy end-1	crc:1636877744	same
+8.6		image copy hé中	crc:1636877744	same
+8.6		image copy -no_such_option	crc:1636877744	same
+8.6		image copy red	crc:1636877744	same
+8.6		image copy 10	crc:1636877744	same
+8.6		image copy 1c	crc:1636877744	same
+8.6		image copy -3	crc:1636877744	same
+8.6		image copy .w	crc:1636877744	same
+8.6		image copy .	crc:1636877744	same
+8.6		image read	crc:2777135602	same
+8.6		image read {}	crc:2777135602	same
+8.6		image read x	crc:2777135602	same
+8.6		image read 99999999999999999999	crc:2777135602	same
+8.6		image read 1.5	crc:2777135602	same
+8.6		image read -1	crc:2777135602	same
+8.6		image read end-1	crc:2777135602	same
+8.6		image read hé中	crc:2777135602	same
+8.6		image read -no_such_option	crc:2777135602	same
+8.6		image read red	crc:2777135602	same
+8.6		image read 10	crc:2777135602	same
+8.6		image read 1c	crc:2777135602	same
+8.6		image read -3	crc:2777135602	same
+8.6		image read .w	crc:2777135602	same
+8.6		image read .	crc:2777135602	same
+8.6		image cget	crc:3500674258	same
+8.6		image cget {}	crc:3500674258	same
+8.6		image cget x	crc:3500674258	same
+8.6		image cget 99999999999999999999	crc:3500674258	same
+8.6		image cget 1.5	crc:3500674258	same
+8.6		image cget -1	crc:3500674258	same
+8.6		image cget end-1	crc:3500674258	same
+8.6		image cget hé中	crc:3500674258	same
+8.6		image cget -no_such_option	crc:3500674258	same
+8.6		image cget red	crc:3500674258	same
+8.6		image cget 10	crc:3500674258	same
+8.6		image cget 1c	crc:3500674258	same
+8.6		image cget -3	crc:3500674258	same
+8.6		image cget .w	crc:3500674258	same
+8.6		image cget .	crc:3500674258	same
+8.6		image configure	crc:701566029	same
+8.6		image configure {}	crc:701566029	same
+8.6		image configure x	crc:701566029	same
+8.6		image configure 99999999999999999999	crc:701566029	same
+8.6		image configure 1.5	crc:701566029	same
+8.6		image configure -1	crc:701566029	same
+8.6		image configure end-1	crc:701566029	same
+8.6		image configure hé中	crc:701566029	same
+8.6		image configure -no_such_option	crc:701566029	same
+8.6		image configure red	crc:701566029	same
+8.6		image configure 10	crc:701566029	same
+8.6		image configure 1c	crc:701566029	same
+8.6		image configure -3	crc:701566029	same
+8.6		image configure .w	crc:701566029	same
+8.6		image configure .	crc:701566029	same
 8.6		bind	crc:518511236	same
 8.6		bind x	crc:4291182041	same
 8.6		bind 99999999999999999999	crc:4291182041	same
@@ -21433,20 +21433,20 @@
 9.1	text	.w get .w	crc:3918313912	same
 9.1	text	.w get .	crc:112004021	same
 9.1	text	.w image	crc:3467201046	same
-9.1	text	.w image {}	1 crc:62:173272227 NONE	differs
-9.1	text	.w image x	1 crc:57:2497075661 NONE	differs
-9.1	text	.w image 99999999999999999999	1 crc:76:469987575 NONE	differs
-9.1	text	.w image 1.5	1 crc:59:2284040948 NONE	differs
-9.1	text	.w image -1	1 crc:58:2618862908 NONE	differs
-9.1	text	.w image end-1	1 crc:61:2772693822 NONE	differs
-9.1	text	.w image hé中	1 crc:59:3962029574 NONE	differs
-9.1	text	.w image -no_such_option	1 crc:71:254730595 NONE	differs
-9.1	text	.w image red	1 crc:59:709360521 NONE	differs
-9.1	text	.w image 10	1 crc:58:3257572691 NONE	differs
-9.1	text	.w image 1c	1 crc:58:589286832 NONE	differs
-9.1	text	.w image -3	1 crc:58:4586469 NONE	differs
-9.1	text	.w image .w	1 crc:58:2229694875 NONE	differs
-9.1	text	.w image .	1 crc:57:901679761 NONE	differs
+9.1	text	.w image {}	crc:1452663247	same
+9.1	text	.w image x	crc:141828059	same
+9.1	text	.w image 99999999999999999999	crc:1487499723	same
+9.1	text	.w image 1.5	crc:3164470984	same
+9.1	text	.w image -1	crc:1047675251	same
+9.1	text	.w image end-1	crc:2634528583	same
+9.1	text	.w image hé中	crc:4119589879	same
+9.1	text	.w image -no_such_option	crc:314000929	same
+9.1	text	.w image red	crc:1245462422	same
+9.1	text	.w image 10	crc:3132588379	same
+9.1	text	.w image 1c	crc:2467411541	same
+9.1	text	.w image -3	crc:797485706	same
+9.1	text	.w image .w	crc:356737985	same
+9.1	text	.w image .	crc:2778405771	same
 9.1	text	.w index	crc:1664927331	same
 9.1	text	.w index {}	crc:1071450032	same
 9.1	text	.w index x	crc:4024428211	same
@@ -21481,7 +21481,7 @@
 9.1	text	.w locale {}	crc:1071450032	same
 9.1	text	.w locale x	crc:4024428211	same
 9.1	text	.w locale 99999999999999999999	crc:1427154907	same
-9.1	text	.w locale 1.5	0 {} {}	differs
+9.1	text	.w locale 1.5	crc:669685125	same
 9.1	text	.w locale -1	crc:1502772186	same
 9.1	text	.w locale end-1	crc:2314856418	same
 9.1	text	.w locale hé中	crc:2499535567	same
@@ -21628,20 +21628,20 @@
 9.1	text	.w tag .w	1 crc:125:2603317598 NONE	differs
 9.1	text	.w tag .	1 crc:124:2348244703 NONE	differs
 9.1	text	.w window	crc:4178228692	same
-9.1	text	.w window {}	1 crc:69:1605150008 NONE	differs
-9.1	text	.w window x	1 crc:64:689265834 NONE	differs
-9.1	text	.w window 99999999999999999999	1 crc:83:3384025009 NONE	differs
-9.1	text	.w window 1.5	1 crc:66:3539273432 NONE	differs
-9.1	text	.w window -1	1 crc:65:1332976322 NONE	differs
-9.1	text	.w window end-1	1 crc:68:1350481363 NONE	differs
-9.1	text	.w window hé中	1 crc:66:845768069 NONE	differs
-9.1	text	.w window -no_such_option	1 crc:78:1211387645 NONE	differs
-9.1	text	.w window red	1 crc:66:1888571301 NONE	differs
-9.1	text	.w window 10	1 crc:65:289516205 NONE	differs
-9.1	text	.w window 1c	1 crc:65:4034198094 NONE	differs
-9.1	text	.w window -3	1 crc:65:3543059483 NONE	differs
-9.1	text	.w window .w	1 crc:65:1468876389 NONE	differs
-9.1	text	.w window .	1 crc:64:2289930230 NONE	differs
+9.1	text	.w window {}	crc:1089254498	same
+9.1	text	.w window x	crc:3114823529	same
+9.1	text	.w window 99999999999999999999	crc:2585112610	same
+9.1	text	.w window 1.5	crc:3894874860	same
+9.1	text	.w window -1	crc:637172302	same
+9.1	text	.w window end-1	crc:3860015062	same
+9.1	text	.w window hé中	crc:2283487945	same
+9.1	text	.w window -no_such_option	crc:2528099272	same
+9.1	text	.w window red	crc:1759836391	same
+9.1	text	.w window 10	crc:3117084616	same
+9.1	text	.w window 1c	crc:2316462374	same
+9.1	text	.w window -3	crc:2748012882	same
+9.1	text	.w window .w	crc:1984101355	same
+9.1	text	.w window .	crc:1664096670	same
 9.1	text	.w xview	crc:3817236668	same
 9.1	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
 9.1	text	.w xview x	crc:3562800077	same
@@ -21673,20 +21673,20 @@
 9.1	text	.w yview .w	crc:3918313912	same
 9.1	text	.w yview .	crc:112004021	same
 9.1		image	crc:1287585811	same
-9.1		image x	1 crc:83:703511007 NONE	differs
-9.1		image 99999999999999999999	1 crc:102:2191819644 NONE	differs
-9.1		image 1.5	1 crc:85:50202966 NONE	differs
-9.1		image -1	1 crc:84:1896149169 NONE	differs
-9.1		image end-1	1 crc:87:2338179936 NONE	differs
-9.1		image hé中	1 crc:85:1659933696 NONE	differs
-9.1		image -no_such_option	1 crc:97:3011413699 NONE	differs
-9.1		image red	1 crc:85:474314632 NONE	differs
-9.1		image 10	1 crc:84:4002806627 NONE	differs
-9.1		image 1c	1 crc:84:409207482 NONE	differs
-9.1		image -3	1 crc:84:503728928 NONE	differs
-9.1		image .w	1 crc:84:1683128917 NONE	differs
-9.1		image .	1 crc:83:3676563916 NONE	differs
-9.1		image a b c d e f g h	1 crc:83:1515937592 NONE	differs
+9.1		image x	crc:2332302931	same
+9.1		image 99999999999999999999	crc:3749326296	same
+9.1		image 1.5	crc:2674302938	same
+9.1		image -1	crc:1911357710	same
+9.1		image end-1	crc:2177448806	same
+9.1		image hé中	crc:4184552893	same
+9.1		image -no_such_option	crc:1816124551	same
+9.1		image red	crc:4202824995	same
+9.1		image 10	crc:1198583075	same
+9.1		image 1c	crc:1962666814	same
+9.1		image -3	crc:2235336115	same
+9.1		image .w	crc:774039413	same
+9.1		image .	crc:1695401482	same
+9.1		image a b c d e f g h	crc:1270823272	same
 9.1		image create	crc:3262205277	same
 9.1		image create {}	crc:3312575238	same
 9.1		image create x	crc:1134617960	same
@@ -21807,171 +21807,171 @@
 9.1		image inuse -3	crc:2979162179	same
 9.1		image inuse .w	crc:586315822	same
 9.1		image inuse .	crc:2308959019	same
-9.1		image put	1 crc:85:104859409 NONE	differs
-9.1		image put {}	1 crc:85:104859409 NONE	differs
-9.1		image put x	1 crc:85:104859409 NONE	differs
-9.1		image put 99999999999999999999	1 crc:85:104859409 NONE	differs
-9.1		image put 1.5	1 crc:85:104859409 NONE	differs
-9.1		image put -1	1 crc:85:104859409 NONE	differs
-9.1		image put end-1	1 crc:85:104859409 NONE	differs
-9.1		image put hé中	1 crc:85:104859409 NONE	differs
-9.1		image put -no_such_option	1 crc:85:104859409 NONE	differs
-9.1		image put red	1 crc:85:104859409 NONE	differs
-9.1		image put 10	1 crc:85:104859409 NONE	differs
-9.1		image put 1c	1 crc:85:104859409 NONE	differs
-9.1		image put -3	1 crc:85:104859409 NONE	differs
-9.1		image put .w	1 crc:85:104859409 NONE	differs
-9.1		image put .	1 crc:85:104859409 NONE	differs
-9.1		image get	1 crc:85:814838687 NONE	differs
-9.1		image get {}	1 crc:85:814838687 NONE	differs
-9.1		image get x	1 crc:85:814838687 NONE	differs
-9.1		image get 99999999999999999999	1 crc:85:814838687 NONE	differs
-9.1		image get 1.5	1 crc:85:814838687 NONE	differs
-9.1		image get -1	1 crc:85:814838687 NONE	differs
-9.1		image get end-1	1 crc:85:814838687 NONE	differs
-9.1		image get hé中	1 crc:85:814838687 NONE	differs
-9.1		image get -no_such_option	1 crc:85:814838687 NONE	differs
-9.1		image get red	1 crc:85:814838687 NONE	differs
-9.1		image get 10	1 crc:85:814838687 NONE	differs
-9.1		image get 1c	1 crc:85:814838687 NONE	differs
-9.1		image get -3	1 crc:85:814838687 NONE	differs
-9.1		image get .w	1 crc:85:814838687 NONE	differs
-9.1		image get .	1 crc:85:814838687 NONE	differs
-9.1		image data	1 crc:86:1918465326 NONE	differs
-9.1		image data {}	1 crc:86:1918465326 NONE	differs
-9.1		image data x	1 crc:86:1918465326 NONE	differs
-9.1		image data 99999999999999999999	1 crc:86:1918465326 NONE	differs
-9.1		image data 1.5	1 crc:86:1918465326 NONE	differs
-9.1		image data -1	1 crc:86:1918465326 NONE	differs
-9.1		image data end-1	1 crc:86:1918465326 NONE	differs
-9.1		image data hé中	1 crc:86:1918465326 NONE	differs
-9.1		image data -no_such_option	1 crc:86:1918465326 NONE	differs
-9.1		image data red	1 crc:86:1918465326 NONE	differs
-9.1		image data 10	1 crc:86:1918465326 NONE	differs
-9.1		image data 1c	1 crc:86:1918465326 NONE	differs
-9.1		image data -3	1 crc:86:1918465326 NONE	differs
-9.1		image data .w	1 crc:86:1918465326 NONE	differs
-9.1		image data .	1 crc:86:1918465326 NONE	differs
-9.1		image write	1 crc:87:1718695373 NONE	differs
-9.1		image write {}	1 crc:87:1718695373 NONE	differs
-9.1		image write x	1 crc:87:1718695373 NONE	differs
-9.1		image write 99999999999999999999	1 crc:87:1718695373 NONE	differs
-9.1		image write 1.5	1 crc:87:1718695373 NONE	differs
-9.1		image write -1	1 crc:87:1718695373 NONE	differs
-9.1		image write end-1	1 crc:87:1718695373 NONE	differs
-9.1		image write hé中	1 crc:87:1718695373 NONE	differs
-9.1		image write -no_such_option	1 crc:87:1718695373 NONE	differs
-9.1		image write red	1 crc:87:1718695373 NONE	differs
-9.1		image write 10	1 crc:87:1718695373 NONE	differs
-9.1		image write 1c	1 crc:87:1718695373 NONE	differs
-9.1		image write -3	1 crc:87:1718695373 NONE	differs
-9.1		image write .w	1 crc:87:1718695373 NONE	differs
-9.1		image write .	1 crc:87:1718695373 NONE	differs
-9.1		image blank	1 crc:87:3438688576 NONE	differs
-9.1		image blank {}	1 crc:87:3438688576 NONE	differs
-9.1		image blank x	1 crc:87:3438688576 NONE	differs
-9.1		image blank 99999999999999999999	1 crc:87:3438688576 NONE	differs
-9.1		image blank 1.5	1 crc:87:3438688576 NONE	differs
-9.1		image blank -1	1 crc:87:3438688576 NONE	differs
-9.1		image blank end-1	1 crc:87:3438688576 NONE	differs
-9.1		image blank hé中	1 crc:87:3438688576 NONE	differs
-9.1		image blank -no_such_option	1 crc:87:3438688576 NONE	differs
-9.1		image blank red	1 crc:87:3438688576 NONE	differs
-9.1		image blank 10	1 crc:87:3438688576 NONE	differs
-9.1		image blank 1c	1 crc:87:3438688576 NONE	differs
-9.1		image blank -3	1 crc:87:3438688576 NONE	differs
-9.1		image blank .w	1 crc:87:3438688576 NONE	differs
-9.1		image blank .	1 crc:87:3438688576 NONE	differs
-9.1		image transparency	1 crc:94:518012028 NONE	differs
-9.1		image transparency {}	1 crc:94:518012028 NONE	differs
-9.1		image transparency x	1 crc:94:518012028 NONE	differs
-9.1		image transparency 99999999999999999999	1 crc:94:518012028 NONE	differs
-9.1		image transparency 1.5	1 crc:94:518012028 NONE	differs
-9.1		image transparency -1	1 crc:94:518012028 NONE	differs
-9.1		image transparency end-1	1 crc:94:518012028 NONE	differs
-9.1		image transparency hé中	1 crc:94:518012028 NONE	differs
-9.1		image transparency -no_such_option	1 crc:94:518012028 NONE	differs
-9.1		image transparency red	1 crc:94:518012028 NONE	differs
-9.1		image transparency 10	1 crc:94:518012028 NONE	differs
-9.1		image transparency 1c	1 crc:94:518012028 NONE	differs
-9.1		image transparency -3	1 crc:94:518012028 NONE	differs
-9.1		image transparency .w	1 crc:94:518012028 NONE	differs
-9.1		image transparency .	1 crc:94:518012028 NONE	differs
-9.1		image redither	1 crc:90:2950053735 NONE	differs
-9.1		image redither {}	1 crc:90:2950053735 NONE	differs
-9.1		image redither x	1 crc:90:2950053735 NONE	differs
-9.1		image redither 99999999999999999999	1 crc:90:2950053735 NONE	differs
-9.1		image redither 1.5	1 crc:90:2950053735 NONE	differs
-9.1		image redither -1	1 crc:90:2950053735 NONE	differs
-9.1		image redither end-1	1 crc:90:2950053735 NONE	differs
-9.1		image redither hé中	1 crc:90:2950053735 NONE	differs
-9.1		image redither -no_such_option	1 crc:90:2950053735 NONE	differs
-9.1		image redither red	1 crc:90:2950053735 NONE	differs
-9.1		image redither 10	1 crc:90:2950053735 NONE	differs
-9.1		image redither 1c	1 crc:90:2950053735 NONE	differs
-9.1		image redither -3	1 crc:90:2950053735 NONE	differs
-9.1		image redither .w	1 crc:90:2950053735 NONE	differs
-9.1		image redither .	1 crc:90:2950053735 NONE	differs
-9.1		image copy	1 crc:86:1502322275 NONE	differs
-9.1		image copy {}	1 crc:86:1502322275 NONE	differs
-9.1		image copy x	1 crc:86:1502322275 NONE	differs
-9.1		image copy 99999999999999999999	1 crc:86:1502322275 NONE	differs
-9.1		image copy 1.5	1 crc:86:1502322275 NONE	differs
-9.1		image copy -1	1 crc:86:1502322275 NONE	differs
-9.1		image copy end-1	1 crc:86:1502322275 NONE	differs
-9.1		image copy hé中	1 crc:86:1502322275 NONE	differs
-9.1		image copy -no_such_option	1 crc:86:1502322275 NONE	differs
-9.1		image copy red	1 crc:86:1502322275 NONE	differs
-9.1		image copy 10	1 crc:86:1502322275 NONE	differs
-9.1		image copy 1c	1 crc:86:1502322275 NONE	differs
-9.1		image copy -3	1 crc:86:1502322275 NONE	differs
-9.1		image copy .w	1 crc:86:1502322275 NONE	differs
-9.1		image copy .	1 crc:86:1502322275 NONE	differs
-9.1		image read	1 crc:86:358466358 NONE	differs
-9.1		image read {}	1 crc:86:358466358 NONE	differs
-9.1		image read x	1 crc:86:358466358 NONE	differs
-9.1		image read 99999999999999999999	1 crc:86:358466358 NONE	differs
-9.1		image read 1.5	1 crc:86:358466358 NONE	differs
-9.1		image read -1	1 crc:86:358466358 NONE	differs
-9.1		image read end-1	1 crc:86:358466358 NONE	differs
-9.1		image read hé中	1 crc:86:358466358 NONE	differs
-9.1		image read -no_such_option	1 crc:86:358466358 NONE	differs
-9.1		image read red	1 crc:86:358466358 NONE	differs
-9.1		image read 10	1 crc:86:358466358 NONE	differs
-9.1		image read 1c	1 crc:86:358466358 NONE	differs
-9.1		image read -3	1 crc:86:358466358 NONE	differs
-9.1		image read .w	1 crc:86:358466358 NONE	differs
-9.1		image read .	1 crc:86:358466358 NONE	differs
-9.1		image cget	1 crc:86:1925459729 NONE	differs
-9.1		image cget {}	1 crc:86:1925459729 NONE	differs
-9.1		image cget x	1 crc:86:1925459729 NONE	differs
-9.1		image cget 99999999999999999999	1 crc:86:1925459729 NONE	differs
-9.1		image cget 1.5	1 crc:86:1925459729 NONE	differs
-9.1		image cget -1	1 crc:86:1925459729 NONE	differs
-9.1		image cget end-1	1 crc:86:1925459729 NONE	differs
-9.1		image cget hé中	1 crc:86:1925459729 NONE	differs
-9.1		image cget -no_such_option	1 crc:86:1925459729 NONE	differs
-9.1		image cget red	1 crc:86:1925459729 NONE	differs
-9.1		image cget 10	1 crc:86:1925459729 NONE	differs
-9.1		image cget 1c	1 crc:86:1925459729 NONE	differs
-9.1		image cget -3	1 crc:86:1925459729 NONE	differs
-9.1		image cget .w	1 crc:86:1925459729 NONE	differs
-9.1		image cget .	1 crc:86:1925459729 NONE	differs
-9.1		image configure	1 crc:91:1561582879 NONE	differs
-9.1		image configure {}	1 crc:91:1561582879 NONE	differs
-9.1		image configure x	1 crc:91:1561582879 NONE	differs
-9.1		image configure 99999999999999999999	1 crc:91:1561582879 NONE	differs
-9.1		image configure 1.5	1 crc:91:1561582879 NONE	differs
-9.1		image configure -1	1 crc:91:1561582879 NONE	differs
-9.1		image configure end-1	1 crc:91:1561582879 NONE	differs
-9.1		image configure hé中	1 crc:91:1561582879 NONE	differs
-9.1		image configure -no_such_option	1 crc:91:1561582879 NONE	differs
-9.1		image configure red	1 crc:91:1561582879 NONE	differs
-9.1		image configure 10	1 crc:91:1561582879 NONE	differs
-9.1		image configure 1c	1 crc:91:1561582879 NONE	differs
-9.1		image configure -3	1 crc:91:1561582879 NONE	differs
-9.1		image configure .w	1 crc:91:1561582879 NONE	differs
-9.1		image configure .	1 crc:91:1561582879 NONE	differs
+9.1		image put	crc:671016188	same
+9.1		image put {}	crc:671016188	same
+9.1		image put x	crc:671016188	same
+9.1		image put 99999999999999999999	crc:671016188	same
+9.1		image put 1.5	crc:671016188	same
+9.1		image put -1	crc:671016188	same
+9.1		image put end-1	crc:671016188	same
+9.1		image put hé中	crc:671016188	same
+9.1		image put -no_such_option	crc:671016188	same
+9.1		image put red	crc:671016188	same
+9.1		image put 10	crc:671016188	same
+9.1		image put 1c	crc:671016188	same
+9.1		image put -3	crc:671016188	same
+9.1		image put .w	crc:671016188	same
+9.1		image put .	crc:671016188	same
+9.1		image get	crc:2541697097	same
+9.1		image get {}	crc:2541697097	same
+9.1		image get x	crc:2541697097	same
+9.1		image get 99999999999999999999	crc:2541697097	same
+9.1		image get 1.5	crc:2541697097	same
+9.1		image get -1	crc:2541697097	same
+9.1		image get end-1	crc:2541697097	same
+9.1		image get hé中	crc:2541697097	same
+9.1		image get -no_such_option	crc:2541697097	same
+9.1		image get red	crc:2541697097	same
+9.1		image get 10	crc:2541697097	same
+9.1		image get 1c	crc:2541697097	same
+9.1		image get -3	crc:2541697097	same
+9.1		image get .w	crc:2541697097	same
+9.1		image get .	crc:2541697097	same
+9.1		image data	crc:783595254	same
+9.1		image data {}	crc:783595254	same
+9.1		image data x	crc:783595254	same
+9.1		image data 99999999999999999999	crc:783595254	same
+9.1		image data 1.5	crc:783595254	same
+9.1		image data -1	crc:783595254	same
+9.1		image data end-1	crc:783595254	same
+9.1		image data hé中	crc:783595254	same
+9.1		image data -no_such_option	crc:783595254	same
+9.1		image data red	crc:783595254	same
+9.1		image data 10	crc:783595254	same
+9.1		image data 1c	crc:783595254	same
+9.1		image data -3	crc:783595254	same
+9.1		image data .w	crc:783595254	same
+9.1		image data .	crc:783595254	same
+9.1		image write	crc:3506262070	same
+9.1		image write {}	crc:3506262070	same
+9.1		image write x	crc:3506262070	same
+9.1		image write 99999999999999999999	crc:3506262070	same
+9.1		image write 1.5	crc:3506262070	same
+9.1		image write -1	crc:3506262070	same
+9.1		image write end-1	crc:3506262070	same
+9.1		image write hé中	crc:3506262070	same
+9.1		image write -no_such_option	crc:3506262070	same
+9.1		image write red	crc:3506262070	same
+9.1		image write 10	crc:3506262070	same
+9.1		image write 1c	crc:3506262070	same
+9.1		image write -3	crc:3506262070	same
+9.1		image write .w	crc:3506262070	same
+9.1		image write .	crc:3506262070	same
+9.1		image blank	crc:3681882179	same
+9.1		image blank {}	crc:3681882179	same
+9.1		image blank x	crc:3681882179	same
+9.1		image blank 99999999999999999999	crc:3681882179	same
+9.1		image blank 1.5	crc:3681882179	same
+9.1		image blank -1	crc:3681882179	same
+9.1		image blank end-1	crc:3681882179	same
+9.1		image blank hé中	crc:3681882179	same
+9.1		image blank -no_such_option	crc:3681882179	same
+9.1		image blank red	crc:3681882179	same
+9.1		image blank 10	crc:3681882179	same
+9.1		image blank 1c	crc:3681882179	same
+9.1		image blank -3	crc:3681882179	same
+9.1		image blank .w	crc:3681882179	same
+9.1		image blank .	crc:3681882179	same
+9.1		image transparency	crc:619330205	same
+9.1		image transparency {}	crc:619330205	same
+9.1		image transparency x	crc:619330205	same
+9.1		image transparency 99999999999999999999	crc:619330205	same
+9.1		image transparency 1.5	crc:619330205	same
+9.1		image transparency -1	crc:619330205	same
+9.1		image transparency end-1	crc:619330205	same
+9.1		image transparency hé中	crc:619330205	same
+9.1		image transparency -no_such_option	crc:619330205	same
+9.1		image transparency red	crc:619330205	same
+9.1		image transparency 10	crc:619330205	same
+9.1		image transparency 1c	crc:619330205	same
+9.1		image transparency -3	crc:619330205	same
+9.1		image transparency .w	crc:619330205	same
+9.1		image transparency .	crc:619330205	same
+9.1		image redither	crc:711766797	same
+9.1		image redither {}	crc:711766797	same
+9.1		image redither x	crc:711766797	same
+9.1		image redither 99999999999999999999	crc:711766797	same
+9.1		image redither 1.5	crc:711766797	same
+9.1		image redither -1	crc:711766797	same
+9.1		image redither end-1	crc:711766797	same
+9.1		image redither hé中	crc:711766797	same
+9.1		image redither -no_such_option	crc:711766797	same
+9.1		image redither red	crc:711766797	same
+9.1		image redither 10	crc:711766797	same
+9.1		image redither 1c	crc:711766797	same
+9.1		image redither -3	crc:711766797	same
+9.1		image redither .w	crc:711766797	same
+9.1		image redither .	crc:711766797	same
+9.1		image copy	crc:1636877744	same
+9.1		image copy {}	crc:1636877744	same
+9.1		image copy x	crc:1636877744	same
+9.1		image copy 99999999999999999999	crc:1636877744	same
+9.1		image copy 1.5	crc:1636877744	same
+9.1		image copy -1	crc:1636877744	same
+9.1		image copy end-1	crc:1636877744	same
+9.1		image copy hé中	crc:1636877744	same
+9.1		image copy -no_such_option	crc:1636877744	same
+9.1		image copy red	crc:1636877744	same
+9.1		image copy 10	crc:1636877744	same
+9.1		image copy 1c	crc:1636877744	same
+9.1		image copy -3	crc:1636877744	same
+9.1		image copy .w	crc:1636877744	same
+9.1		image copy .	crc:1636877744	same
+9.1		image read	crc:2777135602	same
+9.1		image read {}	crc:2777135602	same
+9.1		image read x	crc:2777135602	same
+9.1		image read 99999999999999999999	crc:2777135602	same
+9.1		image read 1.5	crc:2777135602	same
+9.1		image read -1	crc:2777135602	same
+9.1		image read end-1	crc:2777135602	same
+9.1		image read hé中	crc:2777135602	same
+9.1		image read -no_such_option	crc:2777135602	same
+9.1		image read red	crc:2777135602	same
+9.1		image read 10	crc:2777135602	same
+9.1		image read 1c	crc:2777135602	same
+9.1		image read -3	crc:2777135602	same
+9.1		image read .w	crc:2777135602	same
+9.1		image read .	crc:2777135602	same
+9.1		image cget	crc:3500674258	same
+9.1		image cget {}	crc:3500674258	same
+9.1		image cget x	crc:3500674258	same
+9.1		image cget 99999999999999999999	crc:3500674258	same
+9.1		image cget 1.5	crc:3500674258	same
+9.1		image cget -1	crc:3500674258	same
+9.1		image cget end-1	crc:3500674258	same
+9.1		image cget hé中	crc:3500674258	same
+9.1		image cget -no_such_option	crc:3500674258	same
+9.1		image cget red	crc:3500674258	same
+9.1		image cget 10	crc:3500674258	same
+9.1		image cget 1c	crc:3500674258	same
+9.1		image cget -3	crc:3500674258	same
+9.1		image cget .w	crc:3500674258	same
+9.1		image cget .	crc:3500674258	same
+9.1		image configure	crc:701566029	same
+9.1		image configure {}	crc:701566029	same
+9.1		image configure x	crc:701566029	same
+9.1		image configure 99999999999999999999	crc:701566029	same
+9.1		image configure 1.5	crc:701566029	same
+9.1		image configure -1	crc:701566029	same
+9.1		image configure end-1	crc:701566029	same
+9.1		image configure hé中	crc:701566029	same
+9.1		image configure -no_such_option	crc:701566029	same
+9.1		image configure red	crc:701566029	same
+9.1		image configure 10	crc:701566029	same
+9.1		image configure 1c	crc:701566029	same
+9.1		image configure -3	crc:701566029	same
+9.1		image configure .w	crc:701566029	same
+9.1		image configure .	crc:701566029	same
 9.1		bind	crc:518511236	same
 9.1		bind x	crc:4291182041	same
 9.1		bind 99999999999999999999	crc:4291182041	same
