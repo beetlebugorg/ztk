@@ -695,6 +695,11 @@ pub const Platform = struct {
     /// the core posts a menu of radio entries, one for each value, in
     /// place of its drawn list. Only with native menus.
     native_lists: bool = false,
+    /// True when the input method of the system shows a keyboard of its
+    /// own for a text field with the focus of a touch (the touch keyboard
+    /// of Windows and TSF): the core gives no text input to the backend
+    /// while the keyboard of ztk shows (#2433).
+    system_soft_keyboard: bool = false,
     /// The namespace of the native views of the fake backend of a test
     /// (`headless_native.zig`): `ios` or `android`. Empty on a phone,
     /// whose target gives the namespace, and on a desktop.

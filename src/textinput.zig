@@ -108,7 +108,11 @@ pub fn sync(app: *App) void {
     const text_widget = if (f) |w| isTextWidget(w) else false;
     syncSelection(app, if (text_widget) f else null, win);
     if (f == null) {
-        if (!s.on) return;
+        if (!s.on) {
+            // The keyboard of ztk showed with no text input (#2433).
+            if (app.platform.system_soft_keyboard and app.osk.visible) if (app.osk.win) |w| keyboard.focus(app, @ptrCast(@alignCast(@constCast(w))), false);
+            return;
+        }
         s.on = false;
         if (s.win) |old| {
             app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
@@ -125,9 +129,17 @@ pub fn sync(app: *App) void {
     if (s.on and s.win == @as(*const anyopaque, target) and std.meta.eql(s.rect, rect)) return;
     // The input method of the window that had it before goes off first.
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
+    // The keyboard of ztk shows first: with it, a backend whose system
+    // shows a keyboard of its own for a text field gets no text input,
+    // so the two keyboards do not show at once (#2433).
+    keyboard.focus(app, target, true);
+    if (app.platform.system_soft_keyboard and app.osk.visible) {
+        if (s.on) if (s.win) |old| app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
+        s.on = false;
+        return;
+    }
     s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .caret = s.caret, .caret_win = s.caret_win, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
     app.platform.textInput(target, true, rect);
-    keyboard.focus(app, target, true);
 }
 
 /// The text of a script of the widget command, in `buf`, or null on an

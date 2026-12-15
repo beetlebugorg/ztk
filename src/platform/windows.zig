@@ -311,7 +311,7 @@ pub const Win32 = struct {
     }
 
     pub fn platform(b: *Win32) Platform {
-        return .{ .ptr = b, .vtable = &vtable, .live = true, .thread_safe_draw = true, .native_menus = true };
+        return .{ .ptr = b, .vtable = &vtable, .live = true, .thread_safe_draw = true, .native_menus = true, .system_soft_keyboard = true };
     }
 
     const vtable: Platform.VTable = .{

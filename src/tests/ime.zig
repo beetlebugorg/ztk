@@ -27,6 +27,27 @@ test "ime: the backend hears of the text widget with the focus" {
     try t.expect(!h.head.ime_on);
 }
 
+test "ime: a backend with a keyboard of the system gets no text input while the keyboard of ztk shows (#2433)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // As on Windows, where TSF shows the touch keyboard for a field.
+    h.app.platform.system_soft_keyboard = true;
+    _ = try h.eval("button .b -text B; entry .e; pack .b .e; ztk::keyboard configure -mode on; focus -force .b; update");
+    _ = try h.eval("focus -force .e; update");
+    try t.expect(h.app.osk.visible);
+    try t.expect(!h.head.ime_on);
+    const calls = h.head.ime_calls;
+    _ = try h.eval("update");
+    try t.expectEqual(calls, h.head.ime_calls);
+    // The keyboard of ztk hides when the focus leaves the field.
+    _ = try h.eval("focus -force .b; update");
+    try t.expect(!h.app.osk.visible);
+    // With the keyboard of ztk off, the backend gets the text input.
+    _ = try h.eval("ztk::keyboard configure -mode off; focus -force .e; update");
+    try t.expect(h.head.ime_on);
+}
+
 test "ime: a commit inserts its text and a preedit keeps the composition" {
     var h: Harness = undefined;
     try h.init();
