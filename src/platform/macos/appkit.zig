@@ -1227,7 +1227,7 @@ pub const AppKit = struct {
             const sym = if (slot) |sl| sl.* else 0;
             if (slot) |sl| sl.* = 0;
             const s = if (sym != 0) sym else mackeys.special(code) orelse return;
-            w.owner.push(.{ .key = .{ .window = &w.window, .keysym = s, .keycode = code, .pressed = false, .repeat = false, .mods = m, .time_ms = timeMs(ev) } });
+            w.owner.push(.{ .key = .{ .window = &w.window, .keysym = s, .keycode = mackeys.tkKeycode(s, code), .pressed = false, .repeat = false, .mods = m, .time_ms = timeMs(ev) } });
             return;
         }
         const plain = textOf(objc.call(fn (Id, Sel) callconv(.c) ?Id, ev, "charactersIgnoringModifiers", .{}));
@@ -1235,6 +1235,7 @@ pub const AppKit = struct {
         var e: Event = .{ .key = .{ .window = &w.window, .keysym = 0, .keycode = code, .pressed = true, .repeat = objc.call(fn (Id, Sel) callconv(.c) bool, ev, "isARepeat", .{}), .mods = m, .time_ms = timeMs(ev) } };
         const r = mackeys.press(code, plain, typed, flags, &e.key.text) orelse return;
         e.key.keysym = r.sym;
+        e.key.keycode = mackeys.tkKeycode(r.sym, code);
         e.key.text_len = r.len;
         if (slot) |sl| sl.* = r.sym;
         // A held key gives a release before each repeated press, as Tk
@@ -1255,7 +1256,7 @@ pub const AppKit = struct {
         const pressed = flags & mackeys.modifierFlag(code) != 0;
         // The state before the key, as X11 gives it: the flag of a press is not in it yet.
         const before = if (pressed) flags & ~mackeys.modifierFlag(code) else flags | mackeys.modifierFlag(code);
-        w.owner.push(.{ .key = .{ .window = &w.window, .keysym = sym, .keycode = code, .pressed = pressed, .repeat = false, .mods = mackeys.mods(before, pressedButtons()), .time_ms = timeMs(ev) } });
+        w.owner.push(.{ .key = .{ .window = &w.window, .keysym = sym, .keycode = mackeys.tkKeycode(sym, code), .pressed = pressed, .repeat = false, .mods = mackeys.mods(before, pressedButtons()), .time_ms = timeMs(ev) } });
     }
 
     fn buttonEvent(w: *Win, ev: Id, pressed: bool) void {

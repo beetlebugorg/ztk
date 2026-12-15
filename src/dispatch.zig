@@ -1168,7 +1168,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // Tk gives a key event with no `-keycode` the key code of its
     // symbol in the keyboard map: 38 for `a` on a US keyboard (#699).
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keycode == 0)
-        ev.keycode = @import("platform/keymap.zig").xKeycode(ev.keysym);
+        ev.keycode = generatedKeycode(app, ev.keysym);
     // `wish` delivers no event to a widget that is being deleted, or to
     // a widget that has no window yet: one never mapped (#1105). It
     // checks the options first.
@@ -1364,6 +1364,15 @@ fn boolValue(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     if (options.parseBool(text)) |b| return b;
     if (std.fmt.parseInt(i64, text, 0)) |n| return n != 0 else |_| {}
     return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
+}
+
+/// The key code of a key event of `event generate` with no `-keycode`,
+/// as wish gives it on each system (ztk#2415): on macOS the key and the
+/// character (`mackeys.tkKeycode`), and else the X key code.
+fn generatedKeycode(app: *App, sym: u32) u32 {
+    const look = app.platform.nativeLook() orelse "";
+    if (std.mem.eql(u8, look, "macos") or app.host_mac) return @import("platform/macos/mackeys.zig").tkKeycode(sym, null);
+    return @import("platform/keymap.zig").xKeycode(sym);
 }
 
 /// `event generate {} EVENT ?-option value ...?`: with `-warp 1`, the

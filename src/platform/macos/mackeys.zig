@@ -107,6 +107,84 @@ pub fn special(code: u16) ?u32 {
     };
 }
 
+/// The characters of the ANSI keyboard with Shift, and the character of
+/// the same key without it.
+const shifted = "!1@2#3$4%5^6&7*8(9)0_-+={[}]|\\:;\"'<,>.?/~`";
+
+/// The character that Tk on macOS puts in the low bits of `%k` for a
+/// keysym: the character of the key, the function key character of
+/// `NSEvent` (U+F700 and on) for a key with none, or null.
+fn keyChar(sym: u32) ?u32 {
+    if (sym >= 0x20 and sym < 0x7f) return sym;
+    return switch (sym) {
+        0xff0d, 0xff8d => 3, // Return, KP_Enter
+        0xff09 => 9,
+        0xff08 => 8,
+        0xff1b => 0x1b,
+        0xffff => 0xf728, // Delete
+        0xff6a => 0xf746, // Help
+        0xff50 => 0xf729, // Home
+        0xff57 => 0xf72b, // End
+        0xff55 => 0xf72c, // Prior
+        0xff56 => 0xf72d, // Next
+        0xff52 => 0xf700, // Up
+        0xff54 => 0xf701, // Down
+        0xff51 => 0xf702, // Left
+        0xff53 => 0xf703, // Right
+        0xffbe...0xffd1 => 0xf704 + (sym - 0xffbe), // F1 to F20
+        0xff0b => 0xf739, // Clear
+        0xffb0...0xffb9 => '0' + (sym - 0xffb0), // KP_0 to KP_9
+        0xffae => '.',
+        0xffaa => '*',
+        0xffab => '+',
+        0xffaf => '/',
+        0xffad => '-',
+        0xffbd => '=',
+        else => if (sym >= 0xa0 and sym < 0x100) sym else if (sym & 0xff000000 == 0x01000000) sym & 0xffffff else null,
+    };
+}
+
+/// The value of `%k` of Tk on macOS for a key: the key code in the high
+/// byte, 0x40 in the next byte for a character with Shift, and the
+/// character in the low bits. `code` is the key code of the event, or
+/// null for `event generate`, which takes the key of the character on
+/// the ANSI keyboard; a character with no key there gets 0xff. Tk gives
+/// a generated Return the code 0x34. The values are the ones of wish
+/// 8.6 on macOS (ztk#699).
+pub fn tkKeycode(sym: u32, code: ?u16) u32 {
+    const ch = keyChar(sym) orelse 0;
+    var base = ch;
+    var shift = false;
+    // A key of the keypad has its own key code, and no Shift.
+    const keypad = sym >= 0xff80 and sym <= 0xffbd;
+    if (keypad) {} else if (ch >= 'A' and ch <= 'Z') {
+        base = ch + 32;
+        shift = true;
+    } else if (ch < 0x80) {
+        var i: usize = 0;
+        while (i + 1 < shifted.len) : (i += 2) if (shifted[i] == ch) {
+            base = shifted[i + 1];
+            shift = true;
+        };
+    }
+    const key: u32 = if (code) |c| c else if (sym == 0xff0d) 0x34 else if (codeOf(if (!keypad and base < 0x80 and base >= 0x20) base else sym)) |c| c else 0xff;
+    return key << 24 | (if (shift) @as(u32, 0x40) << 16 else 0) | ch;
+}
+
+test "mackeys: the %k of wish on macOS" {
+    const cases = [_]struct { u32, u32 }{
+        .{ 'a', 0x61 },          .{ 'b', 0x0b000062 },    .{ 'A', 0x00400041 },
+        .{ '!', 0x12400021 },    .{ '?', 0x2c40003f },    .{ '~', 0x3240007e },
+        .{ 0x20, 0x31000020 },   .{ 0xff0d, 0x34000003 }, .{ 0xff51, 0x7b00f702 },
+        .{ 0xffbe, 0x7a00f704 }, .{ 0xffd1, 0x5a00f717 }, .{ 0xffff, 0x7500f728 },
+        .{ 0xffb9, 0x5c000039 }, .{ 0xff8d, 0x4c000003 }, .{ 0xe9, 0xff0000e9 },
+        .{ 0xff0b, 0x4700f739 }, .{ 0xffae, 0x4100002e }, .{ 0xffaa, 0x4300002a },
+        .{ 0xff08, 0x33000008 }, .{ 0xff1b, 0x3500001b },
+    };
+    for (cases) |c| try std.testing.expectEqual(c[1], tkKeycode(c[0], null));
+    try std.testing.expectEqual(@as(u32, 0x0b000062), tkKeycode('b', 0x0b));
+}
+
 /// The keysym of a modifier key, which comes in `flagsChanged:`, or null.
 /// Command is Meta, as in Tk on macOS, and Option is Alt.
 pub fn modifierKey(code: u16) ?u32 {
