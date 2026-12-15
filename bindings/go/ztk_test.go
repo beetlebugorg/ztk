@@ -2,8 +2,12 @@ package ztk
 
 import (
 	"errors"
+	"fmt"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestCommand(t *testing.T) {
@@ -1125,5 +1129,39 @@ func TestListboxCalls(t *testing.T) {
 	lb.ListboxYviewMoveto(0)
 	if v, _ := lb.ListboxYview(); v != "0.0 0.6666666666666666" {
 		t.Fatalf("yview after moveto %q", v)
+	}
+}
+
+// A goroutine that makes an app stays on its thread, so a Go command
+// is found after the scheduler runs other goroutines (ztk#2408).
+func TestAppThread(t *testing.T) {
+	done := make(chan error)
+	go func() {
+		u, err := New(Options{Headless: true})
+		if err != nil {
+			done <- err
+			return
+		}
+		defer u.Close()
+		u.Command("one", func([]string) (string, error) { return "1", nil })
+		for i := 0; i < 2000; i++ {
+			// Busy goroutines and a sleep give the scheduler a reason
+			// to run this goroutine on another thread.
+			var wg sync.WaitGroup
+			for j := 0; j < 4; j++ {
+				wg.Add(1)
+				go func() { defer wg.Done(); runtime.Gosched() }()
+			}
+			wg.Wait()
+			time.Sleep(time.Microsecond)
+			if v, err := u.Eval("one"); err != nil || v != "1" {
+				done <- fmt.Errorf("call %d: %q %v", i, v, err)
+				return
+			}
+		}
+		done <- nil
+	}()
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

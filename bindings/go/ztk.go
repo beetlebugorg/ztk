@@ -178,8 +178,14 @@ type UI = App
 
 var next atomic.Int64
 
-// New makes the app.
+// New makes the app. The app lives on the thread of the goroutine that
+// calls New: New locks that goroutine to its thread, and Close unlocks
+// it. Make each call of the app on that goroutine.
 func New(o Options) (*App, error) {
+	// The interpreter and the C commands of libztk belong to one thread.
+	// A goroutine that is not locked can move to another thread between
+	// two calls, where a Go command is not found (ztk#2408).
+	runtime.LockOSThread()
 	if o.Headless {
 		os.Setenv("ZTK_HEADLESS", "1")
 	}
@@ -189,6 +195,7 @@ func New(o Options) (*App, error) {
 	if C.Tcl_Init(in) != 0 || C.Tk_Init(in) != 0 {
 		msg := C.GoString(C.ztk_string_result(in))
 		C.Tcl_DeleteInterp(in)
+		runtime.UnlockOSThread()
 		return nil, fmt.Errorf("%w: %s", ErrNoDisplay, msg)
 	}
 	if o.Webview {
@@ -202,6 +209,7 @@ func (u *App) Close() {
 	C.Tcl_DeleteInterp(u.in)
 	u.sc.release()
 	u.batch.release()
+	runtime.UnlockOSThread()
 }
 
 // Eval runs one Tcl command. Each word is one word of the command, with
