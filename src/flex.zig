@@ -604,8 +604,16 @@ fn autoMin(w: *const Widget, cfg: solve.Container) ?u1 {
     return if (scrolls(w, m)) m else null;
 }
 
-/// The logical pixels of one step of a wheel.
+/// The logical pixels of one step of a wheel: 3 lines of 16.
 pub const wheel_px: f64 = 48;
+
+/// The logical pixels of one step of a wheel with the lines of the
+/// settings of the system: 16 for each line, as the ScrollViewer of
+/// WinUI moves (ztk#1079).
+pub fn wheelStep(lines: ?f32) f64 {
+    const n = lines orelse return wheel_px;
+    return @as(f64, n) * 16;
+}
 
 /// The views that a finger on a container that scrolls drags
 /// (`gesture.zig`, as `Widget.Class.pan`).

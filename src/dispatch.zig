@@ -872,7 +872,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 var e = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 if (i == 1) e.mods.shift = true;
                 e.delta = -s * 120;
-                if (!bind.bound(app, &e) and flex.wheel(target, if (i == 1 or sc.mods.shift) 0 else 1, @as(f64, s) * flex.wheel_px, s != @trunc(s))) continue;
+                if (!bind.bound(app, &e) and flex.wheel(target, if (i == 1 or sc.mods.shift) 0 else 1, @as(f64, s) * flex.wheelStep(app.platform.wheelLines()), s != @trunc(s))) continue;
                 bind.deliver(app, &e);
             }
         },

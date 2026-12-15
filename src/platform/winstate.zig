@@ -41,6 +41,7 @@ const SWP_FRAMECHANGED: u32 = 0x0020;
 const SWP_NOOWNERZORDER: u32 = 0x0200;
 const MONITOR_DEFAULTTONEAREST: u32 = 2;
 const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
+const SPI_GETWHEELSCROLLLINES: u32 = 0x0068;
 const SPI_GETHIGHCONTRAST: u32 = 0x0042;
 const HCF_HIGHCONTRASTON: u32 = 0x1;
 
@@ -220,6 +221,16 @@ pub fn reducedMotion() bool {
     var on: i32 = 1;
     if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) == 0) return false;
     return on == 0;
+}
+
+/// The lines of one notch of the wheel (`SPI_GETWHEELSCROLLLINES`), or
+/// null when the call fails. The setting "a screen at a time" gives
+/// WHEEL_PAGESCROLL; a notch then moves 20 lines.
+pub fn wheelLines() ?f32 {
+    var n: u32 = 3;
+    if (SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &n, 0) == 0) return null;
+    if (n == 0xffff_ffff) return 20;
+    return @floatFromInt(@min(n, 100));
 }
 
 /// True when a high contrast theme of the system is on.

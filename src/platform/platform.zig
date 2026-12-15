@@ -875,6 +875,10 @@ pub const Platform = struct {
         /// Sends a request of the drawn title bar to the compositor.
         windowAction: ?*const fn (ptr: *anyopaque, w: *Window, a: WindowAction) void = null,
         reducedMotion: ?*const fn (ptr: *anyopaque) bool = null,
+        /// The lines of one step of a wheel in the settings of the system
+        /// (3 on Windows by default), or null for no setting. A container
+        /// that scrolls moves this many lines for each step (ztk#1079).
+        wheelLines: ?*const fn (ptr: *anyopaque) ?f32 = null,
 
         // The native menus. A backend with `native_menus` has each of these
         // functions. The core calls them on the UI thread. The backend
@@ -1272,6 +1276,10 @@ pub const Platform = struct {
     /// Null: the backend does not know the setting.
     pub fn reducedMotion(p: Platform) ?bool {
         const f = p.vtable.reducedMotion orelse return null;
+        return f(p.ptr);
+    }
+    pub fn wheelLines(p: Platform) ?f32 {
+        const f = p.vtable.wheelLines orelse return null;
         return f(p.ptr);
     }
     pub fn hasColorDialog(p: Platform) bool {

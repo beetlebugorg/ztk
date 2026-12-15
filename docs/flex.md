@@ -176,7 +176,7 @@ for {set i 1} {$i <= 40} {incr i} {
 
 - `visible`, the default, is the clip of Tk: a child shows only in the box of its parent. `clip` is the same, and a shadow or a focus outline of an item does not go past the box. `hidden` also clips, and only a script scrolls the container. `scroll` and `auto` scroll with the wheel, a finger, and the keys.
 - As in CSS, `visible` beside an axis that scrolls is `auto`, and `clip` beside it is `hidden`. `overflow` with two words sets the x axis, then the y axis.
-- The wheel over an item with no binding of `<MouseWheel>` scrolls the first container from the item up that can move in that way: an inner container takes the wheel until it is at its end, and then its parent takes it. A step of the wheel is 48 logical pixels, with the ease of the other views. Shift with the wheel scrolls the x axis. The pixels of a touchpad move the content at once.
+- The wheel over an item with no binding of `<MouseWheel>` scrolls the first container from the item up that can move in that way: an inner container takes the wheel until it is at its end, and then its parent takes it. A step of the wheel is 48 logical pixels, with the ease of the other views; on Windows it is 16 pixels for each line of the wheel in the settings of the system (3 lines give 48). Shift with the wheel scrolls the x axis. The pixels of a touchpad move the content at once.
 - A finger drags the content, and it glides on after a fast lift.
 - `Up`, `Down`, `Prior`, and `Next` with no binding scroll the container around the focus, or under the pointer when no widget has the focus: 48 pixels, or 90% of the box.
 - When the focus goes to a widget in a container that scrolls, the container scrolls the widget into view. `flex see WINDOW` does the same from a script.

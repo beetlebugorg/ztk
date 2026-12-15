@@ -466,6 +466,14 @@ test "flex: overflow-y scroll keeps the rows at their size, and the wheel scroll
     try t.expectEqualStrings("0 0", try h.eval("flex scroll .f"));
 }
 
+test "flex: a step of the wheel moves 16 pixels for each line of the system (ztk#1079)" {
+    // A backend with no setting keeps 3 lines.
+    try t.expectEqual(@as(f64, 48), flex.wheelStep(null));
+    try t.expectEqual(@as(f64, 48), flex.wheelStep(3));
+    try t.expectEqual(@as(f64, 80), flex.wheelStep(5));
+    try t.expectEqual(@as(f64, 320), flex.wheelStep(20));
+}
+
 test "flex: a drag of the thumb scrolls the container (ztk#2281)" {
     var h: Harness = undefined;
     try scroller(&h);

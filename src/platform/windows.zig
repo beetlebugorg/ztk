@@ -359,6 +359,7 @@ pub const Win32 = struct {
         .setLiveResize = vSetLiveResize,
         .accessFocus = vAccessFocus,
         .reducedMotion = vReducedMotion,
+        .wheelLines = vWheelLines,
         .winBackdrop = vWinBackdrop,
         .setMaterials = vSetMaterials,
         .titlebarArea = vTitlebarArea,
@@ -1077,6 +1078,10 @@ pub const Win32 = struct {
 
     fn vReducedMotion(_: *anyopaque) bool {
         return winstate.reducedMotion();
+    }
+
+    fn vWheelLines(_: *anyopaque) ?f32 {
+        return winstate.wheelLines();
     }
 
     /// The backdrop of the system for a material of a sheet. Windows has

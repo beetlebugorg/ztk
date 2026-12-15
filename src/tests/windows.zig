@@ -1303,6 +1303,16 @@ test "windows: a backdrop that the app chose stays over the materials of the fra
     try t.expectEqual(@as(?u32, 2), ws.backdropOf(o.hwnd));
 }
 
+test "windows: the backend gives the lines of a notch of the wheel from the settings" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const n = o.b.platform().wheelLines() orelse return error.TestUnexpectedResult;
+    try t.expect(n >= 0 and n <= 100);
+}
+
 test "windows: the title bar of the system follows the dark scheme of the app" {
     if (!enabled()) return;
     const ws = @import("../platform/winstate.zig");
