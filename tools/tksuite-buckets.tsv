@@ -21,6 +21,12 @@
 # Other platforms, and the properties of a real X11 display.
 skip	*	^(win|nt|aqua|winSend|aquaOrWin32|aquaKnownBug|xpnative|macOrWin)$	platform	a constraint of Windows or Aqua
 skip	*	^(altDisplay|haveDISPLAY|colorsFree|pseudocolor8|defaultPseudocolor8|havePseudocolorVisual|haveOtherVisual|haveTruecolor24|cliboardManagerPresent|secureserver)$	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+# A run on a Windows host with --windowingsystem x11: the test keys its
+# result on tcl_platform(platform), and ztk acts as Tk on X11 there. The
+# file box adds .txt as the dialog of Unix does, and -file of postscript
+# writes the line ends of the host.
+fail	filebox.test/filebox-6.[23]-*	\.txt	platform	a result of the host platform under --windowingsystem x11 on Windows
+fail	canvPs.test/canvPs-2.3	broken	platform	a result of the host platform under --windowingsystem x11 on Windows
 # The C test commands and the test image types of the Tk test binary.
 skip	*	^(test[A-Za-z]+|testOldImageType)$	internals	a C test command of the Tk test binary
 fail	*	(tk_textRelayout|tk_textRedraw)	internals	the trace variables of the text layout of the Tk test binary
