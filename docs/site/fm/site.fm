@@ -36,9 +36,13 @@ synonyms {
 # load on every page. IBM Plex Mono loads late, from the style sheet.
 preload {assets/kit/fonts/Inter-Regular-Latin1.woff2 assets/kit/fonts/Inter-Bold-Latin1.woff2}
 parts   details
+# The training of the model of meaning took 280.7 s on a Linux cloud
+# worker on 2026-12-15, near the default limit of 300 s. Under the load
+# of a land it passed the limit, and the build failed (#2370).
 meaning {
     sources {docs src/library examples}
     weight  0.9
+    limit   1200
     synonyms {
         {a check box}            reference/checkbutton/
         {a text label}           reference/label/
