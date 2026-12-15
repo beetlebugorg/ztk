@@ -1687,11 +1687,27 @@ test "windows: wm geometry places the window, and winfo rootx is on the screen" 
     try t.expectEqual(cx, try it.int(try it.eval("winfo rootx .")));
     try t.expectEqual(cy + 20, try it.int(try it.eval("winfo rooty .f")));
     try t.expectEqual(cx + 10, try it.int(try it.eval("winfo rootx .f")));
-    // A place from the right edge is not applied yet: the frame stays.
+    // A place from the right edge puts the window at the right edge of
+    // its monitor, the one that holds it: the test reads that monitor and
+    // depends on no layout of the screens.
     _ = try it.eval("wm geometry . -0+0; update");
     _ = w32.GetWindowRect(hwnd, &r);
-    try t.expectEqual(@as(i32, @intFromFloat(@round(120 * win.scale))), r.left);
+    var mi: MonitorInfo = .{};
+    try t.expect(GetMonitorInfoW(MonitorFromWindow(hwnd, 2), &mi) != 0);
+    try t.expect(r.left > mi.monitor.left + @as(i32, @intFromFloat(@round(120 * win.scale))));
+    // The frame of the window can reach past the edge by its invisible
+    // borders for the resize.
+    try t.expect(@abs(r.right - mi.monitor.right) <= @as(i32, @intFromFloat(@round(16 * win.scale))));
 }
+
+const MonitorInfo = extern struct {
+    size: u32 = @sizeOf(MonitorInfo),
+    monitor: w32.RECT = .{},
+    work: w32.RECT = .{},
+    flags: u32 = 0,
+};
+extern "user32" fn MonitorFromWindow(hwnd: w32.HWND, flags: u32) callconv(.winapi) ?*anyopaque;
+extern "user32" fn GetMonitorInfoW(mon: ?*anyopaque, info: *MonitorInfo) callconv(.winapi) i32;
 
 // ztk#1096: a hidden window keeps the state of wm iconify, and shows
 // no window. The tests open no window that shows.
