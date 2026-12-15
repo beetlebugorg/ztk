@@ -127,7 +127,7 @@ bind .drop <<Drop>> {.drop configure -text "[llength %D] items"}
 
 ## The backdrop of a window
 
-`ztk::win::backdrop` sets the material that Windows 11 draws behind a window. The content of a ztk window is opaque, so the material shows in the title bar:
+`ztk::win::backdrop` sets the material that Windows 11 draws behind a window. With the modern theme the window shows Mica behind its frames and labels; with another theme the content is opaque, and the material shows in the title bar. For a window with tabs, use `tabbed`, the Mica Alt of WinUI:
 
 ```tcl
 if {[ztk::has win]} {
@@ -135,7 +135,7 @@ if {[ztk::has win]} {
 }
 ```
 
-The values are `auto`, `none`, `mica`, `acrylic`, and `tabbed`. Windows 10 has no backdrops, and the command gives an error there.
+The values are `auto`, `none`, `mica`, `acrylic`, and `tabbed`. The choice of the script stays: the theme does not change it back. Windows 10 has no backdrops, and the command gives an error there.
 
 <!-- figure: windows-backdrop | A ztk window on Windows 11 with the Mica material in its title bar | The title bar with `ztk::win::backdrop . mica`. -->
 

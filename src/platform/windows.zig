@@ -138,6 +138,10 @@ const WinRec = struct {
     /// The system backdrop that the materials of the last frame set
     /// (`backdrop` of a sheet), or null when they set none.
     material_backdrop: ?plat.Backdrop = null,
+    /// The backdrop that the app chose with `ztk::win::backdrop`, such as
+    /// `tabbed` (Mica Alt) for a window with tabs, or null: the
+    /// materials of the frames then keep it (ztk#1078).
+    chosen_backdrop: ?plat.Backdrop = null,
     frame_wanted: bool = false,
     surface: *Surface,
     /// The shape over the client area, from `setCursor`.
@@ -1097,7 +1101,7 @@ pub const Win32 = struct {
     /// DWM happens only on a change.
     fn vSetMaterials(ptr: *anyopaque, w: *Window, list: []const @import("../scene.zig").Backdrop) void {
         const r = self(ptr).recOf(w) orelse return;
-        const want: ?plat.Backdrop = if (list.len > 0) backdropOf(list[0].material) else null;
+        const want: ?plat.Backdrop = r.chosen_backdrop orelse if (list.len > 0) backdropOf(list[0].material) else null;
         if (std.meta.eql(want, r.material_backdrop)) return;
         _ = winstate.setBackdrop(r.hwnd, want orelse .auto);
         r.material_backdrop = want;
@@ -1139,7 +1143,10 @@ pub const Win32 = struct {
 
     fn vWinBackdrop(ptr: *anyopaque, w: *Window, kind: plat.Backdrop) bool {
         const r = self(ptr).recOf(w) orelse return false;
-        return winstate.setBackdrop(r.hwnd, kind);
+        if (!winstate.setBackdrop(r.hwnd, kind)) return false;
+        r.chosen_backdrop = kind;
+        r.material_backdrop = kind;
+        return true;
     }
 
     fn vSetWindowDark(ptr: *anyopaque, w: *Window, dark: bool) void {

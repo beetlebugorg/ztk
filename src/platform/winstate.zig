@@ -311,6 +311,13 @@ pub fn setDark(hwnd: w32.HWND, dark: bool) bool {
 
 extern "dwmapi" fn DwmGetWindowAttribute(h: w32.HWND, attr: u32, value: *anyopaque, size: u32) callconv(.winapi) i32;
 
+/// The DWMWA_SYSTEMBACKDROP_TYPE of a window, for the tests, or null.
+pub fn backdropOf(hwnd: w32.HWND) ?u32 {
+    var v: u32 = 0;
+    if (DwmGetWindowAttribute(hwnd, 38, &v, 4) < 0) return null;
+    return v;
+}
+
 /// The dark scheme of the title bar of a window, for the tests, or null.
 pub fn isDark(hwnd: w32.HWND) ?bool {
     var v: i32 = 0;

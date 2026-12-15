@@ -1277,6 +1277,27 @@ test "windows: ztk::win::backdrop sets the system backdrop of a hidden window" {
     try t.expect(ws.setBackdrop(o.hwnd, .auto));
 }
 
+test "windows: a backdrop that the app chose stays over the materials of the frames" {
+    if (!enabled()) return;
+    const ws = @import("../platform/winstate.zig");
+    const scene = @import("../scene.zig");
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const p = o.b.platform();
+    // Mica Alt for a window with tabs (ztk#1078): a frame with the
+    // material of a window keeps the choice of the app.
+    if (!p.vtable.winBackdrop.?(p.ptr, o.w, .tabbed)) {
+        return tst.skip("no system backdrop on this Windows", .{});
+    }
+    const list = [_]scene.Backdrop{.{ .rect = .{ 0, 0, 10, 10 }, .clip = .{ 0, 0, 10, 10 }, .radii = .{ 0, 0, 0, 0 }, .material = .window }};
+    p.vtable.setMaterials.?(p.ptr, o.w, &list);
+    try t.expectEqual(@as(?u32, 4), ws.backdropOf(o.hwnd));
+    p.vtable.setMaterials.?(p.ptr, o.w, &.{});
+    try t.expectEqual(@as(?u32, 4), ws.backdropOf(o.hwnd));
+}
+
 test "windows: the title bar of the system follows the dark scheme of the app" {
     if (!enabled()) return;
     const ws = @import("../platform/winstate.zig");
