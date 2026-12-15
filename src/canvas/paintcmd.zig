@@ -15,19 +15,19 @@ const dataOf = @import("canvas.zig").dataOf;
 const changed = @import("canvas.zig").changed;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} paint create|configure|cget|names|delete ?arg ...?\"", .{w.path});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paint create|configure|cget|names|delete ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     const d = dataOf(w);
     const gpa = w.app.gpa;
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "names")) {
-        if (args.len != 1) return it.fail("wrong # args: should be \"{s} paint names\"", .{w.path});
+        if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paint names\"", .{w.path});
         const out = try a.alloc(Value, d.paints.count());
         for (d.paints.keys(), out) |k, *o| o.* = .{ .str = k };
         return try ztcl.value.wrapList(a, out);
     }
     if (std.mem.eql(u8, sub, "create")) {
-        if (args.len < 2 or args.len % 2 != 0) return it.fail("wrong # args: should be \"{s} paint create name ?option value ...?\"", .{w.path});
+        if (args.len < 2 or args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paint create name ?option value ...?\"", .{w.path});
         const name = try it.str(args[1]);
         if (d.paints.contains(name)) return it.fail("paint \"{s}\" already exists", .{name});
         const p = try gpa.create(paints.Paint);
@@ -43,7 +43,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         touched(w);
         return .{ .str = name };
     }
-    if (args.len < 2) return it.fail("wrong # args: should be \"{s} paint {s} name ?arg ...?\"", .{ w.path, sub });
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paint {s} name ?arg ...?\"", .{ w.path, sub });
     const name = try it.str(args[1]);
     if (std.mem.eql(u8, sub, "delete")) {
         for (args[1..]) |v| {
@@ -58,7 +58,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     const p = d.paints.get(name) orelse return it.fail("paint \"{s}\" does not exist", .{name});
     if (std.mem.eql(u8, sub, "cget")) {
-        if (args.len != 3) return it.fail("wrong # args: should be \"{s} paint cget name option\"", .{w.path});
+        if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paint cget name option\"", .{w.path});
         const i = try option(it, try it.str(args[2]));
         return .{ .str = try a.dupe(u8, paints.optionText(p, i)) };
     }

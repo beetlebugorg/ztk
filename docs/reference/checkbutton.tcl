@@ -717,7 +717,7 @@ command checkbutton {
             .ds deselect
             set ds
         } 0
-        error {checkbutton .ds2; .ds2 deselect x} {wrong # args: should be ".ds2 deselect"} {NONE}
+        error {checkbutton .ds2; .ds2 deselect x} {wrong # args: should be ".ds2 deselect"} {TCL WRONGARGS}
     }
 
     subcommand flash {
@@ -732,7 +732,7 @@ command checkbutton {
             checkbutton .fl
             .fl flash
         } {}
-        error {checkbutton .fl2; .fl2 flash now} {wrong # args: should be ".fl2 flash"} {NONE}
+        error {checkbutton .fl2; .fl2 flash now} {wrong # args: should be ".fl2 flash"} {TCL WRONGARGS}
     }
 
     subcommand invoke {
@@ -752,7 +752,7 @@ command checkbutton {
             .iv2 invoke
             set iv2
         } 0
-        error {checkbutton .iv3; .iv3 invoke x} {wrong # args: should be ".iv3 invoke"} {NONE}
+        error {checkbutton .iv3; .iv3 invoke x} {wrong # args: should be ".iv3 invoke"} {TCL WRONGARGS}
         error {checkbutton .iv4 -command {error boom}; .iv4 invoke} {boom} {NONE}
     }
 
@@ -769,7 +769,7 @@ command checkbutton {
             .sl select
             set sl
         } yes
-        error {checkbutton .sl2; .sl2 select x} {wrong # args: should be ".sl2 select"} {NONE}
+        error {checkbutton .sl2; .sl2 select x} {wrong # args: should be ".sl2 select"} {TCL WRONGARGS}
     }
 
     subcommand toggle {
@@ -785,7 +785,7 @@ command checkbutton {
             .tg toggle
             set tg
         } 1
-        error {checkbutton .tg2; .tg2 toggle x} {wrong # args: should be ".tg2 toggle"} {NONE}
+        error {checkbutton .tg2; .tg2 toggle x} {wrong # args: should be ".tg2 toggle"} {TCL WRONGARGS}
     }
 
     subcommand cget {

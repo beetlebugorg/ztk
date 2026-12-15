@@ -177,7 +177,7 @@ command ttk::notebook {
             list [.tnbad tabs] [.tnbad select]
         } {.tnbad.a .tnbad.a}
         error {ttk::notebook .tnbad2; .tnbad2 add .nosuch} {bad window path name ".nosuch"} {TK LOOKUP WINDOW .nosuch}
-        error {ttk::notebook .tnbad3; .tnbad3 add} {wrong # args: should be ".tnbad3 add window ?-option value ...?"} NONE
+        error {ttk::notebook .tnbad3; .tnbad3 add} {wrong # args: should be ".tnbad3 add window ?-option value ...?"} {TCL WRONGARGS}
     }
     subcommand insert {
         synopsis {PATHNAME insert POSITION PAGE ?OPTION VALUE ...?}
@@ -303,7 +303,7 @@ command ttk::notebook {
         } Renamed
         error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be normal, disabled, or hidden} NONE
         error {ttk::notebook .tnbta4; ttk::frame .tnbta4.a; .tnbta4 add .tnbta4.a; .tnbta4 tab 0 -sticky bogus} {Bad -sticky specification bogus} NONE
-        error {ttk::notebook .tnbta5; .tnbta5 tab} {wrong # args: should be ".tnbta5 tab tab ?-option ?value??..."} NONE
+        error {ttk::notebook .tnbta5; .tnbta5 tab} {wrong # args: should be ".tnbta5 tab tab ?-option ?value??..."} {TCL WRONGARGS}
     }
     subcommand tabs {
         synopsis {PATHNAME tabs}
@@ -316,7 +316,7 @@ command ttk::notebook {
             foreach p {a b} {ttk::frame .tnbtb.$p; .tnbtb add .tnbtb.$p}
             .tnbtb tabs
         } {.tnbtb.a .tnbtb.b}
-        error {ttk::notebook .tnbtb2; .tnbtb2 tabs x} {wrong # args: should be ".tnbtb2 tabs "} NONE
+        error {ttk::notebook .tnbtb2; .tnbtb2 tabs x} {wrong # args: should be ".tnbtb2 tabs "} {TCL WRONGARGS}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element|tab? X Y}
@@ -362,7 +362,7 @@ command ttk::notebook {
             .tnbsx3 instate readonly
         } 0
         error {ttk::notebook .tnbsx4; .tnbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::notebook .tnbsx5; .tnbsx5 state a b} {wrong # args: should be ".tnbsx5 state state-spec"} NONE
+        error {ttk::notebook .tnbsx5; .tnbsx5 state a b} {wrong # args: should be ".tnbsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -381,7 +381,7 @@ command ttk::notebook {
             ttk::notebook .tnbis2
             .tnbis2 instate !disabled {list ok}
         } ok
-        error {ttk::notebook .tnbis3; .tnbis3 instate} {wrong # args: should be ".tnbis3 instate state-spec ?script?"} NONE
+        error {ttk::notebook .tnbis3; .tnbis3 instate} {wrong # args: should be ".tnbis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::notebook .tnbis4; .tnbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {

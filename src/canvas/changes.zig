@@ -95,7 +95,7 @@ fn onOff(op: []const u8) []const u8 {
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const c = &canvas.dataOf(w).changes;
     if (args.len == 0) return .{ .int = @intFromBool(c.on) };
-    if (args.len > 1) return it.fail("wrong # args: should be \"{s} changes ?on|off|get?\"", .{w.path});
+    if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} changes ?on|off|get?\"", .{w.path});
     const op = onOff(try it.str(args[0]));
     if (std.mem.eql(u8, op, "on")) {
         c.on = true;

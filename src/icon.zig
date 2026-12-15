@@ -139,11 +139,11 @@ pub fn cmd(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.
     const app = App.of(it);
     const name = try it.str(argv[0]);
     const p = image.commandPhoto(it, argv, site) orelse return it.fail("invalid command name \"{s}\"", .{name});
-    if (argv.len < 2) return it.fail("wrong # args: should be \"{s} option ?arg ...?\"", .{name});
+    if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} option ?arg ...?\"", .{name});
     const sub = try it.str(argv[1]);
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "cget")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} cget option\"", .{name});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cget option\"", .{name});
         return get(it, p, try it.str(argv[2]));
     }
     if (std.mem.eql(u8, sub, "configure")) {

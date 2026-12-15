@@ -26,7 +26,7 @@ const Widget = widget.Widget;
 const Value = ztcl.Value;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 2) return it.fail("wrong # args: should be \"{s} pick x y ?-halo px? ?-all? ?-hidden? ?-locked?\"", .{w.path});
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} pick x y ?-halo px? ?-all? ?-hidden? ?-locked?\"", .{w.path});
     const x = try it.real(args[0]);
     const y = try it.real(args[1]);
     var halo = events.closeEnough(w);

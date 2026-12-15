@@ -455,8 +455,8 @@ command grid {
             update
             list [grid bbox .bb] [grid bbox .bb 1 0] [grid bbox .bb 0 0 1 1]
         } {{0 0 40 20} {20 0 20 10} {0 0 40 20}}
-        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} NONE -tcl 8.6
-        error {grid bbox .bb 0} {wrong # args: should be "grid bbox window ?column row ?column row??"} NONE -tcl 9.1
+        error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} {TCL WRONGARGS} -tcl 8.6
+        error {grid bbox .bb 0} {wrong # args: should be "grid bbox window ?column row ?column row??"} {TCL WRONGARGS} -tcl 9.1
         error {grid bbox .bb.none} {bad window path name ".bb.none"} {TK LOOKUP WINDOW .bb.none}
     }
 
@@ -479,8 +479,8 @@ command grid {
         } {{1 1} {-1 -1}}
         error {grid location .lo x 1} {bad screen distance "x"} NONE -tcl 8.6
         error {grid location .lo x 1} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
-        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} NONE -tcl 8.6
-        error {grid location .lo 1} {wrong # args: should be "grid location window x y"} NONE -tcl 9.1
+        error {grid location .lo 1} {wrong # args: should be "grid location master x y"} {TCL WRONGARGS} -tcl 8.6
+        error {grid location .lo 1} {wrong # args: should be "grid location window x y"} {TCL WRONGARGS} -tcl 9.1
     }
 
     subcommand anchor {
@@ -552,8 +552,8 @@ command grid {
         error {grid columnconfigure .cc -1 -weight 1} {"-1" is out of range} NONE
         error {grid columnconfigure .cc {0 1}} {must specify a single element on retrieval} NONE
         error {grid columnconfigure .cc 0 -bogus 1} {bad option "-bogus": must be -minsize, -pad, -uniform, or -weight} NONE
-        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} NONE -tcl 8.6
-        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure window index ?-option value ...?"} NONE -tcl 9.1
+        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure master index ?-option value ...?"} {TCL WRONGARGS} -tcl 8.6
+        error {grid columnconfigure .cc} {wrong # args: should be "grid columnconfigure window index ?-option value ...?"} {TCL WRONGARGS} -tcl 9.1
         option -minsize {
             value DISTANCE
             type {screen distance}
@@ -651,8 +651,8 @@ command grid {
             grid rowconfigure .rc 0
         } {-minsize 30 -pad 4 -uniform u -weight 2}
         error {grid rowconfigure .rc x -weight 1} {illegal index "x"} NONE
-        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} NONE -tcl 8.6
-        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure window index ?-option value ...?"} NONE -tcl 9.1
+        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure master index ?-option value ...?"} {TCL WRONGARGS} -tcl 8.6
+        error {grid rowconfigure .rc 0 -weight 1 -pad} {wrong # args: should be "grid rowconfigure window index ?-option value ...?"} {TCL WRONGARGS} -tcl 9.1
         option -minsize {
             value DISTANCE
             type {screen distance}

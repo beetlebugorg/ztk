@@ -40,12 +40,12 @@ const strokeInto = @import("painter.zig").strokeInto;
 const default_tolerance = 0.25;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 2) return it.fail("wrong # args: should be \"{s} path data|flatten|fromtext|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path data|flatten|fromtext|outline|point|reverse tagOrId ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     const rest = args[2..];
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "data")) {
-        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} path data tagOrId ?-canvas?\"", .{w.path});
+        if (rest.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path data tagOrId ?-canvas?\"", .{w.path});
         const on_canvas = try canvasFlag(it, rest);
         const item = (try first(w, it, args[1])) orelse return Value.empty;
         const segs = (try segsOf(it, item)) orelse return Value.empty;
@@ -53,7 +53,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return .{ .str = pathdata.format(a, segs) catch return error.OutOfMemory };
     }
     if (std.mem.eql(u8, sub, "flatten")) {
-        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} path flatten tagOrId ?tolerance?\"", .{w.path});
+        if (rest.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path flatten tagOrId ?tolerance?\"", .{w.path});
         const tol = if (rest.len == 1) try dbl(it, rest[0]) else default_tolerance;
         if (!(tol > 0)) return it.fail("bad tolerance \"{s}\": must be a number above 0", .{try it.str(rest[0])});
         const item = (try first(w, it, args[1])) orelse return Value.empty;
@@ -61,12 +61,12 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return try flatText(it, segs, tol, null);
     }
     if (std.mem.eql(u8, sub, "reverse")) {
-        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path reverse tagOrId\"", .{w.path});
+        if (rest.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path reverse tagOrId\"", .{w.path});
         for (try matching(w, it, args[1])) |item| try reverse(w, it, item);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "point")) {
-        if (rest.len < 1 or rest.len > 2) return it.fail("wrong # args: should be \"{s} path point tagOrId fraction ?-canvas?\"", .{w.path});
+        if (rest.len < 1 or rest.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path point tagOrId fraction ?-canvas?\"", .{w.path});
         const t = try dbl(it, rest[0]);
         const on_canvas = try canvasFlag(it, rest[1..]);
         const item = (try first(w, it, args[1])) orelse return Value.empty;
@@ -83,13 +83,13 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         });
     }
     if (std.mem.eql(u8, sub, "fromtext")) {
-        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path fromtext tagOrId\"", .{w.path});
+        if (rest.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path fromtext tagOrId\"", .{w.path});
         var ids: std.ArrayListUnmanaged(Value) = .empty;
         for (try matching(w, it, args[1])) |item| if (try fromText(w, it, item)) |id| try ids.append(a, id);
         return try ztcl.value.wrapList(a, ids.items);
     }
     if (std.mem.eql(u8, sub, "outline")) {
-        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} path outline tagOrId\"", .{w.path});
+        if (rest.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path outline tagOrId\"", .{w.path});
         var ids: std.ArrayListUnmanaged(Value) = .empty;
         for (try matching(w, it, args[1])) |item| if (try outline(w, it, item)) |id| try ids.append(a, id);
         return try ztcl.value.wrapList(a, ids.items);

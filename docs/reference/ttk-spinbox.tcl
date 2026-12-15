@@ -678,7 +678,7 @@ command ttk::spinbox {
             .tsbse set 99
             .tsbse get
         } 99
-        error {ttk::spinbox .tsbse2; .tsbse2 set} {wrong # args: should be ".tsbse2 set value"} NONE
+        error {ttk::spinbox .tsbse2; .tsbse2 set} {wrong # args: should be ".tsbse2 set value"} {TCL WRONGARGS}
     }
     subcommand validate {
         synopsis {PATHNAME validate}
@@ -750,7 +750,7 @@ command ttk::spinbox {
             .tsbsx3 instate readonly
         } 0
         error {ttk::spinbox .tsbsx4; .tsbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::spinbox .tsbsx5; .tsbsx5 state a b} {wrong # args: should be ".tsbsx5 state state-spec"} NONE
+        error {ttk::spinbox .tsbsx5; .tsbsx5 state a b} {wrong # args: should be ".tsbsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -769,7 +769,7 @@ command ttk::spinbox {
             ttk::spinbox .tsbis2
             .tsbis2 instate !disabled {list ok}
         } ok
-        error {ttk::spinbox .tsbis3; .tsbis3 instate} {wrong # args: should be ".tsbis3 instate state-spec ?script?"} NONE
+        error {ttk::spinbox .tsbis3; .tsbis3 instate} {wrong # args: should be ".tsbis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::spinbox .tsbis4; .tsbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -785,7 +785,7 @@ command ttk::spinbox {
             .tsbid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::spinbox .tsbid2; .tsbid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::spinbox .tsbid3; .tsbid3 identify 1} {wrong # args: should be ".tsbid3 identify ?what? x y"} NONE
+        error {ttk::spinbox .tsbid3; .tsbid3 identify 1} {wrong # args: should be ".tsbid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

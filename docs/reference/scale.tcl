@@ -568,7 +568,7 @@ command scale {
             update
             llength [.co coords 50]
         } 2
-        error {scale .co2; .co2 coords 1 2} {wrong # args: should be ".co2 coords ?value?"} {NONE}
+        error {scale .co2; .co2 coords 1 2} {wrong # args: should be ".co2 coords ?value?"} {TCL WRONGARGS}
     }
 
     subcommand get {
@@ -590,7 +590,7 @@ command scale {
             update
             .ge2 get {*}[.ge2 coords 40]
         } 40
-        error {scale .ge3; .ge3 get x} {wrong # args: should be ".ge3 get ?x y?"} {NONE}
+        error {scale .ge3; .ge3 get x} {wrong # args: should be ".ge3 get ?x y?"} {TCL WRONGARGS}
     }
 
     subcommand identify {
@@ -607,7 +607,7 @@ command scale {
             update
             .id identify {*}[.id coords]
         } slider
-        error {scale .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {NONE}
+        error {scale .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {TCL WRONGARGS}
     }
 
     subcommand set {
@@ -623,7 +623,7 @@ command scale {
             .se set 400
             .se get
         } 100
-        error {scale .se2; .se2 set} {wrong # args: should be ".se2 set value"} {NONE}
+        error {scale .se2; .se2 set} {wrong # args: should be ".se2 set value"} {TCL WRONGARGS}
         error {scale .se3; .se3 set high} {expected floating-point number but got "high"} {NONE}
     }
 

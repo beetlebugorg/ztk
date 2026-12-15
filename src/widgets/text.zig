@@ -1173,7 +1173,7 @@ fn rangeLess(_: void, x: Range, y: Range) bool {
 }
 
 fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} delete index1 ?index2 ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} delete index1 ?index2 ...?\"", .{w.path});
     const d = data(w);
     const a = it.alloc();
     var ranges: std.ArrayList(Range) = .empty;
@@ -1207,7 +1207,7 @@ fn cmdDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
 
 fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
-    if (argv.len < 5 or argv.len > 6) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
+    if (argv.len < 5 or argv.len > 6) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
     // As in Tk, the numbers come before the word.
     var xy: [2]i64 = undefined;
     for (0..2) |k| {
@@ -1222,7 +1222,7 @@ fn cmdScan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const op = try it.str(argv[2]);
     const mark = prefix(op, "mark");
     if (!mark and !prefix(op, "dragto")) return it.fail("bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
-    if (mark and argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
+    if (mark and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark x y\" or \"{s} scan dragto x y ?gain?\"", .{ w.path, w.path });
     if (mark) {
         d.scan_xy = xy;
         d.scan_pos = .{ d.vx.pos, d.vy.pos };
@@ -1256,16 +1256,16 @@ const edit_names = [_][]const u8{ "canundo", "canredo", "modified", "redo", "res
 fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
     const gpa = w.app.gpa;
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} edit option ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
     const which = unique(&edit_names, sub) orelse return it.fail("bad edit option \"{s}\": must be canundo, canredo, modified, redo, reset, separator, or undo", .{sub});
-    if (which != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} edit {s}\"", .{ w.path, edit_names[which] });
+    if (which != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit {s}\"", .{ w.path, edit_names[which] });
     switch (which) {
         // With -undo 0 the stacks stay, and Tk gives 0 for each.
         0 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canUndo()) },
         1 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canRedo()) },
         2 => {
-            if (argv.len > 4) return it.fail("wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
+            if (argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
             if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
             const t = try it.str(argv[3]);
             const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
@@ -1351,7 +1351,7 @@ fn countOne(w: *Widget, which: usize, p: Pos, z: Pos) i64 {
 }
 
 fn cmdCount(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} count ?-option value ...? index1 index2\"", .{w.path});
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} count ?-option value ...? index1 index2\"", .{w.path});
     const a = it.alloc();
     const p = try getIndex(w, it, argv[argv.len - 2]);
     const z = try getIndex(w, it, argv[argv.len - 1]);
@@ -1389,7 +1389,7 @@ fn cmdGet(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         }
         break;
     }
-    if (i >= argv.len) return it.fail("wrong # args: should be \"{s} get ?-displaychars? ?--? index1 ?index2 ...?\"", .{w.path});
+    if (i >= argv.len) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get ?-displaychars? ?--? index1 ?index2 ...?\"", .{w.path});
     var parts: std.ArrayList(Value) = .empty;
     while (i < argv.len) : (i += 2) {
         const p = try getIndex(w, it, argv[i]);
@@ -1418,12 +1418,12 @@ const mark_names = [_][]const u8{ "gravity", "names", "next", "previous", "set",
 fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = data(w);
     const a = it.alloc();
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} mark option ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
     const which = unique(&mark_names, sub) orelse return it.fail("bad mark option \"{s}\": must be gravity, names, next, previous, set, or unset", .{sub});
     switch (which) {
         0 => {
-            if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} mark gravity markName ?gravity?\"", .{w.path});
+            if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark gravity markName ?gravity?\"", .{w.path});
             const name = try it.str(argv[3]);
             const m = d.buf.marks.getPtr(name) orelse return it.fail("there is no mark named \"{s}\"", .{name});
             if (argv.len == 4) return .{ .str = if (m.gravity == .left) "left" else "right" };
@@ -1432,14 +1432,14 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         1 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} mark names\"", .{w.path});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark names\"", .{w.path});
             var out: std.ArrayList(Value) = .empty;
             for (d.buf.marks.keys()) |k| try out.append(a, .{ .str = try a.dupe(u8, k) });
             return try ztcl.value.newList(a, out.items);
         },
         2, 3 => {
             const word = if (which == 2) "next" else "previous";
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} mark {s} index\"", .{ w.path, word });
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark {s} index\"", .{ w.path, word });
             const s = try it.str(argv[3]);
             const from = d.buf.getMark(s);
             const p = if (from) |m| m.pos else try getIndex(w, it, argv[3]);
@@ -1447,7 +1447,7 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return if (found) |n| .{ .str = try a.dupe(u8, n) } else Value.empty;
         },
         4 => {
-            if (argv.len != 5) return it.fail("wrong # args: should be \"{s} mark set markName index\"", .{w.path});
+            if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark set markName index\"", .{w.path});
             const name = try it.str(argv[3]);
             var p = try getIndex(w, it, argv[4]);
             // The mark `insert` stays before the last newline.
@@ -1468,11 +1468,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const sub = try it.str(argv[1]);
     const eq = std.mem.eql;
     if (eq(u8, sub, "index")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} index index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index index\"", .{w.path});
         return try posValue(w, it, try getIndex(w, it, argv[2]));
     }
     if (eq(u8, sub, "compare")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} compare index1 op index2\"", .{w.path});
+        if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} compare index1 op index2\"", .{w.path});
         const p = try getIndex(w, it, argv[2]);
         const z = try getIndex(w, it, argv[4]);
         const op = try it.str(argv[3]);
@@ -1484,7 +1484,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "delete")) return try cmdDelete(w, it, argv);
     if (eq(u8, sub, "get")) return try cmdGet(w, it, argv);
     if (eq(u8, sub, "insert")) {
-        if (argv.len < 4) return it.fail("wrong # args: should be \"{s} insert index chars ?tagList chars tagList ...?\"", .{w.path});
+        if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index chars ?tagList chars tagList ...?\"", .{w.path});
         const p = try getIndex(w, it, argv[2]);
         if (disabled(w)) return Value.empty;
         try insertChars(w, p, argv[3..], it);
@@ -1493,7 +1493,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "mark")) return try cmdMark(w, it, argv);
     if (eq(u8, sub, "tag")) return try texttag.cmdTag(w, it, argv);
     if (eq(u8, sub, "replace")) {
-        if (argv.len < 5) return it.fail("wrong # args: should be \"{s} replace index1 index2 chars ?tagList chars tagList ...?\"", .{w.path});
+        if (argv.len < 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} replace index1 index2 chars ?tagList chars tagList ...?\"", .{w.path});
         const p = try getIndex(w, it, argv[2]);
         const z = try getIndex(w, it, argv[3]);
         if (z.lt(p)) return it.fail("index \"{s}\" before \"{s}\" in the text", .{ try it.str(argv[3]), try it.str(argv[2]) });
@@ -1514,12 +1514,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "xview") or eq(u8, sub, "yview")) return try textview.cmdView(w, it, argv, if (sub[0] == 'x') 0 else 1);
     if (eq(u8, sub, "see")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} see index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} see index\"", .{w.path});
         textview.see(w, try getIndex(w, it, argv[2]));
         return Value.empty;
     }
     if (eq(u8, sub, "bbox") or eq(u8, sub, "dlineinfo")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} index\"", .{ w.path, sub });
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} index\"", .{ w.path, sub });
         return try textview.cmdBox(w, it, try getIndex(w, it, argv[2]), sub[0] == 'd');
     }
     if (eq(u8, sub, "sync")) return try textsync.cmdSync(w, it, argv);
@@ -1529,7 +1529,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "dump")) return try textsearch.cmdDump(w, it, argv);
     if (eq(u8, sub, "debug")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} debug boolean\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} debug boolean\"", .{w.path});
         // The flag is global, as in Tk: each text traces.
         if (argv.len == 2) return .{ .int = @intFromBool(textdebug.enabled) };
         const t = try it.str(argv[2]);
@@ -1542,7 +1542,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     // has no -locale of a tag, and Tk 9.1 gives the empty string when
     // no tag sets one (TkTextIndexLocale of generic/tkTextDisp.c).
     if (eq(u8, sub, "locale") and it.tcl9()) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} locale index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} locale index\"", .{w.path});
         _ = try getIndex(w, it, argv[2]);
         return Value.empty;
     }
@@ -1555,18 +1555,18 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 /// `peer`: `names` gives an empty list, and `create` gives the message
 /// of a limit, since ztk has no peers.
 fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} peer option ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} peer option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
     const which = unique(&.{ "create", "names" }, sub) orelse return it.fail("bad peer option \"{s}\": must be create or names", .{sub});
     const sh = rawData(w).sh;
     if (which == 1) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} peer names\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} peer names\"", .{w.path});
         // The other peers, in the order of their creation.
         var names: std.ArrayList(Value) = .empty;
         for (sh.peers.items) |p| if (p != w) try names.append(it.alloc(), .{ .str = p.path });
         return try ztcl.value.newList(it.alloc(), names.items);
     }
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} peer create pathName ?-option value ...?\"", .{w.path});
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} peer create pathName ?-option value ...?\"", .{w.path});
     // `text pathName ?-option value ...?`, with the shared state of `w`.
     // The undo options are of the shared text: the new peer starts with
     // the values of `w`, before the options of the script.

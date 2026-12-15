@@ -134,7 +134,7 @@ command ttk::sizegrip {
             .tsgsx3 instate readonly
         } 0
         error {ttk::sizegrip .tsgsx4; .tsgsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::sizegrip .tsgsx5; .tsgsx5 state a b} {wrong # args: should be ".tsgsx5 state state-spec"} NONE
+        error {ttk::sizegrip .tsgsx5; .tsgsx5 state a b} {wrong # args: should be ".tsgsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -153,7 +153,7 @@ command ttk::sizegrip {
             ttk::sizegrip .tsgis2
             .tsgis2 instate !disabled {list ok}
         } ok
-        error {ttk::sizegrip .tsgis3; .tsgis3 instate} {wrong # args: should be ".tsgis3 instate state-spec ?script?"} NONE
+        error {ttk::sizegrip .tsgis3; .tsgis3 instate} {wrong # args: should be ".tsgis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::sizegrip .tsgis4; .tsgis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -169,7 +169,7 @@ command ttk::sizegrip {
             .tsgid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::sizegrip .tsgid2; .tsgid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::sizegrip .tsgid3; .tsgid3 identify 1} {wrong # args: should be ".tsgid3 identify ?what? x y"} NONE
+        error {ttk::sizegrip .tsgid3; .tsgid3 identify 1} {wrong # args: should be ".tsgid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

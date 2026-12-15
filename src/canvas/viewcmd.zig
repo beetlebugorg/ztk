@@ -19,13 +19,13 @@ const dbl = @import("subcommands.zig").dbl;
 const usage = "zoom, box, center, map, or unmap";
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} view {s} ?arg ...?\"", .{ w.path, "zoom|box|center|map|unmap" });
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} view {s} ?arg ...?\"", .{ w.path, "zoom|box|center|map|unmap" });
     const sub = try it.str(args[0]);
     const rest = args[1..];
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "zoom")) {
         if (rest.len == 0) return .{ .str = try options.formatDouble(a, view.zoom(w)) };
-        if (rest.len != 1 and rest.len != 3) return it.fail("wrong # args: should be \"{s} view zoom ?factor ?x y??\"", .{w.path});
+        if (rest.len != 1 and rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} view zoom ?factor ?x y??\"", .{w.path});
         const f = try dbl(it, rest[0]);
         if (!(f > 0)) return it.fail("bad zoom factor \"{s}\": must be above 0", .{try it.str(rest[0])});
         const at: ?[2]f64 = if (rest.len == 3) .{ try dbl(it, rest[1]), try dbl(it, rest[2]) } else null;
@@ -37,7 +37,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             const b = shownBox(w);
             return try pointList(a, &b);
         }
-        if (rest.len != 4) return it.fail("wrong # args: should be \"{s} view box ?x0 y0 x1 y1?\"", .{w.path});
+        if (rest.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} view box ?x0 y0 x1 y1?\"", .{w.path});
         var b: [4]f64 = undefined;
         for (&b, rest) |*v, x| v.* = try dbl(it, x);
         const bw = @abs(b[2] - b[0]);
@@ -53,12 +53,12 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "center")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} view center x y\"", .{w.path});
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} view center x y\"", .{w.path});
         center(w, try dbl(it, rest[0]), try dbl(it, rest[1]));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "map") or std.mem.eql(u8, sub, "unmap")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} view {s} x y\"", .{ w.path, sub });
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} view {s} x y\"", .{ w.path, sub });
         const x = try dbl(it, rest[0]);
         const y = try dbl(it, rest[1]);
         const p = if (sub[0] == 'm') view.toCanvas(w, x, y) else view.toWindow(w, x, y);

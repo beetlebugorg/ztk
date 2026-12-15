@@ -532,12 +532,12 @@ pub fn typeArg(it: *ztcl.Interp, v: Value) ztcl.Error!items.Type {
 pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
     const gpa = w.app.gpa;
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} create type coords ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create type coords ?arg ...?\"", .{w.path});
     const tname = try it.str(argv[2]);
     const t = try typeArg(it, argv[2]);
     // Tk asks for the coordinates with the type as the script wrote it
     // (tkCanvas.c, CanvasWidgetCmd).
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create {s} coords ?arg ...?\"", .{ w.path, tname });
     // The id goes to the item before its coordinates and options: a
     // create that fails on them uses an id, as in Tk.
     const id = if (d.reuse_id) |r| r else blk: {
@@ -562,7 +562,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     var segs: []pathdata.Seg = &.{};
     defer gpa.free(segs);
     if (t == .path) {
-        if (argv.len < 4) return it.fail("wrong # args: should be \"{s} create path pathData ?arg ...?\"", .{w.path});
+        if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create path pathData ?arg ...?\"", .{w.path});
         segs = try parsePath(gpa, it, try it.str(argv[3]));
         if (segs.len == 0) return it.fail("bad path data \"\": no point", .{});
         end = 4;

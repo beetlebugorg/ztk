@@ -65,7 +65,7 @@ command event {
             event delete <<Cut2>>
             event info <<Cut2>>
         } {}
-        error {event delete} {wrong # args: should be "event delete virtual ?sequence ...?"} NONE
+        error {event delete} {wrong # args: should be "event delete virtual ?sequence ...?"} {TCL WRONGARGS}
     }
 
     subcommand info {
@@ -101,7 +101,7 @@ command event {
             event generate .gf <Button-1> -x 3 -y 4
             set hit
         } 3,4
-        error {event generate .gf} {wrong # args: should be "event generate window event ?-option value ...?"} NONE
+        error {event generate .gf} {wrong # args: should be "event generate window event ?-option value ...?"} {TCL WRONGARGS}
         error {event generate .nope <1>} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {event generate .gf <1><2>} {only one event specification allowed} NONE
         error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} NONE

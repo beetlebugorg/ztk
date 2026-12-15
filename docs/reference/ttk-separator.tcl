@@ -144,7 +144,7 @@ command ttk::separator {
             .tspsx3 instate readonly
         } 0
         error {ttk::separator .tspsx4; .tspsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::separator .tspsx5; .tspsx5 state a b} {wrong # args: should be ".tspsx5 state state-spec"} NONE
+        error {ttk::separator .tspsx5; .tspsx5 state a b} {wrong # args: should be ".tspsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -163,7 +163,7 @@ command ttk::separator {
             ttk::separator .tspis2
             .tspis2 instate !disabled {list ok}
         } ok
-        error {ttk::separator .tspis3; .tspis3 instate} {wrong # args: should be ".tspis3 instate state-spec ?script?"} NONE
+        error {ttk::separator .tspis3; .tspis3 instate} {wrong # args: should be ".tspis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::separator .tspis4; .tspis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -179,7 +179,7 @@ command ttk::separator {
             .tspid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::separator .tspid2; .tspid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::separator .tspid3; .tspid3 identify 1} {wrong # args: should be ".tspid3 identify ?what? x y"} NONE
+        error {ttk::separator .tspid3; .tspid3 identify 1} {wrong # args: should be ".tspid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

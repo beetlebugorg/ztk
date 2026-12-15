@@ -441,7 +441,7 @@ command ttk::label {
             .tlsx3 instate readonly
         } 0
         error {ttk::label .tlsx4; .tlsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::label .tlsx5; .tlsx5 state a b} {wrong # args: should be ".tlsx5 state state-spec"} NONE
+        error {ttk::label .tlsx5; .tlsx5 state a b} {wrong # args: should be ".tlsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -460,7 +460,7 @@ command ttk::label {
             ttk::label .tlis2
             .tlis2 instate !disabled {list ok}
         } ok
-        error {ttk::label .tlis3; .tlis3 instate} {wrong # args: should be ".tlis3 instate state-spec ?script?"} NONE
+        error {ttk::label .tlis3; .tlis3 instate} {wrong # args: should be ".tlis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::label .tlis4; .tlis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -476,7 +476,7 @@ command ttk::label {
             .tlid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::label .tlid2; .tlid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::label .tlid3; .tlid3 identify 1} {wrong # args: should be ".tlid3 identify ?what? x y"} NONE
+        error {ttk::label .tlid3; .tlid3 identify 1} {wrong # args: should be ".tlid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

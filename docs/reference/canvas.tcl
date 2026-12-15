@@ -553,7 +553,7 @@ command canvas {
             .at gettags 1
         } shape
         error {canvas .at2; .at2 addtag x bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
-        error {canvas .at3; .at3 addtag} {wrong # args: should be ".at3 addtag tag searchCommand ?arg ...?"} {NONE}
+        error {canvas .at3; .at3 addtag} {wrong # args: should be ".at3 addtag tag searchCommand ?arg ...?"} {TCL WRONGARGS}
     }
 
     subcommand bbox {
@@ -573,7 +573,7 @@ command canvas {
             canvas .bb2
             .bb2 bbox all
         } {}
-        error {canvas .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox tagOrId ?tagOrId ...?"} {NONE}
+        error {canvas .bb3; .bb3 bbox} {wrong # args: should be ".bb3 bbox tagOrId ?tagOrId ...?"} {TCL WRONGARGS}
     }
 
     subcommand bulk {
@@ -623,7 +623,7 @@ command canvas {
             .bi bind box <Button-1> {set ::clicked 1}
             .bi bind box
         } <Button-1>
-        error {canvas .bi2; .bi2 bind} {wrong # args: should be ".bi2 bind tagOrId ?sequence? ?command?"} {NONE}
+        error {canvas .bi2; .bi2 bind} {wrong # args: should be ".bi2 bind tagOrId ?sequence? ?command?"} {TCL WRONGARGS}
     }
 
     subcommand canvasx {
@@ -640,7 +640,7 @@ command canvas {
         } 15.0
         error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {NONE} -tcl 8.6
         error {canvas .cx2; .cx2 canvasx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
-        error {canvas .cx3; .cx3 canvasx} {wrong # args: should be ".cx3 canvasx screenx ?gridspacing?"} {NONE}
+        error {canvas .cx3; .cx3 canvasx} {wrong # args: should be ".cx3 canvasx screenx ?gridspacing?"} {TCL WRONGARGS}
     }
 
     subcommand canvasy {
@@ -656,7 +656,7 @@ command canvas {
             .cy yview moveto 0.5
             expr {[.cy canvasy 0] > 0}
         } 1
-        error {canvas .cy2; .cy2 canvasy} {wrong # args: should be ".cy2 canvasy screeny ?gridspacing?"} {NONE}
+        error {canvas .cy2; .cy2 canvasy} {wrong # args: should be ".cy2 canvasy screeny ?gridspacing?"} {TCL WRONGARGS}
     }
 
     subcommand coords {
@@ -678,7 +678,7 @@ command canvas {
             canvas .co2
             .co2 coords 99
         } {} -note {No item has the ID 99.}
-        error {canvas .co3; .co3 coords} {wrong # args: should be ".co3 coords tagOrId ?x y x y ...?"} {NONE}
+        error {canvas .co3; .co3 coords} {wrong # args: should be ".co3 coords tagOrId ?x y x y ...?"} {TCL WRONGARGS}
     }
 
     subcommand create {
@@ -741,7 +741,7 @@ command canvas {
             .dc dchars 1 1 2
             .dc itemcget 1 -text
         } adef
-        error {canvas .dc2; .dc2 dchars} {wrong # args: should be ".dc2 dchars tagOrId first ?last?"} {NONE}
+        error {canvas .dc2; .dc2 dchars} {wrong # args: should be ".dc2 dchars tagOrId first ?last?"} {TCL WRONGARGS}
     }
 
     subcommand delete {
@@ -776,7 +776,7 @@ command canvas {
             .dt dtag 1 a
             .dt gettags 1
         } b
-        error {canvas .dt2; .dt2 dtag} {wrong # args: should be ".dt2 dtag tagOrId ?tagToDelete?"} {NONE}
+        error {canvas .dt2; .dt2 dtag} {wrong # args: should be ".dt2 dtag tagOrId ?tagToDelete?"} {TCL WRONGARGS}
     }
 
     subcommand find {
@@ -813,7 +813,7 @@ command canvas {
             .fi2 find overlapping 0 0 20 20
         } 1
         error {canvas .fi3; .fi3 find bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
-        error {canvas .fi4; .fi4 find closest 0} {wrong # args: should be ".fi4 find closest x y ?halo? ?start?"} {NONE}
+        error {canvas .fi4; .fi4 find closest 0} {wrong # args: should be ".fi4 find closest x y ?halo? ?start?"} {TCL WRONGARGS}
     }
 
     subcommand focus {
@@ -836,7 +836,7 @@ command canvas {
             .fo2 focus 1
             .fo2 focus
         } {} -note {A rectangle has no text, so it cannot get the focus.}
-        error {canvas .fo3; .fo3 focus a b} {wrong # args: should be ".fo3 focus ?tagOrId?"} {NONE}
+        error {canvas .fo3; .fo3 focus a b} {wrong # args: should be ".fo3 focus ?tagOrId?"} {TCL WRONGARGS}
     }
 
     subcommand gettags {
@@ -852,7 +852,7 @@ command canvas {
             .gt create oval 0 0 10 10 -tags {round shape}
             .gt gettags 1
         } {round shape}
-        error {canvas .gt2; .gt2 gettags} {wrong # args: should be ".gt2 gettags tagOrId"} {NONE}
+        error {canvas .gt2; .gt2 gettags} {wrong # args: should be ".gt2 gettags tagOrId"} {TCL WRONGARGS}
     }
 
     subcommand icursor {
@@ -870,7 +870,7 @@ command canvas {
             .ic index 1 insert
         } 5
         error {canvas .ic2; .ic2 create text 0 0 -text abc; .ic2 icursor 1 bogus} {bad index "bogus"} {NONE}
-        error {canvas .ic3; .ic3 icursor} {wrong # args: should be ".ic3 icursor tagOrId index"} {NONE}
+        error {canvas .ic3; .ic3 icursor} {wrong # args: should be ".ic3 icursor tagOrId index"} {TCL WRONGARGS}
     }
 
     subcommand image {
@@ -909,7 +909,7 @@ command canvas {
             .ci4 image ci_box -box {10 10 30 20} -zoom 2
             list [image width ci_box] [image height ci_box] [ci_box get 5 5]
         } {40 20 {255 0 0}}
-        error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {NONE}
+        error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {TCL WRONGARGS}
         error {canvas .ci5; image create photo ci_e; .ci5 image ci_e -zoom 0} {bad zoom "0": must be from 0.01 to 64} {NONE}
         option -box {
             type {list}
@@ -1170,7 +1170,7 @@ command canvas {
             list $on [.ch4 changes]
         } {1 0}
         error {canvas .ch2; .ch2 changes now} {bad option "now": must be get, off, or on} NONE
-        error {canvas .ch3; .ch3 changes on off} {wrong # args: should be ".ch3 changes ?on|off|get?"} NONE
+        error {canvas .ch3; .ch3 changes on off} {wrong # args: should be ".ch3 changes ?on|off|get?"} {TCL WRONGARGS}
     }
     subcommand imove {
         synopsis {PATHNAME imove TAGORID INDEX X Y}
@@ -1186,7 +1186,7 @@ command canvas {
             .im imove 1 2 7 7
             .im coords 1
         } {0.0 0.0 7.0 7.0 20.0 0.0}
-        error {canvas .im2; .im2 imove} {wrong # args: should be ".im2 imove tagOrId index x y"} {NONE}
+        error {canvas .im2; .im2 imove} {wrong # args: should be ".im2 imove tagOrId index x y"} {TCL WRONGARGS}
     }
 
     subcommand index {
@@ -1226,7 +1226,7 @@ command canvas {
             .in2 insert 1 end {20 0}
             .in2 coords 1
         } {0.0 0.0 10.0 10.0 20.0 0.0}
-        error {canvas .in3; .in3 insert} {wrong # args: should be ".in3 insert tagOrId beforeThis string"} {NONE}
+        error {canvas .in3; .in3 insert} {wrong # args: should be ".in3 insert tagOrId beforeThis string"} {TCL WRONGARGS}
     }
 
     subcommand itemcget {
@@ -1242,7 +1242,7 @@ command canvas {
             .ig create rectangle 0 0 10 10 -fill red
             .ig itemcget 1 -fill
         } red
-        error {canvas .ig2; .ig2 itemcget} {wrong # args: should be ".ig2 itemcget tagOrId option"} {NONE}
+        error {canvas .ig2; .ig2 itemcget} {wrong # args: should be ".ig2 itemcget tagOrId option"} {TCL WRONGARGS}
     }
 
     subcommand itemconfigure {
@@ -1289,7 +1289,7 @@ command canvas {
             .lo9 create oval 0 0 1 1
             .lo9 lower 1 99
         } {} -tcl 9.1
-        error {canvas .lo3; .lo3 lower} {wrong # args: should be ".lo3 lower tagOrId ?belowThis?"} {NONE}
+        error {canvas .lo3; .lo3 lower} {wrong # args: should be ".lo3 lower tagOrId ?belowThis?"} {TCL WRONGARGS}
     }
 
     subcommand move {
@@ -1308,7 +1308,7 @@ command canvas {
         } {5.0 5.0 15.0 15.0}
         error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {NONE} -tcl 8.6
         error {canvas .mv2; .mv2 move 1 x 0} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
-        error {canvas .mv3; .mv3 move} {wrong # args: should be ".mv3 move tagOrId xAmount yAmount"} {NONE}
+        error {canvas .mv3; .mv3 move} {wrong # args: should be ".mv3 move tagOrId xAmount yAmount"} {TCL WRONGARGS}
     }
 
     subcommand moveto {
@@ -1325,7 +1325,7 @@ command canvas {
             .mt moveto 1 50 50
             .mt bbox 1
         } {50 50 62 62}
-        error {canvas .mt2; .mt2 moveto} {wrong # args: should be ".mt2 moveto tagOrId x y"} {NONE}
+        error {canvas .mt2; .mt2 moveto} {wrong # args: should be ".mt2 moveto tagOrId x y"} {TCL WRONGARGS}
     }
 
     subcommand pdf {
@@ -1640,7 +1640,7 @@ command canvas {
             .ra9 create oval 0 0 1 1
             .ra9 raise 1 99
         } {} -tcl 9.1
-        error {canvas .ra3; .ra3 raise} {wrong # args: should be ".ra3 raise tagOrId ?aboveThis?"} {NONE}
+        error {canvas .ra3; .ra3 raise} {wrong # args: should be ".ra3 raise tagOrId ?aboveThis?"} {TCL WRONGARGS}
     }
 
     subcommand rchars {
@@ -1657,7 +1657,7 @@ command canvas {
             .rc rchars 1 0 1 YZ
             .rc itemcget 1 -text
         } YZcdef
-        error {canvas .rc2; .rc2 rchars} {wrong # args: should be ".rc2 rchars tagOrId first last string"} {NONE}
+        error {canvas .rc2; .rc2 rchars} {wrong # args: should be ".rc2 rchars tagOrId first last string"} {TCL WRONGARGS}
     }
 
     subcommand scale {
@@ -1674,7 +1674,7 @@ command canvas {
             .sc scale 1 0 0 2 2
             .sc coords 1
         } {20.0 20.0 40.0 40.0}
-        error {canvas .sc2; .sc2 scale} {wrong # args: should be ".sc2 scale tagOrId xOrigin yOrigin xScale yScale"} {NONE}
+        error {canvas .sc2; .sc2 scale} {wrong # args: should be ".sc2 scale tagOrId xOrigin yOrigin xScale yScale"} {TCL WRONGARGS}
     }
 
     subcommand rotate {
@@ -1698,7 +1698,7 @@ command canvas {
             .rt2 rotate 1 0 0 90
             lmap v [.rt2 coords 1] {expr {round($v)}}
         } {-5 -17 5 -13} -note {The rectangle keeps its shape and moves.}
-        error {canvas .rt3; .rt3 rotate} {wrong # args: should be ".rt3 rotate tagOrId x y angle"} {NONE}
+        error {canvas .rt3; .rt3 rotate} {wrong # args: should be ".rt3 rotate tagOrId x y angle"} {TCL WRONGARGS}
     }
 
     subcommand scan {
@@ -1760,7 +1760,7 @@ command canvas {
             .ty create oval 0 0 10 10
             .ty type 1
         } oval
-        error {canvas .ty2; .ty2 type} {wrong # args: should be ".ty2 type tag"} {NONE}
+        error {canvas .ty2; .ty2 type} {wrong # args: should be ".ty2 type tag"} {TCL WRONGARGS}
     }
 
     subcommand view {
@@ -1825,7 +1825,7 @@ command canvas {
             update
             llength [.yv yview]
         } 2
-        error {canvas .yv2; .yv2 yview moveto} {wrong # args: should be ".yv2 yview moveto fraction"} {NONE}
+        error {canvas .yv2; .yv2 yview moveto} {wrong # args: should be ".yv2 yview moveto fraction"} {TCL WRONGARGS}
     }
 
     subcommand cget {

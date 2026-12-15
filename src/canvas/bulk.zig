@@ -27,7 +27,7 @@ const create = @import("create.zig");
 const dataOf = canvas.dataOf;
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} bulk create|configure ?arg ...?\"", .{w.path});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bulk create|configure ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     if (std.mem.eql(u8, sub, "create")) return bulkCreate(w, it, args[1..]);
     if (std.mem.eql(u8, sub, "configure")) return bulkConfigure(w, it, args[1..]);
@@ -122,7 +122,7 @@ fn createOne(w: *Widget, it: *ztcl.Interp, ty: Value, c: []const f64, opts: []co
 }
 
 fn bulkConfigure(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1 or args.len % 2 != 1) return it.fail("wrong # args: should be \"{s} bulk configure ids ?option list ...?\"", .{w.path});
+    if (args.len < 1 or args.len % 2 != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bulk configure ids ?option list ...?\"", .{w.path});
     const a = it.alloc();
     const d = dataOf(w);
     const ids = try it.list(args[0]);

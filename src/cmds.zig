@@ -362,7 +362,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const which = winfoSub(sub) catch |e| return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be " ++ winfo_options, .{ if (e == error.Ambiguous) "ambiguous" else "bad", sub });
     if (which == .rgb) {
         // `winfo rgb window color`: the color as three 16-bit values.
-        if (argv.len != 4) return it.fail("wrong # args: should be \"winfo rgb window colorName\"", .{});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo rgb window colorName\"", .{});
         const p = try it.str(argv[2]);
         if (app.lookup(p) == null) return options.badWindow(it, p);
         const name = try it.str(argv[3]);
@@ -373,7 +373,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const a0 = it.alloc();
     switch (which) {
         .fpixels, .pixels => {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"winfo {s} window number\"", .{sub});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo {s} window number\"", .{sub});
             const p = try it.str(argv[2]);
             if (app.lookup(p) == null) return options.badWindow(it, p);
             const t = std.mem.trim(u8, try it.str(argv[3]), " ");
@@ -407,7 +407,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         },
         .atomname, .pathname => {
             const rest = try afterDisplayof(it, argv[2..]);
-            if (rest.len != 1) return it.fail("wrong # args: should be \"winfo {s} ?-displayof window? id\"", .{sub});
+            if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo {s} ?-displayof window? id\"", .{sub});
             const id = try it.str(rest[0]);
             if (which == .pathname) {
                 var wi = app.widgets.valueIterator();
@@ -437,7 +437,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         },
         else => {},
     }
-    if (argv.len != 3) return it.fail("wrong # args: should be \"winfo {s} window\"", .{sub});
+    if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo {s} window\"", .{sub});
     const path = try it.str(argv[2]);
     if (which == .exists) return .{ .int = @intFromBool(app.find(path) != null) };
     // `wish` answers for a widget that is being deleted, and `exists` gives 0.
@@ -597,7 +597,7 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     app.enter();
     defer app.leave();
     const word = if (up) "raise" else "lower";
-    if (argv.len != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} window ?{s}?\"", .{ word, if (up) "aboveThis" else "belowThis" });
+    if (argv.len != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} window ?{s}?\"", .{ word, if (up) "aboveThis" else "belowThis" });
     const p = try it.str(argv[1]);
     const w = app.find(p) orelse return options.badWindow(it, p);
     var ref: ?*widget.Widget = null;

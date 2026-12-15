@@ -317,14 +317,14 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
     const a = it.alloc();
     const now = bits(w);
     if (instate) {
-        if (argv.len < 3 or argv.len > 4) return it.fail("wrong # args: should be \"{s} instate state-spec ?script?\"", .{w.path});
+        if (argv.len < 3 or argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} instate state-spec ?script?\"", .{w.path});
         const sp = try ttk_style.parseSpec(it, argv[2]);
         const ok = ttk_style.specMatches(sp, now);
         if (argv.len == 3) return .{ .int = @intFromBool(ok) };
         if (!ok) return Value.empty;
         return it.eval(try it.str(argv[3]));
     }
-    if (argv.len > 3) return it.fail("wrong # args: should be \"{s} state state-spec\"", .{w.path});
+    if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} state state-spec\"", .{w.path});
     var out: std.ArrayListUnmanaged(Value) = .empty;
     if (argv.len == 2) {
         for (ttk_style.state_names, 0..) |n, i| if (now & (@as(u16, 1) << @intCast(i)) != 0) try out.append(a, .{ .str = n });
@@ -348,7 +348,7 @@ fn stateCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value, instate: bool) zt
 
 /// `path identify ?element? x y`: the element at a point, from the box of the widget.
 fn identify(w: *Widget, it: *ztcl.Interp, argv: []const Value, elem: []const u8) ztcl.Error!Value {
-    if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
+    if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
     if (argv.len == 5 and !std.mem.eql(u8, try it.str(argv[2]), "element")) return it.fail("bad option \"{s}\": must be element", .{try it.str(argv[2])});
     const x = try it.int(argv[argv.len - 2]);
     const y = try it.int(argv[argv.len - 1]);
@@ -372,14 +372,14 @@ fn Subs(comptime base: ?*const fn (w: *Widget, it: *ztcl.Interp, argv: []const V
             if (std.mem.eql(u8, name, "instate")) return try stateCmd(w, it, argv, true);
             if (std.mem.eql(u8, name, "identify") and comptime !std.mem.eql(u8, elem, "*")) {
                 if (elem.len > 0) return try identify(w, it, argv, elem);
-                if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
+                if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
                 if (argv.len == 5 and !std.mem.eql(u8, try it.str(argv[2]), "element")) return it.fail("bad option \"{s}\": must be element", .{try it.str(argv[2])});
                 const f = base orelse return Value.empty;
                 return try f(w, it, &.{ argv[0], .{ .str = "identify" }, argv[argv.len - 2], argv[argv.len - 1] });
             }
             if (std.mem.eql(u8, name, "configure")) return try options.configure(w, it, argv[2..]);
             if (std.mem.eql(u8, name, "cget")) {
-                if (argv.len != 3) return it.fail("wrong # args: should be \"{s} cget option\"", .{w.path});
+                if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cget option\"", .{w.path});
                 return try options.cget(w, it, argv[2]);
             }
             const f = base orelse return null;

@@ -357,7 +357,7 @@ fn parseElem(it: *ztcl.Interp, text: []const u8, comptime what: []const u8) ztcl
 pub fn selectionElement(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = entry.dataOf(w);
     if (argv.len == 3) return .{ .str = @tagName(d.sel_elem) };
-    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection element ?elemName?\"", .{w.path});
+    if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection element ?elemName?\"", .{w.path});
     d.sel_elem = try parseElem(it, try it.str(argv[3]), "selection element");
     entry.changed(w);
     return Value.empty;
@@ -378,17 +378,17 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const sub = try it.str(argv[1]);
     const d = entry.dataOf(w);
     if (std.mem.eql(u8, sub, "invoke")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} invoke elemName\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} invoke elemName\"", .{w.path});
         try invoke(w, try parseElem(it, try it.str(argv[2]), "element"));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "set") and w.class.ttk) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} set value\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "set")) {
-        if (argv.len != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} set ?string?\"", .{w.path});
+        if (argv.len != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set ?string?\"", .{w.path});
         if (argv.len == 3) {
             d.var_failed = false;
             entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
@@ -400,7 +400,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try it.alloc().dupe(u8, d.edit.text()) };
     }
     if (std.mem.eql(u8, sub, "identify")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify x y\"", .{w.path});
         const x: i32 = @intCast(std.math.clamp(try it.int(argv[2]), -1000000, 1000000));
         const y: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1000000, 1000000));
         const e = identifyAt(w, x, y);

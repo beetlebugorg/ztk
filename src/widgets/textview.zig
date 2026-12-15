@@ -522,7 +522,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
     // so are two words that start with `-pickplace`.
     const raw = try it.str(argv[2]);
     const pick = axis == 1 and raw.len >= 2 and text.prefix(raw, "-pickplace");
-    if (pick and argv.len != 4) return it.fail("wrong # args: should be \"{s} yview -pickplace lineNum|index\"", .{w.path});
+    if (pick and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} yview -pickplace lineNum|index\"", .{w.path});
     if (axis == 1 and (argv.len == 3 or pick)) return try yviewIndex(w, it, argv, pick);
     const op = scroll.viewOp(raw);
     const eq = std.mem.eql;
@@ -542,7 +542,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
         const t9 = it.tcl9();
         const units_text = if (t9) "pages|pixels|units" else "units|pages|pixels";
         const units_list = if (t9) "pages, pixels, or units" else "units, pages, or pixels";
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, word, units_text });
+        if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, word, units_text });
         const t = try it.str(argv[3]);
         // The unit comes first, as in Tk; "p" is pages or pixels.
         const what = try it.str(argv[4]);

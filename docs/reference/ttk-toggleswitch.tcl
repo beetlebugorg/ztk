@@ -279,7 +279,7 @@ command ttk::toggleswitch {
             list [.tsss switchstate] $tsss [.tsss instate selected]
         } {1 1 1}
         error {ttk::toggleswitch .tsss2; .tsss2 switchstate maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
-        error {ttk::toggleswitch .tsss3; .tsss3 switchstate 1 2} {wrong # args: should be ".tsss3 switchstate ?boolean?"} NONE
+        error {ttk::toggleswitch .tsss3; .tsss3 switchstate 1 2} {wrong # args: should be ".tsss3 switchstate ?boolean?"} {TCL WRONGARGS}
     }
     subcommand toggle {
         synopsis {PATHNAME toggle}
@@ -293,7 +293,7 @@ command ttk::toggleswitch {
             ttk::toggleswitch .tstg -command {expr {10 * [.tstg switchstate]}}
             .tstg toggle
         } 10
-        error {ttk::toggleswitch .tstg2; .tstg2 toggle x} {wrong # args: should be ".tstg2 toggle"} NONE
+        error {ttk::toggleswitch .tstg2; .tstg2 toggle x} {wrong # args: should be ".tstg2 toggle"} {TCL WRONGARGS}
     }
     subcommand get {
         synopsis {PATHNAME get ?min|max|X?}
@@ -308,7 +308,7 @@ command ttk::toggleswitch {
             .tsgt switchstate 1
             expr {[.tsgt get] == [.tsgt get max] && [.tsgt get min] == 0}
         } 1
-        error {ttk::toggleswitch .tsgt2; .tsgt2 get a b} {wrong # args: should be ".tsgt2 get ?min|max|x?"} NONE
+        error {ttk::toggleswitch .tsgt2; .tsgt2 get a b} {wrong # args: should be ".tsgt2 get ?min|max|x?"} {TCL WRONGARGS}
     }
     subcommand set {
         synopsis {PATHNAME set VALUE}
@@ -323,7 +323,7 @@ command ttk::toggleswitch {
             .tsst set 1000
             expr {[.tsst get] == [.tsst get max]}
         } 1
-        error {ttk::toggleswitch .tsst2; .tsst2 set} {wrong # args: should be ".tsst2 set value"} NONE
+        error {ttk::toggleswitch .tsst2; .tsst2 set} {wrong # args: should be ".tsst2 set value"} {TCL WRONGARGS}
     }
     subcommand xcoord {
         synopsis {PATHNAME xcoord ?VALUE?}
@@ -337,7 +337,7 @@ command ttk::toggleswitch {
             ttk::toggleswitch .tsxc
             expr {[.tsxc xcoord [.tsxc get max]] > [.tsxc xcoord 0]}
         } 1
-        error {ttk::toggleswitch .tsxc2; .tsxc2 xcoord 1 2} {wrong # args: should be ".tsxc2 xcoord ?value?"} NONE
+        error {ttk::toggleswitch .tsxc2; .tsxc2 xcoord 1 2} {wrong # args: should be ".tsxc2 xcoord ?value?"} {TCL WRONGARGS}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}
@@ -367,7 +367,7 @@ command ttk::toggleswitch {
             .tsis switchstate 1
             .tsis instate selected
         } 1
-        error {ttk::toggleswitch .tsis2; .tsis2 instate} {wrong # args: should be ".tsis2 instate state-spec ?script?"} NONE
+        error {ttk::toggleswitch .tsis2; .tsis2 instate} {wrong # args: should be ".tsis2 instate state-spec ?script?"} {TCL WRONGARGS}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element? X Y}
@@ -381,7 +381,7 @@ command ttk::toggleswitch {
             ttk::toggleswitch .tsid
             .tsid identify 5 5
         } {} -note {The widget is not on the screen yet.}
-        error {ttk::toggleswitch .tsid2; .tsid2 identify 1} {wrong # args: should be ".tsid2 identify ?what? x y"} NONE
+        error {ttk::toggleswitch .tsid2; .tsid2 identify 1} {wrong # args: should be ".tsid2 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

@@ -652,12 +652,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const a = it.alloc();
     const n = count(w);
     if (std.mem.eql(u8, sub, "activate")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} activate index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} activate index\"", .{w.path});
         activate(w, try getIndex(w, it, argv[2], false));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "bbox")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} bbox index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox index\"", .{w.path});
         const i = try getIndex(w, it, argv[2], false);
         if (i < 0 or i >= n) return Value.empty;
         sync(w);
@@ -672,13 +672,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ x, y + textTop(w, ist, sbw), tw, paint.lineHeight(w.app, w.style.font) }) };
     }
     if (std.mem.eql(u8, sub, "curselection")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} curselection\"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} curselection\"", .{w.path});
         var out: std.ArrayList(Value) = .empty;
         for (d.items.items, 0..) |item, i| if (item.sel) try out.append(a, .{ .int = @intCast(i) });
         return try ztcl.value.newList(a, out.items);
     }
     if (std.mem.eql(u8, sub, "delete")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} delete firstIndex ?lastIndex?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} delete firstIndex ?lastIndex?\"", .{w.path});
         const first = try getIndex(w, it, argv[2], false);
         const last = if (argv.len == 4) try getIndex(w, it, argv[3], false) else first;
         if (disabled(w)) return Value.empty;
@@ -688,7 +688,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "get")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} get firstIndex ?lastIndex?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get firstIndex ?lastIndex?\"", .{w.path});
         const first = try getIndex(w, it, argv[2], false);
         if (argv.len == 3) {
             if (first < 0 or first >= n) return Value.empty;
@@ -701,11 +701,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return try ztcl.value.newList(a, out.items);
     }
     if (std.mem.eql(u8, sub, "index")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} index index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index index\"", .{w.path});
         return .{ .int = try getIndex(w, it, argv[2], true) };
     }
     if (std.mem.eql(u8, sub, "insert")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} insert index ?element ...?\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index ?element ...?\"", .{w.path});
         const at = try getIndex(w, it, argv[2], true);
         if (disabled(w) or argv.len == 3) return Value.empty;
         var texts: std.ArrayList([]const u8) = .empty;
@@ -715,22 +715,22 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "itemcget")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} itemcget index option\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} itemcget index option\"", .{w.path});
         const item = try itemAt(w, it, argv[2]);
         const k = try itemOption(it, try it.str(argv[3]));
         return .{ .str = if (item.opts) |o| try a.dupe(u8, o.text[k]) else "" };
     }
     if (std.mem.eql(u8, sub, "itemconfigure")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} itemconfigure index {s}\"", .{ w.path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} itemconfigure index {s}\"", .{ w.path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
         const item = try itemAt(w, it, argv[2]);
         return try itemConfigure(w, it, item, argv[3..]);
     }
     if (std.mem.eql(u8, sub, "nearest")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} nearest y\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} nearest y\"", .{w.path});
         return .{ .int = nearest(w, try it.int(argv[2]), false) };
     }
     if (std.mem.eql(u8, sub, "scan")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} scan mark|dragto x y\"", .{w.path});
+        if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark|dragto x y\"", .{w.path});
         const op = try it.str(argv[2]);
         const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
         const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
@@ -747,12 +747,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "see")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} see index\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} see index\"", .{w.path});
         see(w, try getIndex(w, it, argv[2], false));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "selection")) {
-        if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} selection option index ?index?\"", .{w.path});
+        if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection option index ?index?\"", .{w.path});
         const op = try it.str(argv[2]);
         const first = try getIndex(w, it, argv[3], false);
         const last = if (argv.len == 5) try getIndex(w, it, argv[4], false) else first;
@@ -763,12 +763,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             }
         };
         if (pre.is(op, "anchor")) {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection anchor index\"", .{w.path});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection anchor index\"", .{w.path});
             if (!disabled(w)) d.anchor = clampRow(w, first);
             return Value.empty;
         }
         if (pre.is(op, "includes")) {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection includes index\"", .{w.path});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection includes index\"", .{w.path});
             return .{ .str = if (includes(w, first)) "1" else "0" };
         }
         const on = pre.is(op, "set");
@@ -777,7 +777,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "size")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} size\"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} size\"", .{w.path});
         return .{ .int = n };
     }
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');

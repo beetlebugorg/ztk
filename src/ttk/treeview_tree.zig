@@ -51,7 +51,7 @@ pub fn flags(it: *ztcl.Interp, args: []const Value, start: Walk) ztcl.Error!Walk
 }
 
 pub fn usage(it: *ztcl.Interp, w: *Widget, name: []const u8, rest: []const u8) ztcl.Error {
-    return it.fail("wrong # args: should be \"{s} {s}{s}{s}\"", .{ w.path, name, if (rest.len > 0) " " else "", rest });
+    return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}{s}{s}\"", .{ w.path, name, if (rest.len > 0) " " else "", rest });
 }
 
 fn str(item: ?*Item) Value {

@@ -202,7 +202,7 @@ fn candDict(it: *ztcl.Interp, c: snap.Cand, id: u32, d: ?P) ztcl.Error!Value {
 }
 
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 2) return it.fail("wrong # args: should be \"{s} snap x y ?option value ...?\"", .{w.path});
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} snap x y ?option value ...?\"", .{w.path});
     const a = it.alloc();
     const q: P = .{ try it.real(args[0]), try it.real(args[1]) };
     var radius_px: f64 = 8;

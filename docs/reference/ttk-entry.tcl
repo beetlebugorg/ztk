@@ -634,7 +634,7 @@ command ttk::entry {
             .tesx3 instate readonly
         } 0
         error {ttk::entry .tesx4; .tesx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::entry .tesx5; .tesx5 state a b} {wrong # args: should be ".tesx5 state state-spec"} NONE
+        error {ttk::entry .tesx5; .tesx5 state a b} {wrong # args: should be ".tesx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -653,7 +653,7 @@ command ttk::entry {
             ttk::entry .teis2
             .teis2 instate !disabled {list ok}
         } ok
-        error {ttk::entry .teis3; .teis3 instate} {wrong # args: should be ".teis3 instate state-spec ?script?"} NONE
+        error {ttk::entry .teis3; .teis3 instate} {wrong # args: should be ".teis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::entry .teis4; .teis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -669,7 +669,7 @@ command ttk::entry {
             .teid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::entry .teid2; .teid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::entry .teid3; .teid3 identify 1} {wrong # args: should be ".teid3 identify ?what? x y"} NONE
+        error {ttk::entry .teid3; .teid3 identify 1} {wrong # args: should be ".teid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

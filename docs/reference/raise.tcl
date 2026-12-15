@@ -14,7 +14,6 @@ command raise {
     }
     returns {An empty string.}
     see {lower place}
-    difference {Some errors of `raise` still have the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     example {
         frame .r1
         frame .r2
@@ -31,7 +30,7 @@ command raise {
         raise .r2 .r1
         winfo children .
     } {.r3 .r1 .r2}
-    error {raise} {wrong # args: should be "raise window ?aboveThis?"} NONE
+    error {raise} {wrong # args: should be "raise window ?aboveThis?"} {TCL WRONGARGS}
     error {raise .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {
         frame .r4

@@ -339,7 +339,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return configureCmd(it, app, rest);
         },
         1, 5 => {
-            if (rest.len != 1) return it.fail("wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
+            if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"pack {s} window\"", .{subcommands[found.idx]});
             const w = try findWidget(it, app, try it.str(rest[0]));
             const a = it.alloc();
             const c = containerOf(w) orelse return Value.empty;
@@ -421,7 +421,7 @@ fn oldSyntax(it: *ztcl.Interp, app: *App, verb: OldVerb, args: []const Value) zt
     var i: usize = 1;
     while (i < args.len) : (i += 2) {
         const path = try it.str(args[i]);
-        if (i + 1 >= args.len) return it.fail("wrong # args: window \"{s}\" should be followed by options", .{path});
+        if (i + 1 >= args.len) return it.failCode("TCL WRONGARGS", "wrong # args: window \"{s}\" should be followed by options", .{path});
         const w = try findWidget(it, app, path);
         const container = if (verb == .append) first else entryOf(first).?.in;
         if (w.isToplevel()) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
@@ -486,14 +486,14 @@ fn oldWords(it: *ztcl.Interp, app: *App, list: Value, o: *Old) ztcl.Error!void {
             o.fill.y = true;
         } else if (std.mem.eql(u8, wd, "padx") or std.mem.eql(u8, wd, "pady")) {
             k += 1;
-            if (k >= words.len) return it.fail("wrong # args: \"{s}\" option must be followed by screen distance", .{wd});
+            if (k >= words.len) return it.failCode("TCL WRONGARGS", "wrong # args: \"{s}\" option must be followed by screen distance", .{wd});
             const n = try grid.parsePad1(it, app, try it.str(words[k]), "pad");
             const half = @divFloor(n, 2);
             const pair: [2]i32 = .{ half, n - half };
             if (wd[3] == 'x') o.padx = pair else o.pady = pair;
         } else if (wd.len >= 2 and std.mem.startsWith(u8, "frame", wd)) {
             k += 1;
-            if (k >= words.len) return it.fail("wrong # args: \"frame\" option must be followed by anchor point", .{});
+            if (k >= words.len) return it.failCode("TCL WRONGARGS", "wrong # args: \"frame\" option must be followed by anchor point", .{});
             const text = try it.str(words[k]);
             const a = options.anchorIndex(text) orelse return options.failCode(it, "TCL LOOKUP INDEX anchor", text, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{text});
             o.anchor = @fromBackingInt(@intCast(a));

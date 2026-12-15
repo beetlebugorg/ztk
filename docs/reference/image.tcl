@@ -333,7 +333,7 @@ command image {
         } 20
         error {image width nope} {image "nope" doesn't exist} NONE -tcl 8.6
         error {image width nope} {image "nope" does not exist} NONE -tcl 9.1
-        error {image width} {wrong # args: should be "image width name"} NONE
+        error {image width} {wrong # args: should be "image width name"} {TCL WRONGARGS}
     }
 
     subcommand height {
@@ -439,7 +439,7 @@ command image {
         error {image create photo p3; p3 put red -at 0 0} {unrecognized option "-at": must be -format, -metadata, or -to} NONE -tcl 9.1
         error {image create photo p4; p4 put {{red nocolor}}} {can't parse color "nocolor"} NONE -tcl 8.6
         error {image create photo p4; p4 put {{red nocolor}}} {invalid color name "nocolor"} NONE -tcl 9.1
-        error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} NONE
+        error {image create photo p5; p5 put} {wrong # args: should be "p5 put data ?-option value ...?"} {TCL WRONGARGS}
         option -to {
             type {list}
             summary {Sets the place of the pixels, or the rectangle to fill.}
@@ -464,8 +464,8 @@ command image {
             g get 1 1
         } {18 52 86}
         error {image create photo g2 -width 2 -height 2; g2 get 5 5} {g2 get: coordinates out of range} NONE
-        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y"} NONE -tcl 8.6
-        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y ?-withalpha?"} NONE -tcl 9.1
+        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y"} {TCL WRONGARGS} -tcl 8.6
+        error {image create photo g3; g3 get 0} {wrong # args: should be "g3 get x y ?-withalpha?"} {TCL WRONGARGS} -tcl 9.1
     }
 
     subcommand data {
@@ -533,7 +533,7 @@ command image {
             file delete w.png
             w2 data
         } {{#ff0000 #0000ff}}
-        error {image create photo w3; w3 write} {wrong # args: should be "w3 write fileName ?-option value ...?"} NONE
+        error {image create photo w3; w3 write} {wrong # args: should be "w3 write fileName ?-option value ...?"} {TCL WRONGARGS}
         error {image create photo w4; w4 write a.bmp -format bmp} {image file format "bmp" is unknown} NONE
         option -background {
             type {color}
@@ -567,7 +567,7 @@ command image {
             bl blank
             list [bl get 0 0] [image width bl]
         } {{0 0 0} 2}
-        error {image create photo bl2; bl2 blank x} {wrong # args: should be "bl2 blank"} NONE
+        error {image create photo bl2; bl2 blank x} {wrong # args: should be "bl2 blank"} {TCL WRONGARGS}
     }
     subcommand transparency {
         since 1.0.0-beta.17
@@ -586,8 +586,8 @@ command image {
             list [tr transparency get 0 0] [tr transparency get 1 0]
         } {0 1}
         error {image create photo tr2; tr2 transparency get 0 0} {tr2 transparency get: coordinates out of range} NONE
-        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y boolean"} NONE -tcl 8.6
-        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y newVal ?-option?"} NONE -tcl 9.1
+        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y boolean"} {TCL WRONGARGS} -tcl 8.6
+        error {image create photo tr3; tr3 transparency set 0 0} {wrong # args: should be "tr3 transparency set x y newVal ?-option?"} {TCL WRONGARGS} -tcl 9.1
     }
     subcommand redither {
         since 1.0.0-beta.17
@@ -601,7 +601,7 @@ command image {
             image create photo rd -width 1 -height 1
             rd redither
         } {}
-        error {image create photo rd2; rd2 redither x} {wrong # args: should be "rd2 redither"} NONE
+        error {image create photo rd2; rd2 redither x} {wrong # args: should be "rd2 redither"} {TCL WRONGARGS}
     }
 
     subcommand copy {
@@ -619,7 +619,7 @@ command image {
             cz copy cs -zoom 2
             list [image width cz] [image height cz] [cz get 1 0] [cz get 2 1]
         } {4 2 {255 0 0} {0 0 255}}
-        error {image create photo c1; c1 copy} {wrong # args: should be "c1 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?"} NONE
+        error {image create photo c1; c1 copy} {wrong # args: should be "c1 copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?"} {TCL WRONGARGS}
         error {image create photo c2; c2 copy nope} {image "nope" doesn't exist or is not a photo image} NONE -tcl 8.6
         error {image create photo c2; c2 copy nope} {image "nope" does not exist or is not a photo image} NONE -tcl 9.1
         error {image create photo c3 -width 2 -height 2; image create photo c4; c4 copy c3 -from 0 0 3 3} {coordinates for -from option extend outside source image} NONE
@@ -672,7 +672,7 @@ command image {
         error {image create photo r2; r2 read /nonexistent/a.png} {couldn't open "/nonexistent/a.png": no such file or directory} {POSIX ENOENT {no such file or directory}}
         error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -shrink, or -to} NONE -tcl 8.6
         error {image create photo r3; r3 read a.png -zoom 2} {unrecognized option "-zoom": must be -format, -from, -metadata, -shrink, or -to} NONE -tcl 9.1
-        error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} NONE
+        error {image create photo r4; r4 read} {wrong # args: should be "r4 read fileName ?-option value ...?"} {TCL WRONGARGS}
         option -format {
             type {string}
             summary {Sets the format of the file.}
@@ -708,7 +708,7 @@ command image {
             cb cget -foreground
         } blue
         error {image create photo c2; c2 cget -size} {unknown option "-size"} NONE
-        error {image create photo c3; c3 cget} {wrong # args: should be "c3 cget option"} NONE
+        error {image create photo c3; c3 cget} {wrong # args: should be "c3 cget option"} {TCL WRONGARGS}
     }
 
     subcommand configure {

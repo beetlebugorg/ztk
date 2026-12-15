@@ -22,7 +22,7 @@ command ztk::photo {
         ztk::photo flip s d horizontal
         d get 0 0
     } {0 0 255}
-    error {ztk::photo} {wrong # args: should be "ztk::photo subcommand ?arg ...?"} NONE
+    error {ztk::photo} {wrong # args: should be "ztk::photo subcommand ?arg ...?"} {TCL WRONGARGS}
     error {ztk::photo bogus} {unknown or ambiguous subcommand "bogus": must be crop, flip, orient, orientation, resize, or rotate} NONE
     error {ztk::photo flip nope nope horizontal} {image "nope" doesn't exist or is not a photo image} NONE -tcl 8.6
     error {ztk::photo flip nope nope horizontal} {image "nope" does not exist or is not a photo image} NONE -tcl 9.1
@@ -49,7 +49,7 @@ command ztk::photo {
         } {128 128 128}
         error {image create photo e1 -width 2 -height 2; ztk::photo resize e1 e1 0 0} {bad size "0 0": the width and the height must be 0 or more, and one more than 0} NONE
         error {image create photo e2 -width 2 -height 2; ztk::photo resize e2 e2 4 4 -filter cubic} {bad filter "cubic": must be smooth or nearest} NONE
-        error {image create photo e3 -width 2 -height 2; ztk::photo resize e3 e3 4} {wrong # args: should be "ztk::photo resize src dst width height ?-filter smooth|nearest?"} NONE
+        error {image create photo e3 -width 2 -height 2; ztk::photo resize e3 e3 4} {wrong # args: should be "ztk::photo resize src dst width height ?-filter smooth|nearest?"} {TCL WRONGARGS}
         option -filter {
             type {smooth or nearest}
             summary {Sets the filter that makes the new pixels.}
@@ -122,7 +122,7 @@ command ztk::photo {
         }
         returns {An integer from 1 to 8.}
         example {ztk::photo orientation {not an image}} 1
-        error {ztk::photo orientation} {wrong # args: should be "ztk::photo orientation data"} NONE
+        error {ztk::photo orientation} {wrong # args: should be "ztk::photo orientation data"} {TCL WRONGARGS}
     }
 
     subcommand orient {

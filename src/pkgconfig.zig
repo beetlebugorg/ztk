@@ -31,7 +31,7 @@ const keys = [_][2][]const u8{
 };
 
 pub fn cmdPkgconfig(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len < 2 or argv.len > 3) return it.fail("wrong # args: should be \"::tk::pkgconfig subcommand ?arg?\"", .{});
+    if (argv.len < 2 or argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"::tk::pkgconfig subcommand ?arg?\"", .{});
     const sub = try it.str(argv[1]);
     const names = [_][]const u8{ "get", "list" };
     var hit: usize = 0;
@@ -50,12 +50,12 @@ pub fn cmdPkgconfig(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
     if (count != 1) return it.fail("{s} subcommand \"{s}\": must be get or list", .{ if (count > 1) "ambiguous" else "bad", sub });
     const a = it.alloc();
     if (hit == 1) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"::tk::pkgconfig list\"", .{});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"::tk::pkgconfig list\"", .{});
         var out: std.ArrayList(Value) = .empty;
         for (keys) |kv| try out.append(a, .{ .str = kv[0] });
         return try ztcl.value.newList(a, out.items);
     }
-    if (argv.len != 3) return it.fail("wrong # args: should be \"::tk::pkgconfig get key\"", .{});
+    if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"::tk::pkgconfig get key\"", .{});
     const key = try it.str(argv[2]);
     for (keys) |kv| if (std.mem.eql(u8, kv[0], key)) return .{ .str = kv[1] };
     return it.failWords(&.{ "TCL", "LOOKUP", "CONFIG", key }, "key not known", .{});

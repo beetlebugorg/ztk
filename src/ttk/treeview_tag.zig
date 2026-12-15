@@ -88,13 +88,13 @@ pub fn deinit(w: *Widget) void {
 /// `tag cell add|has|remove`.
 pub fn cell(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const a = it.alloc();
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} tag cell option ?arg ...?\"", .{w.path});
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cell option ?arg ...?\"", .{w.path});
     const sub = [_][]const u8{ "add", "has", "remove" };
     const k = try tv.pickCommand(it, try it.str(argv[3]), &sub);
     const args = argv[4..];
     switch (k) {
         0 => {
-            if (args.len != 2) return it.fail("wrong # args: should be \"{s} tag cell add tagName cells\"", .{w.path});
+            if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cell add tagName cells\"", .{w.path});
             const tn = try it.str(args[0]);
             const cells = try sel9.parseCellsOr(w, it, args[1], "cannot tag root item");
             for (cells) |c| {
@@ -109,7 +109,7 @@ pub fn cell(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value 
             return Value.empty;
         },
         1 => {
-            if (args.len != 1 and args.len != 2) return it.fail("wrong # args: should be \"{s} tag cell has tagName ?cell?\"", .{w.path});
+            if (args.len != 1 and args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cell has tagName ?cell?\"", .{w.path});
             const tn = try it.str(args[0]);
             const d = tv.data(w);
             if (args.len == 2) {
@@ -124,7 +124,7 @@ pub fn cell(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value 
             return try ztcl.value.newList(a, out);
         },
         else => {
-            if (args.len != 1 and args.len != 2) return it.fail("wrong # args: should be \"{s} tag cell remove tagName ?cells?\"", .{w.path});
+            if (args.len != 1 and args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cell remove tagName ?cells?\"", .{w.path});
             const tn = try it.str(args[0]);
             if (args.len == 1) try dropAll(w, it, tn) else for (try sel9.parseCellsOr(w, it, args[1], "cannot tag root item")) |c| try dropName(w, it, c, tn);
             tv.repaint(w);

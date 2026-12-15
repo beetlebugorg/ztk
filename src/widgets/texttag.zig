@@ -243,14 +243,14 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     const a = it.alloc();
     const gpa = w.app.gpa;
     const path = w.path;
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag option ?arg ...?\"", .{path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag option ?arg ...?\"", .{path});
     const sub = try it.str(argv[2]);
     const which = text.unique(&sub_names, sub) orelse return it.fail("bad tag option \"{s}\": must be add, bind, cget, configure, delete, lower, names, nextrange, prevrange, raise, ranges, or remove", .{sub});
     const args = argv[3..];
     switch (which) {
         0, 11 => {
             const word = if (which == 0) "add" else "remove";
-            if (args.len < 2) return it.fail("wrong # args: should be \"{s} tag {s} tagName index1 ?index2 index1 index2 ...?\"", .{ path, word });
+            if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag {s} tagName index1 ?index2 index1 index2 ...?\"", .{ path, word });
             const name = try it.str(args[0]);
             // `remove` of an unknown tag makes the tag, as in wish.
             const tag = try d.buf.tags.ensure(gpa, name);
@@ -259,13 +259,13 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         },
         1 => return cmdBind(w, it, args),
         2 => {
-            if (args.len != 2) return it.fail("wrong # args: should be \"{s} tag cget tagName option\"", .{path});
+            if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag cget tagName option\"", .{path});
             const tag = try tagOrFail(w, it, args[0]);
             const i = try findOpt(it, try it.str(args[1]));
             return .{ .str = try a.dupe(u8, tag.text[i]) };
         },
         3 => {
-            if (args.len < 1) return it.fail("wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
+            if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName {s}\"", .{ path, if (it.tcl9()) "?-option value ...?" else "?-option? ?value? ?-option value ...?" });
             const tag = try d.buf.tags.ensure(gpa, try it.str(args[0]));
             if (args.len == 1) {
                 const vals = try a.alloc(Value, specs.len);
@@ -287,7 +287,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             return Value.empty;
         },
         4 => {
-            if (args.len < 1) return it.fail("wrong # args: should be \"{s} tag delete tagName ?tagName ...?\"", .{path});
+            if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag delete tagName ?tagName ...?\"", .{path});
             for (args) |v| {
                 const name = try it.str(v);
                 const tag = d.buf.tags.find(name) orelse continue;
@@ -306,7 +306,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         5, 9 => {
             const word = if (which == 5) "lower" else "raise";
             const what = if (which == 5) "belowThis" else "aboveThis";
-            if (args.len != 1 and args.len != 2) return it.fail("wrong # args: should be \"{s} tag {s} tagName ?{s}?\"", .{ path, word, what });
+            if (args.len != 1 and args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag {s} tagName ?{s}?\"", .{ path, word, what });
             const tag = try tagOrFail(w, it, args[0]);
             const ref = if (args.len == 2) try tagOrFail(w, it, args[1]) else null;
             if (ref == tag) return Value.empty;
@@ -319,7 +319,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             return Value.empty;
         },
         6 => {
-            if (args.len > 1) return it.fail("wrong # args: should be \"{s} tag names ?index?\"", .{path});
+            if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag names ?index?\"", .{path});
             var out: std.ArrayList(Value) = .empty;
             const at: ?Pos = if (args.len == 1) try text.getIndex(w, it, args[0]) else null;
             for (d.buf.tags.order.items) |tag| {
@@ -330,7 +330,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
         },
         7, 8 => {
             const word = if (which == 7) "nextrange" else "prevrange";
-            if (args.len != 2 and args.len != 3) return it.fail("wrong # args: should be \"{s} tag {s} tagName index1 ?index2?\"", .{ path, word });
+            if (args.len != 2 and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag {s} tagName index1 ?index2?\"", .{ path, word });
             const p = try text.getIndex(w, it, args[1]);
             const limit: ?Pos = if (args.len == 3) try text.getIndex(w, it, args[2]) else null;
             const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
@@ -363,7 +363,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             return try ztcl.value.wrapList(a, vals);
         },
         else => {
-            if (args.len != 1) return it.fail("wrong # args: should be \"{s} tag ranges tagName\"", .{path});
+            if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag ranges tagName\"", .{path});
             const tag = d.buf.tags.find(try it.str(args[0])) orelse return Value.empty;
             var out: std.ArrayList(Value) = .empty;
             for (tag.ranges.items) |r0| {
@@ -380,7 +380,7 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
 fn cmdBind(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const d = text.data(w);
     const a = it.alloc();
-    if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} tag bind tagName ?sequence? ?command?\"", .{w.path});
+    if (args.len < 1 or args.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag bind tagName ?sequence? ?command?\"", .{w.path});
     const name = try it.str(args[0]);
     if (args.len == 1) {
         const pats = try d.bindings.list(name, a);

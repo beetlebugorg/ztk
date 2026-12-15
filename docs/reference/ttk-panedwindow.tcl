@@ -174,7 +174,7 @@ command ttk::panedwindow {
             .tpwad pane .tpwad.a -weight
         } 2
         error {ttk::panedwindow .tpwad2; .tpwad2 add .nosuch} {bad window path name ".nosuch"} {TK LOOKUP WINDOW .nosuch}
-        error {ttk::panedwindow .tpwad3; .tpwad3 add} {wrong # args: should be ".tpwad3 add window"} NONE
+        error {ttk::panedwindow .tpwad3; .tpwad3 add} {wrong # args: should be ".tpwad3 add window"} {TCL WRONGARGS}
         option -weight {
             type {integer}
             summary {Sets the share of the pane in a change of the size.}
@@ -245,7 +245,7 @@ command ttk::panedwindow {
             foreach n {a b} {ttk::frame .tpwps.$n; .tpwps add .tpwps.$n}
             .tpwps panes
         } {.tpwps.a .tpwps.b}
-        error {ttk::panedwindow .tpwps2; .tpwps2 panes x} {wrong # args: should be ".tpwps2 panes "} NONE
+        error {ttk::panedwindow .tpwps2; .tpwps2 panes x} {wrong # args: should be ".tpwps2 panes "} {TCL WRONGARGS}
     }
     subcommand sashpos {
         synopsis {PATHNAME sashpos INDEX ?POSITION?}
@@ -309,7 +309,7 @@ command ttk::panedwindow {
             .tpwsx3 instate readonly
         } 0
         error {ttk::panedwindow .tpwsx4; .tpwsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::panedwindow .tpwsx5; .tpwsx5 state a b} {wrong # args: should be ".tpwsx5 state state-spec"} NONE
+        error {ttk::panedwindow .tpwsx5; .tpwsx5 state a b} {wrong # args: should be ".tpwsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -328,7 +328,7 @@ command ttk::panedwindow {
             ttk::panedwindow .tpwis2
             .tpwis2 instate !disabled {list ok}
         } ok
-        error {ttk::panedwindow .tpwis3; .tpwis3 instate} {wrong # args: should be ".tpwis3 instate state-spec ?script?"} NONE
+        error {ttk::panedwindow .tpwis3; .tpwis3 instate} {wrong # args: should be ".tpwis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::panedwindow .tpwis4; .tpwis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {

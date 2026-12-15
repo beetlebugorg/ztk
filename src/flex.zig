@@ -1000,7 +1000,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         0 => return configure(it, app, rest),
         1 => return containerCmd(it, app, rest),
         2, 6 => {
-            if (rest.len != 1) return it.fail("wrong # args: should be \"flex {s} window\"", .{subcommands[found.idx]});
+            if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"flex {s} window\"", .{subcommands[found.idx]});
             const w = try findWidget(it, app, try it.str(rest[0]));
             layout.measureNow(w);
             const a = it.alloc();

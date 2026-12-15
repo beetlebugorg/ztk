@@ -119,7 +119,7 @@ pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
         return .{ .str = try newDocument(app, it, if (ty.len > 0) ty else null) };
     }
     if (eq(u8, sub, "list") or eq(u8, sub, "current") or eq(u8, sub, "closeall")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"ztk::documents {s}\"", .{sub});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::documents {s}\"", .{sub});
         if (eq(u8, sub, "list")) {
             var out: std.ArrayListUnmanaged(Value) = .empty;
             for (app.documents.list.items) |d| if (!d.dead) try out.append(a, .{ .str = try a.dupe(u8, d.name) });
@@ -129,7 +129,7 @@ pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
         return .{ .int = @intFromBool(try closeAll(app, it)) };
     }
     if (eq(u8, sub, "find") or eq(u8, sub, "typeof")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"ztk::documents {s} path\"", .{sub});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::documents {s} path\"", .{sub});
         const path = try normalize(it, try it.str(argv[2]));
         if (eq(u8, sub, "find")) {
             const d = try findPath(app, it, path) orelse return .{ .str = "" };
@@ -140,7 +140,7 @@ pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
     }
     if (eq(u8, sub, "recent")) return cmdRecent(app, it, argv[2..]);
     if (eq(u8, sub, "recover")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"ztk::documents recover ?file?\"", .{});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::documents recover ?file?\"", .{});
         if (argv.len == 3) return .{ .str = try recover(app, it, try it.str(argv[2])) };
         return recoverList(app, it);
     }
@@ -584,7 +584,7 @@ fn cmdRecent(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
         return .{ .str = "" };
     }
     if (eq(u8, sub, "add") or eq(u8, sub, "remove")) {
-        if (args.len != 2) return it.fail("wrong # args: should be \"ztk::documents recent {s} path\"", .{sub});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::documents recent {s} path\"", .{sub});
         const path = try it.str(args[1]);
         if (eq(u8, sub, "add")) {
             try r.add(app.gpa, path);

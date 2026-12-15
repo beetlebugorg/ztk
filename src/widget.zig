@@ -694,7 +694,7 @@ pub fn widgetCommand(it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl.int
 /// ttk_widget.n and the tests of Tk 9.1 show.
 fn ttkStyleName(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.Value {
     // Tk 9.1 gives the usage of an empty list of arguments: a space at the end.
-    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} style \"", .{w.path});
+    if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} style \"", .{w.path});
     const set = if (options.maybe(w, "-style")) |o| o.text else "";
     const base = if (set.len > 0) set else w.tk_class;
     const oriented = for ([_][]const u8{ "TScale", "TProgressbar", "TScrollbar" }) |n| {

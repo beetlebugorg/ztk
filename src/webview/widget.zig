@@ -1103,7 +1103,7 @@ fn jsonString(a: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !voi
 // ---- Subcommands ----
 
 fn wrong(it: *ztcl.Interp, w: *Widget, comptime usage: []const u8) ztcl.Error {
-    return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{w.path});
+    return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} " ++ usage ++ "\"", .{w.path});
 }
 
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
@@ -1134,11 +1134,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // `.w engine -reason`: why the engine of `-engine` does not run,
         // or "".
         if (argv.len == 3 and eq(u8, try it.str(argv[2]), "-reason")) return .{ .str = try a.dupe(u8, d.fallback) };
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} engine ?-reason?\"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} engine ?-reason?\"", .{w.path});
         return .{ .str = if (d.placeholder) "none" else engine.name(d.kind) };
     }
     if (eq(u8, sub, "back") or eq(u8, sub, "forward") or eq(u8, sub, "reload") or eq(u8, sub, "stop")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, sub });
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, sub });
         if (ensureView(w)) |v| {
             if (eq(u8, sub, "back")) engine.back(v) else if (eq(u8, sub, "forward")) engine.forward(v) else if (eq(u8, sub, "reload")) engine.reload(v) else engine.stop(v);
         }
@@ -1200,10 +1200,10 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
     const app = w.app;
     const a = it.alloc();
     const usage = "devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\" or \"{s} devtools on event ?script?";
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{ w.path, w.path });
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} " ++ usage ++ "\"", .{ w.path, w.path });
     const what = try it.str(argv[2]);
     if (std.mem.eql(u8, what, "on")) {
-        if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} devtools on event ?script?\"", .{w.path});
+        if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} devtools on event ?script?\"", .{w.path});
         const name = try it.str(argv[3]);
         if (argv.len == 4) {
             if (heldOf(w, 'd', name)) |hv| return hv;
@@ -1245,7 +1245,7 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
         if (std.mem.eql(u8, o, "-timeout")) timeout_ms = try it.int(argv[i + 1]);
         i += 2;
     }
-    if (argv.len - i != 1 and argv.len - i != 2) return it.fail("wrong # args: should be \"{s} devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\"", .{w.path});
+    if (argv.len - i != 1 and argv.len - i != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} devtools call ?-command cmd? ?-errorcommand cmd? ?-timeout ms? method ?params?\"", .{w.path});
     const params = if (argv.len - i == 2) try it.str(argv[i + 1]) else "{}";
     if (!validJson(it, params) or std.mem.trimStart(u8, params, " \t\r\n")[0] != '{') return badJson(it, params);
     return devtoolsRequest(w, it, try it.str(argv[i]), params, .{ .command = command, .errcommand = errcommand, .held = held, .timeout_ms = timeout_ms });
@@ -1309,7 +1309,7 @@ fn cookiesSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const what = try it.str(argv[2]);
     const eq = std.mem.eql;
     if (eq(u8, what, "get")) {
-        if (argv.len > 4) return it.fail("wrong # args: should be \"{s} cookies get ?url?\"", .{w.path});
+        if (argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cookies get ?url?\"", .{w.path});
         var params: std.ArrayList(u8) = .empty;
         try params.append(a, '{');
         if (argv.len == 4) {
@@ -1326,7 +1326,7 @@ fn cookiesSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (!set and !eq(u8, what, "delete")) return it.fail("bad option \"{s}\": must be delete, get, or set", .{what});
     const first: usize = if (set) 5 else 4;
     if (argv.len < first or (argv.len - first) % 2 != 0) {
-        return if (set) it.fail("wrong # args: should be \"{s} cookies set name value ?-option value ...?\"", .{w.path}) else it.fail("wrong # args: should be \"{s} cookies delete name ?-option value ...?\"", .{w.path});
+        return if (set) it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cookies set name value ?-option value ...?\"", .{w.path}) else it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cookies delete name ?-option value ...?\"", .{w.path});
     }
     var params: std.ArrayList(u8) = .empty;
     try params.appendSlice(a, "{\"name\":");
@@ -1487,8 +1487,8 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
         if (std.mem.eql(u8, o, "-timeout")) timeout_ms = try it.int(argv[i + 1]);
         i += 2;
     }
-    if (is_call and i >= argv.len) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
-    if (!is_call and i + 1 != argv.len) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
+    if (is_call and i >= argv.len) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
+    if (!is_call and i + 1 != argv.len) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
     const v = ensureView(w) orelse return it.failCode("ZTK WEBVIEW NOENGINE", "ztk::webview: the placeholder runs no JavaScript", .{});
     const r = app.gpa.create(Request) catch return error.OutOfMemory;
     r.* = .{ .id = d.next_request, .sync = command.len == 0 and errcommand.len == 0 };

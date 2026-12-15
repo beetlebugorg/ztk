@@ -362,7 +362,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (std.mem.eql(u8, n, sub)) break i;
     } else return null;
     if (which == 4 and isRadio(w)) return null;
-    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, sub });
+    if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, sub });
     const e = ext(w);
     const name = try it.alloc().dupe(u8, e.var_name);
     switch (which) {

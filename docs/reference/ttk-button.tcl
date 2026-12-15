@@ -372,7 +372,7 @@ command ttk::button {
             .tbsx3 instate readonly
         } 0
         error {ttk::button .tbsx4; .tbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::button .tbsx5; .tbsx5 state a b} {wrong # args: should be ".tbsx5 state state-spec"} NONE
+        error {ttk::button .tbsx5; .tbsx5 state a b} {wrong # args: should be ".tbsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -391,7 +391,7 @@ command ttk::button {
             ttk::button .tbis2
             .tbis2 instate !disabled {list ok}
         } ok
-        error {ttk::button .tbis3; .tbis3 instate} {wrong # args: should be ".tbis3 instate state-spec ?script?"} NONE
+        error {ttk::button .tbis3; .tbis3 instate} {wrong # args: should be ".tbis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::button .tbis4; .tbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -407,7 +407,7 @@ command ttk::button {
             .tbid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::button .tbid2; .tbid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::button .tbid3; .tbid3 identify 1} {wrong # args: should be ".tbid3 identify ?what? x y"} NONE
+        error {ttk::button .tbid3; .tbid3 identify 1} {wrong # args: should be ".tbid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

@@ -136,7 +136,7 @@ fn currentIndex(w: *Widget) ztcl.Error!i64 {
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "current")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} current ?newIndex?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} current ?newIndex?\"", .{w.path});
         if (argv.len == 2) return .{ .int = try currentIndex(w) };
         const list = try values(w);
         const t = try it.str(argv[2]);
@@ -156,7 +156,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "set")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} set value\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(argv[2])));
         return Value.empty;
     }

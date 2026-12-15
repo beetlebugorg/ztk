@@ -570,7 +570,7 @@ proc ::tk_textPaste {w} {event generate $w <<Paste>>}
 # words, -nice any number of times, and -displayof with a window.
 proc ::bell {args} {
     set usage {wrong # args: should be "bell ?-displayof window? ?-nice?"}
-    if {[llength $args] > 3} {return -code error $usage}
+    if {[llength $args] > 3} {return -code error -errorcode {TCL WRONGARGS} $usage}
     for {set i 0} {$i < [llength $args]} {incr i} {
         set k [lindex $args $i]
         set m [lsearch -all -inline -glob {-displayof -nice} $k*]
@@ -578,7 +578,7 @@ proc ::bell {args} {
             return -code error "bad option \"$k\": must be -displayof or -nice"
         }
         if {[lindex $m 0] eq "-displayof"} {
-            if {[incr i] >= [llength $args]} {return -code error $usage}
+            if {[incr i] >= [llength $args]} {return -code error -errorcode {TCL WRONGARGS} $usage}
             set w [lindex $args $i]
             if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
         }
@@ -776,7 +776,7 @@ if {[string match 9.* [info tclversion]]} {
 
 proc ::ztk::priv::tk_appname {args} {
     variable tkstate
-    if {[llength $args] > 1} {return -code error "wrong # args: should be \"tk appname ?newName?\""}
+    if {[llength $args] > 1} {return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"tk appname ?newName?\""}
     if {[info exists tkstate(safe)]} {return -code error "appname not accessible in a safe interpreter"}
     if {[llength $args] == 1} {
         set name [lindex $args 0]
@@ -803,7 +803,7 @@ proc ::ztk::priv::tk_displayof {args} {
 proc ::ztk::priv::tk_inactive {args} {
     set args [tk_displayof {*}$args]
     if {[llength $args] > 1} {
-        return -code error "wrong # args: should be \"tk inactive ?-displayof window? ?reset?\""
+        return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"tk inactive ?-displayof window? ?reset?\""
     }
     if {[llength $args] == 1} {
         if {[lindex $args 0] ne "reset"} {
@@ -822,7 +822,7 @@ proc ::ztk::priv::tk_useinputmethods {args} {
     variable tkstate
     set args [tk_displayof {*}$args]
     if {[llength $args] > 1} {
-        return -code error "wrong # args: should be \"tk useinputmethods ?-displayof window? ?boolean?\""
+        return -code error -errorcode {TCL WRONGARGS} "wrong # args: should be \"tk useinputmethods ?-displayof window? ?boolean?\""
     }
     if {[llength $args] == 1} {
         set b [lindex $args 0]
@@ -835,7 +835,7 @@ proc ::ztk::priv::tk_useinputmethods {args} {
 proc ::ztk::priv::tk_caret {args} {
     variable caret
     set usage "wrong # args: should be \"tk caret window ?-x x? ?-y y? ?-height height?\""
-    if {[llength $args] == 0} { return -code error $usage }
+    if {[llength $args] == 0} { return -code error -errorcode {TCL WRONGARGS} $usage }
     set w [lindex $args 0]
     if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
     if {![info exists caret($w)]} {set caret($w) {-height 0 -x 0 -y 0}}
@@ -852,7 +852,7 @@ proc ::ztk::priv::tk_caret {args} {
     if {[llength $args] == 1} {
         return [dict get $caret($w) [lsearch -inline -glob {-x -y -height} [lindex $args 0]*]]
     }
-    if {[llength $args] % 2} { return -code error $usage }
+    if {[llength $args] % 2} { return -code error -errorcode {TCL WRONGARGS} $usage }
     foreach {k v} $args { lappend opts [lsearch -inline -glob {-x -y -height} $k*] $v }
     foreach {k v} $opts {
         if {![string is integer -strict $v]} {

@@ -18,5 +18,5 @@ command tk::pkgconfig {
     example {lsort [tk::pkgconfig list]} {bindir,install bindir,runtime demodir,install demodir,runtime docdir,install docdir,runtime fontsystem includedir,install includedir,runtime libdir,install libdir,runtime scriptdir,install scriptdir,runtime}
     error {tk::pkgconfig get nope} {key not known} {TCL LOOKUP CONFIG nope}
     error {tk::pkgconfig foo} {bad subcommand "foo": must be get or list} NONE
-    error {tk::pkgconfig} {wrong # args: should be "::tk::pkgconfig subcommand ?arg?"} NONE
+    error {tk::pkgconfig} {wrong # args: should be "::tk::pkgconfig subcommand ?arg?"} {TCL WRONGARGS}
 }

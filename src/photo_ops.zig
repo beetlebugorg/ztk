@@ -285,7 +285,7 @@ const usage = [_][2][]const u8{
 };
 
 fn wrongArgs(it: *ztcl.Interp, sub: []const u8) ztcl.Error {
-    for (usage) |u| if (std.mem.eql(u8, u[0], sub)) return it.fail("wrong # args: should be \"ztk::photo {s} {s}\"", .{ sub, u[1] });
+    for (usage) |u| if (std.mem.eql(u8, u[0], sub)) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::photo {s} {s}\"", .{ sub, u[1] });
     unreachable;
 }
 
@@ -307,7 +307,7 @@ fn int(it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
 
 /// `ztk::photo subcommand ?arg ...?`.
 pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len < 2) return it.fail("wrong # args: should be \"ztk::photo subcommand ?arg ...?\"", .{});
+    if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::photo subcommand ?arg ...?\"", .{});
     const given = try it.str(argv[1]);
     var sub: ?[]const u8 = null;
     for (usage) |u| {

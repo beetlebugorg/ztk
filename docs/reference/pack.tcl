@@ -439,7 +439,7 @@ command pack {
             pack slaves .sl2
         } {}
         error {pack slaves .sl.none} {bad window path name ".sl.none"} {TK LOOKUP WINDOW .sl.none}
-        error {pack slaves .sl x} {wrong # args: should be "pack slaves window"} NONE
+        error {pack slaves .sl x} {wrong # args: should be "pack slaves window"} {TCL WRONGARGS}
     }
 
     subcommand content {
@@ -456,7 +456,7 @@ command pack {
             pack .ct.a
             pack content .ct
         } .ct.a
-        error {pack content .ct x} {wrong # args: should be "pack content window"} NONE
+        error {pack content .ct x} {wrong # args: should be "pack content window"} {TCL WRONGARGS}
     }
 
     subcommand append {
@@ -476,10 +476,10 @@ command pack {
             pack append .oa .oa.a {left padx 20 expand}
             pack info .oa.a
         } {-in .oa -anchor center -expand 1 -fill none -ipadx 0 -ipady 0 -padx 10 -pady 0 -side left}
-        error {pack append .oa .oa.a} {wrong # args: window ".oa.a" should be followed by options} NONE
+        error {pack append .oa .oa.a} {wrong # args: window ".oa.a" should be followed by options} {TCL WRONGARGS}
         error {pack append .oa .oa.a {fil}} {bad option "fil": should be top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame} NONE
-        error {pack append .oa .oa.a {padx}} {wrong # args: "padx" option must be followed by screen distance} NONE
-        error {pack append .oa .oa.a {frame}} {wrong # args: "frame" option must be followed by anchor point} NONE
+        error {pack append .oa .oa.a {padx}} {wrong # args: "padx" option must be followed by screen distance} {TCL WRONGARGS}
+        error {pack append .oa .oa.a {frame}} {wrong # args: "frame" option must be followed by anchor point} {TCL WRONGARGS}
         error {pack append .oa . top} {can't pack . inside .oa} NONE
     }
 

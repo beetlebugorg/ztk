@@ -39,7 +39,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const t = try it.str(args[npos]);
         if (npos > 0 and t.len >= 2 and t[0] == '-' and std.ascii.isAlphabetic(t[1])) break;
     }
-    if (npos < 1 or npos > 3) return it.fail("wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
+    if (npos < 1 or npos > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} image imagename ?subsample? ?zoom?\"", .{w.path});
     var box: ?[4]f64 = null;
     var scale: f64 = 1;
     var k = npos;

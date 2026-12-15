@@ -1140,7 +1140,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const a = it.alloc();
     switch (k) {
         0 => {
-            if (argv.len < 3) return it.fail("wrong # args: should be \"{s} add widget ?widget ...?\"", .{w.path});
+            if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} add widget ?widget ...?\"", .{w.path});
             var n: usize = 2;
             while (n < argv.len) : (n += 1) {
                 const t = try it.str(argv[n]);
@@ -1191,7 +1191,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return Value.empty;
         },
         4 => {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify x y\"", .{w.path});
             _ = layout.run(w.toplevel());
             // An unmapped panedwindow shows the sashes of the sizes that its panes ask for.
             // Lay out at the requested size, the size that hitAt uses, and restore the size.
@@ -1207,7 +1207,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return try ztcl.value.newList(a, &items);
         },
         5 => {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} panecget pane option\"", .{w.path});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} panecget pane option\"", .{w.path});
             const path = try it.str(argv[2]);
             const c = app.find(path) orelse return options.badWindow(it, path);
             const i = indexOf(d, c) orelse return it.fail("not managed by this window", .{});
@@ -1216,7 +1216,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return try paneValue(it, d.panes.items[i], opt);
         },
         6 => {
-            if (argv.len < 3) return it.fail("wrong # args: should be \"{s} paneconfigure pane ?option? ?value option value ...?\"", .{w.path});
+            if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paneconfigure pane ?option? ?value option value ...?\"", .{w.path});
             const path = try it.str(argv[2]);
             const c = app.find(path) orelse return options.badWindow(it, path);
             // tkPanedWindow.c, PanedWindowWidgetObjCmd: a query of a window that
@@ -1258,20 +1258,20 @@ fn pair(it: *ztcl.Interp, x: i32, y: i32) ztcl.Error!Value {
 }
 
 fn proxyCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} proxy option ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} proxy option ?arg ...?\"", .{w.path});
     const d = data(w);
     const subs = [_][]const u8{ "coord", "forget", "place" };
     switch (try ttk_style.pick(it, try it.str(argv[2]), &subs, "bad option")) {
         0 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} proxy coord\"", .{w.path});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} proxy coord\"", .{w.path});
             return try pair(it, d.proxy[0], d.proxy[1]);
         },
         1 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} proxy forget\"", .{w.path});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} proxy forget\"", .{w.path});
             d.proxy_shown = false;
         },
         else => {
-            if (argv.len != 5) return it.fail("wrong # args: should be \"{s} proxy place x y\"", .{w.path});
+            if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} proxy place x y\"", .{w.path});
             proxyPlace(w, try coordArg(it, argv[3]), try coordArg(it, argv[4]));
         },
     }
@@ -1300,20 +1300,20 @@ fn sashIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
 }
 
 fn sashCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} sash option ?arg ...?\"", .{w.path});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sash option ?arg ...?\"", .{w.path});
     const d = data(w);
     const subs = [_][]const u8{ "coord", "dragto", "mark", "place" };
     const k = try ttk_style.pick(it, try it.str(argv[2]), &subs, "bad option");
     switch (k) {
         0 => {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"{s} sash coord index\"", .{w.path});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sash coord index\"", .{w.path});
             const i = try sashIndex(w, it, argv[3]);
             _ = layout.run(w.toplevel());
             const p = d.panes.items[i];
             return try pair(it, p.sash[0], p.sash[1]);
         },
         2 => {
-            if (argv.len != 4 and argv.len != 6) return it.fail("wrong # args: should be \"{s} sash mark index ?x y?\"", .{w.path});
+            if (argv.len != 4 and argv.len != 6) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sash mark index ?x y?\"", .{w.path});
             const i = try sashIndex(w, it, argv[3]);
             const p = d.panes.items[i];
             if (argv.len == 4) return try pair(it, p.mark[0], p.mark[1]);
@@ -1321,7 +1321,7 @@ fn sashCmd(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         else => {
-            if (argv.len != 6) return it.fail("wrong # args: should be \"{s} sash {s} index x y\"", .{ w.path, subs[k] });
+            if (argv.len != 6) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sash {s} index x y\"", .{ w.path, subs[k] });
             const i = try sashIndex(w, it, argv[3]);
             const x = try coordArg(it, argv[4]);
             const y = try coordArg(it, argv[5]);
@@ -1386,8 +1386,8 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         const ins = name[0] == 'i';
         const first: usize = if (ins) 3 else 2;
         if (argv.len < first + 1 or (argv.len - first - 1) % 2 != 0) {
-            if (ins) return it.fail("wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
-            return it.fail("wrong # args: should be \"{s} add window\"", .{w.path});
+            if (ins) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
+            return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} add window\"", .{w.path});
         }
         const path = try it.str(argv[first]);
         const c = app.find(path) orelse return options.badWindow(it, path);
@@ -1413,7 +1413,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "forget")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} forget pane\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} forget pane\"", .{w.path});
         const i = try paneArg(w, it, argv[2], false);
         const c = data(w).panes.items[i].w;
         forgetPane(w, i);
@@ -1421,7 +1421,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "pane")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} pane pane ?-option value ...?\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} pane pane ?-option value ...?\"", .{w.path});
         const p = d.panes.items[try paneArg(w, it, argv[2], false)];
         if (argv.len == 3) {
             const items = [_]Value{ .{ .str = "-weight" }, .{ .int = p.weight } };
@@ -1436,13 +1436,13 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "panes")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} panes \"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} panes \"", .{w.path});
         var out: std.ArrayListUnmanaged(Value) = .empty;
         for (d.panes.items) |p| try out.append(a, .{ .str = p.w.path });
         return try ztcl.value.newList(a, out.items);
     }
     if (std.mem.eql(u8, name, "sashpos")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} sashpos index ?newpos?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sashpos index ?newpos?\"", .{w.path});
         const i = try it.int(argv[2]);
         if (i < 0 or d.panes.items.len < 2 or i >= d.panes.items.len - 1) return it.fail("sash index {d} out of range", .{i});
         const idx: usize = @intCast(i);
@@ -1450,7 +1450,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         return .{ .int = setSashpos(w, idx, try coordArg(it, argv[3])) };
     }
     if (std.mem.eql(u8, name, "identify")) {
-        if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
+        if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
         var element = false;
         if (argv.len == 5) {
             const what = [_][]const u8{ "element", "sash" };

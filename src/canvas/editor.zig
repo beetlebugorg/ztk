@@ -387,7 +387,7 @@ const bind_script =
 const usage = "wrong # args: should be \"ztk::canvas select|selection|rulers|drag pathName ?arg ...?\"";
 
 pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len < 3) return it.fail(usage, .{});
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", usage, .{});
     const app = App.of(it);
     const sub = try it.str(argv[1]);
     const w = try canvasArg(it, app, argv[2]);
@@ -405,7 +405,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
             _ = try run(it, &.{ s("::bindtags"), s(w.path), try run(it, &.{ s("::lsearch"), s("-all"), s("-inline"), s("-not"), try run(it, &.{ s("::bindtags"), s(w.path) }), s("ZtkCanvasSelect") }) });
             return Value.empty;
         }
-        if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command? ?-snap options? ?-nosnapkey key? ?-rotate boolean? ?-groups pattern?\"", .{});
+        if (args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas select pathName ?-tag tag? ?-handles boolean? ?-marquee enclosed|overlapping|none? ?-command command? ?-snap options? ?-nosnapkey key? ?-rotate boolean? ?-groups pattern?\"", .{});
         const e = d.editor orelse blk: {
             const n = try gpa.create(Editor);
             n.* = .{ .tag = try gpa.dupe(u8, "selected"), .snap = .{ .key_mask = dragsnap.keyMask("Alt").? } };
@@ -464,14 +464,14 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                     _ = try quiet(w, it, &.{ s(w.path), s("dtag"), id, s(tag) });
                 } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(tag), s("withtag"), id });
             }
-        } else return it.fail("wrong # args: should be \"ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?\"", .{});
+        } else return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?\"", .{});
         if (d.editor) |e| try notify(w, it, e);
         return Value.empty;
     }
     if (eql(u8, sub, "rulers")) return rulers.command(w, it, args);
     if (eql(u8, sub, "drag")) return dragsnap.command(w, it, args);
     if (eql(u8, sub, "event")) {
-        if (args.len != 4) return it.fail("wrong # args: should be \"ztk::canvas event pathName press|motion|release x y state\"", .{});
+        if (args.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas event pathName press|motion|release x y state\"", .{});
         const p = view.toCanvas(w, try it.real(args[1]), try it.real(args[2]));
         const what = try it.str(args[0]);
         if (std.mem.startsWith(u8, what, "drag")) {

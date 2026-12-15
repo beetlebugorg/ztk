@@ -264,7 +264,7 @@ command ttk::scale {
             .tscge set 7
             .tscge get
         } 7.0
-        error {ttk::scale .tscge2; .tscge2 get 1 2 3} {wrong # args: should be ".tscge2 get ?x y?"} NONE
+        error {ttk::scale .tscge2; .tscge2 get 1 2 3} {wrong # args: should be ".tscge2 get ?x y?"} {TCL WRONGARGS}
     }
     subcommand set {
         synopsis {PATHNAME set VALUE}
@@ -280,7 +280,7 @@ command ttk::scale {
             .tscse get
         } 100.0
         error {ttk::scale .tscse2; .tscse2 set x} {expected floating-point number but got "x"} NONE
-        error {ttk::scale .tscse3; .tscse3 set} {wrong # args: should be ".tscse3 set value"} NONE
+        error {ttk::scale .tscse3; .tscse3 set} {wrong # args: should be ".tscse3 set value"} {TCL WRONGARGS}
     }
     subcommand coords {
         synopsis {PATHNAME coords ?VALUE?}
@@ -326,7 +326,7 @@ command ttk::scale {
             .tscsx3 instate readonly
         } 0
         error {ttk::scale .tscsx4; .tscsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::scale .tscsx5; .tscsx5 state a b} {wrong # args: should be ".tscsx5 state state-spec"} NONE
+        error {ttk::scale .tscsx5; .tscsx5 state a b} {wrong # args: should be ".tscsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -345,7 +345,7 @@ command ttk::scale {
             ttk::scale .tscis2
             .tscis2 instate !disabled {list ok}
         } ok
-        error {ttk::scale .tscis3; .tscis3 instate} {wrong # args: should be ".tscis3 instate state-spec ?script?"} NONE
+        error {ttk::scale .tscis3; .tscis3 instate} {wrong # args: should be ".tscis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::scale .tscis4; .tscis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -361,7 +361,7 @@ command ttk::scale {
             .tscid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::scale .tscid2; .tscid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::scale .tscid3; .tscid3 identify 1} {wrong # args: should be ".tscid3 identify ?what? x y"} NONE
+        error {ttk::scale .tscid3; .tscid3 identify 1} {wrong # args: should be ".tscid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

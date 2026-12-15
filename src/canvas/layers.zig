@@ -282,7 +282,7 @@ fn optValue(it: *ztcl.Interp, l: Layer, opt: []const u8) ztcl.Error!Value {
 
 /// `CANVAS layer SUBCOMMAND ?arg ...?`.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} layer subcommand ?arg ...?\"", .{w.path});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer subcommand ?arg ...?\"", .{w.path});
     const sub = try it.str(args[0]);
     const rest = args[1..];
     const gpa = w.app.gpa;
@@ -290,7 +290,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const d = canvas.dataOf(w);
     // The commands that only read need no set.
     if (std.mem.eql(u8, sub, "names")) {
-        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} layer names\"", .{w.path});
+        if (rest.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer names\"", .{w.path});
         const s = d.layers orelse return .{ .str = "default" };
         const out = try a.alloc(Value, s.list.items.len);
         for (s.list.items, out) |l, *o| o.* = .{ .str = try a.dupe(u8, l.name) };
@@ -298,7 +298,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     const s = setOf(w) catch return error.OutOfMemory;
     if (std.mem.eql(u8, sub, "create")) {
-        if (rest.len < 1) return it.fail("wrong # args: should be \"{s} layer create name ?-above layer? ?-below layer? ?option value ...?\"", .{w.path});
+        if (rest.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer create name ?-above layer? ?-below layer? ?option value ...?\"", .{w.path});
         const name = try it.str(rest[0]);
         if (name.len == 0) return it.fail("a layer needs a name", .{});
         if (s.find(name) != null) return it.fail("layer \"{s}\" already exists", .{name});
@@ -331,7 +331,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "configure")) {
-        if (rest.len < 1) return it.fail("wrong # args: should be \"{s} layer configure name ?option value ...?\"", .{w.path});
+        if (rest.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer configure name ?option value ...?\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         const l = s.list.items[i];
         if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-space" }, try optValue(it, l, "-space"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
@@ -340,16 +340,16 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "cget")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer cget name option\"", .{w.path});
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer cget name option\"", .{w.path});
         return optValue(it, s.list.items[try layerArg(s, it, rest[0])], try it.str(rest[1]));
     }
     if (std.mem.eql(u8, sub, "current")) {
-        if (rest.len > 1) return it.fail("wrong # args: should be \"{s} layer current ?name?\"", .{w.path});
+        if (rest.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer current ?name?\"", .{w.path});
         if (rest.len == 1) s.current = s.list.items[try layerArg(s, it, rest[0])].id;
         return .{ .str = try a.dupe(u8, s.list.items[s.rank.items[s.current]].name) };
     }
     if (std.mem.eql(u8, sub, "move")) {
-        if (rest.len != 3) return it.fail("wrong # args: should be \"{s} layer move name above|below other\"", .{w.path});
+        if (rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer move name above|below other\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         const where = try it.str(rest[1]);
         const up = std.mem.eql(u8, where, "above");
@@ -365,7 +365,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "rename")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer rename name newName\"", .{w.path});
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer rename name newName\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         const new = try it.str(rest[1]);
         if (new.len == 0) return it.fail("a layer needs a name", .{});
@@ -379,7 +379,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "delete")) {
-        if (rest.len != 1 and rest.len != 3) return it.fail("wrong # args: should be \"{s} layer delete name ?-into other?\"", .{w.path});
+        if (rest.len != 1 and rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer delete name ?-into other?\"", .{w.path});
         const i = try layerArg(s, it, rest[0]);
         var into: ?usize = null;
         if (rest.len == 3) {
@@ -420,12 +420,12 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "of")) {
-        if (rest.len != 1) return it.fail("wrong # args: should be \"{s} layer of tagOrId\"", .{w.path});
+        if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer of tagOrId\"", .{w.path});
         const item = (try search.first(w, it, rest[0])) orelse return Value.empty;
         return .{ .str = try a.dupe(u8, s.list.items[s.rank.items[item.pos.layer]].name) };
     }
     if (std.mem.eql(u8, sub, "items")) {
-        if (rest.len != 1) return it.fail("wrong # args: should be \"{s} layer items name\"", .{w.path});
+        if (rest.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer items name\"", .{w.path});
         const id = s.list.items[try layerArg(s, it, rest[0])].id;
         var out: std.ArrayListUnmanaged(*ItemT) = .empty;
         var iter = d.order.iterator();
@@ -433,7 +433,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return search.idsValue(it, out.items);
     }
     if (std.mem.eql(u8, sub, "set")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} layer set tagOrId name\"", .{w.path});
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} layer set tagOrId name\"", .{w.path});
         const list = try search.matching(w, it, rest[0]);
         const id = s.list.items[try layerArg(s, it, rest[1])].id;
         if (list.len == 0) return Value.empty;

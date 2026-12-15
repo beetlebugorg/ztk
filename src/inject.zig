@@ -86,7 +86,7 @@ pub fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         if (args.len != 2) return it.wrongArgs("ztk::inject toplevel motion x y");
         app.handleEvent(.{ .motion = .{ .window = win, .x = try coord(it, args[0]), .y = try coord(it, args[1]), .mods = mods, .time_ms = now } });
     } else if (eq(u8, form, "press") or eq(u8, form, "release")) {
-        if (args.len != 3) return it.fail("wrong # args: should be \"ztk::inject toplevel {s} button x y\"", .{form});
+        if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::inject toplevel {s} button x y\"", .{form});
         const button: u8 = @intCast(std.math.clamp(try it.int(args[0]), 1, 255));
         app.handleEvent(.{ .button = .{ .window = win, .button = button, .pressed = eq(u8, form, "press"), .x = try coord(it, args[1]), .y = try coord(it, args[2]), .mods = mods, .time_ms = now } });
     } else if (eq(u8, form, "wheel")) {
@@ -122,7 +122,7 @@ pub fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         k.key.pressed = false;
         if (release) app.handleEvent(k);
     } else if (eq(u8, form, "url") or eq(u8, form, "file")) {
-        if (args.len != 1) return it.fail("wrong # args: should be \"ztk::inject toplevel {s} {s}\"", .{ form, if (eq(u8, form, "url")) "URL" else "PATH" });
+        if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::inject toplevel {s} {s}\"", .{ form, if (eq(u8, form, "url")) "URL" else "PATH" });
         app.handleEvent(.{ .open = .{ .text = try it.str(args[0]), .file = eq(u8, form, "file") } });
     } else if (eq(u8, form, "dialog")) {
         if (!eq(u8, app.platform.vtable.name, "headless")) return it.fail("ztk::inject dialog needs the headless backend", .{});

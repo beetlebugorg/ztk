@@ -205,7 +205,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         }
         return Value.empty;
     }
-    if (args.len < 1 or args.len % 2 != 1) return it.fail("wrong # args: should be \"ztk::canvas drag pathName tagOrId ?-snap options? ?-nosnapkey key?\" or \"ztk::canvas drag pathName off\"", .{});
+    if (args.len < 1 or args.len % 2 != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas drag pathName tagOrId ?-snap options? ?-nosnapkey key?\" or \"ztk::canvas drag pathName off\"", .{});
     var opts: ?Value = null;
     var key: ?Value = null;
     var k: usize = 1;

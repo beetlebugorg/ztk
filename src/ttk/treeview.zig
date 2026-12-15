@@ -1326,7 +1326,7 @@ pub fn insertItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     const d = data(w);
     const gpa = w.app.gpa;
     const eq = std.mem.eql;
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} insert parent index ?-id id? -options...\"", .{w.path});
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert parent index ?-id id? -options...\"", .{w.path});
     const parent = try find(w, it, argv[2]);
     const at = try indexArg(it, argv[3], parent.children.items.len);
     var rest = argv[4..];
@@ -1372,7 +1372,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (it.tcl9()) if (try tree9.subcommand(w, it, argv, name)) |r| return r;
     if (eq(u8, name, "insert")) return try insertItem(w, it, argv);
     if (eq(u8, name, "item")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} item item ?-option ?value??...\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} item item ?-option ?value??...\"", .{w.path});
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) return try itemList(w, it, item);
         if (argv.len == 4) {
@@ -1383,7 +1383,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "children")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} children item ?newchildren?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} children item ?newchildren?\"", .{w.path});
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) {
             const out = try a.alloc(Value, item.children.items.len);
@@ -1415,7 +1415,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "parent") or eq(u8, name, "next") or eq(u8, name, "prev") or eq(u8, name, "index")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
         const item = try find(w, it, argv[2]);
         const p = item.parent orelse return if (name[0] == 'i') Value{ .int = 0 } else Value.empty;
         const k = std.mem.indexOfScalar(*Item, p.children.items, item).?;
@@ -1426,11 +1426,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
     }
     if (eq(u8, name, "exists")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} exists item\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} exists item\"", .{w.path});
         return .{ .int = @intFromBool(d.items.get(try it.str(argv[2])) != null) };
     }
     if (eq(u8, name, "delete") or eq(u8, name, "detach")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
         const list = try findList(w, it, argv[2]);
         const is_delete = eq(u8, name, "delete");
         // TreeviewDeleteCommand and TreeviewDetachCommand of ttkTreeview.c
@@ -1461,7 +1461,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "move")) {
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} move item parent index\"", .{w.path});
+        if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} move item parent index\"", .{w.path});
         const item = try find(w, it, argv[2]);
         const parent = try find(w, it, argv[3]);
         if (isAncestor(item, parent)) return it.fail("Cannot insert {s} as descendant of {s}", .{ item.id, parent.id });
@@ -1476,7 +1476,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "set")) {
-        if (argv.len < 3 or argv.len > 5) return it.fail("wrong # args: should be \"{s} set item ?column ?value??\"", .{w.path});
+        if (argv.len < 3 or argv.len > 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set item ?column ?value??\"", .{w.path});
         const item = try find(w, it, argv[2]);
         const vals = try it.list(.{ .str = item.values });
         if (argv.len == 3) {
@@ -1503,7 +1503,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "cellfocus")) return try sel9.cellfocus(w, it, argv);
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} focus ?item?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus ?item?\"", .{w.path});
         if (argv.len == 2) return if (d.focus) |f| Value{ .str = f.id } else Value.empty;
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
@@ -1512,7 +1512,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "see")) {
-        if (argv.len != 3 and !(argv.len == 4 and it.tcl9())) return it.fail("wrong # args: should be \"{s} see item\"", .{w.path});
+        if (argv.len != 3 and !(argv.len == 4 and it.tcl9())) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} see item\"", .{w.path});
         const item = try find(w, it, argv[2]);
         const col: ?usize = if (argv.len == 4) try columnArg(w, it, argv[3]) else null;
         // A detached item has no row, and its cell does not scroll.
@@ -1520,7 +1520,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "bbox")) {
-        if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} bbox item ?column?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox item ?column?\"", .{w.path});
         const item = try find(w, it, argv[2]);
         const col: ?usize = if (argv.len == 4) try columnArg(w, it, argv[3]) else null;
         const r = itemBox(w, item, col) orelse return Value.empty;
@@ -1549,7 +1549,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return r orelse Value.empty;
     }
     if (eq(u8, name, "drag")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} drag column position\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} drag column position\"", .{w.path});
         const k = try columnArg(w, it, argv[2]);
         const x = try it.int(argv[3]);
         try dragColumn(w, k, x);
@@ -1564,7 +1564,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 
 fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) ztcl.Error!Value {
     const word = if (heading) "heading" else "column";
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} {s} column ?-option ?value??...\"", .{ w.path, word });
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} column ?-option ?value??...\"", .{ w.path, word });
     const d = data(w);
     const a = it.alloc();
     const k = try columnArg(w, it, argv[2]);
@@ -1703,7 +1703,7 @@ fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Va
     };
     // TreeviewSelectionCommand of ttkTreeview.c checks the count of words
     // first, then the operation (Tcl_GetIndexFromObjStruct).
-    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} selection ?add|remove|set|toggle items?\"", .{w.path});
+    if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection ?add|remove|set|toggle items?\"", .{w.path});
     if (which == null) return options.failCode(it, "TCL LOOKUP INDEX {selection operation}", op, "bad selection operation \"{s}\": must be add, remove, set, or toggle", .{op});
     const list = try findList(w, it, argv[3]);
     switch (which.?) {
@@ -1896,7 +1896,7 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
             .nothing => .{ .str = "nothing" },
         };
     }
-    if (argv.len != 5) return it.fail("wrong # args: should be \"{s} identify command x y\"", .{w.path});
+    if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify command x y\"", .{w.path});
     const cmds = [_][]const u8{ "region", "item", "column", "row", "element", "cell" };
     const t = try it.str(argv[2]);
     var which: ?usize = null;
@@ -1985,7 +1985,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const gpa = w.app.gpa;
     const ops = [_][]const u8{ "add", "bind", "configure", "has", "names", "remove" };
     const k = if (it.tcl9()) blk: {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag option ?arg ...?\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag option ?arg ...?\"", .{w.path});
         const name = tag9.ops[try pickCommand(it, try it.str(argv[2]), &tag9.ops)];
         if (std.mem.eql(u8, name, "cell")) return try tag9.cell(w, it, argv);
         if (std.mem.eql(u8, name, "delete")) return try tagDelete(w, it, argv);
@@ -1993,14 +1993,14 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, name)) break :blk i;
         unreachable;
     } else blk: {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
         const op = try it.str(argv[2]);
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) break :blk i;
         return it.fail("bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
     };
     switch (k) {
         0 => {
-            if (argv.len != 5) return it.fail("wrong # args: should be \"{s} tag add tagName items\"", .{w.path});
+            if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag add tagName items\"", .{w.path});
             const tn = try it.str(argv[3]);
             const list = try findList(w, it, argv[4]);
             if (it.tcl9()) for (list) |item| if (item == d.root) return it.fail("cannot tag root item", .{});
@@ -2016,7 +2016,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         1 => {
-            if (argv.len < 4 or argv.len > 6) return it.fail("wrong # args: should be \"{s} tag bind tagName ?sequence? ?script?\"", .{w.path});
+            if (argv.len < 4 or argv.len > 6) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag bind tagName ?sequence? ?script?\"", .{w.path});
             const tn = try it.str(argv[3]);
             if (argv.len == 4) {
                 const pats = try d.bindings.list(tn, a);
@@ -2043,7 +2043,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         2 => {
-            if (argv.len < 4) return it.fail("wrong # args: should be \"{s} tag configure tagName ?-option ?value??...\"", .{w.path});
+            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName ?-option ?value??...\"", .{w.path});
             const t = try ensureTag(w, try it.str(argv[3]));
             if (argv.len == 4) {
                 var out: std.ArrayList(Value) = .empty;
@@ -2067,7 +2067,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         3 => {
-            if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} tag has tagName ?item?\"", .{w.path});
+            if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag has tagName ?item?\"", .{w.path});
             const tn = try it.str(argv[3]);
             if (argv.len == 5) return .{ .int = @intFromBool(hasTag(it, try find(w, it, argv[4]), tn)) };
             var out: std.ArrayList(Value) = .empty;
@@ -2075,13 +2075,13 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return try ztcl.value.newList(a, out.items);
         },
         4 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} tag names\"", .{w.path});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag names\"", .{w.path});
             const out = try a.alloc(Value, d.tags.items.len);
             for (d.tags.items, out) |t, *o| o.* = .{ .str = t.name };
             return try ztcl.value.newList(a, out);
         },
         else => {
-            if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} tag remove tagName ?items?\"", .{w.path});
+            if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag remove tagName ?items?\"", .{w.path});
             const tn = try it.str(argv[3]);
             if (argv.len == 4) {
                 var iter = d.items.valueIterator();
@@ -2100,7 +2100,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
 /// `tag delete TAG` (Tk 9.1): removes the tag from each item and cell, and
 /// drops its options and its bindings.
 fn tagDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} tag delete tagName\"", .{w.path});
+    if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag delete tagName\"", .{w.path});
     const d = data(w);
     const tn = try it.str(argv[3]);
     var iter = d.items.valueIterator();
@@ -2119,7 +2119,7 @@ fn tagDelete(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
 /// `tag configure` with the options of Tk 9.1.
 fn tagConfigure9(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const a = it.alloc();
-    if (argv.len < 4) return it.fail("wrong # args: should be \"{s} tag configure tagName ?-option? ?value? ?-option value ...?\"", .{w.path});
+    if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName ?-option? ?value? ?-option value ...?\"", .{w.path});
     const t = try ensureTag(w, try it.str(argv[3]));
     if (argv.len == 4) {
         var out: std.ArrayList(Value) = .empty;

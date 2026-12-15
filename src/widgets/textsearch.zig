@@ -240,7 +240,7 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     }
     if (nolinestop and !regexp) return it.fail("the \"-nolinestop\" option requires the \"-regexp\" option to be present", .{});
     const rest = argv[i..];
-    if (rest.len != 2 and rest.len != 3) return it.fail("wrong # args: should be \"{s} search ?switches? pattern index ?stopIndex?\"", .{w.path});
+    if (rest.len != 2 and rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} search ?switches? pattern index ?stopIndex?\"", .{w.path});
     const pat0 = try it.str(rest[0]);
     const start = try text.getIndex(w, it, rest[1]);
     const stop: ?Pos = if (rest.len == 3) try text.getIndex(w, it, rest[2]) else null;

@@ -360,7 +360,7 @@ command ttk::checkbutton {
             .tciv2 invoke
             info exists tciv2
         } 0
-        error {ttk::checkbutton .tciv3; .tciv3 invoke x} {wrong # args: should be ".tciv3 invoke"} NONE
+        error {ttk::checkbutton .tciv3; .tciv3 invoke x} {wrong # args: should be ".tciv3 invoke"} {TCL WRONGARGS}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}
@@ -388,7 +388,7 @@ command ttk::checkbutton {
             .tcsx3 instate readonly
         } 0
         error {ttk::checkbutton .tcsx4; .tcsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::checkbutton .tcsx5; .tcsx5 state a b} {wrong # args: should be ".tcsx5 state state-spec"} NONE
+        error {ttk::checkbutton .tcsx5; .tcsx5 state a b} {wrong # args: should be ".tcsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -407,7 +407,7 @@ command ttk::checkbutton {
             ttk::checkbutton .tcis2
             .tcis2 instate !disabled {list ok}
         } ok
-        error {ttk::checkbutton .tcis3; .tcis3 instate} {wrong # args: should be ".tcis3 instate state-spec ?script?"} NONE
+        error {ttk::checkbutton .tcis3; .tcis3 instate} {wrong # args: should be ".tcis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::checkbutton .tcis4; .tcis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -423,7 +423,7 @@ command ttk::checkbutton {
             .tcid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::checkbutton .tcid2; .tcid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::checkbutton .tcid3; .tcid3 identify 1} {wrong # args: should be ".tcid3 identify ?what? x y"} NONE
+        error {ttk::checkbutton .tcid3; .tcid3 identify 1} {wrong # args: should be ".tcid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

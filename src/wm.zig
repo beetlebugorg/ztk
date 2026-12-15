@@ -323,7 +323,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     if (eq(name, "title")) {
         // The title is copied: the widget can go away while the value lives.
         if (args.len == 0) return .{ .str = try a.dupe(u8, if (st.title_set) st.title else if (w == app.root) app.app_name else w.name()) };
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm title window ?newTitle?\"", .{});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm title window ?newTitle?\"", .{});
         const t = try it.str(args[0]);
         const copy = try app.gpa.dupe(u8, t);
         app.gpa.free(st.title);
@@ -335,7 +335,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "geometry")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm geometry window ?newGeometry?\"", .{});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm geometry window ?newGeometry?\"", .{});
         // With a grid, the size is in grid units, as in Tk: the base
         // count is the requested size of the toplevel, and one unit more
         // is one increment more.
@@ -400,7 +400,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             return .{ .str = try sizeText(a, s.w, s.h) };
         }
         if (args.len == 0) return .{ .str = try sizeText(a, cur.w, cur.h) };
-        if (args.len != 2) return it.fail("wrong # args: should be \"wm {s} window ?width height?\"", .{name});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window ?width height?\"", .{name});
         // Tk 9 reads a screen distance, and names it in the message.
         const what = if (it.tcl9()) "screen distance" else "integer";
         const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected {s} but got \"{s}\"", .{ what, try it.str(args[0]) });
@@ -413,7 +413,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     }
     if (eq(name, "resizable")) {
         if (args.len == 0) return .{ .str = try std.fmt.allocPrint(a, "{d} {d}", .{ @intFromBool(st.resizable[0]), @intFromBool(st.resizable[1]) }) };
-        if (args.len != 2) return it.fail("wrong # args: should be \"wm resizable window ?width height?\"", .{});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm resizable window ?width height?\"", .{});
         for (args, 0..) |v, i| {
             const t = try it.str(v);
             st.resizable[i] = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
@@ -423,7 +423,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "protocol")) {
-        if (args.len > 2) return it.fail("wrong # args: should be \"wm protocol window ?name? ?command?\"", .{});
+        if (args.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm protocol window ?name? ?command?\"", .{});
         if (args.len == 0) {
             const vs = try a.alloc(Value, st.protocols.items.len);
             for (st.protocols.items, vs) |p, *v| v.* = .{ .str = try a.dupe(u8, p.name) };
@@ -465,7 +465,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
-        if (args.len != 0) return it.fail("wrong # args: should be \"wm {s} window\"", .{name});
+        if (args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window\"", .{name});
         if (iconOwner(app, w)) |o| return it.fail("can't {s} {s}: it is an icon for {s}", .{ name, w.path, o.path });
         if (eq(name, "deiconify") and embedded(st)) return it.fail("can't deiconify {s}: it is an embedded window", .{w.path});
         const hidden = st.withdrawn or st.iconic;
@@ -491,7 +491,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "state")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm state window ?state?\"", .{});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm state window ?state?\"", .{});
         if (args.len == 0) return .{ .str = if (iconOwner(app, w) != null) "icon" else if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
         const t = try it.str(args[0]);
         // The headless and direct backends have no icons: an iconic or
@@ -533,7 +533,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "iconify")) {
-        if (args.len != 0) return it.fail("wrong # args: should be \"wm iconify window\"", .{});
+        if (args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconify window\"", .{});
         if (embedded(st)) return if (it.tcl9()) it.fail("can't iconify \"{s}\": it is an embedded window", .{w.path}) else it.fail("can't iconify {s}: it is an embedded window", .{w.path});
         try checkIconify(app, it, w, st);
         // A withdrawn window becomes iconic, as in Tk.
@@ -545,11 +545,11 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "stackorder")) return stackorder(app, it, w, args);
-    if (eq(name, "frame") and args.len != 0) return it.fail("wrong # args: should be \"wm frame window\"", .{});
+    if (eq(name, "frame") and args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm frame window\"", .{});
     if (eq(name, "frame")) return .{ .str = try std.fmt.allocPrint(a, "0x{x}", .{@import("widget.zig").windowId(w)}) };
     if (eq(name, "attributes")) return attributes(app, w, st, args);
     if (eq(name, "overrideredirect")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm overrideredirect window ?boolean?\"", .{});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm overrideredirect window ?boolean?\"", .{});
         if (args.len == 0) return .{ .int = @intFromBool(options.parseBool(st.prop("overrideredirect")) orelse false) };
         const t = try it.str(args[0]);
         const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
@@ -561,7 +561,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "focusmodel")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm focusmodel window ?active|passive?\"", .{});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm focusmodel window ?active|passive?\"", .{});
         if (args.len == 0) return .{ .str = try a.dupe(u8, if (st.prop("focusmodel").len > 0) st.prop("focusmodel") else "passive") };
         const t = try it.str(args[0]);
         if (!eq(t, "active") and !eq(t, "passive")) return it.fail("bad argument \"{s}\": must be active or passive", .{t});
@@ -569,7 +569,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return Value.empty;
     }
     if (eq(name, "transient")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"wm transient window {s}\"", .{if (it.tcl9()) "?window?" else "?master?"});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm transient window {s}\"", .{if (it.tcl9()) "?window?" else "?master?"});
         // A master that is gone leaves no transient, as in Tk.
         if (args.len == 0) return .{ .str = try a.dupe(u8, if (masterOf(app, w)) |m| m.path else "") };
         const t = try it.str(args[0]);
@@ -606,7 +606,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     // and grid.
     const key: []const u8 = name;
     if (eq(name, "iconphoto") and args.len == 0)
-        return it.fail("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
+        return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
     try checkValue(app, it, w, name, args);
     if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
     if (args.len == 0 and eq(name, "colormapwindows")) {
@@ -634,7 +634,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         const default = words.len > 0 and eq(try it.str(words[0]), "-default");
         if (default) words = words[1..];
         if (eq(name, "iconphoto")) {
-            if (words.len == 0) return it.fail("wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
+            if (words.len == 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
             // The pixels of each photo go to the backend now, as Tk gives
             // them to the window manager at the call.
             const icons = try a.alloc(plat.TrayIcon, words.len);
@@ -796,7 +796,7 @@ fn checkValue(app: *App, it: *ztcl.Interp, w: *Widget, name: []const u8, args: [
     };
     for (usages) |u| {
         if (!eq(u.name, name)) continue;
-        if (args.len != 0 and args.len != u.max) return it.fail("wrong # args: should be \"wm {s} window {s}\"", .{ name, u.usage });
+        if (args.len != 0 and args.len != u.max) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window {s}\"", .{ name, u.usage });
         break;
     }
     if (args.len == 0) return;
@@ -961,7 +961,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         const at = findAttr(app, k) orelse return badAttr(app, k);
         return .{ .str = try a.dupe(u8, attrValue(st, at)) };
     }
-    if (args.len % 2 != 0) return it.fail("wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
+    if (args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
     var k: usize = 0;
     var state_changed = false;
     while (k < args.len) : (k += 2) {
@@ -1470,7 +1470,7 @@ pub fn stackLess(app: *App, x: *Widget, y: *Widget) bool {
 /// the stacking order, or 1 when the window is above or below the other.
 fn stackorder(app: *App, it: *ztcl.Interp, w: *Widget, args: []const Value) ztcl.Error!Value {
     const a = it.alloc();
-    if (args.len != 0 and args.len != 2) return it.fail("wrong # args: should be \"wm stackorder window ?isabove|isbelow window?\"", .{});
+    if (args.len != 0 and args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm stackorder window ?isabove|isbelow window?\"", .{});
     if (args.len == 2) {
         const op = try it.str(args[0]);
         const above = op.len > 0 and std.mem.startsWith(u8, "isabove", op);

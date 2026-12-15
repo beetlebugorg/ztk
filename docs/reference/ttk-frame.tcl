@@ -222,7 +222,7 @@ command ttk::frame {
             .tfsx3 instate readonly
         } 0
         error {ttk::frame .tfsx4; .tfsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::frame .tfsx5; .tfsx5 state a b} {wrong # args: should be ".tfsx5 state state-spec"} NONE
+        error {ttk::frame .tfsx5; .tfsx5 state a b} {wrong # args: should be ".tfsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -241,7 +241,7 @@ command ttk::frame {
             ttk::frame .tfis2
             .tfis2 instate !disabled {list ok}
         } ok
-        error {ttk::frame .tfis3; .tfis3 instate} {wrong # args: should be ".tfis3 instate state-spec ?script?"} NONE
+        error {ttk::frame .tfis3; .tfis3 instate} {wrong # args: should be ".tfis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::frame .tfis4; .tfis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -257,7 +257,7 @@ command ttk::frame {
             .tfid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::frame .tfid2; .tfid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::frame .tfid3; .tfid3 identify 1} {wrong # args: should be ".tfid3 identify ?what? x y"} NONE
+        error {ttk::frame .tfid3; .tfid3 identify 1} {wrong # args: should be ".tfid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

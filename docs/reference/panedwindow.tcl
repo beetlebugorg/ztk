@@ -377,7 +377,7 @@ command panedwindow {
             .ad add .ad.a -before .ad.b
             .ad panes
         } {.ad.a .ad.b}
-        error {panedwindow .ad2; .ad2 add} {wrong # args: should be ".ad2 add widget ?widget ...?"} {NONE}
+        error {panedwindow .ad2; .ad2 add} {wrong # args: should be ".ad2 add widget ?widget ...?"} {TCL WRONGARGS}
         error {panedwindow .ad3; .ad3 add .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
@@ -418,7 +418,7 @@ command panedwindow {
             update
             .id identify {*}[.id sash coord 0]
         } {0 sash}
-        error {panedwindow .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {NONE}
+        error {panedwindow .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {TCL WRONGARGS}
     }
 
     subcommand panecget {

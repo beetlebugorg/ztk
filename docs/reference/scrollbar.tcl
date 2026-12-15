@@ -373,7 +373,7 @@ command scrollbar {
             .ac2 activate trough1
             .ac2 activate
         } {} -note {A trough cannot be active.}
-        error {scrollbar .ac3; .ac3 activate a b} {wrong # args: should be ".ac3 activate element"} {NONE}
+        error {scrollbar .ac3; .ac3 activate a b} {wrong # args: should be ".ac3 activate element"} {TCL WRONGARGS}
     }
 
     subcommand delta {
@@ -390,7 +390,7 @@ command scrollbar {
             update
             expr {[.de delta 0 10] > 0}
         } 1
-        error {scrollbar .de2; .de2 delta 1} {wrong # args: should be ".de2 delta xDelta yDelta"} {NONE}
+        error {scrollbar .de2; .de2 delta 1} {wrong # args: should be ".de2 delta xDelta yDelta"} {TCL WRONGARGS}
     }
 
     subcommand fraction {
@@ -407,7 +407,7 @@ command scrollbar {
             update
             .fr fraction 0 0
         } 0.0
-        error {scrollbar .fr2; .fr2 fraction} {wrong # args: should be ".fr2 fraction x y"} {NONE}
+        error {scrollbar .fr2; .fr2 fraction} {wrong # args: should be ".fr2 fraction x y"} {TCL WRONGARGS}
     }
 
     subcommand get {
@@ -423,7 +423,7 @@ command scrollbar {
             .ge set 0.25 0.5
             .ge get
         } {0.25 0.5}
-        error {scrollbar .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {NONE}
+        error {scrollbar .ge2; .ge2 get x} {wrong # args: should be ".ge2 get"} {TCL WRONGARGS}
     }
 
     subcommand identify {
@@ -441,7 +441,7 @@ command scrollbar {
             update
             .id identify 5 [expr {[winfo height .id] / 2}]
         } slider
-        error {scrollbar .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {NONE}
+        error {scrollbar .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {TCL WRONGARGS}
     }
 
     subcommand set {
@@ -465,8 +465,8 @@ command scrollbar {
             .se2 set 1.5 2
             .se2 get
         } {1.0 1.0}
-        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction" or ".se3 set totalUnits windowUnits firstUnit lastUnit"} {NONE} -tcl 8.6
-        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction"} {NONE} -tcl 9.1
+        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction" or ".se3 set totalUnits windowUnits firstUnit lastUnit"} {TCL WRONGARGS} -tcl 8.6
+        error {scrollbar .se3; .se3 set 1} {wrong # args: should be ".se3 set firstFraction lastFraction"} {TCL WRONGARGS} -tcl 9.1
         error {scrollbar .se4; .se4 set a b} {expected floating-point number but got "a"} {NONE}
     }
 

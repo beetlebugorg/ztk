@@ -778,7 +778,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const d = data(w);
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "get")) {
-        if (argv.len != 2 and argv.len != 4) return it.fail("wrong # args: should be \"{s} get ?x y?\"", .{w.path});
+        if (argv.len != 2 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get ?x y?\"", .{w.path});
         if (argv.len == 4) {
             const x = try it.int(argv[2]);
             const y = try it.int(argv[3]);
@@ -788,7 +788,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try format(w, a, d.value) };
     }
     if (std.mem.eql(u8, sub, "set")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} set value\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         const t = try it.str(argv[2]);
         const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
@@ -804,7 +804,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "coords")) {
-        if (argv.len != 2 and argv.len != 3) return it.fail("wrong # args: should be \"{s} coords ?value?\"", .{w.path});
+        if (argv.len != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} coords ?value?\"", .{w.path});
         const v = if (argv.len == 3) blk: {
             const t = try it.str(argv[2]);
             break :blk std.fmt.parseFloat(f64, t) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
@@ -814,7 +814,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = if (horizontal(w)) try std.fmt.allocPrint(a, "{d} {d}", .{ g.x0 + p, g.y0 }) else try std.fmt.allocPrint(a, "{d} {d}", .{ g.x0, g.y0 + p }) };
     }
     if (std.mem.eql(u8, sub, "identify")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify x y\"", .{w.path});
         const x: i32 = @intCast(std.math.clamp(try it.int(argv[2]), -1 << 24, 1 << 24));
         const y: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
         return .{ .str = identify(w, x, y) };

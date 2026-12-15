@@ -956,7 +956,7 @@ command spinbox {
             update
             .id identify 5 5
         } entry
-        error {spinbox .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {NONE}
+        error {spinbox .id2; .id2 identify 1} {wrong # args: should be ".id2 identify x y"} {TCL WRONGARGS}
     }
 
     subcommand index {
@@ -1026,7 +1026,7 @@ command spinbox {
             .iv2 get
         } 3 -note {With no `-wrap`, the value stops at `-to`.}
         error {spinbox .iv3; .iv3 invoke bogus} {bad element "bogus": must be none, buttondown, or buttonup} {NONE}
-        error {spinbox .iv4; .iv4 invoke} {wrong # args: should be ".iv4 invoke elemName"} {NONE}
+        error {spinbox .iv4; .iv4 invoke} {wrong # args: should be ".iv4 invoke elemName"} {TCL WRONGARGS}
     }
 
     subcommand scan {
@@ -1117,7 +1117,7 @@ command spinbox {
             .st2 invoke buttondown
             .st2 get
         } green
-        error {spinbox .st3; .st3 set a b} {wrong # args: should be ".st3 set ?string?"} {NONE}
+        error {spinbox .st3; .st3 set a b} {wrong # args: should be ".st3 set ?string?"} {TCL WRONGARGS}
     }
 
     subcommand validate {

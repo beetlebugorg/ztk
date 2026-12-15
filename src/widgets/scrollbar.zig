@@ -487,7 +487,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const d = data(w);
     const a = it.alloc();
     if (std.mem.eql(u8, sub, "get")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} get{s}\"", .{ w.path, if (w.class.ttk) " " else "" });
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get{s}\"", .{ w.path, if (w.class.ttk) " " else "" });
         if (d.old) |o| return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ o[0], o[1], o[2], o[3] }) };
         return try scroll.fractionsValue(a, .{ d.first, d.last });
     }
@@ -502,9 +502,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             setFractions(w, f[0], f[1], true);
             return Value.empty;
         }
-        if (w.class.ttk) return it.fail("wrong # args: should be \"{s} set first last\"", .{w.path});
+        if (w.class.ttk) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set first last\"", .{w.path});
         // Tk 9 has no `set` of the four units of Tk 3.
-        if (it.tcl9()) return it.fail("wrong # args: should be \"{s} set firstFraction lastFraction\"", .{w.path});
+        if (it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set firstFraction lastFraction\"", .{w.path});
         if (argv.len == 6) {
             var o: [4]i64 = undefined;
             for (0..4) |k| o[k] = try it.int(argv[2 + k]);
@@ -519,11 +519,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             setFractions(w, @as(f64, @floatFromInt(o[2])) / total, @as(f64, @floatFromInt(o[3] + 1)) / total, true);
             return Value.empty;
         }
-        return it.fail("wrong # args: should be \"{s} set firstFraction lastFraction\" or \"{s} set totalUnits windowUnits firstUnit lastUnit\"", .{ w.path, w.path });
+        return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set firstFraction lastFraction\" or \"{s} set totalUnits windowUnits firstUnit lastUnit\"", .{ w.path, w.path });
     }
     if (std.mem.eql(u8, sub, "activate")) {
         if (argv.len == 2) return .{ .str = if (d.active == .none) "" else @tagName(d.active) };
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} activate element\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} activate element\"", .{w.path});
         const name = try it.str(argv[2]);
         const e = std.meta.stringToEnum(Element, name) orelse .none;
         d.active = switch (e) {
@@ -533,13 +533,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "fraction")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} fraction x y\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} fraction x y\"", .{w.path});
         const x = try coord(it, argv[2]);
         const y = try coord(it, argv[3]);
         return .{ .str = try options.formatDouble(a, fractionAt(w, x, y)) };
     }
     if (std.mem.eql(u8, sub, "delta")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} delta {s}\"", .{ w.path, if (w.class.ttk) "dx dy" else "xDelta yDelta" });
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} delta {s}\"", .{ w.path, if (w.class.ttk) "dx dy" else "xDelta yDelta" });
         const dx = try coord(it, argv[2]);
         const dy = try coord(it, argv[3]);
         const g = geo(w);
@@ -547,7 +547,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = try options.formatDouble(a, if (g.len > 0) n / troughSpan(w, g) else 0) };
     }
     if (std.mem.eql(u8, sub, "identify")) {
-        if (argv.len != 4) return it.fail("wrong # args: should be \"{s} identify x y\"", .{w.path});
+        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify x y\"", .{w.path});
         const e = identify(w, try coord(it, argv[2]), try coord(it, argv[3]));
         if (w.class.ttk) return .{ .str = switch (e) {
             .none => "",

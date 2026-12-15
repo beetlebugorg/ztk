@@ -175,7 +175,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         }
         return Value.empty;
     }
-    if (args.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::canvas rulers pathName ?-size pixels?\" or \"ztk::canvas rulers pathName off\"", .{});
+    if (args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas rulers pathName ?-size pixels?\" or \"ztk::canvas rulers pathName off\"", .{});
     var size: ?f64 = null;
     var k: usize = 0;
     while (k < args.len) : (k += 2) {

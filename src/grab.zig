@@ -54,15 +54,15 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     defer app.leave();
     if (argv.len < 2) {
         const name = try it.str(argv[0]);
-        return it.fail("wrong # args: should be \"{s} ?-global? window\" or \"{s} option ?arg ...?\"", .{ name, name });
+        return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} ?-global? window\" or \"{s} option ?arg ...?\"", .{ name, name });
     }
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"grab ?-global? window\"", .{});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grab ?-global? window\"", .{});
         return set(app, try findWidget(it, app, first), false);
     }
     if (std.mem.eql(u8, first, "-global")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"grab ?-global? window\"", .{});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grab ?-global? window\"", .{});
         return set(app, try findWidget(it, app, try it.str(argv[2])), true);
     }
     const subs = [_][]const u8{ "current", "release", "set", "status" };

@@ -902,7 +902,7 @@ command text {
             .de delete 1.0 1.6
             .de get 1.0 1.end
         } world
-        error {text .de2; .de2 delete} {wrong # args: should be ".de2 delete index1 ?index2 ...?"} {NONE}
+        error {text .de2; .de2 delete} {wrong # args: should be ".de2 delete index1 ?index2 ...?"} {TCL WRONGARGS}
     }
 
     subcommand dlineinfo {
@@ -1007,7 +1007,7 @@ command text {
             .ge2 insert end "abc\ndef"
             .ge2 get 1.0 1.2 2.0 2.1
         } {ab d}
-        error {text .ge3; .ge3 get} {wrong # args: should be ".ge3 get ?-displaychars? ?--? index1 ?index2 ...?"} {NONE}
+        error {text .ge3; .ge3 get} {wrong # args: should be ".ge3 get ?-displaychars? ?--? index1 ?index2 ...?"} {TCL WRONGARGS}
         option -displaychars {
             type {flag}
             summary {Leaves out the elided text.}
@@ -1089,7 +1089,7 @@ command text {
             .in2 insert end Bold bold " and " {} Italic italic
             .in2 tag names 1.0
         } bold
-        error {text .in3; .in3 insert} {wrong # args: should be ".in3 insert index chars ?tagList chars tagList ...?"} {NONE}
+        error {text .in3; .in3 insert} {wrong # args: should be ".in3 insert index chars ?tagList chars tagList ...?"} {TCL WRONGARGS}
     }
 
     subcommand locale {
@@ -1106,7 +1106,7 @@ command text {
             .lc insert end "hello"
             .lc locale 1.0
         } {}
-        error {text .lc2; .lc2 locale} {wrong # args: should be ".lc2 locale index"} {NONE} -tcl 9.1
+        error {text .lc2; .lc2 locale} {wrong # args: should be ".lc2 locale index"} {TCL WRONGARGS} -tcl 9.1
         error {text .lc3; .lc3 locale bogus} {bad text index "bogus"} {NONE} -tcl 9.1
     }
 
@@ -1207,7 +1207,7 @@ command text {
             .rp replace 1.0 1.5 HELLO
             .rp get 1.0 1.end
         } {HELLO world}
-        error {text .rp2; .rp2 replace 1.0} {wrong # args: should be ".rp2 replace index1 index2 chars ?tagList chars tagList ...?"} {NONE}
+        error {text .rp2; .rp2 replace 1.0} {wrong # args: should be ".rp2 replace index1 index2 chars ?tagList chars tagList ...?"} {TCL WRONGARGS}
     }
 
     subcommand scan {
@@ -1255,7 +1255,7 @@ command text {
             .sr2 search -nocase -count n WORLD 1.0
             set n
         } 5
-        error {text .sr3; .sr3 search} {wrong # args: should be ".sr3 search ?switches? pattern index ?stopIndex?"} {NONE}
+        error {text .sr3; .sr3 search} {wrong # args: should be ".sr3 search ?switches? pattern index ?stopIndex?"} {TCL WRONGARGS}
     }
 
     subcommand see {
@@ -1372,7 +1372,7 @@ command text {
             list [.wi window names] [.wi window cget .wi.ok -padx]
         } {.wi.ok 2}
         error {text .wi2; .wi2 window bogus} {bad window option "bogus": must be cget, configure, create, or names} {NONE}
-        error {text .wi3; .wi3 window create} {wrong # args: should be ".wi3 window create index ?-option value ...?"} {NONE}
+        error {text .wi3; .wi3 window create} {wrong # args: should be ".wi3 window create index ?-option value ...?"} {TCL WRONGARGS}
     }
 
     subcommand xview {

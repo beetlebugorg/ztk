@@ -707,7 +707,7 @@ command radiobutton {
             .dsa deselect
             set dg
         } b -note {The selected radiobutton is .dsb, so the value stays.}
-        error {radiobutton .ds2; .ds2 deselect x} {wrong # args: should be ".ds2 deselect"} {NONE}
+        error {radiobutton .ds2; .ds2 deselect x} {wrong # args: should be ".ds2 deselect"} {TCL WRONGARGS}
     }
 
     subcommand flash {
@@ -722,7 +722,7 @@ command radiobutton {
             radiobutton .fl
             .fl flash
         } {}
-        error {radiobutton .fl2; .fl2 flash now} {wrong # args: should be ".fl2 flash"} {NONE}
+        error {radiobutton .fl2; .fl2 flash now} {wrong # args: should be ".fl2 flash"} {TCL WRONGARGS}
     }
 
     subcommand invoke {
@@ -742,7 +742,7 @@ command radiobutton {
             .iv2 invoke
             set iv2
         } {}
-        error {radiobutton .iv3; .iv3 invoke x} {wrong # args: should be ".iv3 invoke"} {NONE}
+        error {radiobutton .iv3; .iv3 invoke x} {wrong # args: should be ".iv3 invoke"} {TCL WRONGARGS}
         error {radiobutton .iv4 -command {error boom}; .iv4 invoke} {boom} {NONE}
     }
 
@@ -759,7 +759,7 @@ command radiobutton {
             .sl select
             set sl
         } yes
-        error {radiobutton .sl2; .sl2 select x} {wrong # args: should be ".sl2 select"} {NONE}
+        error {radiobutton .sl2; .sl2 select x} {wrong # args: should be ".sl2 select"} {TCL WRONGARGS}
     }
 
     subcommand cget {

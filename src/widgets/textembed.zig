@@ -310,7 +310,7 @@ pub fn box(w: *Widget, e: *const Embed, dl: tl.DLine, pc: tl.Piece) geom.Rect {
 /// `window` and `image`.
 pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) ztcl.Error!Value {
     const word = if (kind == .window) "window" else "image";
-    if (argv.len < 3) return it.fail("wrong # args: should be \"{s} {s} option ?arg ...?\"", .{ w.path, word });
+    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} option ?arg ...?\"", .{ w.path, word });
     const sub = try it.str(argv[2]);
     const subs = [_][]const u8{ "cget", "configure", "create", "names" };
     const which = text.unique(&subs, sub) orelse {
@@ -324,13 +324,13 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
     const a = it.alloc();
     switch (which) {
         0 => {
-            if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} cget index option\"", .{ w.path, word });
+            if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} cget index option\"", .{ w.path, word });
             const e = try embedAt(w, it, argv[3], kind);
             const o = try findOpt(it, kind, try it.str(argv[4]));
             return .{ .str = try a.dupe(u8, try optValue(a, w, e, o)) };
         },
         1 => {
-            if (argv.len < 4) return it.fail("wrong # args: should be \"{s} {s} configure index ?-option value ...?\"", .{ w.path, word });
+            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} configure index ?-option value ...?\"", .{ w.path, word });
             const e = try embedAt(w, it, argv[3], kind);
             if (argv.len == 4) {
                 var out: std.ArrayList(Value) = .empty;
@@ -343,11 +343,11 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
             return Value.empty;
         },
         2 => {
-            if (argv.len < 4) return it.fail("wrong # args: should be \"{s} {s} create index ?-option value ...?\"", .{ w.path, word });
+            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} create index ?-option value ...?\"", .{ w.path, word });
             return try create(w, it, argv[3], argv[4..], kind);
         },
         else => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} names\"", .{ w.path, word });
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} names\"", .{ w.path, word });
             var out: std.ArrayList(Value) = .empty;
             for (text.data(w).embeds.items) |e| if (e.kind == kind) switch (kind) {
                 .window => if (winOf(e, w)) |c| try out.append(a, .{ .str = c.path }),

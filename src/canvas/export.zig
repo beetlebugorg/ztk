@@ -329,7 +329,7 @@ fn hexColor(a: std.mem.Allocator, c: [4]f32) ![]u8 {
 /// the SVG document DATA (`draw/svgread.zig`), from the bottom to the top,
 /// at the coordinates of the document in canvas units. Gives the new ids.
 fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len != 1 and args.len != 3) return it.fail("wrong # args: should be \"{s} svg import data ?-tags tags?\"", .{w.path});
+    if (args.len != 1 and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} svg import data ?-tags tags?\"", .{w.path});
     var tags: ?Value = null;
     if (args.len == 3) {
         const opt = try it.str(args[1]);

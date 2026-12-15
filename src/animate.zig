@@ -200,7 +200,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     const now = app.platform.nowUs();
     if (first.len > 0 and first[0] != '.') {
         if (std.mem.eql(u8, first, "cancel") or std.mem.eql(u8, first, "pause") or std.mem.eql(u8, first, "resume")) {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"ztk::animate {s} id\"", .{first});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::animate {s} id\"", .{first});
             if (findItemId(app, try it.str(argv[2]))) |k| {
                 const a = &app.opt_anims.items.items[k];
                 switch (first[0]) {

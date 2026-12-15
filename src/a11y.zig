@@ -186,7 +186,7 @@ pub fn setText(w: *Widget, name: ?[]const u8, description: ?[]const u8) !void {
 /// both.
 pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = App.of(it);
-    if (argv.len < 2 or argv.len % 2 != 0) return it.fail("wrong # args: should be \"ztk::accessible pathName ?-name text? ?-description text?\"", .{});
+    if (argv.len < 2 or argv.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::accessible pathName ?-name text? ?-description text?\"", .{});
     const path = try it.str(argv[1]);
     const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (argv.len == 2) {
@@ -229,7 +229,7 @@ pub fn tkAccessible(it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.
     const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     for ([_][]const u8{ "add_acc_object", "emit_selection_change", "emit_focus_change" }) |n| {
         if (std.mem.eql(u8, sub, n)) {
-            if (argv.len != 4) return it.fail("wrong # args: should be \"tk accessible {s} window\"", .{n});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk accessible {s} window\"", .{n});
             return ztcl.Value.empty;
         }
     }
@@ -237,11 +237,11 @@ pub fn tkAccessible(it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.
     if (set or std.mem.startsWith(u8, sub, "get_acc_")) {
         if (std.meta.stringToEnum(Texts.Key, sub[8..])) |k| {
             if (set) {
-                if (argv.len != 5) return it.fail("wrong # args: should be \"tk accessible {s} window value\"", .{sub});
+                if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk accessible {s} window value\"", .{sub});
                 setOne(w, k, try it.str(argv[4])) catch return error.OutOfMemory;
                 return ztcl.Value.empty;
             }
-            if (argv.len != 4) return it.fail("wrong # args: should be \"tk accessible {s} window\"", .{sub});
+            if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk accessible {s} window\"", .{sub});
             return .{ .str = try it.alloc().dupe(u8, getText(w, k)) };
         }
     }

@@ -2918,7 +2918,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return stringResult(it, try styleLoad(app, try it.str(argv[2])));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"ztk::style {s} id\"", .{sub});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::style {s} id\"", .{sub});
         const id = try it.str(argv[2]);
         if (std.mem.eql(u8, sub, "diagnostics")) return diagnosticsList(app, id);
         try styleRemove(app, id);

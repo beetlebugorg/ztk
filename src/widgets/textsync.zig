@@ -133,7 +133,7 @@ pub fn cmdSync(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         runCmds(w);
         return Value.empty;
     }
-    if (argv.len != 4) return it.fail("wrong # args: should be \"{s} sync ?-command command?\"", .{w.path});
+    if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sync ?-command command?\"", .{w.path});
     const opt = try it.str(argv[2]);
     if (!std.mem.eql(u8, opt, "-command")) return it.fail("wrong option \"{s}\": should be \"-command\"", .{opt});
     const s = state(w);
@@ -143,7 +143,7 @@ pub fn cmdSync(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
 }
 
 pub fn cmdPending(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    if (argv.len != 2) return it.fail("wrong # args: should be \"{s} pendingsync\"", .{w.path});
+    if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} pendingsync\"", .{w.path});
     return .{ .int = @intFromBool(state(w).pending) };
 }
 

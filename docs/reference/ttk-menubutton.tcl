@@ -329,7 +329,7 @@ command ttk::menubutton {
             .tmbsx3 instate readonly
         } 0
         error {ttk::menubutton .tmbsx4; .tmbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::menubutton .tmbsx5; .tmbsx5 state a b} {wrong # args: should be ".tmbsx5 state state-spec"} NONE
+        error {ttk::menubutton .tmbsx5; .tmbsx5 state a b} {wrong # args: should be ".tmbsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -348,7 +348,7 @@ command ttk::menubutton {
             ttk::menubutton .tmbis2
             .tmbis2 instate !disabled {list ok}
         } ok
-        error {ttk::menubutton .tmbis3; .tmbis3 instate} {wrong # args: should be ".tmbis3 instate state-spec ?script?"} NONE
+        error {ttk::menubutton .tmbis3; .tmbis3 instate} {wrong # args: should be ".tmbis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::menubutton .tmbis4; .tmbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -364,7 +364,7 @@ command ttk::menubutton {
             .tmbid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::menubutton .tmbid2; .tmbid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::menubutton .tmbid3; .tmbid3 identify 1} {wrong # args: should be ".tmbid3 identify ?what? x y"} NONE
+        error {ttk::menubutton .tmbid3; .tmbid3 identify 1} {wrong # args: should be ".tmbid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

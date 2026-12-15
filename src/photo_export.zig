@@ -50,7 +50,7 @@ fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8, want_name: bo
     while (k < args.len) : (k += 1) {
         const given = try it.str(args[k]);
         if (given.len == 0 or given[0] != '-') {
-            if (!want_name or o.name != null) return it.fail("wrong # args: should be \"{s}\"", .{usage});
+            if (!want_name or o.name != null) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s}\"", .{usage});
             o.name = args[k];
             continue;
         }
@@ -58,7 +58,7 @@ fn parse(it: *ztcl.Interp, args: []const Value, usage: []const u8, want_name: bo
         const name = optName(given, tcl9) orelse {
             if (tcl9) return it.fail("unrecognized option \"{s}\": must be -background, -format, -from, -grayscale, or -metadata", .{given});
             // wish 8.6 gives the usage for an unknown option with no value.
-            if (k + 1 >= args.len) return it.fail("wrong # args: should be \"{s}\"", .{usage});
+            if (k + 1 >= args.len) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s}\"", .{usage});
             return it.fail("unrecognized option \"{s}\": must be -background, -format, -from, or -grayscale", .{given});
         };
         if (std.mem.eql(u8, name, "-grayscale")) {
@@ -362,9 +362,9 @@ pub fn data(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const V
 /// capability of the interpreter applies.
 pub fn write(it: *ztcl.Interp, p: *const Photo, name: []const u8, args: []const Value) ztcl.Error!Value {
     const usage = try std.fmt.allocPrint(it.alloc(), "{s} write fileName ?-option value ...?", .{name});
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s}\"", .{usage});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s}\"", .{usage});
     const o = try parse(it, args, usage, true);
-    const file = o.name orelse return it.fail("wrong # args: should be \"{s}\"", .{usage});
+    const file = o.name orelse return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s}\"", .{usage});
     // Tk 9 has the format "default", which writes no file.
     if (it.tcl9() and list.isDefault(o.format orelse extension(try it.str(file)))) return it.fail("image file format \"default\" has no file writing capability", .{});
     const f: Format = if (o.format) |t| (formatOf(t) orelse return it.fail("image file format \"{s}\" is unknown", .{t})) else formatOf(extension(try it.str(file))) orelse .ppm;

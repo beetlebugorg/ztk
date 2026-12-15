@@ -540,7 +540,7 @@ command listbox {
             .ac activate 1
             .ac index active
         } 1
-        error {listbox .ac2; .ac2 activate} {wrong # args: should be ".ac2 activate index"} {NONE}
+        error {listbox .ac2; .ac2 activate} {wrong # args: should be ".ac2 activate index"} {TCL WRONGARGS}
     }
 
     subcommand bbox {
@@ -555,7 +555,7 @@ command listbox {
             listbox .bb
             .bb bbox 0
         } {} -note {The listbox has no item.}
-        error {listbox .bb2; .bb2 bbox} {wrong # args: should be ".bb2 bbox index"} {NONE}
+        error {listbox .bb2; .bb2 bbox} {wrong # args: should be ".bb2 bbox index"} {TCL WRONGARGS}
     }
 
     subcommand curselection {
@@ -572,7 +572,7 @@ command listbox {
             .cs selection set 1 2
             .cs curselection
         } {1 2}
-        error {listbox .cs2; .cs2 curselection x} {wrong # args: should be ".cs2 curselection"} {NONE}
+        error {listbox .cs2; .cs2 curselection x} {wrong # args: should be ".cs2 curselection"} {TCL WRONGARGS}
     }
 
     subcommand delete {
@@ -595,7 +595,7 @@ command listbox {
             .de2 delete end
             .de2 get 0 end
         } {a b}
-        error {listbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {NONE}
+        error {listbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
         error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
         error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
     }
@@ -618,7 +618,7 @@ command listbox {
             .ge2 insert end red green blue
             .ge2 get 0 end
         } {red green blue}
-        error {listbox .ge3; .ge3 get} {wrong # args: should be ".ge3 get firstIndex ?lastIndex?"} {NONE}
+        error {listbox .ge3; .ge3 get} {wrong # args: should be ".ge3 get firstIndex ?lastIndex?"} {TCL WRONGARGS}
     }
 
     subcommand index {
@@ -636,7 +636,7 @@ command listbox {
         } 3
         error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
         error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
-        error {listbox .ix3; .ix3 index} {wrong # args: should be ".ix3 index index"} {NONE}
+        error {listbox .ix3; .ix3 index} {wrong # args: should be ".ix3 index index"} {TCL WRONGARGS}
     }
 
     subcommand insert {
@@ -653,7 +653,7 @@ command listbox {
             .in insert 0 a
             .in get 0 end
         } {a b c}
-        error {listbox .in2; .in2 insert} {wrong # args: should be ".in2 insert index ?element ...?"} {NONE}
+        error {listbox .in2; .in2 insert} {wrong # args: should be ".in2 insert index ?element ...?"} {TCL WRONGARGS}
     }
 
     subcommand itemcget {
@@ -672,7 +672,7 @@ command listbox {
         } red
         error {listbox .ic2; .ic2 insert end a; .ic2 itemcget 0 -foo} {unknown option "-foo"} {NONE}
         error {listbox .ic3; .ic3 itemcget 4 -background} {item number "4" out of range} {NONE}
-        error {listbox .ic4; .ic4 itemcget 0} {wrong # args: should be ".ic4 itemcget index option"} {NONE}
+        error {listbox .ic4; .ic4 itemcget 0} {wrong # args: should be ".ic4 itemcget index option"} {TCL WRONGARGS}
     }
 
     subcommand itemconfigure {
@@ -708,7 +708,7 @@ command listbox {
             .ne insert end a b c
             .ne nearest 0
         } 0
-        error {listbox .ne2; .ne2 nearest} {wrong # args: should be ".ne2 nearest y"} {NONE}
+        error {listbox .ne2; .ne2 nearest} {wrong # args: should be ".ne2 nearest y"} {TCL WRONGARGS}
     }
 
     subcommand scan {
@@ -725,7 +725,7 @@ command listbox {
             .sc scan mark 0 0
             .sc scan dragto 0 10
         } {}
-        error {listbox .sc2; .sc2 scan mark 1} {wrong # args: should be ".sc2 scan mark|dragto x y"} {NONE}
+        error {listbox .sc2; .sc2 scan mark 1} {wrong # args: should be ".sc2 scan mark|dragto x y"} {TCL WRONGARGS}
     }
 
     subcommand see {
@@ -741,7 +741,7 @@ command listbox {
             .se insert end a b c d e f g h
             .se see 7
         } {}
-        error {listbox .se2; .se2 see} {wrong # args: should be ".se2 see index"} {NONE}
+        error {listbox .se2; .se2 see} {wrong # args: should be ".se2 see index"} {TCL WRONGARGS}
     }
 
     subcommand selection {
@@ -776,7 +776,7 @@ command listbox {
             .sl2 selection includes 1
         } 1
         error {listbox .sl3; .sl3 selection bogus 1} {bad option "bogus": must be anchor, clear, includes, or set} {NONE}
-        error {listbox .sl4; .sl4 selection set} {wrong # args: should be ".sl4 selection option index ?index?"} {NONE}
+        error {listbox .sl4; .sl4 selection set} {wrong # args: should be ".sl4 selection option index ?index?"} {TCL WRONGARGS}
     }
 
     subcommand size {
@@ -792,7 +792,7 @@ command listbox {
             .sz insert end a b c
             .sz size
         } 3
-        error {listbox .sz2; .sz2 size x} {wrong # args: should be ".sz2 size"} {NONE}
+        error {listbox .sz2; .sz2 size x} {wrong # args: should be ".sz2 size"} {TCL WRONGARGS}
     }
 
     subcommand xview {

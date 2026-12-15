@@ -45,7 +45,7 @@ command tk {
         difference {Only on a shared headless display (`ZTK_HEADLESS_DISPLAY`, Linux) does ztk make the name unique among the apps, with ` #2` and so on, and does `send` reach the other apps. On each other display `send` reaches only the app of the caller.}
         example {tk appname editor} editor
         example {tk appname editor; tk appname} editor
-        error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} NONE
+        error {tk appname a b} {wrong # args: should be "tk appname ?newName?"} {TCL WRONGARGS}
     }
 
     subcommand attribtable {
@@ -61,9 +61,9 @@ command tk {
         example {tk attribtable table; table set . saved yes; table get . saved} yes
         example {tk attribtable table; table get . saved no} no
         example {tk attribtable table; frame .f; table set .f a 1 b 2; destroy .f; table pathnames} {}
-        error {tk attribtable} {wrong # args: should be "tk attribtable tableName"} NONE
+        error {tk attribtable} {wrong # args: should be "tk attribtable tableName"} {TCL WRONGARGS}
         error {tk attribtable table; table get .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
-        error {tk attribtable table; table set . a} {wrong # args: should be "table set pathName name value ?name value ...?"} NONE
+        error {tk attribtable table; table set . a} {wrong # args: should be "table set pathName name value ?name value ...?"} {TCL WRONGARGS}
     }
 
     subcommand scaling {
@@ -209,7 +209,7 @@ command tk {
         } 20
         error {tk caret .nope} {bad window path name ".nope"} NONE
         error {tk caret . -size 2} {bad caret option "-size": must be -x, -y, or -height} NONE
-        error {tk caret} {wrong # args: should be "tk caret window ?-x x? ?-y y? ?-height height?"} NONE
+        error {tk caret} {wrong # args: should be "tk caret window ?-x x? ?-y y? ?-height height?"} {TCL WRONGARGS}
         option -x {
             type {integer}
             summary {Sets the x of the caret.}
@@ -267,7 +267,7 @@ command tk {
         example {tk inactive} -1
         example {tk inactive reset} {}
         error {tk inactive now} {bad option "now": must be reset} NONE
-        error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} NONE
+        error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} {TCL WRONGARGS}
         option -displayof {
             type {window}
             summary {Names the window of the display.}

@@ -450,7 +450,7 @@ fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "step")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} step ?amount?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} step ?amount?\"", .{w.path});
         var amount: f64 = 1;
         if (argv.len == 3) {
             const t = try it.str(argv[2]);
@@ -468,7 +468,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         words[0] = .{ .str = if (sub[2] == 'a') "::ttk::progressbar::start" else "::ttk::progressbar::stop" };
         words[1] = .{ .str = w.path };
         const extra = argv[2..];
-        if (extra.len > 2) return it.fail("wrong # args: should be \"{s} {s} ?interval?\"", .{ w.path, sub });
+        if (extra.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} ?interval?\"", .{ w.path, sub });
         for (extra, 0..) |e, k| words[2 + k] = e;
         return try it.callWords(words[0 .. 2 + extra.len]);
     }

@@ -255,7 +255,7 @@ pub fn effState(w: *const Widget, item: *const ItemT) items.State {
 pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const u8) ztcl.Error![]*ItemT {
     const d = dataOf(w);
     const a = it.alloc();
-    if (argv.len < 1) return it.fail("wrong # args: should be \"{s} find searchCommand ?arg ...?\"", .{w.path});
+    if (argv.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} find searchCommand ?arg ...?\"", .{w.path});
     const sc = try it.str(argv[0]);
     const words = [_][]const u8{ "above", "all", "below", "closest", "enclosed", "overlapping", "withtag" };
     var which: ?usize = null;
@@ -265,7 +265,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
     const k = which orelse return it.fail("bad search command \"{s}\": must be above, all, below, closest, enclosed, overlapping, or withtag", .{sc});
     const usage = [_][]const u8{ "above tagOrId", "all", "below tagOrId", "closest x y ?halo? ?start?", "enclosed x1 y1 x2 y2", "overlapping x1 y1 x2 y2", "withtag tagOrId" };
     const counts = [_][2]usize{ .{ 2, 2 }, .{ 1, 1 }, .{ 2, 2 }, .{ 3, 5 }, .{ 5, 5 }, .{ 5, 5 }, .{ 2, 2 } };
-    if (argv.len < counts[k][0] or argv.len > counts[k][1]) return it.fail("wrong # args: should be \"{s} {s} {s}\"", .{ w.path, cmd, usage[k] });
+    if (argv.len < counts[k][0] or argv.len > counts[k][1]) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} {s}\"", .{ w.path, cmd, usage[k] });
     var out: std.ArrayListUnmanaged(*ItemT) = .empty;
     switch (k) {
         0, 2 => {

@@ -1,0 +1,1 @@
+- **The error code of a wrong count of arguments (#2400).** Each Tk command gives `-errorcode` `TCL WRONGARGS` for a wrong count of arguments, as in Tk. 340 places gave `NONE`.

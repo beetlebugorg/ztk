@@ -540,7 +540,7 @@ command ttk::treeview {
             .ttvex insert {} end -id a
             list [.ttvex exists a] [.ttvex exists zz]
         } {1 0}
-        error {ttk::treeview .ttvex2; .ttvex2 exists} {wrong # args: should be ".ttvex2 exists item"} NONE
+        error {ttk::treeview .ttvex2; .ttvex2 exists} {wrong # args: should be ".ttvex2 exists item"} {TCL WRONGARGS}
     }
     subcommand move {
         synopsis {PATHNAME move ITEM PARENT INDEX}
@@ -942,8 +942,8 @@ command ttk::treeview {
             .ttvdr drag #0 100
             expr {[.ttvdr column #0 -width] < 200}
         } 1
-        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column position"} NONE -tcl 8.6
-        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column xposition"} NONE -tcl 9.1
+        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column position"} {TCL WRONGARGS} -tcl 8.6
+        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column xposition"} {TCL WRONGARGS} -tcl 9.1
     }
     subcommand drop {
         synopsis {PATHNAME drop}
@@ -973,7 +973,7 @@ command ttk::treeview {
             list [.ttvaf after a] [.ttvaf after a1] [.ttvaf after -norecurse a]
         } {a1 b b}
         error {ttk::treeview .ttvaf2; .ttvaf2 after -bogus {}} {bad option "-bogus": must be -hidden, -nohidden, -recurse, -recursive, or -norecurse} NONE
-        error {ttk::treeview .ttvaf3; .ttvaf3 after} {wrong # args: should be ".ttvaf3 after ?-hidden? ?-norecurse? item"} NONE
+        error {ttk::treeview .ttvaf3; .ttvaf3 after} {wrong # args: should be ".ttvaf3 after ?-hidden? ?-norecurse? item"} {TCL WRONGARGS}
         option -hidden {
             type {flag}
             summary {Walks the hidden items and the children of a closed item too.}
@@ -1031,7 +1031,7 @@ command ttk::treeview {
             .ttvra item a -open 1
             list [.ttvra range a b] [.ttvra range b a]
         } {{a a1 b} {b a1 a}}
-        error {ttk::treeview .ttvra2; .ttvra2 range {}} {wrong # args: should be ".ttvra2 range ?-hidden? ?-norecurse? first last"} NONE
+        error {ttk::treeview .ttvra2; .ttvra2 range {}} {wrong # args: should be ".ttvra2 range ?-hidden? ?-norecurse? first last"} {TCL WRONGARGS}
         option -hidden {
             type {flag}
             summary {Walks the hidden items and the children of a closed item too.}
@@ -1084,7 +1084,7 @@ command ttk::treeview {
             .ttvvi insert {} end -id b
             list [.ttvvi visible a] [.ttvvi visible a1]
         } {1 0}
-        error {ttk::treeview .ttvvi2; .ttvvi2 visible} {wrong # args: should be ".ttvvi2 visible item"} NONE
+        error {ttk::treeview .ttvvi2; .ttvvi2 visible} {wrong # args: should be ".ttvvi2 visible item"} {TCL WRONGARGS}
     }
     subcommand depth {
         tcl 9.1
@@ -1133,7 +1133,7 @@ command ttk::treeview {
             .ttvdd detach a
             list [.ttvdd detached] [lsort [.ttvdd detached -all]] [.ttvdd detached a1] [.ttvdd detached b]
         } {a {a a1} 1 0}
-        error {ttk::treeview .ttvdd2; .ttvdd2 detached {} x} {wrong # args: should be ".ttvdd2 detached ?-all|item?"} NONE
+        error {ttk::treeview .ttvdd2; .ttvdd2 detached {} x} {wrong # args: should be ".ttvdd2 detached ?-all|item?"} {TCL WRONGARGS}
         option -all {
             type {flag}
             summary {Gives each detached item and each item under it.}
@@ -1170,7 +1170,7 @@ command ttk::treeview {
             .ttvex expand -recurse {}
             list [.ttvex item a -open] [.ttvex item a1 -open]
         } {1 0}
-        error {ttk::treeview .ttvex2; .ttvex2 expand} {wrong # args: should be ".ttvex2 expand ?-recurse? items"} NONE
+        error {ttk::treeview .ttvex2; .ttvex2 expand} {wrong # args: should be ".ttvex2 expand ?-recurse? items"} {TCL WRONGARGS}
         option -recurse {
             type {flag}
             summary {Also opens each item with children under ITEMS.}
@@ -1192,7 +1192,7 @@ command ttk::treeview {
             .ttvco collapse -recurse {}
             list [.ttvco item a -open] [.ttvco item a1 -open]
         } {0 0}
-        error {ttk::treeview .ttvco2; .ttvco2 collapse} {wrong # args: should be ".ttvco2 collapse ?-recurse? items"} NONE
+        error {ttk::treeview .ttvco2; .ttvco2 collapse} {wrong # args: should be ".ttvco2 collapse ?-recurse? items"} {TCL WRONGARGS}
         option -recurse {
             type {flag}
             summary {Also closes each item under ITEMS.}
@@ -1252,7 +1252,7 @@ command ttk::treeview {
             ttk::treeview .ttvcu
             .ttvcu current
         } {}
-        error {ttk::treeview .ttvcu2; .ttvcu2 current x} {wrong # args: should be ".ttvcu2 current"} NONE
+        error {ttk::treeview .ttvcu2; .ttvcu2 current x} {wrong # args: should be ".ttvcu2 current"} {TCL WRONGARGS}
     }
     subcommand xview {
         synopsis {PATHNAME xview}
@@ -1316,7 +1316,7 @@ command ttk::treeview {
             .ttvsx3 instate readonly
         } 0
         error {ttk::treeview .ttvsx4; .ttvsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::treeview .ttvsx5; .ttvsx5 state a b} {wrong # args: should be ".ttvsx5 state state-spec"} NONE
+        error {ttk::treeview .ttvsx5; .ttvsx5 state a b} {wrong # args: should be ".ttvsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -1335,7 +1335,7 @@ command ttk::treeview {
             ttk::treeview .ttvis2
             .ttvis2 instate !disabled {list ok}
         } ok
-        error {ttk::treeview .ttvis3; .ttvis3 instate} {wrong # args: should be ".ttvis3 instate state-spec ?script?"} NONE
+        error {ttk::treeview .ttvis3; .ttvis3 instate} {wrong # args: should be ".ttvis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::treeview .ttvis4; .ttvis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand cget {

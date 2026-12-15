@@ -48,7 +48,7 @@ command ttk::style {
             ttk::style configure . -foreground navy
             ttk::style lookup TLabel -foreground
         } navy
-        error {ttk::style configure} {wrong # args: should be "ttk::style configure style ?-option ?value...??"} NONE
+        error {ttk::style configure} {wrong # args: should be "ttk::style configure style ?-option ?value...??"} {TCL WRONGARGS}
     }
     subcommand map {
         synopsis {ttk::style map STYLE}

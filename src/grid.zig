@@ -1119,7 +1119,7 @@ fn sizeCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const u8) ztcl.Error!Value {
-    if (args.len < 1 or args.len % 2 == 0) return it.fail("wrong # args: should be \"grid {s} window ?-option value ...?\"", .{cmdname});
+    if (args.len < 1 or args.len % 2 == 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grid {s} window ?-option value ...?\"", .{cmdname});
     const w = try containerArg(it, app, args[0]);
     var want_row: ?i64 = null;
     var want_col: ?i64 = null;
@@ -1198,7 +1198,7 @@ fn clampIdx(v: i64, n: usize) usize {
 }
 
 fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 1 and args.len != 3 and args.len != 5) return it.fail("wrong # args: should be \"grid bbox {s} ?column row ?column row??\"", .{masterWord(it)});
+    if (args.len != 1 and args.len != 3 and args.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grid bbox {s} ?column row ?column row??\"", .{masterWord(it)});
     const w = try containerArg(it, app, args[0]);
     var c1: ?i64 = null;
     var r1: ?i64 = null;
@@ -1239,7 +1239,7 @@ fn bboxCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
 }
 
 fn locationCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
-    if (args.len != 3) return it.fail("wrong # args: should be \"grid location {s} x y\"", .{masterWord(it)});
+    if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grid location {s} x y\"", .{masterWord(it)});
     const w = try containerArg(it, app, args[0]);
     const x = options.parsePixels(try strOf(it, args[1]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[1]), false);
     const y = options.parsePixels(try strOf(it, args[2]), app.scaling) orelse return options.failPixels(it, null, try strOf(it, args[2]), false);
@@ -1286,7 +1286,7 @@ fn lineValue(it: *ztcl.Interp, l: Line, which: usize) ztcl.Error!Value {
 
 fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Error!Value {
     const cmdname = if (axis == .x) "columnconfigure" else "rowconfigure";
-    if (args.len < 2) return it.fail("wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
+    if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
     const w = try containerArg(it, app, args[0]);
     // The index: a list of numbers, `all`, or widget paths.
     const idx_items = try it.list(args[1]);
@@ -1340,7 +1340,7 @@ fn lineCmd(it: *ztcl.Interp, app: *App, args: []const Value, axis: Axis) ztcl.Er
         }
         return ztcl.value.wrapList(a, items);
     }
-    if (opt_args.len % 2 != 0) return it.fail("wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
+    if (opt_args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"grid {s} {s} index ?-option value ...?\"", .{ cmdname, masterWord(it) });
     // Parse all the options first, then apply.
     var set_minsize: ?i32 = null;
     var set_pad: ?i32 = null;

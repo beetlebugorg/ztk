@@ -46,7 +46,7 @@ command wm {
             wm aspect .t 1 2 3 4
             wm aspect .t
         } {1 2 3 4}
-        error {wm aspect .t 1 2 3} {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"} NONE
+        error {wm aspect .t 1 2 3} {wrong # args: should be "wm aspect window ?minNumer minDenom maxNumer maxDenom?"} {TCL WRONGARGS}
         error {wm aspect .t 1 0 3 4} {aspect number can't be <= 0} NONE
     }
 
@@ -67,7 +67,7 @@ command wm {
         } {-alpha 1.0 -fullscreen 0 -topmost 0 -type {} -zoomed 0} -tcl 9.1 -note {Tk 9.1 on X11 sorts the attributes.}
         error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -topmost, -zoomed, -fullscreen, or -type} NONE -tcl 8.6
         error {wm attributes .t -bogus} {bad attribute "-bogus": must be -alpha, -fullscreen, -topmost, -type, or -zoomed} NONE -tcl 9.1
-        error {wm attributes .t -alpha 0.5 -topmost} {wrong # args: should be "wm attributes window ?-option value ...?"} NONE
+        error {wm attributes .t -alpha 0.5 -topmost} {wrong # args: should be "wm attributes window ?-option value ...?"} {TCL WRONGARGS}
 
         option -alpha {
             value FRACTION
@@ -185,7 +185,7 @@ command wm {
             wm client .t host1
             wm client .t
         } {host1}
-        error {wm client .t a b} {wrong # args: should be "wm client window ?name?"} NONE
+        error {wm client .t a b} {wrong # args: should be "wm client window ?name?"} {TCL WRONGARGS}
     }
 
     subcommand colormapwindows {
@@ -198,7 +198,7 @@ command wm {
             wm colormapwindows .t .t
             wm colormapwindows .t
         } {.t}
-        error {wm colormapwindows .t a b} {wrong # args: should be "wm colormapwindows window ?windowList?"} NONE
+        error {wm colormapwindows .t a b} {wrong # args: should be "wm colormapwindows window ?windowList?"} {TCL WRONGARGS}
     }
 
     subcommand command {
@@ -211,7 +211,7 @@ command wm {
             wm command .t {prog -x}
             wm command .t
         } {prog -x}
-        error {wm command .t a b} {wrong # args: should be "wm command window ?value?"} NONE
+        error {wm command .t a b} {wrong # args: should be "wm command window ?value?"} {TCL WRONGARGS}
     }
 
     subcommand deiconify {
@@ -226,7 +226,7 @@ command wm {
             update
             list [wm state .t] [winfo ismapped .t]
         } {normal 1}
-        error {wm deiconify .t x} {wrong # args: should be "wm deiconify window"} NONE
+        error {wm deiconify .t x} {wrong # args: should be "wm deiconify window"} {TCL WRONGARGS}
     }
 
     subcommand focusmodel {
@@ -327,7 +327,7 @@ command wm {
             wm group .t .
             wm group .t
         } {.}
-        error {wm group .t a b} {wrong # args: should be "wm group window ?pathName?"} NONE
+        error {wm group .t a b} {wrong # args: should be "wm group window ?pathName?"} {TCL WRONGARGS}
     }
 
     subcommand iconbadge {
@@ -377,7 +377,7 @@ command wm {
             wm iconify .t
             wm state .t
         } {iconic}
-        error {wm iconify .t x} {wrong # args: should be "wm iconify window"} NONE
+        error {wm iconify .t x} {wrong # args: should be "wm iconify window"} {TCL WRONGARGS}
     }
 
     subcommand iconmask {
@@ -390,7 +390,7 @@ command wm {
             wm iconmask .t info
             wm iconmask .t
         } {info}
-        error {wm iconmask .t a b} {wrong # args: should be "wm iconmask window ?bitmap?"} NONE
+        error {wm iconmask .t a b} {wrong # args: should be "wm iconmask window ?bitmap?"} {TCL WRONGARGS}
     }
 
     subcommand iconname {
@@ -403,7 +403,7 @@ command wm {
             wm iconname .t Notes
             wm iconname .t
         } {Notes}
-        error {wm iconname .t a b} {wrong # args: should be "wm iconname window ?newName?"} NONE
+        error {wm iconname .t a b} {wrong # args: should be "wm iconname window ?newName?"} {TCL WRONGARGS}
     }
 
     subcommand iconphoto {
@@ -416,7 +416,7 @@ command wm {
             image create photo ic -width 16 -height 16
             wm iconphoto .t ic
         } {}
-        error {wm iconphoto .t} {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"} NONE
+        error {wm iconphoto .t} {wrong # args: should be "wm iconphoto window ?-default? image1 ?image2 ...?"} {TCL WRONGARGS}
         error {wm iconphoto .t noimage} {can't use "noimage" as iconphoto: not a photo image} NONE
         option -default {
             type {flag}
@@ -434,7 +434,7 @@ command wm {
             wm iconposition .t 5 6
             wm iconposition .t
         } {5 6}
-        error {wm iconposition .t 1} {wrong # args: should be "wm iconposition window ?x y?"} NONE
+        error {wm iconposition .t 1} {wrong # args: should be "wm iconposition window ?x y?"} {TCL WRONGARGS}
         error {wm iconposition .t x 1} {expected integer but got "x"} {TCL VALUE NUMBER}
     }
 
@@ -448,7 +448,7 @@ command wm {
             wm iconwindow .t .
             wm iconwindow .t
         } {.}
-        error {wm iconwindow .t a b} {wrong # args: should be "wm iconwindow window ?pathName?"} NONE
+        error {wm iconwindow .t a b} {wrong # args: should be "wm iconwindow window ?pathName?"} {TCL WRONGARGS}
     }
 
     subcommand manage {
@@ -503,7 +503,7 @@ command wm {
             wm maxsize .t 300 200
             wm maxsize .t
         } {300 200}
-        error {wm maxsize .t 1} {wrong # args: should be "wm maxsize window ?width height?"} NONE
+        error {wm maxsize .t 1} {wrong # args: should be "wm maxsize window ?width height?"} {TCL WRONGARGS}
         error {wm maxsize .t x 1} {expected integer but got "x"} NONE -tcl 8.6
         error {wm maxsize .t x 1} {expected screen distance but got "x"} NONE -tcl 9.1
     }
@@ -518,7 +518,7 @@ command wm {
             wm minsize .t 50 40
             wm minsize .t
         } {50 40}
-        error {wm minsize .t 1} {wrong # args: should be "wm minsize window ?width height?"} NONE
+        error {wm minsize .t 1} {wrong # args: should be "wm minsize window ?width height?"} {TCL WRONGARGS}
         error {wm minsize .t x 1} {expected integer but got "x"} NONE -tcl 8.6
         error {wm minsize .t x 1} {expected screen distance but got "x"} NONE -tcl 9.1
     }
@@ -563,7 +563,7 @@ command wm {
             wm protocol .t WM_DELETE_WINDOW {}
             wm protocol .t
         } {}
-        error {wm protocol .t a b c} {wrong # args: should be "wm protocol window ?name? ?command?"} NONE
+        error {wm protocol .t a b c} {wrong # args: should be "wm protocol window ?name? ?command?"} {TCL WRONGARGS}
     }
 
     subcommand resizable {
@@ -578,7 +578,7 @@ command wm {
             list $a [wm resizable .t]
         } {{1 1} {0 1}}
         error {wm resizable .t x 1} {expected boolean value but got "x"} {TCL VALUE NUMBER}
-        error {wm resizable .t 1} {wrong # args: should be "wm resizable window ?width height?"} NONE
+        error {wm resizable .t 1} {wrong # args: should be "wm resizable window ?width height?"} {TCL WRONGARGS}
     }
 
     subcommand sizefrom {
@@ -615,7 +615,7 @@ command wm {
             wm stackorder .u isabove .
         } 1
         error {wm stackorder . is .} {ambiguous argument "is": must be isabove or isbelow} NONE
-        error {wm stackorder . isabove} {wrong # args: should be "wm stackorder window ?isabove|isbelow window?"} NONE
+        error {wm stackorder . isabove} {wrong # args: should be "wm stackorder window ?isabove|isbelow window?"} {TCL WRONGARGS}
     }
 
     subcommand state {
@@ -630,7 +630,7 @@ command wm {
             wm state .t normal
             list $a [wm state .t]
         } {withdrawn normal}
-        error {wm state .t normal extra} {wrong # args: should be "wm state window ?state?"} NONE
+        error {wm state .t normal extra} {wrong # args: should be "wm state window ?state?"} {TCL WRONGARGS}
     }
 
     subcommand title {
@@ -647,7 +647,7 @@ command wm {
             toplevel .t2
             wm title .t2
         } {t2}
-        error {wm title .t a b} {wrong # args: should be "wm title window ?newTitle?"} NONE
+        error {wm title .t a b} {wrong # args: should be "wm title window ?newTitle?"} {TCL WRONGARGS}
     }
 
     subcommand transient {
@@ -682,6 +682,6 @@ command wm {
             update
             list [wm state .t] [winfo ismapped .t]
         } {withdrawn 0}
-        error {wm withdraw .t x} {wrong # args: should be "wm withdraw window"} NONE
+        error {wm withdraw .t x} {wrong # args: should be "wm withdraw window"} {TCL WRONGARGS}
     }
 }

@@ -177,14 +177,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "switchstate")) {
         if (argv.len == 2) return .{ .int = @intFromBool(w.state.selected) };
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} switchstate ?boolean?\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} switchstate ?boolean?\"", .{w.path});
         const t = try it.str(argv[2]);
         const on = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
         return try switchTo(w, it, on);
     }
     if (std.mem.eql(u8, sub, "toggle")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} toggle\"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} toggle\"", .{w.path});
         if (w.state.disabled) return Value.empty;
         return try switchTo(w, it, !w.state.selected);
     }
@@ -206,7 +206,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .str = "padding" };
     }
     if (std.mem.eql(u8, sub, "get")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} get ?min|max|x?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get ?min|max|x?\"", .{w.path});
         if (argv.len == 2) return .{ .double = current(w, tr.travel) };
         const t = try it.str(argv[2]);
         if (std.mem.eql(u8, t, "min")) return .{ .double = 0 };
@@ -215,14 +215,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .double = std.math.clamp(x - tr.x0, 0, tr.travel) };
     }
     if (std.mem.eql(u8, sub, "set")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} set value\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         const v = try it.real(argv[2]);
         check.knobOf(w).* = std.math.clamp(v, 0, tr.travel);
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "xcoord")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} xcoord ?value?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} xcoord ?value?\"", .{w.path});
         const v = if (argv.len == 3) std.math.clamp(try it.real(argv[2]), 0, tr.travel) else current(w, tr.travel);
         return .{ .int = @intFromFloat(@round(tr.x0 + v)) };
     }

@@ -512,7 +512,7 @@ command ttk::combobox {
         error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {index "5" out of range} {TTK COMBOBOX IDX_RANGE} -tcl 9.1
         error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} {TTK COMBOBOX IDX_VALUE} -tcl 8.6
         error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {bad index "x"} {TTK COMBOBOX IDX_VALUE} -tcl 9.1
-        error {ttk::combobox .tcbcu5; .tcbcu5 current 1 2} {wrong # args: should be ".tcbcu5 current ?newIndex?"} NONE
+        error {ttk::combobox .tcbcu5; .tcbcu5 current 1 2} {wrong # args: should be ".tcbcu5 current ?newIndex?"} {TCL WRONGARGS}
     }
     subcommand delete {
         synopsis {PATHNAME delete FIRST ?LAST?}
@@ -636,7 +636,7 @@ command ttk::combobox {
             .tcbse set b
             .tcbse get
         } b
-        error {ttk::combobox .tcbse2; .tcbse2 set} {wrong # args: should be ".tcbse2 set value"} NONE
+        error {ttk::combobox .tcbse2; .tcbse2 set} {wrong # args: should be ".tcbse2 set value"} {TCL WRONGARGS}
     }
     subcommand validate {
         synopsis {PATHNAME validate}
@@ -708,7 +708,7 @@ command ttk::combobox {
             .tcbsx3 instate readonly
         } 0
         error {ttk::combobox .tcbsx4; .tcbsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::combobox .tcbsx5; .tcbsx5 state a b} {wrong # args: should be ".tcbsx5 state state-spec"} NONE
+        error {ttk::combobox .tcbsx5; .tcbsx5 state a b} {wrong # args: should be ".tcbsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -727,7 +727,7 @@ command ttk::combobox {
             ttk::combobox .tcbis2
             .tcbis2 instate !disabled {list ok}
         } ok
-        error {ttk::combobox .tcbis3; .tcbis3 instate} {wrong # args: should be ".tcbis3 instate state-spec ?script?"} NONE
+        error {ttk::combobox .tcbis3; .tcbis3 instate} {wrong # args: should be ".tcbis3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::combobox .tcbis4; .tcbis4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -743,7 +743,7 @@ command ttk::combobox {
             .tcbid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::combobox .tcbid2; .tcbid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::combobox .tcbid3; .tcbid3 identify 1} {wrong # args: should be ".tcbid3 identify ?what? x y"} NONE
+        error {ttk::combobox .tcbid3; .tcbid3 identify 1} {wrong # args: should be ".tcbid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

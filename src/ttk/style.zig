@@ -727,7 +727,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         0, 1 => |which| {
             const is_map = which == 1;
             const name = subs[which];
-            if (argv.len < 3 or (argv.len > 4 and argv.len % 2 == 0)) return it.fail("wrong # args: should be \"ttk::style {s} style ?-option ?value...??\"", .{name});
+            if (argv.len < 3 or (argv.len > 4 and argv.len % 2 == 0)) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ttk::style {s} style ?-option ?value...??\"", .{name});
             const st = try it.str(argv[2]);
             const th = &d.themes.items[target(d)];
             const list = if (is_map) &th.map else &th.conf;

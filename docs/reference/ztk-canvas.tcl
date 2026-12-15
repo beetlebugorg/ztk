@@ -23,7 +23,7 @@ command ztk::canvas {
         .eg move selected 5 5
         .eg coords 1
     } {15.0 15.0 55.0 55.0}
-    error {ztk::canvas} {wrong # args: should be "ztk::canvas select|selection|rulers|drag pathName ?arg ...?"} NONE
+    error {ztk::canvas} {wrong # args: should be "ztk::canvas select|selection|rulers|drag pathName ?arg ...?"} {TCL WRONGARGS}
     error {ztk::canvas select .} {"." is not a canvas} NONE
 
     subcommand select {
@@ -114,7 +114,7 @@ command ztk::canvas {
             ztk::canvas selection .es remove 1
             ztk::canvas selection .es
         } {2}
-        error {canvas .es2; ztk::canvas selection .es2 spin} {wrong # args: should be "ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?"} NONE
+        error {canvas .es2; ztk::canvas selection .es2 spin} {wrong # args: should be "ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?"} {TCL WRONGARGS}
     }
 
     subcommand rulers {

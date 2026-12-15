@@ -52,7 +52,7 @@ const usage = "transform tagOrId ?matrix?|translate dx dy|rotate angle ?x y?|sca
 
 /// `CANVAS transform TAGORID ...`.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
     const list = try matching(w, it, args[0]);
     if (args.len == 1) {
         if (list.len == 0) return Value.empty;
@@ -61,20 +61,20 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const sub = try it.str(args[1]);
     const rest = args[2..];
     if (std.mem.eql(u8, sub, "translate")) {
-        if (rest.len != 2) return it.fail("wrong # args: should be \"{s} transform tagOrId translate dx dy\"", .{w.path});
+        if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId translate dx dy\"", .{w.path});
         const m = xform.translate(try dist(w, it, rest[0]), try dist(w, it, rest[1]));
         for (list) |item| try pre(w, it, item, m);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "rotate")) {
-        if (rest.len != 1 and rest.len != 3) return it.fail("wrong # args: should be \"{s} transform tagOrId rotate angle ?x y?\"", .{w.path});
+        if (rest.len != 1 and rest.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId rotate angle ?x y?\"", .{w.path});
         const c = try center(w, it, rest[1..]);
         const m = xform.about(xform.rotate(try dbl(it, rest[0])), c[0], c[1]);
         for (list) |item| try pre(w, it, item, m);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "scale")) {
-        if (rest.len != 1 and rest.len != 2 and rest.len != 4) return it.fail("wrong # args: should be \"{s} transform tagOrId scale sx ?sy? ?x y?\"", .{w.path});
+        if (rest.len != 1 and rest.len != 2 and rest.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId scale sx ?sy? ?x y?\"", .{w.path});
         const sx = try dbl(it, rest[0]);
         const sy = if (rest.len >= 2) try dbl(it, rest[1]) else sx;
         const c = try center(w, it, if (rest.len == 4) rest[2..] else &.{});
@@ -83,19 +83,19 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "skew")) {
-        if (rest.len != 2 and rest.len != 4) return it.fail("wrong # args: should be \"{s} transform tagOrId skew ax ay ?x y?\"", .{w.path});
+        if (rest.len != 2 and rest.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId skew ax ay ?x y?\"", .{w.path});
         const c = try center(w, it, rest[2..]);
         const m = xform.about(xform.skew(try dbl(it, rest[0]), try dbl(it, rest[1])), c[0], c[1]);
         for (list) |item| try pre(w, it, item, m);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "canvas")) {
-        if (rest.len != 0) return it.fail("wrong # args: should be \"{s} transform tagOrId canvas\"", .{w.path});
+        if (rest.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId canvas\"", .{w.path});
         if (list.len == 0) return Value.empty;
         return matValue(it, of(list[0]));
     }
     if (std.mem.eql(u8, sub, "map") or std.mem.eql(u8, sub, "unmap")) {
-        if (rest.len == 0 or rest.len % 2 != 0) return it.fail("wrong # args: should be \"{s} transform tagOrId {s} x y ?x y ...?\"", .{ w.path, sub });
+        if (rest.len == 0 or rest.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId {s} x y ?x y ...?\"", .{ w.path, sub });
         if (list.len == 0) return Value.empty;
         var m = of(list[0]);
         if (sub[0] == 'u') m = xform.invert(m) orelse return it.fail("the transform of item {d} has no inverse", .{list[0].id});

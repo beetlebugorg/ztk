@@ -76,7 +76,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "postscript")) return try @import("postscript.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "xview") or std.mem.eql(u8, sub, "yview")) return try view(w, it, argv, sub[0] == 'y');
     if (std.mem.eql(u8, sub, "coords")) {
-        if (args.len < 1) return it.fail("wrong # args: should be \"{s} coords tagOrId ?x y x y ...?\"", .{w.path});
+        if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} coords tagOrId ?x y x y ...?\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         if (args.len == 1) {
             const vals = try a.alloc(Value, item.coords().len);
@@ -87,7 +87,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "itemconfigure")) {
-        if (args.len < 1) return it.fail("wrong # args: should be \"{s} itemconfigure tagOrId ?-option value ...?\"", .{w.path});
+        if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} itemconfigure tagOrId ?-option value ...?\"", .{w.path});
         const list = try matching(w, it, args[0]);
         if (args.len <= 2) {
             if (list.len == 0) return Value.empty;
@@ -108,7 +108,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "itemcget")) {
-        if (args.len != 2) return it.fail("wrong # args: should be \"{s} itemcget tagOrId option\"", .{w.path});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} itemcget tagOrId option\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         // The -height of an arc of Tk 9.1 keeps no value.
         if (item.type == .arc and it.tcl9() and @import("create.zig").isArcHeight(try it.str(args[1]))) return .{ .str = "0.0" };
@@ -128,7 +128,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "move") or std.mem.eql(u8, sub, "moveto")) {
         const to = sub.len == 6;
-        if (args.len != 3) return it.fail("wrong # args: should be \"{s} {s} tagOrId {s}\"", .{ w.path, sub, if (to) "x y" else "xAmount yAmount" });
+        if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} tagOrId {s}\"", .{ w.path, sub, if (to) "x y" else "xAmount yAmount" });
         const list = try matching(w, it, args[0]);
         var dx: f64 = 0;
         var dy: f64 = 0;
@@ -158,7 +158,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "scale")) {
-        if (args.len != 5) return it.fail("wrong # args: should be \"{s} scale tagOrId xOrigin yOrigin xScale yScale\"", .{w.path});
+        if (args.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scale tagOrId xOrigin yOrigin xScale yScale\"", .{w.path});
         const ox = try dist(w, it, args[1]);
         const oy = try dist(w, it, args[2]);
         const sx = try dbl(it, args[3]);
@@ -186,7 +186,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "rotate")) {
-        if (args.len != 4) return it.fail("wrong # args: should be \"{s} rotate tagOrId x y angle\"", .{w.path});
+        if (args.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} rotate tagOrId x y angle\"", .{w.path});
         const center: [2]f64 = .{ try dist(w, it, args[1]), try dist(w, it, args[2]) };
         const angle = try dbl(it, args[3]);
         const spin = Spin.degrees(angle);
@@ -208,7 +208,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 
     if (std.mem.eql(u8, sub, "image")) return try toPhoto(w, it, args);
     if (std.mem.eql(u8, sub, "addtag")) {
-        if (args.len < 2) return it.fail("wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
+        if (args.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} addtag tag searchCommand ?arg ...?\"", .{w.path});
         const tag = try it.str(args[0]);
         const list = try findItems(w, it, args[1..], "addtag");
         for (list) |item| if (!item.hasTag(tag)) {
@@ -218,7 +218,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "dtag")) {
-        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} dtag tagOrId ?tagToDelete?\"", .{w.path});
+        if (args.len < 1 or args.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} dtag tagOrId ?tagToDelete?\"", .{w.path});
         const tag = try it.str(args[if (args.len == 2) 1 else 0]);
         for (try matching(w, it, args[0])) |item| {
             if (!item.hasTag(tag)) continue;
@@ -229,7 +229,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "gettags")) {
-        if (args.len != 1) return it.fail("wrong # args: should be \"{s} gettags tagOrId\"", .{w.path});
+        if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} gettags tagOrId\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         var out: std.ArrayList(u8) = .empty;
         for (item.tagNames(), 0..) |t, k| {
@@ -244,12 +244,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "find")) return try idsValue(it, try findItems(w, it, args, "find"));
     if (std.mem.eql(u8, sub, "type")) {
-        if (args.len != 1) return it.fail("wrong # args: should be \"{s} type tag\"", .{w.path});
+        if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} type tag\"", .{w.path});
         const item = (try first(w, it, args[0])) orelse return Value.empty;
         return .{ .str = items.type_names[@backingInt(item.type)] };
     }
     if (std.mem.eql(u8, sub, "bbox")) {
-        if (args.len < 1) return it.fail("wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
+        if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
         var r: ?items.Box = null;
         for (args) |v| for (try matching(w, it, v)) |item| {
             if (effState(w, item) == .hidden) continue;
@@ -261,7 +261,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "raise") or std.mem.eql(u8, sub, "lower")) {
         const up = sub[0] == 'r';
-        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} tagOrId ?{s}?\"", .{ w.path, sub, if (up) "aboveThis" else "belowThis" });
+        if (args.len < 1 or args.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} tagOrId ?{s}?\"", .{ w.path, sub, if (up) "aboveThis" else "belowThis" });
         var ref: ?*ItemT = null;
         if (args.len == 2) {
             const r = try matching(w, it, args[1]);
@@ -303,7 +303,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "bind")) return try bindItem(w, it, args);
     if (std.mem.eql(u8, sub, "canvasx") or std.mem.eql(u8, sub, "canvasy")) {
-        if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"{s} {s} screen{c} ?gridspacing?\"", .{ w.path, sub, sub[6] });
+        if (args.len < 1 or args.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} screen{c} ?gridspacing?\"", .{ w.path, sub, sub[6] });
         // As Tk: the screen coordinate in whole pixels, rounded away
         // from zero, and the grid the same on each side of zero.
         // At a zoom the window pixel is 1 / zoom canvas units.
@@ -317,12 +317,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return .{ .str = try options.formatDouble(a, v) };
     }
     if (std.mem.eql(u8, sub, "scan")) {
-        if (args.len < 3 or args.len > 4) return it.fail("wrong # args: should be \"{s} scan mark|dragto x y ?dragGain?\"", .{w.path});
+        if (args.len < 3 or args.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark|dragto x y ?dragGain?\"", .{w.path});
         const op = try it.str(args[0]);
         const x: i32 = @intCast(std.math.clamp(try it.int(args[1]), -1 << 30, 1 << 30));
         const y: i32 = @intCast(std.math.clamp(try it.int(args[2]), -1 << 30, 1 << 30));
         if (std.mem.eql(u8, op, "mark")) {
-            if (args.len != 3) return it.fail("wrong # args: should be \"{s} scan mark x y\"", .{w.path});
+            if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark x y\"", .{w.path});
             d.scan_x = x;
             d.scan_y = y;
             const o = origin(w);
@@ -339,7 +339,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return it.fail("bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     }
     if (std.mem.eql(u8, sub, "focus")) {
-        if (args.len > 1) return it.fail("wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});
+        if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});
         if (args.len == 0) return if (d.focus_item) |f| .{ .int = f.id } else Value.empty;
         if ((try it.str(args[0])).len == 0) {
             d.focus_item = null;
@@ -354,7 +354,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "select")) return try selectCmd(w, it, args);
     if (std.mem.eql(u8, sub, "icursor")) {
-        if (args.len != 2) return it.fail("wrong # args: should be \"{s} icursor tagOrId index\"", .{w.path});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} icursor tagOrId index\"", .{w.path});
         for (try matching(w, it, args[0])) |item| if (item.type == .text) {
             item.exm().insert = try textIndex(w, it, item, args[1]);
         };
@@ -362,24 +362,24 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "index")) {
-        if (args.len != 2) return it.fail("wrong # args: should be \"{s} index tagOrId string\"", .{w.path});
+        if (args.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index tagOrId string\"", .{w.path});
         for (try matching(w, it, args[0])) |item| if (editable(item)) {
             return .{ .int = @intCast(try textIndex(w, it, item, args[1])) };
         };
         return it.fail("can't find an indexable item \"{s}\"", .{try it.str(args[0])});
     }
     if (std.mem.eql(u8, sub, "insert")) {
-        if (args.len != 3) return it.fail("wrong # args: should be \"{s} insert tagOrId beforeThis string\"", .{w.path});
+        if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert tagOrId beforeThis string\"", .{w.path});
         for (try matching(w, it, args[0])) |item| try insertInto(w, it, item, args[1], args[2]);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "dchars")) {
-        if (args.len < 2 or args.len > 3) return it.fail("wrong # args: should be \"{s} dchars tagOrId first ?last?\"", .{w.path});
+        if (args.len < 2 or args.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} dchars tagOrId first ?last?\"", .{w.path});
         for (try matching(w, it, args[0])) |item| try deleteChars(w, it, item, args[1], if (args.len == 3) args[2] else args[1]);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "rchars")) {
-        if (args.len != 4) return it.fail("wrong # args: should be \"{s} rchars tagOrId first last string\"", .{w.path});
+        if (args.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} rchars tagOrId first last string\"", .{w.path});
         for (try matching(w, it, args[0])) |item| {
             if (!editable(item)) continue;
             const f = try textIndex(w, it, item, args[1]);
@@ -389,7 +389,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "imove")) {
-        if (args.len != 4) return it.fail("wrong # args: should be \"{s} imove tagOrId index x y\"", .{w.path});
+        if (args.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} imove tagOrId index x y\"", .{w.path});
         const x = try dist(w, it, args[2]);
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
@@ -532,7 +532,7 @@ fn markMoving(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
 fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
     const a = it.alloc();
-    if (args.len < 1 or args.len > 3) return it.fail("wrong # args: should be \"{s} bind tagOrId ?sequence? ?command?\"", .{w.path});
+    if (args.len < 1 or args.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bind tagOrId ?sequence? ?command?\"", .{w.path});
     const tag = try it.str(args[0]);
     if (args.len == 1) {
         const pats = try d.bindings.list(tag, a);

@@ -263,7 +263,7 @@ const usage = "new|open|save|saveas|export|close|revert|modified|change|path|cge
 fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const name = try it.str(argv[0]);
     const d = find(it, name) orelse return it.fail("invalid command name \"{s}\"", .{name});
-    if (argv.len < 2) return it.fail("wrong # args: should be \"{s} " ++ usage ++ "\"", .{name});
+    if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} " ++ usage ++ "\"", .{name});
     const sub = try it.str(argv[1]);
     d.busy += 1;
     defer {
@@ -272,7 +272,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     }
     const eq = std.mem.eql;
     if (eq(u8, sub, "new") or eq(u8, sub, "save") or eq(u8, sub, "saveas") or eq(u8, sub, "close")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} {s}\"", .{ name, sub });
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ name, sub });
         const done = if (eq(u8, sub, "new"))
             try actNew(d, it)
         else if (eq(u8, sub, "save"))
@@ -284,22 +284,22 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return .{ .int = @intFromBool(done) };
     }
     if (eq(u8, sub, "export")) {
-        if (argv.len > 4) return it.fail("wrong # args: should be \"{s} export ?type? ?path?\"", .{name});
+        if (argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} export ?type? ?path?\"", .{name});
         const ty = if (argv.len >= 3) try it.alloc().dupe(u8, try it.str(argv[2])) else "";
         const path = if (argv.len == 4) try it.alloc().dupe(u8, try it.str(argv[3])) else "";
         return .{ .int = @intFromBool(try exportTo(d, it, ty, path)) };
     }
     if (eq(u8, sub, "revert")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} revert\"", .{name});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} revert\"", .{name});
         return .{ .int = @intFromBool(try revert(d, it)) };
     }
     if (eq(u8, sub, "open")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} open ?path?\"", .{name});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} open ?path?\"", .{name});
         const path = if (argv.len == 3) try it.str(argv[2]) else "";
         return .{ .int = @intFromBool(try open(d, it, path)) };
     }
     if (eq(u8, sub, "modified")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} modified ?boolean?\"", .{name});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} modified ?boolean?\"", .{name});
         if (argv.len == 3) {
             const text = try it.str(argv[2]);
             const b = options.parseBool(text) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{text});
@@ -311,7 +311,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return .{ .int = @intFromBool(d.modified) };
     }
     if (eq(u8, sub, "change")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} change done|undone|redone|cleared\"", .{name});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} change done|undone|redone|cleared\"", .{name});
         const kind = try it.str(argv[2]);
         if (eq(u8, kind, "done") or eq(u8, kind, "redone")) {
             // A new change after an undo past the save point: the redo
@@ -329,11 +329,11 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return .{ .int = @intFromBool(d.modified) };
     }
     if (eq(u8, sub, "path")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} path\"", .{name});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} path\"", .{name});
         return .{ .str = try it.alloc().dupe(u8, d.path) };
     }
     if (eq(u8, sub, "cget")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} cget option\"", .{name});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cget option\"", .{name});
         return .{ .str = try it.alloc().dupe(u8, (try field(d, it, try it.str(argv[2]))).*) };
     }
     if (eq(u8, sub, "configure")) {
@@ -358,7 +358,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return .{ .str = "" };
     }
     if (eq(u8, sub, "destroy")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} destroy\"", .{name});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} destroy\"", .{name});
         _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
         return .{ .str = "" };
     }

@@ -169,7 +169,7 @@ command ttk::scrollbar {
             .tsrse2 get
         } {0.0 1.0}
         error {ttk::scrollbar .tsrse3; .tsrse3 set a b} {expected floating-point number but got "a"} NONE
-        error {ttk::scrollbar .tsrse4; .tsrse4 set 1} {wrong # args: should be ".tsrse4 set first last"} NONE
+        error {ttk::scrollbar .tsrse4; .tsrse4 set 1} {wrong # args: should be ".tsrse4 set first last"} {TCL WRONGARGS}
     }
     subcommand get {
         synopsis {PATHNAME get}
@@ -181,7 +181,7 @@ command ttk::scrollbar {
             ttk::scrollbar .tsrge
             .tsrge get
         } {0.0 1.0}
-        error {ttk::scrollbar .tsrge2; .tsrge2 get x} {wrong # args: should be ".tsrge2 get "} NONE
+        error {ttk::scrollbar .tsrge2; .tsrge2 get x} {wrong # args: should be ".tsrge2 get "} {TCL WRONGARGS}
     }
     subcommand delta {
         synopsis {PATHNAME delta DX DY}
@@ -213,7 +213,7 @@ command ttk::scrollbar {
             update
             .tsrfr fraction 5 100
         } 0.5
-        error {ttk::scrollbar .tsrfr2; .tsrfr2 fraction 1} {wrong # args: should be ".tsrfr2 fraction x y"} NONE
+        error {ttk::scrollbar .tsrfr2; .tsrfr2 fraction 1} {wrong # args: should be ".tsrfr2 fraction x y"} {TCL WRONGARGS}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}
@@ -241,7 +241,7 @@ command ttk::scrollbar {
             .tsrsx3 instate readonly
         } 0
         error {ttk::scrollbar .tsrsx4; .tsrsx4 state bogus} {Invalid state name bogus} {TTK VALUE STATE}
-        error {ttk::scrollbar .tsrsx5; .tsrsx5 state a b} {wrong # args: should be ".tsrsx5 state state-spec"} NONE
+        error {ttk::scrollbar .tsrsx5; .tsrsx5 state a b} {wrong # args: should be ".tsrsx5 state state-spec"} {TCL WRONGARGS}
     }
     subcommand instate {
         synopsis {PATHNAME instate STATESPEC ?SCRIPT?}
@@ -260,7 +260,7 @@ command ttk::scrollbar {
             ttk::scrollbar .tsris2
             .tsris2 instate !disabled {list ok}
         } ok
-        error {ttk::scrollbar .tsris3; .tsris3 instate} {wrong # args: should be ".tsris3 instate state-spec ?script?"} NONE
+        error {ttk::scrollbar .tsris3; .tsris3 instate} {wrong # args: should be ".tsris3 instate state-spec ?script?"} {TCL WRONGARGS}
         error {ttk::scrollbar .tsris4; .tsris4 instate bogus} {Invalid state name bogus} {TTK VALUE STATE}
     }
     subcommand identify {
@@ -276,7 +276,7 @@ command ttk::scrollbar {
             .tsrid identify 5 5
         } {} -note {The widget is not on the screen yet.}
         error {ttk::scrollbar .tsrid2; .tsrid2 identify foo 1 1} {bad option "foo": must be element} NONE
-        error {ttk::scrollbar .tsrid3; .tsrid3 identify 1} {wrong # args: should be ".tsrid3 identify ?what? x y"} NONE
+        error {ttk::scrollbar .tsrid3; .tsrid3 identify 1} {wrong # args: should be ".tsrid3 identify ?what? x y"} {TCL WRONGARGS}
     }
     subcommand cget {
         synopsis {PATHNAME cget OPTION}

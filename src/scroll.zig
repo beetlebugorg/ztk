@@ -331,7 +331,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
     if (std.mem.eql(u8, op, "moveto")) {
         if (argv.len != 4) {
             if (index_form and argv.len == 3) return null;
-            return it.fail("wrong # args: should be \"{s} {s} moveto fraction\"", .{ w.path, try it.str(argv[1]) });
+            return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} moveto fraction\"", .{ w.path, try it.str(argv[1]) });
         }
         const t = try it.str(argv[3]);
         const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
@@ -346,7 +346,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
     if (std.mem.eql(u8, op, "scroll")) {
         // Tk 9 has other words in its messages.
         const t9 = it.tcl9();
-        if (argv.len != 5) return it.fail("wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, try it.str(argv[1]), if (t9) "pages|units" else "units|pages" });
+        if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, try it.str(argv[1]), if (t9) "pages|units" else "units|pages" });
         const t = try it.str(argv[3]);
         // ztk accepts a fraction of a unit, for a touchpad. Tk 8.6 accepts an integer.
         const kind = if (t9) "floating-point number" else "integer";

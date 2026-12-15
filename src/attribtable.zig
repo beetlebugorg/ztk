@@ -90,7 +90,7 @@ pub fn forget(app: *App, path: []const u8) void {
 /// `tk attribtable tableName`: makes the command, and gives its full name.
 pub fn cmdAttribtable(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const app = App.of(it);
-    if (argv.len != 2) return it.fail("wrong # args: should be \"tk attribtable tableName\"", .{});
+    if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk attribtable tableName\"", .{});
     const full = try it.qualify(try it.str(argv[1]));
     const gpa = app.gpa;
     const t = try gpa.create(Table);
@@ -151,7 +151,7 @@ fn tableCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const app = t.app;
     const gpa = app.gpa;
     const a = it.alloc();
-    if (argv.len < 2) return it.fail("wrong # args: should be \"{s} set|get|unset|clear|exists|names|pathnames args\"", .{name});
+    if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set|get|unset|clear|exists|names|pathnames args\"", .{name});
     const sub_text = try it.str(argv[1]);
     const sub = try pick(it, sub_text);
     // Each form with a window checks it, but `exists` gives 0 for a
@@ -165,7 +165,7 @@ fn tableCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     switch (sub) {
         0 => {
-            if (argv.len < 5 or argv.len % 2 == 0) return it.fail("wrong # args: should be \"{s} set pathName name value ?name value ...?\"", .{name});
+            if (argv.len < 5 or argv.len % 2 == 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set pathName name value ?name value ...?\"", .{name});
             const ri = t.find(path) orelse blk: {
                 try t.rows.append(gpa, .{ .path = try gpa.dupe(u8, path) });
                 break :blk t.rows.items.len - 1;
@@ -188,7 +188,7 @@ fn tableCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return Value.empty;
         },
         1 => {
-            if (argv.len < 3 or argv.len > 5) return it.fail("wrong # args: should be \"{s} get pathName ?name ?defaultValue??\"", .{name});
+            if (argv.len < 3 or argv.len > 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get pathName ?name ?defaultValue??\"", .{name});
             const row: ?*Row = if (t.find(path)) |i| &t.rows.items[i] else null;
             if (argv.len == 3) {
                 const r = row orelse return Value.empty;
@@ -202,19 +202,19 @@ fn tableCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return .{ .str = try a.dupe(u8, r.pairs.items[j].value) };
         },
         2 => {
-            if (argv.len < 4) return it.fail("wrong # args: should be \"{s} unset pathName name ?name ...?\"", .{name});
+            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} unset pathName name ?name ...?\"", .{name});
             const ri = t.find(path) orelse return Value.empty;
             const row = &t.rows.items[ri];
             for (argv[3..]) |k| if (row.find(try it.str(k))) |j| row.removeAt(gpa, j);
             return Value.empty;
         },
         3 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} clear pathName\"", .{name});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} clear pathName\"", .{name});
             if (t.find(path)) |i| t.removeAt(i);
             return Value.empty;
         },
         4 => {
-            if (argv.len != 3 and argv.len != 4) return it.fail("wrong # args: should be \"{s} exists pathName ?name?\"", .{name});
+            if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} exists pathName ?name?\"", .{name});
             if (app.find(path) == null) return .{ .int = 0 };
             const ri = t.find(path) orelse return .{ .int = 0 };
             const row = &t.rows.items[ri];
@@ -222,14 +222,14 @@ fn tableCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return .{ .int = @intFromBool(row.find(try it.str(argv[3])) != null) };
         },
         5 => {
-            if (argv.len != 3) return it.fail("wrong # args: should be \"{s} names pathName\"", .{name});
+            if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} names pathName\"", .{name});
             const ri = t.find(path) orelse return Value.empty;
             var out: std.ArrayList(Value) = .empty;
             for (t.rows.items[ri].pairs.items) |p| try out.append(a, .{ .str = p.name });
             return try ztcl.value.newList(a, out.items);
         },
         else => {
-            if (argv.len != 2) return it.fail("wrong # args: should be \"{s} pathnames\"", .{name});
+            if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} pathnames\"", .{name});
             var out: std.ArrayList(Value) = .empty;
             for (t.rows.items) |r| if (r.pairs.items.len != 0) try out.append(a, .{ .str = r.path });
             return try ztcl.value.newList(a, out.items);

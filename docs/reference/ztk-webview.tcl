@@ -329,7 +329,7 @@ command ztk::webview {
             .ld load http://example.com/
             .ld url
         } http://example.com/
-        error {ztk::webview .ld2; .ld2 load} {wrong # args: should be ".ld2 load url"} NONE
+        error {ztk::webview .ld2; .ld2 load} {wrong # args: should be ".ld2 load url"} {TCL WRONGARGS}
     }
     subcommand html {
         synopsis {PATHNAME html TEXT ?BASEURL?}
@@ -344,7 +344,7 @@ command ztk::webview {
             .hm html <p>hi</p> http://example.com/
             .hm url
         } http://example.com/
-        error {ztk::webview .hm2; .hm2 html} {wrong # args: should be ".hm2 html text ?baseurl?"} NONE
+        error {ztk::webview .hm2; .hm2 html} {wrong # args: should be ".hm2 html text ?baseurl?"} {TCL WRONGARGS}
     }
     subcommand eval {
         synopsis {PATHNAME eval ?-command CMD? ?-errorcommand CMD? ?-timeout MS? SCRIPT}
@@ -437,7 +437,7 @@ command ztk::webview {
             .bd bind add {expr}
             .bd bind add
         } expr
-        error {ztk::webview .bd2; .bd2 bind} {wrong # args: should be ".bd2 bind ?-json? name ?cmd?"} NONE
+        error {ztk::webview .bd2; .bd2 bind} {wrong # args: should be ".bd2 bind ?-json? name ?cmd?"} {TCL WRONGARGS}
         option -json {
             type {flag}
             summary {Makes the result of CMD JSON text.}
@@ -456,7 +456,7 @@ command ztk::webview {
             .on on sum {puts}
             .on on sum
         } puts
-        error {ztk::webview .on2; .on2 on} {wrong # args: should be ".on2 on event ?cmd?"} NONE
+        error {ztk::webview .on2; .on2 on} {wrong # args: should be ".on2 on event ?cmd?"} {TCL WRONGARGS}
     }
     subcommand back {
         synopsis {PATHNAME back}
@@ -470,7 +470,7 @@ command ztk::webview {
             ztk::webview .bk
             .bk back
         } {}
-        error {ztk::webview .bk2; .bk2 back now} {wrong # args: should be ".bk2 back"} NONE
+        error {ztk::webview .bk2; .bk2 back now} {wrong # args: should be ".bk2 back"} {TCL WRONGARGS}
     }
     subcommand forward {
         synopsis {PATHNAME forward}
@@ -484,7 +484,7 @@ command ztk::webview {
             ztk::webview .fw
             .fw forward
         } {}
-        error {ztk::webview .fw2; .fw2 forward now} {wrong # args: should be ".fw2 forward"} NONE
+        error {ztk::webview .fw2; .fw2 forward now} {wrong # args: should be ".fw2 forward"} {TCL WRONGARGS}
     }
     subcommand reload {
         synopsis {PATHNAME reload}
@@ -498,7 +498,7 @@ command ztk::webview {
             ztk::webview .rd
             .rd reload
         } {}
-        error {ztk::webview .rd2; .rd2 reload now} {wrong # args: should be ".rd2 reload"} NONE
+        error {ztk::webview .rd2; .rd2 reload now} {wrong # args: should be ".rd2 reload"} {TCL WRONGARGS}
     }
     subcommand stop {
         synopsis {PATHNAME stop}
@@ -512,7 +512,7 @@ command ztk::webview {
             ztk::webview .sp
             .sp stop
         } {}
-        error {ztk::webview .sp2; .sp2 stop now} {wrong # args: should be ".sp2 stop"} NONE
+        error {ztk::webview .sp2; .sp2 stop now} {wrong # args: should be ".sp2 stop"} {TCL WRONGARGS}
     }
     subcommand url {
         synopsis {PATHNAME url}
@@ -526,7 +526,7 @@ command ztk::webview {
             ztk::webview .ur -url about:blank
             .ur url
         } about:blank
-        error {ztk::webview .ur2; .ur2 url now} {wrong # args: should be ".ur2 url"} NONE
+        error {ztk::webview .ur2; .ur2 url now} {wrong # args: should be ".ur2 url"} {TCL WRONGARGS}
     }
     subcommand title {
         synopsis {PATHNAME title}
@@ -540,7 +540,7 @@ command ztk::webview {
             ztk::webview .ti
             .ti title
         } {}
-        error {ztk::webview .ti2; .ti2 title now} {wrong # args: should be ".ti2 title"} NONE
+        error {ztk::webview .ti2; .ti2 title now} {wrong # args: should be ".ti2 title"} {TCL WRONGARGS}
     }
     subcommand engine {
         synopsis {PATHNAME engine}
@@ -557,7 +557,7 @@ command ztk::webview {
             ztk::webview .eg
             .eg engine
         } none
-        error {ztk::webview .eg2; .eg2 engine now} {wrong # args: should be ".eg2 engine ?-reason?"} NONE
+        error {ztk::webview .eg2; .eg2 engine now} {wrong # args: should be ".eg2 engine ?-reason?"} {TCL WRONGARGS}
     }
     subcommand cookies {
         synopsis {PATHNAME cookies get ?URL?}

@@ -904,14 +904,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const name = try it.str(argv[1]);
     const a = it.alloc();
     if (std.mem.eql(u8, name, "add")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} add window ?-option value ...?\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} add window ?-option value ...?\"", .{w.path});
         const c = try pageArg(w, it, argv[2]);
         const o = try parseTabOpts(w, it, argv[3..]);
         add(w, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "insert")) {
-        if (argv.len < 4) return it.fail("wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
+        if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
         // The place is `end` or a tab (NotebookInsertCommand of Tk), and
         // the page is a window or the index of a tab.
         const at = if (std.mem.eql(u8, try it.str(argv[2]), "end")) d.tabs.items.len else try contentIndex(w, it, try it.str(argv[2]));
@@ -922,13 +922,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "forget") or std.mem.eql(u8, name, "hide")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} {s} tab\"", .{ w.path, name });
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} tab\"", .{ w.path, name });
         const c = d.tabs.items[try tabArg(w, it, argv[2], false)].w;
         (if (name[0] == 'f') forget(w, c) else hide(w, c)) catch |e| return tclError(w, it, c, e);
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "index")) {
-        if (argv.len != 3) return it.fail("wrong # args: should be \"{s} index tab\"", .{w.path});
+        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index tab\"", .{w.path});
         const t = try it.str(argv[2]);
         if (std.mem.eql(u8, t, "current")) return if (d.current) |c| .{ .int = @intCast(c) } else Value.empty;
         if (t.len > 0 and t[0] == '@') {
@@ -940,7 +940,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return .{ .int = @intCast(try tabArg(w, it, argv[2], std.mem.eql(u8, t, "end"))) };
     }
     if (std.mem.eql(u8, name, "select")) {
-        if (argv.len > 3) return it.fail("wrong # args: should be \"{s} select ?tab?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select ?tab?\"", .{w.path});
         if (argv.len == 2) return if (d.current) |c| .{ .str = d.tabs.items[c].w.path } else Value.empty;
         const c = d.tabs.items[try tabArg(w, it, argv[2], false)].w;
         // A disabled tab is not selected, with no error, as in wish.
@@ -951,7 +951,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "tab")) {
-        if (argv.len < 3) return it.fail("wrong # args: should be \"{s} tab tab ?-option ?value??...\"", .{w.path});
+        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tab tab ?-option ?value??...\"", .{w.path});
         const t = d.tabs.items[try tabArg(w, it, argv[2], false)];
         if (argv.len > 4) {
             const o = try parseTabOpts(w, it, argv[3..]);
@@ -969,13 +969,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return try tabValue(it, t, try optIndex(it, try it.str(argv[3])));
     }
     if (std.mem.eql(u8, name, "tabs")) {
-        if (argv.len != 2) return it.fail("wrong # args: should be \"{s} tabs \"", .{w.path});
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tabs \"", .{w.path});
         var out: std.ArrayListUnmanaged(Value) = .empty;
         for (d.tabs.items) |t| try out.append(a, .{ .str = t.w.path });
         return try ztcl.value.newList(a, out.items);
     }
     if (std.mem.eql(u8, name, "identify")) {
-        if (argv.len != 4 and argv.len != 5) return it.fail("wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
+        if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} identify ?what? x y\"", .{w.path});
         var what: usize = 0;
         if (argv.len == 5) {
             const words = [_][]const u8{ "element", "tab" };

@@ -262,7 +262,7 @@ fn ownPrimary(w: *Widget) void {
 
 pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
-    if (args.len < 1) return it.fail("wrong # args: should be \"{s} select option ?tagOrId? ?arg?\"", .{w.path});
+    if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select option ?tagOrId? ?arg?\"", .{w.path});
     const op = try it.str(args[0]);
     const words = [_][]const u8{ "adjust", "clear", "from", "item", "to" };
     var k: ?usize = null;
@@ -272,15 +272,15 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     const which = k orelse return it.fail("bad select option \"{s}\": must be adjust, clear, from, item, or to", .{op});
     switch (which) {
         1 => {
-            if (args.len != 1) return it.fail("wrong # args: should be \"{s} select clear\"", .{w.path});
+            if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select clear\"", .{w.path});
             d.sel_item = null;
         },
         3 => {
-            if (args.len != 1) return it.fail("wrong # args: should be \"{s} select item\"", .{w.path});
+            if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select item\"", .{w.path});
             return if (d.sel_item) |s| .{ .int = s.id } else Value.empty;
         },
         else => {
-            if (args.len != 3) return it.fail("wrong # args: should be \"{s} select {s} tagOrId index\"", .{ w.path, words[which] });
+            if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select {s} tagOrId index\"", .{ w.path, words[which] });
             var target: ?*ItemT = null;
             for (try matching(w, it, args[1])) |item| if (item.type == .text) {
                 target = item;

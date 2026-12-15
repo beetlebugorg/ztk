@@ -53,7 +53,7 @@ command focus {
             focus -displayof .
         } .d1
         error {focus -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
-        error {focus -displayof} {wrong # args: should be "focus -displayof window"} NONE
+        error {focus -displayof} {wrong # args: should be "focus -displayof window"} {TCL WRONGARGS}
     }
     option -force {
         value WINDOW
