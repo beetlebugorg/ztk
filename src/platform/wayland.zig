@@ -153,6 +153,8 @@ const I = struct {
     const dmabuf_fb: u16 = 36;
     const touch: u16 = 37;
     const output: u16 = 38;
+    const gestures: u16 = 39;
+    const pinch: u16 = 40;
 };
 
 const shm_argb8888: u32 = 0;
@@ -390,6 +392,11 @@ pub const Wayland = struct {
     pointer: u32 = 0,
     keyboard: u32 = 0,
     touch: u32 = 0,
+    /// `zwp_pointer_gestures_v1` and the pinch of the pointer, with the
+    /// scale of the last update of the pinch.
+    gestures: u32 = 0,
+    pinch: u32 = 0,
+    pinch_scale: f32 = 1,
     /// The fingers on the touch screen, from `down` to `up` or `cancel`,
     /// under `lock`, because a popup that closes clears its window.
     fingers: [max_fingers]Finger = @splat(.{}),
@@ -545,6 +552,7 @@ pub const Wayland = struct {
         if (w.selection) |o| w.destroyOffer(o.id);
         if (w.cursor_device != 0) w.destroy(w.cursor_device, 0);
         if (w.keyboard != 0) w.destroy(w.keyboard, 0);
+        if (w.pinch != 0) w.destroy(w.pinch, 0);
         if (w.pointer != 0) w.destroy(w.pointer, 1);
         if (w.touch != 0) w.destroy(w.touch, 0);
         if (w.fractional != 0) w.destroy(w.fractional, 0);
@@ -787,9 +795,11 @@ pub const Wayland = struct {
         w.wake_input = makePipe();
         if (w.wake_ui[0] < 0 or w.wake_input[0] < 0) return;
         w.conn.setQueue(w.pointer, .input);
+        if (w.pinch != 0) w.conn.setQueue(w.pinch, .input);
         if (w.touch != 0) w.conn.setQueue(w.touch, .input);
         w.input_thread = std.Thread.spawn(.{}, inputLoop, .{w}) catch blk: {
             w.conn.setQueue(w.pointer, .main);
+            if (w.pinch != 0) w.conn.setQueue(w.pinch, .main);
             if (w.touch != 0) w.conn.setQueue(w.touch, .main);
             break :blk null;
         };
@@ -995,6 +1005,7 @@ pub const Wayland = struct {
             I.pointer => w.onPointer(e.op, &a),
             I.keyboard => w.onKeyboard(e.op, &a),
             I.touch => w.onTouch(e.op, &a),
+            I.pinch => w.onPinch(e.op, &a),
             I.data_device => w.onDataDevice(e.op, &a),
             I.data_offer => if (e.op == 0) w.onOfferType(e.id, a.string() orelse return),
             I.data_source => w.onSource(e.id, e.op, &a),
@@ -1088,10 +1099,22 @@ pub const Wayland = struct {
             const id = try w.bind(name, i, I.output, @min(version, 2), 0);
             w.outputs[w.output_count] = .{ .id = id };
             w.output_count += 1;
+        } else if (std.mem.eql(u8, i, "zwp_pointer_gestures_v1")) {
+            w.gestures = try w.bind(name, i, I.gestures, 1, 0);
+            w.makePinch();
         } else if (std.mem.eql(u8, i, "zwp_text_input_manager_v3")) {
             w.ti_mgr = try w.bind(name, i, I.ti_mgr, 1, 0);
             w.makeDevices();
         }
+    }
+
+    /// The pinch of the pointer, from `get_pinch_gesture` (request 1), on
+    /// the queue of the pointer.
+    fn makePinch(w: *Wayland) void {
+        if (w.gestures == 0 or w.pointer == 0 or w.pinch != 0) return;
+        w.pinch = w.new(I.pinch, .main, 0) catch return;
+        w.req(w.gestures, 1, .{ w.pinch, w.pointer });
+        if (w.input_thread != null) w.conn.setQueue(w.pinch, .input);
     }
 
     /// The objects of the seat that need a second global: the data device and the text input.
@@ -1455,6 +1478,9 @@ pub const Wayland = struct {
         if (caps & 1 == 0 and w.pointer != 0) {
             if (w.cursor_device != 0) w.destroy(w.cursor_device, 0);
             w.cursor_device = 0;
+            // Request 0 of the pinch is destroy.
+            w.destroy(w.pinch, 0);
+            w.pinch = 0;
             // Request 1 of wl_pointer (version 3) is release.
             w.destroy(w.pointer, 1);
             w.pointer = 0;
@@ -1482,6 +1508,7 @@ pub const Wayland = struct {
                 w.cursor_device = w.new(I.cursor_dev, .main, 0) catch 0;
                 w.req(w.cursor_mgr, 1, .{ w.cursor_device, w.pointer });
             }
+            w.makePinch();
             if (w.input_thread != null) w.conn.setQueue(w.pointer, .input) else w.startInput();
         }
         if (caps & 2 != 0 and w.keyboard == 0) {
@@ -1680,6 +1707,40 @@ pub const Wayland = struct {
             // wheel tilt 3. It comes before the axis events of its frame.
             6 => w.axis_source = a.uint(),
             else => {},
+        }
+    }
+
+    /// The events of `zwp_pointer_gesture_pinch_v1`: begin (0), update (1)
+    /// with the scale since the begin, and end (2), at the point of the
+    /// pointer.
+    fn onPinch(w: *Wayland, op: u16, a: *wire.Args) void {
+        const phase = pinchStep(op, a, &w.pinch_scale) orelse return;
+        const win = w.pointerWindow() orelse return;
+        w.push(.{ .pinch = .{ .window = win, .phase = phase, .scale = w.pinch_scale, .x = w.px, .y = w.py, .mods = w.currentMods(), .time_ms = timeMs() } });
+    }
+
+    /// The step of a pinch event, and its scale since the begin in
+    /// `scale`. An end with `cancelled` is a cancel.
+    fn pinchStep(op: u16, a: *wire.Args, scale: *f32) ?event.TouchPhase {
+        switch (op) {
+            0 => {
+                scale.* = 1;
+                return .began;
+            },
+            1 => {
+                _ = a.uint();
+                _ = a.fixed();
+                _ = a.fixed();
+                const v = a.fixed();
+                if (v > 0) scale.* = v;
+                return .moved;
+            },
+            2 => {
+                _ = a.uint();
+                _ = a.uint();
+                return if (a.int() != 0) .cancelled else .ended;
+            },
+            else => return null,
         }
     }
 
@@ -3467,4 +3528,28 @@ test "wayland: a failed import of the probe is no protocol error, and a created 
     try std.testing.expect(try w.probeImport(ok, 16, 16));
     try std.testing.expect(!conn.failed);
     try std.testing.expectEqual(@as(u32, 0), w.probe_buffer);
+}
+
+test "wayland: the events of a pinch give its steps and its scale (ztk#2422)" {
+    const t = std.testing;
+    var scale: f32 = 3;
+    var none: [0]i32 = .{};
+    var a: wire.Args = .{ .data = &.{}, .fds = &none };
+    try t.expectEqual(@as(?event.TouchPhase, .began), Wayland.pinchStep(0, &a, &scale));
+    try t.expectEqual(@as(f32, 1), scale);
+    // update: time, dx, dy, scale 1.5, rotation, in 24.8 fixed point.
+    var up: [20]u8 = undefined;
+    for ([_]i32{ 7, 0, 0, 384, 0 }, 0..) |v, i| std.mem.writeInt(i32, up[i * 4 ..][0..4], v, .little);
+    a = .{ .data = &up, .fds = &none };
+    try t.expectEqual(@as(?event.TouchPhase, .moved), Wayland.pinchStep(1, &a, &scale));
+    try t.expectEqual(@as(f32, 1.5), scale);
+    // end: serial, time, cancelled.
+    var end: [12]u8 = undefined;
+    for ([_]i32{ 1, 8, 1 }, 0..) |v, i| std.mem.writeInt(i32, end[i * 4 ..][0..4], v, .little);
+    a = .{ .data = &end, .fds = &none };
+    try t.expectEqual(@as(?event.TouchPhase, .cancelled), Wayland.pinchStep(2, &a, &scale));
+    try t.expectEqual(@as(f32, 1.5), scale);
+    end[8] = 0;
+    a = .{ .data = &end, .fds = &none };
+    try t.expectEqual(@as(?event.TouchPhase, .ended), Wayland.pinchStep(2, &a, &scale));
 }
