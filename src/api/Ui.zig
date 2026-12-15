@@ -384,6 +384,22 @@ pub fn clockGet(ui: *Ui) Error!i64 {
     return ui.runCall(calls.clock_get, .{});
 }
 
+/// Shows the on-screen keyboard (`ztk::keyboard show`).
+pub fn keyboardShow(ui: *Ui) Error!void {
+    return ui.runCall(calls.keyboard_show, .{});
+}
+
+/// Hides the on-screen keyboard (`ztk::keyboard hide`).
+pub fn keyboardHide(ui: *Ui) Error!void {
+    return ui.runCall(calls.keyboard_hide, .{});
+}
+
+/// Sets the language of the on-screen keyboard, such as "de"
+/// (`ztk::keyboard language`).
+pub fn keyboardLanguage(ui: *Ui, name: []const u8) Error!void {
+    return ui.runCall(calls.keyboard_language, types.Name{ .name = name });
+}
+
 /// Sets the animation clock on the headless backend (`ztk::clock set`).
 pub fn clockSet(ui: *Ui, ms: i64) Error!void {
     return ui.runCall(calls.clock_set, types.Ms{ .ms = ms });

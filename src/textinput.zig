@@ -25,6 +25,7 @@ const std = @import("std");
 const geom = @import("base/geom.zig");
 const App = @import("app.zig").App;
 const Widget = @import("widget.zig").Widget;
+const keyboard = @import("osk/keyboard.zig");
 
 pub const State = struct {
     /// The window, the state, and the rectangle that the backend has.
@@ -109,7 +110,10 @@ pub fn sync(app: *App) void {
     if (f == null) {
         if (!s.on) return;
         s.on = false;
-        if (s.win) |old| app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
+        if (s.win) |old| {
+            app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
+            keyboard.focus(app, @ptrCast(@alignCast(@constCast(old))), false);
+        }
         return;
     }
     const target = win orelse return;
@@ -123,6 +127,7 @@ pub fn sync(app: *App) void {
     if (s.on) if (s.win) |old| if (old != @as(*const anyopaque, target)) app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
     s.* = .{ .win = target, .on = true, .rect = rect, .preedit = s.preedit, .preedit_caret = s.preedit_caret, .preedit_widget = s.preedit_widget, .context_hash = s.context_hash, .caret = s.caret, .caret_win = s.caret_win, .selection_hash = s.selection_hash, .selection_win = s.selection_win };
     app.platform.textInput(target, true, rect);
+    keyboard.focus(app, target, true);
 }
 
 /// The text of a script of the widget command, in `buf`, or null on an

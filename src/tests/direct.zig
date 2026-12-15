@@ -48,6 +48,10 @@ const World = struct {
         const demo = try std.fmt.bufPrint(&path, "{s}/examples/demo.tcl", .{build_options.repo_root});
         const text = try std.Io.Dir.cwd().readFileAlloc(t.io, demo, t.allocator, .limited(1 << 20));
         defer t.allocator.free(text);
+        // The demo puts the focus in an entry: on the direct backend the
+        // on-screen keyboard would show. The tests count the rows of the
+        // demo alone.
+        _ = try w.it.eval("ztk::keyboard configure -mode off");
         _ = try w.it.eval(text);
         _ = try w.it.eval("update");
     }

@@ -64,6 +64,7 @@ pub fn register(app: *App) !void {
     try @import("documents.zig").register(it);
     try it.register("tkdnd::drop_target", @import("dnd.zig").cmdDropTarget);
     try it.register("ztk::dnd", @import("dnd.zig").cmdDnd);
+    try it.register("ztk::keyboard", @import("osk/keyboard.zig").cmdKeyboard);
     try it.register("ztk::has", @import("tray.zig").cmdHas);
     try it.register("ztk::lamplight", @import("lamplight.zig").cmd);
     try it.register("ztk::platform", @import("wm.zig").cmdPlatform);

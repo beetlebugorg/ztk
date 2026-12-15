@@ -417,6 +417,8 @@ pub const App = struct {
     virtual_events: std.ArrayListUnmanaged(bind.VirtualDef) = .empty,
     /// The input method: what the backend has, and the composition text.
     text_input: @import("textinput.zig").State = .{},
+    /// The on-screen keyboard (`osk/keyboard.zig`).
+    osk: @import("osk/keyboard.zig").State = .{},
     /// The font scale of the system (`Appearance.font_scale`).
     font_scale: f64 = 1,
     /// The icons of `ztk::tray`.
@@ -884,6 +886,7 @@ pub const App = struct {
         for (app.virtual_events.items) |d| bind.freeVirtual(app.gpa, d);
         app.virtual_events.deinit(app.gpa);
         app.text_input.deinit(app.gpa);
+        app.osk.deinit(app.gpa);
         app.trays.deinit(app);
         if (app.game) |g| g.deinit(app);
         app.hotkeys.deinit(app);
@@ -2034,6 +2037,7 @@ pub const App = struct {
             b.pushOffset(0, -lift);
             try app.paintNode(top, &b);
             b.popOffset();
+            try @import("osk/keyboard.zig").paintLayer(app, top, &b);
             try @import("titlebar.zig").paintBar(app, top, &b);
             try @import("titlebar_content.zig").paintSlots(top, &b);
             try @import("widgets/menudraw.zig").paintBar(app, top, &b);
@@ -2300,6 +2304,8 @@ pub const App = struct {
             },
             .scale => top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true }),
             .motion, .button, .leave, .key, .scroll, .preedit, .commit, .delete_surrounding, .cursor_move => {
+                // The on-screen keyboard takes a press on its keys.
+                if (@import("osk/keyboard.zig").pointer(app, top, ev)) return;
                 // Above the keyboard the widgets show higher (lift.zig).
                 const e = @import("lift.zig").shift(app, top, ev);
                 // An in-app drag sees the event first (dnd.zig).
@@ -2308,7 +2314,8 @@ pub const App = struct {
                 defer app.input -= 1;
                 if (top.alive()) dispatch.handleIn(app, e, top);
             },
-            .touch => {
+            .touch => |tc| {
+                if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
                 app.input += 1;
                 defer app.input -= 1;
                 const t = @import("lift.zig").shift(app, top, ev).touch;

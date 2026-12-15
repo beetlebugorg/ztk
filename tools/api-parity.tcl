@@ -107,7 +107,7 @@ set covers {
     styleAdd ztk::style classAdd ztk::class ttkStyleSet ttk::style
     bindtagsGet bindtags fontCreate font imageCreatePhoto image optionAdd option
     selectionGet selection tkGetAppname tk tkwaitVariable tkwait
-    clockGet ztk::clock snapshot ztk::snapshot tree ztk::tree recentAdd ztk::recent
+    clockGet ztk::clock keyboardShow ztk::keyboard snapshot ztk::snapshot tree ztk::tree recentAdd ztk::recent
     taskbarSetProgress ztk::taskbar hotkeyAdd ztk::hotkey shortcutAdd ztk::shortcut limitCompute ztk::limit
     injectPress ztk::inject photoResize ztk::photo animate ztk::animate flexContainer ztk::flex
     trayCreate ztk::tray dndDrag ztk::dnd titlebar ztk::titlebar

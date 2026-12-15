@@ -244,6 +244,9 @@ pub const tkwait_visibility = Call(.{ .name = "tkwait_visibility", .head = &.{ "
 
 pub const clock_get = Call(.{ .name = "clock_get", .head = &.{ "ztk::clock", "get" }, .Result = i64, .target = .ui, .doc = "The time of the animation clock in milliseconds (ztk::clock get)." });
 pub const clock_set = Call(.{ .name = "clock_set", .head = &.{ "ztk::clock", "set" }, .Options = t.Ms, .positional = 1, .target = .ui, .doc = "Sets the animation clock, on the headless backend, and asks for a frame, so each animation moves to that time (ztk::clock set)." });
+pub const keyboard_show = Call(.{ .name = "keyboard_show", .head = &.{ "ztk::keyboard", "show" }, .target = .ui, .doc = "Shows the on-screen keyboard in the window of the app (ztk::keyboard show)." });
+pub const keyboard_hide = Call(.{ .name = "keyboard_hide", .head = &.{ "ztk::keyboard", "hide" }, .target = .ui, .doc = "Hides the on-screen keyboard (ztk::keyboard hide)." });
+pub const keyboard_language = Call(.{ .name = "keyboard_language", .head = &.{ "ztk::keyboard", "language" }, .Options = t.Name, .positional = 1, .target = .ui, .doc = "Sets the language of the on-screen keyboard, such as de or fr (ztk::keyboard language)." });
 pub const snapshot = Call(.{ .name = "snapshot", .head = &.{ "ztk::snapshot", "$w" }, .Result = []const u8, .doc = "The PNG of the widget in the last frame of its toplevel, as base64 (ztk::snapshot)." });
 pub const pdfview = Call(.{ .name = "pdfview", .head = &.{"ztk::pdfview"}, .Options = t.PdfView, .positional = 1, .target = .ui, .doc = "Makes a viewer of the pages of a PDF document of ztcl::pdf at the path of the widget, with its zoom and the gap between its pages (ztk::pdfview)." });
 pub const tree = Call(.{ .name = "tree", .old = &.{"widget_tree"}, .head = &.{ "ztk::tree", "$w" }, .Result = []const u8, .doc = "The widget and each widget under it, one Tcl list each of its path, its class, and its place and size (ztk::tree)." });
