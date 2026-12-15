@@ -91,6 +91,9 @@ pub const AppCommand = enum {
 
 pub const TouchPhase = enum { began, moved, ended, cancelled };
 
+/// The steps of a pinch of a trackpad.
+pub const PinchPhase = enum { began, moved, ended };
+
 /// The steps of the life of a mobile app. `foreground` and `background`
 /// come on Android and iOS. `surface_lost` and `surface_ready` come on
 /// Android when the system removes the surface of the window and
@@ -166,6 +169,9 @@ pub const Event = union(enum) {
     /// events for a finger, and the core makes the pointer events of the
     /// first finger (`touch.zig`).
     touch: struct { window: *Window, id: u32, phase: TouchPhase, x: f32, y: f32, pressure: f32 = 1, time_ms: u32 },
+    /// A pinch of two fingers on a trackpad, with the scale since its
+    /// start (1.0 at the start), at the point of the pointer.
+    pinch: struct { window: *Window, phase: PinchPhase, scale: f32, x: f32, y: f32, mods: Mods, time_ms: u32 },
     /// A step of the life of the app on a phone. It has no window.
     lifecycle: struct { window: ?*Window = null, state: Lifecycle },
     /// The parts of the window under the bars of the system, a notch, or

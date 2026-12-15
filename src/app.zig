@@ -2271,6 +2271,7 @@ pub const App = struct {
                 app.no_slide = true;
             },
             .touch => |t| app.renderOf(top).noteInput(t.time_ms),
+            .pinch => |p| app.renderOf(top).noteInput(p.time_ms),
             .preedit, .commit => app.renderOf(top).noteInput(null),
             else => {},
         }
@@ -2321,6 +2322,11 @@ pub const App = struct {
                 const t = @import("lift.zig").shift(app, top, ev).touch;
                 dispatch.touchFinger(app, t, top);
                 @import("gesture.zig").feed(app, t, top);
+            },
+            .pinch => {
+                app.input += 1;
+                defer app.input -= 1;
+                @import("gesture.zig").trackpad(app, @import("lift.zig").shift(app, top, ev).pinch, top);
             },
             .insets => |in| {
                 const st = app.wmOf(top);

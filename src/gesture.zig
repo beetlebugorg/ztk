@@ -42,6 +42,10 @@
 //! the point between the fingers in that widget and `%d` the distance of
 //! the fingers over their distance at the start (1.0 at the start). A
 //! third finger has no part in it.
+//!
+//! A pinch of a trackpad gives the same three events to the widget under
+//! the pointer at its start, with `%d` the scale of the platform since the
+//! start and `%s` the modifiers.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -57,6 +61,8 @@ const App = @import("app.zig").App;
 const Widget = widget_mod.Widget;
 const Event = event.Event;
 const TouchEvent = @FieldType(Event, "touch");
+const PinchEvent = @FieldType(Event, "pinch");
+const num = @import("base/num.zig");
 
 /// The move of a finger, in logical pixels, that makes a wait a pan.
 pub const slop: f32 = 10;
@@ -115,6 +121,8 @@ pub const State = struct {
     menu: bool = false,
     /// The widget under the first finger at its start, for the pinch.
     under: ?*Widget = null,
+    /// The widget of the pinch of a trackpad, from its start to its end.
+    pad: ?*Widget = null,
     /// The second finger, its point, and the distance of the two fingers
     /// at the start of the pinch.
     second: ?u32 = null,
@@ -188,7 +196,6 @@ fn pinch(app: *App, s: *State, name: []const u8) void {
     const scale = distance(s) / s.pinch_d0;
     const data = std.fmt.bufPrint(&buf, "{d:.3}", .{scale}) catch return;
     const o = dispatch.rootOrigin(w);
-    const num = @import("base/num.zig");
     const ev: bind.WidgetEvent = .{
         .type = .virtual,
         .widget = w,
@@ -196,6 +203,34 @@ fn pinch(app: *App, s: *State, name: []const u8) void {
         .data = data,
         .x = num.pxFloor((s.last[0] + s.second_pt[0]) / 2) - o.x,
         .y = num.pxFloor((s.last[1] + s.second_pt[1]) / 2) - o.y,
+        .serial = dispatch.nextSerial(app),
+    };
+    bind.deliver(app, &ev);
+}
+
+/// A pinch of a trackpad: `<<PinchBegan>>`, `<<PinchMoved>>`, and
+/// `<<PinchEnded>>` to the widget under the pointer at its start.
+pub fn trackpad(app: *App, p: PinchEvent, top: *Widget) void {
+    const s = &app.dispatch.gesture;
+    if (p.phase == .began) s.pad = dispatch.widgetAt(top, num.pxFloor(p.x), num.pxFloor(p.y));
+    const w = s.pad orelse return;
+    if (p.phase == .ended) s.pad = null;
+    if (!w.alive()) return;
+    var buf: [32]u8 = undefined;
+    const data = std.fmt.bufPrint(&buf, "{d:.3}", .{p.scale}) catch return;
+    const o = dispatch.rootOrigin(w);
+    const ev: bind.WidgetEvent = .{
+        .type = .virtual,
+        .widget = w,
+        .virtual = switch (p.phase) {
+            .began => "PinchBegan",
+            .moved => "PinchMoved",
+            .ended => "PinchEnded",
+        },
+        .data = data,
+        .x = num.pxFloor(p.x) - o.x,
+        .y = num.pxFloor(p.y) - o.y,
+        .mods = p.mods,
         .serial = dispatch.nextSerial(app),
     };
     bind.deliver(app, &ev);

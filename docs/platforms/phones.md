@@ -106,6 +106,8 @@ bind .c <<PinchMoved>> {
 
 A second finger ends the scroll of a view and the wait of a tap: the first finger gives no more click.
 
+A pinch of two fingers on a trackpad gives the same three events, so one binding zooms on a phone and on a laptop. On Linux with Wayland, the compositor sends the pinch with `zwp_pointer_gestures_v1`: the events go to the widget under the pointer at the start of the pinch, `%x` and `%y` are the pointer in that widget, `%d` is the scale of the compositor since the start, and `%s` has the modifiers. A compositor with no such global sends no pinch.
+
 ## The soft keyboard
 
 The soft keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus. A tap on one of these widgets gives it the focus. The keyboard closes when the focus goes to a widget of another kind, so `focus .` closes it:
