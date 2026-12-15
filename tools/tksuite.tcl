@@ -126,6 +126,17 @@ proc cleanup {} {
 
 # Runs a file into out/N.txt and out/N.rc. The tests write files, so the
 # file runs in its own copy of the tests folder.
+# The launcher of the second app on Windows, built once for the run
+# with the zig of the PATH into the work folder.
+proc bgProgram {} {
+    global work here
+    set exe [file join $work tksuite-bg.exe]
+    if {![file exists $exe]} {
+        exec zig build-exe [file join $here tksuite-bg.zig] -O ReleaseSmall -femit-bin=$exe 2>@1
+    }
+    return $exe
+}
+
 proc runFile {f} {
     global work ztk here src tclmode
     set n [string map {/ _} $f]
@@ -138,12 +149,17 @@ proc runFile {f} {
     set flags [list --headless --clock real --windowingsystem x11 --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
     set disp [file join $::dispdir [incr ::dispn]]
     file mkdir $disp
+    set bgenv {}
     if {$::tcl_platform(platform) eq "windows"} {
-        # Windows runs a .cmd file, with no mode bits.
-        set bg [file join $::dispdir $::dispn.cmd]
-        set fd [open $bg w]
-        puts $fd "@\"[file nativename [file normalize $ztk]]\" [join $flags { }] %*"
+        # ztcl runs no .cmd file with arguments, so the second app is the
+        # program of tools/tksuite-bg.zig, which reads ztk and its flags
+        # from a file.
+        set bg [bgProgram]
+        set args [file join $::dispdir $::dispn.args]
+        set fd [open $args w]
+        puts $fd [join [list [file normalize $ztk] {*}$flags] \n]
         close $fd
+        set bgenv [list ZTK_TEST_BG_ARGS=$args]
     } else {
         set bg [file join $::dispdir $::dispn.sh]
         set fd [open $bg w]
@@ -155,7 +171,7 @@ proc runFile {f} {
     cd $dir
     # A fixed DISPLAY gives the same constraint haveDISPLAY on each
     # machine, so the counts do not depend on the shell of the run.
-    set ch [open |[list env HOME=$dir DISPLAY=:0 ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
+    set ch [open |[list env {*}$bgenv HOME=$dir DISPLAY=:0 ZTK_FILE_DIALOGS=0 ZTK_HEADLESS_DISPLAY=$disp ZTK_TEST_INTERPRETER=$bg timeout -k 5 600 $ztk {*}$flags \
         [file join $here tktest.tcl] $f < $::null 2>@1] r]
     cd $old
     fconfigure $ch -translation binary -blocking 0
