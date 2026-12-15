@@ -599,11 +599,11 @@ fn cmdVwait(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
 /// options `-no...events` hold back only the events of ztcl, not the
 /// windows, the timers, and the idle scripts of ztk.
 fn vwaitOptions(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
-    const saved = it.event_host;
+    const saved = it.hosts.event;
     var eh = saved orelse ztcl.event.Host{ .now = hostNow, .sleep = null };
     eh.step = loopStep;
-    it.event_host = eh;
-    defer it.event_host = saved;
+    it.hosts.event = eh;
+    defer it.hosts.event = saved;
     return ztcl.event.vwait9(it, argv);
 }
 

@@ -363,7 +363,7 @@ pub const Conf = struct {
     /// the app (ztk#2149).
     documents: bool = false,
     /// `services=T,T`: the DNS-SD types of `--bonjour`, which the app gives
-    /// to `Interp.services_allow` of ztcl (ztcl#2183).
+    /// to `Interp.hosts.services_allow` of ztcl (ztcl#2183).
     services: []const u8 = "",
     /// `ext=1`: the app has the extensions of its project in `ext.zip`
     /// next to `ztk.conf` (ztcl#2379).

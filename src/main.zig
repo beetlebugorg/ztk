@@ -129,7 +129,7 @@ fn linuxSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
         alsa_out = .{ .gpa = gpa };
         var table: ztcl.device.Host = .{};
         alsa_out.fill(&table);
-        it.device_host = table;
+        it.hosts.device = table;
     }
 }
 
@@ -141,7 +141,7 @@ fn windowsSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
         wasapi_out = .{ .gpa = gpa };
         var table: ztcl.device.Host = .{};
         wasapi_out.fill(&table);
-        it.device_host = table;
+        it.hosts.device = table;
     }
 }
 
@@ -854,7 +854,7 @@ fn mainHost(init: std.process.Init) !void {
     var thread_limits: ztcl.thread.Limits = .{};
     var allow_bits: u64 = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels) | @backingInt(ztcl.interp.Capability.clock);
     var root_dir: ?[]const u8 = null;
-    // The DNS-SD types of a bundled app, for `Interp.services_allow`.
+    // The DNS-SD types of a bundled app, for `Interp.hosts.services_allow`.
     var services_allow: []const []const u8 = &.{};
     _ = &services_allow;
     // True after --allow or --root: an app from a URL takes neither.
@@ -1046,7 +1046,7 @@ fn mainHost(init: std.process.Init) !void {
         // ztk.conf checked the line (`bundle.parseConf`).
         ztcl.limitflags.parseText(&thread_limits, b.limits) catch {};
         // The DNS-SD types of --bonjour (ztcl#2183).
-        if (comptime @hasField(ztcl.Interp, "services_allow")) if (b.services.len > 0) {
+        if (comptime @hasField(@FieldType(ztcl.Interp, "hosts"), "services_allow")) if (b.services.len > 0) {
             var list: std.ArrayList([]const u8) = .empty;
             var parts = std.mem.tokenizeScalar(u8, b.services, ',');
             while (parts.next()) |part| try list.append(arena, part);
@@ -1463,9 +1463,9 @@ fn mainHost(init: std.process.Init) !void {
     it.output = .{ .ctx = if (mcp) err else out, .write = write, .err = writeErr, .err_ctx = err };
     // The capabilities of the program: the file commands by default, as a
     // desktop program needs them, and more from --allow.
-    it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+    it.hosts.clock = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
     // iOS has no program that opens a URL: UIKit opens it for ztcl::open.
-    if (comptime ztk.uikit_enabled) it.launch_host = .{ .open = ztk.ios_open.open };
+    if (comptime ztk.uikit_enabled) it.hosts.launch = .{ .open = ztk.ios_open.open };
     // The battery, the network state, and haptics for ztcl::device.
     if (comptime ztk.uikit_enabled or ztk.appkit_enabled) {
         var table = ztk.apple_device.host();
@@ -1479,14 +1479,14 @@ fn mainHost(init: std.process.Init) !void {
             ztk.snapshot.host_interp = &it;
             table.screenshot = ztk.snapshot.screenshot;
         }
-        it.device_host = table;
+        it.hosts.device = table;
     }
     // The sound output of Linux for `ztcl::audio` (ALSA through dlopen,
     // ztcl#1612), with a ztcl that has it.
     linuxSound(&it, gpa);
     // The sound output and input of Windows (WASAPI).
     windowsSound(&it, gpa);
-    it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    it.hosts.event = .{ .now = hostTicks, .sleep = hostSleep };
     // ztcl has no file layer for iOS yet (ztcl#541), so there the
     // default grant has no files and no file channels.
     if (comptime !ztcl.fsroot.supported) {
@@ -1498,9 +1498,9 @@ fn mainHost(init: std.process.Init) !void {
     // The environment of the process, as in the ztcl program: the array
     // env, and the environment and the PATH of each program of exec.
     // The capability exec includes env (ztcl#1179).
-    it.host_env = try envPairs(arena, init.environ_map);
+    it.hosts.env = try envPairs(arena, init.environ_map);
     try it.allow(allow_bits);
-    if (net_text) |n| it.net = (try ztcl.sock.parsePolicy(arena, n)).?;
+    if (net_text) |n| it.hosts.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.
         try ztk.webapp.register(&it, path, .replace);
@@ -1519,7 +1519,7 @@ fn mainHost(init: std.process.Init) !void {
     if (comptime ztcl.isothread.supported) {
         if (thread_on) it.iso_runner = std.process.executablePathAlloc(io, arena) catch null;
     }
-    if (comptime @hasField(ztcl.Interp, "services_allow")) it.services_allow = services_allow;
+    if (comptime @hasField(@FieldType(ztcl.Interp, "hosts"), "services_allow")) it.hosts.services_allow = services_allow;
     const fs_bits = @backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels);
     // The file commands use the real paths of the host, as in wish, and
     // --root keeps them in one folder.
@@ -1973,12 +1973,12 @@ fn mainHost(init: std.process.Init) !void {
 /// unset: the MCP server of the harness is `ztcl debug --mcp`, and the
 /// harness looks for `ztcl` on PATH.
 fn setupClaude(it: *ztcl.Interp, arena: std.mem.Allocator, env: *std.process.Environ.Map) !void {
-    it.net = (try ztcl.sock.parsePolicy(arena, claude_net)).?;
-    if (@hasField(@TypeOf(it.exec_host), "env")) it.exec_host.env = try envPairs(arena, env);
+    it.hosts.net = (try ztcl.sock.parsePolicy(arena, claude_net)).?;
+    if (@hasField(@TypeOf(it.hosts.exec), "env")) it.hosts.exec.env = try envPairs(arena, env);
 }
 
 /// The variables of an environment as `NAME=value` strings, the form of
-/// `Interp.host_env` and `exec_host.env`.
+/// `Interp.hosts.env` and `hosts.exec.env`.
 fn envPairs(arena: std.mem.Allocator, env: *const std.process.Environ.Map) ![]const [:0]const u8 {
     var list: std.ArrayList([:0]const u8) = .empty;
     var iter = env.iterator();

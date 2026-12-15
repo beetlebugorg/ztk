@@ -1,5 +1,5 @@
 //! The host of the device APIs of ztcl on iOS and macOS
-//! (`Interp.device_host`, docs/dev/device-apis.md in ztcl): the battery,
+//! (`Interp.hosts.device`, docs/dev/device-apis.md in ztcl): the battery,
 //! the network state, haptics, and vibration of `ztcl::device`; the
 //! position of `ztcl::location` and the heading of `ztcl::motion` from
 //! `location.zig` (CoreLocation); and the other sensors of
@@ -28,7 +28,7 @@ const ios = if (is_ios) struct {
 const dev = ztcl.device;
 const is_ios = builtin.os.tag == .ios;
 
-/// The table for `Interp.device_host`.
+/// The table for `Interp.hosts.device`.
 pub fn host() dev.Host {
     return .{
         .battery = if (is_ios) battery else null,

@@ -1,0 +1,1 @@
+- **The host fields of the ztcl interpreter are in `it.hosts`.** A Zig program that embeds ztk and sets a field such as `it.clock_host`, `it.exec_host`, `it.net`, or `it.host_env` now sets `it.hosts.clock`, `it.hosts.exec`, `it.hosts.net`, or `it.hosts.env` (ztcl#1638). Scripts see no change.

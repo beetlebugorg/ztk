@@ -251,7 +251,7 @@ test "wasm app: a module gets the device APIs of the app, and their events" {
     const Cap = ztcl.interp.Capability;
     try h.it.allow(@backingInt(Cap.file) | @backingInt(Cap.channels) | @backingInt(Cap.device) | @backingInt(Cap.location));
     try ztcl.fsroot.setRoot(&h.it, ".");
-    h.it.device_host = ztcl.device_fake.host;
+    h.it.hosts.device = ztcl.device_fake.host;
     // The loop of ztcl serves the readings, and it needs a clock, as the
     // runner and the apps of ztk give.
     const clock = struct {
@@ -260,7 +260,7 @@ test "wasm app: a module gets the device APIs of the app, and their events" {
         }
         fn sleep(_: ?*anyopaque, _: i64) void {}
     };
-    h.it.event_host = .{ .now = clock.now, .sleep = clock.sleep };
+    h.it.hosts.event = .{ .now = clock.now, .sleep = clock.sleep };
     // app_init watches the battery (three readings) and asks for one
     // position: four events reach app_event.
     _ = try h.eval("ztk::wasm::run tests/wasm/device.wasm; update");

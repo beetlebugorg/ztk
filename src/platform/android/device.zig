@@ -45,7 +45,7 @@ pub const poll_ms = 2000;
 /// The nap of a watch thread, so `stop` waits at most this long.
 const nap_ms = 50;
 
-/// The table of `Interp.device_host`, with the backend as its context.
+/// The table of `Interp.hosts.device`, with the backend as its context.
 pub fn host(s: *Android) dev.Host {
     aout = .{ .gpa = s.gpa };
     aout_table = .{};

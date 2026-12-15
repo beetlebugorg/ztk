@@ -124,7 +124,7 @@ test "terminal: -command runs cmd.exe on the pseudo console of Windows" {
     try h.init();
     defer h.deinit();
     const env = [_][:0]const u8{ "PATH=C:\\Windows\\System32", "SystemRoot=C:\\Windows" };
-    h.it.exec_host = .{ .env = &env };
+    h.it.hosts.exec = .{ .env = &env };
     try h.it.allow(@backingInt(ztcl.interp.Capability.exec) | @backingInt(ztcl.interp.Capability.channels));
     _ = try h.eval("set ::done {}; ztk::terminal .t -width 40 -height 6 -command {cmd.exe /c echo hi-term} -exitcommand {set ::done}; pack .t; update");
     try t.expectEqualStrings("running", try h.eval(".t status"));

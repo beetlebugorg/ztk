@@ -81,7 +81,7 @@ pub const State = struct {
     top: ?*Widget = null,
     buttons: [3]?*Widget = .{ null, null, null },
     serial: u32 = 0,
-    /// The rules that "Allow once" of a connection adds to `Interp.net`,
+    /// The rules that "Allow once" of a connection adds to `Interp.hosts.net`,
     /// and the hosts and ports of "Don't allow", in `net_arena`.
     net_arena: std.heap.ArenaAllocator,
     rules: std.ArrayList(ztcl.sock.Rule) = .empty,
@@ -96,17 +96,17 @@ pub fn install(app: *App, o: Options) !void {
     st.* = .{ .prev = app.it.missing, .io = o.io, .home = o.home, .name = try app.gpa.dupe(u8, o.name), .store = o.store, .net_arena = .init(app.gpa) };
     app.capask = st;
     app.it.missing = .{ .name = "unknown", .impl = .{ .native = cmdMissing } };
-    app.it.net_ask = netAsk;
-    app.it.net_ask_ctx = app;
+    app.it.hosts.net_ask = netAsk;
+    app.it.hosts.net_ask_ctx = app;
 }
 
 pub fn deinit(app: *App) void {
     const st = app.capask orelse return;
     app.it.missing = st.prev;
-    app.it.net_ask = null;
-    app.it.net_ask_ctx = null;
+    app.it.hosts.net_ask = null;
+    app.it.hosts.net_ask_ctx = null;
     // The policy holds the rules of the arena.
-    if (st.rules.items.len > 0) app.it.net = .loopback;
+    if (st.rules.items.len > 0) app.it.hosts.net = .loopback;
     st.net_arena.deinit();
     app.gpa.free(st.name);
     app.gpa.destroy(st);
@@ -227,16 +227,16 @@ fn capText(a: std.mem.Allocator, st: *const State, m: errreport.Missing) !Text {
     };
 }
 
-/// `Interp.net_ask`: the policy refuses a connection of the main
+/// `Interp.hosts.net_ask`: the policy refuses a connection of the main
 /// interpreter to `host` and `port`. "Allow once" adds a rule for the
-/// host and the port to `Interp.net` for the run, and ztcl checks the
+/// host and the port to `Interp.hosts.net` for the run, and ztcl checks the
 /// policy again. The dialog has no "Always allow": the key `net` of a
 /// project keeps a policy (runperm.zig).
 fn netAsk(ctx: ?*anyopaque, it: *ztcl.Interp, host: []const u8, port: u16) bool {
     const app: *App = @ptrCast(@alignCast(ctx orelse return false));
     const st = app.capask orelse return false;
     if (it != app.it or st.busy or app.closing) return false;
-    if (it.net == .any) return false;
+    if (it.hosts.net == .any) return false;
     const a = it.alloc();
     const key = std.fmt.allocPrint(a, "{s}:{d}", .{ host, port }) catch return false;
     if (st.refused.contains(key)) return false;
@@ -259,7 +259,7 @@ fn netAsk(ctx: ?*anyopaque, it: *ztcl.Interp, host: []const u8, port: u16) bool 
 /// rule keeps the loopback of the policy `loopback`.
 fn addRule(it: *ztcl.Interp, st: *State, host: []const u8, port: u16) !void {
     const na = st.net_arena.allocator();
-    if (st.rules.items.len == 0) switch (it.net) {
+    if (st.rules.items.len == 0) switch (it.hosts.net) {
         .loopback => {
             const p = (try ztcl.sock.parsePolicy(na, "allow=127.0.0.0/8,::1")).?;
             try st.rules.appendSlice(na, p.allow);
@@ -271,7 +271,7 @@ fn addRule(it: *ztcl.Interp, st: *State, host: []const u8, port: u16) !void {
     const text = try std.fmt.allocPrint(na, "allow={s}{s}{s}:{d}", .{ if (v6) "[" else "", host, if (v6) "]" else "", port });
     const p = (try ztcl.sock.parsePolicy(na, text)) orelse return error.BadHost;
     try st.rules.appendSlice(na, p.allow);
-    it.net = .{ .allow = st.rules.items };
+    it.hosts.net = .{ .allow = st.rules.items };
 }
 
 /// Shows the dialog with `text` and waits for the answer.

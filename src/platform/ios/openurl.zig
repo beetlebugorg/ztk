@@ -1,5 +1,5 @@
 //! `ztcl::open` on iOS: the host of the capability `launch` of ztcl
-//! (`Interp.launch_host`).
+//! (`Interp.hosts.launch`).
 //!
 //! ztcl checks the target first: a URL with the scheme `http`, `https`,
 //! or `mailto` and no control character, or the full path of a file of

@@ -117,7 +117,7 @@ test "screenshot: ztcl::screen capture -command gives the picture of the app, as
     // The table of the iOS host, with the screenshot of the app.
     snapshot.host_interp = &h.it;
     defer snapshot.host_interp = null;
-    h.it.device_host = .{ .screenshot = snapshot.screenshot };
+    h.it.hosts.device = .{ .screenshot = snapshot.screenshot };
     // The job of the picture waits in the event loop, which needs a
     // clock, as the runner gives.
     const clock = struct {
@@ -126,7 +126,7 @@ test "screenshot: ztcl::screen capture -command gives the picture of the app, as
         }
         fn sleep(_: ?*anyopaque, _: i64) void {}
     };
-    h.it.event_host = .{ .now = clock.now, .sleep = clock.sleep };
+    h.it.hosts.event = .{ .now = clock.now, .sleep = clock.sleep };
     _ = try h.eval("wm geometry . 200x100; . configure -background red; update");
     // The whole window, in a dict with result.
     try t.expectEqualStrings("200 100", try h.eval(

@@ -100,7 +100,7 @@ pub fn runFile(gpa: Allocator, io: Io, payload: []const u8, tcl: ztcl.interp.Tcl
     // as in the ztk program (ztk#2357).
     if (grants & @backingInt(ztcl.interp.Capability.clock) != 0) {
         clock_io = io;
-        it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+        it.hosts.clock = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
     }
     // A file with the capability file or channels uses the paths of the
     // host, as `ztk` does with no --root.

@@ -257,7 +257,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return false;
     it.output = .{ .ctx = null, .write = write };
     if (time_origin_ms != null) {
-        it.clock_host = .{ .now = clockNow, .zone = clockZone, .local = clockLocal };
+        it.hosts.clock = .{ .now = clockNow, .zone = clockZone, .local = clockLocal };
         it.allow(@backingInt(ztcl.interp.Capability.clock)) catch return false;
     }
     head = Headless.init(gpa) catch return false;
