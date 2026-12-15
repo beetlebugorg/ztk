@@ -690,7 +690,7 @@ command canvas {
             - `line`: two or more points. `-fill`, `-width`, `-dash`, `-arrow` (`none`, `first`, `last`, or `both`), `-arrowshape`, `-capstyle`, `-joinstyle`, `-smooth`, and `-splinesteps`.
             - `rectangle` and `oval`: two corners. `-fill`, `-outline`, `-width`, and `-dash`.
             - `polygon`: three or more points. `-fill`, `-outline`, `-width`, `-joinstyle`, `-smooth`, and `-splinesteps`.
-            - `arc`: two corners of the oval of the arc. `-start` and `-extent` in degrees, `-style` (`pieslice`, `chord`, or `arc`), and the options of an oval.
+            - `arc`: two corners of the oval of the arc. `-start` and `-extent` in degrees, `-style` (`pieslice`, `chord`, or `arc`), and the options of an oval. With Tcl 9.1, `-height DISTANCE` makes an arc of a circle from a chord: the arc passes DISTANCE from the middle of the chord, clockwise when DISTANCE is positive and anticlockwise when it is negative, and 0 changes nothing. In `create` the two points are the ends of the chord; in `itemconfigure` the ends of the arc are. The points then become the box of the circle, and the arc gets its `-start` and `-extent`. `itemcget -height` always gives 0.0, as in Tk 9.1.
             - `text`: one point. `-text`, `-font`, `-fill`, `-anchor`, `-justify`, `-width` for the wrap length, `-underline`, and `-angle`, the degrees that the text turns anticlockwise around its anchor; the box, `find`, `closest`, and `index @x,y` follow the turn.
             - `image`: one point. `-image` and `-anchor`.
             - `bitmap`: one point. `-bitmap`, `-foreground`, `-background`, and `-anchor`.

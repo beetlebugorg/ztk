@@ -93,12 +93,20 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             if (list.len == 0) return Value.empty;
             const item = list[0];
             const opts = items.optsOf(item.type);
+            // The -height of an arc of Tk 9.1 keeps no value: its entry
+            // is always 0.0, after -fill.
+            const height9 = item.type == .arc and it.tcl9();
+            const height_entry: Value = if (height9) try ztcl.value.newList(a, &.{ .{ .str = "-height" }, Value.empty, Value.empty, Value.empty, .{ .str = "0.0" } }) else Value.empty;
             if (args.len == 2) {
+                if (height9 and @import("create.zig").isArcHeight(try it.str(args[1]))) return height_entry;
                 const i = try findOpt(it, opts, try it.str(args[1]));
                 return try optEntry(it, item, i);
             }
-            var vals: std.ArrayList(Value) = try .initCapacity(a, opts.len);
-            for (opts, 0..) |o, i| if (items.listed(o, item.style.vals[i] != null)) vals.appendAssumeCapacity(try optEntry(it, item, i));
+            var vals: std.ArrayList(Value) = try .initCapacity(a, opts.len + 1);
+            for (opts, 0..) |o, i| if (items.listed(o, item.style.vals[i] != null)) {
+                vals.appendAssumeCapacity(try optEntry(it, item, i));
+                if (height9 and o.field == .fill) vals.appendAssumeCapacity(height_entry);
+            };
             return try ztcl.value.wrapList(a, vals.items);
         }
         for (list) |item| {

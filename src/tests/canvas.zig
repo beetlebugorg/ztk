@@ -2547,3 +2547,24 @@ test "canvas: -height of an arc turns into coords, -start, and -extent at Tk 9.1
     try t.expectEqualStrings("0.0 -50.0 100.0 50.0", try h.eval(".c coords a"));
     try t.expectEqualStrings("180.0 -180.0 0.0", try h.eval("list [.c itemcget a -start] [.c itemcget a -extent] [.c itemcget a -height]"));
 }
+
+// ztk#2387: -height of an arc of Tk 9.1, with the answers of wish 9.1.
+test "canvas: the -height of an arc of Tcl 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("canvas .c; .c create arc 100 200 300 200 -height -50 -tags b");
+    try t.expectEqualStrings("75.0 0.0 325.0 250.0", try h.eval(".c coords b"));
+    try t.expectEqualStrings("217 106", try h.eval("lmap o {-start -extent} {expr {round([.c itemcget b $o])}}"));
+    // An arc that exists takes its own ends as the chord.
+    _ = try h.eval(".c itemconfigure b -height 100");
+    try t.expectEqualStrings("100 100 300 300 180 -180", try h.eval("lmap v [concat [.c coords b] [.c itemcget b -start] [.c itemcget b -extent]] {expr {round($v)}}"));
+    try t.expectEqualStrings("0.0", try h.eval(".c itemcget b -height"));
+    try t.expectEqualStrings("-height {} {} {} 0.0", try h.eval(".c itemconfigure b -height"));
+    try t.expectEqualStrings("-height", try h.eval("lindex [lsearch -inline -index 0 [.c itemconfigure b] -height] 0"));
+    try t.expectEqualStrings("expected floating-point number but got \"x\"", try h.evalError(".c create arc 0 0 9 9 -height x"));
+    // The angles read as doubles.
+    _ = try h.eval(".c create arc 10 10 50 50 -tags p");
+    try t.expectEqualStrings("0.0 90.0", try h.eval("list [.c itemcget p -start] [.c itemcget p -extent]"));
+}

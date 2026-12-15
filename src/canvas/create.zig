@@ -229,7 +229,14 @@ fn rebaseAll(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Att
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
 pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
-    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs);
+    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs, false);
+    return configureOpts(w, it, item, pairs);
+}
+
+/// The options of a new item: the points of an arc with -height are the
+/// ends of its chord.
+fn configureNew(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
+    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs, true);
     return configureOpts(w, it, item, pairs);
 }
 
@@ -246,8 +253,10 @@ pub fn isArcHeight(name: []const u8) bool {
 /// of a chord, and the arc is the part of a circle at DISTANCE from the
 /// middle of the chord, clockwise when DISTANCE is positive. The points
 /// become the box of the circle and the arc gets its -start and -extent;
-/// the option itself keeps no value, as in Tk.
-fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
+/// the option itself keeps no value, as in Tk. For a new arc the chord
+/// is the two points; for an arc that exists it is the two ends of the
+/// arc, at -start and at -start plus -extent, as in Tk 9.1.
+fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value, new: bool) ztcl.Error!void {
     var rest: std.ArrayListUnmanaged(Value) = .empty;
     var height: ?f64 = null;
     var k: usize = 0;
@@ -260,18 +269,28 @@ fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         }
         if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
-        height = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch blk: {
-            const px = options.parsePixels(text, w.app.scaling) orelse return it.fail("expected screen distance but got \"{s}\"", .{text});
-            break :blk @floatFromInt(px);
-        };
+        height = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch
+            return it.fail("expected floating-point number but got \"{s}\"", .{text});
     }
     try configureOpts(w, it, item, rest.items);
     const h = height orelse return;
     if (h == 0 or item.coords().len < 4) return;
-    const x1 = item.coords()[0];
-    const y1 = item.coords()[1];
-    const x2 = item.coords()[2];
-    const y2 = item.coords()[3];
+    var x1 = item.coords()[0];
+    var y1 = item.coords()[1];
+    var x2 = item.coords()[2];
+    var y2 = item.coords()[3];
+    if (!new) {
+        const at = item.style.attr;
+        const ox = (x1 + x2) / 2;
+        const oy = (y1 + y2) / 2;
+        const rx = @abs(x2 - x1) / 2;
+        const ry = @abs(y2 - y1) / 2;
+        const rad: f64 = std.math.pi / 180.0;
+        x1 = ox + rx * @cos(at.start * rad);
+        y1 = oy - ry * @sin(at.start * rad);
+        x2 = ox + rx * @cos((at.start + at.extent) * rad);
+        y2 = oy - ry * @sin((at.start + at.extent) * rad);
+    }
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = @sqrt(dx * dx + dy * dy);
@@ -408,7 +427,12 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
         const segs = @constCast(item).pathSegs(it.alloc());
         return pathdata.format(it.alloc(), segs) catch return error.OutOfMemory;
     }
-    return item.style.vals[i] orelse items.defaultOf(item.type, o, it.tcl9());
+    if (item.style.vals[i]) |v| return v;
+    // An angle of an arc reads as a double, as in Tk: 0.0, not 0.
+    if (o.field == .start or o.field == .extent) {
+        if (try items.canonical(it.alloc(), o.field, &item.style.attr)) |t| return t;
+    }
+    return items.defaultOf(item.type, o, it.tcl9());
 }
 
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {
@@ -601,7 +625,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     // The style stays private until `configureItem` sets the options, and
     // its `reparse` then shares it.
     parseStyle(w, item.style);
-    try configureItem(w, it, item, argv[end..]);
+    try configureNew(w, it, item, argv[end..]);
     try d.order.append(gpa, item);
     errdefer d.order.remove(gpa, item);
     try @import("layers.zig").placeNew(w, item);

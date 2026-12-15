@@ -1,0 +1,1 @@
+- **The -height of an arc (#2387).** With Tcl 9.1, `itemconfigure` of an arc takes the ends of the arc as the chord, as Tk 9.1 does, and lists `-height`. A bad value gives the error of Tk 9.1. The `-start` and `-extent` of an arc read as doubles, such as `0.0`.
