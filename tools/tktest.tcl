@@ -337,9 +337,11 @@ proc testtext {w cmd args} {
 # constraints.tcl starts a second wish through a pipeline to test the
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.
+# The image types test and oldtest of the test commands of Tk. The test
+# files of Tk 9.1 do not call loadTestedCommands.
+catch {::ztk::priv::testimages on}
+
 proc tcltest::loadTestedCommands {args} {
-    # The image types test and oldtest of the test commands of Tk.
-    catch {::ztk::priv::testimages on}
     set f [open [file join [pwd] constraints.tcl]]
     set text [read $f]
     close $f
