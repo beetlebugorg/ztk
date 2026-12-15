@@ -559,8 +559,11 @@ fn pickForm(font: *Font, base: Picked, text: []const u8, i: usize, cp: u21) Pick
 /// The end of the stretch of clusters from the cluster that ends at
 /// `end`, whose first code points fall to the fallback font `last`, with
 /// the spaces between them: a phrase of Arabic or Hebrew stays one
-/// stretch, so its words keep their order from right to left.
-fn stretchEnd(font: *Font, last: *Font, text: []const u8, end: usize) usize {
+/// stretch, so its words keep their order from right to left. Only a
+/// stretch from right to left takes a space: a space after Hangul or Han
+/// keeps the face of the font, whose width is the width of the other
+/// spaces of the line.
+fn stretchEnd(font: *Font, last: *Font, text: []const u8, end: usize, rtl: bool) usize {
     const none: Picked = .{ .font = font, .gid = 0, .face = 0 };
     var stop = end;
     var k = end;
@@ -568,7 +571,7 @@ fn stretchEnd(font: *Font, last: *Font, text: []const u8, end: usize) usize {
         const d = decode(text, k);
         if (!d.valid) break;
         const e = seg.graphemeEnd(text, k);
-        if (d.cp == ' ') {
+        if (d.cp == ' ' and rtl) {
             k = e;
             continue;
         }
@@ -689,7 +692,10 @@ fn layout(font: *Font, text: []const u8, gpa: std.mem.Allocator, out: ?*std.Arra
             if (d0.valid) {
                 const first = pick(font, base, d0.cp);
                 if (first.face > 0) if (first.font.system) |s| if (s.vtable.shape) |shaper| {
-                    const stop = stretchEnd(font, first.font, text, end);
+                    const stop = stretchEnd(font, first.font, text, end, switch (bidi.classOf(d0.cp)) {
+                        .R, .AL => true,
+                        else => false,
+                    });
                     var part: std.ArrayListUnmanaged(Glyph) = .empty;
                     defer part.deinit(gpa);
                     const w = try shaper(s.ctx, gpa, first.font.sys_face, first.font.size * first.font.scale, text[i..stop], &part);

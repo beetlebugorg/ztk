@@ -1,0 +1,1 @@
+- **The width of a space between Korean words (#1884).** On the web, a space between Hangul or Han words has the width of a space of the font, not of the browser font for the script.

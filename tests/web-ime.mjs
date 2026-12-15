@@ -107,6 +107,13 @@ for (const renderer of ["webgl2", "cpu"]) {
   await tick();
   const after = await value(`window.app.eval(".e get").result`);
   expect(`${ready.renderer}: the commit puts the text in the entry`, after === "ab日本", after);
+  // A space between Hangul words has the width of a space of the font
+  // (ztk#1884): the font of the browser for Hangul does not take it.
+  const space = await value(`(() => {
+    const m = (s) => Number(window.app.eval("font measure {TkDefaultFont 24} {" + s + "}").result);
+    return { gap: m("한 글") - m("한글"), space: m("a b") - m("ab") };
+  })()`);
+  expect(`${ready.renderer}: a space after Hangul is a space of the font`, Math.abs(space.gap - space.space) <= 1, space);
 }
 clearTimeout(timer);
 child.kill();
