@@ -365,6 +365,9 @@ pub fn focusForce(w: *Widget) ztcl.Error!void {
         sh.vt.focus(sh.ctx) catch {};
         if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
     }
+    // wish on macOS brings the window of the widget to the front, as
+    // `raise` does (ztk#699).
+    if (std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos")) @import("wm.zig").restackTop(app, w.toplevel(), true);
     set(app, w);
 }
 
