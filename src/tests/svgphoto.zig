@@ -74,3 +74,16 @@ test "png photo: DPI and aspect of the pHYs chunk in -metadata at Tk 9.1, read a
     _ = try h.eval("image create photo i2 -width 2 -height 2 -metadata {aspect 0.5}; image create photo i3 -data [i2 data -format png]");
     try t.expectEqualStrings("aspect 0.5", try h.eval("i3 cget -metadata"));
 }
+
+test "svg photo: a part of a pixel at a -scale takes a whole pixel, as in Tk 9.1" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set svg {<svg xmlns="http://www.w3.org/2000/svg" width="30" height="14"><rect width="30" height="14" fill="red"/></svg>}
+        \\image create photo a -data $svg -format {svg -scale 0.8}
+        \\image create photo b -data $svg -format {svg -scale 0.6}
+    );
+    try t.expectEqualStrings("24 12", try h.eval("list [image width a] [image height a]"));
+    try t.expectEqualStrings("18 9", try h.eval("list [image width b] [image height b]"));
+}

@@ -306,6 +306,17 @@ fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(&w.style);
     const v = options.get(w, "-length").value;
     const length: i32 = if (v == .pixels) @max(v.pixels, 0) else 100;
+    // An image element of the bar of Tk 9.1 (`ttk::style element create
+    // Horizontal.Progressbar.pbar image IMG`) sets the height: the image,
+    // or the line of the text, in the border of the trough (2 pixels).
+    if (w.app.it.tcl9() and horizontal(w)) if (@import("style.zig").elementImageSize(w.app, "Horizontal.Progressbar.pbar")) |img| {
+        var h = img.h;
+        if (barText(w, &w.style)) |t| {
+            defer if (t.owned) w.app.gpa.free(t.text);
+            h = @max(h, paint.lineHeight(w.app, w.style.font));
+        }
+        return .{ .w = num.add(length, 2), .h = num.add(h, 2) };
+    };
     var th = thickness(w);
     // A horizontal bar of Tk 9.1 is as high as its text too: the text
     // element is beside the bar in the trough (ttkProgress.c).

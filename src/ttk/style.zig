@@ -1106,6 +1106,17 @@ fn elementKnown(d: *const Data, name: []const u8) bool {
     return false;
 }
 
+/// The size of the image of the element `name` of `ttk::style element
+/// create NAME image`, or null.
+pub fn elementImageSize(app: *App, name: []const u8) ?geom.Size {
+    const d = data(app);
+    for (d.element_images.items) |e| if (std.mem.eql(u8, e[0], name)) {
+        const ph = app.images.find(e[1]) orelse return null;
+        return .{ .w = @intCast(ph.width), .h = @intCast(ph.height) };
+    };
+    return null;
+}
+
 /// The requested size of a `ttk` widget from the layout of its style,
 /// when the script set that layout and ztk knows the size of each of its
 /// elements (layoutsize.zig), else null.
