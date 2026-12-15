@@ -153,7 +153,8 @@ test "memory: bytes for each label" {
     const before = h.app.it.memUsed();
     const gpa_before = h.app.widgets.count();
     _ = try h.eval("for {set i 0} {$i < 1000} {incr i} { label .l$i -text x }");
-    const arena = h.app.it.memUsed() - before;
+    // The collector of ztcl can free more than the labels take.
+    const arena = h.app.it.memUsed() -| before;
     tst.note("memory: the interpreter arena grew {d} bytes for each label (1000 labels)", .{arena / 1000});
     try t.expectEqual(@as(usize, 1000), h.app.widgets.count() - gpa_before);
 }
