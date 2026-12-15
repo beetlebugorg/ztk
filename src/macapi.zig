@@ -70,7 +70,7 @@ pub fn cmdTabbing(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             mode = std.meta.stringToEnum(plat.Tabbing, v) orelse return it.fail("bad mode \"{s}\": must be automatic, disallowed, or preferred", .{v});
         } else if (std.mem.eql(u8, opt, "-group")) {
             group = v;
-        } else return it.fail("bad option \"{s}\": must be -group or -mode", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -group or -mode", .{opt});
     }
     f(app.platform.ptr, win, mode, group);
     return Value.empty;
@@ -98,7 +98,7 @@ pub fn cmdTitlebar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             tb.fullsize = try boolArg(it, argv[i + 1]);
         } else if (std.mem.eql(u8, opt, "-title")) {
             tb.title = try boolArg(it, argv[i + 1]);
-        } else return it.fail("bad option \"{s}\": must be -fullsize, -style, -title, or -transparent", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -fullsize, -style, -title, or -transparent", .{opt});
     }
     const height = f(app.platform.ptr, win, tb);
     return .{ .int = @intFromFloat(@round(height)) };

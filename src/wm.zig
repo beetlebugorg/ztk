@@ -1234,7 +1234,7 @@ pub fn cmdPlatform(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const sub = try it.str(argv[1]);
     if (eq(sub, "os")) return .{ .str = osName() };
     if (eq(sub, "form")) return .{ .str = formName(app) };
-    return it.fail("bad option \"{s}\": must be form or os", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be form or os", .{sub});
 }
 
 /// `tk scaling ?number?` and `tk windowingsystem`.

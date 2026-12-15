@@ -593,7 +593,7 @@ pub fn cmdView(w: *Widget, it: *ztcl.Interp, argv: []const Value, axis: u1) ztcl
         report(w);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be moveto or scroll", .{raw});
+    return options.failCode(it, "TCL LOOKUP INDEX option", raw, "bad option \"{s}\": must be moveto or scroll", .{raw});
 }
 
 fn yviewIndex(w: *Widget, it: *ztcl.Interp, argv: []const Value, pick: bool) ztcl.Error!Value {

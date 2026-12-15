@@ -49,6 +49,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const Widget = @import("widget.zig").Widget;
@@ -475,7 +476,7 @@ pub fn cmdDropTarget(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd
         sync(app, w);
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be register or unregister", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be register or unregister", .{sub});
 }
 
 /// Sends the union of the types of the targets of the toplevel of `w`.
@@ -661,7 +662,7 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
         } else if (std.mem.eql(u8, opt, "-image")) {
             image = try it.str(v);
             if (image.len > 0 and app.images.find(image) == null) return it.fail("image \"{s}\" doesn't exist", .{image});
-        } else return it.fail("bad option \"{s}\": must be -command, -files, -image, -move, or -text", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -command, -files, -image, -move, or -text", .{opt});
     }
     if (d.files.len == 0 and d.text.len == 0) return it.fail("a drag needs -files or -text", .{});
     const top = w.toplevel();

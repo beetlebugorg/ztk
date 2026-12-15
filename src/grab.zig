@@ -10,6 +10,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const num = @import("base/num.zig");
 const geom = @import("base/geom.zig");
@@ -70,7 +71,7 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (std.mem.eql(u8, s, first)) break i;
     } else if (first.len > 0 and first[0] == '-') {
         return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", first }, "bad option \"{s}\": must be -global", .{first});
-    } else return it.fail("bad option \"{s}\": must be current, release, set, or status", .{first});
+    } else return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be current, release, set, or status", .{first});
     switch (which) {
         0 => {
             if (argv.len > 3) return it.wrongArgs("grab current ?window?");

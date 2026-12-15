@@ -28,6 +28,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const https = @import("sys/https.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
@@ -151,7 +152,7 @@ pub fn cmdUtf8(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const sub = try it.str(argv[1]);
     const text = try it.str(argv[2]);
     if (std.mem.eql(u8, sub, "encode")) return .{ .str = try ztcl.more.fromBytes(it, text) };
-    if (!std.mem.eql(u8, sub, "decode")) return it.fail("bad option \"{s}\": must be decode or encode", .{sub});
+    if (!std.mem.eql(u8, sub, "decode")) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be decode or encode", .{sub});
     const bytes = try ztcl.more.toBytes(it, text);
     if (std.unicode.utf8ValidateSlice(bytes)) return .{ .str = bytes };
     // Bytes that are no UTF-8: each bad sequence becomes U+FFFD.
@@ -184,7 +185,7 @@ pub fn cmdRun(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
             const n = try it.int(argv[i]);
             if (n <= 0) return it.fail("expected a positive count of compute units but got \"{s}\"", .{try it.str(argv[i])});
             compute = argv[i];
-        } else return it.fail("bad option \"{s}\": must be -in or -compute", .{o});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -in or -compute", .{o});
     }
     const path = file orelse return it.wrongArgs(usage);
     if (it.findCommand("ztk::wasm::start") == null) {

@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const builtin = @import("builtin");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
@@ -211,7 +212,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     var k: usize = 1;
     while (k < args.len) : (k += 2) {
         const opt = try it.str(args[k]);
-        if (std.mem.eql(u8, opt, "-snap")) opts = args[k + 1] else if (std.mem.eql(u8, opt, "-nosnapkey")) key = args[k + 1] else return it.fail("bad option \"{s}\": must be -nosnapkey or -snap", .{opt});
+        if (std.mem.eql(u8, opt, "-snap")) opts = args[k + 1] else if (std.mem.eql(u8, opt, "-nosnapkey")) key = args[k + 1] else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -nosnapkey or -snap", .{opt});
     }
     var snap: Snap = .{ .key_mask = keyMask("Alt").? };
     errdefer snap.deinit(gpa);

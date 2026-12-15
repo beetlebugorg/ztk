@@ -960,7 +960,7 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     parent = d.find(pn) orelse return it.fail("theme \"{s}\" {s}", .{ pn, options.notExist(it) });
                 } else if (std.mem.eql(u8, o, "-settings")) {
                     script = argv[k + 1];
-                } else return it.fail("bad option \"{s}\": must be -parent or -settings", .{o});
+                } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -parent or -settings", .{o});
             }
             const owned = try app.gpa.dupe(u8, name);
             errdefer app.gpa.free(owned);

@@ -101,7 +101,7 @@ fn canvasFlag(it: *ztcl.Interp, rest: []const Value) ztcl.Error!bool {
     if (rest.len == 0) return false;
     const s = try it.str(rest[0]);
     if (std.mem.eql(u8, s, "-canvas")) return true;
-    return it.fail("bad option \"{s}\": must be -canvas", .{s});
+    return options.failCode(it, "TCL LOOKUP INDEX option", s, "bad option \"{s}\": must be -canvas", .{s});
 }
 
 /// The segments of an item in the arena of the interpreter, or null for

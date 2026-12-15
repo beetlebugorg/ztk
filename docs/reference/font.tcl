@@ -28,7 +28,7 @@ command font {
         font actual Title -weight
     } bold
     error {font} {wrong # args: should be "font option ?arg?"} {TCL WRONGARGS}
-    error {font size x} {bad option "size": must be actual, configure, create, delete, families, measure, metrics, or names} NONE
+    error {font size x} {bad option "size": must be actual, configure, create, delete, families, measure, metrics, or names} {TCL LOOKUP INDEX option size}
 
     subcommand create {
         synopsis {font create ?NAME? ?-option VALUE ...?}
@@ -185,7 +185,7 @@ command font {
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?"} {TCL WRONGARGS} -tcl 8.6
         error {font actual} {wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"} {TCL WRONGARGS} -tcl 9.1
         error {font actual {Helvetica 12 bogus}} {unknown font style "bogus"} {TK LOOKUP FONT_STYLE bogus}
-        error {font actual {Helvetica 12} -foo} {bad option "-foo": must be -family, -size, -weight, -slant, -underline, or -overstrike} NONE
+        error {font actual {Helvetica 12} -foo} {bad option "-foo": must be -family, -size, -weight, -slant, -underline, or -overstrike} {TCL LOOKUP INDEX option -foo}
         option -displayof {
             type {window}
             summary {Names the window of the display, which has no effect on the result.}
@@ -246,7 +246,7 @@ command font {
             list [catch {font load fonts/none.ttf} message] [string match {cannot read*} $message]
         } {1 1} -note {The folder of the example has no font file.}
         error {font load ../shared/a.ttf} {file "../shared/a.ttf" is outside the app folder} NONE
-        error {font load a.ttf -size 3} {bad option "-size": must be -family} NONE
+        error {font load a.ttf -size 3} {bad option "-size": must be -family} {TCL LOOKUP INDEX option -size}
         error {font load} {wrong # args: should be "font load fileName ?-family name?"} {TCL WRONGARGS}
         option -family {
             type {string}

@@ -2950,7 +2950,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         if (argv.len != 2) return it.wrongArgs("ztk::style system");
         return systemList(app);
     }
-    return it.fail("bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
@@ -3043,7 +3043,7 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         return ztcl.value.newList(a, out.items);
     }
     const sub = try it.str(argv[2]);
-    const e = std.meta.stringToEnum(ClassEdit, sub) orelse return it.fail("bad option \"{s}\": must be add, remove, or set", .{sub});
+    const e = std.meta.stringToEnum(ClassEdit, sub) orelse return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, remove, or set", .{sub});
     const names = try a.alloc([]const u8, argv.len - 3);
     for (argv[3..], names) |nv, *n| n.* = try it.str(nv);
     try classEdit(w, e, names);

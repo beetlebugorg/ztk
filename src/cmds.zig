@@ -219,7 +219,7 @@ pub fn cmdLimit(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             units = @min(units, @as(u64, @intCast(n)));
         } else if (std.mem.eql(u8, o, "-memory")) {
             memory = @min(memory, it.memUsed() +| @as(usize, @intCast(n)));
-        } else return it.fail("bad option \"{s}\": must be -compute or -memory", .{o});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -compute or -memory", .{o});
     }
     const script = try it.compile(try it.alloc().dupe(u8, try it.str(argv[argv.len - 1])));
     const old_units = it.compute_limit;

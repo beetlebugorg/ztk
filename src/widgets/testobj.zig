@@ -442,7 +442,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) Erro
         refs[tableIndex(t)] = 0;
         return Value.empty;
     }
-    const t = tableNamed(sub) orelse return it.fail("bad option \"{s}\": must be alltypes, chain1, chain2, chain3, configerror, delete, info, internal, or twowindows", .{sub});
+    const t = tableNamed(sub) orelse return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be alltypes, chain1, chain2, chain3, configerror, delete, info, internal, or twowindows", .{sub});
     // The command of "chain3" makes the table of "chain2" first, as the
     // results of config-2.1 give.
     if (t == &chain3) create(&chain2);

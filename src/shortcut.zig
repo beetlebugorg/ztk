@@ -32,6 +32,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const builtin = @import("builtin");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
@@ -482,7 +483,7 @@ pub fn cmdShortcut(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (act.held) |v| return runHeld(it, v);
         return runGlobal(it, try a.dupe(u8, cmd));
     }
-    return it.fail("bad option \"{s}\": must be accelerator, add, bind, command, invoke, list, remove, sequence, or tip", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be accelerator, add, bind, command, invoke, list, remove, sequence, or tip", .{sub});
 }
 
 fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
@@ -501,7 +502,7 @@ fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             command = try it.str(argv[o + 1]);
         } else if (eq(opt, "-label")) {
             label = try it.str(argv[o + 1]);
-        } else return it.fail("bad option \"{s}\": must be -command or -label", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -command or -label", .{opt});
     }
     const words = try it.list(argv[3]);
     var keys: std.ArrayList(Key) = .empty;

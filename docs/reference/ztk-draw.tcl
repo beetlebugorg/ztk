@@ -49,7 +49,7 @@ command ztk::draw {
             ztk::draw create f1
             ztk::draw fill f1 {M 0 0 h 20 v 20 h -20 Z M 5 5 v 10 h 10 v -10 Z} -color #2060c0
         } {}
-        error {ztk::draw create f2; ztk::draw fill f2 {M 0 0 L 1 0 L 0 1 Z} -width 2} {bad option "-width": must be -color or -opacity} NONE
+        error {ztk::draw create f2; ztk::draw fill f2 {M 0 0 L 1 0 L 0 1 Z} -width 2} {bad option "-width": must be -color or -opacity} {TCL LOOKUP INDEX option -width}
         option -color {
             type {color}
             summary {Sets the color of the fill, which is black by default.}
@@ -176,7 +176,7 @@ command ztk::draw {
             ztk::draw text t1 4 14 Depth -font {Helvetica 12}
             ztk::draw info t1
         } {commands 1 bbox {4.0 -2.0 50.0 18.0}}
-        error {ztk::draw create e5; ztk::draw text e5 0 0 hi -size 3} {bad option "-size": must be -font, -color, or -opacity} NONE
+        error {ztk::draw create e5; ztk::draw text e5 0 0 hi -size 3} {bad option "-size": must be -font, -color, or -opacity} {TCL LOOKUP INDEX option -size}
         option -font {
             type {string}
             summary {Sets the font, which is `TkDefaultFont` by default.}
@@ -204,7 +204,7 @@ command ztk::draw {
             ztk::draw image m1 ph1 0 0 16 16 -nearest 1
             ztk::draw info m1
         } {commands 1 bbox {0.0 0.0 16.0 16.0}}
-        error {ztk::draw create e6; ztk::draw image e6 ph1 0 0 1 1 -filter x} {bad option "-filter": must be -opacity or -nearest} NONE
+        error {ztk::draw create e6; ztk::draw image e6 ph1 0 0 1 1 -filter x} {bad option "-filter": must be -opacity or -nearest} {TCL LOOKUP INDEX option -filter}
         option -opacity {
             type {number}
             summary {Sets the opacity of the image.}
@@ -274,7 +274,7 @@ command ztk::draw {
             ztk::draw picture row star -transform {1 0 0 1 10 0}
             dict get [ztk::draw info row] commands
         } {2}
-        error {ztk::draw create e9; ztk::draw picture e9 star -scale 2} {bad option "-scale": must be -transform} NONE
+        error {ztk::draw create e9; ztk::draw picture e9 star -scale 2} {bad option "-scale": must be -transform} {TCL LOOKUP INDEX option -scale}
         option -transform {
             type {list}
             summary {Applies a matrix inside the transform of the current state.}

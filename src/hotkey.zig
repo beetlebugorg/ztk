@@ -20,6 +20,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
@@ -98,7 +99,7 @@ fn webHotkey(it: *ztcl.Interp, argv: []const Value, sub: []const u8) ztcl.Error!
         if (argv.len != 2) return it.wrongArgs("ztk::hotkey names");
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be add, names, or remove", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, names, or remove", .{sub});
 }
 
 pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -154,7 +155,7 @@ pub fn cmdHotkey(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         }
         return .{ .str = out.items };
     }
-    return it.fail("bad option \"{s}\": must be add, names, or remove", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, names, or remove", .{sub});
 }
 
 /// Runs the script of a shortcut for a `hotkey` event.

@@ -25,7 +25,7 @@ command clipboard {
         clipboard get
     } {Hello, world}
     error {clipboard} {wrong # args: should be "clipboard option ?arg ...?"} {TCL WRONGARGS}
-    error {clipboard copy x} {bad option "copy": must be append, clear, or get} NONE
+    error {clipboard copy x} {bad option "copy": must be append, clear, or get} {TCL LOOKUP INDEX option copy}
 
     subcommand append {
         synopsis {clipboard append ?-displayof WINDOW? ?-format FORMAT? ?-type TYPE? ?--? DATA}
@@ -50,7 +50,7 @@ command clipboard {
         } -5
         error {clipboard append} {wrong # args: should be "clipboard append ?-option value ...? data"} {TCL WRONGARGS}
         error {clipboard append a b} {wrong # args: should be "clipboard append ?-option value ...? data"} {TCL WRONGARGS}
-        error {clipboard append -size 1 x} {bad option "-size": must be -displayof, -format, or -type} NONE
+        error {clipboard append -size 1 x} {bad option "-size": must be -displayof, -format, or -type} {TCL LOOKUP INDEX option -size}
         option -displayof {
             value WINDOW
             type window
@@ -146,7 +146,7 @@ command clipboard {
             clipboard clear
             clipboard get
         } {CLIPBOARD selection doesn't exist or form "STRING" not defined} NONE
-        error {clipboard get -format STRING} {bad option "-format": must be -displayof or -type} NONE
+        error {clipboard get -format STRING} {bad option "-format": must be -displayof or -type} {TCL LOOKUP INDEX option -format}
         option -displayof {
             value WINDOW
             type window

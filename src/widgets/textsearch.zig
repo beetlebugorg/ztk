@@ -27,6 +27,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const buffer = @import("../text_widget/buffer.zig");
@@ -306,7 +307,7 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
     while (i < argv.len) {
         const s = try it.str(argv[i]);
         if (s.len == 0 or s[0] != '-') break;
-        const k = text.unique(&dump_names, s) orelse return it.fail("bad option \"{s}\": must be -all, -command, -image, -mark, -tag, -text, or -window", .{s});
+        const k = text.unique(&dump_names, s) orelse return options.failCode(it, "TCL LOOKUP INDEX option", s, "bad option \"{s}\": must be -all, -command, -image, -mark, -tag, -text, or -window", .{s});
         i += 1;
         switch (k) {
             0 => {

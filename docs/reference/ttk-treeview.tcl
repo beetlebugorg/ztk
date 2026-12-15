@@ -797,8 +797,8 @@ command ttk::treeview {
             update
             .ttvid3 identify cell 5 30
         } {a #0} -tcl 9.1
-        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, or element} NONE -tcl 8.6
-        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, element, or cell} NONE -tcl 9.1
+        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, or element} {TCL LOOKUP INDEX command bogus} -tcl 8.6
+        error {ttk::treeview .ttvid2; .ttvid2 identify bogus 5 5} {bad command "bogus": must be region, item, column, row, element, or cell} {TCL LOOKUP INDEX command bogus} -tcl 9.1
     }
     subcommand column {
         synopsis {PATHNAME column COLUMN}
@@ -923,7 +923,7 @@ command ttk::treeview {
             .ttvtg3 tag bind row <1> {set ::ttvclick 1}
             .ttvtg3 tag bind row
         } <Button-1>
-        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, configure, has, names, or remove} NONE -tcl 8.6
+        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, configure, has, names, or remove} {TCL LOOKUP INDEX command bogus} -tcl 8.6
         error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, cell, configure, delete, has, names, or remove} NONE -tcl 9.1
         error {ttk::treeview .ttvtg7; .ttvtg7 tag add t {{}}} {cannot tag root item} NONE -tcl 9.1
         error {ttk::treeview .ttvtg5; .ttvtg5 tag configure t -bogus 1} {unknown option "-bogus"} NONE

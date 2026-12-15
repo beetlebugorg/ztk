@@ -580,7 +580,7 @@ command ztk::webview {
             catch {.ck cookies get}
         } 1
         error {ztk::webview .ck2; .ck2 cookies get} {ztk::webview: the engine none has no DevTools Protocol} {ZTK WEBVIEW UNSUPPORTED}
-        error {ztk::webview .ck3; .ck3 cookies set a b -nope 1} {bad option "-nope": must be -domain, -expires, -httponly, -path, -secure, or -url} NONE
+        error {ztk::webview .ck3; .ck3 cookies set a b -nope 1} {bad option "-nope": must be -domain, -expires, -httponly, -path, -secure, or -url} {TCL LOOKUP INDEX option -nope}
     }
     subcommand devtools {
         synopsis {PATHNAME devtools call ?-command CMD? ?-errorcommand CMD? ?-timeout MS? METHOD ?PARAMS?}

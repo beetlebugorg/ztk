@@ -1218,7 +1218,7 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
         try setHeld(w, 'd', name, argv[4]);
         return Value.empty;
     }
-    if (!std.mem.eql(u8, what, "call")) return it.fail("bad option \"{s}\": must be call or on", .{what});
+    if (!std.mem.eql(u8, what, "call")) return options.failCode(it, "TCL LOOKUP INDEX option", what, "bad option \"{s}\": must be call or on", .{what});
     var command: []const u8 = "";
     var errcommand: []const u8 = "";
     var held: [2]?Value = .{ null, null };
@@ -1232,7 +1232,7 @@ fn devtoolsSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Va
             break;
         }
         const known = std.mem.eql(u8, o, "-command") or std.mem.eql(u8, o, "-errorcommand") or std.mem.eql(u8, o, "-timeout");
-        if (!known) return it.fail("bad option \"{s}\": must be -command, -errorcommand, or -timeout", .{o});
+        if (!known) return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -command, -errorcommand, or -timeout", .{o});
         if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{o});
         if (std.mem.eql(u8, o, "-command")) {
             command = try it.str(argv[i + 1]);
@@ -1323,7 +1323,7 @@ fn cookiesSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return dictGet(it, dict, "cookies") orelse Value.empty;
     }
     const set = eq(u8, what, "set");
-    if (!set and !eq(u8, what, "delete")) return it.fail("bad option \"{s}\": must be delete, get, or set", .{what});
+    if (!set and !eq(u8, what, "delete")) return options.failCode(it, "TCL LOOKUP INDEX option", what, "bad option \"{s}\": must be delete, get, or set", .{what});
     const first: usize = if (set) 5 else 4;
     if (argv.len < first or (argv.len - first) % 2 != 0) {
         return if (set) it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cookies set name value ?-option value ...?\"", .{w.path}) else it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cookies delete name ?-option value ...?\"", .{w.path});
@@ -1352,7 +1352,7 @@ fn cookiesSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         } else if (set and eq(u8, o, "-expires")) {
             try params.print(a, ",\"expires\":{d}", .{try it.int(val)});
         } else {
-            return if (set) it.fail("bad option \"{s}\": must be -domain, -expires, -httponly, -path, -secure, or -url", .{o}) else it.fail("bad option \"{s}\": must be -domain, -path, or -url", .{o});
+            return if (set) options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -domain, -expires, -httponly, -path, -secure, or -url", .{o}) else options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -domain, -path, or -url", .{o});
         }
     }
     try params.append(a, '}');
@@ -1473,7 +1473,7 @@ fn request(w: *Widget, it: *ztcl.Interp, argv: []const Value, is_call: bool) ztc
         const known = std.mem.eql(u8, o, "-command") or std.mem.eql(u8, o, "-errorcommand") or std.mem.eql(u8, o, "-timeout");
         if (!known) {
             if (!is_call and i + 1 == argv.len) break;
-            return it.fail("bad option \"{s}\": must be {s}-command, -errorcommand, or -timeout", .{ o, if (is_call) "-json, " else "" });
+            return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be {s}-command, -errorcommand, or -timeout", .{ o, if (is_call) "-json, " else "" });
         }
         if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{o});
         if (std.mem.eql(u8, o, "-command")) {

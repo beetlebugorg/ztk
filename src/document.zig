@@ -215,7 +215,7 @@ pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     const app = App.of(it);
     if (argv.len < 2) return it.wrongArgs("ztk::document create name ?-option value ...?");
     const sub = try it.str(argv[1]);
-    if (!std.mem.eql(u8, sub, "create")) return it.fail("bad option \"{s}\": must be create", .{sub});
+    if (!std.mem.eql(u8, sub, "create")) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be create", .{sub});
     if (argv.len < 3 or argv.len % 2 == 0) return it.wrongArgs("ztk::document create name ?-option value ...?");
     const name = try it.str(argv[2]);
     if (name.len == 0) return it.fail("a document needs a name", .{});
@@ -362,7 +362,7 @@ fn documentCommand(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         _ = try it.callWords(&.{ .{ .str = "rename" }, .{ .str = name }, .{ .str = "" } });
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be change, close, cget, configure, destroy, export, modified, new, open, path, revert, save, or saveas", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be change, close, cget, configure, destroy, export, modified, new, open, path, revert, save, or saveas", .{sub});
 }
 
 /// The position of the history widget of `d`, or null with none.

@@ -278,7 +278,7 @@ pub fn cmdAnimate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
             }
             return .{ .int = @intFromBool(anim.reduced(app)) };
         }
-        return it.fail("bad option \"{s}\": must be a window path, cancel, info, pause, reduce, or resume", .{first});
+        return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be a window path, cancel, info, pause, reduce, or resume", .{first});
     }
     // A canvas item: `{.c tagOrId}`.
     if (app.find(first) == null) {

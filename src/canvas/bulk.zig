@@ -17,6 +17,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const Value = ztcl.Value;
@@ -31,7 +32,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const sub = try it.str(args[0]);
     if (std.mem.eql(u8, sub, "create")) return bulkCreate(w, it, args[1..]);
     if (std.mem.eql(u8, sub, "configure")) return bulkConfigure(w, it, args[1..]);
-    return it.fail("bad option \"{s}\": must be create or configure", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be create or configure", .{sub});
 }
 
 /// The numbers of one item of `t` when the script gives no `-stride`.

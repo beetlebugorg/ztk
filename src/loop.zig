@@ -13,6 +13,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const menu_w = @import("widgets/menu.zig");
 const host = @import("sys/host.zig");
 const ztcl = @import("ztcl");
@@ -474,7 +475,7 @@ fn cmdUpdate(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
     if (argv.len > 2) return it.wrongArgs("update ?idletasks?");
     if (argv.len == 2) {
         const sub = try it.str(argv[1]);
-        if (!startsWith("idletasks", sub)) return it.fail("bad option \"{s}\": must be idletasks", .{sub});
+        if (!startsWith("idletasks", sub)) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be idletasks", .{sub});
         // Tk calls a scroll command from the redisplay, itself an idle
         // task: so the scripts that a frame queues run in this update too.
         // Four rounds stop a script that changes the view each time.

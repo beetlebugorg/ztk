@@ -318,7 +318,7 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.wrongArgs("ztk::debug style pathName");
         return cmdStyle(it, app, try it.str(argv[2]));
     }
-    return it.fail("bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
 }
 
 fn widgetOf(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
@@ -799,7 +799,7 @@ fn cmdTrace(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
                 const n = try it.int(args[k + 1]);
                 if (n < 1 or n > 1_000_000) return it.fail("bad size \"{d}\": must be 1 to 1000000", .{n});
                 size = @intCast(n);
-            } else return it.fail("bad option \"{s}\": must be -kinds or -size", .{opt});
+            } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -kinds or -size", .{opt});
         }
         t.start(app.gpa, mask, size) catch return error.OutOfMemory;
         app.dbg.update();
@@ -828,7 +828,7 @@ fn cmdTrace(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
         });
     }
     if (std.mem.eql(u8, sub, "records")) return records(it, app, args[1..]);
-    return it.fail("bad option \"{s}\": must be clear, records, start, status, or stop", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be clear, records, start, status, or stop", .{sub});
 }
 
 pub const Filter = struct {
@@ -872,7 +872,7 @@ pub fn parseFilter(it: *ztcl.Interp, args: []const Value) ztcl.Error!Filter {
             f.since = @intCast(@max(try it.int(v), 0));
         } else if (std.mem.eql(u8, opt, "-last")) {
             f.last = @intCast(@max(try it.int(v), 0));
-        } else return it.fail("bad option \"{s}\": must be -cause, -kind, -last, -match, -since, or -widget", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -cause, -kind, -last, -match, -since, or -widget", .{opt});
     }
     return f;
 }
@@ -960,7 +960,7 @@ fn cmdDiff(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
             k += 1;
             if (k >= args.len) return it.wrongArgs(usage_diff);
             tolerance = @intCast(std.math.clamp(try it.int(args[k]), 0, 255));
-        } else return it.fail("bad option \"{s}\": must be -image or -tolerance", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -image or -tolerance", .{opt});
     }
     const old = app.dbg.marks.get(name) orelse return it.fail("no mark \"{s}\"", .{name});
     const top_path = try it.alloc().dupe(u8, old.top);

@@ -1,0 +1,1 @@
+- **Error codes of a bad subcommand or option name (#2400).** A bad subcommand of a command or a widget, and a bad option of a subcommand, give `-errorcode` `TCL LOOKUP INDEX option` or `command` with the name, as in Tk, not `NONE`. A bad option of a file dialog gives `TK LOOKUP OPTION`.

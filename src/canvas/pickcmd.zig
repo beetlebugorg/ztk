@@ -16,6 +16,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const events = @import("events.zig");
@@ -47,7 +48,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             const px = try it.real(args[k]);
             if (!(px >= 0 and px <= 10000)) return it.fail("the halo must be from 0 to 10000 pixels", .{});
             halo = px / dataOf(w).zoom;
-        } else return it.fail("bad option \"{s}\": must be -all, -halo, -hidden, or -locked", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -all, -halo, -hidden, or -locked", .{opt});
     }
     if (!std.math.isFinite(x) or !std.math.isFinite(y)) return Value.empty;
     const gpa = w.app.gpa;

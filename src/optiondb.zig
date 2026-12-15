@@ -11,6 +11,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const Widget = @import("widget.zig").Widget;
@@ -190,7 +191,7 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         try readText(app, it, text, prio);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be add, clear, get, or readfile", .{given});
+    return options.failCode(it, "TCL LOOKUP INDEX option", given, "bad option \"{s}\": must be add, clear, get, or readfile", .{given});
 }
 
 /// Adds the lines `pattern: value` of a resource file. A line that ends

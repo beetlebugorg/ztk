@@ -42,7 +42,7 @@ command grab {
         set got
     } main
     error {grab} {wrong # args: should be "grab ?-global? window" or "grab option ?arg ...?"} {TCL WRONGARGS}
-    error {grab bogus} {bad option "bogus": must be current, release, set, or status} NONE
+    error {grab bogus} {bad option "bogus": must be current, release, set, or status} {TCL LOOKUP INDEX option bogus}
     error {grab .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
 
     subcommand set {

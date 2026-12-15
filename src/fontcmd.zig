@@ -411,7 +411,7 @@ fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[
     };
     if (only) |o| {
         for (items) |p| if (eq(p[0].str, o)) return p[1];
-        return it.fail("bad option \"{s}\": must be {s}", .{ o, option_names });
+        return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be {s}", .{ o, option_names });
     }
     var out = try a.alloc(Value, items.len * 2);
     for (items, 0..) |p, k| {
@@ -453,7 +453,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         }
         pick = c;
     };
-    const c = pick orelse return it.fail("bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
+    const c = pick orelse return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
     const a = it.alloc();
     if (eq(c, "actual")) {
         if (argv.len < 3) return actualUsage(it);
@@ -637,7 +637,7 @@ fn load(app: *App, args: []const Value) ztcl.Error!Value {
     var family: ?[]const u8 = null;
     if (args.len == 3) {
         const opt = try it.str(args[1]);
-        if (!eq(opt, "-family")) return it.fail("bad option \"{s}\": must be -family", .{opt});
+        if (!eq(opt, "-family")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -family", .{opt});
         family = try it.str(args[2]);
         if (family.?.len == 0) return it.fail("the family name is empty", .{});
     }

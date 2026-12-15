@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("widget.zig").Widget;
 const App = @import("app.zig").App;
@@ -165,7 +166,7 @@ fn option(it: *ztcl.Interp, text: []const u8, names: []const []const u8, list: [
             found = i;
         }
     }
-    return found orelse it.fail("bad option \"{s}\": must be {s}", .{ text, list });
+    return found orelse options.failCode(it, "TCL LOOKUP INDEX option", text, "bad option \"{s}\": must be {s}", .{ text, list });
 }
 
 fn checkWindow(app: *App, it: *ztcl.Interp, path: []const u8) ztcl.Error!void {
@@ -226,7 +227,7 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (argv.len < 2) return it.wrongArgs("clipboard option ?arg ...?");
     const sub = try it.str(argv[1]);
     const subs = [_][]const u8{ "append", "clear", "get" };
-    const which = option(it, sub, &subs, "append, clear, or get") catch return it.fail("bad option \"{s}\": must be append, clear, or get", .{sub});
+    const which = option(it, sub, &subs, "append, clear, or get") catch return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be append, clear, or get", .{sub});
     switch (which) {
         0 => {
             var typ: []const u8 = "STRING";

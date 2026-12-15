@@ -1389,7 +1389,7 @@ command text {
             text .xv
             .xv xview
         } {0.0 1.0}
-        error {text .xv2; .xv2 xview bogus} {bad option "bogus": must be moveto or scroll} {NONE}
+        error {text .xv2; .xv2 xview bogus} {bad option "bogus": must be moveto or scroll} {TCL LOOKUP INDEX option bogus}
     }
 
     subcommand yview {

@@ -32,7 +32,7 @@ command option {
         .f.l cget -foreground
     } blue
     error {option} {wrong # args: should be "option cmd arg ?arg ...?"} {TCL WRONGARGS}
-    error {option set *x 1} {bad option "set": must be add, clear, get, or readfile} NONE
+    error {option set *x 1} {bad option "set": must be add, clear, get, or readfile} {TCL LOOKUP INDEX option set}
 
     subcommand add {
         synopsis {option add PATTERN VALUE ?PRIORITY?}

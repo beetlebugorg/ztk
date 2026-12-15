@@ -1029,7 +1029,7 @@ command canvas {
         } {{1 2} #ff0000 #0000ff {4 4 16 16}}
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
         error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
-        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {NONE}
+        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
         option -x {
             type {number}
             summary {Sets the left edge of the area in canvas units.}
@@ -1130,7 +1130,7 @@ command canvas {
             list [.hq history steps] [llength [.hq find all]]
         } {{Draw 1} 2}
         error {canvas .hi2; .hi2 history get 0} {bad step "0": must be from 0 to the count of steps less 1} {NONE}
-        error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, quiet, redo, steps, or undo} {NONE}
+        error {canvas .hi3; .hi3 history spin} {bad option "spin": must be clear, get, mark, off, on, quiet, redo, steps, or undo} {TCL LOOKUP INDEX option spin}
         option -limit {
             type {integer}
             summary {Keeps at most that many steps, and 0 keeps all of them.}
@@ -1169,7 +1169,7 @@ command canvas {
             .ch4 changes 0
             list $on [.ch4 changes]
         } {1 0}
-        error {canvas .ch2; .ch2 changes now} {bad option "now": must be get, off, or on} NONE
+        error {canvas .ch2; .ch2 changes now} {bad option "now": must be get, off, or on} {TCL LOOKUP INDEX option now}
         error {canvas .ch3; .ch3 changes on off} {wrong # args: should be ".ch3 changes ?on|off|get?"} {TCL WRONGARGS}
     }
     subcommand imove {
@@ -1347,7 +1347,7 @@ command canvas {
             string range [.pf pdf] 0 4
         } {%PDF-}
         error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
-        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {NONE}
+        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
         option -file {
             type {string}
             summary {Writes the PDF to this file.}
@@ -1391,7 +1391,7 @@ command canvas {
             .pk create oval 30 30 70 70
             list [.pk pick 40 40] [.pk pick 50 30 -all] [.pk pick 60 60]
         } {1 {2 1} {}}
-        error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {NONE}
+        error {canvas .pk2; .pk2 pick 1 2 -group} {bad option "-group": must be -all, -halo, -hidden, or -locked} {TCL LOOKUP INDEX option -group}
         option -halo {
             type {integer}
             summary {Sets the distance from the point in window pixels.}
@@ -1452,7 +1452,7 @@ command canvas {
             list [dict get $s kind] [dict get $s dx] [dict get $s guides]
         } {gap -2.0 {{110.0 35.0 200.0 35.0} {260.0 35.0 350.0 35.0}}}
         error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid} NONE
-        error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} NONE
+        error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} {TCL LOOKUP INDEX option -size}
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
         option -radius {
             type {integer}

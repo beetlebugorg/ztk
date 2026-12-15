@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const paths = @import("scriptpaths.zig");
 const App = @import("app.zig").App;
@@ -99,7 +100,7 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
         const name = try it.str(argv[i]);
         const which = for (names, 0..) |n, k| {
             if (std.mem.eql(u8, n, name)) break k;
-        } else return it.fail("bad option \"{s}\": must be {s}", .{ name, optionList(a, names) catch return error.OutOfMemory });
+        } else return options.failCode(it, "TK LOOKUP OPTION", name, "bad option \"{s}\": must be {s}", .{ name, optionList(a, names) catch return error.OutOfMemory });
         if (i + 1 >= argv.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = argv[i + 1];
         const s = try it.str(v);

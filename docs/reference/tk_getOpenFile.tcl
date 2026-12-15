@@ -36,7 +36,7 @@ command tk_getOpenFile {
         ztk::inject . dialog /u/ada/notes.txt
         tk_getOpenFile -title "Open a note"
     } /u/ada/notes.txt -note {The headless backend gives the answer of `ztk::inject`.}
-    error {tk_getOpenFile -name a.txt} {bad option "-name": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable} NONE -note {The list of the headless backend, which has the options of a dialog of the platform.}
+    error {tk_getOpenFile -name a.txt} {bad option "-name": must be -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable} {TK LOOKUP OPTION -name} -note {The list of the headless backend, which has the options of a dialog of the platform.}
     error {tk_getOpenFile -title} {value for "-title" missing} {TK VALUE_MISSING}
     option -defaultextension {
         value EXTENSION

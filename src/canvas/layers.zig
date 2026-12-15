@@ -384,7 +384,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         var into: ?usize = null;
         if (rest.len == 3) {
             const opt = try it.str(rest[1]);
-            if (!std.mem.eql(u8, opt, "-into")) return it.fail("bad option \"{s}\": must be -into", .{opt});
+            if (!std.mem.eql(u8, opt, "-into")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -into", .{opt});
             into = try layerArg(s, it, rest[2]);
             if (into.? == i) return it.fail("a layer can't go into itself", .{});
         }

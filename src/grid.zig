@@ -1130,7 +1130,7 @@ fn slavesCmd(it: *ztcl.Interp, app: *App, args: []const Value, cmdname: []const 
             want_row = try it.int(args[i + 1]);
         } else if (std.mem.eql(u8, name, "-column")) {
             want_col = try it.int(args[i + 1]);
-        } else return it.fail("bad option \"{s}\": must be -column or -row", .{name});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", name, "bad option \"{s}\": must be -column or -row", .{name});
         const v = (if (name[1] == 'r') want_row else want_col).?;
         if (v < 0) return it.failCode("TK GRID NEG_INDEX", "{d} is an invalid value: should NOT be < 0", .{v});
     }

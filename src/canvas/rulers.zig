@@ -20,6 +20,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
@@ -180,7 +181,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const opt = try it.str(args[k]);
-        if (!std.mem.eql(u8, opt, "-size")) return it.fail("bad option \"{s}\": must be -size", .{opt});
+        if (!std.mem.eql(u8, opt, "-size")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -size", .{opt});
         const v = try it.real(args[k + 1]);
         if (!(v >= 8 and v <= 100)) return it.fail("the size must be from 8 to 100 pixels", .{});
         size = v;

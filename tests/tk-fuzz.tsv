@@ -8195,20 +8195,20 @@
 8.6	ttk::treeview	.w heading .w	crc:817139898	same
 8.6	ttk::treeview	.w heading .	crc:413446845	same
 8.6	ttk::treeview	.w tag	1 crc:53:4271808968 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w tag {}	1 crc:67:1583598803 NONE	differs
-8.6	ttk::treeview	.w tag x	1 crc:68:3996809650 NONE	differs
-8.6	ttk::treeview	.w tag 99999999999999999999	1 crc:87:1881945843 NONE	differs
-8.6	ttk::treeview	.w tag 1.5	1 crc:70:2571218095 NONE	differs
-8.6	ttk::treeview	.w tag -1	1 crc:69:2984263211 NONE	differs
-8.6	ttk::treeview	.w tag end-1	1 crc:72:2036612758 NONE	differs
-8.6	ttk::treeview	.w tag hé中	1 crc:70:4213757736 NONE	differs
-8.6	ttk::treeview	.w tag -no_such_option	1 crc:82:2467139952 NONE	differs
-8.6	ttk::treeview	.w tag red	1 crc:70:1817344989 NONE	differs
-8.6	ttk::treeview	.w tag 10	1 crc:69:188704750 NONE	differs
-8.6	ttk::treeview	.w tag 1c	1 crc:69:3443679312 NONE	differs
-8.6	ttk::treeview	.w tag -3	1 crc:69:4125579275 NONE	differs
-8.6	ttk::treeview	.w tag .w	1 crc:69:3062319487 NONE	differs
-8.6	ttk::treeview	.w tag .	1 crc:68:2185888092 NONE	differs
+8.6	ttk::treeview	.w tag {}	1 crc:67:1583598803 {TCL LOOKUP INDEX command {}}	differs
+8.6	ttk::treeview	.w tag x	crc:1308724855	same
+8.6	ttk::treeview	.w tag 99999999999999999999	crc:392170818	same
+8.6	ttk::treeview	.w tag 1.5	crc:3964244310	same
+8.6	ttk::treeview	.w tag -1	crc:1673289293	same
+8.6	ttk::treeview	.w tag end-1	crc:786289245	same
+8.6	ttk::treeview	.w tag hé中	crc:94822903	same
+8.6	ttk::treeview	.w tag -no_such_option	crc:1077997430	same
+8.6	ttk::treeview	.w tag red	crc:3438429058	same
+8.6	ttk::treeview	.w tag 10	crc:2676747464	same
+8.6	ttk::treeview	.w tag 1c	crc:327387580	same
+8.6	ttk::treeview	.w tag -3	crc:3214106202	same
+8.6	ttk::treeview	.w tag .w	crc:2009718020	same
+8.6	ttk::treeview	.w tag .	crc:2921159984	same
 8.6	ttk::treeview	.w drag	1 crc:49:1829005674 {TCL WRONGARGS}	differs
 8.6	ttk::treeview	.w drag {}	1 crc:49:1829005674 {TCL WRONGARGS}	differs
 8.6	ttk::treeview	.w drag x	1 crc:49:1829005674 {TCL WRONGARGS}	differs
@@ -9158,20 +9158,20 @@
 8.6	canvas	.w bbox .w	crc:4291182041	same
 8.6	canvas	.w bbox .	crc:4291182041	same
 8.6	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	differs
-8.6	canvas	.w bulk {}	1 crc:42:3048482676 NONE	differs
-8.6	canvas	.w bulk x	1 crc:43:3984296907 NONE	differs
-8.6	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 NONE	differs
-8.6	canvas	.w bulk 1.5	1 crc:45:3979676620 NONE	differs
-8.6	canvas	.w bulk -1	1 crc:44:676443692 NONE	differs
-8.6	canvas	.w bulk end-1	1 crc:47:3175240189 NONE	differs
-8.6	canvas	.w bulk hé中	1 crc:45:1284362621 NONE	differs
-8.6	canvas	.w bulk -no_such_option	1 crc:57:2594851206 NONE	differs
-8.6	canvas	.w bulk red	1 crc:45:3607323359 NONE	differs
-8.6	canvas	.w bulk 10	1 crc:44:2842762858 NONE	differs
-8.6	canvas	.w bulk 1c	1 crc:44:1530893003 NONE	differs
-8.6	canvas	.w bulk -3	1 crc:44:899573646 NONE	differs
-8.6	canvas	.w bulk .w	1 crc:44:3355899063 NONE	differs
-8.6	canvas	.w bulk .	1 crc:43:709709055 NONE	differs
+8.6	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	differs
+8.6	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	differs
+8.6	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+8.6	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	differs
+8.6	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	differs
+8.6	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	differs
+8.6	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	differs
+8.6	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	differs
+8.6	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	differs
+8.6	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	differs
+8.6	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	differs
+8.6	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	differs
+8.6	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	differs
+8.6	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	differs
 8.6	canvas	.w bind	crc:904504466	same
 8.6	canvas	.w bind {}	crc:4291182041	same
 8.6	canvas	.w bind x	crc:4291182041	same
@@ -9428,35 +9428,35 @@
 8.6	canvas	.w transform .w	0 {} {}	differs
 8.6	canvas	.w transform .	0 {} {}	differs
 8.6	canvas	.w history	0 0 {}	differs
-8.6	canvas	.w history {}	1 crc:77:2332461635 NONE	differs
-8.6	canvas	.w history x	1 crc:78:2662400779 NONE	differs
-8.6	canvas	.w history 99999999999999999999	1 crc:97:570444686 NONE	differs
-8.6	canvas	.w history 1.5	1 crc:80:1614627920 NONE	differs
-8.6	canvas	.w history -1	1 crc:79:2784893788 NONE	differs
-8.6	canvas	.w history end-1	1 crc:82:4071090878 NONE	differs
-8.6	canvas	.w history hé中	1 crc:80:446890142 NONE	differs
-8.6	canvas	.w history -no_such_option	1 crc:92:1920235364 NONE	differs
-8.6	canvas	.w history red	1 crc:80:1501061064 NONE	differs
-8.6	canvas	.w history 10	1 crc:79:3163124331 NONE	differs
-8.6	canvas	.w history 1c	1 crc:79:4002240165 NONE	differs
-8.6	canvas	.w history -3	1 crc:79:908935522 NONE	differs
-8.6	canvas	.w history .w	1 crc:79:1271647855 NONE	differs
-8.6	canvas	.w history .	1 crc:78:2039167207 NONE	differs
+8.6	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	differs
+8.6	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	differs
+8.6	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+8.6	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	differs
+8.6	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	differs
+8.6	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	differs
+8.6	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	differs
+8.6	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	differs
+8.6	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	differs
+8.6	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	differs
+8.6	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	differs
+8.6	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	differs
+8.6	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	differs
+8.6	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	differs
 8.6	canvas	.w changes	0 0 {}	differs
-8.6	canvas	.w changes {}	1 {bad option "": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes x	1 {bad option "x": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 NONE	differs
-8.6	canvas	.w changes 1.5	1 crc:41:2787716903 NONE	differs
-8.6	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes end-1	1 crc:43:2870919135 NONE	differs
-8.6	canvas	.w changes hé中	1 crc:41:107835649 NONE	differs
-8.6	canvas	.w changes -no_such_option	1 crc:53:1077253362 NONE	differs
-8.6	canvas	.w changes red	1 crc:41:2244331794 NONE	differs
-8.6	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} NONE	differs
-8.6	canvas	.w changes .	1 {bad option ".": must be get, off, or on} NONE	differs
+8.6	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	differs
+8.6	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	differs
+8.6	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+8.6	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	differs
+8.6	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	differs
+8.6	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	differs
+8.6	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	differs
+8.6	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	differs
+8.6	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	differs
+8.6	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	differs
+8.6	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	differs
+8.6	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	differs
+8.6	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	differs
+8.6	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	differs
 8.6	canvas	.w imove	crc:1106117973	same
 8.6	canvas	.w imove {}	crc:1106117973	same
 8.6	canvas	.w imove x	crc:1106117973	same
@@ -10113,14 +10113,14 @@
 8.6	text	.w dump x	crc:4024428211	same
 8.6	text	.w dump 99999999999999999999	crc:1427154907	same
 8.6	text	.w dump 1.5	crc:1355842999	same
-8.6	text	.w dump -1	1 crc:79:4203333702 NONE	differs
+8.6	text	.w dump -1	crc:508186158	same
 8.6	text	.w dump end-1	crc:2314856418	same
 8.6	text	.w dump hé中	crc:2499535567	same
-8.6	text	.w dump -no_such_option	1 crc:92:755213438 NONE	differs
+8.6	text	.w dump -no_such_option	crc:1533905343	same
 8.6	text	.w dump red	crc:1922665775	same
 8.6	text	.w dump 10	crc:109137106	same
 8.6	text	.w dump 1c	crc:1960635027	same
-8.6	text	.w dump -3	1 crc:79:1767543416 NONE	differs
+8.6	text	.w dump -3	crc:1224749417	same
 8.6	text	.w dump .w	crc:3918313912	same
 8.6	text	.w dump .	crc:112004021	same
 8.6	text	.w edit	crc:1701459146	same
@@ -10364,20 +10364,20 @@
 8.6	text	.w window .w	1 crc:65:1468876389 NONE	differs
 8.6	text	.w window .	1 crc:64:2289930230 NONE	differs
 8.6	text	.w xview	crc:3817236668	same
-8.6	text	.w xview {}	1 {bad option "": must be moveto or scroll} NONE	differs
-8.6	text	.w xview x	1 {bad option "x": must be moveto or scroll} NONE	differs
-8.6	text	.w xview 99999999999999999999	1 crc:59:1990458964 NONE	differs
-8.6	text	.w xview 1.5	1 crc:42:1091591724 NONE	differs
-8.6	text	.w xview -1	1 crc:41:1509450825 NONE	differs
-8.6	text	.w xview end-1	1 crc:44:4068152210 NONE	differs
-8.6	text	.w xview hé中	1 crc:42:2478677903 NONE	differs
-8.6	text	.w xview -no_such_option	1 crc:54:3075433676 NONE	differs
-8.6	text	.w xview red	1 crc:42:394295017 NONE	differs
-8.6	text	.w xview 10	1 crc:41:657961762 NONE	differs
-8.6	text	.w xview 1c	1 crc:41:1405690517 NONE	differs
-8.6	text	.w xview -3	1 crc:41:1519623795 NONE	differs
-8.6	text	.w xview .w	1 crc:41:2486388267 NONE	differs
-8.6	text	.w xview .	1 {bad option ".": must be moveto or scroll} NONE	differs
+8.6	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
+8.6	text	.w xview x	crc:3562800077	same
+8.6	text	.w xview 99999999999999999999	crc:1288591777	same
+8.6	text	.w xview 1.5	crc:418139136	same
+8.6	text	.w xview -1	crc:2934879488	same
+8.6	text	.w xview end-1	crc:476238165	same
+8.6	text	.w xview hé中	crc:717364771	same
+8.6	text	.w xview -no_such_option	crc:1288484348	same
+8.6	text	.w xview red	crc:2884286788	same
+8.6	text	.w xview 10	crc:1220059932	same
+8.6	text	.w xview 1c	crc:1998316817	same
+8.6	text	.w xview -3	crc:156682404	same
+8.6	text	.w xview .w	crc:3533078139	same
+8.6	text	.w xview .	crc:2795418115	same
 8.6	text	.w yview	0 {0.0 0.07142857142857142} {}	differs
 8.6	text	.w yview {}	crc:1071450032	same
 8.6	text	.w yview x	crc:4024428211	same
@@ -10799,19 +10799,19 @@
 8.6		focus .	crc:4291182041	same
 8.6		focus a b c d e f g h	crc:1820244518	same
 8.6		font	crc:2955873050	same
-8.6		font x	1 crc:95:3462361210 NONE	differs
-8.6		font 99999999999999999999	1 crc:114:3835399762 NONE	differs
-8.6		font 1.5	1 crc:97:1269876254 NONE	differs
-8.6		font -1	1 crc:96:1265866448 NONE	differs
-8.6		font end-1	1 crc:99:3254306701 NONE	differs
-8.6		font hé中	1 crc:97:3370071222 NONE	differs
-8.6		font -no_such_option	1 crc:109:3805228948 NONE	differs
-8.6		font red	1 crc:97:1081978932 NONE	differs
-8.6		font 10	1 crc:96:3817919711 NONE	differs
-8.6		font 1c	1 crc:96:3395936252 NONE	differs
-8.6		font -3	1 crc:96:1200373548 NONE	differs
-8.6		font .w	1 crc:96:4109612100 NONE	differs
-8.6		font .	1 crc:95:4163304543 NONE	differs
+8.6		font x	crc:3434339884	same
+8.6		font 99999999999999999999	crc:3908151797	same
+8.6		font 1.5	crc:2117997043	same
+8.6		font -1	crc:1427949745	same
+8.6		font end-1	crc:2525353421	same
+8.6		font hé中	crc:1758021252	same
+8.6		font -no_such_option	crc:2602131240	same
+8.6		font red	crc:1261193665	same
+8.6		font 10	crc:124527950	same
+8.6		font 1c	crc:3201035567	same
+8.6		font -3	crc:3505653352	same
+8.6		font .w	crc:3883458496	same
+8.6		font .	crc:3845438469	same
 8.6		font a b c d e f g h	crc:2483771297	same
 8.6		font create	crc:3472597344	same
 8.6		font create {}	crc:4291182041	same
@@ -10934,19 +10934,19 @@
 8.6		font names .w	crc:2498302552	same
 8.6		font names .	crc:2498302552	same
 8.6		option	crc:3804360510	same
-8.6		option x	1 crc:52:746261857 NONE	differs
-8.6		option 99999999999999999999	1 crc:71:4089396021 NONE	differs
-8.6		option 1.5	1 crc:54:253094742 NONE	differs
-8.6		option -1	1 crc:53:1175211578 NONE	differs
-8.6		option end-1	1 crc:56:3623368347 NONE	differs
-8.6		option hé中	1 crc:54:101553872 NONE	differs
-8.6		option -no_such_option	1 crc:66:548838643 NONE	differs
-8.6		option red	1 crc:54:1001298641 NONE	differs
-8.6		option 10	1 crc:53:2289907311 NONE	differs
-8.6		option 1c	1 crc:53:861439587 NONE	differs
-8.6		option -3	1 crc:53:3287575797 NONE	differs
-8.6		option .w	1 crc:53:2504170482 NONE	differs
-8.6		option .	1 crc:52:3902500085 NONE	differs
+8.6		option x	crc:1647289833	same
+8.6		option 99999999999999999999	crc:3762166993	same
+8.6		option 1.5	crc:3489781267	same
+8.6		option -1	crc:1846021066	same
+8.6		option end-1	crc:3086725956	same
+8.6		option hé中	crc:1509970477	same
+8.6		option -no_such_option	crc:202406976	same
+8.6		option red	crc:2557759786	same
+8.6		option 10	crc:1287657433	same
+8.6		option 1c	crc:2508823451	same
+8.6		option -3	crc:4008843678	same
+8.6		option .w	crc:1177743437	same
+8.6		option .	crc:3565699218	same
 8.6		option a b c d e f g h	crc:2216516161	same
 8.6		option add	crc:2216516161	same
 8.6		option add {}	crc:2216516161	same
@@ -20437,20 +20437,20 @@
 9.1	canvas	.w bbox .w	crc:4291182041	same
 9.1	canvas	.w bbox .	crc:4291182041	same
 9.1	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	differs
-9.1	canvas	.w bulk {}	1 crc:42:3048482676 NONE	differs
-9.1	canvas	.w bulk x	1 crc:43:3984296907 NONE	differs
-9.1	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 NONE	differs
-9.1	canvas	.w bulk 1.5	1 crc:45:3979676620 NONE	differs
-9.1	canvas	.w bulk -1	1 crc:44:676443692 NONE	differs
-9.1	canvas	.w bulk end-1	1 crc:47:3175240189 NONE	differs
-9.1	canvas	.w bulk hé中	1 crc:45:1284362621 NONE	differs
-9.1	canvas	.w bulk -no_such_option	1 crc:57:2594851206 NONE	differs
-9.1	canvas	.w bulk red	1 crc:45:3607323359 NONE	differs
-9.1	canvas	.w bulk 10	1 crc:44:2842762858 NONE	differs
-9.1	canvas	.w bulk 1c	1 crc:44:1530893003 NONE	differs
-9.1	canvas	.w bulk -3	1 crc:44:899573646 NONE	differs
-9.1	canvas	.w bulk .w	1 crc:44:3355899063 NONE	differs
-9.1	canvas	.w bulk .	1 crc:43:709709055 NONE	differs
+9.1	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	differs
+9.1	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	differs
+9.1	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+9.1	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	differs
+9.1	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	differs
+9.1	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	differs
+9.1	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	differs
+9.1	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	differs
+9.1	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	differs
+9.1	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	differs
+9.1	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	differs
+9.1	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	differs
+9.1	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	differs
+9.1	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	differs
 9.1	canvas	.w bind	crc:904504466	same
 9.1	canvas	.w bind {}	crc:4291182041	same
 9.1	canvas	.w bind x	crc:4291182041	same
@@ -20707,35 +20707,35 @@
 9.1	canvas	.w transform .w	0 {} {}	differs
 9.1	canvas	.w transform .	0 {} {}	differs
 9.1	canvas	.w history	0 0 {}	differs
-9.1	canvas	.w history {}	1 crc:77:2332461635 NONE	differs
-9.1	canvas	.w history x	1 crc:78:2662400779 NONE	differs
-9.1	canvas	.w history 99999999999999999999	1 crc:97:570444686 NONE	differs
-9.1	canvas	.w history 1.5	1 crc:80:1614627920 NONE	differs
-9.1	canvas	.w history -1	1 crc:79:2784893788 NONE	differs
-9.1	canvas	.w history end-1	1 crc:82:4071090878 NONE	differs
-9.1	canvas	.w history hé中	1 crc:80:446890142 NONE	differs
-9.1	canvas	.w history -no_such_option	1 crc:92:1920235364 NONE	differs
-9.1	canvas	.w history red	1 crc:80:1501061064 NONE	differs
-9.1	canvas	.w history 10	1 crc:79:3163124331 NONE	differs
-9.1	canvas	.w history 1c	1 crc:79:4002240165 NONE	differs
-9.1	canvas	.w history -3	1 crc:79:908935522 NONE	differs
-9.1	canvas	.w history .w	1 crc:79:1271647855 NONE	differs
-9.1	canvas	.w history .	1 crc:78:2039167207 NONE	differs
+9.1	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	differs
+9.1	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	differs
+9.1	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+9.1	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	differs
+9.1	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	differs
+9.1	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	differs
+9.1	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	differs
+9.1	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	differs
+9.1	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	differs
+9.1	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	differs
+9.1	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	differs
+9.1	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	differs
+9.1	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	differs
+9.1	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	differs
 9.1	canvas	.w changes	0 0 {}	differs
-9.1	canvas	.w changes {}	1 {bad option "": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes x	1 {bad option "x": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 NONE	differs
-9.1	canvas	.w changes 1.5	1 crc:41:2787716903 NONE	differs
-9.1	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes end-1	1 crc:43:2870919135 NONE	differs
-9.1	canvas	.w changes hé中	1 crc:41:107835649 NONE	differs
-9.1	canvas	.w changes -no_such_option	1 crc:53:1077253362 NONE	differs
-9.1	canvas	.w changes red	1 crc:41:2244331794 NONE	differs
-9.1	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} NONE	differs
-9.1	canvas	.w changes .	1 {bad option ".": must be get, off, or on} NONE	differs
+9.1	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	differs
+9.1	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	differs
+9.1	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+9.1	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	differs
+9.1	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	differs
+9.1	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	differs
+9.1	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	differs
+9.1	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	differs
+9.1	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	differs
+9.1	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	differs
+9.1	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	differs
+9.1	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	differs
+9.1	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	differs
+9.1	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	differs
 9.1	canvas	.w imove	crc:1106117973	same
 9.1	canvas	.w imove {}	crc:1106117973	same
 9.1	canvas	.w imove x	crc:1106117973	same
@@ -21392,14 +21392,14 @@
 9.1	text	.w dump x	crc:4024428211	same
 9.1	text	.w dump 99999999999999999999	crc:1427154907	same
 9.1	text	.w dump 1.5	crc:1355842999	same
-9.1	text	.w dump -1	1 crc:79:4203333702 NONE	differs
+9.1	text	.w dump -1	crc:508186158	same
 9.1	text	.w dump end-1	crc:2314856418	same
 9.1	text	.w dump hé中	crc:2499535567	same
-9.1	text	.w dump -no_such_option	1 crc:92:755213438 NONE	differs
+9.1	text	.w dump -no_such_option	crc:1533905343	same
 9.1	text	.w dump red	crc:1922665775	same
 9.1	text	.w dump 10	crc:109137106	same
 9.1	text	.w dump 1c	crc:1960635027	same
-9.1	text	.w dump -3	1 crc:79:1767543416 NONE	differs
+9.1	text	.w dump -3	crc:1224749417	same
 9.1	text	.w dump .w	crc:3918313912	same
 9.1	text	.w dump .	crc:112004021	same
 9.1	text	.w edit	crc:1701459146	same
@@ -21643,20 +21643,20 @@
 9.1	text	.w window .w	1 crc:65:1468876389 NONE	differs
 9.1	text	.w window .	1 crc:64:2289930230 NONE	differs
 9.1	text	.w xview	crc:3817236668	same
-9.1	text	.w xview {}	1 {bad option "": must be moveto or scroll} NONE	differs
-9.1	text	.w xview x	1 {bad option "x": must be moveto or scroll} NONE	differs
-9.1	text	.w xview 99999999999999999999	1 crc:59:1990458964 NONE	differs
-9.1	text	.w xview 1.5	1 crc:42:1091591724 NONE	differs
-9.1	text	.w xview -1	1 crc:41:1509450825 NONE	differs
-9.1	text	.w xview end-1	1 crc:44:4068152210 NONE	differs
-9.1	text	.w xview hé中	1 crc:42:2478677903 NONE	differs
-9.1	text	.w xview -no_such_option	1 crc:54:3075433676 NONE	differs
-9.1	text	.w xview red	1 crc:42:394295017 NONE	differs
-9.1	text	.w xview 10	1 crc:41:657961762 NONE	differs
-9.1	text	.w xview 1c	1 crc:41:1405690517 NONE	differs
-9.1	text	.w xview -3	1 crc:41:1519623795 NONE	differs
-9.1	text	.w xview .w	1 crc:41:2486388267 NONE	differs
-9.1	text	.w xview .	1 {bad option ".": must be moveto or scroll} NONE	differs
+9.1	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
+9.1	text	.w xview x	crc:3562800077	same
+9.1	text	.w xview 99999999999999999999	crc:1288591777	same
+9.1	text	.w xview 1.5	crc:418139136	same
+9.1	text	.w xview -1	crc:2934879488	same
+9.1	text	.w xview end-1	crc:476238165	same
+9.1	text	.w xview hé中	crc:717364771	same
+9.1	text	.w xview -no_such_option	crc:1288484348	same
+9.1	text	.w xview red	crc:2884286788	same
+9.1	text	.w xview 10	crc:1220059932	same
+9.1	text	.w xview 1c	crc:1998316817	same
+9.1	text	.w xview -3	crc:156682404	same
+9.1	text	.w xview .w	crc:3533078139	same
+9.1	text	.w xview .	crc:2795418115	same
 9.1	text	.w yview	0 {0.0 0.07142857142857142} {}	differs
 9.1	text	.w yview {}	crc:1071450032	same
 9.1	text	.w yview x	crc:4024428211	same
@@ -22078,19 +22078,19 @@
 9.1		focus .	crc:4291182041	same
 9.1		focus a b c d e f g h	crc:1820244518	same
 9.1		font	crc:2955873050	same
-9.1		font x	1 crc:95:3462361210 NONE	differs
-9.1		font 99999999999999999999	1 crc:114:3835399762 NONE	differs
-9.1		font 1.5	1 crc:97:1269876254 NONE	differs
-9.1		font -1	1 crc:96:1265866448 NONE	differs
-9.1		font end-1	1 crc:99:3254306701 NONE	differs
-9.1		font hé中	1 crc:97:3370071222 NONE	differs
-9.1		font -no_such_option	1 crc:109:3805228948 NONE	differs
-9.1		font red	1 crc:97:1081978932 NONE	differs
-9.1		font 10	1 crc:96:3817919711 NONE	differs
-9.1		font 1c	1 crc:96:3395936252 NONE	differs
-9.1		font -3	1 crc:96:1200373548 NONE	differs
-9.1		font .w	1 crc:96:4109612100 NONE	differs
-9.1		font .	1 crc:95:4163304543 NONE	differs
+9.1		font x	crc:3434339884	same
+9.1		font 99999999999999999999	crc:3908151797	same
+9.1		font 1.5	crc:2117997043	same
+9.1		font -1	crc:1427949745	same
+9.1		font end-1	crc:2525353421	same
+9.1		font hé中	crc:1758021252	same
+9.1		font -no_such_option	crc:2602131240	same
+9.1		font red	crc:1261193665	same
+9.1		font 10	crc:124527950	same
+9.1		font 1c	crc:3201035567	same
+9.1		font -3	crc:3505653352	same
+9.1		font .w	crc:3883458496	same
+9.1		font .	crc:3845438469	same
 9.1		font a b c d e f g h	crc:1395282954	same
 9.1		font create	crc:3472597344	same
 9.1		font create {}	crc:4291182041	same
@@ -22213,19 +22213,19 @@
 9.1		font names .w	crc:2498302552	same
 9.1		font names .	crc:2498302552	same
 9.1		option	crc:3804360510	same
-9.1		option x	1 crc:52:746261857 NONE	differs
-9.1		option 99999999999999999999	1 crc:71:4089396021 NONE	differs
-9.1		option 1.5	1 crc:54:253094742 NONE	differs
-9.1		option -1	1 crc:53:1175211578 NONE	differs
-9.1		option end-1	1 crc:56:3623368347 NONE	differs
-9.1		option hé中	1 crc:54:101553872 NONE	differs
-9.1		option -no_such_option	1 crc:66:548838643 NONE	differs
-9.1		option red	1 crc:54:1001298641 NONE	differs
-9.1		option 10	1 crc:53:2289907311 NONE	differs
-9.1		option 1c	1 crc:53:861439587 NONE	differs
-9.1		option -3	1 crc:53:3287575797 NONE	differs
-9.1		option .w	1 crc:53:2504170482 NONE	differs
-9.1		option .	1 crc:52:3902500085 NONE	differs
+9.1		option x	crc:1647289833	same
+9.1		option 99999999999999999999	crc:3762166993	same
+9.1		option 1.5	crc:3489781267	same
+9.1		option -1	crc:1846021066	same
+9.1		option end-1	crc:3086725956	same
+9.1		option hé中	crc:1509970477	same
+9.1		option -no_such_option	crc:202406976	same
+9.1		option red	crc:2557759786	same
+9.1		option 10	crc:1287657433	same
+9.1		option 1c	crc:2508823451	same
+9.1		option -3	crc:4008843678	same
+9.1		option .w	crc:1177743437	same
+9.1		option .	crc:3565699218	same
 9.1		option a b c d e f g h	crc:2216516161	same
 9.1		option add	crc:2216516161	same
 9.1		option add {}	crc:2216516161	same

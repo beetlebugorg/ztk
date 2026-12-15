@@ -11,6 +11,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const App = @import("app.zig").App;
@@ -173,7 +174,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         } else if (std.mem.eql(u8, opt, "-opacity")) {
             paint.opacity = @floatCast(std.math.clamp(try it.real(v), 0, 1));
         } else if (is_fill) {
-            return it.fail("bad option \"{s}\": must be -color or -opacity", .{opt});
+            return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -color or -opacity", .{opt});
         } else if (std.mem.eql(u8, opt, "-width")) {
             const wd = try it.real(v);
             if (!(wd >= 0)) return it.fail("bad width \"{s}\"", .{try it.str(v)});
@@ -195,7 +196,7 @@ pub fn cmdDraw(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                 if (!(x >= 0)) return it.fail("bad dash length \"{s}\"", .{try it.str(d)});
                 try dash.append(gpa, @floatCast(x));
             }
-        } else return it.fail("bad option \"{s}\": must be -color, -width, -cap, -join, -miterlimit, -dash, or -opacity", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -color, -width, -cap, -join, -miterlimit, -dash, or -opacity", .{opt});
     }
     var path: draw.Path = .{};
     defer path.deinit(gpa);
@@ -279,7 +280,7 @@ fn cmdRect(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value)
             st.border_color = try colorArg(it, v);
         } else if (std.mem.eql(u8, opt, "-opacity")) {
             st.opacity = try opacityArg(it, v);
-        } else return it.fail("bad option \"{s}\": must be -color, -radius, -smooth, -borderwidth, -bordercolor, or -opacity", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -color, -radius, -smooth, -borderwidth, -bordercolor, or -opacity", .{opt});
     }
     try pic.rect(app.gpa, r, st);
     repaint(app);
@@ -303,7 +304,7 @@ fn cmdText(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value)
             st.color = try colorArg(it, v);
         } else if (std.mem.eql(u8, opt, "-opacity")) {
             st.opacity = try opacityArg(it, v);
-        } else return it.fail("bad option \"{s}\": must be -font, -color, or -opacity", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -font, -color, or -opacity", .{opt});
     }
     try pic.text(app.gpa, x, y, text, st);
     repaint(app);
@@ -491,7 +492,7 @@ fn cmdRender(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Valu
     var scale: i64 = 1;
     if (argv.len == 8) {
         const opt = try it.str(argv[6]);
-        if (!std.mem.eql(u8, opt, "-scale")) return it.fail("bad option \"{s}\": must be -scale", .{opt});
+        if (!std.mem.eql(u8, opt, "-scale")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -scale", .{opt});
         scale = try it.int(argv[7]);
         if (scale < 1 or scale > 3) return it.fail("the scale must be 1, 2, or 3", .{});
     }
@@ -515,7 +516,7 @@ fn cmdImage(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value
             st.opacity = try opacityArg(it, v);
         } else if (std.mem.eql(u8, opt, "-nearest")) {
             st.nearest = try boolArg(it, v);
-        } else return it.fail("bad option \"{s}\": must be -opacity or -nearest", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -opacity or -nearest", .{opt});
     }
     try pic.image(app.gpa, photo, r, st);
     repaint(app);
@@ -536,7 +537,7 @@ fn cmdPush(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Value)
             st.clip = try numsArg(4, it, v, "clip");
         } else if (std.mem.eql(u8, opt, "-opacity")) {
             st.opacity = try opacityArg(it, v);
-        } else return it.fail("bad option \"{s}\": must be -transform, -clip, or -opacity", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -transform, -clip, or -opacity", .{opt});
     }
     try pic.push(app.gpa, st);
     repaint(app);
@@ -550,7 +551,7 @@ fn cmdPicture(it: *ztcl.Interp, app: *App, pic: *draw.Picture, argv: []const Val
     var m: draw.Mat = .identity;
     if (argv.len == 6) {
         const opt = try it.str(argv[4]);
-        if (!std.mem.eql(u8, opt, "-transform")) return it.fail("bad option \"{s}\": must be -transform", .{opt});
+        if (!std.mem.eql(u8, opt, "-transform")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -transform", .{opt});
         m = try matArg(it, argv[5]);
     }
     try pic.picture(app.gpa, .{ .name = other }, m);

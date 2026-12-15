@@ -41,6 +41,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const canvas = @import("canvas.zig");
@@ -411,5 +412,5 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (k < 0 or k >= h.steps.items.len) return it.fail("bad step \"{d}\": must be from 0 to the count of steps less 1", .{k});
         return recsValue(it, h.steps.items[@intCast(k)].recs);
     }
-    return it.fail("bad option \"{s}\": must be clear, get, mark, off, on, quiet, redo, steps, or undo", .{op});
+    return options.failCode(it, "TCL LOOKUP INDEX option", op, "bad option \"{s}\": must be clear, get, mark, off, on, quiet, redo, steps, or undo", .{op});
 }

@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
@@ -115,7 +116,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         c.clear();
         return try ztcl.value.wrapList(a, vals);
     }
-    return it.fail("bad option \"{s}\": must be get, off, or on", .{op});
+    return options.failCode(it, "TCL LOOKUP INDEX option", op, "bad option \"{s}\": must be get, off, or on", .{op});
 }
 
 /// The items that the subcommand of ARGV changes and the kind of the

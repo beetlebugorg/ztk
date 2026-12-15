@@ -28,6 +28,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const plat = @import("platform/platform.zig");
@@ -122,7 +123,7 @@ pub fn parseAssoc(it: *ztcl.Interp, words: []const Value) ztcl.Error!struct { as
             assoc.icon = try it.str(val);
         } else if (std.mem.eql(u8, key, "-iconindex")) {
             assoc.icon_index = @intCast(std.math.clamp(try it.int(val), std.math.minInt(i32), std.math.maxInt(i32)));
-        } else return it.fail("bad option \"{s}\": must be -args, -icon, -iconindex, or -name", .{key});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", key, "bad option \"{s}\": must be -args, -icon, -iconindex, or -name", .{key});
     }
     return .{ .assoc = assoc, .remove = remove };
 }

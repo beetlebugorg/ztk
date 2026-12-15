@@ -14,6 +14,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const Value = ztcl.Value;
@@ -72,7 +73,7 @@ pub fn cmdTaskbar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
         app.platform.attention(w, critical);
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be attention, badge, or progress", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be attention, badge, or progress", .{sub});
 }
 
 /// `wm iconbadge WINDOW BADGE` of Tk 9 (ztk#1065), on the same state as

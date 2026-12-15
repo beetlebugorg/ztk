@@ -12,6 +12,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const geom = @import("base/geom.zig");
 const scene = @import("scene.zig");
 const path = @import("path.zig");
@@ -255,5 +256,5 @@ fn cmdSpell(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be word, suggest, or learn", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be word, suggest, or learn", .{sub});
 }

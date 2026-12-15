@@ -266,7 +266,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
             const out = try a.alloc(f64, l.len);
             for (l, out) |x, *o| o.* = try it.real(x);
             angles = out;
-        } else return it.fail("bad option \"{s}\": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible", .{opt});
     }
     const r = radius_px / view.zoom(w);
     // The points that look for a target: q, or the nine points of a box.

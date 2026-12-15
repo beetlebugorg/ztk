@@ -56,7 +56,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         } else if (std.mem.eql(u8, opt, "-zoom")) {
             scale = try it.real(args[k + 1]);
             if (!(scale >= 0.01 and scale <= 64)) return it.fail("bad zoom \"{s}\": must be from 0.01 to 64", .{try it.str(args[k + 1])});
-        } else return it.fail("bad option \"{s}\": must be -box or -zoom", .{opt});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -box or -zoom", .{opt});
     }
     const app = w.app;
     const name = try it.str(args[0]);

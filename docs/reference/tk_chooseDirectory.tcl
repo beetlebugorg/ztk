@@ -32,7 +32,7 @@ command tk_chooseDirectory {
     example {
         tk_chooseDirectory -title "Choose the folder of the project"
     } {} -note {The headless backend answers with a cancel.}
-    error {tk_chooseDirectory -name a.txt} {bad option "-name": must be -initialdir, -mustexist, -parent, or -title} NONE
+    error {tk_chooseDirectory -name a.txt} {bad option "-name": must be -initialdir, -mustexist, -parent, or -title} {TK LOOKUP OPTION -name}
     error {tk_chooseDirectory -title} {value for "-title" missing} {TK VALUE_MISSING}
     option -initialdir {
         value FOLDER

@@ -5,7 +5,7 @@
 #
 #   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,clock \
 #       tools/tk-fuzz.tcl ?-seed N? ?-random N? ?-accept? ?-only NAMES?
-#       ?-wish86 PATH? ?-wish91 PATH?
+#       ?-wish86 PATH? ?-wish91 PATH? ?-diff FILE?
 #
 # The list of commands, their subcommands, and the options of each widget
 # with their types come from the command reference (docs/reference/), read
@@ -35,7 +35,9 @@
 # length and its CRC-32. Any change of a line is a failure;
 # -accept writes the new file. A random call that differs from wish is a
 # failure when its command has no "differs" line in the record. Each
-# failure prints a line FAIL; the last line has the counts.
+# failure prints a line FAIL; the last line has the counts. -diff FILE
+# writes each fixed call that differs from wish, with the full result of
+# ztk and of wish.
 
 namespace eval tkfuzz {
     variable root [file dirname [file dirname [file normalize [info script]]]]
@@ -364,6 +366,8 @@ proc tkfuzz::main {argv} {
     set count 0
     set accept 0
     set only {}
+    set difffile ""
+    set diffs {}
     set wish [dict create 8.6 [find wish8.6] 9.1 [find wish9.1]]
     for {set i 0} {$i < [llength $argv]} {incr i} {
         set o [lindex $argv $i]
@@ -372,6 +376,7 @@ proc tkfuzz::main {argv} {
             -random { set count [lindex $argv [incr i]] }
             -accept { set accept 1 }
             -only { set only [lindex $argv [incr i]] }
+            -diff { set difffile [lindex $argv [incr i]] }
             -wish86 { dict set wish 8.6 [lindex $argv [incr i]] }
             -wish91 { dict set wish 9.1 [lindex $argv [incr i]] }
             default { puts stderr "tk-fuzz: unknown option $o"; return 2 }
@@ -438,7 +443,10 @@ proc tkfuzz::main {argv} {
                 set r [expr {$same eq "same" ? [crc $a] : [show $a]}]
                 set l [join [list $key $r $same] \t]
                 lappend lines $l
-                if {$same eq "differs"} { dict set diffcmd $v,$cmd 1 }
+                if {$same eq "differs"} {
+                    dict set diffcmd $v,$cmd 1
+                    if {$theirs ne ""} { lappend diffs [join [list $key [full $a] [full $b]] \t] }
+                }
                 if {$accept} {
                 } elseif {![dict exists $old $key]} {
                     if {![llength $only]} { puts "FAIL: a new call: $key"; incr bad }
@@ -452,6 +460,12 @@ proc tkfuzz::main {argv} {
             }
             incr k
         }
+    }
+    if {$difffile ne ""} {
+        set f [open $difffile w]
+        fconfigure $f -encoding utf-8 -translation lf
+        puts -nonewline $f "[join $diffs \n]\n"
+        close $f
     }
     if {$accept} {
         set f [open $record w]

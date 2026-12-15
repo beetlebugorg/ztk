@@ -379,7 +379,7 @@ command grid {
             grid .sl.c .sl.d
             list [grid slaves .sl] [grid slaves .sl -row 0] [grid slaves .sl -column 1]
         } {{.sl.d .sl.c .sl.b .sl.a} {.sl.b .sl.a} {.sl.d .sl.b}}
-        error {grid slaves .sl -foo 1} {bad option "-foo": must be -column or -row} NONE
+        error {grid slaves .sl -foo 1} {bad option "-foo": must be -column or -row} {TCL LOOKUP INDEX option -foo}
         error {grid slaves .sl -row x} {expected integer but got "x"} {TCL VALUE NUMBER}
         option -row {
             type {integer}
@@ -405,7 +405,7 @@ command grid {
             grid .ct.a
             grid content .ct
         } .ct.a
-        error {grid content .ct -bad 1} {bad option "-bad": must be -column or -row} NONE
+        error {grid content .ct -bad 1} {bad option "-bad": must be -column or -row} {TCL LOOKUP INDEX option -bad}
         option -row {
             type {integer}
             summary {Keeps only the widgets whose cells include that row.}

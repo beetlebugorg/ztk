@@ -775,7 +775,7 @@ command listbox {
             .sl2 selection set 1
             .sl2 selection includes 1
         } 1
-        error {listbox .sl3; .sl3 selection bogus 1} {bad option "bogus": must be anchor, clear, includes, or set} {NONE}
+        error {listbox .sl3; .sl3 selection bogus 1} {bad option "bogus": must be anchor, clear, includes, or set} {TCL LOOKUP INDEX option bogus}
         error {listbox .sl4; .sl4 selection set} {wrong # args: should be ".sl4 selection option index ?index?"} {TCL WRONGARGS}
     }
 

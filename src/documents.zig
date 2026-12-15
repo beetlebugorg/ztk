@@ -43,6 +43,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const document = @import("document.zig");
@@ -144,7 +145,7 @@ pub fn cmdDocuments(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd)
         if (argv.len == 3) return .{ .str = try recover(app, it, try it.str(argv[2])) };
         return recoverList(app, it);
     }
-    return it.fail("bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, typeof, recent, or recover", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be configure, cget, open, new, list, current, closeall, find, typeof, recent, or recover", .{sub});
 }
 
 fn field(app: *App, opt: []const u8) *[]u8 {
@@ -603,7 +604,7 @@ fn cmdRecent(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
         try fillMenu(it, r, try a.dupe(u8, m));
         return .{ .str = "" };
     }
-    return it.fail("bad option \"{s}\": must be add, clear, menu, or remove", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, clear, menu, or remove", .{sub});
 }
 
 /// The last part of a path.

@@ -131,7 +131,7 @@ command image {
                 list [image width vec2] [image height vec2]
             } {40 20}
             error {image create photo vec3 -format {svg -scale 0}} {-scale value must be positive} NONE
-            error {image create photo vec4 -format {svg -size 2}} {bad option "-size": must be -dpi, -scale, -scaletoheight, or -scaletowidth} NONE
+            error {image create photo vec4 -format {svg -size 2}} {bad option "-size": must be -dpi, -scale, -scaletoheight, or -scaletowidth} {TCL LOOKUP INDEX option -size}
         }
         option -width {
             value PIXELS

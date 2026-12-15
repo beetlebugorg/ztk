@@ -122,7 +122,7 @@ fn value(it: *ztcl.Interp, l: *const State, name: []const u8) ztcl.Error!Value {
 
 fn lookup(it: *ztcl.Interp, name: []const u8) ztcl.Error![]const u8 {
     for (names) |n| if (std.mem.eql(u8, n, name)) return n;
-    return it.fail("bad option \"{s}\": must be -color, -duration, -enabled, -pad, -radius, or -width", .{name});
+    return options.failCode(it, "TCL LOOKUP INDEX option", name, "bad option \"{s}\": must be -color, -duration, -enabled, -pad, -radius, or -width", .{name});
 }
 
 fn intIn(it: *ztcl.Interp, v: Value, name: []const u8, lo: i64, hi: i64) ztcl.Error!i64 {

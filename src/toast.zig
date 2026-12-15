@@ -12,6 +12,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const widget = @import("widget.zig");
@@ -62,7 +63,7 @@ fn cmdToast(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     var i: usize = 0;
     while (i < opts.len) : (i += 2) {
         const k = try it.str(opts[i]);
-        if (!std.mem.eql(u8, k, "-duration")) return it.fail("bad option \"{s}\": must be -duration", .{k});
+        if (!std.mem.eql(u8, k, "-duration")) return options.failCode(it, "TCL LOOKUP INDEX option", k, "bad option \"{s}\": must be -duration", .{k});
     }
     if (opts.len % 2 == 1) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(opts[opts.len - 1])});
     var ms: i64 = 2500;

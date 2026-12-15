@@ -20,6 +20,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const geom = @import("base/geom.zig");
@@ -158,7 +159,7 @@ pub fn cmd(it: *ztcl.Interp, argv: []const Value, site: ?*ztcl.interp.Cmd) ztcl.
         try configure(app, it, p, argv[2..]);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be cget or configure", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be cget or configure", .{sub});
 }
 
 fn get(it: *ztcl.Interp, p: *const image.Photo, o: []const u8) ztcl.Error!Value {

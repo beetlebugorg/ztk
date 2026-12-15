@@ -249,9 +249,9 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
         const i = for (names, 0..) |n, i| {
             if (std.mem.eql(u8, n, opt)) break i;
         } else return if (with_file)
-            it.fail("bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
         else
-            it.fail("bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
         area[i] = try it.real(args[k + 1]);
     }
     const d = dataOf(w);
@@ -333,7 +333,7 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     var tags: ?Value = null;
     if (args.len == 3) {
         const opt = try it.str(args[1]);
-        if (!std.mem.eql(u8, opt, "-tags")) return it.fail("bad option \"{s}\": must be -tags", .{opt});
+        if (!std.mem.eql(u8, opt, "-tags")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -tags", .{opt});
         tags = args[2];
     }
     const svgread = @import("../draw/svgread.zig");

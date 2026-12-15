@@ -743,7 +743,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             d.vy.jump(d.mark_pos[1] - 10 * @as(f64, @floatFromInt(y - d.mark[1])));
             report(w);
             repaint(w);
-        } else return it.fail("bad option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", op, "bad option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "see")) {
@@ -772,7 +772,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return .{ .str = if (includes(w, first)) "1" else "0" };
         }
         const on = pre.is(op, "set");
-        if (!on and !pre.is(op, "clear")) return it.fail("bad option \"{s}\": must be anchor, clear, includes, or set", .{op});
+        if (!on and !pre.is(op, "clear")) return options.failCode(it, "TCL LOOKUP INDEX option", op, "bad option \"{s}\": must be anchor, clear, includes, or set", .{op});
         if (!disabled(w)) try selectRange(w, first, last, on);
         return Value.empty;
     }

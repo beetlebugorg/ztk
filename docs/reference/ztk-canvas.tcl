@@ -63,7 +63,7 @@ command ztk::canvas {
             event generate .ed4.c <ButtonRelease-1> -x 20 -y 20
             list [ztk::canvas selection .ed4.c] [llength [.ed4.c find withtag ztk::handler]]
         } {{1 2} 1}
-        error {canvas .ed3; ztk::canvas select .ed3 -size 9} {bad option "-size": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag} NONE
+        error {canvas .ed3; ztk::canvas select .ed3 -size 9} {bad option "-size": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag} {TCL LOOKUP INDEX option -size}
         option -tag {
             type {string}
             summary {Names the tag of the selection.}
@@ -131,7 +131,7 @@ command ztk::canvas {
             list [lsearch [.ru layer names] ztk::rulers] [.ru layer cget ztk::rulers -space] [expr {[llength [.ru find withtag ztk::ruler]] > 0}]
         } {1 screen 1}
         error {canvas .ru2; ztk::canvas rulers .ru2 -size 2} {the size must be from 8 to 100 pixels} NONE
-        error {canvas .ru3; ztk::canvas rulers .ru3 -color red} {bad option "-color": must be -size} NONE
+        error {canvas .ru3; ztk::canvas rulers .ru3 -color red} {bad option "-color": must be -size} {TCL LOOKUP INDEX option -color}
         option -size {
             type {integer}
             summary {Sets the width of the rulers in window pixels.}
@@ -153,7 +153,7 @@ command ztk::canvas {
             string match *dragpress* [.dr bind box <ButtonPress-1>]
         } {1}
         error {canvas .dr2; ztk::canvas drag .dr2 box -nosnapkey Hyper} {bad key "Hyper": must be Alt, Command, Control, Option, Shift, or none} NONE
-        error {canvas .dr3; ztk::canvas drag .dr3 box -speed 2} {bad option "-speed": must be -nosnapkey or -snap} NONE
+        error {canvas .dr3; ztk::canvas drag .dr3 box -speed 2} {bad option "-speed": must be -nosnapkey or -snap} {TCL LOOKUP INDEX option -speed}
         option -snap {
             type {list}
             summary {Snaps the box of the moving items with these options of `canvas snap`.}

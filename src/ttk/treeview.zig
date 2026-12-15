@@ -1916,7 +1916,7 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
     for (cmds[0..n_cmds], 0..) |c, i| if (std.mem.eql(u8, c, t)) {
         which = i;
     };
-    if (which == null) return it.fail("bad command \"{s}\": must be region, item, column, row, {s}", .{ t, if (it.tcl9()) "element, or cell" else "or element" });
+    if (which == null) return options.failCode(it, "TCL LOOKUP INDEX command", t, "bad command \"{s}\": must be region, item, column, row, {s}", .{ t, if (it.tcl9()) "element, or cell" else "or element" });
     const h = hitTest(w, try pixArg(w, it, argv[3]), try pixArg(w, it, argv[4]));
     switch (which.?) {
         5 => {
@@ -2008,7 +2008,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
         const op = try it.str(argv[2]);
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) break :blk i;
-        return it.fail("bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
+        return options.failCode(it, "TCL LOOKUP INDEX command", op, "bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
     };
     switch (k) {
         0 => {

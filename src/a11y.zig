@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("options.zig");
 const plat = @import("platform/platform.zig");
 const Widget = @import("widget.zig").Widget;
 const ztcl = @import("ztcl");
@@ -199,7 +200,7 @@ pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.inter
     while (i < argv.len) : (i += 2) {
         const k = try it.str(argv[i]);
         const v = try it.str(argv[i + 1]);
-        if (std.mem.eql(u8, k, "-name")) name = v else if (std.mem.eql(u8, k, "-description")) desc = v else return it.fail("bad option \"{s}\": must be -name or -description", .{k});
+        if (std.mem.eql(u8, k, "-name")) name = v else if (std.mem.eql(u8, k, "-description")) desc = v else return options.failCode(it, "TCL LOOKUP INDEX option", k, "bad option \"{s}\": must be -name or -description", .{k});
     }
     try setText(w, name, desc);
     return ztcl.Value.empty;

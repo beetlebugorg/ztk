@@ -321,7 +321,7 @@ fn cmdTest(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.E
     const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{try it.str(argv[0])});
     if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} option ?arg ...?\"", .{try it.str(argv[0])});
     const sub = try it.str(argv[1]);
-    if (!std.mem.eql(u8, sub, "changed")) return it.fail("bad option \"{s}\": must be changed", .{sub});
+    if (!std.mem.eql(u8, sub, "changed")) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be changed", .{sub});
     if (argv.len != 8) return it.wrongArgs("changed x y width height imageWidth imageHeight");
     var nums: [6]i64 = undefined;
     for (argv[2..8], &nums) |v, *n| n.* = try it.int(v);
@@ -831,7 +831,7 @@ fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Opt
         if (std.ascii.eqlIgnoreCase(name, "svg")) continue;
         const i = for (names, 0..) |n, j| {
             if (std.mem.eql(u8, n, name)) break j;
-        } else return it.fail("bad option \"{s}\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", .{name});
+        } else return options.failCode(it, "TCL LOOKUP INDEX option", name, "bad option \"{s}\": must be -dpi, -scale, -scaletoheight, or -scaletowidth", .{name});
         if (k + 1 >= words.len) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} value\"", .{name});
         k += 1;
         if (i != 0) {

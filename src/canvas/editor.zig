@@ -37,6 +37,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const App = @import("../app.zig").App;
 const Widget = @import("../widget.zig").Widget;
@@ -443,7 +444,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 try dragsnap.setOpts(it, gpa, &e.snap, v, null);
             } else if (eql(u8, opt, "-nosnapkey")) {
                 try dragsnap.setOpts(it, gpa, &e.snap, null, v);
-            } else return it.fail("bad option \"{s}\": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag", .{opt});
+            } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -command, -groups, -handles, -marquee, -nosnapkey, -rotate, -snap, or -tag", .{opt});
         }
         const script = try std.mem.replaceOwned(u8, it.alloc(), bind_script, "%W", w.path);
         const fixed = try std.mem.replaceOwned(u8, it.alloc(), script, "%%", "%");
@@ -482,5 +483,5 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         if (eql(u8, what, "press")) try press(w, it, e, p, (try it.int(args[3])) != 0) else if (eql(u8, what, "motion")) try motion(w, it, e, p, try it.int(args[3])) else if (eql(u8, what, "release")) try release(w, it, e, p);
         return Value.empty;
     }
-    return it.fail("bad option \"{s}\": must be drag, rulers, select, or selection", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be drag, rulers, select, or selection", .{sub});
 }
