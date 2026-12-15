@@ -2,6 +2,95 @@
 
 ## Unreleased
 
+## v1.0.0-beta.21 (2026-12-14)
+
+Tk 9.1 compatibility of the canvas, the treeview, ttk, photos, menus, and the messages of many commands; a fuzz test of each Tk command against wish 8.6 and 9.1; Korean input in entries and text widgets; Arabic letters that join and fallback fonts for scripts that the faces lack; and the Chromium engine on Windows again.
+
+### Text and input
+
+- **entry, spinbox:** the classic entry and spinbox draw the ring of
+  `-highlightthickness`, in `-highlightcolor` with the focus and in
+  `-highlightbackground` without it, and the bevel of each `-relief`
+  that the script sets, as Tk does. The spinbox draws
+  `-buttonbackground`, `-buttonuprelief`, and `-buttondownrelief`
+  (ztk#763).
+- **-underline:** label, button, checkbutton, radiobutton, menubutton,
+  their ttk forms, and the tabs of ttk::notebook draw a line under the
+  letter of `-underline`, as Tk does (ztk#1069).
+- **The latency of input (#1344).** With `ZTK_FRAME_STATS`, an input that changes nothing, such as the release of a key, no longer counts for the next frame of a timer or a blink. A burst of 23 keys on Wayland gave a p99 of 600 ms from that, in place of 16 ms.
+- **A composition at the end of a full entry shows inside it (#1884).** The text of an input method at the right edge was cut off until the commit; the text now moves left while it composes.
+- **The width of a space between Korean words (#1884).** On the web, a space between Hangul or Han words has the width of a space of the font, not of the browser font for the script.
+- **The text after the caret moves right while an input method composes in a text widget (#1884).** The composition was drawn over the text after the caret, and the rest of the line moved only at the commit; the entry already moved it.
+- **A click on text from right to left in a canvas text item gives the character under it (#2390).** `index @x,y` gave the end of the text at each place of a line from right to left.
+- **A selection across text of two directions draws each of its pieces (#2390).** In the entries, the spinboxes, the combobox, and the canvas text item, a selection over a run from right to left drew one box from the caret of its first character to the caret of its last one, over characters out of the selection.
+- **Arabic letters join (#2391).** The layout of ztk gives each Arabic letter its initial, medial, final, or isolated form from its neighbors, with the glyphs of the Arabic Presentation Forms-B of a font that has them, such as DejaVu Sans. A lam before an alef makes one glyph with it. Each letter showed its isolated form.
+- **A letter that no face of the text has comes from an installed font (#2392).** On Linux with a window, Hebrew, Arabic, and the other scripts that the faces of the package lack drew as boxes unless the script named a family. ztk now asks the index of the installed fonts for a face with the letter, once for each block of 128 code points. The headless backend keeps the faces of the package, so its output is the same on each machine.
+
+### Canvas
+
+- **Arc bounding box (#2387).** The bounding box of an arc counts each point of the arc at its nearest pixel with Tcl 9.1, as Tk 9.1 does, so `canvas-22.1` passes. Some arcs still differ from Tk by one pixel at an edge.
+- **Arc -height of Tk 9.1 (#2387).** With Tcl 9.1, `-height` of a canvas arc sets the circle through the two points of the chord, and the start and extent of the arc.
+- **Canvas window bbox (#2387).** The bbox of a new window item has the size that its window asks for, also before the first update, as in Tk.
+- **Polygon bbox (#2387).** The bbox of a polygon with an outline grows by half its width, and with `-joinstyle miter` it holds the miter points of its corners, as in Tk.
+- **Polygon outline in Tk 9.1 (#2387).** With Tcl 9.1, a canvas polygon has a black outline by default, as in Tk 9.1. With Tcl 8.6 it has none, as before.
+- **Canvas window out of view (#2395).** A window item out of view of its canvas stays unmapped, but its window takes the size that it asks for and gets a `<Configure>`.
+
+### Tk compatibility
+
+- **Error codes of lookups (#2400).** The errors of an image, an image type, a menu index, a text index, a virtual event, a missing option value, a word that is not an integer, and the ttk notebook, panedwindow, treeview, and style lookups give the `-errorcode` of Tk, not `NONE`. In Tcl 9.1 a notebook and a panedwindow name a "managed window", and a notebook a "Tab", as Tk 9.1 does.
+- **The error code of a wrong count of arguments (#2400).** Each Tk command gives `-errorcode` `TCL WRONGARGS` for a wrong count of arguments, as in Tk. 340 places gave `NONE`.
+- **The error codes of Tk (#699).** The errors of `pack`, `grid`, `place`, `focus`, `grab`, `bind`, `event`, and `wm` have the `-errorcode` of Tk 8.6.16 in place of `NONE`, such as `TK LOOKUP WINDOW .x` for a bad window path, `TK VALUE STICKY`, `TK GEOMETRY FIGHT`, and `TCL LOOKUP INDEX option -bogus`. `event generate` checks its options for a window with no window yet, `grid` gives the error of a bad window before the error of a later shortcut, and `place info` gives an infinite value as `inf`, as `wish` does.
+- **The ring of `-highlightthickness` (#787).** The `message`, `labelframe`, and `menubutton` widgets draw the ring of a `-highlightthickness` that the script sets, in `-highlightcolor` with the focus and in `-highlightbackground` without it, as the classic entry does. A `-indicatoron 0` of the script hides the chevron of a `menubutton`.
+- **Tk suite runner (#1851).** The runner of the Tk test suite has the test commands testobjconfig and testtext, and two options of one name in a chain share one value, so config.test passes 240 of 242 tests and textIndex.test 179 of 190.
+- **font actual and font metrics give the messages of Tk 9.1.** At Tk 9.1 their usage writes the option as `?-option?`, and a bad metric lists `-fixed` before `-linespace`. Tk 8.6 keeps its texts.
+- **wm iconbadge checks ::tk::icons::base_icon with --windowingsystem x11.** As in Tk 9.1 on X11, the badge needs a photo in `::tk::icons::base_icon(WINDOW)`, and the namespace `::tk::icons` exists at Tk 9.1. The native backends still show a badge with no photo.
+- **The spaces at the end of a line count in the width of a label.** As in wish, a label, a button, or a message is as wide as its spaces at the end of a line when the line fits the wrap length; spaces that pass the wrap length still have no width (unixfont-5.12 of the Tk 9.1 suite).
+- **postcascade of a menu cascade to its own menu fails at Tk 9.1.** It gives `cannot add recursive cascade menu ".m1"`, as in Tk 9.1 (menuDraw-16.7 of its suite).
+- **A bad -state of a menu entry lists the states as Tk 9.1 does.** At Tk 9.1 the message is `must be active, disabled, or normal`. Tk 8.6 keeps `active, normal, or disabled`.
+- **Bitmap images, scales, ttk image elements, systray, and comboboxes give the messages of Tk 9.1.** At Tk 9.1 a mask with no bitmap gives `cannot have a mask without a bitmap`, a scale variable gives `cannot assign a non-numeric value to a scale variable`, a missing image of a ttk element or of `tk systray` `does not exist`, and `ttk::combobox current` gives `bad index "X"` and `index "N" out of range`. Tk 8.6 keeps its texts.
+- **ttk::notebook::ActivateTab selects a tab as a click does.** The proc of the Tk library selects the tab and gives the notebook the focus, except with `-takefocus 0` (notebook-10.1 of the Tk 9.1 suite).
+- **ttk::notebook gives the message of Tk 9.1 for an index past the last tab.** At Tk 9.1 the message is `Managed window index "3" out of bounds`, as ttk::panedwindow already gives it. Tk 8.6 keeps `Slave index 3 out of bounds`.
+- **Turned tab labels of `ttk::notebook` (#2387).** With Tcl 9.1, `ttk::style configure STYLE.Tab -textangle DEGREES` turns the labels of the tabs, and the tabs take the size of the turned text, as in Tk 9.1. A change of a ttk style setting that the style sheet does not hold now lays out the widgets again.
+- **panedwindow and the ttk managers give the messages of Tk 9.1.** At Tk 9.1 `panedwindow` says "cannot add", a bad screen distance of a pane gives `expected screen distance but got "X"`, `-proxyrelief` lists `""`, and `ttk::notebook`, `ttk::panedwindow`, and the label widget of `ttk::labelframe` give `cannot add "CHILD" as content of "PARENT"`. Tk 8.6 keeps its texts.
+- **A PNG photo reads and writes DPI and aspect at Tk 9.1.** The pHYs chunk of a PNG file gives the keys `DPI` and `aspect` of `-metadata`, and `data -format png` and `write` put them back in the file, as in Tk 9.1 (imgPNG-4.1 to 4.4 of its suite).
+- **The size of an SVG image and of a progressbar with an image bar (#2387).** An SVG image at a `-scale` takes a whole pixel for a part of a pixel, as Tk 9.1 does: a height of 14 at 0.8 gives 12, not 11. With Tcl 9.1, a horizontal `ttk::progressbar` whose style has an image element `Horizontal.Progressbar.pbar` is as high as the image, or as the line of its text, plus the border of the trough.
+- **send gives "bad option" for an unknown option at Tk 9.1.** A word that starts with "-" before the name of the application is an error, as in Tk 9.1 (send-8.4 of its suite). Tk 8.6 still takes it as the name of the application.
+- **SVG format options give the errors of Tk 9.1 (#2387).** A value of 0 for `-dpi`, `-scale`, `-scaletoheight`, or `-scaletowidth` gives "-scale value must be positive", two scale options give "only one of -scale, -scaletoheight, -scaletowidth may be given", an option with no value gives "wrong # args", and a very small scale gives a photo of 1 by 1 pixel.
+- **The test command `testobjconfig` of Tk 9.1 (#2387).** With Tcl 9.1, the options of the test tables that Tk 9.1 marks as null take an empty value and say `or ""` in their errors, `-boolean` of `alltypes` has no default, and the counts of the chained tables follow Tk, so `config.test` of Tk 9.1 passes.
+- **Theme settings (#2387).** `ttk::style lookup` in a theme of `ttk::style theme create` gives no setting of its parent theme, as in Tk.
+- **A point on the edge of two treeview columns is in the left one.** `identify column`, `current`, and the tag bindings give a column the points up to 4 pixels past its right edge, as wish does.
+- **`expand` leaves a leaf of a treeview closed.** At the level of Tk 9.1, `expand` and `expand -recurse` open only the items with children, as wish 9.1 does.
+- **Treeview heights in Tk 9.1 (#2387).** With Tcl 9.1, a `-rowheight` or `-headingheight` that `configure` sets holds until a change of the styles, and a heading has the height of its line, its padding (2.25 points by default), and its border, as in wish 9.1.
+- **Treeview identify element (#2387).** `identify element` gives `padding` for a point past the end of the text of an item, as in Tk.
+- **Treeview rows in a Tk theme (#2387).** With Tcl 9.1, in a theme of Tk, a treeview row is as high as its line, 2 pixels, and the padding of the styles Item and Cell, as in wish 9.1.
+- **Treeview rows in Tk 9.1 (#2387).** With Tcl 9.1, the `yview` of a treeview counts only the rows that show whole, `yview moveto` starts at a whole row, and `-headingheight` is the least height of the heading, as in Tk 9.1.
+- **The tree area of a treeview starts at its edge with Tcl 9.** At the level of Tk 9.1, `bbox`, `identify`, and a drag of a column measure from the edge of the widget, as wish 9.1 does.
+- **Treeview view fractions (#2387).** `xview` and `yview` of a treeview leave the title columns and title rows out of the fractions, as in Tk 9.1, so a treeview whose title columns are all of its columns gives `0.0 1.0`.
+- **Scrollbar size in Tk 9.1 (#2387).** With Tcl 9.1, a `ttk::scrollbar` of the themes default, clam, alt, and classic has the size that wish 9.1 gives at each scale.
+- **A pointer warp of the screen gives Enter and Leave.** `event generate {} <Motion> -warp 1` moves the pointer in the coordinates of the screen, and the window under the new place gets the crossing events at the idle time, as a warp of a window does. `winfo pointerxy` gives the place of the pointer also after it leaves each window (event-c3f5c85322 and bind-34.5 of the Tk 9.1 suite).
+- **wm gives the messages of Tk 9.1 for transient, iconify, minsize, and maxsize.** At Tk 9.1 a container replaces a master in the messages of `wm transient`, `wm iconify` puts the name of an embedded window in quotes, and `wm minsize` and `wm maxsize` ask for a screen distance. Tk 8.6 keeps its texts.
+- **A new -format of a photo reads its image again at Tk 9.1.** `configure -format` reads the `-file` or the `-data` of the photo again with the new format, as in Tk 9.1, so an SVG takes its new size, and a missing file gives an error. Tk 8.6 is not changed.
+- **An empty subcommand of grid, pack, and place (#2400).** `place {} .` gives `ambiguous option ""`, as in Tk.
+- **The cursor none hides the arrow of --direct at the start (#2403).** `. configure -cursor none` now reaches the backend in the next frame, also when the mouse has not moved. Before, the arrow stayed at the top-left corner until a motion.
+
+### Tools, builds, and docs
+
+- The tooltip has a sample: a sample script can say `# wait: MS`, and `tools/samples.tcl` draws its picture that long after the script (ztk#1446).
+- The samples of `scrollbar` and `ttk::scrollbar` show the thumb of the overlay bar: the pointer rests on the vertical bar (ztk#1447).
+- **The browser example says why it does not use Chromium** (#1871): with `-engine chromium` and no package of Chromium, it prints the reason of the fallback to the web view of the system, such as "the Chromium engine is not installed".
+- **The Chromium engine builds on Windows again** (#1898): its clock counts with QueryPerformanceCounter on Windows, as Windows has no clock_gettime.
+- **`ztk::webview::offerCodecs` checks the release first (#1900).** Before it asks to download `chromium-codecs`, the command checks on a thread that the newest release has a build for this computer. When it has none, or the check fails, it asks nothing. The new result `checking` shows that the check runs.
+- **The docs site builds with Flight Manual 5aad454** (#2370): a training of the model of meaning that ends at its time limit keeps the last model, and the build goes on.
+- `ztk run` gives the grants `webview`, `chromium`, and `hotkey` of the key `allow` of `ztcl.project`, after the question of the capabilities, and stores the answer "always" for them (ztk#2386).
+- The shared headless display (`ZTK_HEADLESS_DISPLAY`) runs on macOS too, so the Tk tests of a second app run there: 64 more tests of Tk 8.6.16 pass on macOS (ztk#2389).
+- **Windows:** the unit tests of the SDK build and of the atomic save of
+  a document pass on Windows: they no longer expect the paths and the
+  mode bits of POSIX (ztk#2394).
+- **Windows:** ztk builds on Windows again: the shared headless display
+  of macOS left the build of Windows with errors (ztk#2397).
+- **Widget reference:** each option that the synopsis of a subcommand names has an `option` entry with a type and a summary. `tools/refdoc.tcl lint` fails for a synopsis option with no entry (ztk#2401).
+- **Tests on macOS:** `tests/cli.sh` checks the folder of `tk appdata` that macOS has, and the real path of its temp folder, so it passes on macOS.
+
 ## v1.0.0-beta.20 (2026-12-14)
 
 PDF pages on the canvas and the widget ztk::pdfview; the Chromium engine of ztk::webview with requests, cookies, downloads, the DevTools Protocol, codecs, and updates; Hebrew and Arabic text from right to left in the entry and the text widget; a much faster load and first paint of a large text; command values in each callback of the native API, with the C, Go, and Rust files made from templates; CSS grid areas, subgrid, and fit-content; examples of each widget in C, Zig, Go, and Rust; and more of Tk 9.1.
