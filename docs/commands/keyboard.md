@@ -2,6 +2,18 @@
 
 Draws a keyboard on the screen, at the bottom of the window of the app, for a touch panel with no keyboard of the system.
 
+![A form with the fields Name and Setpoint above an on-screen keyboard with the letters of en-US, a shift key, a backspace key, a key ?123, a globe key EN, a space bar, and a return key](../site/shots/keyboard-pi-light.png)
+
+The Raspberry Pi 5 with the Touch Display 2, on the direct backend, turned to landscape.
+
+![The same form and keyboard in a window with a title bar on a Wayland desktop](../site/shots/keyboard-wayland-light.png)
+
+Linux, Wayland: weston, with `-mode on`.
+
+![The same form and keyboard in the headless backend](../site/shots/keyboard-headless-light.png)
+
+The headless backend of ztk, with `-mode on`.
+
 ## Synopsis
 
 ```tcl
