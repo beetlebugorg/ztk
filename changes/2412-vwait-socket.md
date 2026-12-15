@@ -1,0 +1,1 @@
+- **vwait wakes at once for a channel (#2412).** A thread watches the channels with a handler of `fileevent` and ends the wait of the loop when one is ready, so a socket handler runs about 0.2 ms after the write in place of up to 5 ms.

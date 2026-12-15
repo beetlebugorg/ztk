@@ -386,6 +386,7 @@ test {
         _ = @import("sys/host.zig");
         _ = @import("sys/crash.zig");
         _ = @import("sys/wake.zig");
+        _ = @import("chanwake.zig");
         if (appkit_enabled) _ = objc;
         _ = metal;
         if (appkit_enabled) _ = @import("tests/metal.zig");

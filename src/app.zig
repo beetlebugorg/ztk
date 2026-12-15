@@ -311,6 +311,9 @@ pub const App = struct {
     /// `threadWake`. The worker exists after the first command of
     /// `thread`, so `doOneEvent` sets the hook when it changes.
     hook_worker: ?*anyopaque = null,
+    /// The thread that ends the wait when a channel with a handler is
+    /// ready (chanwake.zig), made at the first wait that needs it.
+    chan_wake: ?*@import("chanwake.zig").ChanWake = null,
     /// Writes the output of `puts` that waits in a buffer, at the start of
     /// each pass, so that a pipe or a file gets it while the app runs.
     flush_output: ?*const fn () void = null,
@@ -842,6 +845,7 @@ pub const App = struct {
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
+        if (app.chan_wake) |cw| cw.deinit(app.gpa);
         app.atoms.deinit(app.gpa);
         app.record_scratch.deinit(app.gpa);
         if (app.splash) |*sp| sp.deinit(app.gpa);
@@ -2561,9 +2565,18 @@ pub const App = struct {
         // at the count before the wait, so no extra frame comes.
         if (app.frames != frames and app.shouldStop()) return false;
         var timeout = if (app.hub.apps.items.len > 1) app.hub.nextTimeoutUs(app.loop.nextTimeoutUs()) else app.loop.nextTimeoutUs();
-        // A channel with a handler can become ready at any time: the wait
-        // ends after 5 ms to look at it again.
-        if (ztcl.event.hasWatches(app.it)) timeout = @min(timeout orelse 5000, 5000);
+        // A channel with a handler can become ready at any time: the
+        // thread of chanwake.zig ends the wait then. With no such thread
+        // the wait ends after 5 ms to look at it again.
+        var armed = false;
+        if (ztcl.event.hasWatches(app.it)) {
+            switch (app.armChannels()) {
+                .armed => armed = true,
+                .ready => timeout = 0,
+                .poll => timeout = @min(timeout orelse 5000, 5000),
+            }
+        }
+        defer if (armed) app.chan_wake.?.disarm();
         // Another app of a shared display can ask at any time.
         if (app.shared_display != null) timeout = @min(timeout orelse 5000, 5000);
         // A host thread cannot wake the wait to give a reading of
@@ -2579,7 +2592,7 @@ pub const App = struct {
                 if (!app.hookThreads()) timeout = @min(timeout orelse 5000, 5000);
             } else app.unhookThreads();
         }
-        if (timeout == null and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
+        if (timeout == null and !armed and !app.platform.live and app.inbox_owed == 0 and app.inbox_sources == 0) return false;
         timeout = app.captureTimeout(timeout);
         app.platform.wait(timeout);
         app.captureIdle();
@@ -2607,6 +2620,42 @@ pub const App = struct {
             app.hook_worker = w;
         }
         return true;
+    }
+
+    /// Gives the descriptors of the channels with a handler to the thread
+    /// of chanwake.zig. `.ready` when a channel can read from its buffer
+    /// now, `.poll` when the loop must poll: no wake of the backend, a
+    /// channel with no descriptor, a probe of `vwait -readable`, a watch
+    /// of ztcl::device, or too many channels.
+    fn armChannels(app: *App) enum { armed, ready, poll } {
+        const cwm = @import("chanwake.zig");
+        if (!app.platform.canWake() or ztcl.device.active(app.it)) return .poll;
+        const s = app.it.events orelse blk: {
+            var root = app.it;
+            while (root.parent) |p| root = p;
+            break :blk root.events orelse return .poll;
+        };
+        if (s.probes.items.len > 0 or s.watches.items.len * 2 > cwm.max) return .poll;
+        var wants: [cwm.max]cwm.Want = undefined;
+        var n: usize = 0;
+        for (s.watches.items) |w| {
+            const want = ztcl.chan.wanted(w.it, w.name) orelse return .poll;
+            if (want.ready) return .ready;
+            if (want.wfd != want.fd and want.write) {
+                wants[n] = .{ .fd = want.wfd, .read = false, .write = true };
+                n += 1;
+                if (want.read) {
+                    wants[n] = .{ .fd = want.fd, .read = true, .write = false };
+                    n += 1;
+                }
+            } else {
+                wants[n] = .{ .fd = want.fd, .read = want.read, .write = want.write };
+                n += 1;
+            }
+        }
+        if (app.chan_wake == null) app.chan_wake = cwm.ChanWake.init(app.gpa, threadWake, app);
+        const cw = app.chan_wake orelse return .poll;
+        return if (cw.arm(wants[0..n])) .armed else .poll;
     }
 
     /// Removes the message hook when no other thread can send: each
