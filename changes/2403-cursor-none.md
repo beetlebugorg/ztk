@@ -1,0 +1,1 @@
+- **The cursor none hides the arrow of --direct at the start (#2403).** `. configure -cursor none` now reaches the backend in the next frame, also when the mouse has not moved. Before, the arrow stayed at the top-left corner until a motion.

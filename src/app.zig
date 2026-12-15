@@ -1954,6 +1954,7 @@ pub const App = struct {
         app.stats.begin(.style, wall0);
         app.restyle();
         @import("ttk/style.zig").reportBad(app);
+        @import("dispatch.zig").syncCursorIdle(app, top);
         app.stats.end(.style, wall.*());
         layout.mapTop(top);
         app.stats.begin(.layout, wall.*());

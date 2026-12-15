@@ -614,11 +614,25 @@ pub fn cursorOf(w: *const Widget) Cursor {
 
 /// Gives the backend the shape of the widget that holds or has the pointer, when it changed.
 fn syncCursor(app: *App, root: *Widget) void {
+    syncCursorFor(app, root, .default);
+}
+
+/// The frame gives the backend the cursor of the toplevel when no widget holds
+/// or has the pointer: a backend with a pointer that no motion has moved (a
+/// mouse of `--direct` before its first move) still gets `-cursor none`
+/// (ztk#2403).
+pub fn syncCursorIdle(app: *App, root: *Widget) void {
+    const d = &app.dispatch;
+    if (d.hover != null or d.grab != null or app.dnd.session != null) return;
+    syncCursorFor(app, root, cursorOf(root));
+}
+
+fn syncCursorFor(app: *App, root: *Widget, idle: Cursor) void {
     const d = &app.dispatch;
     // An in-app drag shows whether the target under the pointer takes it.
     const shape: Cursor = if (app.dnd.session != null)
         (if (app.dnd.over.len > 0) .grabbing else .not_allowed)
-    else if (d.grab orelse d.hover) |w| (if (w.alive()) cursorOf(w) else .default) else .default;
+    else if (d.grab orelse d.hover) |w| (if (w.alive()) cursorOf(w) else .default) else idle;
     const win = app.winOf(root) orelse return;
     if (d.cursor) |c| if (c == shape and d.cursor_win == @as(*const anyopaque, win)) return;
     // A backend that draws the pointer in the scene (`--direct`) draws it

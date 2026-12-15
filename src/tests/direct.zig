@@ -182,6 +182,19 @@ test "direct: the cursor none hides the pointer, and its box draws again (ztk#22
     try t.expect(try fbDiff(&w) > 0);
 }
 
+test "direct: the cursor none set at once hides a pointer at the corner (ztk#2403)" {
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    // A mouse is plugged in and has sent no motion: the arrow shows at (0, 0).
+    w.be.input.has_mouse = true;
+    _ = try w.eval("set msg {Hello, Ada!}; update");
+    try t.expect(try fbDiff(&w) > 0);
+    // No motion follows, so the core has no hover to send the cursor from.
+    _ = try w.eval(". configure -cursor none; update");
+    try t.expectEqual(@as(u8, 0), try fbDiff(&w));
+}
+
 test "direct: typing Ada and Return through a pipe greets" {
     var w: World = undefined;
     try w.init();
