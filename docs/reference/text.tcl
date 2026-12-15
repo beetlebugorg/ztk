@@ -1045,7 +1045,7 @@ command text {
             .im2 image create end -image dot2 -padx 3
             .im2 image cget dot2 -padx
         } 3
-        error {text .im3; .im3 image bogus} {bad option "bogus": must be cget, configure, create, or names} {NONE}
+        error {text .im3; .im3 image bogus} {bad option "bogus": must be cget, configure, create, or names} {TCL LOOKUP INDEX option bogus}
         error {text .im4; .im4 image cget nope -padx} {bad text index "nope"} {TK TEXT BAD_INDEX}
     }
 
@@ -1371,7 +1371,7 @@ command text {
             .wi window create end -window .wi.ok -padx 2
             list [.wi window names] [.wi window cget .wi.ok -padx]
         } {.wi.ok 2}
-        error {text .wi2; .wi2 window bogus} {bad window option "bogus": must be cget, configure, create, or names} {NONE}
+        error {text .wi2; .wi2 window bogus} {bad window option "bogus": must be cget, configure, create, or names} {TCL LOOKUP INDEX {window option} bogus}
         error {text .wi3; .wi3 window create} {wrong # args: should be ".wi3 window create index ?-option value ...?"} {TCL WRONGARGS}
     }
 

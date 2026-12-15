@@ -40,7 +40,7 @@ command image {
         .b cget -image
     } icon
     error {image} {wrong # args: should be "image option ?args?"} {TCL WRONGARGS}
-    error {image copy a b} {bad option "copy": must be create, delete, height, inuse, names, type, types, or width} NONE
+    error {image copy a b} {bad option "copy": must be create, delete, height, inuse, names, type, types, or width} {TCL LOOKUP INDEX option copy}
 
     subcommand create {
         synopsis {image create photo ?NAME? ?-option VALUE ...?}
