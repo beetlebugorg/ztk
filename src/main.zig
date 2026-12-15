@@ -317,17 +317,11 @@ fn runStdin(app: *ztk.App, it: *ztcl.Interp, err: *Io.Writer) !void {
 /// of Linux read nothing on macOS (ztk#1851). Windows keeps the calls of
 /// Linux, as before.
 fn readStdin(buf: []u8, ms: i32) !?usize {
+    // Windows has no poll of stdin: src/platform/winstdin.zig waits on a pipe, a
+    // console, or a file (#2419).
     if (comptime builtin.os.tag == .windows) {
-        const linux = std.os.linux;
-        var pfd = [1]linux.pollfd{.{ .fd = 0, .events = linux.POLL.IN, .revents = 0 }};
-        const rc = linux.poll(&pfd, 1, ms);
-        if (@as(isize, @bitCast(rc)) <= 0 or pfd[0].revents == 0) return null;
-        const n = linux.read(0, buf.ptr, buf.len);
-        if (@as(isize, @bitCast(n)) < 0) {
-            if (linux.errno(n) == .INTR) return null;
-            return error.ReadFailed;
-        }
-        return n;
+        const w = ztk.winstdin;
+        return w.read(w.stdin() orelse return 0, buf, ms);
     }
     var pfd = [1]std.posix.pollfd{.{ .fd = 0, .events = std.posix.POLL.IN, .revents = 0 }};
     if (try std.posix.poll(&pfd, ms) == 0 or pfd[0].revents == 0) return null;

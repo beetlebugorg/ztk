@@ -8,6 +8,8 @@ pub const version: []const u8 = @import("build_options").version;
 pub const commit: []const u8 = @import("build_options").commit;
 pub const geom = @import("base/geom.zig");
 pub const tkload = @import("tkload.zig");
+/// The reader of stdin of `ztk` on Windows (#2419).
+pub const winstdin = @import("platform/winstdin.zig");
 pub const app = @import("app.zig");
 pub const complete = @import("complete.zig");
 pub const options = @import("options.zig");
@@ -426,6 +428,7 @@ test {
             _ = @import("platform/tsf.zig");
             _ = @import("tests/tsf.zig");
             _ = @import("platform/winkeys.zig");
+            _ = @import("platform/winstdin.zig");
             _ = @import("platform/winmenu.zig");
             _ = @import("platform/wintray.zig");
             _ = @import("platform/winicon.zig");
