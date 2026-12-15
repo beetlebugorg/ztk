@@ -1,0 +1,1 @@
+- **ztk uses a ztcl that collects at 4 MiB of new blocks.** Two tests of the compact turn the collector off, so they still reach the threshold of the compact (#2417).

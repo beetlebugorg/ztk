@@ -291,6 +291,9 @@ test "compact M-A: a script trace survives, because the compact does not run" {
     // stays under the default threshold: a threshold of 0 asks for a
     // compact at each pass, and the trace refuses each one.
     h.app.compact_threshold = 0;
+    // The collector of ztcl runs at 4 MiB of new blocks, so with it on
+    // the churn never reaches the threshold of the compact (ztk#2417).
+    h.it.gc.on = false;
     _ = try h.eval("set w 1; set n 0; trace add variable w write {incr ::n ;#}");
     _ = try h.eval(churn ++ "\nchurn 60");
     while (h.app.loop.timers.items.len > 0) {
@@ -363,6 +366,9 @@ test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     // The collector of ztcl keeps the churn under 8 MB (ztcl#1654): a
     // threshold of 1 MB makes the wait compact.
     h.app.compact_threshold = 1 << 20;
+    // With the collector of ztcl off, only the compacts free the blocks
+    // (ztk#2417).
+    h.it.gc.on = false;
     const script = churn ++ "\nset after_wait 0\nchurn 300\nvwait ::done\nset after_wait [expr {$done + 1}]\n";
     try h.app.runScript(script);
     try t.expectEqualStrings("2", try h.eval("set after_wait"));
