@@ -16,7 +16,7 @@ command tk {
     }
     difference {`tk print` of Tk 9 does not exist, also with `--tcl 9.1`.}
     difference {A short form of a subcommand of ztk, such as `tk ins` for `tk insets`, is an error, and the error lists only the subcommands of Tk. A unique short form of a subcommand of Tk works, as in Tk 8.6.16.}
-    difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
+    difference {Some errors still have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP SUBCOMMAND` and `TK LOOKUP WINDOW`.}
     see {{tk scaling} {tk windowingsystem} {tk appname}}
     example {expr {[tk windowingsystem] in {x11 win32 aqua}}} 1
     error {tk} {wrong # args: should be "tk subcommand ?arg ...?"} {TCL WRONGARGS}
@@ -31,7 +31,7 @@ command tk {
         }
         returns {The text for `get_acc_KEY`, 0 or 1 for `check_screenreader`, else an empty string.}
         example {tk accessible set_acc_name . Main; tk accessible get_acc_name .} Main
-        error {tk accessible get_acc_name .nope} {bad window path name ".nope"} NONE
+        error {tk accessible get_acc_name .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {tk accessible} {wrong # args: should be "tk accessible subcommand ?arg ...?"} {TCL WRONGARGS}
     }
 
@@ -139,7 +139,7 @@ command tk {
             button .b
             tk insets .b
         } {window ".b" isn't a top-level window} NONE
-        error {tk insets .nope} {bad window path name ".nope"} NONE
+        error {tk insets .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand touchscreen {

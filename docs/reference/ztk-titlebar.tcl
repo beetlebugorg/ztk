@@ -25,5 +25,5 @@ command ztk::titlebar {
     } {.titlebar titlebar 1}
     error {ztk::titlebar} {wrong # args: should be "ztk::titlebar window"} {TCL WRONGARGS}
     error {frame .f; ztk::titlebar .f} {".f" is not a toplevel} NONE
-    error {ztk::titlebar .nope} {bad window path name ".nope"} NONE
+    error {ztk::titlebar .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
 }

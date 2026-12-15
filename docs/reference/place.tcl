@@ -14,7 +14,7 @@ command place {
         A first word that starts with a dot is the same as `place configure`. The container is the parent of the widget, or the value of `-in`. `place` does not change the requested size of the container. A toplevel cannot be placed.
     }
     see {{place configure} {place info} {place forget} pack grid winfo}
-    difference {The errors of `place` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK GEOMETRY LOOP` or `TK VALUE PIXELS`.}
+    difference {Some errors of `place` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK GEOMETRY LOOP` or `TK VALUE PIXELS`.}
     difference {`place configure WINDOW` gives the value of `-relx` and `-rely` as `0` for zero. Tk 8.6.16 gives `0.0`.}
     example {
         frame .box -width 200 -height 100
@@ -35,7 +35,7 @@ command place {
     error {place} {wrong # args: should be "place option|pathName args"} {TCL WRONGARGS}
     error {place bogus .} {bad option "bogus": must be configure, content, forget, info, or slaves} {TCL LOOKUP INDEX option bogus} -tcl 8.6
     error {place bogus .} {bad option "bogus": must be configure, content, forget, or info} {TCL LOOKUP INDEX option bogus} -tcl 9.1
-    error {place .nope -x 1} {bad window path name ".nope"} NONE
+    error {place .nope -x 1} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {
         toplevel .top
         place .top -x 1
@@ -58,7 +58,7 @@ command place {
             update
             list [winfo x .an.a] [winfo y .an.a]
         } {30 40}
-        error {place .an.a -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {place .an.a -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -bordermode {
         value MODE
@@ -88,8 +88,8 @@ command place {
             update
             lappend r [winfo width .bm.a]
         } {80 100}
-        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} NONE -tcl 8.6
-        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, ignore, or outside} NONE -tcl 9.1
+        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, outside, or ignore} {TCL LOOKUP INDEX bordermode bad} -tcl 8.6
+        error {place .bm.a -bordermode bad} {bad bordermode "bad": must be inside, ignore, or outside} {TCL LOOKUP INDEX bordermode bad} -tcl 9.1
     }
     option -height {
         value DISTANCE
@@ -365,7 +365,7 @@ command place {
             place slaves .sl
         } .sl.a
         error {place slaves .sl x} {wrong # args: should be "place slaves pathName"} {TCL WRONGARGS}
-        error {place slaves .sl.none} {bad window path name ".sl.none"} NONE
+        error {place slaves .sl.none} {bad window path name ".sl.none"} {TK LOOKUP WINDOW .sl.none}
     }
 
     subcommand content {

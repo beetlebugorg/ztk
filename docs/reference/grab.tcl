@@ -14,7 +14,7 @@ command grab {
         `grab WINDOW` is the same as `grab set WINDOW`. ztk has local grabs only. `-global` is accepted and gives a local grab, because a program cannot take the pointer of other programs on Wayland. `grab status` gives `global` for such a grab. `event generate` is not affected by a grab.
     }
     see {{grab set} {grab release} {grab current} focus}
-    difference {The errors of `grab` have the `-errorcode` `NONE`, except the errors of the count of arguments of a subcommand. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
+    difference {Some errors of `grab` still have the `-errorcode` `NONE`, except the errors of the count of arguments of a subcommand. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
     difference {A global grab is a local grab in ztk: pointer events of other programs stay with those programs.}
     difference {A widget that is not on the screen can get the grab in ztk. Tk 8.6.16 gives the error `grab failed: window not viewable`.}
     difference {`grab current` with the name of a widget that does not exist gives an empty list while no widget has the grab. Tk 8.6.16 gives the error `bad window path name`.}
@@ -43,7 +43,7 @@ command grab {
     } main
     error {grab} {wrong # args: should be "grab ?-global? window" or "grab option ?arg ...?"} NONE
     error {grab bogus} {bad option "bogus": must be current, release, set, or status} NONE
-    error {grab .nope} {bad window path name ".nope"} NONE
+    error {grab .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
 
     subcommand set {
         synopsis {grab set ?-global? WINDOW}
@@ -63,7 +63,7 @@ command grab {
             grab status .s
         } global
         error {grab set} {wrong # args: should be "grab set ?-global? window"} {TCL WRONGARGS}
-        error {grab set .nope} {bad window path name ".nope"} NONE
+        error {grab set .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         option -global {
             type {flag}
             summary {Sets a global grab in place of a local grab.}

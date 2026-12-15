@@ -27,7 +27,7 @@ command tk_getOpenFile {
     returns {The path of the file, a list of paths with `-multiple 1`, or an empty string after a cancel.}
     difference {On Linux, ztk shows the dialog of the desktop through the portal. Tk 8.6.16 on X11 shows a dialog of its own.}
     difference {The dialog that ztk draws has no `-message` option.}
-    difference {The errors have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK VALUE FILE_TYPE`.}
+    difference {Some errors still have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK VALUE FILE_TYPE`.}
     see {tk_messageBox}
     example {
         tk_getOpenFile -title "Open a script" -filetypes {{Tcl .tcl} {All *}}
@@ -102,7 +102,7 @@ command tk_getOpenFile {
             With a true value the result is a list of paths, also for one file.
         }
         example {tk_getOpenFile -multiple 1} {}
-        error {tk_getOpenFile -multiple some} {expected boolean value but got "some"} NONE
+        error {tk_getOpenFile -multiple some} {expected boolean value but got "some"} {TCL VALUE NUMBER}
     }
     option -parent {
         value WINDOW
@@ -113,7 +113,7 @@ command tk_getOpenFile {
             The dialog shows over the toplevel of WINDOW. The window must exist.
         }
         example {tk_getOpenFile -parent .} {}
-        error {tk_getOpenFile -parent .nope} {bad window path name ".nope"} NONE
+        error {tk_getOpenFile -parent .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
     option -title {
         value TEXT

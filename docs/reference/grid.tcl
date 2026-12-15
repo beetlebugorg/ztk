@@ -20,7 +20,7 @@ command grid {
         By default the container changes its requested size to the size of the table. `grid propagate` turns this off. A toplevel cannot be in a grid. A widget has one geometry manager at a time. A container with widgets of `pack` cannot also have widgets of `grid`.
     }
     see {{grid configure} {grid columnconfigure} {grid info} pack place winfo label button}
-    difference {Most errors of `grid` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE STICKY` or `TK GEOMETRY TOPLEVEL`.}
+    difference {Some errors of `grid` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK VALUE STICKY` or `TK GEOMETRY TOPLEVEL`.}
     example {
         frame .tb
         foreach n {a b c d} { frame .tb.$n -width 20 -height 10 }
@@ -143,7 +143,7 @@ command grid {
         error {
             frame .ix2
             grid .ix2 -ipadx -1
-        } {bad ipadx value "-1": must be positive screen distance} NONE
+        } {bad ipadx value "-1": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -ipady {
         value DISTANCE
@@ -164,7 +164,7 @@ command grid {
         error {
             frame .iy2
             grid .iy2 -ipady x
-        } {bad ipady value "x": must be positive screen distance} NONE
+        } {bad ipady value "x": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -padx {
         value PAD
@@ -206,7 +206,7 @@ command grid {
         error {
             frame .py2
             grid .py2 -pady -2
-        } {bad pad value "-2": must be positive screen distance} NONE
+        } {bad pad value "-2": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -row {
         value N
@@ -275,7 +275,7 @@ command grid {
         error {
             frame .st3
             grid .st3 -sticky q
-        } {bad stickyness value "q": must be a string containing n, e, s, and/or w} NONE
+        } {bad stickyness value "q": must be a string containing n, e, s, and/or w} {TK VALUE STICKY}
     }
 
     subcommand configure {
@@ -301,7 +301,7 @@ command grid {
         error {
             frame .cf3
             grid .cf3 -bogus 1
-        } {bad option "-bogus": must be -column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky} NONE
+        } {bad option "-bogus": must be -column, -columnspan, -in, -ipadx, -ipady, -padx, -pady, -row, -rowspan, or -sticky} {TCL LOOKUP INDEX option -bogus}
     }
 
     subcommand forget {
@@ -320,7 +320,7 @@ command grid {
             grid .fg.a
             lrange [grid info .fg.a] 2 5
         } {-column 0 -row 0}
-        error {grid forget .fg.none} {bad window path name ".fg.none"} NONE
+        error {grid forget .fg.none} {bad window path name ".fg.none"} {TK LOOKUP WINDOW .fg.none}
     }
 
     subcommand remove {
@@ -340,7 +340,7 @@ command grid {
             grid .rm.a
             list $out [lrange [grid info .rm.a] 2 5]
         } {{} {-column 1 -row 1}}
-        error {grid remove .rm.none} {bad window path name ".rm.none"} NONE
+        error {grid remove .rm.none} {bad window path name ".rm.none"} {TK LOOKUP WINDOW .rm.none}
     }
 
     subcommand info {
@@ -434,7 +434,7 @@ command grid {
             frame .sz2
             grid size .sz2
         } {0 0}
-        error {grid size .sz.none} {bad window path name ".sz.none"} NONE
+        error {grid size .sz.none} {bad window path name ".sz.none"} {TK LOOKUP WINDOW .sz.none}
         error {grid size .sz x} {wrong # args: should be "grid size window"} {TCL WRONGARGS}
     }
 
@@ -457,7 +457,7 @@ command grid {
         } {{0 0 40 20} {20 0 20 10} {0 0 40 20}}
         error {grid bbox .bb 0} {wrong # args: should be "grid bbox master ?column row ?column row??"} NONE -tcl 8.6
         error {grid bbox .bb 0} {wrong # args: should be "grid bbox window ?column row ?column row??"} NONE -tcl 9.1
-        error {grid bbox .bb.none} {bad window path name ".bb.none"} NONE
+        error {grid bbox .bb.none} {bad window path name ".bb.none"} {TK LOOKUP WINDOW .bb.none}
     }
 
     subcommand location {
@@ -502,7 +502,7 @@ command grid {
             update
             list $a [winfo x .an.a] [winfo y .an.a]
         } {nw 90 30}
-        error {grid anchor .an middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {grid anchor .an middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
         error {grid anchor .an se x} {wrong # args: should be "grid anchor window ?anchor?"} {TCL WRONGARGS}
     }
 
@@ -522,7 +522,7 @@ command grid {
             update
             list [grid propagate .pr] [winfo reqwidth .pr] [winfo reqheight .pr]
         } {0 50 30}
-        error {grid propagate .pr x} {expected boolean value but got "x"} NONE
+        error {grid propagate .pr x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         error {grid propagate .pr 0 1} {wrong # args: should be "grid propagate window ?boolean?"} {TCL WRONGARGS}
     }
 

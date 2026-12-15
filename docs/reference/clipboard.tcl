@@ -17,7 +17,7 @@ command clipboard {
         A subcommand can have a short form of two or more letters, such as `clipboard ap` for `clipboard append`.
     }
     difference {A subcommand of one letter, such as `clipboard a`, is an error. Tk 8.6.16 accepts each unique short form, also of one letter.}
-    difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK LOOKUP WINDOW`.}
+    difference {Some errors still have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK LOOKUP WINDOW`.}
     see {{clipboard append} {clipboard get} {clipboard clear}}
     example {
         clipboard clear
@@ -63,7 +63,7 @@ command clipboard {
                 clipboard append -displayof . text
                 clipboard get
             } text
-            error {clipboard append -displayof .nope x} {bad window path name ".nope"} NONE
+            error {clipboard append -displayof .nope x} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
         option -format {
             value FORMAT
@@ -125,7 +125,7 @@ command clipboard {
                 ztk has one clipboard for each app, so the window only has to exist.
             }
             example {clipboard clear -displayof .} {}
-            error {clipboard clear -displayof .nope} {bad window path name ".nope"} NONE
+            error {clipboard clear -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
     }
 
@@ -159,7 +159,7 @@ command clipboard {
                 clipboard append z
                 clipboard get -displayof .
             } z
-            error {clipboard get -displayof .nope} {bad window path name ".nope"} NONE
+            error {clipboard get -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
         option -type {
             value TYPE

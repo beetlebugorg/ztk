@@ -412,7 +412,7 @@ command ttk::treeview {
             .ttvit2 item a -open
         } 1
         error {ttk::treeview .ttvit3; .ttvit3 insert {} end -id a; .ttvit3 item a -bogus} {unknown option "-bogus"} NONE
-        error {ttk::treeview .ttvit4; .ttvit4 insert {} end -id a; .ttvit4 item a -open x} {expected boolean value but got "x"} NONE
+        error {ttk::treeview .ttvit4; .ttvit4 insert {} end -id a; .ttvit4 item a -open x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         example {
             ttk::treeview .ttvit9
             .ttvit9 insert {} end -id a
@@ -834,7 +834,7 @@ command ttk::treeview {
         error {ttk::treeview .ttvcl3; .ttvcl3 column nocol} {Invalid column index "nocol"} NONE -tcl 9.1
         error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index 7 out of bounds} {TTK TREE COLBOUND} -tcl 8.6
         error {ttk::treeview .ttvcl5 -columns {a}; .ttvcl5 column 7} {Column index "7" out of bounds} {TTK TREE COLBOUND} -tcl 9.1
-        error {ttk::treeview .ttvcl4 -columns {a}; .ttvcl4 column a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {ttk::treeview .ttvcl4 -columns {a}; .ttvcl4 column a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor bogus}
     }
     subcommand heading {
         synopsis {PATHNAME heading COLUMN}
@@ -868,7 +868,7 @@ command ttk::treeview {
             update
             set ::ttvsorted
         } 1
-        error {ttk::treeview .ttvhd3 -columns {a}; .ttvhd3 heading a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        error {ttk::treeview .ttvhd3 -columns {a}; .ttvhd3 heading a -anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor bogus}
     }
     subcommand tag {
         synopsis {PATHNAME tag add TAG ITEMLIST}

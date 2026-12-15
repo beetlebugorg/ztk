@@ -13,7 +13,7 @@ command event {
         `event generate` sends an event to a widget at once, as if it came from the platform. A test drives the bindings of a widget with it, also in `ztk --headless`.
     }
     see {{event generate} {event add} bind bindtags}
-    difference {The errors of `event` have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
+    difference {Some errors of `event` still have the `-errorcode` `NONE`, except the errors of the count of arguments and of an integer. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
     difference {ztk defines no standard virtual events, such as `<<Copy>>` or `<<SelectAll>>`, so `event info` lists only the virtual events of the script. Tk 8.6.16 defines more than 30 of them.}
     difference {`-delta` of `event generate` accepts a fraction. Tk 8.6.16 needs an integer.}
     example {
@@ -45,7 +45,7 @@ command event {
         error {event add <<A>>} {wrong # args: should be "event add virtual sequence ?sequence ...?"} {TCL WRONGARGS}
         error {event add A <1>} {virtual event "A" is badly formed} NONE
         error {event add <<A>> <<B>>} {virtual event not allowed in definition of another virtual event} NONE
-        error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} NONE
+        error {event add <<A>> <Bad>} {bad event type or keysym "Bad"} {TK EVENT KEYSYM}
     }
 
     subcommand delete {
@@ -102,7 +102,7 @@ command event {
             set hit
         } 3,4
         error {event generate .gf} {wrong # args: should be "event generate window event ?-option value ...?"} NONE
-        error {event generate .nope <1>} {bad window path name ".nope"} NONE
+        error {event generate .nope <1>} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {event generate .gf <1><2>} {only one event specification allowed} NONE
         error {event generate .gf <Double-1>} {Double, Triple, or Quadruple modifier not allowed} NONE
         error {event generate .gf <1> -x} {value for "-x" missing} NONE
@@ -119,7 +119,7 @@ command event {
                 event generate .gf <Configure> -above .gf
                 expr {$above eq [winfo id .gf]}
             } 1
-            error {event generate .gf <Configure> -above .nope} {bad window path name ".nope"} NONE
+            error {event generate .gf <Configure> -above .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
         option -borderwidth {
             value N
@@ -217,7 +217,7 @@ command event {
                 event generate .gf <Leave> -focus 1
                 set foc
             } 1
-            error {event generate .gf <Enter> -focus maybe} {expected boolean value but got "maybe"} NONE
+            error {event generate .gf <Enter> -focus maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         }
         option -height {
             value N
@@ -261,7 +261,7 @@ command event {
                 event generate .gf <KeyPress> -keysym Return
                 set key
             } Return
-            error {event generate .gf <KeyPress> -keysym nokey} {unknown keysym "nokey"} NONE
+            error {event generate .gf <KeyPress> -keysym nokey} {unknown keysym "nokey"} {TK LOOKUP KEYSYM nokey}
         }
         option -mode {
             value MODE
@@ -287,7 +287,7 @@ command event {
                 event generate .gf <Map> -override 1
                 set ovr
             } 1
-            error {event generate .gf <Map> -override maybe} {expected boolean value but got "maybe"} NONE
+            error {event generate .gf <Map> -override maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         }
         option -place {
             value PLACE
@@ -354,7 +354,7 @@ command event {
                 event generate .gf <Motion> -sendevent 1
                 set se
             } 1
-            error {event generate .gf <Motion> -sendevent maybe} {expected boolean value but got "maybe"} NONE
+            error {event generate .gf <Motion> -sendevent maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         }
         option -serial {
             value N
@@ -395,7 +395,7 @@ command event {
                 event generate .gf <Motion> -subwindow .gf
                 expr {$sw eq [winfo id .gf]}
             } 1
-            error {event generate .gf <Motion> -subwindow .nope} {bad window path name ".nope"} NONE
+            error {event generate .gf <Motion> -subwindow .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
         option -time {
             value MS
@@ -423,7 +423,7 @@ command event {
                 event generate {} <Motion> -x 20 -y 30 -warp 1
                 winfo pointerxy .
             } {20 30}
-            error {event generate .gf <Motion> -warp maybe} {expected boolean value but got "maybe"} NONE
+            error {event generate .gf <Motion> -warp maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         }
         option -when {
             value WHEN
@@ -470,7 +470,7 @@ command event {
                 event generate .gf <Unmap> -window .gf
                 set uw
             } .gf
-            error {event generate .gf <Unmap> -window .nope} {bad window path name ".nope"} NONE
+            error {event generate .gf <Unmap> -window .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         }
         option -x {
             value N

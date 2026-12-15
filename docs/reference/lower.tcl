@@ -12,7 +12,7 @@ command lower {
     }
     returns {An empty string.}
     see {raise place}
-    difference {The errors of `lower` have the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
+    difference {Some errors of `lower` still have the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TK LOOKUP WINDOW`.}
     example {
         frame .l1
         frame .l2
@@ -26,6 +26,6 @@ command lower {
         winfo children .
     } {.l3 .l2 .l1}
     error {lower} {wrong # args: should be "lower window ?belowThis?"} NONE
-    error {lower .nope} {bad window path name ".nope"} NONE
+    error {lower .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {lower .l1 .l2 .l3} {wrong # args: should be "lower window ?belowThis?"} NONE
 }

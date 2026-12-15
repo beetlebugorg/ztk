@@ -27,7 +27,7 @@ command tk_chooseDirectory {
     returns {The path of the folder, or an empty string after a cancel.}
     difference {On Linux, ztk shows the dialog of the desktop through the portal. Tk 8.6.16 on X11 shows a dialog of its own.}
     difference {On iOS, the command gives the path of a copy of the folder. Tk has no iOS port.}
-    difference {The errors have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK LOOKUP WINDOW`.}
+    difference {Some errors still have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK LOOKUP WINDOW`.}
     see {tk_getOpenFile tk_getSaveFile}
     example {
         tk_chooseDirectory -title "Choose the folder of the project"
@@ -54,7 +54,7 @@ command tk_chooseDirectory {
             With a true value, the dialog that ztk draws does not accept the name of a folder that does not exist. With a false value, the user can type the name of a new folder, and the script makes it.
         }
         example {tk_chooseDirectory -mustexist 1} {}
-        error {tk_chooseDirectory -mustexist maybe} {expected boolean value but got "maybe"} NONE
+        error {tk_chooseDirectory -mustexist maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -parent {
         value WINDOW
@@ -65,7 +65,7 @@ command tk_chooseDirectory {
             The dialog shows over the toplevel of WINDOW. The window must exist.
         }
         example {tk_chooseDirectory -parent .} {}
-        error {tk_chooseDirectory -parent .nope} {bad window path name ".nope"} NONE
+        error {tk_chooseDirectory -parent .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
     option -title {
         value TEXT

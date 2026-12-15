@@ -18,7 +18,7 @@ command focus {
     }
     returns {The name of a widget, or an empty string.}
     see {destroy button}
-    difference {The errors of `focus` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
+    difference {Some errors of `focus` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW`.}
     difference {`focus -force` asks for the focus only on a shared headless display (`ZTK_HEADLESS_DISPLAY`), where it moves the focus to the app from the other apps. On another display it does not ask the platform for the focus.}
     example {
         entry .e1
@@ -37,8 +37,8 @@ command focus {
         focus {}
         focus
     } .e1 -note {An empty WINDOW leaves the focus as it is.}
-    error {focus .nope} {bad window path name ".nope"} NONE
-    error {focus a b c} {bad option "a": must be -displayof, -force, or -lastfor} NONE
+    error {focus .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+    error {focus a b c} {bad option "a": must be -displayof, -force, or -lastfor} {TCL LOOKUP INDEX option a}
     option -displayof {
         value WINDOW
         type {window name}
@@ -52,7 +52,7 @@ command focus {
             focus .d1
             focus -displayof .
         } .d1
-        error {focus -displayof .nope} {bad window path name ".nope"} NONE
+        error {focus -displayof .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {focus -displayof} {wrong # args: should be "focus -displayof window"} NONE
     }
     option -force {
@@ -69,7 +69,7 @@ command focus {
             focus
         } .fo
         example {focus -force {}} {}
-        error {focus -force .nope} {bad window path name ".nope"} NONE
+        error {focus -force .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
     option -lastfor {
         value WINDOW
@@ -84,7 +84,7 @@ command focus {
             focus .lf
             focus -lastfor .
         } .lf
-        error {focus -lastfor .nope} {bad window path name ".nope"} NONE
-        error {focus -bogus .} {bad option "-bogus": must be -displayof, -force, or -lastfor} NONE
+        error {focus -lastfor .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {focus -bogus .} {bad option "-bogus": must be -displayof, -force, or -lastfor} {TCL LOOKUP INDEX option -bogus}
     }
 }

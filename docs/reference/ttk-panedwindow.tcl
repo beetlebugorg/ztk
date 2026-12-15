@@ -173,7 +173,7 @@ command ttk::panedwindow {
             .tpwad add .tpwad.a -weight 2
             .tpwad pane .tpwad.a -weight
         } 2
-        error {ttk::panedwindow .tpwad2; .tpwad2 add .nosuch} {bad window path name ".nosuch"} NONE
+        error {ttk::panedwindow .tpwad2; .tpwad2 add .nosuch} {bad window path name ".nosuch"} {TK LOOKUP WINDOW .nosuch}
         error {ttk::panedwindow .tpwad3; .tpwad3 add} {wrong # args: should be ".tpwad3 add window"} NONE
         option -weight {
             type {integer}

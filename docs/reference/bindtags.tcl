@@ -16,7 +16,7 @@ command bindtags {
     }
     returns {The list of tags, or an empty string when TAGLIST is given.}
     see {bind button}
-    difference {The errors of `bindtags` have the `-errorcode` `NONE`, except the errors of the count of arguments and of the list. Tk 8.6.16 gives `TK LOOKUP WINDOW` for a name that is not a widget.}
+    difference {Some errors of `bindtags` still have the `-errorcode` `NONE`, except the errors of the count of arguments and of the list. Tk 8.6.16 gives `TK LOOKUP WINDOW` for a name that is not a widget.}
     example {
         button .b
         bindtags .b
@@ -45,6 +45,6 @@ command bindtags {
         set order
     } {special widget} -note {The tag Special is first in the list, so its binding runs first.}
     error {bindtags} {wrong # args: should be "bindtags window ?taglist?"} {TCL WRONGARGS}
-    error {bindtags .nope} {bad window path name ".nope"} NONE
+    error {bindtags .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {bindtags .b "a \{"} {unmatched open brace in list} {TCL VALUE LIST BRACE}
 }

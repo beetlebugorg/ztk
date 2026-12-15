@@ -18,7 +18,7 @@ command option {
 
         The page of each widget gives the database name and class of each option, such as [`button`](cmd:button).
     }
-    difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK VALUE PRIORITY`.}
+    difference {Some errors still have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK VALUE PRIORITY`.}
     see {{option add} {option get} button label}
     example {
         option add *Button.foreground red
@@ -94,7 +94,7 @@ command option {
             button .g2
             option get .g2 cursor Cursor
         } {}
-        error {option get .nope a A} {bad window path name ".nope"} NONE
+        error {option get .nope a A} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {option get .} {wrong # args: should be "option get window name class"} {TCL WRONGARGS}
     }
 

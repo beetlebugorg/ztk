@@ -176,7 +176,7 @@ command ttk::notebook {
             .tnbad add .tnbad.a -text First
             list [.tnbad tabs] [.tnbad select]
         } {.tnbad.a .tnbad.a}
-        error {ttk::notebook .tnbad2; .tnbad2 add .nosuch} {bad window path name ".nosuch"} NONE
+        error {ttk::notebook .tnbad2; .tnbad2 add .nosuch} {bad window path name ".nosuch"} {TK LOOKUP WINDOW .nosuch}
         error {ttk::notebook .tnbad3; .tnbad3 add} {wrong # args: should be ".tnbad3 add window ?-option value ...?"} NONE
     }
     subcommand insert {

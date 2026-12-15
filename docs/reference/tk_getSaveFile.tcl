@@ -28,7 +28,7 @@ command tk_getSaveFile {
     returns {The path of the file, or an empty string after a cancel.}
     difference {On Linux, ztk shows the dialog of the desktop through the portal. Tk 8.6.16 on X11 shows a dialog of its own.}
     difference {The dialog that ztk draws has no `-message` option.}
-    difference {The errors have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK VALUE FILE_TYPE`.}
+    difference {Some errors still have the `-errorcode` `NONE`. Tk 8.6.16 gives codes such as `TK LOOKUP OPTION` and `TK VALUE FILE_TYPE`.}
     see {tk_getOpenFile tk_messageBox}
     example {
         tk_getSaveFile -title "Save the script" -filetypes {{Tcl .tcl} {All *}}
@@ -48,7 +48,7 @@ command tk_getSaveFile {
             With a true value, a name of a file that exists opens a message box that asks to replace the file. A no goes back to the dialog. With a false value the dialog gives the path at once.
         }
         example {tk_getSaveFile -confirmoverwrite 0} {}
-        error {tk_getSaveFile -confirmoverwrite maybe} {expected boolean value but got "maybe"} NONE
+        error {tk_getSaveFile -confirmoverwrite maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -defaultextension {
         value EXTENSION
@@ -114,7 +114,7 @@ command tk_getSaveFile {
             The dialog shows over the toplevel of WINDOW. The window must exist.
         }
         example {tk_getSaveFile -parent .} {}
-        error {tk_getSaveFile -parent .nope} {bad window path name ".nope"} NONE
+        error {tk_getSaveFile -parent .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
     option -title {
         value TEXT

@@ -25,7 +25,7 @@ command panedwindow {
     returns {PATHNAME.}
     difference {A panedwindow that is smaller than its panes, with no pane that can stretch, cuts the last pane at its end.}
     difference {Over a sash, the pointer shape changes with no change of `-cursor`.}
-    difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED`, `TK VALUE STICKY`, or `TCL WRONGARGS`.}
+    difference {Some errors of a widget command still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PANEDWINDOW UNMANAGED`, `TK VALUE STICKY`, or `TCL WRONGARGS`.}
     difference {`-proxybackground`, `-proxyborderwidth`, `-proxyrelief`, and `-sashrelief` are stored with no effect. The theme draws the sashes.}
     see {frame {panedwindow add} {panedwindow paneconfigure} {panedwindow configure}}
     example {
@@ -378,7 +378,7 @@ command panedwindow {
             .ad panes
         } {.ad.a .ad.b}
         error {panedwindow .ad2; .ad2 add} {wrong # args: should be ".ad2 add widget ?widget ...?"} {NONE}
-        error {panedwindow .ad3; .ad3 add .nope} {bad window path name ".nope"} {NONE}
+        error {panedwindow .ad3; .ad3 add .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand forget {
@@ -436,7 +436,7 @@ command panedwindow {
             .pg panecget .pg.a -sticky
         } ns
         error {panedwindow .pg2; label .pg2.a; .pg2 panecget .pg2.a -minsize} {not managed by this window} {NONE}
-        error {panedwindow .pg3; .pg3 panecget .nope -minsize} {bad window path name ".nope"} {NONE}
+        error {panedwindow .pg3; .pg3 panecget .nope -minsize} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand paneconfigure {

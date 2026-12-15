@@ -278,7 +278,7 @@ command ttk::toggleswitch {
             .tsss switchstate on
             list [.tsss switchstate] $tsss [.tsss instate selected]
         } {1 1 1}
-        error {ttk::toggleswitch .tsss2; .tsss2 switchstate maybe} {expected boolean value but got "maybe"} NONE
+        error {ttk::toggleswitch .tsss2; .tsss2 switchstate maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         error {ttk::toggleswitch .tsss3; .tsss3 switchstate 1 2} {wrong # args: should be ".tsss3 switchstate ?boolean?"} NONE
     }
     subcommand toggle {

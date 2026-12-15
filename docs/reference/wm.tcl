@@ -15,7 +15,7 @@ command wm {
         A close request of the platform, such as a click on the close button, runs the script of `wm protocol WINDOW WM_DELETE_WINDOW`, or destroys the window when it has no script.
     }
     see {{wm title} {wm geometry} {wm protocol} {wm state} winfo destroy}
-    difference {Most errors of `wm` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
+    difference {Some errors of `wm` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TCL WRONGARGS` or `TK LOOKUP TOPLEVEL`.}
     difference {A position from the right or the bottom, such as `-0-0`, is given back as the place of the frame from the top left, such as `+1340+916`. Tk 8.6.16 keeps `-0-0`.}
     difference {`wm attributes` has the attributes of Tk on Windows for the windowing system `win32`, and the attributes of Tk on X11 for the others, also on macOS. Tk 8.6.16 on macOS has other attributes, such as `-modified`. The attributes of ztk, `-orientation` and `-zoom`, and `-zoomed` on Windows, are not in the list of all attributes.}
     difference {`wm state WINDOW zoomed` is accepted on each platform. On X11, Tk 8.6.16 gives an error for `zoomed`.}
@@ -28,13 +28,13 @@ command wm {
         list [wm title .dlg] [winfo width .dlg] [winfo height .dlg]
     } {Settings 300 200}
     error {wm} {wrong # args: should be "wm option window ?arg ...?"} {TCL WRONGARGS}
-    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 8.6
-    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} NONE -tcl 9.1
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} {TCL LOOKUP INDEX option bogus} -tcl 8.6
+    error {wm bogus .} {bad option "bogus": must be aspect, attributes, client, colormapwindows, command, deiconify, focusmodel, forget, frame, geometry, grid, group, iconbadge, iconbitmap, iconify, iconmask, iconname, iconphoto, iconposition, iconwindow, manage, maxsize, minsize, overrideredirect, positionfrom, protocol, resizable, sizefrom, stackorder, state, title, transient, or withdraw} {TCL LOOKUP INDEX option bogus} -tcl 9.1
     error {
         frame .f
         wm title .f
     } {window ".f" isn't a top-level window} NONE
-    error {wm title .nope} {bad window path name ".nope"} NONE
+    error {wm title .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
 
     subcommand aspect {
         synopsis {wm aspect WINDOW ?MINNUMER MINDENOM MAXNUMER MAXDENOM?}
@@ -100,7 +100,7 @@ command wm {
                 wm attributes .fs -fullscreen
             } 1
             error {toplevel .fs2
-                wm attributes .fs2 -fullscreen x} {expected boolean value but got "x"} NONE
+                wm attributes .fs2 -fullscreen x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         }
         option -orientation {
             value ORIENTATION
@@ -129,7 +129,7 @@ command wm {
                 wm attributes .tm -topmost
             } 1
             error {toplevel .tm2
-                wm attributes .tm2 -topmost x} {expected boolean value but got "x"} NONE
+                wm attributes .tm2 -topmost x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         }
         option -type {
             value TYPES
@@ -261,7 +261,7 @@ command wm {
             update
             list [winfo toplevel .t.l] [winfo manager .t] [winfo ismapped .t.l]
         } {. pack 1}
-        error {wm forget .nope} {bad window path name ".nope"} NONE
+        error {wm forget .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand frame {
@@ -273,7 +273,7 @@ command wm {
             toplevel .t
             string match 0x* [wm frame .t]
         } {1}
-        error {wm frame .nope} {bad window path name ".nope"} NONE
+        error {wm frame .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     }
 
     subcommand geometry {
@@ -533,7 +533,7 @@ command wm {
             wm overrideredirect .t 1
             wm overrideredirect .t
         } {1}
-        error {wm overrideredirect .t x} {expected boolean value but got "x"} NONE
+        error {wm overrideredirect .t x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
     }
 
     subcommand positionfrom {
@@ -546,7 +546,7 @@ command wm {
             wm positionfrom .t user
             wm positionfrom .t
         } {user}
-        error {wm positionfrom .t bogus} {bad argument "bogus": must be program or user} NONE
+        error {wm positionfrom .t bogus} {bad argument "bogus": must be program or user} {TCL LOOKUP INDEX argument bogus}
     }
 
     subcommand protocol {
@@ -577,7 +577,7 @@ command wm {
             wm resizable .t 0 1
             list $a [wm resizable .t]
         } {{1 1} {0 1}}
-        error {wm resizable .t x 1} {expected boolean value but got "x"} NONE
+        error {wm resizable .t x 1} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         error {wm resizable .t 1} {wrong # args: should be "wm resizable window ?width height?"} NONE
     }
 
@@ -591,7 +591,7 @@ command wm {
             wm sizefrom .t program
             wm sizefrom .t
         } {program}
-        error {wm sizefrom .t bogus} {bad argument "bogus": must be program or user} NONE
+        error {wm sizefrom .t bogus} {bad argument "bogus": must be program or user} {TCL LOOKUP INDEX argument bogus}
     }
 
     subcommand stackorder {
@@ -665,9 +665,9 @@ command wm {
             wm transient .t {}
             wm transient .t
         } {}
-        error {wm transient .t .nope} {bad window path name ".nope"} NONE
-        error {wm transient .t .t} {setting ".t" as master creates a transient/master cycle} NONE -tcl 8.6
-        error {wm transient .t .t} {can't set ".t" as container: would cause management loop} NONE -tcl 9.1
+        error {wm transient .t .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
+        error {wm transient .t .t} {setting ".t" as master creates a transient/master cycle} {TK WM TRANSIENT SELF} -tcl 8.6
+        error {wm transient .t .t} {can't set ".t" as container: would cause management loop} {TK WM TRANSIENT SELF} -tcl 9.1
     }
 
     subcommand withdraw {

@@ -16,7 +16,7 @@ command pack {
         A toplevel cannot be packed. A widget has one geometry manager at a time. `pack` on a widget of `grid` or `place` makes `pack` its manager. A destroyed widget leaves the list.
     }
     see {{pack configure} {pack forget} {pack info} {pack propagate} {pack append} grid place winfo label button}
-    difference {The errors of `pack` have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
+    difference {Some errors of `pack` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK PACK NOT_PACKED` or `TK GEOMETRY TOPLEVEL`.}
     difference {A distance such as `1c` can give a pixel count that differs by one from Tk, because the count of pixels for each centimeter differs.}
     example {
         frame .row
@@ -41,7 +41,7 @@ command pack {
         frame .p1
         frame .p2
         pack .p1 -in .p2.no
-    } {bad window path name ".p2.no"} NONE
+    } {bad window path name ".p2.no"} {TK LOOKUP WINDOW .p2.no}
 
     option -after {
         value WINDOW
@@ -87,7 +87,7 @@ command pack {
         error {
             frame .an2
             pack .an2 -anchor middle
-        } {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} NONE
+        } {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
     }
     option -before {
         value WINDOW
@@ -108,7 +108,7 @@ command pack {
         error {
             frame .bf2
             pack .bf2 -before .bf.none
-        } {bad window path name ".bf.none"} NONE
+        } {bad window path name ".bf.none"} {TK LOOKUP WINDOW .bf.none}
     }
     option -expand {
         value BOOLEAN
@@ -130,7 +130,7 @@ command pack {
         error {
             frame .ex2
             pack .ex2 -expand maybe
-        } {expected boolean value but got "maybe"} NONE
+        } {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
     }
     option -fill {
         value STYLE
@@ -153,7 +153,7 @@ command pack {
         error {
             frame .fi2
             pack .fi2 -fill all
-        } {bad fill style "all": must be none, x, y, or both} NONE
+        } {bad fill style "all": must be none, x, y, or both} {TK VALUE FILL}
     }
     option -in {
         value CONTAINER
@@ -182,7 +182,7 @@ command pack {
             frame .in5
             frame .in5.x
             pack .in4.no -in .in5.x
-        } {bad window path name ".in4.no"} NONE
+        } {bad window path name ".in4.no"} {TK LOOKUP WINDOW .in4.no}
         error {
             frame .in6
             frame .in7
@@ -218,7 +218,7 @@ command pack {
         error {
             frame .ip2
             pack .ip2 -ipadx -1
-        } {bad ipadx value "-1": must be positive screen distance} NONE
+        } {bad ipadx value "-1": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -ipady {
         value DISTANCE
@@ -237,7 +237,7 @@ command pack {
         error {
             frame .iy2
             pack .iy2 -ipady x
-        } {bad ipady value "x": must be positive screen distance} NONE
+        } {bad ipady value "x": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -padx {
         value PAD
@@ -263,7 +263,7 @@ command pack {
         error {
             frame .px3
             pack .px3 -padx -1
-        } {bad pad value "-1": must be positive screen distance} NONE
+        } {bad pad value "-1": must be positive screen distance} {TK VALUE PADDING DIST}
         error {
             frame .px4
             pack .px4 -padx {1 2 3}
@@ -288,7 +288,7 @@ command pack {
         error {
             frame .py2
             pack .py2 -pady x
-        } {bad pad value "x": must be positive screen distance} NONE
+        } {bad pad value "x": must be positive screen distance} {TK VALUE PADDING DIST}
     }
     option -side {
         value SIDE
@@ -415,7 +415,7 @@ command pack {
             update
             list [winfo reqwidth .pr2] [winfo reqheight .pr2]
         } {50 30}
-        error {pack propagate . x} {expected boolean value but got "x"} NONE
+        error {pack propagate . x} {expected boolean value but got "x"} {TCL VALUE NUMBER}
         error {pack propagate . 0 1} {wrong # args: should be "pack propagate window ?boolean?"} {TCL WRONGARGS}
     }
 
@@ -438,7 +438,7 @@ command pack {
             frame .sl2
             pack slaves .sl2
         } {}
-        error {pack slaves .sl.none} {bad window path name ".sl.none"} NONE
+        error {pack slaves .sl.none} {bad window path name ".sl.none"} {TK LOOKUP WINDOW .sl.none}
         error {pack slaves .sl x} {wrong # args: should be "pack slaves window"} NONE
     }
 
@@ -499,7 +499,7 @@ command pack {
             pack before .ob.a .ob.b top .ob.c top
             pack slaves .ob
         } {.ob.b .ob.c .ob.a}
-        error {pack before .ob.none .ob.a top} {bad window path name ".ob.none"} NONE
+        error {pack before .ob.none .ob.a top} {bad window path name ".ob.none"} {TK LOOKUP WINDOW .ob.none}
         error {frame .ob2; pack before .ob2 .ob.a top} {window ".ob2" isn't packed} NONE
     }
 
@@ -539,6 +539,6 @@ command pack {
             pack slaves .ou
         } {}
         error {pack unpack .ou.a extra} {wrong # args: should be "pack unpack window"} {TCL WRONGARGS}
-        error {pack unpack .ou.none} {bad window path name ".ou.none"} NONE
+        error {pack unpack .ou.none} {bad window path name ".ou.none"} {TK LOOKUP WINDOW .ou.none}
     }
 }

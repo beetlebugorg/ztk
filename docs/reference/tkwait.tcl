@@ -16,7 +16,7 @@ command tkwait {
     }
     returns {An empty string.}
     see {destroy bind grab}
-    difference {The errors of `tkwait` have the `-errorcode` `NONE`, except the errors of the count of arguments. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW` or `TK WAIT PREMATURE`.}
+    difference {Some errors of `tkwait` still have the `-errorcode` `NONE`, except the errors of the count of arguments. Tk 8.6.16 gives a code such as `TK LOOKUP WINDOW` or `TK WAIT PREMATURE`.}
     difference {A bad subcommand gives the error `wrong # args: should be "tkwait variable|visibility|window name"`. Tk 8.6.16 gives `bad option "WORD": must be variable, visibility, or window`, and `ambiguous option` for `v`.}
     difference {A wait that no event can end gives an error in ztk. Tk 8.6.16 waits with no end.}
     example {
@@ -41,7 +41,7 @@ command tkwait {
         tkwait va ::short
     } {}
     error {tkwait} {wrong # args: should be "tkwait variable|visibility|window name"} {TCL WRONGARGS}
-    error {tkwait window .nope} {bad window path name ".nope"} NONE
+    error {tkwait window .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
     error {
         frame .g
         after 10 {destroy .g}
