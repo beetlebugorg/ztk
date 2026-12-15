@@ -1,15 +1,15 @@
 file	kind	name	detail
-attribtable.test	fail	tk_attribtable-1.1	code 1/0,2: unknown or ambiguous subcommand "attribtable": must be appname, busy, caret, fontchooser, inactive, scaling, sysnotify, systray, useinputmet | want: 
-attribtable.test	fail	tk_attribtable-1.2	code 1/0,2: invalid command name "table" | want: Button {}
-attribtable.test	fail	tk_attribtable-1.3	code 1/0,2: invalid command name "table" | want: prevText Button
-attribtable.test	fail	tk_attribtable-1.4	code 1/0,2: invalid command name "table" | want: 1 0
-attribtable.test	fail	tk_attribtable-1.5	code 1/0,2: invalid command name "table" | want: prevText
-attribtable.test	fail	tk_attribtable-1.6	code 1/0,2: invalid command name "table" | want: .btn
-attribtable.test	fail	tk_attribtable-1.7	code 1/0,2: invalid command name "table" | want: 
-attribtable.test	fail	tk_attribtable-1.8	code 1/0,2: invalid command name "table" | want: Default Text
-attribtable.test	fail	tk_attribtable-1.9	code 1/0,2: invalid command name "table" | want: 0
-attribtable.test	fail	tk_attribtable-1.10	code 1/0,2: invalid command name "table" | want: 
-attribtable.test	fail	tk_attribtable-1.1	code 1/0,2: invalid command name "table" | want: 
+attribtable.test	pass	tk_attribtable-1.1	
+attribtable.test	pass	tk_attribtable-1.2	
+attribtable.test	pass	tk_attribtable-1.3	
+attribtable.test	pass	tk_attribtable-1.4	
+attribtable.test	pass	tk_attribtable-1.5	
+attribtable.test	pass	tk_attribtable-1.6	
+attribtable.test	pass	tk_attribtable-1.7	
+attribtable.test	pass	tk_attribtable-1.8	
+attribtable.test	pass	tk_attribtable-1.9	
+attribtable.test	pass	tk_attribtable-1.10	
+attribtable.test	pass	tk_attribtable-1.1	
 attribtable.test	pass	tk_attribtable-2.1	
 attribtable.test	pass	tk_attribtable-2.2	
 attribtable.test	pass	tk_attribtable-2.3	
@@ -577,7 +577,7 @@ bind.test	pass	bind-34.1
 bind.test	pass	bind-34.2	
 bind.test	pass	bind-34.3	
 bind.test	pass	bind-34.4	
-bind.test	fail	bind-34.5	code 0/0,2: 150 -250 | want: 250 100
+bind.test	pass	bind-34.5	
 bind.test	skip	bind-35.0	aqua
 bind.test	skip	bind-35.1	aqua
 bind.test	skip	bind-35.2	aqua
@@ -1031,11 +1031,11 @@ button.test	pass	button-5.13
 button.test	pass	button-5.14	
 button.test	pass	button-5.15	
 button.test	pass	button-5.16	
-button.test	fail	button-5.17	code 2/0,2: expected integer but got "1i"     (processing -width option)     invoked from within ".b configure -width 1i" | want: expected integer but got "1i"     (processing "-width" option)     invoked from within ".b configure -width 1i"
+button.test	pass	button-5.17	
 button.test	pass	button-5.18	
-button.test	fail	button-5.19	code 2/0,2: expected integer but got "0.5c"     (processing -height option)     invoked from within ".b configure -height 0.5c" | want: expected integer but got "0.5c"     (processing "-height" option)     invoked from within ".b configure -height 0.5c"
+button.test	pass	button-5.19	
 button.test	pass	button-5.20	
-button.test	fail	button-5.21	code 2/0,2: expected screen distance but got "abc"     (processing -width option)     invoked from within ".b configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".b configure -width abc"
+button.test	pass	button-5.21	
 button.test	skip	button-5.22	testImageType
 button.test	skip	button-5.23	testImageType
 button.test	skip	button-5.24	fonts
@@ -1079,7 +1079,7 @@ button.test	pass	button-15.1
 button.test	pass	button-15.2	
 button.test	pass	button-15.3	
 canvImg.test	pass	canvImg-1.1	
-canvImg.test	fail	canvImg-1.2	code 1/1: bad anchor position "gorp": must be n, ne, e, se, s, sw, w, nw, or center | want: bad anchor "gorp": must be n, ne, e, se, s, sw, w, nw, or center
+canvImg.test	pass	canvImg-1.2	
 canvImg.test	skip	canvImg-1.3	testImageType
 canvImg.test	pass	canvImg-1.4	
 canvImg.test	skip	canvImg-1.5	testImageType
@@ -1235,7 +1235,7 @@ canvRect.test	pass	canvRect-9.1
 canvRect.test	pass	canvRect-10.1	
 canvRect.test	skip	canvRect-11.1	nonPortable
 canvText.test	pass	canvText-1.1	
-canvText.test	fail	canvasText-1.2	code 1/1: bad anchor position "xyz": must be n, ne, e, se, s, sw, w, nw, or center | want: bad anchor "xyz": must be n, ne, e, se, s, sw, w, nw, or center
+canvText.test	pass	canvasText-1.2	
 canvText.test	pass	canvText-1.3	
 canvText.test	pass	canvasText-1.4	
 canvText.test	pass	canvText-1.5	
@@ -1246,7 +1246,7 @@ canvText.test	pass	canvasText-1.9
 canvText.test	pass	canvText-1.10	
 canvText.test	pass	canvasText-1.11	
 canvText.test	pass	canvText-1.12	
-canvText.test	fail	canvasText-1.13	code 1/1: expected integer but got "xyz" | want: bad index "xyz": must be integer?[+-]integer?, end?[+-]integer?, or ""
+canvText.test	pass	canvasText-1.13	
 canvText.test	pass	canvText-1.14	
 canvText.test	pass	canvasText-1.15	
 canvText.test	pass	canvText-1.16	
@@ -1318,7 +1318,7 @@ canvText.test	pass	canvText-11.1
 canvText.test	pass	canvText-11.2	
 canvText.test	pass	canvText-12.1	
 canvText.test	pass	canvText-13.1	
-canvText.test	fail	canvText-14.1	code 1/0,2: bad index "" | want: 15 12 5 8 0 0 10 15
+canvText.test	pass	canvText-14.1	
 canvText.test	pass	canvText-14.2	
 canvText.test	pass	canvText-14.3	
 canvText.test	pass	canvText-14.4	
@@ -1486,19 +1486,19 @@ canvas.test	pass	canvas-21.7
 canvas.test	pass	canvas-21.8	
 canvas.test	pass	canvas-21.9	
 canvas.test	pass	canvas-21.10	
-canvas.test	fail	canvas-22.1	code 0/0,2: {50.00 125.00 75.00 150.00} {45.0 90.0} {51 123 73 139} | want: {50.00 125.00 75.00 150.00} {45.0 90.0} {52 123 73 140}
+canvas.test	pass	canvas-22.1	
 canvas.test	pass	canvas-22.2	
 canvas.test	pass	canvas-22.3	
 canvas.test	pass	canvas-22.4	
 canvas.test	pass	canvas-22.5	
-canvas.test	fail	canvas-22.6	code 0/0,2: {50.00 150.00 50.00 125.00 75.00 150.00 75.00 125.00} {} {49 124 76 151} | want: {50.00 150.00 50.00 125.00 75.00 150.00 75.00 125.00} {} {48 123 77 152}
+canvas.test	pass	canvas-22.6	
 canvas.test	pass	canvas-22.7	
 canvas.test	pass	canvas-22.8	
-canvas.test	fail	canvas-22.9	code 0/0,2: {50.00 150.00} {} {49 149 50 150} | want: {50.00 150.00} {} {25 125 50 150}
+canvas.test	pass	canvas-22.9	
 canvas.test	pass	canvas-23.1	
 canvas.test	pass	canvas-23.2	
 canvas.test	pass	canvas-23.3	
-canvas.test	fail	canvas-32.1	code 0/0,2: -150.0 -20.0 -25.0 0.0 | want: 0.0
+canvas.test	pass	canvas-32.1	
 choosedir.test	pass	choosedir-1.1	
 choosedir.test	pass	choosedir-1.2	
 choosedir.test	pass	choosedir-1.3	
@@ -1670,221 +1670,221 @@ color.test	skip	color-3.2	colorsFree
 color.test	skip	color-3.3	colorsFree
 color.test	skip	color-3.4	colorsFree
 color.test	skip	color-4.1	colorsFree
-config.test	skip	config-1.1	testobjconfig
-config.test	skip	config-1.2	testobjconfig
-config.test	skip	config-1.3	testobjconfig
-config.test	skip	config-1.4	testobjconfig
-config.test	skip	config-1.5	testobjconfig
-config.test	skip	config-1.6	testobjconfig
-config.test	skip	config-1.7	testobjconfig
-config.test	skip	config-1.8	testobjconfig
-config.test	skip	config-1.9	testobjconfig
-config.test	skip	config-2.1	testobjconfig
-config.test	skip	config-3.1	testobjconfig
-config.test	skip	config-3.2	testobjconfig
-config.test	skip	config-3.3	testobjconfig
-config.test	skip	config-3.4	testobjconfig
-config.test	skip	config-3.5	testobjconfig
-config.test	skip	config-3.6	testobjconfig
-config.test	skip	config-3.7	testobjconfig
-config.test	skip	config-3.8	testobjconfig
-config.test	skip	config-3.9	testobjconfig
-config.test	skip	config-4.1	testobjconfig
-config.test	skip	config-4.2	testobjconfig
-config.test	skip	config-4.3	testobjconfig
-config.test	skip	config-4.4	testobjconfig
-config.test	skip	config-4.5	testobjconfig
-config.test	skip	config-4.6	testobjconfig
-config.test	skip	config-4.7	testobjconfig
-config.test	skip	config-4.8	testobjconfig
-config.test	skip	config-4.9	testobjconfig
-config.test	skip	config-4.10	testobjconfig
-config.test	skip	config-4.11	testobjconfig
-config.test	skip	config-4.12	testobjconfig
-config.test	skip	config-4.13	testobjconfig
-config.test	skip	config-4.14	testobjconfig
-config.test	skip	config-4.15	testobjconfig
-config.test	skip	config-4.16	testobjconfig
-config.test	skip	config-4.17	testobjconfig
-config.test	skip	config-4.18	testobjconfig
-config.test	skip	config-4.19	testobjconfig
-config.test	skip	config-4.20	testobjconfig
-config.test	skip	config-4.21	testobjconfig
-config.test	skip	config-4.22	testobjconfig
-config.test	skip	config-4.23	testobjconfig
-config.test	skip	config-4.24	testobjconfig
-config.test	skip	config-4.25	testobjconfig
-config.test	skip	config-4.26	testobjconfig
-config.test	skip	config-4.27	testobjconfig
-config.test	skip	config-4.28	testobjconfig
-config.test	skip	config-4.29	testobjconfig
-config.test	skip	config-4.29a	testobjconfig
-config.test	skip	config-4.30	testobjconfig
-config.test	skip	config-4.31	testobjconfig
-config.test	skip	config-4.32	testobjconfig
-config.test	skip	config-4.33	testobjconfig
-config.test	skip	config-4.34	testobjconfig
-config.test	skip	config-4.35	testobjconfig
-config.test	skip	config-4.36	testobjconfig
-config.test	skip	config-4.37	testobjconfig
-config.test	skip	config-4.38	testobjconfig
-config.test	skip	config-4.39	testobjconfig
-config.test	skip	config-4.40	testobjconfig
-config.test	skip	config-4.41	testobjconfig
-config.test	skip	config-4.42	testobjconfig
-config.test	skip	config-4.43	testobjconfig
-config.test	skip	config-4.44	testobjconfig
-config.test	skip	config-4.45	testobjconfig
-config.test	skip	config-4.46	testobjconfig
-config.test	skip	config-4.47	testobjconfig
-config.test	skip	config-4.48	testobjconfig
-config.test	skip	config-4.49	testobjconfig
-config.test	skip	config-4.50	testobjconfig
-config.test	skip	config-4.51	testobjconfig
-config.test	skip	config-4.52	testobjconfig
-config.test	skip	config-4.53	testobjconfig
-config.test	skip	config-4.54	testobjconfig
-config.test	skip	config-4.55	testobjconfig
-config.test	skip	config-4.56	testobjconfig
-config.test	skip	config-4.57	testobjconfig
-config.test	skip	config-4.58	testobjconfig
-config.test	skip	config-4.59	testobjconfig
-config.test	skip	config-4.60	testobjconfig
-config.test	skip	config-4.61	testobjconfig
-config.test	skip	config-4.62	testobjconfig
-config.test	skip	config-4.63	testobjconfig
-config.test	skip	config-4.64	testobjconfig
-config.test	skip	config-4.65	testobjconfig
-config.test	skip	config-4.66	testobjconfig
-config.test	skip	config-4.67	testobjconfig
-config.test	skip	config-4.68	testobjconfig
-config.test	skip	config-4.69	testobjconfig
-config.test	skip	config-4.70	testobjconfig
-config.test	skip	config-4.71	testobjconfig
-config.test	skip	config-4.72	testobjconfig
-config.test	skip	config-4.73	testobjconfig
-config.test	skip	config-4.74	testobjconfig
-config.test	skip	config-4.75	testobjconfig
-config.test	skip	config-4.76	testobjconfig
-config.test	skip	config-4.77	testobjconfig
-config.test	skip	config-4.78	testobjconfig
-config.test	skip	config-4.79	testobjconfig
-config.test	skip	config-4.80	testobjconfig
-config.test	skip	config-4.81	testobjconfig
-config.test	skip	config-4.82	testobjconfig
-config.test	skip	config-4.83	testobjconfig
-config.test	skip	config-4.84	testobjconfig
-config.test	skip	config-4.85	testobjconfig
-config.test	skip	config-4.86	testobjconfig
-config.test	skip	config-4.87	testobjconfig
-config.test	skip	config-4.88	testobjconfig
-config.test	skip	config-4.89	testobjconfig
-config.test	skip	config-4.90	testobjconfig
-config.test	skip	config-4.91	testobjconfig
-config.test	skip	config-4.92	testobjconfig
-config.test	skip	config-4.93	testobjconfig
-config.test	skip	config-4.94	testobjconfig
-config.test	skip	config-4.95	testobjconfig
-config.test	skip	config-4.96	testobjconfig
-config.test	skip	config-4.97	testobjconfig
-config.test	skip	config-4.98	testobjconfig
-config.test	skip	config-4.99	testobjconfig
-config.test	skip	config-4.100	testobjconfig
-config.test	skip	config-4.101	testobjconfig
-config.test	skip	config-4.102	testobjconfig
-config.test	skip	config-4.103	testobjconfig
-config.test	skip	config-4.104	testobjconfig
-config.test	skip	config-4.105	testobjconfig
-config.test	skip	config-4.106	testobjconfig
-config.test	skip	config-4.107	testobjconfig
-config.test	skip	config-4.108	testobjconfig
-config.test	skip	config-4.109	testobjconfig
-config.test	skip	config-4.110	testobjconfig
-config.test	skip	config-4.111	testobjconfig
-config.test	skip	config-4.112	testobjconfig
-config.test	skip	config-4.113	testobjconfig
-config.test	skip	config-4.114	testobjconfig
-config.test	skip	config-4.115	testobjconfig
-config.test	skip	config-5.1	testobjconfig
-config.test	skip	config-5.2	testobjconfig
-config.test	skip	config-5.3	testobjconfig
-config.test	skip	config-6.1	testobjconfig
-config.test	skip	config-6.2	testobjconfig
-config.test	skip	config-6.3	testobjconfig
-config.test	skip	config-6.4	testobjconfig
-config.test	skip	config-6.5	testobjconfig
-config.test	skip	config-6.6	testobjconfig
-config.test	skip	config-7.1	testobjconfig
-config.test	skip	config-7.2	testobjconfig
-config.test	skip	config-7.3	testobjconfig
-config.test	skip	config-7.4	testobjconfig
-config.test	skip	config-7.5	testobjconfig
-config.test	skip	config-7.6	testobjconfig
-config.test	skip	config-7.7	testobjconfig
-config.test	skip	config-7.8	testobjconfig
-config.test	skip	config-7.9	testobjconfig
-config.test	skip	config-7.10	testobjconfig
-config.test	skip	config-7.11	testobjconfig
-config.test	skip	config-7.12	testobjconfig
-config.test	skip	config-7.13	testobjconfig
-config.test	skip	config-7.14	testobjconfig
-config.test	skip	config-8.1	testobjconfig
-config.test	skip	config-8.2	testobjconfig
-config.test	skip	config-8.3	testobjconfig
-config.test	skip	config-8.4	testobjconfig
-config.test	skip	config-8.5	testobjconfig
-config.test	skip	config-8.6	testobjconfig
-config.test	skip	config-8.7	testobjconfig
-config.test	skip	config-8.8	testobjconfig
-config.test	skip	config-8.9	testobjconfig
-config.test	skip	config-8.10	testobjconfig
-config.test	skip	config-8.11	testobjconfig
-config.test	skip	config-8.12	testobjconfig
-config.test	skip	config-8.13	testobjconfig
-config.test	skip	config-8.14	testobjconfig
-config.test	skip	config-8.15	testobjconfig
-config.test	skip	config-8.16	testobjconfig
-config.test	skip	config-8.17	testobjconfig
-config.test	skip	config-8.18	testobjconfig
-config.test	skip	config-8.19	testobjconfig
-config.test	skip	config-8.20	testobjconfig
-config.test	skip	config-9.1	testobjconfig
-config.test	skip	config-9.2	testobjconfig
-config.test	skip	config-9.3	testobjconfig
-config.test	skip	config-9.4	testobjconfig
-config.test	skip	config-9.5	testobjconfig
-config.test	skip	config-9.6	testobjconfig
-config.test	skip	config-9.7	testobjconfig
-config.test	skip	config-9.8	testobjconfig
-config.test	skip	config-9.9	testobjconfig
-config.test	skip	config-9.10	testobjconfig
-config.test	skip	config-9.11	testobjconfig
-config.test	skip	config-9.12	testobjconfig
-config.test	skip	config-9.13	testobjconfig
-config.test	skip	config-10.1	testobjconfig
-config.test	skip	config-10.2	testobjconfig
-config.test	skip	config-10.3	testobjconfig
-config.test	skip	config-10.4	testobjconfig
-config.test	skip	config-11.1	testobjconfig
-config.test	skip	config-11.2	testobjconfig
-config.test	skip	config-11.3	testobjconfig
-config.test	skip	config-12.1	testobjconfig
-config.test	skip	config-12.2	testobjconfig
-config.test	skip	config-12.3	testobjconfig
-config.test	skip	config-12.4	testobjconfig
-config.test	skip	config-12.5	testobjconfig
-config.test	skip	config-12.6	testobjconfig
-config.test	skip	config-12.7	testobjconfig
-config.test	skip	config-12.8	testobjconfig
-config.test	skip	config-12.9	testobjconfig
-config.test	skip	config-12.10	testobjconfig
-config.test	skip	config-12.11	testobjconfig
-config.test	skip	config-12.12	testobjconfig
-config.test	skip	config-12.13	testobjconfig
-config.test	skip	config-12.14	testobjconfig
-config.test	skip	config-12.15	testobjconfig
-config.test	skip	config-12.16	testobjconfig
-config.test	skip	config-12.17	testobjconfig
+config.test	pass	config-1.1	
+config.test	pass	config-1.2	
+config.test	pass	config-1.3	
+config.test	pass	config-1.4	
+config.test	pass	config-1.5	
+config.test	pass	config-1.6	
+config.test	pass	config-1.7	
+config.test	pass	config-1.8	
+config.test	pass	config-1.9	
+config.test	fail	config-2.1	code 0/0,2: {2 4 -three 3 2 -one} {3 2 -one} {1 4 -three 3 2 -one} {3 2 -one} | want: {3 4 -three 2 2 -one} {2 2 -one} {} {2 2 -one}
+config.test	pass	config-3.1	
+config.test	pass	config-3.2	
+config.test	pass	config-3.3	
+config.test	pass	config-3.4	
+config.test	pass	config-3.5	
+config.test	pass	config-3.6	
+config.test	pass	config-3.7	
+config.test	fail	config-3.8	code 1/1: expected integer but got "bogus" | want: expected integer or "" but got "bogus"
+config.test	fail	config-3.9	code 2/0,2: expected integer but got "bogus"     (default value for "-int")     invoked from within "testobjconfig configerror" | want: expected integer or "" but got "bogus"     (default value for "-int")     invoked from within "testobjconfig configerror"
+config.test	pass	config-4.1	
+config.test	pass	config-4.2	
+config.test	pass	config-4.3	
+config.test	pass	config-4.4	
+config.test	pass	config-4.5	
+config.test	pass	config-4.6	
+config.test	fail	config-4.7	code 1/1: expected boolean value but got "foo" | want: expected boolean value or "" but got "foo"
+config.test	pass	config-4.8	
+config.test	pass	config-4.9	
+config.test	pass	config-4.10	
+config.test	pass	config-4.11	
+config.test	pass	config-4.12	
+config.test	pass	config-4.13	
+config.test	pass	config-4.14	
+config.test	pass	config-4.15	
+config.test	pass	config-4.16	
+config.test	pass	config-4.17	
+config.test	pass	config-4.18	
+config.test	pass	config-4.19	
+config.test	pass	config-4.20	
+config.test	pass	config-4.21	
+config.test	pass	config-4.22	
+config.test	pass	config-4.23	
+config.test	pass	config-4.24	
+config.test	pass	config-4.25	
+config.test	pass	config-4.26	
+config.test	pass	config-4.27	
+config.test	pass	config-4.28	
+config.test	fail	config-4.29	code 1/1: bad stringtable "foo": must be one, two, three, or four | want: bad stringtable "foo": must be one, two, three, four, or ""
+config.test	fail	config-4.29a	code 1/1: bad stringtable2 "foo": must be one or two | want: bad stringtable2 "foo": must be one, two, or ""
+config.test	pass	config-4.30	
+config.test	pass	config-4.31	
+config.test	pass	config-4.32	
+config.test	pass	config-4.33	
+config.test	pass	config-4.34	
+config.test	pass	config-4.35	
+config.test	pass	config-4.36	
+config.test	pass	config-4.37	
+config.test	pass	config-4.38	
+config.test	pass	config-4.39	
+config.test	pass	config-4.40	
+config.test	pass	config-4.41	
+config.test	pass	config-4.42	
+config.test	pass	config-4.43	
+config.test	pass	config-4.44	
+config.test	pass	config-4.45	
+config.test	pass	config-4.46	
+config.test	pass	config-4.47	
+config.test	pass	config-4.48	
+config.test	pass	config-4.49	
+config.test	pass	config-4.50	
+config.test	pass	config-4.51	
+config.test	pass	config-4.52	
+config.test	pass	config-4.53	
+config.test	pass	config-4.54	
+config.test	pass	config-4.55	
+config.test	pass	config-4.56	
+config.test	pass	config-4.57	
+config.test	pass	config-4.58	
+config.test	pass	config-4.59	
+config.test	pass	config-4.60	
+config.test	pass	config-4.61	
+config.test	pass	config-4.62	
+config.test	pass	config-4.63	
+config.test	pass	config-4.64	
+config.test	pass	config-4.65	
+config.test	pass	config-4.66	
+config.test	pass	config-4.67	
+config.test	pass	config-4.68	
+config.test	pass	config-4.69	
+config.test	pass	config-4.70	
+config.test	fail	config-4.71	code 1/1: bad relief "foo": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "foo": must be flat, groove, raised, ridge, solid, sunken, or ""
+config.test	pass	config-4.72	
+config.test	pass	config-4.73	
+config.test	pass	config-4.74	
+config.test	pass	config-4.75	
+config.test	pass	config-4.76	
+config.test	pass	config-4.77	
+config.test	pass	config-4.78	
+config.test	pass	config-4.79	
+config.test	pass	config-4.80	
+config.test	pass	config-4.81	
+config.test	pass	config-4.82	
+config.test	pass	config-4.83	
+config.test	pass	config-4.84	
+config.test	fail	config-4.85	code 1/1: bad justification "foo": must be left, right, or center | want: bad justification "foo": must be left, right, center, or ""
+config.test	pass	config-4.86	
+config.test	pass	config-4.87	
+config.test	pass	config-4.88	
+config.test	pass	config-4.89	
+config.test	pass	config-4.90	
+config.test	fail	config-4.91	code 1/1: bad anchor "foo": must be n, ne, e, se, s, sw, w, nw, or center | want: bad anchor "foo": must be n, ne, e, se, s, sw, w, nw, center, or ""
+config.test	pass	config-4.92	
+config.test	pass	config-4.93	
+config.test	pass	config-4.94	
+config.test	pass	config-4.95	
+config.test	pass	config-4.96	
+config.test	fail	config-4.97	code 1/1: bad screen distance "foo" | want: expected screen distance or "" but got "foo"
+config.test	pass	config-4.98	
+config.test	pass	config-4.99	
+config.test	pass	config-4.100	
+config.test	pass	config-4.101	
+config.test	pass	config-4.102	
+config.test	pass	config-4.103	
+config.test	pass	config-4.104	
+config.test	pass	config-4.105	
+config.test	pass	config-4.106	
+config.test	pass	config-4.107	
+config.test	pass	config-4.108	
+config.test	pass	config-4.109	
+config.test	pass	config-4.110	
+config.test	pass	config-4.111	
+config.test	pass	config-4.112	
+config.test	pass	config-4.113	
+config.test	pass	config-4.114	
+config.test	pass	config-4.115	
+config.test	pass	config-5.1	
+config.test	pass	config-5.2	
+config.test	pass	config-5.3	
+config.test	pass	config-6.1	
+config.test	pass	config-6.2	
+config.test	pass	config-6.3	
+config.test	pass	config-6.4	
+config.test	pass	config-6.5	
+config.test	pass	config-6.6	
+config.test	pass	config-7.1	
+config.test	pass	config-7.2	
+config.test	pass	config-7.3	
+config.test	pass	config-7.4	
+config.test	pass	config-7.5	
+config.test	pass	config-7.6	
+config.test	pass	config-7.7	
+config.test	pass	config-7.8	
+config.test	pass	config-7.9	
+config.test	pass	config-7.10	
+config.test	pass	config-7.11	
+config.test	pass	config-7.12	
+config.test	pass	config-7.13	
+config.test	pass	config-7.14	
+config.test	pass	config-8.1	
+config.test	pass	config-8.2	
+config.test	pass	config-8.3	
+config.test	pass	config-8.4	
+config.test	pass	config-8.5	
+config.test	pass	config-8.6	
+config.test	pass	config-8.7	
+config.test	pass	config-8.8	
+config.test	pass	config-8.9	
+config.test	pass	config-8.10	
+config.test	pass	config-8.11	
+config.test	skip	config-8.12	nonPortable
+config.test	pass	config-8.13	
+config.test	pass	config-8.14	
+config.test	pass	config-8.15	
+config.test	pass	config-8.16	
+config.test	pass	config-8.17	
+config.test	pass	config-8.18	
+config.test	pass	config-8.19	
+config.test	pass	config-8.20	
+config.test	pass	config-9.1	
+config.test	pass	config-9.2	
+config.test	pass	config-9.3	
+config.test	pass	config-9.4	
+config.test	pass	config-9.5	
+config.test	pass	config-9.6	
+config.test	pass	config-9.7	
+config.test	pass	config-9.8	
+config.test	pass	config-9.9	
+config.test	pass	config-9.10	
+config.test	pass	config-9.11	
+config.test	pass	config-9.12	
+config.test	pass	config-9.13	
+config.test	pass	config-10.1	
+config.test	pass	config-10.2	
+config.test	fail	config-10.3	code 0/0,2: {-boolean boolean Boolean 1 1} {-integer integer Integer 7 13563} {-double double Double 3.14159 3.14159} {-string string String foo foo} {- | want: {-boolean boolean Boolean {} {}} {-integer integer Integer 7 13563} {-double double Double 3.14159 3.14159} {-string string String foo foo}
+config.test	pass	config-10.4	
+config.test	pass	config-11.1	
+config.test	pass	config-11.2	
+config.test	pass	config-11.3	
+config.test	pass	config-12.1	
+config.test	pass	config-12.2	
+config.test	pass	config-12.3	
+config.test	pass	config-12.4	
+config.test	pass	config-12.5	
+config.test	pass	config-12.6	
+config.test	pass	config-12.7	
+config.test	pass	config-12.8	
+config.test	pass	config-12.9	
+config.test	pass	config-12.10	
+config.test	pass	config-12.11	
+config.test	pass	config-12.12	
+config.test	pass	config-12.13	
+config.test	pass	config-12.14	
+config.test	pass	config-12.15	
+config.test	pass	config-12.16	
+config.test	pass	config-12.17	
 config.test	pass	config-13.1	
 config.test	pass	config-13.2	
 config.test	pass	config-13.3	
@@ -2355,20 +2355,20 @@ event.test	skip	event-8.8	win
 event.test	skip	event-8.9	win
 event.test	pass	event-9.1	
 event.test	pass	event-9.2	
-event.test	fail	event-9.11	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.12	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.13	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.14	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.15	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.16	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.17	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.18	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.19	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-9.20	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-86299fe7ce	setup: wait for <Enter> event on . timed out (> 100 ms)
-event.test	fail	event-8a88a19654-1	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-8a88a19654-2	setup: wait for <Enter> event on .one timed out (> 100 ms)
-event.test	fail	event-c3f5c85322	code 0/0,2: |1(000)|2(001)|3(002)|4(010)|5(101)|6(012)|<Leave> .one|<Enter> .|7(110)|8(111)|9(112)|10(120)|11(211)|12(122)|<Leave> .|<Enter> .f|13(220)| | want: |1(000)|2(001)|3(002)|4(010)|<Enter> .|5(101)|<Leave> .|6(012)|<Enter> .|7(110)|8(111)|9(112)|10(120)|<Leave> .|<Enter> .f|11(211)|<Leave> 
+event.test	pass	event-9.11	
+event.test	pass	event-9.12	
+event.test	pass	event-9.13	
+event.test	pass	event-9.14	
+event.test	pass	event-9.15	
+event.test	pass	event-9.16	
+event.test	pass	event-9.17	
+event.test	pass	event-9.18	
+event.test	pass	event-9.19	
+event.test	pass	event-9.20	
+event.test	pass	event-86299fe7ce	
+event.test	pass	event-8a88a19654-1	
+event.test	pass	event-8a88a19654-2	
+event.test	pass	event-c3f5c85322	
 filebox.test	pass	fileDialog-0.1	
 filebox.test	pass	fileDialog-0.2	
 filebox.test	skip	fileDialog-0.3	aqua
@@ -2577,15 +2577,15 @@ focusTcl.test	pass	focusTcl-5.9
 focusTcl.test	pass	focusTcl-5.10	
 focusTcl.test	pass	focusTcl-5.11	
 font.test	pass	font-1.1	
-font.test	fail	font-2.1	code 0/0,2: {named font "wiggles" does not exist} {can't invoke "font" command: application has been destroyed} | want: {named font "wiggles" does not exist} {cannot invoke "font" command: application has been destroyed}
+font.test	pass	font-2.1	
 font.test	pass	font-3.1	
 font.test	pass	font-3.2	
 font.test	pass	font-4.1	
-font.test	fail	font-4.2	code 1/1: wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?" | want: wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"
-font.test	fail	font-4.3	code 1/1: wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?" | want: wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"
+font.test	pass	font-4.2	
+font.test	pass	font-4.3	
 font.test	pass	font-4.4	
 font.test	pass	font-4.5	
-font.test	fail	font-4.6	code 1/1: wrong # args: should be "font actual font ?-displayof window? ?option? ?--? ?char?" | want: wrong # args: should be "font actual font ?-displayof window? ?-option? ?--? ?char?"
+font.test	pass	font-4.6	
 font.test	pass	font-4.7	
 font.test	pass	font-4.8	
 font.test	pass	font-4.9	
@@ -2631,12 +2631,12 @@ font.test	pass	font-9.7
 font.test	pass	font-9.8	
 font.test	pass	font-10.1	
 font.test	pass	font-10.2	
-font.test	fail	font-10.3	code 1/1: wrong # args: should be "font metrics font ?-displayof window? ?option?" | want: wrong # args: should be "font metrics font ?-displayof window? ?-option?"
-font.test	fail	font-10.4	code 1/1: wrong # args: should be "font metrics font ?-displayof window? ?option?" | want: wrong # args: should be "font metrics font ?-displayof window? ?-option?"
-font.test	fail	font-10.5	code 1/1: bad metric "abc": must be -ascent, -descent, -linespace, or -fixed | want: bad metric "abc": must be -ascent, -descent, -fixed, or -linespace
+font.test	pass	font-10.3	
+font.test	pass	font-10.4	
+font.test	pass	font-10.5	
 font.test	pass	font-10.6	
 font.test	pass	font-10.7	
-font.test	fail	font-10.8	code 1/1: bad metric "-xyz": must be -ascent, -descent, -linespace, or -fixed | want: bad metric "-xyz": must be -ascent, -descent, -fixed, or -linespace
+font.test	pass	font-10.8	
 font.test	pass	font-10.9	
 font.test	pass	font-11.1	
 font.test	pass	font-11.2	
@@ -2878,15 +2878,15 @@ fontchooser.test	pass	fontchooser-1.6
 fontchooser.test	pass	fontchooser-1.7	
 fontchooser.test	pass	fontchooser-1.8	
 fontchooser.test	pass	fontchooser-1.9	
-fontchooser.test	fail	fontchooser-2.0	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: Hello
-fontchooser.test	fail	fontchooser-2.1	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: ÐÑÐ¸Ð²ÐµÑ
-fontchooser.test	fail	fontchooser-3.0	code 0/0,2: {23 3 5 17} {31 20 4 17} | want: .
+fontchooser.test	pass	fontchooser-2.0	
+fontchooser.test	pass	fontchooser-2.1	
+fontchooser.test	pass	fontchooser-3.0	
 fontchooser.test	pass	fontchooser-3.1	
 fontchooser.test	pass	fontchooser-4.0	
-fontchooser.test	fail	fontchooser-4.1	code 0/0,2: 0 | want: 1
-fontchooser.test	fail	fontchooser-4.2	code 0/0,2: 0 | want: 1
-fontchooser.test	fail	fontchooser-4.3	code 0/0,2: 0 | want: 1
-fontchooser.test	fail	fontchooser-4.4	code 0/0,2:  | want: 14 bold
+fontchooser.test	pass	fontchooser-4.1	
+fontchooser.test	pass	fontchooser-4.2	
+fontchooser.test	pass	fontchooser-4.3	
+fontchooser.test	pass	fontchooser-4.4	
 fontchooser.test	pass	fontchooser-5.1	
 frame.test	pass	frame-1.1	
 frame.test	pass	frame-1.2	
@@ -3352,7 +3352,7 @@ grid.test	pass	grid-23
 grid.test	pass	grid-24.1	
 grid.test	pass	grid-24.2	
 grid.test	pass	grid-24.3	
-grid.test	fail	grid-24.4	code 0/0,2: 1 | want: 0
+grid.test	pass	grid-24.4	
 grid.test	pass	grid-24.5	
 grid.test	pass	grid-24.6	
 grid.test	pass	grid-24.7	
@@ -3426,7 +3426,7 @@ imgBmap.test	pass	imageBmap-2.2
 imgBmap.test	pass	imageBmap-3.1	
 imgBmap.test	pass	imageBmap-3.2	
 imgBmap.test	pass	imageBmap-3.3	
-imgBmap.test	fail	imageBmap-3.4	code 1/1: can't have mask without bitmap | want: cannot have a mask without a bitmap
+imgBmap.test	pass	imageBmap-3.4	
 imgBmap.test	pass	imageBmap-3.5	
 imgBmap.test	pass	imageBmap-3.6	
 imgBmap.test	pass	imageBmap-3.7	
@@ -3543,10 +3543,10 @@ imgPNG.test	pass	imgPNG-1.4
 imgPNG.test	pass	imgPNG-2.1	
 imgPNG.test	pass	imgPNG-2.2	
 imgPNG.test	pass	imgPNG-3.1	
-imgPNG.test	fail	imgPNG-4.1	code 0/0,2:  | want: DPI 99.9998 aspect 2.0
-imgPNG.test	fail	imgPNG-4.2	code 0/0,2:  | want: DPI 99.9998 aspect 2.0
-imgPNG.test	fail	imgPNG-4.3	code 0/0,2:  | want: DPI 99.9998 aspect 2.0
-imgPNG.test	fail	imgPNG-4.4	code 0/0,2:  | want: DPI 99.9998 aspect 2.0
+imgPNG.test	pass	imgPNG-4.1	
+imgPNG.test	pass	imgPNG-4.2	
+imgPNG.test	pass	imgPNG-4.3	
+imgPNG.test	pass	imgPNG-4.4	
 imgPPM.test	pass	imgPPM-1.1	
 imgPPM.test	pass	imgPPM-1.2	
 imgPPM.test	pass	imgPPM-1.3	
@@ -3837,23 +3837,23 @@ imgSVGnano.test	pass	imgSVGnano-1.3
 imgSVGnano.test	pass	imgSVGnano-1.4	
 imgSVGnano.test	pass	imgSVGnano-1.5	
 imgSVGnano.test	pass	imgSVGnano-1.6	
-imgSVGnano.test	fail	imgSVGnano-1.7	cleanup: can't delete "foo": command doesn't exist
-imgSVGnano.test	fail	imgSVGnano-1.8	cleanup: can't delete "foo": command doesn't exist
+imgSVGnano.test	pass	imgSVGnano-1.7	
+imgSVGnano.test	pass	imgSVGnano-1.8	
 imgSVGnano.test	pass	imgSVGnano-2.1	
-imgSVGnano.test	fail	imgSVGnano-2.2	code 1/1: bad value "0" for -scale: must be more than 0 | want: -scale value must be positive
-imgSVGnano.test	fail	imgSVGnano-2.3	code 1/1: value for "1.0" missing | want: bad option "1.0": must be -dpi, -scale, -scaletoheight, or -scaletowidth
+imgSVGnano.test	pass	imgSVGnano-2.2	
+imgSVGnano.test	pass	imgSVGnano-2.3	
 imgSVGnano.test	fail	imgSVGnano-2.4	code 1/1: couldn't recognize data in image file "bad.svg" | want: couldn't recognize data in image file "*/bad.svg"
-imgSVGnano.test	fail	imgSVGnano-3.1	code 1/1: couldn't recognize image data | want: only one of -scale, -scaletoheight, -scaletowidth may be given
+imgSVGnano.test	pass	imgSVGnano-3.1	
 imgSVGnano.test	pass	imgSVGnano-3.2	
 imgSVGnano.test	pass	imgSVGnano-3.3	
-imgSVGnano.test	fail	imgSVGnano-3.4	code 1/1: bad value "0" for -scaletowidth: must be 1 to 8192 | want: -scaletowidth value must be positive
-imgSVGnano.test	fail	imgSVGnano-3.5	code 1/1: bad value "0" for -scaletoheight: must be 1 to 8192 | want: -scaletoheight value must be positive
+imgSVGnano.test	pass	imgSVGnano-3.4	
+imgSVGnano.test	pass	imgSVGnano-3.5	
 imgSVGnano.test	pass	imgSVGnano-3.6	
 imgSVGnano.test	pass	imgSVGnano-3.7	
 imgSVGnano.test	pass	imgSVGnano-3.8	
-imgSVGnano.test	fail	imgSVGnano-3.10	code 0/0,2: 16 16 16 16 | want: 16 16 200 200
-imgSVGnano.test	fail	imgSVGnano-4.1	code 0/0,2: 100 100 100 100 | want: 100 100 200 200
-imgSVGnano.test	fail	imgSVGnano-4.2	code 0/1:  | want: couldn't open "*/tmpplus.svg": no such file or directory
+imgSVGnano.test	pass	imgSVGnano-3.10	
+imgSVGnano.test	pass	imgSVGnano-4.1	
+imgSVGnano.test	fail	imgSVGnano-4.2	code 1/1: couldn't open "tmpplus.svg": no such file or directory | want: couldn't open "*/tmpplus.svg": no such file or directory
 imgSVGnano.test	pass	imgSVGnano-5.0	
 imgSVGnano.test	pass	imgSVGnano-5.1	
 imgSVGnano.test	pass	imgSVGnano-5.2	
@@ -4810,7 +4810,7 @@ menuDraw.test	pass	menuDraw-6.2
 menuDraw.test	pass	menuDraw-6.3	
 menuDraw.test	pass	menuDraw-6.4	
 menuDraw.test	pass	menuDraw-6.5	
-menuDraw.test	fail	menuDraw-6.6	code 1/1: bad state "foo": must be active, normal, or disabled | want: bad state "foo": must be active, disabled, or normal
+menuDraw.test	pass	menuDraw-6.6	
 menuDraw.test	pass	menuDraw-6.7	
 menuDraw.test	pass	menuDraw-6.8	
 menuDraw.test	pass	menuDraw-6.9	
@@ -4860,7 +4860,7 @@ menuDraw.test	pass	menuDraw-16.3
 menuDraw.test	pass	menuDraw-16.4	
 menuDraw.test	pass	menuDraw-16.5	
 menuDraw.test	skip	menuDraw-16.6	win
-menuDraw.test	fail	menuDraw-16.7	code 0/1:  | want: cannot add recursive cascade menu ".m1"
+menuDraw.test	pass	menuDraw-16.7	
 menuDraw.test	blocked	*	3: exit 1
 menubut.test	pass	menubutton-1.1	
 menubut.test	pass	menubutton-1.2	
@@ -4938,11 +4938,11 @@ menubut.test	pass	menubutton-3.9
 menubut.test	pass	menubutton-3.10	
 menubut.test	pass	menubutton-3.11	
 menubut.test	pass	menubutton-4.1	
-menubut.test	fail	menubutton-4.2	code 2/0,2: expected integer but got "1i"     (processing -width option)     invoked from within ".mb1 configure -width 1i" | want: expected integer but got "1i"     (processing "-width" option)     invoked from within ".mb1 configure -width 1i"
+menubut.test	pass	menubutton-4.2	
 menubut.test	pass	menubutton-4.3	
-menubut.test	fail	menubutton-4.4	code 2/0,2: expected integer but got "0.5c"     (processing -height option)     invoked from within ".mb1 configure -height 0.5c" | want: expected integer but got "0.5c"     (processing "-height" option)     invoked from within ".mb1 configure -height 0.5c"
+menubut.test	pass	menubutton-4.4	
 menubut.test	pass	menubutton-4.5	
-menubut.test	fail	menubutton-4.6	code 2/0,2: expected screen distance but got "abc"     (processing -width option)     invoked from within ".mb1 configure -width abc" | want: expected screen distance but got "abc"     (processing "-width" option)     invoked from within ".mb1 configure -width abc"
+menubut.test	pass	menubutton-4.6	
 menubut.test	skip	menubutton-4.7	testImageType
 menubut.test	skip	menubutton-4.8	testImageType
 menubut.test	skip	menubutton-4.9	nonPortable
@@ -5185,12 +5185,12 @@ option.test	pass	option-15.3
 option.test	pass	option-15.4	
 option.test	pass	option-15.5	
 option.test	pass	option-15.6	
-option.test	fail	option-15.7	code 0/0,2:  \ \A  | want:   \A 
+option.test	pass	option-15.7	
 option.test	pass	option-15.8	
 option.test	pass	option-15.9	
 option.test	pass	option-15.10	
 option.test	pass	option-15.11	
-option.test	fail	option-15.12	code 0/0,2: \ \ \ a\ b\ c\089 | want:    a b c\089
+option.test	pass	option-15.12	
 option.test	pass	option-16.1	
 option.test	pass	option-16.2	
 pack.test	pass	pack-1.1	
@@ -5388,7 +5388,7 @@ pack.test	pass	pack-19.1
 pack.test	pass	pack-19.2	
 pack.test	pass	pack-20.1	
 pack.test	pass	pack-20.2	
-pack.test	fail	pack-20.3	code 0/0,2: 1 | want: 0
+pack.test	pass	pack-20.3	
 pack.test	pass	pack-20.4	
 pack.test	pass	pack-20.5	
 pack.test	pass	pack-20.6	
@@ -5433,7 +5433,7 @@ panedwindow.test	pass	panedwindow-1.20
 panedwindow.test	pass	panedwindow-1.21	
 panedwindow.test	pass	panedwindow-1.22	
 panedwindow.test	pass	panedwindow-1.23	
-panedwindow.test	fail	panedwindow-1.24	code 1/1: bad relief "1.5": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "1.5": must be flat, groove, raised, ridge, solid, sunken, or ""
+panedwindow.test	pass	panedwindow-1.24	
 panedwindow.test	pass	panedwindow-1.25	
 panedwindow.test	pass	panedwindow-1.26	
 panedwindow.test	pass	panedwindow-1.27	
@@ -5453,21 +5453,21 @@ panedwindow.test	pass	panedwindow-1.40
 panedwindow.test	pass	panedwindow-1.41	
 panedwindow.test	pass	panedwindow-1.42	
 panedwindow.test	pass	panedwindow-1.43	
-panedwindow.test	fail	panedwindow-1.44	code 1/1: bad screen distance "badValue" | want: expected screen distance or "" but got "badValue"
+panedwindow.test	pass	panedwindow-1.44	
 panedwindow.test	pass	panedwindow-1.45	
 panedwindow.test	pass	panedwindow-1.46	
 panedwindow.test	pass	panedwindow-1.47	
-panedwindow.test	fail	panedwindow-1.48	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
-panedwindow.test	fail	panedwindow-1.49	code 0/0,2: 1 1 | want: 1.3 1.3
-panedwindow.test	fail	panedwindow-1.50	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
-panedwindow.test	fail	panedwindow-1.51	code 0/0,2: 1 1 | want: 1.3 1.3
-panedwindow.test	fail	panedwindow-1.52	code 1/1: bad screen distance "badValue" | want: expected screen distance but got "badValue"
+panedwindow.test	pass	panedwindow-1.48	
+panedwindow.test	pass	panedwindow-1.49	
+panedwindow.test	pass	panedwindow-1.50	
+panedwindow.test	pass	panedwindow-1.51	
+panedwindow.test	pass	panedwindow-1.52	
 panedwindow.test	pass	panedwindow-1.53	
 panedwindow.test	pass	panedwindow-1.54	
 panedwindow.test	pass	panedwindow-1.55	
 panedwindow.test	pass	panedwindow-1.56	
 panedwindow.test	pass	panedwindow-1.57	
-panedwindow.test	fail	panedwindow-1.58	code 1/1: bad screen distance "badValue" | want: expected screen distance or "" but got "badValue"
+panedwindow.test	pass	panedwindow-1.58	
 panedwindow.test	pass	panedwindow-2.1	
 panedwindow.test	pass	panedwindow-3.1	
 panedwindow.test	pass	panedwindow-4.1	
@@ -5764,7 +5764,7 @@ panedwindow.test	pass	panedwindow-21.14
 panedwindow.test	pass	panedwindow-21.15	
 panedwindow.test	pass	panedwindow-22.1	
 panedwindow.test	pass	panedwindow-22.2	
-panedwindow.test	fail	panedwindow-23.1	code 1/1: can't add .p to itself | want: cannot add .p to itself
+panedwindow.test	pass	panedwindow-23.1	
 panedwindow.test	pass	panedwindow-23.2	
 panedwindow.test	pass	panedwindow-23.3	
 panedwindow.test	pass	panedwindow-23.4	
@@ -5787,8 +5787,8 @@ panedwindow.test	pass	panedwindow-23.20
 panedwindow.test	pass	panedwindow-23.21	
 panedwindow.test	pass	panedwindow-23.22	
 panedwindow.test	pass	panedwindow-23.23	
-panedwindow.test	fail	panedwindow-23.24	code 1/1: can't add toplevel .t to .p | want: cannot add toplevel .t to .p
-panedwindow.test	fail	panedwindow-23.25	code 1/1: can't add .f.b to .p | want: cannot add .f.b to .p
+panedwindow.test	pass	panedwindow-23.24	
+panedwindow.test	pass	panedwindow-23.25	
 panedwindow.test	pass	panedwindow-23.26	
 panedwindow.test	pass	panedwindow-23.27	
 panedwindow.test	pass	panedwindow-23.28	
@@ -5837,15 +5837,15 @@ panedwindow.test	pass	panedwindow-28.1
 panedwindow.test	pass	panedwindow-28.2	
 panedwindow.test	skip	panedwindow-29.1	pseudocolor8
 panedwindow.test	skip	panedwindow-29.2	pseudocolor8
-pkgconfig.test	fail	pkgconfig-1.1	code 1/0,2: invalid command name "::tk::pkgconfig" | want: *bindir,install bindir,runtime *demodir,install demodir,runtime*docdir,install docdir,runtime fontsystem includedir,install includedir,runti
-pkgconfig.test	fail	pkgconfig-1.2	code 1/0,2: invalid command name "::tk::pkgconfig" | want: 0
-pkgconfig.test	fail	pkgconfig-1.3	code 1/0,2: invalid command name "::tk::pkgconfig" | want: 0
-pkgconfig.test	fail	pkgconfig-2.0	code 0/0,2: invalid command name "::tk::pkgconfig" | want: wrong # args: should be "::tk::pkgconfig subcommand ?arg?"
-pkgconfig.test	fail	pkgconfig-2.1	code 0/0,2: invalid command name "::tk::pkgconfig" | want: bad subcommand "foo": must be get or list
-pkgconfig.test	fail	pkgconfig-2.2	code 0/0,2: invalid command name "::tk::pkgconfig" | want: wrong # args: should be "::tk::pkgconfig list"
-pkgconfig.test	fail	pkgconfig-2.3	code 0/0,2: invalid command name "::tk::pkgconfig" | want: wrong # args: should be "::tk::pkgconfig get key"
-pkgconfig.test	fail	pkgconfig-2.4	code 0/0,2: invalid command name "::tk::pkgconfig" | want: key not known
-pkgconfig.test	fail	pkgconfig-2.5	code 0/0,2: invalid command name "::tk::pkgconfig" | want: wrong # args: should be "::tk::pkgconfig subcommand ?arg?"
+pkgconfig.test	pass	pkgconfig-1.1	
+pkgconfig.test	pass	pkgconfig-1.2	
+pkgconfig.test	pass	pkgconfig-1.3	
+pkgconfig.test	pass	pkgconfig-2.0	
+pkgconfig.test	pass	pkgconfig-2.1	
+pkgconfig.test	pass	pkgconfig-2.2	
+pkgconfig.test	pass	pkgconfig-2.3	
+pkgconfig.test	pass	pkgconfig-2.4	
+pkgconfig.test	pass	pkgconfig-2.5	
 place.test	pass	place-1.1	
 place.test	pass	place-1.2	
 place.test	pass	place-1.3	
@@ -6194,9 +6194,9 @@ scale.test	pass	scale-14a.1
 scale.test	pass	scale-14a.2	
 scale.test	pass	scale-15.1	
 scale.test	pass	scale-15.2	
-scale.test	fail	scale-15.3	code 1/1: can't set "y": can't assign non-numeric value to scale variable | want: can't set "y": cannot assign a non-numeric value to a scale variable
+scale.test	pass	scale-15.3	
 scale.test	pass	scale-15.4	
-scale.test	fail	scale-15.5	code 1/1: can't set "y": can't assign non-numeric value to scale variable | want: can't set "y": cannot assign a non-numeric value to a scale variable
+scale.test	pass	scale-15.5	
 scale.test	pass	scale-15.6	
 scale.test	pass	scale-15.7	
 scale.test	pass	scale-15.8	
@@ -6526,7 +6526,7 @@ send.test	skip	send-7.4	testsend
 send.test	pass	send-8.1	
 send.test	skip	send-8.2	altDisplay
 send.test	pass	send-8.3	
-send.test	fail	send-8.4	code 0/0,2: 1 {no application named "-gorp"} | want: 1 {bad option "-gorp": must be -async, -displayof, or --}
+send.test	pass	send-8.4	
 send.test	pass	send-8.5	
 send.test	pass	send-8.6	
 send.test	pass	send-8.7	
@@ -6893,7 +6893,7 @@ spinbox.test	pass	spinbox-22.3
 spinbox.test	pass	spinbox-23.1	
 spinbox.test	pass	spinbox-24.1	
 spinbox.test	pass	spinbox-25.1	
-spinbox.test	fail	spinbox-25.3	code 0/0,2: {A sample } { text} | want: {A sample } text
+spinbox.test	pass	spinbox-25.3	
 spinbox.test	skip	spinbox-26.1	decimalCommaLocale
 spinbox.test	pass	spinbox-26.2	
 systray.test	pass	systray-1	
@@ -6909,7 +6909,7 @@ systray.test	pass	systray-10
 systray.test	pass	systray-11	
 systray.test	pass	systray-12	
 systray.test	pass	systray-13	
-systray.test	fail	systray-14	code 1/1: image "_book" doesn't exist | want: image "_book" does not exist
+systray.test	pass	systray-14	
 systray.test	pass	systray-15	
 systray.test	pass	systray-16	
 systray.test	pass	systray-17	
@@ -7086,7 +7086,7 @@ text.test	pass	text-8.18
 text.test	pass	text-8.19	
 text.test	pass	text-8.20	
 text.test	pass	text-8.21	
-text.test	fail	text-8.22	code 2/0,2: {edit undo} {delete 2.1 2.4} {mark set insert 2.1} {see insert} {insert 2.1 ef} {mark set insert 2.3} {see insert} | want: {edit undo} {delete 2.1 2.4} {mark set insert 2.1} {see insert} {mark set tk::undoMarkL2 2.1} {mark set tk::undoMarkR2 2.4} {mark gravity tk
+text.test	pass	text-8.22	
 text.test	pass	text-8.23	
 text.test	pass	text-8.24	
 text.test	pass	text-8.25	
@@ -7577,8 +7577,8 @@ text.test	pass	text-27.22
 text.test	pass	text-27.23	
 text.test	pass	text-27.24	
 text.test	pass	text-27.25	
-text.test	fail	text-27.26	code 0/0,2: {} {} {} {} {} {} | want: {1.6 2.0} {1.6 2.19} {1.6 1.7 1.10 1.12} {1.6 1.7 1.9 1.11} {1.6 1.16 2.8 2.19} {1.6 1.16 2.8 2.30}
-text.test	fail	text-27.27	code 0/0,2: {} {} | want: {1.0 2.0} {1.0 4.0}
+text.test	pass	text-27.26	
+text.test	pass	text-27.27	
 text.test	pass	text-27.28	
 text.test	pass	text-27.29	
 text.test	pass	text-28.1	
@@ -7928,12 +7928,12 @@ textDisp.test	pass	textDisp-14.6
 textDisp.test	pass	textDisp-14.7	
 textDisp.test	pass	textDisp-14.8	
 textDisp.test	pass	textDisp-14.9	
-textDisp.test	fail	textDisp-14.10	code 0/0,2: 1 {wrong # args: should be ".t xview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t xview scroll number pages|pixels|units"}
-textDisp.test	fail	textDisp-14.11	code 0/0,2: 1 {wrong # args: should be ".t xview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t xview scroll number pages|pixels|units"}
-textDisp.test	fail	textDisp-14.12	code 0/0,2: 1 {expected integer but got "gorp"} | want: 1 {expected floating-point number but got "gorp"}
+textDisp.test	pass	textDisp-14.10	
+textDisp.test	pass	textDisp-14.11	
+textDisp.test	pass	textDisp-14.12	
 textDisp.test	pass	textDisp-14.13	
 textDisp.test	pass	textDisp-14.14	
-textDisp.test	fail	textDisp-14.15	code 0/0,2: 1 {bad argument "globs": must be units, pages, or pixels} | want: 1 {bad argument "globs": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-14.15	
 textDisp.test	pass	textDisp-14.16	
 textDisp.test	pass	textDisp-15.1	
 textDisp.test	pass	textDisp-15.2	
@@ -7961,12 +7961,12 @@ textDisp.test	pass	textDisp-16.15
 textDisp.test	pass	textDisp-16.16	
 textDisp.test	pass	textDisp-16.17	
 textDisp.test	pass	textDisp-16.18	
-textDisp.test	fail	textDisp-16.19	code 0/0,2: 1 {wrong # args: should be ".t yview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t yview scroll number pages|pixels|units"}
-textDisp.test	fail	textDisp-16.20	code 0/0,2: 1 {wrong # args: should be ".t yview scroll number units|pages|pixels"} | want: 1 {wrong # args: should be ".t yview scroll number pages|pixels|units"}
-textDisp.test	fail	textDisp-16.21	code 0/0,2: 1 {bad argument "bogus": must be units, pages, or pixels} | want: 1 {bad argument "bogus": must be pages, pixels, or units}
-textDisp.test	fail	textDisp-16.21.2	code 0/0,2: 1 {expected integer but got "bogus"} | want: 1 {expected floating-point number but got "bogus"}
+textDisp.test	pass	textDisp-16.19	
+textDisp.test	pass	textDisp-16.20	
+textDisp.test	pass	textDisp-16.21	
+textDisp.test	pass	textDisp-16.21.2	
 textDisp.test	pass	textDisp-16.22	
-textDisp.test	fail	textDisp-16.22.1	code 0/0,2: 1 {ambiguous argument "p": must be units, pages, or pixels} | want: 1 {ambiguous argument "p": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-16.22.1	
 textDisp.test	pass	textDisp-16.23	
 textDisp.test	pass	textDisp-16.24	
 textDisp.test	pass	textDisp-16.25	
@@ -7976,7 +7976,7 @@ textDisp.test	pass	textDisp-16.28
 textDisp.test	pass	textDisp-16.29	
 textDisp.test	pass	textDisp-16.30	
 textDisp.test	pass	textDisp-16.31	
-textDisp.test	fail	textDisp-16.32	code 0/0,2: 1 {bad argument "bogoids": must be units, pages, or pixels} | want: 1 {bad argument "bogoids": must be pages, pixels, or units}
+textDisp.test	pass	textDisp-16.32	
 textDisp.test	pass	textDisp-16.33	
 textDisp.test	pass	textDisp-16.34	
 textDisp.test	pass	textDisp-16.35	
@@ -8186,8 +8186,8 @@ textImage.test	pass	textImage-1.12
 textImage.test	pass	textImage-1.13	
 textImage.test	pass	textImage-1.14	
 textImage.test	pass	textImage-1.15	
-textImage.test	fail	textImage-1.16	code 0/0,2: {-align {} {} center center} {-padx {} {} 0 0} {-pady {} {} 0 0} {-image {} {} {} small} {-name {} {} {} {}} | want: {-align {} {} center center} {-padx {} {} 0 {}} {-pady {} {} 0 {}} {-image {} {} {} small} {-name {} {} {} {}}
-textImage.test	fail	textImage-1.17	code 2/0,2: align:center padx:0 pady:0 image:small name: | want: align:center padx: pady: image:small name:
+textImage.test	pass	textImage-1.16	
+textImage.test	pass	textImage-1.17	
 textImage.test	pass	textImage-1.18	
 textImage.test	pass	textImage-1.19	
 textImage.test	pass	textImage-2.1	
@@ -8197,24 +8197,24 @@ textImage.test	pass	textImage-4.1
 textImage.test	pass	textImage-4.2	
 textImage.test	skip	textImage-4.3	fonts
 textImage.test	pass	textImage-5.1	
-textIndex.test	skip	textIndex-1.1	testtext
-textIndex.test	skip	textIndex-1.2	testtext
-textIndex.test	skip	textIndex-1.3	testtext
-textIndex.test	skip	textIndex-1.4	testtext
-textIndex.test	skip	textIndex-1.5	testtext
-textIndex.test	skip	textIndex-1.6	testtext
-textIndex.test	skip	textIndex-1.7	testtext
-textIndex.test	skip	textIndex-1.8	testtext
-textIndex.test	skip	textIndex-1.9	testtext
-textIndex.test	skip	textIndex-1.10	testtext
-textIndex.test	skip	textIndex-1.11	testtext
-textIndex.test	skip	textIndex-1.12	testtext
-textIndex.test	skip	textIndex-1.13	testtext
-textIndex.test	skip	textIndex-1.14	testtext
-textIndex.test	skip	textIndex-1.15	testtext
-textIndex.test	skip	textIndex-1.16	testtext
-textIndex.test	skip	textIndex-1.17	testtext
-textIndex.test	skip	textIndex-1.18	testtext
+textIndex.test	pass	textIndex-1.1	
+textIndex.test	pass	textIndex-1.2	
+textIndex.test	pass	textIndex-1.3	
+textIndex.test	pass	textIndex-1.4	
+textIndex.test	pass	textIndex-1.5	
+textIndex.test	pass	textIndex-1.6	
+textIndex.test	pass	textIndex-1.7	
+textIndex.test	pass	textIndex-1.8	
+textIndex.test	pass	textIndex-1.9	
+textIndex.test	pass	textIndex-1.10	
+textIndex.test	pass	textIndex-1.11	
+textIndex.test	pass	textIndex-1.12	
+textIndex.test	pass	textIndex-1.13	
+textIndex.test	pass	textIndex-1.14	
+textIndex.test	pass	textIndex-1.15	
+textIndex.test	pass	textIndex-1.16	
+textIndex.test	pass	textIndex-1.17	
+textIndex.test	pass	textIndex-1.18	
 textIndex.test	pass	textIndex-2.1	
 textIndex.test	pass	textIndex-2.2	
 textIndex.test	pass	textIndex-2.3	
@@ -8280,13 +8280,13 @@ textIndex.test	pass	textIndex-10.7
 textIndex.test	pass	textIndex-10.8	
 textIndex.test	pass	textIndex-10.9	
 textIndex.test	pass	textIndex-10.10	
-textIndex.test	skip	textIndex-11.1	testtext
-textIndex.test	skip	textIndex-11.2	testtext
-textIndex.test	skip	textIndex-11.3	testtext
-textIndex.test	skip	textIndex-11.4	testtext
-textIndex.test	skip	textIndex-11.5	testtext
-textIndex.test	skip	textIndex-11.6	testtext
-textIndex.test	skip	textIndex-11.7	testtext
+textIndex.test	pass	textIndex-11.1	
+textIndex.test	pass	textIndex-11.2	
+textIndex.test	pass	textIndex-11.3	
+textIndex.test	pass	textIndex-11.4	
+textIndex.test	pass	textIndex-11.5	
+textIndex.test	pass	textIndex-11.6	
+textIndex.test	pass	textIndex-11.7	
 textIndex.test	pass	textIndex-12.1	
 textIndex.test	pass	textIndex-12.2	
 textIndex.test	pass	textIndex-12.3	
@@ -8301,12 +8301,12 @@ textIndex.test	pass	textIndex-12.11
 textIndex.test	pass	textIndex-12.12	
 textIndex.test	pass	textIndex-12.13	
 textIndex.test	pass	textIndex-12.14	
-textIndex.test	skip	textIndex-13.1	testtext
-textIndex.test	skip	textIndex-13.2	testtext
-textIndex.test	skip	textIndex-13.3	testtext
-textIndex.test	skip	textIndex-13.4	testtext
-textIndex.test	skip	textIndex-13.5	testtext
-textIndex.test	skip	textIndex-13.6	testtext
+textIndex.test	pass	textIndex-13.1	
+textIndex.test	pass	textIndex-13.2	
+textIndex.test	pass	textIndex-13.3	
+textIndex.test	pass	textIndex-13.4	
+textIndex.test	pass	textIndex-13.5	
+textIndex.test	pass	textIndex-13.6	
 textIndex.test	pass	textIndex-14.1	
 textIndex.test	pass	textIndex-14.2	
 textIndex.test	pass	textIndex-14.3	
@@ -8632,7 +8632,7 @@ textWind.test	pass	textWind-2.13
 textWind.test	pass	textWind-2.14	
 textWind.test	pass	textWind-2.15	
 textWind.test	pass	textWind-2.16	
-textWind.test	fail	textWind-2.17	code 0/0,2: 0 {} {{-align {} {} center center} {-create {} {} {} {}} {-padx {} {} 0 0} {-pady {} {} 0 0} {-stretch {} {} 0 0} {-window {} {} {} {}}} | want: 0 {} {{-align {} {} center center} {-create {} {} {} {}} {-padx {} {} 0 {}} {-pady {} {} 0 {}} {-stretch {} {} 0 0} {-window {} {} {} {}}}
+textWind.test	pass	textWind-2.17	
 textWind.test	pass	textWind-2.18	
 textWind.test	pass	textWind-2.19	
 textWind.test	pass	textWind-2.20	
@@ -8853,7 +8853,7 @@ unixFont.test	skip	unixfont-5.8	expr:x11 !withXft
 unixFont.test	pass	unixfont-5.9	
 unixFont.test	pass	unixfont-5.10	
 unixFont.test	pass	unixfont-5.11	
-unixFont.test	fail	unixfont-5.12	code 0/0,2: 21 28 | want: 42 28
+unixFont.test	pass	unixfont-5.12	
 unixFont.test	pass	unixfont-6.1	
 unixFont.test	pass	unixfont-6.2	
 unixFont.test	pass	unixfont-6.3	
@@ -9141,7 +9141,7 @@ unixWm.test	pass	unixWm-22.3
 unixWm.test	pass	unixWm-23.1	
 unixWm.test	pass	unixWm-23.2	
 unixWm.test	pass	unixWm-23.3	
-unixWm.test	fail	unixWm-23.4	code 0/0,2: 1 {can't iconify .t2: it is an icon for .t} | want: 1 {can't iconify ".t2": it is an icon for ".t"}
+unixWm.test	pass	unixWm-23.4	
 unixWm.test	pass	unixWm-23.5	
 unixWm.test	pass	unixWm-23.6	
 unixWm.test	pass	unixWm-24.1	
@@ -9188,7 +9188,7 @@ unixWm.test	pass	unixWm-33.6
 unixWm.test	pass	unixWm-34.1	
 unixWm.test	skip	unixWm-34.2	testwrapper
 unixWm.test	pass	unixWm-34.3	
-unixWm.test	fail	unixWm-35.1.1	code 0/0,2: 1 {bad argument "1": must be normal, iconic, or withdrawn} | want: 1 {bad argument "1": must be iconic, normal, or withdrawn}
+unixWm.test	pass	unixWm-35.1.1	
 unixWm.test	skip	unixWm-35.1.2	aqua
 unixWm.test	pass	unixWm-35.2	
 unixWm.test	pass	unixWm-35.3	
@@ -9287,7 +9287,7 @@ unixWm.test	skip	unixWm-58.1	testwrapper
 unixWm.test	pass	unixWm-59.1	
 unixWm.test	pass	unixWm-59.2	
 unixWm.test	pass	unixWm-59.3	
-unixWm.test	fail	unixWm-60.1.1	code 0/0,2: -alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {} | want: -alpha 1.0 -fullscreen 0 -topmost 0 -type {} -zoomed 0
+unixWm.test	pass	unixWm-60.1.1	
 unixWm.test	skip	unixWm-60.1.2	aqua
 unixWm.test	pass	unixWm-60.2	
 unixWm.test	pass	unixWm-60.3	
@@ -9726,7 +9726,7 @@ window.test	pass	window-2.8
 window.test	pass	window-2.9	
 window.test	pass	window-2.10	
 window.test	pass	window-2.11	
-window.test	fail	window-2.12	code 0/0,2: 0 {waiting ringing the bell -> can't invoke "bell" command: application has been destroyed done waiting bell -> can't invoke "bell" command: | want: 0 {waiting ringing the bell -> cannot invoke "bell" command: application has been destroyed done waiting bell -> cannot invoke "bell" comma
+window.test	pass	window-2.12	
 window.test	skip	window-3.1	testmenubar
 window.test	skip	window-3.2	testmenubar
 window.test	skip	window-4.1	testmenubar
@@ -9828,7 +9828,7 @@ wm.test	pass	wm-attributes-1.1
 wm.test	skip	wm-attributes-1.2.1	win
 wm.test	skip	wm-attributes-1.2.2	win
 wm.test	skip	wm-attributes-1.2.3	win
-wm.test	fail	wm-attributes-1.2.5.1	code 1/1: bad attribute "_": must be -alpha, -topmost, -zoomed, -fullscreen, or -type | want: bad attribute "_": must be -alpha, -fullscreen, -topmost, -type, or -zoomed
+wm.test	pass	wm-attributes-1.2.5.1	
 wm.test	skip	wm-attributes-1.2.5.2	win32
 wm.test	skip	wm-attributes-1.2.5.3	aqua
 wm.test	skip	wm-attributes-1.3.0	win
@@ -9904,12 +9904,12 @@ wm.test	pass	wm-group-1.2
 wm.test	pass	wm-group-1.3	
 wm.test	pass	wm-group-2.1	
 wm.test	pass	wm-iconbadge-1.1	
-wm.test	fail	wm-iconbadge-1.2	cleanup: can't unset "::tk::icons::base_icon(.f)": no such variable
-wm.test	fail	wm-iconbadge-1.3	code 0/1:  | want: ::tk::icons::base_icon(.) must be set on X11
-wm.test	fail	wm-iconbadge-1.4	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "book" as iconphoto: not a photo image
-wm.test	fail	wm-iconbadge-1.5	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "illegal" as icon badge
-wm.test	fail	wm-iconbadge-1.6	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "3.2" as icon badge
-wm.test	fail	wm-iconbadge-1.7	code 1/1: can't set "::tk::icons::base_icon(.)": parent namespace doesn't exist | want: can't use "0" as icon badge
+wm.test	pass	wm-iconbadge-1.2	
+wm.test	pass	wm-iconbadge-1.3	
+wm.test	pass	wm-iconbadge-1.4	
+wm.test	pass	wm-iconbadge-1.5	
+wm.test	pass	wm-iconbadge-1.6	
+wm.test	pass	wm-iconbadge-1.7	
 wm.test	skip	wm-iconbadge-1.8	aquaOrWin32
 wm.test	pass	wm-iconbitmap-1.1	
 wm.test	pass	wm-iconbitmap-1.2.1	
@@ -9921,9 +9921,9 @@ wm.test	pass	wm-iconify-1.1
 wm.test	pass	wm-iconify-1.2	
 wm.test	pass	wm-iconify-2.1	
 wm.test	pass	wm-iconify-2.2	
-wm.test	fail	wm-iconify-2.3	code 1/1: can't iconify .t2: it is an icon for .t | want: can't iconify ".t2": it is an icon for ".t"
+wm.test	pass	wm-iconify-2.3	
 wm.test	skip	wm-iconify-2.4.1	win
-wm.test	fail	wm-iconify-2.4.2	code 1/1: can't iconify .t2: it is an embedded window | want: can't iconify ".t2": it is an embedded window
+wm.test	pass	wm-iconify-2.4.2	
 wm.test	pass	wm-iconify-3.1	
 wm.test	pass	wm-iconmask-1.1	
 wm.test	pass	wm-iconmask-1.2	
@@ -9953,8 +9953,8 @@ wm.test	pass	wm-iconwindow-2.1
 wm.test	pass	wm-maxsize-1.1	
 wm.test	pass	wm-maxsize-1.2	
 wm.test	pass	wm-maxsize-1.3	
-wm.test	fail	wm-maxsize-1.4	code 1/1: expected integer but got "x" | want: expected screen distance but got "x"
-wm.test	fail	wm-maxsize-1.5	code 1/1: expected integer but got "bogus" | want: expected screen distance but got "bogus"
+wm.test	pass	wm-maxsize-1.4	
+wm.test	pass	wm-maxsize-1.5	
 wm.test	pass	wm-maxsize-1.6	
 wm.test	pass	wm-maxsize-1.7	
 wm.test	pass	wm-maxsize-2.1	
@@ -9965,8 +9965,8 @@ wm.test	pass	wm-maxsize-2.5
 wm.test	pass	wm-minsize-1.1	
 wm.test	pass	wm-minsize-1.2	
 wm.test	pass	wm-minsize-1.3	
-wm.test	fail	wm-minsize-1.4	code 1/1: expected integer but got "x" | want: expected screen distance but got "x"
-wm.test	fail	wm-minsize-1.5	code 1/1: expected integer but got "bogus" | want: expected screen distance but got "bogus"
+wm.test	pass	wm-minsize-1.4	
+wm.test	pass	wm-minsize-1.5	
 wm.test	pass	wm-minsize-1.6	
 wm.test	pass	wm-minsize-2.1	
 wm.test	pass	wm-minsize-2.2	
@@ -10034,15 +10034,15 @@ wm.test	pass	wm-stackorder-6.1
 wm.test	pass	wm-title-1.1	
 wm.test	pass	wm-title-1.2	
 wm.test	pass	wm-title-2.1	
-wm.test	fail	wm-transient-1.1	code 1/1: wrong # args: should be "wm transient window ?master?" | want: wrong # args: should be "wm transient window ?window?"
+wm.test	pass	wm-transient-1.1	
 wm.test	pass	wm-transient-1.2	
 wm.test	pass	wm-transient-1.3	
 wm.test	pass	wm-transient-1.4	
 wm.test	pass	wm-transient-1.5	
-wm.test	fail	wm-transient-1.6	code 1/1: can't make ".icon" a master: it is an icon for .top | want: can't make ".icon" a container: it is an icon for .top
-wm.test	fail	wm-transient-1.7	code 1/1: setting ".top" as master creates a transient/master cycle | want: can't set ".top" as container: would cause management loop
-wm.test	fail	wm-transient-1.8	code 1/1: setting ".t3" as master creates a transient/master cycle | want: can't set ".t3" as container: would cause management loop
-wm.test	fail	wm-transient-1.9	code 1/1: setting ".top" as master creates a transient/master cycle | want: can't set ".top" as container: would cause management loop
+wm.test	pass	wm-transient-1.6	
+wm.test	pass	wm-transient-1.7	
+wm.test	pass	wm-transient-1.8	
+wm.test	pass	wm-transient-1.9	
 wm.test	pass	wm-transient-2.1	
 wm.test	pass	wm-transient-2.2	
 wm.test	pass	wm-transient-3.1	
@@ -10130,8 +10130,8 @@ ttk/combobox.test	pass	combobox-2.2
 ttk/combobox.test	pass	combobox-2.3	
 ttk/combobox.test	pass	combobox-2.4	
 ttk/combobox.test	pass	combobox-2.5	
-ttk/combobox.test	fail	combobox-2.6	code 1/1: Incorrect index notanindex | want: bad index "notanindex"
-ttk/combobox.test	fail	combobox-2.7	code 1/1: Index 0 out of range | want: index "0" out of range
+ttk/combobox.test	pass	combobox-2.6	
+ttk/combobox.test	pass	combobox-2.7	
 ttk/combobox.test	pass	combobox-2.8	
 ttk/combobox.test	pass	combobox-2.end	
 ttk/combobox.test	pass	combobox-3	
@@ -10182,14 +10182,14 @@ ttk/entry.test	pass	entry-11.2
 ttk/entry.test	pass	entry-12.1	
 ttk/entry.test	pass	entry-12.2	
 ttk/entry.test	skip	entry-13.1	win
-ttk/image.test	fail	image-1.1	code 1/1: image "badimage" doesn't exist | want: image "badimage" does not exist
+ttk/image.test	pass	image-1.1	
 ttk/image.test	pass	image-1.2	
 ttk/image.test	pass	image-2.0	
 ttk/image.test	pass	image-2.1	
 ttk/image.test	pass	image-2.2	
 ttk/labelframe.test	pass	labelframe-1.0	
-ttk/labelframe.test	fail	labelframe-2.1	code 1/1: can't add .lf.t.cb as slave of .lf | want: cannot add ".lf.t.cb" as content of ".lf"
-ttk/labelframe.test	fail	labelframe-2.2	code 1/1: can't add .lf.t as slave of .lf | want: cannot add ".lf.t" as content of ".lf"
+ttk/labelframe.test	pass	labelframe-2.1	
+ttk/labelframe.test	pass	labelframe-2.2	
 ttk/labelframe.test	pass	labelframe-2.3	
 ttk/labelframe.test	pass	labelframe-2.4	
 ttk/labelframe.test	pass	labelframe-3.1	
@@ -10232,7 +10232,7 @@ ttk/nodecache.test	skip	nodecache-7.3	pixelProbe
 ttk/nodecache.test	skip	nodecache-8.1	testImageType
 ttk/notebook.test	pass	notebook-1.0	
 ttk/notebook.test	pass	notebook-1.1	
-ttk/notebook.test	fail	notebook-1.3	code 1/1: can't add .nb.t as slave of .nb | want: cannot add ".nb.t" as content of ".nb"
+ttk/notebook.test	pass	notebook-1.3	
 ttk/notebook.test	pass	notebook-1.4	
 ttk/notebook.test	pass	notebook-2.0	
 ttk/notebook.test	pass	notebook-2.1	
@@ -10288,12 +10288,12 @@ ttk/notebook.test	pass	notebook-1343984-2
 ttk/notebook.test	pass	notebook-198376af5a	
 ttk/notebook.test	pass	notebook-8.1	
 ttk/notebook.test	pass	notebook-8.2	
-ttk/notebook.test	fail	notebook-9.1	code 1/1: Slave index 3 out of bounds | want: Managed window index "3" out of bounds
-ttk/notebook.test	fail	notebook-9.2	code 1/1: Slave index 3 out of bounds | want: Managed window index "3" out of bounds
+ttk/notebook.test	pass	notebook-9.1	
+ttk/notebook.test	pass	notebook-9.2	
 ttk/notebook.test	fail	notebook-9.1	code 0/0,2: 0 | want: 1
 ttk/notebook.test	pass	notebook-9.2	
 ttk/notebook.test	pass	notebook-9.3	
-ttk/notebook.test	fail	notebook-10.1	code 1/0,2: invalid command name "ttk::notebook::ActivateTab" | want: 1 .e .e
+ttk/notebook.test	pass	notebook-10.1	
 ttk/panedwindow.test	pass	panedwindow-1.0	
 ttk/panedwindow.test	pass	panedwindow-1.0.1	
 ttk/panedwindow.test	pass	panedwindow-1.0.2	
@@ -10349,10 +10349,10 @@ ttk/progressbar.test	pass	progressbar-2.3
 ttk/progressbar.test	pass	progressbar-2.4	
 ttk/progressbar.test	pass	progressbar-2.5	
 ttk/progressbar.test	pass	progressbar-end	
-ttk/progressbar.test	fail	progressbar-3.1	code 1/0,2: unknown option "-anchor" | want: {} {} {} {} {} {} 75p 100.0 determinate horizontal 0 0.0 {}
-ttk/progressbar.test	fail	progressbar-3.2	code 1/0,2: unknown option "-anchor" | want: {-anchor e} {-foreground green} {-justify center} {-text {Cannot be seen}} {-wraplength 250}
-ttk/progressbar.test	fail	progressbar-3.3	code 1/0,2: unknown option "-font" | want: 1 1
-ttk/progressbar.test	fail	progressbar-3.4	setup: unknown option "-text"
+ttk/progressbar.test	pass	progressbar-3.1	
+ttk/progressbar.test	pass	progressbar-3.2	
+ttk/progressbar.test	fail	progressbar-3.3	code 0/0,2: 0 0 | want: 1 1
+ttk/progressbar.test	pass	progressbar-3.4	
 ttk/progressbar.test	pass	progressbar-4.1	
 ttk/progressbar.test	pass	progressbar-4.2	
 ttk/radiobutton.test	pass	radiobutton-1.1	
@@ -10405,7 +10405,7 @@ ttk/spinbox.test	pass	spinbox-3.0
 ttk/spinbox.test	pass	spinbox-4.0	
 ttk/spinbox.test	pass	spinbox-4.1	
 ttk/spinbox.test	pass	spinbox-4.2	
-ttk/spinbox.test	fail	spinbox-11.2	code 0/0,2: {A sample } { text} | want: {A sample } text
+ttk/spinbox.test	pass	spinbox-11.2	
 ttk/spinbox.test	pass	spinbox-nostomp-1	
 ttk/spinbox.test	pass	spinbox-nostomp-2	
 ttk/spinbox.test	pass	spinbox-nostomp-3	
@@ -10568,7 +10568,7 @@ ttk/treeview.test	pass	Focus_Ring-6.3
 ttk/treeview.test	pass	Focus_Ring-6.4	
 ttk/treeview.test	pass	Focus_Ring-6.5	
 ttk/treeview.test	pass	Focus_Ring-6.6	
-ttk/treeview.test	fail	Focus_Ring-6.7	code 0/0,2: 0 | want: 1
+ttk/treeview.test	pass	Focus_Ring-6.7	
 ttk/treeview.test	pass	Focus_Ring-6.8	
 ttk/treeview.test	pass	Heading_Height-7.1	
 ttk/treeview.test	pass	Heading_Height-7.2	
@@ -10577,7 +10577,7 @@ ttk/treeview.test	pass	Heading_Height-7.4
 ttk/treeview.test	pass	Heading_Height-7.5	
 ttk/treeview.test	pass	Heading_Height-7.6	
 ttk/treeview.test	pass	Heading_Height-7.7	
-ttk/treeview.test	fail	Heading_Height-7.8	code 0/0,2: 1 | want: 0
+ttk/treeview.test	pass	Heading_Height-7.8	
 ttk/treeview.test	pass	Heading_Height-7.9	
 ttk/treeview.test	pass	Heading_Height-7.10	
 ttk/treeview.test	pass	Heading_Height-7.11	
@@ -10618,18 +10618,18 @@ ttk/treeview.test	pass	Xview-9.17
 ttk/treeview.test	pass	Yview-10.1	
 ttk/treeview.test	pass	Yview-10.2	
 ttk/treeview.test	pass	Yview-10.3	
-ttk/treeview.test	fail	Yview-10.4	code 0/0,2: 0.0 0.3706896551724138 | want: 0.0 0.34*
+ttk/treeview.test	pass	Yview-10.4	
 ttk/treeview.test	pass	Yview-10.5	
-ttk/treeview.test	fail	Yview-10.6	code 0/0,2: 0.0 0.45689655172413796 | want: 0.0 0.44*
-ttk/treeview.test	fail	Yview-10.7	code 0/0,2: 0.5 0.9568965517241379 | want: 0.51* 0.96*
-ttk/treeview.test	fail	Yview-10.8	code 0/0,2: 0.5431034482758621 1.0 | want: 0.55* 1.0
-ttk/treeview.test	fail	Yview-10.9	code 0/0,2: 0.0 0.45689655172413796 | want: 0.0 0.44*
-ttk/treeview.test	fail	Yview-10.10	code 0/0,2: 0.5431034482758621 1.0 | want: 0.55* 1.0
+ttk/treeview.test	pass	Yview-10.6	
+ttk/treeview.test	pass	Yview-10.7	
+ttk/treeview.test	pass	Yview-10.8	
+ttk/treeview.test	pass	Yview-10.9	
+ttk/treeview.test	pass	Yview-10.10	
 ttk/treeview.test	pass	Yview-10.11	
 ttk/treeview.test	pass	Yview-10.12	
 ttk/treeview.test	pass	Yview-10.13	
-ttk/treeview.test	fail	Yview-10.14	code 0/0,2: 0.5431034482758621 1.0 | want: 0.55* 1.0
-ttk/treeview.test	fail	Yview-10.15	code 0/0,2: 0.5086206896551724 0.9655172413793104 | want: 0.51* 0.96*
+ttk/treeview.test	pass	Yview-10.14	
+ttk/treeview.test	pass	Yview-10.15	
 ttk/treeview.test	pass	Yview-10.16	
 ttk/treeview.test	pass	Yview-10.17	
 ttk/treeview.test	pass	Column-11.1	
@@ -10650,7 +10650,7 @@ ttk/treeview.test	pass	Column-11.15
 ttk/treeview.test	pass	Column-11.16	
 ttk/treeview.test	pass	Column-11.17	
 ttk/treeview.test	pass	Column-11.18	
-ttk/treeview.test	fail	Column-11.19	code 0/0,2: 196 | want: 200
+ttk/treeview.test	pass	Column-11.19	
 ttk/treeview.test	pass	Column-11.20	
 ttk/treeview.test	pass	Column-11.21	
 ttk/treeview.test	pass	Column-11.22	
@@ -10689,7 +10689,7 @@ ttk/treeview.test	pass	Drag_and_Drop-14.2
 ttk/treeview.test	pass	Drag_and_Drop-14.3	
 ttk/treeview.test	pass	Drag_and_Drop-14.4	
 ttk/treeview.test	pass	Drag_and_Drop-14.5	
-ttk/treeview.test	fail	Drag_and_Drop-14.6	code 0/0,2: 74 | want: 75
+ttk/treeview.test	pass	Drag_and_Drop-14.6	
 ttk/treeview.test	pass	Drag_and_Drop-14.7	
 ttk/treeview.test	pass	Drag_and_Drop-14.8	
 ttk/treeview.test	pass	Drag_and_Drop-14.9	
@@ -10698,12 +10698,12 @@ ttk/treeview.test	pass	Drag_and_Drop-14.11
 ttk/treeview.test	pass	Drag_and_Drop-14.12	
 ttk/treeview.test	pass	Drag_and_Drop-14.13	
 ttk/treeview.test	pass	Drag_and_Drop-14.14	
-ttk/treeview.test	fail	Drag_and_Drop-14.15	code 0/0,2: 196 725 | want: 200 1000
-ttk/treeview.test	fail	Drag_and_Drop-14.16	code 0/0,2: 196 240 | want: 200 20
-ttk/treeview.test	fail	Drag_and_Drop-14.17	code 0/0,2: 196 64 | want: 196 20
-ttk/treeview.test	fail	Drag_and_Drop-14.18	code 0/0,2: 197 358 | want: 197 412
-ttk/treeview.test	fail	Drag_and_Drop-14.19	code 0/0,2: 196 219 | want: 200 285
-ttk/treeview.test	fail	Drag_and_Drop-14.20	code 0/0,2: 219 181 | want: 285 85
+ttk/treeview.test	pass	Drag_and_Drop-14.15	
+ttk/treeview.test	pass	Drag_and_Drop-14.16	
+ttk/treeview.test	pass	Drag_and_Drop-14.17	
+ttk/treeview.test	pass	Drag_and_Drop-14.18	
+ttk/treeview.test	pass	Drag_and_Drop-14.19	
+ttk/treeview.test	pass	Drag_and_Drop-14.20	
 ttk/treeview.test	pass	Drag_and_Drop-14.21	
 ttk/treeview.test	pass	Drag_and_Drop-14.22	
 ttk/treeview.test	pass	Drag_and_Drop-14.23	
@@ -10712,23 +10712,23 @@ ttk/treeview.test	pass	Bbox-15.2
 ttk/treeview.test	pass	Bbox-15.3	
 ttk/treeview.test	pass	Bbox-15.4	
 ttk/treeview.test	pass	Bbox-15.5	
-ttk/treeview.test	fail	Bbox-15.6	code 0/0,2: 1 21 785 20 | want: 0 2? 800 20
-ttk/treeview.test	fail	Bbox-15.7	code 0/0,2: 1 21 196 20 | want: 0 2? 200 20
-ttk/treeview.test	fail	Bbox-15.8	code 0/0,2: 21 41 176 20 | want: 20 4? 180 20
+ttk/treeview.test	pass	Bbox-15.6	
+ttk/treeview.test	pass	Bbox-15.7	
+ttk/treeview.test	pass	Bbox-15.8	
 ttk/treeview.test	pass	Bbox-15.9	
 ttk/treeview.test	pass	Bbox-15.10	
-ttk/treeview.test	fail	Bbox-15.11	code 0/0,2: 1 21 800 20 | want: 0 2? 800 20
-ttk/treeview.test	fail	Bbox-15.12	code 0/0,2: {1 21 200 20} {} | want: {0 2? 200 20} {}
-ttk/treeview.test	fail	Bbox-15.13	code 0/0,2: {} {1 21 200 20} | want: {} {0 2? 200 20}
-ttk/treeview.test	fail	Bbox-15.14	code 0/0,2: 1 21 200 20 | want: 0 2? 200 20
-ttk/treeview.test	fail	Bbox-15.15	code 0/0,2: {1 21 200 20} {-199 21 200 20} | want: {0 2? 200 20} {-200 2? 200 20}
-ttk/treeview.test	fail	Bbox-15.16	code 0/0,2: {-399 21 200 20} {1 21 200 20} | want: {-400 2? 200 20} {0 2? 200 20}
-ttk/treeview.test	fail	Bbox-15.17	code 2/0,2: {{1 21 200 20} {201 21 200 20} {401 21 200 20} {601 21 200 20}} {{-399 21 200 20} {-199 21 200 20} {1 21 200 20} {201 21 200 20}} | want: {{0 2? 200 20} {200 2? 200 20} {400 2? 200 20} {600 2? 200 20}} {{0 2? 200 20} {-200 2? 200 20} {0 2? 200 20} {200 2? 200 20}}
-ttk/treeview.test	fail	Bbox-15.18	code 2/0,2: {{1 221 200 20} {201 221 200 20} {401 221 200 20} {601 221 200 20}} {{-399 221 200 20} {-199 221 200 20} {1 221 200 20} {201 221 200 20}} | want: {{0 22? 200 20} {200 22? 200 20} {400 22? 200 20} {600 22? 200 20}} {{0 22? 200 20} {-200 22? 200 20} {0 22? 200 20} {200 22? 200 20}}
-ttk/treeview.test	fail	Bbox-15.19	code 2/0,2: {{-399 21 200 20} {-199 21 200 20} {1 21 200 20} {201 21 200 20}} {{} {} {} {}} | want: {{0 2? 200 20} {-200 2? 200 20} {0 2? 200 20} {200 2? 200 20}} {{0 2? 200 20} {-200 2? 200 20} {0 2? 200 20} {200 2? 200 20}}
-ttk/treeview.test	fail	Bbox-15.20	code 2/0,2: {{-399 221 200 20} {-199 221 200 20} {1 221 200 20} {201 221 200 20}} {{} {} {} {}} | want: {{0 22? 200 20} {-200 22? 200 20} {0 22? 200 20} {200 22? 200 20}} {{} {} {} {}}
-ttk/treeview.test	fail	Bbox-15.21	code 2/0,2: {0.0 0.49074074074074076} {0.5092592592592593 1.0} | want: {0.0 0.46*} {0.53* 1.0}
-ttk/treeview.test	fail	Bbox-15.22	code 2/0,2: {0.0 0.48125} {0.3125 0.79375} | want: {0.0 1.0} {0.0 1.0}
+ttk/treeview.test	pass	Bbox-15.11	
+ttk/treeview.test	pass	Bbox-15.12	
+ttk/treeview.test	pass	Bbox-15.13	
+ttk/treeview.test	pass	Bbox-15.14	
+ttk/treeview.test	pass	Bbox-15.15	
+ttk/treeview.test	pass	Bbox-15.16	
+ttk/treeview.test	pass	Bbox-15.17	
+ttk/treeview.test	pass	Bbox-15.18	
+ttk/treeview.test	pass	Bbox-15.19	
+ttk/treeview.test	pass	Bbox-15.20	
+ttk/treeview.test	pass	Bbox-15.21	
+ttk/treeview.test	pass	Bbox-15.22	
 ttk/treeview.test	pass	Bbox-15.23	
 ttk/treeview.test	pass	Children-17.1	
 ttk/treeview.test	pass	Children-17.2	
@@ -11316,25 +11316,25 @@ ttk/treeview.test	pass	See-46.9
 ttk/treeview.test	pass	See-46.10	
 ttk/treeview.test	pass	See-46.11	
 ttk/treeview.test	pass	See-46.12	
-ttk/treeview.test	fail	See-46.13	code 0/0,2: -1 | want: 0
-ttk/treeview.test	fail	See-46.14	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.13	
+ttk/treeview.test	pass	See-46.14	
 ttk/treeview.test	pass	See-46.15	
-ttk/treeview.test	fail	See-46.16	code 0/0,2: -1 | want: 0
-ttk/treeview.test	fail	See-46.17	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.16	
+ttk/treeview.test	pass	See-46.17	
 ttk/treeview.test	pass	See-46.18	
-ttk/treeview.test	fail	See-46.19	code 0/0,2: 0 | want: -1
-ttk/treeview.test	fail	See-46.20	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	See-46.21	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	See-46.22	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	See-46.23	code 0/0,2: 0 | want: -1
-ttk/treeview.test	fail	See-46.24	code 0/0,2: 0 | want: -1
-ttk/treeview.test	fail	See-46.25	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.19	
+ttk/treeview.test	pass	See-46.20	
+ttk/treeview.test	pass	See-46.21	
+ttk/treeview.test	pass	See-46.22	
+ttk/treeview.test	pass	See-46.23	
+ttk/treeview.test	pass	See-46.24	
+ttk/treeview.test	pass	See-46.25	
 ttk/treeview.test	pass	See-46.26	
-ttk/treeview.test	fail	See-46.27	code 0/0,2: 0 | want: -1
-ttk/treeview.test	fail	See-46.28	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	See-46.29	code 0/0,2: 0 | want: 1
-ttk/treeview.test	fail	See-46.30	code 0/0,2: 0 | want: -1
-ttk/treeview.test	fail	See-46.31	code 0/0,2: 0 | want: -1
+ttk/treeview.test	pass	See-46.27	
+ttk/treeview.test	pass	See-46.28	
+ttk/treeview.test	pass	See-46.29	
+ttk/treeview.test	pass	See-46.30	
+ttk/treeview.test	pass	See-46.31	
 ttk/treeview.test	pass	See-46.32	
 ttk/treeview.test	pass	See-46.33	
 ttk/treeview.test	pass	See-46.34	
@@ -11352,8 +11352,8 @@ ttk/treeview.test	pass	Button_Events-47.1
 ttk/treeview.test	pass	Button_Events-47.2	
 ttk/treeview.test	pass	Button_Events-47.3	
 ttk/treeview.test	pass	Button_Events-47.4	
-ttk/treeview.test	fail	Button_Events-47.5	code 0/0,2: 1 1 | want: 0 0
-ttk/treeview.test	fail	Button_Events-47.6	code 0/0,2: 1 1 | want: 0 0
+ttk/treeview.test	pass	Button_Events-47.5	
+ttk/treeview.test	pass	Button_Events-47.6	
 ttk/treeview.test	pass	Button_Events-47.7	
 ttk/treeview.test	pass	Item_Events-48.1	
 ttk/treeview.test	pass	Item_Events-48.2	
@@ -11864,8 +11864,8 @@ ttk/treeview.test	pass	Tag_Bind-79.11
 ttk/treeview.test	pass	Tag_Bind-79.12	
 ttk/treeview.test	pass	Tag_Bind-79.13	
 ttk/treeview.test	pass	Tag_Bind-79.14	
-ttk/treeview.test	fail	Tag_Bind-79.15	code 0/0,2: red Float | want: red Decimal
-ttk/treeview.test	fail	Tag_Bind-79.16	code 0/0,2: red Float | want: red Decimal
+ttk/treeview.test	pass	Tag_Bind-79.15	
+ttk/treeview.test	pass	Tag_Bind-79.16	
 ttk/treeview.test	pass	Tag_Bind-79.17	
 ttk/treeview.test	pass	Tag_Bind-79.18	
 ttk/treeview.test	pass	Tag_Bind-79.19	
@@ -11996,11 +11996,11 @@ ttk/treeview.test	pass	Identify-89.24
 ttk/treeview.test	pass	Identify-89.25	
 ttk/treeview.test	pass	Identify-89.26	
 ttk/treeview.test	pass	Identify-89.27	
-ttk/treeview.test	fail	Identify-89.28	code 0/0,2: text text text text | want: padding padding padding padding
-ttk/treeview.test	fail	Identify-89.29	code 0/0,2: text text text text | want: padding padding padding padding
+ttk/treeview.test	pass	Identify-89.28	
+ttk/treeview.test	pass	Identify-89.29	
 ttk/treeview.test	pass	Identify-89.30	
 ttk/treeview.test	pass	Identify-89.31	
-ttk/treeview.test	fail	Identify-89.32	code 0/0,2: Treeitem.indicator Treeitem.indicator text text | want: text text text text
+ttk/treeview.test	pass	Identify-89.32	
 ttk/treeview.test	pass	Identify-89.33	
 ttk/treeview.test	pass	Identify-89.34	
 ttk/treeview.test	pass	Identify-89.35	

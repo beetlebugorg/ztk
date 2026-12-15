@@ -55,221 +55,8 @@ color.test	skip	color-3.2	1	platform	a property of a real X11 display: a second 
 color.test	skip	color-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-4.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-config.test	skip	config-1.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-1.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-2.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-3.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.10	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.11	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.12	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.13	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.14	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.15	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.16	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.17	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.18	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.19	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.20	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.21	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.22	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.23	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.24	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.25	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.26	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.27	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.28	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.29	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.29a	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.30	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.31	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.32	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.33	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.34	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.35	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.36	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.37	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.38	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.39	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.40	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.41	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.42	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.43	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.44	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.45	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.46	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.47	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.48	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.49	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.50	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.51	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.52	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.53	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.54	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.55	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.56	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.57	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.58	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.59	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.60	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.61	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.62	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.63	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.64	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.65	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.66	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.67	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.68	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.69	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.70	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.71	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.72	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.73	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.74	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.75	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.76	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.77	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.78	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.79	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.80	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.81	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.82	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.83	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.84	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.85	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.86	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.87	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.88	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.89	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.90	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.91	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.92	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.93	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.94	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.95	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.96	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.97	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.98	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.99	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.100	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.101	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.102	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.103	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.104	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.105	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.106	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.107	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.108	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.109	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.110	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.111	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.112	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.113	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.114	1	internals	a C test command of the Tk test binary
-config.test	skip	config-4.115	1	internals	a C test command of the Tk test binary
-config.test	skip	config-5.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-5.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-5.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-6.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.10	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.11	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.12	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.13	1	internals	a C test command of the Tk test binary
-config.test	skip	config-7.14	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.10	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.11	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.12	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.13	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.14	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.15	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.16	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.17	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.18	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.19	1	internals	a C test command of the Tk test binary
-config.test	skip	config-8.20	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.10	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.11	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.12	1	internals	a C test command of the Tk test binary
-config.test	skip	config-9.13	1	internals	a C test command of the Tk test binary
-config.test	skip	config-10.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-10.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-10.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-10.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-11.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-11.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-11.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.1	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.2	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.3	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.4	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.5	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.6	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.7	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.8	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.9	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.10	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.11	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.12	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.13	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.14	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.15	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.16	1	internals	a C test command of the Tk test binary
-config.test	skip	config-12.17	1	internals	a C test command of the Tk test binary
+config.test	fail	config-2.1	1	bug	a difference from wish with no rule
+config.test	skip	config-8.12	1	tcl	tcltest skips it in wish too
 cursor.test	skip	cursor-1.1	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.2	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.3	1	internals	a C test command of the Tk test binary
@@ -658,24 +445,6 @@ textDisp.test	skip	textDisp-6.10	1	platform	a constraint of Windows or Aqua
 textDisp.test	skip	textDisp-33.5	1	platform	a constraint of Windows or Aqua
 textDisp.test	skip	textDisp-36.1	1	tcl	tcltest skips it in wish too
 textImage.test	skip	textImage-4.3	1	fonts	the metrics of the fonts of an X server
-textIndex.test	skip	textIndex-1.1	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.2	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.3	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.4	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.5	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.6	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.7	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.8	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.9	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.10	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.11	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.12	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.13	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.14	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.15	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.16	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.17	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-1.18	1	internals	a C test command of the Tk test binary
 textIndex.test	skip	textIndex-3.2	1	tcl	tcltest skips it in wish too
 textIndex.test	skip	textIndex-3.4	1	tcl	tcltest skips it in wish too
 textIndex.test	skip	textIndex-3.6	1	tcl	tcltest skips it in wish too
@@ -687,19 +456,6 @@ textIndex.test	skip	textIndex-5.5	1	fonts	the metrics of the fonts of an X serve
 textIndex.test	skip	textIndex-5.6	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.7	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.8	1	fonts	the metrics of the fonts of an X server
-textIndex.test	skip	textIndex-11.1	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.2	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.3	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.4	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.5	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.6	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-11.7	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.1	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.2	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.3	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.4	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.5	1	internals	a C test command of the Tk test binary
-textIndex.test	skip	textIndex-13.6	1	internals	a C test command of the Tk test binary
 tk.test	skip	tk-4.7	1	platform	a constraint of Windows or Aqua
 unixButton.test	skip	unixbutton-1.4	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.5	1	tcl	tcltest skips it in wish too
@@ -727,18 +483,17 @@ unixEmbed.test	skip	unixEmbed-9.1	1	internals	a C test command of the Tk test bi
 unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-9.2a	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-11.2	1	tcl	real wish skips it too
-unixFont.test	fail	unixfont-1.2	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.2	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.3	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.4	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.6	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.8	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-2.9	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-5.12	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-8.4	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-8.6	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-9.1	1	bug	a difference from wish with no rule
-unixFont.test	fail	unixfont-9.2	1	bug	a difference from wish with no rule
+unixFont.test	fail	unixfont-1.2	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.2	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.3	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.4	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.6	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.8	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.9	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-8.4	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-8.6	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-9.1	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-9.2	1	fonts	the core fonts of an X server, which ztk does not use
 unixWm.test	skip	unixWm-5.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.3	1	tcl	tcltest skips it in wish too
@@ -896,7 +651,6 @@ winDialog.test	skip	winDialog-5.12.10	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.12.11	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.13	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.14	1	platform	a constraint of Windows or Aqua
-winDialog.test	skip	winDialog-5.15	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.16	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.17	1	platform	a constraint of Windows or Aqua
 winDialog.test	skip	winDialog-5.18	1	platform	a constraint of Windows or Aqua

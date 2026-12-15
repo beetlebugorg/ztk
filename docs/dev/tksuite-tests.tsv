@@ -1526,221 +1526,221 @@ color.test	skip	color-3.2	colorsFree
 color.test	skip	color-3.3	colorsFree
 color.test	skip	color-3.4	colorsFree
 color.test	skip	color-4.1	colorsFree
-config.test	skip	config-1.1	testobjconfig
-config.test	skip	config-1.2	testobjconfig
-config.test	skip	config-1.3	testobjconfig
-config.test	skip	config-1.4	testobjconfig
-config.test	skip	config-1.5	testobjconfig
-config.test	skip	config-1.6	testobjconfig
-config.test	skip	config-1.7	testobjconfig
-config.test	skip	config-1.8	testobjconfig
-config.test	skip	config-1.9	testobjconfig
-config.test	skip	config-2.1	testobjconfig
-config.test	skip	config-3.1	testobjconfig
-config.test	skip	config-3.2	testobjconfig
-config.test	skip	config-3.3	testobjconfig
-config.test	skip	config-3.4	testobjconfig
-config.test	skip	config-3.5	testobjconfig
-config.test	skip	config-3.6	testobjconfig
-config.test	skip	config-3.7	testobjconfig
-config.test	skip	config-3.8	testobjconfig
-config.test	skip	config-3.9	testobjconfig
-config.test	skip	config-4.1	testobjconfig
-config.test	skip	config-4.2	testobjconfig
-config.test	skip	config-4.3	testobjconfig
-config.test	skip	config-4.4	testobjconfig
-config.test	skip	config-4.5	testobjconfig
-config.test	skip	config-4.6	testobjconfig
-config.test	skip	config-4.7	testobjconfig
-config.test	skip	config-4.8	testobjconfig
-config.test	skip	config-4.9	testobjconfig
-config.test	skip	config-4.10	testobjconfig
-config.test	skip	config-4.11	testobjconfig
-config.test	skip	config-4.12	testobjconfig
-config.test	skip	config-4.13	testobjconfig
-config.test	skip	config-4.14	testobjconfig
-config.test	skip	config-4.15	testobjconfig
-config.test	skip	config-4.16	testobjconfig
-config.test	skip	config-4.17	testobjconfig
-config.test	skip	config-4.18	testobjconfig
-config.test	skip	config-4.19	testobjconfig
-config.test	skip	config-4.20	testobjconfig
-config.test	skip	config-4.21	testobjconfig
-config.test	skip	config-4.22	testobjconfig
-config.test	skip	config-4.23	testobjconfig
-config.test	skip	config-4.24	testobjconfig
-config.test	skip	config-4.25	testobjconfig
-config.test	skip	config-4.26	testobjconfig
-config.test	skip	config-4.27	testobjconfig
-config.test	skip	config-4.28	testobjconfig
-config.test	skip	config-4.29	testobjconfig
-config.test	skip	config-4.29a	testobjconfig
-config.test	skip	config-4.30	testobjconfig
-config.test	skip	config-4.31	testobjconfig
-config.test	skip	config-4.32	testobjconfig
-config.test	skip	config-4.33	testobjconfig
-config.test	skip	config-4.34	testobjconfig
-config.test	skip	config-4.35	testobjconfig
-config.test	skip	config-4.36	testobjconfig
-config.test	skip	config-4.37	testobjconfig
-config.test	skip	config-4.38	testobjconfig
-config.test	skip	config-4.39	testobjconfig
-config.test	skip	config-4.40	testobjconfig
-config.test	skip	config-4.41	testobjconfig
-config.test	skip	config-4.42	testobjconfig
-config.test	skip	config-4.43	testobjconfig
-config.test	skip	config-4.44	testobjconfig
-config.test	skip	config-4.45	testobjconfig
-config.test	skip	config-4.46	testobjconfig
-config.test	skip	config-4.47	testobjconfig
-config.test	skip	config-4.48	testobjconfig
-config.test	skip	config-4.49	testobjconfig
-config.test	skip	config-4.50	testobjconfig
-config.test	skip	config-4.51	testobjconfig
-config.test	skip	config-4.52	testobjconfig
-config.test	skip	config-4.53	testobjconfig
-config.test	skip	config-4.54	testobjconfig
-config.test	skip	config-4.55	testobjconfig
-config.test	skip	config-4.56	testobjconfig
-config.test	skip	config-4.57	testobjconfig
-config.test	skip	config-4.58	testobjconfig
-config.test	skip	config-4.59	testobjconfig
-config.test	skip	config-4.60	testobjconfig
-config.test	skip	config-4.61	testobjconfig
-config.test	skip	config-4.62	testobjconfig
-config.test	skip	config-4.63	testobjconfig
-config.test	skip	config-4.64	testobjconfig
-config.test	skip	config-4.65	testobjconfig
-config.test	skip	config-4.66	testobjconfig
-config.test	skip	config-4.67	testobjconfig
-config.test	skip	config-4.68	testobjconfig
-config.test	skip	config-4.69	testobjconfig
-config.test	skip	config-4.70	testobjconfig
-config.test	skip	config-4.71	testobjconfig
-config.test	skip	config-4.72	testobjconfig
-config.test	skip	config-4.73	testobjconfig
-config.test	skip	config-4.74	testobjconfig
-config.test	skip	config-4.75	testobjconfig
-config.test	skip	config-4.76	testobjconfig
-config.test	skip	config-4.77	testobjconfig
-config.test	skip	config-4.78	testobjconfig
-config.test	skip	config-4.79	testobjconfig
-config.test	skip	config-4.80	testobjconfig
-config.test	skip	config-4.81	testobjconfig
-config.test	skip	config-4.82	testobjconfig
-config.test	skip	config-4.83	testobjconfig
-config.test	skip	config-4.84	testobjconfig
-config.test	skip	config-4.85	testobjconfig
-config.test	skip	config-4.86	testobjconfig
-config.test	skip	config-4.87	testobjconfig
-config.test	skip	config-4.88	testobjconfig
-config.test	skip	config-4.89	testobjconfig
-config.test	skip	config-4.90	testobjconfig
-config.test	skip	config-4.91	testobjconfig
-config.test	skip	config-4.92	testobjconfig
-config.test	skip	config-4.93	testobjconfig
-config.test	skip	config-4.94	testobjconfig
-config.test	skip	config-4.95	testobjconfig
-config.test	skip	config-4.96	testobjconfig
-config.test	skip	config-4.97	testobjconfig
-config.test	skip	config-4.98	testobjconfig
-config.test	skip	config-4.99	testobjconfig
-config.test	skip	config-4.100	testobjconfig
-config.test	skip	config-4.101	testobjconfig
-config.test	skip	config-4.102	testobjconfig
-config.test	skip	config-4.103	testobjconfig
-config.test	skip	config-4.104	testobjconfig
-config.test	skip	config-4.105	testobjconfig
-config.test	skip	config-4.106	testobjconfig
-config.test	skip	config-4.107	testobjconfig
-config.test	skip	config-4.108	testobjconfig
-config.test	skip	config-4.109	testobjconfig
-config.test	skip	config-4.110	testobjconfig
-config.test	skip	config-4.111	testobjconfig
-config.test	skip	config-4.112	testobjconfig
-config.test	skip	config-4.113	testobjconfig
-config.test	skip	config-4.114	testobjconfig
-config.test	skip	config-4.115	testobjconfig
-config.test	skip	config-5.1	testobjconfig
-config.test	skip	config-5.2	testobjconfig
-config.test	skip	config-5.3	testobjconfig
-config.test	skip	config-6.1	testobjconfig
-config.test	skip	config-6.2	testobjconfig
-config.test	skip	config-6.3	testobjconfig
-config.test	skip	config-6.4	testobjconfig
-config.test	skip	config-6.5	testobjconfig
-config.test	skip	config-6.6	testobjconfig
-config.test	skip	config-7.1	testobjconfig
-config.test	skip	config-7.2	testobjconfig
-config.test	skip	config-7.3	testobjconfig
-config.test	skip	config-7.4	testobjconfig
-config.test	skip	config-7.5	testobjconfig
-config.test	skip	config-7.6	testobjconfig
-config.test	skip	config-7.7	testobjconfig
-config.test	skip	config-7.8	testobjconfig
-config.test	skip	config-7.9	testobjconfig
-config.test	skip	config-7.10	testobjconfig
-config.test	skip	config-7.11	testobjconfig
-config.test	skip	config-7.12	testobjconfig
-config.test	skip	config-7.13	testobjconfig
-config.test	skip	config-7.14	testobjconfig
-config.test	skip	config-8.1	testobjconfig
-config.test	skip	config-8.2	testobjconfig
-config.test	skip	config-8.3	testobjconfig
-config.test	skip	config-8.4	testobjconfig
-config.test	skip	config-8.5	testobjconfig
-config.test	skip	config-8.6	testobjconfig
-config.test	skip	config-8.7	testobjconfig
-config.test	skip	config-8.8	testobjconfig
-config.test	skip	config-8.9	testobjconfig
-config.test	skip	config-8.10	testobjconfig
-config.test	skip	config-8.11	testobjconfig
-config.test	skip	config-8.12	testobjconfig
-config.test	skip	config-8.13	testobjconfig
-config.test	skip	config-8.14	testobjconfig
-config.test	skip	config-8.15	testobjconfig
-config.test	skip	config-8.16	testobjconfig
-config.test	skip	config-8.17	testobjconfig
-config.test	skip	config-8.18	testobjconfig
-config.test	skip	config-8.19	testobjconfig
-config.test	skip	config-8.20	testobjconfig
-config.test	skip	config-9.1	testobjconfig
-config.test	skip	config-9.2	testobjconfig
-config.test	skip	config-9.3	testobjconfig
-config.test	skip	config-9.4	testobjconfig
-config.test	skip	config-9.5	testobjconfig
-config.test	skip	config-9.6	testobjconfig
-config.test	skip	config-9.7	testobjconfig
-config.test	skip	config-9.8	testobjconfig
-config.test	skip	config-9.9	testobjconfig
-config.test	skip	config-9.10	testobjconfig
-config.test	skip	config-9.11	testobjconfig
-config.test	skip	config-9.12	testobjconfig
-config.test	skip	config-9.13	testobjconfig
-config.test	skip	config-10.1	testobjconfig
-config.test	skip	config-10.2	testobjconfig
-config.test	skip	config-10.3	testobjconfig
-config.test	skip	config-10.4	testobjconfig
-config.test	skip	config-11.1	testobjconfig
-config.test	skip	config-11.2	testobjconfig
-config.test	skip	config-11.3	testobjconfig
-config.test	skip	config-12.1	testobjconfig
-config.test	skip	config-12.2	testobjconfig
-config.test	skip	config-12.3	testobjconfig
-config.test	skip	config-12.4	testobjconfig
-config.test	skip	config-12.5	testobjconfig
-config.test	skip	config-12.6	testobjconfig
-config.test	skip	config-12.7	testobjconfig
-config.test	skip	config-12.8	testobjconfig
-config.test	skip	config-12.9	testobjconfig
-config.test	skip	config-12.10	testobjconfig
-config.test	skip	config-12.11	testobjconfig
-config.test	skip	config-12.12	testobjconfig
-config.test	skip	config-12.13	testobjconfig
-config.test	skip	config-12.14	testobjconfig
-config.test	skip	config-12.15	testobjconfig
-config.test	skip	config-12.16	testobjconfig
-config.test	skip	config-12.17	testobjconfig
+config.test	pass	config-1.1	
+config.test	pass	config-1.2	
+config.test	pass	config-1.3	
+config.test	pass	config-1.4	
+config.test	pass	config-1.5	
+config.test	pass	config-1.6	
+config.test	pass	config-1.7	
+config.test	pass	config-1.8	
+config.test	pass	config-1.9	
+config.test	fail	config-2.1	code 0/0,2: {2 4 -three 3 2 -one} {3 2 -one} {1 4 -three 3 2 -one} {3 2 -one} | want: {3 4 -three 2 2 -one} {2 2 -one} {} {2 2 -one}
+config.test	pass	config-3.1	
+config.test	pass	config-3.2	
+config.test	pass	config-3.3	
+config.test	pass	config-3.4	
+config.test	pass	config-3.5	
+config.test	pass	config-3.6	
+config.test	pass	config-3.7	
+config.test	pass	config-3.8	
+config.test	pass	config-3.9	
+config.test	pass	config-4.1	
+config.test	pass	config-4.2	
+config.test	pass	config-4.3	
+config.test	pass	config-4.4	
+config.test	pass	config-4.5	
+config.test	pass	config-4.6	
+config.test	pass	config-4.7	
+config.test	pass	config-4.8	
+config.test	pass	config-4.9	
+config.test	pass	config-4.10	
+config.test	pass	config-4.11	
+config.test	pass	config-4.12	
+config.test	pass	config-4.13	
+config.test	pass	config-4.14	
+config.test	pass	config-4.15	
+config.test	pass	config-4.16	
+config.test	pass	config-4.17	
+config.test	pass	config-4.18	
+config.test	pass	config-4.19	
+config.test	pass	config-4.20	
+config.test	pass	config-4.21	
+config.test	pass	config-4.22	
+config.test	pass	config-4.23	
+config.test	pass	config-4.24	
+config.test	pass	config-4.25	
+config.test	pass	config-4.26	
+config.test	pass	config-4.27	
+config.test	pass	config-4.28	
+config.test	pass	config-4.29	
+config.test	pass	config-4.29a	
+config.test	pass	config-4.30	
+config.test	pass	config-4.31	
+config.test	pass	config-4.32	
+config.test	pass	config-4.33	
+config.test	pass	config-4.34	
+config.test	pass	config-4.35	
+config.test	pass	config-4.36	
+config.test	pass	config-4.37	
+config.test	pass	config-4.38	
+config.test	pass	config-4.39	
+config.test	pass	config-4.40	
+config.test	pass	config-4.41	
+config.test	pass	config-4.42	
+config.test	pass	config-4.43	
+config.test	pass	config-4.44	
+config.test	pass	config-4.45	
+config.test	pass	config-4.46	
+config.test	pass	config-4.47	
+config.test	pass	config-4.48	
+config.test	pass	config-4.49	
+config.test	pass	config-4.50	
+config.test	pass	config-4.51	
+config.test	pass	config-4.52	
+config.test	pass	config-4.53	
+config.test	pass	config-4.54	
+config.test	pass	config-4.55	
+config.test	pass	config-4.56	
+config.test	pass	config-4.57	
+config.test	pass	config-4.58	
+config.test	pass	config-4.59	
+config.test	pass	config-4.60	
+config.test	pass	config-4.61	
+config.test	pass	config-4.62	
+config.test	pass	config-4.63	
+config.test	pass	config-4.64	
+config.test	pass	config-4.65	
+config.test	pass	config-4.66	
+config.test	pass	config-4.67	
+config.test	pass	config-4.68	
+config.test	pass	config-4.69	
+config.test	pass	config-4.70	
+config.test	pass	config-4.71	
+config.test	pass	config-4.72	
+config.test	pass	config-4.73	
+config.test	pass	config-4.74	
+config.test	pass	config-4.75	
+config.test	pass	config-4.76	
+config.test	pass	config-4.77	
+config.test	pass	config-4.78	
+config.test	pass	config-4.79	
+config.test	pass	config-4.80	
+config.test	pass	config-4.81	
+config.test	pass	config-4.82	
+config.test	pass	config-4.83	
+config.test	pass	config-4.84	
+config.test	pass	config-4.85	
+config.test	pass	config-4.86	
+config.test	pass	config-4.87	
+config.test	pass	config-4.88	
+config.test	pass	config-4.89	
+config.test	pass	config-4.90	
+config.test	pass	config-4.91	
+config.test	pass	config-4.92	
+config.test	pass	config-4.93	
+config.test	pass	config-4.94	
+config.test	pass	config-4.95	
+config.test	pass	config-4.96	
+config.test	pass	config-4.97	
+config.test	pass	config-4.98	
+config.test	pass	config-4.99	
+config.test	pass	config-4.100	
+config.test	pass	config-4.101	
+config.test	pass	config-4.102	
+config.test	pass	config-4.103	
+config.test	pass	config-4.104	
+config.test	pass	config-4.105	
+config.test	pass	config-4.106	
+config.test	pass	config-4.107	
+config.test	pass	config-4.108	
+config.test	pass	config-4.109	
+config.test	pass	config-4.110	
+config.test	pass	config-4.111	
+config.test	pass	config-4.112	
+config.test	pass	config-4.113	
+config.test	pass	config-4.114	
+config.test	pass	config-4.115	
+config.test	pass	config-5.1	
+config.test	pass	config-5.2	
+config.test	pass	config-5.3	
+config.test	pass	config-6.1	
+config.test	pass	config-6.2	
+config.test	pass	config-6.3	
+config.test	pass	config-6.4	
+config.test	pass	config-6.5	
+config.test	pass	config-6.6	
+config.test	pass	config-7.1	
+config.test	pass	config-7.2	
+config.test	pass	config-7.3	
+config.test	pass	config-7.4	
+config.test	pass	config-7.5	
+config.test	pass	config-7.6	
+config.test	pass	config-7.7	
+config.test	pass	config-7.8	
+config.test	pass	config-7.9	
+config.test	pass	config-7.10	
+config.test	pass	config-7.11	
+config.test	pass	config-7.12	
+config.test	pass	config-7.13	
+config.test	pass	config-7.14	
+config.test	pass	config-8.1	
+config.test	pass	config-8.2	
+config.test	pass	config-8.3	
+config.test	pass	config-8.4	
+config.test	pass	config-8.5	
+config.test	pass	config-8.6	
+config.test	pass	config-8.7	
+config.test	pass	config-8.8	
+config.test	pass	config-8.9	
+config.test	pass	config-8.10	
+config.test	pass	config-8.11	
+config.test	skip	config-8.12	nonPortable
+config.test	pass	config-8.13	
+config.test	pass	config-8.14	
+config.test	pass	config-8.15	
+config.test	pass	config-8.16	
+config.test	pass	config-8.17	
+config.test	pass	config-8.18	
+config.test	pass	config-8.19	
+config.test	pass	config-8.20	
+config.test	pass	config-9.1	
+config.test	pass	config-9.2	
+config.test	pass	config-9.3	
+config.test	pass	config-9.4	
+config.test	pass	config-9.5	
+config.test	pass	config-9.6	
+config.test	pass	config-9.7	
+config.test	pass	config-9.8	
+config.test	pass	config-9.9	
+config.test	pass	config-9.10	
+config.test	pass	config-9.11	
+config.test	pass	config-9.12	
+config.test	pass	config-9.13	
+config.test	pass	config-10.1	
+config.test	pass	config-10.2	
+config.test	pass	config-10.3	
+config.test	pass	config-10.4	
+config.test	pass	config-11.1	
+config.test	pass	config-11.2	
+config.test	pass	config-11.3	
+config.test	pass	config-12.1	
+config.test	pass	config-12.2	
+config.test	pass	config-12.3	
+config.test	pass	config-12.4	
+config.test	pass	config-12.5	
+config.test	pass	config-12.6	
+config.test	pass	config-12.7	
+config.test	pass	config-12.8	
+config.test	pass	config-12.9	
+config.test	pass	config-12.10	
+config.test	pass	config-12.11	
+config.test	pass	config-12.12	
+config.test	pass	config-12.13	
+config.test	pass	config-12.14	
+config.test	pass	config-12.15	
+config.test	pass	config-12.16	
+config.test	pass	config-12.17	
 config.test	pass	config-13.1	
 config.test	pass	config-13.2	
 config.test	pass	config-13.3	
@@ -7817,24 +7817,24 @@ textImage.test	pass	textImage-4.1
 textImage.test	pass	textImage-4.2	
 textImage.test	skip	textImage-4.3	fonts
 textImage.test	pass	textImage-5.1	
-textIndex.test	skip	textIndex-1.1	testtext
-textIndex.test	skip	textIndex-1.2	testtext
-textIndex.test	skip	textIndex-1.3	testtext
-textIndex.test	skip	textIndex-1.4	testtext
-textIndex.test	skip	textIndex-1.5	testtext
-textIndex.test	skip	textIndex-1.6	testtext
-textIndex.test	skip	textIndex-1.7	testtext
-textIndex.test	skip	textIndex-1.8	testtext
-textIndex.test	skip	textIndex-1.9	testtext
-textIndex.test	skip	textIndex-1.10	testtext
-textIndex.test	skip	textIndex-1.11	testtext
-textIndex.test	skip	textIndex-1.12	testtext
-textIndex.test	skip	textIndex-1.13	testtext
-textIndex.test	skip	textIndex-1.14	testtext
-textIndex.test	skip	textIndex-1.15	testtext
-textIndex.test	skip	textIndex-1.16	testtext
-textIndex.test	skip	textIndex-1.17	testtext
-textIndex.test	skip	textIndex-1.18	testtext
+textIndex.test	pass	textIndex-1.1	
+textIndex.test	pass	textIndex-1.2	
+textIndex.test	pass	textIndex-1.3	
+textIndex.test	pass	textIndex-1.4	
+textIndex.test	pass	textIndex-1.5	
+textIndex.test	pass	textIndex-1.6	
+textIndex.test	pass	textIndex-1.7	
+textIndex.test	pass	textIndex-1.8	
+textIndex.test	pass	textIndex-1.9	
+textIndex.test	pass	textIndex-1.10	
+textIndex.test	pass	textIndex-1.11	
+textIndex.test	pass	textIndex-1.12	
+textIndex.test	pass	textIndex-1.13	
+textIndex.test	pass	textIndex-1.14	
+textIndex.test	pass	textIndex-1.15	
+textIndex.test	pass	textIndex-1.16	
+textIndex.test	pass	textIndex-1.17	
+textIndex.test	pass	textIndex-1.18	
 textIndex.test	pass	textIndex-2.1	
 textIndex.test	pass	textIndex-2.2	
 textIndex.test	pass	textIndex-2.3	
@@ -7900,13 +7900,13 @@ textIndex.test	pass	textIndex-10.7
 textIndex.test	pass	textIndex-10.8	
 textIndex.test	pass	textIndex-10.9	
 textIndex.test	pass	textIndex-10.10	
-textIndex.test	skip	textIndex-11.1	testtext
-textIndex.test	skip	textIndex-11.2	testtext
-textIndex.test	skip	textIndex-11.3	testtext
-textIndex.test	skip	textIndex-11.4	testtext
-textIndex.test	skip	textIndex-11.5	testtext
-textIndex.test	skip	textIndex-11.6	testtext
-textIndex.test	skip	textIndex-11.7	testtext
+textIndex.test	pass	textIndex-11.1	
+textIndex.test	pass	textIndex-11.2	
+textIndex.test	pass	textIndex-11.3	
+textIndex.test	pass	textIndex-11.4	
+textIndex.test	pass	textIndex-11.5	
+textIndex.test	pass	textIndex-11.6	
+textIndex.test	pass	textIndex-11.7	
 textIndex.test	pass	textIndex-12.1	
 textIndex.test	pass	textIndex-12.2	
 textIndex.test	pass	textIndex-12.3	
@@ -7921,12 +7921,12 @@ textIndex.test	pass	textIndex-12.11
 textIndex.test	pass	textIndex-12.12	
 textIndex.test	pass	textIndex-12.13	
 textIndex.test	pass	textIndex-12.14	
-textIndex.test	skip	textIndex-13.1	testtext
-textIndex.test	skip	textIndex-13.2	testtext
-textIndex.test	skip	textIndex-13.3	testtext
-textIndex.test	skip	textIndex-13.4	testtext
-textIndex.test	skip	textIndex-13.5	testtext
-textIndex.test	skip	textIndex-13.6	testtext
+textIndex.test	pass	textIndex-13.1	
+textIndex.test	pass	textIndex-13.2	
+textIndex.test	pass	textIndex-13.3	
+textIndex.test	pass	textIndex-13.4	
+textIndex.test	pass	textIndex-13.5	
+textIndex.test	pass	textIndex-13.6	
 textIndex.test	pass	textIndex-14.1	
 textIndex.test	pass	textIndex-14.2	
 textIndex.test	pass	textIndex-14.3	
@@ -8471,7 +8471,7 @@ unixFont.test	pass	unixfont-5.8
 unixFont.test	pass	unixfont-5.9	
 unixFont.test	pass	unixfont-5.10	
 unixFont.test	pass	unixfont-5.11	
-unixFont.test	fail	unixfont-5.12	code 0/0,2: 21 28 | want: 42 28
+unixFont.test	pass	unixfont-5.12	
 unixFont.test	pass	unixfont-6.1	
 unixFont.test	pass	unixfont-6.2	
 unixFont.test	pass	unixfont-6.3	
@@ -9029,7 +9029,6 @@ winDialog.test	skip	winDialog-5.12.10	nt
 winDialog.test	skip	winDialog-5.12.11	nt
 winDialog.test	skip	winDialog-5.13	nt
 winDialog.test	skip	winDialog-5.14	nt
-winDialog.test	skip	winDialog-5.15	nt
 winDialog.test	skip	winDialog-5.16	nt
 winDialog.test	skip	winDialog-5.17	nt
 winDialog.test	skip	winDialog-5.18	nt
