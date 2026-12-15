@@ -318,8 +318,8 @@ pub fn cmdEmbed(w: *Widget, it: *ztcl.Interp, argv: []const Value, kind: Kind) z
         var many = false;
         for (subs) |n| many = many or std.mem.startsWith(u8, n, sub);
         const bad = if (many) "ambiguous" else "bad";
-        if (kind == .window) return it.fail("{s} window option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
-        return it.fail("{s} option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
+        if (kind == .window) return options.failCode(it, "TCL LOOKUP INDEX {window option}", sub, "{s} window option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
+        return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be cget, configure, create, or names", .{ bad, sub });
     };
     const a = it.alloc();
     switch (which) {

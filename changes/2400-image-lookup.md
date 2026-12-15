@@ -1,0 +1,1 @@
+- **Codes of image and embed lookups (#2400).** A bad subcommand of `image`, and of the `image` and `window` subcommands of a text widget, gives the error code `TCL LOOKUP INDEX`, as `wish` does.

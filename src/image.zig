@@ -724,7 +724,8 @@ fn pick(it: *ztcl.Interp, given: []const u8, words: []const []const u8, what: []
         if (i > 0) try list.appendSlice(a, if (i + 1 == words.len) (if (words.len > 2) ", or " else " or ") else ", ");
         try list.appendSlice(a, wd);
     }
-    return it.fail("{s} {s} \"{s}\": must be {s}", .{ if (n >= 2) "ambiguous" else "bad", what, given, list.items });
+    const code = try std.fmt.allocPrint(a, "TCL LOOKUP INDEX {s}", .{what});
+    return options.failCode(it, code, given, "{s} {s} \"{s}\": must be {s}", .{ if (n >= 2) "ambiguous" else "bad", what, given, list.items });
 }
 
 /// The photo of the command that runs, by its `ctx`, so that a command
