@@ -645,8 +645,10 @@ pub const AppKit = struct {
     fn vSetMaterials(ptr: *anyopaque, win: *Window, all: []const Backdrop) void {
         const a = self(ptr);
         const w = winOf(win);
-        // The surfaces first: each frame sets their contents again, as the
-        // engine draws into the same IOSurface.
+        // No implicit animation: a new frame of a surface shows at once,
+        // with no fade from the last one.
+        objc.call(fn (Class, Sel, bool) callconv(.c) void, objc.class("CATransaction").?, "setDisableActions:", .{true});
+        // The surfaces first: each frame sets their contents again.
         var mats: std.ArrayListUnmanaged(Backdrop) = .empty;
         defer mats.deinit(a.gpa);
         var n_surf: usize = 0;
@@ -665,6 +667,11 @@ pub const AppKit = struct {
         }
         const list = mats.items;
         objc.send(w.layer, "setOpaque:", .{list.len == 0 and n_surf == 0});
+        // A frame with surfaces presents in the transaction of the thread,
+        // with the changes of the surface views, so the hole of the layer
+        // and the page move together (the core draws it on the main thread).
+        const live = objc.call(fn (Id, Sel) callconv(.c) bool, w.ns_window, "inLiveResize", .{});
+        objc.send(w.layer, "setPresentsWithTransaction:", .{live or n_surf > 0});
         if (list.len == w.backdrops.items.len and std.mem.eql(u8, std.mem.sliceAsBytes(list), std.mem.sliceAsBytes(w.backdrops.items))) return;
         const pool = objc.Pool.push();
         defer pool.pop();

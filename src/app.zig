@@ -2044,7 +2044,12 @@ pub const App = struct {
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         app.stats.end(.paint, wall.*());
         app.stats.begin(.render, wall.*());
-        if (app.live_resizing) rend.submitHere() else rend.submit();
+        // A frame with a surface of the system presents on this thread, in
+        // the transaction of the surface views (ztk#2402).
+        const surfaces = for (fr.scene.backdrops.items) |bd| {
+            if (bd.surface != null) break true;
+        } else false;
+        if (app.live_resizing or surfaces) rend.submitHere() else rend.submit();
         @import("widgets/menupop.zig").paintAll(app, top);
         @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());

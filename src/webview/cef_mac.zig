@@ -42,8 +42,6 @@ const Fns = struct {
     CFRunLoopWakeUp: *const fn (rl: *anyopaque) callconv(.c) void,
     dispatch_after_f: *const fn (when: u64, queue: *anyopaque, ctx: ?*anyopaque, work: *const fn (?*anyopaque) callconv(.c) void) callconv(.c) void,
     dispatch_time: *const fn (when: u64, delta: i64) callconv(.c) u64,
-    CFRetain: *const fn (cf: *anyopaque) callconv(.c) *anyopaque,
-    CFRelease: *const fn (cf: *anyopaque) callconv(.c) void,
 };
 
 var f: Fns = undefined;
@@ -114,15 +112,6 @@ fn onWork(_: ?*anyopaque) callconv(.c) void {
     if (@atomicLoad(i64, &next_ns, .acquire) == 0) schedule(max_delay_ms);
 }
 
-/// Keeps an IOSurface of CEF past its paint call (ztk#2402).
-pub fn retain(cf: *anyopaque) *anyopaque {
-    return f.CFRetain(cf);
-}
-
-pub fn release(cf: *anyopaque) void {
-    f.CFRelease(cf);
-}
-
 /// A monotonic clock in nanoseconds. Windows has no clock_gettime: it
 /// counts with QueryPerformanceCounter.
 pub fn nowNs() i64 {
@@ -171,4 +160,121 @@ fn appProtocol() bool {
     _ = class_addMethod(cls, objc.sel("isHandlingSendEvent"), @ptrCast(&isHandling), "c@:");
     _ = class_addMethod(cls, objc.sel("setHandlingSendEvent:"), @ptrCast(&setHandling), "v@:c");
     return true;
+}
+
+// ---- The copy of a frame of shared textures (ztk#2402) ----
+
+/// A frame of CEF in an IOSurface is valid only during its paint call:
+/// Chromium draws the next frames into the same few surfaces. `Copier`
+/// copies each frame on the GPU into one of three IOSurfaces of its own,
+/// and the window shows only those. The copy picks a surface that is
+/// neither on the screen (`shown`) nor the last copy, so a frame that the
+/// window has not taken yet is not drawn over either.
+pub const Copier = struct {
+    surf: [3]?Id = .{ null, null, null },
+    tex: [3]?Id = .{ null, null, null },
+    w: usize = 0,
+    h: usize = 0,
+    last: usize = 0,
+    shown: ?usize = null,
+
+    /// Copies the frame in `src` (an IOSurfaceRef) and gives the surface
+    /// of the copy, or null when Metal fails. The copy is done on return.
+    pub fn copy(cp: *Copier, src: *anyopaque) ?*anyopaque {
+        const g = gpu() orelse return null;
+        const pool = objc.Pool.push();
+        defer pool.pop();
+        const w = g.width(src);
+        const h = g.height(src);
+        if (w == 0 or h == 0) return null;
+        if (w != cp.w or h != cp.h) {
+            cp.free();
+            for (0..3) |i| {
+                cp.surf[i] = newSurface(w, h) orelse return null;
+                cp.tex[i] = texture(g.device, cp.surf[i].?, w, h) orelse return null;
+            }
+            cp.w = w;
+            cp.h = h;
+            cp.shown = null;
+        }
+        var i: usize = 0;
+        while (i == cp.last or (cp.shown != null and i == cp.shown.?)) i += 1;
+        const from = texture(g.device, @ptrCast(src), w, h) orelse return null;
+        defer objc.release(from);
+        const cb = objc.call(fn (Id, Sel) callconv(.c) ?Id, g.queue, "commandBuffer", .{}) orelse return null;
+        const enc = objc.call(fn (Id, Sel) callconv(.c) ?Id, cb, "blitCommandEncoder", .{}) orelse return null;
+        objc.call(fn (Id, Sel, Id, Id) callconv(.c) void, enc, "copyFromTexture:toTexture:", .{ from, cp.tex[i].? });
+        objc.send(enc, "endEncoding", .{});
+        objc.send(cb, "commit", .{});
+        objc.send(cb, "waitUntilCompleted", .{});
+        cp.last = i;
+        return @ptrCast(cp.surf[i].?);
+    }
+
+    /// The window took surface `s` of this copier for the screen.
+    pub fn show(cp: *Copier, s: *anyopaque) void {
+        for (cp.surf, 0..) |x, i| if (x != null and @as(*anyopaque, @ptrCast(x.?)) == s) {
+            cp.shown = i;
+        };
+    }
+
+    pub fn free(cp: *Copier) void {
+        for (&cp.surf, &cp.tex) |*s, *t| {
+            if (t.*) |x| objc.release(x);
+            if (s.*) |x| objc.release(x);
+            s.* = null;
+            t.* = null;
+        }
+        cp.w = 0;
+        cp.h = 0;
+    }
+};
+
+const Gpu = struct {
+    device: Id,
+    queue: Id,
+    width: *const fn (*anyopaque) callconv(.c) usize,
+    height: *const fn (*anyopaque) callconv(.c) usize,
+};
+var gpu_state: ?Gpu = null;
+var gpu_tried = false;
+
+fn gpu() ?Gpu {
+    if (gpu_tried) return gpu_state;
+    gpu_tried = true;
+    const create: *const fn () callconv(.c) ?Id = @ptrCast(@alignCast(dlsym(rtldDefault(), "MTLCreateSystemDefaultDevice") orelse return null));
+    const device = create() orelse return null;
+    const queue = objc.call(fn (Id, Sel) callconv(.c) ?Id, device, "newCommandQueue", .{}) orelse return null;
+    gpu_state = .{
+        .device = device,
+        .queue = queue,
+        .width = @ptrCast(@alignCast(dlsym(rtldDefault(), "IOSurfaceGetWidth") orelse return null)),
+        .height = @ptrCast(@alignCast(dlsym(rtldDefault(), "IOSurfaceGetHeight") orelse return null)),
+    };
+    return gpu_state;
+}
+
+/// A new IOSurface of BGRA pixels, `w` by `h`.
+fn newSurface(w: usize, h: usize) ?Id {
+    const num = objc.class("NSNumber") orelse return null;
+    const n = struct {
+        fn of(cls: Class, v: u64) Id {
+            return objc.call(fn (Class, Sel, u64) callconv(.c) Id, cls, "numberWithUnsignedLongLong:", .{v});
+        }
+    };
+    const keys = [_]Id{ objc.tempString("IOSurfaceWidth"), objc.tempString("IOSurfaceHeight"), objc.tempString("IOSurfaceBytesPerElement"), objc.tempString("IOSurfacePixelFormat") };
+    // 'BGRA'.
+    const vals = [_]Id{ n.of(num, w), n.of(num, h), n.of(num, 4), n.of(num, 0x42475241) };
+    const dict = objc.call(fn (Class, Sel, [*]const Id, [*]const Id, usize) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObjects:forKeys:count:", .{ &vals, &keys, keys.len });
+    const cls = objc.class("IOSurface") orelse return null;
+    const s = objc.call(fn (Class, Sel) callconv(.c) Id, cls, "alloc", .{});
+    return objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, s, "initWithProperties:", .{dict});
+}
+
+/// A Metal texture over the IOSurface `s` (MTLPixelFormatBGRA8Unorm 80).
+fn texture(device: Id, s: Id, w: usize, h: usize) ?Id {
+    const desc = objc.call(fn (Class, Sel, usize, usize, usize, bool) callconv(.c) Id, objc.class("MTLTextureDescriptor") orelse return null, "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", .{ 80, w, h, false });
+    // MTLTextureUsageShaderRead 1 | RenderTarget 4.
+    objc.send(desc, "setUsage:", .{@as(usize, 5)});
+    return objc.call(fn (Id, Sel, Id, Id, usize) callconv(.c) ?Id, device, "newTextureWithDescriptor:iosurface:plane:", .{ desc, s, 0 });
 }

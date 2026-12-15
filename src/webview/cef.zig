@@ -518,10 +518,13 @@ pub const View = struct {
     popup_rect: c.cef_rect_t = .{},
     popup_on: bool = false,
     /// With `Options.surface`: CEF draws into IOSurfaces, and the view
-    /// keeps a reference to the last one of the page and of the popup.
+    /// copies each frame into surfaces of its own (`cef_mac.Copier`): the
+    /// last copy of the page and of the popup.
     shared: bool = false,
     surf: ?*anyopaque = null,
     psurf: ?*anyopaque = null,
+    copier: if (is_mac) mac.Copier else void = if (is_mac) .{} else {},
+    pcopier: if (is_mac) mac.Copier else void = if (is_mac) .{} else {},
 
     fn lock(v: *View) void {
         while (!v.mutex.tryLock()) std.atomic.spinLoopHint();
@@ -1024,8 +1027,8 @@ fn onBeforeClose(p: [*c]c.cef_life_span_handler_t, _: [*c]c.cef_browser_t) callc
     gpa.free(v.frame);
     gpa.free(v.page);
     if (comptime is_mac) {
-        if (v.surf) |x| mac.release(x);
-        if (v.psurf) |x| mac.release(x);
+        v.copier.free();
+        v.pcopier.free();
     }
     gpa.free(v.popup);
     v.frame = &.{};
@@ -1111,12 +1114,12 @@ fn onAcceleratedPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kin
     if (comptime !is_mac) return;
     const v = viewOf("render", p);
     const h = info.*.shared_texture_io_surface orelse return;
-    const kept = mac.retain(@ptrCast(h));
     v.lock();
     defer v.mutex.unlock();
-    const slot = if (kind == c.PET_POPUP) &v.psurf else &v.surf;
-    if (slot.*) |old| mac.release(old);
-    slot.* = kept;
+    const popup = kind == c.PET_POPUP;
+    const cp = if (popup) &v.pcopier else &v.copier;
+    const copy = cp.copy(@ptrCast(h)) orelse return;
+    (if (popup) &v.psurf else &v.surf).* = copy;
     v.frame_new = true;
     if (!v.frame_sent) {
         v.frame_sent = true;
@@ -1134,6 +1137,10 @@ pub fn surface(v: *View) ?struct { page: *anyopaque, popup: ?*anyopaque, popup_r
     v.frame_new = false;
     v.frame_sent = false;
     const page = v.surf orelse return null;
+    if (comptime is_mac) {
+        v.copier.show(page);
+        if (v.psurf) |x| v.pcopier.show(x);
+    }
     const r = v.popup_rect;
     return .{ .page = page, .popup = if (v.popup_on) v.psurf else null, .popup_rect = .{ r.x, r.y, r.width, r.height } };
 }
