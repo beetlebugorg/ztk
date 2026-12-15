@@ -256,11 +256,13 @@ proc tt_finish {name t code actual opts clean_code clean_msg} {
 proc tcltest::cleanupTests {args} {}
 # The tests of Tk 9 ask for -testdir, to source main.tcl, and for
 # -singleproc. The test folder is the folder of the file: the files of
-# ttk/ find main.tcl in the folder above.
+# ttk/ find main.tcl in the folder above. The folder of the temporary
+# files is the working folder, as in tcltest, where makeFile writes.
 proc tcltest::configure {args} {
     switch -- [lindex $args 0] {
         -testdir {return [file dirname [file normalize $::tt_file]]}
         -singleproc {return 0}
+        -tmpdir {return [pwd]}
     }
     return ""
 }
