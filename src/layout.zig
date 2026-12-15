@@ -264,22 +264,11 @@ fn measureNode(w: *Widget) void {
     var size: geom.Size = .{};
     if (w.class.measure) |f| size = f(w);
     // A layout of the script on the style of a `ttk` widget sets its size.
-    if (w.class.ttk) {
-        if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| {
-            // A frame takes -width and -height above 0 over the size of
-            // its layout, each on its own (TtkFrameSize of ttkFrame.c).
-            const frame_like = std.mem.eql(u8, w.class.tk_class, "TFrame") or std.mem.eql(u8, w.class.tk_class, "TLabelframe");
-            size = s;
-            if (frame_like) {
-                const opts = @import("options.zig");
-                if (opts.maybe(w, "-width")) |o| if (o.value == .pixels and o.value.pixels > 0) {
-                    size.w = o.value.pixels;
-                };
-                if (opts.maybe(w, "-height")) |o| if (o.value == .pixels and o.value.pixels > 0) {
-                    size.h = o.value.pixels;
-                };
-            }
-        }
+    // A `ttk::frame` and a `ttk::labelframe` keep the size of -width and
+    // -height: wish 8.6 and 9.1 give such a frame 1 by 1 for a layout of a
+    // 9 by 9 image.
+    if (w.class.ttk and !std.mem.eql(u8, w.class.tk_class, "TFrame") and !std.mem.eql(u8, w.class.tk_class, "TLabelframe")) {
+        if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| size = s;
     }
     // As in Tk, a container with content, with propagation off, and with
     // no size of its own makes no request. It keeps the requested size

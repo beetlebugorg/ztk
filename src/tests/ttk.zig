@@ -448,3 +448,46 @@ test "ttk: the image elements of a layout draw again as the node cache of Tk 9.1
         .{ "set log {}; .f configure -width 90; update; set log", "{nc.alt display 0 0 30 15}" },
     });
 }
+
+// The rows and sizes come from wish 9.1 and 8.6 with the same script.
+test "ttk: the -border, -padding, and -sticky of an image element" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo src -width 9 -height 9
+        \\src put #ff0000 -to 0 0 9 9; src put #00ff00 -to 3 0 6 9; src put #0000ff -to 0 3 9 6; src put #ffffff -to 3 3 6 6
+        \\image create photo kid -width 2 -height 2; kid put #000000 -to 0 0 2 2
+        \\ttk::style element create Kid.k image kid
+        \\ttk::style element create Nine.bg image src -border 3 -sticky nswe
+        \\ttk::style layout Nine.TFrame {Nine.bg -sticky nswe}
+        \\ttk::style element create Pad.bg image src -border {3 0} -sticky e
+        \\ttk::style layout Pad.TLabel {Pad.bg -sticky {} -children {Kid.k -sticky {}}}
+        \\proc rows {w} {
+        \\    set p [image create photo -data [ztk::snapshot $w]]
+        \\    set out {}
+        \\    for {set y 0} {$y < [image height $p]} {incr y} {
+        \\        set r ""
+        \\        for {set x 0} {$x < [image width $p]} {incr x} {
+        \\            lassign [$p get $x $y] R G B
+        \\            append r [expr {$R>200&&$G>200&&$B>200 ? "W" : $R>200 ? "r" : $G>200 ? "g" : $B>200 ? "b" : $R<40&&$G<40&&$B<40 ? "k" : "."}]
+        \\        }
+        \\        lappend out $r
+        \\    }
+        \\    return $out
+        \\}
+        \\wm geometry . 200x100
+        \\place [ttk::frame .a -style Nine.TFrame -width 20 -height 14] -x 0 -y 0
+        \\place [ttk::frame .b -style Nine.TFrame] -x 30 -y 0
+        \\place [ttk::label .c -style Pad.TLabel] -x 60 -y 0 -width 4 -height 9
+        \\update
+    );
+    try expectAll(&h, &.{
+        // The corners stay, the edges and the center fill with copies.
+        .{ "rows .a", "rrrggggggggggggggrrr rrrggggggggggggggrrr rrrggggggggggggggrrr bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb bbbWWWWWWWWWWWWWWbbb rrrggggggggggggggrrr rrrggggggggggggggrrr rrrggggggggggggggrrr" },
+        // A ttk::frame takes no size from its layout.
+        .{ "list [winfo reqwidth .b] [winfo reqheight .b] [winfo reqwidth .c] [winfo reqheight .c]", "1 1 9 9" },
+        // A box less its padding keeps 1 pixel, so the child shows.
+        .{ "rows .c", "rrrr rrrr rrrr bbbk bbbk bbbb rrrr rrrr rrrr" },
+    });
+}

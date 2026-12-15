@@ -1,0 +1,1 @@
+- **The border and padding of a ttk image element (#2423).** An image element of a layout draws in 9 parts with its `-border`, places its image with its `-sticky` and the `-sticky` of its node, and gives its children its box less `-padding`. A `ttk::frame` and a `ttk::labelframe` take no size from their layout, as in Tk.

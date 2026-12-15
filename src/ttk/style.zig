@@ -79,6 +79,36 @@ const Theme = struct {
     }
 };
 
+/// An element of `ttk::style element create NAME image SPEC`, with its
+/// options as ttkImage.c reads them. The strings are owned.
+pub const ImageElement = struct {
+    name: []u8,
+    /// The base image: the first word of the spec.
+    base: []u8,
+    /// The spec: the base image, then pairs of a state spec and an image.
+    spec: []u8,
+    sticky: []u8,
+    /// Left, top, right, and bottom: the parts of the image that stay
+    /// fixed when it stretches.
+    border: [4]i32 = @splat(0),
+    /// The space inside the element for its children, -border by default.
+    padding: [4]i32 = @splat(0),
+    /// The least size, or -1 for the size of the base image.
+    width: i32 = -1,
+    height: i32 = -1,
+
+    fn deinit(e: *ImageElement, gpa: std.mem.Allocator) void {
+        for ([_][]u8{ e.name, e.base, e.spec, e.sticky }) |x| gpa.free(x);
+    }
+
+    /// The requested size: -width and -height, else the size of the base
+    /// image.
+    pub fn size(e: *const ImageElement, app: *App) ?geom.Size {
+        const ph = app.images.find(e.base) orelse return null;
+        return .{ .w = if (e.width >= 0) e.width else @intCast(ph.width), .h = if (e.height >= 0) e.height else @intCast(ph.height) };
+    }
+};
+
 pub const Data = struct {
     themes: std.ArrayListUnmanaged(Theme) = .empty,
     current: usize = 0,
@@ -91,9 +121,8 @@ pub const Data = struct {
     sheet: u32 = 0,
     /// The names of `element create`.
     elements: std.ArrayListUnmanaged([]u8) = .empty,
-    /// Each `element create NAME image SPEC`: the element, the base image,
-    /// the spec with the map of states, and the value of -sticky.
-    element_images: std.ArrayListUnmanaged([4][]u8) = .empty,
+    /// Each `element create NAME image SPEC ?option value ...?`.
+    element_images: std.ArrayListUnmanaged(ImageElement) = .empty,
     /// The bad settings (style, option, and value) that a background error
     /// reported already, owned, so a frame reports each one only once.
     reported: std.StringHashMapUnmanaged(void) = .empty,
@@ -106,7 +135,7 @@ pub const Data = struct {
         d.themes.deinit(gpa);
         for (d.elements.items) |e| gpa.free(e);
         d.elements.deinit(gpa);
-        for (d.element_images.items) |e| for (e) |x| gpa.free(x);
+        for (d.element_images.items) |*e| e.deinit(gpa);
         d.element_images.deinit(gpa);
     }
 
@@ -1031,15 +1060,13 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             // The first word of the image spec is the image of each state
             // that the map does not name.
             if (base) |img| {
-                const e = try app.gpa.dupe(u8, name);
-                errdefer app.gpa.free(e);
-                const im = try app.gpa.dupe(u8, img);
-                errdefer app.gpa.free(im);
-                const sp = try app.gpa.dupe(u8, try it.str(argv[5]));
-                errdefer app.gpa.free(sp);
-                const st = try app.gpa.dupe(u8, imageSticky(it, argv[6..]));
-                errdefer app.gpa.free(st);
-                try d.element_images.append(app.gpa, .{ e, im, sp, st });
+                var e: ImageElement = .{ .name = &.{}, .base = &.{}, .spec = &.{}, .sticky = &.{} };
+                errdefer e.deinit(app.gpa);
+                e.name = try app.gpa.dupe(u8, name);
+                e.base = try app.gpa.dupe(u8, img);
+                e.spec = try app.gpa.dupe(u8, try it.str(argv[5]));
+                try imageOptions(app, it, argv[6..], &e);
+                try d.element_images.append(app.gpa, e);
             }
             return Value.empty;
         },
@@ -1097,16 +1124,42 @@ fn checkImageElement(app: *App, it: *ztcl.Interp, args: []const Value) ztcl.Erro
     return base;
 }
 
-/// The value of -sticky of the options of an image element, `nswe` when
-/// the options have none (the default of ttkImage.c).
-fn imageSticky(it: *ztcl.Interp, args: []const Value) []const u8 {
+/// Reads the options of an image element into `e`, after
+/// `checkImageElement` checked them: -sticky (`nswe` by default),
+/// -border and -padding (1 to 4 numbers, as Ttk_GetPaddingFromObj reads
+/// them), -width, and -height.
+fn imageOptions(app: *App, it: *ztcl.Interp, args: []const Value, e: *ImageElement) ztcl.Error!void {
+    var sticky: []const u8 = "nswe";
+    var padding: ?[4]i32 = null;
     var i: usize = 0;
-    var out: []const u8 = "nswe";
     while (i + 1 < args.len) : (i += 2) {
-        const o = it.str(args[i]) catch continue;
-        if (o.len > 1 and std.mem.startsWith(u8, "-sticky", o)) out = it.str(args[i + 1]) catch out;
+        const o = try it.str(args[i]);
+        if (o.len < 2) continue;
+        const v = args[i + 1];
+        if (std.mem.startsWith(u8, "-sticky", o)) sticky = try it.str(v) else if (std.mem.startsWith(u8, "-border", o)) e.border = try fourOf(it, v) else if (std.mem.startsWith(u8, "-padding", o)) padding = try fourOf(it, v) else if (std.mem.startsWith(u8, "-width", o)) e.width = intOf(it, v) else if (std.mem.startsWith(u8, "-height", o)) e.height = intOf(it, v);
     }
-    return out;
+    e.padding = padding orelse e.border;
+    e.sticky = try app.gpa.dupe(u8, sticky);
+}
+
+fn intOf(it: *ztcl.Interp, v: Value) i32 {
+    const t = it.str(v) catch return -1;
+    return std.fmt.parseInt(i32, std.mem.trim(u8, t, " \t\n"), 0) catch -1;
+}
+
+/// Left, top, right, and bottom from 1 to 4 numbers: a missing bottom is
+/// the top, a missing right the left, a missing top the left.
+fn fourOf(it: *ztcl.Interp, v: Value) ztcl.Error![4]i32 {
+    const words = try it.list(v);
+    var n: [4]i32 = @splat(0);
+    for (words[0..@min(words.len, 4)], 0..) |x, k| n[k] = @max(0, intOf(it, x));
+    return switch (words.len) {
+        0 => n,
+        1 => .{ n[0], n[0], n[0], n[0] },
+        2 => .{ n[0], n[1], n[0], n[1] },
+        3 => .{ n[0], n[1], n[2], n[1] },
+        else => n,
+    };
 }
 
 /// Tk_GetImage of tkImage.c: an image that does not exist is an error
@@ -1125,10 +1178,7 @@ fn elementKnown(d: *const Data, name: []const u8) bool {
 /// create NAME image`, or null.
 pub fn elementImageSize(app: *App, name: []const u8) ?geom.Size {
     const d = data(app);
-    for (d.element_images.items) |e| if (std.mem.eql(u8, e[0], name)) {
-        const ph = app.images.find(e[1]) orelse return null;
-        return .{ .w = @intCast(ph.width), .h = @intCast(ph.height) };
-    };
+    for (d.element_images.items) |*e| if (std.mem.eql(u8, e.name, name)) return e.size(app);
     return null;
 }
 
@@ -1149,7 +1199,9 @@ fn scriptLayout(app: *App, w: *const widget.Widget) ?[]const u8 {
 /// Draws the image elements of the layout of the script for the style of
 /// `w`, as Ttk_DrawLayout of ttkLayout.c places them: a node with -side
 /// takes its requested size from that edge of the parcel, another node
-/// the rest, and its children the same parcel. An image fills its parcel
+/// the rest. The -sticky of the node places its box of the requested
+/// size in its parcel, and the -sticky of the element places the image
+/// in that box. The children get the box less the padding of the element. An image fills its parcel
 /// with copies from the top left, or sits at its center with -sticky {}.
 ///
 /// The image of a node comes from the map of states of its spec. Each
@@ -1180,8 +1232,8 @@ const Painter = struct {
         var rest = parcel;
         for (nodes) |n| {
             var r = rest;
+            const sz = layoutsize.sizeOf(&.{n}, SizeCtx{ .app = p.w.app }) orelse geom.Size{};
             if (n.side) |side| {
-                const sz = layoutsize.sizeOf(&.{n}, SizeCtx{ .app = p.w.app }) orelse geom.Size{};
                 switch (side) {
                     .left, .right => {
                         r.w = @min(sz.w, rest.w);
@@ -1195,21 +1247,30 @@ const Painter = struct {
                     },
                 }
             }
-            try p.node(n, r);
-            try p.list(n.children, r);
+            // The -sticky of the node places its box of the requested size
+            // in the parcel, as Ttk_PlaceNodeList does.
+            const box = placed(n.sticky orelse "nswe", r, sz.w, sz.h);
+            const inner = try p.node(n, box);
+            try p.list(n.children, inner);
         }
     }
 
-    fn node(p: *Painter, n: layoutsize.Node, r: geom.Rect) !void {
+    /// Draws the node `n` in the parcel `r`, and gives the parcel of its
+    /// children: `r` less the padding of an image element.
+    fn node(p: *Painter, n: layoutsize.Node, r: geom.Rect) !geom.Rect {
         const app = p.w.app;
         const it = app.it;
         const d = data(app);
-        const e = for (d.element_images.items) |e| {
-            if (std.mem.eql(u8, e[0], n.name) or std.mem.eql(u8, e[0], layoutsize.baseName(n.name))) break e;
-        } else return;
+        const e = for (d.element_images.items) |*e| {
+            if (std.mem.eql(u8, e.name, n.name) or std.mem.eql(u8, e.name, layoutsize.baseName(n.name))) break e;
+        } else return r;
+        const pad = e.padding;
+        // A box less its padding keeps at least 1 pixel each way, as
+        // Ttk_PadBox does.
+        const inner: geom.Rect = .{ .x = r.x + pad[0], .y = r.y + pad[1], .w = @max(r.w - pad[0] - pad[2], 1), .h = @max(r.h - pad[1] - pad[3], 1) };
         // The image of the state: the first entry of the map that matches.
-        var name: []const u8 = e[1];
-        const words = it.list(.{ .str = e[2] }) catch return;
+        var name: []const u8 = e.base;
+        const words = it.list(.{ .str = e.spec }) catch return inner;
         var i: usize = 1;
         while (i + 1 < words.len) : (i += 2) {
             const sp = parseSpec(it, words[i]) catch continue;
@@ -1218,21 +1279,14 @@ const Painter = struct {
                 break;
             }
         }
-        const ph = app.images.find(name) orelse return;
+        const ph = app.images.find(name) orelse return inner;
         const iw: i32 = @intCast(ph.logicalWidth());
         const ih: i32 = @intCast(ph.logicalHeight());
-        if (iw <= 0 or ih <= 0 or r.w <= 0 or r.h <= 0) return;
-        const centered = e[3].len == 0;
-        const area: geom.Rect = if (centered) .{ .x = r.x + @divTrunc(r.w - iw, 2), .y = r.y + @divTrunc(r.h - ih, 2), .w = iw, .h = ih } else r;
-        const st = @import("../anim.zig").shown(app, p.w);
-        const label = @import("../widgets/label.zig");
+        if (iw <= 0 or ih <= 0 or r.w <= 0 or r.h <= 0) return inner;
+        const area = placed(e.sticky, r, iw, ih);
         p.b.pushClip(r);
         defer p.b.popClip();
-        var y = area.y;
-        while (y < area.y + area.h) : (y += ih) {
-            var x = area.x;
-            while (x < area.x + area.w) : (x += iw) try label.drawImage(p.b, &app.atlas, ph, x, y, st.opacity, st.color);
-        }
+        try p.slices(ph, e.border, area, iw, ih);
         const k = p.index;
         p.index += 1;
         var h = std.hash.Wyhash.init(0);
@@ -1241,23 +1295,99 @@ const Painter = struct {
         const look = h.final();
         const content = std.hash.Wyhash.hash(p.below, std.mem.asBytes(&ph.version));
         p.below = content;
-        if (ph.tst == null) return;
+        if (ph.tst == null) return inner;
         if (p.w.node_keys.len <= k) {
             const more = try app.gpa.realloc(p.w.node_keys, k + 1);
             for (more[p.w.node_keys.len..]) |*x| x.* = .{ .look = 0, .content = 0 };
             p.w.node_keys = more;
         }
         const old = &p.w.node_keys[k];
-        if (old.look == look and (old.content == content or !p.w.exposed)) return;
+        if (old.look == look and (old.content == content or !p.w.exposed)) return inner;
         old.* = .{ .look = look, .content = content };
         @import("../image.zig").testDisplay(app, ph, .{ 0, 0, @min(iw, r.w), @min(ih, r.h) });
+        return inner;
+    }
+
+    /// Draws the image of `iw` by `ih` into `area` in 9 parts, as
+    /// ttkImage.c does: the corners that `border` gives stay fixed, the
+    /// edges fill their length with copies, and the center fills both
+    /// ways.
+    fn slices(p: *Painter, ph: *const @import("../image.zig").Photo, border: [4]i32, area: geom.Rect, iw: i32, ih: i32) !void {
+        const l = @min(border[0], iw);
+        const rr = @min(border[2], iw - l);
+        const t = @min(border[1], ih);
+        const bb = @min(border[3], ih - t);
+        const sx = [3][2]i32{ .{ 0, l }, .{ l, iw - rr }, .{ iw - rr, iw } };
+        const sy = [3][2]i32{ .{ 0, t }, .{ t, ih - bb }, .{ ih - bb, ih } };
+        // A box smaller than the two borders keeps the right and the
+        // bottom border, and the left and the top get the rest, as wish
+        // 9.1 draws them.
+        const dr = @min(rr, area.w);
+        const dl = @min(l, area.w - dr);
+        const db = @min(bb, area.h);
+        const dt = @min(t, area.h - db);
+        const dx = [3][2]i32{ .{ 0, dl }, .{ dl, area.w - dr }, .{ area.w - dr, area.w } };
+        const dy = [3][2]i32{ .{ 0, dt }, .{ dt, area.h - db }, .{ area.h - db, area.h } };
+        for (0..3) |row| for (0..3) |col| {
+            const src: geom.Rect = .{ .x = sx[col][0], .y = sy[row][0], .w = sx[col][1] - sx[col][0], .h = sy[row][1] - sy[row][0] };
+            const dst: geom.Rect = .{ .x = area.x + dx[col][0], .y = area.y + dy[row][0], .w = dx[col][1] - dx[col][0], .h = dy[row][1] - dy[row][0] };
+            try p.tile(ph, src, dst);
+        };
+    }
+
+    /// Fills `dst` with copies of the part `src` of the image.
+    fn tile(p: *Painter, ph: *const @import("../image.zig").Photo, src: geom.Rect, dst: geom.Rect) !void {
+        if (src.w <= 0 or src.h <= 0 or dst.w <= 0 or dst.h <= 0) return;
+        const app = p.w.app;
+        const st = @import("../anim.zig").shown(app, p.w);
+        const label = @import("../widgets/label.zig");
+        p.b.pushClip(dst);
+        defer p.b.popClip();
+        var y = dst.y;
+        while (y < dst.y + dst.h) : (y += src.h) {
+            var x = dst.x;
+            while (x < dst.x + dst.w) : (x += src.w) {
+                p.b.pushClip(.{ .x = x, .y = y, .w = src.w, .h = src.h });
+                defer p.b.popClip();
+                try label.drawImage(p.b, &app.atlas, ph, x - src.x, y - src.y, st.opacity, st.color);
+            }
+        }
     }
 };
+
+/// The box of an image of `iw` by `ih` in the parcel `r`: each axis
+/// stretches to the parcel when -sticky has both of its sides, else the
+/// image keeps its size at the side that -sticky names, or at the center.
+/// A box larger than the parcel takes the size of the parcel.
+fn placed(sticky: []const u8, r: geom.Rect, iw: i32, ih: i32) geom.Rect {
+    const has = struct {
+        fn f(s: []const u8, c: u8) bool {
+            return std.mem.indexOfScalar(u8, s, c) != null;
+        }
+    }.f;
+    // A box larger than the parcel takes the size of the parcel, as
+    // Ttk_StickBox of ttkLayout.c does.
+    var out = r;
+    if (!(has(sticky, 'e') and has(sticky, 'w'))) {
+        out.w = @min(iw, r.w);
+        out.x = if (has(sticky, 'w')) r.x else if (has(sticky, 'e')) r.x + r.w - out.w else r.x + @divTrunc(r.w - out.w, 2);
+    }
+    if (!(has(sticky, 'n') and has(sticky, 's'))) {
+        out.h = @min(ih, r.h);
+        out.y = if (has(sticky, 'n')) r.y else if (has(sticky, 's')) r.y + r.h - out.h else r.y + @divTrunc(r.h - out.h, 2);
+    }
+    return out;
+}
 
 const SizeCtx = struct {
     app: *App,
     pub fn element(c: SizeCtx, name: []const u8) ?layoutsize.ElementSize {
-        return .{ .w = if (elementImageSize(c.app, name)) |s| s.w else 0, .h = if (elementImageSize(c.app, name)) |s| s.h else 0 };
+        const d = data(c.app);
+        for (d.element_images.items) |*e| if (std.mem.eql(u8, e.name, name) or std.mem.eql(u8, e.name, layoutsize.baseName(name))) {
+            const sz = e.size(c.app) orelse geom.Size{};
+            return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
+        };
+        return .{};
     }
 };
 
@@ -1278,10 +1408,10 @@ pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
         }
         pub fn element(c: @This(), name: []const u8) ?layoutsize.ElementSize {
             const dd = data(c.app);
-            for (dd.element_images.items) |e| {
-                if (std.mem.eql(u8, e[0], name) or std.mem.eql(u8, e[0], layoutsize.baseName(name))) {
-                    const ph = c.app.images.find(e[1]) orelse return null;
-                    return .{ .w = @intCast(ph.width), .h = @intCast(ph.height) };
+            for (dd.element_images.items) |*e| {
+                if (std.mem.eql(u8, e.name, name) or std.mem.eql(u8, e.name, layoutsize.baseName(name))) {
+                    const sz = e.size(c.app) orelse return null;
+                    return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
                 }
             }
             const base = layoutsize.baseName(name);
