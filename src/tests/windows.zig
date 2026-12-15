@@ -1296,6 +1296,11 @@ test "windows: a backdrop that the app chose stays over the materials of the fra
     try t.expectEqual(@as(?u32, 4), ws.backdropOf(o.hwnd));
     p.vtable.setMaterials.?(p.ptr, o.w, &.{});
     try t.expectEqual(@as(?u32, 4), ws.backdropOf(o.hwnd));
+    // auto gives the backdrop back to the theme: the next frame with the
+    // material of a window sets Mica.
+    try t.expect(p.vtable.winBackdrop.?(p.ptr, o.w, .auto));
+    p.vtable.setMaterials.?(p.ptr, o.w, &list);
+    try t.expectEqual(@as(?u32, 2), ws.backdropOf(o.hwnd));
 }
 
 test "windows: the title bar of the system follows the dark scheme of the app" {

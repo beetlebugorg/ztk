@@ -1144,7 +1144,8 @@ pub const Win32 = struct {
     fn vWinBackdrop(ptr: *anyopaque, w: *Window, kind: plat.Backdrop) bool {
         const r = self(ptr).recOf(w) orelse return false;
         if (!winstate.setBackdrop(r.hwnd, kind)) return false;
-        r.chosen_backdrop = kind;
+        // auto gives the backdrop back to the materials of the theme.
+        r.chosen_backdrop = if (kind == .auto) null else kind;
         r.material_backdrop = kind;
         return true;
     }
