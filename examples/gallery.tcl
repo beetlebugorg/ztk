@@ -297,4 +297,22 @@ grid $dg.banner - - -sticky ew -padx 4 -pady {0 6}
 grid $dg.ask $dg.color $dg.toast -sticky w -padx 4
 pack .cols.left.dialogs -fill x -pady 4
 
+# PDF view: a ztk::pdfview of a document of three pages that ztcl::pdf
+# makes. Scroll it, or click it and press Page Down. wish has no PDF
+# view, so the card is for ztk only.
+if {$ztk && ![catch {package require ztcl::pdf}]} {
+    set pv [card .cols.left.pdf "PDF view"]
+    set pdoc [ztcl::pdf create]
+    foreach color {{0.15 0.39 0.92} {0.96 0.62 0.04} {0.06 0.73 0.51}} {
+        set p [ztcl::pdf page $pdoc 300 120]
+        ztcl::pdf rect $pdoc $p 16 76 268 28 -fill $color
+        ztcl::pdf rect $pdoc $p 16 50 200 8 -fill {0.7 0.7 0.7}
+        ztcl::pdf rect $pdoc $p 16 32 240 8 -fill {0.7 0.7 0.7}
+        ztcl::pdf rect $pdoc $p 16 14 150 8 -fill {0.7 0.7 0.7}
+    }
+    ztk::pdfview $pv.v -document $pdoc -width 300 -height 130
+    pack $pv.v -fill x
+    pack .cols.left.pdf -fill x -pady 4
+}
+
 set status ""

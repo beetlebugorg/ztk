@@ -1,0 +1,1 @@
+- **PDF view examples (#2407).** `ztk::pdfview` has a widget page with a live example, a viewer in `examples/pdfview.tcl` (page field, previous and next, zoom, fit width, fit page, and keys), a card in the gallery, and examples on its command page of a file, the zoom, and the page.

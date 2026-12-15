@@ -58,6 +58,7 @@ docs/widgets/dialogs.md widgets/dialogs/ Dialogs
 docs/widgets/menus.md widgets/menus/ Menus
 docs/widgets/terminal.md widgets/terminal/ Terminal
 docs/widgets/webview.md widgets/webview/ "Web view"
+docs/widgets/pdfview.md widgets/pdfview/ "PDF view"
 docs/widgets/ttk.md widgets/ttk/ "Themed widgets (ttk)"
 group Platforms
 docs/platforms/phones.md platforms/phones/ "Touch and the screen"
