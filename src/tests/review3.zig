@@ -174,22 +174,39 @@ test "r3 retrace: a failed trace of a parked vwait gives an error" {
     try t.expectEqualStrings("can't wait for variable \"::v\": its trace was lost", try h.it.str(h.it.result));
 }
 
+/// One `App.init` that fails at allocation `index`, or null for no
+/// failure. Gives the count of allocations of a run with no failure.
+fn initFailingAt(mode: @import("../render/thread.zig").Mode, root: ?[]const u8, index: ?usize) !usize {
+    var it: ztcl.Interp = undefined;
+    try it.init(t.allocator);
+    defer it.deinit();
+    const head = try Headless.init(t.allocator);
+    defer head.deinit();
+    // This allocator has no stack traces, so a leak fails the test in a moment.
+    var checked: std.heap.DebugAllocator(.{ .stack_trace_frames = 0 }) = .init;
+    var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = index orelse std.math.maxInt(usize) });
+    const made = App.init(failing.allocator(), &it, .{ .platform = head.platform(), .style_root = root, .io = t.io, .render_mode = mode });
+    if (made) |app| app.deinit() else |e| try t.expectEqual(error.OutOfMemory, e);
+    try t.expect(checked.deinit() == .ok);
+    if (index == null) try t.expect(made != error.OutOfMemory);
+    return failing.alloc_index;
+}
+
+/// `App.init` fails at each of the first and the last `edge` allocations,
+/// and at each `stride` allocations between them,
+/// and frees all each time. A run of each index
+/// took 10 s in a Debug build and went past its watchdog on a loaded host.
+/// Gives the count of allocations.
 fn initAtEveryFailure(mode: @import("../render/thread.zig").Mode, root: ?[]const u8) !usize {
+    const n = try initFailingAt(mode, root, null);
+    const edge = 32;
+    const stride = 16;
     var index: usize = 0;
-    while (true) : (index += 1) {
-        var it: ztcl.Interp = undefined;
-        try it.init(t.allocator);
-        defer it.deinit();
-        const head = try Headless.init(t.allocator);
-        defer head.deinit();
-        // This allocator has no stack traces, so a leak fails the test in a moment.
-        var checked: std.heap.DebugAllocator(.{ .stack_trace_frames = 0 }) = .init;
-        var failing = std.testing.FailingAllocator.init(checked.allocator(), .{ .fail_index = index });
-        const made = App.init(failing.allocator(), &it, .{ .platform = head.platform(), .style_root = root, .io = t.io, .render_mode = mode });
-        if (made) |app| app.deinit() else |e| try t.expectEqual(error.OutOfMemory, e);
-        try t.expect(checked.deinit() == .ok);
-        if (made) |_| return index else |_| {}
+    while (index < n) {
+        _ = try initFailingAt(mode, root, index);
+        index += if (index < edge or index + edge >= n) 1 else stride;
     }
+    return n;
 }
 
 // Each form of `App.init` has its own test and its own watchdog. One

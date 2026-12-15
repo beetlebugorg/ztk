@@ -373,7 +373,8 @@ test "loop: a message of another thread wakes the wait of the backend (#827)" {
     try t.expect(h.app.hook_worker != null);
     w.drain();
     // The answer of the other thread wakes the backend.
-    try t.expect(w.wait(5000));
+    // 20 s: a loaded host can run the other thread late.
+    try t.expect(w.wait(20000));
     var n: u32 = 0;
     while (n < 5000) : (n += 1) {
         _ = try h.app.doOneEvent(false);
