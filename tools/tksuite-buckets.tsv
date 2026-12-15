@@ -27,6 +27,9 @@ skip	*	^(altDisplay|haveDISPLAY|colorsFree|pseudocolor8|defaultPseudocolor8|have
 # writes the line ends of the host.
 fail	filebox.test/filebox-6.[23]-*	\.txt	platform	a result of the host platform under --windowingsystem x11 on Windows
 fail	canvPs.test/canvPs-2.3	broken	platform	a result of the host platform under --windowingsystem x11 on Windows
+# The dialog helper of Tk 9.1 (testDialog of testutils.tcl) waits for a
+# native dialog of Windows when tcl_platform(platform) is windows.
+fail	fontchooser.test/fontchooser-[234].*	^code 0/0,2: (\{[0-9 ]+\} \{|0 \||\s*\|)	platform	a result of the host platform under --windowingsystem x11 on Windows
 # The C test commands and the test image types of the Tk test binary.
 skip	*	^(test[A-Za-z]+|testOldImageType)$	internals	a C test command of the Tk test binary
 fail	*	(tk_textRelayout|tk_textRedraw)	internals	the trace variables of the text layout of the Tk test binary
