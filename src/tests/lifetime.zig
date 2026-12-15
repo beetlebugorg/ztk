@@ -287,13 +287,16 @@ test "compact M-A: a script trace survives, because the compact does not run" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The collector of ztcl starts after 4 MiB (ztcl#1654), so the churn
+    // stays under the default threshold: a threshold of 0 asks for a
+    // compact at each pass, and the trace refuses each one.
+    h.app.compact_threshold = 0;
     _ = try h.eval("set w 1; set n 0; trace add variable w write {incr ::n ;#}");
     _ = try h.eval(churn ++ "\nchurn 60");
     while (h.app.loop.timers.items.len > 0) {
         try h.update();
-        _ = h.app.maybeCompact();
+        try t.expect(!h.app.maybeCompact());
     }
-    try t.expect(h.it.memUsed() > 8 << 20);
     try t.expectEqual(@as(u32, 0), h.app.script_gen);
     _ = try h.eval("set w 2");
     try t.expectEqualStrings("1", try h.eval("set n"));
@@ -357,11 +360,14 @@ test "compact M-F: a top-level vwait compacts, and its memory stays flat" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The collector of ztcl keeps the churn under 8 MB (ztcl#1654): a
+    // threshold of 1 MB makes the wait compact.
+    h.app.compact_threshold = 1 << 20;
     const script = churn ++ "\nset after_wait 0\nchurn 300\nvwait ::done\nset after_wait [expr {$done + 1}]\n";
     try h.app.runScript(script);
     try t.expectEqualStrings("2", try h.eval("set after_wait"));
     try t.expect(h.app.script_gen >= 3);
-    // 300 steps of 200 kB are 60 MB. The threshold is 8 MB.
+    // 300 steps of 200 kB are 60 MB.
     try t.expect(h.it.memUsed() < 12 << 20);
     try t.expectEqualStrings("", try h.eval("trace info variable ::done"));
 }

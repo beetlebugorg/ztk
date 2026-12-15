@@ -2571,8 +2571,12 @@ pub const App = struct {
         var armed = false;
         // The timers of ztcl, such as the time of `vwait -timeout`.
         if (try ztcl.event.nextDue(app.it)) |due| {
-            const us = @max(due - try ztcl.event.monotonicMicros(app.it), 0);
-            timeout = @min(timeout orelse us, us);
+            // An embedder with no event clock has no timers of ztcl.
+            const saved = app.it.result;
+            if (ztcl.event.monotonicMicros(app.it)) |t| {
+                const us = @max(due - t, 0);
+                timeout = @min(timeout orelse us, us);
+            } else |_| app.it.result = saved;
         }
         if (ztcl.event.hasWatches(app.it)) {
             switch (app.armChannels()) {

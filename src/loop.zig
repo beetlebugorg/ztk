@@ -608,7 +608,7 @@ fn vwaitOptions(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
 }
 
 fn hostNow(_: ?*anyopaque) i64 {
-    return ztcl.event.sourceNowUs();
+    return host.nowUs();
 }
 
 /// One pass of the loop with a wait, for the `vwait` of ztcl. False when
