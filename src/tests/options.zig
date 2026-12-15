@@ -232,3 +232,16 @@ test "options: testobjconfig makes the option tables of config.test (ztk#1851)" 
     try t.expectEqualStrings("expected boolean value but got \"maybe\"", try h.evalError(".foo configure -boolean maybe"));
     try t.expectEqualStrings("bad screen distance \"3x\"", try h.evalError(".foo configure -pixel 3x"));
 }
+
+test "options: testobjconfig of Tcl 9.1 takes an empty value of a null option (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("bad relief \"foo\": must be flat, groove, raised, ridge, solid, sunken, or \"\"", try h.evalError("::ztk::priv::testobjconfig alltypes .a -relief foo"));
+    _ = try h.eval("::ztk::priv::testobjconfig alltypes .b -stringtable {} -anchor {}");
+    try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError(".b configure -integer x"));
+    try t.expectEqualStrings("", try h.eval(".b cget -boolean"));
+    _ = try h.eval("destroy .b; ::ztk::priv::testobjconfig chain1 .c1; ::ztk::priv::testobjconfig chain2 .c2; ::ztk::priv::testobjconfig chain3 .c3");
+    try t.expectEqualStrings("3 4 -three 2 2 -one", try h.eval("::ztk::priv::testobjconfig info chain2"));
+}

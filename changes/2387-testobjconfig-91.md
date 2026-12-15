@@ -1,0 +1,1 @@
+- **The test command `testobjconfig` of Tk 9.1 (#2387).** With Tcl 9.1, the options of the test tables that Tk 9.1 marks as null take an empty value and say `or ""` in their errors, `-boolean` of `alltypes` has no default, and the counts of the chained tables follow Tk, so `config.test` of Tk 9.1 passes.
