@@ -1538,9 +1538,28 @@ export async function start(firstCanvas, options = {}) {
     // a page does (#830): the content moves with the fingers, also on a
     // canvas that the page draws smaller (#824). deltaMode 1 is lines, 3
     // to a step, and 2 pages.
+    // A pinch also gives <<PinchBegan>>, <<PinchMoved>> with %d the scale
+    // since its start, and <<PinchEnded>> (ztk#2422). A step of a wheel
+    // with ctrlKey multiplies the scale by exp(-deltaY / 300): a pinch of
+    // about 3 to 4 cm of a laptop trackpad zooms 2x. Chrome and Firefox
+    // send no end: the pinch ends 150 ms after its last step.
+    let pinchScale = 0;
+    let pinchTimer = 0;
+    const pinchTo = (scale) => {
+      if (!ex.ztk_pinch) return;
+      if (!pinchScale) ex.ztk_pinch(0, 1);
+      pinchScale = scale;
+      ex.ztk_pinch(1, scale);
+    };
+    const pinchEnd = () => { if (pinchScale) ex.ztk_pinch?.(2, pinchScale); pinchScale = 0; };
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       mods(e); ex.ztk_pointer(...pos(e));
+      if (e.ctrlKey && e.deltaMode === 0) {
+        pinchTo((pinchScale || 1) * Math.exp(-e.deltaY / 300));
+        clearTimeout(pinchTimer);
+        pinchTimer = setTimeout(pinchEnd, 150);
+      }
       // A pinch of a trackpad comes as a wheel with ctrlKey and deltaMode
       // 0: it goes to the wheel with Control, so <Control-MouseWheel>
       // zooms, as on the desktop (ztk#2422). Two fingers that scroll pan.
@@ -1564,8 +1583,9 @@ export async function start(firstCanvas, options = {}) {
       ex.ztk_mods(e.shiftKey, true, e.altKey, e.metaKey); ex.ztk_pointer(...pos(e));
       ex.ztk_wheel(0, -(e.scale - gestureScale));
       gestureScale = e.scale;
+      if (e.scale > 0) pinchTo(e.scale);
     }, { passive: false, signal });
-    canvas.addEventListener("gestureend", (e) => e.preventDefault(), { passive: false, signal });
+    canvas.addEventListener("gestureend", (e) => { e.preventDefault(); pinchEnd(); }, { passive: false, signal });
     on(canvas, "contextmenu", (e) => e.preventDefault());
     // Drops of files and text from the desktop or another page
     // (docs/commands/dnd.md). They count only when a widget of the app

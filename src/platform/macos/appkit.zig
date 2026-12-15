@@ -99,6 +99,8 @@ pub const Win = struct {
     /// request of the app centers it again, so the window does not grow
     /// to the right of the center when its first layout changes its size.
     auto_center: bool = true,
+    /// The scale of the pinch of the trackpad since its start (ztk#2422).
+    pinch_scale: f32 = 1,
     owner: *AppKit,
     window: Window,
     ns_window: Id,
@@ -1308,6 +1310,21 @@ pub const AppKit = struct {
         w.owner.push(.{ .scroll = .{ .window = &w.window, .dx = @floatCast(-dx), .dy = @floatCast(-dy), .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev), .pixels = precise, .phase = phase } });
     }
 
+    /// A pinch of the trackpad (`magnifyWithEvent:`, ztk#2422). AppKit
+    /// gives the change of each step as `magnification`, which a view
+    /// applies as a factor of 1 + magnification: the scale since the
+    /// start is their product. The phase of the gesture gives the start
+    /// and the end.
+    fn magnifyEvent(w: *Win, ev: Id) void {
+        const bits = objc.call(fn (Id, Sel) callconv(.c) u64, ev, "phase", .{});
+        const m = objc.call(fn (Id, Sel) callconv(.c) f64, ev, "magnification", .{});
+        const phase: event.TouchPhase = if (bits & 1 != 0) .began else if (bits & 8 != 0) .ended else if (bits & 16 != 0) .cancelled else .moved;
+        if (phase == .began) w.pinch_scale = 1;
+        w.pinch_scale *= @floatCast(@max(1 + m, 0.01));
+        const p = pointIn(w, ev);
+        w.owner.push(.{ .pinch = .{ .window = &w.window, .phase = phase, .scale = w.pinch_scale, .x = @floatCast(p.x), .y = @floatCast(p.y), .mods = mackeys.mods(flagsOf(ev), pressedButtons()), .time_ms = timeMs(ev) } });
+    }
+
     /// The phase of a scroll from the bits of `NSEventPhase`: began 1,
     /// stationary 2, changed 4, ended 8, cancelled 16, may begin 32. The
     /// momentum uses the same bits.
@@ -1864,6 +1881,7 @@ pub const AppKit = struct {
         for ([_][*:0]const u8{ "mouseMoved:", "mouseDragged:", "rightMouseDragged:", "otherMouseDragged:", "mouseEntered:" }) |n| b.method(n, @ptrCast(&onMotion), "v@:@");
         b.method("mouseExited:", @ptrCast(&onExit), "v@:@");
         b.method("scrollWheel:", @ptrCast(&onScroll), "v@:@");
+        b.method("magnifyWithEvent:", @ptrCast(&onMagnify), "v@:@");
         b.method("cursorUpdate:", @ptrCast(&onCursorUpdate), "v@:@");
         // NSTextInputClient. "{_NSRange=QQ}" is an NSRange, and
         // "{CGRect={CGPoint=dd}{CGSize=dd}}" an NSRect.
@@ -1957,6 +1975,10 @@ pub const AppKit = struct {
 
     fn onScroll(view: Id, _: Sel, ev: Id) callconv(.c) void {
         if (dataOf(view)) |w| scrollEvent(w, ev);
+    }
+
+    fn onMagnify(view: Id, _: Sel, ev: Id) callconv(.c) void {
+        if (dataOf(view)) |w| magnifyEvent(w, ev);
     }
 
     fn onCursorUpdate(view: Id, _: Sel, _: Id) callconv(.c) void {

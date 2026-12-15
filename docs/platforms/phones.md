@@ -113,6 +113,9 @@ The pinch of a trackpad gives the same three events, to the widget under the poi
 | Windows | A precision touchpad: `WM_MOUSEWHEEL` with `MK_CONTROL`, and a step that is no whole step of 120 or no Ctrl key down | The first step; 150 ms with no step | The product of `exp(delta / 360)` of each step: 360 is the K of 300 of a browser, in the units of Windows (120 for each 100 of a browser) |
 | Windows | A touch screen: `WM_GESTURE` with `GID_ZOOM` | `GF_BEGIN`, `GF_END` | The distance of the fingers over the distance at the start |
 | Linux, Wayland | `zwp_pointer_gestures_v1`: the pinch of the pointer, where the compositor has it | `begin`, `end` (a cancelled end is an end) | The `scale` of each `update`, which is the scale since `begin` |
+| macOS | A trackpad: `magnifyWithEvent:` | The phase of the event | The product of 1 + `magnification` of each step |
+| A browser | Chrome and Firefox: a `wheel` with `ctrlKey` | The first step; 150 ms with no step | The product of `exp(-deltaY / 300)` of each step |
+| A browser | Safari: `gesturestart`, `gesturechange`, `gestureend` | `gesturestart`, `gestureend` | `scale` of the event |
 
 ## The soft keyboard
 

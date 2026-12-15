@@ -161,6 +161,13 @@ case "$(tr -d '\n' < "$work/pinch.json")" in
 *'"check":"1 {0.0 '*) echo "ok: a pinch runs <Control-MouseWheel> and does not pan" ;;
 *) echo "FAIL: a pinch runs <Control-MouseWheel> and does not pan ($(cat "$work/pinch.json"))"; fail=1 ;;
 esac
+# The same pinch gives <<PinchMoved>> with %d the scale exp(-37/300).
+pre="bind%20$lb%20%3C%3CPinchMoved%3E%3E%20%7Bset%20::scale%20%25d%7D"
+out="$(page "example=gallery&light&size=860x680&cssscale=1&pre=$pre&wheel=$lwhere,0,37,ctrl=1&test=set%20::scale")"
+case "$(printf '%s' "$out" | tr -d '\n')" in
+*'"check":"0.884"'*) echo "ok: a pinch gives <<PinchMoved>> with its scale" ;;
+*) echo "FAIL: a pinch gives <<PinchMoved>> with its scale ($out)" | cut -c1-400; fail=1 ;;
+esac
 # The same on a canvas that the page draws at half its size, as a narrow
 # page does (#824): 37 pixels of the page are 74 pixels of the app, so the
 # list follows the fingers.

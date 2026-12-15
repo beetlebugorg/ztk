@@ -575,6 +575,17 @@ export fn ztk_pan(dx: f32, dy: f32) void {
     head.pointerPan(app.window.?, dx, dy);
 }
 
+/// A step of a pinch of a trackpad (ztk#2422): phase 0 its start, 1 a
+/// step, 2 its end; `scale` the zoom since its start, at the pointer.
+export fn ztk_pinch(phase: u32, scale: f32) void {
+    const ph: @import("base/event.zig").TouchPhase = switch (phase) {
+        0 => .began,
+        1 => .moved,
+        else => .ended,
+    };
+    head.pinch(app.window.?, ph, scale, head.px, head.py);
+}
+
 export fn ztk_leave() void {
     head.pointerLeave(app.window.?);
 }
