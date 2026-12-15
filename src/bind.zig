@@ -1152,6 +1152,22 @@ pub fn bound(app: *App, ev: *const WidgetEvent) bool {
     return false;
 }
 
+/// The form that a scroll of a trackpad takes (ztk#2426): the first tag
+/// of the widget that binds `<TouchpadScroll>` (`touch`) or `<MouseWheel>`
+/// (`wheel`) decides, so a `<MouseWheel>` binding of the widget comes
+/// before a `<TouchpadScroll>` binding of its class. A tag that binds
+/// both takes the event as `<TouchpadScroll>`.
+pub const ScrollForm = enum { touch, wheel, none };
+
+pub fn scrollForm(app: *App, touch: *const WidgetEvent, wheel: *const WidgetEvent) ScrollForm {
+    var buf: [4][]const u8 = undefined;
+    for (tagsOf(touch.widget, &buf)) |tag| {
+        if (app.bindings.matchEntry(tag, touch) != null) return .touch;
+        if (app.bindings.matchEntry(tag, wheel) != null) return .wheel;
+    }
+    return .none;
+}
+
 /// Runs the bindings of an event for each tag of the widget.
 pub fn deliver(app: *App, ev: *const WidgetEvent) void {
     if (app.closing) return;

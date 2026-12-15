@@ -845,7 +845,13 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 rest[1] -= @floatFromInt(px[1]);
                 var e = pointerEvent(app, .touchpad_scroll, target, sc.x, sc.y, sc.mods, sc.time_ms);
                 e.touch = bind.packTouch(px[0], px[1]);
-                if (bind.bound(app, &e)) {
+                // The first tag that binds one of the two forms decides
+                // (ztk#2426): a <MouseWheel> zoom of the widget comes
+                // before the <TouchpadScroll> of the class Canvas.
+                var probe = pointerEvent(app, .mouse_wheel, target, sc.x, sc.y, sc.mods, sc.time_ms);
+                probe.delta = if (sc.dy != 0) -sc.dy else -sc.dx;
+                if (sc.dy == 0) probe.mods.shift = true;
+                if (bind.scrollForm(app, &e, &probe) == .touch) {
                     if (px[0] != 0 or px[1] != 0) {
                         app.in_touchpad = true;
                         defer app.in_touchpad = false;

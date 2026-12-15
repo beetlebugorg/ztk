@@ -598,3 +598,31 @@ test "scrollbar: the width of the part arrow of a sheet gives arrows on the hove
     try t.expectEqualStrings("downarrow", try h.eval(".v identify 8 196"));
     try t.expectEqualStrings("trough", try h.eval(".v identify 8 14"));
 }
+
+test "scrollbar: a <MouseWheel> binding of a canvas gets a trackpad scroll before the class binding (ztk#2426)" {
+    // A map zooms with <MouseWheel> on the widget. The class Canvas binds
+    // <TouchpadScroll>, and the first tag that binds one of the two forms
+    // takes the scroll: here the widget, as <MouseWheel>.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200 -highlightthickness 0 -borderwidth 0; pack .c; set ::z {}; bind .c <MouseWheel> {lappend ::z %D}; update");
+    h.head.pointerMove(h.win, 100, 100);
+    h.head.pointerPan(h.win, 0, 40);
+    try h.update();
+    try t.expectEqualStrings("-48", try h.eval("set ::z"));
+    // A binding of <TouchpadScroll> on the widget keeps the pixels.
+    _ = try h.eval("set ::z {}; bind .c <TouchpadScroll> {lappend ::z touch}");
+    h.head.advance(300);
+    h.head.pointerPan(h.win, 0, 40);
+    try h.update();
+    try t.expectEqualStrings("touch", try h.eval("set ::z"));
+    // A widget that binds only <Control-MouseWheel> leaves a plain scroll
+    // to the class: the canvas with a scroll region pans.
+    _ = try h.eval("bind .c <TouchpadScroll> {}; bind .c <MouseWheel> {}; bind .c <Control-MouseWheel> {lappend ::z zoom}; .c configure -scrollregion {0 0 2000 2000} -yscrollincrement 1; set ::z {}");
+    h.head.advance(300);
+    h.head.pointerPan(h.win, 0, 40);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set ::z"));
+    try t.expectEqualStrings("40.0", try h.eval(".c canvasy 0"));
+}

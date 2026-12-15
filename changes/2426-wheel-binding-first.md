@@ -1,0 +1,1 @@
+- **A trackpad zooms a map** (ztk#2426): a `<MouseWheel>` binding of a canvas, a listbox, or a treeview now gets a two-finger scroll of a trackpad, also in the browser. The first bind tag that binds `<TouchpadScroll>` or `<MouseWheel>` takes the scroll, so a binding of the widget comes before the `<TouchpadScroll>` binding of its class.
