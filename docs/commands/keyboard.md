@@ -14,6 +14,10 @@ Linux, Wayland: weston, with `-mode on`.
 
 The headless backend of ztk, with `-mode on`.
 
+![The same form and keyboard in a window with a title bar on Windows](../site/shots/keyboard-windows-light.png)
+
+Windows 11, with `-mode on`.
+
 ## Synopsis
 
 ```tcl
