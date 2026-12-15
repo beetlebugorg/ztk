@@ -409,3 +409,26 @@ test "treeview: with Tcl 9.1 a configured -headingheight holds until a change of
     try t.expectEqualStrings("50", try h.eval("ttk::style configure Treeview -headingheight 50; update; .t bbox r; .t cget -headingheight"));
     _ = try h.eval("ttk::style configure Treeview -headingheight 0 -rowheight 0");
 }
+
+test "treeview: the focus and a stretch keep the requested width (ztk#2406)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::treeview .t -columns {a b}
+        \\.t column a -width 50
+        \\.t column b -width 60
+        \\ttk::button .b
+        \\pack .t -fill both -expand 1
+        \\pack .b
+        \\wm geometry . 700x300
+        \\update
+        \\set w0 [winfo reqwidth .t]
+    );
+    var k: usize = 0;
+    while (k < 3) : (k += 1) {
+        _ = try h.eval("focus .t; update; focus .b; update");
+    }
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .t] == $w0}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[.t column a -width] > 50}"));
+}

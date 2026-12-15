@@ -1,0 +1,1 @@
+- **The size of a treeview with the focus (#2406).** A change of the focus no longer grows a `ttk::treeview`: its requested width comes from the `-width` of its columns, not from their widths after the stretch, so Tab through a window keeps its size.

@@ -168,6 +168,10 @@ pub const Item = struct {
 const Column = struct {
     id: []u8,
     width: i32 = 200,
+    /// The width of `-width`, which the stretch does not change: the
+    /// requested width of the widget is the sum of these, as in Tk, so a
+    /// stretch does not grow the widget at the next layout (ztk#2406).
+    req: i32 = 200,
     minwidth: i32 = 20,
     stretch: bool = true,
     anchor: options.Anchor = .w,
@@ -723,6 +727,13 @@ pub fn shownCols(w: *Widget, a: std.mem.Allocator) ![]usize {
     return out.items;
 }
 
+fn reqWidth(w: *Widget, cols: []const usize) i32 {
+    const d = data(w);
+    var t: i32 = 0;
+    for (cols) |k| t += d.cols.items[k].req;
+    return t;
+}
+
 fn totalWidth(w: *Widget, cols: []const usize) i32 {
     const d = data(w);
     var t: i32 = 0;
@@ -847,7 +858,7 @@ fn measure(w: *Widget) geom.Size {
     const hv = options.get(w, "-height").value;
     const nrows: i32 = if (hv == .pixels) @max(hv.pixels, 0) else 10;
     return .{
-        .w = @max(totalWidth(w, cols), 1) + ins.horizontal() + pad.horizontal(),
+        .w = @max(reqWidth(w, cols), 1) + ins.horizontal() + pad.horizontal(),
         .h = @intCast(@min(@as(i64, nrows) * rowH(w) + headH(w) + ins.vertical() + pad.vertical(), num.max_px)),
     };
 }
@@ -1644,6 +1655,7 @@ fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) z
                         const given: ?i32 = if (px < 0 and it.tcl9()) @intCast(@max(px, std.math.minInt(i32))) else null;
                         if (n == 0) {
                             c.width = @max(px, 0);
+                            c.req = c.width;
                             c.width_given = given;
                         } else {
                             c.minwidth = @max(px, 0);
