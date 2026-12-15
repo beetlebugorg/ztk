@@ -129,6 +129,7 @@ docs/commands/offercodecs.md commands/offercodecs/ ztk::webview::offerCodecs
 docs/commands/offerengine.md commands/offerengine/ ztk::webview::offerEngine
 docs/commands/engineupdates.md commands/engineupdates/ ztk::webview::engineUpdates
 docs/commands/clock.md commands/clock/ ztk::clock
+docs/commands/keyboard.md commands/keyboard/ ztk::keyboard
 docs/commands/game.md commands/game/ ztk::game
 docs/commands/animate.md commands/animate/ ztk::animate
 docs/commands/style.md commands/style/ ztk::style

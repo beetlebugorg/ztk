@@ -1,0 +1,77 @@
+# `ztk::keyboard`
+
+Draws a keyboard on the screen, at the bottom of the window of the app, for a touch panel with no keyboard of the system.
+
+## Synopsis
+
+```tcl
+ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST?
+ztk::keyboard show ?-layout NAME?
+ztk::keyboard hide
+ztk::keyboard state
+ztk::keyboard language ?NAME?
+```
+
+## Arguments
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `configure -mode` | `auto`, `on`, or `off` | `auto` | With `on`, the keyboard shows while an entry, a spinbox, a combobox, or a text widget has the focus, and hides when the focus leaves. `auto` is `on` on the direct backend of Linux and `off` elsewhere. |
+| `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. |
+| `show ?-layout NAME?` | subcommand | | Shows the keyboard now, with the layout of the language `NAME`. |
+| `hide` | subcommand | | Hides the keyboard. |
+| `state` | subcommand | | Gives a dict: `visible` (0 or 1), `language`, `level` (`base` or `shift`), and `height` in pixels. |
+| `language ?NAME?` | subcommand | | Gives the language, or sets it to `NAME`. |
+
+The layouts are `en-US`, `de`, `fr`, `es`, `sv`, `ru`, and `el`. A name of a locale, such as `de_AT.UTF-8`, selects the layout of its language. The first language is the one of `msgcat::mclocale`, else of `LANG`, else `en-US`.
+
+A key of a character types it in the field with the focus, as a key of a real keyboard does: the bindings and the validation of the field see it. The globe key goes to the next language of `-languages`. A press of 500 ms on a key shows its variants, such as `é è ê ë` on `e`, and a release on a variant types it. The layouts `fr` and `es` have dead keys: `^` then `e` types `ê`. The window moves its content up, so the field with the focus stays above the keyboard.
+
+## Return value
+
+`state` gives a dict, and `language` gives the name of the language. The other subcommands give an empty string.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `no layout for language "X"` | `language`, `show -layout`, or `-languages` names a language with no layout. |
+| `bad mode "X": must be auto, on, or off` | A wrong value of `-mode`. |
+| `bad option "X": must be -languages or -mode` | A wrong option of `configure`. |
+| `bad option "X": must be configure, hide, language, show, or state` | Another subcommand. |
+
+## Platforms
+
+| Platform | Works |
+|---|---|
+| Linux, direct | Yes, on by default |
+| Windows | Untested; it needs `-mode on` |
+| macOS | Untested; it needs `-mode on` |
+| Linux, Wayland | Untested; it needs `-mode on` |
+| Linux, X11 | Untested; it needs `-mode on` |
+| Web | Untested; it needs `-mode on` |
+| iOS, Android | Untested; it needs `-mode on`, and the keyboard of the system is the default |
+| Headless | Yes, with `-mode on` |
+
+## Example
+
+```tcl
+entry .e
+pack .e
+ztk::keyboard configure -mode on -languages {en-US de}
+ztk::keyboard language de
+focus -force .e
+update
+puts [dict get [ztk::keyboard state] visible]
+puts [ztk::keyboard language]
+```
+
+```text
+1
+de
+```
+
+## See also
+
+- [`entry`](../widgets/entry.md)
+- [`ztk::inject`](inject.md)

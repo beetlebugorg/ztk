@@ -20,6 +20,7 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::webview::offerEngine`](offerengine.md): offers the download of the Chromium engine on its first use.
 - [`ztk::webview::engineUpdates`](engineupdates.md): turns the daily update of the Chromium engine on or off.
 - [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
+- [`ztk::keyboard`](keyboard.md): draws a keyboard on the screen, at the bottom of the window of the app, for a touch panel.
 - [`ztk::game`](game.md): runs the loop of a 2D game at a fixed step, reads its input as actions, and keeps its random numbers, its fit, and its saves.
 - [`ztk::accessible`](accessible.md): sets what a screen reader says about a widget: its name and its description.
 - [`ztk::animate`](animate.md): moves options of a widget or of canvas items from their current values to new values, with easing.
