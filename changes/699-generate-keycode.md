@@ -1,0 +1,1 @@
+- **Key code of a generated key (#699).** `event generate` with a key and no `-keycode` gives `%k` the key code of the symbol on a US keyboard, as `wish` does: 38 for `a`.

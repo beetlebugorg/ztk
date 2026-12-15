@@ -1165,6 +1165,10 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             warp = try boolValue(it, argv[i]);
         }
     }
+    // Tk gives a key event with no `-keycode` the key code of its
+    // symbol in the keyboard map: 38 for `a` on a US keyboard (#699).
+    if ((ev.type == .key_press or ev.type == .key_release) and ev.keycode == 0)
+        ev.keycode = @import("platform/keymap.zig").xKeycode(ev.keysym);
     // `wish` delivers no event to a widget that is being deleted, or to
     // a widget that has no window yet: one never mapped (#1105). It
     // checks the options first.

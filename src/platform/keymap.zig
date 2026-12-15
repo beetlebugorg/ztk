@@ -121,3 +121,22 @@ test "keymap: text" {
     try t.expectEqualStrings("\r", text(0xff0d, .{}, &buf));
     try t.expectEqualStrings("", text(0xff51, .{}, &buf));
 }
+
+/// The X key code of a key symbol in the US layout: its evdev key code
+/// plus 8, as an X server numbers the keys, or 0 when no key has it.
+/// `event generate` with no `-keycode` gives it, as Tk does.
+pub fn xKeycode(sym: u32) u32 {
+    var code: u16 = 1;
+    while (code < 256) : (code += 1) {
+        const l = lookup(code) orelse continue;
+        if (l.plain == sym or l.shift == sym) return code + 8;
+    }
+    return 0;
+}
+
+test "keymap: the X key code of a key symbol" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u32, 38), xKeycode('a'));
+    try testing.expectEqual(@as(u32, 38), xKeycode('A'));
+    try testing.expectEqual(@as(u32, 0), xKeycode(0x10ffff));
+}
