@@ -386,6 +386,9 @@ test "windows: a key press gets the character that follows it" {
     try t.expectEqualStrings("a", k.text[0..k.text_len]);
     try t.expectEqual(@as(u32, 'a'), events.items[1].key.keysym);
     try t.expect(!events.items[1].key.pressed);
+    // %k is the virtual key on Windows, as in wish (#2415).
+    try t.expectEqual(@as(u32, 'A'), k.keycode);
+    try t.expectEqual(@as(u32, 'A'), events.items[1].key.keycode);
 
     _ = w32.PostMessageW(o.hwnd, w32.WM_CHAR, 13, keyLparam(0x1c, false, false));
     _ = w32.SendMessageW(o.hwnd, w32.WM_KEYDOWN, 0x0D, keyLparam(0x1c, false, false));

@@ -1372,6 +1372,8 @@ fn boolValue(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
 fn generatedKeycode(app: *App, sym: u32) u32 {
     const look = app.platform.nativeLook() orelse "";
     if (std.mem.eql(u8, look, "macos") or app.host_mac) return @import("platform/macos/mackeys.zig").tkKeycode(sym, null);
+    // wish on Windows gives the virtual key: 65 for `a` (#2415).
+    if (std.mem.eql(u8, look, "windows")) return @import("platform/winkeys.zig").vkOf(sym);
     return @import("platform/keymap.zig").xKeycode(sym);
 }
 

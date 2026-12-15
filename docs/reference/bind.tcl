@@ -30,7 +30,7 @@ command bind {
         - **`%W`**: the widget of the event.
         - **`%x`**, **`%y`**: the position of the pointer in the widget. **`%X`**, **`%Y`**: the position on the screen.
         - **`%b`**: the button number. **`%D`**: the distance of a `MouseWheel` event, and for `TouchpadScroll` the pixels across and down in one number, each positive toward the start of the view: `tk::PreciseScrollDeltas %D` gives them as a list.
-        - **`%K`**: the key name. **`%A`**: the text of the key. **`%N`**: the number of the key name. **`%k`**: the key code.
+        - **`%K`**: the key name. **`%A`**: the text of the key. **`%N`**: the number of the key name. **`%k`**: the key code: on Windows the virtual key (65 for `a`), on macOS the key code that wish gives there, and else the key code of X11 (38 for `a` on a US keyboard), as Tk gives it on each platform.
         - **`%s`**: the state of the modifiers. **`%t`**: the time in milliseconds. **`%T`**: the number of the event type.
         - **`%w`**, **`%h`**: the width and the height of a `Configure` event.
         - **`%d`**: the data of a virtual event. **`%#`**: the serial number. **`%E`**: 0. **`%f`**: the focus field of `Enter` and `Leave`, 0. **`%M`**: the count of the scripts of earlier tags that ran for this event. **`%%`**: one `%`.
@@ -44,7 +44,6 @@ command bind {
     difference {Some errors of `bind` still have the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK EVENT KEYSYM`.}
     difference {A TAG that starts with a dot and is not a widget is a valid tag in ztk. Tk 8.6.16 gives the error `bad window path name`.}
     difference {The fields `%a`, `%B`, `%c`, `%m`, `%o`, and `%p` give `??` in ztk when the event has no value of `event generate` for them, and `%P` and `%v` always give their letter. Tk 8.6.16 gives the value of the event or `??`.}
-    difference {`%k` is 0 for a key of `event generate` in ztk. Tk 8.6.16 gives the key code of the X server.}
     difference {`Alt`, `Meta`, and `Mod1` are one modifier in ztk, so a binding of `<Alt-a>` and one of `<Meta-a>` both fit a press of Alt and a. Tk 8.6.16 on X11 gives Alt and Meta the modifier bits of the keys of the keyboard map.}
     example {
         frame .f -width 20 -height 20

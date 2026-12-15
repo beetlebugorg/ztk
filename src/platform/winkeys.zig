@@ -65,6 +65,30 @@ pub fn keysym(vk: u32, extended: bool, shift: bool) ?u32 {
     };
 }
 
+/// The virtual key of a keysym, the `%k` of a key on Windows, as Tk
+/// gives it: the key of the letter in upper case for a letter, else the
+/// first key of the map with the keysym, or 0 when no key has it.
+pub fn vkOf(sym: u32) u32 {
+    return switch (sym) {
+        'a'...'z' => sym - 32,
+        'A'...'Z', '0'...'9' => sym,
+        else => for (0..0x100) |vk| {
+            if (keysym(@intCast(vk), false, false) == sym) break @intCast(vk);
+            if (keysym(@intCast(vk), true, false) == sym) break @intCast(vk);
+        } else 0,
+    };
+}
+
+test "winkeys: the virtual key of a keysym" {
+    try std.testing.expectEqual(@as(u32, 65), vkOf('a'));
+    try std.testing.expectEqual(@as(u32, 65), vkOf('A'));
+    try std.testing.expectEqual(@as(u32, 0x31), vkOf('1'));
+    try std.testing.expectEqual(@as(u32, 0x0D), vkOf(0xff0d));
+    try std.testing.expectEqual(@as(u32, 0x25), vkOf(0xff51));
+    try std.testing.expectEqual(@as(u32, 0x70), vkOf(0xffbe));
+    try std.testing.expectEqual(@as(u32, 0), vkOf(0x20ac));
+}
+
 /// True for a key whose keysym comes from the map even when the key gives
 /// a character: the keys whose `WM_CHAR` is a control character, such as
 /// Return (13) and Tab (9).

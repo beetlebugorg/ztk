@@ -1538,7 +1538,7 @@ pub const Win32 = struct {
             const sym = b.down_syms[scan];
             b.down_syms[scan] = 0;
             const s = if (sym != 0) sym else winkeys.keysym(vk, ulp & (1 << 24) != 0, false) orelse return;
-            b.pushKey(rec, s, scan, false, false, null);
+            b.pushKey(rec, s, vk, false, false, null);
             return;
         }
         const repeat = (ulp >> 30) & 1 != 0;
@@ -1554,7 +1554,7 @@ pub const Win32 = struct {
         if (sym == 0 and cp == null) return;
         if (sym == 0) sym = keysym_mod.fromCodepoint(cp.?);
         b.down_syms[scan] = sym;
-        b.pushKey(rec, sym, scan, true, repeat, cp);
+        b.pushKey(rec, sym, vk, true, repeat, cp);
     }
 
     /// A character with no key message: a press and a release of its keysym.
