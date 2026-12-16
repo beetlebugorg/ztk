@@ -52,20 +52,24 @@ const built_script = @embedFile("pi_script");
 /// The slot of the script: a tool of the build host writes a new script
 /// into the image file, after the magic, with no build (tools in the
 /// folder of the film: `patch-script`). Its layout: 16 bytes of magic,
-/// the length as a u32 (little-endian), then the bytes. A length of 0
+/// the length as a u32 (little-endian), the bytes, and 16 bytes of an end
+/// marker at the end of the slot. A length of 0
 /// keeps the script of the build.
 const slot_size = 1024 * 1024;
 const slot_magic = "ZTK-SCRIPT-SLOT!";
+const slot_end = "ZTK-SLOT-END-!!!";
 export var tclos_script_slot: [slot_size]u8 linksection(".data") = blk: {
     var s: [slot_size]u8 = @splat(0);
     @memcpy(s[0..16], slot_magic);
+    // The end marker tells the slot from the constant of the magic.
+    @memcpy(s[slot_size - 16 ..], slot_end);
     break :blk s;
 };
 
 fn script() []const u8 {
     const slot: *volatile [slot_size]u8 = &tclos_script_slot;
     const n = std.mem.readInt(u32, @volatileCast(slot)[16..20], .little);
-    if (n == 0 or n > slot_size - 20) return built_script;
+    if (n == 0 or n > slot_size - 36) return built_script;
     return @volatileCast(slot)[20..][0..n];
 }
 const gpa = pi.heap.allocator;
