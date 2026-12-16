@@ -624,7 +624,7 @@ command scale {
             .se get
         } 100
         error {scale .se2; .se2 set} {wrong # args: should be ".se2 set value"} {TCL WRONGARGS}
-        error {scale .se3; .se3 set high} {expected floating-point number but got "high"} {NONE}
+        error {scale .se3; .se3 set high} {expected floating-point number but got "high"} {TCL VALUE NUMBER}
     }
 
     subcommand cget {

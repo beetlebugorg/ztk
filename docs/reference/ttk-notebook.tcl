@@ -271,7 +271,8 @@ command ttk::notebook {
             update
             set ::tnbchanged
         } .tnbse3.b
-        error {ttk::notebook .tnbse2; ttk::frame .tnbse2.a; .tnbse2 select .tnbse2.a} {.tnbse2.a is not managed by .tnbse2} NONE
+        error {ttk::notebook .tnbse2; ttk::frame .tnbse2.a; .tnbse2 select .tnbse2.a} {.tnbse2.a is not managed by .tnbse2} {TTK SLAVE MANAGER} -tcl 8.6
+        error {ttk::notebook .tnbse2; ttk::frame .tnbse2.a; .tnbse2 select .tnbse2.a} {.tnbse2.a is not managed by .tnbse2} {TTK MANAGED MANAGER} -tcl 9.1
     }
     subcommand tab {
         synopsis {PATHNAME tab TAB}

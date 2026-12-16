@@ -501,3 +501,27 @@ test "ttk entry, combobox, and spinbox: the indexes and errors of wish (#2400)" 
     };
     for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
 }
+
+test "ttk notebook, progressbar, and scale: the errors of wish (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::notebook .n; ttk::progressbar .p; ttk::scale .s; frame .f");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    const c86 = [_][2][]const u8{
+        .{ ".n index .f", "1 {.f is not managed by .n} {TTK SLAVE MANAGER}" },
+        .{ ".p step x", "1 {expected floating-point number but got \"x\"} {TCL VALUE NUMBER}" },
+        .{ ".s set x", "1 {expected floating-point number but got \"x\"} {TCL VALUE NUMBER}" },
+        .{ ".s get", "0 0" },
+    };
+    for (c86) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+    try h.it.setTclVersion(.v9_1);
+    const c91 = [_][2][]const u8{
+        .{ ".n index .f", "1 {.f is not managed by .n} {TTK MANAGED MANAGER}" },
+        .{ ".n index {}", "1 {Managed window index \"\" out of bounds} {TTK MANAGED INDEX}" },
+        .{ ".n insert", "1 {wrong # args: should be \".n insert index window ?-option value ...?\"} {TCL WRONGARGS}" },
+        .{ ".s get", "0 0.0" },
+    };
+    for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+}

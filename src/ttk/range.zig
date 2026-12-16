@@ -54,9 +54,9 @@ const scale_specs = options.withHidden(&([_]Spec{
     s("-command", "command", "Command", .script, ""),
     s("-variable", "variable", "Variable", .variable, ""),
     orient("horizontal"),
-    .{ .name = "-from", .db_name = "from", .db_class = "From", .type = .double, .default = "0" },
+    .{ .name = "-from", .db_name = "from", .db_class = "From", .type = .double, .default = "0", .default9 = "0.0" },
     .{ .name = "-to", .db_name = "to", .db_class = "To", .type = .double, .default = "1.0" },
-    .{ .name = "-value", .db_name = "value", .db_class = "Value", .type = .double, .default = "0" },
+    .{ .name = "-value", .db_name = "value", .db_class = "Value", .type = .double, .default = "0", .default9 = "0.0" },
     .{ .name = "-length", .db_name = "length", .db_class = "Length", .type = .pixels, .default = "100" },
     s("-state", "state", "State", .string, "normal"),
     ttk.takefocus,
@@ -454,7 +454,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var amount: f64 = 1;
         if (argv.len == 3) {
             const t = try it.str(argv[2]);
-            amount = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
+            amount = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
         }
         var v = dbl(w, "-value") + amount;
         const max = dbl(w, "-maximum");

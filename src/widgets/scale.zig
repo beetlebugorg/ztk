@@ -790,7 +790,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "set")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         const t = try it.str(argv[2]);
-        const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
+        const v = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
         // ttkScale.c, ScaleSetCommand: ttk always writes the variable, also
         // for an equal value. A trace may destroy the widget (WidgetDestroyed).
@@ -807,7 +807,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} coords ?value?\"", .{w.path});
         const v = if (argv.len == 3) blk: {
             const t = try it.str(argv[2]);
-            break :blk std.fmt.parseFloat(f64, t) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
+            break :blk std.fmt.parseFloat(f64, t) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
         } else d.value;
         const g = geo(w);
         const p = posOf(w, g, round(w, v));

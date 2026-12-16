@@ -168,7 +168,12 @@ command ttk::scale {
             ttk::scale .tscst -state disabled
             .tscst set 0.5
             .tscst get
-        } 0
+        } 0 -tcl 8.6
+        example {
+            ttk::scale .tscst -state disabled
+            .tscst set 0.5
+            .tscst get
+        } 0.0 -tcl 9.1
     }
     option -style {
         value STYLE
@@ -279,7 +284,7 @@ command ttk::scale {
             .tscse set 250
             .tscse get
         } 100.0
-        error {ttk::scale .tscse2; .tscse2 set x} {expected floating-point number but got "x"} NONE
+        error {ttk::scale .tscse2; .tscse2 set x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
         error {ttk::scale .tscse3; .tscse3 set} {wrong # args: should be ".tscse3 set value"} {TCL WRONGARGS}
     }
     subcommand coords {
@@ -298,7 +303,7 @@ command ttk::scale {
             lassign [.tscco coords 10] x1
             expr {$x1 > $x0}
         } 1
-        error {ttk::scale .tscco2; .tscco2 coords x} {expected floating-point number but got "x"} NONE
+        error {ttk::scale .tscco2; .tscco2 coords x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

@@ -4083,20 +4083,20 @@
 8.6	scale	.w configure	0 crc:1363:2593212506 {}	differs
 8.6	scale	.w no_such_subcommand	crc:3757097408	same
 8.6	scale	.w coords	0 {35 18} {}	differs
-8.6	scale	.w coords {}	1 crc:41:2239806466 NONE	differs
-8.6	scale	.w coords x	1 crc:42:2847799847 NONE	differs
+8.6	scale	.w coords {}	crc:4052014778	same
+8.6	scale	.w coords x	crc:2820171735	same
 8.6	scale	.w coords 99999999999999999999	crc:4025822483	same
 8.6	scale	.w coords 1.5	crc:4025822483	same
 8.6	scale	.w coords -1	0 {35 18} {}	differs
-8.6	scale	.w coords end-1	1 crc:46:4013171352 NONE	differs
-8.6	scale	.w coords hé中	1 crc:44:1966328736 NONE	differs
-8.6	scale	.w coords -no_such_option	1 crc:56:753320534 NONE	differs
-8.6	scale	.w coords red	1 crc:44:149784131 NONE	differs
+8.6	scale	.w coords end-1	crc:1331741513	same
+8.6	scale	.w coords hé中	crc:2937656060	same
+8.6	scale	.w coords -no_such_option	crc:3308707645	same
+8.6	scale	.w coords red	crc:716220466	same
 8.6	scale	.w coords 10	crc:4025822483	same
-8.6	scale	.w coords 1c	1 crc:43:887647987 NONE	differs
+8.6	scale	.w coords 1c	crc:747542336	same
 8.6	scale	.w coords -3	0 {35 18} {}	differs
-8.6	scale	.w coords .w	1 crc:43:222060011 NONE	differs
-8.6	scale	.w coords .	1 crc:42:1163657461 NONE	differs
+8.6	scale	.w coords .w	crc:2930381765	same
+8.6	scale	.w coords .	crc:3109049553	same
 8.6	scale	.w get	crc:1583389431	same
 8.6	scale	.w get {}	crc:2626915400	same
 8.6	scale	.w get x	crc:2626915400	same
@@ -4128,20 +4128,20 @@
 8.6	scale	.w identify .w	crc:3997792276	same
 8.6	scale	.w identify .	crc:3997792276	same
 8.6	scale	.w set	crc:163136922	same
-8.6	scale	.w set {}	1 crc:41:2239806466 NONE	differs
-8.6	scale	.w set x	1 crc:42:2847799847 NONE	differs
+8.6	scale	.w set {}	crc:4052014778	same
+8.6	scale	.w set x	crc:2820171735	same
 8.6	scale	.w set 99999999999999999999	crc:4291182041	same
 8.6	scale	.w set 1.5	crc:4291182041	same
 8.6	scale	.w set -1	crc:4291182041	same
-8.6	scale	.w set end-1	1 crc:46:4013171352 NONE	differs
-8.6	scale	.w set hé中	1 crc:44:1966328736 NONE	differs
-8.6	scale	.w set -no_such_option	1 crc:56:753320534 NONE	differs
-8.6	scale	.w set red	1 crc:44:149784131 NONE	differs
+8.6	scale	.w set end-1	crc:1331741513	same
+8.6	scale	.w set hé中	crc:2937656060	same
+8.6	scale	.w set -no_such_option	crc:3308707645	same
+8.6	scale	.w set red	crc:716220466	same
 8.6	scale	.w set 10	crc:4291182041	same
-8.6	scale	.w set 1c	1 crc:43:887647987 NONE	differs
+8.6	scale	.w set 1c	crc:747542336	same
 8.6	scale	.w set -3	crc:4291182041	same
-8.6	scale	.w set .w	1 crc:43:222060011 NONE	differs
-8.6	scale	.w set .	1 crc:42:1163657461 NONE	differs
+8.6	scale	.w set .w	crc:2930381765	same
+8.6	scale	.w set .	crc:3109049553	same
 8.6		scrollbar .w	crc:1619565830	same
 8.6		scrollbar .w -no_such_option 1	crc:2754376312	same
 8.6		scrollbar .w -activebackground red	crc:1619565830	same
@@ -6138,7 +6138,7 @@
 8.6	ttk::notebook	.w cget -class	crc:4291182041	same
 8.6		ttk::notebook .w -cursor watch	crc:1619565830	same
 8.6		ttk::notebook .w -cursor {}	crc:1619565830	same
-8.6		ttk::notebook .w -cursor bad	0 .w {}	differs
+8.6		ttk::notebook .w -cursor bad	crc:1378436803	same
 8.6	ttk::notebook	.w cget -cursor	crc:4291182041	same
 8.6		ttk::notebook .w -height 10	crc:1619565830	same
 8.6		ttk::notebook .w -height 1c	crc:1619565830	same
@@ -6213,8 +6213,8 @@
 8.6	ttk::notebook	.w forget 10	crc:1156036750	same
 8.6	ttk::notebook	.w forget 1c	crc:2661926229	same
 8.6	ttk::notebook	.w forget -3	crc:608501048	same
-8.6	ttk::notebook	.w forget .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::notebook	.w forget .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::notebook	.w forget .w	crc:3658279430	same
+8.6	ttk::notebook	.w forget .	crc:2670869227	same
 8.6	ttk::notebook	.w hide	crc:587081533	same
 8.6	ttk::notebook	.w hide {}	crc:4136617849	same
 8.6	ttk::notebook	.w hide x	crc:2741273759	same
@@ -6228,8 +6228,8 @@
 8.6	ttk::notebook	.w hide 10	crc:1156036750	same
 8.6	ttk::notebook	.w hide 1c	crc:2661926229	same
 8.6	ttk::notebook	.w hide -3	crc:608501048	same
-8.6	ttk::notebook	.w hide .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::notebook	.w hide .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::notebook	.w hide .w	crc:3658279430	same
+8.6	ttk::notebook	.w hide .	crc:2670869227	same
 8.6	ttk::notebook	.w index	crc:3285667542	same
 8.6	ttk::notebook	.w index {}	crc:4136617849	same
 8.6	ttk::notebook	.w index x	crc:2741273759	same
@@ -6243,8 +6243,8 @@
 8.6	ttk::notebook	.w index 10	crc:1156036750	same
 8.6	ttk::notebook	.w index 1c	crc:2661926229	same
 8.6	ttk::notebook	.w index -3	crc:608501048	same
-8.6	ttk::notebook	.w index .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::notebook	.w index .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::notebook	.w index .w	crc:3658279430	same
+8.6	ttk::notebook	.w index .	crc:2670869227	same
 8.6	ttk::notebook	.w select	crc:4291182041	same
 8.6	ttk::notebook	.w select {}	crc:4136617849	same
 8.6	ttk::notebook	.w select x	crc:2741273759	same
@@ -6258,8 +6258,8 @@
 8.6	ttk::notebook	.w select 10	crc:1156036750	same
 8.6	ttk::notebook	.w select 1c	crc:2661926229	same
 8.6	ttk::notebook	.w select -3	crc:608501048	same
-8.6	ttk::notebook	.w select .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::notebook	.w select .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::notebook	.w select .w	crc:3658279430	same
+8.6	ttk::notebook	.w select .	crc:2670869227	same
 8.6	ttk::notebook	.w tab	crc:721533145	same
 8.6	ttk::notebook	.w tab {}	crc:4136617849	same
 8.6	ttk::notebook	.w tab x	crc:2741273759	same
@@ -6273,8 +6273,8 @@
 8.6	ttk::notebook	.w tab 10	crc:1156036750	same
 8.6	ttk::notebook	.w tab 1c	crc:2661926229	same
 8.6	ttk::notebook	.w tab -3	crc:608501048	same
-8.6	ttk::notebook	.w tab .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::notebook	.w tab .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::notebook	.w tab .w	crc:3658279430	same
+8.6	ttk::notebook	.w tab .	crc:2670869227	same
 8.6	ttk::notebook	.w tabs	crc:4291182041	same
 8.6	ttk::notebook	.w tabs {}	crc:1364497238	same
 8.6	ttk::notebook	.w tabs x	crc:1364497238	same
@@ -6418,8 +6418,8 @@
 8.6	ttk::panedwindow	.w forget 10	crc:1156036750	same
 8.6	ttk::panedwindow	.w forget 1c	crc:2661926229	same
 8.6	ttk::panedwindow	.w forget -3	crc:608501048	same
-8.6	ttk::panedwindow	.w forget .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::panedwindow	.w forget .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::panedwindow	.w forget .w	crc:3658279430	same
+8.6	ttk::panedwindow	.w forget .	crc:2670869227	same
 8.6	ttk::panedwindow	.w pane	crc:2168198813	same
 8.6	ttk::panedwindow	.w pane {}	crc:4136617849	same
 8.6	ttk::panedwindow	.w pane x	crc:2741273759	same
@@ -6433,8 +6433,8 @@
 8.6	ttk::panedwindow	.w pane 10	crc:1156036750	same
 8.6	ttk::panedwindow	.w pane 1c	crc:2661926229	same
 8.6	ttk::panedwindow	.w pane -3	crc:608501048	same
-8.6	ttk::panedwindow	.w pane .w	1 {.w is not managed by .w} NONE	differs
-8.6	ttk::panedwindow	.w pane .	1 {. is not managed by .w} NONE	differs
+8.6	ttk::panedwindow	.w pane .w	crc:3658279430	same
+8.6	ttk::panedwindow	.w pane .	crc:2670869227	same
 8.6	ttk::panedwindow	.w panes	crc:4291182041	same
 8.6	ttk::panedwindow	.w panes {}	crc:2414498399	same
 8.6	ttk::panedwindow	.w panes x	crc:2414498399	same
@@ -6594,20 +6594,20 @@
 8.6	ttk::progressbar	.w configure	crc:2640452595	same
 8.6	ttk::progressbar	.w no_such_subcommand	crc:3889968738	same
 8.6	ttk::progressbar	.w step	crc:4291182041	same
-8.6	ttk::progressbar	.w step {}	1 crc:41:2239806466 NONE	differs
-8.6	ttk::progressbar	.w step x	1 crc:42:2847799847 NONE	differs
+8.6	ttk::progressbar	.w step {}	crc:4052014778	same
+8.6	ttk::progressbar	.w step x	crc:2820171735	same
 8.6	ttk::progressbar	.w step 99999999999999999999	crc:4291182041	same
 8.6	ttk::progressbar	.w step 1.5	crc:4291182041	same
 8.6	ttk::progressbar	.w step -1	crc:4291182041	same
-8.6	ttk::progressbar	.w step end-1	1 crc:46:4013171352 NONE	differs
-8.6	ttk::progressbar	.w step hé中	1 crc:44:1966328736 NONE	differs
-8.6	ttk::progressbar	.w step -no_such_option	1 crc:56:753320534 NONE	differs
-8.6	ttk::progressbar	.w step red	1 crc:44:149784131 NONE	differs
+8.6	ttk::progressbar	.w step end-1	crc:1331741513	same
+8.6	ttk::progressbar	.w step hé中	crc:2937656060	same
+8.6	ttk::progressbar	.w step -no_such_option	crc:3308707645	same
+8.6	ttk::progressbar	.w step red	crc:716220466	same
 8.6	ttk::progressbar	.w step 10	crc:4291182041	same
-8.6	ttk::progressbar	.w step 1c	1 crc:43:887647987 NONE	differs
+8.6	ttk::progressbar	.w step 1c	crc:747542336	same
 8.6	ttk::progressbar	.w step -3	crc:4291182041	same
-8.6	ttk::progressbar	.w step .w	1 crc:43:222060011 NONE	differs
-8.6	ttk::progressbar	.w step .	1 crc:42:1163657461 NONE	differs
+8.6	ttk::progressbar	.w step .w	crc:2930381765	same
+8.6	ttk::progressbar	.w step .	crc:3109049553	same
 8.6	ttk::progressbar	.w start	crc:4291182041	same
 8.6	ttk::progressbar	.w start {}	crc:4291182041	same
 8.6	ttk::progressbar	.w start x	crc:4291182041	same
@@ -6896,35 +6896,35 @@
 8.6	ttk::scale	.w get .w	crc:2626915400	same
 8.6	ttk::scale	.w get .	crc:2626915400	same
 8.6	ttk::scale	.w set	crc:163136922	same
-8.6	ttk::scale	.w set {}	1 crc:41:2239806466 NONE	differs
-8.6	ttk::scale	.w set x	1 crc:42:2847799847 NONE	differs
+8.6	ttk::scale	.w set {}	crc:4052014778	same
+8.6	ttk::scale	.w set x	crc:2820171735	same
 8.6	ttk::scale	.w set 99999999999999999999	crc:4291182041	same
 8.6	ttk::scale	.w set 1.5	crc:4291182041	same
 8.6	ttk::scale	.w set -1	crc:4291182041	same
-8.6	ttk::scale	.w set end-1	1 crc:46:4013171352 NONE	differs
-8.6	ttk::scale	.w set hé中	1 crc:44:1966328736 NONE	differs
-8.6	ttk::scale	.w set -no_such_option	1 crc:56:753320534 NONE	differs
-8.6	ttk::scale	.w set red	1 crc:44:149784131 NONE	differs
+8.6	ttk::scale	.w set end-1	crc:1331741513	same
+8.6	ttk::scale	.w set hé中	crc:2937656060	same
+8.6	ttk::scale	.w set -no_such_option	crc:3308707645	same
+8.6	ttk::scale	.w set red	crc:716220466	same
 8.6	ttk::scale	.w set 10	crc:4291182041	same
-8.6	ttk::scale	.w set 1c	1 crc:43:887647987 NONE	differs
+8.6	ttk::scale	.w set 1c	crc:747542336	same
 8.6	ttk::scale	.w set -3	crc:4291182041	same
-8.6	ttk::scale	.w set .w	1 crc:43:222060011 NONE	differs
-8.6	ttk::scale	.w set .	1 crc:42:1163657461 NONE	differs
+8.6	ttk::scale	.w set .w	crc:2930381765	same
+8.6	ttk::scale	.w set .	crc:3109049553	same
 8.6	ttk::scale	.w coords	0 {9 9} {}	differs
-8.6	ttk::scale	.w coords {}	1 crc:41:2239806466 NONE	differs
-8.6	ttk::scale	.w coords x	1 crc:42:2847799847 NONE	differs
+8.6	ttk::scale	.w coords {}	crc:4052014778	same
+8.6	ttk::scale	.w coords x	crc:2820171735	same
 8.6	ttk::scale	.w coords 99999999999999999999	0 {10 9} {}	differs
 8.6	ttk::scale	.w coords 1.5	0 {10 9} {}	differs
 8.6	ttk::scale	.w coords -1	0 {9 9} {}	differs
-8.6	ttk::scale	.w coords end-1	1 crc:46:4013171352 NONE	differs
-8.6	ttk::scale	.w coords hé中	1 crc:44:1966328736 NONE	differs
-8.6	ttk::scale	.w coords -no_such_option	1 crc:56:753320534 NONE	differs
-8.6	ttk::scale	.w coords red	1 crc:44:149784131 NONE	differs
+8.6	ttk::scale	.w coords end-1	crc:1331741513	same
+8.6	ttk::scale	.w coords hé中	crc:2937656060	same
+8.6	ttk::scale	.w coords -no_such_option	crc:3308707645	same
+8.6	ttk::scale	.w coords red	crc:716220466	same
 8.6	ttk::scale	.w coords 10	0 {10 9} {}	differs
-8.6	ttk::scale	.w coords 1c	1 crc:43:887647987 NONE	differs
+8.6	ttk::scale	.w coords 1c	crc:747542336	same
 8.6	ttk::scale	.w coords -3	0 {9 9} {}	differs
-8.6	ttk::scale	.w coords .w	1 crc:43:222060011 NONE	differs
-8.6	ttk::scale	.w coords .	1 crc:42:1163657461 NONE	differs
+8.6	ttk::scale	.w coords .w	crc:2930381765	same
+8.6	ttk::scale	.w coords .	crc:3109049553	same
 8.6	ttk::scale	.w state	crc:4291182041	same
 8.6	ttk::scale	.w state {}	crc:4291182041	same
 8.6	ttk::scale	.w state x	crc:3729890988	same
@@ -15374,20 +15374,20 @@
 9.1	scale	.w configure	0 crc:1363:2593212506 {}	differs
 9.1	scale	.w no_such_subcommand	crc:3757097408	same
 9.1	scale	.w coords	0 {35 18} {}	differs
-9.1	scale	.w coords {}	1 crc:41:2239806466 NONE	differs
-9.1	scale	.w coords x	1 crc:42:2847799847 NONE	differs
+9.1	scale	.w coords {}	crc:4052014778	same
+9.1	scale	.w coords x	crc:2820171735	same
 9.1	scale	.w coords 99999999999999999999	0 {35 18} {}	differs
 9.1	scale	.w coords 1.5	0 {35 18} {}	differs
 9.1	scale	.w coords -1	0 {35 18} {}	differs
-9.1	scale	.w coords end-1	1 crc:46:4013171352 NONE	differs
-9.1	scale	.w coords hé中	1 crc:44:1966328736 NONE	differs
-9.1	scale	.w coords -no_such_option	1 crc:56:753320534 NONE	differs
-9.1	scale	.w coords red	1 crc:44:149784131 NONE	differs
+9.1	scale	.w coords end-1	crc:1331741513	same
+9.1	scale	.w coords hé中	crc:2937656060	same
+9.1	scale	.w coords -no_such_option	crc:3308707645	same
+9.1	scale	.w coords red	crc:716220466	same
 9.1	scale	.w coords 10	0 {35 18} {}	differs
-9.1	scale	.w coords 1c	1 crc:43:887647987 NONE	differs
+9.1	scale	.w coords 1c	crc:747542336	same
 9.1	scale	.w coords -3	0 {35 18} {}	differs
-9.1	scale	.w coords .w	1 crc:43:222060011 NONE	differs
-9.1	scale	.w coords .	1 crc:42:1163657461 NONE	differs
+9.1	scale	.w coords .w	crc:2930381765	same
+9.1	scale	.w coords .	crc:3109049553	same
 9.1	scale	.w get	crc:1583389431	same
 9.1	scale	.w get {}	crc:2626915400	same
 9.1	scale	.w get x	crc:2626915400	same
@@ -15419,20 +15419,20 @@
 9.1	scale	.w identify .w	crc:3997792276	same
 9.1	scale	.w identify .	crc:3997792276	same
 9.1	scale	.w set	crc:163136922	same
-9.1	scale	.w set {}	1 crc:41:2239806466 NONE	differs
-9.1	scale	.w set x	1 crc:42:2847799847 NONE	differs
+9.1	scale	.w set {}	crc:4052014778	same
+9.1	scale	.w set x	crc:2820171735	same
 9.1	scale	.w set 99999999999999999999	crc:4291182041	same
 9.1	scale	.w set 1.5	crc:4291182041	same
 9.1	scale	.w set -1	crc:4291182041	same
-9.1	scale	.w set end-1	1 crc:46:4013171352 NONE	differs
-9.1	scale	.w set hé中	1 crc:44:1966328736 NONE	differs
-9.1	scale	.w set -no_such_option	1 crc:56:753320534 NONE	differs
-9.1	scale	.w set red	1 crc:44:149784131 NONE	differs
+9.1	scale	.w set end-1	crc:1331741513	same
+9.1	scale	.w set hé中	crc:2937656060	same
+9.1	scale	.w set -no_such_option	crc:3308707645	same
+9.1	scale	.w set red	crc:716220466	same
 9.1	scale	.w set 10	crc:4291182041	same
-9.1	scale	.w set 1c	1 crc:43:887647987 NONE	differs
+9.1	scale	.w set 1c	crc:747542336	same
 9.1	scale	.w set -3	crc:4291182041	same
-9.1	scale	.w set .w	1 crc:43:222060011 NONE	differs
-9.1	scale	.w set .	1 crc:42:1163657461 NONE	differs
+9.1	scale	.w set .w	crc:2930381765	same
+9.1	scale	.w set .	crc:3109049553	same
 9.1		scrollbar .w	crc:1619565830	same
 9.1		scrollbar .w -no_such_option 1	crc:2754376312	same
 9.1		scrollbar .w -activebackground red	crc:1619565830	same
@@ -17429,7 +17429,7 @@
 9.1	ttk::notebook	.w cget -class	crc:4291182041	same
 9.1		ttk::notebook .w -cursor watch	crc:1619565830	same
 9.1		ttk::notebook .w -cursor {}	crc:1619565830	same
-9.1		ttk::notebook .w -cursor bad	0 .w {}	differs
+9.1		ttk::notebook .w -cursor bad	crc:1378436803	same
 9.1	ttk::notebook	.w cget -cursor	crc:4291182041	same
 9.1		ttk::notebook .w -height 10	crc:1619565830	same
 9.1		ttk::notebook .w -height 1c	crc:1619565830	same
@@ -17476,23 +17476,23 @@
 9.1	ttk::notebook	.w add -3	crc:1086127588	same
 9.1	ttk::notebook	.w add .w	crc:3618333491	same
 9.1	ttk::notebook	.w add .	crc:2465806753	same
-9.1	ttk::notebook	.w insert	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert {}	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert x	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert 99999999999999999999	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert 1.5	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert -1	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert end-1	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert hé中	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert -no_such_option	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert red	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert 10	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert 1c	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert -3	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert .w	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::notebook	.w insert .	1 crc:67:1837485731 {TCL WRONGARGS}	differs
+9.1	ttk::notebook	.w insert	crc:806990052	same
+9.1	ttk::notebook	.w insert {}	crc:806990052	same
+9.1	ttk::notebook	.w insert x	crc:806990052	same
+9.1	ttk::notebook	.w insert 99999999999999999999	crc:806990052	same
+9.1	ttk::notebook	.w insert 1.5	crc:806990052	same
+9.1	ttk::notebook	.w insert -1	crc:806990052	same
+9.1	ttk::notebook	.w insert end-1	crc:806990052	same
+9.1	ttk::notebook	.w insert hé中	crc:806990052	same
+9.1	ttk::notebook	.w insert -no_such_option	crc:806990052	same
+9.1	ttk::notebook	.w insert red	crc:806990052	same
+9.1	ttk::notebook	.w insert 10	crc:806990052	same
+9.1	ttk::notebook	.w insert 1c	crc:806990052	same
+9.1	ttk::notebook	.w insert -3	crc:806990052	same
+9.1	ttk::notebook	.w insert .w	crc:806990052	same
+9.1	ttk::notebook	.w insert .	crc:806990052	same
 9.1	ttk::notebook	.w forget	crc:1707197960	same
-9.1	ttk::notebook	.w forget {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w forget {}	crc:2581905273	same
 9.1	ttk::notebook	.w forget x	crc:1666619519	same
 9.1	ttk::notebook	.w forget 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
 9.1	ttk::notebook	.w forget 1.5	crc:4154055807	same
@@ -17504,10 +17504,10 @@
 9.1	ttk::notebook	.w forget 10	crc:3147546242	same
 9.1	ttk::notebook	.w forget 1c	crc:811505753	same
 9.1	ttk::notebook	.w forget -3	crc:3097064786	same
-9.1	ttk::notebook	.w forget .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::notebook	.w forget .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::notebook	.w forget .w	crc:1059324335	same
+9.1	ttk::notebook	.w forget .	crc:1378294756	same
 9.1	ttk::notebook	.w hide	crc:587081533	same
-9.1	ttk::notebook	.w hide {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w hide {}	crc:2581905273	same
 9.1	ttk::notebook	.w hide x	crc:1666619519	same
 9.1	ttk::notebook	.w hide 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
 9.1	ttk::notebook	.w hide 1.5	crc:4154055807	same
@@ -17519,10 +17519,10 @@
 9.1	ttk::notebook	.w hide 10	crc:3147546242	same
 9.1	ttk::notebook	.w hide 1c	crc:811505753	same
 9.1	ttk::notebook	.w hide -3	crc:3097064786	same
-9.1	ttk::notebook	.w hide .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::notebook	.w hide .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::notebook	.w hide .w	crc:1059324335	same
+9.1	ttk::notebook	.w hide .	crc:1378294756	same
 9.1	ttk::notebook	.w index	crc:3285667542	same
-9.1	ttk::notebook	.w index {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w index {}	crc:2581905273	same
 9.1	ttk::notebook	.w index x	crc:1666619519	same
 9.1	ttk::notebook	.w index 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
 9.1	ttk::notebook	.w index 1.5	crc:4154055807	same
@@ -17534,10 +17534,10 @@
 9.1	ttk::notebook	.w index 10	crc:3147546242	same
 9.1	ttk::notebook	.w index 1c	crc:811505753	same
 9.1	ttk::notebook	.w index -3	crc:3097064786	same
-9.1	ttk::notebook	.w index .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::notebook	.w index .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::notebook	.w index .w	crc:1059324335	same
+9.1	ttk::notebook	.w index .	crc:1378294756	same
 9.1	ttk::notebook	.w select	crc:4291182041	same
-9.1	ttk::notebook	.w select {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w select {}	crc:2581905273	same
 9.1	ttk::notebook	.w select x	crc:1666619519	same
 9.1	ttk::notebook	.w select 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
 9.1	ttk::notebook	.w select 1.5	crc:4154055807	same
@@ -17549,10 +17549,10 @@
 9.1	ttk::notebook	.w select 10	crc:3147546242	same
 9.1	ttk::notebook	.w select 1c	crc:811505753	same
 9.1	ttk::notebook	.w select -3	crc:3097064786	same
-9.1	ttk::notebook	.w select .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::notebook	.w select .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::notebook	.w select .w	crc:1059324335	same
+9.1	ttk::notebook	.w select .	crc:1378294756	same
 9.1	ttk::notebook	.w tab	crc:721533145	same
-9.1	ttk::notebook	.w tab {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w tab {}	crc:2581905273	same
 9.1	ttk::notebook	.w tab x	crc:1666619519	same
 9.1	ttk::notebook	.w tab 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
 9.1	ttk::notebook	.w tab 1.5	crc:4154055807	same
@@ -17564,8 +17564,8 @@
 9.1	ttk::notebook	.w tab 10	crc:3147546242	same
 9.1	ttk::notebook	.w tab 1c	crc:811505753	same
 9.1	ttk::notebook	.w tab -3	crc:3097064786	same
-9.1	ttk::notebook	.w tab .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::notebook	.w tab .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::notebook	.w tab .w	crc:1059324335	same
+9.1	ttk::notebook	.w tab .	crc:1378294756	same
 9.1	ttk::notebook	.w tabs	crc:4291182041	same
 9.1	ttk::notebook	.w tabs {}	crc:1364497238	same
 9.1	ttk::notebook	.w tabs x	crc:1364497238	same
@@ -17709,8 +17709,8 @@
 9.1	ttk::panedwindow	.w forget 10	crc:3147546242	same
 9.1	ttk::panedwindow	.w forget 1c	crc:811505753	same
 9.1	ttk::panedwindow	.w forget -3	crc:3097064786	same
-9.1	ttk::panedwindow	.w forget .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::panedwindow	.w forget .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::panedwindow	.w forget .w	crc:1059324335	same
+9.1	ttk::panedwindow	.w forget .	crc:1378294756	same
 9.1	ttk::panedwindow	.w pane	crc:2168198813	same
 9.1	ttk::panedwindow	.w pane {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
 9.1	ttk::panedwindow	.w pane x	crc:1666619519	same
@@ -17724,8 +17724,8 @@
 9.1	ttk::panedwindow	.w pane 10	crc:3147546242	same
 9.1	ttk::panedwindow	.w pane 1c	crc:811505753	same
 9.1	ttk::panedwindow	.w pane -3	crc:3097064786	same
-9.1	ttk::panedwindow	.w pane .w	1 {.w is not managed by .w} NONE	differs
-9.1	ttk::panedwindow	.w pane .	1 {. is not managed by .w} NONE	differs
+9.1	ttk::panedwindow	.w pane .w	crc:1059324335	same
+9.1	ttk::panedwindow	.w pane .	crc:1378294756	same
 9.1	ttk::panedwindow	.w panes	crc:4291182041	same
 9.1	ttk::panedwindow	.w panes {}	crc:2414498399	same
 9.1	ttk::panedwindow	.w panes x	crc:2414498399	same
@@ -17885,20 +17885,20 @@
 9.1	ttk::progressbar	.w configure	0 crc:566:3699218685 {}	differs
 9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::progressbar	.w step	crc:4291182041	same
-9.1	ttk::progressbar	.w step {}	1 crc:41:2239806466 NONE	differs
-9.1	ttk::progressbar	.w step x	1 crc:42:2847799847 NONE	differs
+9.1	ttk::progressbar	.w step {}	crc:4052014778	same
+9.1	ttk::progressbar	.w step x	crc:2820171735	same
 9.1	ttk::progressbar	.w step 99999999999999999999	crc:4291182041	same
 9.1	ttk::progressbar	.w step 1.5	crc:4291182041	same
 9.1	ttk::progressbar	.w step -1	crc:4291182041	same
-9.1	ttk::progressbar	.w step end-1	1 crc:46:4013171352 NONE	differs
-9.1	ttk::progressbar	.w step hé中	1 crc:44:1966328736 NONE	differs
-9.1	ttk::progressbar	.w step -no_such_option	1 crc:56:753320534 NONE	differs
-9.1	ttk::progressbar	.w step red	1 crc:44:149784131 NONE	differs
+9.1	ttk::progressbar	.w step end-1	crc:1331741513	same
+9.1	ttk::progressbar	.w step hé中	crc:2937656060	same
+9.1	ttk::progressbar	.w step -no_such_option	crc:3308707645	same
+9.1	ttk::progressbar	.w step red	crc:716220466	same
 9.1	ttk::progressbar	.w step 10	crc:4291182041	same
-9.1	ttk::progressbar	.w step 1c	1 crc:43:887647987 NONE	differs
+9.1	ttk::progressbar	.w step 1c	crc:747542336	same
 9.1	ttk::progressbar	.w step -3	crc:4291182041	same
-9.1	ttk::progressbar	.w step .w	1 crc:43:222060011 NONE	differs
-9.1	ttk::progressbar	.w step .	1 crc:42:1163657461 NONE	differs
+9.1	ttk::progressbar	.w step .w	crc:2930381765	same
+9.1	ttk::progressbar	.w step .	crc:3109049553	same
 9.1	ttk::progressbar	.w start	crc:4291182041	same
 9.1	ttk::progressbar	.w start {}	crc:4291182041	same
 9.1	ttk::progressbar	.w start x	crc:4291182041	same
@@ -18131,7 +18131,7 @@
 9.1	ttk::scale	.w cget -cursor	crc:4291182041	same
 9.1		ttk::scale .w -from 2.5	crc:1619565830	same
 9.1		ttk::scale .w -from x	crc:2820171735	same
-9.1	ttk::scale	.w cget -from	0 0 {}	differs
+9.1	ttk::scale	.w cget -from	crc:2143301821	same
 9.1		ttk::scale .w -length 10	crc:1619565830	same
 9.1		ttk::scale .w -length 1c	crc:1619565830	same
 9.1		ttk::scale .w -length 2.5p	crc:1619565830	same
@@ -18162,16 +18162,16 @@
 9.1	ttk::scale	.w cget -to	crc:3030180632	same
 9.1		ttk::scale .w -value 2.5	crc:1619565830	same
 9.1		ttk::scale .w -value x	crc:2820171735	same
-9.1	ttk::scale	.w cget -value	0 0 {}	differs
+9.1	ttk::scale	.w cget -value	crc:2143301821	same
 9.1		ttk::scale .w -variable x	crc:1619565830	same
 9.1		ttk::scale .w -variable 1	crc:1619565830	same
 9.1		ttk::scale .w -variable -1	crc:1619565830	same
 9.1		ttk::scale .w -variable {}	crc:1619565830	same
 9.1	ttk::scale	.w cget -variable	crc:4291182041	same
 9.1	ttk::scale	.w	crc:1515532442	same
-9.1	ttk::scale	.w configure	0 crc:389:824207795 {}	differs
+9.1	ttk::scale	.w configure	0 crc:397:890469182 {}	differs
 9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 {TCL LOOKUP INDEX command no_such_subcommand}	differs
-9.1	ttk::scale	.w get	0 0 {}	differs
+9.1	ttk::scale	.w get	crc:2143301821	same
 9.1	ttk::scale	.w get {}	crc:2626915400	same
 9.1	ttk::scale	.w get x	crc:2626915400	same
 9.1	ttk::scale	.w get 99999999999999999999	crc:2626915400	same
@@ -18187,35 +18187,35 @@
 9.1	ttk::scale	.w get .w	crc:2626915400	same
 9.1	ttk::scale	.w get .	crc:2626915400	same
 9.1	ttk::scale	.w set	crc:163136922	same
-9.1	ttk::scale	.w set {}	1 crc:41:2239806466 NONE	differs
-9.1	ttk::scale	.w set x	1 crc:42:2847799847 NONE	differs
+9.1	ttk::scale	.w set {}	crc:4052014778	same
+9.1	ttk::scale	.w set x	crc:2820171735	same
 9.1	ttk::scale	.w set 99999999999999999999	crc:4291182041	same
 9.1	ttk::scale	.w set 1.5	crc:4291182041	same
 9.1	ttk::scale	.w set -1	crc:4291182041	same
-9.1	ttk::scale	.w set end-1	1 crc:46:4013171352 NONE	differs
-9.1	ttk::scale	.w set hé中	1 crc:44:1966328736 NONE	differs
-9.1	ttk::scale	.w set -no_such_option	1 crc:56:753320534 NONE	differs
-9.1	ttk::scale	.w set red	1 crc:44:149784131 NONE	differs
+9.1	ttk::scale	.w set end-1	crc:1331741513	same
+9.1	ttk::scale	.w set hé中	crc:2937656060	same
+9.1	ttk::scale	.w set -no_such_option	crc:3308707645	same
+9.1	ttk::scale	.w set red	crc:716220466	same
 9.1	ttk::scale	.w set 10	crc:4291182041	same
-9.1	ttk::scale	.w set 1c	1 crc:43:887647987 NONE	differs
+9.1	ttk::scale	.w set 1c	crc:747542336	same
 9.1	ttk::scale	.w set -3	crc:4291182041	same
-9.1	ttk::scale	.w set .w	1 crc:43:222060011 NONE	differs
-9.1	ttk::scale	.w set .	1 crc:42:1163657461 NONE	differs
+9.1	ttk::scale	.w set .w	crc:2930381765	same
+9.1	ttk::scale	.w set .	crc:3109049553	same
 9.1	ttk::scale	.w coords	0 {9 9} {}	differs
-9.1	ttk::scale	.w coords {}	1 crc:41:2239806466 NONE	differs
-9.1	ttk::scale	.w coords x	1 crc:42:2847799847 NONE	differs
+9.1	ttk::scale	.w coords {}	crc:4052014778	same
+9.1	ttk::scale	.w coords x	crc:2820171735	same
 9.1	ttk::scale	.w coords 99999999999999999999	0 {10 9} {}	differs
 9.1	ttk::scale	.w coords 1.5	0 {10 9} {}	differs
 9.1	ttk::scale	.w coords -1	0 {9 9} {}	differs
-9.1	ttk::scale	.w coords end-1	1 crc:46:4013171352 NONE	differs
-9.1	ttk::scale	.w coords hé中	1 crc:44:1966328736 NONE	differs
-9.1	ttk::scale	.w coords -no_such_option	1 crc:56:753320534 NONE	differs
-9.1	ttk::scale	.w coords red	1 crc:44:149784131 NONE	differs
+9.1	ttk::scale	.w coords end-1	crc:1331741513	same
+9.1	ttk::scale	.w coords hé中	crc:2937656060	same
+9.1	ttk::scale	.w coords -no_such_option	crc:3308707645	same
+9.1	ttk::scale	.w coords red	crc:716220466	same
 9.1	ttk::scale	.w coords 10	0 {10 9} {}	differs
-9.1	ttk::scale	.w coords 1c	1 crc:43:887647987 NONE	differs
+9.1	ttk::scale	.w coords 1c	crc:747542336	same
 9.1	ttk::scale	.w coords -3	0 {9 9} {}	differs
-9.1	ttk::scale	.w coords .w	1 crc:43:222060011 NONE	differs
-9.1	ttk::scale	.w coords .	1 crc:42:1163657461 NONE	differs
+9.1	ttk::scale	.w coords .w	crc:2930381765	same
+9.1	ttk::scale	.w coords .	crc:3109049553	same
 9.1	ttk::scale	.w state	crc:4291182041	same
 9.1	ttk::scale	.w state {}	crc:4291182041	same
 9.1	ttk::scale	.w state x	crc:3729890988	same
