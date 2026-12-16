@@ -105,7 +105,7 @@ jobs:
       - name: Install the Linux build dependencies
         run: |
           if grep -qE 'glslc' build.zig; then
-            sudo apt-get update
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
             sudo apt-get install -y glslc
           fi
       - run: |
@@ -141,12 +141,12 @@ jobs:
       - name: Install the Linux build dependencies
         run: |
           if grep -qE 'glslc' build.zig; then
-            sudo apt-get update
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
             sudo apt-get install -y glslc
           fi
           # llvm-nm and llvm-strip, for the symbol files of the release.
           if ! command -v llvm-strip >/dev/null 2>&1 && ! ls /usr/bin/llvm-strip-* >/dev/null 2>&1; then
-            sudo apt-get update
+            grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
             sudo apt-get install -y llvm
           fi
       - name: Install tclsh
@@ -232,7 +232,7 @@ jobs:
           echo "$RUNNER_TEMP/zig-retry" >> "$GITHUB_PATH"
       - name: Install glslc
         run: |
-          sudo apt-get update
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
           sudo apt-get install -y glslc
       - name: Install tclsh
         run: command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
@@ -279,7 +279,7 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
       - name: Install glslc, zip, and tclsh
         run: |
-          sudo apt-get update
+          grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
           sudo apt-get install -y glslc zip
           command -v tclsh > /dev/null || sudo apt-get install -y -qq tcl > /dev/null
       - name: Build
