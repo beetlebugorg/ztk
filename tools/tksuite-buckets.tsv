@@ -34,6 +34,7 @@ fail	fontchooser.test/fontchooser-[234].*	^code 0/0,2: (\{[0-9 ]+\} \{|0 \||\s*\
 skip	*	^(test[A-Za-z]+|testOldImageType)$	internals	a C test command of the Tk test binary
 fail	*	(tk_textRelayout|tk_textRedraw)	internals	the trace variables of the text layout of the Tk test binary
 fail	*	invalid command name "load"	internals	`load` of the Tk library into a child interpreter
+fail	ttk/treeview.test/Heading-13.18	(refcount of|tcl::unsupported::representation)	internals	the refcount of a Tcl_Obj, which `tcl::unsupported::representation` shows: a value of ztcl has no refcount of Tcl
 # The fonts of the X server.
 skip	*	^(fonts|have[A-Za-z0-9]*Font[A-Za-z0-9]*)$	fonts	the metrics of the fonts of an X server
 # The core fonts of X (tkUnixFont.c): the lower-case names of XLFD, the

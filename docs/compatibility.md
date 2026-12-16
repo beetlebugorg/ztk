@@ -2,12 +2,12 @@
 
 ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-14, at commit `3d01ab8c`. 1,014 of the tests do not apply to ztk. Of the 9,207 tests that apply, 9,206 pass (100.0 %) and 1 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,928 tests that apply, 10,893 pass (99.7 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,927 tests that apply, 10,893 pass (99.7 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
 | Tk 8.6.16 | 10,221 | 9,207 | 9,206 | 100.0 % |
-| Tk 9.1.0 | 12,159 | 10,928 | 10,893 | 99.7 % |
+| Tk 9.1.0 | 12,159 | 10,927 | 10,893 | 99.7 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -176,23 +176,23 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-14, at commit `3d01ab8c`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,231 of the tests do not apply to ztk. Of the 10,928 tests that apply, 10,893 pass (99.7 %) and 35 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-14, at commit `3d01ab8c`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,232 of the tests do not apply to ztk. Of the 10,927 tests that apply, 10,893 pass (99.7 %) and 34 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
-| Tests that apply | 10,928 | 89.9 % |
+| Tests that apply | 10,927 | 89.9 % |
 | Pass | 10,893 | 89.6 % |
-| Open | 35 | 0.3 % |
-| Do not apply | 1,231 | 10.1 % |
+| Open | 34 | 0.3 % |
+| Do not apply | 1,232 | 10.1 % |
 
 | Result | Tests |
 |---|--:|
 | Pass | 10,893 |
-| Bug | 13 |
+| Bug | 12 |
 | Missing feature | 12 |
 | Message differs | 10 |
-| Tk internals | 391 |
+| Tk internals | 392 |
 | Other platform | 559 |
 | Exact fonts | 129 |
 | Skipped by wish too | 152 |
@@ -212,7 +212,6 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 | `canvas.test` | 160 | 158 | 0 | 2 | 0 | 98.8 % |
 | `textTag.test` | 177 | 175 | 2 | 0 | 0 | 98.9 % |
 | `filebox.test` | 98 | 97 | 1 | 0 | 0 | 99.0 % |
-| `ttk/treeview.test` | 1,541 | 1,540 | 1 | 0 | 0 | 99.9 % |
 
 ## Run the suite again
 
