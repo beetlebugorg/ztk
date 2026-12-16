@@ -365,6 +365,16 @@ pub fn focusForce(w: *Widget) ztcl.Error!void {
         sh.vt.focus(sh.ctx) catch {};
         if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
     }
+    // The apps of one process share the keyboard, as the apps of Tk in
+    // the interpreters of one process do on macOS: the force takes it
+    // from the others (focus-1.x of Tk 9.1 with aqua, ztk#1851).
+    if (app.hub.apps.items.len > 1) {
+        for (app.hub.apps.items) |o| if (o != app and o.focus.window_focused) {
+            const top = if (o.focus.current) |c| (if (c.alive()) c.toplevel() else o.root) else o.root;
+            if (top) |t| windowFocus(o, t, false);
+        };
+        if (!app.focus.window_focused) windowFocus(app, w.toplevel(), true);
+    }
     // wish on macOS brings the window of the widget to the front, as
     // `raise` does (ztk#699).
     if (std.mem.eql(u8, app.platform.nativeLook() orelse "", "macos")) @import("wm.zig").restackTop(app, w.toplevel(), true);

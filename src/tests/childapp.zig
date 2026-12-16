@@ -161,3 +161,20 @@ test "child: a safe child cannot load Tk by itself" {
     try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
     _ = try h.eval("safe::interpDelete kid");
 }
+
+test "child: focus -force in one app takes the keyboard from the other apps of the process (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("toplevel .t; button .t.b; pack .t.b; update; focus -force .t.b; update");
+    try t.expectEqualStrings(".t.b", try h.eval("focus"));
+    _ = try h.eval("interp create kid; load {} Tk kid; kid eval {focus -force .; update}; update");
+    try t.expectEqualStrings("{} .", try h.eval("list [focus] [kid eval focus]"));
+    // A plain focus while another app has the keyboard only records the
+    // widget; a force takes the keyboard back.
+    _ = try h.eval("focus .t.b");
+    try t.expectEqualStrings("", try h.eval("focus"));
+    _ = try h.eval("focus -force .t.b; update");
+    try t.expectEqualStrings(".t.b {}", try h.eval("list [focus] [kid eval focus]"));
+}

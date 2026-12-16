@@ -893,6 +893,12 @@ proc ::ztk::dialog::FileDialog {kind args} {
             save { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -message "" -parent . -title [Mc "Save As"] -typevariable "" -command "" -confirmoverwrite 1] }
             dir { set defaults [list -initialdir "" -message "" -mustexist 0 -parent . -title [Mc "Choose Directory"] -command ""] }
         }
+        # Tk 9 on macOS gives the options in the order of their names.
+        if {[lindex [split [info tclversion] .] 0] >= 9} {
+            set sorted {}
+            foreach pair [lsort -index 0 [lmap {k v} $defaults {list $k $v}]] { lappend sorted {*}$pair }
+            set defaults $sorted
+        }
     } else {
         switch -- $kind {
             open { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title [Mc Open] -typevariable ""] }

@@ -459,3 +459,20 @@ test "treeview and toggleswitch: the errors of wish 8.6 and 9.1 (#2400)" {
     };
     for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
 }
+
+test "treeview: with aqua, Command goes to the ends and Option to the ends of the page, as Tk on macOS (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua; ttk::treeview .tv; pack .tv; foreach i {a b c d} {.tv insert {} end -id $i -text $i}; update; focus -force .tv; .tv focus b; update");
+    _ = try h.eval("event generate .tv <Command-Key-End>; update");
+    try t.expectEqualStrings("d", try h.eval(".tv focus"));
+    _ = try h.eval("event generate .tv <Command-Key-Home>; update");
+    try t.expectEqualStrings("a", try h.eval(".tv focus"));
+    _ = try h.eval(".tv focus c; event generate .tv <Option-Key-Up>; update");
+    try t.expectEqualStrings("a", try h.eval(".tv focus"));
+    // Control keeps its keys.
+    _ = try h.eval(".tv focus b; event generate .tv <Control-Key-End>; update");
+    try t.expectEqualStrings("d", try h.eval(".tv focus"));
+}

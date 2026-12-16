@@ -39,6 +39,10 @@ const dir_options = [_][]const u8{ "-initialdir", "-mustexist", "-parent", "-tit
 const aqua_open = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-multiple", "-parent", "-title", "-typevariable", "-command" };
 const aqua_save = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-parent", "-title", "-typevariable", "-command", "-confirmoverwrite" };
 const aqua_dir = [_][]const u8{ "-initialdir", "-message", "-mustexist", "-parent", "-title", "-command" };
+// Tk 9 on macOS gives the options in the order of their names.
+const aqua9_open = [_][]const u8{ "-command", "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-multiple", "-parent", "-title", "-typevariable" };
+const aqua9_save = [_][]const u8{ "-command", "-confirmoverwrite", "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-parent", "-title", "-typevariable" };
+const aqua9_dir = [_][]const u8{ "-command", "-initialdir", "-message", "-mustexist", "-parent", "-title" };
 
 fn aqua(it: *ztcl.Interp) bool {
     return std.mem.eql(u8, @import("wm.zig").windowingOf(App.of(it)), "aqua");
@@ -54,15 +58,15 @@ pub fn register(app: *App) !void {
 }
 
 fn cmdOpen(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return withCommand(it, argv, .open, if (aqua(it)) &aqua_open else &open_options);
+    return withCommand(it, argv, .open, if (aqua(it)) (if (it.tcl9()) &aqua9_open else &aqua_open) else &open_options);
 }
 
 fn cmdSave(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return withCommand(it, argv, .save, if (aqua(it)) &aqua_save else &save_options);
+    return withCommand(it, argv, .save, if (aqua(it)) (if (it.tcl9()) &aqua9_save else &aqua_save) else &save_options);
 }
 
 fn cmdDir(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return withCommand(it, argv, .folder, if (aqua(it)) &aqua_dir else &dir_options);
+    return withCommand(it, argv, .folder, if (aqua(it)) (if (it.tcl9()) &aqua9_dir else &aqua_dir) else &dir_options);
 }
 
 /// The text of the list of options for the message of a bad option.

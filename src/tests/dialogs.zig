@@ -331,3 +331,14 @@ test "dialogs: with the windowing system aqua, the options of Tk on macOS and -c
     _ = try h.eval("ztk::inject . dialog yes");
     try std.testing.expectEqualStrings("yes yes", try h.eval("set r [tk_messageBox -type yesno -command {set ::got}]; list $r $::got"));
 }
+
+test "dialogs: with aqua, Tk 9 gives the options of the file dialogs in the order of their names (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua");
+    try t.expectEqualStrings("bad option \"-foo\": must be -command, -initialdir, -message, -mustexist, -parent, or -title", try h.evalError("tk_chooseDirectory -foo 1"));
+    try t.expectEqualStrings("bad option \"-foo\": must be -command, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable", try h.evalError("::ztk::dialog::FileDialog open -foo 1"));
+    try t.expectEqualStrings("bad option \"-foo\": must be -command, -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typevariable", try h.evalError("::ztk::dialog::FileDialog save -foo 1"));
+}

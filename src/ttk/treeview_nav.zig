@@ -79,8 +79,18 @@ fn target(w: *Widget, rs: []const *Item, at: usize, name: []const u8, ctrl: bool
 }
 
 /// A key in Tcl 9. Gives false when the key works as in Tcl 8.6.
+/// Command and Option in the state of a key of Tk on macOS (Mod1, Mod2).
+const command_mask = 8;
+const option_mask = 16;
+
 pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Error!bool {
-    const ctrl = state & control_mask != 0;
+    // Tk on macOS takes Command for Control with Home and End, and Option
+    // for Control with Up and Down (Item_Events-48 and Cell_Events-49 of
+    // Tk 9.1 with aqua, ztk#1851).
+    const aqua = std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "aqua");
+    const updown = std.mem.eql(u8, name, "up") or std.mem.eql(u8, name, "down");
+    const mac_mask: i64 = if (!aqua) 0 else if (updown) option_mask else command_mask;
+    const ctrl = state & (control_mask | mac_mask) != 0;
     const shift = state & shift_mask != 0;
     if (cellMode(w)) return try cellKey(w, it, name, ctrl, shift);
     const d = tv.data(w);
