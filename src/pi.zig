@@ -183,6 +183,7 @@ fn run() u32 {
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
     it.register("tclos::publish", cmdPublish) catch return fail("no memory for tclos::publish");
     it.register("tclos::restart", cmdRestart) catch return fail("no memory for tclos::restart");
+    it.register("tclos::bootbuf", cmdBootBuf) catch return fail("no memory for tclos::bootbuf");
     it.register("tclos::heaptop", cmdHeapTop) catch return fail("no memory for tclos::heaptop");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
@@ -207,6 +208,10 @@ fn run() u32 {
     if (app.splash != null) app.splash_t0 = now();
     pi.uart.write("tclos: ztk running\n");
     while (true) {
+        if (pi.wifi.net.takeKernel()) |img| {
+            pi.printf("tclos: start a new kernel of {d} bytes from the host\n", .{img.len});
+            pi.chain.boot(img, pi.smp.others());
+        }
         if (pi.wifi.net.takeScript()) |src| {
             const copy = gpa.dupe(u8, src) catch null;
             pi.wifi.net.doneScript();
@@ -262,6 +267,18 @@ fn cmdHeapTop(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     w.print("heap used {d}K tracked {d}K lost {d}K sites {d}", .{ pi.heap.used / 1024, pi.heap.tracked / 1024, pi.heap.lost / 1024, pi.heap.site_count }) catch {};
     for (top[0..n]) |st| w.print(" {x}:{d}:{d}", .{ st.addr, st.bytes / 1024, st.blocks }) catch break;
     return .{ .str = try i.alloc().dupe(u8, w.buffered()) };
+}
+
+/// `tclos::bootbuf LEN`: a test of `chain.boot` with no Wi-Fi. It starts
+/// the first LEN bytes of the kernel buffer, which QEMU loads with
+/// `-device loader`. With LEN 0 it gives the address of the buffer.
+fn cmdBootBuf(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("tclos::bootbuf len");
+    const n: usize = @intFromFloat(@max(0, try i.real(argv[1])));
+    const buf = pi.wifi.net.kernel_buf;
+    if (n == 0 or n > buf.len) return .{ .str = try std.fmt.allocPrint(i.alloc(), "0x{x}", .{@intFromPtr(buf.ptr)}) };
+    pi.printf("tclos: start the kernel buffer of {d} bytes\n", .{n});
+    pi.chain.boot(buf[0..n], pi.smp.others());
 }
 
 /// `tclos::restart`: after this frame, the script runs again from the
