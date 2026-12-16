@@ -321,7 +321,7 @@ command ttk::progressbar {
             .tpbst step 10
             .tpbst cget -value
         } 11.0
-        error {ttk::progressbar .tpbst2; .tpbst2 step x} {expected floating-point number but got "x"} NONE
+        error {ttk::progressbar .tpbst2; .tpbst2 step x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
         error {ttk::progressbar .tpbst3; .tpbst3 step 1 2} {wrong # args: should be ".tpbst3 step ?amount?"} {TCL WRONGARGS}
     }
     subcommand start {

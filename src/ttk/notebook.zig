@@ -61,7 +61,7 @@ const specs = [_]Spec{
     s("-height", "height", "Height", .pixels, "0"),
     s("-padding", "padding", "Padding", .string, ""),
     ttk_widgets.takefocus,
-    s("-cursor", "cursor", "Cursor", .string, ""),
+    s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
 };
@@ -737,6 +737,8 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!u
 /// generic/ttk/ttkManager.c: an index of a tab, or the name of a page.
 fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
     const d = data(w);
+    // Tk 9.1 reads the empty index as an index out of bounds.
+    if (t.len == 0 and it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"\" out of bounds", .{});
     if (std.fmt.parseInt(i64, t, 0)) |i| {
         if (i < 0 or i >= d.tabs.items.len) {
             // Tk 9 names the index as given, in quotes.
@@ -746,7 +748,7 @@ fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
         return @intCast(i);
     } else |_| {}
     if (t.len > 0 and t[0] == '.') if (w.app.find(t)) |c| {
-        return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
+        return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
     };
     return options.badManagedSpec(it, t);
 }
@@ -869,7 +871,7 @@ fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
     return switch (e) {
         error.OutOfMemory => error.OutOfMemory,
         error.CannotManage => options.failMaintain(it, c.path, w.path),
-        error.NotAPage => it.fail("{s} is not managed by {s}", .{ c.path, w.path }),
+        error.NotAPage => it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ c.path, w.path }),
         error.NotANotebook, error.PageDisabled => it.fail("{s}: {s}", .{ w.path, @errorName(e) }),
     };
 }
@@ -911,7 +913,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (std.mem.eql(u8, name, "insert")) {
-        if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
+        if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index {s} ?-option value ...?\"", .{ w.path, if (it.tcl9()) "window" else "slave" });
         // The place is `end` or a tab (NotebookInsertCommand of Tk), and
         // the page is a window or the index of a tab.
         const at = if (std.mem.eql(u8, try it.str(argv[2]), "end")) d.tabs.items.len else try contentIndex(w, it, try it.str(argv[2]));

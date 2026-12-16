@@ -1350,7 +1350,7 @@ fn paneArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usiz
     // there, and any other subcommand finds no pane at it.
     const i: i64 = if (std.mem.eql(u8, t, "end")) @intCast(n) else if (t.len > 0 and t[0] == '.') {
         const c = w.app.find(t) orelse return options.badManagedSpec(it, t);
-        return indexOf(d, c) orelse it.fail("{s} is not managed by {s}", .{ t, w.path });
+        return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
     } else std.fmt.parseInt(i64, t, 10) catch return options.badManagedSpec(it, t);
     if (i < 0 or i > n or (!insert and i == n)) {
         if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
