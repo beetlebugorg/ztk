@@ -207,7 +207,8 @@ command ttk::entry {
             ttk::entry .teju -justify right
             .teju cget -justify
         } right
-        error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+        error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle} -tcl 8.6
+        error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
     option -placeholder {
         look {{} {Your name}} -with {-textvariable ::ref::empty}

@@ -317,7 +317,9 @@ pub fn run(w: Widget, comptime C: type, args: anytype) Error!C.Result {
     const text = w.ui.it.str(r) catch return error.Refused;
     return switch (C.Result) {
         []const u8 => try w.ui.arena.allocator().dupe(u8, text),
-        i64 => std.fmt.parseInt(i64, text, 10) catch error.Refused,
+        // Tk 9.1 gives "" for no index, where Tk 8.6 gives -1
+        // (`ttk::combobox current`).
+        i64 => if (text.len == 0) -1 else std.fmt.parseInt(i64, text, 10) catch error.Refused,
         f64 => std.fmt.parseFloat(f64, text) catch error.Refused,
         bool => options.parseBool(text) orelse error.Refused,
         else => @compileError("no result " ++ @typeName(C.Result)),

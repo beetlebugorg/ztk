@@ -980,8 +980,9 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const d = dataOf(w);
     const text = try it.str(v);
     // Tk 9 reads the empty index as before the start, the first character
-    // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0).
-    if (text.len == 0 and it.tcl9() and !w.class.ttk) return 0;
+    // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0). A ttk entry
+    // reads it as the first character at Tcl 8.6 too, as wish 8.6 does.
+    if (text.len == 0 and (it.tcl9() or w.class.ttk)) return 0;
     if (std.mem.eql(u8, text, "end")) return d.edit.len();
     if (std.mem.eql(u8, text, "insert")) return d.edit.caret;
     if (std.mem.eql(u8, text, "anchor")) return @min(d.edit.anchor, d.edit.len());
@@ -1008,7 +1009,15 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         }
         return indexAtX(w, num.px(x));
     }
-    const n = std.fmt.parseInt(i64, text, 0) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
+    const n = std.fmt.parseInt(i64, text, 0) catch {
+        // A ttk entry of Tk 9.1 reads an integer past 64 bits as the end.
+        if (w.class.ttk and it.tcl9() and text.len > 0) {
+            var digits = true;
+            for (text) |c| digits = digits and std.ascii.isDigit(c);
+            if (digits) return d.edit.len();
+        }
+        return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
+    };
     if (n < 0) return 0;
     return @min(@as(usize, @intCast(n)), d.edit.len());
 }
@@ -1548,7 +1557,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 
 fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const d = dataOf(w);
-    if (argv.len < 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection option ?index?\"", .{w.path});
+    if (argv.len < 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection option {s}\"", .{ w.path, if (w.class.ttk) "?arg ...?" else "?index?" });
     const opt = try it.str(argv[2]);
     const e = &d.edit;
     const names = if (d.spin) "adjust, clear, element, from, present, range, or to" else "adjust, clear, from, present, range, or to";

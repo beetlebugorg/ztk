@@ -56,7 +56,8 @@ pub const Type = enum {
 /// value in ztk where Tk checks no value: only an option of Tk 9 alone
 /// there has the note, such as `-anchor` of `ttk::progressbar`.
 fn emptyNote(it: *ztcl.Interp, w: *const Widget, spec: Spec) []const u8 {
-    return if (it.tcl9() and spec.allow_empty and (!w.class.ttk or spec.tk9)) " or \"\"" else "";
+    // An option that takes the empty value only in Tk 9 names it there.
+    return if (it.tcl9() and ((spec.allow_empty and (!w.class.ttk or spec.tk9)) or spec.allow_empty9)) " or \"\"" else "";
 }
 
 pub const Spec = struct {

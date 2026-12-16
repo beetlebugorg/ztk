@@ -478,3 +478,26 @@ test "ttk::progressbar: the text options of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
     try t.expectEqualStrings("Hello", try h.eval(".p cget -text"));
     try t.expectEqualStrings("bad anchor \"x\": must be n, ne, e, se, s, sw, w, nw, center, or \"\"", try h.eval("catch {.p configure -anchor x} m; set m"));
 }
+
+test "ttk entry, combobox, and spinbox: the indexes and errors of wish (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::entry .e; ttk::combobox .c; ttk::label .l; .e insert end abc");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    const c86 = [_][2][]const u8{
+        .{ ".e index {}", "0 0" },
+        .{ ".c selection", "1 {wrong # args: should be \".c selection option ?arg ...?\"} {TCL WRONGARGS}" },
+        .{ ".e cget -justify", "0 left" },
+    };
+    for (c86) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+    try h.it.setTclVersion(.v9_1);
+    const c91 = [_][2][]const u8{
+        .{ ".e index 99999999999999999999", "0 3" },
+        .{ ".c current", "0 {}" },
+        .{ ".c current {}", "1 {index \"\" out of range} {TTK COMBOBOX IDX_RANGE}" },
+        .{ ".l configure -justify x", "1 {bad justification \"x\": must be left, right, center, or \"\"} {TCL LOOKUP INDEX justification x}" },
+    };
+    for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+}

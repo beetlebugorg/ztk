@@ -49,7 +49,8 @@ command ttk::label {
             ttk::label .tlan -text Go -anchor e
             .tlan cget -anchor
         } e
-        error {ttk::label .tlan2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle}
+        error {ttk::label .tlan2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, or center} {TCL LOOKUP INDEX anchor middle} -tcl 8.6
+        error {ttk::label .tlan2 -anchor middle} {bad anchor "middle": must be n, ne, e, se, s, sw, w, nw, center, or ""} {TCL LOOKUP INDEX anchor middle} -tcl 9.1
     }
     option -background {
         look {{} #fde68a #bfdbfe} -with {-text Name}
@@ -213,7 +214,8 @@ command ttk::label {
             ttk::label .tlju -text "one\ntwo" -justify right
             .tlju cget -justify
         } right
-        error {ttk::label .tlju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+        error {ttk::label .tlju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle} -tcl 8.6
+        error {ttk::label .tlju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
     option -padding {
         look {{} 4 {16 4}} -with {-text Name -relief solid -borderwidth 1}

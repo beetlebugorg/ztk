@@ -5148,7 +5148,7 @@
 8.6	ttk::combobox	.w configure	0 crc:925:302548795 {}	differs
 8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
-8.6	ttk::combobox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
 8.6	ttk::combobox	.w bbox x	crc:206079831	same
 8.6	ttk::combobox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w bbox 1.5	crc:3547983339	same
@@ -5178,7 +5178,7 @@
 8.6	ttk::combobox	.w current .w	crc:3181396677	same
 8.6	ttk::combobox	.w current .	crc:2225630778	same
 8.6	ttk::combobox	.w delete	crc:1738193483	same
-8.6	ttk::combobox	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::combobox	.w delete {}	crc:4291182041	same
 8.6	ttk::combobox	.w delete x	crc:206079831	same
 8.6	ttk::combobox	.w delete 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w delete 1.5	crc:3547983339	same
@@ -5208,7 +5208,7 @@
 8.6	ttk::combobox	.w get .w	crc:1421787108	same
 8.6	ttk::combobox	.w get .	crc:1421787108	same
 8.6	ttk::combobox	.w icursor	crc:630910309	same
-8.6	ttk::combobox	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::combobox	.w icursor {}	crc:4291182041	same
 8.6	ttk::combobox	.w icursor x	crc:206079831	same
 8.6	ttk::combobox	.w icursor 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w icursor 1.5	crc:3547983339	same
@@ -5223,7 +5223,7 @@
 8.6	ttk::combobox	.w icursor .w	crc:2812648545	same
 8.6	ttk::combobox	.w icursor .	crc:1165024652	same
 8.6	ttk::combobox	.w index	crc:2233422133	same
-8.6	ttk::combobox	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::combobox	.w index {}	crc:1583389431	same
 8.6	ttk::combobox	.w index x	crc:206079831	same
 8.6	ttk::combobox	.w index 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w index 1.5	crc:3547983339	same
@@ -5252,7 +5252,7 @@
 8.6	ttk::combobox	.w insert -3	crc:677816780	same
 8.6	ttk::combobox	.w insert .w	crc:677816780	same
 8.6	ttk::combobox	.w insert .	crc:677816780	same
-8.6	ttk::combobox	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+8.6	ttk::combobox	.w selection	crc:2898056468	same
 8.6	ttk::combobox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 8.6	ttk::combobox	.w selection x	crc:1377608977	same
 8.6	ttk::combobox	.w selection 99999999999999999999	crc:520822136	same
@@ -5298,7 +5298,7 @@
 8.6	ttk::combobox	.w validate .w	crc:3454145675	same
 8.6	ttk::combobox	.w validate .	crc:3454145675	same
 8.6	ttk::combobox	.w xview	crc:3817236668	same
-8.6	ttk::combobox	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::combobox	.w xview {}	crc:4291182041	same
 8.6	ttk::combobox	.w xview x	crc:206079831	same
 8.6	ttk::combobox	.w xview 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w xview 1.5	crc:3547983339	same
@@ -5468,7 +5468,7 @@
 8.6	ttk::entry	.w configure	0 crc:957:2097467438 {}	differs
 8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
-8.6	ttk::entry	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
 8.6	ttk::entry	.w bbox x	crc:206079831	same
 8.6	ttk::entry	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w bbox 1.5	crc:3547983339	same
@@ -5483,7 +5483,7 @@
 8.6	ttk::entry	.w bbox .w	crc:2812648545	same
 8.6	ttk::entry	.w bbox .	crc:1165024652	same
 8.6	ttk::entry	.w delete	crc:1738193483	same
-8.6	ttk::entry	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::entry	.w delete {}	crc:4291182041	same
 8.6	ttk::entry	.w delete x	crc:206079831	same
 8.6	ttk::entry	.w delete 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w delete 1.5	crc:3547983339	same
@@ -5513,7 +5513,7 @@
 8.6	ttk::entry	.w get .w	crc:1421787108	same
 8.6	ttk::entry	.w get .	crc:1421787108	same
 8.6	ttk::entry	.w icursor	crc:630910309	same
-8.6	ttk::entry	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::entry	.w icursor {}	crc:4291182041	same
 8.6	ttk::entry	.w icursor x	crc:206079831	same
 8.6	ttk::entry	.w icursor 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w icursor 1.5	crc:3547983339	same
@@ -5528,7 +5528,7 @@
 8.6	ttk::entry	.w icursor .w	crc:2812648545	same
 8.6	ttk::entry	.w icursor .	crc:1165024652	same
 8.6	ttk::entry	.w index	crc:2233422133	same
-8.6	ttk::entry	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::entry	.w index {}	crc:1583389431	same
 8.6	ttk::entry	.w index x	crc:206079831	same
 8.6	ttk::entry	.w index 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w index 1.5	crc:3547983339	same
@@ -5557,7 +5557,7 @@
 8.6	ttk::entry	.w insert -3	crc:677816780	same
 8.6	ttk::entry	.w insert .w	crc:677816780	same
 8.6	ttk::entry	.w insert .	crc:677816780	same
-8.6	ttk::entry	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+8.6	ttk::entry	.w selection	crc:2898056468	same
 8.6	ttk::entry	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 8.6	ttk::entry	.w selection x	crc:1377608977	same
 8.6	ttk::entry	.w selection 99999999999999999999	crc:520822136	same
@@ -5588,7 +5588,7 @@
 8.6	ttk::entry	.w validate .w	crc:3454145675	same
 8.6	ttk::entry	.w validate .	crc:3454145675	same
 8.6	ttk::entry	.w xview	crc:3817236668	same
-8.6	ttk::entry	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::entry	.w xview {}	crc:4291182041	same
 8.6	ttk::entry	.w xview x	crc:206079831	same
 8.6	ttk::entry	.w xview 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w xview 1.5	crc:3547983339	same
@@ -7376,7 +7376,7 @@
 8.6	ttk::spinbox	.w configure	0 crc:1010:954472223 {}	differs
 8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
-8.6	ttk::spinbox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
 8.6	ttk::spinbox	.w bbox x	crc:206079831	same
 8.6	ttk::spinbox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
@@ -7391,7 +7391,7 @@
 8.6	ttk::spinbox	.w bbox .w	crc:2812648545	same
 8.6	ttk::spinbox	.w bbox .	crc:1165024652	same
 8.6	ttk::spinbox	.w delete	crc:1738193483	same
-8.6	ttk::spinbox	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::spinbox	.w delete {}	crc:4291182041	same
 8.6	ttk::spinbox	.w delete x	crc:206079831	same
 8.6	ttk::spinbox	.w delete 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w delete 1.5	crc:3547983339	same
@@ -7421,7 +7421,7 @@
 8.6	ttk::spinbox	.w get .w	crc:1421787108	same
 8.6	ttk::spinbox	.w get .	crc:1421787108	same
 8.6	ttk::spinbox	.w icursor	crc:630910309	same
-8.6	ttk::spinbox	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::spinbox	.w icursor {}	crc:4291182041	same
 8.6	ttk::spinbox	.w icursor x	crc:206079831	same
 8.6	ttk::spinbox	.w icursor 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w icursor 1.5	crc:3547983339	same
@@ -7436,7 +7436,7 @@
 8.6	ttk::spinbox	.w icursor .w	crc:2812648545	same
 8.6	ttk::spinbox	.w icursor .	crc:1165024652	same
 8.6	ttk::spinbox	.w index	crc:2233422133	same
-8.6	ttk::spinbox	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::spinbox	.w index {}	crc:1583389431	same
 8.6	ttk::spinbox	.w index x	crc:206079831	same
 8.6	ttk::spinbox	.w index 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w index 1.5	crc:3547983339	same
@@ -7465,7 +7465,7 @@
 8.6	ttk::spinbox	.w insert -3	crc:677816780	same
 8.6	ttk::spinbox	.w insert .w	crc:677816780	same
 8.6	ttk::spinbox	.w insert .	crc:677816780	same
-8.6	ttk::spinbox	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+8.6	ttk::spinbox	.w selection	crc:2898056468	same
 8.6	ttk::spinbox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 8.6	ttk::spinbox	.w selection x	crc:1377608977	same
 8.6	ttk::spinbox	.w selection 99999999999999999999	crc:520822136	same
@@ -7511,7 +7511,7 @@
 8.6	ttk::spinbox	.w validate .w	crc:3454145675	same
 8.6	ttk::spinbox	.w validate .	crc:3454145675	same
 8.6	ttk::spinbox	.w xview	crc:3817236668	same
-8.6	ttk::spinbox	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+8.6	ttk::spinbox	.w xview {}	crc:4291182041	same
 8.6	ttk::spinbox	.w xview x	crc:206079831	same
 8.6	ttk::spinbox	.w xview 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w xview 1.5	crc:3547983339	same
@@ -16072,7 +16072,7 @@
 9.1	ttk::button	.w cget -default	crc:1373057437	same
 9.1		ttk::button .w -justify left	crc:1619565830	same
 9.1		ttk::button .w -justify right	crc:1619565830	same
-9.1		ttk::button .w -justify bad	1 crc:55:2509102320 {TCL LOOKUP INDEX justification bad}	differs
+9.1		ttk::button .w -justify bad	crc:1902830339	same
 9.1	ttk::button	.w cget -justify	crc:4291182041	same
 9.1		ttk::button .w -image x	crc:4030997805	same
 9.1		ttk::button .w -image 1	crc:1347293538	same
@@ -16365,11 +16365,11 @@
 9.1		ttk::combobox .w -invalidcommand -1	crc:1619565830	same
 9.1		ttk::combobox .w -invalidcommand {}	crc:1619565830	same
 9.1	ttk::combobox	.w cget -invalidcommand	crc:4291182041	same
-9.1		ttk::combobox .w -justify x	1 crc:53:3973808014 {TCL LOOKUP INDEX justification x}	differs
-9.1		ttk::combobox .w -justify 1	1 crc:53:2715994053 {TCL LOOKUP INDEX justification 1}	differs
-9.1		ttk::combobox .w -justify -1	1 crc:54:2368030627 {TCL LOOKUP INDEX justification -1}	differs
-9.1		ttk::combobox .w -justify {}	1 crc:58:631492285 {TCL LOOKUP INDEX justification {}}	differs
-9.1	ttk::combobox	.w cget -justify	0 left {}	differs
+9.1		ttk::combobox .w -justify x	crc:2461740001	same
+9.1		ttk::combobox .w -justify 1	crc:3552557321	same
+9.1		ttk::combobox .w -justify -1	crc:4177768767	same
+9.1		ttk::combobox .w -justify {}	crc:1619565830	same
+9.1	ttk::combobox	.w cget -justify	crc:4291182041	same
 9.1		ttk::combobox .w -placeholder x	crc:1619565830	same
 9.1		ttk::combobox .w -placeholder 1	crc:1619565830	same
 9.1		ttk::combobox .w -placeholder -1	crc:1619565830	same
@@ -16436,12 +16436,12 @@
 9.1		ttk::combobox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::combobox	.w	crc:1515532442	same
-9.1	ttk::combobox	.w configure	0 crc:925:302548795 {}	differs
+9.1	ttk::combobox	.w configure	0 crc:921:1196655854 {}	differs
 9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::combobox	.w bbox	crc:408851298	same
-9.1	ttk::combobox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox x	crc:206079831	same
-9.1	ttk::combobox	.w bbox 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w bbox -1	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16453,8 +16453,8 @@
 9.1	ttk::combobox	.w bbox -3	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox .w	crc:2812648545	same
 9.1	ttk::combobox	.w bbox .	crc:1165024652	same
-9.1	ttk::combobox	.w current	0 -1 {}	differs
-9.1	ttk::combobox	.w current {}	1 {bad index ""} {TTK COMBOBOX IDX_VALUE}	differs
+9.1	ttk::combobox	.w current	crc:4291182041	same
+9.1	ttk::combobox	.w current {}	crc:2893306441	same
 9.1	ttk::combobox	.w current x	crc:608437576	same
 9.1	ttk::combobox	.w current 99999999999999999999	1 {bad index "99999999999999999999"} {TTK COMBOBOX IDX_VALUE}	differs
 9.1	ttk::combobox	.w current 1.5	crc:798607137	same
@@ -16469,9 +16469,9 @@
 9.1	ttk::combobox	.w current .w	crc:3763024456	same
 9.1	ttk::combobox	.w current .	crc:1473813910	same
 9.1	ttk::combobox	.w delete	crc:1738193483	same
-9.1	ttk::combobox	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w delete {}	crc:4291182041	same
 9.1	ttk::combobox	.w delete x	crc:206079831	same
-9.1	ttk::combobox	.w delete 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w delete 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w delete -1	crc:4291182041	same
 9.1	ttk::combobox	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16499,9 +16499,9 @@
 9.1	ttk::combobox	.w get .w	crc:1421787108	same
 9.1	ttk::combobox	.w get .	crc:1421787108	same
 9.1	ttk::combobox	.w icursor	crc:630910309	same
-9.1	ttk::combobox	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w icursor {}	crc:4291182041	same
 9.1	ttk::combobox	.w icursor x	crc:206079831	same
-9.1	ttk::combobox	.w icursor 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w icursor -1	crc:4291182041	same
 9.1	ttk::combobox	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16514,9 +16514,9 @@
 9.1	ttk::combobox	.w icursor .w	crc:2812648545	same
 9.1	ttk::combobox	.w icursor .	crc:1165024652	same
 9.1	ttk::combobox	.w index	crc:2233422133	same
-9.1	ttk::combobox	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w index {}	crc:1583389431	same
 9.1	ttk::combobox	.w index x	crc:206079831	same
-9.1	ttk::combobox	.w index 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::combobox	.w index 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w index -1	crc:1583389431	same
 9.1	ttk::combobox	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16543,7 +16543,7 @@
 9.1	ttk::combobox	.w insert -3	crc:677816780	same
 9.1	ttk::combobox	.w insert .w	crc:677816780	same
 9.1	ttk::combobox	.w insert .	crc:677816780	same
-9.1	ttk::combobox	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+9.1	ttk::combobox	.w selection	crc:2898056468	same
 9.1	ttk::combobox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 9.1	ttk::combobox	.w selection x	crc:1377608977	same
 9.1	ttk::combobox	.w selection 99999999999999999999	crc:520822136	same
@@ -16589,9 +16589,9 @@
 9.1	ttk::combobox	.w validate .w	crc:3454145675	same
 9.1	ttk::combobox	.w validate .	crc:3454145675	same
 9.1	ttk::combobox	.w xview	crc:3817236668	same
-9.1	ttk::combobox	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w xview {}	crc:4291182041	same
 9.1	ttk::combobox	.w xview x	crc:206079831	same
-9.1	ttk::combobox	.w xview 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w xview 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w xview -1	crc:4291182041	same
 9.1	ttk::combobox	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16682,11 +16682,11 @@
 9.1		ttk::entry .w -invalidcommand -1	crc:1619565830	same
 9.1		ttk::entry .w -invalidcommand {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -invalidcommand	crc:4291182041	same
-9.1		ttk::entry .w -justify x	1 crc:53:3973808014 {TCL LOOKUP INDEX justification x}	differs
-9.1		ttk::entry .w -justify 1	1 crc:53:2715994053 {TCL LOOKUP INDEX justification 1}	differs
-9.1		ttk::entry .w -justify -1	1 crc:54:2368030627 {TCL LOOKUP INDEX justification -1}	differs
-9.1		ttk::entry .w -justify {}	1 crc:58:631492285 {TCL LOOKUP INDEX justification {}}	differs
-9.1	ttk::entry	.w cget -justify	0 left {}	differs
+9.1		ttk::entry .w -justify x	crc:2461740001	same
+9.1		ttk::entry .w -justify 1	crc:3552557321	same
+9.1		ttk::entry .w -justify -1	crc:4177768767	same
+9.1		ttk::entry .w -justify {}	crc:1619565830	same
+9.1	ttk::entry	.w cget -justify	crc:4291182041	same
 9.1		ttk::entry .w -placeholder x	crc:1619565830	same
 9.1		ttk::entry .w -placeholder 1	crc:1619565830	same
 9.1		ttk::entry .w -placeholder -1	crc:1619565830	same
@@ -16756,12 +16756,12 @@
 9.1		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::entry	.w	crc:1515532442	same
-9.1	ttk::entry	.w configure	0 crc:957:2097467438 {}	differs
+9.1	ttk::entry	.w configure	0 crc:953:1083017440 {}	differs
 9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::entry	.w bbox	crc:408851298	same
-9.1	ttk::entry	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox x	crc:206079831	same
-9.1	ttk::entry	.w bbox 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::entry	.w bbox -1	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16774,9 +16774,9 @@
 9.1	ttk::entry	.w bbox .w	crc:2812648545	same
 9.1	ttk::entry	.w bbox .	crc:1165024652	same
 9.1	ttk::entry	.w delete	crc:1738193483	same
-9.1	ttk::entry	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w delete {}	crc:4291182041	same
 9.1	ttk::entry	.w delete x	crc:206079831	same
-9.1	ttk::entry	.w delete 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w delete 1.5	crc:3547983339	same
 9.1	ttk::entry	.w delete -1	crc:4291182041	same
 9.1	ttk::entry	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16804,9 +16804,9 @@
 9.1	ttk::entry	.w get .w	crc:1421787108	same
 9.1	ttk::entry	.w get .	crc:1421787108	same
 9.1	ttk::entry	.w icursor	crc:630910309	same
-9.1	ttk::entry	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w icursor {}	crc:4291182041	same
 9.1	ttk::entry	.w icursor x	crc:206079831	same
-9.1	ttk::entry	.w icursor 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::entry	.w icursor -1	crc:4291182041	same
 9.1	ttk::entry	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16819,9 +16819,9 @@
 9.1	ttk::entry	.w icursor .w	crc:2812648545	same
 9.1	ttk::entry	.w icursor .	crc:1165024652	same
 9.1	ttk::entry	.w index	crc:2233422133	same
-9.1	ttk::entry	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w index {}	crc:1583389431	same
 9.1	ttk::entry	.w index x	crc:206079831	same
-9.1	ttk::entry	.w index 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::entry	.w index 1.5	crc:3547983339	same
 9.1	ttk::entry	.w index -1	crc:1583389431	same
 9.1	ttk::entry	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -16848,7 +16848,7 @@
 9.1	ttk::entry	.w insert -3	crc:677816780	same
 9.1	ttk::entry	.w insert .w	crc:677816780	same
 9.1	ttk::entry	.w insert .	crc:677816780	same
-9.1	ttk::entry	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+9.1	ttk::entry	.w selection	crc:2898056468	same
 9.1	ttk::entry	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 9.1	ttk::entry	.w selection x	crc:1377608977	same
 9.1	ttk::entry	.w selection 99999999999999999999	crc:520822136	same
@@ -16879,9 +16879,9 @@
 9.1	ttk::entry	.w validate .w	crc:3454145675	same
 9.1	ttk::entry	.w validate .	crc:3454145675	same
 9.1	ttk::entry	.w xview	crc:3817236668	same
-9.1	ttk::entry	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w xview {}	crc:4291182041	same
 9.1	ttk::entry	.w xview x	crc:206079831	same
-9.1	ttk::entry	.w xview 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w xview 1.5	crc:3547983339	same
 9.1	ttk::entry	.w xview -1	crc:4291182041	same
 9.1	ttk::entry	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -17038,7 +17038,7 @@
 9.1		ttk::label .w -no_such_option 1	crc:2754376312	same
 9.1		ttk::label .w -anchor nw	crc:1619565830	same
 9.1		ttk::label .w -anchor center	crc:1619565830	same
-9.1		ttk::label .w -anchor bad	1 crc:63:3366910058 {TCL LOOKUP INDEX anchor bad}	differs
+9.1		ttk::label .w -anchor bad	crc:775609246	same
 9.1	ttk::label	.w cget -anchor	crc:4291182041	same
 9.1		ttk::label .w -background red	crc:1619565830	same
 9.1		ttk::label .w -background #123456	crc:1619565830	same
@@ -17079,9 +17079,9 @@
 9.1		ttk::label .w -image -1	crc:515251603	same
 9.1		ttk::label .w -image {}	crc:1619565830	same
 9.1	ttk::label	.w cget -image	crc:4291182041	same
-9.1		ttk::label .w -justify x	1 crc:53:3973808014 {TCL LOOKUP INDEX justification x}	differs
-9.1		ttk::label .w -justify 1	1 crc:53:2715994053 {TCL LOOKUP INDEX justification 1}	differs
-9.1		ttk::label .w -justify -1	1 crc:54:2368030627 {TCL LOOKUP INDEX justification -1}	differs
+9.1		ttk::label .w -justify x	crc:2461740001	same
+9.1		ttk::label .w -justify 1	crc:3552557321	same
+9.1		ttk::label .w -justify -1	crc:4177768767	same
 9.1		ttk::label .w -justify {}	crc:1619565830	same
 9.1	ttk::label	.w cget -justify	crc:4291182041	same
 9.1		ttk::label .w -padding x	crc:1619565830	same
@@ -18591,11 +18591,11 @@
 9.1		ttk::spinbox .w -invalidcommand -1	crc:1619565830	same
 9.1		ttk::spinbox .w -invalidcommand {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -invalidcommand	crc:4291182041	same
-9.1		ttk::spinbox .w -justify x	1 crc:53:3973808014 {TCL LOOKUP INDEX justification x}	differs
-9.1		ttk::spinbox .w -justify 1	1 crc:53:2715994053 {TCL LOOKUP INDEX justification 1}	differs
-9.1		ttk::spinbox .w -justify -1	1 crc:54:2368030627 {TCL LOOKUP INDEX justification -1}	differs
-9.1		ttk::spinbox .w -justify {}	1 crc:58:631492285 {TCL LOOKUP INDEX justification {}}	differs
-9.1	ttk::spinbox	.w cget -justify	0 left {}	differs
+9.1		ttk::spinbox .w -justify x	crc:2461740001	same
+9.1		ttk::spinbox .w -justify 1	crc:3552557321	same
+9.1		ttk::spinbox .w -justify -1	crc:4177768767	same
+9.1		ttk::spinbox .w -justify {}	crc:1619565830	same
+9.1	ttk::spinbox	.w cget -justify	crc:4291182041	same
 9.1		ttk::spinbox .w -placeholder x	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholder 1	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholder -1	crc:1619565830	same
@@ -18664,12 +18664,12 @@
 9.1		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
-9.1	ttk::spinbox	.w configure	0 crc:1010:954472223 {}	differs
+9.1	ttk::spinbox	.w configure	0 crc:1006:1885889961 {}	differs
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
-9.1	ttk::spinbox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox x	crc:206079831	same
-9.1	ttk::spinbox	.w bbox 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -18682,9 +18682,9 @@
 9.1	ttk::spinbox	.w bbox .w	crc:2812648545	same
 9.1	ttk::spinbox	.w bbox .	crc:1165024652	same
 9.1	ttk::spinbox	.w delete	crc:1738193483	same
-9.1	ttk::spinbox	.w delete {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w delete {}	crc:4291182041	same
 9.1	ttk::spinbox	.w delete x	crc:206079831	same
-9.1	ttk::spinbox	.w delete 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w delete 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w delete -1	crc:4291182041	same
 9.1	ttk::spinbox	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -18712,9 +18712,9 @@
 9.1	ttk::spinbox	.w get .w	crc:1421787108	same
 9.1	ttk::spinbox	.w get .	crc:1421787108	same
 9.1	ttk::spinbox	.w icursor	crc:630910309	same
-9.1	ttk::spinbox	.w icursor {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w icursor {}	crc:4291182041	same
 9.1	ttk::spinbox	.w icursor x	crc:206079831	same
-9.1	ttk::spinbox	.w icursor 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w icursor -1	crc:4291182041	same
 9.1	ttk::spinbox	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -18727,9 +18727,9 @@
 9.1	ttk::spinbox	.w icursor .w	crc:2812648545	same
 9.1	ttk::spinbox	.w icursor .	crc:1165024652	same
 9.1	ttk::spinbox	.w index	crc:2233422133	same
-9.1	ttk::spinbox	.w index {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w index {}	crc:1583389431	same
 9.1	ttk::spinbox	.w index x	crc:206079831	same
-9.1	ttk::spinbox	.w index 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::spinbox	.w index 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w index -1	crc:1583389431	same
 9.1	ttk::spinbox	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
@@ -18756,7 +18756,7 @@
 9.1	ttk::spinbox	.w insert -3	crc:677816780	same
 9.1	ttk::spinbox	.w insert .w	crc:677816780	same
 9.1	ttk::spinbox	.w insert .	crc:677816780	same
-9.1	ttk::spinbox	.w selection	1 crc:53:1358441174 {TCL WRONGARGS}	differs
+9.1	ttk::spinbox	.w selection	crc:2898056468	same
 9.1	ttk::spinbox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
 9.1	ttk::spinbox	.w selection x	crc:1377608977	same
 9.1	ttk::spinbox	.w selection 99999999999999999999	crc:520822136	same
@@ -18802,9 +18802,9 @@
 9.1	ttk::spinbox	.w validate .w	crc:3454145675	same
 9.1	ttk::spinbox	.w validate .	crc:3454145675	same
 9.1	ttk::spinbox	.w xview	crc:3817236668	same
-9.1	ttk::spinbox	.w xview {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w xview {}	crc:4291182041	same
 9.1	ttk::spinbox	.w xview x	crc:206079831	same
-9.1	ttk::spinbox	.w xview 99999999999999999999	1 {bad entry index "99999999999999999999"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w xview 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w xview -1	crc:4291182041	same
 9.1	ttk::spinbox	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs

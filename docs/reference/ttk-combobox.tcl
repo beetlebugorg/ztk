@@ -240,7 +240,8 @@ command ttk::combobox {
             ttk::combobox .tcbju -justify right
             .tcbju cget -justify
         } right
-        error {ttk::combobox .tcbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+        error {ttk::combobox .tcbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle} -tcl 8.6
+        error {ttk::combobox .tcbju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
     option -placeholder {
         look {{} {Your name}} -with {-textvariable ::ref::empty}
@@ -502,12 +503,21 @@ command ttk::combobox {
         example {
             ttk::combobox .tcbcu -values {red green blue}
             list [.tcbcu current] [.tcbcu current 2] [.tcbcu get] [.tcbcu current]
-        } {-1 {} blue 2}
+        } {-1 {} blue 2} -tcl 8.6
+        example {
+            ttk::combobox .tcbcu -values {red green blue}
+            list [.tcbcu current] [.tcbcu current 2] [.tcbcu get] [.tcbcu current]
+        } {{} {} blue 2} -tcl 9.1 -note {Tk 9.1 gives the empty string for no current value.}
         example {
             ttk::combobox .tcbcu2 -values {red green}
             .tcbcu2 set purple
             .tcbcu2 current
-        } -1
+        } -1 -tcl 8.6
+        example {
+            ttk::combobox .tcbcu2 -values {red green}
+            .tcbcu2 set purple
+            .tcbcu2 current
+        } {} -tcl 9.1
         error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {Index 5 out of range} {TTK COMBOBOX IDX_RANGE} -tcl 8.6
         error {ttk::combobox .tcbcu3 -values {a b}; .tcbcu3 current 5} {index "5" out of range} {TTK COMBOBOX IDX_RANGE} -tcl 9.1
         error {ttk::combobox .tcbcu4 -values {a b}; .tcbcu4 current x} {Incorrect index x} {TTK COMBOBOX IDX_VALUE} -tcl 8.6
