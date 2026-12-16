@@ -492,3 +492,16 @@ test "label: text-decoration and an overstrike font set the lines of the text (z
         try t.expectEqual(x[2] == 1, w.style.text_decoration.line_through);
     }
 }
+
+// ztk#1851: Tk on Windows gives the fonts of Windows for the core fonts
+// of X11 (font-4.10, winfont-2.6).
+test "font: font actual gives the families of Windows with win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("{Times New Roman} Arial {Courier New}", try h.eval("lmap f {times helvetica courier} {font actual [list -family $f] -family}"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("Times Helvetica Courier", try h.eval("lmap f {times helvetica courier} {font actual [list -family $f] -family}"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}

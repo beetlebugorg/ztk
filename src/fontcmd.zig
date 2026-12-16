@@ -408,12 +408,23 @@ pub fn linesOf(app: *App, s: []const u8) [2]bool {
     return .{ std.mem.indexOf(u8, s, "underline") != null, std.mem.indexOf(u8, s, "overstrike") != null };
 }
 
+/// The family that Tk on Windows gives for a family of the core fonts of
+/// X11: Windows has Arial, Courier New, and Times New Roman in their
+/// place (font-4.10, winfont-2.6).
+fn winFamily(app: *App, family: []const u8) []const u8 {
+    if (!std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) return family;
+    if (std.mem.eql(u8, family, "Helvetica")) return "Arial";
+    if (std.mem.eql(u8, family, "Courier")) return "Courier New";
+    if (std.mem.eql(u8, family, "Times")) return "Times New Roman";
+    return family;
+}
+
 /// The attribute list of `font actual` and `font configure`.
 fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[]const u8) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
     const pts: i64 = @intFromFloat(@round(@as(f64, d.size) / app.scaling));
-    const family = given orelse app.fonts.actualFamily(d);
+    const family = given orelse winFamily(app, app.fonts.actualFamily(d));
     const items = [_][2]Value{
         .{ .{ .str = "-family" }, .{ .str = family } },
         .{ .{ .str = "-size" }, .{ .int = pts } },
