@@ -294,4 +294,7 @@ test "entry2: with the windowing system aqua, the loss of PRIMARY keeps the sele
     _ = try h.eval("set ::ztk::priv::windowingsystem aqua; entry .e; .e insert end abcdef; .e select from 1; .e select to 4");
     _ = try h.eval("entry .f; .f insert end xyz; .f selection range 0 2");
     try t.expectEqualStrings(".f 1 1", try h.eval("list [selection own] [.e selection present] [.e index sel.first]"));
+    // A ttk entry clears it, as in Tk on each platform.
+    _ = try h.eval("ttk::entry .g; .g insert end abc; .g selection range 0 2; .f selection range 0 1");
+    try t.expectEqualStrings("0", try h.eval(".g selection present"));
 }

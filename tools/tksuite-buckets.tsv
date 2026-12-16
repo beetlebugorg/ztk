@@ -21,6 +21,18 @@
 # Other platforms, and the properties of a real X11 display.
 skip	*	^(win|nt|aqua|winSend|aquaOrWin32|aquaKnownBug|xpnative|macOrWin)$	platform	a constraint of Windows or Aqua
 skip	*	^(altDisplay|haveDISPLAY|colorsFree|pseudocolor8|defaultPseudocolor8|havePseudocolorVisual|haveOtherVisual|haveTruecolor24|cliboardManagerPresent|secureserver)$	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
+# A run with -ws aqua (docs/dev/tksuite-aqua-tests.tsv): ztk keeps the
+# look of its own macOS theme, and does not copy the sizes and the
+# geometry of the native widgets of Tk on macOS (ztk#1851).
+fail	scrollbar.test/scrollbar-3.*	.	platform	the geometry of the native scrollbar of Tk on macOS, with no arrows; ztk keeps its own look
+fail	scrollbar.test/scrollbar-6.*	.	platform	the geometry of the native scrollbar of Tk on macOS, with no arrows; ztk keeps its own look
+fail	menubut.test/menubutton-7.*	.	platform	the size of the native menubutton of Tk on macOS; ztk keeps its own look
+fail	unixButton.test/unixbutton-1.*	.	platform	the size of the native buttons of Tk on macOS; ztk keeps its own look
+fail	text.test/text-2.8	raised	platform	the default relief of a text of Tk on macOS; ztk keeps its own look
+fail	menu.test/menu-3.66c	.	platform	the y of the first entry of a native menu of Tk on macOS, with no border; ztk keeps its own look
+fail	scrollbar.test/scrollbar-10.*	.	platform	Tk on macOS gives the delta of <MouseWheel> in lines; ztk gives steps of 120 on each platform
+fail	bind.test/bind-35.*	invalid command name "injectkeyevent"	internals	needs injectkeyevent of the Tk test binary on macOS
+fail	textDisp.test/textDisp-6.10	tk_textEmbWinDisplay	internals	needs the variable tk_textEmbWinDisplay of the Tk test binary
 # A run on a Windows host with --windowingsystem x11: the test keys its
 # result on tcl_platform(platform), and ztk acts as Tk on X11 there. The
 # file box adds .txt as the dialog of Unix does, and -file of postscript

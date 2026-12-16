@@ -1705,10 +1705,11 @@ proc ::ztk::priv::sel::listboxLost {w} {
 }
 
 # An entry that loses PRIMARY clears its selection on X11. On macOS and
-# Windows Tk keeps the range, and shows it again when the entry owns the
-# selection again (entry-13.11 of Tk, ztk#1851).
+# Windows a classic entry or spinbox of Tk keeps the range, and shows it
+# again when it owns the selection again (entry-13.11 of Tk); a ttk entry
+# clears it on each platform (entry-4.4 of ttk, ztk#1851).
 proc ::ztk::priv::sel::entryLost {w} {
-    if {[tk windowingsystem] in {aqua win32}} return
+    if {[tk windowingsystem] in {aqua win32} && [winfo exists $w] && [winfo class $w] in {Entry Spinbox}} return
     if {[winfo exists $w] && [$w cget -exportselection]} {$w selection clear}
 }
 
