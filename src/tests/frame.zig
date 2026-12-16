@@ -532,3 +532,15 @@ test "postscript: Symbol takes a style suffix with win32" {
     try t.expectEqualStrings("0", try h.eval("string match *Symbol-BoldItalic* [.c postscript]"));
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
+
+// ztk#1851: Tk on Windows gives the geometry of an iconic window from
+// before a change until the window comes back (winWm-2.4).
+test "wm: an iconic window keeps its old geometry with win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; toplevel .t; wm geometry .t 150x50+10+10; update; wm iconify .t; update; wm geometry .t 200x50+10+10; update");
+    try t.expectEqualStrings("150x50+10+10", try h.eval("wm geometry .t"));
+    try t.expectEqualStrings("200x50+10+10", try h.eval("wm deiconify .t; update; wm geometry .t"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}

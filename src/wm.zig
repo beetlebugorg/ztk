@@ -43,6 +43,10 @@ pub const State = struct {
     /// True after `wm maxsize` with a size. Else the largest size is the
     /// size of the screen, as in Tk.
     maxsize_set: bool = false,
+    /// The geometry of an iconic window before a change on Windows: `wm
+    /// geometry` gives it until the window comes back.
+    iconic_geom: [48]u8 = undefined,
+    iconic_geom_len: usize = 0,
     resizable: [2]bool = .{ true, true },
     /// The script of WM_DELETE_WINDOW, owned.
     delete_script: ?[]u8 = null,
@@ -343,6 +347,17 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (grid != null) {
             app.ensureStyle(w);
             @import("layout.zig").measureNow(w);
+        }
+        // Tk on Windows gives the geometry of an iconic window from
+        // before the change, until the window comes back (winWm-2.4).
+        if (args.len == 0 and st.iconic and st.iconic_geom_len > 0)
+            return .{ .str = try a.dupe(u8, st.iconic_geom[0..st.iconic_geom_len]) };
+        if (args.len == 1 and st.iconic and st.iconic_geom_len == 0 and isWin32(app)) {
+            const now = try it.str(try wmOn(w, "geometry", &.{}));
+            if (now.len <= st.iconic_geom.len) {
+                @memcpy(st.iconic_geom[0..now.len], now);
+                st.iconic_geom_len = now.len;
+            }
         }
         if (args.len == 0) {
             // The title bar that the core draws is outside the size, as a frame of the system is.
@@ -868,6 +883,7 @@ fn showWindow(app: *App, w: *Widget, on: bool) void {
 fn setIconic(app: *App, w: *Widget, st: *State, on: bool) void {
     const was = st.iconic;
     st.iconic = on;
+    if (!on) st.iconic_geom_len = 0;
     const win = app.winOf(w) orelse return;
     if (on or was or app.platform.windowIconic(win) == true) app.platform.setIconic(win, on);
 }
