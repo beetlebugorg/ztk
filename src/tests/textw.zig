@@ -1176,3 +1176,13 @@ test "text: the text after the caret moves right by the width of a composition (
     try h.update();
     try std.testing.expectEqual(before, glyphRight(&h));
 }
+
+test "textw: with aqua, a text keeps sel when another widget takes the selection (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua; text .t2; .t2 insert 1.0 \"abc\\ndef\\nghijk\"; .t2 tag add sel 1.2 3.3; entry .e; .e insert end abcdefg; .e select from 0; .e select to 1");
+    try t.expectEqualStrings("1.2 3.3", try h.eval(".t2 tag ranges sel"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; .t2 tag add sel 1.2 3.3; .e select from 0; .e select to 2");
+    try t.expectEqualStrings("", try h.eval(".t2 tag ranges sel"));
+}

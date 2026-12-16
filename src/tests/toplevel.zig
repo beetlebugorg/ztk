@@ -355,3 +355,15 @@ test "toplevel: with the windowing system aqua, a raise goes above an overridere
     try t.expectEqualStrings("1", try h.eval("wm stackorder . isabove .t"));
     try t.expectEqualStrings("failed to create an iconphoto with image \"e2\"", try h.evalError("wm iconphoto . -default [image create photo e2]"));
 }
+
+test "toplevel: with aqua, the frame of a window has a title bar and no border for winfo containing (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("toplevel .t -width 300 -height 400; wm geom .t +100+100; toplevel .t2 -width 100 -height 200; wm geom .t2 +200+200; update; raise .t2; update");
+    const probe = "set x [winfo rootx .t]; set y [winfo rooty .t]; list [winfo containing [expr {$x + 99}] [expr {$y + 250}]] [winfo containing [expr {$x + 150}] [expr {$y + 90}]] [winfo containing [expr {$x + 200}] [expr {$y + 250}]]";
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("{} {} {}", try h.eval(probe));
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua");
+    try t.expectEqualStrings(".t {} .t", try h.eval(probe));
+}

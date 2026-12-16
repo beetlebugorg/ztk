@@ -1678,8 +1678,10 @@ proc ::ztk::priv::sel::textFetch {w offset max} {
     return [string range $s $offset [expr {$offset + $max - 1}]]
 }
 
-# The loss of PRIMARY removes sel of the text, as in Tk.
+# The loss of PRIMARY removes sel of the text, as in Tk on X11. On
+# macOS and Windows the text keeps sel (text-21.2 of Tk, ztk#1851).
 proc ::ztk::priv::sel::textLost {w} {
+    if {[tk windowingsystem] in {aqua win32}} return
     if {[winfo exists $w] && [$w cget -exportselection]} {$w tag remove sel 1.0 end}
 }
 

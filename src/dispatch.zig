@@ -269,7 +269,10 @@ fn inFrame(app: *App, top: *Widget, rx: i64, ry: i64) bool {
     const y = ry - off.y;
     const w: i64 = top.geom.w;
     const h: i64 = top.geom.h;
-    return x >= -frame_border and x < w + frame_border and y >= -frame_border - frame_title and y < h + frame_border;
+    // A window of macOS has a title bar and no border (unixWm-50.1 of
+    // Tk 9.1 with aqua, ztk#1851).
+    const b: i64 = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "aqua")) 0 else frame_border;
+    return x >= -b and x < w + b and y >= -b - frame_title and y < h + b;
 }
 
 fn headless(app: *App) bool {

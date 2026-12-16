@@ -31,6 +31,8 @@ fail	unixButton.test/unixbutton-1.*	.	platform	the size of the native buttons of
 fail	text.test/text-2.8	raised	platform	the default relief of a text of Tk on macOS; ztk keeps its own look
 fail	menu.test/menu-3.66c	.	platform	the y of the first entry of a native menu of Tk on macOS, with no border; ztk keeps its own look
 fail	scrollbar.test/scrollbar-10.*	.	platform	Tk on macOS gives the delta of <MouseWheel> in lines; ztk gives steps of 120 on each platform
+fail	font.test/font-17.5	.	platform	the font cache of Tk 9.1 on macOS keeps a deleted named font for its description; Tk 8.6 and the other platforms give 0
+fail	send.test/send-8.1[89]	.	platform	Tk on macOS sends with AppleScript: the remote stack and the error code are lost, and the event loop runs during a send
 fail	bind.test/bind-35.*	invalid command name "injectkeyevent"	internals	needs injectkeyevent of the Tk test binary on macOS
 fail	textDisp.test/textDisp-6.10	tk_textEmbWinDisplay	internals	needs the variable tk_textEmbWinDisplay of the Tk test binary
 # A run on a Windows host with --windowingsystem x11: the test keys its
