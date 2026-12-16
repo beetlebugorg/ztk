@@ -145,7 +145,7 @@ A press of 300 ms on the space bar, then a slide, moves the cursor: one characte
 
 ![The space bar shows two arrows while the finger moves it, and the cursor of the field see you soon is before soon](../site/shots/keyboard-cursor-light.png)
 
-A tap of backspace deletes one character at the release. A held backspace deletes a character each 100 ms from 500 ms, and from 1 s a whole word each 250 ms.
+Backspace deletes one character at the press. Held, it deletes a character each 100 ms from 500 ms after the press, and from 1 s a whole word each 250 ms. Its release sends no key. A slide to correct is for the other keys: a finger on backspace stays on it, and a finger on another key does not slide onto it.
 
 ![An animation: backspace is held on the text see you soon again; the letters of again go one by one, then soon and you go a word at a time](../site/shots/keyboard-backspace-light.png)
 

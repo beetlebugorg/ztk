@@ -153,28 +153,43 @@ reset hello
 tapKey $sp
 ok space-tap {[.e get] eq "hello "}
 
-# A held backspace: one character at the release of a tap; held, a
-# character each 100 ms after 500 ms, then a word each 250 ms after 1 s.
+# Backspace deletes one character at the press; held, a character each
+# 100 ms after 500 ms, then a word each 250 ms after 1 s.
 set bs [keyOf {$kind eq "backspace"}]
 lassign [center $bs] bx by
 reset "one two three four"
 down $bx $by
+ok bs-press {[.e get] eq "one two three fou"}
 later 300
-ok bs-wait {[.e get] eq "one two three four"}
+ok bs-wait {[.e get] eq "one two three fou"}
 later 200
-ok bs-first {[.e get] eq "one two three fou"}
+ok bs-first {[.e get] eq "one two three fo"}
 later 400
-ok bs-chars {[.e get] eq "one two three"}
+ok bs-chars {[.e get] eq "one two thre"}
 later 100
 ok bs-word {[.e get] eq "one two "}
 later 250
 ok bs-word2 {[.e get] eq "one "}
 up $bx $by
 ok bs-release {[.e get] eq "one "}
-# A tap deletes one character.
+# A tap deletes one character, at the press.
 reset ab
 tapKey $bs
 ok bs-tap {[.e get] eq "a"}
+# A slide does not reach backspace, and does not leave it.
+reset ab
+set m [keyOf {$text eq "m"}]
+down {*}[center $m]
+move $bx $by
+ok bs-no-slide-to {[dict get [ztk::keyboard pressed] name] eq "m"}
+up $bx $by
+ok bs-no-slide-release {[.e get] eq "ab"}
+reset ab
+down $bx $by
+move {*}[center $m]
+ok bs-no-slide-from {[dict get [ztk::keyboard pressed] name] eq "backspace"}
+up {*}[center $m]
+ok bs-no-slide-from-text {[.e get] eq "a"}
 
 # -command runs for each sent key; -haptics needs a device host.
 set ::sent {}

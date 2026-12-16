@@ -42,8 +42,8 @@
 //! at one point gives one key for one text. A press of 300 ms on the
 //! space bar moves the cursor with the finger: 12 pixels for each
 //! character across and the height of a key for each line. A held
-//! backspace deletes a character each 100 ms after 500 ms, and a word
-//! each 250 ms after 1 s. `tick` of each frame runs the timed parts.
+//! backspace deletes a character at the press, then each 100 ms after
+//! 500 ms, and a word each 250 ms after 1 s. `tick` of each frame runs the timed parts.
 //! `-haptics 1` plays a light haptic of the device host of the embedder
 //! for each sent key, and `-command` runs a script for each sent key.
 //! Copyright (c) 2026 Jeremy Collins
@@ -760,6 +760,12 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             const likely = likelyNow(app);
             if (keyAt(app, w, h, list, likely, x, y)) |i|
                 s.press = .{ .id = id, .key = i, .down_us = nowUs(app), .x = x, .y = y, .likely = likely };
+            // Backspace deletes at the press, and repeats while held.
+            if (s.press) |p| if (list[p.key].key == .backspace) {
+                released(app, list[p.key].r, "", w);
+                deleteBack(app, win, 1);
+                sent(app, "backspace");
+            };
             invalidate(top);
             return true;
         },
@@ -774,10 +780,11 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
                 p.sel = variantAt(list[p.key].r, vs, w, x, y);
             } else if (p.cursor) {
                 moveCursor(app, win, p, list[p.key].r.h);
-            } else if (p.chars == 0) {
+            } else if (list[p.key].key != .backspace) {
                 // A slide to correct: the key under the finger is the
-                // pressed key, and its long press starts again.
-                if (keyAt(app, w, h, list, p.likely, x, y)) |i| if (i != p.key) {
+                // pressed key, and its long press starts again. Backspace
+                // is no target of a slide.
+                if (keyAt(app, w, h, list, p.likely, x, y)) |i| if (i != p.key and list[i].key != .backspace) {
                     p.key = i;
                     p.down_us = nowUs(app);
                 };
@@ -806,10 +813,11 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
                 }
                 return true;
             }
-            // A space bar that moved the cursor and a held backspace that
-            // deleted send no key at the release.
-            if (q.cursor or q.chars > 0) return true;
+            // A space bar that moved the cursor and backspace, which
+            // deleted at the press, send no key at the release.
+            if (q.cursor or list[p.key].key == .backspace) return true;
             const i = keyAt(app, w, h, list, p.likely, x, y) orelse return true;
+            if (list[i].key == .backspace) return true;
             const kb = list[i];
             const text = popupText(app, kb.key);
             released(app, kb.r, text, w);

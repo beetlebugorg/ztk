@@ -125,8 +125,10 @@ emoji with tones shows the tones. Each emoji goes to the field as one
   the text of the field up to the cursor). The table is fixed, so the
   result depends only on the text and the point.
 - The space bar after 300 ms sends `Left`, `Right`, `Up`, and `Down` for
-  the slide. A held backspace sends `BackSpace` each 100 ms from 500 ms,
-  and from 1 s the characters of the last word each 250 ms.
+  the slide. Backspace sends `BackSpace` at the press, then each 100 ms
+  from 500 ms, and from 1 s the characters of the last word each 250 ms.
+  A slide does not change a press of backspace, and a slide from another
+  key does not reach it.
 - `-haptics 1` calls the `haptic` function of the device host of ztcl
   (`it.hosts.device`), which only an embedder or a platform with
   haptics sets. `-command` runs a script for each sent key, for a sound
