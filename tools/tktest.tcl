@@ -262,6 +262,7 @@ proc tcltest::configure {args} {
     switch -- [lindex $args 0] {
         -testdir {return [file dirname [file normalize $::tt_file]]}
         -singleproc {return 0}
+        -tmpdir - -workingdir {return [pwd]}
         -tmpdir {return [pwd]}
     }
     return ""
