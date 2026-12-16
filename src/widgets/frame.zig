@@ -209,7 +209,12 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             // (TkpUseWindow of unix/tkUnixEmbed.c), and a container cannot
             // go in another (CreateFrame of generic/tkFrame.c).
             if (windowOfId(w, id)) |target| {
-                if (!isContainer(target)) return it.failCode("TK EMBED CONTAINER", "window \"{s}\" doesn't have -container option set", .{target.path});
+                if (!isContainer(target)) {
+                    // Tk on Windows asks the window, which is no container of Tk.
+                    if (std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32") and !it.tcl9())
+                        return it.fail("the window to use is not a Tk container", .{});
+                    return it.failCode("TK EMBED CONTAINER", "window \"{s}\" doesn't have -container option set", .{target.path});
+                }
                 if (isContainer(w)) return it.failCode("TK FRAME CONTAINMENT", "windows cannot have both the -use and the -container option set", .{});
                 if (w.isToplevel() and w.parent != null) {
                     @import("../embed.zig").attach(w, target) catch return error.OutOfMemory;

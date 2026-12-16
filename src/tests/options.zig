@@ -147,6 +147,8 @@ test "options: the create-only options of frame, labelframe, and toplevel (#644)
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The errors of Tk on X11: Windows has its own for -use.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     // The messages and the error codes of wish 8.6.
     const cases = [_][3][]const u8{
         .{ "frame .a; .a configure -class X", "can't modify -class option after widget is created", "TK FRAME CREATE_ONLY" },

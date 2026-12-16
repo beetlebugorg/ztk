@@ -245,7 +245,10 @@ test "focus: two widgets never share the id of winfo id (#2316)" {
     try h.init();
     defer h.deinit();
     try t.expectEqualStrings("1", try h.eval("set ids {}; for {set i 0} {$i < 200} {incr i} { frame .f$i; lappend ids [winfo id .f$i]; destroy .f$i }; frame .last; expr {[llength [lsort -unique [lappend ids [winfo id .last]]]] == 201}"));
+    // The error of Tk on X11: Windows has its own.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("window \".plain\" doesn't have -container option set", try h.evalError("frame .plain; toplevel .use4 -use [winfo id .plain]"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
 
 test "focus: the errors of pack, grid, place, focus, grab, event, and wm have the codes of Tk (#699)" {

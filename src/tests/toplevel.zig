@@ -340,8 +340,10 @@ test "toplevel: -use embeds a toplevel in a container of the same app" {
     _ = try h.eval("wm geometry .t1 70x300; update");
     try t.expectEqualStrings("70x300+0+0", try h.eval("wm geometry .t1"));
     // The container goes away with the toplevel, as in Tk (unixEmbed-3.7a).
+    // Tk on Windows keeps the container (winfo-13.2).
     _ = try h.eval("destroy .t1; update");
-    try t.expectEqualStrings("0", try h.eval("winfo exists .f1"));
+    const kept = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32")) "1" else "0";
+    try t.expectEqualStrings(kept, try h.eval("winfo exists .f1"));
 }
 
 test "toplevel: with the windowing system aqua, a raise goes above an overrideredirect toplevel, and an empty iconphoto is an error (ztk#1851)" {

@@ -93,7 +93,9 @@ pub fn destroyed(top: *Widget) void {
         c.app.requestFrame();
         // As in Tk, the container goes away with the window that it holds,
         // but stays when the app of that window ends (unixWm.test 50.3).
-        if (!c.app.closing and !top.app.closing) widget.destroy(c);
+        // Tk on Windows keeps the container (winfo-13.2).
+        const win32 = @import("std").mem.eql(u8, @import("wm.zig").windowingOf(c.app), "win32");
+        if (!c.app.closing and !top.app.closing and !win32) widget.destroy(c);
     }
 }
 
