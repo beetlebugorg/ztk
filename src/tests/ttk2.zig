@@ -525,3 +525,31 @@ test "ttk notebook, progressbar, and scale: the errors of wish (#2400)" {
     };
     for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
 }
+
+test "spinbox and ttk::spinbox: the errors of wish (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("spinbox .s; ttk::spinbox .t; entry .e");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    const c86 = [_][2][]const u8{
+        .{ ".s invoke {}", "1 {ambiguous element \"\": must be none, buttondown, or buttonup} {TCL LOOKUP INDEX element {}}" },
+        .{ ".s selection element x", "1 {bad selection element \"x\": must be none, buttondown, or buttonup} {TCL LOOKUP INDEX {selection element} x}" },
+        .{ ".e selection {}", "1 {ambiguous selection option \"\": must be adjust, clear, from, present, range, or to} {TCL LOOKUP INDEX {selection option} {}}" },
+        .{ ".t selection {}", "1 {ambiguous command \"\": must be clear, present, or range} {TCL LOOKUP INDEX command {}}" },
+        .{ ".s configure -format x", "1 {bad spinbox format specifier \"x\"} {TK SPINBOX FORMAT_SANITY}" },
+        .{ ".s configure -from 2 -to 1", "1 {-to value must be greater than -from value} {TK SPINBOX RANGE_SANITY}" },
+        .{ ".s configure -disabledbackground {}", "0 {}" },
+        .{ ".e configure -readonlybackground {}", "0 {}" },
+        .{ ".t configure -format x", "0 {}" },
+        .{ ".t cget -from", "0 0" },
+    };
+    for (c86) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+    try h.it.setTclVersion(.v9_1);
+    const c91 = [_][2][]const u8{
+        .{ ".s invoke x", "1 {bad element \"x\": must be buttondown, buttonup, or none} {TCL LOOKUP INDEX element x}" },
+        .{ "ttk::spinbox .t9; .t9 cget -increment", "0 1.0" },
+    };
+    for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+}

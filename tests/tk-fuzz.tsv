@@ -1851,12 +1851,12 @@
 8.6		entry .w -disabledbackground red	crc:1619565830	same
 8.6		entry .w -disabledbackground #123456	crc:1619565830	same
 8.6		entry .w -disabledbackground #zz	crc:2656754763	same
-8.6		entry .w -disabledbackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		entry .w -disabledbackground {}	crc:1619565830	same
 8.6	entry	.w cget -disabledbackground	crc:2972249336	same
 8.6		entry .w -disabledforeground red	crc:1619565830	same
 8.6		entry .w -disabledforeground #123456	crc:1619565830	same
 8.6		entry .w -disabledforeground #zz	crc:2656754763	same
-8.6		entry .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		entry .w -disabledforeground {}	crc:1619565830	same
 8.6	entry	.w cget -disabledforeground	crc:1048696490	same
 8.6		entry .w -exportselection 1	crc:1619565830	same
 8.6		entry .w -exportselection no	crc:1619565830	same
@@ -1932,7 +1932,7 @@
 8.6		entry .w -readonlybackground red	crc:1619565830	same
 8.6		entry .w -readonlybackground #123456	crc:1619565830	same
 8.6		entry .w -readonlybackground #zz	crc:2656754763	same
-8.6		entry .w -readonlybackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		entry .w -readonlybackground {}	crc:1619565830	same
 8.6	entry	.w cget -readonlybackground	crc:2972249336	same
 8.6		entry .w -relief sunken	crc:1619565830	same
 8.6		entry .w -relief flat	crc:1619565830	same
@@ -1952,7 +1952,7 @@
 8.6		entry .w -selectforeground red	crc:1619565830	same
 8.6		entry .w -selectforeground #123456	crc:1619565830	same
 8.6		entry .w -selectforeground #zz	crc:2656754763	same
-8.6		entry .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		entry .w -selectforeground {}	crc:1619565830	same
 8.6	entry	.w cget -selectforeground	crc:3252116804	same
 8.6		entry .w -show x	crc:1619565830	same
 8.6		entry .w -show 1	crc:1619565830	same
@@ -2125,7 +2125,7 @@
 8.6	entry	.w scan .w	crc:1277126797	same
 8.6	entry	.w scan .	crc:1277126797	same
 8.6	entry	.w selection	crc:3456981484	same
-8.6	entry	.w selection {}	1 crc:75:1185891809 {TCL LOOKUP INDEX {selection option} {}}	differs
+8.6	entry	.w selection {}	crc:2656326811	same
 8.6	entry	.w selection x	crc:92920736	same
 8.6	entry	.w selection 99999999999999999999	crc:2008859251	same
 8.6	entry	.w selection 1.5	crc:3338510082	same
@@ -4373,12 +4373,12 @@
 8.6		spinbox .w -disabledbackground red	crc:1619565830	same
 8.6		spinbox .w -disabledbackground #123456	crc:1619565830	same
 8.6		spinbox .w -disabledbackground #zz	crc:2656754763	same
-8.6		spinbox .w -disabledbackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		spinbox .w -disabledbackground {}	crc:1619565830	same
 8.6	spinbox	.w cget -disabledbackground	crc:2972249336	same
 8.6		spinbox .w -disabledforeground red	crc:1619565830	same
 8.6		spinbox .w -disabledforeground #123456	crc:1619565830	same
 8.6		spinbox .w -disabledforeground #zz	crc:2656754763	same
-8.6		spinbox .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		spinbox .w -disabledforeground {}	crc:1619565830	same
 8.6	spinbox	.w cget -disabledforeground	crc:1048696490	same
 8.6		spinbox .w -exportselection 1	crc:1619565830	same
 8.6		spinbox .w -exportselection no	crc:1619565830	same
@@ -4393,12 +4393,12 @@
 8.6		spinbox .w -foreground #zz	crc:2656754763	same
 8.6		spinbox .w -foreground {}	crc:1522237578	same
 8.6	spinbox	.w cget -foreground	crc:3252116804	same
-8.6		spinbox .w -format x	1 {bad spinbox format specifier "x"} NONE	differs
-8.6		spinbox .w -format 1	1 {bad spinbox format specifier "1"} NONE	differs
-8.6		spinbox .w -format -1	1 {bad spinbox format specifier "-1"} NONE	differs
+8.6		spinbox .w -format x	crc:4264843417	same
+8.6		spinbox .w -format 1	crc:3806548953	same
+8.6		spinbox .w -format -1	crc:1190620873	same
 8.6		spinbox .w -format {}	crc:1619565830	same
 8.6	spinbox	.w cget -format	crc:4291182041	same
-8.6		spinbox .w -from 2.5	1 crc:42:283516548 NONE	differs
+8.6		spinbox .w -from 2.5	crc:876942339	same
 8.6		spinbox .w -from -1	crc:1619565830	same
 8.6		spinbox .w -from x	crc:2820171735	same
 8.6	spinbox	.w cget -from	crc:2143301821	same
@@ -4471,7 +4471,7 @@
 8.6		spinbox .w -readonlybackground red	crc:1619565830	same
 8.6		spinbox .w -readonlybackground #123456	crc:1619565830	same
 8.6		spinbox .w -readonlybackground #zz	crc:2656754763	same
-8.6		spinbox .w -readonlybackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		spinbox .w -readonlybackground {}	crc:1619565830	same
 8.6	spinbox	.w cget -readonlybackground	crc:2972249336	same
 8.6		spinbox .w -repeatdelay 3	crc:1619565830	same
 8.6		spinbox .w -repeatdelay -1	crc:1619565830	same
@@ -4497,7 +4497,7 @@
 8.6		spinbox .w -selectforeground red	crc:1619565830	same
 8.6		spinbox .w -selectforeground #123456	crc:1619565830	same
 8.6		spinbox .w -selectforeground #zz	crc:2656754763	same
-8.6		spinbox .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		spinbox .w -selectforeground {}	crc:1619565830	same
 8.6	spinbox	.w cget -selectforeground	crc:3252116804	same
 8.6		spinbox .w -state normal	crc:1619565830	same
 8.6		spinbox .w -state disabled	crc:1619565830	same
@@ -4514,7 +4514,7 @@
 8.6		spinbox .w -textvariable {}	crc:1619565830	same
 8.6	spinbox	.w cget -textvariable	crc:4291182041	same
 8.6		spinbox .w -to 2.5	crc:1619565830	same
-8.6		spinbox .w -to -1	1 crc:42:283516548 NONE	differs
+8.6		spinbox .w -to -1	crc:876942339	same
 8.6		spinbox .w -to x	crc:2820171735	same
 8.6	spinbox	.w cget -to	crc:2143301821	same
 8.6		spinbox .w -validate x	crc:1481697212	same
@@ -4665,20 +4665,20 @@
 8.6	spinbox	.w insert .w	crc:677816780	same
 8.6	spinbox	.w insert .	crc:677816780	same
 8.6	spinbox	.w invoke	crc:2248795849	same
-8.6	spinbox	.w invoke {}	1 crc:53:508550712 NONE	differs
-8.6	spinbox	.w invoke x	1 crc:54:766844499 NONE	differs
-8.6	spinbox	.w invoke 99999999999999999999	1 crc:73:3799942514 NONE	differs
-8.6	spinbox	.w invoke 1.5	1 crc:56:1906100260 NONE	differs
-8.6	spinbox	.w invoke -1	1 crc:55:2510284684 NONE	differs
-8.6	spinbox	.w invoke end-1	1 crc:58:408269838 NONE	differs
-8.6	spinbox	.w invoke hé中	1 crc:56:2679585601 NONE	differs
-8.6	spinbox	.w invoke -no_such_option	1 crc:68:734937227 NONE	differs
-8.6	spinbox	.w invoke red	1 crc:56:41182678 NONE	differs
-8.6	spinbox	.w invoke 10	1 crc:55:2387620751 NONE	differs
-8.6	spinbox	.w invoke 1c	1 crc:55:2271042068 NONE	differs
-8.6	spinbox	.w invoke -3	1 crc:55:2663497871 NONE	differs
-8.6	spinbox	.w invoke .w	1 crc:55:15983579 NONE	differs
-8.6	spinbox	.w invoke .	1 crc:54:3658721647 NONE	differs
+8.6	spinbox	.w invoke {}	crc:4181006319	same
+8.6	spinbox	.w invoke x	crc:2752883442	same
+8.6	spinbox	.w invoke 99999999999999999999	crc:2720316545	same
+8.6	spinbox	.w invoke 1.5	crc:2322445432	same
+8.6	spinbox	.w invoke -1	crc:121311957	same
+8.6	spinbox	.w invoke end-1	crc:3261262366	same
+8.6	spinbox	.w invoke hé中	crc:1600389050	same
+8.6	spinbox	.w invoke -no_such_option	crc:3490070358	same
+8.6	spinbox	.w invoke red	crc:1957029774	same
+8.6	spinbox	.w invoke 10	crc:1667128179	same
+8.6	spinbox	.w invoke 1c	crc:221367917	same
+8.6	spinbox	.w invoke -3	crc:2993344830	same
+8.6	spinbox	.w invoke .w	crc:70005788	same
+8.6	spinbox	.w invoke .	crc:3124297779	same
 8.6	spinbox	.w scan	crc:1277126797	same
 8.6	spinbox	.w scan {}	crc:1277126797	same
 8.6	spinbox	.w scan x	crc:1277126797	same
@@ -4695,7 +4695,7 @@
 8.6	spinbox	.w scan .w	crc:1277126797	same
 8.6	spinbox	.w scan .	crc:1277126797	same
 8.6	spinbox	.w selection	crc:3456981484	same
-8.6	spinbox	.w selection {}	1 crc:84:2028751348 {TCL LOOKUP INDEX {selection option} {}}	differs
+8.6	spinbox	.w selection {}	crc:3627096469	same
 8.6	spinbox	.w selection x	crc:2912519635	same
 8.6	spinbox	.w selection 99999999999999999999	crc:3356318203	same
 8.6	spinbox	.w selection 1.5	crc:441456410	same
@@ -5253,7 +5253,7 @@
 8.6	ttk::combobox	.w insert .w	crc:677816780	same
 8.6	ttk::combobox	.w insert .	crc:677816780	same
 8.6	ttk::combobox	.w selection	crc:2898056468	same
-8.6	ttk::combobox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+8.6	ttk::combobox	.w selection {}	crc:4144681033	same
 8.6	ttk::combobox	.w selection x	crc:1377608977	same
 8.6	ttk::combobox	.w selection 99999999999999999999	crc:520822136	same
 8.6	ttk::combobox	.w selection 1.5	crc:179051770	same
@@ -5558,7 +5558,7 @@
 8.6	ttk::entry	.w insert .w	crc:677816780	same
 8.6	ttk::entry	.w insert .	crc:677816780	same
 8.6	ttk::entry	.w selection	crc:2898056468	same
-8.6	ttk::entry	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+8.6	ttk::entry	.w selection {}	crc:4144681033	same
 8.6	ttk::entry	.w selection x	crc:1377608977	same
 8.6	ttk::entry	.w selection 99999999999999999999	crc:520822136	same
 8.6	ttk::entry	.w selection 1.5	crc:179051770	same
@@ -7284,9 +7284,9 @@
 8.6		ttk::spinbox .w -foreground #zz	crc:2656754763	same
 8.6		ttk::spinbox .w -foreground {}	crc:1619565830	same
 8.6	ttk::spinbox	.w cget -foreground	crc:4291182041	same
-8.6		ttk::spinbox .w -format x	1 {bad spinbox format specifier "x"} NONE	differs
-8.6		ttk::spinbox .w -format 1	1 {bad spinbox format specifier "1"} NONE	differs
-8.6		ttk::spinbox .w -format -1	1 {bad spinbox format specifier "-1"} NONE	differs
+8.6		ttk::spinbox .w -format x	crc:1619565830	same
+8.6		ttk::spinbox .w -format 1	crc:1619565830	same
+8.6		ttk::spinbox .w -format -1	crc:1619565830	same
 8.6		ttk::spinbox .w -format {}	crc:1619565830	same
 8.6	ttk::spinbox	.w cget -format	crc:4291182041	same
 8.6		ttk::spinbox .w -from 2.5	crc:1619565830	same
@@ -7466,7 +7466,7 @@
 8.6	ttk::spinbox	.w insert .w	crc:677816780	same
 8.6	ttk::spinbox	.w insert .	crc:677816780	same
 8.6	ttk::spinbox	.w selection	crc:2898056468	same
-8.6	ttk::spinbox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+8.6	ttk::spinbox	.w selection {}	crc:4144681033	same
 8.6	ttk::spinbox	.w selection x	crc:1377608977	same
 8.6	ttk::spinbox	.w selection 99999999999999999999	crc:520822136	same
 8.6	ttk::spinbox	.w selection 1.5	crc:179051770	same
@@ -13142,12 +13142,12 @@
 9.1		entry .w -disabledbackground red	crc:1619565830	same
 9.1		entry .w -disabledbackground #123456	crc:1619565830	same
 9.1		entry .w -disabledbackground #zz	crc:2656754763	same
-9.1		entry .w -disabledbackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		entry .w -disabledbackground {}	crc:1619565830	same
 9.1	entry	.w cget -disabledbackground	crc:2972249336	same
 9.1		entry .w -disabledforeground red	crc:1619565830	same
 9.1		entry .w -disabledforeground #123456	crc:1619565830	same
 9.1		entry .w -disabledforeground #zz	crc:2656754763	same
-9.1		entry .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		entry .w -disabledforeground {}	crc:1619565830	same
 9.1	entry	.w cget -disabledforeground	crc:1048696490	same
 9.1		entry .w -exportselection 1	crc:1619565830	same
 9.1		entry .w -exportselection no	crc:1619565830	same
@@ -13223,7 +13223,7 @@
 9.1		entry .w -readonlybackground red	crc:1619565830	same
 9.1		entry .w -readonlybackground #123456	crc:1619565830	same
 9.1		entry .w -readonlybackground #zz	crc:2656754763	same
-9.1		entry .w -readonlybackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		entry .w -readonlybackground {}	crc:1619565830	same
 9.1	entry	.w cget -readonlybackground	crc:2972249336	same
 9.1		entry .w -relief sunken	crc:1619565830	same
 9.1		entry .w -relief flat	crc:1619565830	same
@@ -13243,7 +13243,7 @@
 9.1		entry .w -selectforeground red	crc:1619565830	same
 9.1		entry .w -selectforeground #123456	crc:1619565830	same
 9.1		entry .w -selectforeground #zz	crc:2656754763	same
-9.1		entry .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		entry .w -selectforeground {}	crc:1619565830	same
 9.1	entry	.w cget -selectforeground	crc:3252116804	same
 9.1		entry .w -show x	crc:1619565830	same
 9.1		entry .w -show 1	crc:1619565830	same
@@ -13416,7 +13416,7 @@
 9.1	entry	.w scan .w	crc:1277126797	same
 9.1	entry	.w scan .	crc:1277126797	same
 9.1	entry	.w selection	crc:3456981484	same
-9.1	entry	.w selection {}	1 crc:75:1185891809 {TCL LOOKUP INDEX {selection option} {}}	differs
+9.1	entry	.w selection {}	crc:2656326811	same
 9.1	entry	.w selection x	crc:92920736	same
 9.1	entry	.w selection 99999999999999999999	crc:2008859251	same
 9.1	entry	.w selection 1.5	crc:3338510082	same
@@ -15664,12 +15664,12 @@
 9.1		spinbox .w -disabledbackground red	crc:1619565830	same
 9.1		spinbox .w -disabledbackground #123456	crc:1619565830	same
 9.1		spinbox .w -disabledbackground #zz	crc:2656754763	same
-9.1		spinbox .w -disabledbackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		spinbox .w -disabledbackground {}	crc:1619565830	same
 9.1	spinbox	.w cget -disabledbackground	crc:2972249336	same
 9.1		spinbox .w -disabledforeground red	crc:1619565830	same
 9.1		spinbox .w -disabledforeground #123456	crc:1619565830	same
 9.1		spinbox .w -disabledforeground #zz	crc:2656754763	same
-9.1		spinbox .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		spinbox .w -disabledforeground {}	crc:1619565830	same
 9.1	spinbox	.w cget -disabledforeground	crc:1048696490	same
 9.1		spinbox .w -exportselection 1	crc:1619565830	same
 9.1		spinbox .w -exportselection no	crc:1619565830	same
@@ -15684,9 +15684,9 @@
 9.1		spinbox .w -foreground #zz	crc:2656754763	same
 9.1		spinbox .w -foreground {}	crc:1522237578	same
 9.1	spinbox	.w cget -foreground	crc:3252116804	same
-9.1		spinbox .w -format x	1 {bad spinbox format specifier "x"} NONE	differs
-9.1		spinbox .w -format 1	1 {bad spinbox format specifier "1"} NONE	differs
-9.1		spinbox .w -format -1	1 {bad spinbox format specifier "-1"} NONE	differs
+9.1		spinbox .w -format x	crc:4264843417	same
+9.1		spinbox .w -format 1	crc:3806548953	same
+9.1		spinbox .w -format -1	crc:1190620873	same
 9.1		spinbox .w -format {}	crc:1619565830	same
 9.1	spinbox	.w cget -format	crc:4291182041	same
 9.1		spinbox .w -from 2.5	crc:1619565830	same
@@ -15762,7 +15762,7 @@
 9.1		spinbox .w -readonlybackground red	crc:1619565830	same
 9.1		spinbox .w -readonlybackground #123456	crc:1619565830	same
 9.1		spinbox .w -readonlybackground #zz	crc:2656754763	same
-9.1		spinbox .w -readonlybackground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		spinbox .w -readonlybackground {}	crc:1619565830	same
 9.1	spinbox	.w cget -readonlybackground	crc:2972249336	same
 9.1		spinbox .w -repeatdelay 3	crc:1619565830	same
 9.1		spinbox .w -repeatdelay -1	crc:1619565830	same
@@ -15788,7 +15788,7 @@
 9.1		spinbox .w -selectforeground red	crc:1619565830	same
 9.1		spinbox .w -selectforeground #123456	crc:1619565830	same
 9.1		spinbox .w -selectforeground #zz	crc:2656754763	same
-9.1		spinbox .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		spinbox .w -selectforeground {}	crc:1619565830	same
 9.1	spinbox	.w cget -selectforeground	crc:3252116804	same
 9.1		spinbox .w -state normal	crc:1619565830	same
 9.1		spinbox .w -state disabled	crc:1619565830	same
@@ -15956,20 +15956,20 @@
 9.1	spinbox	.w insert .w	crc:677816780	same
 9.1	spinbox	.w insert .	crc:677816780	same
 9.1	spinbox	.w invoke	crc:2248795849	same
-9.1	spinbox	.w invoke {}	1 crc:53:508550712 NONE	differs
-9.1	spinbox	.w invoke x	1 crc:54:766844499 NONE	differs
-9.1	spinbox	.w invoke 99999999999999999999	1 crc:73:3799942514 NONE	differs
-9.1	spinbox	.w invoke 1.5	1 crc:56:1906100260 NONE	differs
-9.1	spinbox	.w invoke -1	1 crc:55:2510284684 NONE	differs
-9.1	spinbox	.w invoke end-1	1 crc:58:408269838 NONE	differs
-9.1	spinbox	.w invoke hé中	1 crc:56:2679585601 NONE	differs
-9.1	spinbox	.w invoke -no_such_option	1 crc:68:734937227 NONE	differs
-9.1	spinbox	.w invoke red	1 crc:56:41182678 NONE	differs
-9.1	spinbox	.w invoke 10	1 crc:55:2387620751 NONE	differs
-9.1	spinbox	.w invoke 1c	1 crc:55:2271042068 NONE	differs
-9.1	spinbox	.w invoke -3	1 crc:55:2663497871 NONE	differs
-9.1	spinbox	.w invoke .w	1 crc:55:15983579 NONE	differs
-9.1	spinbox	.w invoke .	1 crc:54:3658721647 NONE	differs
+9.1	spinbox	.w invoke {}	crc:3585905663	same
+9.1	spinbox	.w invoke x	crc:4094636364	same
+9.1	spinbox	.w invoke 99999999999999999999	crc:162887918	same
+9.1	spinbox	.w invoke 1.5	crc:2549493144	same
+9.1	spinbox	.w invoke -1	crc:733124293	same
+9.1	spinbox	.w invoke end-1	crc:365899657	same
+9.1	spinbox	.w invoke hé中	crc:836719768	same
+9.1	spinbox	.w invoke -no_such_option	crc:1577919831	same
+9.1	spinbox	.w invoke red	crc:1765703278	same
+9.1	spinbox	.w invoke 10	crc:1339547491	same
+9.1	spinbox	.w invoke 1c	crc:565725821	same
+9.1	spinbox	.w invoke -3	crc:2665698606	same
+9.1	spinbox	.w invoke .w	crc:681947148	same
+9.1	spinbox	.w invoke .	crc:3928202125	same
 9.1	spinbox	.w scan	crc:1277126797	same
 9.1	spinbox	.w scan {}	crc:1277126797	same
 9.1	spinbox	.w scan x	crc:1277126797	same
@@ -15986,7 +15986,7 @@
 9.1	spinbox	.w scan .w	crc:1277126797	same
 9.1	spinbox	.w scan .	crc:1277126797	same
 9.1	spinbox	.w selection	crc:3456981484	same
-9.1	spinbox	.w selection {}	1 crc:84:2028751348 {TCL LOOKUP INDEX {selection option} {}}	differs
+9.1	spinbox	.w selection {}	crc:3627096469	same
 9.1	spinbox	.w selection x	crc:2912519635	same
 9.1	spinbox	.w selection 99999999999999999999	crc:3356318203	same
 9.1	spinbox	.w selection 1.5	crc:441456410	same
@@ -16544,7 +16544,7 @@
 9.1	ttk::combobox	.w insert .w	crc:677816780	same
 9.1	ttk::combobox	.w insert .	crc:677816780	same
 9.1	ttk::combobox	.w selection	crc:2898056468	same
-9.1	ttk::combobox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+9.1	ttk::combobox	.w selection {}	crc:4144681033	same
 9.1	ttk::combobox	.w selection x	crc:1377608977	same
 9.1	ttk::combobox	.w selection 99999999999999999999	crc:520822136	same
 9.1	ttk::combobox	.w selection 1.5	crc:179051770	same
@@ -16849,7 +16849,7 @@
 9.1	ttk::entry	.w insert .w	crc:677816780	same
 9.1	ttk::entry	.w insert .	crc:677816780	same
 9.1	ttk::entry	.w selection	crc:2898056468	same
-9.1	ttk::entry	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+9.1	ttk::entry	.w selection {}	crc:4144681033	same
 9.1	ttk::entry	.w selection x	crc:1377608977	same
 9.1	ttk::entry	.w selection 99999999999999999999	crc:520822136	same
 9.1	ttk::entry	.w selection 1.5	crc:179051770	same
@@ -18575,17 +18575,17 @@
 9.1		ttk::spinbox .w -foreground #zz	crc:2656754763	same
 9.1		ttk::spinbox .w -foreground {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -foreground	crc:4291182041	same
-9.1		ttk::spinbox .w -format x	1 {bad spinbox format specifier "x"} NONE	differs
-9.1		ttk::spinbox .w -format 1	1 {bad spinbox format specifier "1"} NONE	differs
-9.1		ttk::spinbox .w -format -1	1 {bad spinbox format specifier "-1"} NONE	differs
+9.1		ttk::spinbox .w -format x	crc:1619565830	same
+9.1		ttk::spinbox .w -format 1	crc:1619565830	same
+9.1		ttk::spinbox .w -format -1	crc:1619565830	same
 9.1		ttk::spinbox .w -format {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -format	crc:4291182041	same
 9.1		ttk::spinbox .w -from 2.5	crc:1619565830	same
 9.1		ttk::spinbox .w -from x	crc:2820171735	same
-9.1	ttk::spinbox	.w cget -from	0 0 {}	differs
+9.1	ttk::spinbox	.w cget -from	crc:2143301821	same
 9.1		ttk::spinbox .w -increment 2.5	crc:1619565830	same
 9.1		ttk::spinbox .w -increment x	crc:2820171735	same
-9.1	ttk::spinbox	.w cget -increment	0 1 {}	differs
+9.1	ttk::spinbox	.w cget -increment	crc:3030180632	same
 9.1		ttk::spinbox .w -invalidcommand x	crc:1619565830	same
 9.1		ttk::spinbox .w -invalidcommand 1	crc:1619565830	same
 9.1		ttk::spinbox .w -invalidcommand -1	crc:1619565830	same
@@ -18633,7 +18633,7 @@
 9.1	ttk::spinbox	.w cget -textvariable	crc:4291182041	same
 9.1		ttk::spinbox .w -to 2.5	crc:1619565830	same
 9.1		ttk::spinbox .w -to x	crc:2820171735	same
-9.1	ttk::spinbox	.w cget -to	0 0 {}	differs
+9.1	ttk::spinbox	.w cget -to	crc:2143301821	same
 9.1		ttk::spinbox .w -validate x	crc:1481697212	same
 9.1		ttk::spinbox .w -validate 1	crc:2581893628	same
 9.1		ttk::spinbox .w -validate -1	crc:761442139	same
@@ -18664,7 +18664,7 @@
 9.1		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
-9.1	ttk::spinbox	.w configure	0 crc:1006:1885889961 {}	differs
+9.1	ttk::spinbox	.w configure	0 crc:1018:1370267803 {}	differs
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
 9.1	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -18757,7 +18757,7 @@
 9.1	ttk::spinbox	.w insert .w	crc:677816780	same
 9.1	ttk::spinbox	.w insert .	crc:677816780	same
 9.1	ttk::spinbox	.w selection	crc:2898056468	same
-9.1	ttk::spinbox	.w selection {}	1 crc:48:3037922995 {TCL LOOKUP INDEX command {}}	differs
+9.1	ttk::spinbox	.w selection {}	crc:4144681033	same
 9.1	ttk::spinbox	.w selection x	crc:1377608977	same
 9.1	ttk::spinbox	.w selection 99999999999999999999	crc:520822136	same
 9.1	ttk::spinbox	.w selection 1.5	crc:179051770	same

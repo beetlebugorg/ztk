@@ -323,7 +323,7 @@ command spinbox {
             .format invoke buttonup
             .format get
         } 0.25
-        error {spinbox .format2 -format %q} {bad spinbox format specifier "%q"} {NONE}
+        error {spinbox .format2 -format %q} {bad spinbox format specifier "%q"} {TK SPINBOX FORMAT_SANITY}
     }
     option -from {
         look {0 10} -with {-to 100}
@@ -341,7 +341,7 @@ command spinbox {
             .from get
         } 1 -note {The spinbox starts at `-from`.}
         error {spinbox .from2 -from x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
-        error {spinbox .from3 -from 5 -to 1} {-to value must be greater than -from value} {NONE} -tcl 8.6
+        error {spinbox .from3 -from 5 -to 1} {-to value must be greater than -from value} {TK SPINBOX RANGE_SANITY} -tcl 8.6
         example {
             spinbox .from4 -from 5 -to 1
             list [.from4 cget -from] [.from4 cget -to]
@@ -1025,7 +1025,8 @@ command spinbox {
             .iv2 invoke buttonup
             .iv2 get
         } 3 -note {With no `-wrap`, the value stops at `-to`.}
-        error {spinbox .iv3; .iv3 invoke bogus} {bad element "bogus": must be none, buttondown, or buttonup} {NONE}
+        error {spinbox .iv3; .iv3 invoke bogus} {bad element "bogus": must be none, buttondown, or buttonup} {TCL LOOKUP INDEX element bogus} -tcl 8.6
+        error {spinbox .iv3; .iv3 invoke bogus} {bad element "bogus": must be buttondown, buttonup, or none} {TCL LOOKUP INDEX element bogus} -tcl 9.1
         error {spinbox .iv4; .iv4 invoke} {wrong # args: should be ".iv4 invoke elemName"} {TCL WRONGARGS}
     }
 
@@ -1096,7 +1097,8 @@ command spinbox {
             .se5 selection element
         } buttonup
         error {spinbox .se4; .se4 selection bogus} {bad selection option "bogus": must be adjust, clear, element, from, present, range, or to} {TCL LOOKUP INDEX {selection option} bogus}
-        error {spinbox .se6; .se6 selection element bogus} {bad selection element "bogus": must be none, buttondown, or buttonup} {NONE}
+        error {spinbox .se6; .se6 selection element bogus} {bad selection element "bogus": must be none, buttondown, or buttonup} {TCL LOOKUP INDEX {selection element} bogus} -tcl 8.6
+        error {spinbox .se6; .se6 selection element bogus} {bad selection element "bogus": must be buttondown, buttonup, or none} {TCL LOOKUP INDEX {selection element} bogus} -tcl 9.1
     }
 
     subcommand set {

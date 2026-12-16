@@ -224,7 +224,7 @@ command ttk::spinbox {
             event generate .tsbfm <<Increment>>
             .tsbfm get
         } 0.25
-        error {ttk::spinbox .tsbfm2 -format bogus} {bad spinbox format specifier "bogus"} NONE
+        noerrors {ttk::spinbox stores each value with no check, as Tk does, and steps with the default format when the value is not a valid format.}
     }
     option -from {
         value NUMBER
