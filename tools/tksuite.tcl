@@ -15,7 +15,8 @@
 #       hold, and the totals come from real wish on macOS in
 #       tools/tksuite-wish-aqua.tsv (ztk#1851). With win32, the
 #       constraints of Windows hold, and the totals come from real wish
-#       on Windows in tools/tksuite-wish-win.tsv. Only 8.6.16 has them.
+#       on Windows: tools/tksuite-wish-win.tsv for 8.6.16 and
+#       tools/tksuite-wish91-win.tsv for 9.1.0. Only 8.6.16 has aqua.
 #   -r  The ztk program. The default is zig-out/bin/ztk.
 #   -j  The count of files that run at the same time. The default is 4.
 #   -o  Writes a head with the date and the commit of the run, then one
@@ -87,12 +88,14 @@ if {![dict exists $tags $tag]} {
     exit 2
 }
 lassign [dict get $tags $tag] commit tree wishfile tclmode tkname
-if {$ws ni {x11 aqua win32} || ($ws ne "x11" && $tag ne "core-8-6-16")} {
-    puts stderr "tksuite: -ws must be x11, or aqua or win32 with core-8-6-16"
+if {$ws ni {x11 aqua win32} || ($ws eq "aqua" && $tag ne "core-8-6-16")} {
+    puts stderr "tksuite: -ws must be x11 or win32, or aqua with core-8-6-16"
     exit 2
 }
 if {$ws eq "aqua"} {set wishfile tksuite-wish-aqua.tsv}
-if {$ws eq "win32"} {set wishfile tksuite-wish-win.tsv}
+if {$ws eq "win32"} {
+    set wishfile [expr {$tag eq "core-8-6-16" ? "tksuite-wish-win.tsv" : "tksuite-wish91-win.tsv"}]
+}
 set src [exec [info nameofexecutable] [file join $here fetch-tk.tcl] $tag]
 set got [join [exec git -C $src rev-parse HEAD HEAD:tests] " "]
 if {$got ne "$commit $tree"} {
