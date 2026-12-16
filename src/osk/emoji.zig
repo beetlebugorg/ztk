@@ -160,7 +160,7 @@ const Geo = struct {
 
     fn of(top: *Widget) Geo {
         const w = top.geom.w;
-        const y0 = top.geom.h - kb.height;
+        const y0 = top.geom.h - kb.layerHeight(top.app, top.geom.w, top.geom.h);
         const cols = @max(1, @divTrunc(w - 2 * pad, cell_w));
         return .{
             .top = y0,
@@ -565,7 +565,7 @@ pub fn paint(app: *App, top: *Widget, b: *scene.Builder) !void {
     var bar_st = st;
     bar_st.background = kb.mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
-    try paint_.styledBox(b, .{ .x = 0, .y = g.top, .w = g.w, .h = kb.height }, &bar_st);
+    try paint_.styledBox(b, .{ .x = 0, .y = g.top, .w = g.w, .h = kb.layerHeight(app, top.geom.w, top.geom.h) }, &bar_st);
     var mark = st;
     mark.background = .{ .r = fg.r, .g = fg.g, .b = fg.b, .a = 70 };
     var lit = mark;

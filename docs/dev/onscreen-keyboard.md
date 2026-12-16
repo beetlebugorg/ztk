@@ -88,6 +88,23 @@ its results, and letters that type into the field. A long press on an
 emoji with tones shows the tones. Each emoji goes to the field as one
 `.commit` event.
 
+## Forms and pages (ztk#2429)
+
+- The form follows the window: a short side under 600 logical pixels
+  is a phone, else a tablet; portrait when the window is at least as
+  high as it is wide. `-form` sets it. A resize sends a new inset.
+- The phone has keys of one width in each row, a shorter row in the
+  middle; in landscape the keys are lower. The tablet in portrait adds
+  the number row, has keys 60 high, and `-split 1` puts a gap in each
+  row. The tablet in landscape is the form of step 1.
+- The layer has one height for each form; a page with fewer rows has
+  higher keys, so the inset does not change with the page.
+- The pages `123`, `#+=`, and the digits are records of `layouts.zig`.
+  `ztk::keyboard field W -inputtype T` sets the kind of a field; a
+  spinbox with no `-values` is a number.
+- Two taps of shift within 400 ms lock the capitals. A pressed
+  character shows a popup above the finger.
+
 ## Input methods
 
 Chinese, Japanese, Korean, and other languages that need an input method

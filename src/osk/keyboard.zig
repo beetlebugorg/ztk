@@ -12,6 +12,21 @@
 //! does. A press held for 500 ms on a key with variants shows them above
 //! the key, and a release on a variant types it. A dead key waits for
 //! the next character and joins the two with `layouts.compose`.
+//!
+//! The form follows the size of the window (ztk#2429): a window less than
+//! 600 logical pixels on its short side is a phone, else a tablet, and
+//! each is in portrait when it is at least as high as it is wide. A phone
+//! has keys of the width of a finger, with the rows of fewer keys in the
+//! middle, as the keyboards of phones have; in landscape the keys are
+//! lower. A tablet in portrait adds the number row, has keys for two
+//! thumbs, and with `-split 1` a gap in the middle of each row. A tablet
+//! in landscape stretches each row over the width. The layer has the
+//! same height on each page of a form: a page with fewer rows has higher
+//! keys. A resize sends the window the new inset. The pages `123` and
+//! `#+=` and the page of digits are records of `layouts.zig`; the field
+//! with the focus selects its page and its bottom row. Two taps of shift
+//! within 400 ms lock the capitals. A pressed key shows a popup above it
+//! with its character.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -31,14 +46,42 @@ const Value = ztcl.Value;
 
 pub const Mode = enum { auto, on, off };
 
-/// The size of a key and the room between keys, in logical pixels.
+/// The form of the keyboard: the size and the rows of its keys.
+pub const Form = enum { phone, @"phone-landscape", tablet, @"tablet-landscape" };
+
+/// The page of keys.
+pub const Page = enum { letters, @"123", @"#+=", digits };
+
+/// The kind of text of a field: `ztk::keyboard field W -inputtype T`.
+pub const Field = enum { text, number, email, url };
+
+/// The height of a key and the room between keys of a form, in logical
+/// pixels, and the count of rows of its letters.
+const Geo = struct { key_h: i32, pad: i32, rows: i32 };
+
+fn geo(f: Form) Geo {
+    return switch (f) {
+        .phone => .{ .key_h = 50, .pad = 6, .rows = 4 },
+        .@"phone-landscape" => .{ .key_h = 38, .pad = 4, .rows = 4 },
+        .tablet => .{ .key_h = 60, .pad = 8, .rows = 5 },
+        .@"tablet-landscape" => .{ .key_h = 48, .pad = 4, .rows = 4 },
+    };
+}
+
+/// A window with a short side under this size has the phone form.
+const phone_max: i32 = 600;
+/// The height of the layer of the tablet in landscape: the form of
+/// step 1 of ztk#717.
+pub const height: i32 = 4 * (48 + 4) + 4;
+/// The size of a key and the room between keys of that form.
 pub const key_h: i32 = 48;
 pub const pad: i32 = 4;
-const rows_n: i32 = 4;
-/// The height of the layer.
-pub const height: i32 = rows_n * (key_h + pad) + pad;
 /// The time of a long press, in microseconds.
 pub const long_us: i64 = 500_000;
+/// Two taps of shift in this time lock the capitals.
+const caps_us: i64 = 400_000;
+
+const FieldEntry = struct { path: []u8, kind: Field };
 
 /// The finger on a key.
 const Press = struct {
@@ -57,6 +100,18 @@ pub const State = struct {
     /// The layout in use. Null until the first use.
     cur: ?*const layouts.Layout = null,
     shifted: bool = false,
+    /// The capitals are locked: a letter keeps the shift.
+    caps: bool = false,
+    /// The time of the last tap of shift.
+    shift_us: i64 = -1_000_000_000,
+    page: Page = .letters,
+    /// `-form`: null follows the size of the window.
+    form: ?Form = null,
+    split: bool = false,
+    /// The kind of the field with the focus, and the kinds that
+    /// `ztk::keyboard field` set.
+    field: Field = .text,
+    fields: std.ArrayListUnmanaged(FieldEntry) = .empty,
     visible: bool = false,
     /// A `show` of a script keeps the layer when the focus leaves.
     forced: bool = false,
@@ -70,6 +125,8 @@ pub const State = struct {
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         for (s.langs.items) |l| gpa.free(l);
         s.langs.deinit(gpa);
+        for (s.fields.items) |f| gpa.free(f.path);
+        s.fields.deinit(gpa);
     }
 };
 
@@ -133,45 +190,119 @@ fn weight(k: layouts.Key) i32 {
     return switch (k) {
         .text, .dead => 10,
         .shift, .backspace, .@"return" => 15,
-        .symbols, .globe, .emoji => 12,
+        .symbols, .globe, .emoji, .abc, .numbers => 12,
+        .more => 15,
         .space => 40,
     };
 }
 
-/// The boxes of the keys of the current level in a window of width `w`
-/// and height `h`, in `out`.
+/// The form of a window of width `w` and height `h`.
+pub fn formOf(app: *App, w: i32, h: i32) Form {
+    if (app.osk.form) |f| return f;
+    const phone = @min(w, h) < phone_max;
+    const portrait = h >= w;
+    if (phone) return if (portrait) .phone else .@"phone-landscape";
+    return if (portrait) .tablet else .@"tablet-landscape";
+}
+
+/// The height of the layer in a window of width `w` and height `h`.
+pub fn layerHeight(app: *App, w: i32, h: i32) i32 {
+    const g = geo(formOf(app, w, h));
+    return g.rows * (g.key_h + g.pad) + g.pad;
+}
+
+/// The rows of the page in use, the bottom row last, in `buf`.
+fn rowsOf(app: *App, f: Form, buf: *[8][]const u8) []const []const u8 {
+    const s = &app.osk;
+    var n: usize = 0;
+    const page: []const []const u8, const bottom: []const u8 = switch (s.page) {
+        .letters => blk: {
+            const l = current(app);
+            if (f == .tablet) {
+                buf[n] = if (s.shifted) layouts.number_row_shift else layouts.number_row;
+                n += 1;
+            }
+            break :blk .{ if (s.shifted) l.shift else l.base, switch (s.field) {
+                .email => layouts.bottom_email,
+                .url => layouts.bottom_url,
+                else => layouts.bottom,
+            } };
+        },
+        .@"123" => .{ &layouts.numbers, layouts.bottom_pages },
+        .@"#+=" => .{ &layouts.symbols, layouts.bottom_pages },
+        .digits => .{ &layouts.digits, layouts.bottom_digits },
+    };
+    for (page) |r| {
+        if (n == buf.len - 1) break;
+        buf[n] = r;
+        n += 1;
+    }
+    buf[n] = bottom;
+    return buf[0 .. n + 1];
+}
+
+fn rowWeight(text: []const u8) i32 {
+    var total: i32 = 0;
+    var it = std.mem.tokenizeScalar(u8, text, ' ');
+    while (it.next()) |word| total += weight(layouts.parse(word));
+    return total;
+}
+
+/// The boxes of the keys of the current page and level in a window of
+/// width `w` and height `h`, in `out`. The rows fill the height of the
+/// layer. In each form but the tablet in landscape, a key of the weight
+/// 10 has the same width in each row, and a shorter row is in the
+/// middle; the bottom row fills the width.
 pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
     const l = current(app);
-    const rows = if (app.osk.shifted) l.shift else l.base;
+    const f = formOf(app, w, h);
+    const g = geo(f);
+    var rb: [8][]const u8 = undefined;
+    const rows = rowsOf(app, f, &rb);
+    const lh = layerHeight(app, w, h);
+    const nrows: i32 = @intCast(rows.len);
+    const kh = @max(@divTrunc(lh - g.pad, nrows) - g.pad, 1);
+    const gap: i32 = if (app.osk.split and f == .tablet) @divTrunc(w, 4) else 0;
+    var max_units: i32 = 0;
+    for (rows[0 .. rows.len - 1]) |t| max_units = @max(max_units, rowWeight(t));
     var n: usize = 0;
-    var r: usize = 0;
-    while (r < rows.len + 1) : (r += 1) {
-        const text = if (r < rows.len) rows[r] else layouts.bottom;
+    for (rows, 0..) |text, r| {
         const first = n;
         var total: i32 = 0;
         var it = std.mem.tokenizeScalar(u8, text, ' ');
         while (it.next()) |word| {
             if (n == max_keys) break;
             const k = layouts.parse(word);
-            out[n] = .{ .key = k, .r = .{ .x = 0, .y = 0, .w = 0, .h = key_h } };
+            out[n] = .{ .key = k, .r = .{ .x = 0, .y = 0, .w = 0, .h = kh } };
             total += weight(k);
             n += 1;
         }
-        const count: i32 = @intCast(n - first);
-        if (count == 0) continue;
-        const avail = @max(w - pad * (count + 1), count);
-        const y = h - height + pad + @as(i32, @intCast(r)) * (key_h + pad);
-        var x: i32 = pad;
+        if (n == first) continue;
+        const last = r == rows.len - 1;
+        const stretch = last or f == .@"tablet-landscape" or max_units < total;
+        const row_gap = if (last) 0 else gap;
+        const span = @max(w - g.pad - row_gap, 1);
+        const units = if (stretch) total else max_units;
+        const y = h - lh + g.pad + @as(i32, @intCast(r)) * (kh + g.pad);
+        var x: i32 = g.pad + if (stretch) 0 else @divTrunc(span - @divTrunc(span * total, units), 2);
+        var acc: i32 = 0;
         var i: usize = first;
         while (i < n) : (i += 1) {
             // A right-to-left record lists its keys from right to left.
-            const idx = if (l.dir == .rtl) first + (n - 1 - i) else i;
-            const kw = @divTrunc(avail * weight(out[idx].key), total);
-            out[idx].r = .{ .x = x, .y = y, .w = kw, .h = key_h };
-            x += kw + pad;
+            const idx = if (l.dir == .rtl and isLetters(app)) first + (n - 1 - i) else i;
+            const wt = weight(out[idx].key);
+            const cell = @divTrunc(span * wt, units);
+            const gx: i32 = if (row_gap > 0 and acc * 2 >= total) row_gap else 0;
+            out[idx].r = .{ .x = x + gx, .y = y, .w = @max(cell - g.pad, 1), .h = kh };
+            x += cell;
+            acc += wt;
         }
     }
     return out[0..n];
+}
+
+fn isLetters(app: *App) bool {
+    return app.osk.page == .letters;
 }
 
 fn keyAt(list: []const KeyBox, x: f32, y: f32) ?usize {
@@ -192,18 +323,40 @@ fn keyText(k: layouts.Key) []const u8 {
 }
 
 /// The box of variant `i` of a pressed key.
+/// A cell is square, with the height of the key, and at least 44 wide.
 pub fn variantBox(key: geom.Rect, count: usize, i: usize, w: i32) geom.Rect {
-    const total: i32 = @as(i32, @intCast(count)) * key_h;
+    const c = @max(key.h, 44);
+    const total: i32 = @as(i32, @intCast(count)) * c;
     const x0 = std.math.clamp(key.x, 0, @max(w - total, 0));
-    return .{ .x = x0 + @as(i32, @intCast(i)) * key_h, .y = key.y - key_h - pad, .w = key_h, .h = key_h };
+    return .{ .x = x0 + @as(i32, @intCast(i)) * c, .y = key.y - c - 4, .w = c, .h = c };
+}
+
+/// The popup of a pressed key: above the key, wider than it, with its
+/// lower edge on the key, and inside the window.
+pub fn popupBox(key: geom.Rect, w: i32) geom.Rect {
+    const pw = @max(key.w + 16, 44);
+    const ph = @max(key.h, 44) + 8;
+    const x = std.math.clamp(key.x + @divTrunc(key.w - pw, 2), 0, @max(w - pw, 0));
+    return .{ .x = x, .y = key.y - ph + 4, .w = pw, .h = ph };
 }
 
 // ---- Show and hide ----
 
-fn sendInsets(app: *App, win: *plat.Window, kb: i32) void {
+/// Gives the window the inset of the layer: its height, or 0 when it
+/// hides.
+fn sendInsets(app: *App, win: *plat.Window, on: bool) void {
     const top = app.topOfWindow(win) orelse return;
     const st = app.wmOf(top);
+    const kb = if (on) layerHeight(app, top.geom.w, top.geom.h) else 0;
     app.handleEvent(.{ .insets = .{ .window = win, .safe = st.insets, .keyboard = kb } });
+}
+
+/// The window of `top` changed its size: the form and the height of the
+/// layer can change, as when a phone turns.
+pub fn resized(app: *App, top: *Widget) void {
+    if (!shows(app, top)) return;
+    app.osk.press = null;
+    sendInsets(app, app.winOf(top).?, true);
 }
 
 fn showIn(app: *App, win: *plat.Window) void {
@@ -213,9 +366,10 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.visible = true;
     s.win = win;
     s.shifted = false;
+    s.caps = false;
     s.dead = null;
     s.emoji.close();
-    sendInsets(app, win, height);
+    sendInsets(app, win, true);
 }
 
 fn hideNow(app: *App) void {
@@ -226,16 +380,39 @@ fn hideNow(app: *App) void {
     s.forced = false;
     const win: *plat.Window = @ptrCast(@alignCast(@constCast(s.win.?)));
     s.win = null;
-    sendInsets(app, win, 0);
+    sendInsets(app, win, false);
     if (app.topOfWindow(win)) |top| top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 
 /// A text widget of `win` got the focus (`on`) or no widget has it:
 /// from `textinput.sync`.
-pub fn focus(app: *App, win: *plat.Window, on: bool) void {
+pub fn focus(app: *App, win: *plat.Window, on: bool, field: ?*Widget) void {
     if (on) {
-        if (enabled(app)) showIn(app, win);
+        if (!enabled(app)) return;
+        const s = &app.osk;
+        const kind = if (field) |w| fieldOf(app, w) else .text;
+        if (kind != s.field or (kind == .number) != (s.page == .digits)) {
+            s.field = kind;
+            s.page = if (kind == .number) .digits else .letters;
+            s.press = null;
+            if (s.visible) if (app.topOfWindow(win)) |top| invalidate(top);
+        }
+        showIn(app, win);
     } else if (!app.osk.forced) hideNow(app);
+}
+
+/// The kind of a field: the one of `ztk::keyboard field`, else a number
+/// for a spinbox with no `-values`, else text.
+fn fieldOf(app: *App, w: *Widget) Field {
+    for (app.osk.fields.items) |f| if (std.mem.eql(u8, f.path, w.path)) return f.kind;
+    if (!std.mem.eql(u8, w.class.role, "spin button")) return .text;
+    const it = app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    const words = [_]Value{ .{ .str = w.path }, .{ .str = "cget" }, .{ .str = "-values" } };
+    const v = it.evalWords(&words) catch return .text;
+    const t = it.str(v) catch return .text;
+    return if (std.mem.trim(u8, t, " \t\n").len == 0) .number else .text;
 }
 
 // ---- Keys ----
@@ -266,8 +443,8 @@ fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
             commitText(app, win, text);
         }
     } else commitText(app, win, text);
-    // The shift of one letter.
-    s.shifted = false;
+    // The shift of one letter; caps lock keeps it.
+    if (!s.caps) s.shifted = false;
 }
 
 fn nextLanguage(app: *App) void {
@@ -296,14 +473,39 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
     switch (k) {
         .text => |t| typeText(app, win, t),
         .dead => |d| s.dead = d,
-        .shift => s.shifted = !s.shifted,
+        .shift => tapShift(app),
         .backspace => sendKey(app, win, "BackSpace"),
         .@"return" => sendKey(app, win, "Return"),
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
         .emoji => s.emoji.show(),
-        // The symbols level comes in step 3.
-        .symbols => {},
+        .symbols, .numbers => setPage(app, .@"123"),
+        .more => setPage(app, .@"#+="),
+        .abc => setPage(app, .letters),
+    }
+}
+
+fn setPage(app: *App, p: Page) void {
+    const s = &app.osk;
+    s.page = p;
+    s.shifted = false;
+    s.caps = false;
+}
+
+/// A tap of shift: off to on for one letter; a second tap in 400 ms
+/// locks the capitals; else a tap turns it off.
+fn tapShift(app: *App) void {
+    const s = &app.osk;
+    const now = nowUs(app);
+    if (!s.shifted) {
+        s.shifted = true;
+        s.caps = false;
+        s.shift_us = now;
+    } else if (!s.caps and now - s.shift_us < caps_us) {
+        s.caps = true;
+    } else {
+        s.shifted = false;
+        s.caps = false;
     }
 }
 
@@ -322,7 +524,7 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
     const l = current(app);
     switch (phase) {
         .began => {
-            if (y < @as(f32, @floatFromInt(top.geom.h - height))) return false;
+            if (y < @as(f32, @floatFromInt(top.geom.h - layerHeight(app, top.geom.w, top.geom.h)))) return false;
             s.press = null;
             if (keyAt(list, x, y)) |i| s.press = .{ .id = id, .key = i, .down_us = nowUs(app) };
             invalidate(top);
@@ -420,6 +622,9 @@ fn label(l: *const layouts.Layout, k: layouts.Key) []const u8 {
         .shift => "\u{21e7}",
         .backspace => "\u{232b}",
         .symbols => "?123",
+        .numbers => "123",
+        .more => "#+=",
+        .abc => "ABC",
         .globe => l.label,
         .emoji => "\u{1f600}",
         .space => "",
@@ -459,24 +664,46 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     st.color = fg;
     st.border_width = .{ 0, 0, 0, 0 };
     st.radius = .{ 6, 6, 6, 6 };
-    const bar: geom.Rect = .{ .x = 0, .y = top.geom.h - height, .w = top.geom.w, .h = height };
+    const lh = layerHeight(app, top.geom.w, top.geom.h);
+    const f = formOf(app, top.geom.w, top.geom.h);
+    const bar: geom.Rect = .{ .x = 0, .y = top.geom.h - lh, .w = top.geom.w, .h = lh };
     var bar_st = st;
     bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
     try paint.styledBox(b, bar, &bar_st);
     for (list, 0..) |k, i| {
         try paint.styledBox(b, k.r, &st);
-        const lit = (s.shifted and k.key == .shift) or (s.dead != null and k.key == .dead and std.mem.eql(u8, s.dead.?, k.key.dead));
+        const lit = (s.shifted and k.key == .shift and !s.caps) or (s.dead != null and k.key == .dead and std.mem.eql(u8, s.dead.?, k.key.dead));
         const down = if (s.press) |p| p.key == i else false;
-        if (lit or down) {
+        const locked = s.caps and k.key == .shift;
+        if (lit or down or locked) {
             var mark = st;
-            mark.background = .{ .r = st.color.r, .g = st.color.g, .b = st.color.b, .a = if (down) 70 else 40 };
+            mark.background = .{ .r = st.color.r, .g = st.color.g, .b = st.color.b, .a = if (locked) 110 else if (down) 70 else 40 };
             mark.background2 = null;
             try paint.styledBox(b, k.r, &mark);
         }
-        try paint.label(top, b, k.r, label(l, k.key), &st, .center, .left);
+        const text = switch (k.key) {
+            // Caps lock has its own mark.
+            .shift => if (s.caps) "\u{21ea}" else label(l, k.key),
+            .symbols => if (f == .@"tablet-landscape") "?123" else "123",
+            else => label(l, k.key),
+        };
+        try paint.label(top, b, k.r, text, &st, .center, .left);
     }
     const p = s.press orelse return;
+    // The popup of a pressed character, until the variants show.
+    if (!p.long) switch (list[p.key].key) {
+        .text, .dead => {
+            const r = popupBox(list[p.key].r, top.geom.w);
+            var pop = st;
+            pop.radius = .{ 10, 10, 10, 10 };
+            pop.border_width = .{ 1, 1, 1, 1 };
+            pop.border_color = mix(bg, fg, 90);
+            try paint.styledBox(b, r, &pop);
+            try paint.label(top, b, r, label(l, list[p.key].key), &st, .center, .left);
+        },
+        else => {},
+    };
     // The long press asks for frames until the variants show.
     if (!p.long) {
         if (nowUs(app) - p.down_us >= long_us) {
@@ -505,8 +732,40 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
 
 // ---- The command ztk::keyboard ----
 
+fn levelName(s: *const State) []const u8 {
+    return if (s.caps) "caps" else if (s.shifted) "shift" else "base";
+}
+
+/// A script changed the form, the page, or the level: the layer and its
+/// inset follow.
+fn refresh(app: *App) void {
+    const s = &app.osk;
+    if (!s.visible) return;
+    s.press = null;
+    const win: *plat.Window = @ptrCast(@alignCast(@constCast(s.win.?)));
+    sendInsets(app, win, true);
+    if (app.topOfWindow(win)) |top| invalidate(top);
+}
+
+fn setField(app: *App, path: []const u8, kind: Field) ztcl.Error!void {
+    const s = &app.osk;
+    for (s.fields.items) |*f| if (std.mem.eql(u8, f.path, path)) {
+        f.kind = kind;
+        return;
+    };
+    const copy = app.gpa.dupe(u8, path) catch return error.OutOfMemory;
+    s.fields.append(app.gpa, .{ .path = copy, .kind = kind }) catch {
+        app.gpa.free(copy);
+        return error.OutOfMemory;
+    };
+}
+
 fn str(it: *ztcl.Interp, s: []const u8) ztcl.Error!Value {
     return .{ .str = try it.alloc().dupe(u8, s) };
+}
+
+fn num(it: *ztcl.Interp, n: i32) ztcl.Error!Value {
+    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{n}) };
 }
 
 fn setLanguages(app: *App, it: *ztcl.Interp, v: Value) ztcl.Error!void {
@@ -562,8 +821,13 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     }
     if (eq(u8, sub, "state")) {
         if (argv.len != 2) return it.wrongArgs("ztk::keyboard state");
-        const text = try std.fmt.allocPrint(it.alloc(), "visible {d} language {s} level {s} height {d}", .{
-            @intFromBool(s.visible), current(app).name, if (s.shifted) "shift" else "base", if (s.visible) height else 0,
+        const top = if (app.window) |w| app.topOfWindow(w) else null;
+        const tw = if (top) |t| t.geom.w else 0;
+        const th = if (top) |t| t.geom.h else 0;
+        const text = try std.fmt.allocPrint(it.alloc(), "visible {d} language {s} level {s} height {d} form {s} page {s} field {s}", .{
+            @intFromBool(s.visible),                        current(app).name,             levelName(s),
+            if (s.visible) layerHeight(app, tw, th) else 0, @tagName(formOf(app, tw, th)), @tagName(s.page),
+            @tagName(s.field),
         });
         return .{ .str = text };
     }
@@ -573,7 +837,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return str(it, current(app).name);
     }
     if (eq(u8, sub, "configure")) {
-        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list?");
+        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list? ?-form name? ?-split boolean?");
         var i: usize = 2;
         while (i < argv.len) : (i += 2) {
             const opt = try it.str(argv[i]);
@@ -583,17 +847,73 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
                 if (s.mode == .off) hideNow(app);
             } else if (eq(u8, opt, "-languages")) {
                 try setLanguages(app, it, argv[i + 1]);
-            } else return it.fail("bad option \"{s}\": must be -languages or -mode", .{opt});
+            } else if (eq(u8, opt, "-form")) {
+                const m = try it.str(argv[i + 1]);
+                s.form = if (eq(u8, m, "auto")) null else std.meta.stringToEnum(Form, m) orelse
+                    return it.fail("bad form \"{s}\": must be auto, phone, phone-landscape, tablet, or tablet-landscape", .{m});
+            } else if (eq(u8, opt, "-split")) {
+                const v = try it.str(argv[i + 1]);
+                s.split = @import("../options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+            } else return it.fail("bad option \"{s}\": must be -form, -languages, -mode, or -split", .{opt});
         }
+        refresh(app);
         return Value.empty;
     }
     if (eq(u8, sub, "level")) {
-        if (argv.len > 3) return it.wrongArgs("ztk::keyboard level ?base|shift?");
+        if (argv.len > 3) return it.wrongArgs("ztk::keyboard level ?base|shift|caps?");
         if (argv.len == 3) {
             const v = try it.str(argv[2]);
-            if (eq(u8, v, "shift")) s.shifted = true else if (eq(u8, v, "base")) s.shifted = false else return it.fail("bad level \"{s}\": must be base or shift", .{v});
+            if (eq(u8, v, "shift")) {
+                s.shifted = true;
+                s.caps = false;
+            } else if (eq(u8, v, "base")) {
+                s.shifted = false;
+                s.caps = false;
+            } else if (eq(u8, v, "caps")) {
+                s.shifted = true;
+                s.caps = true;
+            } else return it.fail("bad level \"{s}\": must be base, shift, or caps", .{v});
+            refresh(app);
         }
-        return str(it, if (s.shifted) "shift" else "base");
+        return str(it, levelName(s));
+    }
+    if (eq(u8, sub, "page")) {
+        if (argv.len > 3) return it.wrongArgs("ztk::keyboard page ?letters|123|#+=|digits?");
+        if (argv.len == 3) {
+            const v = try it.str(argv[2]);
+            setPage(app, std.meta.stringToEnum(Page, v) orelse return it.fail("bad page \"{s}\": must be letters, 123, #+=, or digits", .{v}));
+            refresh(app);
+        }
+        return str(it, @tagName(s.page));
+    }
+    if (eq(u8, sub, "pressed")) {
+        // The pressed key and the box of its popup, or an empty text.
+        if (argv.len != 2) return it.wrongArgs("ztk::keyboard pressed");
+        const p = s.press orelse return Value.empty;
+        const top = (if (app.window) |w| app.topOfWindow(w) else null) orelse return Value.empty;
+        var buf: [max_keys]KeyBox = undefined;
+        const list = keys(app, top.geom.w, top.geom.h, &buf);
+        if (p.key >= list.len) return Value.empty;
+        const k = list[p.key];
+        const has_popup = !p.long and (k.key == .text or k.key == .dead);
+        const r = popupBox(k.r, top.geom.w);
+        const text = if (has_popup)
+            try std.fmt.allocPrint(it.alloc(), "key {s} popup {{{d} {d} {d} {d}}}", .{ @tagName(k.key), r.x, r.y, r.w, r.h })
+        else
+            try std.fmt.allocPrint(it.alloc(), "key {s} popup {{}}", .{@tagName(k.key)});
+        return .{ .str = text };
+    }
+    if (eq(u8, sub, "field")) {
+        if (argv.len != 3 and argv.len != 5) return it.wrongArgs("ztk::keyboard field pathName ?-inputtype type?");
+        const path = try it.str(argv[2]);
+        const w = app.find(path) orelse return it.fail("bad window path name \"{s}\"", .{path});
+        if (argv.len == 5) {
+            if (!eq(u8, try it.str(argv[3]), "-inputtype")) return it.fail("bad option \"{s}\": must be -inputtype", .{try it.str(argv[3])});
+            const v = try it.str(argv[4]);
+            const kind = std.meta.stringToEnum(Field, v) orelse return it.fail("bad input type \"{s}\": must be text, number, email, or url", .{v});
+            try setField(app, w.path, kind);
+        }
+        return str(it, @tagName(fieldOf(app, w)));
     }
     if (eq(u8, sub, "emoji")) return emoji.cmd(app, it, argv);
     if (eq(u8, sub, "layouts")) {
@@ -610,12 +930,12 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (eq(u8, sub, "keys")) {
             for (list) |k| {
                 const kind = @tagName(k.key);
-                const row = try std.fmt.allocPrint(it.alloc(), "{s} {{{s}}} {d} {d} {d} {d}", .{ kind, switch (k.key) {
+                const t = switch (k.key) {
                     .text => |t| t,
                     .dead => |d| d,
                     else => "",
-                }, k.r.x, k.r.y, k.r.w, k.r.h });
-                try out.append(it.alloc(), .{ .str = row });
+                };
+                try out.append(it.alloc(), try ztcl.value.newList(it.alloc(), &.{ try str(it, kind), try str(it, t), try num(it, k.r.x), try num(it, k.r.y), try num(it, k.r.w), try num(it, k.r.h) }));
             }
         } else if (s.press) |p| if (p.long) {
             const vs = layouts.variants(l, keyText(list[p.key].key));
@@ -626,13 +946,12 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             var n: usize = 0;
             while (vi.next()) |v| : (n += 1) {
                 const r = variantBox(list[p.key].r, cnt, n, top.geom.w);
-                const row = try std.fmt.allocPrint(it.alloc(), "{{{s}}} {d} {d} {d} {d}", .{ v, r.x, r.y, r.w, r.h });
-                try out.append(it.alloc(), .{ .str = row });
+                try out.append(it.alloc(), try ztcl.value.newList(it.alloc(), &.{ try str(it, v), try num(it, r.x), try num(it, r.y), try num(it, r.w), try num(it, r.h) }));
             }
         };
         return ztcl.value.newList(it.alloc(), out.items);
     }
-    return it.fail("bad option \"{s}\": must be configure, emoji, hide, language, show, or state", .{sub});
+    return it.fail("bad option \"{s}\": must be configure, emoji, field, hide, language, show, or state", .{sub});
 }
 
 test "the keys of each layout fit a window and are 48 high" {

@@ -2298,6 +2298,8 @@ pub const App = struct {
                 // The backend sends a resize when the drawn frame changes.
                 @import("titlebar.zig").sync(app, top);
                 @import("titlebar_content.zig").resized(app, top);
+                // A turn of the phone changes the form of the keyboard.
+                @import("osk/keyboard.zig").resized(app, top);
             },
             .close => app.closeTop(top),
             .frame => |fr| {

@@ -19,7 +19,7 @@ ok hidden-at-start {[lindex [ztk::keyboard state] 1] == 0}
 focus -force .e
 update
 ok shown-on-focus {[lindex [ztk::keyboard state] 1] == 1}
-ok inset {[lindex [tk insets .] 9] == 212}
+ok inset {[lindex [tk insets .] 9] == [dict get [ztk::keyboard state] height]}
 focus .b
 update
 ok inset-gone {[lindex [tk insets .] 9] == 0}
@@ -87,5 +87,121 @@ lassign [lindex $vs 0] vt vx vy vw vh
 ztk::inject . touch up 1 [expr {$vx + $vw/2}] [expr {$vy + $vh/2}]
 update
 ok long-press {[.e get] eq "é"}
+
+# The forms of ztk#2429 follow the size of the window.
+proc form {} { dict get [ztk::keyboard state] form }
+# 800x480 has a short side under 600: the phone in landscape.
+ok form-800x480 {[form] eq "phone-landscape"}
+foreach {size want} {390x844 phone 844x390 phone-landscape 820x1180 tablet 1180x820 tablet-landscape} {
+    wm geometry . $size
+    update
+    ok "form $size" {[form] eq $want}
+    ok "inset $size" {[lindex [tk insets .] 9] == [dict get [ztk::keyboard state] height]}
+    # Each key is inside the window, and no two keys of a row overlap.
+    lassign [split $size x] ww wh
+    set prev {}
+    foreach k [ztk::keyboard keys] {
+        lassign $k kind text x y w h
+        ok "$size inside $text" {$x >= 0 && $x + $w <= $ww && $y + $h <= $wh && $w > 0}
+        if {$prev ne "" && [lindex $prev 3] == $y} { ok "$size order $text" {[lindex $prev 2] + [lindex $prev 4] <= $x} }
+        set prev $k
+    }
+}
+# A phone key is at least 30 wide, and a tablet in portrait has the number row.
+wm geometry . 390x844
+update
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "q"} { ok phone-key-width {[lindex $k 4] >= 30 && [lindex $k 5] >= 44} } }
+wm geometry . 820x1180
+update
+set ks [ztk::keyboard keys]
+ok tablet-number-row {[lindex $ks 0 1] eq "1" && [lindex $ks 9 1] eq "0"}
+.e delete 0 end
+tap {*}[center [lindex $ks 0]]
+ok tablet-number-key {[.e get] eq "1"}
+ztk::keyboard configure -split 1
+set ks [ztk::keyboard keys]
+ok split-gap {[lindex $ks 5 2] - ([lindex $ks 4 2] + [lindex $ks 4 4]) > 150}
+ztk::keyboard configure -split 0
+
+# The pages 123 and #+=, on the phone form.
+wm geometry . 390x844
+update
+proc tapKind {kind} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq $kind} { tap {*}[center $k]; return } } }
+proc tapText {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "text" && [lindex $k 1] eq $t} { tap {*}[center $k]; return } } }
+.e delete 0 end
+tapKind symbols
+ok page-123 {[ztk::keyboard page] eq "123"}
+tapText 7
+tapText @
+tapKind more
+ok page-sym {[ztk::keyboard page] eq "#+="}
+tapText €
+tapText \{
+tapKind numbers
+ok page-back-123 {[ztk::keyboard page] eq "123"}
+tapKind abc
+ok page-letters {[ztk::keyboard page] eq "letters"}
+ok page-text {[.e get] eq "7@€\{"}
+
+# Shift: one letter, then caps lock with two taps.
+.e delete 0 end
+tapKind shift
+ok shift-once {[ztk::keyboard level] eq "shift"}
+tapText Q
+tapText w
+ok shift-one-letter {[.e get] eq "Qw" && [ztk::keyboard level] eq "base"}
+tapKind shift
+tapKind shift
+ok caps-lock {[ztk::keyboard level] eq "caps"}
+tapText E
+tapText R
+ok caps-letters {[.e get] eq "QwER" && [ztk::keyboard level] eq "caps"}
+tapKind shift
+ok caps-off {[ztk::keyboard level] eq "base"}
+# Two taps far apart: shift on, then off.
+tapKind shift
+ztk::clock set [expr {[ztk::clock get] + 1000}]
+tapKind shift
+ok shift-slow {[ztk::keyboard level] eq "base"}
+
+# The popup shows over a pressed letter and goes at the release.
+foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "t"} { set tk $k } }
+lassign [center $tk] cx cy
+ztk::inject . touch down 1 $cx $cy
+update
+ok popup {[dict get [ztk::keyboard pressed] popup] ne ""}
+ztk::inject . touch up 1 $cx $cy
+update
+ok popup-gone {[ztk::keyboard pressed] eq ""}
+
+# The kind of a field: digits for a spinbox, @ for email, .com for url.
+spinbox .sp -from 0 -to 9
+entry .em
+entry .url
+pack .sp .em .url -side top
+ztk::keyboard field .em -inputtype email
+ztk::keyboard field .url -inputtype url
+focus -force .sp
+update
+ok field-number {[ztk::keyboard page] eq "digits" && [dict get [ztk::keyboard state] field] eq "number"}
+.sp delete 0 end
+tapText 4
+tapText 2
+ok digits-type {[.sp get] eq "42"}
+focus -force .em
+update
+ok field-email {[ztk::keyboard page] eq "letters" && [lsearch -index 1 [ztk::keyboard keys] @] >= 0}
+focus -force .url
+update
+ok field-url {[lsearch -index 1 [ztk::keyboard keys] .com] >= 0}
+tapText .com
+ok url-com {[.url get] eq ".com"}
+ok field-query {[ztk::keyboard field .url] eq "url" && [ztk::keyboard field .e] eq "text"}
+ok bad-form {[catch {ztk::keyboard configure -form watch} m] && $m eq {bad form "watch": must be auto, phone, phone-landscape, tablet, or tablet-landscape}}
+ztk::keyboard configure -form phone
+wm geometry . 1180x820
+update
+ok form-forced {[form] eq "phone"}
+ztk::keyboard configure -form auto
 
 set ::failed

@@ -110,13 +110,13 @@ pub fn sync(app: *App) void {
     if (f == null) {
         if (!s.on) {
             // The keyboard of ztk showed with no text input (#2433).
-            if (app.platform.system_soft_keyboard and app.osk.visible) if (app.osk.win) |w| keyboard.focus(app, @ptrCast(@alignCast(@constCast(w))), false);
+            if (app.platform.system_soft_keyboard and app.osk.visible) if (app.osk.win) |w| keyboard.focus(app, @ptrCast(@alignCast(@constCast(w))), false, null);
             return;
         }
         s.on = false;
         if (s.win) |old| {
             app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
-            keyboard.focus(app, @ptrCast(@alignCast(@constCast(old))), false);
+            keyboard.focus(app, @ptrCast(@alignCast(@constCast(old))), false, null);
         }
         return;
     }
@@ -132,7 +132,7 @@ pub fn sync(app: *App) void {
     // The keyboard of ztk shows first: with it, a backend whose system
     // shows a keyboard of its own for a text field gets no text input,
     // so the two keyboards do not show at once (#2433).
-    keyboard.focus(app, target, true);
+    keyboard.focus(app, target, true, f.?);
     if (app.platform.system_soft_keyboard and app.osk.visible) {
         if (s.on) if (s.win) |old| app.platform.textInput(@ptrCast(@alignCast(@constCast(old))), false, s.rect);
         s.on = false;

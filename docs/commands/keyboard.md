@@ -33,7 +33,8 @@ iOS, the iPhone 18 Pro simulator, with `-mode on`: the form keeps out of the sta
 ## Synopsis
 
 ```tcl
-ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST?
+ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN?
+ztk::keyboard field PATHNAME ?-inputtype text|number|email|url?
 ztk::keyboard show ?-layout NAME?
 ztk::keyboard hide
 ztk::keyboard state
@@ -48,9 +49,12 @@ ztk::keyboard emoji search QUERY
 |---|---|---|---|
 | `configure -mode` | `auto`, `on`, or `off` | `auto` | With `on`, the keyboard shows while an entry, a spinbox, a combobox, or a text widget has the focus, and hides when the focus leaves. `auto` is `on` on the direct backend of Linux and `off` elsewhere. |
 | `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. |
+| `configure -form` | `auto`, `phone`, `phone-landscape`, `tablet`, or `tablet-landscape` | `auto` | The form of the keys. `auto` follows the size of the window: see [Forms](#forms). |
+| `configure -split` | boolean | `0` | With `1`, the tablet form in portrait has a gap in the middle of each row, for two thumbs. |
+| `field PATHNAME ?-inputtype TYPE?` | subcommand | `text` | Sets the kind of text of a field, and gives it. `number` shows the digits only, `email` puts `@` and `.` in the bottom row, and `url` puts `/`, `.`, and `.com` there. A spinbox with no `-values` is `number` by default. |
 | `show ?-layout NAME?` | subcommand | | Shows the keyboard now, with the layout of the language `NAME`. |
 | `hide` | subcommand | | Hides the keyboard. |
-| `state` | subcommand | | Gives a dict: `visible` (0 or 1), `language`, `level` (`base` or `shift`), and `height` in pixels. |
+| `state` | subcommand | | Gives a dict: `visible` (0 or 1), `language`, `level` (`base`, `shift`, or `caps`), `height` in pixels, `form`, `page` (`letters`, `123`, `#+=`, or `digits`), and `field`. |
 | `language ?NAME?` | subcommand | | Gives the language, or sets it to `NAME`. |
 | `emoji open`, `emoji close` | subcommand | | Opens the emoji picker in the place of the keys, or goes back to the keys. The keyboard must show. |
 | `emoji state` | subcommand | | Gives a dict: `open` and `search` (0 or 1), `query` (the text of the search field), `scroll` in pixels, and `recent`, the list of the recent emoji, the newest first. |
@@ -73,9 +77,80 @@ The emoji key, next to the space bar, opens the emoji picker in the place of the
 
 The headless backend of ztk, from `tools/keyboard-emoji-shots.tcl`.
 
+### Forms
+
+The keys follow the width and the height of the window, and change when the window turns or changes its size. A window with a short side of less than 600 logical pixels has a phone form, else a tablet form. A window at least as high as it is wide is in portrait.
+
+| Form | Window | Keys |
+|---|---|---|
+| `phone` | short side under 600, portrait | 10 keys a row, 50 pixels high, as wide as a finger. A row with fewer keys is in the middle. |
+| `phone-landscape` | short side under 600, landscape | The same rows, wider and 38 pixels high, so the layer takes less of the height. |
+| `tablet` | short side of 600 or more, portrait | The number row on top of the letters, keys 60 pixels high for two thumbs, and with `-split 1` a gap in the middle of each row. |
+| `tablet-landscape` | short side of 600 or more, landscape | Each row over the full width, 48 pixels high. |
+
+![A phone in portrait: a sign-in form above a keyboard of four rows, q to p, a to l in the middle, shift z to m backspace, and 123, EN, the emoji key, the space bar, and return](../site/shots/keyboard-phone-light.png)
+
+![The same phone keyboard in the dark theme](../site/shots/keyboard-phone-dark.png)
+
+![A phone in landscape: the same four rows, with wider and lower keys](../site/shots/keyboard-phone-landscape-light.png)
+
+![A tablet in portrait: a number row 1 to 0 above the letters, with large keys](../site/shots/keyboard-tablet-light.png)
+
+![The tablet in portrait with -split 1: each row has a gap in the middle](../site/shots/keyboard-tablet-split-light.png)
+
+![A tablet in landscape: four rows over the full width](../site/shots/keyboard-tablet-landscape-light.png)
+
+The pictures come from `zig-out/bin/ztk --headless --allow file,channels tools/keyboard-shots.tcl`, with `ztk::snapshot` and the touches of `ztk::inject`.
+
+### Pages and fields
+
+The key `123` shows the digits and the common symbols, and `#+=` on that page shows more symbols. `ABC` goes back to the letters. A tap of shift types one capital letter. Two taps of shift within 400 ms lock the capitals, and a third tap unlocks them.
+
+![The page 123: the digits 1 to 0, the symbols - / : ; ( ) $ & @ and a quote, a key #+=, and . , ? ! ' and backspace](../site/shots/keyboard-phone-123-light.png)
+
+![The page #+=: brackets, braces, # % ^ * + =, _ \ | ~ < > € £ ¥ •, and a key 123](../site/shots/keyboard-phone-symbols-light.png)
+
+![The keys of an email field: the bottom row has @ and . beside the space bar](../site/shots/keyboard-phone-email-light.png)
+
+### Answers to a press
+
+A pressed letter shows a popup above the finger with its character, and types it at the release.
+
+![A finger on g of the phone form: a popup above the key shows g, and the key is darker](../site/shots/keyboard-popup-phone-light.png)
+
+![A finger on g of the tablet form: the popup shows g above the key](../site/shots/keyboard-popup-tablet-light.png)
+
+A press of 500 ms on a key with variants shows them in a row above the key. The variant under the finger is marked, and a release types it.
+
+![A long press on e: the row é è ê ë above the key, with é marked under the finger](../site/shots/keyboard-variants-light.png)
+
+The shift key has three states.
+
+![Shift off: the letters are small](../site/shots/keyboard-shift-off-light.png)
+
+![Shift on for one letter: the shift key is marked and the letters are capitals](../site/shots/keyboard-shift-once-light.png)
+
+![Caps lock: the shift key shows the caps lock sign on a darker key, and the letters are capitals](../site/shots/keyboard-shift-caps-light.png)
+
+A pressed special key is darker until the release.
+
+![Backspace pressed, which deletes the character before the cursor, light theme](../site/shots/keyboard-press-backspace-light.png)
+
+![Backspace pressed, dark theme](../site/shots/keyboard-press-backspace-dark.png)
+
+![Return pressed, which sends the key Return to the field, light theme](../site/shots/keyboard-press-return-light.png)
+
+![Return pressed, dark theme](../site/shots/keyboard-press-return-dark.png)
+
+![The globe key EN pressed, which goes to the next language, light theme](../site/shots/keyboard-press-globe-light.png)
+
+![The globe key pressed, dark theme](../site/shots/keyboard-press-globe-dark.png)
+
+![The word hello typed key by key on the phone form: the popup of each letter shows above it while it is pressed](../site/shots/keyboard-typing-light.png)
+
 ## Return value
 
-`state` and `emoji state` give a dict, `emoji groups` and `emoji search` give a list, and `language` gives the name of the language. The other subcommands give an empty string.
+`state` and `emoji state` give a dict, `emoji groups` and `emoji search` give a list, `language` gives the name of the language, and `field` gives the kind of the field. The other subcommands give an empty string.
 
 ## Errors
 
@@ -83,9 +158,12 @@ The headless backend of ztk, from `tools/keyboard-emoji-shots.tcl`.
 |---|---|
 | `no layout for language "X"` | `language`, `show -layout`, or `-languages` names a language with no layout. |
 | `bad mode "X": must be auto, on, or off` | A wrong value of `-mode`. |
-| `bad option "X": must be -languages or -mode` | A wrong option of `configure`. |
+| `bad form "X": must be auto, phone, phone-landscape, tablet, or tablet-landscape` | A wrong value of `-form`. |
+| `bad input type "X": must be text, number, email, or url` | A wrong value of `field -inputtype`. |
+| `bad window path name "X"` | `field` names no widget. |
+| `bad option "X": must be -form, -languages, -mode, or -split` | A wrong option of `configure`. |
 | `the keyboard does not show` | `emoji open` while the keyboard is hidden. |
-| `bad option "X": must be configure, emoji, hide, language, show, or state` | Another subcommand. |
+| `bad option "X": must be configure, emoji, field, hide, language, show, or state` | Another subcommand. |
 
 ## Platforms
 

@@ -35,6 +35,25 @@ pub const Layout = struct {
 
 /// The bottom row of each letters layout.
 pub const bottom = "{symbols} {globe} {emoji} {space} {return}";
+/// The bottom rows of the letters of a field for an email address and
+/// for a URL (`ztk::keyboard field W -inputtype email|url`).
+pub const bottom_email = "{symbols} @ {space} . {return}";
+pub const bottom_url = "{symbols} / . .com {return}";
+
+/// The number row on top of the letters of the tablet form, at each level.
+pub const number_row = "1 2 3 4 5 6 7 8 9 0";
+pub const number_row_shift = "! @ # $ % ^ & * ( )";
+
+/// The pages `123` and `#+=`, the same for each language, and the bottom
+/// row of the two. `{more}` goes to `#+=`, `{numbers}` back to `123`, and
+/// `{abc}` to the letters.
+pub const numbers = [_][]const u8{ "1 2 3 4 5 6 7 8 9 0", "- / : ; ( ) $ & @ \"", "{more} . , ? ! ' {backspace}" };
+pub const symbols = [_][]const u8{ "[ ] { } # % ^ * + =", "_ \\ | ~ < > € £ ¥ •", "{numbers} . , ? ! ' {backspace}" };
+pub const bottom_pages = "{abc} {globe} {space} {return}";
+
+/// The page of a field for a number: digits only.
+pub const digits = [_][]const u8{ "1 2 3", "4 5 6", "7 8 9", "- 0 . {backspace}" };
+pub const bottom_digits = "{return}";
 
 pub const all = [_]Layout{
     .{
@@ -548,6 +567,9 @@ pub const Key = union(enum) {
     emoji,
     space,
     @"return",
+    abc,
+    more,
+    numbers,
     dead: []const u8,
 };
 
@@ -556,7 +578,7 @@ pub fn parse(word: []const u8) Key {
     if (word.len < 2 or word[0] != '{' or word[word.len - 1] != '}') return .{ .text = word };
     const n = word[1 .. word.len - 1];
     if (std.mem.startsWith(u8, n, "dead:")) return .{ .dead = n[5..] };
-    inline for (.{ "shift", "backspace", "symbols", "globe", "emoji", "space", "return" }) |s|
+    inline for (.{ "shift", "backspace", "symbols", "globe", "emoji", "space", "return", "abc", "more", "numbers" }) |s|
         if (std.mem.eql(u8, n, s)) return @field(Key, s);
     return .{ .text = word };
 }
@@ -626,4 +648,21 @@ test "each added layout is found, and tr has the dotless i" {
     const tr = find("tr").?;
     try std.testing.expect(std.mem.indexOf(u8, tr.base[0], "ı") != null);
     try std.testing.expect(std.mem.indexOf(u8, tr.shift[1], "İ") != null);
+}
+
+test "the pages 123 and #+= have the same keys in each row" {
+    for (numbers, symbols) |a, b| {
+        var ia = std.mem.tokenizeScalar(u8, a, ' ');
+        var ib = std.mem.tokenizeScalar(u8, b, ' ');
+        var na: usize = 0;
+        var nb: usize = 0;
+        while (ia.next()) |_| na += 1;
+        while (ib.next()) |k| {
+            nb += 1;
+            try std.testing.expect(std.unicode.utf8ValidateSlice(k));
+        }
+        try std.testing.expectEqual(na, nb);
+    }
+    try std.testing.expectEqual(Key.more, parse("{more}"));
+    try std.testing.expectEqualStrings("{", parse("{").text);
 }
