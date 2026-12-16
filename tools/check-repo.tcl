@@ -57,7 +57,10 @@ if {[llength $hits]} {
     puts stderr "error: a tracked file has a local path"
     set rc 1
 }
-set hits [named [lines git grep -nIiE "\\b($names)\\b"]]
+# The data files of Unicode (assets/unicode/) stay as Unicode gives them,
+# and some names of characters there are also names of AI models.
+# The check of the AI names skips them.
+set hits [named [lines git grep -nIiE "\\b($names)\\b" -- . {:(exclude)assets/unicode/*}]]
 if {[llength $hits]} {
     puts [join $hits \n]
     puts stderr "error: a tracked file names an AI model or vendor"
