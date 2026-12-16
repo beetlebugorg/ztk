@@ -115,11 +115,27 @@ fn run() u32 {
     // The GPU draws the clear and the opaque boxes at the start of each
     // frame; the reason is on the UART when it cannot.
     ztk.gpu.device = @import("render/gpu/v3d.zig").open();
+    // One fixed thread on each core; the CPU renderer draws the bands of
+    // a frame on them.
+    const n = pi.smp.start();
+    if (n > 1) {
+        ztk.cores.run = runOnCores;
+        ztk.cores.bands = n * 4;
+    }
+    pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
-    head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(f.height) });
+    // A view wider than the framebuffer draws at a scale below 1: the
+    // script keeps its layout, and the CPU draws only the pixels of the
+    // screen.
+    const vw = build_options.pi_view_width;
+    if (vw != 0 and vw != f.width) {
+        const k = @as(f32, @floatFromInt(f.width)) / @as(f32, @floatFromInt(vw));
+        head.setScale(win, k);
+        head.resize(win, .{ .w = @intCast(vw), .h = @intFromFloat(@round(@as(f32, @floatFromInt(f.height)) / k)) });
+    } else head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(f.height) });
     app.runScript(script) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
@@ -136,6 +152,10 @@ fn run() u32 {
     }
 }
 
+fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
+    pi.smp.run(ctx, job, count);
+}
+
 /// The time of the main loop in work and in all, for `tclos::stats`.
 var busy_us: i64 = 0;
 var total_us: i64 = 0;
@@ -147,6 +167,6 @@ var total_us: i64 = 0;
 /// divides the differences.
 fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us });
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000 });
     return .{ .str = text };
 }

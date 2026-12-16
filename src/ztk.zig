@@ -97,6 +97,7 @@ pub const png = @import("base/png.zig");
 pub const image = @import("image.zig");
 pub const cpu = @import("render/cpu.zig");
 pub const gpu = @import("render/gpu/device.zig");
+pub const cores = @import("render/cores.zig");
 pub const cpuframe = @import("render/cpuframe.zig");
 pub const renderer = @import("render/renderer.zig");
 pub const vulkan = if (@import("build_options").vulkan) @import("render/vulkan.zig") else @import("render/vulkan_off.zig");

@@ -54,6 +54,27 @@ fn renderFull(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
 }
 
 const gpu = @import("gpu/device.zig");
+const cores = @import("cores.zig");
+
+/// One band of the rows of a region, for a core of `cores.run`.
+const Band = struct {
+    quads: []const scene_mod.Quad,
+    clear: [4]f32,
+    cleared: bool,
+    pages: raster.Pages,
+    out: Image,
+    region: raster.Rect,
+    count: u32,
+
+    fn draw(ctx: *anyopaque, i: u32) void {
+        const b: *const Band = @ptrCast(@alignCast(ctx));
+        const r = b.region;
+        const h: i64 = r[3] - r[1];
+        const y0: i32 = @intCast(r[1] + @divTrunc(h * i, b.count));
+        const y1: i32 = @intCast(r[1] + @divTrunc(h * (i + 1), b.count));
+        raster.renderRegionFrom(b.quads, b.clear, b.cleared, b.pages, b.out, .{ r[0], y0, r[2], y1 });
+    }
+};
 var gpu_fills: [gpu.max_fills]gpu.Fill = undefined;
 
 /// Draws the pixels of REGION (x0, y0, x1, y1) of the scene. The other
@@ -90,7 +111,13 @@ fn drawQuads(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, reg
         std.debug.assert(first == 0 and cleared);
         ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, pages.exts.ptr, pages.exts.len, out.pixels.ptr, out.width, out.height, &region);
     } else {
-        raster.renderRegionFrom(scene.quads.items[first..], scene.clear, cleared, pages, out.*, region);
+        const quads = scene.quads.items[first..];
+        const h = region[3] - region[1];
+        if (cores.run) |run| if (cores.bands > 1 and h >= 32) {
+            var job: Band = .{ .quads = quads, .clear = scene.clear, .cleared = cleared, .pages = pages, .out = out.*, .region = region, .count = cores.bands };
+            return run(&job, Band.draw, cores.bands);
+        };
+        raster.renderRegionFrom(quads, scene.clear, cleared, pages, out.*, region);
     }
 }
 

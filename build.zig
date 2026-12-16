@@ -962,6 +962,10 @@ pub fn build(b: *std.Build) void {
         pi_opts.addOption(bool, "fonts_external", false);
         pi_opts.addOption(u32, "pi_width", pi_width);
         pi_opts.addOption(u32, "pi_height", pi_height);
+        // The width of the view of the script: the window has this width in
+        // its own pixels and the framebuffer width in device pixels, so the
+        // scale is their ratio (0: the scale is 1).
+        pi_opts.addOption(u32, "pi_view_width", b.option(u32, "pi-view-width", "The width of the window of zig build pi in its own pixels (0: the framebuffer width)") orelse 0);
         // ReleaseSafe keeps the safety checks; ReleaseFast is the speed of a demo.
         const pi_fast = b.option(bool, "pi-fast", "Build zig build pi as ReleaseFast, with no safety checks") orelse false;
         const pi_optimize: std.builtin.OptimizeMode = if (pi_fast) .ReleaseFast else .ReleaseSafe;
