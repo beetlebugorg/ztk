@@ -1458,15 +1458,17 @@ proc ::ztk::priv::sel::Handler {key} {
 }
 
 # The types that the owner W of the selection S gives: the types of its
-# handlers, UTF8_STRING with STRING, and the types of Tk.
+# handlers, UTF8_STRING with STRING (Tk on Windows has no UTF8_STRING),
+# and the types of Tk.
 proc ::ztk::priv::sel::Targets {w s} {
     variable handler
     set out {MULTIPLE TARGETS TIMESTAMP TK_APPLICATION TK_WINDOW}
+    set utf8 [expr {[tk windowingsystem] ne "win32"}]
     foreach key [lsort [array names handler]] {
         lassign $key hw hs ht
         if {$hw ne $w || $hs ne $s || [Handler $key] eq ""} continue
         if {$ht ni $out} {lappend out $ht}
-        if {$ht eq "STRING" && "UTF8_STRING" ni $out} {lappend out UTF8_STRING}
+        if {$utf8 && $ht eq "STRING" && "UTF8_STRING" ni $out} {lappend out UTF8_STRING}
     }
     return $out
 }

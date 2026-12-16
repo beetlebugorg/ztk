@@ -503,5 +503,18 @@ test "font: font actual gives the families of Windows with win32" {
     try t.expectEqualStrings("{Times New Roman} Arial {Courier New}", try h.eval("lmap f {times helvetica courier} {font actual [list -family $f] -family}"));
     _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("Times Helvetica Courier", try h.eval("lmap f {times helvetica courier} {font actual [list -family $f] -family}"));
+}
+
+// ztk#1851: the targets of a selection on Windows have no UTF8_STRING
+// (select-1.4.2).
+test "selection: TARGETS has UTF8_STRING only off Windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f; proc give {o n} {return x}; selection handle .f give; selection own .f");
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("0", try h.eval("expr {\"UTF8_STRING\" in [selection get TARGETS]}"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("1", try h.eval("expr {\"UTF8_STRING\" in [selection get TARGETS]}"));
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
