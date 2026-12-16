@@ -21,7 +21,9 @@ const builtin = @import("builtin");
 pub const system = if (@import("gtk.zig").supported) @import("gtk.zig") else if (@import("wk.zig").supported) @import("wk.zig") else if (@import("webview2.zig").supported) @import("webview2.zig") else if (@import("android.zig").supported) @import("android.zig") else if (@import("web.zig").supported) @import("web.zig") else @import("none.zig");
 
 /// The Chromium engine, or none in the web build.
-const cef = if (builtin.cpu.arch.isWasm()) @import("none.zig") else @import("cef.zig");
+/// The web build and an image with no operating system have no engine.
+const no_os = builtin.cpu.arch.isWasm() or builtin.os.tag == .freestanding;
+const cef = if (no_os) @import("none.zig") else @import("cef.zig");
 
 pub const Kind = enum { system, chromium };
 
@@ -54,21 +56,21 @@ pub const View = union(Kind) {
 pub fn open(k: Kind, io: ?std.Io) error{Unavailable}!void {
     return switch (k) {
         .system => system.open(),
-        .chromium => if (comptime builtin.cpu.arch.isWasm()) cef.open() else cef.open(io),
+        .chromium => if (comptime no_os) cef.open() else cef.open(io),
     };
 }
 
 pub fn reason(k: Kind) []const u8 {
     return switch (k) {
         .system => system.reason(),
-        .chromium => if (comptime builtin.cpu.arch.isWasm()) "the Chromium engine has no package for the web build" else cef.reason(),
+        .chromium => if (comptime no_os) "the Chromium engine has no package for the web build" else cef.reason(),
     };
 }
 
 pub fn name(k: Kind) []const u8 {
     return switch (k) {
         .system => system.name(),
-        .chromium => if (comptime builtin.cpu.arch.isWasm()) "chromium" else cef.name(),
+        .chromium => if (comptime no_os) "chromium" else cef.name(),
     };
 }
 

@@ -375,6 +375,7 @@ test {
         _ = @import("tests/loop.zig");
         _ = grid;
         _ = fbdev;
+        if (direct_enabled) _ = @import("platform/pi_fb.zig");
         _ = kms;
         _ = evdev;
         _ = console;

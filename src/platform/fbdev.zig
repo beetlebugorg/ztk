@@ -82,27 +82,37 @@ pub const Host = struct {
     close: *const fn (ctx: ?*anyopaque, fd: i32) void,
 };
 
+/// A target with no operating system has no device files: the real calls
+/// fail, and the image gives a host of its own (`pi_fb.zig`).
+const no_os = @import("builtin").os.tag == .freestanding;
+
 fn realOpen(_: ?*anyopaque, path: []const u8) ?i32 {
+    if (no_os) return null;
     return sys.open(path, .{ .ACCMODE = .RDWR }) catch null;
 }
 
 fn realVar(_: ?*anyopaque, fd: i32, out: *VarInfo) bool {
+    if (no_os) return false;
     return linux.ioctl(fd, FBIOGET_VSCREENINFO, @intFromPtr(out)) == 0;
 }
 
 fn realFix(_: ?*anyopaque, fd: i32, out: *FixInfo) bool {
+    if (no_os) return false;
     return linux.ioctl(fd, FBIOGET_FSCREENINFO, @intFromPtr(out)) == 0;
 }
 
 fn realMap(_: ?*anyopaque, fd: i32, len: usize) ?[]u8 {
+    if (no_os) return null;
     return std.posix.mmap(null, len, .{ .READ = true, .WRITE = true }, .{ .TYPE = .SHARED }, fd, 0) catch null;
 }
 
 fn realUnmap(_: ?*anyopaque, mem: []u8) void {
+    if (no_os) return;
     std.posix.munmap(@alignCast(mem));
 }
 
 fn realClose(_: ?*anyopaque, fd: i32) void {
+    if (no_os) return;
     _ = linux.close(fd);
 }
 

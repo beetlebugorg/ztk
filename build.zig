@@ -935,6 +935,66 @@ pub fn build(b: *std.Build) void {
         runtimes.dependOn(&inst.step);
     }
 
+    // The image of ztk for the Raspberry Pi with no operating system
+    // (ztcl#2440): src/pi.zig on the board layer of ztcl (`ztcl.pi`),
+    // the headless backend, and the CPU renderer. `zig build pi` writes
+    // kernel8.img and config.txt into zig-out/pi/ for the boot partition.
+    {
+        const pi_target = b.resolveTargetQuery(.{
+            .cpu_arch = .aarch64,
+            .os_tag = .freestanding,
+            .abi = .none,
+            .cpu_model = .{ .explicit = &std.Target.aarch64.cpu.cortex_a53 },
+        });
+        const pi_script = b.option([]const u8, "pi-script", "The script of the image of zig build pi") orelse "tests/pi/hello.tcl";
+        const pi_width = b.option(u32, "pi-width", "The width of the framebuffer of zig build pi (0: the display)") orelse 800;
+        const pi_height = b.option(u32, "pi-height", "The height of the framebuffer of zig build pi (0: the display)") orelse 480;
+        const pi_opts = b.addOptions();
+        pi_opts.addOption([]const u8, "repo_root", ".");
+        pi_opts.addOption(bool, "vulkan", false);
+        pi_opts.addOption(bool, "wayland", false);
+        pi_opts.addOption(bool, "image_codecs", false);
+        pi_opts.addOption(bool, "heif", false);
+        pi_opts.addOption([]const u8, "drop", drop.ztk);
+        pi_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
+        pi_opts.addOption([]const u8, "commit", "");
+        pi_opts.addOption(bool, "raster_lib", false);
+        pi_opts.addOption(bool, "fonts_external", false);
+        pi_opts.addOption(u32, "pi_width", pi_width);
+        pi_opts.addOption(u32, "pi_height", pi_height);
+        const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = .ReleaseSafe, .drop = drop.ztcl });
+        const pi_mod = b.createModule(.{
+            .root_source_file = b.path("src/pi.zig"),
+            .target = pi_target,
+            .optimize = .ReleaseSafe,
+            .single_threaded = true,
+            .stack_check = false,
+            .pic = false,
+            .imports = &.{.{ .name = "ztcl", .module = pi_dep.module("ztcl") }},
+        });
+        pi_mod.addOptions("build_options", pi_opts);
+        pi_mod.addImport("raster", rasterModule(b, pi_target, .ReleaseSafe));
+        pi_mod.addAnonymousImport("pi_script", .{ .root_source_file = b.path(pi_script) });
+        pi_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
+        pi_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
+        pi_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
+        pi_mod.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
+        pi_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+        pi_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
+        for (tk_font_files) |tf| pi_mod.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
+        pi_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
+        const pi_exe = b.addExecutable(.{ .name = "kernel8", .root_module = pi_mod });
+        pi_exe.pie = false;
+        pi_exe.entry = .{ .symbol_name = "_start" };
+        pi_exe.setLinkerScript(pi_dep.path("src/uk/pi/link.ld"));
+        pi_exe.bundle_compiler_rt = true;
+        const pi_img = b.addObjCopy(pi_exe.getEmittedBin(), .{ .format = .binary });
+        const pi_step = b.step("pi", "Build the image of ztk for the Raspberry Pi with no operating system into zig-out/pi");
+        pi_step.dependOn(&b.addInstallFileWithDir(pi_img.getOutput(), .{ .custom = "pi" }, "kernel8.img").step);
+        pi_step.dependOn(&b.addInstallFileWithDir(pi_exe.getEmittedBin(), .{ .custom = "pi" }, "kernel8.elf").step);
+        pi_step.dependOn(&b.addInstallFileWithDir(pi_dep.path("src/uk/pi/config.txt"), .{ .custom = "pi" }, "config.txt").step);
+    }
+
     // The WebAssembly build for the browser: the core, the headless backend, and src/web.zig.
     {
         const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });

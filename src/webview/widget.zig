@@ -199,7 +199,7 @@ const Data = struct {
 /// at `std.debug.print`, so Apple systems write the line with `write`.
 /// A wasm build has no standard error, and no web engine either.
 fn stats(comptime fmt: []const u8, args: anytype) void {
-    if (comptime builtin.cpu.arch.isWasm()) return;
+    if (comptime builtin.cpu.arch.isWasm() or builtin.os.tag == .freestanding) return;
     if (comptime builtin.os.tag.isDarwin()) {
         var buf: [128]u8 = undefined;
         const line = std.fmt.bufPrint(&buf, fmt, args) catch return;
@@ -256,7 +256,7 @@ fn init(w: *Widget) anyerror!void {
 extern "kernel32" fn GetEnvironmentVariableA(name: [*:0]const u8, buf: [*]u8, size: u32) callconv(.winapi) u32;
 
 fn envOn(comptime name: [:0]const u8) bool {
-    if (comptime builtin.cpu.arch.isWasm()) return false;
+    if (comptime builtin.cpu.arch.isWasm() or builtin.os.tag == .freestanding) return false;
     if (comptime builtin.os.tag == .windows) {
         var buf: [2]u8 = undefined;
         return GetEnvironmentVariableA(name, &buf, buf.len) == 1 and buf[0] == '1';

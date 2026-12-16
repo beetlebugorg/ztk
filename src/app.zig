@@ -1663,8 +1663,9 @@ pub const App = struct {
         const same_quads = std.mem.eql(u8, std.mem.sliceAsBytes(quads), std.mem.sliceAsBytes(painted));
         if (same_quads and std.mem.eql(u8, std.mem.sliceAsBytes(pts), std.mem.sliceAsBytes(s.mesh_pts.items[p0..])) and std.mem.eql(u32, idx, s.mesh_idx.items[n0..])) return;
         app.record_mismatches += 1;
-        // The web build has no stderr: it counts the mismatch only.
-        if (comptime @import("builtin").target.cpu.arch.isWasm()) return;
+        // The web build and an image with no operating system have no
+        // stderr: they count the mismatch only.
+        if (comptime (@import("builtin").cpu.arch.isWasm() or @import("builtin").os.tag == .freestanding)) return;
         var at: usize = 0;
         while (at < @min(quads.len, painted.len) and std.mem.eql(u8, std.mem.asBytes(&quads[at]), std.mem.asBytes(&painted[at]))) at += 1;
         std.debug.print("ztk: record check: {s} ({s}): the replay differs from the paint at quad {d} ({d} replayed, {d} painted)\n", .{ w.path, w.class.command, at, quads.len, painted.len });
@@ -2483,8 +2484,9 @@ pub const App = struct {
         const root = it.fs.path;
         const mapped = scriptpaths.toScript(it, host) catch return null;
         if (it.fs.host or root.len == 0 or mapped.ptr != host.ptr) return app.gpa.dupe(u8, mapped) catch null;
-        // The web build has no file system, and no app opens a file in it.
-        if (comptime @import("builtin").cpu.arch.isWasm()) return null;
+        // The web build and an image with no operating system have no
+        // file system of the host, and no app opens a file in them.
+        if (comptime (@import("builtin").cpu.arch.isWasm() or @import("builtin").os.tag == .freestanding)) return null;
         const io = app.io orelse return null;
         const base = std.fs.path.basename(host);
         if (base.len == 0 or std.mem.eql(u8, base, "..")) return null;
@@ -2698,6 +2700,9 @@ pub const App = struct {
     /// of ztcl::device, or too many channels.
     fn armChannels(app: *App) enum { armed, ready, poll } {
         const cwm = @import("chanwake.zig");
+        // A build of ztcl with no channels (an image with no operating
+        // system) has no descriptor to wait for.
+        if (comptime !@hasField(@TypeOf(app.it.chans), "table")) return .poll;
         if (!app.platform.canWake() or ztcl.device.active(app.it)) return .poll;
         const s = app.it.events orelse blk: {
             var root = app.it;

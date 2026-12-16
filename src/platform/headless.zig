@@ -82,6 +82,10 @@ pub const Headless = struct {
     set_us: ?i64 = null,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
+    /// The window fills a screen of one size, as in the direct backend:
+    /// a request of the App for a new size does nothing. The image of the
+    /// Raspberry Pi (`pi.zig`) sets it.
+    fixed_size: bool = false,
     /// The wake of another thread (#827): a wait with `real_clock` polls
     /// it in place of a sleep. Null on the systems that have none.
     wake: ?Wake = null,
@@ -963,6 +967,7 @@ pub const Headless = struct {
     fn vSetTitle(_: *anyopaque, _: *Window, _: []const u8) void {}
 
     fn vRequestSize(ptr: *anyopaque, w: *Window, size: geom.Size) void {
+        if (self(ptr).fixed_size) return;
         self(ptr).resize(w, size);
     }
 
