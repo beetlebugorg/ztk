@@ -467,7 +467,8 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     if (eq(name, "withdraw") or eq(name, "deiconify")) {
         if (args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm {s} window\"", .{name});
         if (iconOwner(app, w)) |o| return it.fail("can't {s} {s}: it is an icon for {s}", .{ name, w.path, o.path });
-        if (eq(name, "deiconify") and embedded(st)) return it.fail("can't deiconify {s}: it is an embedded window", .{w.path});
+        // Tk on Windows asks the container, which does not support it.
+        if (eq(name, "deiconify") and embedded(st)) return if (isWin32(app)) it.fail("can't deiconify {s}: the container does not support the request", .{w.path}) else it.fail("can't deiconify {s}: it is an embedded window", .{w.path});
         const hidden = st.withdrawn or st.iconic;
         st.withdrawn = eq(name, "withdraw");
         st.follows = false;
@@ -492,7 +493,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     }
     if (eq(name, "state")) {
         if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm state window ?state?\"", .{});
-        if (args.len == 0) return .{ .str = if (iconOwner(app, w) != null) "icon" else if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w)) "zoomed" else "normal" };
+        if (args.len == 0) return .{ .str = if (iconOwner(app, w) != null) "icon" else if (st.withdrawn) "withdrawn" else if (iconicNow(app, w)) "iconic" else if (isZoomed(app, w) or keptZoomed(app, st)) "zoomed" else "normal" };
         const t = try it.str(args[0]);
         // The headless and direct backends have no icons: an iconic or
         // zoomed window stays on the screen, and `wm state` gives the state.
@@ -502,6 +503,10 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             st.setProp(app.gpa, "-zoomed", if (eq(t, "zoomed")) "1" else "0") catch return it.memError();
             applyState(app, w, st);
         }
+        // With no zoomed state in the backend, Tk on Windows still gives
+        // back the state it was given: the attribute -zoomed keeps it.
+        if ((eq(t, "normal") or eq(t, "zoomed")) and isWin32(app) and app.platform.vtable.windowZoomed == null)
+            st.setProp(app.gpa, "-zoomed", if (eq(t, "zoomed")) "1" else "0") catch return it.memError();
         if (eq(t, "normal") or eq(t, "zoomed")) {
             if (st.withdrawn or st.iconic) restackTop(app, w, true);
             st.withdrawn = false;
@@ -534,6 +539,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconify window\"", .{});
+        if (embedded(st) and isWin32(app) and !it.tcl9()) return it.fail("can't iconify {s}: the container does not support the request", .{w.path});
         if (embedded(st)) return if (it.tcl9()) it.fail("can't iconify \"{s}\": it is an embedded window", .{w.path}) else it.fail("can't iconify {s}: it is an embedded window", .{w.path});
         try checkIconify(app, it, w, st);
         // A withdrawn window becomes iconic, as in Tk.
@@ -607,6 +613,13 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     const key: []const u8 = name;
     if (eq(name, "iconphoto") and args.len == 0)
         return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconphoto window ?-default? image1 ?image2 ...?\"", .{});
+    // Tk on Windows takes `wm iconbitmap window ?-default? ?image?`.
+    if (eq(name, "iconbitmap") and isWin32(app) and args.len > 1) {
+        if (args.len > 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconbitmap window ?-default? ?image?\"", .{});
+        const opt = try it.str(args[0]);
+        if (!eq(opt, "-default")) return it.fail("illegal option \"{s}\" must be \"-default\"", .{opt});
+        return wmOn(w, name, args[1..]);
+    }
     try checkValue(app, it, w, name, args);
     if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
     if (args.len == 0 and eq(name, "colormapwindows")) {
@@ -966,7 +979,10 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         const at = findAttr(app, k) orelse return badAttr(app, k);
         return .{ .str = try a.dupe(u8, attrValue(st, at)) };
     }
-    if (args.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
+    if (args.len % 2 != 0) {
+        if (isWin32(app)) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-alpha ?double?? ?-transparentcolor ?color?? ?-disabled ?bool?? ?-fullscreen ?bool?? ?-toolwindow ?bool?? ?-topmost ?bool??\"", .{});
+        return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
+    }
     var k: usize = 0;
     var state_changed = false;
     while (k < args.len) : (k += 2) {
@@ -982,6 +998,14 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
             // Tk on macOS gives these back as 1 or 0.
             if (eq(at.name, "-modified") or eq(at.name, "-notify") or eq(at.name, "-transparent")) v = if (on) "1" else "0";
             if (eq(at.name, "-topmost") or eq(at.name, "-fullscreen") or eq(at.name, "-zoomed")) state_changed = true;
+            // Tk on Windows checks the window before it fills the screen.
+            if (on and eq(at.name, "-fullscreen") and isWin32(app)) {
+                if (options.parseBool(st.prop("overrideredirect")) orelse false)
+                    return it.fail("can't set fullscreen attribute for \"{s}\": override-redirect flag is set", .{w.path});
+                const screen = @import("cmds.zig").screenSize(app);
+                if (st.maxsize_set and (st.maxsize.w < screen.w or st.maxsize.h < screen.h))
+                    return it.fail("can't set fullscreen attribute for \"{s}\": max width/height is too small", .{w.path});
+            }
         } else if (eq(at.name, "-alpha")) {
             // Tk keeps the value in the range of 0 to 1.
             const f = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
@@ -1192,6 +1216,17 @@ pub fn windowingSystem() []const u8 {
 
 /// The windowing system of the app for `tk windowingsystem`: the one of
 /// `--windowingsystem`, else the one of the target (`windowingSystem`).
+/// True on Windows with a backend that has no zoomed state, after `wm
+/// state zoomed` or `wm attributes -zoomed 1`.
+fn keptZoomed(app: *App, st: *State) bool {
+    if (!isWin32(app) or app.platform.vtable.windowZoomed != null) return false;
+    return options.parseBool(st.prop("-zoomed")) orelse false;
+}
+
+fn isWin32(app: *App) bool {
+    return eq(windowingOf(app), "win32");
+}
+
 pub fn windowingOf(app: *App) []const u8 {
     const v = (app.it.getVarQuiet("::ztk::priv::windowingsystem") catch null) orelse return windowingSystem();
     return app.it.str(v) catch windowingSystem();

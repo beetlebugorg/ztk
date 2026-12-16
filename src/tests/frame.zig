@@ -104,8 +104,10 @@ test "wm: title, geometry, protocol, and state" {
     else
         "-alpha 1.0 -topmost 0 -zoomed 0 -fullscreen 0 -type {}";
     try t.expectEqualStrings(attrs, try h.eval("wm attributes ."));
-    // A backend with no zoomed state keeps the value, and the state stays normal.
-    try t.expectEqualStrings("1 normal", try h.eval("wm attributes . -zoomed 1; wm state . zoomed; list [wm attributes . -zoomed] [wm state .]"));
+    // A backend with no zoomed state keeps the value, and the state stays
+    // normal; on Windows it gives zoomed back, as Tk does (wm-state-2.18).
+    const zoomed = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32")) "1 zoomed" else "1 normal";
+    try t.expectEqualStrings(zoomed, try h.eval("wm attributes . -zoomed 1; wm state . zoomed; list [wm attributes . -zoomed] [wm state .]"));
     try t.expectEqualStrings("0", try h.eval("wm attributes . -zoomed 0; wm attributes . -zoomed"));
     const bad = if (std.mem.eql(u8, @import("../wm.zig").windowingSystem(), "win32"))
         "bad attribute \"-bogus\": must be -alpha, -transparentcolor, -disabled, -fullscreen, -toolwindow, or -topmost"
