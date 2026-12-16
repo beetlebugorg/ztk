@@ -43,7 +43,7 @@ proc sceneMusic {} {
         incr x [expr {$w + 8}]
     }
     set y 166
-    foreach {t sub seed} {"Liked Songs" "Playlist • 412 songs" 7 "Late Night Drive" "Playlist • ztk" 2 "Tcl & Chill" "Playlist • jeremy" 9 "Synthwave 84" "Playlist • Retro" 4 "Focus Flow" "Playlist • ztk" 13 "Indie Mornings" "Playlist • Sunny" 6 "The Widgets" "Artist" 11 "Canvas Dreams" "Album • The Widgets" 3} {
+    foreach {t sub seed} {"Liked Songs" "Playlist • 412 songs" 7 "Late Night Drive" "Playlist • ztk" 2 "Tcl & Chill" "Playlist • Tcl" 9 "Synthwave 84" "Playlist • Retro" 4 "Focus Flow" "Playlist • ztk" 13 "Indie Mornings" "Playlist • Sunny" 6 "The Widgets" "Artist" 11 "Canvas Dreams" "Album • The Widgets" 3} {
         if {$t eq "Canvas Dreams"} { rrect $c 14 [expr {$y-6}] 294 [expr {$y+54}] 6 -fill #232323 -outline "" }
         cover $c 22 $y 48 $seed
         $c create text 82 [expr {$y+14}] -anchor w -text $t -fill [expr {$t eq "Canvas Dreams" ? "#1ed760" : "white"}] -font {Helvetica 12 bold}
