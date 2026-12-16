@@ -137,7 +137,11 @@ fn fill(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32, bw: [
 }
 
 /// The fill and the border of a box. A relief other than `solid` with
-/// square corners draws the border as four strips in two shades.
+/// square corners draws the border as four strips in two shades. The
+/// CSS styles `dashed`, `dotted`, and `double` draw strips in the border
+/// color: dashes of 3 widths with gaps of 2 widths, square dots of one
+/// width with gaps of one width, and two lines of a third of the width.
+/// `none` draws no border. A box with round corners draws these solid.
 fn fillAndBorder(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f32) !void {
     const bw = style.border_width;
     const square = rad[0] == 0 and rad[1] == 0 and rad[2] == 0 and rad[3] == 0;
@@ -146,6 +150,11 @@ fn fillAndBorder(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f
         return;
     }
     try fill(b, r, style, rad, .{ 0, 0, 0, 0 });
+    switch (style.relief) {
+        .none => return,
+        .dashed, .dotted, .double => return cssLines(b, r, style),
+        else => {},
+    }
     // The shades come from the background, as Tk computes them from the color of the 3D border,
     // which is the -background of the widget. A border color of the theme is darker than the
     // background, and its two shades were two dark grays: `raised` and `sunken` looked the same
@@ -167,7 +176,58 @@ fn fillAndBorder(b: *scene.Builder, r: geom.Rect, style: *const Style, rad: [4]f
             const inner: geom.Rect = .{ .x = r.x + outer[3], .y = r.y + outer[0], .w = r.w - outer[1] - outer[3], .h = r.h - outer[0] - outer[2] };
             try bevel(b, inner, .{ t - outer[0], ri - outer[1], bo - outer[2], le - outer[3] }, c, a, style.opacity);
         },
-        .solid => {},
+        .solid, .dashed, .dotted, .double, .none => {},
+    }
+}
+
+/// The border of `dashed`, `dotted`, and `double`, as strips in the
+/// border color. Each side runs the full length of the box; a dash that
+/// would pass the end of a side is cut there.
+fn cssLines(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
+    const o = style.opacity;
+    const c = style.border_color;
+    const w: [4]i32 = .{ ceilPx(style.border_width[0]), ceilPx(style.border_width[1]), ceilPx(style.border_width[2]), ceilPx(style.border_width[3]) };
+    // The strip of each side: top, right, bottom, left.
+    const sides = [4]geom.Rect{
+        .{ .x = r.x, .y = r.y, .w = r.w, .h = w[0] },
+        .{ .x = r.x + r.w - w[1], .y = r.y, .w = w[1], .h = r.h },
+        .{ .x = r.x, .y = r.y + r.h - w[2], .w = r.w, .h = w[2] },
+        .{ .x = r.x, .y = r.y, .w = w[3], .h = r.h },
+    };
+    for (sides, 0..) |s, i| {
+        const t = w[i];
+        if (t <= 0) continue;
+        const across = i == 0 or i == 2;
+        if (style.relief == .double) {
+            const line = @max(@divTrunc(t, 3), 1);
+            if (t < 3) {
+                try b.box(s, .{ .fill = c, .opacity = o });
+                continue;
+            }
+            var a = s;
+            var z = s;
+            if (across) {
+                a.h = line;
+                z.h = line;
+                z.y = s.y + s.h - line;
+            } else {
+                a.w = line;
+                z.w = line;
+                z.x = s.x + s.w - line;
+            }
+            try b.box(a, .{ .fill = c, .opacity = o });
+            try b.box(z, .{ .fill = c, .opacity = o });
+            continue;
+        }
+        const on: i32 = if (style.relief == .dashed) 3 * t else t;
+        const off: i32 = if (style.relief == .dashed) 2 * t else t;
+        const len = if (across) s.w else s.h;
+        var p: i32 = 0;
+        while (p < len) : (p += on + off) {
+            const n = @min(on, len - p);
+            const seg: geom.Rect = if (across) .{ .x = s.x + p, .y = s.y, .w = n, .h = s.h } else .{ .x = s.x, .y = s.y + p, .w = s.w, .h = n };
+            try b.box(seg, .{ .fill = c, .opacity = o });
+        }
     }
 }
 

@@ -88,13 +88,14 @@ pub const Transition = struct {
     }
 };
 
-pub const Relief = enum { solid, raised, sunken, groove, ridge };
+pub const Relief = enum { solid, raised, sunken, groove, ridge, dashed, dotted, double, none };
 
 /// The `border-style` of a keyword: the CSS names and the Tk names.
 pub fn reliefOf(n: []const u8) ?Relief {
     const names = [_]struct { []const u8, Relief }{
-        .{ "solid", .solid }, .{ "outset", .raised }, .{ "inset", .sunken },  .{ "groove", .groove },
-        .{ "ridge", .ridge }, .{ "raised", .raised }, .{ "sunken", .sunken },
+        .{ "solid", .solid },   .{ "outset", .raised }, .{ "inset", .sunken },  .{ "groove", .groove },
+        .{ "ridge", .ridge },   .{ "raised", .raised }, .{ "sunken", .sunken }, .{ "dashed", .dashed },
+        .{ "dotted", .dotted }, .{ "double", .double }, .{ "none", .none },     .{ "hidden", .none },
     };
     for (names) |e| if (std.ascii.eqlIgnoreCase(n, e[0])) return e[1];
     return null;

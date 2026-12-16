@@ -1,0 +1,1 @@
+`border-style` in `ztk::style` takes `dashed`, `dotted`, `double`, `none`, and `hidden`. A box with square corners draws dashes of 3 widths with gaps of 2 widths, square dots, or two lines; a box with round corners draws them solid.

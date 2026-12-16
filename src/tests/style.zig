@@ -607,3 +607,30 @@ test "style: backdrop-filter blur is the popover material, with a note" {
     try std.testing.expectEqualStrings("{1 {backdrop-filter: only blur() is supported}}", try h.eval("ztk::style diagnostics [ztk::style add {Frame { backdrop-filter: brightness(50%); }}]"));
     try std.testing.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {Frame { backdrop-filter: none; letter-spacing: normal; line-height: 1.4; }}]"));
 }
+
+test "style: border-style dashed, dotted, double, and none (#2435)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        // A dash of 3 widths, then a gap of 2 widths.
+        .{ "dashed", "136 136 136 136 136 136 136 136 136 255 255 255 255 255 255 136" },
+        .{ "dotted", "136 136 136 255 255 255 136 136 136 255 255 255 136 136 136 255" },
+        // Two lines of one pixel: row 1 is the gap between them, and the
+        // left side crosses it at x 0 and 2.
+        .{ "double", "136 255 136 255 255 255 255 255 255 255 255 255 255 255 255 255" },
+        .{ "none", "255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255" },
+    };
+    for (cases, 0..) |c, i| {
+        var buf: [600]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf,
+            \\set id [ztk::style add {{Frame.d{d} {{ background: #ffffff; border-width: 3px; border-style: {s}; border-color: #888888; }}}}]
+            \\frame .f{d} -width 200 -height 120; ztk::class .f{d} add d{d}; pack .f{d}; update
+            \\set p [image create photo -data [ztk::snapshot .f{d}]]
+            \\set row {{}}; for {{set x 0}} {{$x < 16}} {{incr x}} {{lappend row [lindex [$p get $x 1] 0]}}
+            \\list [ztk::style diagnostics $id] $row
+        , .{ i, c[0], i, i, i, i, i });
+        var want: [200]u8 = undefined;
+        try std.testing.expectEqualStrings(try std.fmt.bufPrint(&want, "{{}} {{{s}}}", .{c[1]}), try h.eval(s));
+    }
+}
