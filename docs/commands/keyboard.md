@@ -57,7 +57,11 @@ ztk::keyboard emoji search QUERY
 | `emoji groups` | subcommand | | Gives the names of the groups of the picker. |
 | `emoji search QUERY` | subcommand | | Gives each emoji whose CLDR name matches `QUERY`, as the search field of the picker does. |
 
-The layouts are `en-US`, `de`, `fr`, `es`, `sv`, `ru`, and `el`. A name of a locale, such as `de_AT.UTF-8`, selects the layout of its language. The first language is the one of `msgcat::mclocale`, else of `LANG`, else `en-US`.
+The layouts are `en-US`, `en-GB`, `de`, `fr`, `es`, `it`, `pt`, `pt-BR`, `nl`, `sv`, `da`, `nb`, `fi`, `is`, `pl`, `cs`, `sk`, `hu`, `ro`, `hr`, `tr`, `ru`, `uk`, `bg`, `sr`, and `el`. A name of a locale, such as `de_AT.UTF-8`, selects the layout of its language. The first language is the one of `msgcat::mclocale`, else of `LANG`, else `en-US`.
+
+![The form above the keyboard of uk, with the Cyrillic letters ї, і, and є, and the globe key УК](../site/shots/keyboard-uk-light.png)
+
+The layout `uk` in a web page.
 
 A key of a character types it in the field with the focus, as a key of a real keyboard does: the bindings and the validation of the field see it. The globe key goes to the next language of `-languages`. A press of 500 ms on a key shows its variants, such as `é è ê ë` on `e`, and a release on a variant types it. The layouts `fr` and `es` have dead keys: `^` then `e` types `ê`. The window moves its content up, so the field with the focus stays above the keyboard.
 
