@@ -359,7 +359,7 @@ pub fn cmdImageError(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd
     try it.setVar("::errorCode", .{ .str = "NONE" });
     _ = it.fail("{s}", .{saved}) catch {};
     it.last_info = info;
-    it.error_code = .{ .str = "NONE" };
+    it.err.code = .{ .str = "NONE" };
     app.reportBackgroundError();
     return Value.empty;
 }

@@ -503,10 +503,10 @@ fn create(w: *Widget, it: *ztcl.Interp, iv: Value, pairs: []const Value, kind: K
 /// order, and deletes it with its window on the error (textWind-2.19).
 fn dropHalfMade(w: *Widget, it: *ztcl.Interp, pairs: []const Value) void {
     const msg = it.result;
-    const code = it.error_code;
+    const code = it.err.code;
     defer {
         it.result = msg;
-        it.error_code = code;
+        it.err.code = code;
     }
     var win: ?[]const u8 = null;
     var n: usize = 2;

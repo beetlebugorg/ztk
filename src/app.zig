@@ -2815,7 +2815,7 @@ pub const App = struct {
             const s = p.parseScript(false) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.TclError => {
-                    it.error_line = p.line;
+                    it.err.line = p.line;
                     return it.fail("{s}", .{p.message});
                 },
             };
@@ -2856,7 +2856,7 @@ pub const App = struct {
                     .@"break", .@"continue" => it.fail("invoked \"{s}\" outside of a loop", .{@tagName(it.ret_code)}),
                     else => it.fail("command returned bad code: {d}", .{@backingInt(it.ret_code)}),
                 },
-                error.TclCustom => it.fail("command returned bad code: {d}", .{it.custom_code}),
+                error.TclCustom => it.fail("command returned bad code: {d}", .{it.err.custom_code}),
                 error.TclBreak => it.fail("invoked \"break\" outside of a loop", .{}),
                 error.TclContinue => it.fail("invoked \"continue\" outside of a loop", .{}),
                 else => e,
@@ -2957,10 +2957,10 @@ pub const App = struct {
             const opts = ztcl.value.newList(a, &.{
                 .{ .str = "-code" },       .{ .int = 1 },
                 .{ .str = "-level" },      .{ .int = 0 },
-                .{ .str = "-errorstack" }, it.last_stack,
-                .{ .str = "-errorcode" },  it.error_code,
+                .{ .str = "-errorstack" }, it.err.last_stack,
+                .{ .str = "-errorcode" },  it.err.code,
                 .{ .str = "-errorinfo" },  it.last_info,
-                .{ .str = "-errorline" },  .{ .int = it.error_line },
+                .{ .str = "-errorline" },  .{ .int = it.err.line },
             }) catch return;
             const prefix = it.list(.{ .str = handler }) catch return;
             const msg = it.result;

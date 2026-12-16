@@ -98,10 +98,10 @@ fn cmdSource(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     const keep = [_]usize{ @intFromPtr(script), @intFromPtr(text.ptr), @intFromPtr(saved.ptr) };
     return i.evalBody(script, argv, &keep) catch |e| {
         if (e == error.TclReturn and i.ret_level <= 1 and i.ret_code == .ok) return i.result;
-        if (e == error.TclError and i.in_error) {
-            i.error_info.print(a, "\n    (file \"{s}\" line {d})", .{ path, i.proc_line }) catch {};
+        if (e == error.TclError and i.err.active) {
+            i.err.info.print(a, "\n    (file \"{s}\" line {d})", .{ path, i.err.proc_line }) catch {};
         }
-        i.file_line = 0;
+        i.err.file_line = 0;
         return e;
     };
 }

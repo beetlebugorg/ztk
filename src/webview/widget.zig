@@ -1006,7 +1006,7 @@ fn pageCall(w: *Widget, dict: []const Value) !void {
         if (e != error.TclError) return e;
         it.finishError() catch {};
         const msg = it.str(it.result) catch "";
-        const code = it.str(it.error_code) catch "";
+        const code = it.str(it.err.code) catch "";
         try js.print(a, "ztk._r({d},false,", .{id});
         try jsonString(a, &js, msg);
         try js.append(a, ',');

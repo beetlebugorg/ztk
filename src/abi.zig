@@ -222,7 +222,7 @@ pub const Ui = struct {
         // A trace of the command or of each command sees the call only
         // through Tcl; so does a command that a script deleted.
         const cmd = (w.handle orelse return ui.runText(words)).command orelse return ui.runText(words);
-        if (it.exec_hooks.items.len != 0 or cmd.traces != null) return ui.runText(words);
+        if (it.traces.hooks.items.len != 0 or cmd.traces != null) return ui.runText(words);
         const app = ui.app;
         app.enter();
         defer app.leave();
@@ -259,7 +259,7 @@ pub const Ui = struct {
     /// through Tcl, so the trace sees it.
     pub fn runNativeText(ui: *Ui, comptime f: *const natives.Native, words: []const Value) Error![]const u8 {
         const it = ui.app.it;
-        if (it.exec_hooks.items.len != 0) return ui.runText(words);
+        if (it.traces.hooks.items.len != 0) return ui.runText(words);
         const app = ui.app;
         app.enter();
         defer app.leave();

@@ -1,0 +1,1 @@
+- **The error fields of the ztcl interpreter are in `it.err`.** A Zig program that embeds ztk and reads a field such as `it.error_info`, `it.error_code`, `it.error_line`, or `it.in_error` now reads `it.err.info`, `it.err.code`, `it.err.line`, or `it.err.active` (ztcl#1638). Scripts see no change.
