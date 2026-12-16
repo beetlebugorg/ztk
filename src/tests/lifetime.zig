@@ -567,3 +567,18 @@ test "life: a value of info commands keeps the name after a destroy and an image
     _ = try h.eval("proc g {} { image create photo im1; set r [info commands im1]; image delete im1; update; return $r }");
     try t.expectEqualStrings("im1", try h.eval("g"));
 }
+
+// ztk#1851: the collector ran in a top command of the main script and
+// freed the parsed script, so the next command read freed memory: on
+// Windows each file of the Tk suite stopped with a panic.
+test "gc: the parsed main script stays live while its commands run" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var buf: std.ArrayList(u8) = .empty;
+    defer buf.deinit(t.allocator);
+    try buf.appendSlice(t.allocator, "for {set i 0} {$i < 300000} {incr i} { set s [string repeat x 200] }\n");
+    for (0..60) |k| try buf.print(t.allocator, "set v{d} {d}\n", .{ k, k });
+    try h.app.runScript(buf.items);
+    try t.expectEqualStrings("59", try h.eval("set v59"));
+}

@@ -2819,6 +2819,12 @@ pub const App = struct {
                     return it.fail("{s}", .{p.message});
                 },
             };
+            // The stack scan reads only a margin above the frame of the
+            // host, and on Windows the frame of this function keeps `s`
+            // past it: a collection in a command freed the script, and
+            // the next command read freed memory (ztk#1851).
+            try it.gc.pins.append(it.heap.backing, @intFromPtr(s));
+            defer it.gc.pins.items.len -= 1;
             var again = false;
             for (s.cmds, 0..) |*c, i| {
                 var one: ztcl.interp.Script = .{ .cmds = s.cmds[i .. i + 1] };
