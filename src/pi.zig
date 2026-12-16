@@ -181,7 +181,7 @@ fn run() u32 {
 fn wifiTask() void {
     const ssid = std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n");
     const pass = std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n");
-    pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), ssid, pass);
+    pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), @embedFile("wifi_clm"), ssid, pass);
 }
 
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {

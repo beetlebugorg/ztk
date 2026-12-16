@@ -988,7 +988,7 @@ pub fn build(b: *std.Build) void {
         const wifi_dir = b.option([]const u8, "pi-wifi-fw", "A folder with the closed firmware of the Wi-Fi chip of zig build pi (43430b0.bin, 43430b0.txt)");
         const empty_file = b.addWriteFiles().add("empty", "");
         // The folder also has the test network: `ssid` and `pass`.
-        inline for (.{ .{ "wifi_fw", "43430b0.bin" }, .{ "wifi_nvram", "43430b0.txt" }, .{ "wifi_ssid", "ssid" }, .{ "wifi_pass", "pass" } }) |e| {
+        inline for (.{ .{ "wifi_fw", "43430b0.bin" }, .{ "wifi_nvram", "43430b0.txt" }, .{ "wifi_clm", "43430b0.clm_blob" }, .{ "wifi_ssid", "ssid" }, .{ "wifi_pass", "pass" } }) |e| {
             const lp: std.Build.LazyPath = if (wifi_dir) |d| .{ .cwd_relative = b.pathJoin(&.{ d, e[1] }) } else empty_file;
             pi_mod.addAnonymousImport(e[0], .{ .root_source_file = lp });
         }
