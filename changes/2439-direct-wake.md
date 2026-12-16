@@ -1,0 +1,1 @@
+The direct mode ends its wait at once when another thread wakes it, as the other backends do. A `thread::send` answer, or another message of a thread, no longer waits up to 5 ms for the next check of the event loop (#2439).

@@ -105,6 +105,10 @@ pub const Direct = struct {
     logical: geom.Size,
     scale: f32,
     events: std.ArrayListUnmanaged(Event) = .empty,
+    /// The eventfd of `vWake` (ztk#2439): another thread writes it, and
+    /// `vWait` polls it with the input devices, so the wait ends at once.
+    /// -1 when the kernel gave none: the loop then ends each wait after 5 ms.
+    wake_fd: i32 = -1,
     frame_wanted: bool = false,
     last_frame_us: i64 = std.math.minInt(i64) / 2,
     /// With KMS: how long before a vertical blank a frame starts. The render
@@ -259,6 +263,7 @@ pub const Direct = struct {
             .atlas = Atlas.init(gpa),
             .threads = @intCast(@min(std.Thread.getCpuCount() catch 1, cpu.max_bands)),
         };
+        d.wake_fd = openWake();
         // On KMS, `Output.vulkan` and the auto renderer want the GPU to
         // draw into the images that the screen shows. The auto renderer
         // takes the CPU when that does not work: a read back of each frame
@@ -394,6 +399,7 @@ pub const Direct = struct {
             v.deinit();
         };
         d.input.deinit();
+        if (d.wake_fd >= 0) _ = std.os.linux.close(d.wake_fd);
         d.events.deinit(d.gpa);
         if (d.image) |im| d.gpa.free(im.pixels);
         if (d.panel) |im| d.gpa.free(im.pixels);
@@ -435,6 +441,7 @@ pub const Direct = struct {
         .requestFrame = vRequestFrame,
         .setCursor = vSetCursor,
         .wait = vWait,
+        .wake = vWake,
         .poll = vPoll,
         .nowUs = vNowUs,
         .target = vTarget,
@@ -534,10 +541,37 @@ pub const Direct = struct {
             limit = if (limit) |l| @min(l, left) else left;
         }
         if (d.events.items.len > 0) return;
-        var fds: evdev.PollSet = undefined;
-        const set = d.input.pollFds(&fds);
+        var fds: [evdev.max_devices + 1]std.posix.pollfd = undefined;
+        var n = d.input.pollFds(fds[0..evdev.max_devices]).len;
+        if (d.wake_fd >= 0) {
+            fds[n] = .{ .fd = d.wake_fd, .events = std.posix.POLL.IN, .revents = 0 };
+            n += 1;
+        }
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
-        _ = std.posix.poll(set, ms) catch {};
+        _ = std.posix.poll(fds[0..n], ms) catch {};
+        drainWake(d.wake_fd);
+    }
+
+    /// Ends the current or the next `vWait`. Safe from any thread: it only
+    /// adds 1 to the counter of the eventfd.
+    fn vWake(ptr: *anyopaque) void {
+        const fd = self(ptr).wake_fd;
+        if (fd < 0) return;
+        const one: u64 = 1;
+        _ = std.os.linux.write(fd, std.mem.asBytes(&one), 8);
+    }
+
+    fn openWake() i32 {
+        const rc = std.os.linux.eventfd(0, std.os.linux.EFD.CLOEXEC | std.os.linux.EFD.NONBLOCK);
+        const fd: isize = @bitCast(rc);
+        return if (fd < 0) -1 else @intCast(fd);
+    }
+
+    /// Reads the counter to zero, so the next wait blocks again.
+    fn drainWake(fd: i32) void {
+        if (fd < 0) return;
+        var n: u64 = 0;
+        _ = std.os.linux.read(fd, std.mem.asBytes(&n), 8);
     }
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {

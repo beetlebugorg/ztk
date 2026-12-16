@@ -503,3 +503,36 @@ test "direct: the default renderer is the CPU renderer and has no note" {
     try t.expectEqualStrings("cpu", w.be.rendererName());
     try t.expectEqual(@as(usize, 0), w.be.gpu_note.len);
 }
+
+test "direct: a wake of another thread ends the wait at once (ztk#2439)" {
+    const pw: u32 = 64;
+    const ph: u32 = 64;
+    const mem = try t.allocator.alloc(u8, pw * ph * 4);
+    defer t.allocator.free(mem);
+    const fb = try fbdev.Fbdev.initMemory(t.allocator, mem, pw, ph, pw * 4, .xrgb8888, .r0);
+    const be = try direct.Direct.initMemory(t.allocator, fb, .{});
+    defer be.deinit();
+    const p = be.platform();
+    try t.expect(p.canWake());
+    // A wake before the wait ends the next wait, and the wait after it
+    // blocks again until its timeout.
+    p.wake();
+    var t0 = p.nowUs();
+    p.wait(2 * std.time.us_per_s);
+    try t.expect(p.nowUs() - t0 < std.time.us_per_s);
+    t0 = p.nowUs();
+    p.wait(30 * std.time.us_per_ms);
+    try t.expect(p.nowUs() - t0 >= 25 * std.time.us_per_ms);
+    // A wake of another thread during the wait ends it.
+    const th = try std.Thread.spawn(.{}, struct {
+        fn run(q: @TypeOf(p)) void {
+            const ts: std.os.linux.timespec = .{ .sec = 0, .nsec = 20 * std.time.ns_per_ms };
+            _ = std.os.linux.nanosleep(&ts, null);
+            q.wake();
+        }
+    }.run, .{p});
+    t0 = p.nowUs();
+    p.wait(5 * std.time.us_per_s);
+    th.join();
+    try t.expect(p.nowUs() - t0 < 2 * std.time.us_per_s);
+}
