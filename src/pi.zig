@@ -212,6 +212,15 @@ fn run() u32 {
 fn wifiTask() void {
     const ssid = std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n");
     const pass = std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n");
+    // The host that gets the stats: the file `host` of the folder.
+    var parts = std.mem.tokenizeScalar(u8, std.mem.trim(u8, @embedFile("wifi_host"), " \r\n"), '.');
+    var a: [4]u8 = .{ 0, 0, 0, 0 };
+    var k: usize = 0;
+    while (parts.next()) |part| : (k += 1) {
+        if (k == 4) break;
+        a[k] = std.fmt.parseInt(u8, part, 10) catch 0;
+    }
+    if (k == 4) pi.wifi.net.host = a;
     pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), @embedFile("wifi_clm"), ssid, pass);
 }
 
