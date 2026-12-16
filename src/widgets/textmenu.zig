@@ -11,7 +11,8 @@
 //! shows the popover of the dictionary at the start of the baseline of
 //! the word (`ztk::mac::lookup`). A misspelled word at the pointer, with
 //! `-spellcheck`, adds the guesses of the checker, Ignore Spelling, and
-//! Learn Spelling at the top.
+//! Learn Spelling at the top. Share… gives the selected text to the share
+//! sheet of macOS (`ztk::share::sheet`).
 //!
 //! Windows: the menu of the edit box of Windows, Undo, Cut, Copy, Paste,
 //! Delete, and Select All, with their keys. A right click keeps the
@@ -243,6 +244,10 @@ fn cmdMac(it: *Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) Error!Value {
     try addEvent(it, "Cut", null, has and editable, w, "<<Cut>>");
     try addEvent(it, "Copy", null, has, w, "<<Copy>>");
     try addEvent(it, "Paste", null, editable, w, "<<Paste>>");
+    try separator(it);
+    // Share… sends the selected text to the share sheet of macOS, as in
+    // a text field of Cocoa (ztk#1075).
+    _ = try call(it, &.{ menu_path, "add", "command", "-label", "Share…", "-state", state(has), "-command", try list(it, &.{ "ztk::share::sheet", "show", "-text", word, "-parent", w }) });
     try separator(it);
     _ = try call(it, &.{ menu_path, "add", "command", "-label", "Select All", "-command", try list(it, &.{ "event", "generate", w, "<<SelectAll>>" }) });
     return popup(it, a[3], a[4]);

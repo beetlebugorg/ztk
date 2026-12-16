@@ -99,6 +99,8 @@ test "mackeys: a right click on text shows the menu of Cocoa with the word under
     try t.expectEqualStrings("Look Up \u{201c}two\u{201d}", try h.eval(".__ztk_textmenu entrycget 0 -label"));
     try t.expectEqualStrings("normal normal normal", try h.eval("lmap i {2 3 4} {.__ztk_textmenu entrycget $i -state}"));
     try t.expect(std.mem.startsWith(u8, try h.eval(".__ztk_textmenu entrycget 0 -command"), "ztk::mac::lookup . two "));
+    // Share… gives the selected word to the share sheet (ztk#1075).
+    try t.expectEqualStrings("Share\u{2026} normal {ztk::share::sheet show -text two -parent .e}", try h.eval("lmap o {-label -state -command} {.__ztk_textmenu entrycget 6 $o}"));
     // A readonly entry has no Cut and no Paste.
     _ = try h.eval(".e selection clear; .e configure -state readonly; ::ztk::priv::textmenu .e $x 5 0 0");
     try t.expectEqualStrings("disabled normal disabled", try h.eval("lmap i {2 3 4} {.__ztk_textmenu entrycget $i -state}"));
