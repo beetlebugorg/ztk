@@ -33,7 +33,7 @@ iOS, the iPhone 18 Pro simulator, with `-mode on`: the form keeps out of the sta
 ## Synopsis
 
 ```tcl
-ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN?
+ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN? ?-strip BOOLEAN? ?-haptics BOOLEAN? ?-command SCRIPT?
 ztk::keyboard field PATHNAME ?-inputtype text|number|email|url?
 ztk::keyboard show ?-layout NAME?
 ztk::keyboard hide
@@ -51,6 +51,9 @@ ztk::keyboard emoji search QUERY
 | `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. |
 | `configure -form` | `auto`, `phone`, `phone-landscape`, `tablet`, or `tablet-landscape` | `auto` | The form of the keys. `auto` follows the size of the window: see [Forms](#forms). |
 | `configure -split` | boolean | `0` | With `1`, the tablet form in portrait has a gap in the middle of each row, for two thumbs. |
+| `configure -strip` | boolean | `0` | With `1`, a strip 34 pixels high at the top of the keyboard shows the last 8 texts typed since the keyboard showed, the newest at the right. The keyboard and its inset are 34 pixels higher. |
+| `configure -haptics` | boolean | `0` | With `1`, each sent key plays the light haptic of `ztcl::device haptic` through the device host of the embedder. With no device host, as in the default build and the headless backend, it plays no haptic. |
+| `configure -command` | script | empty | A command prefix that runs for each sent key with one more word: the text of a character key, or the name of a special key, such as `backspace`. An app can play a sound or a haptic from it. An error goes to `bgerror`. |
 | `field PATHNAME ?-inputtype TYPE?` | subcommand | `text` | Sets the kind of text of a field, and gives it. `number` shows the digits only, `email` puts `@` and `.` in the bottom row, and `url` puts `/`, `.`, and `.com` there. A spinbox with no `-values` is `number` by default. |
 | `show ?-layout NAME?` | subcommand | | Shows the keyboard now, with the layout of the language `NAME`. |
 | `hide` | subcommand | | Hides the keyboard. |
@@ -118,7 +121,35 @@ The key `123` shows the digits and the common symbols, and `#+=` on that page sh
 
 ### Answers to a press
 
-A pressed letter shows a popup above the finger with its character, and types it at the release.
+A pressed key changes its color in the frame of the touch, and keeps its size. A pressed letter shows a popup with its character above the key and on the side away from the thumb that pressed it: to the right for a key in the left half of the window, to the left for a key in the right half. The popup shows the text that goes in: the case of the level, and after a dead key, the joined character, such as `ê` after `^` on `e`. After the release the popup stays 150 ms and fades, and the outline of the sent key flashes for 120 ms.
+
+![A finger on s, in the left half of the phone keyboard: the key is darker, and the popup with s is above the key and to its right](../site/shots/keyboard-popup-left-light.png)
+
+![A finger on o, in the right half: the popup with o is above the key and to its left](../site/shots/keyboard-popup-right-light.png)
+
+A finger that lands on the wrong key slides to the right key before the release. The pressed key and the popup follow the finger, and only the key under the finger at the release types its character.
+
+![An animation: the field holds Hi Ma, a finger lands on f, slides to g, and releases; g goes into the field, the outline of g flashes, and the popup of g fades](../site/shots/keyboard-slide-light.png)
+
+With `-strip 1`, the strip at the top of the keyboard shows the last texts typed, in large type, so the eye stays on the keys. A space shows as an open box.
+
+![The strip over the keys shows see, an open box, and you, while the finger presses t](../site/shots/keyboard-strip-light.png)
+
+![The same strip in the dark theme, after the release of t](../site/shots/keyboard-strip-dark.png)
+
+The layouts `en-US` and `en-GB` have a table of the letters most likely after each letter, and at the start of a word. The touch area of a likely letter grows by a fifth of the width of the key on each side, and by an eighth of its height. The keys on the screen stay the same. The table is fixed, and the text before the cursor selects its entry, so a touch at one point types the same key after the same text. The other layouts have no table.
+
+![The keys after the text q, each with the outline of its touch area: the area of u is red and larger than the key, and it covers a part of y and i](../site/shots/keyboard-hits-light.png)
+
+A press of 300 ms on the space bar, then a slide, moves the cursor: one character for each 12 pixels across, and one line for each height of a key up or down. The space bar shows two arrows. The release types no space.
+
+![The space bar shows two arrows while the finger moves it, and the cursor of the field see you soon is before soon](../site/shots/keyboard-cursor-light.png)
+
+A tap of backspace deletes one character at the release. A held backspace deletes a character each 100 ms from 500 ms, and from 1 s a whole word each 250 ms.
+
+![An animation: backspace is held on the text see you soon again; the letters of again go one by one, then soon and you go a word at a time](../site/shots/keyboard-backspace-light.png)
+
+The pictures of this part come from `zig-out/bin/ztk --headless --allow file,channels tools/keyboard-feedback-shots.tcl`.
 
 ![A finger on g of the phone form: a popup above the key shows g, and the key is darker](../site/shots/keyboard-popup-phone-light.png)
 
@@ -165,7 +196,7 @@ A pressed special key is darker until the release.
 | `bad form "X": must be auto, phone, phone-landscape, tablet, or tablet-landscape` | A wrong value of `-form`. |
 | `bad input type "X": must be text, number, email, or url` | A wrong value of `field -inputtype`. |
 | `bad window path name "X"` | `field` names no widget. |
-| `bad option "X": must be -form, -languages, -mode, or -split` | A wrong option of `configure`. |
+| `bad option "X": must be -command, -form, -haptics, -languages, -mode, -split, or -strip` | A wrong option of `configure`. |
 | `the keyboard does not show` | `emoji open` while the keyboard is hidden. |
 | `bad option "X": must be configure, emoji, field, hide, language, show, or state` | Another subcommand. |
 

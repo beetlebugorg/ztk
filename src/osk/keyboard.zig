@@ -25,8 +25,27 @@
 //! keys. A resize sends the window the new inset. The pages `123` and
 //! `#+=` and the page of digits are records of `layouts.zig`; the field
 //! with the focus selects its page and its bottom row. Two taps of shift
-//! within 400 ms lock the capitals. A pressed key shows a popup above it
-//! with its character.
+//! within 400 ms lock the capitals.
+//!
+//! The answers to a press (ztk#2432): the pressed key changes its color
+//! in the frame of the touch. The popup of a character sits above the
+//! key and to the side away from the thumb: a key in the left half of
+//! the layer has its popup to the right, as the left thumb pressed it.
+//! It shows the text that goes in, with a waiting dead key joined. A
+//! finger slides to correct: the key under the finger changes with the
+//! motion, and the key under it at the release goes in. After the
+//! release the popup stays 150 ms and fades, and the outline of the sent
+//! key flashes for 120 ms. With `-strip 1` a strip at the top of the
+//! layer shows the last 8 texts typed since the layer showed. A layout
+//! with a table of letter pairs grows the hit area of the letters likely
+//! after the character before the cursor, a fixed model with no state of its own, so a touch
+//! at one point gives one key for one text. A press of 300 ms on the
+//! space bar moves the cursor with the finger: 12 pixels for each
+//! character across and the height of a key for each line. A held
+//! backspace deletes a character each 100 ms after 500 ms, and a word
+//! each 250 ms after 1 s. `tick` of each frame runs the timed parts.
+//! `-haptics 1` plays a light haptic of the device host of the embedder
+//! for each sent key, and `-command` runs a script for each sent key.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -42,6 +61,7 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
 const emoji = @import("emoji.zig");
+const Style = @import("../style.zig").Style;
 const Value = ztcl.Value;
 
 pub const Mode = enum { auto, on, off };
@@ -80,6 +100,23 @@ pub const pad: i32 = 4;
 pub const long_us: i64 = 500_000;
 /// Two taps of shift in this time lock the capitals.
 const caps_us: i64 = 400_000;
+/// The time of the popup after the release, and of the flash of the
+/// outline of a sent key.
+pub const linger_us: i64 = 150_000;
+pub const flash_us: i64 = 120_000;
+/// A press of this time on the space bar moves the cursor.
+pub const cursor_us: i64 = 300_000;
+/// The pixels of a slide for one character of the cursor.
+const cursor_px: f32 = 12;
+/// A held backspace: the first repeat, the time between characters, the
+/// start of whole words, and the time between words.
+pub const repeat_us: i64 = 500_000;
+const repeat_step_us: i64 = 100_000;
+pub const word_us: i64 = 1_000_000;
+const word_step_us: i64 = 250_000;
+/// The texts of the strip, and the height of the strip.
+const strip_max = 8;
+const strip_h: i32 = 34;
 
 const FieldEntry = struct { path: []u8, kind: Field };
 
@@ -91,7 +128,42 @@ const Press = struct {
     long: bool = false,
     /// The variant under the finger, when the variants show.
     sel: ?usize = null,
+    /// The last place of the finger.
+    x: f32 = 0,
+    y: f32 = 0,
+    /// The letters likely next at the press (`layouts.likely`).
+    likely: []const u8 = "",
+    /// The space bar moves the cursor from the point `cx`, `cy`, and
+    /// sent `sx` steps across and `sy` lines.
+    cursor: bool = false,
+    cx: f32 = 0,
+    cy: f32 = 0,
+    sx: i32 = 0,
+    sy: i32 = 0,
+    /// The characters and the words that a held backspace deleted.
+    chars: u32 = 0,
+    words: u32 = 0,
 };
+
+/// A short text, as the popup after the release and the strip keep it.
+const Short = struct {
+    buf: [16]u8 = undefined,
+    len: u8 = 0,
+
+    fn of(t: []const u8) Short {
+        var x: Short = .{};
+        const n = @min(t.len, x.buf.len);
+        @memcpy(x.buf[0..n], t[0..n]);
+        x.len = @intCast(n);
+        return x;
+    }
+    fn text(x: *const Short) []const u8 {
+        return x.buf[0..x.len];
+    }
+};
+
+/// The popup of a released key, until `until`.
+const Linger = struct { text: Short, r: geom.Rect, until: i64 };
 
 pub const State = struct {
     mode: Mode = .auto,
@@ -121,12 +193,23 @@ pub const State = struct {
     press: ?Press = null,
     /// The emoji picker, in the place of the keys while it is open.
     emoji: emoji.State = .{},
+    linger: ?Linger = null,
+    /// The outline of a sent key flashes until `until`.
+    flash: ?struct { r: geom.Rect, until: i64 } = null,
+    /// `-strip`, and its texts, the newest last.
+    strip: bool = false,
+    recent: [strip_max]Short = undefined,
+    recent_n: usize = 0,
+    haptics: bool = false,
+    /// `-command`: a command prefix, owned.
+    command: ?[]u8 = null,
 
     pub fn deinit(s: *State, gpa: std.mem.Allocator) void {
         for (s.langs.items) |l| gpa.free(l);
         s.langs.deinit(gpa);
         for (s.fields.items) |f| gpa.free(f.path);
         s.fields.deinit(gpa);
+        if (s.command) |c| gpa.free(c);
     }
 };
 
@@ -207,6 +290,11 @@ pub fn formOf(app: *App, w: i32, h: i32) Form {
 
 /// The height of the layer in a window of width `w` and height `h`.
 pub fn layerHeight(app: *App, w: i32, h: i32) i32 {
+    return keysHeight(app, w, h) + if (app.osk.strip) strip_h else 0;
+}
+
+/// The height of the keys of the layer, under the strip.
+fn keysHeight(app: *App, w: i32, h: i32) i32 {
     const g = geo(formOf(app, w, h));
     return g.rows * (g.key_h + g.pad) + g.pad;
 }
@@ -259,7 +347,7 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
     const g = geo(f);
     var rb: [8][]const u8 = undefined;
     const rows = rowsOf(app, f, &rb);
-    const lh = layerHeight(app, w, h);
+    const lh = keysHeight(app, w, h);
     const nrows: i32 = @intCast(rows.len);
     const kh = @max(@divTrunc(lh - g.pad, nrows) - g.pad, 1);
     const gap: i32 = if (app.osk.split and f == .tablet) @divTrunc(w, 4) else 0;
@@ -307,13 +395,72 @@ fn isLetters(app: *App) bool {
     return app.osk.page == .letters;
 }
 
-fn keyAt(list: []const KeyBox, x: f32, y: f32) ?usize {
+fn inside(r: geom.Rect, px: i32, py: i32) bool {
+    return px >= r.x and px < r.x + r.w and py >= r.y and py < r.y + r.h;
+}
+
+/// The hit area of a key: its box and half the room to the next key, so
+/// a touch between two keys goes to the nearer one.
+fn hitBox(app: *App, w: i32, h: i32, r: geom.Rect) geom.Rect {
+    const hp = @divTrunc(geo(formOf(app, w, h)).pad + 1, 2);
+    return .{ .x = r.x - hp, .y = r.y - hp, .w = r.w + 2 * hp, .h = r.h + 2 * hp };
+}
+
+/// The grown hit area of a likely letter: a fifth of the width more on
+/// each side, and an eighth of the height. The center of each other key
+/// stays outside it.
+fn grownBox(app: *App, w: i32, h: i32, r: geom.Rect) geom.Rect {
+    const b = hitBox(app, w, h, r);
+    const dx = @divTrunc(r.w, 5);
+    const dy = @divTrunc(r.h, 8);
+    return .{ .x = b.x - dx, .y = b.y - dy, .w = b.w + 2 * dx, .h = b.h + 2 * dy };
+}
+
+/// True when the key is a letter of `likely`.
+fn isLikely(k: layouts.Key, likely: []const u8) bool {
+    const t = switch (k) {
+        .text => |t| t,
+        else => return false,
+    };
+    return t.len == 1 and std.ascii.isAlphabetic(t[0]) and std.mem.indexOfScalar(u8, likely, std.ascii.toLower(t[0])) != null;
+}
+
+/// The key under a point: first a likely letter in its grown area, then
+/// a key in its hit area.
+fn keyAt(app: *App, w: i32, h: i32, list: []const KeyBox, likely: []const u8, x: f32, y: f32) ?usize {
     const px: i32 = @intFromFloat(@floor(std.math.clamp(x, -1e6, 1e6)));
     const py: i32 = @intFromFloat(@floor(std.math.clamp(y, -1e6, 1e6)));
-    for (list, 0..) |k, i| {
-        if (px >= k.r.x and px < k.r.x + k.r.w and py >= k.r.y and py < k.r.y + k.r.h) return i;
+    if (likely.len > 0 and app.osk.page == .letters) {
+        for (list, 0..) |k, i| if (isLikely(k.key, likely) and inside(grownBox(app, w, h, k.r), px, py)) return i;
     }
+    for (list, 0..) |k, i| if (inside(hitBox(app, w, h, k.r), px, py)) return i;
     return null;
+}
+
+/// The text before the cursor of the field with the focus, up to 64
+/// characters of its line. Empty when no field has the focus.
+fn beforeCursor(app: *App) []const u8 {
+    const it = app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    const script =
+        \\apply {{} {
+        \\    set w [focus]
+        \\    if {$w eq ""} return
+        \\    if {[winfo class $w] eq "Text"} { return [$w get "insert linestart" insert] }
+        \\    set i [$w index insert]
+        \\    string range [$w get] [expr {max(0, $i - 64)}] [expr {$i - 1}]
+        \\}}
+    ;
+    const v = it.eval(script) catch return "";
+    return it.str(v) catch "";
+}
+
+/// The letters likely next in the field with the focus.
+fn likelyNow(app: *App) []const u8 {
+    const l = current(app);
+    if (l.pairs == null or app.osk.page != .letters) return "";
+    return layouts.likely(l, beforeCursor(app));
 }
 
 /// The text of the key that the variants of a long press belong to.
@@ -333,13 +480,28 @@ pub fn variantBox(key: geom.Rect, count: usize, i: usize, w: i32) geom.Rect {
     return .{ .x = x0 + @as(i32, @intCast(i)) * c, .y = key.y - c - 4, .w = c, .h = c };
 }
 
-/// The popup of a pressed key: above the key, wider than it, with its
-/// lower edge on the key, and inside the window.
+/// The popup of a pressed key: wider than the key, above it, and moved
+/// three quarters of a key away from the thumb that pressed it: to the
+/// right for a key in the left half of the window, else to the left. It
+/// stays inside the window.
 pub fn popupBox(key: geom.Rect, w: i32) geom.Rect {
     const pw = @max(key.w + 16, 44);
     const ph = @max(key.h, 44) + 8;
-    const x = std.math.clamp(key.x + @divTrunc(key.w - pw, 2), 0, @max(w - pw, 0));
-    return .{ .x = x, .y = key.y - ph + 4, .w = pw, .h = ph };
+    const side = @divTrunc(key.w * 3, 4);
+    const off = if (key.x + @divTrunc(key.w, 2) < @divTrunc(w, 2)) side else -side;
+    const x = std.math.clamp(key.x + @divTrunc(key.w - pw, 2) + off, 0, @max(w - pw, 0));
+    return .{ .x = x, .y = key.y - ph - 6, .w = pw, .h = ph };
+}
+
+/// The text of the popup of a key: the text that goes in, with a
+/// waiting dead key joined.
+fn popupText(app: *App, k: layouts.Key) []const u8 {
+    const s = &app.osk;
+    return switch (k) {
+        .text => |t| if (s.dead) |d| layouts.compose(current(app), d, t) orelse t else t,
+        .dead => |d| d,
+        else => "",
+    };
 }
 
 // ---- Show and hide ----
@@ -370,6 +532,7 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.shifted = false;
     s.caps = false;
     s.dead = null;
+    s.recent_n = 0;
     s.emoji.close();
     sendInsets(app, win, true);
 }
@@ -379,6 +542,8 @@ fn hideNow(app: *App) void {
     if (!s.visible) return;
     s.visible = false;
     s.press = null;
+    s.linger = null;
+    s.flash = null;
     s.forced = false;
     const win: *plat.Window = @ptrCast(@alignCast(@constCast(s.win.?)));
     s.win = null;
@@ -433,18 +598,80 @@ pub fn sendKey(app: *App, win: *plat.Window, name: []const u8) void {
     app.handleEvent(k);
 }
 
+/// Commits a text and adds it to the strip.
+fn commitTyped(app: *App, win: *plat.Window, text: []const u8) void {
+    const s = &app.osk;
+    if (s.recent_n == strip_max) {
+        std.mem.copyForwards(Short, s.recent[0 .. strip_max - 1], s.recent[1..strip_max]);
+        s.recent_n -= 1;
+    }
+    s.recent[s.recent_n] = Short.of(text);
+    s.recent_n += 1;
+    commitText(app, win, text);
+}
+
+/// Sends `n` presses of BackSpace, and removes the last texts of the strip.
+fn deleteBack(app: *App, win: *plat.Window, n: usize) void {
+    const s = &app.osk;
+    var i: usize = 0;
+    while (i < n) : (i += 1) {
+        if (s.recent_n > 0) s.recent_n -= 1;
+        sendKey(app, win, "BackSpace");
+    }
+}
+
+/// The count of characters of the last word before the cursor, with the
+/// spaces after it: the characters that the deletion of a word deletes.
+fn lastWord(text: []const u8) usize {
+    var end = text.len;
+    var n: usize = 0;
+    while (end > 0 and text[end - 1] == ' ') : (n += 1) end -= 1;
+    while (end > 0 and text[end - 1] != ' ') {
+        end -= 1;
+        // A UTF-8 continuation byte is part of the character before it.
+        if (text[end] & 0xc0 != 0x80) n += 1;
+    }
+    return @max(n, 1);
+}
+
+/// A sent key: the haptic of the device host and the `-command` script.
+fn sent(app: *App, what: []const u8) void {
+    const s = &app.osk;
+    if (s.haptics) if (app.it.hosts.device) |h| if (h.haptic) |f| {
+        _ = f(h.ctx, .light);
+    };
+    const c = s.command orelse return;
+    const it = app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    const prefix = (Value{ .str = c }).asList(it.alloc()) catch return;
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    words.appendSlice(it.alloc(), prefix) catch return;
+    words.append(it.alloc(), .{ .str = what }) catch return;
+    _ = it.evalWords(words.items) catch |e| app.backgroundError(e);
+}
+
+/// The name of a key for `-command`: its text, else the name of the key.
+fn keyName(k: layouts.Key) []const u8 {
+    return switch (k) {
+        .text => |t| t,
+        .dead => |d| d,
+        else => @tagName(k),
+    };
+}
+
 /// Types a character of a key: a waiting dead key joins it.
 fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     const s = &app.osk;
     if (s.dead) |d| {
         s.dead = null;
         if (layouts.compose(current(app), d, text)) |out| {
-            commitText(app, win, out);
+            commitTyped(app, win, out);
         } else {
-            commitText(app, win, d);
-            commitText(app, win, text);
+            commitTyped(app, win, d);
+            commitTyped(app, win, text);
         }
-    } else commitText(app, win, text);
+    } else commitTyped(app, win, text);
     // The shift of one letter; caps lock keeps it.
     if (!s.caps) s.shifted = false;
 }
@@ -476,7 +703,7 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .text => |t| typeText(app, win, t),
         .dead => |d| s.dead = d,
         .shift => tapShift(app),
-        .backspace => sendKey(app, win, "BackSpace"),
+        .backspace => deleteBack(app, win, 1),
         .@"return" => sendKey(app, win, "Return"),
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
@@ -521,24 +748,39 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
     if (!shows(app, top)) return false;
     if (s.emoji.open) return emoji.touch(app, top, id, phase, x, y);
     const win = app.winOf(top).?;
+    const w = top.geom.w;
+    const h = top.geom.h;
     var buf: [max_keys]KeyBox = undefined;
-    const list = keys(app, top.geom.w, top.geom.h, &buf);
+    const list = keys(app, w, h, &buf);
     const l = current(app);
     switch (phase) {
         .began => {
-            if (y < @as(f32, @floatFromInt(top.geom.h - layerHeight(app, top.geom.w, top.geom.h)))) return false;
+            if (y < @as(f32, @floatFromInt(h - layerHeight(app, w, h)))) return false;
             s.press = null;
-            if (keyAt(list, x, y)) |i| s.press = .{ .id = id, .key = i, .down_us = nowUs(app) };
+            const likely = likelyNow(app);
+            if (keyAt(app, w, h, list, likely, x, y)) |i|
+                s.press = .{ .id = id, .key = i, .down_us = nowUs(app), .x = x, .y = y, .likely = likely };
             invalidate(top);
             return true;
         },
         .moved => {
             const p = &(s.press orelse return false);
             if (p.id != id) return false;
+            p.x = x;
+            p.y = y;
             holdCheck(app, p, list);
             if (p.long) {
                 const vs = layouts.variants(l, keyText(list[p.key].key));
-                p.sel = variantAt(list[p.key].r, vs, top.geom.w, x, y);
+                p.sel = variantAt(list[p.key].r, vs, w, x, y);
+            } else if (p.cursor) {
+                moveCursor(app, win, p, list[p.key].r.h);
+            } else if (p.chars == 0) {
+                // A slide to correct: the key under the finger is the
+                // pressed key, and its long press starts again.
+                if (keyAt(app, w, h, list, p.likely, x, y)) |i| if (i != p.key) {
+                    p.key = i;
+                    p.down_us = nowUs(app);
+                };
             }
             invalidate(top);
             return true;
@@ -550,18 +792,29 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             invalidate(top);
             var q = p;
             holdCheck(app, &q, list);
-            const kb = list[p.key];
             if (q.long) {
+                const kb = list[p.key];
                 const vs = layouts.variants(l, keyText(kb.key));
-                if (variantAt(kb.r, vs, top.geom.w, x, y)) |i| {
+                if (variantAt(kb.r, vs, w, x, y)) |i| {
                     var it = std.mem.tokenizeScalar(u8, vs, ' ');
                     var n: usize = 0;
-                    while (it.next()) |v| : (n += 1) if (n == i) typeText(app, win, v);
+                    while (it.next()) |v| : (n += 1) if (n == i) {
+                        released(app, kb.r, v, w);
+                        typeText(app, win, v);
+                        sent(app, v);
+                    };
                 }
                 return true;
             }
-            if (keyAt(list, x, y) == p.key) activate(app, win, kb.key);
-            invalidate(top);
+            // A space bar that moved the cursor and a held backspace that
+            // deleted send no key at the release.
+            if (q.cursor or q.chars > 0) return true;
+            const i = keyAt(app, w, h, list, p.likely, x, y) orelse return true;
+            const kb = list[i];
+            const text = popupText(app, kb.key);
+            released(app, kb.r, text, w);
+            activate(app, win, kb.key);
+            sent(app, keyName(kb.key));
             return true;
         },
         .cancelled => {
@@ -572,6 +825,74 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             };
             return false;
         },
+    }
+}
+
+/// The release of a key: the flash of its outline, and the popup of its
+/// text for 150 ms.
+fn released(app: *App, r: geom.Rect, text: []const u8, w: i32) void {
+    const s = &app.osk;
+    const now = nowUs(app);
+    s.flash = .{ .r = r, .until = now + flash_us };
+    s.linger = if (text.len > 0) .{ .text = Short.of(text), .r = popupBox(r, w), .until = now + linger_us } else null;
+}
+
+/// Sends the arrow keys of the slide of the finger on the space bar
+/// since the last call.
+fn moveCursor(app: *App, win: *plat.Window, p: *Press, kh: i32) void {
+    const fx: i32 = @intFromFloat(std.math.clamp((p.x - p.cx) / cursor_px, -1e6, 1e6));
+    const fy: i32 = @intFromFloat(std.math.clamp((p.y - p.cy) / @as(f32, @floatFromInt(@max(kh, 1))), -1e6, 1e6));
+    while (p.sx < fx) : (p.sx += 1) sendKey(app, win, "Right");
+    while (p.sx > fx) : (p.sx -= 1) sendKey(app, win, "Left");
+    while (p.sy < fy) : (p.sy += 1) sendKey(app, win, "Down");
+    while (p.sy > fy) : (p.sy -= 1) sendKey(app, win, "Up");
+}
+
+/// The timed parts of a frame: the space bar that starts to move the
+/// cursor, the repeats of a held backspace, and the end of the popup and
+/// of the flash after a release. From `App.frame`.
+pub fn tick(app: *App, top: *Widget, now: i64) void {
+    const s = &app.osk;
+    if (!shows(app, top) or s.emoji.open) return;
+    if (s.linger) |g| if (now >= g.until) {
+        s.linger = null;
+        invalidate(top);
+    };
+    if (s.flash) |f| if (now >= f.until) {
+        s.flash = null;
+        invalidate(top);
+    };
+    const p = &(s.press orelse return);
+    var buf: [max_keys]KeyBox = undefined;
+    const list = keys(app, top.geom.w, top.geom.h, &buf);
+    if (p.key >= list.len) return;
+    const held = now - p.down_us;
+    switch (list[p.key].key) {
+        .space => if (!p.cursor and held >= cursor_us) {
+            p.cursor = true;
+            p.cx = p.x;
+            p.cy = p.y;
+            invalidate(top);
+        },
+        .backspace => if (held >= repeat_us) {
+            const win = app.winOf(top).?;
+            // A character each 100 ms from 500 ms to 1 s, then a word
+            // each 250 ms.
+            const chars: u32 = @intCast(@min(@divTrunc(@min(held, word_us) - repeat_us, repeat_step_us) + 1, @divTrunc(word_us - repeat_us, repeat_step_us)));
+            const words: u32 = if (held >= word_us) @intCast(@divTrunc(held - word_us, word_step_us) + 1) else 0;
+            while (p.chars < chars) : (p.chars += 1) {
+                deleteBack(app, win, 1);
+                sent(app, "backspace");
+                if (s.press == null) return;
+            }
+            while (p.words < words) : (p.words += 1) {
+                deleteBack(app, win, lastWord(beforeCursor(app)));
+                sent(app, "backspace");
+                if (s.press == null) return;
+            }
+            invalidate(top);
+        },
+        else => {},
     }
 }
 
@@ -673,6 +994,7 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
     try paint.styledBox(b, bar, &bar_st);
+    if (s.strip) try paintStrip(app, top, b, bar, &st);
     for (list, 0..) |k, i| {
         try paint.styledBox(b, k.r, &st);
         const lit = (s.shifted and k.key == .shift and !s.caps) or (s.dead != null and k.key == .dead and std.mem.eql(u8, s.dead.?, k.key.dead));
@@ -684,26 +1006,39 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
             mark.background2 = null;
             try paint.styledBox(b, k.r, &mark);
         }
+        const moving = down and s.press.?.cursor;
         const text = switch (k.key) {
             // Caps lock has its own mark.
             .shift => if (s.caps) "\u{21ea}" else label(l, k.key),
+            // The space bar that moves the cursor shows the arrows.
+            .space => if (moving) "\u{2190} \u{2192}" else "",
             .symbols => if (f == .@"tablet-landscape") "?123" else "123",
             else => label(l, k.key),
         };
         try paint.label(top, b, k.r, text, &st, .center, .left);
     }
+    const now = nowUs(app);
+    // The flash of the outline of a sent key.
+    if (s.flash) |fl| if (now < fl.until) {
+        var ol = st;
+        ol.background = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+        ol.background2 = null;
+        ol.border_width = .{ 2, 2, 2, 2 };
+        ol.border_color = fg;
+        try paint.styledBox(b, fl.r, &ol);
+        app.anim_more = true;
+    };
+    // The popup of a released key fades in 150 ms; a press hides it.
+    if (s.linger) |g| if (now < g.until and s.press == null) {
+        const left: u16 = @intCast(@divTrunc((g.until - now) * 255, linger_us));
+        try paintPopup(top, b, g.r, g.text.text(), &st, bg, fg, @intCast(@min(left, 255)));
+        app.anim_more = true;
+    };
     const p = s.press orelse return;
+    app.anim_more = true;
     // The popup of a pressed character, until the variants show.
     if (!p.long) switch (list[p.key].key) {
-        .text, .dead => {
-            const r = popupBox(list[p.key].r, top.geom.w);
-            var pop = st;
-            pop.radius = .{ 10, 10, 10, 10 };
-            pop.border_width = .{ 1, 1, 1, 1 };
-            pop.border_color = mix(bg, fg, 90);
-            try paint.styledBox(b, r, &pop);
-            try paint.label(top, b, r, label(l, list[p.key].key), &st, .center, .left);
-        },
+        .text, .dead => try paintPopup(top, b, popupBox(list[p.key].r, top.geom.w), popupText(app, list[p.key].key), &st, bg, fg, 255),
         else => {},
     };
     // The long press asks for frames until the variants show.
@@ -730,6 +1065,38 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
         }
         try paint.label(top, b, r, v, &st, .center, .left);
     }
+}
+
+/// A popup at `r` with `text`, with the opacity `alpha` of 255.
+fn paintPopup(top: *Widget, b: *scene.Builder, r: geom.Rect, text: []const u8, st: *const Style, bg: geom.Color, fg: geom.Color, alpha: u8) !void {
+    var pop = st.*;
+    pop.radius = .{ 10, 10, 10, 10 };
+    pop.border_width = .{ 1, 1, 1, 1 };
+    pop.border_color = mix(bg, fg, 90);
+    pop.border_color.a = alpha;
+    pop.background.a = alpha;
+    pop.color.a = alpha;
+    pop.font.size = 24;
+    try paint.styledBox(b, r, &pop);
+    try paint.label(top, b, r, text, &pop, .center, .left);
+}
+
+/// The strip at the top of the layer: the last texts typed, the newest
+/// at the right, in large type. A space shows as an open box.
+fn paintStrip(app: *App, top: *Widget, b: *scene.Builder, bar: geom.Rect, st: *const Style) !void {
+    const s = &app.osk;
+    var buf: [strip_max * 16 + 8]u8 = undefined;
+    var n: usize = 0;
+    for (s.recent[0..s.recent_n]) |*r| {
+        const t = if (std.mem.eql(u8, r.text(), " ")) "\u{2423}" else r.text();
+        if (n + t.len > buf.len) break;
+        @memcpy(buf[n .. n + t.len], t);
+        n += t.len;
+    }
+    var ts = st.*;
+    ts.font.size = 22;
+    const r: geom.Rect = .{ .x = bar.x + 12, .y = bar.y + 2, .w = bar.w - 24, .h = strip_h - 4 };
+    try paint.label(top, b, r, buf[0..n], &ts, .e, .right);
 }
 
 // ---- The command ztk::keyboard ----
@@ -839,7 +1206,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return str(it, current(app).name);
     }
     if (eq(u8, sub, "configure")) {
-        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list? ?-form name? ?-split boolean?");
+        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list? ?-form name? ?-split boolean? ?-strip boolean? ?-haptics boolean? ?-command script?");
         var i: usize = 2;
         while (i < argv.len) : (i += 2) {
             const opt = try it.str(argv[i]);
@@ -856,7 +1223,16 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             } else if (eq(u8, opt, "-split")) {
                 const v = try it.str(argv[i + 1]);
                 s.split = @import("../options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
-            } else return it.fail("bad option \"{s}\": must be -form, -languages, -mode, or -split", .{opt});
+            } else if (eq(u8, opt, "-strip") or eq(u8, opt, "-haptics")) {
+                const v = try it.str(argv[i + 1]);
+                const on = @import("../options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
+                if (eq(u8, opt, "-strip")) s.strip = on else s.haptics = on;
+            } else if (eq(u8, opt, "-command")) {
+                const v = try it.str(argv[i + 1]);
+                const copy = if (v.len == 0) null else app.gpa.dupe(u8, v) catch return error.OutOfMemory;
+                if (s.command) |c| app.gpa.free(c);
+                s.command = copy;
+            } else return it.fail("bad option \"{s}\": must be -command, -form, -haptics, -languages, -mode, -split, or -strip", .{opt});
         }
         refresh(app);
         return Value.empty;
@@ -899,11 +1275,48 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         const k = list[p.key];
         const has_popup = !p.long and (k.key == .text or k.key == .dead);
         const r = popupBox(k.r, top.geom.w);
+        const name = try ztcl.value.newList(it.alloc(), &.{try str(it, keyName(k.key))});
         const text = if (has_popup)
-            try std.fmt.allocPrint(it.alloc(), "key {s} popup {{{d} {d} {d} {d}}}", .{ @tagName(k.key), r.x, r.y, r.w, r.h })
+            try std.fmt.allocPrint(it.alloc(), "key {s} name {s} text {s} popup {{{d} {d} {d} {d}}} cursor {d}", .{ @tagName(k.key), try it.str(name), try it.str(try ztcl.value.newList(it.alloc(), &.{try str(it, popupText(app, k.key))})), r.x, r.y, r.w, r.h, @intFromBool(p.cursor) })
         else
-            try std.fmt.allocPrint(it.alloc(), "key {s} popup {{}}", .{@tagName(k.key)});
+            try std.fmt.allocPrint(it.alloc(), "key {s} name {s} text {{}} popup {{}} cursor {d}", .{ @tagName(k.key), try it.str(name), @intFromBool(p.cursor) });
         return .{ .str = text };
+    }
+    if (eq(u8, sub, "feedback")) {
+        // For tests: the popup of a release while it shows, the flash,
+        // the texts of the strip, and the letters likely next.
+        if (argv.len != 2) return it.wrongArgs("ztk::keyboard feedback");
+        const now = nowUs(app);
+        var out: std.ArrayListUnmanaged(Value) = .empty;
+        const a = it.alloc();
+        try out.append(a, try str(it, "linger"));
+        if (s.linger) |g| {
+            if (now < g.until) try out.append(a, try ztcl.value.newList(a, &.{ try str(it, g.text.text()), try num(it, g.r.x), try num(it, g.r.y), try num(it, g.r.w), try num(it, g.r.h) })) else try out.append(a, Value.empty);
+        } else try out.append(a, Value.empty);
+        try out.append(a, try str(it, "flash"));
+        try out.append(a, try num(it, @intFromBool(if (s.flash) |f| now < f.until else false)));
+        var strip: std.ArrayListUnmanaged(Value) = .empty;
+        for (s.recent[0..s.recent_n]) |*r| try strip.append(a, try str(it, r.text()));
+        try out.append(a, try str(it, "strip"));
+        try out.append(a, try ztcl.value.newList(a, strip.items));
+        try out.append(a, try str(it, "likely"));
+        try out.append(a, try str(it, likelyNow(app)));
+        return ztcl.value.newList(a, out.items);
+    }
+    if (eq(u8, sub, "hits")) {
+        // For tests and pictures: the hit area of each key, grown for a
+        // likely letter, as the keys give the boxes.
+        const top = (if (app.window) |w| app.topOfWindow(w) else null) orelse return it.fail("no window", .{});
+        var buf: [max_keys]KeyBox = undefined;
+        const list = keys(app, top.geom.w, top.geom.h, &buf);
+        const likely = likelyNow(app);
+        var out: std.ArrayListUnmanaged(Value) = .empty;
+        for (list) |k| {
+            const grown = likely.len > 0 and s.page == .letters and isLikely(k.key, likely);
+            const r = if (grown) grownBox(app, top.geom.w, top.geom.h, k.r) else hitBox(app, top.geom.w, top.geom.h, k.r);
+            try out.append(it.alloc(), try ztcl.value.newList(it.alloc(), &.{ try str(it, keyName(k.key)), try num(it, r.x), try num(it, r.y), try num(it, r.w), try num(it, r.h), try num(it, @intFromBool(grown)) }));
+        }
+        return ztcl.value.newList(it.alloc(), out.items);
     }
     if (eq(u8, sub, "field")) {
         if (argv.len != 3 and argv.len != 5) return it.wrongArgs("ztk::keyboard field pathName ?-inputtype type?");

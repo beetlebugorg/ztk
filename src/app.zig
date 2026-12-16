@@ -1940,6 +1940,9 @@ pub const App = struct {
         const rend = app.renderOf(top);
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
+        // The timed answers of the on-screen keyboard: key repeat and
+        // the end of the popup of a release.
+        @import("osk/keyboard.zig").tick(app, top, now);
         var animating = anim.tick(app, now) or opt_running;
         // A widget moves to its new place (`layout.startSlide`).
         // A frame paints until a paint has no widget on the way.

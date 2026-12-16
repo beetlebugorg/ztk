@@ -105,6 +105,36 @@ emoji with tones shows the tones. Each emoji goes to the field as one
 - Two taps of shift within 400 ms lock the capitals. A pressed
   character shows a popup above the finger.
 
+## Answers to a press (ztk#2432)
+
+- The pressed key changes its color in the frame of the touch. The
+  popup sits above the key, three quarters of a key to the side away
+  from the thumb (the half of the window of the key gives the thumb),
+  and shows the text that goes in, with a waiting dead key joined.
+- A slide changes the pressed key; the key under the finger at the
+  release goes in. A release outside each key types no text.
+- After the release the popup stays 150 ms and fades, and the outline
+  of the sent key flashes for 120 ms. `tick` (from `App.frame`) ends
+  them and runs the other timed parts.
+- `-strip 1` adds a strip of 34 pixels with the last 8 texts typed. It
+  is off by default, so the inset and the pictures of the other
+  platforms stay the same.
+- Hit areas: each key has its box and half the room to the next key. A
+  layout record with `pairs` (en-US and en-GB) grows the area of the
+  letters likely after the character before the cursor (`focus`, then
+  the text of the field up to the cursor). The table is fixed, so the
+  result depends only on the text and the point.
+- The space bar after 300 ms sends `Left`, `Right`, `Up`, and `Down` for
+  the slide. A held backspace sends `BackSpace` each 100 ms from 500 ms,
+  and from 1 s the characters of the last word each 250 ms.
+- `-haptics 1` calls the `haptic` function of the device host of ztcl
+  (`it.hosts.device`), which only an embedder or a platform with
+  haptics sets. `-command` runs a script for each sent key, for a sound
+  or a haptic of the app.
+- `src/tests/keyboard_feedback.tcl` checks each part with `ztk::inject`
+  and `ztk::clock`, and each layout. `tools/keyboard-feedback-shots.tcl`
+  makes the pictures.
+
 ## Input methods
 
 Chinese, Japanese, Korean, and other languages that need an input method

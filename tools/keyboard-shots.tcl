@@ -56,7 +56,14 @@ proc layerTop {} {
     expr {[winfo height .] - [dict get [ztk::keyboard state] height] - 70}
 }
 
+# The popup and the flash of the last release end after 150 ms.
+proc settle {} {
+    ztk::clock set [expr {[ztk::clock get] + 200}]
+    update
+}
+
 proc setup {size scheme} {
+    settle
     ztk::style scheme $scheme
     wm geometry . $size
     ztk::keyboard level base
@@ -117,8 +124,10 @@ update
 setup 390x844 light
 shot shift-off-light [layerTop]
 tap [keyOf {$kind eq "shift"}]
+settle
 shot shift-once-light [layerTop]
 tap [keyOf {$kind eq "shift"}]
+settle
 shot shift-caps-light [layerTop]
 
 # A pressed special key in each scheme.

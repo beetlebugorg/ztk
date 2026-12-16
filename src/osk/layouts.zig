@@ -31,7 +31,34 @@ pub const Layout = struct {
     shift: []const []const u8,
     variants: []const Variant = &.{},
     dead: []const Dead = &.{},
+    /// The letters most likely after each letter `a` to `z`, and in the
+    /// last entry at the start of a word, the most likely first. The hit
+    /// area of a likely key grows (`keyboard.zig`). Null: no key grows.
+    pairs: ?*const [27][]const u8 = null,
 };
+
+/// The letter pairs of English: for each letter, the letters that often
+/// follow it, and the common first letters of a word. The lists are a
+/// choice by hand from common English bigrams. No count of a text in
+/// this repository measured them.
+pub const en_pairs = [27][]const u8{
+    "ntslr", "eloua", "ohetk", "eiosa", "rsndal", "oirea", "ehroa", "eaiot", "ntscol",
+    "uoae",  "eins",  "eilay", "eaopi", "dgtes",  "nrufm", "reoal", "u",     "eoias",
+    "tehis", "heior", "rsntl", "eia",   "ahieo",  "ptc",   "oesa",  "eaz",   "tasoiwh",
+};
+
+/// The letters likely after the text `before` in the layout `l`: the
+/// entry of its last letter, else the start of a word after a space, a
+/// mark, or no text. Empty for a layout with no table, or after a
+/// character that is no ASCII letter.
+pub fn likely(l: *const Layout, before: []const u8) []const u8 {
+    const t = l.pairs orelse return "";
+    if (before.len == 0) return t[26];
+    const c = before[before.len - 1];
+    if (std.ascii.isAlphabetic(c)) return t[std.ascii.toLower(c) - 'a'];
+    if (c < 0x80 and !std.ascii.isAlphanumeric(c)) return t[26];
+    return "";
+}
 
 /// The bottom row of each letters layout.
 pub const bottom = "{symbols} {globe} {emoji} {space} {return}";
@@ -59,6 +86,7 @@ pub const all = [_]Layout{
     .{
         .name = "en-US",
         .label = "EN",
+        .pairs = &en_pairs,
         .base = &.{ "q w e r t y u i o p", "a s d f g h j k l", "{shift} z x c v b n m {backspace}" },
         .shift = &.{ "Q W E R T Y U I O P", "A S D F G H J K L", "{shift} Z X C V B N M {backspace}" },
         .variants = &.{
@@ -171,6 +199,7 @@ pub const all = [_]Layout{
     .{
         .name = "en-GB",
         .label = "EN",
+        .pairs = &en_pairs,
         .base = &.{ "q w e r t y u i o p", "a s d f g h j k l", "{shift} z x c v b n m {backspace}" },
         .shift = &.{ "Q W E R T Y U I O P", "A S D F G H J K L", "{shift} Z X C V B N M {backspace}" },
         .variants = &.{
@@ -615,6 +644,15 @@ pub fn variants(l: *const Layout, key: []const u8) []const u8 {
 pub fn compose(l: *const Layout, dead: []const u8, base: []const u8) ?[]const u8 {
     for (l.dead) |d| if (std.mem.eql(u8, d.dead, dead) and std.mem.eql(u8, d.base, base)) return d.out;
     return null;
+}
+
+test "the likely letters follow the last letter" {
+    const en = find("en-US").?;
+    try std.testing.expectEqualStrings("u", likely(en, "q"));
+    try std.testing.expectEqualStrings("u", likely(en, "Q"));
+    try std.testing.expectEqualStrings(en_pairs[26], likely(en, "hi "));
+    try std.testing.expectEqualStrings(en_pairs[26], likely(en, ""));
+    try std.testing.expectEqualStrings("", likely(find("de").?, "q"));
 }
 
 test "each record has the same rows in its two levels" {
