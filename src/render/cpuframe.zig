@@ -264,6 +264,7 @@ fn area(r: Rect) u64 {
 
 /// The count of threads of a large CPU draw: the count of CPUs, at most `cpu.max_bands`.
 pub fn cpuThreads() u32 {
+    if (comptime @import("builtin").single_threaded) return 1;
     const n = std.Thread.getCpuCount() catch 1;
     return @intCast(@min(n, cpu.max_bands));
 }

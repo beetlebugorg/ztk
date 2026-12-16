@@ -133,6 +133,12 @@ pub const max_bands = 8;
 /// band to the caller's thread. Each pixel gets the value of a draw on
 /// one thread.
 pub fn renderBands(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, threads: u32) void {
+    // A build with no threads (the Pi with no OS) draws the bands on the
+    // cores of `cores.run`, and a whole image with the GPU device.
+    if (comptime @import("builtin").single_threaded) {
+        if (region[0] == 0 and region[1] == 0 and region[2] == out.width and region[3] == out.height) return renderFull(scene, atlas_ptr, out);
+        return renderRegion(scene, atlas_ptr, out, region);
+    }
     const rows: u32 = @intCast(@max(region[3] - region[1], 0));
     const n: u32 = @max(1, @min(@min(threads, max_bands), rows / 64));
     if (n <= 1) return renderRegion(scene, atlas_ptr, out, region);

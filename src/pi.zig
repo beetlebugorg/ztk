@@ -67,12 +67,18 @@ fn now() i64 {
 /// Runs the events and the timers that are due, and writes the changed
 /// rows of the window into the framebuffer.
 fn step() void {
-    head.now_us = now();
+    const t0 = now();
+    head.now_us = t0;
     _ = app.doOneEvent(false) catch {};
+    const t1 = now();
     app.flush() catch {};
+    const t2 = now();
+    script_us += t1 - t0;
+    draw_us += t2 - t1;
     const win = app.window orelse return;
     const img = head.image(win) orelse return;
     if (img.width == fb.width and img.height == fb.height) _ = fb.present(img);
+    present_us += now() - t2;
 }
 
 /// A turn of a `vwait` or a `tkwait`: one step, then a sleep of one
@@ -127,6 +133,7 @@ fn run() u32 {
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
+    head.damage_only = true;
     // A view wider than the framebuffer draws at a scale below 1: the
     // script keeps its layout, and the CPU draws only the pixels of the
     // screen.
@@ -158,6 +165,11 @@ fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
 
 /// The time of the main loop in work and in all, for `tclos::stats`.
 var busy_us: i64 = 0;
+/// The parts of the busy time: the events and the script, the draw of the
+/// frame, and the copy to the framebuffer.
+var script_us: i64 = 0;
+var draw_us: i64 = 0;
+var present_us: i64 = 0;
 var total_us: i64 = 0;
 
 /// `tclos::stats`: a dict of the frames that the backend drew, the busy
@@ -167,6 +179,6 @@ var total_us: i64 = 0;
 /// divides the differences.
 fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000 });
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us });
     return .{ .str = text };
 }

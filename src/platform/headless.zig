@@ -45,6 +45,7 @@ const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
 const cpu = @import("../render/cpu.zig");
+const cpuframe = @import("../render/cpuframe.zig");
 const Image = @import("../render/renderer.zig").Image;
 
 /// What the render thread owns for one window: its copy of the atlas and the image.
@@ -54,6 +55,8 @@ const Surface = struct {
     image: ?Image = null,
     popup: bool = false,
     win: ?*const Window = null,
+    /// The back image of `damage_only`, which owns `image` then.
+    back: cpuframe.Back = .{},
 };
 
 /// A window of the backend. `min` is the least size of the last
@@ -98,6 +101,9 @@ pub const Headless = struct {
     /// Counts of calls, for the tests.
     frames_requested: u32 = 0,
     frames_drawn: u32 = 0,
+    /// Draw only the damage of each frame into a back image that keeps
+    /// the last frame (`render/cpuframe.zig`). The Pi with no OS sets it.
+    damage_only: bool = false,
     /// Counts the atlas patches that the draws applied, so a page knows when to upload the atlas again.
     patches_applied: u32 = 0,
     /// True: `draw` counts the frame and skips the CPU draw, for the benchmark.
@@ -1060,7 +1066,8 @@ pub const Headless = struct {
     }
 
     fn freeSurface(h: *Headless, surf: *Surface) void {
-        if (surf.image) |im| h.gpa.free(im.pixels);
+        if (surf.back.image == null) if (surf.image) |im| h.gpa.free(im.pixels);
+        surf.back.deinit(h.gpa);
         surf.atlas.deinit();
         h.gpa.destroy(surf);
     }
@@ -1088,6 +1095,14 @@ pub const Headless = struct {
             return;
         }
         const scene = &frame.scene;
+        if (h.damage_only) {
+            // The back image keeps the last frame: draw only what changed.
+            if (surf.back.image == null) if (surf.image) |im| h.gpa.free(im.pixels);
+            _ = try surf.back.draw(h.gpa, scene, &surf.atlas, frame.patches.items);
+            surf.image = surf.back.image;
+            h.frames_drawn += 1;
+            return;
+        }
         const need = @as(usize, scene.width) * scene.height * 4;
         if (surf.image == null or surf.image.?.pixels.len != need or surf.image.?.width != scene.width) {
             if (surf.image) |im| h.gpa.free(im.pixels);
