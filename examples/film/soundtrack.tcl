@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 #
 # Renders the soundtrack of the film to a WAV file, with no sound
 # device: ztcl::audio's offline device mixes every note at its frame.

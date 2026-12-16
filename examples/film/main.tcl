@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 #
 # ztk film: a 60-second film of concept apps, each a ztk mock-up
 # drawn live on a canvas, with a soundtrack made by ztcl::audio.

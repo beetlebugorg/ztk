@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 #
 # Scene: Home: a Raspberry Pi touchscreen. A concept mock-up: it looks like an app and only
 # plays a demo.

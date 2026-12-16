@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 # The music bed of the commercial: smooth synthwave at 120 BPM, Am F C G,
 # with piano and drums, made by ztcl::audio. `musicBar N T` plays bar N
 # at T ms from the start: live with -in, or with the offline device.

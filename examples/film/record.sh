@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 #
 # Records the film to a 1080p MP4 with its soundtrack, on Windows
 # with ffmpeg's gdigrab. ztk draws with the GPU, so this grabs the

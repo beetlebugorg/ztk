@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jeremy Collins
-# SPDX-License-Identifier: BSD-3-Clause
+# SPDX-License-Identifier: BSD-2-Clause
 #
 # Drawing helpers for the film: colors, rounded rectangles, soft
 # shadows, gradients, and small vector icons, all canvas items.
