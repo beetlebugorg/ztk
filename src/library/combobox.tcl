@@ -45,11 +45,19 @@ proc ttk::combobox::SelectEntry {cb index} {
     event generate $cb <<ComboboxSelected>> -when mark
 }
 
+# The index of the current value, or -1 for none: Tk 9.1 gives the empty
+# string for none.
+proc ttk::combobox::Current {cb} {
+    set i [$cb current]
+    if {$i eq ""} {return -1}
+    return $i
+}
+
 # The wheel over the field steps the current value, with no wrap.
 proc ttk::combobox::Scroll {cb dir} {
     if {[$cb instate disabled]} return
     set max [llength [$cb cget -values]]
-    set current [expr {[$cb current] + $dir}]
+    set current [expr {[Current $cb] + $dir}]
     if {$max != 0 && $current == $current % $max} {
         SelectEntry $cb $current
     }
@@ -134,7 +142,7 @@ proc ttk::combobox::ConfigureListbox {cb} {
     variable Values
     set f [PopdownWindow $cb].f
     set values [$cb cget -values]
-    set current [expr {max([$cb current], 0)}]
+    set current [expr {max([Current $cb], 0)}]
     set Values($cb) $values
     $f.l selection clear 0 end
     $f.l selection set $current

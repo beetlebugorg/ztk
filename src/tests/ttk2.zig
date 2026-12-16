@@ -553,3 +553,16 @@ test "spinbox and ttk::spinbox: the errors of wish (#2400)" {
     };
     for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
 }
+
+test "ttk: the list of a combobox with no current value opens in Tcl 9 (ztk#2387)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("pack [ttk::combobox .cb -values {a b c}]; update idletasks");
+    try t.expectEqualStrings("", try h.eval(".cb current"));
+    _ = try h.eval("ttk::combobox::Post .cb");
+    try t.expectEqualStrings("0 1", try h.eval("list [.cb.popdown.f.l curselection] [winfo ismapped .cb.popdown]"));
+    _ = try h.eval("ttk::combobox::Unpost .cb; ttk::combobox::Scroll .cb 1");
+    try t.expectEqualStrings("a", try h.eval(".cb get"));
+}
