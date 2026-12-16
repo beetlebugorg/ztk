@@ -14,7 +14,9 @@ set -e
 out=${1:-film.mp4}; x=${2:-70}; y=${3:-105}
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
-FILM_T0="$tmp/t0" ztk --allow audio "$here/main.tcl" &
+# ztk on Windows reads FILM_T0 as a Windows path.
+command -v cygpath >/dev/null && tmp=$(cygpath -m "$tmp")
+FILM_T0="$tmp/t0" ztk --allow audio,env "$here/main.tcl" &
 until [ -s "$tmp/t0" ]; do sleep 0.05; done
 start=$(date +%s%3N)
 ffmpeg -y -loglevel error -f gdigrab -framerate 60 -offset_x "$x" -offset_y "$y" \

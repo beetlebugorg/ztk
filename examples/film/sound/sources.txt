@@ -1,0 +1,41 @@
+Sources of the film's sound. Fetched Dec 16 2026.
+
+MUSIC (Pixabay; download by hand, Pixabay allows no scripted downloads)
+License: Pixabay Content License, https://pixabay.com/service/license-summary/
+(free for commercial use and modification, no attribution required).
+The page slugs below were not verified (Pixabay refuses automated
+fetches); each track's id is the number at the end, so searching
+https://pixabay.com/music/ for the id or title finds the page.
+
+music.wav <- Summer Party, by kulakovka, Pixabay id 620566 (2:43, dance)
+  https://pixabay.com/music/dance-summer-party-620566/
+  file: kulakovka-summer-party-620566.mp3 (sh fetch.sh FILE)
+Also downloaded by the owner, not used:
+  Synthwave, by atlasaudio, id 625677
+    https://pixabay.com/music/synthwave-synthwave-625677/
+  Beautiful, by the_mountain, id 649210
+    https://pixabay.com/music/beautiful-plays-beautiful-649210/
+  Drum and Bass, by jonasblakewood, id 562842
+    https://pixabay.com/music/drum-n-bass-drum-and-bass-drum-and-bass-music-562842/
+
+SOUND EFFECTS (Internet Archive; all CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/)
+
+sfx-click.wav <- "Logitech M185 Mouse, Clicking" (15.70 s, 100 ms)
+sfx-key.wav   <- "CU_Typing" (2.935 s, 100 ms)
+  The Designer's Choice UCS Collection - COMPUTERS, by Nicholas Judy
+  https://archive.org/details/Designers-Choice-Collection-Computers
+sfx-chime.wav <- "CU_Timer Ding"
+sfx-ding.wav  <- "CU_Ding"
+  The Designer's Choice UCS Collection - BELLS, by Nicholas Judy
+  https://archive.org/details/Designers-Choice-Collection-Bells
+sfx-whoosh.wav <- "WHSH-CU_Fly By, Short"
+  The Designer's Choice UCS Collection - SWOOSHES, by Nicholas Judy
+  https://archive.org/details/Designers-Choice-Collection-Swooshes
+sfx-impact.wav <- "EXPLMisc-CU_Explosion" (low-passed, bass lifted)
+  The Designer's Choice UCS Collection - EXPLOSIONS, by Nicholas Judy
+  https://archive.org/details/Designers-Choice-Collection-Explosions
+sfx-shutter.wav <- "Camera Shutter Sound" (Olympus E-1; 1.18 s, 320 ms),
+  by A Clock in the Kingdom ("Feel free to use this recording in any
+  way you want")
+  https://archive.org/details/CameraShutterSound

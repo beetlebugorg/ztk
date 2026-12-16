@@ -12,6 +12,7 @@
 set here [file dirname [file normalize [info script]]]
 set ::offline 1
 source [file join $here lib music.tcl]
+source [file join $here lib sfx.tcl]
 ztcl::audio configure -device offline
 lassign $argv out off
 if {$off eq ""} { set off 0 }
@@ -23,9 +24,10 @@ proc at {ms s} {
 set ::off $off
 # The same events as the timeline of main.tcl.
 for {set n 0} {$n < 30} {incr n} { musicBar $n [expr {$n * 2000}] }
-foreach t {2600 8000 12800 17200 21400 25200 28800 32000 35000 38000 41000} { whoosh $t }
-for {set i 0} {$i < 6} {incr i} { sparkle [expr {35000 + $i * 620}] }
-for {set i 0} {$i < 4} {incr i} { at [expr {17200 + (12 + $i * 14) * 33}] [tn sine 84 140 0.18] }
+# The timeline of main.tcl, read from it.
+set src [read [set ch [open [file join $here main.tcl]]]][close $ch]
+regexp {set ::timeline \{([^\}]*)\}} $src -> tl
+foreach {ms col scene} $tl { if {$col ne ""} { whoosh $ms; sceneSounds $scene $ms } }
 foreach d {0 120 240} m {57 64 69} { piano [expr {55500 + $d}] $m 3000 0.15 }
 set pcm [ztcl::audio render 61000 -format s16]
 set n [string length $pcm]
