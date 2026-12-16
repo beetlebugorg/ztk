@@ -287,7 +287,8 @@ command ttk::spinbox {
             ttk::spinbox .tsbju -justify right
             .tsbju cget -justify
         } right
-        error {ttk::spinbox .tsbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+        error {ttk::spinbox .tsbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle} -tcl 8.6
+        error {ttk::spinbox .tsbju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
     option -placeholder {
         look {{} {Your name}} -with {-textvariable ::ref::empty}

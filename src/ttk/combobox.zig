@@ -137,14 +137,20 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "current")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} current ?newIndex?\"", .{w.path});
-        if (argv.len == 2) return .{ .int = try currentIndex(w) };
+        if (argv.len == 2) {
+            const i = try currentIndex(w);
+            // Tk 9.1 gives the empty string for no current value.
+            if (i < 0 and it.tcl9()) return Value.empty;
+            return .{ .int = i };
+        }
         const list = try values(w);
         const t = try it.str(argv[2]);
         // ttkEntry.c, ComboboxCurrentCommand: the name `end` or a unique
         // prefix of it (Tcl_GetIndexFromObj) is the last index; an empty
         // list gives the message of INDEX_END and the code IDX_RANGE.
         const is_end = t.len > 0 and std.mem.startsWith(u8, "end", t);
-        const i: i64 = if (is_end) @as(i64, @intCast(list.len)) - 1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
+        // Tk 9.1 reads the empty index as before the first value.
+        const i: i64 = if (is_end) @as(i64, @intCast(list.len)) - 1 else if (t.len == 0 and it.tcl9()) -1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
             return if (it.tcl9()) it.failCode("TTK COMBOBOX IDX_VALUE", "bad index \"{s}\"", .{t}) else it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
         if (i < 0 or i >= list.len) {
             if (is_end) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"end\" out of range", .{});

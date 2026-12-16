@@ -157,7 +157,7 @@ command ttk::button {
             ttk::button .tbju -text "One\nTwo lines" -justify right
             .tbju cget -justify
         } right
-        error {ttk::button .tbju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle}
+        error {ttk::button .tbju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
     option -image {
         look {{} ::ref::icon} -with {-text Save -compound left} -note {`::ref::icon` is a photo image of 16 by 16 pixels.}
