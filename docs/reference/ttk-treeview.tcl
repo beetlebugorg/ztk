@@ -540,7 +540,8 @@ command ttk::treeview {
             .ttvex insert {} end -id a
             list [.ttvex exists a] [.ttvex exists zz]
         } {1 0}
-        error {ttk::treeview .ttvex2; .ttvex2 exists} {wrong # args: should be ".ttvex2 exists item"} {TCL WRONGARGS}
+        error {ttk::treeview .ttvex2; .ttvex2 exists} {wrong # args: should be ".ttvex2 exists itemid"} {TCL WRONGARGS} -tcl 8.6
+        error {ttk::treeview .ttvex2; .ttvex2 exists} {wrong # args: should be ".ttvex2 exists item"} {TCL WRONGARGS} -tcl 9.1
     }
     subcommand move {
         synopsis {PATHNAME move ITEM PARENT INDEX}
@@ -643,7 +644,7 @@ command ttk::treeview {
             .ttvsl4 selection set b d
             list [.ttvsl4 selection] [.ttvsl4 selection size] [.ttvsl4 selection has {b c}] [.ttvsl4 selection present]
         } {{b c d} 3 1 1} -tcl 9.1 -note {With `--tcl 9.1`, as in Tk 9.1, `add`, `remove`, `set`, and `toggle` also take `?-hidden|-nohidden? ?-recurse|-norecurse? FIRST LAST` for the items of `range`, with the hidden items by default. `anchor ?ITEM?`, `has ITEMS`, `includes ITEMS`, `present`, and `size` are new, and each command that changes the selection sends one `<<TreeviewSelect>>` at the tail of the event queue.}
-        error {ttk::treeview .ttvsl5; .ttvsl5 selection bogus} {bad operation "bogus": must be add, anchor, has, includes, present, remove, set, size, or toggle} NONE -tcl 9.1
+        error {ttk::treeview .ttvsl5; .ttvsl5 selection bogus} {bad operation "bogus": must be add, anchor, has, includes, present, remove, set, size, or toggle} {TCL LOOKUP INDEX operation bogus} -tcl 9.1
         error {ttk::treeview .ttvsl6; .ttvsl6 insert {} end -id a; .ttvsl6 selection set {} a} {cannot select root item} NONE -tcl 9.1
     }
     subcommand cellselection {
@@ -666,7 +667,7 @@ command ttk::treeview {
             .ttvcs cellselection set {a x} {b y}
             list [.ttvcs cellselection] [.ttvcs cellselection size] [.ttvcs cellselection has {b x}]
         } {{{a x} {a y} {b x} {b y}} 4 1}
-        error {ttk::treeview .ttvcs2; .ttvcs2 cellselection add bogus} {Cell id must be a list of two elements} NONE
+        error {ttk::treeview .ttvcs2; .ttvcs2 cellselection add bogus} {Cell id must be a list of two elements} {TTK TREE CELL}
         error {ttk::treeview .ttvcs3 -columns {x y} -displaycolumns {x}; .ttvcs3 insert {} end -id a; .ttvcs3 cellselection set {a x} {a y}} {Cell id must be in a visible column} NONE
         option -hidden {
             type {flag}
@@ -943,7 +944,7 @@ command ttk::treeview {
             .ttvdr drag #0 100
             expr {[.ttvdr column #0 -width] < 200}
         } 1
-        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column position"} {TCL WRONGARGS} -tcl 8.6
+        error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column xposition"} {TCL WRONGARGS} -tcl 8.6
         error {ttk::treeview .ttvdr2; .ttvdr2 drag} {wrong # args: should be ".ttvdr2 drag column xposition"} {TCL WRONGARGS} -tcl 9.1
     }
     subcommand drop {
@@ -973,7 +974,7 @@ command ttk::treeview {
             .ttvaf item a -open 1
             list [.ttvaf after a] [.ttvaf after a1] [.ttvaf after -norecurse a]
         } {a1 b b}
-        error {ttk::treeview .ttvaf2; .ttvaf2 after -bogus {}} {bad option "-bogus": must be -hidden, -nohidden, -recurse, -recursive, or -norecurse} NONE
+        error {ttk::treeview .ttvaf2; .ttvaf2 after -bogus {}} {bad option "-bogus": must be -hidden, -nohidden, -recurse, -recursive, or -norecurse} {TCL LOOKUP INDEX option -bogus}
         error {ttk::treeview .ttvaf3; .ttvaf3 after} {wrong # args: should be ".ttvaf3 after ?-hidden? ?-norecurse? item"} {TCL WRONGARGS}
         option -hidden {
             type {flag}

@@ -517,10 +517,25 @@ fn dataColumn(d: *const Data, t: []const u8) ?usize {
 /// The error for a column name that no column has. A number gives the
 /// message of GetColumn in generic/ttk/ttkTreeview.c: the index is out of
 /// bounds. Any other word is an invalid column index.
+/// A word of decimal digits, with a sign: an integer, maybe past 64 bits.
+fn allDigits(t: []const u8) bool {
+    const d = if (t.len > 0 and (t[0] == '-' or t[0] == '+')) t[1..] else t;
+    if (d.len == 0) return false;
+    for (d) |c| if (!std.ascii.isDigit(c)) return false;
+    return true;
+}
+
+/// The usage of a subcommand: `t8` in Tk 8.6 and `t9` in Tk 9.1, which
+/// differ in the names of their words.
+fn usage(it: *ztcl.Interp, w: *Widget, comptime t8: []const u8, comptime t9: []const u8) ztcl.Error {
+    if (it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} " ++ t9 ++ "\"", .{w.path});
+    return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} " ++ t8 ++ "\"", .{w.path});
+}
+
 fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     // Tk 9 quotes the index, and an empty index is out of bounds.
     if (it.tcl9()) {
-        if (t.len == 0 or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false))
+        if (t.len == 0 or allDigits(t) or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false))
             return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
         return it.failCode("TTK TREE COLUMN", "Invalid column index \"{s}\"", .{t});
     }
@@ -1383,7 +1398,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (it.tcl9()) if (try tree9.subcommand(w, it, argv, name)) |r| return r;
     if (eq(u8, name, "insert")) return try insertItem(w, it, argv);
     if (eq(u8, name, "item")) {
-        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} item item ?-option ?value??...\"", .{w.path});
+        if (argv.len < 3) return usage(it, w, "item item ?option ?value??...", "item item ?-option ?value??...");
         const item = try find(w, it, argv[2]);
         if (argv.len == 3) return try itemList(w, it, item);
         if (argv.len == 4) {
@@ -1437,11 +1452,15 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         }
     }
     if (eq(u8, name, "exists")) {
-        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} exists item\"", .{w.path});
+        if (argv.len != 3) return usage(it, w, "exists itemid", "exists item");
         return .{ .int = @intFromBool(d.items.get(try it.str(argv[2])) != null) };
     }
     if (eq(u8, name, "delete") or eq(u8, name, "detach")) {
-        if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} item\"", .{ w.path, name });
+        if (argv.len != 3) {
+            // Tk 8.6 names the word of delete "items", and Tk 9.1 that of detach.
+            if (eq(u8, name, "delete")) return usage(it, w, "delete items", "delete item");
+            return usage(it, w, "detach item", "detach items");
+        }
         const list = try findList(w, it, argv[2]);
         const is_delete = eq(u8, name, "delete");
         // TreeviewDeleteCommand and TreeviewDetachCommand of ttkTreeview.c
@@ -1531,7 +1550,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return Value.empty;
     }
     if (eq(u8, name, "bbox")) {
-        if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox item ?column?\"", .{w.path});
+        if (argv.len != 3 and argv.len != 4) return usage(it, w, "bbox itemid ?column", "bbox item ?column?");
         const item = try find(w, it, argv[2]);
         const col: ?usize = if (argv.len == 4) try columnArg(w, it, argv[3]) else null;
         const r = itemBox(w, item, col) orelse return Value.empty;
@@ -1548,7 +1567,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const idx_unit: f64 = if (y) st.unit else 1;
         const r = try scroll.command(w, it, argv, v, st, true);
         if (r == null) {
-            const n = it.int(argv[2]) catch return options.notInt(it, try it.str(argv[2]));
+            const n = it.int(argv[2]) catch {
+                const t = try it.str(argv[2]);
+                // Tcl_GetIntFromObj gives an overflow for a decimal integer past 64 bits.
+                if (allDigits(t)) return it.failWords(&.{ "ARITH", "IOVERFLOW", "integer value too large to represent" }, "integer value too large to represent", .{});
+                return options.notInt(it, t);
+            };
             v.moveTo(w, @as(f64, @floatFromInt(@max(n, 0))) * idx_unit, scroll.step_us);
         }
         // In Tk 9.1 the view of rows starts at a whole row.
@@ -1560,13 +1584,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         return r orelse Value.empty;
     }
     if (eq(u8, name, "drag")) {
-        if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} drag column position\"", .{w.path});
+        if (argv.len != 4) return usage(it, w, "drag column xposition", "drag column position");
         const k = try columnArg(w, it, argv[2]);
         const x = try it.int(argv[3]);
         try dragColumn(w, k, x);
         return Value.empty;
     }
     if (eq(u8, name, "drop")) {
+        if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} drop\"", .{w.path});
         dropColumn(w);
         return Value.empty;
     }
@@ -1575,7 +1600,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 
 fn cmdColumn(w: *Widget, it: *ztcl.Interp, argv: []const Value, heading: bool) ztcl.Error!Value {
     const word = if (heading) "heading" else "column";
-    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} column ?-option ?value??...\"", .{ w.path, word });
+    if (argv.len < 3) {
+        if (it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} column ?-option ?value??...\"", .{ w.path, word });
+        return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} column -option value...\"", .{ w.path, word });
+    }
     const d = data(w);
     const a = it.alloc();
     const k = try columnArg(w, it, argv[2]);
@@ -2005,7 +2033,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, name)) break :blk i;
         unreachable;
     } else blk: {
-        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag command ?arg arg...?\"", .{w.path});
+        if (argv.len < 3) return usage(it, w, "tag option ?arg ...?", "tag command ?arg arg...?");
         const op = try it.str(argv[2]);
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) break :blk i;
         return options.failCode(it, "TCL LOOKUP INDEX command", op, "bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});

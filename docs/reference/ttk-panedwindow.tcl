@@ -281,7 +281,7 @@ command ttk::panedwindow {
             set x [expr {[.tpwid sashpos 0] + 1}]
             list [.tpwid identify $x 5] [.tpwid identify 5 5]
         } {0 {}}
-        error {ttk::panedwindow .tpwid2; .tpwid2 identify foo 1 1} {bad option "foo": must be element or sash} NONE
+        error {ttk::panedwindow .tpwid2; .tpwid2 identify foo 1 1} {bad option "foo": must be element or sash} {TCL LOOKUP INDEX option foo}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

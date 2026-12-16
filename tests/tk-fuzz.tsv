@@ -785,7 +785,7 @@
 8.6		winfo visualsavailable 1c	crc:3656295977	same
 8.6		winfo visualsavailable -3	crc:1086127588	same
 8.6		winfo visualsavailable .w	crc:1680405830	same
-8.6		winfo visualsavailable .	0 {{truecolor 24} {directcolor 24}} {}	differs
+8.6		winfo visualsavailable .	0 crc:46:2961324159 {}	differs
 8.6		winfo vrootheight	crc:1521554013	same
 8.6		winfo vrootheight {}	crc:434440757	same
 8.6		winfo vrootheight x	crc:2485008957	same
@@ -861,6 +861,7 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
+8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -2002,6 +2003,10 @@
 8.6		entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
 8.6		entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
 8.6	entry	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+8.6		entry .w -autocorrect 1	0 .w {}	differs
+8.6		entry .w -autocorrect no	0 .w {}	differs
+8.6		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+8.6	entry	.w cget -autocorrect	0 0 {}	differs
 8.6		entry .w -spellcheck 1	0 .w {}	differs
 8.6		entry .w -spellcheck no	0 .w {}	differs
 8.6		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -3560,7 +3565,7 @@
 8.6	panedwindow	.w cget -width	crc:4291182041	same
 8.6	panedwindow	.w	1 crc:45:3668480311 {TCL WRONGARGS}	differs
 8.6	panedwindow	.w configure	0 crc:764:3940361837 {}	differs
-8.6	panedwindow	.w no_such_subcommand	1 crc:128:1888938658 NONE	differs
+8.6	panedwindow	.w no_such_subcommand	crc:1890143406	same
 8.6	panedwindow	.w add	crc:2836509752	same
 8.6	panedwindow	.w add {}	crc:434440757	same
 8.6	panedwindow	.w add x	crc:2485008957	same
@@ -3652,35 +3657,35 @@
 8.6	panedwindow	.w panes .w	crc:4291182041	same
 8.6	panedwindow	.w panes .	crc:4291182041	same
 8.6	panedwindow	.w proxy	crc:4168253298	same
-8.6	panedwindow	.w proxy {}	1 crc:46:3455365861 NONE	differs
-8.6	panedwindow	.w proxy x	1 crc:47:1901419114 NONE	differs
-8.6	panedwindow	.w proxy 99999999999999999999	1 crc:66:2672633510 NONE	differs
-8.6	panedwindow	.w proxy 1.5	1 crc:49:1665997784 NONE	differs
-8.6	panedwindow	.w proxy -1	1 crc:48:2452336447 NONE	differs
-8.6	panedwindow	.w proxy end-1	1 crc:51:1105498559 NONE	differs
-8.6	panedwindow	.w proxy hé中	1 crc:49:3411031311 NONE	differs
-8.6	panedwindow	.w proxy -no_such_option	1 crc:61:3695347813 NONE	differs
-8.6	panedwindow	.w proxy red	1 crc:49:704076737 NONE	differs
-8.6	panedwindow	.w proxy 10	1 crc:48:4093915922 NONE	differs
-8.6	panedwindow	.w proxy 1c	1 crc:48:3568655917 NONE	differs
-8.6	panedwindow	.w proxy -3	1 crc:48:3597043438 NONE	differs
-8.6	panedwindow	.w proxy .w	1 crc:48:3733240287 NONE	differs
-8.6	panedwindow	.w proxy .	1 crc:47:383808319 NONE	differs
+8.6	panedwindow	.w proxy {}	crc:1467073913	same
+8.6	panedwindow	.w proxy x	crc:3307724005	same
+8.6	panedwindow	.w proxy 99999999999999999999	crc:3983029602	same
+8.6	panedwindow	.w proxy 1.5	crc:2494068597	same
+8.6	panedwindow	.w proxy -1	crc:353225244	same
+8.6	panedwindow	.w proxy end-1	crc:1844648587	same
+8.6	panedwindow	.w proxy hé中	crc:1783924570	same
+8.6	panedwindow	.w proxy -no_such_option	crc:1194064941	same
+8.6	panedwindow	.w proxy red	crc:4213413130	same
+8.6	panedwindow	.w proxy 10	crc:41281503	same
+8.6	panedwindow	.w proxy 1c	crc:4280619515	same
+8.6	panedwindow	.w proxy -3	crc:4254993171	same
+8.6	panedwindow	.w proxy .w	crc:2329707460	same
+8.6	panedwindow	.w proxy .	crc:937027937	same
 8.6	panedwindow	.w sash	crc:823785115	same
-8.6	panedwindow	.w sash {}	1 crc:52:1312665571 NONE	differs
-8.6	panedwindow	.w sash x	1 crc:53:2163014884 NONE	differs
-8.6	panedwindow	.w sash 99999999999999999999	1 crc:72:3962940735 NONE	differs
-8.6	panedwindow	.w sash 1.5	1 crc:55:947009293 NONE	differs
-8.6	panedwindow	.w sash -1	1 crc:54:2084504539 NONE	differs
-8.6	panedwindow	.w sash end-1	1 crc:57:3716113629 NONE	differs
-8.6	panedwindow	.w sash hé中	1 crc:55:1017121125 NONE	differs
-8.6	panedwindow	.w sash -no_such_option	1 crc:67:2665595677 NONE	differs
-8.6	panedwindow	.w sash red	1 crc:55:1268423423 NONE	differs
-8.6	panedwindow	.w sash 10	1 crc:54:1743837144 NONE	differs
-8.6	panedwindow	.w sash 1c	1 crc:54:1862123075 NONE	differs
-8.6	panedwindow	.w sash -3	1 crc:54:2002855128 NONE	differs
-8.6	panedwindow	.w sash .w	1 crc:54:3914532748 NONE	differs
-8.6	panedwindow	.w sash .	1 crc:53:2001357784 NONE	differs
+8.6	panedwindow	.w sash {}	crc:3791271425	same
+8.6	panedwindow	.w sash x	crc:732953514	same
+8.6	panedwindow	.w sash 99999999999999999999	crc:322433084	same
+8.6	panedwindow	.w sash 1.5	crc:2028493909	same
+8.6	panedwindow	.w sash -1	crc:585352422	same
+8.6	panedwindow	.w sash end-1	crc:2533630315	same
+8.6	panedwindow	.w sash hé中	crc:4100505831	same
+8.6	panedwindow	.w sash -no_such_option	crc:3915455479	same
+8.6	panedwindow	.w sash red	crc:1330897183	same
+8.6	panedwindow	.w sash 10	crc:2975179873	same
+8.6	panedwindow	.w sash 1c	crc:3593622319	same
+8.6	panedwindow	.w sash -3	crc:2144804341	same
+8.6	panedwindow	.w sash .w	crc:2479939800	same
+8.6	panedwindow	.w sash .	crc:1746820139	same
 8.6		radiobutton .w	crc:1619565830	same
 8.6		radiobutton .w -no_such_option 1	crc:2754376312	same
 8.6		radiobutton .w -activebackground red	crc:1619565830	same
@@ -4825,7 +4830,7 @@
 8.6	ttk::button	.w cget -width	crc:4291182041	same
 8.6	ttk::button	.w	crc:1515532442	same
 8.6	ttk::button	.w configure	crc:2182040614	same
-8.6	ttk::button	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+8.6	ttk::button	.w no_such_subcommand	crc:988233083	same
 8.6	ttk::button	.w invoke	crc:4291182041	same
 8.6	ttk::button	.w invoke {}	crc:179623740	same
 8.6	ttk::button	.w invoke x	crc:179623740	same
@@ -4969,7 +4974,7 @@
 8.6	ttk::checkbutton	.w cget -width	crc:4291182041	same
 8.6	ttk::checkbutton	.w	crc:1515532442	same
 8.6	ttk::checkbutton	.w configure	crc:3740812290	same
-8.6	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+8.6	ttk::checkbutton	.w no_such_subcommand	crc:988233083	same
 8.6	ttk::checkbutton	.w invoke	crc:4291182041	same
 8.6	ttk::checkbutton	.w invoke {}	crc:179623740	same
 8.6	ttk::checkbutton	.w invoke x	crc:179623740	same
@@ -5141,7 +5146,7 @@
 8.6	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::combobox	.w	crc:1515532442	same
 8.6	ttk::combobox	.w configure	0 crc:925:302548795 {}	differs
-8.6	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 NONE	differs
+8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
 8.6	ttk::combobox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 8.6	ttk::combobox	.w bbox x	crc:206079831	same
@@ -5406,6 +5411,10 @@
 8.6		ttk::entry .w -show -1	crc:1619565830	same
 8.6		ttk::entry .w -show {}	crc:1619565830	same
 8.6	ttk::entry	.w cget -show	crc:4291182041	same
+8.6		ttk::entry .w -autocorrect 1	0 .w {}	differs
+8.6		ttk::entry .w -autocorrect no	0 .w {}	differs
+8.6		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+8.6	ttk::entry	.w cget -autocorrect	0 0 {}	differs
 8.6		ttk::entry .w -spellcheck 1	0 .w {}	differs
 8.6		ttk::entry .w -spellcheck no	0 .w {}	differs
 8.6		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -5456,8 +5465,8 @@
 8.6		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::entry	.w	crc:1515532442	same
-8.6	ttk::entry	.w configure	0 crc:914:4009915950 {}	differs
-8.6	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 NONE	differs
+8.6	ttk::entry	.w configure	0 crc:957:2097467438 {}	differs
+8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
 8.6	ttk::entry	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 8.6	ttk::entry	.w bbox x	crc:206079831	same
@@ -5688,7 +5697,7 @@
 8.6	ttk::frame	.w cget -width	crc:1583389431	same
 8.6	ttk::frame	.w	crc:1515532442	same
 8.6	ttk::frame	.w configure	crc:2946541163	same
-8.6	ttk::frame	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+8.6	ttk::frame	.w no_such_subcommand	crc:2316042146	same
 8.6	ttk::frame	.w state	crc:4291182041	same
 8.6	ttk::frame	.w state {}	crc:4291182041	same
 8.6	ttk::frame	.w state x	crc:3729890988	same
@@ -5839,7 +5848,7 @@
 8.6	ttk::label	.w cget -wraplength	crc:4291182041	same
 8.6	ttk::label	.w	crc:1515532442	same
 8.6	ttk::label	.w configure	0 crc:700:3725001692 {}	differs
-8.6	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+8.6	ttk::label	.w no_such_subcommand	crc:2316042146	same
 8.6	ttk::label	.w state	crc:4291182041	same
 8.6	ttk::label	.w state {}	crc:4291182041	same
 8.6	ttk::label	.w state x	crc:3729890988	same
@@ -5955,7 +5964,7 @@
 8.6	ttk::labelframe	.w cget -width	crc:1583389431	same
 8.6	ttk::labelframe	.w	crc:1515532442	same
 8.6	ttk::labelframe	.w configure	crc:1451513595	same
-8.6	ttk::labelframe	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+8.6	ttk::labelframe	.w no_such_subcommand	crc:2316042146	same
 8.6	ttk::labelframe	.w state	crc:4291182041	same
 8.6	ttk::labelframe	.w state {}	crc:4291182041	same
 8.6	ttk::labelframe	.w state x	crc:3729890988	same
@@ -6074,7 +6083,7 @@
 8.6	ttk::menubutton	.w cget -width	crc:4291182041	same
 8.6	ttk::menubutton	.w	crc:1515532442	same
 8.6	ttk::menubutton	.w configure	crc:3902085190	same
-8.6	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+8.6	ttk::menubutton	.w no_such_subcommand	crc:2316042146	same
 8.6	ttk::menubutton	.w state	crc:4291182041	same
 8.6	ttk::menubutton	.w state {}	crc:4291182041	same
 8.6	ttk::menubutton	.w state x	crc:3729890988	same
@@ -6160,7 +6169,7 @@
 8.6	ttk::notebook	.w cget -width	crc:1583389431	same
 8.6	ttk::notebook	.w	crc:1515532442	same
 8.6	ttk::notebook	.w configure	crc:824434817	same
-8.6	ttk::notebook	.w no_such_subcommand	1 crc:139:3588307069 NONE	differs
+8.6	ttk::notebook	.w no_such_subcommand	crc:835805116	same
 8.6	ttk::notebook	.w add	crc:3003415056	same
 8.6	ttk::notebook	.w add {}	crc:434440757	same
 8.6	ttk::notebook	.w add x	crc:2485008957	same
@@ -6365,7 +6374,7 @@
 8.6	ttk::panedwindow	.w cget -width	crc:1583389431	same
 8.6	ttk::panedwindow	.w	crc:1515532442	same
 8.6	ttk::panedwindow	.w configure	crc:1871227965	same
-8.6	ttk::panedwindow	.w no_such_subcommand	1 crc:129:192608164 NONE	differs
+8.6	ttk::panedwindow	.w no_such_subcommand	crc:4137292245	same
 8.6	ttk::panedwindow	.w add	crc:2998117097	same
 8.6	ttk::panedwindow	.w add {}	crc:434440757	same
 8.6	ttk::panedwindow	.w add x	crc:2485008957	same
@@ -6583,7 +6592,7 @@
 8.6	ttk::progressbar	.w cget -wraplength	crc:3523030449	same
 8.6	ttk::progressbar	.w	crc:1515532442	same
 8.6	ttk::progressbar	.w configure	crc:2640452595	same
-8.6	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 NONE	differs
+8.6	ttk::progressbar	.w no_such_subcommand	crc:3889968738	same
 8.6	ttk::progressbar	.w step	crc:4291182041	same
 8.6	ttk::progressbar	.w step {}	1 crc:41:2239806466 NONE	differs
 8.6	ttk::progressbar	.w step x	1 crc:42:2847799847 NONE	differs
@@ -6752,7 +6761,7 @@
 8.6	ttk::radiobutton	.w cget -width	crc:4291182041	same
 8.6	ttk::radiobutton	.w	crc:1515532442	same
 8.6	ttk::radiobutton	.w configure	crc:2708320519	same
-8.6	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+8.6	ttk::radiobutton	.w no_such_subcommand	crc:988233083	same
 8.6	ttk::radiobutton	.w invoke	crc:4291182041	same
 8.6	ttk::radiobutton	.w invoke {}	crc:179623740	same
 8.6	ttk::radiobutton	.w invoke x	crc:179623740	same
@@ -6870,7 +6879,7 @@
 8.6	ttk::scale	.w cget -variable	crc:4291182041	same
 8.6	ttk::scale	.w	crc:1515532442	same
 8.6	ttk::scale	.w configure	crc:3518014467	same
-8.6	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 NONE	differs
+8.6	ttk::scale	.w no_such_subcommand	crc:425381791	same
 8.6	ttk::scale	.w get	crc:1583389431	same
 8.6	ttk::scale	.w get {}	crc:2626915400	same
 8.6	ttk::scale	.w get x	crc:2626915400	same
@@ -6993,7 +7002,7 @@
 8.6	ttk::scrollbar	.w cget -takefocus	crc:4291182041	same
 8.6	ttk::scrollbar	.w	crc:1515532442	same
 8.6	ttk::scrollbar	.w configure	crc:1436574129	same
-8.6	ttk::scrollbar	.w no_such_subcommand	1 crc:113:4056823560 NONE	differs
+8.6	ttk::scrollbar	.w no_such_subcommand	crc:2662174201	same
 8.6	ttk::scrollbar	.w set	crc:4250872957	same
 8.6	ttk::scrollbar	.w set {}	crc:4250872957	same
 8.6	ttk::scrollbar	.w set x	crc:4250872957	same
@@ -7126,7 +7135,7 @@
 8.6	ttk::separator	.w cget -takefocus	crc:4291182041	same
 8.6	ttk::separator	.w	crc:1515532442	same
 8.6	ttk::separator	.w configure	crc:3353388516	same
-8.6	ttk::separator	.w no_such_subcommand	1 crc:86:1225035040 NONE	differs
+8.6	ttk::separator	.w no_such_subcommand	crc:1240105723	same
 8.6	ttk::separator	.w state	crc:4291182041	same
 8.6	ttk::separator	.w state {}	crc:4291182041	same
 8.6	ttk::separator	.w state x	crc:3729890988	same
@@ -7195,7 +7204,7 @@
 8.6	ttk::sizegrip	.w cget -takefocus	crc:4291182041	same
 8.6	ttk::sizegrip	.w	crc:1515532442	same
 8.6	ttk::sizegrip	.w configure	crc:3154146111	same
-8.6	ttk::sizegrip	.w no_such_subcommand	1 crc:86:1225035040 NONE	differs
+8.6	ttk::sizegrip	.w no_such_subcommand	crc:1240105723	same
 8.6	ttk::sizegrip	.w state	crc:4291182041	same
 8.6	ttk::sizegrip	.w state {}	crc:4291182041	same
 8.6	ttk::sizegrip	.w state x	crc:3729890988	same
@@ -7365,7 +7374,7 @@
 8.6	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::spinbox	.w	crc:1515532442	same
 8.6	ttk::spinbox	.w configure	0 crc:1010:954472223 {}	differs
-8.6	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 NONE	differs
+8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
 8.6	ttk::spinbox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 8.6	ttk::spinbox	.w bbox x	crc:206079831	same
@@ -7629,20 +7638,20 @@
 8.6	ttk::toggleswitch	.w cget -width	0 0 {}	differs
 8.6	ttk::toggleswitch	.w	1 crc:45:3668480311 {TCL WRONGARGS}	differs
 8.6	ttk::toggleswitch	.w configure	0 crc:439:1772672157 {}	differs
-8.6	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 NONE	differs
+8.6	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 8.6	ttk::toggleswitch	.w switchstate	0 1 {}	differs
 8.6	ttk::toggleswitch	.w switchstate {}	1 {expected boolean value but got ""} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w switchstate x	1 {expected boolean value but got "x"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate 99999999999999999999	1 crc:53:3110394525 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate 1.5	1 {expected boolean value but got "1.5"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate -1	1 {expected boolean value but got "-1"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w switchstate 99999999999999999999	0 {} {}	differs
+8.6	ttk::toggleswitch	.w switchstate 1.5	0 {} {}	differs
+8.6	ttk::toggleswitch	.w switchstate -1	0 {} {}	differs
 8.6	ttk::toggleswitch	.w switchstate end-1	1 {expected boolean value but got "end-1"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w switchstate hé中	1 {expected boolean value but got "hé中"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w switchstate -no_such_option	1 crc:48:2740792746 {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w switchstate red	1 {expected boolean value but got "red"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate 10	1 {expected boolean value but got "10"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w switchstate 10	0 {} {}	differs
 8.6	ttk::toggleswitch	.w switchstate 1c	1 {expected boolean value but got "1c"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate -3	1 {expected boolean value but got "-3"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w switchstate -3	0 {} {}	differs
 8.6	ttk::toggleswitch	.w switchstate .w	1 {expected boolean value but got ".w"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w switchstate .	1 {expected boolean value but got "."} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w toggle	0 {} {}	differs
@@ -7661,20 +7670,20 @@
 8.6	ttk::toggleswitch	.w toggle .w	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
 8.6	ttk::toggleswitch	.w toggle .	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
 8.6	ttk::toggleswitch	.w get	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get 99999999999999999999	0 13.0 {}	differs
-8.6	ttk::toggleswitch	.w get 1.5	0 0.0 {}	differs
+8.6	ttk::toggleswitch	.w get {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get 99999999999999999999	1 {integer value too large to represent} {ARITH IOVERFLOW {integer value too large to represent}}	differs
+8.6	ttk::toggleswitch	.w get 1.5	1 {expected integer but got "1.5"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w get -1	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get red	1 crc:44:149784131 {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get end-1	1 {expected integer but got "end-1"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w get 10	0 2.0 {}	differs
-8.6	ttk::toggleswitch	.w get 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w get -3	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get .w	1 crc:43:222060011 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get .	1 crc:42:1163657461 {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	differs
+8.6	ttk::toggleswitch	.w get .	1 {expected integer but got "."} {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w set	1 {wrong # args: should be ".w set value"} {TCL WRONGARGS}	differs
 8.6	ttk::toggleswitch	.w set {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	differs
 8.6	ttk::toggleswitch	.w set x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
@@ -7847,7 +7856,7 @@
 8.6	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 8.6	ttk::treeview	.w	crc:1515532442	same
 8.6	ttk::treeview	.w configure	0 crc:778:1824495656 {}	differs
-8.6	ttk::treeview	.w no_such_subcommand	1 crc:249:647468423 NONE	differs
+8.6	ttk::treeview	.w no_such_subcommand	crc:3602636575	same
 8.6	ttk::treeview	.w insert	crc:619214258	same
 8.6	ttk::treeview	.w insert {}	crc:619214258	same
 8.6	ttk::treeview	.w insert x	crc:619214258	same
@@ -7863,7 +7872,7 @@
 8.6	ttk::treeview	.w insert -3	crc:619214258	same
 8.6	ttk::treeview	.w insert .w	crc:619214258	same
 8.6	ttk::treeview	.w insert .	crc:619214258	same
-8.6	ttk::treeview	.w item	1 crc:59:3048524255 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w item	crc:3069337729	same
 8.6	ttk::treeview	.w item {}	crc:3023987190	same
 8.6	ttk::treeview	.w item x	crc:3110402637	same
 8.6	ttk::treeview	.w item 99999999999999999999	crc:3324913875	same
@@ -7968,7 +7977,7 @@
 8.6	ttk::treeview	.w index -3	crc:3591248732	same
 8.6	ttk::treeview	.w index .w	crc:414106372	same
 8.6	ttk::treeview	.w index .	crc:3405275795	same
-8.6	ttk::treeview	.w exists	1 {wrong # args: should be ".w exists item"} {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w exists	crc:1129795747	same
 8.6	ttk::treeview	.w exists {}	crc:3873242514	same
 8.6	ttk::treeview	.w exists x	crc:1583389431	same
 8.6	ttk::treeview	.w exists 99999999999999999999	crc:1583389431	same
@@ -8013,7 +8022,7 @@
 8.6	ttk::treeview	.w detach -3	crc:3591248732	same
 8.6	ttk::treeview	.w detach .w	crc:414106372	same
 8.6	ttk::treeview	.w detach .	crc:3405275795	same
-8.6	ttk::treeview	.w delete	1 {wrong # args: should be ".w delete item"} {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w delete	crc:1734546102	same
 8.6	ttk::treeview	.w delete {}	crc:4291182041	same
 8.6	ttk::treeview	.w delete x	crc:3110402637	same
 8.6	ttk::treeview	.w delete 99999999999999999999	crc:3324913875	same
@@ -8058,66 +8067,66 @@
 8.6	ttk::treeview	.w selection -3	crc:2511621983	same
 8.6	ttk::treeview	.w selection .w	crc:2511621983	same
 8.6	ttk::treeview	.w selection .	crc:2511621983	same
-8.6	ttk::treeview	.w cellselection	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection {}	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection x	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection 99999999999999999999	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection 1.5	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection -1	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection end-1	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection hé中	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection -no_such_option	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection red	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection 10	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection 1c	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection -3	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection .w	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellselection .	1 crc:244:3317504571 NONE	differs
-8.6	ttk::treeview	.w cellfocus	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus {}	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus x	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus 99999999999999999999	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus 1.5	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus -1	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus end-1	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus hé中	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus -no_such_option	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus red	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus 10	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus 1c	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus -3	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus .w	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w cellfocus .	1 crc:240:883501889 NONE	differs
-8.6	ttk::treeview	.w search	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search {}	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search x	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search 99999999999999999999	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search 1.5	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search -1	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search end-1	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search hé中	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search -no_such_option	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search red	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search 10	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search 1c	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search -3	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search .w	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w search .	1 crc:237:3396603037 NONE	differs
-8.6	ttk::treeview	.w sort	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort {}	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort x	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort 99999999999999999999	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort 1.5	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort -1	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort end-1	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort hé中	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort -no_such_option	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort red	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort 10	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort 1c	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort -3	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort .w	1 crc:235:946854563 NONE	differs
-8.6	ttk::treeview	.w sort .	1 crc:235:946854563 NONE	differs
+8.6	ttk::treeview	.w cellselection	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection {}	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection x	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection 99999999999999999999	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection 1.5	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection -1	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection end-1	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection hé中	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection -no_such_option	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection red	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection 10	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection 1c	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection -3	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection .w	crc:2383192506	same
+8.6	ttk::treeview	.w cellselection .	crc:2383192506	same
+8.6	ttk::treeview	.w cellfocus	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus {}	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus x	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus 99999999999999999999	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus 1.5	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus -1	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus end-1	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus hé中	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus -no_such_option	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus red	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus 10	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus 1c	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus -3	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus .w	crc:672435192	same
+8.6	ttk::treeview	.w cellfocus .	crc:672435192	same
+8.6	ttk::treeview	.w search	crc:3678582208	same
+8.6	ttk::treeview	.w search {}	crc:3678582208	same
+8.6	ttk::treeview	.w search x	crc:3678582208	same
+8.6	ttk::treeview	.w search 99999999999999999999	crc:3678582208	same
+8.6	ttk::treeview	.w search 1.5	crc:3678582208	same
+8.6	ttk::treeview	.w search -1	crc:3678582208	same
+8.6	ttk::treeview	.w search end-1	crc:3678582208	same
+8.6	ttk::treeview	.w search hé中	crc:3678582208	same
+8.6	ttk::treeview	.w search -no_such_option	crc:3678582208	same
+8.6	ttk::treeview	.w search red	crc:3678582208	same
+8.6	ttk::treeview	.w search 10	crc:3678582208	same
+8.6	ttk::treeview	.w search 1c	crc:3678582208	same
+8.6	ttk::treeview	.w search -3	crc:3678582208	same
+8.6	ttk::treeview	.w search .w	crc:3678582208	same
+8.6	ttk::treeview	.w search .	crc:3678582208	same
+8.6	ttk::treeview	.w sort	crc:2663859566	same
+8.6	ttk::treeview	.w sort {}	crc:2663859566	same
+8.6	ttk::treeview	.w sort x	crc:2663859566	same
+8.6	ttk::treeview	.w sort 99999999999999999999	crc:2663859566	same
+8.6	ttk::treeview	.w sort 1.5	crc:2663859566	same
+8.6	ttk::treeview	.w sort -1	crc:2663859566	same
+8.6	ttk::treeview	.w sort end-1	crc:2663859566	same
+8.6	ttk::treeview	.w sort hé中	crc:2663859566	same
+8.6	ttk::treeview	.w sort -no_such_option	crc:2663859566	same
+8.6	ttk::treeview	.w sort red	crc:2663859566	same
+8.6	ttk::treeview	.w sort 10	crc:2663859566	same
+8.6	ttk::treeview	.w sort 1c	crc:2663859566	same
+8.6	ttk::treeview	.w sort -3	crc:2663859566	same
+8.6	ttk::treeview	.w sort .w	crc:2663859566	same
+8.6	ttk::treeview	.w sort .	crc:2663859566	same
 8.6	ttk::treeview	.w see	crc:2398310029	same
 8.6	ttk::treeview	.w see {}	crc:4291182041	same
 8.6	ttk::treeview	.w see x	crc:3110402637	same
@@ -8133,7 +8142,7 @@
 8.6	ttk::treeview	.w see -3	crc:3591248732	same
 8.6	ttk::treeview	.w see .w	crc:414106372	same
 8.6	ttk::treeview	.w see .	crc:3405275795	same
-8.6	ttk::treeview	.w bbox	1 crc:47:3886653984 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w bbox	crc:1622159569	same
 8.6	ttk::treeview	.w bbox {}	crc:4291182041	same
 8.6	ttk::treeview	.w bbox x	crc:3110402637	same
 8.6	ttk::treeview	.w bbox 99999999999999999999	crc:3324913875	same
@@ -8163,7 +8172,7 @@
 8.6	ttk::treeview	.w identify -3	crc:2416083423	same
 8.6	ttk::treeview	.w identify .w	crc:2416083423	same
 8.6	ttk::treeview	.w identify .	crc:2416083423	same
-8.6	ttk::treeview	.w column	1 crc:63:906134445 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w column	crc:3903686655	same
 8.6	ttk::treeview	.w column {}	crc:2318885242	same
 8.6	ttk::treeview	.w column x	crc:1236870235	same
 8.6	ttk::treeview	.w column 99999999999999999999	crc:3727338425	same
@@ -8178,7 +8187,7 @@
 8.6	ttk::treeview	.w column -3	crc:3338637790	same
 8.6	ttk::treeview	.w column .w	crc:817139898	same
 8.6	ttk::treeview	.w column .	crc:413446845	same
-8.6	ttk::treeview	.w heading	1 crc:64:2770607614 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w heading	crc:3033609025	same
 8.6	ttk::treeview	.w heading {}	crc:2318885242	same
 8.6	ttk::treeview	.w heading x	crc:1236870235	same
 8.6	ttk::treeview	.w heading 99999999999999999999	crc:3727338425	same
@@ -8193,7 +8202,7 @@
 8.6	ttk::treeview	.w heading -3	crc:3338637790	same
 8.6	ttk::treeview	.w heading .w	crc:817139898	same
 8.6	ttk::treeview	.w heading .	crc:413446845	same
-8.6	ttk::treeview	.w tag	1 crc:53:4271808968 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w tag	crc:64235357	same
 8.6	ttk::treeview	.w tag {}	1 crc:67:1583598803 {TCL LOOKUP INDEX command {}}	differs
 8.6	ttk::treeview	.w tag x	crc:1308724855	same
 8.6	ttk::treeview	.w tag 99999999999999999999	crc:392170818	same
@@ -8208,250 +8217,250 @@
 8.6	ttk::treeview	.w tag -3	crc:3214106202	same
 8.6	ttk::treeview	.w tag .w	crc:2009718020	same
 8.6	ttk::treeview	.w tag .	crc:2921159984	same
-8.6	ttk::treeview	.w drag	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag {}	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag x	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag 99999999999999999999	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag 1.5	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag -1	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag end-1	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag hé中	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag -no_such_option	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag red	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag 10	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag 1c	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag -3	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag .w	1 crc:49:1829005674 {TCL WRONGARGS}	differs
-8.6	ttk::treeview	.w drag .	1 crc:49:1829005674 {TCL WRONGARGS}	differs
+8.6	ttk::treeview	.w drag	crc:262707587	same
+8.6	ttk::treeview	.w drag {}	crc:262707587	same
+8.6	ttk::treeview	.w drag x	crc:262707587	same
+8.6	ttk::treeview	.w drag 99999999999999999999	crc:262707587	same
+8.6	ttk::treeview	.w drag 1.5	crc:262707587	same
+8.6	ttk::treeview	.w drag -1	crc:262707587	same
+8.6	ttk::treeview	.w drag end-1	crc:262707587	same
+8.6	ttk::treeview	.w drag hé中	crc:262707587	same
+8.6	ttk::treeview	.w drag -no_such_option	crc:262707587	same
+8.6	ttk::treeview	.w drag red	crc:262707587	same
+8.6	ttk::treeview	.w drag 10	crc:262707587	same
+8.6	ttk::treeview	.w drag 1c	crc:262707587	same
+8.6	ttk::treeview	.w drag -3	crc:262707587	same
+8.6	ttk::treeview	.w drag .w	crc:262707587	same
+8.6	ttk::treeview	.w drag .	crc:262707587	same
 8.6	ttk::treeview	.w drop	crc:4291182041	same
-8.6	ttk::treeview	.w drop {}	0 {} {}	differs
-8.6	ttk::treeview	.w drop x	0 {} {}	differs
-8.6	ttk::treeview	.w drop 99999999999999999999	0 {} {}	differs
-8.6	ttk::treeview	.w drop 1.5	0 {} {}	differs
-8.6	ttk::treeview	.w drop -1	0 {} {}	differs
-8.6	ttk::treeview	.w drop end-1	0 {} {}	differs
-8.6	ttk::treeview	.w drop hé中	0 {} {}	differs
-8.6	ttk::treeview	.w drop -no_such_option	0 {} {}	differs
-8.6	ttk::treeview	.w drop red	0 {} {}	differs
-8.6	ttk::treeview	.w drop 10	0 {} {}	differs
-8.6	ttk::treeview	.w drop 1c	0 {} {}	differs
-8.6	ttk::treeview	.w drop -3	0 {} {}	differs
-8.6	ttk::treeview	.w drop .w	0 {} {}	differs
-8.6	ttk::treeview	.w drop .	0 {} {}	differs
-8.6	ttk::treeview	.w after	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after {}	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after x	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after 99999999999999999999	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after 1.5	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after -1	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after end-1	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after hé中	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after -no_such_option	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after red	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after 10	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after 1c	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after -3	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after .w	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w after .	1 crc:236:3385143403 NONE	differs
-8.6	ttk::treeview	.w before	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before {}	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before x	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before 99999999999999999999	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before 1.5	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before -1	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before end-1	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before hé中	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before -no_such_option	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before red	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before 10	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before 1c	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before -3	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before .w	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w before .	1 crc:237:3693356195 NONE	differs
-8.6	ttk::treeview	.w range	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range {}	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range x	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range 99999999999999999999	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range 1.5	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range -1	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range end-1	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range hé中	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range -no_such_option	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range red	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range 10	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range 1c	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range -3	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range .w	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w range .	1 crc:236:1354778553 NONE	differs
-8.6	ttk::treeview	.w size	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size {}	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size x	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size 99999999999999999999	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size 1.5	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size -1	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size end-1	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size hé中	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size -no_such_option	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size red	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size 10	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size 1c	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size -3	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size .w	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w size .	1 crc:235:1147891012 NONE	differs
-8.6	ttk::treeview	.w visible	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible {}	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible x	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible 99999999999999999999	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible 1.5	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible -1	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible end-1	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible hé中	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible -no_such_option	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible red	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible 10	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible 1c	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible -3	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible .w	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w visible .	1 crc:238:1765660905 NONE	differs
-8.6	ttk::treeview	.w depth	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth {}	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth x	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth 99999999999999999999	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth 1.5	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth -1	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth end-1	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth hé中	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth -no_such_option	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth red	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth 10	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth 1c	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth -3	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth .w	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w depth .	1 crc:236:3824198348 NONE	differs
-8.6	ttk::treeview	.w haschildren	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren {}	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren x	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren 99999999999999999999	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren 1.5	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren -1	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren end-1	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren hé中	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren -no_such_option	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren red	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren 10	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren 1c	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren -3	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren .w	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w haschildren .	1 crc:242:674717589 NONE	differs
-8.6	ttk::treeview	.w detached	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached {}	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached x	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached 99999999999999999999	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached 1.5	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached -1	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached end-1	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached hé中	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached -no_such_option	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached red	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached 10	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached 1c	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached -3	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached .w	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w detached .	1 crc:239:2824186065 NONE	differs
-8.6	ttk::treeview	.w identifier	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier {}	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier x	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier 99999999999999999999	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier 1.5	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier -1	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier end-1	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier hé中	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier -no_such_option	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier red	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier 10	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier 1c	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier -3	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier .w	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w identifier .	1 crc:241:2915870019 NONE	differs
-8.6	ttk::treeview	.w expand	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand {}	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand x	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand 99999999999999999999	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand 1.5	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand -1	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand end-1	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand hé中	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand -no_such_option	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand red	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand 10	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand 1c	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand -3	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand .w	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w expand .	1 crc:237:1845859083 NONE	differs
-8.6	ttk::treeview	.w collapse	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse {}	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse x	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse 99999999999999999999	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse 1.5	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse -1	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse end-1	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse hé中	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse -no_such_option	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse red	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse 10	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse 1c	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse -3	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse .w	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w collapse .	1 crc:239:2366330687 NONE	differs
-8.6	ttk::treeview	.w hide	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide {}	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide x	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide 99999999999999999999	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide 1.5	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide -1	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide end-1	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide hé中	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide -no_such_option	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide red	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide 10	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide 1c	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide -3	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide .w	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w hide .	1 crc:235:4142818326 NONE	differs
-8.6	ttk::treeview	.w unhide	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide {}	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide x	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide 99999999999999999999	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide 1.5	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide -1	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide end-1	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide hé中	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide -no_such_option	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide red	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide 10	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide 1c	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide -3	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide .w	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w unhide .	1 crc:237:691120776 NONE	differs
-8.6	ttk::treeview	.w current	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current {}	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current x	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current 99999999999999999999	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current 1.5	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current -1	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current end-1	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current hé中	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current -no_such_option	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current red	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current 10	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current 1c	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current -3	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current .w	1 crc:238:4241614162 NONE	differs
-8.6	ttk::treeview	.w current .	1 crc:238:4241614162 NONE	differs
+8.6	ttk::treeview	.w drop {}	crc:1991233236	same
+8.6	ttk::treeview	.w drop x	crc:1991233236	same
+8.6	ttk::treeview	.w drop 99999999999999999999	crc:1991233236	same
+8.6	ttk::treeview	.w drop 1.5	crc:1991233236	same
+8.6	ttk::treeview	.w drop -1	crc:1991233236	same
+8.6	ttk::treeview	.w drop end-1	crc:1991233236	same
+8.6	ttk::treeview	.w drop hé中	crc:1991233236	same
+8.6	ttk::treeview	.w drop -no_such_option	crc:1991233236	same
+8.6	ttk::treeview	.w drop red	crc:1991233236	same
+8.6	ttk::treeview	.w drop 10	crc:1991233236	same
+8.6	ttk::treeview	.w drop 1c	crc:1991233236	same
+8.6	ttk::treeview	.w drop -3	crc:1991233236	same
+8.6	ttk::treeview	.w drop .w	crc:1991233236	same
+8.6	ttk::treeview	.w drop .	crc:1991233236	same
+8.6	ttk::treeview	.w after	crc:2919474111	same
+8.6	ttk::treeview	.w after {}	crc:2919474111	same
+8.6	ttk::treeview	.w after x	crc:2919474111	same
+8.6	ttk::treeview	.w after 99999999999999999999	crc:2919474111	same
+8.6	ttk::treeview	.w after 1.5	crc:2919474111	same
+8.6	ttk::treeview	.w after -1	crc:2919474111	same
+8.6	ttk::treeview	.w after end-1	crc:2919474111	same
+8.6	ttk::treeview	.w after hé中	crc:2919474111	same
+8.6	ttk::treeview	.w after -no_such_option	crc:2919474111	same
+8.6	ttk::treeview	.w after red	crc:2919474111	same
+8.6	ttk::treeview	.w after 10	crc:2919474111	same
+8.6	ttk::treeview	.w after 1c	crc:2919474111	same
+8.6	ttk::treeview	.w after -3	crc:2919474111	same
+8.6	ttk::treeview	.w after .w	crc:2919474111	same
+8.6	ttk::treeview	.w after .	crc:2919474111	same
+8.6	ttk::treeview	.w before	crc:2624722384	same
+8.6	ttk::treeview	.w before {}	crc:2624722384	same
+8.6	ttk::treeview	.w before x	crc:2624722384	same
+8.6	ttk::treeview	.w before 99999999999999999999	crc:2624722384	same
+8.6	ttk::treeview	.w before 1.5	crc:2624722384	same
+8.6	ttk::treeview	.w before -1	crc:2624722384	same
+8.6	ttk::treeview	.w before end-1	crc:2624722384	same
+8.6	ttk::treeview	.w before hé中	crc:2624722384	same
+8.6	ttk::treeview	.w before -no_such_option	crc:2624722384	same
+8.6	ttk::treeview	.w before red	crc:2624722384	same
+8.6	ttk::treeview	.w before 10	crc:2624722384	same
+8.6	ttk::treeview	.w before 1c	crc:2624722384	same
+8.6	ttk::treeview	.w before -3	crc:2624722384	same
+8.6	ttk::treeview	.w before .w	crc:2624722384	same
+8.6	ttk::treeview	.w before .	crc:2624722384	same
+8.6	ttk::treeview	.w range	crc:1167081930	same
+8.6	ttk::treeview	.w range {}	crc:1167081930	same
+8.6	ttk::treeview	.w range x	crc:1167081930	same
+8.6	ttk::treeview	.w range 99999999999999999999	crc:1167081930	same
+8.6	ttk::treeview	.w range 1.5	crc:1167081930	same
+8.6	ttk::treeview	.w range -1	crc:1167081930	same
+8.6	ttk::treeview	.w range end-1	crc:1167081930	same
+8.6	ttk::treeview	.w range hé中	crc:1167081930	same
+8.6	ttk::treeview	.w range -no_such_option	crc:1167081930	same
+8.6	ttk::treeview	.w range red	crc:1167081930	same
+8.6	ttk::treeview	.w range 10	crc:1167081930	same
+8.6	ttk::treeview	.w range 1c	crc:1167081930	same
+8.6	ttk::treeview	.w range -3	crc:1167081930	same
+8.6	ttk::treeview	.w range .w	crc:1167081930	same
+8.6	ttk::treeview	.w range .	crc:1167081930	same
+8.6	ttk::treeview	.w size	crc:2840972981	same
+8.6	ttk::treeview	.w size {}	crc:2840972981	same
+8.6	ttk::treeview	.w size x	crc:2840972981	same
+8.6	ttk::treeview	.w size 99999999999999999999	crc:2840972981	same
+8.6	ttk::treeview	.w size 1.5	crc:2840972981	same
+8.6	ttk::treeview	.w size -1	crc:2840972981	same
+8.6	ttk::treeview	.w size end-1	crc:2840972981	same
+8.6	ttk::treeview	.w size hé中	crc:2840972981	same
+8.6	ttk::treeview	.w size -no_such_option	crc:2840972981	same
+8.6	ttk::treeview	.w size red	crc:2840972981	same
+8.6	ttk::treeview	.w size 10	crc:2840972981	same
+8.6	ttk::treeview	.w size 1c	crc:2840972981	same
+8.6	ttk::treeview	.w size -3	crc:2840972981	same
+8.6	ttk::treeview	.w size .w	crc:2840972981	same
+8.6	ttk::treeview	.w size .	crc:2840972981	same
+8.6	ttk::treeview	.w visible	crc:602459560	same
+8.6	ttk::treeview	.w visible {}	crc:602459560	same
+8.6	ttk::treeview	.w visible x	crc:602459560	same
+8.6	ttk::treeview	.w visible 99999999999999999999	crc:602459560	same
+8.6	ttk::treeview	.w visible 1.5	crc:602459560	same
+8.6	ttk::treeview	.w visible -1	crc:602459560	same
+8.6	ttk::treeview	.w visible end-1	crc:602459560	same
+8.6	ttk::treeview	.w visible hé中	crc:602459560	same
+8.6	ttk::treeview	.w visible -no_such_option	crc:602459560	same
+8.6	ttk::treeview	.w visible red	crc:602459560	same
+8.6	ttk::treeview	.w visible 10	crc:602459560	same
+8.6	ttk::treeview	.w visible 1c	crc:602459560	same
+8.6	ttk::treeview	.w visible -3	crc:602459560	same
+8.6	ttk::treeview	.w visible .w	crc:602459560	same
+8.6	ttk::treeview	.w visible .	crc:602459560	same
+8.6	ttk::treeview	.w depth	crc:3756238075	same
+8.6	ttk::treeview	.w depth {}	crc:3756238075	same
+8.6	ttk::treeview	.w depth x	crc:3756238075	same
+8.6	ttk::treeview	.w depth 99999999999999999999	crc:3756238075	same
+8.6	ttk::treeview	.w depth 1.5	crc:3756238075	same
+8.6	ttk::treeview	.w depth -1	crc:3756238075	same
+8.6	ttk::treeview	.w depth end-1	crc:3756238075	same
+8.6	ttk::treeview	.w depth hé中	crc:3756238075	same
+8.6	ttk::treeview	.w depth -no_such_option	crc:3756238075	same
+8.6	ttk::treeview	.w depth red	crc:3756238075	same
+8.6	ttk::treeview	.w depth 10	crc:3756238075	same
+8.6	ttk::treeview	.w depth 1c	crc:3756238075	same
+8.6	ttk::treeview	.w depth -3	crc:3756238075	same
+8.6	ttk::treeview	.w depth .w	crc:3756238075	same
+8.6	ttk::treeview	.w depth .	crc:3756238075	same
+8.6	ttk::treeview	.w haschildren	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren {}	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren x	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren 99999999999999999999	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren 1.5	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren -1	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren end-1	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren hé中	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren -no_such_option	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren red	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren 10	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren 1c	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren -3	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren .w	crc:1576220096	same
+8.6	ttk::treeview	.w haschildren .	crc:1576220096	same
+8.6	ttk::treeview	.w detached	crc:2036080913	same
+8.6	ttk::treeview	.w detached {}	crc:2036080913	same
+8.6	ttk::treeview	.w detached x	crc:2036080913	same
+8.6	ttk::treeview	.w detached 99999999999999999999	crc:2036080913	same
+8.6	ttk::treeview	.w detached 1.5	crc:2036080913	same
+8.6	ttk::treeview	.w detached -1	crc:2036080913	same
+8.6	ttk::treeview	.w detached end-1	crc:2036080913	same
+8.6	ttk::treeview	.w detached hé中	crc:2036080913	same
+8.6	ttk::treeview	.w detached -no_such_option	crc:2036080913	same
+8.6	ttk::treeview	.w detached red	crc:2036080913	same
+8.6	ttk::treeview	.w detached 10	crc:2036080913	same
+8.6	ttk::treeview	.w detached 1c	crc:2036080913	same
+8.6	ttk::treeview	.w detached -3	crc:2036080913	same
+8.6	ttk::treeview	.w detached .w	crc:2036080913	same
+8.6	ttk::treeview	.w detached .	crc:2036080913	same
+8.6	ttk::treeview	.w identifier	crc:48524910	same
+8.6	ttk::treeview	.w identifier {}	crc:48524910	same
+8.6	ttk::treeview	.w identifier x	crc:48524910	same
+8.6	ttk::treeview	.w identifier 99999999999999999999	crc:48524910	same
+8.6	ttk::treeview	.w identifier 1.5	crc:48524910	same
+8.6	ttk::treeview	.w identifier -1	crc:48524910	same
+8.6	ttk::treeview	.w identifier end-1	crc:48524910	same
+8.6	ttk::treeview	.w identifier hé中	crc:48524910	same
+8.6	ttk::treeview	.w identifier -no_such_option	crc:48524910	same
+8.6	ttk::treeview	.w identifier red	crc:48524910	same
+8.6	ttk::treeview	.w identifier 10	crc:48524910	same
+8.6	ttk::treeview	.w identifier 1c	crc:48524910	same
+8.6	ttk::treeview	.w identifier -3	crc:48524910	same
+8.6	ttk::treeview	.w identifier .w	crc:48524910	same
+8.6	ttk::treeview	.w identifier .	crc:48524910	same
+8.6	ttk::treeview	.w expand	crc:1850821593	same
+8.6	ttk::treeview	.w expand {}	crc:1850821593	same
+8.6	ttk::treeview	.w expand x	crc:1850821593	same
+8.6	ttk::treeview	.w expand 99999999999999999999	crc:1850821593	same
+8.6	ttk::treeview	.w expand 1.5	crc:1850821593	same
+8.6	ttk::treeview	.w expand -1	crc:1850821593	same
+8.6	ttk::treeview	.w expand end-1	crc:1850821593	same
+8.6	ttk::treeview	.w expand hé中	crc:1850821593	same
+8.6	ttk::treeview	.w expand -no_such_option	crc:1850821593	same
+8.6	ttk::treeview	.w expand red	crc:1850821593	same
+8.6	ttk::treeview	.w expand 10	crc:1850821593	same
+8.6	ttk::treeview	.w expand 1c	crc:1850821593	same
+8.6	ttk::treeview	.w expand -3	crc:1850821593	same
+8.6	ttk::treeview	.w expand .w	crc:1850821593	same
+8.6	ttk::treeview	.w expand .	crc:1850821593	same
+8.6	ttk::treeview	.w collapse	crc:42907363	same
+8.6	ttk::treeview	.w collapse {}	crc:42907363	same
+8.6	ttk::treeview	.w collapse x	crc:42907363	same
+8.6	ttk::treeview	.w collapse 99999999999999999999	crc:42907363	same
+8.6	ttk::treeview	.w collapse 1.5	crc:42907363	same
+8.6	ttk::treeview	.w collapse -1	crc:42907363	same
+8.6	ttk::treeview	.w collapse end-1	crc:42907363	same
+8.6	ttk::treeview	.w collapse hé中	crc:42907363	same
+8.6	ttk::treeview	.w collapse -no_such_option	crc:42907363	same
+8.6	ttk::treeview	.w collapse red	crc:42907363	same
+8.6	ttk::treeview	.w collapse 10	crc:42907363	same
+8.6	ttk::treeview	.w collapse 1c	crc:42907363	same
+8.6	ttk::treeview	.w collapse -3	crc:42907363	same
+8.6	ttk::treeview	.w collapse .w	crc:42907363	same
+8.6	ttk::treeview	.w collapse .	crc:42907363	same
+8.6	ttk::treeview	.w hide	crc:751674153	same
+8.6	ttk::treeview	.w hide {}	crc:751674153	same
+8.6	ttk::treeview	.w hide x	crc:751674153	same
+8.6	ttk::treeview	.w hide 99999999999999999999	crc:751674153	same
+8.6	ttk::treeview	.w hide 1.5	crc:751674153	same
+8.6	ttk::treeview	.w hide -1	crc:751674153	same
+8.6	ttk::treeview	.w hide end-1	crc:751674153	same
+8.6	ttk::treeview	.w hide hé中	crc:751674153	same
+8.6	ttk::treeview	.w hide -no_such_option	crc:751674153	same
+8.6	ttk::treeview	.w hide red	crc:751674153	same
+8.6	ttk::treeview	.w hide 10	crc:751674153	same
+8.6	ttk::treeview	.w hide 1c	crc:751674153	same
+8.6	ttk::treeview	.w hide -3	crc:751674153	same
+8.6	ttk::treeview	.w hide .w	crc:751674153	same
+8.6	ttk::treeview	.w hide .	crc:751674153	same
+8.6	ttk::treeview	.w unhide	crc:3591863392	same
+8.6	ttk::treeview	.w unhide {}	crc:3591863392	same
+8.6	ttk::treeview	.w unhide x	crc:3591863392	same
+8.6	ttk::treeview	.w unhide 99999999999999999999	crc:3591863392	same
+8.6	ttk::treeview	.w unhide 1.5	crc:3591863392	same
+8.6	ttk::treeview	.w unhide -1	crc:3591863392	same
+8.6	ttk::treeview	.w unhide end-1	crc:3591863392	same
+8.6	ttk::treeview	.w unhide hé中	crc:3591863392	same
+8.6	ttk::treeview	.w unhide -no_such_option	crc:3591863392	same
+8.6	ttk::treeview	.w unhide red	crc:3591863392	same
+8.6	ttk::treeview	.w unhide 10	crc:3591863392	same
+8.6	ttk::treeview	.w unhide 1c	crc:3591863392	same
+8.6	ttk::treeview	.w unhide -3	crc:3591863392	same
+8.6	ttk::treeview	.w unhide .w	crc:3591863392	same
+8.6	ttk::treeview	.w unhide .	crc:3591863392	same
+8.6	ttk::treeview	.w current	crc:2052616557	same
+8.6	ttk::treeview	.w current {}	crc:2052616557	same
+8.6	ttk::treeview	.w current x	crc:2052616557	same
+8.6	ttk::treeview	.w current 99999999999999999999	crc:2052616557	same
+8.6	ttk::treeview	.w current 1.5	crc:2052616557	same
+8.6	ttk::treeview	.w current -1	crc:2052616557	same
+8.6	ttk::treeview	.w current end-1	crc:2052616557	same
+8.6	ttk::treeview	.w current hé中	crc:2052616557	same
+8.6	ttk::treeview	.w current -no_such_option	crc:2052616557	same
+8.6	ttk::treeview	.w current red	crc:2052616557	same
+8.6	ttk::treeview	.w current 10	crc:2052616557	same
+8.6	ttk::treeview	.w current 1c	crc:2052616557	same
+8.6	ttk::treeview	.w current -3	crc:2052616557	same
+8.6	ttk::treeview	.w current .w	crc:2052616557	same
+8.6	ttk::treeview	.w current .	crc:2052616557	same
 8.6	ttk::treeview	.w xview	crc:3817236668	same
 8.6	ttk::treeview	.w xview {}	crc:3253032991	same
 8.6	ttk::treeview	.w xview x	crc:1741025496	same
-8.6	ttk::treeview	.w xview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w xview 99999999999999999999	crc:1532354802	same
 8.6	ttk::treeview	.w xview 1.5	crc:2075006425	same
 8.6	ttk::treeview	.w xview -1	crc:4291182041	same
 8.6	ttk::treeview	.w xview end-1	crc:3351748160	same
@@ -8466,7 +8475,7 @@
 8.6	ttk::treeview	.w yview	crc:3817236668	same
 8.6	ttk::treeview	.w yview {}	crc:3253032991	same
 8.6	ttk::treeview	.w yview x	crc:1741025496	same
-8.6	ttk::treeview	.w yview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE INTEGER}	differs
+8.6	ttk::treeview	.w yview 99999999999999999999	crc:1532354802	same
 8.6	ttk::treeview	.w yview 1.5	crc:2075006425	same
 8.6	ttk::treeview	.w yview -1	crc:4291182041	same
 8.6	ttk::treeview	.w yview end-1	crc:3351748160	same
@@ -10005,6 +10014,10 @@
 8.6		text .w -yscrollcommand -1	crc:1619565830	same
 8.6		text .w -yscrollcommand {}	crc:1619565830	same
 8.6	text	.w cget -yscrollcommand	crc:4291182041	same
+8.6		text .w -autocorrect 1	0 .w {}	differs
+8.6		text .w -autocorrect no	0 .w {}	differs
+8.6		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+8.6	text	.w cget -autocorrect	0 0 {}	differs
 8.6		text .w -spellcheck 1	0 .w {}	differs
 8.6		text .w -spellcheck no	0 .w {}	differs
 8.6		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -11008,20 +11021,20 @@
 8.6		option readfile .w	crc:1989359718	same
 8.6		option readfile .	1 crc:55:1419761926 {POSIX EISDIR {illegal operation on a directory}}	differs
 8.6		ttk::style	crc:858296720	same
-8.6		ttk::style x	1 crc:74:2548284650 NONE	differs
-8.6		ttk::style 99999999999999999999	1 crc:93:196818690 NONE	differs
-8.6		ttk::style 1.5	1 crc:76:2218656974 NONE	differs
-8.6		ttk::style -1	1 crc:75:1766870856 NONE	differs
-8.6		ttk::style end-1	1 crc:78:847489399 NONE	differs
-8.6		ttk::style hé中	1 crc:76:83121847 NONE	differs
-8.6		ttk::style -no_such_option	1 crc:88:3803362384 NONE	differs
-8.6		ttk::style red	1 crc:76:144851463 NONE	differs
-8.6		ttk::style 10	1 crc:75:2877865980 NONE	differs
-8.6		ttk::style 1c	1 crc:75:891257690 NONE	differs
-8.6		ttk::style -3	1 crc:75:2462766390 NONE	differs
-8.6		ttk::style .w	1 crc:75:369352777 NONE	differs
-8.6		ttk::style .	1 crc:74:1493041102 NONE	differs
-8.6		ttk::style a b c d e f g h	1 crc:74:62283355 NONE	differs
+8.6		ttk::style x	crc:993989993	same
+8.6		ttk::style 99999999999999999999	crc:1379661644	same
+8.6		ttk::style 1.5	crc:53244383	same
+8.6		ttk::style -1	crc:2075166186	same
+8.6		ttk::style end-1	crc:1068979222	same
+8.6		ttk::style hé中	crc:3298320623	same
+8.6		ttk::style -no_such_option	crc:1590065121	same
+8.6		ttk::style red	crc:1837148002	same
+8.6		ttk::style 10	crc:76663799	same
+8.6		ttk::style 1c	crc:2723433636	same
+8.6		ttk::style -3	crc:1773314314	same
+8.6		ttk::style .w	crc:2423647867	same
+8.6		ttk::style .	crc:733090336	same
+8.6		ttk::style a b c d e f g h	crc:1737823509	same
 8.6		ttk::style configure	crc:743620344	same
 8.6		ttk::style configure {}	crc:4291182041	same
 8.6		ttk::style configure x	crc:4291182041	same
@@ -11083,35 +11096,35 @@
 8.6		ttk::style layout .w	crc:3939223828	same
 8.6		ttk::style layout .	crc:3461426458	same
 8.6		ttk::style theme	crc:4281098023	same
-8.6		ttk::style theme {}	1 crc:55:956354918 NONE	differs
-8.6		ttk::style theme x	1 crc:56:4080643567 NONE	differs
-8.6		ttk::style theme 99999999999999999999	1 crc:75:3499690239 NONE	differs
-8.6		ttk::style theme 1.5	1 crc:58:632346911 NONE	differs
-8.6		ttk::style theme -1	1 crc:57:2001104107 NONE	differs
-8.6		ttk::style theme end-1	1 crc:60:164335723 NONE	differs
-8.6		ttk::style theme hé中	1 crc:58:4242468854 NONE	differs
-8.6		ttk::style theme -no_such_option	1 crc:70:3100473055 NONE	differs
-8.6		ttk::style theme red	1 crc:58:2875061917 NONE	differs
-8.6		ttk::style theme 10	1 crc:57:3721736746 NONE	differs
-8.6		ttk::style theme 1c	1 crc:57:2064560394 NONE	differs
-8.6		ttk::style theme -3	1 crc:57:4183916829 NONE	differs
-8.6		ttk::style theme .w	1 crc:57:2245129741 NONE	differs
-8.6		ttk::style theme .	1 crc:56:3587114393 NONE	differs
+8.6		ttk::style theme {}	crc:218137728	same
+8.6		ttk::style theme x	crc:3821888928	same
+8.6		ttk::style theme 99999999999999999999	crc:2751344833	same
+8.6		ttk::style theme 1.5	crc:3616249168	same
+8.6		ttk::style theme -1	crc:342550407	same
+8.6		ttk::style theme end-1	crc:482443707	same
+8.6		ttk::style theme hé中	crc:3770898674	same
+8.6		ttk::style theme -no_such_option	crc:1148897295	same
+8.6		ttk::style theme red	crc:3835669847	same
+8.6		ttk::style theme 10	crc:4072412938	same
+8.6		ttk::style theme 1c	crc:4004941738	same
+8.6		ttk::style theme -3	crc:867320306	same
+8.6		ttk::style theme .w	crc:2179278465	same
+8.6		ttk::style theme .	crc:94928345	same
 8.6		ttk::style element	crc:1534877067	same
-8.6		ttk::style element {}	1 crc:49:633280704 NONE	differs
-8.6		ttk::style element x	1 crc:50:955766860 NONE	differs
-8.6		ttk::style element 99999999999999999999	1 crc:69:889424197 NONE	differs
-8.6		ttk::style element 1.5	1 crc:52:3179355133 NONE	differs
-8.6		ttk::style element -1	1 crc:51:199271904 NONE	differs
-8.6		ttk::style element end-1	1 crc:54:3529682808 NONE	differs
-8.6		ttk::style element hé中	1 crc:52:4194872196 NONE	differs
-8.6		ttk::style element -no_such_option	1 crc:64:2441749519 NONE	differs
-8.6		ttk::style element red	1 crc:52:1348319695 NONE	differs
-8.6		ttk::style element 10	1 crc:51:3530769999 NONE	differs
-8.6		ttk::style element 1c	1 crc:51:3115208999 NONE	differs
-8.6		ttk::style element -3	1 crc:51:3513879967 NONE	differs
-8.6		ttk::style element .w	1 crc:51:2706026482 NONE	differs
-8.6		ttk::style element .	1 crc:50:3179908740 NONE	differs
+8.6		ttk::style element {}	crc:242254116	same
+8.6		ttk::style element x	crc:3965093339	same
+8.6		ttk::style element 99999999999999999999	crc:1780892808	same
+8.6		ttk::style element 1.5	crc:611990392	same
+8.6		ttk::style element -1	crc:308890110	same
+8.6		ttk::style element end-1	crc:1176809523	same
+8.6		ttk::style element hé中	crc:70302363	same
+8.6		ttk::style element -no_such_option	crc:1625300606	same
+8.6		ttk::style element red	crc:775181675	same
+8.6		ttk::style element 10	crc:3123134996	same
+8.6		ttk::style element 1c	crc:1120600214	same
+8.6		ttk::style element -3	crc:3928234808	same
+8.6		ttk::style element .w	crc:3034493562	same
+8.6		ttk::style element .	crc:2850876257	same
 8.6		tk	crc:1039273412	same
 8.6		tk x	crc:4173510030	same
 8.6		tk 99999999999999999999	crc:2355282160	same
@@ -12063,7 +12076,7 @@
 9.1		winfo visualsavailable 1c	crc:3656295977	same
 9.1		winfo visualsavailable -3	crc:1086127588	same
 9.1		winfo visualsavailable .w	crc:1680405830	same
-9.1		winfo visualsavailable .	0 {{truecolor 24} {directcolor 24}} {}	differs
+9.1		winfo visualsavailable .	0 crc:46:2961324159 {}	differs
 9.1		winfo vrootheight	crc:1521554013	same
 9.1		winfo vrootheight {}	crc:434440757	same
 9.1		winfo vrootheight x	crc:2485008957	same
@@ -12139,6 +12152,7 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
+9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -13280,6 +13294,10 @@
 9.1		entry .w -placeholderforeground #zz	crc:2656754763	same
 9.1		entry .w -placeholderforeground {}	crc:1522237578	same
 9.1	entry	.w cget -placeholderforeground	crc:1900317218	same
+9.1		entry .w -autocorrect 1	0 .w {}	differs
+9.1		entry .w -autocorrect no	0 .w {}	differs
+9.1		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+9.1	entry	.w cget -autocorrect	0 0 {}	differs
 9.1		entry .w -spellcheck 1	0 .w {}	differs
 9.1		entry .w -spellcheck no	0 .w {}	differs
 9.1		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -14838,7 +14856,7 @@
 9.1	panedwindow	.w cget -width	crc:4291182041	same
 9.1	panedwindow	.w	crc:1515532442	same
 9.1	panedwindow	.w configure	0 crc:764:3940361837 {}	differs
-9.1	panedwindow	.w no_such_subcommand	1 crc:128:1888938658 NONE	differs
+9.1	panedwindow	.w no_such_subcommand	crc:1890143406	same
 9.1	panedwindow	.w add	crc:2836509752	same
 9.1	panedwindow	.w add {}	crc:434440757	same
 9.1	panedwindow	.w add x	crc:2485008957	same
@@ -14930,35 +14948,35 @@
 9.1	panedwindow	.w panes .w	crc:4291182041	same
 9.1	panedwindow	.w panes .	crc:4291182041	same
 9.1	panedwindow	.w proxy	crc:4168253298	same
-9.1	panedwindow	.w proxy {}	1 crc:46:3455365861 NONE	differs
-9.1	panedwindow	.w proxy x	1 crc:47:1901419114 NONE	differs
-9.1	panedwindow	.w proxy 99999999999999999999	1 crc:66:2672633510 NONE	differs
-9.1	panedwindow	.w proxy 1.5	1 crc:49:1665997784 NONE	differs
-9.1	panedwindow	.w proxy -1	1 crc:48:2452336447 NONE	differs
-9.1	panedwindow	.w proxy end-1	1 crc:51:1105498559 NONE	differs
-9.1	panedwindow	.w proxy hé中	1 crc:49:3411031311 NONE	differs
-9.1	panedwindow	.w proxy -no_such_option	1 crc:61:3695347813 NONE	differs
-9.1	panedwindow	.w proxy red	1 crc:49:704076737 NONE	differs
-9.1	panedwindow	.w proxy 10	1 crc:48:4093915922 NONE	differs
-9.1	panedwindow	.w proxy 1c	1 crc:48:3568655917 NONE	differs
-9.1	panedwindow	.w proxy -3	1 crc:48:3597043438 NONE	differs
-9.1	panedwindow	.w proxy .w	1 crc:48:3733240287 NONE	differs
-9.1	panedwindow	.w proxy .	1 crc:47:383808319 NONE	differs
+9.1	panedwindow	.w proxy {}	crc:1467073913	same
+9.1	panedwindow	.w proxy x	crc:3307724005	same
+9.1	panedwindow	.w proxy 99999999999999999999	crc:3983029602	same
+9.1	panedwindow	.w proxy 1.5	crc:2494068597	same
+9.1	panedwindow	.w proxy -1	crc:353225244	same
+9.1	panedwindow	.w proxy end-1	crc:1844648587	same
+9.1	panedwindow	.w proxy hé中	crc:1783924570	same
+9.1	panedwindow	.w proxy -no_such_option	crc:1194064941	same
+9.1	panedwindow	.w proxy red	crc:4213413130	same
+9.1	panedwindow	.w proxy 10	crc:41281503	same
+9.1	panedwindow	.w proxy 1c	crc:4280619515	same
+9.1	panedwindow	.w proxy -3	crc:4254993171	same
+9.1	panedwindow	.w proxy .w	crc:2329707460	same
+9.1	panedwindow	.w proxy .	crc:937027937	same
 9.1	panedwindow	.w sash	crc:823785115	same
-9.1	panedwindow	.w sash {}	1 crc:52:1312665571 NONE	differs
-9.1	panedwindow	.w sash x	1 crc:53:2163014884 NONE	differs
-9.1	panedwindow	.w sash 99999999999999999999	1 crc:72:3962940735 NONE	differs
-9.1	panedwindow	.w sash 1.5	1 crc:55:947009293 NONE	differs
-9.1	panedwindow	.w sash -1	1 crc:54:2084504539 NONE	differs
-9.1	panedwindow	.w sash end-1	1 crc:57:3716113629 NONE	differs
-9.1	panedwindow	.w sash hé中	1 crc:55:1017121125 NONE	differs
-9.1	panedwindow	.w sash -no_such_option	1 crc:67:2665595677 NONE	differs
-9.1	panedwindow	.w sash red	1 crc:55:1268423423 NONE	differs
-9.1	panedwindow	.w sash 10	1 crc:54:1743837144 NONE	differs
-9.1	panedwindow	.w sash 1c	1 crc:54:1862123075 NONE	differs
-9.1	panedwindow	.w sash -3	1 crc:54:2002855128 NONE	differs
-9.1	panedwindow	.w sash .w	1 crc:54:3914532748 NONE	differs
-9.1	panedwindow	.w sash .	1 crc:53:2001357784 NONE	differs
+9.1	panedwindow	.w sash {}	crc:3791271425	same
+9.1	panedwindow	.w sash x	crc:732953514	same
+9.1	panedwindow	.w sash 99999999999999999999	crc:322433084	same
+9.1	panedwindow	.w sash 1.5	crc:2028493909	same
+9.1	panedwindow	.w sash -1	crc:585352422	same
+9.1	panedwindow	.w sash end-1	crc:2533630315	same
+9.1	panedwindow	.w sash hé中	crc:4100505831	same
+9.1	panedwindow	.w sash -no_such_option	crc:3915455479	same
+9.1	panedwindow	.w sash red	crc:1330897183	same
+9.1	panedwindow	.w sash 10	crc:2975179873	same
+9.1	panedwindow	.w sash 1c	crc:3593622319	same
+9.1	panedwindow	.w sash -3	crc:2144804341	same
+9.1	panedwindow	.w sash .w	crc:2479939800	same
+9.1	panedwindow	.w sash .	crc:1746820139	same
 9.1		radiobutton .w	crc:1619565830	same
 9.1		radiobutton .w -no_such_option 1	crc:2754376312	same
 9.1		radiobutton .w -activebackground red	crc:1619565830	same
@@ -16103,7 +16121,7 @@
 9.1	ttk::button	.w cget -width	crc:4291182041	same
 9.1	ttk::button	.w	crc:1515532442	same
 9.1	ttk::button	.w configure	0 crc:508:3385666348 {}	differs
-9.1	ttk::button	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+9.1	ttk::button	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::button	.w invoke	crc:4291182041	same
 9.1	ttk::button	.w invoke {}	crc:179623740	same
 9.1	ttk::button	.w invoke x	crc:179623740	same
@@ -16247,7 +16265,7 @@
 9.1	ttk::checkbutton	.w cget -width	crc:4291182041	same
 9.1	ttk::checkbutton	.w	crc:1515532442	same
 9.1	ttk::checkbutton	.w configure	0 crc:535:1508674133 {}	differs
-9.1	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+9.1	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::checkbutton	.w invoke	crc:4291182041	same
 9.1	ttk::checkbutton	.w invoke {}	crc:179623740	same
 9.1	ttk::checkbutton	.w invoke x	crc:179623740	same
@@ -16419,7 +16437,7 @@
 9.1	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::combobox	.w	crc:1515532442	same
 9.1	ttk::combobox	.w configure	0 crc:925:302548795 {}	differs
-9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 NONE	differs
+9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::combobox	.w bbox	crc:408851298	same
 9.1	ttk::combobox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 9.1	ttk::combobox	.w bbox x	crc:206079831	same
@@ -16684,6 +16702,10 @@
 9.1		ttk::entry .w -show -1	crc:1619565830	same
 9.1		ttk::entry .w -show {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -show	crc:4291182041	same
+9.1		ttk::entry .w -autocorrect 1	0 .w {}	differs
+9.1		ttk::entry .w -autocorrect no	0 .w {}	differs
+9.1		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+9.1	ttk::entry	.w cget -autocorrect	0 0 {}	differs
 9.1		ttk::entry .w -spellcheck 1	0 .w {}	differs
 9.1		ttk::entry .w -spellcheck no	0 .w {}	differs
 9.1		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -16734,8 +16756,8 @@
 9.1		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::entry	.w	crc:1515532442	same
-9.1	ttk::entry	.w configure	0 crc:914:4009915950 {}	differs
-9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 NONE	differs
+9.1	ttk::entry	.w configure	0 crc:957:2097467438 {}	differs
+9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::entry	.w bbox	crc:408851298	same
 9.1	ttk::entry	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 9.1	ttk::entry	.w bbox x	crc:206079831	same
@@ -16966,7 +16988,7 @@
 9.1	ttk::frame	.w cget -width	crc:1583389431	same
 9.1	ttk::frame	.w	crc:1515532442	same
 9.1	ttk::frame	.w configure	crc:2946541163	same
-9.1	ttk::frame	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+9.1	ttk::frame	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::frame	.w state	crc:4291182041	same
 9.1	ttk::frame	.w state {}	crc:4291182041	same
 9.1	ttk::frame	.w state x	crc:3729890988	same
@@ -17117,7 +17139,7 @@
 9.1	ttk::label	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::label	.w	crc:1515532442	same
 9.1	ttk::label	.w configure	0 crc:698:3480312607 {}	differs
-9.1	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+9.1	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::label	.w state	crc:4291182041	same
 9.1	ttk::label	.w state {}	crc:4291182041	same
 9.1	ttk::label	.w state x	crc:3729890988	same
@@ -17233,7 +17255,7 @@
 9.1	ttk::labelframe	.w cget -width	crc:1583389431	same
 9.1	ttk::labelframe	.w	crc:1515532442	same
 9.1	ttk::labelframe	.w configure	0 crc:426:507261211 {}	differs
-9.1	ttk::labelframe	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+9.1	ttk::labelframe	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::labelframe	.w state	crc:4291182041	same
 9.1	ttk::labelframe	.w state {}	crc:4291182041	same
 9.1	ttk::labelframe	.w state x	crc:3729890988	same
@@ -17352,7 +17374,7 @@
 9.1	ttk::menubutton	.w cget -width	crc:4291182041	same
 9.1	ttk::menubutton	.w	crc:1515532442	same
 9.1	ttk::menubutton	.w configure	0 crc:470:4009062774 {}	differs
-9.1	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 NONE	differs
+9.1	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::menubutton	.w state	crc:4291182041	same
 9.1	ttk::menubutton	.w state {}	crc:4291182041	same
 9.1	ttk::menubutton	.w state x	crc:3729890988	same
@@ -17438,7 +17460,7 @@
 9.1	ttk::notebook	.w cget -width	crc:1583389431	same
 9.1	ttk::notebook	.w	crc:1515532442	same
 9.1	ttk::notebook	.w configure	crc:824434817	same
-9.1	ttk::notebook	.w no_such_subcommand	1 crc:139:3588307069 NONE	differs
+9.1	ttk::notebook	.w no_such_subcommand	1 crc:139:3588307069 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::notebook	.w add	crc:3003415056	same
 9.1	ttk::notebook	.w add {}	crc:434440757	same
 9.1	ttk::notebook	.w add x	crc:2485008957	same
@@ -17643,7 +17665,7 @@
 9.1	ttk::panedwindow	.w cget -width	crc:1583389431	same
 9.1	ttk::panedwindow	.w	crc:1515532442	same
 9.1	ttk::panedwindow	.w configure	crc:1871227965	same
-9.1	ttk::panedwindow	.w no_such_subcommand	1 crc:129:192608164 NONE	differs
+9.1	ttk::panedwindow	.w no_such_subcommand	1 crc:129:192608164 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::panedwindow	.w add	crc:2998117097	same
 9.1	ttk::panedwindow	.w add {}	crc:434440757	same
 9.1	ttk::panedwindow	.w add x	crc:2485008957	same
@@ -17861,7 +17883,7 @@
 9.1	ttk::progressbar	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::progressbar	.w	crc:1515532442	same
 9.1	ttk::progressbar	.w configure	0 crc:566:3699218685 {}	differs
-9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 NONE	differs
+9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::progressbar	.w step	crc:4291182041	same
 9.1	ttk::progressbar	.w step {}	1 crc:41:2239806466 NONE	differs
 9.1	ttk::progressbar	.w step x	1 crc:42:2847799847 NONE	differs
@@ -18030,7 +18052,7 @@
 9.1	ttk::radiobutton	.w cget -width	crc:4291182041	same
 9.1	ttk::radiobutton	.w	crc:1515532442	same
 9.1	ttk::radiobutton	.w configure	0 crc:523:2537298554 {}	differs
-9.1	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 NONE	differs
+9.1	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::radiobutton	.w invoke	crc:4291182041	same
 9.1	ttk::radiobutton	.w invoke {}	crc:179623740	same
 9.1	ttk::radiobutton	.w invoke x	crc:179623740	same
@@ -18148,7 +18170,7 @@
 9.1	ttk::scale	.w cget -variable	crc:4291182041	same
 9.1	ttk::scale	.w	crc:1515532442	same
 9.1	ttk::scale	.w configure	0 crc:389:824207795 {}	differs
-9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 NONE	differs
+9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::scale	.w get	0 0 {}	differs
 9.1	ttk::scale	.w get {}	crc:2626915400	same
 9.1	ttk::scale	.w get x	crc:2626915400	same
@@ -18271,7 +18293,7 @@
 9.1	ttk::scrollbar	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::scrollbar	.w	crc:1515532442	same
 9.1	ttk::scrollbar	.w configure	crc:1436574129	same
-9.1	ttk::scrollbar	.w no_such_subcommand	1 crc:113:4056823560 NONE	differs
+9.1	ttk::scrollbar	.w no_such_subcommand	1 crc:113:4056823560 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::scrollbar	.w set	crc:4250872957	same
 9.1	ttk::scrollbar	.w set {}	crc:4250872957	same
 9.1	ttk::scrollbar	.w set x	crc:4250872957	same
@@ -18404,7 +18426,7 @@
 9.1	ttk::separator	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::separator	.w	crc:1515532442	same
 9.1	ttk::separator	.w configure	crc:3353388516	same
-9.1	ttk::separator	.w no_such_subcommand	1 crc:86:1225035040 NONE	differs
+9.1	ttk::separator	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::separator	.w state	crc:4291182041	same
 9.1	ttk::separator	.w state {}	crc:4291182041	same
 9.1	ttk::separator	.w state x	crc:3729890988	same
@@ -18473,7 +18495,7 @@
 9.1	ttk::sizegrip	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::sizegrip	.w	crc:1515532442	same
 9.1	ttk::sizegrip	.w configure	crc:3154146111	same
-9.1	ttk::sizegrip	.w no_such_subcommand	1 crc:86:1225035040 NONE	differs
+9.1	ttk::sizegrip	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::sizegrip	.w state	crc:4291182041	same
 9.1	ttk::sizegrip	.w state {}	crc:4291182041	same
 9.1	ttk::sizegrip	.w state x	crc:3729890988	same
@@ -18643,7 +18665,7 @@
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
 9.1	ttk::spinbox	.w configure	0 crc:1010:954472223 {}	differs
-9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 NONE	differs
+9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
 9.1	ttk::spinbox	.w bbox {}	1 {bad entry index ""} {TTK ENTRY INDEX}	differs
 9.1	ttk::spinbox	.w bbox x	crc:206079831	same
@@ -18894,7 +18916,7 @@
 9.1		ttk::toggleswitch .w -underline -1	crc:1619565830	same
 9.1		ttk::toggleswitch .w -underline 1.5	crc:948856460	same
 9.1		ttk::toggleswitch .w -underline x	crc:3021614371	same
-9.1	ttk::toggleswitch	.w cget -underline	0 -1 {}	differs
+9.1	ttk::toggleswitch	.w cget -underline	crc:4291182041	same
 9.1		ttk::toggleswitch .w -variable x	crc:1619565830	same
 9.1		ttk::toggleswitch .w -variable 1	crc:1619565830	same
 9.1		ttk::toggleswitch .w -variable -1	crc:1619565830	same
@@ -18906,21 +18928,21 @@
 9.1		ttk::toggleswitch .w -width x	crc:1619565830	same
 9.1	ttk::toggleswitch	.w cget -width	0 0 {}	differs
 9.1	ttk::toggleswitch	.w	crc:1515532442	same
-9.1	ttk::toggleswitch	.w configure	0 crc:439:1772672157 {}	differs
-9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 NONE	differs
+9.1	ttk::toggleswitch	.w configure	0 crc:439:2887698655 {}	differs
+9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::toggleswitch	.w switchstate	crc:3873242514	same
 9.1	ttk::toggleswitch	.w switchstate {}	crc:3971986550	same
 9.1	ttk::toggleswitch	.w switchstate x	crc:987222574	same
-9.1	ttk::toggleswitch	.w switchstate 99999999999999999999	1 crc:53:3110394525 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w switchstate 1.5	1 {expected boolean value but got "1.5"} {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w switchstate -1	1 {expected boolean value but got "-1"} {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w switchstate 99999999999999999999	crc:4291182041	same
+9.1	ttk::toggleswitch	.w switchstate 1.5	crc:4291182041	same
+9.1	ttk::toggleswitch	.w switchstate -1	crc:4291182041	same
 9.1	ttk::toggleswitch	.w switchstate end-1	crc:637050742	same
 9.1	ttk::toggleswitch	.w switchstate hé中	crc:420849565	same
 9.1	ttk::toggleswitch	.w switchstate -no_such_option	crc:453707781	same
 9.1	ttk::toggleswitch	.w switchstate red	crc:1422206730	same
-9.1	ttk::toggleswitch	.w switchstate 10	1 {expected boolean value but got "10"} {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w switchstate 10	crc:4291182041	same
 9.1	ttk::toggleswitch	.w switchstate 1c	crc:3900510797	same
-9.1	ttk::toggleswitch	.w switchstate -3	1 {expected boolean value but got "-3"} {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w switchstate -3	crc:4291182041	same
 9.1	ttk::toggleswitch	.w switchstate .w	crc:1784256200	same
 9.1	ttk::toggleswitch	.w switchstate .	crc:731898152	same
 9.1	ttk::toggleswitch	.w toggle	crc:4291182041	same
@@ -18939,20 +18961,20 @@
 9.1	ttk::toggleswitch	.w toggle .w	crc:2934637687	same
 9.1	ttk::toggleswitch	.w toggle .	crc:2934637687	same
 9.1	ttk::toggleswitch	.w get	crc:2143301821	same
-9.1	ttk::toggleswitch	.w get {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get 99999999999999999999	0 13.0 {}	differs
-9.1	ttk::toggleswitch	.w get 1.5	0 0.0 {}	differs
+9.1	ttk::toggleswitch	.w get {}	crc:2053679192	same
+9.1	ttk::toggleswitch	.w get x	crc:3868657917	same
+9.1	ttk::toggleswitch	.w get 99999999999999999999	crc:1532354802	same
+9.1	ttk::toggleswitch	.w get 1.5	crc:3776146348	same
 9.1	ttk::toggleswitch	.w get -1	crc:2143301821	same
-9.1	ttk::toggleswitch	.w get end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get red	1 crc:44:149784131 {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w get end-1	crc:3994806301	same
+9.1	ttk::toggleswitch	.w get hé中	crc:3284073530	same
+9.1	ttk::toggleswitch	.w get -no_such_option	crc:1703653485	same
+9.1	ttk::toggleswitch	.w get red	crc:2564183644	same
 9.1	ttk::toggleswitch	.w get 10	0 2.0 {}	differs
-9.1	ttk::toggleswitch	.w get 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w get 1c	crc:4152087033	same
 9.1	ttk::toggleswitch	.w get -3	crc:2143301821	same
-9.1	ttk::toggleswitch	.w get .w	1 crc:43:222060011 {TCL VALUE NUMBER}	differs
-9.1	ttk::toggleswitch	.w get .	1 crc:42:1163657461 {TCL VALUE NUMBER}	differs
+9.1	ttk::toggleswitch	.w get .w	crc:1969182076	same
+9.1	ttk::toggleswitch	.w get .	crc:4158602235	same
 9.1	ttk::toggleswitch	.w set	crc:163136922	same
 9.1	ttk::toggleswitch	.w set {}	crc:4052014778	same
 9.1	ttk::toggleswitch	.w set x	crc:2820171735	same
@@ -19125,7 +19147,7 @@
 9.1	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 9.1	ttk::treeview	.w	crc:1515532442	same
 9.1	ttk::treeview	.w configure	0 crc:778:1824495656 {}	differs
-9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 NONE	differs
+9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 {TCL LOOKUP INDEX command no_such_subcommand}	differs
 9.1	ttk::treeview	.w insert	crc:2627073521	same
 9.1	ttk::treeview	.w insert {}	crc:2627073521	same
 9.1	ttk::treeview	.w insert x	crc:2627073521	same
@@ -19322,50 +19344,50 @@
 9.1	ttk::treeview	.w focus .w	crc:414106372	same
 9.1	ttk::treeview	.w focus .	crc:3405275795	same
 9.1	ttk::treeview	.w selection	crc:4291182041	same
-9.1	ttk::treeview	.w selection {}	1 crc:91:3449921703 NONE	differs
-9.1	ttk::treeview	.w selection x	1 crc:92:4145883904 NONE	differs
-9.1	ttk::treeview	.w selection 99999999999999999999	1 crc:111:1656403870 NONE	differs
-9.1	ttk::treeview	.w selection 1.5	1 crc:94:1957245713 NONE	differs
-9.1	ttk::treeview	.w selection -1	1 crc:93:3009115884 NONE	differs
-9.1	ttk::treeview	.w selection end-1	1 crc:96:487985107 NONE	differs
-9.1	ttk::treeview	.w selection hé中	1 crc:94:653870059 NONE	differs
-9.1	ttk::treeview	.w selection -no_such_option	1 crc:106:2954883207 NONE	differs
-9.1	ttk::treeview	.w selection red	1 crc:94:3333707521 NONE	differs
-9.1	ttk::treeview	.w selection 10	1 crc:93:1758364629 NONE	differs
-9.1	ttk::treeview	.w selection 1c	1 crc:93:2538111678 NONE	differs
-9.1	ttk::treeview	.w selection -3	1 crc:93:3958689433 NONE	differs
-9.1	ttk::treeview	.w selection .w	1 crc:93:1226288434 NONE	differs
-9.1	ttk::treeview	.w selection .	1 crc:92:2016085403 NONE	differs
+9.1	ttk::treeview	.w selection {}	crc:2243871936	same
+9.1	ttk::treeview	.w selection x	crc:3681056086	same
+9.1	ttk::treeview	.w selection 99999999999999999999	crc:2220547016	same
+9.1	ttk::treeview	.w selection 1.5	crc:967426275	same
+9.1	ttk::treeview	.w selection -1	crc:3099646524	same
+9.1	ttk::treeview	.w selection end-1	crc:1674267093	same
+9.1	ttk::treeview	.w selection hé中	crc:1650662753	same
+9.1	ttk::treeview	.w selection -no_such_option	crc:2255632999	same
+9.1	ttk::treeview	.w selection red	crc:3156350062	same
+9.1	ttk::treeview	.w selection 10	crc:2273732674	same
+9.1	ttk::treeview	.w selection 1c	crc:1683208794	same
+9.1	ttk::treeview	.w selection -3	crc:1064828523	same
+9.1	ttk::treeview	.w selection .w	crc:2768414996	same
+9.1	ttk::treeview	.w selection .	crc:358432070	same
 9.1	ttk::treeview	.w cellselection	crc:4291182041	same
-9.1	ttk::treeview	.w cellselection {}	1 crc:91:3449921703 NONE	differs
-9.1	ttk::treeview	.w cellselection x	1 crc:92:4145883904 NONE	differs
-9.1	ttk::treeview	.w cellselection 99999999999999999999	1 crc:111:1656403870 NONE	differs
-9.1	ttk::treeview	.w cellselection 1.5	1 crc:94:1957245713 NONE	differs
-9.1	ttk::treeview	.w cellselection -1	1 crc:93:3009115884 NONE	differs
-9.1	ttk::treeview	.w cellselection end-1	1 crc:96:487985107 NONE	differs
-9.1	ttk::treeview	.w cellselection hé中	1 crc:94:653870059 NONE	differs
-9.1	ttk::treeview	.w cellselection -no_such_option	1 crc:106:2954883207 NONE	differs
-9.1	ttk::treeview	.w cellselection red	1 crc:94:3333707521 NONE	differs
-9.1	ttk::treeview	.w cellselection 10	1 crc:93:1758364629 NONE	differs
-9.1	ttk::treeview	.w cellselection 1c	1 crc:93:2538111678 NONE	differs
-9.1	ttk::treeview	.w cellselection -3	1 crc:93:3958689433 NONE	differs
-9.1	ttk::treeview	.w cellselection .w	1 crc:93:1226288434 NONE	differs
-9.1	ttk::treeview	.w cellselection .	1 crc:92:2016085403 NONE	differs
+9.1	ttk::treeview	.w cellselection {}	crc:2243871936	same
+9.1	ttk::treeview	.w cellselection x	crc:3681056086	same
+9.1	ttk::treeview	.w cellselection 99999999999999999999	crc:2220547016	same
+9.1	ttk::treeview	.w cellselection 1.5	crc:967426275	same
+9.1	ttk::treeview	.w cellselection -1	crc:3099646524	same
+9.1	ttk::treeview	.w cellselection end-1	crc:1674267093	same
+9.1	ttk::treeview	.w cellselection hé中	crc:1650662753	same
+9.1	ttk::treeview	.w cellselection -no_such_option	crc:2255632999	same
+9.1	ttk::treeview	.w cellselection red	crc:3156350062	same
+9.1	ttk::treeview	.w cellselection 10	crc:2273732674	same
+9.1	ttk::treeview	.w cellselection 1c	crc:1683208794	same
+9.1	ttk::treeview	.w cellselection -3	crc:1064828523	same
+9.1	ttk::treeview	.w cellselection .w	crc:2768414996	same
+9.1	ttk::treeview	.w cellselection .	crc:358432070	same
 9.1	ttk::treeview	.w cellfocus	crc:4291182041	same
 9.1	ttk::treeview	.w cellfocus {}	crc:4291182041	same
-9.1	ttk::treeview	.w cellfocus x	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus 99999999999999999999	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus 1.5	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus -1	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus end-1	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus hé中	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus -no_such_option	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus red	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus 10	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus 1c	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus -3	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus .w	1 {Cell id must be a list of two elements} NONE	differs
-9.1	ttk::treeview	.w cellfocus .	1 {Cell id must be a list of two elements} NONE	differs
+9.1	ttk::treeview	.w cellfocus x	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus 99999999999999999999	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus 1.5	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus -1	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus end-1	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus hé中	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus -no_such_option	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus red	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus 10	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus 1c	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus -3	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus .w	crc:3638894120	same
+9.1	ttk::treeview	.w cellfocus .	crc:3638894120	same
 9.1	ttk::treeview	.w search	crc:1579095876	same
 9.1	ttk::treeview	.w search {}	crc:1579095876	same
 9.1	ttk::treeview	.w search x	crc:1579095876	same
@@ -19444,7 +19466,7 @@
 9.1	ttk::treeview	.w column	crc:4042189221	same
 9.1	ttk::treeview	.w column {}	crc:1515905974	same
 9.1	ttk::treeview	.w column x	crc:4189844537	same
-9.1	ttk::treeview	.w column 99999999999999999999	1 crc:43:659744401 {TTK TREE COLUMN}	differs
+9.1	ttk::treeview	.w column 99999999999999999999	crc:1492286581	same
 9.1	ttk::treeview	.w column 1.5	crc:4225490860	same
 9.1	ttk::treeview	.w column -1	crc:19586156	same
 9.1	ttk::treeview	.w column end-1	1 {Invalid column index "end-1"} {TTK TREE COLUMN}	differs
@@ -19459,7 +19481,7 @@
 9.1	ttk::treeview	.w heading	crc:38337530	same
 9.1	ttk::treeview	.w heading {}	crc:1515905974	same
 9.1	ttk::treeview	.w heading x	crc:4189844537	same
-9.1	ttk::treeview	.w heading 99999999999999999999	1 crc:43:659744401 {TTK TREE COLUMN}	differs
+9.1	ttk::treeview	.w heading 99999999999999999999	crc:1492286581	same
 9.1	ttk::treeview	.w heading 1.5	crc:4225490860	same
 9.1	ttk::treeview	.w heading -1	crc:19586156	same
 9.1	ttk::treeview	.w heading end-1	1 {Invalid column index "end-1"} {TTK TREE COLUMN}	differs
@@ -19729,7 +19751,7 @@
 9.1	ttk::treeview	.w xview	crc:3817236668	same
 9.1	ttk::treeview	.w xview {}	crc:2053679192	same
 9.1	ttk::treeview	.w xview x	crc:3868657917	same
-9.1	ttk::treeview	.w xview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1	ttk::treeview	.w xview 99999999999999999999	crc:1532354802	same
 9.1	ttk::treeview	.w xview 1.5	crc:3776146348	same
 9.1	ttk::treeview	.w xview -1	crc:4291182041	same
 9.1	ttk::treeview	.w xview end-1	crc:3994806301	same
@@ -19744,7 +19766,7 @@
 9.1	ttk::treeview	.w yview	crc:3817236668	same
 9.1	ttk::treeview	.w yview {}	crc:2053679192	same
 9.1	ttk::treeview	.w yview x	crc:3868657917	same
-9.1	ttk::treeview	.w yview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1	ttk::treeview	.w yview 99999999999999999999	crc:1532354802	same
 9.1	ttk::treeview	.w yview 1.5	crc:3776146348	same
 9.1	ttk::treeview	.w yview -1	crc:4291182041	same
 9.1	ttk::treeview	.w yview end-1	crc:3994806301	same
@@ -21283,6 +21305,10 @@
 9.1		text .w -yscrollcommand -1	crc:1619565830	same
 9.1		text .w -yscrollcommand {}	crc:1619565830	same
 9.1	text	.w cget -yscrollcommand	crc:4291182041	same
+9.1		text .w -autocorrect 1	0 .w {}	differs
+9.1		text .w -autocorrect no	0 .w {}	differs
+9.1		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+9.1	text	.w cget -autocorrect	0 0 {}	differs
 9.1		text .w -spellcheck 1	0 .w {}	differs
 9.1		text .w -spellcheck no	0 .w {}	differs
 9.1		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
@@ -22286,20 +22312,20 @@
 9.1		option readfile .w	crc:1989359718	same
 9.1		option readfile .	1 crc:55:1419761926 {POSIX EISDIR {illegal operation on a directory}}	differs
 9.1		ttk::style	crc:858296720	same
-9.1		ttk::style x	1 crc:74:2548284650 NONE	differs
-9.1		ttk::style 99999999999999999999	1 crc:93:196818690 NONE	differs
-9.1		ttk::style 1.5	1 crc:76:2218656974 NONE	differs
-9.1		ttk::style -1	1 crc:75:1766870856 NONE	differs
-9.1		ttk::style end-1	1 crc:78:847489399 NONE	differs
-9.1		ttk::style hé中	1 crc:76:83121847 NONE	differs
-9.1		ttk::style -no_such_option	1 crc:88:3803362384 NONE	differs
-9.1		ttk::style red	1 crc:76:144851463 NONE	differs
-9.1		ttk::style 10	1 crc:75:2877865980 NONE	differs
-9.1		ttk::style 1c	1 crc:75:891257690 NONE	differs
-9.1		ttk::style -3	1 crc:75:2462766390 NONE	differs
-9.1		ttk::style .w	1 crc:75:369352777 NONE	differs
-9.1		ttk::style .	1 crc:74:1493041102 NONE	differs
-9.1		ttk::style a b c d e f g h	1 crc:74:62283355 NONE	differs
+9.1		ttk::style x	crc:993989993	same
+9.1		ttk::style 99999999999999999999	crc:1379661644	same
+9.1		ttk::style 1.5	crc:53244383	same
+9.1		ttk::style -1	crc:2075166186	same
+9.1		ttk::style end-1	crc:1068979222	same
+9.1		ttk::style hé中	crc:3298320623	same
+9.1		ttk::style -no_such_option	crc:1590065121	same
+9.1		ttk::style red	crc:1837148002	same
+9.1		ttk::style 10	crc:76663799	same
+9.1		ttk::style 1c	crc:2723433636	same
+9.1		ttk::style -3	crc:1773314314	same
+9.1		ttk::style .w	crc:2423647867	same
+9.1		ttk::style .	crc:733090336	same
+9.1		ttk::style a b c d e f g h	crc:1737823509	same
 9.1		ttk::style configure	crc:743620344	same
 9.1		ttk::style configure {}	crc:4291182041	same
 9.1		ttk::style configure x	crc:4291182041	same
@@ -22361,35 +22387,35 @@
 9.1		ttk::style layout .w	crc:3939223828	same
 9.1		ttk::style layout .	crc:3461426458	same
 9.1		ttk::style theme	crc:4281098023	same
-9.1		ttk::style theme {}	1 crc:63:1872002186 NONE	differs
-9.1		ttk::style theme x	1 crc:64:2298019387 NONE	differs
-9.1		ttk::style theme 99999999999999999999	1 crc:83:2125297635 NONE	differs
-9.1		ttk::style theme 1.5	1 crc:66:1354682784 NONE	differs
-9.1		ttk::style theme -1	1 crc:65:3637169592 NONE	differs
-9.1		ttk::style theme end-1	1 crc:68:3437445479 NONE	differs
-9.1		ttk::style theme hé中	1 crc:66:2978548864 NONE	differs
-9.1		ttk::style theme -no_such_option	1 crc:78:97634478 NONE	differs
-9.1		ttk::style theme red	1 crc:66:3696827613 NONE	differs
-9.1		ttk::style theme 10	1 crc:65:3158965025 NONE	differs
-9.1		ttk::style theme 1c	1 crc:65:2069884866 NONE	differs
-9.1		ttk::style theme -3	1 crc:65:2546347231 NONE	differs
-9.1		ttk::style theme .w	1 crc:65:3831164394 NONE	differs
-9.1		ttk::style theme .	1 crc:64:466213765 NONE	differs
+9.1		ttk::style theme {}	crc:1830612765	same
+9.1		ttk::style theme x	crc:2415704722	same
+9.1		ttk::style theme 99999999999999999999	crc:1597971120	same
+9.1		ttk::style theme 1.5	crc:2739029660	same
+9.1		ttk::style theme -1	crc:963169265	same
+9.1		ttk::style theme end-1	crc:3839824712	same
+9.1		ttk::style theme hé中	crc:792831354	same
+9.1		ttk::style theme -no_such_option	crc:3410102217	same
+9.1		ttk::style theme red	crc:4265724241	same
+9.1		ttk::style theme 10	crc:2983393801	same
+9.1		ttk::style theme 1c	crc:8802279	same
+9.1		ttk::style theme -3	crc:1122790840	same
+9.1		ttk::style theme .w	crc:3444449048	same
+9.1		ttk::style theme .	crc:3482600139	same
 9.1		ttk::style element	crc:1534877067	same
-9.1		ttk::style element {}	1 crc:49:633280704 NONE	differs
-9.1		ttk::style element x	1 crc:50:955766860 NONE	differs
-9.1		ttk::style element 99999999999999999999	1 crc:69:889424197 NONE	differs
-9.1		ttk::style element 1.5	1 crc:52:3179355133 NONE	differs
-9.1		ttk::style element -1	1 crc:51:199271904 NONE	differs
-9.1		ttk::style element end-1	1 crc:54:3529682808 NONE	differs
-9.1		ttk::style element hé中	1 crc:52:4194872196 NONE	differs
-9.1		ttk::style element -no_such_option	1 crc:64:2441749519 NONE	differs
-9.1		ttk::style element red	1 crc:52:1348319695 NONE	differs
-9.1		ttk::style element 10	1 crc:51:3530769999 NONE	differs
-9.1		ttk::style element 1c	1 crc:51:3115208999 NONE	differs
-9.1		ttk::style element -3	1 crc:51:3513879967 NONE	differs
-9.1		ttk::style element .w	1 crc:51:2706026482 NONE	differs
-9.1		ttk::style element .	1 crc:50:3179908740 NONE	differs
+9.1		ttk::style element {}	crc:242254116	same
+9.1		ttk::style element x	crc:3965093339	same
+9.1		ttk::style element 99999999999999999999	crc:1780892808	same
+9.1		ttk::style element 1.5	crc:611990392	same
+9.1		ttk::style element -1	crc:308890110	same
+9.1		ttk::style element end-1	crc:1176809523	same
+9.1		ttk::style element hé中	crc:70302363	same
+9.1		ttk::style element -no_such_option	crc:1625300606	same
+9.1		ttk::style element red	crc:775181675	same
+9.1		ttk::style element 10	crc:3123134996	same
+9.1		ttk::style element 1c	crc:1120600214	same
+9.1		ttk::style element -3	crc:3928234808	same
+9.1		ttk::style element .w	crc:3034493562	same
+9.1		ttk::style element .	crc:2850876257	same
 9.1		tk	crc:1039273412	same
 9.1		tk x	1 crc:167:3283564086 {TCL LOOKUP SUBCOMMAND x}	differs
 9.1		tk 99999999999999999999	1 crc:186:4208533440 {TCL LOOKUP SUBCOMMAND 99999999999999999999}	differs

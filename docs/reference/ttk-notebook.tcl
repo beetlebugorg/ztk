@@ -336,7 +336,7 @@ command ttk::notebook {
             update
             list [.tnbid identify tab 20 12] [.tnbid index @20,12]
         } {0 0}
-        error {ttk::notebook .tnbid2; .tnbid2 identify foo 1 1} {bad option "foo": must be element or tab} NONE
+        error {ttk::notebook .tnbid2; .tnbid2 identify foo 1 1} {bad option "foo": must be element or tab} {TCL LOOKUP INDEX option foo}
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}

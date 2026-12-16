@@ -121,7 +121,7 @@ pub fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
 /// A cell `{ITEM COLUMN}`. The root item gives null.
 fn parseCell(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!?Cell {
     const words = try it.list(v);
-    if (words.len != 2) return it.fail("Cell id must be a list of two elements", .{});
+    if (words.len != 2) return it.failCode("TTK TREE CELL", "Cell id must be a list of two elements", .{});
     const item = try tv.find(w, it, words[0]);
     const col = try tv.columnArg(w, it, words[1]);
     if (item == tv.data(w).root) return null;

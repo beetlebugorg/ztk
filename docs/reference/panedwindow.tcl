@@ -508,7 +508,7 @@ command panedwindow {
             .px proxy place 10 0
             .px proxy forget
         } {}
-        error {panedwindow .px2; .px2 proxy bogus} {bad option "bogus": must be coord, forget, or place} {NONE}
+        error {panedwindow .px2; .px2 proxy bogus} {bad option "bogus": must be coord, forget, or place} {TCL LOOKUP INDEX option bogus}
     }
 
     subcommand sash {
@@ -537,7 +537,7 @@ command panedwindow {
             llength [.sa sash coord 0]
         } 2
         error {panedwindow .sa2; .sa2 sash coord 0} {invalid sash index} {NONE}
-        error {panedwindow .sa3; .sa3 sash bogus} {bad option "bogus": must be coord, dragto, mark, or place} {NONE}
+        error {panedwindow .sa3; .sa3 sash bogus} {bad option "bogus": must be coord, dragto, mark, or place} {TCL LOOKUP INDEX option bogus}
     }
 
     subcommand cget {

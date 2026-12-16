@@ -28,7 +28,7 @@ command ttk::style {
         ttk::style lookup Accent.TButton -foreground
     } white
     error {ttk::style} {wrong # args: should be "ttk::style option ?arg ...?"} {TCL WRONGARGS}
-    error {ttk::style bogus} {bad command "bogus": must be configure, map, lookup, layout, theme, or element} NONE
+    error {ttk::style bogus} {bad command "bogus": must be configure, map, lookup, layout, theme, or element} {TCL LOOKUP INDEX command bogus}
 
     subcommand configure {
         synopsis {ttk::style configure STYLE}
@@ -128,8 +128,8 @@ command ttk::style {
         example {expr {"TButton" in [ttk::style theme styles default]}} 1 -tcl 9.1
         error {ttk::style theme styles nosuch} {theme "nosuch" does not exist} NONE -tcl 9.1
         error {ttk::style theme create default} {Theme default already exists} NONE
-        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} NONE -tcl 8.6
-        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, styles, or use} NONE -tcl 9.1
+        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} {TCL LOOKUP INDEX command bogus} -tcl 8.6
+        error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, styles, or use} {TCL LOOKUP INDEX command bogus} -tcl 9.1
         option -parent {
             type {string}
             summary {Sets the theme whose styles the new theme starts with.}
@@ -159,6 +159,6 @@ command ttk::style {
             expr {"My.field" in [ttk::style element names]}
         } 1
         error {ttk::style element create My.x bogus} {No such element type bogus} NONE
-        error {ttk::style element bogus} {bad command "bogus": must be create, names, or options} NONE
+        error {ttk::style element bogus} {bad command "bogus": must be create, names, or options} {TCL LOOKUP INDEX command bogus}
     }
 }

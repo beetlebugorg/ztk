@@ -432,3 +432,30 @@ test "treeview: the focus and a stretch keep the requested width (ztk#2406)" {
     try t.expectEqualStrings("1", try h.eval("expr {[winfo reqwidth .t] == $w0}"));
     try t.expectEqualStrings("1", try h.eval("expr {[.t column a -width] > 50}"));
 }
+
+test "treeview and toggleswitch: the errors of wish 8.6 and 9.1 (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .w; ttk::toggleswitch .s");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    const c86 = [_][2][]const u8{
+        .{ ".w delete", "1 {wrong # args: should be \".w delete items\"} {TCL WRONGARGS}" },
+        .{ ".w bbox", "1 {wrong # args: should be \".w bbox itemid ?column\"} {TCL WRONGARGS}" },
+        .{ ".w drop x", "1 {wrong # args: should be \".w drop\"} {TCL WRONGARGS}" },
+        .{ ".w xview 99999999999999999999", "1 {integer value too large to represent} {ARITH IOVERFLOW {integer value too large to represent}}" },
+    };
+    for (c86) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+    try h.it.setTclVersion(.v9_1);
+    const c91 = [_][2][]const u8{
+        .{ ".w selection {}", "1 {ambiguous operation \"\": must be add, anchor, has, includes, present, remove, set, size, or toggle} {TCL LOOKUP INDEX operation {}}" },
+        .{ ".w detach", "1 {wrong # args: should be \".w detach items\"} {TCL WRONGARGS}" },
+        .{ ".w cellfocus x", "1 {Cell id must be a list of two elements} {TTK TREE CELL}" },
+        .{ ".w column 99999999999999999999", "1 {Column index \"99999999999999999999\" out of bounds} {TTK TREE COLBOUND}" },
+        .{ ".s cget -underline", "0 {}" },
+        .{ ".s switchstate 1.5", "0 {}" },
+        .{ ".s get x", "1 {expected integer but got \"x\"} {TCL VALUE NUMBER}" },
+    };
+    for (c91) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+}

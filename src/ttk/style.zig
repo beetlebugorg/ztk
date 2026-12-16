@@ -711,6 +711,18 @@ pub fn pick(it: *ztcl.Interp, word: []const u8, list: []const []const u8, what: 
         }
     }
     if (found) |f| return f;
+    // As Tcl_GetIndexFromObj: "ambiguous" for an empty word or a prefix of
+    // more than one name, and the code TCL LOOKUP INDEX with the name of
+    // the kind of word.
+    if (std.mem.startsWith(u8, what, "bad ")) {
+        const kind = what[4..];
+        var n: usize = 0;
+        for (list) |x| {
+            if (std.mem.startsWith(u8, x, word)) n += 1;
+        }
+        const head = if (n > 1) "ambiguous" else "bad";
+        return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", kind, word }, "{s} {s} \"{s}\": must be {s}", .{ head, kind, word, try joinOr(it.alloc(), list) });
+    }
     return it.fail("{s} \"{s}\": must be {s}", .{ what, word, try joinOr(it.alloc(), list) });
 }
 

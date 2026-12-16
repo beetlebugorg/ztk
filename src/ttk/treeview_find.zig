@@ -319,7 +319,7 @@ fn place(w: *Widget, it: *ztcl.Interp, o: Search, parent: *Item, v: ?Value, what
     var col: ?usize = null;
     if (o.cell) {
         const words = try it.list(val);
-        if (words.len != 2) return it.fail("Cell id must be a list of two elements", .{});
+        if (words.len != 2) return it.failCode("TTK TREE CELL", "Cell id must be a list of two elements", .{});
         item = try tv.find(w, it, words[0]);
         col = try tv.columnArg(w, it, words[1]);
     } else item = try tv.find(w, it, val);

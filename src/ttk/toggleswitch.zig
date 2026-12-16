@@ -48,7 +48,8 @@ const specs = options.withHidden(&([_]Spec{
     s("-variable", "variable", "Variable", .variable, ""),
     s("-text", "text", "Text", .string, ""),
     s("-textvariable", "textVariable", "Variable", .variable, ""),
-    s("-underline", "underline", "Underline", .int, "-1"),
+    // The toggleswitch of Tk 9.1 gives the empty index as its default.
+    .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "" },
     s("-width", "width", "Width", .string, "0"),
     ttk.takefocus,
 } ++ ttk.tail ++ [_]Spec{
@@ -179,7 +180,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len == 2) return .{ .int = @intFromBool(w.state.selected) };
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} switchstate ?boolean?\"", .{w.path});
         const t = try it.str(argv[2]);
-        const on = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
+        // Tcl_GetBooleanFromObj takes a number too: 0 is false.
+        const as_num = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " \t\n")) catch null;
+        const on = options.parseBool(t) orelse if (as_num) |n| (n != 0) else return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         if (w.state.disabled) return Value.empty;
         return try switchTo(w, it, on);
     }
@@ -211,7 +214,13 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const t = try it.str(argv[2]);
         if (std.mem.eql(u8, t, "min")) return .{ .double = 0 };
         if (std.mem.eql(u8, t, "max")) return .{ .double = tr.travel };
-        const x = try it.real(argv[2]);
+        // Tk reads the x of `get` as an integer.
+        const x: f64 = @floatFromInt(it.int(argv[2]) catch {
+            var digits = t.len > 0;
+            for (t, 0..) |c, i| digits = digits and (std.ascii.isDigit(c) or (i == 0 and c == '-' and t.len > 1));
+            if (digits) return it.failWords(&.{ "ARITH", "IOVERFLOW", "integer value too large to represent" }, "integer value too large to represent", .{});
+            return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{t});
+        });
         return .{ .double = std.math.clamp(x - tr.x0, 0, tr.travel) };
     }
     if (std.mem.eql(u8, sub, "set")) {
