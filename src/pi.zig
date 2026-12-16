@@ -197,6 +197,7 @@ fn run() u32 {
     if (app.splash != null) app.splash_t0 = now();
     pi.uart.write("tclos: ztk running\n");
     while (true) {
+        if (pi.wifi.net.takeScript()) |src| reload(src);
         const t0 = pi.timer.monoNow(null);
         step();
         const t1 = pi.timer.monoNow(null);
@@ -206,6 +207,28 @@ fn run() u32 {
         busy_us += t1 - t0;
         total_us += pi.timer.monoNow(null) - t0;
     }
+}
+
+/// Runs a new script from the host (`net.takeScript`) in place of the
+/// one that runs: the timers stop, the widgets go, then the new script
+/// runs in the same interp. The interp keeps its globals and procs; the
+/// new script sets what it needs.
+fn reload(src: []const u8) void {
+    pi.printf("tclos: a new script of {d} bytes from the host\n", .{src.len});
+    app.runScript(
+        \\foreach id [after info] { after cancel $id }
+        \\foreach w [winfo children .] { destroy $w }
+    ) catch {};
+    // A copy: the buffer of the Wi-Fi core takes the next script.
+    const copy = gpa.dupe(u8, src) catch {
+        pi.wifi.net.doneScript();
+        return;
+    };
+    pi.wifi.net.doneScript();
+    defer gpa.free(copy);
+    app.runScript(copy) catch {
+        pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
+    };
 }
 
 /// The task of core 3: the start of the Wi-Fi chip; the status shows the step.
