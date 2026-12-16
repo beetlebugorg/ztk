@@ -149,6 +149,8 @@ fn run() u32 {
     pi_fb.buffer = .{ .base = f.base, .size = f.size, .width = f.width, .height = f.height, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
+    // A collection at least each 64 MB: the board has little RAM.
+    it.heap.max_threshold = 64 * 1024 * 1024;
     it.setTclVersion(ztcl.interp.TclVersion.host_default) catch return fail("no memory");
     it.output = .{ .ctx = null, .write = write };
     it.hosts.clock = pi.timer.clock;
@@ -266,7 +268,7 @@ fn cmdHeapTop(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     var w: std.Io.Writer = .fixed(&buf);
     w.print("heap used {d}K tracked {d}K lost {d}K sites {d}", .{ pi.heap.used / 1024, pi.heap.tracked / 1024, pi.heap.lost / 1024, pi.heap.site_count }) catch {};
     const th = i.heap;
-    w.print(" gc {d} fail {d} tcl {d}K thr {d}K", .{ th.collections, th.mark_fails, th.bytes / 1024, th.threshold / 1024 }) catch {};
+    w.print(" gc {d} fail {d} tcl {d}K live {d}K thr {d}K", .{ th.collections, th.mark_fails, th.bytes / 1024, th.live_bytes / 1024, th.threshold / 1024 }) catch {};
     for (top[0..n]) |st| w.print(" {x}:{d}:{d}", .{ st.addr, st.bytes / 1024, st.blocks }) catch break;
     return .{ .str = try i.alloc().dupe(u8, w.buffered()) };
 }
