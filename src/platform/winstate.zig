@@ -320,6 +320,13 @@ pub fn setDark(hwnd: w32.HWND, dark: bool) bool {
     return DwmSetWindowAttribute(hwnd, 20, &v, 4) >= 0;
 }
 
+/// DWMWA_WINDOW_CORNER_PREFERENCE (33, Windows 11): the round corners
+/// of a popup, which also give it the shadow of the system (#2414).
+pub fn setRoundCorners(hwnd: w32.HWND) bool {
+    const v: u32 = 2; // DWMWCP_ROUND
+    return DwmSetWindowAttribute(hwnd, 33, &v, 4) >= 0;
+}
+
 extern "dwmapi" fn DwmGetWindowAttribute(h: w32.HWND, attr: u32, value: *anyopaque, size: u32) callconv(.winapi) i32;
 
 /// The DWMWA_SYSTEMBACKDROP_TYPE of a window, for the tests, or null.

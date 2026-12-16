@@ -334,6 +334,9 @@ Scale:active::slider {
   border-radius: 8px;
   padding: 6px 9px 8px 9px;
   font-size: 12px;
+  /* Acrylic (DWMSBT_TRANSIENTWINDOW) in the popup window of the tip,
+     as a WinUI flyout has it; elsewhere the background shows (#2414). */
+  backdrop: tooltip;
 }
 
 /* NumberBox: the spin buttons of the inline mode, as subtle buttons. */
@@ -433,6 +436,7 @@ TCombobox:hover::arrow, TCombobox:active::arrow {
 }
 
 TCombobox::popdown {
+  backdrop: popover;
   background-color: var(--tip-bg);
   border: 1px solid var(--flyout-stroke);
   border-radius: 8px;

@@ -919,7 +919,15 @@ pub fn styledBox(b: *scene.Builder, r: geom.Rect, style: *const Style) !void {
         sh.step = style.corner_step;
         if (!sh.inset) try b.shadow(r, rad, sh);
     }
-    try fillAndBorder(b, r, style, rad);
+    if (style.backdrop != .none and b.materials) {
+        // The material of the system shows in place of the background,
+        // as in `boxIn`: the list of a combobox and a tooltip (#2414).
+        try b.hole(r, rad, style.backdrop);
+        var st = style.*;
+        st.background = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+        st.background2 = null;
+        try fillAndBorder(b, r, &st, rad);
+    } else try fillAndBorder(b, r, style, rad);
     if (style.shadow) |sh0| {
         var sh = sh0;
         sh.smooth = style.corner_smooth;

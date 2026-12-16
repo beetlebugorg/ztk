@@ -142,6 +142,9 @@ const WinRec = struct {
     win: *Window,
     hwnd: w32.HWND,
     host: *Win32,
+    /// A popup window of a popover (#2414): its parent, and true when it
+    /// takes the pointer and closes at a press outside it.
+    popup: ?struct { parent: *WinRec, grab: bool } = null,
     /// The system backdrop that the materials of the last frame set
     /// (`backdrop` of a sheet), or null when they set none.
     material_backdrop: ?plat.Backdrop = null,
@@ -311,7 +314,7 @@ pub const Win32 = struct {
     }
 
     pub fn platform(b: *Win32) Platform {
-        return .{ .ptr = b, .vtable = &vtable, .live = true, .thread_safe_draw = true, .native_menus = true, .system_soft_keyboard = true };
+        return .{ .ptr = b, .vtable = &vtable, .live = true, .thread_safe_draw = true, .native_menus = true, .system_soft_keyboard = true, .popups = true, .popovers = true, .popover_margin = false };
     }
 
     const vtable: Platform.VTable = .{
@@ -444,8 +447,97 @@ pub const Win32 = struct {
         return .{ r.right - r.left, if (no_caption) r.bottom else r.bottom - r.top };
     }
 
+    /// The place on the screen of a popup of `w` by `h` device pixels at
+    /// the anchor `a` (screen device pixels): on the side of the anchor,
+    /// on the other side when that side has no room in the work area
+    /// `work`, and slid into the work area.
+    pub fn placePopup(a: w32.RECT, w: c_int, h: c_int, side: plat.Popup.Side, off: w32.POINT, work: w32.RECT) w32.POINT {
+        var x: c_int = undefined;
+        var y: c_int = undefined;
+        switch (side) {
+            .below, .above => {
+                x = a.left + off.x;
+                const below = a.bottom + off.y;
+                const above = a.top - off.y - h;
+                const want_below = side == .below;
+                y = if (want_below) (if (below + h > work.bottom and above >= work.top) above else below) else (if (above < work.top and below + h <= work.bottom) below else above);
+            },
+            .right, .left => {
+                y = a.top + off.y;
+                const right = a.right + off.x;
+                const left = a.left - off.x - w;
+                x = if (side == .right) (if (right + w > work.right and left >= work.left) left else right) else (if (left < work.left and right + w <= work.right) right else left);
+            },
+        }
+        x = @max(@min(x, work.right - w), work.left);
+        y = @max(@min(y, work.bottom - h), work.top);
+        return .{ .x = x, .y = y };
+    }
+
+    /// Makes the popup window of a popover: owned by the window of its
+    /// parent, with no activation and no button on the taskbar, the round
+    /// corners and the shadow of the system, and the backdrop of its
+    /// materials (Acrylic, #2414).
+    fn createPopup(b: *Win32, opts: plat.WindowOptions, pop: plat.Popup) anyerror!*Window {
+        const parent = b.recOf(pop.parent) orelse return error.NoParent;
+        const scale = parent.win.scale;
+        const dw: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(opts.size.w)) * scale));
+        const dh: c_int = @intFromFloat(@round(@as(f32, @floatFromInt(opts.size.h)) * scale));
+        const px = struct {
+            fn f(v: i32, sc: f32) c_int {
+                return @intFromFloat(@round(@as(f32, @floatFromInt(v)) * sc));
+            }
+        }.f;
+        var tl: w32.POINT = .{ .x = px(pop.anchor.x, scale), .y = px(pop.anchor.y, scale) };
+        _ = w32.ClientToScreen(parent.hwnd, &tl);
+        const a: w32.RECT = .{ .left = tl.x, .top = tl.y, .right = tl.x + px(@max(pop.anchor.w, 1), scale), .bottom = tl.y + px(@max(pop.anchor.h, 1), scale) };
+        var mi: w32.MONITORINFO = .{};
+        _ = w32.GetMonitorInfoW(w32.MonitorFromPoint(tl, w32.MONITOR_DEFAULTTONEAREST), &mi);
+        const at = placePopup(a, dw, dh, pop.side, .{ .x = px(pop.offset.x, scale), .y = px(pop.offset.y, scale) }, mi.rcWork);
+        var gpu: ?*d3d12.D3D12 = null;
+        if (b.opts.renderer != .cpu) gpu = d3d12.D3D12.init(b.gpa, .{ .warp = b.opts.warp }) catch null;
+        errdefer if (gpu) |g| g.deinit();
+        const hwnd = w32.CreateWindowExW(w32.WS_EX_TOOLWINDOW | w32.WS_EX_NOACTIVATE, class_name, std.unicode.utf8ToUtf16LeStringLiteral(""), w32.WS_POPUP, at.x, at.y, dw, dh, parent.hwnd, null, b.inst, null) orelse return error.NoWindow;
+        errdefer _ = w32.DestroyWindow(hwnd);
+        if (gpu != null) _ = winstate.extendFrame(hwnd);
+        _ = winstate.setRoundCorners(hwnd);
+        if (parent.dark) _ = winstate.setDark(hwnd, true);
+        const w = try b.gpa.create(Window);
+        errdefer b.gpa.destroy(w);
+        // The place of the popup in the client area of the parent, in logical pixels.
+        var org: w32.POINT = .{};
+        _ = w32.ClientToScreen(parent.hwnd, &org);
+        w.* = .{ .size = opts.size, .scale = scale, .pos = .{
+            .x = @intFromFloat(@round(@as(f32, @floatFromInt(at.x - org.x)) / scale)),
+            .y = @intFromFloat(@round(@as(f32, @floatFromInt(at.y - org.y)) / scale)),
+        } };
+        const surf = try b.gpa.create(Surface);
+        errdefer b.gpa.destroy(surf);
+        surf.* = .{ .host = b, .hwnd = hwnd, .atlas = Atlas.init(b.gpa), .gpu = gpu, .composition = gpu != null };
+        const rec = try b.gpa.create(WinRec);
+        errdefer b.gpa.destroy(rec);
+        rec.* = .{ .win = w, .hwnd = hwnd, .host = b, .surface = surf, .dark = parent.dark, .popup = .{ .parent = parent, .grab = pop.grab } };
+        try b.windows.append(b.gpa, rec);
+        _ = w32.SetWindowLongPtrW(hwnd, w32.GWLP_USERDATA, @bitCast(@intFromPtr(rec)));
+        if (b.opts.visible) _ = w32.ShowWindow(hwnd, w32.SW_SHOWNOACTIVATE);
+        // DWM draws the backdrop of an inactive window as a plain color:
+        // the popup takes no activation, so it gets the look of an active
+        // window, as the flyouts of WinUI have Acrylic.
+        _ = w32.DefWindowProcW(hwnd, 0x0086, 1, 0); // WM_NCACTIVATE
+        // A press outside the popup closes it: the popup gets the pointer.
+        if (pop.grab) _ = w32.SetCapture(hwnd);
+        return w;
+    }
+
+    /// Sends `close` for the popups of `parent` that take the pointer:
+    /// the parent lost the focus, moved, or changed its size.
+    fn closePopups(b: *Win32, parent: *WinRec) void {
+        for (b.windows.items) |r| if (r.popup) |p| if (p.parent == parent and p.grab) b.push(.{ .close = .{ .window = r.win } });
+    }
+
     fn vCreateWindow(ptr: *anyopaque, opts: plat.WindowOptions) anyerror!*Window {
         const b = self(ptr);
+        if (opts.popup) |pop| return b.createPopup(opts, pop);
         const title = try std.unicode.utf8ToUtf16LeAllocZ(b.gpa, opts.title);
         defer b.gpa.free(title);
         // The GPU comes first: a window that D3D12 draws extends the frame
@@ -1705,6 +1797,7 @@ pub const Win32 = struct {
         }
         switch (msg) {
             w32.WM_SIZE => {
+                if (rec.popup == null) b.closePopups(rec);
                 const pw: u16 = @bitCast(w32.loword(lp));
                 const ph: u16 = @bitCast(w32.hiword(lp));
                 // A minimized window has a client size of 0.
@@ -1784,6 +1877,22 @@ pub const Win32 = struct {
                 b.push(.{ .close = .{ .window = w } });
                 return 0;
             },
+            // A popup of a popover takes no activation, and a grab ends
+            // when another window takes the pointer. A move or the loss of
+            // the focus of the parent closes the popups that grab (#2414).
+            w32.WM_MOUSEACTIVATE => if (rec.popup != null) return w32.MA_NOACTIVATE else return w32.DefWindowProcW(rec.hwnd, msg, wp, lp),
+            w32.WM_CAPTURECHANGED => {
+                if (rec.popup) |p| if (p.grab and lp != @as(w32.LPARAM, @bitCast(@intFromPtr(rec.hwnd)))) b.push(.{ .close = .{ .window = w } });
+                return 0;
+            },
+            w32.WM_ACTIVATE => {
+                if (wp & 0xffff == 0) b.closePopups(rec);
+                return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+            },
+            w32.WM_MOVE => {
+                if (rec.popup == null) b.closePopups(rec);
+                return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+            },
             w32.WM_SETFOCUS => {
                 b.push(.{ .focus = .{ .window = w, .focused = true } });
                 return 0;
@@ -1811,6 +1920,11 @@ pub const Win32 = struct {
                 const button = buttonOf(msg, wp);
                 const pressed = msg == w32.WM_LBUTTONDOWN or msg == w32.WM_MBUTTONDOWN or msg == w32.WM_RBUTTONDOWN or msg == w32.WM_XBUTTONDOWN;
                 const p = logical(w, lp);
+                // A press outside a popup that grabs closes it (#2414).
+                if (rec.popup) |pp| if (pp.grab and pressed and (p[0] < 0 or p[1] < 0 or p[0] >= @as(f32, @floatFromInt(w.size.w)) or p[1] >= @as(f32, @floatFromInt(w.size.h)))) {
+                    _ = w32.ReleaseCapture();
+                    return 0;
+                };
                 // The mods have the buttons that were down before this event.
                 b.push(.{ .button = .{ .window = w, .button = button, .pressed = pressed, .x = p[0], .y = p[1], .mods = mods(rec), .time_ms = msgTime() } });
                 if (button <= 5) {

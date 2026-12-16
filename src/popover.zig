@@ -95,11 +95,12 @@ fn destroy(app: *App, p: *Pop) void {
 /// Makes the popup of `kind` follow `spec`. Null destroys it.
 pub fn want(app: *App, kind: Kind, spec: ?Spec) void {
     const s = slot(app, kind);
-    const ns = spec orelse {
+    var ns = spec orelse {
         if (s.*) |*p| destroy(app, p);
         s.* = null;
         return;
     };
+    if (!app.platform.popover_margin) ns.margin = .{};
     if (s.*) |*p| {
         if (p.spec.sameAnchor(&ns)) {
             if (!std.meta.eql(p.spec.size, ns.size)) app.platform.vtable.requestSize(app.platform.ptr, p.win, ns.surface());
@@ -177,12 +178,17 @@ fn paintPop(app: *App, p: *Pop) !void {
         fr.scene.reset(dw, dh);
         fr.scene.clear = .{ 0, 0, 0, 0 };
         var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
+        // A material of the popover, such as the Acrylic of a list on
+        // Windows (#2414), as in the frame of a toplevel.
+        b.materials = app.platform.vtable.setMaterials != null and
+            if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, win) else true;
         b.pushOffset(-win.pos.x, -win.pos.y);
         try p.spec.paint(app, &b);
         b.popOffset();
         if (!app.atlas.paintAgain()) break;
     }
     try app.atlas.takePatchesFor(app.gpa, &fr.patches, &p.atlas_seen);
+    if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
     p.render.submit();
     p.painted = true;
     p.advanced_us = app.platform.nowUs();

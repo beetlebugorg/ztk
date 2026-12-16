@@ -715,6 +715,10 @@ pub const Platform = struct {
     /// in popup surfaces (`popover.zig`), so they can extend past the
     /// window. The web build sets it. Else the toplevel paints them.
     popovers: bool = false,
+    /// False: the system draws the shadow and the corners of a popup of
+    /// `popovers`, and its backdrop fills the whole window, so the core
+    /// gives the popup no margin (Windows, #2414).
+    popover_margin: bool = true,
     /// The kinds of `fileDialog` of the backend. The core draws the
     /// others (`filedialog.zig`).
     file_dialogs: FileDialogKinds = .{},

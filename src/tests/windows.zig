@@ -467,6 +467,51 @@ test "windows: the pointer messages of a finger become touch events" {
     try t.expect(has(events.items, .touch) == null);
 }
 
+test "windows: a popup goes below its anchor, above it with no room, and into the work area" {
+    const work: w32.RECT = .{ .left = 0, .top = 0, .right = 1000, .bottom = 800 };
+    const a: w32.RECT = .{ .left = 100, .top = 100, .right = 300, .bottom = 130 };
+    var p = be.Win32.placePopup(a, 200, 150, .below, .{ .x = 0, .y = 6 }, work);
+    try t.expectEqual(@as(c_int, 100), p.x);
+    try t.expectEqual(@as(c_int, 136), p.y);
+    // No room below: above the anchor, with the offset.
+    const low: w32.RECT = .{ .left = 900, .top = 700, .right = 980, .bottom = 730 };
+    p = be.Win32.placePopup(low, 200, 150, .below, .{ .x = 0, .y = 6 }, work);
+    try t.expectEqual(@as(c_int, 700 - 6 - 150), p.y);
+    // The right edge of the work area keeps it.
+    try t.expectEqual(@as(c_int, 800), p.x);
+}
+
+test "windows: a popup of a popover is a window with no activation that a press outside closes" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    const p = o.b.platform();
+    try t.expect(p.popups and p.popovers and !p.popover_margin);
+    const pw = try p.createWindow(.{ .size = .{ .w = 120, .h = 80 }, .popup = .{ .parent = o.w, .anchor = .{ .x = 10, .y = 20, .w = 100, .h = 24 }, .offset = .{ .x = 0, .y = 2 } } });
+    const ph = o.b.hwndOf(pw).?;
+    const ex: usize = @bitCast(w32.GetWindowLongPtrW(ph, w32.GWL_EXSTYLE));
+    try t.expect(ex & w32.WS_EX_NOACTIVATE != 0 and ex & w32.WS_EX_TOOLWINDOW != 0);
+    try t.expectEqual(ph, w32.GetCapture().?);
+    // The place in the parent: below the anchor, unless the work area moved it.
+    try t.expectEqual(@as(i32, 10), pw.pos.x);
+    try t.expect(pw.pos.y == 46 or pw.pos.y < 20);
+    try t.expectEqual(w32.MA_NOACTIVATE, w32.SendMessageW(ph, w32.WM_MOUSEACTIVATE, 0, 0));
+    // A press inside is a press of the popup.
+    _ = w32.SendMessageW(ph, w32.WM_LBUTTONDOWN, 1, lparamXY(5, 5));
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .button) != null and has(events.items, .close) == null);
+    // A press outside ends the grab and closes the popup, with no press.
+    const outside: w32.LPARAM = @bitCast(@as(usize, (@as(u32, @as(u16, @bitCast(@as(i16, -5)))) << 16) | 5));
+    _ = w32.SendMessageW(ph, w32.WM_LBUTTONDOWN, 1, outside);
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .button) == null);
+    const c = has(events.items, .close) orelse return error.NoClose;
+    try t.expectEqual(pw, c.close.window);
+    p.destroyWindow(pw);
+}
+
 fn keyLparam(scan: u32, extended: bool, up: bool) w32.LPARAM {
     var v: u32 = 1 | (scan << 16);
     if (extended) v |= 1 << 24;

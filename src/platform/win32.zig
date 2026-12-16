@@ -82,6 +82,18 @@ pub const WS_EX_NOREDIRECTIONBITMAP: DWORD = 0x00200000;
 pub const GWL_EXSTYLE: c_int = -20;
 pub const WS_VISIBLE: DWORD = 0x10000000;
 pub const WS_POPUP: DWORD = 0x80000000;
+// The popup windows of the popovers (#2414).
+pub const WS_EX_TOOLWINDOW: DWORD = 0x00000080;
+pub const WS_EX_NOACTIVATE: DWORD = 0x08000000;
+pub const WM_ACTIVATE: UINT = 0x0006;
+pub const WM_MOUSEACTIVATE: UINT = 0x0021;
+pub const WM_CAPTURECHANGED: UINT = 0x0215;
+pub const MA_NOACTIVATE: LRESULT = 3;
+pub const MONITOR_DEFAULTTONEAREST: DWORD = 2;
+pub const MONITORINFO = extern struct { cbSize: DWORD = @sizeOf(MONITORINFO), rcMonitor: RECT = .{}, rcWork: RECT = .{}, dwFlags: DWORD = 0 };
+pub extern "user32" fn MonitorFromPoint(pt: POINT, flags: DWORD) callconv(.winapi) ?*anyopaque;
+pub extern "user32" fn GetMonitorInfoW(mon: ?*anyopaque, info: *MONITORINFO) callconv(.winapi) BOOL;
+pub extern "user32" fn GetCapture() callconv(.winapi) ?HWND;
 pub const CS_HREDRAW: UINT = 0x0002;
 pub const CS_VREDRAW: UINT = 0x0001;
 pub const CS_OWNDC: UINT = 0x0020;
@@ -95,6 +107,8 @@ pub const SWP_NOMOVE: UINT = 0x0002;
 pub const SWP_NOSIZE: UINT = 0x0001;
 pub const SW_HIDE: c_int = 0;
 pub const SW_SHOW: c_int = 5;
+pub const SW_SHOWNOACTIVATE: c_int = 4;
+pub const WM_MOVE: UINT = 0x0003;
 
 // Messages.
 pub const WM_DESTROY: UINT = 0x0002;
