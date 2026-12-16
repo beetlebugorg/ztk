@@ -206,8 +206,8 @@ command font {
             font delete Tmp1 Tmp2
             lsearch [font names] Tmp1
         } -1
-        error {font delete Gone} {named font "Gone" doesn't exist} NONE -tcl 8.6
-        error {font delete Gone} {named font "Gone" does not exist} NONE -tcl 9.1
+        error {font delete Gone} {named font "Gone" doesn't exist} {TK LOOKUP FONT Gone} -tcl 8.6
+        error {font delete Gone} {named font "Gone" does not exist} {TK LOOKUP FONT Gone} -tcl 9.1
         error {font delete} {wrong # args: should be "font delete fontname ?fontname ...?"} {TCL WRONGARGS}
     }
 

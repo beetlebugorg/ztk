@@ -172,20 +172,20 @@
 8.6		winfo atom .w	0 81 {}	differs
 8.6		winfo atom .	0 82 {}	differs
 8.6		winfo atomname	crc:1142111618	same
-8.6		winfo atomname {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname 99999999999999999999	1 crc:47:1636366640 {TCL VALUE INTEGER}	differs
-8.6		winfo atomname 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname -1	1 {no atom exists with id "-1"} NONE	differs
-8.6		winfo atomname end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6		winfo atomname red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6		winfo atomname {}	crc:2053679192	same
+8.6		winfo atomname x	crc:3868657917	same
+8.6		winfo atomname 99999999999999999999	crc:1532354802	same
+8.6		winfo atomname 1.5	crc:3776146348	same
+8.6		winfo atomname -1	crc:2016806785	same
+8.6		winfo atomname end-1	crc:3994806301	same
+8.6		winfo atomname hé中	crc:3284073530	same
+8.6		winfo atomname -no_such_option	crc:1703653485	same
+8.6		winfo atomname red	crc:2564183644	same
 8.6		winfo atomname 10	crc:2371880336	same
-8.6		winfo atomname 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname -3	1 {no atom exists with id "-3"} NONE	differs
-8.6		winfo atomname .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6		winfo atomname .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6		winfo atomname 1c	crc:4152087033	same
+8.6		winfo atomname -3	crc:2811672298	same
+8.6		winfo atomname .w	crc:1969182076	same
+8.6		winfo atomname .	crc:4158602235	same
 8.6		winfo cells	crc:2631420367	same
 8.6		winfo cells {}	crc:434440757	same
 8.6		winfo cells x	crc:2485008957	same
@@ -427,20 +427,20 @@
 8.6		winfo parent .w	crc:1680405830	same
 8.6		winfo parent .	crc:4291182041	same
 8.6		winfo pathname	crc:3378790540	same
-8.6		winfo pathname {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	differs
-8.6		winfo pathname x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
-8.6		winfo pathname 99999999999999999999	1 crc:47:1636366640 {TCL VALUE INTEGER}	differs
-8.6		winfo pathname 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
+8.6		winfo pathname {}	crc:2053679192	same
+8.6		winfo pathname x	crc:3868657917	same
+8.6		winfo pathname 99999999999999999999	crc:1532354802	same
+8.6		winfo pathname 1.5	crc:3776146348	same
 8.6		winfo pathname -1	1 crc:48:630011181 NONE	differs
-8.6		winfo pathname end-1	1 {expected integer but got "end-1"} {TCL VALUE INTEGER}	differs
-8.6		winfo pathname hé中	1 {expected integer but got "hé中"} {TCL VALUE INTEGER}	differs
-8.6		winfo pathname -no_such_option	1 crc:42:2887937173 {TCL VALUE INTEGER}	differs
-8.6		winfo pathname red	1 {expected integer but got "red"} {TCL VALUE INTEGER}	differs
+8.6		winfo pathname end-1	crc:3994806301	same
+8.6		winfo pathname hé中	crc:3284073530	same
+8.6		winfo pathname -no_such_option	crc:1703653485	same
+8.6		winfo pathname red	crc:2564183644	same
 8.6		winfo pathname 10	1 crc:48:1614038724 NONE	differs
-8.6		winfo pathname 1c	1 {expected integer but got "1c"} {TCL VALUE INTEGER}	differs
+8.6		winfo pathname 1c	crc:4152087033	same
 8.6		winfo pathname -3	1 crc:48:3558709830 NONE	differs
-8.6		winfo pathname .w	1 {expected integer but got ".w"} {TCL VALUE INTEGER}	differs
-8.6		winfo pathname .	1 {expected integer but got "."} {TCL VALUE INTEGER}	differs
+8.6		winfo pathname .w	crc:1969182076	same
+8.6		winfo pathname .	crc:4158602235	same
 8.6		winfo pixels	crc:4011848335	same
 8.6		winfo pixels {}	crc:4011848335	same
 8.6		winfo pixels x	crc:4011848335	same
@@ -861,7 +861,6 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
-8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -10863,14 +10862,14 @@
 8.6		font delete x	crc:4291182041	same
 8.6		font delete 99999999999999999999	crc:4291182041	same
 8.6		font delete 1.5	crc:4291182041	same
-8.6		font delete -1	1 {named font "-1" doesn't exist} NONE	differs
+8.6		font delete -1	crc:319685071	same
 8.6		font delete end-1	crc:4291182041	same
 8.6		font delete hé中	crc:4291182041	same
-8.6		font delete -no_such_option	1 crc:42:3997771064 NONE	differs
+8.6		font delete -no_such_option	crc:3381479069	same
 8.6		font delete red	crc:4291182041	same
 8.6		font delete 10	crc:4291182041	same
 8.6		font delete 1c	crc:4291182041	same
-8.6		font delete -3	1 {named font "-3" doesn't exist} NONE	differs
+8.6		font delete -3	crc:4222176050	same
 8.6		font delete .w	crc:4291182041	same
 8.6		font delete .	crc:4291182041	same
 8.6		font load	1 crc:59:3766401887 {TCL WRONGARGS}	differs
@@ -10904,18 +10903,18 @@
 8.6		font measure .w	crc:1357954866	same
 8.6		font measure .	crc:1357954866	same
 8.6		font metrics	crc:1383249593	same
-8.6		font metrics {}	1 {font "" doesn't exist} NONE	differs
+8.6		font metrics {}	crc:3091329830	same
 8.6		font metrics x	0 crc:44:1561728514 {}	differs
 8.6		font metrics 99999999999999999999	0 crc:44:1561728514 {}	differs
 8.6		font metrics 1.5	0 crc:44:1561728514 {}	differs
-8.6		font metrics -1	1 {font "-1" doesn't exist} NONE	differs
+8.6		font metrics -1	crc:1350952925	same
 8.6		font metrics end-1	0 crc:44:1561728514 {}	differs
 8.6		font metrics hé中	0 crc:44:1561728514 {}	differs
-8.6		font metrics -no_such_option	1 {font "-no_such_option" doesn't exist} NONE	differs
+8.6		font metrics -no_such_option	crc:2503285684	same
 8.6		font metrics red	0 crc:44:1561728514 {}	differs
 8.6		font metrics 10	0 crc:44:1561728514 {}	differs
 8.6		font metrics 1c	0 crc:44:1561728514 {}	differs
-8.6		font metrics -3	1 {font "-3" doesn't exist} NONE	differs
+8.6		font metrics -3	crc:2756993888	same
 8.6		font metrics .w	0 crc:44:1561728514 {}	differs
 8.6		font metrics .	0 crc:44:1561728514 {}	differs
 8.6		font names	0 crc:125:2153737983 {}	differs
@@ -11218,66 +11217,66 @@
 8.6		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
 8.6		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
 8.6		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk busy	1 crc:55:196223663 NONE	differs
-8.6		tk busy {}	1 crc:72:4226407827 NONE	differs
-8.6		tk busy x	1 crc:73:2487746585 NONE	differs
-8.6		tk busy 99999999999999999999	1 crc:92:3051776591 NONE	differs
-8.6		tk busy 1.5	1 crc:75:2841933161 NONE	differs
-8.6		tk busy -1	1 crc:74:676208367 NONE	differs
-8.6		tk busy end-1	1 crc:77:618385532 NONE	differs
-8.6		tk busy hé中	1 crc:75:4137258747 NONE	differs
-8.6		tk busy -no_such_option	1 crc:87:457212713 NONE	differs
-8.6		tk busy red	1 crc:75:637023136 NONE	differs
-8.6		tk busy 10	1 crc:74:3935759963 NONE	differs
-8.6		tk busy 1c	1 crc:74:1946276605 NONE	differs
-8.6		tk busy -3	1 crc:74:3553920145 NONE	differs
-8.6		tk busy .w	1 {bad window path name ".w"} NONE	differs
+8.6		tk busy	crc:3661293195	same
+8.6		tk busy {}	crc:3687383935	same
+8.6		tk busy x	crc:3192608058	same
+8.6		tk busy 99999999999999999999	crc:1243143703	same
+8.6		tk busy 1.5	crc:952806163	same
+8.6		tk busy -1	crc:2025911021	same
+8.6		tk busy end-1	crc:151589226	same
+8.6		tk busy hé中	crc:2735494313	same
+8.6		tk busy -no_such_option	crc:2833751743	same
+8.6		tk busy red	crc:3572091990	same
+8.6		tk busy 10	crc:2933150271	same
+8.6		tk busy 1c	crc:3035654211	same
+8.6		tk busy -3	crc:288702746	same
+8.6		tk busy .w	crc:1680405830	same
 8.6		tk busy .	crc:4291182041	same
 8.6		tk caret	crc:508795168	same
-8.6		tk caret {}	1 {bad window path name ""} NONE	differs
-8.6		tk caret x	1 {bad window path name "x"} NONE	differs
-8.6		tk caret 99999999999999999999	1 crc:43:2626694657 NONE	differs
-8.6		tk caret 1.5	1 {bad window path name "1.5"} NONE	differs
-8.6		tk caret -1	1 {bad window path name "-1"} NONE	differs
-8.6		tk caret end-1	1 {bad window path name "end-1"} NONE	differs
-8.6		tk caret hé中	1 {bad window path name "hé中"} NONE	differs
-8.6		tk caret -no_such_option	1 {bad window path name "-no_such_option"} NONE	differs
-8.6		tk caret red	1 {bad window path name "red"} NONE	differs
-8.6		tk caret 10	1 {bad window path name "10"} NONE	differs
-8.6		tk caret 1c	1 {bad window path name "1c"} NONE	differs
-8.6		tk caret -3	1 {bad window path name "-3"} NONE	differs
-8.6		tk caret .w	1 {bad window path name ".w"} NONE	differs
+8.6		tk caret {}	crc:434440757	same
+8.6		tk caret x	crc:2485008957	same
+8.6		tk caret 99999999999999999999	crc:3412867866	same
+8.6		tk caret 1.5	crc:1096432152	same
+8.6		tk caret -1	crc:3807164731	same
+8.6		tk caret end-1	crc:3318136597	same
+8.6		tk caret hé中	crc:566371838	same
+8.6		tk caret -no_such_option	crc:190842914	same
+8.6		tk caret red	crc:571820296	same
+8.6		tk caret 10	crc:2662310522	same
+8.6		tk caret 1c	crc:3656295977	same
+8.6		tk caret -3	crc:1086127588	same
+8.6		tk caret .w	crc:1680405830	same
 8.6		tk caret .	crc:3639556007	same
 8.6		tk inactive	crc:2572673079	same
-8.6		tk inactive {}	1 {bad option "": must be reset} NONE	differs
-8.6		tk inactive x	1 {bad option "x": must be reset} NONE	differs
-8.6		tk inactive 99999999999999999999	1 crc:48:2033659205 NONE	differs
-8.6		tk inactive 1.5	1 {bad option "1.5": must be reset} NONE	differs
-8.6		tk inactive -1	1 {bad option "-1": must be reset} NONE	differs
-8.6		tk inactive end-1	1 {bad option "end-1": must be reset} NONE	differs
-8.6		tk inactive hé中	1 {bad option "hé中": must be reset} NONE	differs
-8.6		tk inactive -no_such_option	1 crc:43:3941861632 NONE	differs
-8.6		tk inactive red	1 {bad option "red": must be reset} NONE	differs
-8.6		tk inactive 10	1 {bad option "10": must be reset} NONE	differs
-8.6		tk inactive 1c	1 {bad option "1c": must be reset} NONE	differs
-8.6		tk inactive -3	1 {bad option "-3": must be reset} NONE	differs
-8.6		tk inactive .w	1 {bad option ".w": must be reset} NONE	differs
-8.6		tk inactive .	1 {bad option ".": must be reset} NONE	differs
+8.6		tk inactive {}	crc:3796018624	same
+8.6		tk inactive x	crc:2622140311	same
+8.6		tk inactive 99999999999999999999	crc:4094919051	same
+8.6		tk inactive 1.5	crc:4259175666	same
+8.6		tk inactive -1	crc:2250755318	same
+8.6		tk inactive end-1	crc:2950944992	same
+8.6		tk inactive hé中	crc:2175935887	same
+8.6		tk inactive -no_such_option	crc:1128027990	same
+8.6		tk inactive red	crc:2623442873	same
+8.6		tk inactive 10	crc:1320992341	same
+8.6		tk inactive 1c	crc:3239223340	same
+8.6		tk inactive -3	crc:1726199998	same
+8.6		tk inactive .w	crc:1281439235	same
+8.6		tk inactive .	crc:316088393	same
 8.6		tk useinputmethods	0 0 {}	differs
-8.6		tk useinputmethods {}	1 {expected boolean value but got ""} NONE	differs
-8.6		tk useinputmethods x	1 {expected boolean value but got "x"} NONE	differs
-8.6		tk useinputmethods 99999999999999999999	1 crc:53:3110394525 NONE	differs
-8.6		tk useinputmethods 1.5	1 {expected boolean value but got "1.5"} NONE	differs
-8.6		tk useinputmethods -1	1 {expected boolean value but got "-1"} NONE	differs
-8.6		tk useinputmethods end-1	1 {expected boolean value but got "end-1"} NONE	differs
-8.6		tk useinputmethods hé中	1 {expected boolean value but got "hé中"} NONE	differs
-8.6		tk useinputmethods -no_such_option	1 crc:48:2740792746 NONE	differs
-8.6		tk useinputmethods red	1 {expected boolean value but got "red"} NONE	differs
-8.6		tk useinputmethods 10	1 {expected boolean value but got "10"} NONE	differs
-8.6		tk useinputmethods 1c	1 {expected boolean value but got "1c"} NONE	differs
-8.6		tk useinputmethods -3	1 {expected boolean value but got "-3"} NONE	differs
-8.6		tk useinputmethods .w	1 {expected boolean value but got ".w"} NONE	differs
-8.6		tk useinputmethods .	1 {expected boolean value but got "."} NONE	differs
+8.6		tk useinputmethods {}	crc:3971986550	same
+8.6		tk useinputmethods x	crc:987222574	same
+8.6		tk useinputmethods 99999999999999999999	crc:3873242514	same
+8.6		tk useinputmethods 1.5	crc:3873242514	same
+8.6		tk useinputmethods -1	crc:3873242514	same
+8.6		tk useinputmethods end-1	crc:637050742	same
+8.6		tk useinputmethods hé中	crc:420849565	same
+8.6		tk useinputmethods -no_such_option	crc:453707781	same
+8.6		tk useinputmethods red	crc:1422206730	same
+8.6		tk useinputmethods 10	crc:3873242514	same
+8.6		tk useinputmethods 1c	crc:3900510797	same
+8.6		tk useinputmethods -3	crc:3873242514	same
+8.6		tk useinputmethods .w	crc:1784256200	same
+8.6		tk useinputmethods .	crc:731898152	same
 9.1		lower	crc:2697929570	same
 9.1		lower x	crc:2485008957	same
 9.1		lower 99999999999999999999	crc:3412867866	same
@@ -11422,19 +11421,19 @@
 9.1	toplevel	.w no_such_subcommand	crc:2158946156	same
 9.1		winfo	crc:3998177116	same
 9.1		winfo x	crc:270607654	same
-9.1		winfo 99999999999999999999	1 crc:511:266874227 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-9.1		winfo 1.5	1 crc:494:1236830904 {TCL LOOKUP INDEX option 1.5}	differs
-9.1		winfo -1	1 crc:493:751592331 {TCL LOOKUP INDEX option -1}	differs
-9.1		winfo end-1	1 crc:496:2702536251 {TCL LOOKUP INDEX option end-1}	differs
-9.1		winfo hé中	1 crc:494:3920816135 {TCL LOOKUP INDEX option hé中}	differs
-9.1		winfo -no_such_option	1 crc:506:921865519 {TCL LOOKUP INDEX option -no_such_option}	differs
-9.1		winfo red	1 crc:494:2532873886 {TCL LOOKUP INDEX option red}	differs
-9.1		winfo 10	1 crc:493:1721690197 {TCL LOOKUP INDEX option 10}	differs
-9.1		winfo 1c	1 crc:493:1670589481 {TCL LOOKUP INDEX option 1c}	differs
-9.1		winfo -3	1 crc:493:1912925444 {TCL LOOKUP INDEX option -3}	differs
-9.1		winfo .w	1 crc:493:1662418485 {TCL LOOKUP INDEX option .w}	differs
-9.1		winfo .	1 crc:492:3397944386 {TCL LOOKUP INDEX option .}	differs
-9.1		winfo a b c d e f g h	1 crc:498:1781194228 {TCL LOOKUP INDEX option a}	differs
+9.1		winfo 99999999999999999999	crc:3576205120	same
+9.1		winfo 1.5	crc:4143429581	same
+9.1		winfo -1	crc:3769248230	same
+9.1		winfo end-1	crc:1285369558	same
+9.1		winfo hé中	crc:1221347818	same
+9.1		winfo -no_such_option	crc:3447592331	same
+9.1		winfo red	crc:680120761	same
+9.1		winfo 10	crc:192391254	same
+9.1		winfo 1c	crc:3365521339	same
+9.1		winfo -3	crc:2558085581	same
+9.1		winfo .w	crc:2313979778	same
+9.1		winfo .	crc:3806649899	same
+9.1		winfo a b c d e f g h	crc:4072984036	same
 9.1		winfo atom	crc:1012948232	same
 9.1		winfo atom {}	0 69 {}	differs
 9.1		winfo atom x	0 70 {}	differs
@@ -11453,16 +11452,16 @@
 9.1		winfo atomname	crc:1142111618	same
 9.1		winfo atomname {}	crc:2053679192	same
 9.1		winfo atomname x	crc:3868657917	same
-9.1		winfo atomname 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1		winfo atomname 99999999999999999999	crc:1532354802	same
 9.1		winfo atomname 1.5	crc:3776146348	same
-9.1		winfo atomname -1	1 {no atom exists with id "-1"} NONE	differs
+9.1		winfo atomname -1	crc:2016806785	same
 9.1		winfo atomname end-1	crc:3994806301	same
 9.1		winfo atomname hé中	crc:3284073530	same
 9.1		winfo atomname -no_such_option	crc:1703653485	same
 9.1		winfo atomname red	crc:2564183644	same
 9.1		winfo atomname 10	crc:2371880336	same
 9.1		winfo atomname 1c	crc:4152087033	same
-9.1		winfo atomname -3	1 {no atom exists with id "-3"} NONE	differs
+9.1		winfo atomname -3	crc:2811672298	same
 9.1		winfo atomname .w	crc:1969182076	same
 9.1		winfo atomname .	crc:4158602235	same
 9.1		winfo cells	crc:2631420367	same
@@ -11708,7 +11707,7 @@
 9.1		winfo pathname	crc:3378790540	same
 9.1		winfo pathname {}	crc:2053679192	same
 9.1		winfo pathname x	crc:3868657917	same
-9.1		winfo pathname 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1		winfo pathname 99999999999999999999	crc:1532354802	same
 9.1		winfo pathname 1.5	crc:3776146348	same
 9.1		winfo pathname -1	1 crc:49:2190702843 NONE	differs
 9.1		winfo pathname end-1	crc:3994806301	same
@@ -12140,7 +12139,6 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
-9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -22142,14 +22140,14 @@
 9.1		font delete x	crc:4291182041	same
 9.1		font delete 99999999999999999999	crc:4291182041	same
 9.1		font delete 1.5	crc:4291182041	same
-9.1		font delete -1	1 {named font "-1" does not exist} NONE	differs
+9.1		font delete -1	crc:2749256785	same
 9.1		font delete end-1	crc:4291182041	same
 9.1		font delete hé中	crc:4291182041	same
-9.1		font delete -no_such_option	1 crc:43:3628040690 NONE	differs
+9.1		font delete -no_such_option	crc:691516067	same
 9.1		font delete red	crc:4291182041	same
 9.1		font delete 10	crc:4291182041	same
 9.1		font delete 1c	crc:4291182041	same
-9.1		font delete -3	1 {named font "-3" does not exist} NONE	differs
+9.1		font delete -3	crc:1367919446	same
 9.1		font delete .w	crc:4291182041	same
 9.1		font delete .	crc:4291182041	same
 9.1		font load	1 crc:59:3766401887 {TCL WRONGARGS}	differs
@@ -22183,18 +22181,18 @@
 9.1		font measure .w	crc:1357954866	same
 9.1		font measure .	crc:1357954866	same
 9.1		font metrics	crc:1634189823	same
-9.1		font metrics {}	1 {font "" does not exist} NONE	differs
+9.1		font metrics {}	0 crc:44:1561728514 {}	differs
 9.1		font metrics x	0 crc:44:1561728514 {}	differs
 9.1		font metrics 99999999999999999999	0 crc:44:1561728514 {}	differs
 9.1		font metrics 1.5	0 crc:44:1561728514 {}	differs
-9.1		font metrics -1	1 {font "-1" does not exist} NONE	differs
+9.1		font metrics -1	crc:1350952925	same
 9.1		font metrics end-1	0 crc:44:1561728514 {}	differs
 9.1		font metrics hé中	0 crc:44:1561728514 {}	differs
-9.1		font metrics -no_such_option	1 {font "-no_such_option" does not exist} NONE	differs
+9.1		font metrics -no_such_option	crc:2503285684	same
 9.1		font metrics red	0 crc:44:1561728514 {}	differs
 9.1		font metrics 10	0 crc:44:1561728514 {}	differs
 9.1		font metrics 1c	0 crc:44:1561728514 {}	differs
-9.1		font metrics -3	1 {font "-3" does not exist} NONE	differs
+9.1		font metrics -3	crc:2756993888	same
 9.1		font metrics .w	0 crc:44:1561728514 {}	differs
 9.1		font metrics .	0 crc:44:1561728514 {}	differs
 9.1		font names	0 crc:125:2153737983 {}	differs
@@ -22497,63 +22495,63 @@
 9.1		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
 9.1		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
 9.1		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk busy	1 crc:51:15682697 NONE	differs
-9.1		tk busy {}	1 crc:84:1142962236 NONE	differs
-9.1		tk busy x	1 crc:85:3478861211 NONE	differs
-9.1		tk busy 99999999999999999999	1 crc:104:2357045321 NONE	differs
-9.1		tk busy 1.5	1 crc:87:4001074693 NONE	differs
-9.1		tk busy -1	1 crc:86:992334444 NONE	differs
-9.1		tk busy end-1	1 crc:89:302855503 NONE	differs
-9.1		tk busy hé中	1 crc:87:2351233824 NONE	differs
-9.1		tk busy -no_such_option	1 crc:99:2672484203 NONE	differs
-9.1		tk busy red	1 crc:87:1182606356 NONE	differs
-9.1		tk busy 10	1 crc:86:536425448 NONE	differs
-9.1		tk busy 1c	1 crc:86:2338517495 NONE	differs
-9.1		tk busy -3	1 crc:86:265055281 NONE	differs
-9.1		tk busy .w	1 {bad window path name ".w"} NONE	differs
+9.1		tk busy	crc:3104709067	same
+9.1		tk busy {}	crc:2488341273	same
+9.1		tk busy x	crc:525133415	same
+9.1		tk busy 99999999999999999999	crc:3166595250	same
+9.1		tk busy 1.5	crc:1084990087	same
+9.1		tk busy -1	crc:2383816386	same
+9.1		tk busy end-1	crc:1163113728	same
+9.1		tk busy hé中	crc:4211837588	same
+9.1		tk busy -no_such_option	crc:1529609679	same
+9.1		tk busy red	crc:379545463	same
+9.1		tk busy 10	crc:369857104	same
+9.1		tk busy 1c	crc:1210762793	same
+9.1		tk busy -3	crc:2912415702	same
+9.1		tk busy .w	crc:1680405830	same
 9.1		tk busy .	crc:814294796	same
 9.1		tk caret	crc:508795168	same
-9.1		tk caret {}	1 {bad window path name ""} NONE	differs
-9.1		tk caret x	1 {bad window path name "x"} NONE	differs
-9.1		tk caret 99999999999999999999	1 crc:43:2626694657 NONE	differs
-9.1		tk caret 1.5	1 {bad window path name "1.5"} NONE	differs
-9.1		tk caret -1	1 {bad window path name "-1"} NONE	differs
-9.1		tk caret end-1	1 {bad window path name "end-1"} NONE	differs
-9.1		tk caret hé中	1 {bad window path name "hé中"} NONE	differs
-9.1		tk caret -no_such_option	1 {bad window path name "-no_such_option"} NONE	differs
-9.1		tk caret red	1 {bad window path name "red"} NONE	differs
-9.1		tk caret 10	1 {bad window path name "10"} NONE	differs
-9.1		tk caret 1c	1 {bad window path name "1c"} NONE	differs
-9.1		tk caret -3	1 {bad window path name "-3"} NONE	differs
-9.1		tk caret .w	1 {bad window path name ".w"} NONE	differs
+9.1		tk caret {}	crc:434440757	same
+9.1		tk caret x	crc:2485008957	same
+9.1		tk caret 99999999999999999999	crc:3412867866	same
+9.1		tk caret 1.5	crc:1096432152	same
+9.1		tk caret -1	crc:3807164731	same
+9.1		tk caret end-1	crc:3318136597	same
+9.1		tk caret hé中	crc:566371838	same
+9.1		tk caret -no_such_option	crc:190842914	same
+9.1		tk caret red	crc:571820296	same
+9.1		tk caret 10	crc:2662310522	same
+9.1		tk caret 1c	crc:3656295977	same
+9.1		tk caret -3	crc:1086127588	same
+9.1		tk caret .w	crc:1680405830	same
 9.1		tk caret .	crc:3639556007	same
 9.1		tk inactive	crc:2572673079	same
-9.1		tk inactive {}	1 {bad option "": must be reset} NONE	differs
-9.1		tk inactive x	1 {bad option "x": must be reset} NONE	differs
-9.1		tk inactive 99999999999999999999	1 crc:48:2033659205 NONE	differs
-9.1		tk inactive 1.5	1 {bad option "1.5": must be reset} NONE	differs
-9.1		tk inactive -1	1 {bad option "-1": must be reset} NONE	differs
-9.1		tk inactive end-1	1 {bad option "end-1": must be reset} NONE	differs
-9.1		tk inactive hé中	1 {bad option "hé中": must be reset} NONE	differs
-9.1		tk inactive -no_such_option	1 crc:43:3941861632 NONE	differs
-9.1		tk inactive red	1 {bad option "red": must be reset} NONE	differs
-9.1		tk inactive 10	1 {bad option "10": must be reset} NONE	differs
-9.1		tk inactive 1c	1 {bad option "1c": must be reset} NONE	differs
-9.1		tk inactive -3	1 {bad option "-3": must be reset} NONE	differs
-9.1		tk inactive .w	1 {bad option ".w": must be reset} NONE	differs
-9.1		tk inactive .	1 {bad option ".": must be reset} NONE	differs
+9.1		tk inactive {}	crc:3796018624	same
+9.1		tk inactive x	crc:2622140311	same
+9.1		tk inactive 99999999999999999999	crc:4094919051	same
+9.1		tk inactive 1.5	crc:4259175666	same
+9.1		tk inactive -1	crc:2250755318	same
+9.1		tk inactive end-1	crc:2950944992	same
+9.1		tk inactive hé中	crc:2175935887	same
+9.1		tk inactive -no_such_option	crc:1128027990	same
+9.1		tk inactive red	crc:2623442873	same
+9.1		tk inactive 10	crc:1320992341	same
+9.1		tk inactive 1c	crc:3239223340	same
+9.1		tk inactive -3	crc:1726199998	same
+9.1		tk inactive .w	crc:1281439235	same
+9.1		tk inactive .	crc:316088393	same
 9.1		tk useinputmethods	0 0 {}	differs
-9.1		tk useinputmethods {}	1 {expected boolean value but got ""} NONE	differs
-9.1		tk useinputmethods x	1 {expected boolean value but got "x"} NONE	differs
-9.1		tk useinputmethods 99999999999999999999	1 crc:53:3110394525 NONE	differs
-9.1		tk useinputmethods 1.5	1 {expected boolean value but got "1.5"} NONE	differs
-9.1		tk useinputmethods -1	1 {expected boolean value but got "-1"} NONE	differs
-9.1		tk useinputmethods end-1	1 {expected boolean value but got "end-1"} NONE	differs
-9.1		tk useinputmethods hé中	1 {expected boolean value but got "hé中"} NONE	differs
-9.1		tk useinputmethods -no_such_option	1 crc:48:2740792746 NONE	differs
-9.1		tk useinputmethods red	1 {expected boolean value but got "red"} NONE	differs
-9.1		tk useinputmethods 10	1 {expected boolean value but got "10"} NONE	differs
-9.1		tk useinputmethods 1c	1 {expected boolean value but got "1c"} NONE	differs
-9.1		tk useinputmethods -3	1 {expected boolean value but got "-3"} NONE	differs
-9.1		tk useinputmethods .w	1 {expected boolean value but got ".w"} NONE	differs
-9.1		tk useinputmethods .	1 {expected boolean value but got "."} NONE	differs
+9.1		tk useinputmethods {}	crc:3971986550	same
+9.1		tk useinputmethods x	crc:987222574	same
+9.1		tk useinputmethods 99999999999999999999	crc:3873242514	same
+9.1		tk useinputmethods 1.5	crc:3873242514	same
+9.1		tk useinputmethods -1	crc:3873242514	same
+9.1		tk useinputmethods end-1	crc:637050742	same
+9.1		tk useinputmethods hé中	crc:420849565	same
+9.1		tk useinputmethods -no_such_option	crc:453707781	same
+9.1		tk useinputmethods red	crc:1422206730	same
+9.1		tk useinputmethods 10	crc:3873242514	same
+9.1		tk useinputmethods 1c	crc:3900510797	same
+9.1		tk useinputmethods -3	crc:3873242514	same
+9.1		tk useinputmethods .w	crc:1784256200	same
+9.1		tk useinputmethods .	crc:731898152	same

@@ -190,8 +190,8 @@ command tk {
             frame .w3
             list [tk busy hold .w3] [tk busy busywindow .w3] [tk busy busywindow .]
         } {.w3_Busy .w3_Busy {}} -tcl 9.1
-        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} NONE -tcl 8.6
-        error {tk busy stop .} {bad option "stop": must be busywindow, cget, configure, current, forget, hold, or status} NONE -tcl 9.1
+        error {tk busy stop .} {bad option "stop": must be cget, configure, current, forget, hold, or status} {TCL LOOKUP INDEX option stop} -tcl 8.6
+        error {tk busy stop .} {bad option "stop": must be busywindow, cget, configure, current, forget, hold, or status} {TCL LOOKUP INDEX option stop} -tcl 9.1
     }
 
     subcommand caret {
@@ -207,7 +207,7 @@ command tk {
             tk caret . -x 10 -y 20 -height 16
             tk caret . -y
         } 20
-        error {tk caret .nope} {bad window path name ".nope"} NONE
+        error {tk caret .nope} {bad window path name ".nope"} {TK LOOKUP WINDOW .nope}
         error {tk caret . -size 2} {bad caret option "-size": must be -x, -y, or -height} NONE
         error {tk caret} {wrong # args: should be "tk caret window ?-x x? ?-y y? ?-height height?"} {TCL WRONGARGS}
         option -x {
@@ -266,7 +266,7 @@ command tk {
         difference {The result is -1. Tk 8.6.16 on X11 gives the milliseconds since the last input.}
         example {tk inactive} -1
         example {tk inactive reset} {}
-        error {tk inactive now} {bad option "now": must be reset} NONE
+        error {tk inactive now} {bad option "now": must be reset} {TCL LOOKUP INDEX option now}
         error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} {TCL WRONGARGS}
         option -displayof {
             type {window}
@@ -338,7 +338,7 @@ command tk {
         difference {The flag is stored with no effect, and it is 0 at the start. On Tk 8.6.16 on X11 it is 1 when the display has an input method, and it turns the input method on and off.}
         example {tk useinputmethods} 0
         example {tk useinputmethods yes} 1
-        error {tk useinputmethods maybe} {expected boolean value but got "maybe"} NONE
+        error {tk useinputmethods maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
         option -displayof {
             type {window}
             summary {Names the window of the display.}

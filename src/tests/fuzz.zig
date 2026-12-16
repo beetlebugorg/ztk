@@ -1,0 +1,34 @@
+//! Tests of the calls of tools/tk-fuzz.tcl that differed from wish 8.6.
+//! Each case runs one call and compares the code, the result, and the
+//! error code with those of wish.
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const Harness = @import("../testing.zig").Harness;
+const t = std.testing;
+
+test "fuzz: the errors of tk, font, and winfo match wish 8.6 (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        .{ "tk caret .zz", "1 {bad window path name \".zz\"} {TK LOOKUP WINDOW .zz}" },
+        .{ "tk inactive x", "1 {bad option \"x\": must be reset} {TCL LOOKUP INDEX option x}" },
+        .{ "tk busy {}", "1 {ambiguous option \"\": must be cget, configure, current, forget, hold, or status} {TCL LOOKUP INDEX option {}}" },
+        .{ "tk busy", "1 {wrong # args: should be \"tk busy options ?arg arg ...?\"} {TCL WRONGARGS}" },
+        .{ "tk useinputmethods 1.5", "0 1" },
+        .{ "font delete nofont", "1 {named font \"nofont\" doesn't exist} {TK LOOKUP FONT nofont}" },
+        .{ "font metrics {}", "1 {font \"\" doesn't exist} {TK LOOKUP FONT {}}" },
+        .{ "font metrics -1", "1 {bad option \"-1\": must be -family, -size, -weight, -slant, -underline, or -overstrike} {TCL LOOKUP INDEX option -1}" },
+        .{ "winfo atomname x", "1 {expected integer but got \"x\"} {TCL VALUE NUMBER}" },
+        .{ "winfo atomname 99999999999999999999", "1 {integer value too large to represent} {ARITH IOVERFLOW {integer value too large to represent}}" },
+        .{ "winfo atomname -1", "1 {no atom exists with id \"-1\"} {TK LOOKUP ATOM -1}" },
+        .{ "winfo is .", "0 0" },
+    };
+    for (cases) |c| {
+        var buf: [256]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf, "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(s));
+    }
+}

@@ -23,8 +23,10 @@ command winfo {
         list [winfo width .f] [winfo height .f] [winfo manager .f] [winfo class .f]
     } {40 30 pack Frame}
     error {winfo} {wrong # args: should be "winfo option ?arg?"} {TCL WRONGARGS}
-    error {winfo bogus} {bad option "bogus": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option bogus}
-    error {winfo c .} {ambiguous option "c": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option c}
+    error {winfo bogus} {bad option "bogus": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option bogus} -tcl 8.6
+    error {winfo bogus} {bad option "bogus": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, isdark, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option bogus} -tcl 9.1
+    error {winfo c .} {ambiguous option "c": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option c} -tcl 8.6
+    error {winfo c .} {ambiguous option "c": must be cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, isdark, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable} {TCL LOOKUP INDEX option c} -tcl 9.1
 
     subcommand atom {
         synopsis {winfo atom ?-displayof WINDOW? NAME}
@@ -45,7 +47,7 @@ command winfo {
         description {Gives the name of a number of `winfo atom`, or of a predefined atom of X11. An ID with no atom gives an error.}
         returns {An atom name.}
         example {list [winfo atomname [winfo atom foo]] [winfo atomname 2]} {foo SECONDARY}
-        error {winfo atomname 99999} {no atom exists with id "99999"} NONE
+        error {winfo atomname 99999} {no atom exists with id "99999"} {TK LOOKUP ATOM 99999}
         option -displayof {
             type {window}
             summary {Names the window of the display.}

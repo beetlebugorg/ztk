@@ -1,0 +1,1 @@
+`tk`, `font`, and `winfo` give the error codes of wish for a bad window, option, font, or atom. `tk useinputmethods` takes a number as a boolean, `font metrics -x` names the bad option, and Tcl 9.1 has `winfo isdark` and takes an empty font as the default font.

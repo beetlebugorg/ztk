@@ -310,16 +310,20 @@ fn cmdDestroy(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
 }
 
 const winfo_options = "cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable";
+/// Tk 9.1 adds `isdark` after `y`.
+const winfo_options9 = "cells, children, class, colormapfull, depth, geometry, height, id, ismapped, manager, name, parent, pointerx, pointery, pointerxy, reqheight, reqwidth, rootx, rooty, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, toplevel, viewable, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, width, x, y, isdark, atom, atomname, containing, interps, pathname, exists, fpixels, pixels, rgb, or visualsavailable";
 
-pub const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable };
+pub const Winfo = enum { children, exists, parent, class, name, toplevel, manager, x, y, width, height, reqwidth, reqheight, rootx, rooty, ismapped, viewable, geometry, rgb, cells, colormapfull, depth, id, pointerx, pointery, pointerxy, screen, screencells, screendepth, screenheight, screenwidth, screenmmheight, screenmmwidth, screenvisual, server, visual, visualid, vrootheight, vrootwidth, vrootx, vrooty, atom, atomname, containing, interps, pathname, fpixels, pixels, visualsavailable, isdark };
 
 /// The subcommand of `winfo` that a word names: the name, or a start of
 /// one name only, as in Tk.
-fn winfoSub(word: []const u8) error{ Ambiguous, Bad }!Winfo {
-    if (std.meta.stringToEnum(Winfo, word)) |w| return w;
+fn winfoSub(word: []const u8, tcl9: bool) error{ Ambiguous, Bad }!Winfo {
+    if (std.meta.stringToEnum(Winfo, word)) |w| if (w != .isdark or tcl9) return w;
     var found: ?Winfo = null;
     inline for (@typeInfo(Winfo).@"enum".field_names) |name| {
-        if (word.len > 0 and std.mem.startsWith(u8, name, word)) {
+        // Tk 8.6 has no `isdark`.
+        const known = tcl9 or !std.mem.eql(u8, name, "isdark");
+        if (known and word.len > 0 and std.mem.startsWith(u8, name, word)) {
             if (found != null) return error.Ambiguous;
             found = @field(Winfo, name);
         }
@@ -367,7 +371,11 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     defer app.leave();
     if (argv.len < 2) return it.wrongArgs("winfo option ?arg?");
     const sub = try it.str(argv[1]);
-    const which = winfoSub(sub) catch |e| return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be " ++ winfo_options, .{ if (e == error.Ambiguous) "ambiguous" else "bad", sub });
+    const which = winfoSub(sub, it.tcl9()) catch |e| {
+        const what = if (e == error.Ambiguous) "ambiguous" else "bad";
+        if (it.tcl9()) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be " ++ winfo_options9, .{ what, sub });
+        return options.failCode(it, "TCL LOOKUP INDEX option", sub, "{s} option \"{s}\": must be " ++ winfo_options, .{ what, sub });
+    };
     if (which == .rgb) {
         // `winfo rgb window color`: the color as three 16-bit values.
         if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"winfo rgb window colorName\"", .{});
@@ -424,11 +432,11 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                     if (std.mem.eql(u8, mine, id)) return .{ .str = try a0.dupe(u8, w.*.path) };
                 }
                 // An id is a number, as a window id of X11.
-                if (parseId(id) == null) return options.notInt(it, id);
+                if (parseId(id) == null) return idError(it, id);
                 return it.fail("window id \"{s}\" {s} in this application", .{ id, options.notExist(it) });
             }
-            const n = parseId(id) orelse return options.notInt(it, id);
-            const nm = app.atoms.name(n) orelse return it.fail("no atom exists with id \"{s}\"", .{id});
+            const n = parseId(id) orelse return idError(it, id);
+            const nm = app.atoms.name(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ATOM", id }, "no atom exists with id \"{s}\"", .{id});
             return .{ .str = try a0.dupe(u8, nm) };
         },
         .visualsavailable => {
@@ -461,6 +469,8 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
     switch (which) {
+        // Tk 9.1: 1 when the window shows the dark scheme.
+        .isdark => return .{ .int = @intFromBool(app.env.dark) },
         // A widget of a live handle exists.
         .exists => return .{ .int = 1 },
         .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
@@ -652,4 +662,15 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     list.insert(app.gpa, to, w) catch return error.OutOfMemory;
     parent.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     return Value.empty;
+}
+
+/// The error of an id of `winfo atomname` and `winfo pathname` that is no
+/// integer, as wish 8.6 and 9.1 give it: a decimal integer too large for
+/// a long is an overflow, and each other word is no number.
+fn idError(it: *ztcl.Interp, id: []const u8) ztcl.Error {
+    const digits = if (id.len > 0 and (id[0] == '-' or id[0] == '+')) id[1..] else id;
+    var all = digits.len > 0;
+    for (digits) |ch| all = all and std.ascii.isDigit(ch);
+    if (all) return it.failWords(&.{ "ARITH", "IOVERFLOW", "integer value too large to represent" }, "integer value too large to represent", .{});
+    return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{id});
 }

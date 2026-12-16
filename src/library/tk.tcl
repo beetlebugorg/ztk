@@ -775,7 +775,7 @@ proc ::ztk::priv::tk_appname {args} {
 proc ::ztk::priv::tk_displayof {args} {
     if {[lindex $args 0] ne "-displayof"} { return $args }
     if {[llength $args] < 2} { return -code error "value for \"-displayof\" missing" }
-    if {![winfo exists [lindex $args 1]]} { return -code error "bad window path name \"[lindex $args 1]\"" }
+    if {![winfo exists [lindex $args 1]]} { return -code error -errorcode [list TK LOOKUP WINDOW [lindex $args 1]] "bad window path name \"[lindex $args 1]\"" }
     return [lrange $args 2 end]
 }
 
@@ -788,7 +788,7 @@ proc ::ztk::priv::tk_inactive {args} {
     }
     if {[llength $args] == 1} {
         if {[lindex $args 0] ne "reset"} {
-            return -code error "bad option \"[lindex $args 0]\": must be reset"
+            return -code error -errorcode [list TCL LOOKUP INDEX option [lindex $args 0]] "bad option \"[lindex $args 0]\": must be reset"
         }
         variable tkstate
         if {[info exists tkstate(safe)] && $tkstate(safe)} {
@@ -807,7 +807,8 @@ proc ::ztk::priv::tk_useinputmethods {args} {
     }
     if {[llength $args] == 1} {
         set b [lindex $args 0]
-        if {![string is boolean -strict $b]} { return -code error "expected boolean value but got \"$b\"" }
+        # Tcl_GetBooleanFromObj takes a number too: 0 is false.
+        if {![string is boolean -strict $b] && ![string is double -strict $b]} { return -code error -errorcode {TCL VALUE NUMBER} "expected boolean value but got \"$b\"" }
         set tkstate(useinputmethods) [expr {!!$b}]
     }
     return $tkstate(useinputmethods)
@@ -818,7 +819,7 @@ proc ::ztk::priv::tk_caret {args} {
     set usage "wrong # args: should be \"tk caret window ?-x x? ?-y y? ?-height height?\""
     if {[llength $args] == 0} { return -code error -errorcode {TCL WRONGARGS} $usage }
     set w [lindex $args 0]
-    if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
+    if {![winfo exists $w]} {return -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""}
     if {![info exists caret($w)]} {set caret($w) {-height 0 -x 0 -y 0}}
     set args [lrange $args 1 end]
     if {[llength $args] == 0} {return $caret($w)}
@@ -854,8 +855,8 @@ proc ::ztk::priv::tk_busy {args} {
     variable busy
     set tk9 [string match 9.* [info tclversion]]
     if {![llength $args]} {
-        if {$tk9} {return -code error {wrong # args: should be "tk busy options ?arg ...?"}}
-        return -code error {wrong # args: should be "tk busy options ?arg arg ...?"}
+        if {$tk9} {return -code error -errorcode {TCL WRONGARGS} {wrong # args: should be "tk busy options ?arg ...?"}}
+        return -code error -errorcode {TCL WRONGARGS} {wrong # args: should be "tk busy options ?arg arg ...?"}
     }
     BusyPrune
     set sub [lindex $args 0]
@@ -873,7 +874,9 @@ proc ::ztk::priv::tk_busy {args} {
     if {$sub in $subs} {set m [list $sub]}
     if {[llength $m] != 1} {
         set last [lindex $subs end]
-        return -code error "bad option \"$sub\": must be [join [lrange $subs 0 end-1] {, }], or $last"
+        # Tcl_GetIndexFromObj calls a prefix of more than one name ambiguous.
+        set what [expr {[llength $m] > 1 ? "ambiguous" : "bad"}]
+        return -code error -errorcode [list TCL LOOKUP INDEX option $sub] "$what option \"$sub\": must be [join [lrange $subs 0 end-1] {, }], or $last"
     }
     set sub [lindex $m 0]
     set rest [lrange $args 1 end]
@@ -962,7 +965,7 @@ proc ::ztk::priv::BusyDefault {} {
 }
 
 proc ::ztk::priv::BusyWindow {w} {
-    if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
+    if {![winfo exists $w]} {return -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""}
 }
 
 proc ::ztk::priv::BusyFind {w} {

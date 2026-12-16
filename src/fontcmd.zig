@@ -380,7 +380,16 @@ pub fn baseDesc(app: *App) FontDesc {
 fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
     const it = app.it;
     const s = try it.str(v);
-    return parse(app, s, baseDesc(app)) orelse it.fail("font \"{s}\" {s}", .{ s, options.notExist(it) });
+    // Tk 9.1 takes an empty font as the default font, as wish 9.1 does.
+    if (s.len == 0 and it.tcl9()) return baseDesc(app);
+    if (parse(app, s, baseDesc(app))) |d| return d;
+    // A font that starts with "-" is a list of options: Tk names its
+    // first word as a bad option.
+    if (s.len > 1 and s[0] == '-') {
+        const word = s[0 .. std.mem.indexOfAny(u8, s, " \t") orelse s.len];
+        return options.failCode(it, "TCL LOOKUP INDEX option", word, "bad option \"{s}\": must be -family, -size, -weight, -slant, -underline, or -overstrike", .{word});
+    }
+    return parse(app, s, baseDesc(app)) orelse options.failCode(it, "TK LOOKUP FONT", s, "font \"{s}\" {s}", .{ s, options.notExist(it) });
 }
 
 fn underlineOf(app: *App, v: Value) [2]bool {
@@ -539,7 +548,7 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (argv.len < 3) return it.wrongArgs("font delete fontname ?fontname ...?");
         for (argv[2..]) |v| {
             const name = try it.str(v);
-            const kv = app.named_fonts.fonts.fetchOrderedRemove(name) orelse return it.fail("named font \"{s}\" {s}", .{ name, options.notExist(it) });
+            const kv = app.named_fonts.fonts.fetchOrderedRemove(name) orelse return it.failWords(&.{ "TK", "LOOKUP", "FONT", name }, "named font \"{s}\" {s}", .{ name, options.notExist(it) });
             if (inUse(app, kv.key)) {
                 if (app.named_fonts.deleted.fetchOrderedRemove(kv.key)) |old| app.gpa.free(old.key);
                 app.named_fonts.deleted.put(app.gpa, kv.key, kv.value) catch app.gpa.free(kv.key);
