@@ -582,3 +582,15 @@ test "gc: the parsed main script stays live while its commands run" {
     try h.app.runScript(buf.items);
     try t.expectEqualStrings("59", try h.eval("set v59"));
 }
+
+// ztk#1851: a menu had no wm state of its own, so `wm title` and `wm
+// transient` of a menu changed "." (winMenu-14.2 on Windows).
+test "wm: a menu keeps its own title and master" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm title . Main; menu .m; wm title .m Torn; wm transient .m .");
+    try t.expectEqualStrings("Main|Torn|.|", try h.eval("return [wm title .]|[wm title .m]|[wm transient .m]|[wm transient .]"));
+    _ = try h.eval("destroy .m; menu .m");
+    try t.expectEqualStrings("", try h.eval("wm transient .m"));
+}

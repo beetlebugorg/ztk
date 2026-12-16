@@ -241,6 +241,11 @@ pub const App = struct {
     /// True after `render` is valid, until `deinit` frees it.
     render_ready: bool = false,
     wm: wm_mod.State = .{},
+    /// The state of `wm` for each menu, by the address of its widget. A
+    /// menu is a toplevel of Tk with no window of ztk, so it has no `Top`
+    /// (winMenu-14.2 on Windows: the title and the master of a torn-off
+    /// menu went to ".").
+    menu_wm: std.AutoHashMapUnmanaged(usize, *wm_mod.State) = .empty,
     /// The count of the scripts that ran before for the event of the
     /// binding that runs now: `%M`.
     bind_matched: u32 = 0,
@@ -918,6 +923,12 @@ pub const App = struct {
         app.fonts.deinit();
         app.atlas.deinit();
         app.wm.deinit(app.gpa);
+        var menus = app.menu_wm.valueIterator();
+        while (menus.next()) |st| {
+            st.*.deinit(app.gpa);
+            app.gpa.destroy(st.*);
+        }
+        app.menu_wm.deinit(app.gpa);
         if (app.style_root) |r| app.gpa.free(r);
         app.events.deinit(app.gpa);
         for (app.gen_queue.items) |words| freeWords(app.gpa, words);
@@ -1283,6 +1294,26 @@ pub const App = struct {
         return @ptrCast(@alignCast(w.data orelse return null));
     }
 
+    /// The state of `wm` of MENU, made at its first use.
+    fn menuWm(app: *App, menu: *const Widget) !*wm_mod.State {
+        const gop = try app.menu_wm.getOrPut(app.gpa, @intFromPtr(menu));
+        if (gop.found_existing) return gop.value_ptr.*;
+        const st = app.gpa.create(wm_mod.State) catch |e| {
+            _ = app.menu_wm.remove(@intFromPtr(menu));
+            return e;
+        };
+        st.* = .{};
+        gop.value_ptr.* = st;
+        return st;
+    }
+
+    /// Frees the state of `wm` of a menu that is gone.
+    pub fn forgetMenuWm(app: *App, menu: *const Widget) void {
+        const kv = app.menu_wm.fetchRemove(@intFromPtr(menu)) orelse return;
+        kv.value.deinit(app.gpa);
+        app.gpa.destroy(kv.value);
+    }
+
     /// The platform window of a toplevel.
     pub fn winOf(app: *App, top: *const Widget) ?*platform_mod.Window {
         if (app.topOf(top)) |t| return t.win;
@@ -1306,6 +1337,7 @@ pub const App = struct {
 
     pub fn wmOf(app: *App, top: *const Widget) *wm_mod.State {
         if (app.topOf(top)) |t| return &t.wm;
+        if (top.class == &@import("widgets/menu.zig").class) return app.menuWm(top) catch &app.wm;
         return &app.wm;
     }
 

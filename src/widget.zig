@@ -954,6 +954,7 @@ fn finish(w: *Widget) void {
     // A frame of `wm manage` closes its window.
     if (w.wm_top == true and !w.class.is_toplevel) @import("widgets/toplevel.zig").closeWindow(w);
     @import("scroll.zig").forget(w);
+    app.forgetMenuWm(w);
     app.bindings.removeTag(w.path);
     @import("grab.zig").dropTooltip(app, w.path);
     @import("attribtable.zig").forget(app, w.path);
