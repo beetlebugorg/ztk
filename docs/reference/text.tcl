@@ -1001,7 +1001,7 @@ command text {
             .ed2 insert end x
             .ed2 edit modified
         } 1
-        error {text .ed3; .ed3 edit bogus} {bad edit option "bogus": must be canundo, canredo, modified, redo, reset, separator, or undo} {NONE}
+        error {text .ed3; .ed3 edit bogus} {bad edit option "bogus": must be canundo, canredo, modified, redo, reset, separator, or undo} {TCL LOOKUP INDEX {edit option} bogus}
         error {text .ed4 -undo 1; .ed4 edit undo} {nothing to undo} {NONE}
     }
 
@@ -1158,7 +1158,7 @@ command text {
             .mk2 mark gravity m left
             .mk2 mark gravity m
         } left
-        error {text .mk3; .mk3 mark bogus} {bad mark option "bogus": must be gravity, names, next, previous, set, or unset} {NONE}
+        error {text .mk3; .mk3 mark bogus} {bad mark option "bogus": must be gravity, names, next, previous, set, or unset} {TCL LOOKUP INDEX {mark option} bogus}
         error {text .mk4; .mk4 mark gravity nosuch} {there is no mark named "nosuch"} {NONE}
     }
 
@@ -1190,7 +1190,7 @@ command text {
             list [.pf tag ranges sel] [.pf2 tag ranges sel]
         } {{1.2 1.5} {}}
         error {text .pe2; .pe2 peer create .pe2.p -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
-        error {text .pe3; .pe3 peer bogus} {bad peer option "bogus": must be create or names} {NONE}
+        error {text .pe3; .pe3 peer bogus} {bad peer option "bogus": must be create or names} {TCL LOOKUP INDEX {peer option} bogus}
     }
 
     subcommand pendingsync {
@@ -1356,7 +1356,7 @@ command text {
             .tg2 tag remove x 1.0 1.1
             .tg2 tag ranges x
         } {1.1 1.2}
-        error {text .tg3; .tg3 tag bogus} {bad tag option "bogus": must be add, bind, cget, configure, delete, lower, names, nextrange, prevrange, raise, ranges, or remove} {NONE}
+        error {text .tg3; .tg3 tag bogus} {bad tag option "bogus": must be add, bind, cget, configure, delete, lower, names, nextrange, prevrange, raise, ranges, or remove} {TCL LOOKUP INDEX {tag option} bogus}
         error {text .tg4; .tg4 tag cget nosuch -foreground} {tag "nosuch" isn't defined in text widget} {NONE}
     }
 

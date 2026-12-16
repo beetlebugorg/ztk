@@ -1258,7 +1258,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const gpa = w.app.gpa;
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
-    const which = unique(&edit_names, sub) orelse return it.fail("bad edit option \"{s}\": must be canundo, canredo, modified, redo, reset, separator, or undo", .{sub});
+    const which = unique(&edit_names, sub) orelse return badSub(it, &edit_names, "edit", sub, "canundo, canredo, modified, redo, reset, separator, or undo");
     if (which != 2 and argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit {s}\"", .{ w.path, edit_names[which] });
     switch (which) {
         // With -undo 0 the stacks stay, and Tk gives 0 for each.
@@ -1301,6 +1301,18 @@ pub fn prefix(word: []const u8, full: []const u8) bool {
 }
 
 /// The unique entry of `names` that starts with `word`, or null.
+/// The error of a word that is no subcommand of `WHAT`, as
+/// Tcl_GetIndexFromObj gives it: "ambiguous" for an empty word or a
+/// prefix of more than one name, and the code TCL LOOKUP INDEX.
+pub fn badSub(it: *ztcl.Interp, names: []const []const u8, comptime what: []const u8, word: []const u8, comptime list: []const u8) ztcl.Error {
+    var n: usize = 0;
+    for (names) |name| {
+        if (prefix(word, name)) n += 1;
+    }
+    const kind = if (word.len == 0 or n > 1) "ambiguous" else "bad";
+    return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", what ++ " option", word }, "{s} " ++ what ++ " option \"{s}\": must be " ++ list, .{ kind, word });
+}
+
 pub fn unique(names: []const []const u8, word: []const u8) ?usize {
     var found: ?usize = null;
     for (names, 0..) |n, i| {
@@ -1420,7 +1432,7 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     const a = it.alloc();
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
-    const which = unique(&mark_names, sub) orelse return it.fail("bad mark option \"{s}\": must be gravity, names, next, previous, set, or unset", .{sub});
+    const which = unique(&mark_names, sub) orelse return badSub(it, &mark_names, "mark", sub, "gravity, names, next, previous, set, or unset");
     switch (which) {
         0 => {
             if (argv.len != 4 and argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} mark gravity markName ?gravity?\"", .{w.path});
@@ -1533,7 +1545,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // The flag is global, as in Tk: each text traces.
         if (argv.len == 2) return .{ .int = @intFromBool(textdebug.enabled) };
         const t = try it.str(argv[2]);
-        textdebug.enabled = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
+        // Tcl_GetBooleanFromObj takes a number too: 0 is false.
+        const as_num = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " \t\n")) catch null;
+        textdebug.enabled = options.parseBool(t) orelse if (as_num) |n| (n != 0) else return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         return Value.empty;
     }
     if (eq(u8, sub, "scan")) return try cmdScan(w, it, argv);
@@ -1562,7 +1576,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 fn cmdPeer(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} peer option ?arg ...?\"", .{w.path});
     const sub = try it.str(argv[2]);
-    const which = unique(&.{ "create", "names" }, sub) orelse return it.fail("bad peer option \"{s}\": must be create or names", .{sub});
+    const which = unique(&.{ "create", "names" }, sub) orelse return badSub(it, &.{ "create", "names" }, "peer", sub, "create or names");
     const sh = rawData(w).sh;
     if (which == 1) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} peer names\"", .{w.path});

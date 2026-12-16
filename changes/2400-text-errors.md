@@ -1,0 +1,1 @@
+`text` gives the errors of wish for a bad subcommand of `mark`, `tag`, `edit`, and `peer`: "ambiguous" for a prefix of more than one name, and the code `TCL LOOKUP INDEX`. `text debug` takes a number as a boolean.

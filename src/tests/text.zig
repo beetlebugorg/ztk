@@ -1930,3 +1930,22 @@ test "text: the -locale of a tag and locale of an index at Tk 9.1 (ztk#2387)" {
     try t.expectEqualStrings("nl_NL nl_NL tcl8", try h.eval("list [.t locale 1.0] [.t locale 1.2] [.t locale 1.3]"));
     try t.expectEqualStrings("1", try h.eval("expr {[lsearch -index 0 [.t tag configure x] -locale] >= 0}"));
 }
+
+test "text: the subcommand errors of wish (#2400)" {
+    var h: tst.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t");
+    const cases = [_][2][]const u8{
+        .{ ".t mark x", "1 {bad mark option \"x\": must be gravity, names, next, previous, set, or unset} {TCL LOOKUP INDEX {mark option} x}" },
+        .{ ".t edit {}", "1 {ambiguous edit option \"\": must be canundo, canredo, modified, redo, reset, separator, or undo} {TCL LOOKUP INDEX {edit option} {}}" },
+        .{ ".t tag r", "1 {ambiguous tag option \"r\": must be add, bind, cget, configure, delete, lower, names, nextrange, prevrange, raise, ranges, or remove} {TCL LOOKUP INDEX {tag option} r}" },
+        .{ ".t peer x", "1 {bad peer option \"x\": must be create or names} {TCL LOOKUP INDEX {peer option} x}" },
+        .{ ".t debug 0.0", "0 {}" },
+    };
+    for (cases) |c| {
+        var buf: [256]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf, "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}", .{c[0]});
+        try std.testing.expectEqualStrings(c[1], try h.eval(s));
+    }
+}

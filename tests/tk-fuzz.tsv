@@ -10065,16 +10065,16 @@
 8.6	text	.w debug	crc:1583389431	same
 8.6	text	.w debug {}	crc:3971986550	same
 8.6	text	.w debug x	crc:987222574	same
-8.6	text	.w debug 99999999999999999999	1 crc:53:3110394525 {TCL VALUE NUMBER}	differs
-8.6	text	.w debug 1.5	1 {expected boolean value but got "1.5"} {TCL VALUE NUMBER}	differs
-8.6	text	.w debug -1	1 {expected boolean value but got "-1"} {TCL VALUE NUMBER}	differs
+8.6	text	.w debug 99999999999999999999	crc:4291182041	same
+8.6	text	.w debug 1.5	crc:4291182041	same
+8.6	text	.w debug -1	crc:4291182041	same
 8.6	text	.w debug end-1	crc:637050742	same
 8.6	text	.w debug hé中	crc:420849565	same
 8.6	text	.w debug -no_such_option	crc:453707781	same
 8.6	text	.w debug red	crc:1422206730	same
-8.6	text	.w debug 10	1 {expected boolean value but got "10"} {TCL VALUE NUMBER}	differs
+8.6	text	.w debug 10	crc:4291182041	same
 8.6	text	.w debug 1c	crc:3900510797	same
-8.6	text	.w debug -3	1 {expected boolean value but got "-3"} {TCL VALUE NUMBER}	differs
+8.6	text	.w debug -3	crc:4291182041	same
 8.6	text	.w debug .w	crc:1784256200	same
 8.6	text	.w debug .	crc:731898152	same
 8.6	text	.w delete	crc:2468087013	same
@@ -10123,20 +10123,20 @@
 8.6	text	.w dump .w	crc:3918313912	same
 8.6	text	.w dump .	crc:112004021	same
 8.6	text	.w edit	crc:1701459146	same
-8.6	text	.w edit {}	1 crc:87:2075669952 NONE	differs
-8.6	text	.w edit x	1 crc:88:1495557427 NONE	differs
-8.6	text	.w edit 99999999999999999999	1 crc:107:3641204817 NONE	differs
-8.6	text	.w edit 1.5	1 crc:90:1284926375 NONE	differs
-8.6	text	.w edit -1	1 crc:89:3773652721 NONE	differs
-8.6	text	.w edit end-1	1 crc:92:377513380 NONE	differs
-8.6	text	.w edit hé中	1 crc:90:3326182856 NONE	differs
-8.6	text	.w edit -no_such_option	1 crc:102:2358245420 NONE	differs
+8.6	text	.w edit {}	crc:1164772659	same
+8.6	text	.w edit x	crc:699432499	same
+8.6	text	.w edit 99999999999999999999	crc:637725283	same
+8.6	text	.w edit 1.5	crc:4276910397	same
+8.6	text	.w edit -1	crc:1248391950	same
+8.6	text	.w edit end-1	crc:3567534010	same
+8.6	text	.w edit hé中	crc:606155297	same
+8.6	text	.w edit -no_such_option	crc:1954096631	same
 8.6	text	.w edit red	crc:4291182041	same
-8.6	text	.w edit 10	1 crc:89:2138854691 NONE	differs
-8.6	text	.w edit 1c	1 crc:89:2307763450 NONE	differs
-8.6	text	.w edit -3	1 crc:89:2414863712 NONE	differs
-8.6	text	.w edit .w	1 crc:89:4122684437 NONE	differs
-8.6	text	.w edit .	1 crc:88:2884187424 NONE	differs
+8.6	text	.w edit 10	crc:1604069895	same
+8.6	text	.w edit 1c	crc:1898811900	same
+8.6	text	.w edit -3	crc:800724669	same
+8.6	text	.w edit .w	crc:2129361130	same
+8.6	text	.w edit .	crc:3079264833	same
 8.6	text	.w get	crc:156853612	same
 8.6	text	.w get {}	crc:1071450032	same
 8.6	text	.w get x	crc:4024428211	same
@@ -10213,35 +10213,35 @@
 8.6	text	.w locale .w	crc:2777567486	same
 8.6	text	.w locale .	crc:2777567486	same
 8.6	text	.w mark	crc:2200132944	same
-8.6	text	.w mark {}	1 crc:73:1925137808 NONE	differs
-8.6	text	.w mark x	1 crc:74:190487090 NONE	differs
-8.6	text	.w mark 99999999999999999999	1 crc:93:4097452186 NONE	differs
-8.6	text	.w mark 1.5	1 crc:76:2457076696 NONE	differs
-8.6	text	.w mark -1	1 crc:75:3117421977 NONE	differs
-8.6	text	.w mark end-1	1 crc:78:2217216444 NONE	differs
-8.6	text	.w mark hé中	1 crc:76:1292616032 NONE	differs
-8.6	text	.w mark -no_such_option	1 crc:88:1452222027 NONE	differs
-8.6	text	.w mark red	1 crc:76:2546641608 NONE	differs
-8.6	text	.w mark 10	1 crc:75:501900573 NONE	differs
-8.6	text	.w mark 1c	1 crc:75:4190680565 NONE	differs
-8.6	text	.w mark -3	1 crc:75:2290463057 NONE	differs
-8.6	text	.w mark .w	1 crc:75:2842062385 NONE	differs
-8.6	text	.w mark .	1 crc:74:2507788590 NONE	differs
+8.6	text	.w mark {}	crc:217591926	same
+8.6	text	.w mark x	crc:1711922601	same
+8.6	text	.w mark 99999999999999999999	crc:4054071721	same
+8.6	text	.w mark 1.5	crc:1131037980	same
+8.6	text	.w mark -1	crc:2977080732	same
+8.6	text	.w mark end-1	crc:1412674481	same
+8.6	text	.w mark hé中	crc:695683611	same
+8.6	text	.w mark -no_such_option	crc:1706920435	same
+8.6	text	.w mark red	crc:4263578654	same
+8.6	text	.w mark 10	crc:3471944837	same
+8.6	text	.w mark 1c	crc:1687534735	same
+8.6	text	.w mark -3	crc:1261439658	same
+8.6	text	.w mark .w	crc:1592944185	same
+8.6	text	.w mark .	crc:3679520359	same
 8.6	text	.w peer	crc:264063311	same
-8.6	text	.w peer {}	1 crc:43:3606413388 NONE	differs
-8.6	text	.w peer x	1 crc:44:2000789096 NONE	differs
-8.6	text	.w peer 99999999999999999999	1 crc:63:3440581459 NONE	differs
-8.6	text	.w peer 1.5	1 crc:46:3877504194 NONE	differs
-8.6	text	.w peer -1	1 crc:45:873215872 NONE	differs
-8.6	text	.w peer end-1	1 crc:48:715095742 NONE	differs
-8.6	text	.w peer hé中	1 crc:46:765895645 NONE	differs
-8.6	text	.w peer -no_such_option	1 crc:58:3063413313 NONE	differs
-8.6	text	.w peer red	1 crc:46:3304252151 NONE	differs
-8.6	text	.w peer 10	1 crc:45:1252516237 NONE	differs
-8.6	text	.w peer 1c	1 crc:45:98880526 NONE	differs
-8.6	text	.w peer -3	1 crc:45:3910402306 NONE	differs
-8.6	text	.w peer .w	1 crc:45:673760885 NONE	differs
-8.6	text	.w peer .	1 crc:44:936362991 NONE	differs
+8.6	text	.w peer {}	crc:1295590425	same
+8.6	text	.w peer x	crc:410353214	same
+8.6	text	.w peer 99999999999999999999	crc:1024842397	same
+8.6	text	.w peer 1.5	crc:3230214758	same
+8.6	text	.w peer -1	crc:1428456699	same
+8.6	text	.w peer end-1	crc:1616575911	same
+8.6	text	.w peer hé中	crc:3387341721	same
+8.6	text	.w peer -no_such_option	crc:2569850398	same
+8.6	text	.w peer red	crc:3505359202	same
+8.6	text	.w peer 10	crc:132121339	same
+8.6	text	.w peer 1c	crc:1444631096	same
+8.6	text	.w peer -3	crc:2718546706	same
+8.6	text	.w peer .w	crc:729683969	same
+8.6	text	.w peer .	crc:3936991870	same
 8.6	text	.w pendingsync	crc:1583389431	same
 8.6	text	.w pendingsync {}	crc:3088437431	same
 8.6	text	.w pendingsync x	crc:3088437431	same
@@ -10333,20 +10333,20 @@
 8.6	text	.w sync .w	crc:2867285454	same
 8.6	text	.w sync .	crc:2867285454	same
 8.6	text	.w tag	crc:64235357	same
-8.6	text	.w tag {}	1 crc:123:2870456337 NONE	differs
-8.6	text	.w tag x	1 crc:124:1565730153 NONE	differs
-8.6	text	.w tag 99999999999999999999	1 crc:143:180606576 NONE	differs
-8.6	text	.w tag 1.5	1 crc:126:2273047314 NONE	differs
-8.6	text	.w tag -1	1 crc:125:198026336 NONE	differs
-8.6	text	.w tag end-1	1 crc:128:1845961224 NONE	differs
-8.6	text	.w tag hé中	1 crc:126:1353290618 NONE	differs
-8.6	text	.w tag -no_such_option	1 crc:138:3052652169 NONE	differs
-8.6	text	.w tag red	1 crc:126:2308409847 NONE	differs
-8.6	text	.w tag 10	1 crc:125:303961660 NONE	differs
-8.6	text	.w tag 1c	1 crc:125:2906235728 NONE	differs
-8.6	text	.w tag -3	1 crc:125:1546199889 NONE	differs
-8.6	text	.w tag .w	1 crc:125:2603317598 NONE	differs
-8.6	text	.w tag .	1 crc:124:2348244703 NONE	differs
+8.6	text	.w tag {}	crc:3892429069	same
+8.6	text	.w tag x	crc:853511923	same
+8.6	text	.w tag 99999999999999999999	crc:1530757669	same
+8.6	text	.w tag 1.5	crc:2164743038	same
+8.6	text	.w tag -1	crc:1359062671	same
+8.6	text	.w tag end-1	crc:1816560736	same
+8.6	text	.w tag hé中	crc:2757768151	same
+8.6	text	.w tag -no_such_option	crc:3033425087	same
+8.6	text	.w tag red	crc:1282134028	same
+8.6	text	.w tag 10	crc:3934739438	same
+8.6	text	.w tag 1c	crc:228895841	same
+8.6	text	.w tag -3	crc:777641079	same
+8.6	text	.w tag .w	crc:3515543984	same
+8.6	text	.w tag .	crc:3124309968	same
 8.6	text	.w window	crc:4178228692	same
 8.6	text	.w window {}	crc:1089254498	same
 8.6	text	.w window x	crc:3114823529	same
@@ -21343,16 +21343,16 @@
 9.1	text	.w debug	crc:1583389431	same
 9.1	text	.w debug {}	crc:3971986550	same
 9.1	text	.w debug x	crc:987222574	same
-9.1	text	.w debug 99999999999999999999	1 crc:53:3110394525 {TCL VALUE NUMBER}	differs
-9.1	text	.w debug 1.5	1 {expected boolean value but got "1.5"} {TCL VALUE NUMBER}	differs
-9.1	text	.w debug -1	1 {expected boolean value but got "-1"} {TCL VALUE NUMBER}	differs
+9.1	text	.w debug 99999999999999999999	crc:4291182041	same
+9.1	text	.w debug 1.5	crc:4291182041	same
+9.1	text	.w debug -1	crc:4291182041	same
 9.1	text	.w debug end-1	crc:637050742	same
 9.1	text	.w debug hé中	crc:420849565	same
 9.1	text	.w debug -no_such_option	crc:453707781	same
 9.1	text	.w debug red	crc:1422206730	same
-9.1	text	.w debug 10	1 {expected boolean value but got "10"} {TCL VALUE NUMBER}	differs
+9.1	text	.w debug 10	crc:4291182041	same
 9.1	text	.w debug 1c	crc:3900510797	same
-9.1	text	.w debug -3	1 {expected boolean value but got "-3"} {TCL VALUE NUMBER}	differs
+9.1	text	.w debug -3	crc:4291182041	same
 9.1	text	.w debug .w	crc:1784256200	same
 9.1	text	.w debug .	crc:731898152	same
 9.1	text	.w delete	crc:2468087013	same
@@ -21401,20 +21401,20 @@
 9.1	text	.w dump .w	crc:3918313912	same
 9.1	text	.w dump .	crc:112004021	same
 9.1	text	.w edit	crc:1701459146	same
-9.1	text	.w edit {}	1 crc:87:2075669952 NONE	differs
-9.1	text	.w edit x	1 crc:88:1495557427 NONE	differs
-9.1	text	.w edit 99999999999999999999	1 crc:107:3641204817 NONE	differs
-9.1	text	.w edit 1.5	1 crc:90:1284926375 NONE	differs
-9.1	text	.w edit -1	1 crc:89:3773652721 NONE	differs
-9.1	text	.w edit end-1	1 crc:92:377513380 NONE	differs
-9.1	text	.w edit hé中	1 crc:90:3326182856 NONE	differs
-9.1	text	.w edit -no_such_option	1 crc:102:2358245420 NONE	differs
+9.1	text	.w edit {}	crc:1164772659	same
+9.1	text	.w edit x	crc:699432499	same
+9.1	text	.w edit 99999999999999999999	crc:637725283	same
+9.1	text	.w edit 1.5	crc:4276910397	same
+9.1	text	.w edit -1	crc:1248391950	same
+9.1	text	.w edit end-1	crc:3567534010	same
+9.1	text	.w edit hé中	crc:606155297	same
+9.1	text	.w edit -no_such_option	crc:1954096631	same
 9.1	text	.w edit red	crc:4291182041	same
-9.1	text	.w edit 10	1 crc:89:2138854691 NONE	differs
-9.1	text	.w edit 1c	1 crc:89:2307763450 NONE	differs
-9.1	text	.w edit -3	1 crc:89:2414863712 NONE	differs
-9.1	text	.w edit .w	1 crc:89:4122684437 NONE	differs
-9.1	text	.w edit .	1 crc:88:2884187424 NONE	differs
+9.1	text	.w edit 10	crc:1604069895	same
+9.1	text	.w edit 1c	crc:1898811900	same
+9.1	text	.w edit -3	crc:800724669	same
+9.1	text	.w edit .w	crc:2129361130	same
+9.1	text	.w edit .	crc:3079264833	same
 9.1	text	.w get	crc:156853612	same
 9.1	text	.w get {}	crc:1071450032	same
 9.1	text	.w get x	crc:4024428211	same
@@ -21491,35 +21491,35 @@
 9.1	text	.w locale .w	crc:3918313912	same
 9.1	text	.w locale .	crc:112004021	same
 9.1	text	.w mark	crc:2200132944	same
-9.1	text	.w mark {}	1 crc:73:1925137808 NONE	differs
-9.1	text	.w mark x	1 crc:74:190487090 NONE	differs
-9.1	text	.w mark 99999999999999999999	1 crc:93:4097452186 NONE	differs
-9.1	text	.w mark 1.5	1 crc:76:2457076696 NONE	differs
-9.1	text	.w mark -1	1 crc:75:3117421977 NONE	differs
-9.1	text	.w mark end-1	1 crc:78:2217216444 NONE	differs
-9.1	text	.w mark hé中	1 crc:76:1292616032 NONE	differs
-9.1	text	.w mark -no_such_option	1 crc:88:1452222027 NONE	differs
-9.1	text	.w mark red	1 crc:76:2546641608 NONE	differs
-9.1	text	.w mark 10	1 crc:75:501900573 NONE	differs
-9.1	text	.w mark 1c	1 crc:75:4190680565 NONE	differs
-9.1	text	.w mark -3	1 crc:75:2290463057 NONE	differs
-9.1	text	.w mark .w	1 crc:75:2842062385 NONE	differs
-9.1	text	.w mark .	1 crc:74:2507788590 NONE	differs
+9.1	text	.w mark {}	crc:217591926	same
+9.1	text	.w mark x	crc:1711922601	same
+9.1	text	.w mark 99999999999999999999	crc:4054071721	same
+9.1	text	.w mark 1.5	crc:1131037980	same
+9.1	text	.w mark -1	crc:2977080732	same
+9.1	text	.w mark end-1	crc:1412674481	same
+9.1	text	.w mark hé中	crc:695683611	same
+9.1	text	.w mark -no_such_option	crc:1706920435	same
+9.1	text	.w mark red	crc:4263578654	same
+9.1	text	.w mark 10	crc:3471944837	same
+9.1	text	.w mark 1c	crc:1687534735	same
+9.1	text	.w mark -3	crc:1261439658	same
+9.1	text	.w mark .w	crc:1592944185	same
+9.1	text	.w mark .	crc:3679520359	same
 9.1	text	.w peer	crc:264063311	same
-9.1	text	.w peer {}	1 crc:43:3606413388 NONE	differs
-9.1	text	.w peer x	1 crc:44:2000789096 NONE	differs
-9.1	text	.w peer 99999999999999999999	1 crc:63:3440581459 NONE	differs
-9.1	text	.w peer 1.5	1 crc:46:3877504194 NONE	differs
-9.1	text	.w peer -1	1 crc:45:873215872 NONE	differs
-9.1	text	.w peer end-1	1 crc:48:715095742 NONE	differs
-9.1	text	.w peer hé中	1 crc:46:765895645 NONE	differs
-9.1	text	.w peer -no_such_option	1 crc:58:3063413313 NONE	differs
-9.1	text	.w peer red	1 crc:46:3304252151 NONE	differs
-9.1	text	.w peer 10	1 crc:45:1252516237 NONE	differs
-9.1	text	.w peer 1c	1 crc:45:98880526 NONE	differs
-9.1	text	.w peer -3	1 crc:45:3910402306 NONE	differs
-9.1	text	.w peer .w	1 crc:45:673760885 NONE	differs
-9.1	text	.w peer .	1 crc:44:936362991 NONE	differs
+9.1	text	.w peer {}	crc:1295590425	same
+9.1	text	.w peer x	crc:410353214	same
+9.1	text	.w peer 99999999999999999999	crc:1024842397	same
+9.1	text	.w peer 1.5	crc:3230214758	same
+9.1	text	.w peer -1	crc:1428456699	same
+9.1	text	.w peer end-1	crc:1616575911	same
+9.1	text	.w peer hé中	crc:3387341721	same
+9.1	text	.w peer -no_such_option	crc:2569850398	same
+9.1	text	.w peer red	crc:3505359202	same
+9.1	text	.w peer 10	crc:132121339	same
+9.1	text	.w peer 1c	crc:1444631096	same
+9.1	text	.w peer -3	crc:2718546706	same
+9.1	text	.w peer .w	crc:729683969	same
+9.1	text	.w peer .	crc:3936991870	same
 9.1	text	.w pendingsync	crc:1583389431	same
 9.1	text	.w pendingsync {}	crc:3088437431	same
 9.1	text	.w pendingsync x	crc:3088437431	same
@@ -21611,20 +21611,20 @@
 9.1	text	.w sync .w	crc:2867285454	same
 9.1	text	.w sync .	crc:2867285454	same
 9.1	text	.w tag	crc:64235357	same
-9.1	text	.w tag {}	1 crc:123:2870456337 NONE	differs
-9.1	text	.w tag x	1 crc:124:1565730153 NONE	differs
-9.1	text	.w tag 99999999999999999999	1 crc:143:180606576 NONE	differs
-9.1	text	.w tag 1.5	1 crc:126:2273047314 NONE	differs
-9.1	text	.w tag -1	1 crc:125:198026336 NONE	differs
-9.1	text	.w tag end-1	1 crc:128:1845961224 NONE	differs
-9.1	text	.w tag hé中	1 crc:126:1353290618 NONE	differs
-9.1	text	.w tag -no_such_option	1 crc:138:3052652169 NONE	differs
-9.1	text	.w tag red	1 crc:126:2308409847 NONE	differs
-9.1	text	.w tag 10	1 crc:125:303961660 NONE	differs
-9.1	text	.w tag 1c	1 crc:125:2906235728 NONE	differs
-9.1	text	.w tag -3	1 crc:125:1546199889 NONE	differs
-9.1	text	.w tag .w	1 crc:125:2603317598 NONE	differs
-9.1	text	.w tag .	1 crc:124:2348244703 NONE	differs
+9.1	text	.w tag {}	crc:3892429069	same
+9.1	text	.w tag x	crc:853511923	same
+9.1	text	.w tag 99999999999999999999	crc:1530757669	same
+9.1	text	.w tag 1.5	crc:2164743038	same
+9.1	text	.w tag -1	crc:1359062671	same
+9.1	text	.w tag end-1	crc:1816560736	same
+9.1	text	.w tag hé中	crc:2757768151	same
+9.1	text	.w tag -no_such_option	crc:3033425087	same
+9.1	text	.w tag red	crc:1282134028	same
+9.1	text	.w tag 10	crc:3934739438	same
+9.1	text	.w tag 1c	crc:228895841	same
+9.1	text	.w tag -3	crc:777641079	same
+9.1	text	.w tag .w	crc:3515543984	same
+9.1	text	.w tag .	crc:3124309968	same
 9.1	text	.w window	crc:4178228692	same
 9.1	text	.w window {}	crc:1089254498	same
 9.1	text	.w window x	crc:3114823529	same
