@@ -53,7 +53,7 @@ command grid {
     error {grid bogus .x} {bad option "bogus": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} {TCL LOOKUP INDEX option bogus} -tcl 9.1
     error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, size, or slaves} {TCL LOOKUP INDEX option c} -tcl 8.6
     error {grid c .x} {ambiguous option "c": must be anchor, bbox, columnconfigure, configure, content, forget, info, location, propagate, remove, rowconfigure, or size} {TCL LOOKUP INDEX option c} -tcl 9.1
-    error {grid .} {can't manage ".": it's a top-level window} NONE
+    error {grid .} {can't manage ".": it's a top-level window} {TK GEOMETRY TOPLEVEL}
 
     option -column {
         value N

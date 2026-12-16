@@ -36,7 +36,7 @@ command pack {
     error {pack} {wrong # args: should be "pack option arg ?arg ...?"} {TCL WRONGARGS}
     error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, propagate, or slaves} {TCL LOOKUP INDEX option bogus} -tcl 8.6
     error {pack bogus .x} {bad option "bogus": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option bogus} -tcl 9.1
-    error {pack .} {can't pack ".": it's a top-level window} NONE
+    error {pack .} {can't pack ".": it's a top-level window} {TK GEOMETRY TOPLEVEL}
     error {
         frame .p1
         frame .p2
@@ -64,7 +64,7 @@ command pack {
             frame .af2
             frame .af3
             pack .af2 -after .af3
-        } {window ".af3" isn't packed} NONE
+        } {window ".af3" isn't packed} {TK PACK NOT_PACKED}
     }
     option -anchor {
         value ANCHOR
@@ -370,7 +370,7 @@ command pack {
         } {} -note {A widget that is not packed gives no error.}
         example {
             pack forget .fg.none
-        } {} -note {A name of no window gives no error, as in Tk.}
+        } {bad window path name ".fg.none"} -note {A name of no window gives no error, as in Tk, but the result is the message of the last such name.}
         noerrors {A name of no window and a widget that is not packed give no error.}
     }
 
@@ -391,7 +391,7 @@ command pack {
         error {
             frame .if2
             pack info .if2
-        } {window ".if2" isn't packed} NONE
+        } {window ".if2" isn't packed} {TK PACK NOT_PACKED}
         error {pack info .if3 x} {wrong # args: should be "pack info window"} {TCL WRONGARGS}
     }
 
@@ -475,12 +475,13 @@ command pack {
             frame .oa.a -width 10 -height 20
             pack append .oa .oa.a {left padx 20 expand}
             pack info .oa.a
-        } {-in .oa -anchor center -expand 1 -fill none -ipadx 0 -ipady 0 -padx 10 -pady 0 -side left}
-        error {pack append .oa .oa.a} {wrong # args: window ".oa.a" should be followed by options} {TCL WRONGARGS}
-        error {pack append .oa .oa.a {fil}} {bad option "fil": should be top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame} NONE
-        error {pack append .oa .oa.a {padx}} {wrong # args: "padx" option must be followed by screen distance} {TCL WRONGARGS}
-        error {pack append .oa .oa.a {frame}} {wrong # args: "frame" option must be followed by anchor point} {TCL WRONGARGS}
-        error {pack append .oa . top} {can't pack . inside .oa} NONE
+        } {-in .oa -anchor center -expand 1 -fill none -ipadx 0 -ipady 0 -padx 10 -pady 0 -side left} -tcl 8.6
+        error {pack append .oa .oa.a} {wrong # args: window ".oa.a" should be followed by options} {TCL WRONGARGS} -tcl 8.6
+        error {pack append .oa .oa.a {fil}} {bad option "fil": should be top, bottom, left, right, expand, fill, fillx, filly, padx, pady, or frame} NONE -tcl 8.6
+        error {pack append .oa .oa.a {padx}} {wrong # args: "padx" option must be followed by screen distance} {TCL WRONGARGS} -tcl 8.6
+        error {pack append .oa .oa.a {frame}} {wrong # args: "frame" option must be followed by anchor point} {TCL WRONGARGS} -tcl 8.6
+        error {pack append .oa . top} {can't pack . inside .oa} NONE -tcl 8.6
+        error {pack append .oa .oa.a top} {bad option "append": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option append} -tcl 9.1
     }
 
     subcommand before {
@@ -498,9 +499,10 @@ command pack {
             pack .ob.a
             pack before .ob.a .ob.b top .ob.c top
             pack slaves .ob
-        } {.ob.b .ob.c .ob.a}
-        error {pack before .ob.none .ob.a top} {bad window path name ".ob.none"} {TK LOOKUP WINDOW .ob.none}
-        error {frame .ob2; pack before .ob2 .ob.a top} {window ".ob2" isn't packed} NONE
+        } {.ob.b .ob.c .ob.a} -tcl 8.6
+        error {pack before .ob.none .ob.a top} {bad window path name ".ob.none"} {TK LOOKUP WINDOW .ob.none} -tcl 8.6
+        error {frame .ob2; pack before .ob2 .ob.a top} {window ".ob2" isn't packed} {TK PACK NOT_PACKED} -tcl 8.6
+        error {pack before .ob.a .ob.b top} {bad option "before": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option before} -tcl 9.1
     }
 
     subcommand after {
@@ -518,8 +520,9 @@ command pack {
             pack .of.a .of.b
             pack after .of.a .of.c {right expand}
             list [pack slaves .of] [dict get [pack info .of.c] -side]
-        } {{.of.a .of.c .of.b} right}
-        error {frame .of2; pack after .of2 .of.a top} {window ".of2" isn't packed} NONE
+        } {{.of.a .of.c .of.b} right} -tcl 8.6
+        error {frame .of2; pack after .of2 .of.a top} {window ".of2" isn't packed} {TK PACK NOT_PACKED} -tcl 8.6
+        error {pack after .of.a .of.b top} {bad option "after": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option after} -tcl 9.1
     }
 
     subcommand unpack {
@@ -537,8 +540,9 @@ command pack {
             pack .ou.a
             pack unpack .ou.a
             pack slaves .ou
-        } {}
-        error {pack unpack .ou.a extra} {wrong # args: should be "pack unpack window"} {TCL WRONGARGS}
-        error {pack unpack .ou.none} {bad window path name ".ou.none"} {TK LOOKUP WINDOW .ou.none}
+        } {} -tcl 8.6
+        error {pack unpack .ou.a extra} {wrong # args: should be "pack unpack window"} {TCL WRONGARGS} -tcl 8.6
+        error {pack unpack .ou.none} {bad window path name ".ou.none"} {TK LOOKUP WINDOW .ou.none} -tcl 8.6
+        error {pack unpack .ou.a} {bad option "unpack": must be configure, content, forget, info, or propagate} {TCL LOOKUP INDEX option unpack} -tcl 9.1
     }
 }

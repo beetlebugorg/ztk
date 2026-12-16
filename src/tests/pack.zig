@@ -440,3 +440,24 @@ test "pack and grid: a container keeps its requested size after its last content
     _ = try h.eval(".c configure -width 200; update");
     try t.expectEqualStrings("200x200", try h.eval("return [winfo reqwidth .c]x[winfo reqheight .c]"));
 }
+
+test "pack and grid: the results and error codes of wish" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval("frame .a");
+    const cases = [_][2][]const u8{
+        .{ "pack .", "1 {can't pack \".\": it's a top-level window} {TK GEOMETRY TOPLEVEL}" },
+        .{ "pack info .a", "1 {window \".a\" isn't packed} {TK PACK NOT_PACKED}" },
+        .{ "pack forget .zz", "0 {bad window path name \".zz\"}" },
+        .{ "grid configure -1", "1 {bad argument \"-1\": must be name of window} {TK GRID BAD_PARAMETER}" },
+        .{ "grid configure {}", "1 {invalid window shortcut, \"\" should be '-', 'x', or '^'} {TK GRID SHORTCUT_USAGE}" },
+        .{ "grid x", "1 {can't determine master window} {TK GRID SHORTCUT_USAGE}" },
+        .{ "grid .", "1 {can't manage \".\": it's a top-level window} {TK GEOMETRY TOPLEVEL}" },
+    };
+    for (cases) |c| {
+        var buf: [128]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf, "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(s));
+    }
+}

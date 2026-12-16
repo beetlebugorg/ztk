@@ -1,0 +1,1 @@
+`pack` and `grid` give the error codes of wish: `TK GEOMETRY TOPLEVEL`, `TK PACK NOT_PACKED`, `TK GRID BAD_PARAMETER`, and `TK GRID SHORTCUT_USAGE`. `pack forget` of an unknown name returns its message with no error, as wish does. With Tcl 9.1, `pack append`, `before`, `after`, and `unpack` are bad subcommands, as in Tk 9.1.

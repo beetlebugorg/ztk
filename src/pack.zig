@@ -327,7 +327,8 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     }
     const first = try it.str(argv[1]);
     if (first.len > 0 and first[0] == '.') return configureCmd(it, app, argv[1..]);
-    if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
+    // Tk 9 has no old syntax: its names are bad subcommands there.
+    if (!it.tcl9()) if (oldVerb(first)) |verb| return oldSyntax(it, app, verb, argv[2..]);
     const found = grid.findPrefix(void, &subcommands, first) orelse
         return options.failCode(it, "TCL LOOKUP INDEX option", first, "bad option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
     if (found.ambiguous) return options.failCode(it, "TCL LOOKUP INDEX option", first, "ambiguous option \"{s}\": must be {s}", .{ first, if (it.tcl9()) sub_list9 else sub_list });
@@ -348,21 +349,28 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             return ztcl.value.wrapList(a, items);
         },
         2 => {
-            // PACK_FORGET of tkPack.c passes over a name of no window.
+            // PACK_FORGET of tkPack.c passes over a name of no window, and
+            // its result stays the message of the last such name, with the
+            // code TCL_OK, as in wish 8.6 and 9.1.
+            var result: Value = Value.empty;
             for (rest) |v| {
-                const w = app.find(try it.str(v)) orelse continue;
+                const name = try it.str(v);
+                const w = app.find(name) orelse {
+                    result = .{ .str = try std.fmt.allocPrint(it.alloc(), "bad window path name \"{s}\"", .{name}) };
+                    continue;
+                };
                 if (w.manager == &manager) {
                     forgetWidget(w);
                     w.forgotten = true;
                 }
             }
-            return Value.empty;
+            return result;
         },
         3 => {
             if (rest.len != 1) return it.wrongArgs("pack info window");
             const w = try findWidget(it, app, try it.str(rest[0]));
-            const e = entryOf(w) orelse return it.fail("window \"{s}\" isn't packed", .{w.path});
-            if (!e.managed or w.manager != &manager) return it.fail("window \"{s}\" isn't packed", .{w.path});
+            const e = entryOf(w) orelse return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
+            if (!e.managed or w.manager != &manager) return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
             return info(it, e);
         },
         4 => {
@@ -574,8 +582,8 @@ pub const Opts = struct {
 };
 
 fn packedEntry(it: *ztcl.Interp, w: *Widget) ztcl.Error!*Entry {
-    const e = entryOf(w) orelse return it.fail("window \"{s}\" isn't packed", .{w.path});
-    if (!e.managed or w.manager != &manager) return it.fail("window \"{s}\" isn't packed", .{w.path});
+    const e = entryOf(w) orelse return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
+    if (!e.managed or w.manager != &manager) return options.failCode(it, "TK PACK NOT_PACKED", null, "window \"{s}\" isn't packed", .{w.path});
     return e;
 }
 
@@ -642,7 +650,7 @@ fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     const words = args[0..n];
     for (words) |wd| {
         const w = try findWidget(it, app, try it.str(wd));
-        if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
+        if (w.isToplevel()) return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't pack \"{s}\": it's a top-level window", .{w.path});
     }
     const o = try lower(it, try parseOpts(it, app, args[n..]));
     // The place in the list: after or before a packed widget, or at the end.
@@ -756,7 +764,7 @@ fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
 /// Tcl command and of the native API (src/api/adapt.zig).
 pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
     const it = w.app.it;
-    if (w.isToplevel()) return it.fail("can't pack \"{s}\": it's a top-level window", .{w.path});
+    if (w.isToplevel()) return options.failCode(it, "TK GEOMETRY TOPLEVEL", null, "can't pack \"{s}\": it's a top-level window", .{w.path});
     const lo = try lower(it, o);
     var anchor_widget: ?*Widget = lo.after orelse lo.before;
     var after = lo.after != null;

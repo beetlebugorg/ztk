@@ -808,13 +808,17 @@ fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     var n_words: usize = 0;
     while (n_words < args.len) : (n_words += 1) {
         const s = try strOf(it, args[n_words]);
-        if (s.len > 1 and s[0] == '-') break;
+        if (s.len > 1 and s[0] == '-') {
+            // Tk wants a window first: an option there is a bad argument.
+            if (n_words == 0) return it.failCode("TK GRID BAD_PARAMETER", "bad argument \"{s}\": must be name of window", .{s});
+            break;
+        }
         // Tk looks up each window as it reads it, so a bad window before a
         // bad shortcut gives its own error.
         if (s.len > 1 and s[0] == '.' and app.find(s) == null) return options.badWindow(it, s);
         if (s.len == 0 or !(s[0] == '.' or isRelative(s))) {
-            if (s.len == 1) return it.failCode("TK GRID SHORTCUT_USAGE", "invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
-            if (n_words == 0) return it.fail("bad argument \"{s}\": must be name of window", .{s});
+            if (s.len <= 1) return it.failCode("TK GRID SHORTCUT_USAGE", "invalid window shortcut, \"{s}\" should be '-', 'x', or '^'", .{s});
+            if (n_words == 0) return it.failCode("TK GRID BAD_PARAMETER", "bad argument \"{s}\": must be name of window", .{s});
             return it.fail("unexpected parameter \"{s}\" in configure list: should be window name or option", .{s});
         }
     }
@@ -845,15 +849,15 @@ fn configureCmd(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Val
     // With `-in`, a line of `^` and `x` needs no window.
     if (first_window == null) if (o.in) |c| if (caret) return place(it, app, words, c, o);
     if (first_window == null) {
-        if (it.tcl9()) return it.failCode(if (caret) "TK GRID SHORTCUT_USAGE" else "TK GRID NO_MASTER", "{s}", .{if (caret) "can't use '^', can't find container window" else "can't determine container window"});
-        return it.failCode(if (caret) "TK GRID SHORTCUT_USAGE" else "TK GRID NO_MASTER", "{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
+        if (it.tcl9()) return it.failCode("TK GRID SHORTCUT_USAGE", "{s}", .{if (caret) "can't use '^', can't find container window" else "can't determine container window"});
+        return it.failCode("TK GRID SHORTCUT_USAGE", "{s}", .{if (caret) "can't use '^', cant find master" else "can't determine master window"});
     }
     // Check each window name before the options.
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] == '.') {
             const w = try findWidget(it, app, s);
-            if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{s});
+            if (w.isToplevel()) return it.failCode("TK GEOMETRY TOPLEVEL", "can't manage \"{s}\": it's a top-level window", .{s});
         }
     }
     return place(it, app, words, first_window.?, o);
@@ -894,7 +898,7 @@ fn lower(it: *ztcl.Interp, o: Options) ztcl.Error!Opts {
 pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
     const it = w.app.it;
     const lo = try lower(it, o);
-    if (w.isToplevel()) return it.fail("can't manage \"{s}\": it's a top-level window", .{w.path});
+    if (w.isToplevel()) return it.failCode("TK GEOMETRY TOPLEVEL", "can't manage \"{s}\": it's a top-level window", .{w.path});
     _ = try place(it, w.app, &.{.{ .str = w.path }}, w, lo);
 }
 
@@ -903,7 +907,7 @@ pub fn configure(w: *Widget, o: Options) ztcl.Error!void {
 /// the words. `first_window` is the first window of `words`. The typed
 /// grid of the C ABI calls it too.
 pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *Widget, o: Opts) ztcl.Error!Value {
-    const container = o.in orelse rememberedIn(first_window) orelse (first_window.parent orelse return it.fail("can't manage \"{s}\": it's a top-level window", .{first_window.path}));
+    const container = o.in orelse rememberedIn(first_window) orelse (first_window.parent orelse return it.failCode("TK GEOMETRY TOPLEVEL", "can't manage \"{s}\": it's a top-level window", .{first_window.path}));
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] != '.') continue;
