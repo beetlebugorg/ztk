@@ -63,6 +63,7 @@ const machotkey = @import("machotkey.zig");
 const macdialog = @import("macdialog.zig");
 const macdrag = @import("macdrag.zig");
 const macshare = @import("macshare.zig");
+const macspell = @import("macspell.zig");
 const Id = objc.Id;
 const Sel = objc.Sel;
 const Class = objc.Class;
@@ -325,6 +326,9 @@ pub const AppKit = struct {
         .clipboardSet = vClipboardSet,
         .clipboardGet = vClipboardGet,
         .textInput = vTextInput,
+        .spellCheck = vSpellCheck,
+        .spellSuggest = vSpellSuggest,
+        .spellLearn = vSpellLearn,
         .textContext = vTextContext,
         .textCaret = vTextCaret,
         .textSelection = vTextSelection,
@@ -1497,6 +1501,20 @@ pub const AppKit = struct {
         const s = objc.call(fn (Id, Sel, Id) callconv(.c) ?Id, board, "stringForType:", .{NSPasteboardTypeString}) orelse return false;
         commitText(w, objc.utf8(s));
         return true;
+    }
+
+    // ---- Spell check (ztk#1075) ----
+
+    fn vSpellCheck(ptr: *anyopaque, lang: []const u8, text: []const u8, out: *std.ArrayListUnmanaged(plat.SpellRange)) void {
+        macspell.check(lang, text, out, self(ptr).gpa);
+    }
+
+    fn vSpellSuggest(_: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 {
+        return macspell.suggest(lang, word, gpa);
+    }
+
+    fn vSpellLearn(_: *anyopaque, _: []const u8, word: []const u8, add: bool) void {
+        macspell.learn(word, add);
     }
 
     fn vTextInput(_: *anyopaque, win: *Window, on: bool, rect: geom.Rect) void {

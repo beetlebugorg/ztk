@@ -168,3 +168,28 @@ test "spell: a misspelled word has a wavy underline after the pause, and none wi
     _ = try h.eval(".e configure -spellcheck 0; .x configure -spellcheck 0; update");
     try t.expectEqual(@as(usize, 0), redQuads(&h));
 }
+
+test "spell: the menu of the macOS look puts the guesses, Ignore Spelling, and Learn Spelling before Look Up (ztk#1075)" {
+    var h: Harness = undefined;
+    var vt: plat.Platform.VTable = undefined;
+    try h.initFull(null, "macos", null);
+    defer h.deinit();
+    vt = h.app.platform.vtable.*;
+    vt.spellCheck = Fake.check;
+    vt.spellSuggest = Fake.suggest;
+    vt.spellLearn = Fake.learn;
+    h.app.platform.vtable = &vt;
+    Fake.reset();
+    _ = try h.eval("entry .e -spellcheck 1; pack .e; .e insert end {say helo now}; update");
+    _ = try h.eval("set x [lindex [.e bbox 5] 0]; ::ztk::priv::textmenu .e $x 5 0 0");
+    try t.expectEqualStrings("hello help", try spellItems(&h));
+    try t.expectEqualStrings("{Ignore Spelling} {Learn Spelling} {Look Up “helo”}", try h.eval("lmap i {3 4 6} {.__ztk_textmenu entrycget $i -label}"));
+    _ = try h.eval(".__ztk_textmenu invoke 0");
+    try t.expectEqualStrings("say hello now", try h.eval(".e get"));
+    // Learn Spelling adds the word to the dictionary of the user.
+    _ = try h.eval(".e delete 0 end; .e insert end {say wrld}; update; set x [lindex [.e bbox 6] 0]; ::ztk::priv::textmenu .e $x 5 0 0; .__ztk_textmenu invoke 3");
+    try t.expectEqual(@as(usize, 1), Fake.adds);
+    // A right word has no spell items: Look Up comes first.
+    _ = try h.eval(".e selection clear; set x [lindex [.e bbox 1] 0]; ::ztk::priv::textmenu .e $x 5 0 0");
+    try t.expectEqualStrings("{Look Up “say”}", try spellItems(&h));
+}

@@ -9,7 +9,9 @@
 //! Cocoa does. With no selection, the click first selects the word under
 //! the pointer, as Cocoa does, so Look Up and Copy act on it. Look Up
 //! shows the popover of the dictionary at the start of the baseline of
-//! the word (`ztk::mac::lookup`).
+//! the word (`ztk::mac::lookup`). A misspelled word at the pointer, with
+//! `-spellcheck`, adds the guesses of the checker, Ignore Spelling, and
+//! Learn Spelling at the top.
 //!
 //! Windows: the menu of the edit box of Windows, Undo, Cut, Copy, Paste,
 //! Delete, and Select All, with their keys. A right click keeps the
@@ -208,6 +210,23 @@ fn cmdMac(it: *Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) Error!Value {
         editable = try entryEditable(it, w);
     }
     try newMenu(it);
+    // A misspelled word at the pointer: the guesses of the checker, then
+    // Ignore Spelling and Learn Spelling, as the menu of Cocoa has them
+    // (ztk#1075).
+    if (editable) {
+        const sw = try items(it, try str(it, &.{ "::ztk::priv::spellword", w, x, y }));
+        if (sw.len >= 3) {
+            const sugg = try items(it, try str(it, &.{ "::ztk::priv::spell", "suggest", w, sw[2] }));
+            for (sugg) |s| {
+                _ = try call(it, &.{ menu_path, "add", "command", "-label", s, "-command", try list(it, &.{ "::ztk::priv::spellreplace", w, sw[0], sw[1], s }) });
+            }
+            if (sugg.len == 0) _ = try call(it, &.{ menu_path, "add", "command", "-label", "No Guesses Found", "-state", "disabled" });
+            try separator(it);
+            _ = try call(it, &.{ menu_path, "add", "command", "-label", "Ignore Spelling", "-command", try list(it, &.{ "::ztk::priv::spell", "learn", w, sw[2], "ignore" }) });
+            _ = try call(it, &.{ menu_path, "add", "command", "-label", "Learn Spelling", "-command", try list(it, &.{ "::ztk::priv::spell", "learn", w, sw[2], "add" }) });
+            try separator(it);
+        }
+    }
     word = try trim(it, word);
     if (word.len > 0) {
         var label = word;
@@ -345,6 +364,8 @@ pub fn register(app: *App) !void {
     const it = app.it;
     if (eql(u8, look, "macos")) {
         try it.register("::ztk::priv::textmenu", cmdMac);
+        try it.register("::ztk::priv::spellword", cmdSpellWord);
+        try it.register("::ztk::priv::spellreplace", cmdSpellReplace);
         _ = try it.eval(mac_bindings);
     }
     if (eql(u8, look, "windows")) {

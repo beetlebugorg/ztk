@@ -70,7 +70,7 @@ The entry, the spinbox, the combobox, and the text widget (classic and ttk) have
 | Control-D, Control-H | Delete the character after or before |
 | Control-K | Delete to the end of the line, or the newline at the end |
 
-A right click or a Control-click on text shows the menu of text of macOS: Look Up with the word, Cut, Copy, Paste, and Select All. With no selection, the click first selects the word under the pointer, as in a text field of macOS. Look Up shows the popover of the dictionary at the word ([`ztk::mac::lookup`](../../commands/mac/lookup.md)).
+A right click or a Control-click on text shows the menu of text of macOS: Look Up with the word, Cut, Copy, Paste, and Select All. With no selection, the click first selects the word under the pointer, as in a text field of macOS. Look Up shows the popover of the dictionary at the word ([`ztk::mac::lookup`](../../commands/mac/lookup.md)). On a misspelled word of an entry or a text with `-spellcheck 1`, the menu starts with the guesses of the spell check of macOS, Ignore Spelling, and Learn Spelling, as in a text field of macOS.
 
 A delete with Option or Command deletes the selection when there is one. The keys of Control-C, Control-X, and Control-V of the other platforms stay. The keys and the menu come with the macOS look: a program with `--headless` has the keys of Tk and no menu.
 

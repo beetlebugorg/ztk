@@ -784,7 +784,7 @@ command text {
         dbclass SpellCheck
         summary {Underlines the misspelled words with the spell check of the system.}
         description {
-            With 1, the text widget draws a wavy line under each word that the spell check of the system does not know, in the color `spelling-error` of the theme, and the text menu of the Windows look offers the suggestions for the word, Add to dictionary, and Ignore. A disabled text widget gets no check. The check runs on the visible text after a pause of 300 ms in the typing. The default is 0, as a text widget often holds names or code, and the option database can turn it on: `option add *Text.spellCheck 1`. Windows has the spell check of the system; on another platform the option has no effect yet. This option is an addition of ztk.
+            With 1, the text widget draws a wavy line under each word that the spell check of the system does not know, in the color `spelling-error` of the theme, and the text menu offers the suggestions for the word: with Add to dictionary and Ignore in the Windows look, and with Ignore Spelling and Learn Spelling in the macOS look. A disabled text widget gets no check. The check runs on the visible text after a pause of 300 ms in the typing. The default is 0, as a text widget often holds names or code, and the option database can turn it on: `option add *Text.spellCheck 1`. Windows and macOS have the spell check of the system; on another platform the option has no effect yet. This option is an addition of ztk.
         }
         example {
             text .spellcheck -spellcheck 1
