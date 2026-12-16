@@ -36,6 +36,13 @@ and it answers each frame callback. For each configure the JSON then has
 the key "resize": the size of the configure, and for the first commit
 after its ack, the window geometry and the size of the buffer.
 
+With SCROLL=1, the server has wl_seat version 5 with only a pointer.
+When the client sets the title "scroll", the pointer enters the
+toplevel surface at (50, 80) and scrolls down 30 pixels with the source
+finger, as a touchpad does, then moves to (150, 80) and scrolls down 30
+pixels again. The JSON is then an object with the key "scroll": the
+count of each pointer that the client got.
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -63,7 +70,8 @@ if DMABUF_NODE:
 DMABUF_REJECT = {int(m, 16) for m in os.environ.get("DMABUF_REJECT", "").split(",") if m}
 TOUCH = os.environ.get("TOUCH") == "1"
 RESIZE = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("RESIZE", "").split(",") if s]
-if TOUCH:
+SCROLL = os.environ.get("SCROLL") == "1"
+if TOUCH or SCROLL:
     GLOBALS.append(("wl_seat", 5))
 XBGR8888 = 0x34324258
 
@@ -88,6 +96,7 @@ class Server:
         self.next_server_id = 0xFF000000 - 1
         self.params = {}
         self.seat = None
+        self.scroll = {"get": 0}
         self.touch = {"get": 0, "release": 0}
         # RESIZE: the configures sent, the serial of the last ack, the
         # window geometry, and the buffer attached to the toplevel.
@@ -123,6 +132,22 @@ class Server:
         self.send(fb, 6, struct.pack("<I", 0))
         self.send(fb, 3)
         self.send(fb, 0)
+
+    def scrolls(self):
+        """Scrolls down 30 pixels with a finger at (50, 80), and again at (150, 80)."""
+        p = next(o for o, i in self.objects.items() if i == "wl_pointer")
+        fx = lambda v: struct.pack("<i", int(v * 256))
+        frame = lambda: self.send(p, 5)
+        self.send(p, 0, struct.pack("<II", 20, self.toplevel_surface) + fx(50) + fx(80))
+        frame()
+        for t, x in ((2000, None), (2010, 150)):
+            if x is not None:
+                self.send(p, 2, struct.pack("<I", t) + fx(x) + fx(80))
+                frame()
+            # axis_source finger (1), then axis vertical (0) of 30 pixels.
+            self.send(p, 6, struct.pack("<I", 1))
+            self.send(p, 4, struct.pack("<II", t + 1, 0) + fx(30))
+            frame()
 
     def touches(self):
         """Sends two fingers to the toplevel surface, then removes the touch screen from the seat."""
@@ -222,10 +247,13 @@ class Server:
                 self.send(new_id, 0, struct.pack("<I", 1))
             elif name == "wl_seat":
                 self.seat = new_id
-                self.send(new_id, 0, struct.pack("<I", 4))
+                self.send(new_id, 0, struct.pack("<I", 1 if SCROLL else 4))
             elif name == "xdg_toplevel_icon_manager_v1":
                 self.send(new_id, 0, struct.pack("<i", 64))
                 self.send(new_id, 1)
+        elif iface == "wl_seat" and op == 0:
+            self.objects[u(0)] = "wl_pointer"
+            self.scroll["get"] += 1
         elif iface == "wl_seat" and op == 2:
             self.objects[u(0)] = "wl_touch"
             self.touch["get"] += 1
@@ -235,6 +263,8 @@ class Server:
             length = u(0)
             if body[4 : 4 + length - 1] == b"touch" and self.toplevel_surface is not None:
                 self.touches()
+            if body[4 : 4 + length - 1] == b"scroll" and self.toplevel_surface is not None:
+                self.scrolls()
         elif iface == "wl_compositor" and op == 0:
             self.objects[u(0)] = "wl_surface"
         elif iface == "wl_surface" and op == 3:
@@ -332,6 +362,8 @@ def main():
             json.dump({"resize": s.resize}, f)
         elif TOUCH:
             json.dump({"touch": s.touch}, f)
+        elif SCROLL:
+            json.dump({"scroll": s.scroll}, f)
         else:
             json.dump({"icons": s.set_icons, "dmabufs": s.dmabufs, "probes": s.probes} if DMABUF_NODE else s.set_icons, f)
     for fd, _ in s.pools.values():

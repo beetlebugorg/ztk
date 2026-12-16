@@ -544,3 +544,33 @@ test "photo: two photos that the image page cannot hold together each show their
     try t.expectEqualStrings("255 0 0", try h.eval("$s get [expr {[winfo x .a] + 400}] [expr {[winfo y .a] + 300}]"));
     try t.expectEqualStrings("0 0 255", try h.eval("$s get [expr {[winfo x .b] + 400}] [expr {[winfo y .b] + 300}]"));
 }
+
+test "photo: a copy of rows gives the pixels of the copy of each pixel (ztk#2427)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The same copy through the rows (zoom 1) and through each pixel
+    // (zoom 1 with a -to region of the same size), with a part past the
+    // edge, a -from region, and overlay with a clear pixel.
+    try t.expectEqualStrings("1 1 1", try h.eval(
+        \\image create photo s -width 4 -height 3
+        \\s put {{#ff0000 #00ff00 #0000ff #ffffff} {#101010 #202020 #303030 #404040} {#505050 #606060 #707070 #808080}}
+        \\s transparency set 1 1 1
+        \\set out {}
+        \\foreach opts {{-from 1 0 4 3 -to 2 1} {-to 3 2} {-from 0 0 4 3 -to 1 0 -compositingrule overlay}} {
+        \\    image create photo a -width 5 -height 4
+        \\    image create photo b -width 5 -height 4
+        \\    foreach p {a b} {$p put #00ffff -to 0 0 5 4}
+        \\    a copy s {*}$opts
+        \\    set i [lsearch $opts -to]
+        \\    set to [lrange $opts $i+1 $i+2]
+        \\    set from [expr {[lsearch $opts -from] < 0 ? {0 0 4 3} : [lrange $opts 1 4]}]
+        \\    lassign $to x y
+        \\    lassign $from x0 y0 x1 y1
+        \\    b copy s {*}[lreplace $opts $i $i+2 -to $x $y [expr {$x + $x1 - $x0}] [expr {$y + $y1 - $y0}]]
+        \\    lappend out [expr {[a data] eq [b data] && [a transparency get 2 1] == [b transparency get 2 1]}]
+        \\    image delete a b
+        \\}
+        \\set out
+    ));
+}

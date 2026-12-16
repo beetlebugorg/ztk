@@ -1759,17 +1759,21 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     const steps = [2]i64{ ceilDiv(r[2] - r[0], sub[0]), ceilDiv(r[3] - r[1], sub[1]) };
     const bw: usize = @intCast(steps[0]);
     const bh: usize = @intCast(steps[1]);
+    // A copy with no zoom, no subsample, and no region of -to to fill
+    // copies rows of the source with no buffer (ztk#2427). A copy into its
+    // own photo keeps the buffer, as the copy can overlap.
+    const rows = sub[0] == 1 and sub[1] == 1 and zoom[0] == 1 and zoom[1] == 1 and nto <= 2 and src != dst;
     const gpa = app.gpa;
-    const buf = try gpa.alloc(u8, bw * bh * 4);
+    const buf = try gpa.alloc(u8, if (rows) 0 else bw * bh * 4);
     defer gpa.free(buf);
-    for (0..bh) |by| {
+    if (!rows) for (0..bh) |by| {
         const sy = axisAt(r[1], r[3], sub[1], @intCast(by));
         for (0..bw) |bx| {
             const sx = axisAt(r[0], r[2], sub[0], @intCast(bx));
             const o = (@as(usize, @intCast(sy)) * src.width + @as(usize, @intCast(sx))) * 4;
             @memcpy(buf[(by * bw + bx) * 4 ..][0..4], src.pixels[o..][0..4]);
         }
-    }
+    };
     // The size of the copy, and the region of the destination.
     const cw = steps[0] * zoom[0];
     const ch = steps[1] * zoom[1];
@@ -1796,7 +1800,9 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
         const h: u32 = if (dst.set_h > 0) dst.set_h else @intCast(std.math.clamp(d[3], 0, 8192));
         try dst.resize(pixelGpa(app), w, h);
     }
-    if (cw > 0 and ch > 0 and !empty_to) {
+    if (rows and cw > 0 and ch > 0 and !empty_to) {
+        copyRows(src, dst, r[0], r[1], d, overlay);
+    } else if (cw > 0 and ch > 0 and !empty_to) {
         var y = @max(d[1], 0);
         const y_end = @min(d[3], @as(i64, dst.height));
         while (y < y_end) : (y += 1) {
@@ -1811,6 +1817,33 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     }
     changed(app, dst);
     return Value.empty;
+}
+
+/// Copies the pixels of `src` from `sx0`, `sy0` to the region `d` of
+/// `dst`, clipped to `dst`: one memory copy for each row, and a blend of
+/// each pixel for a row of `overlay` with a pixel that is not opaque.
+fn copyRows(src: *const Photo, dst: *Photo, sx0: i64, sy0: i64, d: [4]i64, overlay: bool) void {
+    const x0 = @max(d[0], 0);
+    const x1 = @min(d[2], @as(i64, dst.width));
+    if (x0 >= x1) return;
+    const n: usize = @intCast(x1 - x0);
+    var y = @max(d[1], 0);
+    const y1 = @min(d[3], @as(i64, dst.height));
+    while (y < y1) : (y += 1) {
+        const so = (@as(usize, @intCast(sy0 + y - d[1])) * src.width + @as(usize, @intCast(sx0 + x0 - d[0]))) * 4;
+        const row = src.pixels[so..][0 .. n * 4];
+        const opaque_row = !overlay or blk: {
+            var k: usize = 3;
+            while (k < row.len) : (k += 4) if (row[k] != 255) break :blk false;
+            break :blk true;
+        };
+        if (opaque_row) {
+            const o = (@as(usize, @intCast(y)) * dst.width + @as(usize, @intCast(x0))) * 4;
+            @memcpy(dst.pixels[o..][0 .. n * 4], row);
+        } else {
+            for (0..n) |i| putPx(dst, x0 + @as(i64, @intCast(i)), y, row[i * 4 ..][0..4].*, overlay);
+        }
+    }
 }
 
 /// The count of steps of `step` pixels in `len` pixels: 0 for a step of 0.
