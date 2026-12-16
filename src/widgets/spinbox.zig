@@ -44,8 +44,8 @@ pub const specs = [_]Spec{
     .{ .name = "-buttonuprelief", .db_name = "buttonUpRelief", .db_class = "Relief", .type = .relief, .default = "raised" },
     .{ .name = "-command", .db_name = "command", .db_class = "Command", .type = .script, .allow_empty = true },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .default = "xterm", .allow_empty = true },
-    .{ .name = "-disabledbackground", .db_name = "disabledBackground", .db_class = "DisabledBackground", .type = .color, .default = "#d9d9d9" },
-    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3" },
+    .{ .name = "-disabledbackground", .db_name = "disabledBackground", .db_class = "DisabledBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
+    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3", .allow_empty = true },
     .{ .name = "-exportselection", .db_name = "exportSelection", .db_class = "ExportSelection", .type = .boolean, .default = "1" },
     .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
     .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "TkTextFont" },
@@ -66,12 +66,12 @@ pub const specs = [_]Spec{
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
     .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
-    .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9" },
+    .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
     .{ .name = "-repeatdelay", .db_name = "repeatDelay", .db_class = "RepeatDelay", .type = .int, .default = "400" },
     .{ .name = "-repeatinterval", .db_name = "repeatInterval", .db_class = "RepeatInterval", .type = .int, .default = "100" },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
     .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0" },
-    .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000" },
+    .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000", .allow_empty = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
     .{ .name = "-textvariable", .db_name = "textVariable", .db_class = "Variable", .type = .variable, .allow_empty = true },
@@ -211,11 +211,14 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         if (std.mem.eql(u8, name, "-from") or std.mem.eql(u8, name, "-to")) range = true;
         if (std.mem.eql(u8, name, "-format")) {
             const f = w.opts[i].text;
+            // ttk::spinbox stores a bad format with no error, and
+            // formats with the default.
+            if (f.len > 0 and !validFormat(f) and w.class.ttk) continue;
             if (f.len > 0 and !validFormat(f)) {
                 const bad = try it.alloc().dupe(u8, f);
                 const old = try it.alloc().dupe(u8, d.format[0..d.format_len]);
                 try options.setOne(w, it, i, old, widget.Dirty.none);
-                return it.fail("bad spinbox format specifier \"{s}\"", .{bad});
+                return it.failCode("TK SPINBOX FORMAT_SANITY", "bad spinbox format specifier \"{s}\"", .{bad});
             }
             // A valid format is at most 24 bytes.
             @memcpy(d.format[0..f.len], f);
@@ -258,7 +261,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
                 try options.setOne(w, it, i, try options.formatDouble(a, v), widget.Dirty.none);
             };
         }
-        return it.fail("-to value must be greater than -from value", .{});
+        return it.failCode("TK SPINBOX RANGE_SANITY", "-to value must be greater than -from value", .{});
     }
     d.from = from;
     d.to = to;
@@ -338,20 +341,30 @@ pub fn invoke(w: *Widget, elem: Elem) ztcl.Error!void {
     }
 }
 
-const elem_list = "none, buttondown, or buttonup";
+/// The names of the elements in the order of the error: Tk 9.1 sorts
+/// them.
+fn elemList(it: *ztcl.Interp) []const u8 {
+    return if (it.tcl9()) "buttondown, buttonup, or none" else "none, buttondown, or buttonup";
+}
 
+/// An element name or a unique prefix of one, as Tcl_GetIndexFromObj
+/// reads it: the empty word is a prefix of each name.
 fn parseElem(it: *ztcl.Interp, text: []const u8, comptime what: []const u8) ztcl.Error!Elem {
     const names = [_]Elem{ .none, .buttondown, .buttonup };
     var found: ?Elem = null;
+    var many = false;
     for (names) |e| {
         const n = @tagName(e);
         if (std.mem.eql(u8, n, text)) return e;
-        if (text.len > 0 and std.mem.startsWith(u8, n, text)) {
-            if (found != null) return it.fail("ambiguous " ++ what ++ " \"{s}\": must be " ++ elem_list, .{text});
+        if (std.mem.startsWith(u8, n, text)) {
+            if (found != null) many = true;
             found = e;
         }
     }
-    return found orelse it.fail("bad " ++ what ++ " \"{s}\": must be " ++ elem_list, .{text});
+    if (found != null and !many) return found.?;
+    const code = comptime "TCL LOOKUP INDEX " ++ (if (std.mem.indexOfScalar(u8, what, ' ') != null) "{" ++ what ++ "}" else what);
+    const kind = if (many) "ambiguous" else "bad";
+    return options.failCode(it, code, text, "{s} " ++ what ++ " \"{s}\": must be {s}", .{ kind, text, elemList(it) });
 }
 
 pub fn selectionElement(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {

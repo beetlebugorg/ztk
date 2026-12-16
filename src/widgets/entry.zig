@@ -52,8 +52,8 @@ pub const specs = [_]Spec{
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1", .from_style = true, .style_prop = .border_width },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .default = "xterm", .allow_empty = true },
-    .{ .name = "-disabledbackground", .db_name = "disabledBackground", .db_class = "DisabledBackground", .type = .color, .default = "#d9d9d9" },
-    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3" },
+    .{ .name = "-disabledbackground", .db_name = "disabledBackground", .db_class = "DisabledBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
+    .{ .name = "-disabledforeground", .db_name = "disabledForeground", .db_class = "DisabledForeground", .type = .color, .default = "#a3a3a3", .allow_empty = true },
     .{ .name = "-exportselection", .db_name = "exportSelection", .db_class = "ExportSelection", .type = .boolean, .default = "1" },
     .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
     .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "TkTextFont" },
@@ -70,11 +70,11 @@ pub const specs = [_]Spec{
     .{ .name = "-invcmd", .type = .synonym, .target = "-invalidcommand" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
     .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
-    .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9" },
+    .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
     .{ .name = "-selectborderwidth", .db_name = "selectBorderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0" },
-    .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000" },
+    .{ .name = "-selectforeground", .db_name = "selectForeground", .db_class = "Background", .type = .color, .default = "#000000", .allow_empty = true },
     .{ .name = "-show", .db_name = "show", .db_class = "Show", .type = .string, .allow_empty = true },
     .{ .name = "-state", .db_name = "state", .db_class = "State", .type = .state, .default = "normal", .words = &state_words },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
@@ -1572,8 +1572,9 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         found = true;
     };
     if (!found) {
-        if (w.class.ttk) return options.failCode(it, "TCL LOOKUP INDEX command", opt, "bad command \"{s}\": must be clear, present, or range", .{opt});
-        return options.failCode(it, "TCL LOOKUP INDEX {selection option}", opt, "bad selection option \"{s}\": must be {s}", .{ opt, names });
+        const prefix = if (opt.len == 0) "ambiguous" else "bad";
+        if (w.class.ttk) return options.failCode(it, "TCL LOOKUP INDEX command", opt, "{s} command \"{s}\": must be clear, present, or range", .{ prefix, opt });
+        return options.failCode(it, "TCL LOOKUP INDEX {selection option}", opt, "{s} selection option \"{s}\": must be {s}", .{ prefix, opt, names });
     }
     if (std.mem.eql(u8, opt, "clear")) {
         if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection clear\"", .{w.path});

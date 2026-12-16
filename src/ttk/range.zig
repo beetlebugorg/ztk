@@ -86,9 +86,17 @@ fn spinPick(comptime name: []const u8) Spec {
     return ttk.pickFrom(&spinbox.specs, name);
 }
 
+/// A number option of ttk::spinbox, whose default Tk 9.1 gives as a
+/// double.
+fn spinDouble(comptime name: []const u8, comptime d9: []const u8) Spec {
+    var sp = spinPick(name);
+    sp.default9 = d9;
+    return sp;
+}
+
 const spinbox_specs = options.withHidden(&([_]Spec{
-    spinPick("-values"), spinPick("-from"),    spinPick("-to"),   spinPick("-increment"),
-    spinPick("-format"), spinPick("-command"), spinPick("-wrap"),
+    spinPick("-values"), spinDouble("-from", "0.0"), spinDouble("-to", "0.0"), spinDouble("-increment", "1.0"),
+    spinPick("-format"), spinPick("-command"),       spinPick("-wrap"),
 } ++ ttk.entry_common ++ entry.addition_specs), &spinbox.specs);
 
 const spinbox_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
