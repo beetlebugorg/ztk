@@ -35,7 +35,10 @@ if {[file exists [file join $src tests main.tcl]]} {
 }
 # Wish of Aqua on macOS loses its stdout and stderr: there the wrap puts
 # them in the file of TKRUN_OUT, and the run reads it (ztk#1851). Tcl
-# gives a closed standard channel to the next channel it opens.
+# gives a closed standard channel to the next channel it opens. Wish of
+# Windows has no console either, and there a new channel does not take
+# the name stdout: tcltest writes to the file of TKRUN_OUT, and its
+# errors to that file with .err after it.
 puts -nonewline $ch [string map [list VERBOSE $verbose LOAD $load] {if {[tk windowingsystem] eq "aqua" && [info exists env(TKRUN_OUT)]} {
     close stdout
     open $env(TKRUN_OUT) w
@@ -46,6 +49,9 @@ puts -nonewline $ch [string map [list VERBOSE $verbose LOAD $load] {if {[tk wind
 }
 set f [lindex $argv 0]
 set argv [concat LOADVERBOSE]
+if {[tk windowingsystem] eq "win32" && [info exists env(TKRUN_OUT)]} {
+    lappend argv -outfile $env(TKRUN_OUT) -errfile $env(TKRUN_OUT).err
+}
 set argc [llength $argv]
 after 170000 {puts "WRAP-TIMEOUT"; exit 3}
 if {[catch {source $f} m]} {puts "WRAP-ERROR $m"}
@@ -55,14 +61,17 @@ close $ch
 cd [file join $work tests]
 set files [lsort [glob -nocomplain *.test]]
 lappend files {*}[lsort [glob -nocomplain ttk/*.test]]
+set null [expr {$tcl_platform(platform) eq "windows" ? "NUL" : "/dev/null"}]
 foreach f $files {
     set side [file join $work out.txt]
-    file delete $side
-    catch {exec env TKRUN_OUT=$side timeout -k 5 180 $wish [file join $work wrap.tcl] $f < /dev/null 2>@1} out
-    if {[file exists $side]} {
-        set fd [open $side]
-        append out \n [read $fd]
-        close $fd
+    file delete $side $side.err
+    catch {exec env TKRUN_OUT=$side timeout -k 5 180 $wish [file join $work wrap.tcl] $f < $null 2>@1} out
+    foreach part [list $side $side.err] {
+        if {[file exists $part]} {
+            set fd [open $part]
+            append out \n [read $fd]
+            close $fd
+        }
     }
     set out [string trimright $out \n]
     if {$logs ne ""} {
