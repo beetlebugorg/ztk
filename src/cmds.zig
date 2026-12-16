@@ -470,7 +470,15 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
     const a = it.alloc();
     switch (which) {
         // Tk 9.1: 1 when the window shows the dark scheme.
-        .isdark => return .{ .int = @intFromBool(app.env.dark) },
+        // On Windows the -appearance of the toplevel decides, and auto
+        // is light (wm.n of Tk 9.1).
+        .isdark => {
+            if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) {
+                const top = w.toplevel();
+                return .{ .int = @intFromBool(std.mem.eql(u8, app.wmOf(top).prop("-appearance"), "dark")) };
+            }
+            return .{ .int = @intFromBool(app.env.dark) };
+        },
         // A widget of a live handle exists.
         .exists => return .{ .int = 1 },
         .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,

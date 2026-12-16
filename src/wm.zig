@@ -924,6 +924,9 @@ const Attr = struct { name: []const u8, default: []const u8 };
 const x11_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-zoomed", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-type", .default = "" } };
 /// Tk 9.1 on X11 sorts the attributes (WmAttributeNames of tkUnixWm.c).
 const x11_attrs9 = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-topmost", .default = "0" }, .{ .name = "-type", .default = "" }, .{ .name = "-zoomed", .default = "0" } };
+/// Tk 9.1 on Windows adds -appearance after -alpha; its error of an
+/// unknown name lists the names sorted (`badAttr`).
+const win32_attrs9 = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-appearance", .default = "auto" }, .{ .name = "-transparentcolor", .default = "" }, .{ .name = "-disabled", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-toolwindow", .default = "0" }, .{ .name = "-topmost", .default = "0" } };
 const win32_attrs = [_]Attr{ .{ .name = "-alpha", .default = "1.0" }, .{ .name = "-transparentcolor", .default = "" }, .{ .name = "-disabled", .default = "0" }, .{ .name = "-fullscreen", .default = "0" }, .{ .name = "-toolwindow", .default = "0" }, .{ .name = "-topmost", .default = "0" } };
 /// The attributes of Tk on macOS, in the order of WmAttributeNames of
 /// macosx/tkMacOSXWm.c (Tk 8.6.16). Tk gives "unsupported" for -type and
@@ -936,7 +939,7 @@ const ztk_attrs = [_]Attr{ .{ .name = "-orientation", .default = "any" }, .{ .na
 
 fn tkAttrs(app: *App) []const Attr {
     const ws = windowingOf(app);
-    return if (eq(ws, "win32")) &win32_attrs else if (eq(ws, "aqua")) &aqua_attrs else if (app.it.tcl9()) &x11_attrs9 else &x11_attrs;
+    return if (eq(ws, "win32")) (if (app.it.tcl9()) &win32_attrs9 else &win32_attrs) else if (eq(ws, "aqua")) &aqua_attrs else if (app.it.tcl9()) &x11_attrs9 else &x11_attrs;
 }
 
 /// The attribute of a name or of a unique prefix of one, as Tk takes it.
@@ -957,9 +960,16 @@ fn badAttr(app: *App, name: []const u8) ztcl.Error {
     var buf: std.ArrayListUnmanaged(u8) = .empty;
     const a = it.alloc();
     const set = tkAttrs(app);
-    for (set, 0..) |at, i| {
-        if (i > 0) try buf.appendSlice(a, if (i == set.len - 1) ", or " else ", ");
-        try buf.appendSlice(a, at.name);
+    var sorted = try a.alloc([]const u8, set.len);
+    for (set, 0..) |at, i| sorted[i] = at.name;
+    if (set.ptr == &win32_attrs9) std.mem.sort([]const u8, sorted, {}, struct {
+        fn lt(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.lessThan(u8, x, y);
+        }
+    }.lt);
+    for (sorted, 0..) |name_i, i| {
+        if (i > 0) try buf.appendSlice(a, if (i == sorted.len - 1) ", or " else ", ");
+        try buf.appendSlice(a, name_i);
     }
     return it.fail("bad attribute \"{s}\": must be {s}", .{ name, buf.items });
 }
@@ -996,6 +1006,7 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
         return .{ .str = try a.dupe(u8, attrValue(st, at)) };
     }
     if (args.len % 2 != 0) {
+        if (isWin32(app) and it.tcl9()) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-alpha ?double?? ?-appearance ?light|dark?? ?-transparentcolor ?color?? ?-disabled ?bool?? ?-fullscreen ?bool?? ?-toolwindow ?bool?? ?-topmost ?bool??\"", .{});
         if (isWin32(app)) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-alpha ?double?? ?-transparentcolor ?color?? ?-disabled ?bool?? ?-fullscreen ?bool?? ?-toolwindow ?bool?? ?-topmost ?bool??\"", .{});
         return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm attributes window ?-option value ...?\"", .{});
     }
@@ -1027,6 +1038,13 @@ fn attributes(app: *App, w: *Widget, st: *State, args: []const Value) ztcl.Error
             const f = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
             if (std.math.isNan(f)) return it.fail("expected floating-point number but got \"{s}\"", .{v});
             v = try it.str(.{ .double = std.math.clamp(f, 0, 1) });
+        } else if (eq(at.name, "-appearance")) {
+            // Tk 9.1 takes a unique prefix of auto, light, or dark.
+            var full: ?[]const u8 = null;
+            for ([_][]const u8{ "auto", "dark", "light" }) |m| {
+                if (v.len > 0 and std.mem.startsWith(u8, m, v)) full = m;
+            }
+            v = full orelse return it.fail("bad appearance \"{s}\": must be auto, dark, or light", .{v});
         } else if (eq(at.name, "-transparentcolor")) {
             if (v.len > 0 and geom.Color.parseTk(v) == null) return options.colorError(it, v);
         } else if (eq(at.name, "-orientation")) {
