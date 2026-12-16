@@ -262,7 +262,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
     for (words, 0..) |x, i| if (sc.len > 0 and std.mem.startsWith(u8, x, sc)) {
         which = i;
     };
-    const k = which orelse return it.fail("bad search command \"{s}\": must be above, all, below, closest, enclosed, overlapping, or withtag", .{sc});
+    const k = which orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "search command", sc }, "{s} search command \"{s}\": must be above, all, below, closest, enclosed, overlapping, or withtag", .{ if (sc.len == 0) "ambiguous" else "bad", sc });
     const usage = [_][]const u8{ "above tagOrId", "all", "below tagOrId", "closest x y ?halo? ?start?", "enclosed x1 y1 x2 y2", "overlapping x1 y1 x2 y2", "withtag tagOrId" };
     const counts = [_][2]usize{ .{ 2, 2 }, .{ 1, 1 }, .{ 2, 2 }, .{ 3, 5 }, .{ 5, 5 }, .{ 5, 5 }, .{ 2, 2 } };
     if (argv.len < counts[k][0] or argv.len > counts[k][1]) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} {s}\"", .{ w.path, cmd, usage[k] });
@@ -323,7 +323,15 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
 
 pub fn dist(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
     const t = try it.str(v);
-    return items.parseDist(t, w.app.scaling) orelse @import("../options.zig").failPixels(it, null, t, false);
+    if (items.parseDist(t, w.app.scaling)) |d| return d;
+    // wish 8.6 and 9.1 read an integer past 64 bits as the least int of
+    // 32 bits, as the cast of Tk_GetPixels gives it.
+    if (t.len > 0) {
+        var digits = true;
+        for (t) |c| digits = digits and std.ascii.isDigit(c);
+        if (digits) return -2147483648.0;
+    }
+    return @import("../options.zig").failPixels(it, "TK VALUE PIXELS", t, false);
 }
 
 /// The top item nearest to a point within the halo. With `before`, the

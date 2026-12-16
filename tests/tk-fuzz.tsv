@@ -9187,35 +9187,35 @@
 8.6	canvas	.w bind .w	crc:4291182041	same
 8.6	canvas	.w bind .	crc:4291182041	same
 8.6	canvas	.w canvasx	crc:985588309	same
-8.6	canvas	.w canvasx {}	1 {bad screen distance ""} NONE	differs
-8.6	canvas	.w canvasx x	1 {bad screen distance "x"} NONE	differs
-8.6	canvas	.w canvasx 99999999999999999999	1 crc:42:907777747 NONE	differs
+8.6	canvas	.w canvasx {}	crc:4094320061	same
+8.6	canvas	.w canvasx x	crc:1286612544	same
+8.6	canvas	.w canvasx 99999999999999999999	crc:2261063597	same
 8.6	canvas	.w canvasx 1.5	crc:839422390	same
 8.6	canvas	.w canvasx -1	crc:82491622	same
-8.6	canvas	.w canvasx end-1	1 {bad screen distance "end-1"} NONE	differs
-8.6	canvas	.w canvasx hé中	1 {bad screen distance "hé中"} NONE	differs
-8.6	canvas	.w canvasx -no_such_option	1 {bad screen distance "-no_such_option"} NONE	differs
-8.6	canvas	.w canvasx red	1 {bad screen distance "red"} NONE	differs
+8.6	canvas	.w canvasx end-1	crc:3330854224	same
+8.6	canvas	.w canvasx hé中	crc:1080827362	same
+8.6	canvas	.w canvasx -no_such_option	crc:1695129245	same
+8.6	canvas	.w canvasx red	crc:591169803	same
 8.6	canvas	.w canvasx 10	crc:1875418617	same
 8.6	canvas	.w canvasx 1c	0 38.0 {}	differs
 8.6	canvas	.w canvasx -3	crc:1226971629	same
-8.6	canvas	.w canvasx .w	1 {bad screen distance ".w"} NONE	differs
-8.6	canvas	.w canvasx .	1 {bad screen distance "."} NONE	differs
+8.6	canvas	.w canvasx .w	crc:3529092786	same
+8.6	canvas	.w canvasx .	crc:92830875	same
 8.6	canvas	.w canvasy	crc:3831226887	same
-8.6	canvas	.w canvasy {}	1 {bad screen distance ""} NONE	differs
-8.6	canvas	.w canvasy x	1 {bad screen distance "x"} NONE	differs
-8.6	canvas	.w canvasy 99999999999999999999	1 crc:42:907777747 NONE	differs
+8.6	canvas	.w canvasy {}	crc:4094320061	same
+8.6	canvas	.w canvasy x	crc:1286612544	same
+8.6	canvas	.w canvasy 99999999999999999999	crc:2261063597	same
 8.6	canvas	.w canvasy 1.5	crc:839422390	same
 8.6	canvas	.w canvasy -1	crc:82491622	same
-8.6	canvas	.w canvasy end-1	1 {bad screen distance "end-1"} NONE	differs
-8.6	canvas	.w canvasy hé中	1 {bad screen distance "hé中"} NONE	differs
-8.6	canvas	.w canvasy -no_such_option	1 {bad screen distance "-no_such_option"} NONE	differs
-8.6	canvas	.w canvasy red	1 {bad screen distance "red"} NONE	differs
+8.6	canvas	.w canvasy end-1	crc:3330854224	same
+8.6	canvas	.w canvasy hé中	crc:1080827362	same
+8.6	canvas	.w canvasy -no_such_option	crc:1695129245	same
+8.6	canvas	.w canvasy red	crc:591169803	same
 8.6	canvas	.w canvasy 10	crc:1875418617	same
 8.6	canvas	.w canvasy 1c	0 38.0 {}	differs
 8.6	canvas	.w canvasy -3	crc:1226971629	same
-8.6	canvas	.w canvasy .w	1 {bad screen distance ".w"} NONE	differs
-8.6	canvas	.w canvasy .	1 {bad screen distance "."} NONE	differs
+8.6	canvas	.w canvasy .w	crc:3529092786	same
+8.6	canvas	.w canvasy .	crc:92830875	same
 8.6	canvas	.w coords	crc:3701998535	same
 8.6	canvas	.w coords {}	crc:4291182041	same
 8.6	canvas	.w coords x	crc:4291182041	same
@@ -9292,20 +9292,20 @@
 8.6	canvas	.w dtag .w	crc:4291182041	same
 8.6	canvas	.w dtag .	crc:4291182041	same
 8.6	canvas	.w find	crc:678960737	same
-8.6	canvas	.w find {}	1 crc:92:1412909163 NONE	differs
-8.6	canvas	.w find x	1 crc:93:1289649982 NONE	differs
-8.6	canvas	.w find 99999999999999999999	1 crc:112:1300655821 NONE	differs
-8.6	canvas	.w find 1.5	1 crc:95:3730312373 NONE	differs
-8.6	canvas	.w find -1	1 crc:94:3951073731 NONE	differs
-8.6	canvas	.w find end-1	1 crc:97:2149886159 NONE	differs
-8.6	canvas	.w find hé中	1 crc:95:395626527 NONE	differs
-8.6	canvas	.w find -no_such_option	1 crc:107:3432579596 NONE	differs
-8.6	canvas	.w find red	1 crc:95:1985914532 NONE	differs
-8.6	canvas	.w find 10	1 crc:94:3478943815 NONE	differs
-8.6	canvas	.w find 1c	1 crc:94:1539816024 NONE	differs
-8.6	canvas	.w find -3	1 crc:94:3748210590 NONE	differs
-8.6	canvas	.w find .w	1 crc:94:1872341613 NONE	differs
-8.6	canvas	.w find .	1 crc:93:1180343701 NONE	differs
+8.6	canvas	.w find {}	crc:3998088140	same
+8.6	canvas	.w find x	crc:2436999067	same
+8.6	canvas	.w find 99999999999999999999	crc:2229978009	same
+8.6	canvas	.w find 1.5	crc:3204252415	same
+8.6	canvas	.w find -1	crc:2745505339	same
+8.6	canvas	.w find end-1	crc:713899468	same
+8.6	canvas	.w find hé中	crc:3108742	same
+8.6	canvas	.w find -no_such_option	crc:822530136	same
+8.6	canvas	.w find red	crc:2347719373	same
+8.6	canvas	.w find 10	crc:4057332676	same
+8.6	canvas	.w find 1c	crc:1215443877	same
+8.6	canvas	.w find -3	crc:642636002	same
+8.6	canvas	.w find .w	crc:297861450	same
+8.6	canvas	.w find .	crc:3100034482	same
 8.6	canvas	.w focus	crc:4291182041	same
 8.6	canvas	.w focus {}	crc:4291182041	same
 8.6	canvas	.w focus x	crc:4291182041	same
@@ -9712,20 +9712,20 @@
 8.6	canvas	.w scan .w	crc:2534721283	same
 8.6	canvas	.w scan .	crc:2534721283	same
 8.6	canvas	.w select	crc:2471509993	same
-8.6	canvas	.w select {}	1 crc:62:2301000358 NONE	differs
-8.6	canvas	.w select x	1 crc:63:3397106682 NONE	differs
-8.6	canvas	.w select 99999999999999999999	1 crc:82:2853037775 NONE	differs
-8.6	canvas	.w select 1.5	1 crc:65:1853516212 NONE	differs
-8.6	canvas	.w select -1	1 crc:64:486446096 NONE	differs
-8.6	canvas	.w select end-1	1 crc:67:1441408730 NONE	differs
-8.6	canvas	.w select hé中	1 crc:65:1124416179 NONE	differs
-8.6	canvas	.w select -no_such_option	1 crc:77:4051100342 NONE	differs
-8.6	canvas	.w select red	1 crc:65:1833068183 NONE	differs
-8.6	canvas	.w select 10	1 crc:64:4030199144 NONE	differs
-8.6	canvas	.w select 1c	1 crc:64:3422490147 NONE	differs
-8.6	canvas	.w select -3	1 crc:64:1219421396 NONE	differs
-8.6	canvas	.w select .w	1 crc:64:1432700103 NONE	differs
-8.6	canvas	.w select .	1 crc:63:1933285723 NONE	differs
+8.6	canvas	.w select {}	crc:3737031581	same
+8.6	canvas	.w select x	crc:27690031	same
+8.6	canvas	.w select 99999999999999999999	crc:947081541	same
+8.6	canvas	.w select 1.5	crc:1775477335	same
+8.6	canvas	.w select -1	crc:495723442	same
+8.6	canvas	.w select end-1	crc:2999219030	same
+8.6	canvas	.w select hé中	crc:1599278195	same
+8.6	canvas	.w select -no_such_option	crc:2018236795	same
+8.6	canvas	.w select red	crc:3836567312	same
+8.6	canvas	.w select 10	crc:3108506344	same
+8.6	canvas	.w select 1c	crc:19337052	same
+8.6	canvas	.w select -3	crc:591784140	same
+8.6	canvas	.w select .w	crc:107567100	same
+8.6	canvas	.w select .	crc:2541858135	same
 8.6	canvas	.w type	crc:2279705745	same
 8.6	canvas	.w type {}	crc:4291182041	same
 8.6	canvas	.w type x	crc:4291182041	same
@@ -9757,35 +9757,35 @@
 8.6	canvas	.w view .w	1 crc:62:1933710363 NONE	differs
 8.6	canvas	.w view .	1 crc:61:2539046656 NONE	differs
 8.6	canvas	.w xview	crc:3817236668	same
-8.6	canvas	.w xview {}	1 crc:43:3718660654 NONE	differs
-8.6	canvas	.w xview x	1 crc:44:2526788873 NONE	differs
-8.6	canvas	.w xview 99999999999999999999	1 crc:63:2458672865 NONE	differs
-8.6	canvas	.w xview 1.5	1 crc:46:3730894210 NONE	differs
-8.6	canvas	.w xview -1	1 crc:45:2528079631 NONE	differs
-8.6	canvas	.w xview end-1	1 crc:48:2425880499 NONE	differs
-8.6	canvas	.w xview hé中	1 crc:46:3753272125 NONE	differs
-8.6	canvas	.w xview -no_such_option	1 crc:58:58987327 NONE	differs
-8.6	canvas	.w xview red	1 crc:46:2297480519 NONE	differs
-8.6	canvas	.w xview 10	1 crc:45:3898652772 NONE	differs
-8.6	canvas	.w xview 1c	1 crc:45:2627611091 NONE	differs
-8.6	canvas	.w xview -3	1 crc:45:2512688437 NONE	differs
-8.6	canvas	.w xview .w	1 crc:45:1533300077 NONE	differs
-8.6	canvas	.w xview .	1 crc:44:3842450903 NONE	differs
+8.6	canvas	.w xview {}	crc:2666809809	same
+8.6	canvas	.w xview x	crc:2268971299	same
+8.6	canvas	.w xview 99999999999999999999	crc:2000111547	same
+8.6	canvas	.w xview 1.5	crc:853762701	same
+8.6	canvas	.w xview -1	crc:460954527	same
+8.6	canvas	.w xview end-1	crc:1839268160	same
+8.6	canvas	.w xview hé中	crc:2611239712	same
+8.6	canvas	.w xview -no_such_option	crc:1588170503	same
+8.6	canvas	.w xview red	crc:2179307465	same
+8.6	canvas	.w xview 10	crc:4247752067	same
+8.6	canvas	.w xview 1c	crc:3264007054	same
+8.6	canvas	.w xview -3	crc:3166823995	same
+8.6	canvas	.w xview .w	crc:1728139492	same
+8.6	canvas	.w xview .	crc:4127158509	same
 8.6	canvas	.w yview	crc:3817236668	same
-8.6	canvas	.w yview {}	1 crc:43:3718660654 NONE	differs
-8.6	canvas	.w yview x	1 crc:44:2526788873 NONE	differs
-8.6	canvas	.w yview 99999999999999999999	1 crc:63:2458672865 NONE	differs
-8.6	canvas	.w yview 1.5	1 crc:46:3730894210 NONE	differs
-8.6	canvas	.w yview -1	1 crc:45:2528079631 NONE	differs
-8.6	canvas	.w yview end-1	1 crc:48:2425880499 NONE	differs
-8.6	canvas	.w yview hé中	1 crc:46:3753272125 NONE	differs
-8.6	canvas	.w yview -no_such_option	1 crc:58:58987327 NONE	differs
-8.6	canvas	.w yview red	1 crc:46:2297480519 NONE	differs
-8.6	canvas	.w yview 10	1 crc:45:3898652772 NONE	differs
-8.6	canvas	.w yview 1c	1 crc:45:2627611091 NONE	differs
-8.6	canvas	.w yview -3	1 crc:45:2512688437 NONE	differs
-8.6	canvas	.w yview .w	1 crc:45:1533300077 NONE	differs
-8.6	canvas	.w yview .	1 crc:44:3842450903 NONE	differs
+8.6	canvas	.w yview {}	crc:2666809809	same
+8.6	canvas	.w yview x	crc:2268971299	same
+8.6	canvas	.w yview 99999999999999999999	crc:2000111547	same
+8.6	canvas	.w yview 1.5	crc:853762701	same
+8.6	canvas	.w yview -1	crc:460954527	same
+8.6	canvas	.w yview end-1	crc:1839268160	same
+8.6	canvas	.w yview hé中	crc:2611239712	same
+8.6	canvas	.w yview -no_such_option	crc:1588170503	same
+8.6	canvas	.w yview red	crc:2179307465	same
+8.6	canvas	.w yview 10	crc:4247752067	same
+8.6	canvas	.w yview 1c	crc:3264007054	same
+8.6	canvas	.w yview -3	crc:3166823995	same
+8.6	canvas	.w yview .w	crc:1728139492	same
+8.6	canvas	.w yview .	crc:4127158509	same
 8.6		text .w	crc:1619565830	same
 8.6		text .w -no_such_option 1	crc:2754376312	same
 8.6		text .w -autoseparators 1	crc:1619565830	same
@@ -20467,7 +20467,7 @@
 9.1	canvas	.w canvasx	crc:985588309	same
 9.1	canvas	.w canvasx {}	crc:3359702784	same
 9.1	canvas	.w canvasx x	crc:4183598035	same
-9.1	canvas	.w canvasx 99999999999999999999	1 crc:55:310993744 {TK VALUE PIXELS}	differs
+9.1	canvas	.w canvasx 99999999999999999999	crc:2261063597	same
 9.1	canvas	.w canvasx 1.5	crc:839422390	same
 9.1	canvas	.w canvasx -1	crc:82491622	same
 9.1	canvas	.w canvasx end-1	crc:3343098258	same
@@ -20482,7 +20482,7 @@
 9.1	canvas	.w canvasy	crc:3831226887	same
 9.1	canvas	.w canvasy {}	crc:3359702784	same
 9.1	canvas	.w canvasy x	crc:4183598035	same
-9.1	canvas	.w canvasy 99999999999999999999	1 crc:55:310993744 {TK VALUE PIXELS}	differs
+9.1	canvas	.w canvasy 99999999999999999999	crc:2261063597	same
 9.1	canvas	.w canvasy 1.5	crc:839422390	same
 9.1	canvas	.w canvasy -1	crc:82491622	same
 9.1	canvas	.w canvasy end-1	crc:3343098258	same
@@ -20570,20 +20570,20 @@
 9.1	canvas	.w dtag .w	crc:4291182041	same
 9.1	canvas	.w dtag .	crc:4291182041	same
 9.1	canvas	.w find	crc:678960737	same
-9.1	canvas	.w find {}	1 crc:92:1412909163 NONE	differs
-9.1	canvas	.w find x	1 crc:93:1289649982 NONE	differs
-9.1	canvas	.w find 99999999999999999999	1 crc:112:1300655821 NONE	differs
-9.1	canvas	.w find 1.5	1 crc:95:3730312373 NONE	differs
-9.1	canvas	.w find -1	1 crc:94:3951073731 NONE	differs
-9.1	canvas	.w find end-1	1 crc:97:2149886159 NONE	differs
-9.1	canvas	.w find hé中	1 crc:95:395626527 NONE	differs
-9.1	canvas	.w find -no_such_option	1 crc:107:3432579596 NONE	differs
-9.1	canvas	.w find red	1 crc:95:1985914532 NONE	differs
-9.1	canvas	.w find 10	1 crc:94:3478943815 NONE	differs
-9.1	canvas	.w find 1c	1 crc:94:1539816024 NONE	differs
-9.1	canvas	.w find -3	1 crc:94:3748210590 NONE	differs
-9.1	canvas	.w find .w	1 crc:94:1872341613 NONE	differs
-9.1	canvas	.w find .	1 crc:93:1180343701 NONE	differs
+9.1	canvas	.w find {}	crc:3998088140	same
+9.1	canvas	.w find x	crc:2436999067	same
+9.1	canvas	.w find 99999999999999999999	crc:2229978009	same
+9.1	canvas	.w find 1.5	crc:3204252415	same
+9.1	canvas	.w find -1	crc:2745505339	same
+9.1	canvas	.w find end-1	crc:713899468	same
+9.1	canvas	.w find hé中	crc:3108742	same
+9.1	canvas	.w find -no_such_option	crc:822530136	same
+9.1	canvas	.w find red	crc:2347719373	same
+9.1	canvas	.w find 10	crc:4057332676	same
+9.1	canvas	.w find 1c	crc:1215443877	same
+9.1	canvas	.w find -3	crc:642636002	same
+9.1	canvas	.w find .w	crc:297861450	same
+9.1	canvas	.w find .	crc:3100034482	same
 9.1	canvas	.w focus	crc:4291182041	same
 9.1	canvas	.w focus {}	crc:4291182041	same
 9.1	canvas	.w focus x	crc:4291182041	same
@@ -20990,20 +20990,20 @@
 9.1	canvas	.w scan .w	crc:2534721283	same
 9.1	canvas	.w scan .	crc:2534721283	same
 9.1	canvas	.w select	crc:2471509993	same
-9.1	canvas	.w select {}	1 crc:62:2301000358 NONE	differs
-9.1	canvas	.w select x	1 crc:63:3397106682 NONE	differs
-9.1	canvas	.w select 99999999999999999999	1 crc:82:2853037775 NONE	differs
-9.1	canvas	.w select 1.5	1 crc:65:1853516212 NONE	differs
-9.1	canvas	.w select -1	1 crc:64:486446096 NONE	differs
-9.1	canvas	.w select end-1	1 crc:67:1441408730 NONE	differs
-9.1	canvas	.w select hé中	1 crc:65:1124416179 NONE	differs
-9.1	canvas	.w select -no_such_option	1 crc:77:4051100342 NONE	differs
-9.1	canvas	.w select red	1 crc:65:1833068183 NONE	differs
-9.1	canvas	.w select 10	1 crc:64:4030199144 NONE	differs
-9.1	canvas	.w select 1c	1 crc:64:3422490147 NONE	differs
-9.1	canvas	.w select -3	1 crc:64:1219421396 NONE	differs
-9.1	canvas	.w select .w	1 crc:64:1432700103 NONE	differs
-9.1	canvas	.w select .	1 crc:63:1933285723 NONE	differs
+9.1	canvas	.w select {}	crc:3737031581	same
+9.1	canvas	.w select x	crc:27690031	same
+9.1	canvas	.w select 99999999999999999999	crc:947081541	same
+9.1	canvas	.w select 1.5	crc:1775477335	same
+9.1	canvas	.w select -1	crc:495723442	same
+9.1	canvas	.w select end-1	crc:2999219030	same
+9.1	canvas	.w select hé中	crc:1599278195	same
+9.1	canvas	.w select -no_such_option	crc:2018236795	same
+9.1	canvas	.w select red	crc:3836567312	same
+9.1	canvas	.w select 10	crc:3108506344	same
+9.1	canvas	.w select 1c	crc:19337052	same
+9.1	canvas	.w select -3	crc:591784140	same
+9.1	canvas	.w select .w	crc:107567100	same
+9.1	canvas	.w select .	crc:2541858135	same
 9.1	canvas	.w type	crc:2279705745	same
 9.1	canvas	.w type {}	crc:4291182041	same
 9.1	canvas	.w type x	crc:4291182041	same
@@ -21035,35 +21035,35 @@
 9.1	canvas	.w view .w	1 crc:62:1933710363 NONE	differs
 9.1	canvas	.w view .	1 crc:61:2539046656 NONE	differs
 9.1	canvas	.w xview	crc:3817236668	same
-9.1	canvas	.w xview {}	1 crc:43:3718660654 NONE	differs
-9.1	canvas	.w xview x	1 crc:44:2526788873 NONE	differs
-9.1	canvas	.w xview 99999999999999999999	1 crc:63:2458672865 NONE	differs
-9.1	canvas	.w xview 1.5	1 crc:46:3730894210 NONE	differs
-9.1	canvas	.w xview -1	1 crc:45:2528079631 NONE	differs
-9.1	canvas	.w xview end-1	1 crc:48:2425880499 NONE	differs
-9.1	canvas	.w xview hé中	1 crc:46:3753272125 NONE	differs
-9.1	canvas	.w xview -no_such_option	1 crc:58:58987327 NONE	differs
-9.1	canvas	.w xview red	1 crc:46:2297480519 NONE	differs
-9.1	canvas	.w xview 10	1 crc:45:3898652772 NONE	differs
-9.1	canvas	.w xview 1c	1 crc:45:2627611091 NONE	differs
-9.1	canvas	.w xview -3	1 crc:45:2512688437 NONE	differs
-9.1	canvas	.w xview .w	1 crc:45:1533300077 NONE	differs
-9.1	canvas	.w xview .	1 crc:44:3842450903 NONE	differs
+9.1	canvas	.w xview {}	crc:925341240	same
+9.1	canvas	.w xview x	crc:925341240	same
+9.1	canvas	.w xview 99999999999999999999	crc:925341240	same
+9.1	canvas	.w xview 1.5	crc:925341240	same
+9.1	canvas	.w xview -1	crc:925341240	same
+9.1	canvas	.w xview end-1	crc:925341240	same
+9.1	canvas	.w xview hé中	crc:925341240	same
+9.1	canvas	.w xview -no_such_option	crc:925341240	same
+9.1	canvas	.w xview red	crc:925341240	same
+9.1	canvas	.w xview 10	crc:925341240	same
+9.1	canvas	.w xview 1c	crc:925341240	same
+9.1	canvas	.w xview -3	crc:925341240	same
+9.1	canvas	.w xview .w	crc:925341240	same
+9.1	canvas	.w xview .	crc:925341240	same
 9.1	canvas	.w yview	crc:3817236668	same
-9.1	canvas	.w yview {}	1 crc:43:3718660654 NONE	differs
-9.1	canvas	.w yview x	1 crc:44:2526788873 NONE	differs
-9.1	canvas	.w yview 99999999999999999999	1 crc:63:2458672865 NONE	differs
-9.1	canvas	.w yview 1.5	1 crc:46:3730894210 NONE	differs
-9.1	canvas	.w yview -1	1 crc:45:2528079631 NONE	differs
-9.1	canvas	.w yview end-1	1 crc:48:2425880499 NONE	differs
-9.1	canvas	.w yview hé中	1 crc:46:3753272125 NONE	differs
-9.1	canvas	.w yview -no_such_option	1 crc:58:58987327 NONE	differs
-9.1	canvas	.w yview red	1 crc:46:2297480519 NONE	differs
-9.1	canvas	.w yview 10	1 crc:45:3898652772 NONE	differs
-9.1	canvas	.w yview 1c	1 crc:45:2627611091 NONE	differs
-9.1	canvas	.w yview -3	1 crc:45:2512688437 NONE	differs
-9.1	canvas	.w yview .w	1 crc:45:1533300077 NONE	differs
-9.1	canvas	.w yview .	1 crc:44:3842450903 NONE	differs
+9.1	canvas	.w yview {}	crc:2518553302	same
+9.1	canvas	.w yview x	crc:2518553302	same
+9.1	canvas	.w yview 99999999999999999999	crc:2518553302	same
+9.1	canvas	.w yview 1.5	crc:2518553302	same
+9.1	canvas	.w yview -1	crc:2518553302	same
+9.1	canvas	.w yview end-1	crc:2518553302	same
+9.1	canvas	.w yview hé中	crc:2518553302	same
+9.1	canvas	.w yview -no_such_option	crc:2518553302	same
+9.1	canvas	.w yview red	crc:2518553302	same
+9.1	canvas	.w yview 10	crc:2518553302	same
+9.1	canvas	.w yview 1c	crc:2518553302	same
+9.1	canvas	.w yview -3	crc:2518553302	same
+9.1	canvas	.w yview .w	crc:2518553302	same
+9.1	canvas	.w yview .	crc:2518553302	same
 9.1		text .w	crc:1619565830	same
 9.1		text .w -no_such_option 1	crc:2754376312	same
 9.1		text .w -autoseparators 1	crc:1619565830	same

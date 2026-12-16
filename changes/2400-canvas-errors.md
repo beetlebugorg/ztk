@@ -1,0 +1,1 @@
+`canvas` gives the error codes of wish for a bad `find` or `addtag` search command, a bad `select` option, a bad screen distance, and a bad `xview` or `yview` option. With Tcl 9.1, one word after `xview` or `yview` that is no index is a usage error, as in wish 9.1. `canvasx` and `canvasy` read an integer past 64 bits as wish does.

@@ -366,7 +366,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
         return Value.empty;
     }
     if (index_form and argv.len == 3) return null;
-    return it.fail("unknown option \"{s}\": must be moveto or scroll", .{op});
+    // Tk 9.1 counts the words first: one word that is no index form is a
+    // usage error.
+    if (it.tcl9() and argv.len == 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} moveto|scroll args\"", .{ w.path, try it.str(argv[1]) });
+    return options.failCode(it, "TCL LOOKUP INDEX option", op, "unknown option \"{s}\": must be moveto or scroll", .{op});
 }
 
 /// The pixels of one unit of `xview scroll` and `yview scroll`: units,

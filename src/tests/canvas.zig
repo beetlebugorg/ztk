@@ -2588,3 +2588,22 @@ test "canvas: the -height of an arc of Tcl 9.1" {
     _ = try h.eval(".c create arc 10 10 50 50 -tags p");
     try t.expectEqualStrings("0.0 90.0", try h.eval("list [.c itemcget p -start] [.c itemcget p -extent]"));
 }
+
+test "canvas: the subcommand errors of wish (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    const cases = [_][2][]const u8{
+        .{ ".c find {}", "1 {ambiguous search command \"\": must be above, all, below, closest, enclosed, overlapping, or withtag} {TCL LOOKUP INDEX {search command} {}}" },
+        .{ ".c select x", "1 {bad select option \"x\": must be adjust, clear, from, item, or to} {TCL LOOKUP INDEX {select option} x}" },
+        .{ ".c xview x", "1 {unknown option \"x\": must be moveto or scroll} {TCL LOOKUP INDEX option x}" },
+        .{ ".c canvasx {}", "1 {bad screen distance \"\"} {TK VALUE PIXELS}" },
+        .{ ".c canvasx 99999999999999999999", "0 -2147483648.0" },
+    };
+    for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+    try h.it.setTclVersion(.v9_1);
+    try std.testing.expectEqualStrings("1 {wrong # args: should be \".c yview moveto|scroll args\"} {TCL WRONGARGS}", try h.eval(try std.fmt.bufPrint(&buf, run, .{".c yview {}"})));
+}

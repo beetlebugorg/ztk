@@ -269,7 +269,7 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     for (words, 0..) |x, i| if (op.len > 0 and std.mem.startsWith(u8, x, op)) {
         k = i;
     };
-    const which = k orelse return it.fail("bad select option \"{s}\": must be adjust, clear, from, item, or to", .{op});
+    const which = k orelse return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "select option", op }, "{s} select option \"{s}\": must be adjust, clear, from, item, or to", .{ if (op.len == 0) "ambiguous" else "bad", op });
     switch (which) {
         1 => {
             if (args.len != 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select clear\"", .{w.path});

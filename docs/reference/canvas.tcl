@@ -552,7 +552,7 @@ command canvas {
             .at addtag shape all
             .at gettags 1
         } shape
-        error {canvas .at2; .at2 addtag x bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
+        error {canvas .at2; .at2 addtag x bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {TCL LOOKUP INDEX {search command} bogus}
         error {canvas .at3; .at3 addtag} {wrong # args: should be ".at3 addtag tag searchCommand ?arg ...?"} {TCL WRONGARGS}
     }
 
@@ -638,7 +638,7 @@ command canvas {
             canvas .cx
             .cx canvasx 13 5
         } 15.0
-        error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {NONE} -tcl 8.6
+        error {canvas .cx2; .cx2 canvasx x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {canvas .cx2; .cx2 canvasx x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {canvas .cx3; .cx3 canvasx} {wrong # args: should be ".cx3 canvasx screenx ?gridspacing?"} {TCL WRONGARGS}
     }
@@ -812,7 +812,7 @@ command canvas {
             .fi2 create rectangle 100 100 120 120
             .fi2 find overlapping 0 0 20 20
         } 1
-        error {canvas .fi3; .fi3 find bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {NONE}
+        error {canvas .fi3; .fi3 find bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag} {TCL LOOKUP INDEX {search command} bogus}
         error {canvas .fi4; .fi4 find closest 0} {wrong # args: should be ".fi4 find closest x y ?halo? ?start?"} {TCL WRONGARGS}
     }
 
@@ -1306,7 +1306,7 @@ command canvas {
             .mv move 1 5 5
             .mv coords 1
         } {5.0 5.0 15.0 15.0}
-        error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {NONE} -tcl 8.6
+        error {canvas .mv2; .mv2 move 1 x 0} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {canvas .mv2; .mv2 move 1 x 0} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
         error {canvas .mv3; .mv3 move} {wrong # args: should be ".mv3 move tagOrId xAmount yAmount"} {TCL WRONGARGS}
     }
@@ -1744,7 +1744,7 @@ command canvas {
             .sl select to 1 3
             list [.sl select item] [.sl index 1 sel.first] [.sl index 1 sel.last]
         } {1 1 3}
-        error {canvas .sl2; .sl2 select bogus} {bad select option "bogus": must be adjust, clear, from, item, or to} {NONE}
+        error {canvas .sl2; .sl2 select bogus} {bad select option "bogus": must be adjust, clear, from, item, or to} {TCL LOOKUP INDEX {select option} bogus}
     }
 
     subcommand type {
@@ -1806,7 +1806,8 @@ command canvas {
             canvas .xv
             .xv xview
         } {0.0 1.0}
-        error {canvas .xv2; .xv2 xview bogus} {unknown option "bogus": must be moveto or scroll} {NONE}
+        error {canvas .xv2; .xv2 xview bogus} {unknown option "bogus": must be moveto or scroll} {TCL LOOKUP INDEX option bogus} -tcl 8.6
+        error {canvas .xv2; .xv2 xview bogus} {wrong # args: should be ".xv2 xview moveto|scroll args"} {TCL WRONGARGS} -tcl 9.1
     }
 
     subcommand yview {
