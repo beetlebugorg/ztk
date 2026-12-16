@@ -765,23 +765,63 @@ pub const Painter = struct {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
         }
-        const quads = &p.b.scene.quads;
+        const sc = p.b.scene;
         const key = shapeKey(p, it);
+        const mesh_kind = @backingInt(scene.Kind.mesh);
         if (key == it.shapeKey() and key != 0) {
-            try quads.appendSlice(p.gpa, it.shapeQuads());
+            // A widget recording sees only the calls of the Builder, and
+            // this copy makes none: the widget keeps no picture of this
+            // paint. A canvas that changes paints each frame anyway.
+            if (p.b.record) |r| r.broken = true;
+            // A replay: the mesh points and indices go to the end of the
+            // scene, and each mesh quad moves to them.
+            const pt0: u32 = @intCast(sc.mesh_pts.items.len);
+            const ix0: u32 = @intCast(sc.mesh_idx.items.len);
+            try sc.mesh_pts.appendSlice(p.gpa, it.shapePts());
+            const idx = it.shapeIdx();
+            try sc.mesh_idx.ensureUnusedCapacity(p.gpa, idx.len);
+            for (idx) |k| sc.mesh_idx.appendAssumeCapacity(pt0 + k);
+            const first = sc.quads.items.len;
+            try sc.quads.appendSlice(p.gpa, it.shapeQuads());
+            for (sc.quads.items[first..]) |*q| if (q.kind == mesh_kind) {
+                q.mesh[0] += ix0;
+            };
             return;
         }
-        const at = quads.items.len;
+        const at = sc.quads.items.len;
+        const pt_at = sc.mesh_pts.items.len;
+        const ix_at = sc.mesh_idx.items.len;
+        const nodes_at = sc.nodes.items.len;
+        const back_at = sc.backdrops.items.len;
         try p.itemPaint(it);
         const gpa = p.w.app.gpa;
-        // A mesh quad points into the points of this scene, so the cache
-        // keeps no paint with a mesh. A mesh costs in proportion to its
-        // points, not to its area, so it needs no cache of its spans.
-        for (quads.items[at..]) |q| if (q.kind == @backingInt(scene.Kind.mesh)) {
+        // A paint that adds a node or a backdrop keeps no cache: the copy
+        // has only the quads and the mesh.
+        if (sc.nodes.items.len != nodes_at or sc.backdrops.items.len != back_at) {
+            it.freeShape(gpa);
+            return;
+        }
+        // The cache keeps the mesh relative to the item, so a replay can
+        // put it anywhere in a later scene.
+        const n = sc.quads.items.len - at;
+        var buf: [16]scene.Quad = undefined;
+        const rel: []scene.Quad = if (n <= buf.len) buf[0..n] else gpa.alloc(scene.Quad, n) catch {
             it.freeShape(gpa);
             return;
         };
-        it.setShape(gpa, key, quads.items[at..]);
+        defer if (n > buf.len) gpa.free(rel);
+        @memcpy(rel, sc.quads.items[at..]);
+        for (rel) |*q| if (q.kind == mesh_kind) {
+            q.mesh[0] -= @intCast(ix_at);
+        };
+        const idx_src = sc.mesh_idx.items[ix_at..];
+        const idx_rel = gpa.alloc(u32, idx_src.len) catch {
+            it.freeShape(gpa);
+            return;
+        };
+        defer gpa.free(idx_rel);
+        for (idx_src, idx_rel) |k, *o| o.* = k - @as(u32, @intCast(pt_at));
+        it.setShape(gpa, key, rel, sc.mesh_pts.items[pt_at..], idx_rel);
     }
 
     /// The key of the paint of a shape: each input of `itemPaint` for the

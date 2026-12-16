@@ -180,7 +180,11 @@ pub const TextCache = struct {
 /// The cached paint of a shape: this head, then its quads, in one
 /// allocation, so an item has one pointer for it and a shape with no paint
 /// yet (off the view) has none.
-pub const ShapeHead = struct { key: u64, len: u32 };
+/// The head of the cached paint of a shape. After it come `len` quads,
+/// then `npts` mesh points and `nidx` mesh indices. The points and the
+/// indices are relative to the first of the item: a quad of a mesh has its
+/// first index from 0, and an index counts from the first point.
+pub const ShapeHead = struct { key: u64, len: u32, npts: u32 = 0, nidx: u32 = 0 };
 const shape_align = std.mem.Alignment.max(.of(ShapeHead), .of(scene.Quad));
 const shape_head = std.mem.alignForward(usize, @sizeOf(ShapeHead), @alignOf(scene.Quad));
 
@@ -308,23 +312,47 @@ pub const ItemT = struct {
         return q[0..h.len];
     }
 
+    /// The mesh points of the cached paint, relative to the item.
+    pub fn shapePts(it: *const ItemT) [][6]f32 {
+        const h = it.shape orelse return &.{};
+        const base: [*]u8 = @ptrCast(h);
+        const p: [*][6]f32 = @ptrCast(@alignCast(base + shape_head + h.len * @sizeOf(scene.Quad)));
+        return p[0..h.npts];
+    }
+
+    /// The mesh indices of the cached paint, relative to the item.
+    pub fn shapeIdx(it: *const ItemT) []u32 {
+        const h = it.shape orelse return &.{};
+        const base: [*]u8 = @ptrCast(h);
+        const p: [*]u32 = @ptrCast(@alignCast(base + shape_head + h.len * @sizeOf(scene.Quad) + h.npts * @sizeOf([6]f32)));
+        return p[0..h.nidx];
+    }
+
+    fn shapeBytes(len: usize, npts: usize, nidx: usize) usize {
+        return shape_head + len * @sizeOf(scene.Quad) + npts * @sizeOf([6]f32) + nidx * @sizeOf(u32);
+    }
+
     pub fn freeShape(it: *ItemT, gpa: std.mem.Allocator) void {
         const h = it.shape orelse return;
         const base: [*]u8 = @ptrCast(h);
-        gpa.rawFree(base[0 .. shape_head + h.len * @sizeOf(scene.Quad)], shape_align, @returnAddress());
+        gpa.rawFree(base[0..shapeBytes(h.len, h.npts, h.nidx)], shape_align, @returnAddress());
         it.shape = null;
     }
 
-    /// Keeps a copy of `quads`, the paint of the key `key`. With no
-    /// memory, the item has no cache and paints again the next time.
-    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, quads: []const scene.Quad) void {
+    /// Keeps a copy of `quads`, the paint of the key `key`, with the mesh
+    /// points and indices that the quads of a mesh use, relative to the
+    /// item. With no memory, the item has no cache and paints again the
+    /// next time.
+    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, quads: []const scene.Quad, pts: []const [6]f32, idx: []const u32) void {
         it.freeShape(gpa);
-        if (quads.len == 0 or quads.len > std.math.maxInt(u32)) return;
-        const base = gpa.rawAlloc(shape_head + quads.len * @sizeOf(scene.Quad), shape_align, @returnAddress()) orelse return;
+        if (quads.len == 0 or quads.len > std.math.maxInt(u32) or pts.len > std.math.maxInt(u32) or idx.len > std.math.maxInt(u32)) return;
+        const base = gpa.rawAlloc(shapeBytes(quads.len, pts.len, idx.len), shape_align, @returnAddress()) orelse return;
         const h: *ShapeHead = @ptrCast(@alignCast(base));
-        h.* = .{ .key = key, .len = @intCast(quads.len) };
+        h.* = .{ .key = key, .len = @intCast(quads.len), .npts = @intCast(pts.len), .nidx = @intCast(idx.len) };
         it.shape = h;
         @memcpy(it.shapeQuads(), quads);
+        @memcpy(it.shapePts(), pts);
+        @memcpy(it.shapeIdx(), idx);
     }
 
     pub fn tagNames(it: *const ItemT) []const []const u8 {
