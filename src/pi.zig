@@ -50,6 +50,9 @@ pub const ztk_host = struct {
 const script = @embedFile("pi_script");
 const gpa = pi.heap.allocator;
 const frame_us: i64 = 16_666;
+/// The GPU device of the board, which `tclos::gpu` turns on and off.
+var gpu_dev: ?ztk.gpu.Device = null;
+
 /// The frame of the back image that the screen shows.
 var presented_seq: u64 = 0;
 
@@ -128,7 +131,8 @@ fn run() u32 {
     app.splash_art = .lamplighter;
     // The GPU draws the clear and the opaque boxes at the start of each
     // frame; the reason is on the UART when it cannot.
-    ztk.gpu.device = @import("render/gpu/v3d.zig").open();
+    gpu_dev = @import("render/gpu/v3d.zig").open();
+    ztk.gpu.device = gpu_dev;
     // One fixed thread on each core; the CPU renderer draws the bands of
     // a frame on them.
     // Core 3 runs the driver of the Wi-Fi on its own, so the start of the
@@ -143,6 +147,7 @@ fn run() u32 {
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
+    it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
@@ -186,6 +191,18 @@ fn wifiTask() void {
 
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
     pi.smp.run(ctx, job, count);
+}
+
+/// `tclos::gpu ?on|off?`: uses the GPU for the full frames, or not, and
+/// gives the state. A test of the cost of the GPU path on the board.
+fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len > 2) return i.wrongArgs("tclos::gpu ?on|off?");
+    if (argv.len == 2) {
+        const w = try i.str(argv[1]);
+        const on = std.mem.eql(u8, w, "on") or std.mem.eql(u8, w, "1");
+        ztk.gpu.device = if (on) gpu_dev else null;
+    }
+    return .{ .str = if (ztk.gpu.device != null) "on" else "off" };
 }
 
 /// `tclos::servo DEG`: turns a hobby servo on GPIO 18 (pin 12) to DEG,
