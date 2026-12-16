@@ -968,7 +968,8 @@ pub fn build(b: *std.Build) void {
         pi_opts.addOption(u32, "pi_view_width", b.option(u32, "pi-view-width", "The width of the window of zig build pi in its own pixels (0: the framebuffer width)") orelse 0);
         // ReleaseSafe keeps the safety checks; ReleaseFast is the speed of a demo.
         const pi_fast = b.option(bool, "pi-fast", "Build zig build pi as ReleaseFast, with no safety checks") orelse false;
-        const pi_optimize: std.builtin.OptimizeMode = if (pi_fast) .ReleaseFast else .ReleaseSafe;
+        const pi_debug = b.option(bool, "pi-debug", "Build zig build pi as Debug: a fast build with each safety check, for work on drivers") orelse false;
+        const pi_optimize: std.builtin.OptimizeMode = if (pi_debug) .Debug else if (pi_fast) .ReleaseFast else .ReleaseSafe;
         const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = pi_optimize, .drop = drop.ztcl });
         const pi_mod = b.createModule(.{
             .root_source_file = b.path("src/pi.zig"),
