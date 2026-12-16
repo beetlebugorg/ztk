@@ -97,6 +97,7 @@ pub const addition_specs = [_]Spec{
 /// platform. An empty language is the language of the user.
 pub const spell_specs = [_]Spec{
     .{ .name = "-spellcheck", .db_name = "spellCheck", .db_class = "SpellCheck", .type = .boolean, .default = "0", .extra = true },
+    .{ .name = "-autocorrect", .db_name = "autoCorrect", .db_class = "AutoCorrect", .type = .boolean, .default = "0", .extra = true },
     .{ .name = "-spelllanguage", .db_name = "spellLanguage", .db_class = "SpellLanguage", .type = .string, .allow_empty = true, .extra = true },
 };
 
@@ -1318,6 +1319,22 @@ fn mayValidate(d: *const Data, keys: bool) bool {
 }
 
 /// `EntryInsertChars` of Tk, with the validation of a key.
+/// `-autocorrect 1`: replaces the word before the caret with the
+/// correction of the platform, as the part of the edit of a typed
+/// separator (ztk#1075).
+fn autocorrect(w: *Widget) void {
+    const e = &dataOf(w).edit;
+    const gpa = w.app.gpa;
+    const word = spell_mod.wordBefore(e.text()[0..e.byteOf(e.caret)]);
+    const fixed = spell_mod.correction(w, word, gpa) orelse return;
+    defer gpa.free(fixed);
+    const n = std.unicode.utf8CountCodepoints(word) catch return;
+    const first = e.caret - n;
+    deleteChars(w, first, e.caret);
+    if (w.life == .dead) return;
+    insertChars(w, first, fixed);
+}
+
 pub fn insertChars(w: *Widget, index: usize, text: []const u8) void {
     const d = dataOf(w);
     if (text.len == 0) return;
@@ -2086,6 +2103,8 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                     deleteChars(w, e.sel_first, e.sel_last);
                     if (w.life == .dead) return Value.empty;
                 }
+                if (!e.hasSelection() and spell_mod.isSeparator(text)) autocorrect(w);
+                if (w.life == .dead) return Value.empty;
                 insertChars(w, e.caret, try a.dupe(u8, text));
                 if (w.life == .dead) return Value.empty;
                 e.anchor = e.caret;

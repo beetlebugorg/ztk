@@ -51,6 +51,11 @@ const Fake = struct {
         return list;
     }
 
+    fn correct(_: *anyopaque, _: []const u8, word: []const u8, gpa: std.mem.Allocator) ?[]u8 {
+        if (!std.mem.eql(u8, word, "helo")) return null;
+        return gpa.dupe(u8, "hello") catch null;
+    }
+
     fn learn(_: *anyopaque, _: []const u8, word: []const u8, add: bool) void {
         if (count == learned.len or word.len > 16) return;
         @memcpy(learned[count][0..word.len], word);
@@ -66,6 +71,7 @@ fn start(h: *Harness, vt: *plat.Platform.VTable) !void {
     vt.* = h.app.platform.vtable.*;
     vt.spellCheck = Fake.check;
     vt.spellSuggest = Fake.suggest;
+    vt.spellCorrect = Fake.correct;
     vt.spellLearn = Fake.learn;
     h.app.platform.vtable = vt;
     Fake.reset();
@@ -192,4 +198,36 @@ test "spell: the menu of the macOS look puts the guesses, Ignore Spelling, and L
     // A right word has no spell items: Look Up comes first.
     _ = try h.eval(".e selection clear; set x [lindex [.e bbox 1] 0]; ::ztk::priv::textmenu .e $x 5 0 0");
     try t.expectEqualStrings("{Look Up “say”}", try spellItems(&h));
+}
+
+test "spell: -autocorrect replaces a word when a separator ends it (ztk#1075)" {
+    var h: Harness = undefined;
+    var vt: plat.Platform.VTable = undefined;
+    try start(&h, &vt);
+    defer h.deinit();
+    try t.expectEqualStrings("0 0 0", try h.eval("entry .e; ttk::entry .t; text .x; list [.e cget -autocorrect] [.t cget -autocorrect] [.x cget -autocorrect]"));
+    _ = try h.eval("destroy .e .t .x; entry .e -autocorrect 1; text .x -autocorrect 1 -undo 1; pack .e .x");
+    _ = try h.eval("focus .e");
+    try h.head.typeText(h.win, "say helo ");
+    try h.update();
+    try t.expectEqualStrings("{say hello } 10", try h.eval("list [.e get] [.e index insert]"));
+    _ = try h.eval("event generate .e <<Undo>>");
+    // Observed: the typing and the correction are one undo step.
+    try t.expectEqualStrings("", try h.eval(".e get"));
+    _ = try h.eval("focus .x");
+    try h.head.typeText(h.win, "say helo ");
+    try h.update();
+    try t.expectEqualStrings("{say hello } 1.10", try h.eval("list [.x get 1.0 1.end] [.x index insert]"));
+    _ = try h.eval(".x edit undo");
+    try t.expectEqualStrings("say helo", try h.eval(".x get 1.0 1.end"));
+    // Off: no change.
+    _ = try h.eval("destroy .e .x; entry .e; pack .e; focus .e");
+    try h.head.typeText(h.win, "helo ");
+    try h.update();
+    try t.expectEqualStrings("{helo }", try h.eval("list [.e get]"));
+    // -show: no correction.
+    _ = try h.eval("destroy .e; entry .p -autocorrect 1 -show *; pack .p; focus .p");
+    try h.head.typeText(h.win, "helo ");
+    try h.update();
+    try t.expectEqualStrings("{helo }", try h.eval("list [.p get]"));
 }

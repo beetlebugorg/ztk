@@ -49,7 +49,7 @@ test "textw: options and the messages of wish" {
         .{ ".t configure -tabstyle", "-tabstyle tabStyle TabStyle tabular tabular" },
         .{ ".t configure -autoseparators", "-autoseparators autoSeparators AutoSeparators 1 1" },
         .{ "llength [.t configure]", "44" },
-        .{ "llength [.t configure -all]", "47" },
+        .{ "llength [.t configure -all]", "48" },
         .{ ".t index end", "2.0" },
         .{ ".t index end-1c", "1.0" },
         .{ ".t get 1.0 end", "\n" },

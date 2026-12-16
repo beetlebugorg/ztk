@@ -8,6 +8,9 @@
 //! a key does not wait for a check, and the line under the insert cursor
 //! gets its underline once the typing stops. A change of the option or of
 //! the language clears the cache.
+//!
+//! `-autocorrect 1` replaces a word that a separator ends with the
+//! correction of the platform (`correction`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -185,6 +188,36 @@ pub fn active(w: *const Widget) bool {
         return wanted(w, v == .boolean and v.boolean);
     };
     return false;
+}
+
+/// True when `s` is one word separator that ends a word: a space, or
+/// one of `.,;:!?`.
+pub fn isSeparator(s: []const u8) bool {
+    return s.len == 1 and std.mem.indexOfScalar(u8, " .,;:!?", s[0]) != null;
+}
+
+/// The word that ends `before`: the last bytes that are no space and no
+/// separator. Empty when `before` ends with one of them.
+pub fn wordBefore(before: []const u8) []const u8 {
+    var i = before.len;
+    while (i > 0 and !std.ascii.isWhitespace(before[i - 1]) and std.mem.indexOfScalar(u8, ".,;:!?", before[i - 1]) == null) i -= 1;
+    return before[i..];
+}
+
+/// The correction of the platform for `word`, with `-autocorrect 1` and
+/// no `-show`. Null when there is none, or when it equals `word`.
+pub fn correction(w: *Widget, word: []const u8, gpa: std.mem.Allocator) ?[]u8 {
+    if (word.len == 0 or optionText(w, "-show").len > 0) return null;
+    const on = for (w.class.specs, 0..) |sp, i| {
+        if (std.mem.eql(u8, sp.name, "-autocorrect")) break w.opts[i].value == .boolean and w.opts[i].value.boolean;
+    } else false;
+    if (!on) return null;
+    const fixed = w.app.platform.spellCorrect(language(w), word, gpa) orelse return null;
+    if (std.mem.eql(u8, fixed, word) or fixed.len == 0) {
+        gpa.free(fixed);
+        return null;
+    }
+    return fixed;
 }
 
 /// The character offsets of the byte range `r` of `text`.

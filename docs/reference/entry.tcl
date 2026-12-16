@@ -660,6 +660,22 @@ command entry {
         error {entry .placeholderforeground2 -placeholderforeground nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
 
+    option -autocorrect {
+        value BOOLEAN
+        type boolean
+        default 0
+        dbname autoCorrect
+        dbclass AutoCorrect
+        summary {Replaces a word with the correction of the system when a separator ends it.}
+        description {
+            With 1, a space or one of `. , ; : ! ?` that the user types right after a word replaces the word with the automatic correction of the spell check of the system, when the system gives one that differs. The replace and the typed character are one undo step. An entry with `-show` gets no correction. The default is 0, as the option rewrites what the user types, and the option database can turn it on: `option add *Entry.autoCorrect 1`. The option acts on macOS, where the system has a correction; on another platform it has no effect yet. This option is an addition of ztk.
+        }
+        example {
+            entry .autocorrect -autocorrect 1
+            .autocorrect cget -autocorrect
+        } {1}
+        error {entry .autocorrect2 -autocorrect maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+    }
     option -spellcheck {
         value BOOLEAN
         type boolean

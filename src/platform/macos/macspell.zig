@@ -4,7 +4,7 @@
 //! `check` walks the text with checkSpellingOfString:startingAt:..., which
 //! gives the next misspelled word as a range of UTF-16 units, and turns
 //! each range into UTF-8 bytes. `suggest` gives the guesses of the
-//! checker, at most 5. `learn` adds a word to the dictionary of the user,
+//! checker, at most 5. `correct` gives its automatic correction of a word. `learn` adds a word to the dictionary of the user,
 //! or ignores it in the one document of the app, for the session. An
 //! empty language is the automatic language of the checker.
 //! Copyright (c) 2026 Jeremy Collins
@@ -88,6 +88,17 @@ pub fn suggest(lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u
         };
     }
     return out.toOwnedSlice(gpa) catch &.{};
+}
+
+/// The automatic correction of the checker for `word`, or null.
+pub fn correct(lang: []const u8, word: []const u8, gpa: std.mem.Allocator) ?[]u8 {
+    const c = checker() orelse return null;
+    const pool = objc.Pool.push();
+    defer pool.pop();
+    const s = objc.tempString(word);
+    const len = objc.call(fn (Id, objc.Sel) callconv(.c) usize, s, "length", .{});
+    const r = objc.call(fn (Id, objc.Sel, NSRange, Id, ?Id, isize) callconv(.c) ?Id, c, "correctionForWordRange:inString:language:inSpellDocumentWithTag:", .{ NSRange{ .location = 0, .length = len }, s, language(lang), tag(c) }) orelse return null;
+    return gpa.dupe(u8, objc.utf8(r)) catch null;
 }
 
 pub fn learn(word: []const u8, add: bool) void {

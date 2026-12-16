@@ -880,6 +880,9 @@ pub const Platform = struct {
         /// The suggestions of the system for a misspelled word, at most
         /// 5, each allocated with `gpa`, as the list.
         spellSuggest: ?*const fn (ptr: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 = null,
+        /// The automatic correction of the system for a word, allocated
+        /// with `gpa`, or null when it has none, for `-autocorrect`.
+        spellCorrect: ?*const fn (ptr: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) ?[]u8 = null,
         /// Adds a word to the dictionary of the user (`add`), or ignores
         /// it for the session.
         spellLearn: ?*const fn (ptr: *anyopaque, lang: []const u8, word: []const u8, add: bool) void = null,
@@ -1265,6 +1268,12 @@ pub const Platform = struct {
     /// The suggestions for a misspelled word, each allocated with `gpa`.
     pub fn spellSuggest(p: Platform, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 {
         const f = p.vtable.spellSuggest orelse return &.{};
+        return f(p.ptr, lang, word, gpa);
+    }
+    /// The automatic correction of the system for a word, allocated with
+    /// `gpa`, or null.
+    pub fn spellCorrect(p: Platform, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) ?[]u8 {
+        const f = p.vtable.spellCorrect orelse return null;
         return f(p.ptr, lang, word, gpa);
     }
     /// Adds a word to the dictionary of the user, or ignores it for the

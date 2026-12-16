@@ -37,6 +37,7 @@ const buffer = @import("../text_widget/buffer.zig");
 const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textview = @import("textview.zig");
+const spell = @import("../spell.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
@@ -250,6 +251,28 @@ fn viaCommand(w: *Widget, words: []const Value) ztcl.Error!void {
     _ = try it.eval(try it.str(try ztcl.value.newList(a, all)));
 }
 
+/// `-autocorrect 1`: replaces the word before the insert cursor with the
+/// correction of the platform, in one compound action with the typed
+/// separator (ztk#1075). True when it replaced the word.
+fn autocorrect(w: *Widget) bool {
+    const d = text.data(w);
+    const gpa = w.app.gpa;
+    const p = insertPos(w);
+    if (p.line >= d.buf.lineCount()) return false;
+    const line = d.buf.lineText(p.line);
+    const word = spell.wordBefore(line[0..d.buf.byteAt(p)]);
+    const fixed = spell.correction(w, word, gpa) orelse return false;
+    defer gpa.free(fixed);
+    const n = buffer.countChars(word);
+    const first: Pos = .{ .line = p.line, .ch = p.ch - n };
+    separator(w);
+    d.compound = true;
+    text.deleteText(w, first, p);
+    const end = text.insertText(w, first, fixed) catch return true;
+    setInsert(w, end);
+    return true;
+}
+
 fn insertTyped(w: *Widget, s: []const u8) ztcl.Error!void {
     if (s.len == 0 or !normal(w)) return;
     // A control character of a key with Control has no text to insert.
@@ -263,11 +286,13 @@ fn insertTyped(w: *Widget, s: []const u8) ztcl.Error!void {
     const d = text.data(w);
     // A typed text that replaces the selection is one compound action
     // with the delete, as `tk::TextInsert` makes it.
-    const compound = insideSel(w, insertPos(w));
+    var compound = insideSel(w, insertPos(w));
     if (compound) {
         separator(w);
         d.compound = true;
         _ = deleteSel(w);
+    } else if (spell.isSeparator(s) and autocorrect(w)) {
+        compound = true;
     }
     defer if (compound) {
         d.compound = false;

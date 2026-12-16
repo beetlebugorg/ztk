@@ -328,6 +328,7 @@ pub const AppKit = struct {
         .textInput = vTextInput,
         .spellCheck = vSpellCheck,
         .spellSuggest = vSpellSuggest,
+        .spellCorrect = vSpellCorrect,
         .spellLearn = vSpellLearn,
         .textContext = vTextContext,
         .textCaret = vTextCaret,
@@ -1511,6 +1512,10 @@ pub const AppKit = struct {
 
     fn vSpellSuggest(_: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) [][]u8 {
         return macspell.suggest(lang, word, gpa);
+    }
+
+    fn vSpellCorrect(_: *anyopaque, lang: []const u8, word: []const u8, gpa: std.mem.Allocator) ?[]u8 {
+        return macspell.correct(lang, word, gpa);
     }
 
     fn vSpellLearn(_: *anyopaque, _: []const u8, word: []const u8, add: bool) void {
