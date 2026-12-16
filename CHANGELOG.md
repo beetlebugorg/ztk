@@ -2,6 +2,123 @@
 
 ## Unreleased
 
+## v1.0.0-beta.22 (2026-12-16)
+
+An on-screen keyboard in the window of the app, `ztk::keyboard`, with forms for phones and tablets, an emoji picker, and 22 more languages; the feel of macOS: the key bindings of the user, Share, spell check, autocorrect, and the Tk 8.6 and 9.1 suites as Aqua; pinch and touch on macOS, Wayland, Windows, and the web; the error codes of Tk for bad subcommands and options, found by a fuzz test against wish; and Tcl 9.1 by default in the Zig API.
+
+### On-screen keyboard
+
+- **An on-screen keyboard in the window of the app (#717).** `ztk::keyboard` draws a keyboard at the bottom of the window when an entry, a spinbox, a combobox, or a text widget has the focus. It is on by default on the direct backend of Linux, which has no keyboard of the system, and `ztk::keyboard configure -mode on` turns it on elsewhere. It has the layouts en-US, de, fr, es, sv, ru, and el, a globe key for the next language, the variants of a key on a long press, and the dead keys of fr and es. Its language follows the locale. Its keys go to the field as the keys of a real keyboard do, and the field moves up above it.
+- **The page of `ztk::keyboard` shows the keyboard on macOS and in a web page,** beside the pictures of the Pi, Wayland, and the headless backend.
+- **On iOS, `ztk::keyboard -mode on` hides the keyboard of the system:** the keyboard of ztk showed under the keyboard of the system. A hardware keyboard still types.
+- **`ztk::keyboard` forms for phones and tablets** (#2429): the keys follow the size of the window and change when it turns: a phone form with keys as wide as a finger, a lower phone form in landscape, and a tablet form in portrait with the number row, keys for two thumbs, and `-split 1`. `-form` sets the form. The pages `123` and `#+=`, caps lock with two taps of shift, a popup over a pressed letter, and the keys of a field type with `ztk::keyboard field W -inputtype number|email|url` (a spinbox with numbers shows the digits). A window with a short side under 600 pixels, such as 800x480, now has the phone form in landscape.
+- **`ztk::keyboard` emoji picker** (#2430): an emoji key next to the space bar opens a picker in the place of the keys, with the groups of Unicode 17.0, a row of the recent emoji, a search by the CLDR name, and the five skin tones on a long press. The grid scrolls by touch and by the wheel, and each emoji goes to the field as one commit. The emoji table comes from the Unicode file `emoji-test.txt` at build time.
+- **The on-screen keyboard has a Hindi layout.** The layout `hi` is InScript: the vowel signs and the common consonants on the base level, the vowels and the aspirated consonants on the shift level, and the nukta forms on a long press.
+- **The on-screen keyboard has 19 more languages:** `en-GB`, `it`, `pt`, `pt-BR`, `nl`, `da`, `nb`, `fi`, `is`, `pl`, `cs`, `sk`, `hu`, `ro`, `hr`, `tr`, `uk`, `bg`, and `sr`, each with the variants of its letters on a long press. A locale such as `pt_BR` or `en_GB` now selects its own layout.
+- **The on-screen keyboard has Hebrew and Arabic:** the layouts `he` and `ar` place their keys from right to left, with return at the right of the bottom row. Before, a right-to-left layout also turned its bottom row around.
+- **`ztk::keyboard` answers to a press** (#2432): the popup of a pressed key sits above the key on the side away from the thumb, shows the text that goes in with a dead key joined, and stays 150 ms after the release. A finger slides to correct a key before the release, and the outline of a sent key flashes. `-strip 1` shows the last 8 texts typed at the top of the keyboard. In en-US and en-GB the hit area of a letter grows when a table of letter pairs makes it likely after the character before the cursor. A press of 300 ms on the space bar and a slide move the cursor. Backspace deletes at the press, and held, it deletes characters after 500 ms and words after 1 s. `-haptics 1` plays a light haptic through the device host of the embedder, and `-command` runs a script for each sent key.
+- **On-screen keyboard:** on Windows, a text field gets no focus of TSF
+  while the keyboard of `ztk::keyboard` shows, so the touch keyboard of
+  Windows does not show over it (#2433).
+`border-style` in `ztk::style` takes `dashed`, `dotted`, `double`, `none`, and `hidden`. A box with square corners draws dashes of 3 widths with gaps of 2 widths, square dots, or two lines; a box with round corners draws them solid.
+
+### macOS and Aqua
+
+- **`focus -force` on macOS brings the window to the front:** in the macOS look, the toplevel of the widget goes to the top of the stacking order, as wish does.
+- **The scroller of macOS:** a scrollbar of the modern theme on macOS is 17 points thick, with a knob of 11 points, 3 points inside each side and each end, as `NSScroller` measures. The `min-width` (vertical) or `min-height` (horizontal) of a sheet sets the thickness of a scrollbar.
+- **The option -autocorrect replaces a word with the correction of the system.** With `-autocorrect 1` on an entry, a ttk::entry, or a text widget, a space or a mark of the end of a sentence typed after a word replaces the word with the correction of the spell check of macOS, as one undo step. It is off by default and gives nothing under `-show`.
+- **The key bindings of the user on macOS:** in the macOS look, the keys of `~/Library/KeyBindings/DefaultKeyBinding.dict` move and delete in Text and Entry widgets, as in the text fields of Cocoa. A key with an action that ztk does not have is left out.
+- **The reference counts -autocorrect in the options of entry, ttk::entry, and text.** The examples of `configure` give the new count, and the lists of the options of ztk name it.
+- **The text menu of the macOS look has Share….** It gives the selected text to the share sheet of macOS, as in a text field of Cocoa.
+- **On macOS, `-spellcheck` uses the spell check of the system.** It underlines the misspelled words, and the text menu offers the guesses, Ignore Spelling, and Learn Spelling.
+- **Under the windowing system aqua, the dialogs and the entry act as Tk on macOS.** `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory`, and `tk_messageBox` take the options of Tk on macOS, with `-command`, and ignore `tk_strictMotif`. An entry that loses the selection keeps its range, as on macOS and Windows.
+- **The Tk suite runs as Aqua on macOS:** `tools/tksuite.tcl -ws aqua` runs Tk 8.6.16 with `tk windowingsystem` aqua, so the tests of Aqua run, with the totals of real wish on macOS. The first run: 8,304 of 9,535 tests pass, 51 fail, and 8 are blocked.
+- **Under the windowing system aqua, a ttk entry that loses the selection clears it, as in Tk.** Only the classic entry and spinbox keep the range.
+- **Under the windowing system aqua, `wm` acts as Tk on macOS.** A raised toplevel goes above an `overrideredirect` toplevel, and `wm iconphoto` with an empty photo is an error.
+- **Under aqua, a text keeps its selection on a loss, and a window has no side border for `winfo containing`.** A text that loses the selection keeps `sel`, as on macOS and Windows. The frame of a window of the headless screen has a title bar and no border, as a window of macOS.
+- **`%k` on macOS gives the key code of wish.** A key event, real or from `event generate`, has the key code of macOS in its high byte and the character in its low bits, as wish 8.6 gives on macOS.
+- **The apps of one process share the keyboard, and Tk 9 under aqua sorts the options of the file dialogs and takes Command and Option in a treeview.** `focus -force` in one app takes the focus from the other apps of the process, as in Tk on macOS. Under the windowing system aqua with Tk 9, the file dialogs list their options in the order of their names. Under aqua, Command with Home and End and Option with Up and Down move the focus of a ttk::treeview, as Control does.
+
+### Windows
+
+- **ztk::win::backdrop:** `auto` gives the backdrop of a window back to
+  the modern theme, after a script chose another one (ztk#1078).
+- **ztk::win::backdrop:** the backdrop that a script sets, such as
+  `tabbed` (Mica Alt) for a window with tabs, stays over the Mica of the
+  modern theme (ztk#1078).
+- **Scrollbar:** the part `::arrow` gives the modern scrollbar arrows at
+  its ends. On Windows the Fluent sheet shows them on the hover, and the
+  thumb grows in 167 ms, as the scroll bar of WinUI does (ztk#1079).
+- **Wheel:** on Windows, a step of the wheel scrolls a flex container by
+  the lines of the wheel in the settings of the system, 16 pixels for
+  each line, as WinUI does (ztk#1079).
+- **On Windows the list of a combobox and a tooltip are windows of their own** (#2414): they can extend past the window, and with the theme of Windows they have the Acrylic backdrop, the round corners, and the shadow of the system, as a flyout of WinUI.
+- **%k on Windows:** a key gives its virtual key as `%k`, as wish does on
+  Windows: 65 for `a`, also for `event generate` with no `-keycode`
+  (#2415).
+- **tk busy:** the default cursor follows the windowing system, as in
+  Tk: `watch` on x11, also on a Windows host, and `wait` on win32
+  (#2418).
+- **Stdin:** on Windows, `ztk` with no script reads its commands on stdin
+  from a pipe or a file, as wish does (#2419).
+- **-encoding:** `ztk -encoding NAME FILE` with `--allow` reads the script
+  in NAME, as in Tk_MainEx (#2420).
+- **Headless display:** on Windows, the headless apps of one
+  `ZTK_HEADLESS_DISPLAY` folder share a display, as on Linux and macOS:
+  the selection, `send`, `winfo interps`, and the focus between apps
+  (#2421).
+
+### Touch, pinch, and trackpads
+
+- **A pinch of a trackpad on Wayland gives `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`**, from `zwp_pointer_gestures_v1`, with `%d` the scale of the compositor since the start (#2422).
+- **A pinch of a trackpad in the browser no longer pans:** the browser sends a pinch as a wheel with `ctrlKey`, and it now goes to `<Control-MouseWheel>`, so a binding zooms, as on the desktop. In Safari, the gesture events of a pinch take the same path, and the page itself does not zoom.
+- **A trackpad zooms a map** (ztk#2426): a `<MouseWheel>` binding of a canvas, a listbox, or a treeview now gets a two-finger scroll of a trackpad, also in the browser. The first bind tag that binds `<TouchpadScroll>` or `<MouseWheel>` takes the scroll, so a binding of the widget comes before the `<TouchpadScroll>` binding of its class.
+- **A pinch of a trackpad on macOS and in a browser gives the pinch events:** `<<PinchBegan>>`, `<<PinchMoved>>`, and `<<PinchEnded>>`, with `%d` the scale since the start, as on Windows and on a phone. A pinch in a browser still gives `<Control-MouseWheel>` too.
+- **A finger on a touch screen of Windows works as on a phone** (#2416): the pointer of the first finger, the tap, the pan of a view with its glide, the pinch, and `<<TouchBegan>>`, `<<TouchMoved>>`, and `<<TouchEnded>>` for each finger.
+- **Pinch:** on Windows, the pinch of a precision touchpad and the zoom of
+  two fingers on a touch screen give `<<PinchBegan>>`, `<<PinchMoved>>`,
+  and `<<PinchEnded>>` with the scale in `%d`, where the pinch of a
+  touchpad gave a scroll (#2422).
+
+### Tk compatibility
+
+- **The -height of an arc (#2387).** With Tcl 9.1, `itemconfigure` of an arc takes the ends of the arc as the chord, as Tk 9.1 does, and lists `-height`. A bad value gives the error of Tk 9.1. The `-start` and `-extent` of an arc read as doubles, such as `0.0`.
+- **`::tk::startOfCluster` and `::tk::endOfCluster` give whole grapheme clusters** (#2387), as Tk 9.1 with ICU does: a letter with a combining mark is one cluster, so the cursor of an entry and a spinbox in Tcl 9.1 mode moves over it as one character.
+- **The test image of a frame background (#2387).** A frame or toplevel with a `-backgroundimage` of the test image type logs `get` and each `display`, as Tk 9.1 does, so the tests frame-15.6 to frame-15.14 pass.
+- **Recursive cascade of a clone (#2387).** A cascade entry of a cloned menu that names a menu above it made ztk clone without end and crash. In Tcl 9.1 mode it is the error of Tk 9.1, `cannot add recursive cascade menu`; in Tcl 8.6 mode the entry gets no clone.
+- **A tag of a text widget has the option -locale at Tk 9.1.** `pathName locale index` gives the `-locale` of the tag of the highest priority at the index that has one, else the `-locale` of the widget, as in Tk 9.1 (textTag-1.38 and 1.39 of its suite). Tk 8.6 has no such option.
+- **`winfo visualsavailable` lists a TrueColor visual of 32 bits** (#2387), as an X server with an ARGB visual does: `-visual {truecolor 32}` and `-visual 0x23` choose it, and `winfo depth` gives 32 for its windows.
+`canvas` gives the error codes of wish for a bad `find` or `addtag` search command, a bad `select` option, a bad screen distance, and a bad `xview` or `yview` option. With Tcl 9.1, one word after `xview` or `yview` that is no index is a usage error, as in wish 9.1. `canvasx` and `canvasy` read an integer past 64 bits as wish does.
+- **Codes of image and embed lookups (#2400).** A bad subcommand of `image`, and of the `image` and `window` subcommands of a text widget, gives the error code `TCL LOOKUP INDEX`, as `wish` does.
+`listbox` gives the error codes of wish for a bad index and a row out of range. With Tcl 9.1, `index` gives the empty string for an index before the first row, as wish 9.1 does, and an index past 64 bits is past the end.
+- **Error codes of a bad subcommand or option name (#2400).** A bad subcommand of a command or a widget, and a bad option of a subcommand, give `-errorcode` `TCL LOOKUP INDEX option` or `command` with the name, as in Tk, not `NONE`. A bad option of a file dialog gives `TK LOOKUP OPTION`.
+`pack` and `grid` give the error codes of wish: `TK GEOMETRY TOPLEVEL`, `TK PACK NOT_PACKED`, `TK GRID BAD_PARAMETER`, and `TK GRID SHORTCUT_USAGE`. `pack forget` of an unknown name returns its message with no error, as wish does. With Tcl 9.1, `pack append`, `before`, `after`, and `unpack` are bad subcommands, as in Tk 9.1.
+`text` gives the errors of wish for a bad subcommand of `mark`, `tag`, `edit`, and `peer`: "ambiguous" for a prefix of more than one name, and the code `TCL LOOKUP INDEX`. `text debug` takes a number as a boolean.
+`tk`, `font`, and `winfo` give the error codes of wish for a bad window, option, font, or atom. `tk useinputmethods` takes a number as a boolean, `font metrics -x` names the bad option, and Tcl 9.1 has `winfo isdark` and takes an empty font as the default font.
+The ttk widgets give the error of wish for a bad or ambiguous word of a subcommand, with the code `TCL LOOKUP INDEX`. `ttk::treeview` gives the usage texts of wish 8.6 and 9.1, an error for `drop` with a word, an overflow for `xview` and `yview` of an integer past 64 bits, and the codes of a bad cell and a column out of bounds. With Tcl 9.1, `ttk::toggleswitch` has the empty `-underline` of Tk 9.1, `switchstate` takes a number, and `get` takes an integer.
+- **The size of a treeview with the focus (#2406).** A change of the focus no longer grows a `ttk::treeview`: its requested width comes from the `-width` of its columns, not from their widths after the stretch, so Tab through a window keeps its size.
+- **vwait options of Tcl 9.1 (#2412).** With `--tcl 9.1`, `vwait` takes the options of TIP 455: `-readable`, `-writable`, `-timeout`, `-variable`, `-all`, and `-extended`.
+- **vwait wakes at once for a channel (#2412).** A thread watches the channels with a handler of `fileevent` and ends the wait of the loop when one is ready, so a socket handler runs about 0.2 ms after the write in place of up to 5 ms.
+- **Tcl 9.1 in the Zig API (#2413).** `Ui.init` runs its scripts at Tcl 9.1 by default, as the `ztk` program and libztk do, so a treeview has the same height in each language. `.tcl = "8.6"` in the options gives Tcl 8.6.
+- **The border and padding of a ttk image element (#2423).** An image element of a layout draws in 9 parts with its `-border`, places its image with its `-sticky` and the `-sticky` of its node, and gives its children its box less `-padding`. A `ttk::frame` and a `ttk::labelframe` take no size from their layout, as in Tk.
+- **The image elements of a ttk layout (#2423).** ztk draws each image element of a `ttk::style layout` of the script, with the image of the state from its map, and draws a node again as the node cache of Tk 9.1 does. `-width` and `-height` of a `ttk::frame` win over the size of its layout.
+- **Key code of a generated key (#699).** `event generate` with a key and no `-keycode` gives `%k` the key code of the symbol on a US keyboard, as `wish` does: 38 for `a`.
+
+### Embedding, tools, and docs
+
+- **The error fields of the ztcl interpreter are in `it.err`.** A Zig program that embeds ztk and reads a field such as `it.error_info`, `it.error_code`, `it.error_line`, or `it.in_error` now reads `it.err.info`, `it.err.code`, `it.err.line`, or `it.err.active` (ztcl#1638). Scripts see no change.
+- **The host fields of the ztcl interpreter are in `it.hosts`.** A Zig program that embeds ztk and sets a field such as `it.clock_host`, `it.exec_host`, `it.net`, or `it.host_env` now sets `it.hosts.clock`, `it.hosts.exec`, `it.hosts.net`, or `it.hosts.env` (ztcl#1638). Scripts see no change.
+- **`canvas pdf` keeps the alpha of the stops of a gradient:** a fill with a linear or a radial gradient whose stops have alpha now has a soft mask in the PDF, so a light that fades to clear shows as `canvas image` shows it.
+- **PDF view examples (#2407).** `ztk::pdfview` has a widget page with a live example, a viewer in `examples/pdfview.tcl` (page field, previous and next, zoom, fit width, fit page, and keys), a card in the gallery, and examples on its command page of a file, the zoom, and the page.
+- **A Go app keeps its thread (#2408).** `ztk.New` locks the calling goroutine to its thread, and `Close` unlocks it. Before, the scheduler could move the goroutine to another thread between two calls, where libztk found no Go command and the program stopped with a signal.
+- **Probes through a compact (#2409).** A probe of `ztcl::probe` and its records stay after ztk compacts the memory of the interpreter.
+- **opacity on text:** the text of a Label, a Button, and each widget that draws a text of its style has the `opacity` of the style, as its background and border have it.
+- **text-decoration:** `underline` and `line-through` draw a line under the text of a label, a button, a menu entry, a tab, or a cell, or through it. A Tk font with `underline` or `overstrike`, such as `{Helvetica 20 overstrike}`, draws the same lines.
+- **ztk uses a ztcl that collects at 4 MiB of new blocks.** Two tests of the compact turn the collector off, so they still reach the threshold of the compact (#2417).
+- **The web page runs a project folder of examples:** an example with `main.tcl` and its own files, such as `vector`, loads its files into the memory file system of the page, so its `source` and `ztk::style load` find them.
+- **`image copy` of a photo with no zoom, no subsample, and no `-to` region copies each row with one memory copy**, about 8 times faster (#2427).
+- **The tests "r3 init: App.init" fail at fewer allocations.** Each test fails at each of the first and last 32 allocations and at each 16th between them. The three tests took 29 s in a Debug build and now take 3 s, so a loaded host no longer runs them past their watchdog. The wake test of #827 waits 20 s.
+
 ## v1.0.0-beta.21 (2026-12-14)
 
 Tk 9.1 compatibility of the canvas, the treeview, ttk, photos, menus, and the messages of many commands; a fuzz test of each Tk command against wish 8.6 and 9.1; Korean input in entries and text widgets; Arabic letters that join and fallback fonts for scripts that the faces lack; and the Chromium engine on Windows again.
