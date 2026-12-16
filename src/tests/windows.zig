@@ -406,6 +406,67 @@ test "windows: a fine step of a wheel with no MK_CONTROL is a scroll and no pinc
     try t.expect(sc.scroll.pixels and sc.scroll.dy < 0);
 }
 
+/// The finger of the stand-in of GetPointerTouchInfo: id 7 is a finger
+/// at the screen point `finger_pt` with `finger_flags`; other ids are no
+/// finger, as a mouse or a pen.
+var finger_pt: w32.POINT = .{};
+var finger_flags: w32.DWORD = 0;
+fn fakeTouchInfo(id: u32, info: *w32.POINTER_TOUCH_INFO) bool {
+    if (id != 7) return false;
+    info.* = .{ .pointerInfo = .{ .pointerType = w32.PT_TOUCH, .pointerId = id, .pointerFlags = finger_flags, .ptPixelLocation = finger_pt }, .touchMask = w32.TOUCH_MASK_PRESSURE, .pressure = 512 };
+    return true;
+}
+
+test "windows: the pointer messages of a finger become touch events" {
+    if (!enabled()) return;
+    var events: std.ArrayListUnmanaged(Event) = .empty;
+    defer events.deinit(t.allocator);
+    const o = try openHidden(&events);
+    defer o.b.deinit();
+    be.Win32.touch_info = fakeTouchInfo;
+    defer be.Win32.touch_info = be.Win32.systemTouchInfo;
+    const s = o.w.scale;
+    finger_pt = .{ .x = @intFromFloat(@round(40 * s)), .y = @intFromFloat(@round(20 * s)) };
+    _ = w32.ClientToScreen(o.hwnd, &finger_pt);
+    finger_flags = w32.POINTER_FLAG_INCONTACT;
+    try t.expectEqual(@as(w32.LRESULT, 0), w32.SendMessageW(o.hwnd, w32.WM_POINTERDOWN, 7, 0));
+    finger_pt.x += @intFromFloat(@round(10 * s));
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERUPDATE, 7, 0);
+    // A finger that hovers gives no event.
+    finger_flags = 0;
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERUPDATE, 7, 0);
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERUP, 7, 0);
+    try pollAll(o.b, &events);
+    var touches: [4]event.TouchPhase = undefined;
+    var n: usize = 0;
+    for (events.items) |e| if (e == .touch) {
+        try t.expect(n < touches.len);
+        touches[n] = e.touch.phase;
+        n += 1;
+        try t.expectEqual(@as(u32, 7), e.touch.id);
+        try t.expectApproxEqAbs(@as(f32, 20), e.touch.y, 0.5);
+        try t.expectApproxEqAbs(@as(f32, 0.5), e.touch.pressure, 0.001);
+    };
+    try t.expectEqualSlices(event.TouchPhase, &.{ .began, .moved, .ended }, touches[0..n]);
+    try t.expect(has(events.items, .button) == null);
+    const m = for (events.items) |e| (if (e == .touch and e.touch.phase == .moved) break e) else return error.NoMove;
+    try t.expectApproxEqAbs(@as(f32, 50), m.touch.x, 0.5);
+
+    // A cancelled contact ends as cancelled.
+    finger_flags = w32.POINTER_FLAG_INCONTACT;
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERDOWN, 7, 0);
+    finger_flags = w32.POINTER_FLAG_CANCELED;
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERUP, 7, 0);
+    try pollAll(o.b, &events);
+    const last = events.items[events.items.len - 1];
+    try t.expectEqual(event.TouchPhase.cancelled, last.touch.phase);
+
+    // A pointer that is no finger gives no touch event.
+    _ = w32.SendMessageW(o.hwnd, w32.WM_POINTERDOWN, 8, 0);
+    try pollAll(o.b, &events);
+    try t.expect(has(events.items, .touch) == null);
+}
+
 fn keyLparam(scan: u32, extended: bool, up: bool) w32.LPARAM {
     var v: u32 = 1 | (scan << 16);
     if (extended) v |= 1 << 24;

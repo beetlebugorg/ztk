@@ -6,6 +6,8 @@ This page has the parts that are the same on Android and on iOS: touch, the soft
 
 ## Touch
 
+A touch screen of a desktop works the same way: on Windows (`WM_POINTER`, #2416) and on Linux with Wayland, each finger gives the events of this section, and a mouse keeps the events of a mouse.
+
 The first finger on the screen is the pointer. A finger down is a press of button 1, a move is `<B1-Motion>`, and a finger up is a release of button 1. So a binding for the mouse works for a finger with no change:
 
 - A tap is a click. A tap on a button, a check button, a radio button, or a tab of a notebook invokes it.
@@ -111,7 +113,7 @@ The pinch of a trackpad gives the same three events, to the widget under the poi
 | Platform | Source | Begin and end | Scale |
 |---|---|---|---|
 | Windows | A precision touchpad: `WM_MOUSEWHEEL` with `MK_CONTROL`, and a step that is no whole step of 120 or no Ctrl key down | The first step; 150 ms with no step | The product of `exp(delta / 360)` of each step: 360 is the K of 300 of a browser, in the units of Windows (120 for each 100 of a browser) |
-| Windows | A touch screen: `WM_GESTURE` with `GID_ZOOM` | `GF_BEGIN`, `GF_END` | The distance of the fingers over the distance at the start |
+| Windows | A touch screen: two fingers of `WM_POINTER`, as on a phone | The second finger goes down; a finger goes up | The distance of the fingers over the distance at the start |
 | Linux, Wayland | `zwp_pointer_gestures_v1`: the pinch of the pointer, where the compositor has it | `begin`, `end` (a cancelled end is an end) | The `scale` of each `update`, which is the scale since `begin` |
 | macOS | A trackpad: `magnifyWithEvent:` | The phase of the event | The product of 1 + `magnification` of each step |
 | A browser | Chrome and Firefox: a `wheel` with `ctrlKey` | The first step; 150 ms with no step | The product of `exp(-deltaY / 300)` of each step |

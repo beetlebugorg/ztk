@@ -1484,6 +1484,45 @@ pub const Win32 = struct {
         } });
     }
 
+    /// Reads a pointer of a touch screen: `GetPointerTouchInfo`, or the
+    /// stand-in of a test.
+    pub var touch_info: *const fn (id: u32, info: *w32.POINTER_TOUCH_INFO) bool = systemTouchInfo;
+
+    pub fn systemTouchInfo(id: u32, info: *w32.POINTER_TOUCH_INFO) bool {
+        var kind: w32.DWORD = 0;
+        if (w32.GetPointerType(id, &kind) == 0 or kind != w32.PT_TOUCH) return false;
+        return w32.GetPointerTouchInfo(id, info) != 0;
+    }
+
+    /// The touch event of a pointer message of a finger. Gives false for a
+    /// pointer that is no finger. A finger that hovers (an update with no
+    /// contact) gives no event, and the message stops here too, so the
+    /// system makes no mouse message from the finger.
+    fn touch(b: *Win32, rec: *WinRec, msg: w32.UINT, id: u16) bool {
+        var info: w32.POINTER_TOUCH_INFO = .{};
+        if (!touch_info(id, &info)) return false;
+        const flags = info.pointerInfo.pointerFlags;
+        const phase: event.TouchPhase = switch (msg) {
+            w32.WM_POINTERDOWN => .began,
+            w32.WM_POINTERUPDATE => if (flags & w32.POINTER_FLAG_INCONTACT != 0) .moved else return true,
+            w32.WM_POINTERUP => if (flags & w32.POINTER_FLAG_CANCELED != 0) .cancelled else .ended,
+            else => .cancelled,
+        };
+        var pt = info.pointerInfo.ptPixelLocation;
+        _ = w32.ScreenToClient(rec.hwnd, &pt);
+        const w = rec.win;
+        b.push(.{ .touch = .{
+            .window = w,
+            .id = id,
+            .phase = phase,
+            .x = @as(f32, @floatFromInt(pt.x)) / w.scale,
+            .y = @as(f32, @floatFromInt(pt.y)) / w.scale,
+            .pressure = if (info.touchMask & w32.TOUCH_MASK_PRESSURE != 0) @as(f32, @floatFromInt(info.pressure)) / 1024 else 1,
+            .time_ms = msgTime(),
+        } });
+        return true;
+    }
+
     fn down(vk: c_int) bool {
         return w32.GetKeyState(vk) < 0;
     }
@@ -1822,8 +1861,19 @@ pub const Win32 = struct {
                 } });
                 return 0;
             },
+            w32.WM_POINTERDOWN, w32.WM_POINTERUPDATE, w32.WM_POINTERUP, w32.WM_POINTERCAPTURECHANGED => {
+                // A finger on a touch screen gives the touch events of the
+                // core, which makes the pointer, the tap, the pan with its
+                // glide, and the pinch (#2416). A mouse, a pen, or a
+                // touchpad goes on to the mouse messages of the system.
+                if (b.touch(rec, msg, @truncate(wp))) return 0;
+                return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);
+            },
             w32.WM_GESTURE => {
-                // The zoom of two fingers on a touch screen (#2422).
+                // The zoom of two fingers on a touch screen (#2422). The
+                // system sends it only for the fingers whose pointer
+                // messages reach DefWindowProc; the core makes the pinch
+                // of the touch events of WM_POINTER (#2416).
                 var gi: w32.GESTUREINFO = .{};
                 const h: ?*anyopaque = @ptrFromInt(@as(usize, @bitCast(lp)));
                 if (w32.GetGestureInfo(h, &gi) == 0 or gi.dwID != w32.GID_ZOOM) return w32.DefWindowProcW(rec.hwnd, msg, wp, lp);

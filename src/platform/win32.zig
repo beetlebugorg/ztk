@@ -153,6 +153,47 @@ pub const GESTUREINFO = extern struct {
 };
 pub extern "user32" fn GetGestureInfo(h: ?*anyopaque, info: *GESTUREINFO) callconv(.winapi) BOOL;
 pub extern "user32" fn CloseGestureInfoHandle(h: ?*anyopaque) callconv(.winapi) BOOL;
+
+// The pointer messages of a finger on a touch screen (#2416).
+pub const WM_POINTERUPDATE: UINT = 0x0245;
+pub const WM_POINTERDOWN: UINT = 0x0246;
+pub const WM_POINTERUP: UINT = 0x0247;
+pub const WM_POINTERCAPTURECHANGED: UINT = 0x024C;
+pub const PT_TOUCH: DWORD = 2;
+pub const POINTER_FLAG_INCONTACT: DWORD = 0x4;
+pub const POINTER_FLAG_CANCELED: DWORD = 0x8000;
+pub const POINTER_INFO = extern struct {
+    pointerType: DWORD = 0,
+    pointerId: u32 = 0,
+    frameId: u32 = 0,
+    pointerFlags: DWORD = 0,
+    sourceDevice: ?HANDLE = null,
+    hwndTarget: ?HWND = null,
+    ptPixelLocation: POINT = .{},
+    ptHimetricLocation: POINT = .{},
+    ptPixelLocationRaw: POINT = .{},
+    ptHimetricLocationRaw: POINT = .{},
+    dwTime: DWORD = 0,
+    historyCount: u32 = 0,
+    InputData: i32 = 0,
+    dwKeyStates: DWORD = 0,
+    PerformanceCount: u64 = 0,
+    ButtonChangeType: u32 = 0,
+};
+/// `pressure` is 0 to 1024, or 0 when the screen gives none (the mask
+/// has no TOUCH_MASK_PRESSURE).
+pub const POINTER_TOUCH_INFO = extern struct {
+    pointerInfo: POINTER_INFO = .{},
+    touchFlags: u32 = 0,
+    touchMask: u32 = 0,
+    rcContact: RECT = .{},
+    rcContactRaw: RECT = .{},
+    orientation: u32 = 0,
+    pressure: u32 = 0,
+};
+pub const TOUCH_MASK_PRESSURE: u32 = 0x4;
+pub extern "user32" fn GetPointerType(id: u32, kind: *DWORD) callconv(.winapi) BOOL;
+pub extern "user32" fn GetPointerTouchInfo(id: u32, info: *POINTER_TOUCH_INFO) callconv(.winapi) BOOL;
 pub const HTCLIENT: LRESULT = 1;
 
 // PeekMessage and MsgWaitForMultipleObjectsEx.
