@@ -377,11 +377,28 @@ pub fn baseDesc(app: *App) FontDesc {
     return .{};
 }
 
+/// The stock fonts of Windows that Tk takes by name (TkpGetNativeFont of
+/// Tk): the fixed ones are monospace (winfont-1.2, winfont-7.4).
+fn nativeFont(app: *App, name: []const u8) ?FontDesc {
+    const fixed = [_][]const u8{ "ansifixed", "oemfixed", "systemfixed" };
+    const prop = [_][]const u8{ "ansi", "device", "system", "defaultgui" };
+    var d = baseDesc(app);
+    for (fixed) |f| if (std.mem.eql(u8, name, f)) {
+        d.family = "Courier New";
+        return d;
+    };
+    for (prop) |f| if (std.mem.eql(u8, name, f)) return d;
+    return null;
+}
+
 fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
     const it = app.it;
     const s = try it.str(v);
-    // Tk 9.1 takes an empty font as the default font, as wish 9.1 does.
-    if (s.len == 0 and it.tcl9()) return baseDesc(app);
+    // Tk 9.1 takes an empty font as the default font on X11; on Windows
+    // an empty font does not exist (winfont-1.1).
+    const win32 = std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32");
+    if (s.len == 0 and it.tcl9() and !win32) return baseDesc(app);
+    if (win32) if (nativeFont(app, s)) |d| return d;
     if (parse(app, s, baseDesc(app))) |d| return d;
     // A font that starts with "-" is a list of options: Tk names its
     // first word as a bad option.
@@ -410,9 +427,18 @@ pub fn linesOf(app: *App, s: []const u8) [2]bool {
 
 /// The family that Tk on Windows gives for a family of the core fonts of
 /// X11: Windows has Arial, Courier New, and Times New Roman in their
-/// place (font-4.10, winfont-2.6).
-fn winFamily(app: *App, family: []const u8) []const u8 {
+/// place (font-4.10, winfont-2.6) in Tk 8.6.
+fn winFamily(app: *App, family: []const u8, asked: []const u8) []const u8 {
     if (!std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) return family;
+    // Tk 9.1 keeps the name that the script asked for: Times stays Times,
+    // and Arial, Courier New, and Times New Roman stay themselves
+    // (winfont-2.6 to 2.9, winfont-7.2).
+    if (app.it.tcl9()) {
+        for ([_][]const u8{ "Arial", "Courier New", "Times New Roman" }) |w| {
+            if (std.ascii.eqlIgnoreCase(asked, w)) return w;
+        }
+        return family;
+    }
     if (std.mem.eql(u8, family, "Helvetica")) return "Arial";
     if (std.mem.eql(u8, family, "Courier")) return "Courier New";
     if (std.mem.eql(u8, family, "Times")) return "Times New Roman";
@@ -424,7 +450,7 @@ fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[
     const it = app.it;
     const a = it.alloc();
     const pts: i64 = @intFromFloat(@round(@as(f64, d.size) / app.scaling));
-    const family = given orelse winFamily(app, app.fonts.actualFamily(d));
+    const family = given orelse winFamily(app, app.fonts.actualFamily(d), d.family);
     const items = [_][2]Value{
         .{ .{ .str = "-family" }, .{ .str = family } },
         .{ .{ .str = "-size" }, .{ .int = pts } },
