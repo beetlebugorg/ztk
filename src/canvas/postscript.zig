@@ -666,7 +666,7 @@ const Pen = struct {
         if (c.len < 2 or a.text.len == 0) return;
         const lay = try canvas.textLines(w, item_);
         const fd = canvas.itemFontDesc(w, item_);
-        var ps_name: []const u8 = guessFont(fd);
+        var ps_name: []const u8 = guessFontOf(w.app, fd);
         var size: f64 = fd.size;
         if (p.o.fontmap) |var_name| {
             const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, a.font });
@@ -727,6 +727,16 @@ const ps_families = [_]struct { key: []const u8, names: [4][]const u8 }{
 /// A standard PostScript font for a font of ztk: a family of
 /// `ps_families` by its name, Courier for a fixed family, Times for a
 /// serif family, else Helvetica, with the weight and the slant.
+/// The PostScript name of `guessFont`, with the names of Tk on Windows
+/// for the windowing system win32: there Symbol takes the suffix of its
+/// weight and slant, as other families do (font-21.60).
+pub fn guessFontOf(app: *@import("../app.zig").App, fd: @import("../text/font.zig").FontDesc) []const u8 {
+    const name = guessFont(fd);
+    if (!std.mem.eql(u8, name, "Symbol") or !std.mem.eql(u8, @import("../wm.zig").windowingOf(app), "win32")) return name;
+    const bold = fd.weight >= 600;
+    return if (bold and fd.italic) "Symbol-BoldItalic" else if (bold) "Symbol-Bold" else if (fd.italic) "Symbol-Italic" else "Symbol";
+}
+
 pub fn guessFont(fd: @import("../text/font.zig").FontDesc) []const u8 {
     var low: [64]u8 = undefined;
     const fam = std.ascii.lowerString(low[0..@min(fd.family.len, low.len)], fd.family[0..@min(fd.family.len, low.len)]);

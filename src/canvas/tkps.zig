@@ -545,7 +545,7 @@ const Pen = struct {
         if (c.len < 2) return;
         const lay = try canvas.textLines(w, item);
         const fd = canvas.itemFontDesc(w, item);
-        var name: []const u8 = ps.guessFont(fd);
+        var name: []const u8 = ps.guessFontOf(w.app, fd);
         var size: f64 = @round(fd.size / w.app.scaling);
         if (p.o.fontmap) |var_name| {
             const key = try std.fmt.allocPrint(p.it.alloc(), "{s}({s})", .{ var_name, a.font });

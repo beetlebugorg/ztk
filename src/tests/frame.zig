@@ -518,3 +518,17 @@ test "selection: TARGETS has UTF8_STRING only off Windows" {
     try t.expectEqualStrings("1", try h.eval("expr {\"UTF8_STRING\" in [selection get TARGETS]}"));
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
+
+// ztk#1851: Tk on Windows gives Symbol the suffix of its style in
+// PostScript (font-21.60).
+test "postscript: Symbol takes a style suffix with win32" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; .c create text 0 0 -anchor nw -text x -font {symbol 12 bold italic}; update");
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("1", try h.eval("string match *Symbol-BoldItalic* [.c postscript]"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("0", try h.eval("string match *Symbol-BoldItalic* [.c postscript]"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}
