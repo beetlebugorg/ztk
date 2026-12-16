@@ -37,9 +37,10 @@ namespace eval ::tk {}
 
 # The word and cluster commands of Tk 9 (library/tk.tcl and
 # generic/tkIcu.c of Tk 9.1.0): the entry and the spinbox bindings call
-# them. Tk without ICU defines them as procs, as here: a word boundary
-# comes from the tcl_* word procs, and a cluster is one character. An
-# index below 0 is -1, and a result below 0 is the empty string.
+# them. Tk without ICU defines the word commands as procs, as here: a word
+# boundary comes from the tcl_* word procs. An index below 0 is -1, and a
+# result below 0 is the empty string. The cluster commands are built in
+# (src/cluster.zig), as with ICU.
 if {[string match 9.* [info tclversion]]} {
     # The base_icon array of `wm iconbadge` on X11 lives here, as in Tk 9.
     namespace eval ::tk::icons {}
@@ -56,26 +57,6 @@ if {[string match 9.* [info tclversion]]} {
         }]
     }
     unset name base
-    # The index of a cluster: a number, end, or end-N.
-    proc ::tk::ClusterIndex {str start} {
-        set last [expr {[string length $str] - 1}]
-        if {$start eq "end"} {return $last}
-        if {[string match end-* $start]} {return [expr {$last - [string range $start 4 end]}]}
-        return $start
-    }
-    proc ::tk::endOfCluster {str start {locale {}}} {
-        if {$start < 0} {return 0}
-        set start [ClusterIndex $str $start]
-        if {$start >= [string length $str]} {return ""}
-        return [expr {$start + 1}]
-    }
-    proc ::tk::startOfCluster {str start {locale {}}} {
-        if {$start < 0} {return ""}
-        set start [ClusterIndex $str $start]
-        if {$start >= [string length $str]} {return [string length $str]}
-        if {$start < 0} {return ""}
-        return $start
-    }
 }
 
 # `tk::build-info ?option?` of Tk 9 (TIP 599, tkWindow.c): with no

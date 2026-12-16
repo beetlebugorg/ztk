@@ -47,6 +47,12 @@ pub fn register(app: *App) !void {
     try it.register("bgerror", App.cmdBgerror);
     try it.register("ztk::priv::scroll_retry", @import("scroll.zig").cmdRetry);
     try it.register("ztk::tooltip", @import("grab.zig").cmdTooltip);
+    // The cluster commands of Tk 9 with the segmentation of ztcl, as Tk
+    // with ICU has them (cluster.test of Tk 9.1).
+    if (it.tcl9()) {
+        try it.register("::tk::startOfCluster", @import("cluster.zig").cmdStart);
+        try it.register("::tk::endOfCluster", @import("cluster.zig").cmdEnd);
+    }
     try it.register("ztk::clock", @import("animate.zig").cmdClock);
     try it.register("ztk::game", @import("game/game.zig").cmdGame);
     try it.register("ztk::scene", @import("scenecmd.zig").cmdScene);
