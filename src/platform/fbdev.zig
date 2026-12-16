@@ -266,11 +266,18 @@ pub const Fbdev = struct {
     /// Converts the changed rows of an image to the format and the rotation of the panel
     /// and writes them to the panel memory. Returns the count of rows that it wrote.
     pub fn present(f: *Fbdev, img: Image) u32 {
+        return f.presentRows(img, 0, img.height);
+    }
+
+    /// `present` for the rows from Y0 up to Y1 only: the caller knows that
+    /// no other row changed.
+    pub fn presentRows(f: *Fbdev, img: Image, y0: u32, y1: u32) u32 {
         std.debug.assert(img.width == f.imageSize()[0] and img.height == f.imageSize()[1]);
         const stride: usize = @as(usize, img.width) * 4;
         var written: u32 = 0;
-        var y: u32 = 0;
-        while (y < img.height) : (y += 1) {
+        var y: u32 = if (f.have_prev) y0 else 0;
+        const end: u32 = if (f.have_prev) @min(y1, img.height) else img.height;
+        while (y < end) : (y += 1) {
             const row = img.pixels[y * stride ..][0..stride];
             const old = f.prev[y * stride ..][0..stride];
             if (f.have_prev and std.mem.eql(u8, row, old)) continue;

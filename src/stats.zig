@@ -19,6 +19,8 @@ pub const late_us: i64 = 16_666;
 pub const Stats = struct {
     samples: [stage_count][ring_size]i64 = @splat(@splat(0)),
     counts: [stage_count]u64 = @splat(0),
+    /// The sum of the time of each stage since the start, in us.
+    stage_total: [stage_count]i64 = @splat(0),
     started: [stage_count]i64 = @splat(0),
     /// The sum of the stage times of each frame, in a ring.
     totals: [ring_size]i64 = @splat(0),
@@ -62,6 +64,7 @@ pub const Stats = struct {
         s.samples[i][@intCast(s.counts[i] % ring_size)] = d;
         s.counts[i] += 1;
         s.frame_stage[i] += d;
+        s.stage_total[i] += d;
         s.frame_total += d;
     }
 

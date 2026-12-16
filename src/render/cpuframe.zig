@@ -127,6 +127,25 @@ pub const Back = struct {
         return .{ .damage = damage, .threads = most };
     }
 
+    /// The rows that changed since the frame `seen.*` (0: none): the
+    /// lowest row and the row after the highest. It records the current
+    /// frame in `seen`. A screen that shows the image writes only these.
+    pub fn rowsSince(b: *const Back, seen: *u64) [2]u32 {
+        const back = b.image orelse return .{ 0, 0 };
+        const have = seen.*;
+        seen.* = b.seq;
+        if (have == 0 or have < b.base or b.seq - have >= b.hist.len) return .{ 0, back.height };
+        var lo: i32 = std.math.maxInt(i32);
+        var hi: i32 = 0;
+        var k = have + 1;
+        while (k <= b.seq) : (k += 1) for (b.hist[k % b.hist.len].items()) |r| {
+            lo = @min(lo, r[1]);
+            hi = @max(hi, r[3]);
+        };
+        if (hi <= lo) return .{ 0, 0 };
+        return .{ @intCast(@max(lo, 0)), @intCast(@min(hi, @as(i32, @intCast(back.height)))) };
+    }
+
     /// Copies into DST, a buffer of the size of the image that has the
     /// frame `dst_seq.*` (0: none), the pixels that it lacks, and records
     /// the current frame in `dst_seq`. It gives the copied rectangles.

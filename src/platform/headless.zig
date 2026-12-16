@@ -1177,6 +1177,17 @@ pub const Headless = struct {
         return null;
     }
 
+    /// The rows of the image of a window that changed since the frame
+    /// `seen.*`, with `damage_only`; all rows without it.
+    pub fn changedRows(h: *Headless, w: *Window, seen: *u64) [2]u32 {
+        for (h.windows.items) |r| if (r.win == w) {
+            if (h.damage_only) return r.surface.back.rowsSince(seen);
+            const im = r.surface.image orelse return .{ 0, 0 };
+            return .{ 0, im.height };
+        };
+        return .{ 0, 0 };
+    }
+
     pub fn image(h: *Headless, w: *Window) ?Image {
         for (h.windows.items) |r| if (r.win == w) return r.surface.image;
         return null;

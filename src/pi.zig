@@ -50,6 +50,8 @@ pub const ztk_host = struct {
 const script = @embedFile("pi_script");
 const gpa = pi.heap.allocator;
 const frame_us: i64 = 16_666;
+/// The frame of the back image that the screen shows.
+var presented_seq: u64 = 0;
 
 var it: ztcl.Interp = undefined;
 var head: *Headless = undefined;
@@ -77,7 +79,10 @@ fn step() void {
     draw_us += t2 - t1;
     const win = app.window orelse return;
     const img = head.image(win) orelse return;
-    if (img.width == fb.width and img.height == fb.height) _ = fb.present(img);
+    // Only the rows that the damage of the frames since the last present
+    // touched: the rest of the screen has the same pixels.
+    const rows = head.changedRows(win, &presented_seq);
+    if (img.width == fb.width and img.height == fb.height and rows[1] > rows[0]) _ = fb.presentRows(img, rows[0], rows[1]);
     present_us += now() - t2;
 }
 
@@ -103,6 +108,9 @@ fn fail(msg: []const u8) u32 {
 
 fn run() u32 {
     const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
+    // The firmware does not clear the buffer: black at once, so the screen
+    // shows no white before the first frame.
+    @memset(@as([*]volatile u8, @ptrFromInt(f.base))[0..f.size], 0);
     pi_fb.buffer = .{ .base = f.base, .size = f.size, .width = f.width, .height = f.height, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
@@ -134,6 +142,7 @@ fn run() u32 {
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
+    it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
@@ -146,9 +155,15 @@ fn run() u32 {
         head.setScale(win, k);
         head.resize(win, .{ .w = @intCast(vw), .h = @intFromFloat(@round(@as(f32, @floatFromInt(f.height)) / k)) });
     } else head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(f.height) });
+    // The first frame of the splash before the script loads, so the screen
+    // goes from black to the splash at once.
+    step();
     app.runScript(script) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
+    // The animation of the splash starts after the load of the script, so
+    // it plays with no long frame in it.
+    if (app.splash != null) app.splash_t0 = now();
     pi.uart.write("tclos: ztk running\n");
     while (true) {
         const t0 = pi.timer.monoNow(null);
@@ -173,6 +188,15 @@ fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
     pi.smp.run(ctx, job, count);
 }
 
+/// `tclos::servo DEG`: turns a hobby servo on GPIO 18 (pin 12) to DEG,
+/// 0 to 180, with the hardware PWM of the board.
+fn cmdServo(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("tclos::servo degrees");
+    const d = try i.real(argv[1]);
+    pi.pwm.servo(@floatCast(d));
+    return .{ .str = "" };
+}
+
 /// The time of the main loop in work and in all, for `tclos::stats`.
 var busy_us: i64 = 0;
 /// The parts of the busy time: the events and the script, the draw of the
@@ -189,6 +213,7 @@ var total_us: i64 = 0;
 /// divides the differences.
 fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d} wifi {{{s}}}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us, pi.wifi.statusText() });
+    const st = app.stats.stage_total;
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d} ev {d} style {d} layout {d} paint {d} render {d} wifi {{{s}}}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us, st[0], st[1], st[2], st[3], st[4], pi.wifi.statusText() });
     return .{ .str = text };
 }
