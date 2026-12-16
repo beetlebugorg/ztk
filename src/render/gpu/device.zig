@@ -52,6 +52,19 @@ pub var fills_drawn: u64 = 0;
 /// can draw, in `out`, and their count. A quad that the device cannot
 /// draw ends the list. A box outside the image gives no fill but stays
 /// in the count.
+/// True when the fills other than the largest cover a quarter of the
+/// image or more.
+pub fn worth(fills: []const Fill, width: u32, height: u32) bool {
+    var total: u64 = 0;
+    var most: u64 = 0;
+    for (fills) |f| {
+        const a = @as(u64, f.x1 -| f.x0) * (f.y1 -| f.y0);
+        total += a;
+        most = @max(most, a);
+    }
+    return (total - most) * 4 >= @as(u64, width) * height;
+}
+
 pub fn prefix(quads: []const Quad, width: u32, height: u32, out: []Fill) struct { quads: usize, fills: usize } {
     var nf: usize = 0;
     for (quads, 0..) |*q, i| {

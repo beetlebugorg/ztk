@@ -47,7 +47,27 @@ pub const ztk_host = struct {
     }
 };
 
-const script = @embedFile("pi_script");
+const built_script = @embedFile("pi_script");
+
+/// The slot of the script: a tool of the build host writes a new script
+/// into the image file, after the magic, with no build (tools in the
+/// folder of the film: `patch-script`). Its layout: 16 bytes of magic,
+/// the length as a u32 (little-endian), then the bytes. A length of 0
+/// keeps the script of the build.
+const slot_size = 1024 * 1024;
+const slot_magic = "ZTK-SCRIPT-SLOT!";
+export var tclos_script_slot: [slot_size]u8 linksection(".data") = blk: {
+    var s: [slot_size]u8 = @splat(0);
+    @memcpy(s[0..16], slot_magic);
+    break :blk s;
+};
+
+fn script() []const u8 {
+    const slot: *volatile [slot_size]u8 = &tclos_script_slot;
+    const n = std.mem.readInt(u32, @volatileCast(slot)[16..20], .little);
+    if (n == 0 or n > slot_size - 20) return built_script;
+    return @volatileCast(slot)[20..][0..n];
+}
 const gpa = pi.heap.allocator;
 const frame_us: i64 = 16_666;
 /// The GPU device of the board, which `tclos::gpu` turns on and off.
@@ -141,6 +161,7 @@ fn run() u32 {
     const n = pi.smp.start();
     if (n > 1) {
         ztk.cores.run = runOnCores;
+        pi.v3d.parallel = runOnCores;
         ztk.cores.bands = n * 4;
     }
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
@@ -163,7 +184,7 @@ fn run() u32 {
     // The first frame of the splash before the script loads, so the screen
     // goes from black to the splash at once.
     step();
-    app.runScript(script) catch {
+    app.runScript(script()) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
     // The animation of the splash starts after the load of the script, so

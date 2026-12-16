@@ -42,6 +42,11 @@ fn renderFull(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
     if (gpu.device) |d| {
         if (raster_lib or scene.clear[3] < 1) return renderRegion(scene, atlas_ptr, out, full);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
+        // The GPU path costs the cache work of the whole image. The CPU
+        // fills the largest box cheaply (the occluder of the raster), so
+        // the GPU pays only when the other boxes cover a quarter of the
+        // image or more.
+        if (!gpu.worth(gpu_fills[0..p.fills], out.width, out.height)) return renderRegion(scene, atlas_ptr, out, full);
         const cl = scene.clear;
         const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
         gpu.frames += 1;
