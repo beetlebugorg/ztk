@@ -375,3 +375,22 @@ test "listbox: the indexes and the messages of Tk 9.1 in Tcl 9.1 mode" {
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }
+
+test "listbox: the indexes and error codes of wish 8.6 and 9.1 (#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("listbox .l");
+    const run = "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}";
+    var buf: [256]u8 = undefined;
+    try t.expectEqualStrings("1 {bad listbox index \"x\": must be active, anchor, end, @x,y, or a number} {TK VALUE LISTBOX_INDEX}", try h.eval(try std.fmt.bufPrint(&buf, run, .{".l get x"})));
+    try t.expectEqualStrings("1 {item number \"3\" out of range} {TK LISTBOX ITEM_INDEX}", try h.eval(try std.fmt.bufPrint(&buf, run, .{".l itemconfigure 3"})));
+    try h.it.setTclVersion(.v9_1);
+    const cases = [_][2][]const u8{
+        .{ ".l index -1", "0 {}" },
+        .{ ".l index {}", "0 -9223372036854775808" },
+        .{ ".l index 99999999999999999999", "0 0" },
+        .{ ".l itemconfigure 99999999999999999999", "1 {item number \"99999999999999999999\" out of range} {TK LISTBOX ITEM_INDEX}" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
+}

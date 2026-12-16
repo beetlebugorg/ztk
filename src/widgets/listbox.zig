@@ -344,7 +344,7 @@ fn nearest(w: *Widget, y: i64, shown: bool) i64 {
 
 fn badIndex(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     if (it.tcl9()) return it.failCode("TK VALUE LISTBOX_INDEX", "bad listbox index \"{s}\": must be active, anchor, end, @x,y, or an index", .{t});
-    return it.fail("bad listbox index \"{s}\": must be active, anchor, end, @x,y, or a number", .{t});
+    return it.failCode("TK VALUE LISTBOX_INDEX", "bad listbox index \"{s}\": must be active, anchor, end, @x,y, or a number", .{t});
 }
 
 /// An index of the listbox. `end` is the count of rows with `end_is_size`,
@@ -363,11 +363,21 @@ fn getIndex(w: *Widget, it: *ztcl.Interp, v: Value, end_is_size: bool) ztcl.Erro
     }
     if (it.tcl9()) {
         const last = if (end_is_size) count(w) else count(w) - 1;
-        const i = options.index9(t, last) orelse return badIndex(it, t);
+        // A decimal integer past 64 bits is past the end, as in wish 9.1.
+        const i = options.index9(t, last) orelse (if (isBigInt(t)) count(w) else return badIndex(it, t));
         return @min(i, count(w));
     }
     const s = std.mem.trim(u8, t, " \t\n");
     return std.fmt.parseInt(i64, s, 0) catch badIndex(it, t);
+}
+
+/// A decimal integer, with a sign, that has too many digits for 64 bits.
+fn isBigInt(t: []const u8) bool {
+    const s = std.mem.trim(u8, t, " \t\n");
+    const d = if (s.len > 0 and (s[0] == '-' or s[0] == '+')) s[1..] else s;
+    if (d.len == 0 or (s.len > 0 and s[0] == '-')) return false;
+    for (d) |c| if (!std.ascii.isDigit(c)) return false;
+    return true;
 }
 
 fn clampRow(w: *const Widget, i: i64) i64 {
@@ -702,7 +712,14 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "index")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} index index\"", .{w.path});
-        return .{ .int = try getIndex(w, it, argv[2], true) };
+        const i = try getIndex(w, it, argv[2], true);
+        if (it.tcl9()) {
+            // Tk 9.1 gives the empty string for an index before the first
+            // row, and the least integer for the empty index.
+            if ((try it.str(argv[2])).len == 0) return .{ .int = std.math.minInt(i64) };
+            if (i < 0) return Value.empty;
+        }
+        return .{ .int = i };
     }
     if (std.mem.eql(u8, sub, "insert")) {
         if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index ?element ...?\"", .{w.path});
@@ -786,7 +803,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 
 fn itemAt(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!*Item {
     const i = try getIndex(w, it, v, false);
-    if (i < 0 or i >= count(w)) return it.fail("item number \"{s}\" out of range", .{try it.str(v)});
+    if (i < 0 or i >= count(w)) return it.failCode("TK LISTBOX ITEM_INDEX", "item number \"{s}\" out of range", .{try it.str(v)});
     return &data(w).items.items[@intCast(i)];
 }
 

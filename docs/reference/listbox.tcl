@@ -596,7 +596,7 @@ command listbox {
             .de2 get 0 end
         } {a b}
         error {listbox .de3; .de3 delete} {wrong # args: should be ".de3 delete firstIndex ?lastIndex?"} {TCL WRONGARGS}
-        error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} {TK VALUE LISTBOX_INDEX} -tcl 8.6
         error {listbox .de4; .de4 delete foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
     }
 
@@ -634,7 +634,7 @@ command listbox {
             .ix insert end a b c
             .ix index end
         } 3
-        error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or a number} {TK VALUE LISTBOX_INDEX} -tcl 8.6
         error {listbox .ix2; .ix2 index foo} {bad listbox index "foo": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
         error {listbox .ix3; .ix3 index} {wrong # args: should be ".ix3 index index"} {TCL WRONGARGS}
     }
@@ -671,7 +671,7 @@ command listbox {
             .ic itemcget 1 -foreground
         } red
         error {listbox .ic2; .ic2 insert end a; .ic2 itemcget 0 -foo} {unknown option "-foo"} {NONE}
-        error {listbox .ic3; .ic3 itemcget 4 -background} {item number "4" out of range} {NONE}
+        error {listbox .ic3; .ic3 itemcget 4 -background} {item number "4" out of range} {TK LISTBOX ITEM_INDEX}
         error {listbox .ic4; .ic4 itemcget 0} {wrong # args: should be ".ic4 itemcget index option"} {TCL WRONGARGS}
     }
 
@@ -692,7 +692,7 @@ command listbox {
             .icf itemconfigure 0 -background
         } {-background {} {} {} yellow}
         error {listbox .icf2; .icf2 insert end a; .icf2 itemconfigure 0 -foo 1} {unknown option "-foo"} {NONE}
-        error {listbox .icf3; .icf3 itemconfigure 2 -bg red} {item number "2" out of range} {NONE}
+        error {listbox .icf3; .icf3 itemconfigure 2 -bg red} {item number "2" out of range} {TK LISTBOX ITEM_INDEX}
     }
 
     subcommand nearest {
@@ -843,7 +843,7 @@ command listbox {
             .yv2 yview moveto 0.5
             .yv2 yview
         } {0.5 1.0}
-        error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or a number} NONE -tcl 8.6
+        error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or a number} {TK VALUE LISTBOX_INDEX} -tcl 8.6
         error {listbox .yv3; .yv3 yview bogus} {bad listbox index "bogus": must be active, anchor, end, @x,y, or an index} {TK VALUE LISTBOX_INDEX} -tcl 9.1
     }
 

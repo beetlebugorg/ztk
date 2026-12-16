@@ -2659,35 +2659,35 @@
 8.6	listbox	.w configure	crc:2809811178	same
 8.6	listbox	.w no_such_subcommand	crc:518357503	same
 8.6	listbox	.w activate	crc:433605938	same
-8.6	listbox	.w activate {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w activate x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w activate 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w activate 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w activate {}	crc:3002880200	same
+8.6	listbox	.w activate x	crc:2201638494	same
+8.6	listbox	.w activate 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w activate 1.5	crc:1102497846	same
 8.6	listbox	.w activate -1	crc:4291182041	same
-8.6	listbox	.w activate end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w activate hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w activate -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w activate red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w activate end-1	crc:686357807	same
+8.6	listbox	.w activate hé中	crc:846627064	same
+8.6	listbox	.w activate -no_such_option	crc:2996303035	same
+8.6	listbox	.w activate red	crc:3789156495	same
 8.6	listbox	.w activate 10	crc:4291182041	same
-8.6	listbox	.w activate 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w activate 1c	crc:1174160913	same
 8.6	listbox	.w activate -3	crc:4291182041	same
-8.6	listbox	.w activate .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w activate .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w activate .w	crc:2706182140	same
+8.6	listbox	.w activate .	crc:3498717826	same
 8.6	listbox	.w bbox	crc:408851298	same
-8.6	listbox	.w bbox {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w bbox x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w bbox 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w bbox 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w bbox {}	crc:3002880200	same
+8.6	listbox	.w bbox x	crc:2201638494	same
+8.6	listbox	.w bbox 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w bbox 1.5	crc:1102497846	same
 8.6	listbox	.w bbox -1	crc:4291182041	same
-8.6	listbox	.w bbox end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w bbox hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w bbox -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w bbox red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w bbox end-1	crc:686357807	same
+8.6	listbox	.w bbox hé中	crc:846627064	same
+8.6	listbox	.w bbox -no_such_option	crc:2996303035	same
+8.6	listbox	.w bbox red	crc:3789156495	same
 8.6	listbox	.w bbox 10	crc:4291182041	same
-8.6	listbox	.w bbox 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w bbox 1c	crc:1174160913	same
 8.6	listbox	.w bbox -3	crc:4291182041	same
-8.6	listbox	.w bbox .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w bbox .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w bbox .w	crc:2706182140	same
+8.6	listbox	.w bbox .	crc:3498717826	same
 8.6	listbox	.w curselection	crc:4291182041	same
 8.6	listbox	.w curselection {}	crc:2606450767	same
 8.6	listbox	.w curselection x	crc:2606450767	same
@@ -2704,65 +2704,65 @@
 8.6	listbox	.w curselection .w	crc:2606450767	same
 8.6	listbox	.w curselection .	crc:2606450767	same
 8.6	listbox	.w delete	crc:1738193483	same
-8.6	listbox	.w delete {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w delete x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w delete 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w delete 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w delete {}	crc:3002880200	same
+8.6	listbox	.w delete x	crc:2201638494	same
+8.6	listbox	.w delete 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w delete 1.5	crc:1102497846	same
 8.6	listbox	.w delete -1	crc:4291182041	same
-8.6	listbox	.w delete end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w delete hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w delete -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w delete red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w delete end-1	crc:686357807	same
+8.6	listbox	.w delete hé中	crc:846627064	same
+8.6	listbox	.w delete -no_such_option	crc:2996303035	same
+8.6	listbox	.w delete red	crc:3789156495	same
 8.6	listbox	.w delete 10	crc:4291182041	same
-8.6	listbox	.w delete 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w delete 1c	crc:1174160913	same
 8.6	listbox	.w delete -3	crc:4291182041	same
-8.6	listbox	.w delete .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w delete .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w delete .w	crc:2706182140	same
+8.6	listbox	.w delete .	crc:3498717826	same
 8.6	listbox	.w get	crc:710381751	same
-8.6	listbox	.w get {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w get x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w get 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w get 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w get {}	crc:3002880200	same
+8.6	listbox	.w get x	crc:2201638494	same
+8.6	listbox	.w get 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w get 1.5	crc:1102497846	same
 8.6	listbox	.w get -1	crc:4291182041	same
-8.6	listbox	.w get end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w get hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w get -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w get red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w get end-1	crc:686357807	same
+8.6	listbox	.w get hé中	crc:846627064	same
+8.6	listbox	.w get -no_such_option	crc:2996303035	same
+8.6	listbox	.w get red	crc:3789156495	same
 8.6	listbox	.w get 10	crc:4291182041	same
-8.6	listbox	.w get 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w get 1c	crc:1174160913	same
 8.6	listbox	.w get -3	crc:4291182041	same
-8.6	listbox	.w get .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w get .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w get .w	crc:2706182140	same
+8.6	listbox	.w get .	crc:3498717826	same
 8.6	listbox	.w index	crc:1664927331	same
-8.6	listbox	.w index {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w index x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w index 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w index 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w index {}	crc:3002880200	same
+8.6	listbox	.w index x	crc:2201638494	same
+8.6	listbox	.w index 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w index 1.5	crc:1102497846	same
 8.6	listbox	.w index -1	crc:2572673079	same
-8.6	listbox	.w index end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w index hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w index -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w index red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w index end-1	crc:686357807	same
+8.6	listbox	.w index hé中	crc:846627064	same
+8.6	listbox	.w index -no_such_option	crc:2996303035	same
+8.6	listbox	.w index red	crc:3789156495	same
 8.6	listbox	.w index 10	crc:2231107025	same
-8.6	listbox	.w index 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w index 1c	crc:1174160913	same
 8.6	listbox	.w index -3	crc:861808828	same
-8.6	listbox	.w index .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w index .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w index .w	crc:2706182140	same
+8.6	listbox	.w index .	crc:3498717826	same
 8.6	listbox	.w insert	crc:2750277212	same
-8.6	listbox	.w insert {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w insert x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w insert 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w insert 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w insert {}	crc:3002880200	same
+8.6	listbox	.w insert x	crc:2201638494	same
+8.6	listbox	.w insert 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w insert 1.5	crc:1102497846	same
 8.6	listbox	.w insert -1	crc:4291182041	same
-8.6	listbox	.w insert end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w insert hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w insert -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w insert red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w insert end-1	crc:686357807	same
+8.6	listbox	.w insert hé中	crc:846627064	same
+8.6	listbox	.w insert -no_such_option	crc:2996303035	same
+8.6	listbox	.w insert red	crc:3789156495	same
 8.6	listbox	.w insert 10	crc:4291182041	same
-8.6	listbox	.w insert 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w insert 1c	crc:1174160913	same
 8.6	listbox	.w insert -3	crc:4291182041	same
-8.6	listbox	.w insert .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w insert .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w insert .w	crc:2706182140	same
+8.6	listbox	.w insert .	crc:3498717826	same
 8.6	listbox	.w itemcget	crc:1083889134	same
 8.6	listbox	.w itemcget {}	crc:1083889134	same
 8.6	listbox	.w itemcget x	crc:1083889134	same
@@ -2779,20 +2779,20 @@
 8.6	listbox	.w itemcget .w	crc:1083889134	same
 8.6	listbox	.w itemcget .	crc:1083889134	same
 8.6	listbox	.w itemconfigure	crc:3110362981	same
-8.6	listbox	.w itemconfigure {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w itemconfigure x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w itemconfigure 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w itemconfigure 1.5	1 crc:71:2015496335 NONE	differs
-8.6	listbox	.w itemconfigure -1	1 {item number "-1" out of range} NONE	differs
-8.6	listbox	.w itemconfigure end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w itemconfigure hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w itemconfigure -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w itemconfigure red	1 crc:71:1284736721 NONE	differs
-8.6	listbox	.w itemconfigure 10	1 {item number "10" out of range} NONE	differs
-8.6	listbox	.w itemconfigure 1c	1 crc:70:3256158365 NONE	differs
-8.6	listbox	.w itemconfigure -3	1 {item number "-3" out of range} NONE	differs
-8.6	listbox	.w itemconfigure .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w itemconfigure .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w itemconfigure {}	crc:3002880200	same
+8.6	listbox	.w itemconfigure x	crc:2201638494	same
+8.6	listbox	.w itemconfigure 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w itemconfigure 1.5	crc:1102497846	same
+8.6	listbox	.w itemconfigure -1	crc:3574833638	same
+8.6	listbox	.w itemconfigure end-1	crc:686357807	same
+8.6	listbox	.w itemconfigure hé中	crc:846627064	same
+8.6	listbox	.w itemconfigure -no_such_option	crc:2996303035	same
+8.6	listbox	.w itemconfigure red	crc:3789156495	same
+8.6	listbox	.w itemconfigure 10	crc:459463091	same
+8.6	listbox	.w itemconfigure 1c	crc:1174160913	same
+8.6	listbox	.w itemconfigure -3	crc:1357611817	same
+8.6	listbox	.w itemconfigure .w	crc:2706182140	same
+8.6	listbox	.w itemconfigure .	crc:3498717826	same
 8.6	listbox	.w nearest	crc:2402691894	same
 8.6	listbox	.w nearest {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	differs
 8.6	listbox	.w nearest x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
@@ -2824,20 +2824,20 @@
 8.6	listbox	.w scan .w	crc:2444045107	same
 8.6	listbox	.w scan .	crc:2444045107	same
 8.6	listbox	.w see	crc:3197156888	same
-8.6	listbox	.w see {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w see x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w see 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w see 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w see {}	crc:3002880200	same
+8.6	listbox	.w see x	crc:2201638494	same
+8.6	listbox	.w see 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w see 1.5	crc:1102497846	same
 8.6	listbox	.w see -1	crc:4291182041	same
-8.6	listbox	.w see end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w see hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w see -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w see red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w see end-1	crc:686357807	same
+8.6	listbox	.w see hé中	crc:846627064	same
+8.6	listbox	.w see -no_such_option	crc:2996303035	same
+8.6	listbox	.w see red	crc:3789156495	same
 8.6	listbox	.w see 10	crc:4291182041	same
-8.6	listbox	.w see 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w see 1c	crc:1174160913	same
 8.6	listbox	.w see -3	crc:4291182041	same
-8.6	listbox	.w see .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w see .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w see .w	crc:2706182140	same
+8.6	listbox	.w see .	crc:3498717826	same
 8.6	listbox	.w selection	crc:561037464	same
 8.6	listbox	.w selection {}	crc:561037464	same
 8.6	listbox	.w selection x	crc:561037464	same
@@ -2884,20 +2884,20 @@
 8.6	listbox	.w xview .w	crc:4259941171	same
 8.6	listbox	.w xview .	crc:2394365406	same
 8.6	listbox	.w yview	crc:3817236668	same
-8.6	listbox	.w yview {}	1 crc:68:3177847314 NONE	differs
-8.6	listbox	.w yview x	1 crc:69:1519729612 NONE	differs
-8.6	listbox	.w yview 99999999999999999999	1 crc:88:4280217912 NONE	differs
-8.6	listbox	.w yview 1.5	1 crc:71:2015496335 NONE	differs
+8.6	listbox	.w yview {}	crc:3002880200	same
+8.6	listbox	.w yview x	crc:2201638494	same
+8.6	listbox	.w yview 99999999999999999999	crc:1322792150	same
+8.6	listbox	.w yview 1.5	crc:1102497846	same
 8.6	listbox	.w yview -1	crc:4291182041	same
-8.6	listbox	.w yview end-1	1 crc:73:792016335 NONE	differs
-8.6	listbox	.w yview hé中	1 crc:71:1934855812 NONE	differs
-8.6	listbox	.w yview -no_such_option	1 crc:83:4214779757 NONE	differs
-8.6	listbox	.w yview red	1 crc:71:1284736721 NONE	differs
+8.6	listbox	.w yview end-1	crc:686357807	same
+8.6	listbox	.w yview hé中	crc:846627064	same
+8.6	listbox	.w yview -no_such_option	crc:2996303035	same
+8.6	listbox	.w yview red	crc:3789156495	same
 8.6	listbox	.w yview 10	crc:4291182041	same
-8.6	listbox	.w yview 1c	1 crc:70:3256158365 NONE	differs
+8.6	listbox	.w yview 1c	crc:1174160913	same
 8.6	listbox	.w yview -3	crc:4291182041	same
-8.6	listbox	.w yview .w	1 crc:70:2029225435 NONE	differs
-8.6	listbox	.w yview .	1 crc:69:1649350721 NONE	differs
+8.6	listbox	.w yview .w	crc:2706182140	same
+8.6	listbox	.w yview .	crc:3498717826	same
 8.6		menu .w	crc:1619565830	same
 8.6		menu .w -no_such_option 1	crc:2754376312	same
 8.6		menu .w -activebackground red	crc:1619565830	same
@@ -13939,7 +13939,7 @@
 9.1	listbox	.w activate	crc:433605938	same
 9.1	listbox	.w activate {}	crc:4291182041	same
 9.1	listbox	.w activate x	crc:1065636477	same
-9.1	listbox	.w activate 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w activate 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w activate 1.5	crc:4245212181	same
 9.1	listbox	.w activate -1	crc:4291182041	same
 9.1	listbox	.w activate end-1	crc:4291182041	same
@@ -13954,7 +13954,7 @@
 9.1	listbox	.w bbox	crc:408851298	same
 9.1	listbox	.w bbox {}	crc:4291182041	same
 9.1	listbox	.w bbox x	crc:1065636477	same
-9.1	listbox	.w bbox 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w bbox 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w bbox 1.5	crc:4245212181	same
 9.1	listbox	.w bbox -1	crc:4291182041	same
 9.1	listbox	.w bbox end-1	crc:4291182041	same
@@ -13984,7 +13984,7 @@
 9.1	listbox	.w delete	crc:1738193483	same
 9.1	listbox	.w delete {}	crc:4291182041	same
 9.1	listbox	.w delete x	crc:1065636477	same
-9.1	listbox	.w delete 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w delete 1.5	crc:4245212181	same
 9.1	listbox	.w delete -1	crc:4291182041	same
 9.1	listbox	.w delete end-1	crc:4291182041	same
@@ -13999,7 +13999,7 @@
 9.1	listbox	.w get	crc:710381751	same
 9.1	listbox	.w get {}	crc:4291182041	same
 9.1	listbox	.w get x	crc:1065636477	same
-9.1	listbox	.w get 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w get 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w get 1.5	crc:4245212181	same
 9.1	listbox	.w get -1	crc:4291182041	same
 9.1	listbox	.w get end-1	crc:4291182041	same
@@ -14012,24 +14012,24 @@
 9.1	listbox	.w get .w	crc:502467551	same
 9.1	listbox	.w get .	crc:1815361185	same
 9.1	listbox	.w index	crc:1664927331	same
-9.1	listbox	.w index {}	0 -1 {}	differs
+9.1	listbox	.w index {}	crc:2387473874	same
 9.1	listbox	.w index x	crc:1065636477	same
-9.1	listbox	.w index 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w index 99999999999999999999	crc:1583389431	same
 9.1	listbox	.w index 1.5	crc:4245212181	same
-9.1	listbox	.w index -1	0 -1 {}	differs
-9.1	listbox	.w index end-1	0 -1 {}	differs
+9.1	listbox	.w index -1	crc:4291182041	same
+9.1	listbox	.w index end-1	crc:4291182041	same
 9.1	listbox	.w index hé中	crc:2395505883	same
 9.1	listbox	.w index -no_such_option	crc:237629592	same
 9.1	listbox	.w index red	crc:1567093932	same
 9.1	listbox	.w index 10	crc:1583389431	same
 9.1	listbox	.w index 1c	crc:4181869106	same
-9.1	listbox	.w index -3	0 -1 {}	differs
+9.1	listbox	.w index -3	crc:4291182041	same
 9.1	listbox	.w index .w	crc:502467551	same
 9.1	listbox	.w index .	crc:1815361185	same
 9.1	listbox	.w insert	crc:2750277212	same
 9.1	listbox	.w insert {}	crc:4291182041	same
 9.1	listbox	.w insert x	crc:1065636477	same
-9.1	listbox	.w insert 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w insert 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w insert 1.5	crc:4245212181	same
 9.1	listbox	.w insert -1	crc:4291182041	same
 9.1	listbox	.w insert end-1	crc:4291182041	same
@@ -14057,18 +14057,18 @@
 9.1	listbox	.w itemcget .w	crc:1083889134	same
 9.1	listbox	.w itemcget .	crc:1083889134	same
 9.1	listbox	.w itemconfigure	crc:1685005945	same
-9.1	listbox	.w itemconfigure {}	1 {item number "" out of range} NONE	differs
+9.1	listbox	.w itemconfigure {}	crc:619254978	same
 9.1	listbox	.w itemconfigure x	crc:1065636477	same
-9.1	listbox	.w itemconfigure 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w itemconfigure 99999999999999999999	crc:1211044293	same
 9.1	listbox	.w itemconfigure 1.5	crc:4245212181	same
-9.1	listbox	.w itemconfigure -1	1 {item number "-1" out of range} NONE	differs
-9.1	listbox	.w itemconfigure end-1	1 {item number "end-1" out of range} NONE	differs
+9.1	listbox	.w itemconfigure -1	crc:3574833638	same
+9.1	listbox	.w itemconfigure end-1	crc:3192720480	same
 9.1	listbox	.w itemconfigure hé中	crc:2395505883	same
 9.1	listbox	.w itemconfigure -no_such_option	crc:237629592	same
 9.1	listbox	.w itemconfigure red	crc:1567093932	same
-9.1	listbox	.w itemconfigure 10	1 {item number "10" out of range} NONE	differs
+9.1	listbox	.w itemconfigure 10	crc:459463091	same
 9.1	listbox	.w itemconfigure 1c	crc:4181869106	same
-9.1	listbox	.w itemconfigure -3	1 {item number "-3" out of range} NONE	differs
+9.1	listbox	.w itemconfigure -3	crc:1357611817	same
 9.1	listbox	.w itemconfigure .w	crc:502467551	same
 9.1	listbox	.w itemconfigure .	crc:1815361185	same
 9.1	listbox	.w nearest	crc:2402691894	same
@@ -14104,7 +14104,7 @@
 9.1	listbox	.w see	crc:3197156888	same
 9.1	listbox	.w see {}	crc:4291182041	same
 9.1	listbox	.w see x	crc:1065636477	same
-9.1	listbox	.w see 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w see 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w see 1.5	crc:4245212181	same
 9.1	listbox	.w see -1	crc:4291182041	same
 9.1	listbox	.w see end-1	crc:4291182041	same
@@ -14164,7 +14164,7 @@
 9.1	listbox	.w yview	crc:3817236668	same
 9.1	listbox	.w yview {}	crc:4291182041	same
 9.1	listbox	.w yview x	crc:1065636477	same
-9.1	listbox	.w yview 99999999999999999999	1 crc:88:2374358209 {TK VALUE LISTBOX_INDEX}	differs
+9.1	listbox	.w yview 99999999999999999999	crc:4291182041	same
 9.1	listbox	.w yview 1.5	crc:4245212181	same
 9.1	listbox	.w yview -1	crc:4291182041	same
 9.1	listbox	.w yview end-1	crc:4291182041	same

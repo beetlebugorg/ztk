@@ -1,0 +1,1 @@
+`listbox` gives the error codes of wish for a bad index and a row out of range. With Tcl 9.1, `index` gives the empty string for an index before the first row, as wish 9.1 does, and an index past 64 bits is past the end.
