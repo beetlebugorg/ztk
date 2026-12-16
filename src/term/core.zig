@@ -15,6 +15,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const vt = @import("ztcl").vt;
 
 pub const Color = vt.Color;
@@ -108,7 +109,17 @@ pub const Screen = struct {
 
     pub fn write(s: *Screen, bytes: []const u8) void {
         if (s.scrollback_max != s.applied_max) s.sync();
-        s.term.write(bytes);
+        // libghostty-vt logs a warning for each sequence that it does not
+        // handle, such as the auto-repeat mode 8 of the shell of ztcl. The
+        // program drops these logs (`logFn` of main.zig); in a test build
+        // the test runner prints them, and the build runner then counts the
+        // run as failed. A test build drops them here, while vt reads.
+        if (builtin.is_test) {
+            const level = std.testing.log_level;
+            std.testing.log_level = .err;
+            defer std.testing.log_level = level;
+            s.term.write(bytes);
+        } else s.term.write(bytes);
         s.sync();
     }
 
