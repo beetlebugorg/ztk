@@ -265,6 +265,8 @@ fn cmdHeapTop(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     var buf: [400]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buf);
     w.print("heap used {d}K tracked {d}K lost {d}K sites {d}", .{ pi.heap.used / 1024, pi.heap.tracked / 1024, pi.heap.lost / 1024, pi.heap.site_count }) catch {};
+    const th = i.heap;
+    w.print(" gc {d} fail {d} tcl {d}K thr {d}K", .{ th.collections, th.mark_fails, th.bytes / 1024, th.threshold / 1024 }) catch {};
     for (top[0..n]) |st| w.print(" {x}:{d}:{d}", .{ st.addr, st.bytes / 1024, st.blocks }) catch break;
     return .{ .str = try i.alloc().dupe(u8, w.buffered()) };
 }
