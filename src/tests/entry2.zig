@@ -94,6 +94,8 @@ test "entry2: a selection with -exportselection owns PRIMARY, and the loss clear
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The loss clears it on X11; Tk on macOS and Windows keeps it.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     _ = try h.eval("entry .e; .e insert end {This is a test string}; .e select from 1; .e select to 18");
     try t.expectEqualStrings(".e", try h.eval("selection own"));
     try t.expectEqualStrings("his is a test str", try h.eval("selection get"));
@@ -283,4 +285,13 @@ test "entry2: font-style of ::placeholder sets the slant of the hint" {
     _ = try h.eval("ztk::style add {Entry::placeholder { font-style: italic }}");
     try h.update();
     try t.expectEqualSlices(u8, italic, h.head.image(h.win).?.pixels);
+}
+
+test "entry2: with the windowing system aqua, the loss of PRIMARY keeps the selection, as in Tk (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua; entry .e; .e insert end abcdef; .e select from 1; .e select to 4");
+    _ = try h.eval("entry .f; .f insert end xyz; .f selection range 0 2");
+    try t.expectEqualStrings(".f 1 1", try h.eval("list [selection own] [.e selection present] [.e index sel.first]"));
 }

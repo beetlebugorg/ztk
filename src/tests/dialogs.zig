@@ -37,6 +37,8 @@ test "dialogs: tk_messageBox, tk_dialog, and the messages of wish" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The messages of wish on X11, on each host.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try expectEvals(&h, &.{
         .{ "after 10 {event generate [focus] <Key-Return>}; tk_messageBox -message hi -type yesno -icon question -title T -detail D", "yes" },
         .{ "winfo exists .__tk__messagebox", "0" },
@@ -316,4 +318,16 @@ test "dialogs: tk fontchooser configure checks its options as Tk does" {
         .{ "tk fontchooser configure -tit Pick; tk fontchooser configure -t", "Pick" },
         .{ "dict keys [tk fontchooser configure]", "-parent -title -font -command -visible" },
     });
+}
+
+test "dialogs: with the windowing system aqua, the options of Tk on macOS and -command (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua");
+    try expectErrors(&h, &.{
+        .{ "tk_messageBox -foo 1", "bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, -type, or -command" },
+    });
+    _ = try h.eval("ztk::inject . dialog yes");
+    try std.testing.expectEqualStrings("yes yes", try h.eval("set r [tk_messageBox -type yesno -command {set ::got}]; list $r $::got"));
 }

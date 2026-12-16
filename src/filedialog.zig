@@ -34,6 +34,15 @@ const Value = ztcl.Value;
 const open_options = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-multiple", "-parent", "-title", "-typevariable" };
 const save_options = [_][]const u8{ "-confirmoverwrite", "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-parent", "-title", "-typevariable" };
 const dir_options = [_][]const u8{ "-initialdir", "-mustexist", "-parent", "-title" };
+// With the windowing system aqua, the options of the dialogs of Tk on
+// macOS, in their order, with -command (ztk#1851).
+const aqua_open = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-multiple", "-parent", "-title", "-typevariable", "-command" };
+const aqua_save = [_][]const u8{ "-defaultextension", "-filetypes", "-initialdir", "-initialfile", "-message", "-parent", "-title", "-typevariable", "-command", "-confirmoverwrite" };
+const aqua_dir = [_][]const u8{ "-initialdir", "-message", "-mustexist", "-parent", "-title", "-command" };
+
+fn aqua(it: *ztcl.Interp) bool {
+    return std.mem.eql(u8, @import("wm.zig").windowingOf(App.of(it)), "aqua");
+}
 
 pub fn register(app: *App) !void {
     if (!app.platform.hasFileDialog()) return;
@@ -45,15 +54,15 @@ pub fn register(app: *App) !void {
 }
 
 fn cmdOpen(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return run(it, argv, .open, &open_options);
+    return withCommand(it, argv, .open, if (aqua(it)) &aqua_open else &open_options);
 }
 
 fn cmdSave(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return run(it, argv, .save, &save_options);
+    return withCommand(it, argv, .save, if (aqua(it)) &aqua_save else &save_options);
 }
 
 fn cmdDir(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    return run(it, argv, .folder, &dir_options);
+    return withCommand(it, argv, .folder, if (aqua(it)) &aqua_dir else &dir_options);
 }
 
 /// The text of the list of options for the message of a bad option.
@@ -90,7 +99,30 @@ fn parseFilters(it: *ztcl.Interp, a: std.mem.Allocator, v: Value) ztcl.Error![]p
     return out;
 }
 
-fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names: []const []const u8) ztcl.Error!Value {
+/// Runs the dialog, then the command of -command with its result, at the
+/// global level, as Tk on macOS does.
+fn withCommand(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names: []const []const u8) ztcl.Error!Value {
+    var command: ?Value = null;
+    const r = try run(it, argv, kind, names, &command);
+    const c = command orelse return r;
+    if ((try it.str(c)).len == 0) return r;
+    const a = it.alloc();
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, try it.list(c));
+    try words.append(a, r);
+    const saved_frame = it.frame;
+    const saved_ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = saved_frame;
+        it.ns = saved_ns;
+    }
+    _ = try it.evalWords(words.items);
+    return r;
+}
+
+fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names: []const []const u8, command: *?Value) ztcl.Error!Value {
     const app = App.of(it);
     const a = it.alloc();
     var opts: plat.FileDialog = .{ .kind = kind };
@@ -126,6 +158,8 @@ fn run(it: *ztcl.Interp, argv: []const Value, kind: plat.FileDialog.Kind, names:
             opts.title = s;
         } else if (std.mem.eql(u8, opt, "-typevariable")) {
             typevar = s;
+        } else if (std.mem.eql(u8, opt, "-command")) {
+            command.* = v;
         }
         // -message has no place in the dialogs of Windows.
     }

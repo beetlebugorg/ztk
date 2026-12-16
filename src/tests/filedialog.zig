@@ -53,6 +53,7 @@ test "filedialog: the errors of the options and of the capability" {
     defer h.deinit();
     try t.expectEqualStrings("the file dialogs need the file capability", try h.evalError("tk_getOpenFile"));
     try allowFiles(&h);
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("bad option \"-multiple\": must be -initialdir, -mustexist, -parent, or -title", try h.evalError("tk_chooseDirectory -multiple 1"));
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("tk_getSaveFile -parent .nope"));
     try t.expectEqualStrings("value for \"-title\" missing", try h.evalError("tk_getOpenFile -title"));

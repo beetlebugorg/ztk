@@ -267,9 +267,13 @@ proc tk_messageBox {args} {
     dict with opts {}
     # A backend with native message boxes shows its own.
     if {[info commands ::ztk::priv::nativemessagebox] ne ""} {
-        return [::ztk::priv::nativemessagebox ${-type} ${-icon} ${-title} ${-message} ${-detail} ${-default} ${-parent}]
+        set r [::ztk::priv::nativemessagebox ${-type} ${-icon} ${-title} ${-message} ${-detail} ${-default} ${-parent}]
+    } else {
+        set r [::ztk::dialog::MessageRun $opts]
     }
-    return [::ztk::dialog::MessageRun $opts]
+    # -command of Tk on macOS gets the button.
+    if {[info exists -command] && ${-command} ne ""} { uplevel #0 [list {*}${-command} $r] }
+    return $r
 }
 
 # Tk on X11 has its message box in Tcl as tk::MessageBox, which
@@ -285,7 +289,10 @@ if {[info commands ::ztk::priv::nativemessagebox] eq ""} {
 # The options of a message box, checked, with -default filled in and
 # `items`, the names and the labels of its buttons.
 proc ::ztk::dialog::MessageOptions {argv} {
-    set opts [::ztk::dialog::Options {-default "" -detail "" -icon info -message "" -parent . -title "" -type ok} $argv]
+    set defaults {-default "" -detail "" -icon info -message "" -parent . -title "" -type ok}
+    # Tk on macOS has -command too (ztk#1851).
+    if {[tk windowingsystem] eq "aqua"} { lappend defaults -command "" }
+    set opts [::ztk::dialog::Options $defaults $argv]
     dict with opts {}
     set types {
         abortretryignore {abort Abort retry Retry ignore Ignore}
@@ -877,14 +884,26 @@ proc ::ztk::dialog::NeedFiles {} {
 }
 
 proc ::ztk::dialog::FileDialog {kind args} {
-    switch -- $kind {
-        open { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title [Mc Open] -typevariable ""] }
-        save { set defaults [list -confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title [Mc "Save As"] -typevariable ""] }
-        dir { set defaults [list -initialdir "" -mustexist 0 -parent . -title [Mc "Choose Directory"]] }
+    # With the windowing system aqua the dialogs take the options of the
+    # dialogs of Tk on macOS, in their order: -message, the text above
+    # the files, and -command, a command that gets the result (ztk#1851).
+    if {[tk windowingsystem] eq "aqua"} {
+        switch -- $kind {
+            open { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -message "" -multiple 0 -parent . -title [Mc Open] -typevariable "" -command ""] }
+            save { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -message "" -parent . -title [Mc "Save As"] -typevariable "" -command "" -confirmoverwrite 1] }
+            dir { set defaults [list -initialdir "" -message "" -mustexist 0 -parent . -title [Mc "Choose Directory"] -command ""] }
+        }
+    } else {
+        switch -- $kind {
+            open { set defaults [list -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -multiple 0 -parent . -title [Mc Open] -typevariable ""] }
+            save { set defaults [list -confirmoverwrite 1 -defaultextension "" -filetypes "" -initialdir "" -initialfile "" -parent . -title [Mc "Save As"] -typevariable ""] }
+            dir { set defaults [list -initialdir "" -mustexist 0 -parent . -title [Mc "Choose Directory"]] }
+        }
     }
     # With tk_strictMotif, an open and a save are the dialog in the style
     # of Motif (library/xmfbox.tcl), as in Tk.
-    if {$kind ne "dir" && [info exists ::tk_strictMotif] && $::tk_strictMotif} {
+    # Tk on macOS has its own dialogs, with no dialog of Motif.
+    if {$kind ne "dir" && [info exists ::tk_strictMotif] && $::tk_strictMotif && [tk windowingsystem] ne "aqua"} {
         return [::tk::MotifFDialog $kind {*}$args]
     }
     set opts [Options $defaults $args]
@@ -925,6 +944,9 @@ proc ::ztk::dialog::FileDialog {kind args} {
     if {$r ne "" && [dict exists $opts -typevariable] && [dict get $opts -typevariable] ne "" && [llength $filters]} {
         upvar #0 [dict get $opts -typevariable] tv
         set tv [lindex [dict keys $filters] $fd(filter)]
+    }
+    if {[dict exists $opts -command] && [dict get $opts -command] ne ""} {
+        uplevel #0 [list {*}[dict get $opts -command] $r]
     }
     return $r
 }
