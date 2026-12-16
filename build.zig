@@ -1006,6 +1006,12 @@ pub fn build(b: *std.Build) void {
         pi_exe.entry = .{ .symbol_name = "_start" };
         pi_exe.setLinkerScript(pi_dep.path("src/uk/pi/link.ld"));
         pi_exe.bundle_compiler_rt = true;
+        // -Dpi-llvm=false: the arm64 backend of Zig, with no LLVM, for a
+        // fast Debug build.
+        if (b.option(bool, "pi-llvm", "Build zig build pi with LLVM (default); false uses the arm64 backend of Zig") == false) {
+            pi_exe.use_llvm = false;
+            pi_exe.use_lld = false;
+        }
         const pi_img = b.addObjCopy(pi_exe.getEmittedBin(), .{ .format = .binary });
         const pi_step = b.step("pi", "Build the image of ztk for the Raspberry Pi with no operating system into zig-out/pi");
         pi_step.dependOn(&b.addInstallFileWithDir(pi_img.getOutput(), .{ .custom = "pi" }, "kernel8.img").step);

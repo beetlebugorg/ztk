@@ -58,13 +58,21 @@ const built_script = @embedFile("pi_script");
 const slot_size = 1024 * 1024;
 const slot_magic = "ZTK-SCRIPT-SLOT!";
 const slot_end = "ZTK-SLOT-END-!!!";
-export var tclos_script_slot: [slot_size]u8 linksection(".data") = blk: {
-    var s: [slot_size]u8 = @splat(0);
-    @memcpy(s[0..16], slot_magic);
-    // The end marker tells the slot from the constant of the magic.
-    @memcpy(s[slot_size - 16 ..], slot_end);
-    break :blk s;
-};
+// The slot in assembly: a value of 1 MB built at compile time costs the
+// compiler much memory.
+comptime {
+    asm (
+        \\.section .data.tclos_slot,"aw"
+        \\.balign 16
+        \\.globl tclos_script_slot
+        \\tclos_script_slot:
+        \\.ascii "ZTK-SCRIPT-SLOT!"
+        \\.zero 1048560 - 16
+        \\.ascii "ZTK-SLOT-END-!!!"
+        \\.text
+    );
+}
+extern var tclos_script_slot: [slot_size]u8;
 
 fn script() []const u8 {
     const slot: *volatile [slot_size]u8 = &tclos_script_slot;
@@ -174,6 +182,8 @@ fn run() u32 {
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
     it.register("tclos::publish", cmdPublish) catch return fail("no memory for tclos::publish");
+    it.register("tclos::restart", cmdRestart) catch return fail("no memory for tclos::restart");
+    it.register("tclos::heaptop", cmdHeapTop) catch return fail("no memory for tclos::heaptop");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
@@ -197,7 +207,18 @@ fn run() u32 {
     if (app.splash != null) app.splash_t0 = now();
     pi.uart.write("tclos: ztk running\n");
     while (true) {
-        if (pi.wifi.net.takeScript()) |src| reload(src);
+        if (pi.wifi.net.takeScript()) |src| {
+            const copy = gpa.dupe(u8, src) catch null;
+            pi.wifi.net.doneScript();
+            if (copy) |c| {
+                if (pushed) |old| gpa.free(old);
+                pushed = c;
+                reload(c);
+            }
+        } else if (restart_asked) {
+            restart_asked = false;
+            reload(pushed orelse script());
+        }
         const t0 = pi.timer.monoNow(null);
         step();
         const t1 = pi.timer.monoNow(null);
@@ -209,26 +230,46 @@ fn run() u32 {
     }
 }
 
-/// Runs a new script from the host (`net.takeScript`) in place of the
-/// one that runs: the timers stop, the widgets go, then the new script
-/// runs in the same interp. The interp keeps its globals and procs; the
-/// new script sets what it needs.
+/// The last script from the host, which a restart runs again.
+var pushed: ?[]u8 = null;
+var restart_asked = false;
+
+/// Runs SRC in place of the script that runs: the timers stop, the
+/// widgets and the images go, then SRC runs in the same interp. The
+/// interp keeps its globals and procs; the script sets what it needs.
 fn reload(src: []const u8) void {
-    pi.printf("tclos: a new script of {d} bytes from the host\n", .{src.len});
+    pi.printf("tclos: run a script of {d} bytes again\n", .{src.len});
     app.runScript(
         \\foreach id [after info] { after cancel $id }
         \\foreach w [winfo children .] { destroy $w }
+        \\foreach i [image names] { catch {image delete $i} }
     ) catch {};
-    // A copy: the buffer of the Wi-Fi core takes the next script.
-    const copy = gpa.dupe(u8, src) catch {
-        pi.wifi.net.doneScript();
-        return;
-    };
-    pi.wifi.net.doneScript();
-    defer gpa.free(copy);
-    app.runScript(copy) catch {
+    app.runScript(src) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
+}
+
+/// `tclos::heaptop`: in a Debug build, the code addresses that hold the
+/// most heap memory: "heap ADDR:KB:BLOCKS ..." in hex addresses, for
+/// addr2line on kernel8.elf. Empty in other builds.
+fn cmdHeapTop(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::heaptop");
+    if (!pi.heap.track) return .{ .str = "" };
+    var top: [12]pi.heap.Site = undefined;
+    const n = pi.heap.topSites(&top);
+    var buf: [400]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    w.writeAll("heap") catch {};
+    for (top[0..n]) |st| w.print(" {x}:{d}:{d}", .{ st.addr, st.bytes / 1024, st.blocks }) catch break;
+    return .{ .str = try i.alloc().dupe(u8, w.buffered()) };
+}
+
+/// `tclos::restart`: after this frame, the script runs again from the
+/// start (`reload`), so the film loops.
+fn cmdRestart(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::restart");
+    restart_asked = true;
+    return .{ .str = "" };
 }
 
 /// The task of core 3: the start of the Wi-Fi chip; the status shows the step.
