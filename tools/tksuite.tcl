@@ -3,13 +3,17 @@
 # Runs the test files of Tk 8.6.16 or Tk 9.1.0 on ztk, with the headless
 # backend and the classic theme, and prints one line for each file.
 #
-#   tclsh tools/tksuite.tcl [-tag tag] [-r ztk] [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]
+#   tclsh tools/tksuite.tcl [-tag tag] [-ws ws] [-r ztk] [-j jobs] [-o files.tsv] [-p tests.tsv] [file.test ...]
 #
 #   -tag  The release of Tk: core-8-6-16 (the default) or core-9-1-0.
 #       With core-9-1-0, ztk runs in Tcl 9.1 mode (`--tcl 9.1`), and the
 #       totals come from real wish 9.1.0 in tools/tksuite-wish91.tsv.
 #       The records of 9.1 are docs/dev/tksuite9-files.tsv and
 #       docs/dev/tksuite9-tests.tsv.
+#   -ws  The result of `tk windowingsystem` in the run: x11 (the
+#       default) or aqua. With aqua, the constraints of Aqua hold, and
+#       the totals come from real wish on macOS in
+#       tools/tksuite-wish-aqua.tsv (ztk#1851). Only 8.6.16 has it.
 #   -r  The ztk program. The default is zig-out/bin/ztk.
 #   -j  The count of files that run at the same time. The default is 4.
 #   -o  Writes a head with the date and the commit of the run, then one
@@ -51,13 +55,15 @@ set jobs 4
 set log ""
 set plog ""
 set tag core-8-6-16
+set ws x11
 while {[llength $argv] && [string match -* [lindex $argv 0]]} {
     set opt [lindex $argv 0]
     if {$opt eq "--"} {set argv [lrange $argv 1 end]; break}
-    if {$opt ni {-tag -r -j -o -p} || [llength $argv] < 2} {exit 2}
+    if {$opt ni {-tag -ws -r -j -o -p} || [llength $argv] < 2} {exit 2}
     set val [lindex $argv 1]
     switch -- $opt {
         -tag {set tag $val}
+        -ws {set ws $val}
         -r {set ztk $val}
         -j {set jobs $val}
         -o {set log $val}
@@ -79,6 +85,11 @@ if {![dict exists $tags $tag]} {
     exit 2
 }
 lassign [dict get $tags $tag] commit tree wishfile tclmode tkname
+if {$ws ni {x11 aqua} || ($ws eq "aqua" && $tag ne "core-8-6-16")} {
+    puts stderr "tksuite: -ws must be x11, or aqua with core-8-6-16"
+    exit 2
+}
+if {$ws eq "aqua"} {set wishfile tksuite-wish-aqua.tsv}
 set src [exec [info nameofexecutable] [file join $here fetch-tk.tcl] $tag]
 set got [join [exec git -C $src rev-parse HEAD HEAD:tests] " "]
 if {$got ne "$commit $tree"} {
@@ -138,7 +149,7 @@ proc bgProgram {} {
 }
 
 proc runFile {f} {
-    global work ztk here src tclmode
+    global work ztk here src tclmode ws
     set n [string map {/ _} $f]
     set dir [file join $work run $n]
     file mkdir $dir
@@ -146,7 +157,7 @@ proc runFile {f} {
     # The tests of a second app (setupbg of constraints.tcl) start the
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
-    set flags [list --headless --clock real --windowingsystem x11 --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
+    set flags [list --headless --clock real --windowingsystem $ws --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
     set disp [file join $::dispdir [incr ::dispn]]
     file mkdir $disp
     set bgenv {}

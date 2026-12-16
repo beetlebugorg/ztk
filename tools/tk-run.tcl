@@ -33,7 +33,18 @@ if {[file exists [file join $src tests main.tcl]]} {
 } else {
     set load {[list -loadfile [file normalize constraints.tcl]]}
 }
-puts -nonewline $ch [string map [list VERBOSE $verbose LOAD $load] {set f [lindex $argv 0]
+# Wish of Aqua on macOS loses its stdout and stderr: there the wrap puts
+# them in the file of TKRUN_OUT, and the run reads it (ztk#1851). Tcl
+# gives a closed standard channel to the next channel it opens.
+puts -nonewline $ch [string map [list VERBOSE $verbose LOAD $load] {if {[tk windowingsystem] eq "aqua" && [info exists env(TKRUN_OUT)]} {
+    close stdout
+    open $env(TKRUN_OUT) w
+    close stderr
+    open $env(TKRUN_OUT) a
+    fconfigure stdout -buffering line
+    fconfigure stderr -buffering line
+}
+set f [lindex $argv 0]
 set argv [concat LOADVERBOSE]
 set argc [llength $argv]
 after 170000 {puts "WRAP-TIMEOUT"; exit 3}
@@ -45,7 +56,14 @@ cd [file join $work tests]
 set files [lsort [glob -nocomplain *.test]]
 lappend files {*}[lsort [glob -nocomplain ttk/*.test]]
 foreach f $files {
-    catch {exec timeout -k 5 180 $wish [file join $work wrap.tcl] $f < /dev/null 2>@1} out
+    set side [file join $work out.txt]
+    file delete $side
+    catch {exec env TKRUN_OUT=$side timeout -k 5 180 $wish [file join $work wrap.tcl] $f < /dev/null 2>@1} out
+    if {[file exists $side]} {
+        set fd [open $side]
+        append out \n [read $fd]
+        close $fd
+    }
     set out [string trimright $out \n]
     if {$logs ne ""} {
         set log [open [file join $logs [string map {/ _} $f].log] w]
