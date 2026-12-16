@@ -1,0 +1,2 @@
+- **The GPU and the cores of the Pi with no OS** (ztcl#2440): the image for the Pi Zero 2 W draws the clear and the first opaque boxes of each frame on the V3D, through a GPU device interface (`render/gpu/device.zig`) that a driver for another GPU can implement, and it draws the rest of each frame in bands on all four cores. It shows the lamplighter splash, draws at the size of the screen with a scale for a wider view (`-Dpi-view-width`), builds as ReleaseFast with `-Dpi-fast`, and gives `tclos::stats`.
+
