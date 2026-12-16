@@ -64,7 +64,7 @@ ztk::keyboard emoji search QUERY
 | `emoji groups` | subcommand | | Gives the names of the groups of the picker. |
 | `emoji search QUERY` | subcommand | | Gives each emoji whose CLDR name matches `QUERY`, as the search field of the picker does. |
 
-The layouts are `en-US`, `en-GB`, `de`, `fr`, `es`, `it`, `pt`, `pt-BR`, `nl`, `sv`, `da`, `nb`, `fi`, `is`, `pl`, `cs`, `sk`, `hu`, `ro`, `hr`, `tr`, `ru`, `uk`, `bg`, `sr`, `el`, and the right-to-left `he` and `ar`. A name of a locale, such as `de_AT.UTF-8`, selects the layout of its language. The first language is the one of `msgcat::mclocale`, else of `LANG`, else `en-US`.
+The layouts are `en-US`, `en-GB`, `de`, `fr`, `es`, `it`, `pt`, `pt-BR`, `nl`, `sv`, `da`, `nb`, `fi`, `is`, `pl`, `cs`, `sk`, `hu`, `ro`, `hr`, `tr`, `ru`, `uk`, `bg`, `sr`, `el`, `hi` (Devanagari, InScript: the vowel signs on the base level and the vowels on the shift level), and the right-to-left `he` and `ar`. A name of a locale, such as `de_AT.UTF-8`, selects the layout of its language. The first language is the one of `msgcat::mclocale`, else of `LANG`, else `en-US`.
 
 ![The form above the keyboard of uk, with the Cyrillic letters ї, і, and є, and the globe key УК](../site/shots/keyboard-uk-light.png)
 

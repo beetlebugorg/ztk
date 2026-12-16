@@ -589,6 +589,23 @@ pub const all = [_]Layout{
             .{ .key = "ل", .list = "لا" },
         },
     },
+    .{
+        .name = "hi",
+        .label = "हि",
+        .base = &.{ "ौ ै ा ी ू ब ह ग द ज ड", "ो े ् ि ु प र क त च ट", "{shift} ं म न व ल स य {backspace}" },
+        .shift = &.{ "औ ऐ आ ई ऊ भ ङ घ ध झ ढ", "ओ ए अ इ उ फ ऱ ख थ छ ठ", "{shift} ँ ण ञ ऋ ळ श ष {backspace}" },
+        .variants = &.{
+            .{ .key = "क", .list = "क़" },
+            .{ .key = "ज", .list = "ज़" },
+            .{ .key = "ड", .list = "ड़" },
+            .{ .key = "ढ", .list = "ढ़" },
+            .{ .key = "फ", .list = "फ़" },
+            .{ .key = "ख", .list = "ख़" },
+            .{ .key = "ग", .list = "ग़" },
+            .{ .key = "ं", .list = "ः ँ" },
+            .{ .key = "र", .list = "ृ ॄ" },
+        },
+    },
 };
 
 /// The layout of a language: an exact name, else the first record of the
@@ -724,4 +741,14 @@ test "the pages 123 and #+= have the same keys in each row" {
     }
     try std.testing.expectEqual(Key.more, parse("{more}"));
     try std.testing.expectEqualStrings("{", parse("{").text);
+}
+
+test "the layout hi has the vowel signs on its base level and the vowels on its shift level (ztk#2431)" {
+    const hi = find("hi_IN.UTF-8").?;
+    try std.testing.expectEqualStrings("hi", hi.name);
+    // The vowel sign of i (ि) types after its consonant, and the text
+    // shapes it before the consonant.
+    try std.testing.expect(std.mem.indexOf(u8, hi.base[1], "ि") != null);
+    try std.testing.expect(std.mem.indexOf(u8, hi.shift[1], "इ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, hi.base[1], "्") != null);
 }
