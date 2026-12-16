@@ -289,7 +289,9 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         var i: usize = first;
         while (i < n) : (i += 1) {
             // A right-to-left record lists its keys from right to left.
-            const idx = if (l.dir == .rtl and isLetters(app)) first + (n - 1 - i) else i;
+            // The bottom row keeps its place, with return at the right,
+            // as the keyboards of the phones have it (ztk#2431).
+            const idx = if (l.dir == .rtl and isLetters(app) and !last) first + (n - 1 - i) else i;
             const wt = weight(out[idx].key);
             const cell = @divTrunc(span * wt, units);
             const gx: i32 = if (row_gap > 0 and acc * 2 >= total) row_gap else 0;

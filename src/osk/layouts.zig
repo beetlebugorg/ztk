@@ -539,6 +539,27 @@ pub const all = [_]Layout{
             .{ .key = "D", .list = "Đ" },
         },
     },
+    .{
+        .name = "he",
+        .label = "עב",
+        .dir = .rtl,
+        .base = &.{ "פ ם ן ו ט א ר ק", "ף ך ל ח י ע כ ג ד ש", "{backspace} ץ ת צ מ נ ה ב ס ז" },
+        .shift = &.{ "פ ם ן ו ט א ר ק", "ף ך ל ח י ע כ ג ד ש", "{backspace} ץ ת צ מ נ ה ב ס ז" },
+    },
+    .{
+        .name = "ar",
+        .label = "ع",
+        .dir = .rtl,
+        .base = &.{ "ج ح خ ه ع غ ف ق ث ص ض", "ط ك م ن ت ا ل ب ي س ش", "{backspace} د ظ ز و ة ى ر ؤ ء ئ" },
+        .shift = &.{ "ج ح خ ه ع غ ف ق ث ص ض", "ط ك م ن ت ا ل ب ي س ش", "{backspace} د ظ ز و ة ى ر ؤ ء ئ" },
+        .variants = &.{
+            .{ .key = "ا", .list = "أ إ آ" },
+            .{ .key = "ي", .list = "ى ئ" },
+            .{ .key = "و", .list = "ؤ" },
+            .{ .key = "ه", .list = "ة" },
+            .{ .key = "ل", .list = "لا" },
+        },
+    },
 };
 
 /// The layout of a language: an exact name, else the first record of the

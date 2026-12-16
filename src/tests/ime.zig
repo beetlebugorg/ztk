@@ -115,3 +115,22 @@ test "ime: the backend hears that the keyboard of ztk is on, so a phone hides it
     _ = try h.eval("focus -force .b; ztk::keyboard configure -mode off; focus -force .e; update");
     try t.expect(!h.head.own_keyboard);
 }
+
+test "keyboard: a right-to-left layout puts its first key at the right, and return stays at the right (ztk#2431)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("entry .e; pack .e; ztk::keyboard configure -mode on -languages {he ar}; focus -force .e; update");
+    const keyboard = @import("../osk/keyboard.zig");
+    var buf: [64]keyboard.KeyBox = undefined;
+    const list = keyboard.keys(h.app, 400, 600, &buf);
+    // The first key of the first row is פ, the rightmost of the row.
+    const first = list[0];
+    for (list) |k| if (k.r.y == first.r.y) try t.expect(k.r.x <= first.r.x);
+    var ret: ?keyboard.KeyBox = null;
+    for (list) |k| if (k.key == .@"return") {
+        ret = k;
+    };
+    for (list) |k| if (k.r.y == ret.?.r.y) try t.expect(k.r.x <= ret.?.r.x);
+    try t.expectEqualStrings("he", try h.eval("ztk::keyboard language"));
+}
