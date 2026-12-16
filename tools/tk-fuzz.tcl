@@ -471,7 +471,19 @@ proc tkfuzz::main {argv} {
         set f [open $record w]
         fconfigure $f -encoding utf-8 -translation lf
         puts $f "# The record of tools/tk-fuzz.tcl: level, setup, call, result of ztk, same as wish."
-        puts -nonewline $f "[join $lines \n]\n"
+        # With -only, the lines of the other commands stay as they were.
+        set out $lines
+        if {[llength $only]} {
+            set now {}
+            foreach l $lines { dict set now [join [lrange [split $l \t] 0 2] \t] $l }
+            set out {}
+            dict for {key l} $old {
+                if {[dict exists $now $key]} { set l [dict get $now $key]; dict unset now $key }
+                lappend out $l
+            }
+            lappend out {*}[dict values $now]
+        }
+        puts -nonewline $f "[join $out \n]\n"
         close $f
     }
     set nd [llength [lsearch -all $lines *\tdiffers]]
