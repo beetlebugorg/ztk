@@ -334,6 +334,17 @@ proc testtext {w cmd args} {
     }
 }
 
+# testpixel of tkTest.c of Tk 9.1: the color of the pixel at X Y of
+# the window W as it shows on the screen, as #rrggbb.
+proc testpixel {w x y} {
+    set p [image create photo -data [ztk::snapshot $w]]
+    try {
+        return [format #%02x%02x%02x {*}[$p get $x $y]]
+    } finally {
+        image delete $p
+    }
+}
+
 # constraints.tcl starts a second wish through a pipeline to test the
 # display (`setupbg`). With no program for it, that step runs in a
 # catch, and a test that calls `setupbg` fails.
