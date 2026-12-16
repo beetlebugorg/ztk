@@ -64,15 +64,24 @@ const Band = struct {
     pages: raster.Pages,
     out: Image,
     region: raster.Rect,
+    /// The rows and the columns of the grid of tiles. A tile, not a band
+    /// of the full width, lets the occluder of the raster find a box that
+    /// covers it: in a slide of two views, most tiles are inside one.
     count: u32,
+    cols: u32 = 1,
 
     fn draw(ctx: *anyopaque, i: u32) void {
         const b: *const Band = @ptrCast(@alignCast(ctx));
         const r = b.region;
+        const row = i / b.cols;
+        const col = i % b.cols;
         const h: i64 = r[3] - r[1];
-        const y0: i32 = @intCast(r[1] + @divTrunc(h * i, b.count));
-        const y1: i32 = @intCast(r[1] + @divTrunc(h * (i + 1), b.count));
-        raster.renderRegionFrom(b.quads, b.clear, b.cleared, b.pages, b.out, .{ r[0], y0, r[2], y1 });
+        const w: i64 = r[2] - r[0];
+        const y0: i32 = @intCast(r[1] + @divTrunc(h * row, b.count));
+        const y1: i32 = @intCast(r[1] + @divTrunc(h * (row + 1), b.count));
+        const x0: i32 = @intCast(r[0] + @divTrunc(w * col, b.cols));
+        const x1: i32 = @intCast(r[0] + @divTrunc(w * (col + 1), b.cols));
+        raster.renderRegionFrom(b.quads, b.clear, b.cleared, b.pages, b.out, .{ x0, y0, x1, y1 });
     }
 };
 var gpu_fills: [gpu.max_fills]gpu.Fill = undefined;
@@ -114,8 +123,10 @@ fn drawQuads(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, reg
         const quads = scene.quads.items[first..];
         const h = region[3] - region[1];
         if (cores.run) |run| if (cores.bands > 1 and h >= 32) {
-            var job: Band = .{ .quads = quads, .clear = scene.clear, .cleared = cleared, .pages = pages, .out = out.*, .region = region, .count = cores.bands };
-            return run(&job, Band.draw, cores.bands);
+            // Columns of at least 128 pixels, at most 4.
+            const cols: u32 = @intCast(std.math.clamp(@divTrunc(region[2] - region[0], 128), 1, 4));
+            var job: Band = .{ .quads = quads, .clear = scene.clear, .cleared = cleared, .pages = pages, .out = out.*, .region = region, .count = cores.bands, .cols = cols };
+            return run(&job, Band.draw, cores.bands * cols);
         };
         raster.renderRegionFrom(quads, scene.clear, cleared, pages, out.*, region);
     }
