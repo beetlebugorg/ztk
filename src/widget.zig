@@ -125,7 +125,10 @@ pub const Slide = struct {
 };
 
 /// The visuals of the headless screen, as on an Xvfb screen of 24 bits.
-pub const Visual = enum(u2) { inherit, true_color, direct_color };
+/// The visual of a window: the TrueColor and DirectColor visuals of 24
+/// bits, and the TrueColor visual of 32 bits with alpha, as an X server
+/// with an ARGB visual has (visual-9.1 of Tk 9.1).
+pub const Visual = enum(u2) { inherit, true_color, direct_color, true_color_32 };
 
 /// The next id of `winfo id`. Each widget of the process gets its own
 /// id, so two live widgets never share one, in one app or in two apps of

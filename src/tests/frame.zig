@@ -396,11 +396,13 @@ test "frame: -visual chooses the TrueColor or the DirectColor visual of the scre
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    try t.expectEqualStrings("{truecolor 24} {directcolor 24}", try h.eval("winfo visualsavailable ."));
-    try t.expectEqualStrings("{truecolor 24 0x21} {directcolor 24 0x22}", try h.eval("winfo visualsavailable . includeids"));
+    try t.expectEqualStrings("{truecolor 24} {directcolor 24} {truecolor 32}", try h.eval("winfo visualsavailable ."));
+    try t.expectEqualStrings("{truecolor 24 0x21} {directcolor 24 0x22} {truecolor 32 0x23}", try h.eval("winfo visualsavailable . includeids"));
+    _ = try h.eval("toplevel .a -visual {truecolor 32}; frame .a.f; toplevel .a2 -visual 0x23");
+    try t.expectEqualStrings("truecolor 32 0x23 32 32 24", try h.eval("list [winfo visual .a] [winfo depth .a] [winfo visualid .a] [winfo depth .a.f] [winfo depth .a2] [winfo depth .]"));
     _ = try h.eval("toplevel .d -visual {directcolor 24}; frame .d.f; toplevel .c -visual .d; toplevel .b -visual best; toplevel .i -visual 0x22; frame .d.t -visual truecolor");
     try t.expectEqualStrings("directcolor 0x22 directcolor directcolor truecolor directcolor truecolor truecolor", try h.eval("list [winfo visual .d] [winfo visualid .d] [winfo visual .d.f] [winfo visual .c] [winfo visual .b] [winfo visual .i] [winfo visual .d.t] [winfo visual .]"));
-    try t.expectEqualStrings("couldn't find an appropriate visual", try h.evalError("toplevel .x -visual 0x23"));
+    try t.expectEqualStrings("couldn't find an appropriate visual", try h.evalError("toplevel .x -visual 0x24"));
 }
 
 test "frame: -screen accepts the one display by each of its names" {

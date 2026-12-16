@@ -257,17 +257,22 @@ fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
     const it = w.app.it;
     if (v[0] == '.') {
         const from = w.app.find(v) orelse return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
-        w.visual = if (directColor(from)) .direct_color else .true_color;
+        w.visual = visualOf(from);
         return;
     }
     // A value that starts with a digit is the id of a visual, as in
     // Tk_GetVisual of tkVisual.c (follows tkVisual.c, Tk_GetVisual,
     // core-8-6-16). The TrueColor visual has the id 0x21 of `winfo
-    // visualid`, and the DirectColor visual 0x22.
+    // visualid`, the DirectColor visual 0x22, and the TrueColor visual of
+    // 32 bits 0x23.
     if (v[0] >= '0' and v[0] <= '9') {
         const id = parseTclInt(std.mem.trim(u8, v, " \t\n")) orelse return it.failCode("TK VALUE VISUALID", "bad X identifier for visual: \"{s}\"", .{v});
-        if (id != 0x21 and id != 0x22) return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{});
-        w.visual = if (id == 0x22) .direct_color else .true_color;
+        w.visual = switch (id) {
+            0x21 => .true_color,
+            0x22 => .direct_color,
+            0x23 => .true_color_32,
+            else => return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{}),
+        };
         return;
     }
     // The name of the class ends at a space or a digit: "truecolor24"
@@ -286,22 +291,23 @@ fn checkVisual(w: *widget.Widget, v: []const u8) ztcl.Error!void {
     if (rest.len > 0 and parseTclInt(rest) == null) return it.failCode("TCL VALUE INTEGER", "expected integer but got \"{s}\"", .{rest});
     if (!ok) return it.failCode("TK VISUAL INAPPROPRIATE", "couldn't find an appropriate visual", .{});
     // `best` and `default` give the default visual of the screen, the
-    // TrueColor visual (rule (d) of `best` in Tk_GetVisual.3).
-    w.visual = if (word.len >= 2 and std.mem.startsWith(u8, "directcolor", word)) .direct_color else .true_color;
+    // TrueColor visual (rule (d) of `best` in Tk_GetVisual.3). TrueColor
+    // with a depth of 32 or more is the visual of 32 bits.
+    const depth = if (rest.len > 0) parseTclInt(rest).? else 0;
+    w.visual = if (word.len >= 2 and std.mem.startsWith(u8, "directcolor", word)) .direct_color else if (depth >= 32 and std.mem.startsWith(u8, "truecolor", word)) .true_color_32 else .true_color;
 }
 
-/// True when the window W has the DirectColor visual: the visual of its
-/// `-visual`, or else the visual of its parent.
-pub fn directColor(w: *const widget.Widget) bool {
+/// The visual of the window W: the visual of its `-visual`, or else the
+/// visual of its parent, and the TrueColor visual of 24 bits at the top.
+pub fn visualOf(w: *const widget.Widget) widget.Visual {
     var cur: ?*const widget.Widget = w;
-    while (cur) |c| : (cur = c.parent) {
-        switch (c.visual) {
-            .inherit => {},
-            .true_color => return false,
-            .direct_color => return true,
-        }
-    }
-    return false;
+    while (cur) |c| : (cur = c.parent) if (c.visual != .inherit) return c.visual;
+    return .true_color;
+}
+
+/// True when the window W has the DirectColor visual.
+pub fn directColor(w: *const widget.Widget) bool {
+    return visualOf(w) == .direct_color;
 }
 
 /// An integer as Tcl reads it: a sign, then decimal, 0x, 0o, or 0b.

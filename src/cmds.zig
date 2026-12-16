@@ -439,9 +439,9 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (argv.len == 4) {
                 const word = try it.str(argv[3]);
                 if (!std.mem.eql(u8, word, "includeids")) return it.fail("bad argument \"{s}\": must be includeids", .{word});
-                return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24 0x21" }, .{ .str = "directcolor 24 0x22" } });
+                return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24 0x21" }, .{ .str = "directcolor 24 0x22" }, .{ .str = "truecolor 32 0x23" } });
             }
-            return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24" }, .{ .str = "directcolor 24" } });
+            return try ztcl.value.newList(a0, &.{ .{ .str = "truecolor 24" }, .{ .str = "directcolor 24" }, .{ .str = "truecolor 32" } });
         },
         else => {},
     }
@@ -466,7 +466,8 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
-        .depth, .screendepth => return .{ .int = 24 },
+        .depth => return .{ .int = if (frame.visualOf(w) == .true_color_32) 32 else 24 },
+        .screendepth => return .{ .int = 24 },
         .id => {
             // `winfo id` makes the window, as in generic/tkCmds.c of Tk
             // 8.6.16 (#1105).
@@ -487,7 +488,11 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         .server => return .{ .str = "ztk" },
         .screenvisual => return .{ .str = "truecolor" },
         .visual => return .{ .str = if (frame.directColor(w)) "directcolor" else "truecolor" },
-        .visualid => return .{ .str = if (frame.directColor(w)) "0x22" else "0x21" },
+        .visualid => return .{ .str = switch (frame.visualOf(w)) {
+            .direct_color => "0x22",
+            .true_color_32 => "0x23",
+            else => "0x21",
+        } },
         .screenwidth, .vrootwidth => return .{ .int = screenSize(app).w },
         .screenheight, .vrootheight => return .{ .int = screenSize(app).h },
         .vrootx, .vrooty => return .{ .int = 0 },
