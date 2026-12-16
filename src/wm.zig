@@ -641,6 +641,11 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             for (words, icons) |word, *icon| {
                 const n = try it.str(word);
                 const p = app.images.find(n) orelse return it.fail("can't use \"{s}\" as iconphoto: not a photo image", .{n});
+                // Tk on macOS and Windows makes an icon of the pixels at
+                // once, and an empty photo is an error (wm-iconphoto-1.5.1
+                // of Tk); on X11 it is no error.
+                if ((p.width == 0 or p.height == 0) and !eq(windowingOf(app), "x11"))
+                    return it.fail("failed to create an iconphoto with image \"{s}\"", .{n});
                 icon.* = .{ .width = p.width, .height = p.height, .pixels = p.pixels };
             }
             if (app.winOf(w)) |win| app.platform.setIcon(win, icons, default);
@@ -1448,7 +1453,10 @@ fn onScreen(app: *App, w: *Widget) bool {
 /// override-redirect is above the others, as on X11, until a `lower`.
 fn stackKey(app: *App, w: *Widget) struct { i64, i64 } {
     const st = app.wmOf(w);
-    const over = !st.lowered and (options.parseBool(st.prop("overrideredirect")) orelse false);
+    // On X11 a window that the window manager does not manage stays above
+    // the managed ones; on macOS and Windows a raise of a normal toplevel
+    // puts it above one (wm-stackorder-5.2 and 5.2.1 of Tk).
+    const over = !st.lowered and eq(windowingOf(app), "x11") and (options.parseBool(st.prop("overrideredirect")) orelse false);
     return .{ @intFromBool(over), st.stack };
 }
 

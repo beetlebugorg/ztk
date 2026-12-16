@@ -343,3 +343,15 @@ test "toplevel: -use embeds a toplevel in a container of the same app" {
     _ = try h.eval("destroy .t1; update");
     try t.expectEqualStrings("0", try h.eval("winfo exists .f1"));
 }
+
+test "toplevel: with the windowing system aqua, a raise goes above an overrideredirect toplevel, and an empty iconphoto is an error (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; toplevel .t; wm overrideredirect .t 1; update; raise .; update");
+    try t.expectEqualStrings("0", try h.eval("wm stackorder . isabove .t"));
+    try t.expectEqualStrings("", try h.eval("wm iconphoto . -default [image create photo e1]"));
+    _ = try h.eval("set ::ztk::priv::windowingsystem aqua; raise .; update");
+    try t.expectEqualStrings("1", try h.eval("wm stackorder . isabove .t"));
+    try t.expectEqualStrings("failed to create an iconphoto with image \"e2\"", try h.evalError("wm iconphoto . -default [image create photo e2]"));
+}
