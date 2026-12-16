@@ -982,6 +982,16 @@ pub fn build(b: *std.Build) void {
         pi_mod.addOptions("build_options", pi_opts);
         pi_mod.addImport("raster", rasterModule(b, pi_target, pi_optimize));
         pi_mod.addAnonymousImport("pi_script", .{ .root_source_file = b.path(pi_script) });
+        // The closed firmware of the Wi-Fi chip, from a folder of the
+        // build host (never in git): 43430b0.bin and 43430b0.txt. With no
+        // folder the image has no firmware, and the Wi-Fi stops at the chip id.
+        const wifi_dir = b.option([]const u8, "pi-wifi-fw", "A folder with the closed firmware of the Wi-Fi chip of zig build pi (43430b0.bin, 43430b0.txt)");
+        const empty_file = b.addWriteFiles().add("empty", "");
+        // The folder also has the test network: `ssid` and `pass`.
+        inline for (.{ .{ "wifi_fw", "43430b0.bin" }, .{ "wifi_nvram", "43430b0.txt" }, .{ "wifi_ssid", "ssid" }, .{ "wifi_pass", "pass" } }) |e| {
+            const lp: std.Build.LazyPath = if (wifi_dir) |d| .{ .cwd_relative = b.pathJoin(&.{ d, e[1] }) } else empty_file;
+            pi_mod.addAnonymousImport(e[0], .{ .root_source_file = lp });
+        }
         pi_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         pi_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
         pi_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });

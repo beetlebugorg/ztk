@@ -123,6 +123,9 @@ fn run() u32 {
     ztk.gpu.device = @import("render/gpu/v3d.zig").open();
     // One fixed thread on each core; the CPU renderer draws the bands of
     // a frame on them.
+    // Core 3 runs the driver of the Wi-Fi on its own, so the start of the
+    // chip (seconds, with the firmware) does not hold the first frame.
+    pi.smp.own(3, wifiTask);
     const n = pi.smp.start();
     if (n > 1) {
         ztk.cores.run = runOnCores;
@@ -159,6 +162,13 @@ fn run() u32 {
     }
 }
 
+/// The task of core 3: the start of the Wi-Fi chip; the status shows the step.
+fn wifiTask() void {
+    const ssid = std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n");
+    const pass = std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n");
+    pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), ssid, pass);
+}
+
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
     pi.smp.run(ctx, job, count);
 }
@@ -179,6 +189,6 @@ var total_us: i64 = 0;
 /// divides the differences.
 fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us });
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d} wifi {{{s}}}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us, pi.wifi.statusText() });
     return .{ .str = text };
 }
