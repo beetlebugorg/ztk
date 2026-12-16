@@ -15,7 +15,7 @@ command ttk::entry {
         An index of the text is a number from 0, `end`, `insert`, `sel.first`, `sel.last`, or `@X` for a pixel. `-validate` and `-validatecommand` check each change of the text.
     }
     returns {PATHNAME.}
-    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage` are additions of ztk. Tk 8.6.16 does not have them.}
+    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, `-spelllanguage`, and `-autocorrect` are additions of ztk. Tk 8.6.16 does not have them.}
     difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
     difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}
     difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
@@ -721,7 +721,7 @@ command ttk::entry {
         example {
             ttk::entry .tecf3
             llength [.tecf3 configure]
-        } 21
+        } 22
         error {ttk::entry .tecf4; .tecf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::entry .tecf5; .tecf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

@@ -25,7 +25,7 @@ command text {
     }
     returns {PATHNAME.}
     difference {`-blockcursor`, `-insertunfocussed`, `-insertborderwidth`, `-setgrid`, `-tabstyle`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
-    difference {`-spellcheck` and `-spelllanguage` are additions of ztk. Tk 8.6.16 has no such options.}
+    difference {`-spellcheck`, `-spelllanguage`, and `-autocorrect` are additions of ztk. Tk 8.6.16 has no such options.}
     difference {The text moves, deletes, and wraps by grapheme cluster, where Tk 8.6.16 steps by character. The index unit `graphemes` is an addition of ztk.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK TEXT BAD_INDEX`, `TK LOOKUP TEXT_TAG`, or `TCL WRONGARGS`.}
     see {entry scrollbar canvas {text insert} {text tag} {text mark}}
@@ -1454,7 +1454,7 @@ command text {
         synopsis {PATHNAME configure OPTION VALUE ?OPTION VALUE ...?}
         summary {Gives or sets the options of the text.}
         description {
-            With no argument, gives a list with an entry for each option of Tk, in the order of Tk. `-all` gives the options of ztk too: `-spellcheck` and `-spelllanguage`. With one OPTION, gives its entry, also for an option of ztk: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
+            With no argument, gives a list with an entry for each option of Tk, in the order of Tk. `-all` gives the options of ztk too: `-spellcheck`, `-spelllanguage`, and `-autocorrect`. With one OPTION, gives its entry, also for an option of ztk: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
 
             With pairs of options and values, sets each option in order and gives an empty string. A bad value stops at that option with an error.
         }
@@ -1475,11 +1475,11 @@ command text {
         example {
             text .cfa
             llength [.cfa configure -all]
-        } 47 -tcl 8.6
+        } 48 -tcl 8.6
         example {
             text .cfb
             llength [.cfb configure -all]
-        } 48 -tcl 9.1
+        } 49 -tcl 9.1
         error {text .cf3; .cf3 configure -relief flat -cursor} {value for "-cursor" missing} {TK VALUE_MISSING}
         error {text .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }

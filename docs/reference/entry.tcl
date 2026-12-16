@@ -27,7 +27,7 @@ command entry {
     difference {`-insertborderwidth` is stored with no effect, and `cget` gives the value of the script. Tk 8.6.16 limits the value to half of `-insertwidth`.}
     difference {`-exportselection` and `-selectborderwidth` are stored with no effect.}
     difference {The selection of an entry is not the `PRIMARY` selection, so `selection get` gives an error. In Tk 8.6.16, with `-exportselection 1`, `selection get` gives the selected text.}
-    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage` are additions of ztk. Tk 8.6.16 has no such options.}
+    difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, `-spelllanguage`, and `-autocorrect` are additions of ztk. Tk 8.6.16 has no such options.}
     difference {The size in a `-font` description can have a fraction, such as `{Helvetica 12.5}`. Tk 8.6.16 needs an integer.}
     see {label {entry get} {entry insert} {entry configure}}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
@@ -957,7 +957,7 @@ command entry {
         synopsis {PATHNAME configure OPTION VALUE ?OPTION VALUE ...?}
         summary {Gives or sets the options of the entry.}
         description {
-            With no argument, gives a list with an entry for each option of Tk, in the order of Tk. `-all` gives the options of ztk too: `-placeholder`, `-placeholderforeground`, `-spellcheck`, and `-spelllanguage`. With one OPTION, gives its entry, also for an option of ztk: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
+            With no argument, gives a list with an entry for each option of Tk, in the order of Tk. `-all` gives the options of ztk too: `-placeholder`, `-placeholderforeground`, `-spellcheck`, `-spelllanguage`, and `-autocorrect`. With one OPTION, gives its entry, also for an option of ztk: the option, its database name, its database class, the default, and the value. A short form such as `-bd` has the entry `{-bd -borderwidth}`.
 
             With pairs of options and values, sets each option in order and gives an empty string. A bad value stops at that option with an error.
         }
@@ -978,11 +978,11 @@ command entry {
         example {
             entry .cfa
             llength [.cfa configure -all]
-        } 40 -tcl 8.6
+        } 41 -tcl 8.6
         example {
             entry .cfb
             llength [.cfb configure -all]
-        } 41 -tcl 9.1
+        } 42 -tcl 9.1
         error {entry .cf3; .cf3 configure -width 5 -font} {value for "-font" missing} {TK VALUE_MISSING}
         error {entry .cf4; .cf4 configure -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
