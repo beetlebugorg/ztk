@@ -173,6 +173,7 @@ fn run() u32 {
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
+    it.register("tclos::publish", cmdPublish) catch return fail("no memory for tclos::publish");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
@@ -216,6 +217,14 @@ fn wifiTask() void {
 
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {
     pi.smp.run(ctx, job, count);
+}
+
+/// `tclos::publish TEXT`: the text of the next stats datagram of the
+/// Wi-Fi core (UDP port 5140, a broadcast each second).
+fn cmdPublish(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("tclos::publish text");
+    pi.wifi.net.publish(try i.str(argv[1]));
+    return .{ .str = "" };
 }
 
 /// `tclos::gpu ?on|off?`: uses the GPU for the full frames, or not, and
