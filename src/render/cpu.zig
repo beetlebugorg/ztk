@@ -30,14 +30,41 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
         var scratch: scene_mod.Scene.Flat = .{};
         defer scratch.deinit(gpa);
         const flat = scene.flattened(gpa, &scratch) catch return;
-        return renderRegion(&flat, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+        return renderFull(&flat, atlas_ptr, out);
     }
-    renderRegion(scene, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) });
+    renderFull(scene, atlas_ptr, out);
 }
+
+/// Draws the whole image: with a GPU device, the device draws the clear
+/// and the opaque boxes at the start of the scene, and the CPU the rest.
+fn renderFull(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
+    if (gpu.device) |d| {
+        if (raster_lib or scene.clear[3] < 1) return renderRegion(scene, atlas_ptr, out, full);
+        const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
+        const cl = scene.clear;
+        const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+        gpu.frames += 1;
+        if (d.vtable.fill(d.ptr, out.*, clear, gpu_fills[0..p.fills])) {
+            gpu.fills_drawn += p.fills;
+            return drawQuads(scene, atlas_ptr, out, full, p.quads, false);
+        }
+    }
+    renderRegion(scene, atlas_ptr, out, full);
+}
+
+const gpu = @import("gpu/device.zig");
+var gpu_fills: [gpu.max_fills]gpu.Fill = undefined;
 
 /// Draws the pixels of REGION (x0, y0, x1, y1) of the scene. The other
 /// pixels keep their values.
 pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
+    drawQuads(scene, atlas_ptr, out, region, 0, true);
+}
+
+/// Draws the quads of the scene from index FIRST into REGION, after the
+/// clear when `cleared`.
+fn drawQuads(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, first: usize, cleared: bool) void {
     const atlas: ?*const Atlas = if (atlas_ptr) |p| @ptrCast(@alignCast(p)) else null;
     var pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
     pages.mesh_pts = scene.mesh_pts.items;
@@ -60,9 +87,10 @@ pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Ima
     }
     if (raster_lib) {
         const q = scene.quads.items;
+        std.debug.assert(first == 0 and cleared);
         ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, pages.exts.ptr, pages.exts.len, out.pixels.ptr, out.width, out.height, &region);
     } else {
-        raster.renderRegion(scene.quads.items, scene.clear, pages, out.*, region);
+        raster.renderRegionFrom(scene.quads.items[first..], scene.clear, cleared, pages, out.*, region);
     }
 }
 

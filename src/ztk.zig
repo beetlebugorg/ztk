@@ -96,6 +96,7 @@ pub const record = @import("record.zig");
 pub const png = @import("base/png.zig");
 pub const image = @import("image.zig");
 pub const cpu = @import("render/cpu.zig");
+pub const gpu = @import("render/gpu/device.zig");
 pub const cpuframe = @import("render/cpuframe.zig");
 pub const renderer = @import("render/renderer.zig");
 pub const vulkan = if (@import("build_options").vulkan) @import("render/vulkan.zig") else @import("render/vulkan_off.zig");
@@ -281,6 +282,7 @@ test {
         _ = @import("tests/scene.zig");
         _ = @import("tests/record.zig");
         _ = @import("render/cpu.zig");
+        _ = @import("render/gpu/device.zig");
         _ = @import("render/cpuframe.zig");
         _ = @import("tests/headless.zig");
         _ = @import("tests/cursor.zig");

@@ -109,6 +109,14 @@ fn run() u32 {
     head.now_us = now();
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
     app.wait_step = waitStep;
+    // The splash of `--direct`: the lamplighter lights the lamp over the
+    // first frames of the app.
+    app.splash_art = .lamplighter;
+    // The GPU draws the clear and the opaque boxes at the start of each
+    // frame; the reason is on the UART when it cannot.
+    ztk.gpu.device = @import("render/gpu/v3d.zig").open();
+    pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
+    it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(f.height) });
@@ -117,7 +125,28 @@ fn run() u32 {
     };
     pi.uart.write("tclos: ztk running\n");
     while (true) {
+        const t0 = pi.timer.monoNow(null);
         step();
-        pi.timer.event.sleep.?(null, frame_us);
+        const t1 = pi.timer.monoNow(null);
+        // The work of a frame takes part of its time, and the sleep the rest.
+        const rest = frame_us - (t1 - t0);
+        if (rest > 0) pi.timer.event.sleep.?(null, rest);
+        busy_us += t1 - t0;
+        total_us += pi.timer.monoNow(null) - t0;
     }
+}
+
+/// The time of the main loop in work and in all, for `tclos::stats`.
+var busy_us: i64 = 0;
+var total_us: i64 = 0;
+
+/// `tclos::stats`: a dict of the frames that the backend drew, the busy
+/// time and the whole time of the main loop in microseconds, the bytes
+/// of the heap in use and at the peak, and the state of the GPU: its
+/// status, its frames and fills, and the time of its last job. A script takes two calls and
+/// divides the differences.
+fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::stats");
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us });
+    return .{ .str = text };
 }

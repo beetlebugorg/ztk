@@ -253,11 +253,13 @@ pub fn opacity(t: i64) f32 {
 /// Makes the splash of `art` for a screen of `width` x `height` device
 /// pixels. Null for `.none`.
 pub fn make(gpa: std.mem.Allocator, io: ?std.Io, fonts: *font_mod.Fonts, art: Art, width: u32, height: u32) !?Splash {
-    if (builtin.os.tag != .linux) return null;
+    // Linux, and the image of the Pi with no OS (`pi.zig`).
+    const bare = builtin.os.tag == .freestanding and !builtin.cpu.arch.isWasm();
+    if (builtin.os.tag != .linux and !bare) return null;
     return switch (art) {
         .none => null,
         .lamplighter => try lamplighter(gpa, fonts, width, height),
-        .file => |path| try fromFile(gpa, io orelse return error.NoIo, path, width, height),
+        .file => |path| if (comptime bare) null else try fromFile(gpa, io orelse return error.NoIo, path, width, height),
     };
 }
 

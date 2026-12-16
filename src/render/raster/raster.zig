@@ -1139,6 +1139,13 @@ pub const Rect = [4]i32;
 
 /// As `render`, for the pixels of REGION only. The other pixels keep their values.
 pub fn renderRegion(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image, region: Rect) void {
+    renderRegionFrom(quads, clear, true, pages, out, region);
+}
+
+/// As `renderRegion`, with no clear when `cleared` is false: the quads
+/// go over the pixels that REGION has, such as those that a GPU device
+/// drew (`render/gpu/device.zig`). CLEAR still chooses the blend.
+pub fn renderRegionFrom(quads: []const Quad, clear: [4]f32, cleared: bool, pages: Pages, out: Image, region: Rect) void {
     const r: Rect = .{
         std.math.clamp(region[0], 0, @as(i32, @intCast(out.width))),
         std.math.clamp(region[1], 0, @as(i32, @intCast(out.height))),
@@ -1153,10 +1160,10 @@ pub fn renderRegion(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image
         const c = o.core;
         renderPart(quads[o.at..], clear, false, pages, out, c);
         const strips = [4]Rect{ .{ r[0], r[1], r[2], c[1] }, .{ r[0], c[3], r[2], r[3] }, .{ r[0], c[1], c[0], c[3] }, .{ c[2], c[1], r[2], c[3] } };
-        for (strips) |p| if (p[2] > p[0] and p[3] > p[1]) renderPart(quads, clear, true, pages, out, p);
+        for (strips) |p| if (p[2] > p[0] and p[3] > p[1]) renderPart(quads, clear, cleared, pages, out, p);
         return;
     }
-    renderPart(quads, clear, true, pages, out, r);
+    renderPart(quads, clear, cleared, pages, out, r);
 }
 
 /// As `renderRegion`, with no quad left out: the clear and each quad. The

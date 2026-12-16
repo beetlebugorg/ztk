@@ -962,18 +962,21 @@ pub fn build(b: *std.Build) void {
         pi_opts.addOption(bool, "fonts_external", false);
         pi_opts.addOption(u32, "pi_width", pi_width);
         pi_opts.addOption(u32, "pi_height", pi_height);
-        const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = .ReleaseSafe, .drop = drop.ztcl });
+        // ReleaseSafe keeps the safety checks; ReleaseFast is the speed of a demo.
+        const pi_fast = b.option(bool, "pi-fast", "Build zig build pi as ReleaseFast, with no safety checks") orelse false;
+        const pi_optimize: std.builtin.OptimizeMode = if (pi_fast) .ReleaseFast else .ReleaseSafe;
+        const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = pi_optimize, .drop = drop.ztcl });
         const pi_mod = b.createModule(.{
             .root_source_file = b.path("src/pi.zig"),
             .target = pi_target,
-            .optimize = .ReleaseSafe,
+            .optimize = pi_optimize,
             .single_threaded = true,
             .stack_check = false,
             .pic = false,
             .imports = &.{.{ .name = "ztcl", .module = pi_dep.module("ztcl") }},
         });
         pi_mod.addOptions("build_options", pi_opts);
-        pi_mod.addImport("raster", rasterModule(b, pi_target, .ReleaseSafe));
+        pi_mod.addImport("raster", rasterModule(b, pi_target, pi_optimize));
         pi_mod.addAnonymousImport("pi_script", .{ .root_source_file = b.path(pi_script) });
         pi_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
         pi_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
