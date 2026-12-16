@@ -45,6 +45,10 @@ pub const Photo = struct {
     metadata: []u8 = &.{},
     /// Counts up at each change of the pixels.
     version: u32 = 0,
+    /// The size that the widgets of the image last asked for: `changed`
+    /// measures them again only when the size differs (ztk#2438).
+    told_w: u32 = 0,
+    told_h: u32 = 0,
     /// A number of this photo alone, so the image page of the atlas never
     /// gives it the place of a photo that was deleted.
     serial: u32 = 0,
@@ -797,7 +801,29 @@ pub fn changed(app: *App, p: *Photo) void {
     while (it.next()) |w| if (w.*.isToplevel() and w.*.alive()) {
         w.*.dirty.paint = true;
     };
+    // A widget that shows the image asks for its size again, as the
+    // image-changed callback of a label does in Tk.
+    // A change of the pixels alone, as in each frame of an animation,
+    // measures nothing.
+    if (p.width != p.told_w or p.height != p.told_h) {
+        p.told_w = p.width;
+        p.told_h = p.height;
+        var all = app.widgets.valueIterator();
+        while (all.next()) |w| if (w.*.alive() and showsImage(w.*, p)) {
+            w.*.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+        };
+    }
     app.requestFrame();
+}
+
+/// True when `-image` of the widget names the photo `p`. The first word
+/// is the name of the image, as in an image list of `ttk`.
+fn showsImage(w: *const @import("widget.zig").Widget, p: *const Photo) bool {
+    const slot = options.maybe(w, "-image") orelse return false;
+    if (!slot.set or slot.text.len == 0) return false;
+    const first = std.mem.trim(u8, slot.text, " ");
+    const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
+    return std.mem.eql(u8, first[0..end], p.name);
 }
 
 /// The options of `-format {svg -scale S ...}`, as Tk 9 has them. Another

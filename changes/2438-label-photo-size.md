@@ -1,0 +1,1 @@
+- **Photo images in widgets** (#2438): a `label`, a `button`, and a `ttk::label` ask for a new size when the photo that they show changes size, as in Tk. Before, the new size came only after `-image` was set again.

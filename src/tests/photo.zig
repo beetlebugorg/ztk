@@ -574,3 +574,18 @@ test "photo: a copy of rows gives the pixels of the copy of each pixel (ztk#2427
         \\set out
     ));
 }
+
+test "photo: a label asks for the new size when its photo changes size (ztk#2438)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo p -width 100 -height 50; label .l -image p -borderwidth 0 -padx 0 -pady 0 -highlightthickness 0; pack .l; update");
+    try t.expectEqualStrings("100x50", try h.eval("list [winfo reqwidth .l]x[winfo reqheight .l]"));
+    _ = try h.eval("p configure -width 300 -height 80; update");
+    try t.expectEqualStrings("300x80", try h.eval("list [winfo reqwidth .l]x[winfo reqheight .l]"));
+    _ = try h.eval("image create photo q -width 400 -height 90; p configure -width 0 -height 0; p copy q; update");
+    try t.expectEqualStrings("400x90", try h.eval("list [winfo reqwidth .l]x[winfo reqheight .l]"));
+    // ttk::label has the same rule.
+    _ = try h.eval("ttk::label .t -image p -padding 0; pack .t; update; p configure -width 200 -height 60; update");
+    try t.expectEqualStrings("200 60", try h.eval("list [winfo reqwidth .t] [winfo reqheight .t]"));
+}
