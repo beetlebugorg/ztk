@@ -1,0 +1,106 @@
+# The counts of real wish of Aqua on macOS for each test file of Tk
+# 9.1.0: file, total, pass, fail, skip. tools/tksuite.tcl -ws aqua
+# -tag core-9-1-0 reads the total of a file to count its blocked tests
+# on ztk (ztk#2387).
+# Measured on 2026-12-16 with `WISH=wish9.1 tclsh9.1 tools/tk-run.tcl
+# .tk-src/core-9-1-0 WORK LOGS`, on wish 9.1.0 built from the tag with
+# --enable-aqua, on macOS, Apple silicon, with the permission of
+# Automation for the send of the test library. Total 9725: 8079 pass,
+# 25 fail, 1621 skip. window.test hung on the desktop and was stopped,
+# so it and the files after it (winfo.test, xmfbox.test, and the files
+# of ttk/) have no row yet.
+attribtable.test	16	16	0	0
+bell.test	8	8	0	0
+bgerror.test	3	3	0	0
+bind.test	558	551	4	3
+bitmap.test	7	2	0	5
+border.test	14	7	0	7
+busy.test	59	54	0	5
+button.test	414	400	0	14
+canvImg.test	84	11	0	73
+canvMoveto.test	8	8	0	0
+canvPs.test	11	10	0	1
+canvRect.test	53	51	0	2
+canvText.test	98	89	0	9
+canvWind.test	5	5	0	0
+canvas.test	162	160	0	2
+choosedir.test	14	6	0	8
+clipboard.test	41	40	0	1
+clrpick.test	16	9	0	7
+cluster.test	73	73	0	0
+cmds.test	6	6	0	0
+color.test	21	4	0	17
+config.test	242	27	0	215
+cursor.test	100	84	0	16
+dialog.test	6	6	0	0
+embed.test	7	5	0	2
+entry.test	304	270	0	34
+event.test	40	30	1	9
+filebox.test	115	65	0	50
+focus.test	58	25	0	33
+focusTcl.test	42	42	0	0
+font.test	293	258	1	34
+fontchooser.test	19	9	0	10
+frame.test	207	184	0	23
+geometry.test	14	14	0	0
+get.test	15	15	0	0
+grab.test	29	28	0	1
+grid.test	204	202	0	2
+image.test	52	22	1	29
+imgBmap.test	60	60	0	0
+imgListFormat.test	67	64	3	0
+imgPNG.test	11	11	0	0
+imgPPM.test	34	34	0	0
+imgPhInstance.test	7	0	0	7
+imgPhoto.test	243	239	0	4
+imgSVGnano.test	26	26	0	0
+listbox.test	380	344	0	36
+main.test	7	4	2	1
+menu.test	553	533	0	20
+menuDraw.test	67	57	0	10
+menubut.test	106	90	0	16
+message.test	53	53	0	0
+msgbox.test	63	16	0	47
+obj.test	4	4	0	0
+option.test	105	105	0	0
+pack.test	199	198	0	1
+packgrid.test	18	18	0	0
+panedwindow.test	427	425	0	2
+pkgconfig.test	9	9	0	0
+place.test	55	54	0	1
+raise.test	34	21	0	13
+safe.test	16	16	0	0
+safePrimarySelection.test	60	60	0	0
+scale.test	208	190	0	18
+scrollbar.test	168	135	0	33
+select.test	111	72	0	39
+send.test	77	17	0	60
+spinbox.test	321	292	0	29
+systray.test	21	20	0	1
+testutils.test	21	0	0	21
+text.test	695	688	0	7
+textBTree.test	138	138	0	0
+textDisp.test	400	383	0	17
+textImage.test	26	25	0	1
+textIndex.test	190	148	0	42
+textMark.test	46	46	0	0
+textTag.test	177	177	0	0
+textWind.test	112	112	0	0
+tk.test	38	36	0	2
+unixButton.test	12	6	0	6
+unixEmbed.test	56	7	13	36
+unixFont.test	48	0	0	48
+unixMenu.test	122	114	0	8
+unixSelect.test	19	1	0	18
+unixWm.test	283	209	0	74
+util.test	12	12	0	0
+visual.test	41	11	0	30
+visual_bb.test	1	0	0	1
+winButton.test	9	0	0	9
+winClipboard.test	8	0	0	8
+winDialog.test	66	0	0	66
+winFont.test	30	0	0	30
+winMenu.test	144	0	0	144
+winMsgbox.test	19	0	0	19
+winSend.test	51	0	0	51
+winWm.test	33	0	0	33

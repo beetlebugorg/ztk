@@ -16,7 +16,8 @@
 #       tools/tksuite-wish-aqua.tsv (ztk#1851). With win32, the
 #       constraints of Windows hold, and the totals come from real wish
 #       on Windows: tools/tksuite-wish-win.tsv for 8.6.16 and
-#       tools/tksuite-wish91-win.tsv for 9.1.0. Only 8.6.16 has aqua.
+#       tools/tksuite-wish91-win.tsv for 9.1.0. With aqua, the totals
+#       of 9.1.0 are in tools/tksuite-wish91-aqua.tsv (ztk#2387).
 #   -r  The ztk program. The default is zig-out/bin/ztk.
 #   -j  The count of files that run at the same time. The default is 4.
 #   -o  Writes a head with the date and the commit of the run, then one
@@ -88,11 +89,13 @@ if {![dict exists $tags $tag]} {
     exit 2
 }
 lassign [dict get $tags $tag] commit tree wishfile tclmode tkname
-if {$ws ni {x11 aqua win32} || ($ws eq "aqua" && $tag ne "core-8-6-16")} {
-    puts stderr "tksuite: -ws must be x11 or win32, or aqua with core-8-6-16"
+if {$ws ni {x11 aqua win32}} {
+    puts stderr "tksuite: -ws must be x11, aqua, or win32"
     exit 2
 }
-if {$ws eq "aqua"} {set wishfile tksuite-wish-aqua.tsv}
+if {$ws eq "aqua"} {
+    set wishfile [expr {$tag eq "core-8-6-16" ? "tksuite-wish-aqua.tsv" : "tksuite-wish91-aqua.tsv"}]
+}
 if {$ws eq "win32"} {
     set wishfile [expr {$tag eq "core-8-6-16" ? "tksuite-wish-win.tsv" : "tksuite-wish91-win.tsv"}]
 }
@@ -103,6 +106,10 @@ if {$got ne "$commit $tree"} {
     exit 1
 }
 set wishtsv [file join $here $wishfile]
+if {![file exists $wishtsv]} {
+    puts stderr "tksuite: no totals of real wish in tools/$wishfile: make them with tools/tk-run.tcl and a real wish"
+    exit 1
+}
 proc readFile {path} {
     set ch [open $path rb]
     set data [read $ch]
