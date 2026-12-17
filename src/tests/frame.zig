@@ -505,6 +505,36 @@ test "font: font actual gives the families of Windows with win32" {
     try t.expectEqualStrings("Times Helvetica Courier", try h.eval("lmap f {times helvetica courier} {font actual [list -family $f] -family}"));
 }
 
+// ztk#2387: Tk 9.1 on Windows keeps the family that the script asks for,
+// takes the stock fonts by name, and has no empty font (winfont-1.1,
+// winfont-1.2, winfont-2.6).
+test "font: Tk 9.1 on win32 keeps the family and knows the stock fonts" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("Arial {Courier New} {Times New Roman}", try h.eval("lmap f {arial {courier new} {times new roman}} {font actual [list -family $f] -family}"));
+    try t.expectEqualStrings("{Courier New} {Courier New} {Courier New}", try h.eval("lmap f {ansifixed oemfixed systemfixed} {font actual $f -family}"));
+    try t.expectEqualStrings("1", try h.eval("expr {[font actual system -family] eq [font actual TkDefaultFont -family]}"));
+    try t.expectEqualStrings("1", try h.eval("catch {font actual {}}"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}
+
+// ztk#2387: Tk 9.1 on Windows has the attribute -appearance, and winfo
+// isdark follows it.
+test "wm: Tk 9.1 on win32 takes -appearance and winfo isdark follows it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
+    try t.expectEqualStrings("auto 0", try h.eval("list [wm attributes . -appearance] [winfo isdark .]"));
+    try t.expectEqualStrings("dark 1", try h.eval("wm attributes . -appearance dark; list [wm attributes . -appearance] [winfo isdark .]"));
+    try t.expectEqualStrings("1", try h.eval("string match {*-appearance*} [lindex [list [catch {wm attributes . -bogus} m] $m] 1]"));
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
+}
+
 // ztk#1851: the targets of a selection on Windows have no UTF8_STRING
 // (select-1.4.2).
 test "selection: TARGETS has UTF8_STRING only off Windows" {
