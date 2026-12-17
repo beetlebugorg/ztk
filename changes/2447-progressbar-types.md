@@ -1,0 +1,2 @@
+<!-- area: Widgets -->
+- `ttk::progressbar` has four more types, each a ttk style that works in the two modes: a ring (`Ring.TProgressbar`), a spinner (`Spinner.TProgressbar`), segments (`Segments.Horizontal.TProgressbar`, `Segments.Vertical.TProgressbar`), and a line (`Line.Horizontal.TProgressbar`). A bar with no style keeps the bar of Tk. The ring is a band of a circle from `Shape.arc` of `src/path.zig`, which needs no widget (#2447).

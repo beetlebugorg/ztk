@@ -54,6 +54,30 @@ pub const Shape = struct {
         try s.ends.append(gpa, @intCast(s.pts.items.len));
     }
 
+    /// A band of a circle with the center (cx, cy): the ring between the
+    /// radii `r` and `r - wd`, from the angle `start` over `sweep`, in
+    /// radians clockwise from 12 o'clock on a screen with y down. A sweep
+    /// of a full turn gives the whole ring: one contour with a seam of no
+    /// area. It needs no widget, so the status strip of TclOS draws its
+    /// ring with it too (#2447).
+    pub fn arc(s: *Shape, gpa: std.mem.Allocator, cx: f32, cy: f32, r: f32, wd: f32, start: f32, sweep: f32) !void {
+        const sw = std.math.clamp(sweep, -std.math.tau, std.math.tau);
+        if (r <= 0 or wd <= 0 or sw == 0) return;
+        const ri = @max(r - wd, 0);
+        const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(r * 1.5 * @abs(sw) / std.math.tau))) + 4, 4, 720);
+        for (0..n + 1) |i| {
+            const a = start + sw * @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n));
+            try s.pts.append(gpa, .{ .x = cx + r * @sin(a), .y = cy - r * @cos(a) });
+        }
+        var i: usize = n + 1;
+        while (i > 0) {
+            i -= 1;
+            const a = start + sw * @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n));
+            try s.pts.append(gpa, .{ .x = cx + ri * @sin(a), .y = cy - ri * @cos(a) });
+        }
+        try s.ends.append(gpa, @intCast(s.pts.items.len));
+    }
+
     /// A line of width `wd` through the points, with round joints and ends when `round` is set.
     pub fn stroke(s: *Shape, gpa: std.mem.Allocator, pts: []const Pt, wd: f32, round: bool) !void {
         const h = wd / 2;

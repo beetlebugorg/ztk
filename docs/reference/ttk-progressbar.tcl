@@ -13,12 +13,25 @@ command ttk::progressbar {
         In the mode `determinate`, the bar fills the fraction `-value / -maximum` of the track, and a change of the value eases from the shown length. In the mode `indeterminate`, a short bar moves along the track to show that a task runs. `start` moves the bar with a timer, and `stop` ends the timer.
 
         The parent of PATHNAME must exist, and PATHNAME must not. The class of the progress bar is `TProgressbar`, the name of its style.
+
+        The style gives the type of the progress bar. Each type works in the two modes, and a bar with no `-style` is the bar of Tk:
+
+        | Type | Style | Determinate | Indeterminate |
+        |---|---|---|---|
+        | Bar | `Horizontal.TProgressbar`, `Vertical.TProgressbar` | A bar that fills | A block that moves |
+        | Ring | `Ring.TProgressbar` | An arc that fills clockwise from 12 o'clock over a dim track | An arc of a quarter turn that turns |
+        | Spinner | `Spinner.TProgressbar` | The 12 ticks around a circle light up in order | The ticks light in turn, with a fading tail |
+        | Segments | `Segments.Horizontal.TProgressbar`, `Segments.Vertical.TProgressbar` | Cells that light up | One lit cell that moves |
+        | Line | `Line.Horizontal.TProgressbar` | A thin line along the top edge | A short line that runs |
+
+        `-length` is the diameter of a ring and a spinner. The `-thickness` of the style, as in `ttk::style configure Ring.TProgressbar -thickness 6`, is the width of the stroke of a ring, of a tick of a spinner, and of a line. The track has the color of the part `trough` and the lit part the color of `bar`.
     }
     returns {PATHNAME.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The errors of `step` and `start` have the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`. The error of `-phase` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
+    difference {The types ring, spinner, segments, and line, and their layouts, are of ztk. Tk 8.6.16 has no layout for their styles.}
     difference {A vertical bar asks for 8 pixels more than `-length`. Tk 8.6.16 asks for `-length`.}
     see {ttk::scale ttk::label {ttk::progressbar step} {ttk::progressbar start}}
     example {
@@ -27,6 +40,10 @@ command ttk::progressbar {
         .load cget -value
     } 4.0
     example {winfo class [ttk::progressbar .busy -mode indeterminate]} TProgressbar
+    example {
+        ttk::progressbar .ring -style Ring.TProgressbar -length 48 -value 40
+        list [winfo reqwidth .ring] [winfo reqheight .ring]
+    } {48 48}
     error {ttk::progressbar .x -mode spin} {bad mode "spin": must be determinate or indeterminate} {TCL LOOKUP INDEX mode spin}
     error {
         ttk::progressbar .twice

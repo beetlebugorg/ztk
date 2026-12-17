@@ -28,6 +28,7 @@ const style_mod = @import("../style.zig");
 const varlink = @import("../varlink.zig");
 const ttk = @import("widgets.zig");
 const scale = @import("../widgets/scale.zig");
+const path = @import("../path.zig");
 const scrollbar = @import("../widgets/scrollbar.zig");
 const spinbox = @import("../widgets/spinbox.zig");
 const entry = @import("../widgets/entry.zig");
@@ -314,6 +315,16 @@ fn measure(w: *Widget) geom.Size {
     const ins = paint.insets(&w.style);
     const v = options.get(w, "-length").value;
     const length: i32 = if (v == .pixels) @max(v.pixels, 0) else 100;
+    switch (kindOf(w)) {
+        // `-length` is the diameter of a ring and a spinner.
+        .ring, .spinner => return .{ .w = length, .h = length },
+        .line => {
+            const th = styleThickness(w) orelse 2;
+            if (horizontal(w)) return .{ .w = length, .h = num.add(th, ins.vertical()) };
+            return .{ .w = num.add(th, ins.horizontal()), .h = length };
+        },
+        .bar, .segments => {},
+    }
     // An image element of the bar of Tk 9.1 (`ttk::style element create
     // Horizontal.Progressbar.pbar image IMG`) sets the height: the image,
     // or the line of the text, in the border of the trough (2 pixels).
@@ -384,6 +395,8 @@ fn barText(w: *const Widget, st: *const style_mod.Style) ?struct { text: []const
 
 fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
     const st = anim.shown(w.app, w);
+    const kind = kindOf(w);
+    if (kind != .bar) return paintKind(w, b, st, kind);
     try paint.box(w, b, st);
     const t = track(w, st);
     try paintBar(w, b, t);
@@ -397,6 +410,151 @@ fn paintProgress(w: *Widget, b: *scene.Builder) anyerror!void {
     const anchor: options.Anchor = if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .left;
     try paint.label(w, b, t, shown.text, st, anchor, justify);
+}
+
+/// The types of progress bar of ztk, from the `-style` (#2447). A style
+/// with no type is the bar of Tk.
+const Kind = enum { bar, ring, spinner, segments, line };
+
+fn kindOf(w: *const Widget) Kind {
+    var parts = std.mem.splitScalar(u8, options.get(w, "-style").text, '.');
+    while (parts.next()) |p| {
+        inline for (.{ .{ "Ring", Kind.ring }, .{ "Spinner", Kind.spinner }, .{ "Segments", Kind.segments }, .{ "Line", Kind.line } }) |k| {
+            if (std.mem.eql(u8, p, k[0])) return k[1];
+        }
+    }
+    return .bar;
+}
+
+/// The `-thickness` of the style of the widget, or null.
+fn styleThickness(w: *Widget) ?i32 {
+    const name = options.get(w, "-style").text;
+    if (name.len == 0) return null;
+    const t = (@import("style.zig").lookup(w.app, name, "-thickness", 0) catch return null) orelse return null;
+    const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return null;
+    if (n < 1) return null;
+    return num.pxRound(n);
+}
+
+/// The place of the moving part of an indeterminate bar, from 0 to 1: from
+/// the clock while `start` runs, or else from the value. `turn` gives a
+/// place that goes round (a ring); else it goes to the end and back.
+fn phase(w: *Widget, turn: bool) f64 {
+    const d = data(w);
+    const app = w.app;
+    if (d.running and !anim.reduced(app)) {
+        const now = if (app.anim_frame) |fr| fr.time_us else app.platform.nowUs();
+        app.anim_more = true;
+        const t = @as(f64, @floatFromInt(@mod(now - d.run_start, 2 * sweep_us))) / @as(f64, @floatFromInt(sweep_us));
+        if (turn) return t / 2;
+        return easing.Timing.ease_in_out.eval(@floatCast(if (t <= 1) t else 2 - t));
+    }
+    const max = dbl(w, "-maximum");
+    const m = if (max > 0) max else 100;
+    if (turn) return @mod(dbl(w, "-value"), m) / m;
+    const q = @mod(dbl(w, "-value"), 2 * m) / m;
+    return if (q <= 1) q else 2 - q;
+}
+
+/// Draws a ring, a spinner, the segments, or a line. The track has the
+/// color of the part `trough`, and the lit part the color of `bar`.
+fn paintKind(w: *Widget, b: *scene.Builder, st: *const style_mod.Style, kind: Kind) anyerror!void {
+    const d = data(w);
+    const gpa = w.app.gpa;
+    const r = paint.contentRect(w, st);
+    if (r.w <= 0 or r.h <= 0) return;
+    const trough = paint.partStyle(w, "trough", &d.trough).style;
+    const bar = paint.partStyle(w, "bar", &d.bar).style;
+    const dim = if (trough.background.a > 0) trough.background else st.background;
+    const lit = bar.background;
+    const max = dbl(w, "-maximum");
+    const f: f64 = if (max > 0) std.math.clamp(shownValue(w) / max, 0, 1) else 0;
+    const ind = indeterminate(w);
+    const fx: f32 = @floatFromInt(r.x);
+    const fy: f32 = @floatFromInt(r.y);
+    const fw: f32 = @floatFromInt(r.w);
+    const fh: f32 = @floatFromInt(r.h);
+    switch (kind) {
+        .bar => unreachable,
+        .ring => {
+            const rad = @min(fw, fh) / 2;
+            const wd: f32 = @floatFromInt(styleThickness(w) orelse @max(num.pxRound(rad / 5), 2));
+            const cx = fx + fw / 2;
+            const cy = fy + fh / 2;
+            var sh: path.Shape = .{};
+            defer sh.deinit(gpa);
+            try sh.arc(gpa, cx, cy, rad, wd, 0, std.math.tau);
+            try paint.fillShape(b, &sh, dim, 1);
+            var on: path.Shape = .{};
+            defer on.deinit(gpa);
+            if (ind) {
+                try on.arc(gpa, cx, cy, rad, wd, @floatCast(phase(w, true) * std.math.tau), std.math.tau / 4.0);
+            } else try on.arc(gpa, cx, cy, rad, wd, 0, @floatCast(f * std.math.tau));
+            try paint.fillShape(b, &on, lit, 1);
+        },
+        .spinner => {
+            const ticks: f64 = 12;
+            const rad = @min(fw, fh) / 2;
+            const wd: f32 = @floatFromInt(styleThickness(w) orelse @max(num.pxRound(rad / 6), 2));
+            const cx = fx + fw / 2;
+            const cy = fy + fh / 2;
+            const head: f64 = phase(w, true) * ticks;
+            for (0..12) |i| {
+                const fi: f64 = @floatFromInt(i);
+                const a: f32 = @floatCast(fi / ticks * std.math.tau);
+                var alpha: f32 = 0;
+                if (ind) {
+                    // The lit tick and a tail that fades over half the ticks.
+                    const back = @mod(@floor(head) - fi, ticks);
+                    if (back < ticks / 2) alpha = @floatCast(1 - back / (ticks / 2));
+                } else if (fi < @round(f * ticks)) alpha = 1;
+                const p0 = path.Pt{ .x = cx + rad * 0.5 * @sin(a), .y = cy - rad * 0.5 * @cos(a) };
+                const p1 = path.Pt{ .x = cx + (rad - wd / 2) * @sin(a), .y = cy - (rad - wd / 2) * @cos(a) };
+                // fillShape moves the points to device pixels: one shape
+                // for each fill.
+                for ([_]f32{ 1, alpha }, [_]geom.Color{ dim, lit }) |op, c| {
+                    if (op <= 0) continue;
+                    var sh: path.Shape = .{};
+                    defer sh.deinit(gpa);
+                    try sh.stroke(gpa, &.{ p0, p1 }, wd, true);
+                    try paint.fillShape(b, &sh, c, op);
+                }
+            }
+        },
+        .segments => {
+            const t = track(w, st);
+            const along = if (horizontal(w)) t.w else t.h;
+            const across = if (horizontal(w)) t.h else t.w;
+            const gap = @max(@divTrunc(across, 4), 1);
+            const cell = @max(@divTrunc(across * 3, 4), 2);
+            const n: i32 = @max(@divTrunc(along + gap, cell + gap), 1);
+            // The cells fill the track: the spare pixels go to the gaps.
+            const spare = along - (n * cell + (n - 1) * gap);
+            const lit_n: i32 = if (ind) -1 else num.pxRound(f * @as(f64, @floatFromInt(n)));
+            const one: i32 = if (ind) @min(@as(i32, @intFromFloat(phase(w, false) * @as(f64, @floatFromInt(n)))), n - 1) else -1;
+            var i: i32 = 0;
+            while (i < n) : (i += 1) {
+                const at = i * (cell + gap) + if (n > 1) @divTrunc(spare * i, n - 1) else 0;
+                const cr = barRect(w, t, at, cell);
+                const on = if (ind) i == one else i < lit_n;
+                try b.box(cr, .{ .fill = if (on) lit else dim });
+            }
+        },
+        .line => {
+            const th = @min(styleThickness(w) orelse 2, if (horizontal(w)) r.h else r.w);
+            const t: geom.Rect = if (horizontal(w)) .{ .x = r.x, .y = r.y, .w = r.w, .h = th } else .{ .x = r.x, .y = r.y, .w = th, .h = r.h };
+            const along = if (horizontal(w)) t.w else t.h;
+            try b.box(t, .{ .fill = dim });
+            if (ind) {
+                const len = @max(@divTrunc(along, 4), 1);
+                const at = num.pxRound(phase(w, false) * @as(f64, @floatFromInt(along - len)));
+                try b.box(barRect(w, t, at, len), .{ .fill = lit });
+            } else {
+                const len = num.pxRound(f * @as(f64, @floatFromInt(along)));
+                if (len > 0) try b.box(barRect(w, t, 0, len), .{ .fill = lit });
+            }
+        },
+    }
 }
 
 fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {

@@ -602,3 +602,31 @@ test "ttk: -length and -padding ask for the sizes of Tk 8.6 (#691)" {
     const a = try h.eval("ttk::scale .s -length 200; ttk::progressbar .p -length 150; ttk::treeview .t -height 2; pack .s .p .t; update; set w0 [winfo reqheight .t]; .t configure -padding 10; update; list [winfo reqwidth .s] [winfo reqwidth .p] [expr {[winfo reqheight .t] - $w0}]");
     try std.testing.expectEqualStrings("200 150 20", a);
 }
+
+const types_script =
+    \\foreach {i st o} {1 Ring.TProgressbar horizontal 2 Spinner.TProgressbar horizontal 3 Segments.Horizontal.TProgressbar horizontal 4 Line.Horizontal.TProgressbar horizontal 5 Segments.Vertical.TProgressbar vertical} {
+    \\  ttk::progressbar .d$i -style $st -orient $o -value 40 -length 80
+    \\  ttk::progressbar .n$i -style $st -orient $o -mode indeterminate -value 30 -length 80
+    \\  grid .d$i -row 0 -column $i -padx 6 -pady 6; grid .n$i -row 1 -column $i -padx 6 -pady 6
+    \\}
+    \\update
+;
+
+fn typesShot(dark: bool, name: []const u8) !void {
+    var h: Harness = undefined;
+    try h.initExamples(dark);
+    defer h.deinit();
+    _ = try h.eval(types_script);
+    try h.update();
+    try @import("../testing.zig").expectGolden(name, h.head.image(h.win).?, .{});
+}
+
+test "ttk::progressbar: the types ring, spinner, segments, and line (#2447)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const r = try h.eval(types_script ++ "\nlist [winfo reqwidth .d1] [winfo reqheight .d1] [winfo reqwidth .d2] [winfo class .d3] [ttk::style layout Horizontal.Ring.TProgressbar] [.d4 cget -style]");
+    try std.testing.expectEqualStrings("80 80 80 TProgressbar {Ring.Progressbar.trough -sticky nswe -children {Ring.Progressbar.pbar -sticky nswe}} Line.Horizontal.TProgressbar", r);
+    try typesShot(false, "progressbar-types-light");
+    try typesShot(true, "progressbar-types-dark");
+}
