@@ -566,3 +566,30 @@ test "ttk: the list of a combobox with no current value opens in Tcl 9 (ztk#2387
     _ = try h.eval("ttk::combobox::Unpost .cb; ttk::combobox::Scroll .cb 1");
     try t.expectEqualStrings("a", try h.eval(".cb get"));
 }
+
+test "ttk: the answers of wish 8.6 for #691: stop, step, selection, scale get, unset, panes, styles, validation, xview" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        .{ "ttk::progressbar .o; .o step 10; .o stop; .o cget -value", "0 0" },
+        .{ "ttk::progressbar .o; .o step 1 2", "1 {wrong # args: should be \".o step ?stepAmount?\"} {TCL WRONGARGS}" },
+        .{ "ttk::treeview .t; .t selection bogus a", "1 {bad selection operation \"bogus\": must be set, add, remove, or toggle} {TCL LOOKUP INDEX {selection operation} bogus}" },
+        .{ "ttk::entry .e; .e selection from 0", "1 {bad command \"from\": must be clear, present, or range} {TCL LOOKUP INDEX command from}" },
+        .{ "ttk::spinbox .e; .e selection element", "1 {bad command \"element\": must be clear, present, or range} {TCL LOOKUP INDEX command element}" },
+        .{ "ttk::scale .v -variable sv; set sv 7; list [.v get] [.v cget -value]", "0 {7.0 7.0}" },
+        .{ "ttk::checkbutton .c -variable cv; set cv 1; unset cv; .c state", "0 {selected alternate}" },
+        .{ "ttk::panedwindow .p; ttk::frame .p.f; .p add .p.f -weight -1", "1 {-weight must be nonnegative} {TTK PANE WEIGHT}" },
+        .{ "ttk::panedwindow .p; .p configure -orient horizontal", "1 {attempt to change read-only option} NONE" },
+        .{ "ttk::style element create X3 from nosuch", "1 {theme \"nosuch\" doesn't exist} {TTK LOOKUP THEME nosuch}" },
+        .{ "expr {\"\" in [ttk::style element names]}", "0 0" },
+        .{ "ttk::entry .e -validate key -validatecommand {error boom}; list [catch {.e insert 0 a} m] $m [.e cget -validate]", "0 {1 boom none}" },
+        .{ "ttk::entry .e; .e insert 0 [string repeat x 30]; .e xview", "0 {0.0 0.0}" },
+        .{ "entry .e; .e insert 0 abc; .e xview", "0 {0.0 0.3333333333333333}" },
+    };
+    for (cases) |c| {
+        var buf: [512]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf, "foreach w [winfo children .] {{destroy $w}}; unset -nocomplain sv cv; set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}", .{c[0]});
+        try std.testing.expectEqualStrings(c[1], try h.eval(s));
+    }
+}

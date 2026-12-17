@@ -1052,6 +1052,10 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const name = try it.str(argv[3]);
             const ty = try it.str(argv[4]);
             if (std.mem.eql(u8, ty, "from") and argv.len < 6) return it.wrongArgs("theme ?element?");
+            if (std.mem.eql(u8, ty, "from")) {
+                const th = try it.str(argv[5]);
+                if (d.find(th) == null) return options.failCode(it, "TTK LOOKUP THEME", th, "theme \"{s}\" {s}", .{ th, options.notExist(it) });
+            }
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
             if (elementKnown(d, name)) return it.fail("Duplicate element {s}", .{name});
@@ -1085,7 +1089,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         1 => {
             if (argv.len != 3) return it.wrongArgs("ttk::style element names");
             var out: std.ArrayListUnmanaged(Value) = .empty;
-            for (elements) |e| try out.append(a, .{ .str = e[0] });
+            for (elements) |e| if (e[0].len > 0) try out.append(a, .{ .str = e[0] });
             for (d.elements.items) |e| try out.append(a, .{ .str = try a.dupe(u8, e) });
             return ztcl.value.newList(a, out.items);
         },

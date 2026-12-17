@@ -393,7 +393,7 @@ fn linkVariable(w: *Widget, name: []const u8) ztcl.Error!void {
     if (varlink.read(w, d.var_name)) |t| {
         if (std.fmt.parseFloat(f64, std.mem.trim(u8, t, " "))) |v| {
             d.value = round(w, v);
-            if (w.class.ttk) try options.store(w, options.index(w, "-value"), t, .{ .double = v });
+            if (w.class.ttk) try options.store(w, options.index(w, "-value"), try options.formatDouble(w.app.it.alloc(), v), .{ .double = v });
             return;
         } else |_| {}
     }
@@ -958,7 +958,7 @@ fn cmdScalevar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         if (format(w, it.alloc(), d.value)) |old| varlink.write(w, d.var_name, old) catch {} else |_| {}
         return it.fail("{s}", .{if (it.tcl9()) "cannot assign a non-numeric value to a scale variable" else "can't assign non-numeric value to scale variable"});
     };
-    if (w.class.ttk) try options.store(w, options.index(w, "-value"), t, .{ .double = v });
+    if (w.class.ttk) try options.store(w, options.index(w, "-value"), try options.formatDouble(it.alloc(), v), .{ .double = v });
     const r = round(w, v);
     if (r != d.value) {
         d.value = r;

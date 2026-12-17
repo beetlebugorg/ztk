@@ -16,9 +16,6 @@ command ttk::entry {
     }
     returns {PATHNAME.}
     difference {`-placeholder`, `-placeholderforeground`, `-spellcheck`, `-spelllanguage`, and `-autocorrect` are additions of ztk. Tk 8.6.16 does not have them.}
-    difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
-    difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}
-    difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}
@@ -557,14 +554,9 @@ command ttk::entry {
         synopsis {PATHNAME selection clear}
         synopsis {PATHNAME selection present}
         synopsis {PATHNAME selection range START END}
-        synopsis {PATHNAME selection from INDEX}
-        synopsis {PATHNAME selection to INDEX}
-        synopsis {PATHNAME selection adjust INDEX}
         summary {Gives, sets, or clears the selected text of the field.}
         description {
             `clear` clears the selection. `present` gives 1 when the field has selected text, else 0. `range` selects the characters from START up to the character before END.
-
-            `from` sets the anchor of the selection at INDEX. `to` selects from the anchor to INDEX. `adjust` moves the end of the selection that is nearer to INDEX to INDEX.
         }
         returns {An empty string, or 1 or 0 for `present`.}
         see {{ttk::entry index}}

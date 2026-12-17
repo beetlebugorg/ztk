@@ -20,7 +20,7 @@ command ttk::style {
     difference {The errors of `ttk::style` have the error code `NONE`, except the errors of a wrong count of arguments of `ttk::style`, `lookup`, `layout`, `theme`, and `element`. Tk 8.6.16 gives a code such as `TTK LOOKUP THEME` or `TCL WRONGARGS`.}
     difference {`configure STYLE` gives the options in the order of the script. Tk 8.6.16 gives them in another order.}
     difference {`layout` accepts each option of an element with no check. `element create` accepts an image spec with no image and a theme that does not exist. Tk 8.6.16 gives an error for each one.}
-    difference {`theme names` gives a new theme at the end of the list, and `element names` gives a sorted list that starts with an empty name. Tk 8.6.16 gives a new theme at the start, and has no empty name.}
+    difference {`theme names` gives a new theme at the end of the list. Tk 8.6.16 gives a new theme at the start.}
     see {ttk::button ttk::label ttk::checkbutton {ttk::style configure} {ttk::style map} {ttk::style theme}}
     example {
         ttk::style configure Accent.TButton -foreground white -background #2563eb

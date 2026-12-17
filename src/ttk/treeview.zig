@@ -1744,7 +1744,7 @@ fn cmdSelection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Va
     // TreeviewSelectionCommand of ttkTreeview.c checks the count of words
     // first, then the operation (Tcl_GetIndexFromObjStruct).
     if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} selection ?add|remove|set|toggle items?\"", .{w.path});
-    if (which == null) return options.failCode(it, "TCL LOOKUP INDEX {selection operation}", op, "bad selection operation \"{s}\": must be add, remove, set, or toggle", .{op});
+    if (which == null) return options.failCode(it, "TCL LOOKUP INDEX {selection operation}", op, "bad selection operation \"{s}\": must be {s}", .{ op, if (it.tcl9()) "add, remove, set, or toggle" else "set, add, remove, or toggle" });
     const list = try findList(w, it, argv[3]);
     switch (which.?) {
         0 => for (list) |x| setSel(w, x, true),

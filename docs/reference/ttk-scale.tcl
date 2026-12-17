@@ -18,7 +18,6 @@ command ttk::scale {
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {`set` gives an empty string. Tk 8.6.16 gives the result of `-command`.}
     difference {The errors of `get` and `set` have the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
-    difference {After a change of the variable, `get` gives the string of the variable, such as `7`. Tk 8.6.16 gives a floating-point number, such as `7.0`.}
     difference {The requested length is 4 pixels more than `-length`, and the pixels of `coords` and `get X Y` differ from Tk 8.6.16 by the size of the slider of the theme.}
     see {ttk::spinbox ttk::entry {ttk::scale set} {ttk::scale get}}
     binding <Button-1> {A press on the slider starts a drag, and gives the widget the focus. A press on the trough moves the value one step toward the pointer.}

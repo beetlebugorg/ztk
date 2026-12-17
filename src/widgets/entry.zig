@@ -1241,7 +1241,21 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
     const a = app.it.alloc();
     var code: Code = .err;
     if (scriptOf(w, a, vcmd, change, new, index, r)) |script| {
-        if (evalGlobal(app, script)) |res| {
+        // An error of the script of a ttk entry is the error of the
+        // command that edits, and turns the validation off, as in wish.
+        if (w.class.ttk and (r == .insert or r == .delete)) {
+            if (evalGlobalErr(app, script)) |res| {
+                if (w.life == .dead) return .err;
+                if (options.parseBool(res)) |ok| {
+                    code = if (ok) .ok else .brk;
+                } else {
+                    app.backgroundError(app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res}));
+                }
+            } else |e| {
+                if (e == error.OutOfMemory) return .err;
+                d.var_failed = true;
+            }
+        } else if (evalGlobal(app, script)) |res| {
             if (w.life == .dead) return .err;
             if (options.parseBool(res)) |ok| {
                 code = if (ok) .ok else .brk;
@@ -1565,8 +1579,9 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection present\"", .{w.path});
         return .{ .int = @intFromBool(e.hasSelection()) };
     }
-    if (d.spin and std.mem.eql(u8, opt, "element")) return spinbox.selectionElement(w, it, argv);
-    const known = [_][]const u8{ "adjust", "clear", "from", "range", "to" };
+    if (d.spin and !w.class.ttk and std.mem.eql(u8, opt, "element")) return spinbox.selectionElement(w, it, argv);
+    // A ttk entry has only clear, present, and range, as in Tk.
+    const known: []const []const u8 = if (w.class.ttk) &.{ "clear", "range" } else &.{ "adjust", "clear", "from", "range", "to" };
     var found = false;
     for (known) |k| if (std.mem.eql(u8, opt, k)) {
         found = true;
@@ -1711,6 +1726,8 @@ const CharMap = struct {
     /// The room that the end keeps for the caret: a ttk entry scrolls
     /// so that the caret after the last character shows (ttk entry-3.3).
     room: i32,
+    /// A classic entry: with no room, the view shows one character.
+    one: bool = false,
 
     fn deinit(m: *CharMap, gpa: std.mem.Allocator) void {
         gpa.free(m.xs);
@@ -1728,8 +1745,10 @@ const CharMap = struct {
         return i;
     }
 
-    /// The characters from `left` that the content area shows whole.
+    /// The characters from `left` that the content area shows whole. A
+    /// classic entry with no room shows one, as Tk does.
     fn visible(m: *const CharMap, left: usize) usize {
+        if (m.width <= 0) return if (m.one and left < m.count()) 1 else 0;
         var k: usize = 0;
         while (left + k < m.count() and m.xs[left + k + 1] - m.xs[left] <= m.width) k += 1;
         return k;
@@ -1747,6 +1766,10 @@ const CharMap = struct {
     fn fractions(m: *const CharMap, pos: f64) [2]f64 {
         const n = m.count();
         if (n == 0) return .{ 0, 1 };
+        if (m.width <= 0 and !m.one) {
+            const f = @as(f64, @floatFromInt(m.leftOf(pos))) / @as(f64, @floatFromInt(n));
+            return .{ f, f };
+        }
         const left = m.leftOf(pos);
         const nf: f64 = @floatFromInt(n);
         return .{ @as(f64, @floatFromInt(left)) / nf, @as(f64, @floatFromInt(@min(left + m.visible(left), n))) / nf };
@@ -1776,7 +1799,7 @@ fn charMapOf(w: *Widget, run: *const shape.Run, shown: []const u8, width: i32) ?
         i += 1;
     }
     xs[n] = run.caretX(shown, shown.len);
-    return .{ .xs = xs, .width = @max(width, 0), .room = if (w.class.ttk) insertWidth(w) else 0 };
+    return .{ .xs = xs, .width = @max(width, 0), .room = if (w.class.ttk) insertWidth(w) else 0, .one = !w.class.ttk };
 }
 
 /// The map of the entry as it is now, or null when it has no font.
@@ -1881,6 +1904,9 @@ fn syncView(w: *Widget) void {
 /// its requested width.
 fn viewWidth(w: *Widget) i32 {
     if (w.mapped) return areas(w, &w.style).content.w;
+    // Before its first layout the window of Tk is 1 pixel wide: the
+    // view shows no character (`unshown`).
+    if (w.geom.w <= 1) return 0;
     return measure(w).w - paint.insets(&w.style).horizontal();
 }
 

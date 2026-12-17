@@ -81,7 +81,7 @@ const s = ttk_widgets.s;
 
 /// The options of `ttk::panedwindow`, in the order of `wish`.
 const ttk_specs = options.withHidden(&[_]Spec{
-    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only = false },
+    .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only8 = true },
     s("-width", "width", "Width", .pixels, "0"),
     s("-height", "height", "Height", .pixels, "0"),
     ttk_widgets.takefocus_none,
@@ -1371,7 +1371,7 @@ fn ttkPaneOpts(w: *Widget, it: *ztcl.Interp, p: ?*Pane, args: []const Value) ztc
         // A weight above this limit has the limit: the sum of the weights
         // of the panes and the share of each pane stay inside 64 bits.
         const v = try it.int(args[i + 1]);
-        if (v < 0) return it.fail("-weight must be {s}", .{if (it.tcl9()) "non-negative" else "nonnegative"});
+        if (v < 0) return it.failCode("TTK PANE WEIGHT", "-weight must be {s}", .{if (it.tcl9()) "non-negative" else "nonnegative"});
         weight = @min(v, max_weight);
     }
     return weight;

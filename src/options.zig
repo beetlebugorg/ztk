@@ -98,6 +98,9 @@ pub const Spec = struct {
     keep_text: bool = false,
     /// The option can be set only when the widget is made.
     create_only: bool = false,
+    /// Read-only after the create in Tcl 8.6 mode alone, as `-orient` of
+    /// `ttk::panedwindow`, which Tk 9 can change.
+    create_only8: bool = false,
     /// A bad relief gives "bad relief", never "ambiguous relief", as
     /// `Tk_GetRelief` of a widget with a `Tk_ConfigSpec` table (the
     /// canvas) does in Tk 8.6. Tk 9.1 says "ambiguous" there too.
@@ -955,7 +958,7 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const name = try it.str(pairs[k]);
         const i = try findFor(w, it, name);
         if (k + 1 >= pairs.len) return failCode(it, "TK VALUE_MISSING", null, "value for \"{s}\" missing", .{name});
-        if (specs[i].create_only and !creating) {
+        if ((specs[i].create_only or (specs[i].create_only8 and !it.tcl9())) and !creating) {
             if (w.class.ttk) return it.fail("attempt to change read-only option", .{});
             // frame, labelframe, and toplevel give the code of wish.
             const c = w.class.command;

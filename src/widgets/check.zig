@@ -277,7 +277,9 @@ fn onValue(w: *const Widget) []const u8 {
 fn sync(w: *Widget) void {
     const e = ext(w);
     const v = varlink.read(w, e.var_name);
-    const sel = if (v) |x| std.mem.eql(u8, x, onValue(w)) else false;
+    // A ttk widget whose variable goes away keeps `selected`, and adds
+    // `alternate`, as the variable trace of ttk does.
+    const sel = if (v) |x| std.mem.eql(u8, x, onValue(w)) else w.class.ttk and !isToggle(w) and w.state.selected;
     const tri = blk: {
         // A `ttk` widget shows `alternate` when the variable does not
         // exist, and a toggleswitch shows `invalid`.

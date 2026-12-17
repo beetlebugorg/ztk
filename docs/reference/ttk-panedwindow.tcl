@@ -19,8 +19,6 @@ command ttk::panedwindow {
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The errors of the widget commands, such as a bad pane or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK SLAVE INDEX` or `TCL WRONGARGS`. The error of an integer has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
-    difference {`configure -orient` after creation changes the option. In Tk 8.6.16 the option is read-only after creation.}
-    difference {A negative `-weight` of a pane is accepted. Tk 8.6.16 gives the error `-weight must be nonnegative`.}
     difference {`identify element` gives `hsash` for the sash of a horizontal paned window. Tk 8.6.16 gives `vsash`, the name of a vertical sash between panes side by side.}
     difference {The requested size has its value at once after `add`. Tk 8.6.16 computes it at idle time, so it gives 1 before `update`.}
     see {ttk::frame ttk::notebook {ttk::panedwindow add} {ttk::panedwindow sashpos}}

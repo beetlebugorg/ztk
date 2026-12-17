@@ -458,7 +458,7 @@ fn paintBar(w: *Widget, b: *scene.Builder, t: geom.Rect) anyerror!void {
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "step")) {
-        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} step ?amount?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} step {s}\"", .{ w.path, if (it.tcl9()) "?amount?" else "?stepAmount?" });
         var amount: f64 = 1;
         if (argv.len == 3) {
             const t = try it.str(argv[2]);
@@ -557,6 +557,7 @@ pub fn register(app: *App) !void {
         \\        unset Timers($pb)
         \\    }
         \\    ::ztk::priv::progress run $pb 0
+        \\    $pb configure -value 0
         \\}
         \\proc ::ttk::progressbar::Autoincrement {pb steptime stepsize} {
         \\    variable Timers

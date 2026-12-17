@@ -18,8 +18,7 @@ command ttk::progressbar {
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of an unknown widget command have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL LOOKUP INDEX`. The error of `-underline` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
-    difference {The errors of `step` and `start` have the error code `NONE`, and the error of a wrong count of arguments of `step` names the argument `?amount?`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`, and names the argument `?stepAmount?`. The error of `-phase` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
-    difference {`stop` keeps the value. Tk 8.6.16 sets the value to 0.}
+    difference {The errors of `step` and `start` have the error code `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`. The error of `-phase` has the code `TCL VALUE NUMBER`, where Tk 8.6.16 gives `TCL VALUE INTEGER`.}
     difference {A vertical bar asks for 8 pixels more than `-length`. Tk 8.6.16 asks for `-length`.}
     see {ttk::scale ttk::label {ttk::progressbar step} {ttk::progressbar start}}
     example {
@@ -322,7 +321,8 @@ command ttk::progressbar {
             .tpbst cget -value
         } 11.0
         error {ttk::progressbar .tpbst2; .tpbst2 step x} {expected floating-point number but got "x"} {TCL VALUE NUMBER}
-        error {ttk::progressbar .tpbst3; .tpbst3 step 1 2} {wrong # args: should be ".tpbst3 step ?amount?"} {TCL WRONGARGS}
+        error {ttk::progressbar .tpbst3; .tpbst3 step 1 2} {wrong # args: should be ".tpbst3 step ?stepAmount?"} {TCL WRONGARGS} -tcl 8.6
+        error {ttk::progressbar .tpbst4; .tpbst4 step 1 2} {wrong # args: should be ".tpbst4 step ?amount?"} {TCL WRONGARGS} -tcl 9.1
     }
     subcommand start {
         synopsis {PATHNAME start ?INTERVAL? ?AMOUNT?}
@@ -337,9 +337,10 @@ command ttk::progressbar {
             .tpbsa start 10
             after 100 {set ::tpbdone 1}
             vwait ::tpbdone
+            set moved [expr {[.tpbsa cget -value] > 0}]
             .tpbsa stop
-            expr {[.tpbsa cget -value] > 0}
-        } 1
+            list $moved [.tpbsa cget -value]
+        } {1 0}
         error {ttk::progressbar .tpbsa2; .tpbsa2 start x} {bad argument "x": must be cancel, idle, info, or an integer} NONE
     }
     subcommand stop {

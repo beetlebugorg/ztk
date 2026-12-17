@@ -20,8 +20,6 @@ command ttk::combobox {
     difference {The drawn list and the style option `-popdown` are additions of ztk. Tk 8.6.16 always uses its popdown window.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 does not have them.}
     difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
-    difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}
-    difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}

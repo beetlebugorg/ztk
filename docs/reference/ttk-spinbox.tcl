@@ -16,14 +16,11 @@ command ttk::spinbox {
     }
     returns {PATHNAME.}
     difference {`-placeholder` and `-placeholderforeground` are additions of ztk. Tk 8.6.16 does not have them.}
-    difference {`selection` has `from`, `to`, and `adjust`, as the classic entry has. The `selection` of Tk 8.6.16 has only `clear`, `present`, and `range`.}
-    difference {A false result of `-validatecommand` does not turn on the state flag `invalid`. Tk 8.6.16 turns it on.}
-    difference {An error of `-validatecommand` goes to the error output, and the `insert` or `delete` gives no error. Tk 8.6.16 gives the error of the script. In both, the error sets `-validate` to `none`.}
     difference {An `insert` scrolls the field to show the insert cursor. Tk 8.6.16 does not scroll the field.}
     difference {`-cursor` accepts each value with no check. Tk 8.6.16 gives an error for a cursor name that does not exist.}
     difference {The errors of `state`, `instate`, `identify`, and of a read-only option have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK VALUE STATE` or `TCL WRONGARGS`.}
     difference {A bad `-format` gives the error `bad spinbox format specifier`. Tk 8.6.16 accepts each value of `-format`.}
-    difference {A bad index gives the error `bad spinbox index`, and `selection` has `element`, as the classic `spinbox` has. Tk 8.6.16 gives `bad entry index`, and its `selection` has no `element`.}
+    difference {A bad index gives the error `bad spinbox index`, as the classic `spinbox` has. Tk 8.6.16 gives `bad entry index`.}
     see {ttk::entry ttk::combobox {ttk::spinbox set}}
     binding <Key> {Inserts the character of the key at the insert cursor, in place of the selection. Tab, Return, Escape, and the keys with Control or Alt insert no text.}
     binding <Key-BackSpace> {Deletes the selection, or the character before the insert cursor.}
@@ -637,15 +634,9 @@ command ttk::spinbox {
         synopsis {PATHNAME selection clear}
         synopsis {PATHNAME selection present}
         synopsis {PATHNAME selection range START END}
-        synopsis {PATHNAME selection from INDEX}
-        synopsis {PATHNAME selection to INDEX}
-        synopsis {PATHNAME selection adjust INDEX}
-        synopsis {PATHNAME selection element ?ELEMENT?}
         summary {Gives, sets, or clears the selected text of the field.}
         description {
             `clear` clears the selection. `present` gives 1 when the field has selected text, else 0. `range` selects the characters from START up to the character before END.
-
-            `from` sets the anchor of the selection at INDEX. `to` selects from the anchor to INDEX. `adjust` moves the end of the selection that is nearer to INDEX to INDEX. `element` gives the selected arrow element, or `none`, and with ELEMENT it sets it.
         }
         returns {An empty string, or 1 or 0 for `present`.}
         see {{ttk::spinbox index}}
@@ -655,10 +646,6 @@ command ttk::spinbox {
             .tsbse selection range 1 3
             list [.tsbse selection present] [.tsbse index sel.first] [.tsbse index sel.last]
         } {1 1 3}
-        example {
-            ttk::spinbox .tsbse4
-            .tsbse4 selection element
-        } none
         example {
             .tsbse selection clear
             .tsbse selection present

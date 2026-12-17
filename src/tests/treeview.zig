@@ -106,7 +106,7 @@ test "treeview: options, items, and the messages of wish" {
         .{ ".t identify", "wrong # args: should be \".t identify command x y\"" },
         .{ ".t identify foo 5 5", "bad command \"foo\": must be region, item, column, row, or element" },
         .{ ".t configure -displaycolumns {zz}", "Invalid column index zz" },
-        .{ ".t selection foo bar", "bad selection operation \"foo\": must be add, remove, set, or toggle" },
+        .{ ".t selection foo bar", "bad selection operation \"foo\": must be set, add, remove, or toggle" },
         .{ ".t delete {{}}", "Cannot delete root item" },
         .{ ".t detach {{}}", "Cannot detach root item" },
         .{ ".t identify region x 1", "bad screen distance \"x\"" },
