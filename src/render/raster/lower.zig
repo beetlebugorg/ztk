@@ -77,26 +77,101 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
     return true;
 }
 
-/// A box of one color. False for a box with a gradient, or when the
-/// memory of the masks is too small.
+/// The texels of the color table of a gradient.
+const table_n = 256;
+
+/// The color table of the gradient of Q in OUT, and the primitive of the
+/// rectangle R that reads it: a `tex` with the position along the
+/// gradient line. With a window of the line (uv[3] > 0), the table has a
+/// texel of alpha 0 at each end, for the pixels outside the window.
+fn gradient(q: *const Quad, r: [4]i32, out: *Out) ?Prim {
+    const win = q.uv[3] > 0;
+    const n: usize = if (win) table_n + 2 else table_n;
+    const tab = out.bytes(n * 4) orelse return null;
+    @memset(tab, 0);
+    for (0..table_n) |k| {
+        const t = (@as(f32, @floatFromInt(k)) + 0.5) / table_n;
+        const c = raster.lerpColor(q.fill, q.fill2, t);
+        const at = if (win) k + 1 else k;
+        tab[at * 4 ..][0..4].* = .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), byte(c[3] * 255) };
+    }
+    // The position along the line, t in 0 to 1, and its step for each
+    // pixel, as in `gradientT`; then in texels of the table.
+    const dx: f64 = q.params[0];
+    const dy: f64 = q.params[1];
+    const len: f64 = @abs(q.rect[2] * dx) + @abs(q.rect[3] * dy);
+    const cx: f64 = q.rect[0] + q.rect[2] * 0.5;
+    const cy: f64 = q.rect[1] + q.rect[3] * 0.5;
+    const px: f64 = @as(f64, @floatFromInt(r[0])) + 0.5;
+    const py: f64 = @as(f64, @floatFromInt(r[1])) + 0.5;
+    var t0: f64 = 0.5;
+    var tx: f64 = 0;
+    var ty: f64 = 0;
+    if (len > 0) {
+        t0 = ((px - cx) * dx + (py - cy) * dy) / len + 0.5;
+        tx = dx / len;
+        ty = dy / len;
+    }
+    // The texels: t, or with a window (t - w0) / (w1 - w0), plus 1.
+    var scale: f64 = table_n;
+    var off: f64 = 0;
+    if (win) {
+        const w0: f64 = q.uv[0];
+        const w1: f64 = q.uv[1];
+        if (!(w1 > w0)) return null;
+        scale = table_n / (w1 - w0);
+        off = 1 - w0 * scale;
+        // A t out of 0 to 1 clamps first in `gradientT`: the table has no
+        // such clamp inside a window. The corners give the range of t.
+        const ex: f64 = @floatFromInt(r[2] - r[0] - 1);
+        const ey: f64 = @floatFromInt(r[3] - r[1] - 1);
+        for ([4]f64{ t0, t0 + tx * ex, t0 + ty * ey, t0 + tx * ex + ty * ey }) |t| {
+            if (t < 0 or t > 1) return null;
+        }
+    }
+    return .{
+        .x0 = @intCast(r[0]),
+        .y0 = @intCast(r[1]),
+        .x1 = @intCast(r[2]),
+        .y1 = @intCast(r[3]),
+        .kind = .tex,
+        .a = 0,
+        .t_addr = @intFromPtr(tab.ptr),
+        .t_w = @intCast(n),
+        .t_h = 1,
+        .t_stride = @intCast(n * 4),
+        .tu0 = fixed(t0 * scale + off),
+        .ux = step(tx * scale),
+        .uy = step(ty * scale),
+    };
+}
+
+/// A box. False when the memory of the masks is too small, or for a
+/// window of a gradient that the table cannot show.
 fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
-    if (!raster.sameColor(q)) return false;
     const b = raster.bounds(q, 1, img);
     if (b[2] <= b[0] or b[3] <= b[1]) return true;
     const op = q.params[3];
-    const fa = byte(q.fill[3] * op * 255);
+    const flat = raster.sameColor(q);
+    const fa = if (flat) byte(q.fill[3] * op * 255) else byte(op * 255);
     const ba = byte(q.border_color[3] * op * 255);
+    // The table of a gradient, over the bounds: each primitive of the
+    // fill reads it at its own first pixel.
+    var grad: Prim = undefined;
+    if (!flat) grad = gradient(q, b, out) orelse return false;
     const core = raster.solidCore(q, img);
     const has_core = core[2] > core[0] and core[3] > core[1];
-    if (has_core and fa > 0) out.add(.{
-        .x0 = @intCast(core[0]),
-        .y0 = @intCast(core[1]),
-        .x1 = @intCast(core[2]),
-        .y1 = @intCast(core[3]),
-        .kind = .fill,
-        .a = fa,
-        .color = rgb(q.fill),
-    });
+    if (has_core and fa > 0) {
+        if (flat) out.add(.{
+            .x0 = @intCast(core[0]),
+            .y0 = @intCast(core[1]),
+            .x1 = @intCast(core[2]),
+            .y1 = @intCast(core[3]),
+            .kind = .fill,
+            .a = fa,
+            .color = rgb(q.fill),
+        }) else out.add(gradientAt(grad, core, fa));
+    }
     // The strips around the core: the rows above it and below it, and
     // the columns at its left and right.
     const c: [4]i32 = if (has_core) core else .{ b[0], b[3], b[0], b[3] };
@@ -129,8 +204,18 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
             b_and &= bm[k];
         };
         const rect: Prim = .{ .x0 = @intCast(s[0]), .y0 = @intCast(s[1]), .x1 = @intCast(s[2]), .y1 = @intCast(s[3]), .kind = .fill, .a = 0 };
-        inline for (.{ .{ fm, f_or, f_and, fa, q.fill }, .{ bm, b_or, b_and, ba, q.border_color } }) |m| {
-            if (m[1] != 0 and m[3] > 0) {
+        if (!flat and f_or != 0 and fa > 0) {
+            var p = gradientAt(grad, s, fa);
+            if (f_and != 255) {
+                p.kind = .texmask;
+                p.m_addr = @intFromPtr(fm.ptr);
+                p.m_sx = 1;
+                p.m_sy = @intCast(w);
+            }
+            out.add(p);
+        }
+        inline for (.{ .{ fm, f_or, f_and, fa, q.fill, flat }, .{ bm, b_or, b_and, ba, q.border_color, true } }) |m| {
+            if (m[5] and m[1] != 0 and m[3] > 0) {
                 var p = rect;
                 p.a = m[3];
                 p.color = rgb(m[4]);
@@ -145,6 +230,23 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
         }
     }
     return true;
+}
+
+/// The primitive of the gradient G (over the bounds of its box) on the
+/// rectangle R, with the weight A.
+fn gradientAt(g: Prim, r: [4]i32, a: u8) Prim {
+    var p = g;
+    p.x0 = @intCast(r[0]);
+    p.y0 = @intCast(r[1]);
+    p.x1 = @intCast(r[2]);
+    p.y1 = @intCast(r[3]);
+    p.a = a;
+    const ddx: i64 = r[0] - @as(i64, g.x0);
+    const ddy: i64 = r[1] - @as(i64, g.y0);
+    const sx: i64 = if (g.ux.neg == 1) -@as(i64, g.ux.mag) else g.ux.mag;
+    const sy: i64 = if (g.uy.neg == 1) -@as(i64, g.uy.mag) else g.uy.mag;
+    p.tu0 = @intCast(std.math.clamp(@as(i64, g.tu0) + sx * ddx + sy * ddy, -0x7fff_ffff, 0x7fff_ffff));
+    return p;
 }
 
 fn glyph(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) void {
@@ -321,7 +423,7 @@ test "the lowered glyphs and images are within 2 levels of the float raster" {
     }
 }
 
-test "the lowered boxes of one color are within 2 levels of the float raster" {
+test "the lowered boxes are within 2 levels of the float raster" {
     const W = 64;
     const H = 48;
     var a: [W * H * 4]u8 = undefined;
@@ -351,12 +453,27 @@ test "the lowered boxes of one color are within 2 levels of the float raster" {
         }
         q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (n % 7 == 0) 1 else rnd.float(f32) };
         q.fill2 = q.fill;
+        if (n % 4 >= 2) {
+            // A gradient, at times with a window of its line.
+            q.fill2 = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), rnd.float(f32) };
+            const ang = rnd.float(f32) * std.math.tau;
+            q.params[0] = @cos(ang);
+            q.params[1] = @sin(ang);
+            if (n % 8 == 6) {
+                const w0 = rnd.float(f32) * 0.6;
+                q.uv = .{ w0, w0 + 0.1 + rnd.float(f32) * 0.3, @floatFromInt(rnd.int(u1)), 1 };
+            }
+        }
         q.params[3] = if (n % 3 == 0) 1 else rnd.float(f32);
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
         raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, .{}, img_a, .{ 0, 0, W, H });
         var o: Out = .{ .mem = &scratch };
-        try std.testing.expect(lower(&q, .{}, img_b, &o));
+        if (!lower(&q, .{}, img_b, &o)) {
+            // A window that the table cannot show: the float raster.
+            try std.testing.expect(q.uv[3] > 0);
+            continue;
+        }
         prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
         const d = maxDiff(&a, &b);
         if (d > 2) {

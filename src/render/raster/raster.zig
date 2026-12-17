@@ -258,7 +258,7 @@ fn rgbOf(c: [4]f32) [3]f32 {
     return .{ c[0], c[1], c[2] };
 }
 
-fn lerpColor(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
+pub fn lerpColor(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
     var o: [4]f32 = undefined;
     inline for (0..4) |i| o[i] = a[i] + (b[i] - a[i]) * t;
     return o;
