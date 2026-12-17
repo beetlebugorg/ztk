@@ -530,6 +530,23 @@ test "font: Tk 9.1 on x11 has no empty font" {
     try t.expectEqualStrings("1 {font \"\" does not exist}", try h.eval("list [catch {font measure {} xyz} m] $m"));
 }
 
+// ztk#2387: Tk 9.1 boxes an arc by the edges of its stroke (canvas-8.1,
+// canvas-8.2); Tk 8.6 keeps its own box.
+test "canvas: the box of an arc in Tk 9.1 is the edge of its stroke" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const script =
+        \\canvas .c
+        \\.c create arc -100 10 100 210 -start 10 -extent 50 -style arc -tags a1
+        \\.c create arc 300 10 500 210 -start 10 -extent 50 -style pieslice -tags a3
+        \\.c create arc 0 100 0 100 -height 100 -style arc -outline blue -tags a5
+        \\list [.c bbox a1] [.c bbox a3] [.c bbox a5]
+    ;
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("{48 21 100 94} {398 21 500 112} {-2 98 2 102}", try h.eval(script));
+}
+
 // ztk#2387: Tk 9.1 on Windows has the attribute -appearance, and winfo
 // isdark follows it.
 test "wm: Tk 9.1 on win32 takes -appearance and winfo isdark follows it" {

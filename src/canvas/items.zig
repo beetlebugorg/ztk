@@ -796,6 +796,51 @@ pub fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Pt), c: [4
 }
 
 /// The bounding box of an item for `bbox`, with the rules of Tk.
+/// The box of an arc in Tk 9.1: the edges of its stroke, each point of
+/// the curve moved half the width along the normal of the ellipse (so the
+/// ends are butt caps), and the miter of the center of a pieslice. The
+/// box is the pixels that hold it and one more on each side (canvas-8.1).
+fn arcBox9(a: *const Attr, c: [4]f64, curve: []const Pt, width: f64) Box {
+    const cx = (c[0] + c[2]) / 2;
+    const cy = (c[1] + c[3]) / 2;
+    const rx = @max((c[2] - c[0]) / 2, 1e-9);
+    const ry = @max((c[3] - c[1]) / 2, 1e-9);
+    const hw: f64 = if (a.outline == null) 0 else width / 2;
+    var b = [4]f64{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
+    const add = struct {
+        fn f(bx: *[4]f64, x: f64, y: f64) void {
+            bx.* = .{ @min(bx[0], x), @min(bx[1], y), @max(bx[2], x), @max(bx[3], y) };
+        }
+    }.f;
+    for (curve) |p| {
+        var nx = (p.x - cx) / (rx * rx);
+        var ny = (p.y - cy) / (ry * ry);
+        const len = @sqrt(nx * nx + ny * ny);
+        if (len == 0) {
+            // A point arc has no normal: its stroke is a square.
+            add(&b, p.x - hw, p.y - hw);
+            add(&b, p.x + hw, p.y + hw);
+            continue;
+        }
+        nx /= len;
+        ny /= len;
+        add(&b, p.x + nx * hw, p.y + ny * hw);
+        add(&b, p.x - nx * hw, p.y - ny * hw);
+    }
+    if (a.arc_style == .pieslice) {
+        add(&b, cx, cy);
+        const half = std.math.degreesToRadians(a.extent / 2);
+        const s = @abs(@sin(half));
+        if (hw > 0 and s > 0.1) {
+            const bis = std.math.degreesToRadians(a.start) + half;
+            const m = hw / s;
+            add(&b, cx - @cos(bis) * m, cy + @sin(bis) * m);
+        }
+    }
+    if (curve.len == 0 and a.arc_style != .pieslice) add(&b, cx, cy);
+    return .{ fl(b[0]) - 1, fl(b[1]) - 1, cl(b[2]) + 1, cl(b[3]) + 1 };
+}
+
 pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64, tcl9: bool) ?Box {
     switch (t) {
         .rectangle, .oval => {
@@ -811,6 +856,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             var buf: [8192]u8 = undefined;
             var fba = std.heap.FixedBufferAllocator.init(&buf);
             arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
+            if (tcl9) return arcBox9(a, c, pts.items, width);
             // Tk 9.1 counts each point at its nearest pixel, and Tk 8.6 at
             // the pixel below it; the margin covers the width and one more
             // pixel.
