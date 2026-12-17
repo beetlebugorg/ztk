@@ -615,10 +615,13 @@ fn measure(w: *Widget) geom.Size {
         if (horizontal(w)) return .{ .w = l + 2 * inset, .h = g.end + inset };
         return .{ .w = g.end + inset, .h = l + 2 * inset };
     }
-    if (horizontal(w)) return .{ .w = num.add(@intCast(length), ins.horizontal()), .h = num.add(g.knob + g.value_h + g.label_h + g.tick_h, ins.vertical()) };
+    // The `-length` of a ttk scale is its whole length, as in Tk; the
+    // classic scale adds its border to the length of its trough.
+    const along: i32 = if (w.class.ttk) 0 else (if (horizontal(w)) ins.horizontal() else ins.vertical());
+    if (horizontal(w)) return .{ .w = num.add(@intCast(length), along), .h = num.add(g.knob + g.value_h + g.label_h + g.tick_h, ins.vertical()) };
     const vw = valueWidth(w);
     const label_w: i32 = if (options.get(w, "-label").set) paint.textSize(w.app, options.get(w, "-label").text, w.style.font).w else 0;
-    return .{ .w = num.add(@max((if (g.value_h > 0) vw + 6 else 0) + g.knob + (if (g.tick_h > 0) vw + 6 else 0), label_w), ins.horizontal()), .h = num.add(@intCast(length), ins.vertical() + g.label_h) };
+    return .{ .w = num.add(@max((if (g.value_h > 0) vw + 6 else 0) + g.knob + (if (g.tick_h > 0) vw + 6 else 0), label_w), ins.horizontal()), .h = num.add(@intCast(length), along + g.label_h) };
 }
 
 /// How far the shadow of the slider, such as the halo of a pressed slider,

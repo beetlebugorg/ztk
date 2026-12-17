@@ -593,3 +593,11 @@ test "ttk: the answers of wish 8.6 for #691: stop, step, selection, scale get, u
         try std.testing.expectEqualStrings(c[1], try h.eval(s));
     }
 }
+
+test "ttk: -length and -padding ask for the sizes of Tk 8.6 (#691)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const a = try h.eval("ttk::scale .s -length 200; ttk::progressbar .p -length 150; ttk::treeview .t -height 2; pack .s .p .t; update; set w0 [winfo reqheight .t]; .t configure -padding 10; update; list [winfo reqwidth .s] [winfo reqwidth .p] [expr {[winfo reqheight .t] - $w0}]");
+    try std.testing.expectEqualStrings("200 150 20", a);
+}
