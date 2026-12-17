@@ -62,7 +62,12 @@ pub fn unionRect(a: ?Rect, b: Rect) ?Rect {
 /// touches one of the list joins it, and a rectangle with no place joins
 /// the one that grows the least. Two small changes far apart stay two small rectangles.
 pub const Damage = struct {
-    pub const capacity = 24;
+    pub const capacity = 64;
+    /// The rectangles that a frame keeps, at most `capacity`. A GPU draws
+    /// once for each, so it wants few; a CPU renderer with cores to spare,
+    /// such as the Pi with no OS, sets more, so that small changes far
+    /// apart do not join into a large rectangle.
+    pub var limit: usize = 24;
     rects: [capacity]Rect = undefined,
     n: usize = 0,
 
@@ -80,14 +85,14 @@ pub const Damage = struct {
             e.* = unionRect(e.*, r).?;
             return;
         };
-        if (d.n < d.rects.len) {
+        if (d.n < @min(limit, d.rects.len)) {
             d.rects[d.n] = r;
             d.n += 1;
             return;
         }
         var best: usize = 0;
         var grow: i64 = std.math.maxInt(i64);
-        for (d.rects, 0..) |e, i| {
+        for (d.rects[0..d.n], 0..) |e, i| {
             const g = area(unionRect(e, r).?) - area(e);
             if (g < grow) {
                 grow = g;

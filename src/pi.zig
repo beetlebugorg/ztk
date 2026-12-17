@@ -426,6 +426,9 @@ fn run() u32 {
         ztk.cores.run = runOnCores;
         pi.v3d.parallel = runOnCores;
         ztk.cores.bands = n * 4;
+        // The areas of a frame go to the cores as one job: more of them
+        // cost little, and they draw fewer pixels.
+        ztk.renderer.Damage.limit = 64;
     }
     head = Headless.init(gpa) catch return fail("no memory for the backend");
     head.now_us = now();
