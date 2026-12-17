@@ -263,7 +263,7 @@ command ttk::panedwindow {
             .tpwsp sashpos 0 50
             .tpwsp sashpos 0
         } 50
-        error {ttk::panedwindow .tpwsp2; .tpwsp2 sashpos 5} {sash index 5 out of range} NONE
+        error {ttk::panedwindow .tpwsp2; .tpwsp2 sashpos 5} {sash index 5 out of range} {TTK PANE SASH_INDEX}
     }
     subcommand identify {
         synopsis {PATHNAME identify ?element|sash? X Y}
