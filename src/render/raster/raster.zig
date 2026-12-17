@@ -848,9 +848,67 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     if (first + count > pages.mesh_idx.len) return;
     const idx = pages.mesh_idx[first..][0..count];
     const pts = pages.mesh_pts;
+    // The triangles that cross the rows of the bounds, with the points in
+    // the order of a positive area. A mesh with more of them than the list
+    // holds gets its triangles in parts of the rows.
+    var tris: [mesh_tris]Tri = undefined;
+    var y0 = b[1];
+    while (y0 < b[3]) {
+        var y1 = b[3];
+        var n: ?usize = listTris(&tris, idx, pts, y0, y1);
+        while (n == null and y1 - y0 > 1) {
+            y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
+            n = listTris(&tris, idx, pts, y0, y1);
+        }
+        if (n) |k| {
+            drawMeshRows(alpha, q, pages, img, .{ b[0], y0, b[2], y1 }, tris[0..k]);
+        } else {
+            // One row with too many triangles: each from the mesh.
+            drawMeshRows(alpha, q, pages, img, .{ b[0], y0, b[2], y1 }, null);
+        }
+        y0 = y1;
+    }
+}
+
+const Tri = struct { p: [3][2]f32, top: f32, bot: f32 };
+const mesh_tris = 192;
+
+fn triOf(idx: []const u32, pts: []const [6]f32, t: usize) ?Tri {
+    if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) return null;
+    const p0 = meshPos(pts[idx[t]]);
+    const p1 = meshPos(pts[idx[t + 1]]);
+    const p2 = meshPos(pts[idx[t + 2]]);
+    const cross = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
+    if (cross == 0) return null;
+    return .{ .p = if (cross < 0) .{ p1, p0, p2 } else .{ p0, p1, p2 }, .top = @min(p0[1], p1[1], p2[1]), .bot = @max(p0[1], p1[1], p2[1]) };
+}
+
+/// Puts the triangles that cross the rows Y0 to Y1 into TRIS, in the order
+/// of the mesh. Null when they do not fit.
+fn listTris(tris: *[mesh_tris]Tri, idx: []const u32, pts: []const [6]f32, y0: i32, y1: i32) ?usize {
+    const fy0: f32 = @floatFromInt(y0);
+    const fy1: f32 = @floatFromInt(y1);
+    var n: usize = 0;
+    var t: usize = 0;
+    while (t + 2 < idx.len) : (t += 3) {
+        const tri = triOf(idx, pts, t) orelse continue;
+        if (tri.top >= fy1 or tri.bot <= fy0) continue;
+        if (n == tris.len) return null;
+        tris[n] = tri;
+        n += 1;
+    }
+    return n;
+}
+
+/// The rows of a mesh in B, from the triangles of LIST, or from the mesh
+/// when LIST is null.
+fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, b: [4]i32, list: ?[]const Tri) void {
+    const idx = pages.mesh_idx[q.mesh[0]..][0..q.mesh[1]];
+    const pts = pages.mesh_pts;
     const stride: usize = @as(usize, img.width) * 4;
     const flat = q.shape == @backingInt(MeshPaint.solid) and sameColor(q);
     var cells: [mesh_cols + 2]f32 = undefined;
+    const count = if (list) |l| l.len else idx.len / 3;
     var x0 = b[0];
     while (x0 < b[2]) : (x0 += mesh_cols) {
         const x1 = @min(x0 + mesh_cols, b[2]);
@@ -861,20 +919,13 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
             const fy: f32 = @floatFromInt(y);
             @memset(cells[0 .. w + 2], 0);
             var any = false;
-            var t: usize = 0;
-            while (t + 2 < idx.len) : (t += 3) {
-                if (idx[t] >= pts.len or idx[t + 1] >= pts.len or idx[t + 2] >= pts.len) continue;
-                var p0 = meshPos(pts[idx[t]]);
-                var p1 = meshPos(pts[idx[t + 1]]);
-                const p2 = meshPos(pts[idx[t + 2]]);
-                if (@min(p0[1], p1[1], p2[1]) >= fy + 1 or @max(p0[1], p1[1], p2[1]) <= fy) continue;
-                const cross = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
-                if (cross == 0) continue;
-                if (cross < 0) std.mem.swap([2]f32, &p0, &p1);
+            for (0..count) |k| {
+                const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
+                if (tri.top >= fy + 1 or tri.bot <= fy) continue;
                 any = true;
-                meshEdge(&cells, w, fx0, fy, p0, p1);
-                meshEdge(&cells, w, fx0, fy, p1, p2);
-                meshEdge(&cells, w, fx0, fy, p2, p0);
+                meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
+                meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
+                meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
             }
             if (!any) continue;
             const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
@@ -940,14 +991,26 @@ fn tileColor(q: *const Quad, pages: Pages, px: f32, py: f32) [4]f32 {
     const u = q.radii[0] * px + q.radii[2] * py + q.border[0];
     const v = q.radii[1] * px + q.radii[3] * py + q.border[1];
     if (!std.math.isFinite(u) or !std.math.isFinite(v)) return .{ 0, 0, 0, 0 };
-    const iu: usize = @intFromFloat(@mod(@floor(u), t[2]));
-    const iv: usize = @intFromFloat(@mod(@floor(v), t[3]));
+    const iu = wrap(u, t[2]);
+    const iv = wrap(v, t[3]);
     const x = @as(usize, @intFromFloat(t[0])) + iu;
     const y = @as(usize, @intFromFloat(t[1])) + iv;
     const o = (y * pages.size + x) * 4;
     if (o + 4 > pages.images.len) return .{ 0, 0, 0, 0 };
     const p = pages.images[o..][0..4];
     return .{ @as(f32, @floatFromInt(p[0])) / 255, @as(f32, @floatFromInt(p[1])) / 255, @as(f32, @floatFromInt(p[2])) / 255, @as(f32, @floatFromInt(p[3])) / 255 };
+}
+
+/// The texel of the place V in a tile of SIZE texels that repeats: the
+/// remainder of two whole numbers. The remainder of two floats is a call
+/// with a loop on a CPU with no instruction for it.
+fn wrap(v: f32, size: f32) usize {
+    const f = @floor(v);
+    const big = 1 << 30;
+    if (@abs(f) < big and size < big and @floor(size) == size) {
+        return @intCast(@mod(@as(i32, @intFromFloat(f)), @as(i32, @intFromFloat(size))));
+    }
+    return @intFromFloat(@mod(f, size));
 }
 
 fn meshPos(p: [6]f32) [2]f32 {
@@ -1146,6 +1209,32 @@ pub fn renderRegion(quads: []const Quad, clear: [4]f32, pages: Pages, out: Image
 /// go over the pixels that REGION has, such as those that a GPU device
 /// drew (`render/gpu/device.zig`). CLEAR still chooses the blend.
 pub fn renderRegionFrom(quads: []const Quad, clear: [4]f32, cleared: bool, pages: Pages, out: Image, region: Rect) void {
+    renderRegionBoxes(quads, &.{}, clear, cleared, pages, out, region);
+}
+
+/// The pixels that a quad can change, as `quadBounds` gives them, in 8
+/// bytes. The list of them for a scene is small enough for the first cache
+/// of a small CPU. The quads are not: each has `@sizeOf(Quad)` bytes.
+pub const Box = [4]i16;
+
+/// The box of a quad for an image of WIDTH by HEIGHT pixels.
+pub fn boxOf(q: *const Quad, width: u32, height: u32) Box {
+    const b = quadBounds(q, width, height);
+    var out: Box = undefined;
+    for (&out, b) |*o, v| o.* = std.math.lossyCast(i16, v);
+    return out;
+}
+
+fn misses(b: Box, r: Rect) bool {
+    return b[0] >= r[2] or b[2] <= r[0] or b[1] >= r[3] or b[3] <= r[1] or b[0] >= b[2] or b[1] >= b[3];
+}
+
+/// As `renderRegionFrom`, with the box of each quad in BOXES, or with an
+/// empty BOXES. A renderer that cuts an image into many regions computes
+/// the boxes once: then a region costs little for a quad outside it. An
+/// image wider or higher than an i16 gets no boxes.
+pub fn renderRegionBoxes(quads: []const Quad, boxes: []const Box, clear: [4]f32, cleared: bool, pages: Pages, out: Image, region: Rect) void {
+    std.debug.assert(boxes.len == 0 or boxes.len == quads.len);
     const r: Rect = .{
         std.math.clamp(region[0], 0, @as(i32, @intCast(out.width))),
         std.math.clamp(region[1], 0, @as(i32, @intCast(out.height))),
@@ -1153,17 +1242,17 @@ pub fn renderRegionFrom(quads: []const Quad, clear: [4]f32, cleared: bool, pages
         std.math.clamp(region[3], 0, @as(i32, @intCast(out.height))),
     };
     if (r[2] <= r[0] or r[3] <= r[1]) return;
-    if (occluder(quads, out, r)) |o| {
+    if (occluderIn(quads, boxes, out, r)) |o| {
         // The pixels of the core get their color from the quad at o.at
         // and the quads after it. The four strips around the core get
         // each quad.
         const c = o.core;
-        renderPart(quads[o.at..], clear, false, pages, out, c);
+        renderPart(quads[o.at..], if (boxes.len > 0) boxes[o.at..] else boxes, clear, false, pages, out, c);
         const strips = [4]Rect{ .{ r[0], r[1], r[2], c[1] }, .{ r[0], c[3], r[2], r[3] }, .{ r[0], c[1], c[0], c[3] }, .{ c[2], c[1], r[2], c[3] } };
-        for (strips) |p| if (p[2] > p[0] and p[3] > p[1]) renderPart(quads, clear, cleared, pages, out, p);
+        for (strips) |p| if (p[2] > p[0] and p[3] > p[1]) renderPart(quads, boxes, clear, cleared, pages, out, p);
         return;
     }
-    renderPart(quads, clear, cleared, pages, out, r);
+    renderPart(quads, boxes, clear, cleared, pages, out, r);
 }
 
 /// As `renderRegion`, with no quad left out: the clear and each quad. The
@@ -1176,15 +1265,15 @@ pub fn renderRegionEach(quads: []const Quad, clear: [4]f32, pages: Pages, out: I
         std.math.clamp(region[3], 0, @as(i32, @intCast(out.height))),
     };
     if (r[2] <= r[0] or r[3] <= r[1]) return;
-    renderPart(quads, clear, true, pages, out, r);
+    renderPart(quads, &.{}, clear, true, pages, out, r);
 }
 
 /// Draws the quads into R, after a clear of R to CLEAR when `cleared`.
 /// The alpha of CLEAR chooses the blend of an opaque or an alpha target.
-fn renderPart(quads: []const Quad, clear: [4]f32, cleared: bool, pages: Pages, out: Image, r: Rect) void {
+fn renderPart(quads: []const Quad, boxes: []const Box, clear: [4]f32, cleared: bool, pages: Pages, out: Image, r: Rect) void {
     const cl: ?[4]f32 = if (cleared) clear else null;
-    if (clear[3] >= 1) return renderWith(false, quads, cl, pages, out, r);
-    renderWith(true, quads, cl, pages, out, r);
+    if (clear[3] >= 1) return renderWith(false, quads, boxes, cl, pages, out, r);
+    renderWith(true, quads, boxes, cl, pages, out, r);
 }
 
 /// A box quad that sets each pixel of a part of a region to one color,
@@ -1197,10 +1286,21 @@ pub const Occluder = struct { at: usize, core: Rect };
 /// the pixels that `drawBox` fills with `fillPixels`: an opaque box of one
 /// color, the core rows, and the columns past the border and the radius.
 pub fn occluder(quads: []const Quad, img: Image, r: Rect) ?Occluder {
+    return occluderIn(quads, &.{}, img, r);
+}
+
+fn occluderIn(quads: []const Quad, boxes: []const Box, img: Image, r: Rect) ?Occluder {
     const need = @as(i64, r[2] - r[0]) * @as(i64, r[3] - r[1]);
     var i = quads.len;
     while (i > 0) {
         i -= 1;
+        if (boxes.len > 0) {
+            // The core is inside the box.
+            const b = boxes[i];
+            const w = @min(b[2], r[2]) - @max(b[0], r[0]);
+            const h = @min(b[3], r[3]) - @max(b[1], r[1]);
+            if (w <= 0 or h <= 0 or @as(i64, w) * @as(i64, h) * 2 < need) continue;
+        }
         const q = &quads[i];
         if (q.kind != @backingInt(Kind.box)) continue;
         if (!sameColor(q) or !(q.fill[3] * q.params[3] >= 1)) continue;
@@ -1245,7 +1345,7 @@ fn solidCore(q: *const Quad, img: Image) Rect {
     return .{ a0, y0, a1, y1 };
 }
 
-fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: Pages, out: Image, r: Rect) void {
+fn renderWith(comptime alpha: bool, quads: []const Quad, boxes: []const Box, clear: ?[4]f32, pages: Pages, out: Image, r: Rect) void {
     const stride: usize = @as(usize, out.width) * 4;
     if (clear) |cl| {
         const ca: f32 = if (alpha) std.math.clamp(cl[3], 0, 1) else 1;
@@ -1261,7 +1361,8 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, clear: ?[4]f32, pages: 
     const ry0: f32 = @floatFromInt(r[1]);
     const rx1: f32 = @floatFromInt(r[2]);
     const ry1: f32 = @floatFromInt(r[3]);
-    for (quads) |*q0| {
+    for (quads, 0..) |*q0, i| {
+        if (boxes.len > 0 and misses(boxes[i], r)) continue;
         var cut: Quad = undefined;
         const q: *const Quad = if (whole) q0 else blk: {
             // The clip cut to the region. The clip edges are whole numbers.

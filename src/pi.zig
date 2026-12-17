@@ -129,7 +129,8 @@ fn script() []const u8 {
     return @volatileCast(slot)[20..][0..n];
 }
 const gpa = pi.heap.allocator;
-const frame_us: i64 = 16_666;
+/// The longest sleep of the main loop.
+const idle_us: i64 = 1000;
 /// The GPU device of the board, which `tclos::gpu` turns on and off.
 var gpu_dev: ?ztk.gpu.Device = null;
 
@@ -142,15 +143,15 @@ var app: *ztk.App = undefined;
 var fb: *fbdev.Fbdev = undefined;
 
 fn write(_: ?*anyopaque, text: []const u8) void {
-    pi.uart.write(text);
-    if (!asking) return;
+    // The answer goes to the host alone: the UART takes 0.1 ms for a byte.
+    if (!asking) return pi.uart.write(text);
     const n = @min(text.len, asked_out.len - asked_len);
     @memcpy(asked_out[asked_len..][0..n], text[0..n]);
     asked_len += n;
 }
 
 /// The output of the script of a question of the host (`ask`).
-var asked_out: [64 * 1024]u8 = undefined;
+var asked_out: [512 * 1024]u8 = undefined;
 var asked_len: usize = 0;
 var asking = false;
 
@@ -162,8 +163,11 @@ fn ask(src: []const u8) void {
     defer asking = false;
     const copy = gpa.dupe(u8, src) catch return pi.wifi.net.doneEval(false, "", "no memory for the script");
     defer gpa.free(copy);
-    const good = if (app.runScript(copy)) |_| true else |_| false;
-    pi.wifi.net.doneEval(good, asked_out[0..asked_len], it.str(it.result) catch "no text of the result");
+    const v = it.eval(copy) catch |e| {
+        const why = if (e == error.TclError) it.str(it.result) catch "out of memory" else @errorName(e);
+        return pi.wifi.net.doneEval(false, asked_out[0..asked_len], why);
+    };
+    pi.wifi.net.doneEval(true, asked_out[0..asked_len], it.str(v) catch "no text of the result");
 }
 
 /// What core 0 did for a frame. Each time is in microseconds.
@@ -377,7 +381,7 @@ fn step() void {
 
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
     step();
-    pi.smp.rest(frame_us);
+    pi.smp.rest(idle_us);
     return true;
 }
 
@@ -496,9 +500,10 @@ fn run() u32 {
         const waited = wait_us;
         step();
         const t1 = pi.timer.monoNow(null);
-        // The work of a frame takes part of its time, and the sleep the rest.
-        const rest = frame_us - (t1 - t0);
-        if (rest > 0) pi.smp.rest(rest);
+        // Until the next timer of the script, and at most 1 ms: then the loop
+        // looks for a message of the host again. The render thread sets the
+        // pace of the frames (`RenderThread.waitRoom`), not this wait.
+        pi.smp.rest(@min(app.loop.nextTimeoutUs() orelse idle_us, idle_us));
         busy_us += t1 - t0 - (wait_us - waited);
         total_us += pi.timer.monoNow(null) - t0;
     }
@@ -518,6 +523,10 @@ fn reload(src: []const u8) void {
         \\foreach w [winfo children .] { destroy $w }
         \\foreach i [image names] { catch {image delete $i} }
     ) catch {};
+    // The code that the JIT made for the old procs goes: the region frees
+    // no code by itself, and each run of a script defines its procs again.
+    // No script runs here.
+    ztcl.jit.flush(&it);
     app.runScript(src) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };

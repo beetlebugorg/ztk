@@ -751,7 +751,7 @@ pub const Direct = struct {
             for (damage.items()) |r| {
                 // A large damage draws in bands on several threads.
                 const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));
-                cpu.renderBands(s, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
+                cpu.renderBands(s, &.{}, &d.atlas, &d.image.?, r, if (area >= 128 * 1024) d.threads else 1);
             }
         }
         const t1 = vNowUs(undefined);

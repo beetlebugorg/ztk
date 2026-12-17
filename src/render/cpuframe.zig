@@ -23,6 +23,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const raster = @import("raster");
 const scene_mod = @import("../scene.zig");
 const renderer = @import("renderer.zig");
 const cpu = @import("cpu.zig");
@@ -41,6 +42,8 @@ pub const Back = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
     /// The quads of a scene with nodes, with the nodes applied.
     flat: Scene.Flat = .{},
+    /// The boxes of the quads of the frame that draws (`raster.boxOf`).
+    boxes: std.ArrayListUnmanaged(raster.Box) = .empty,
     /// The quads and the nodes of the last frame as they came, to find a move of one node.
     raw: std.ArrayListUnmanaged(Quad) = .empty,
     raw_nodes: std.ArrayListUnmanaged(scene_mod.Node) = .empty,
@@ -58,6 +61,7 @@ pub const Back = struct {
         b.drop(gpa);
         b.quads.deinit(gpa);
         b.flat.deinit(gpa);
+        b.boxes.deinit(gpa);
         b.raw.deinit(gpa);
         b.raw_nodes.deinit(gpa);
     }
@@ -116,11 +120,16 @@ pub const Back = struct {
         }
         const back = b.image.?;
         var most: u32 = 1;
+        b.boxes.clearRetainingCapacity();
+        if (width <= std.math.maxInt(i16) and height <= std.math.maxInt(i16)) {
+            try b.boxes.ensureTotalCapacity(gpa, scene.quads.items.len);
+            for (scene.quads.items) |*q| b.boxes.appendAssumeCapacity(raster.boxOf(q, width, height));
+        }
         for (strips.items()) |r| {
             const threads = if (area(r) >= band_pixels) cpuThreads() else 1;
             most = @max(most, threads);
             var out = back;
-            cpu.renderBands(scene, atlas, &out, r, threads);
+            cpu.renderBands(scene, b.boxes.items, atlas, &out, r, threads);
         }
         b.seq += 1;
         b.hist[@intCast(b.seq % b.hist.len)] = damage;

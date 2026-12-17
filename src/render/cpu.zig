@@ -30,33 +30,33 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
         var scratch: scene_mod.Scene.Flat = .{};
         defer scratch.deinit(gpa);
         const flat = scene.flattened(gpa, &scratch) catch return;
-        return renderFull(&flat, atlas_ptr, out);
+        return renderFull(&flat, &.{}, atlas_ptr, out);
     }
-    renderFull(scene, atlas_ptr, out);
+    renderFull(scene, &.{}, atlas_ptr, out);
 }
 
 /// Draws the whole image: with a GPU device, the device draws the clear
 /// and the opaque boxes at the start of the scene, and the CPU the rest.
-fn renderFull(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image) void {
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     if (gpu.claim()) |d| {
         defer gpu.release();
-        if (raster_lib or scene.clear[3] < 1) return renderRegion(scene, atlas_ptr, out, full);
+        if (raster_lib or scene.clear[3] < 1) return drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
         // The GPU path costs the cache work of the whole image. The CPU
         // fills the largest box cheaply (the occluder of the raster), so
         // the GPU pays only when the other boxes cover a quarter of the
         // image or more.
-        if (!gpu.worth(gpu_fills[0..p.fills], out.width, out.height)) return renderRegion(scene, atlas_ptr, out, full);
+        if (!gpu.worth(gpu_fills[0..p.fills], out.width, out.height)) return drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
         const cl = scene.clear;
         const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
         gpu.frames += 1;
         if (d.vtable.fill(d.ptr, out.*, clear, gpu_fills[0..p.fills])) {
             gpu.fills_drawn += p.fills;
-            return drawQuads(scene, atlas_ptr, out, full, p.quads, false);
+            return drawQuads(scene, boxes, atlas_ptr, out, full, p.quads, false);
         }
     }
-    renderRegion(scene, atlas_ptr, out, full);
+    drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
 }
 
 const gpu = @import("gpu/device.zig");
@@ -65,6 +65,7 @@ const cores = @import("cores.zig");
 /// One band of the rows of a region, for a core of `cores.run`.
 const Band = struct {
     quads: []const scene_mod.Quad,
+    boxes: []const raster.Box,
     clear: [4]f32,
     cleared: bool,
     pages: raster.Pages,
@@ -87,7 +88,7 @@ const Band = struct {
         const y1: i32 = @intCast(r[1] + @divTrunc(h * (row + 1), b.count));
         const x0: i32 = @intCast(r[0] + @divTrunc(w * col, b.cols));
         const x1: i32 = @intCast(r[0] + @divTrunc(w * (col + 1), b.cols));
-        raster.renderRegionFrom(b.quads, b.clear, b.cleared, b.pages, b.out, .{ x0, y0, x1, y1 });
+        raster.renderRegionBoxes(b.quads, b.boxes, b.clear, b.cleared, b.pages, b.out, .{ x0, y0, x1, y1 });
     }
 };
 var gpu_fills: [gpu.max_fills]gpu.Fill = undefined;
@@ -95,12 +96,12 @@ var gpu_fills: [gpu.max_fills]gpu.Fill = undefined;
 /// Draws the pixels of REGION (x0, y0, x1, y1) of the scene. The other
 /// pixels keep their values.
 pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect) void {
-    drawQuads(scene, atlas_ptr, out, region, 0, true);
+    drawQuads(scene, &.{}, atlas_ptr, out, region, 0, true);
 }
 
 /// Draws the quads of the scene from index FIRST into REGION, after the
 /// clear when `cleared`.
-fn drawQuads(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, first: usize, cleared: bool) void {
+fn drawQuads(scene: *const Scene, all_boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, first: usize, cleared: bool) void {
     const atlas: ?*const Atlas = if (atlas_ptr) |p| @ptrCast(@alignCast(p)) else null;
     var pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
     pages.mesh_pts = scene.mesh_pts.items;
@@ -127,14 +128,15 @@ fn drawQuads(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, reg
         ztk_raster_render(q.ptr, q.len, &scene.clear, pages.glyphs.ptr, pages.glyphs.len, pages.images.ptr, pages.images.len, pages.size, pages.mesh_pts.ptr, pages.mesh_pts.len, pages.mesh_idx.ptr, pages.mesh_idx.len, pages.exts.ptr, pages.exts.len, out.pixels.ptr, out.width, out.height, &region);
     } else {
         const quads = scene.quads.items[first..];
+        const boxes = if (all_boxes.len > 0) all_boxes[first..] else all_boxes;
         const h = region[3] - region[1];
         if (cores.run) |run| if (cores.bands > 1 and h >= 32) {
             // Columns of at least 128 pixels, at most 4.
             const cols: u32 = @intCast(std.math.clamp(@divTrunc(region[2] - region[0], 128), 1, 4));
-            var job: Band = .{ .quads = quads, .clear = scene.clear, .cleared = cleared, .pages = pages, .out = out.*, .region = region, .count = cores.bands, .cols = cols };
+            var job: Band = .{ .quads = quads, .boxes = boxes, .clear = scene.clear, .cleared = cleared, .pages = pages, .out = out.*, .region = region, .count = cores.bands, .cols = cols };
             return run(&job, Band.draw, cores.bands * cols);
         };
-        raster.renderRegionFrom(quads, scene.clear, cleared, pages, out.*, region);
+        raster.renderRegionBoxes(quads, boxes, scene.clear, cleared, pages, out.*, region);
     }
 }
 
@@ -148,17 +150,18 @@ pub const max_bands = 8;
 /// thread for each band. A band has at least 64 rows, and the caller's
 /// thread draws the first band. A thread that does not start leaves its
 /// band to the caller's thread. Each pixel gets the value of a draw on
-/// one thread.
-pub fn renderBands(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, threads: u32) void {
+/// one thread. BOXES has the box of each quad of the scene
+/// (`raster.boxOf`), or is empty.
+pub fn renderBands(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, threads: u32) void {
     // A build with no threads (the Pi with no OS) draws the bands on the
     // cores of `cores.run`, and a whole image with the GPU device.
     if (comptime @import("builtin").single_threaded) {
-        if (region[0] == 0 and region[1] == 0 and region[2] == out.width and region[3] == out.height) return renderFull(scene, atlas_ptr, out);
-        return renderRegion(scene, atlas_ptr, out, region);
+        if (region[0] == 0 and region[1] == 0 and region[2] == out.width and region[3] == out.height) return renderFull(scene, boxes, atlas_ptr, out);
+        return drawQuads(scene, boxes, atlas_ptr, out, region, 0, true);
     }
     const rows: u32 = @intCast(@max(region[3] - region[1], 0));
     const n: u32 = @max(1, @min(@min(threads, max_bands), rows / 64));
-    if (n <= 1) return renderRegion(scene, atlas_ptr, out, region);
+    if (n <= 1) return drawQuads(scene, boxes, atlas_ptr, out, region, 0, true);
     var handles: [max_bands]?std.Thread = @splat(null);
     var bands: [max_bands]raster.Rect = undefined;
     for (0..n) |i| {
@@ -166,10 +169,10 @@ pub fn renderBands(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Imag
         const y1 = region[1] + @as(i32, @intCast(rows * (i + 1) / n));
         bands[i] = .{ region[0], y0, region[2], y1 };
     }
-    for (1..n) |i| handles[i] = std.Thread.spawn(.{}, renderRegion, .{ scene, atlas_ptr, out, bands[i] }) catch null;
-    renderRegion(scene, atlas_ptr, out, bands[0]);
+    for (1..n) |i| handles[i] = std.Thread.spawn(.{}, drawQuads, .{ scene, boxes, atlas_ptr, out, bands[i], 0, true }) catch null;
+    drawQuads(scene, boxes, atlas_ptr, out, bands[0], 0, true);
     for (1..n) |i| {
-        if (handles[i]) |h| h.join() else renderRegion(scene, atlas_ptr, out, bands[i]);
+        if (handles[i]) |h| h.join() else drawQuads(scene, boxes, atlas_ptr, out, bands[i], 0, true);
     }
 }
 
@@ -251,7 +254,10 @@ test "cpu: a region with an opaque box over it equals a draw of each quad" {
         if (raster.occluder(&quads, .{ .width = w, .height = h, .pixels = a }, region) != null) hits += 1;
         @memset(a, 7);
         @memset(b, 7);
-        raster.renderRegion(&quads, clear, .{}, .{ .width = w, .height = h, .pixels = a }, region);
+        // With the boxes of the quads in one half of the rounds.
+        var boxes: [quads.len]raster.Box = undefined;
+        for (&boxes, &quads) |*bx, *q| bx.* = raster.boxOf(q, w, h);
+        raster.renderRegionBoxes(&quads, if (round % 2 == 0) &boxes else &.{}, clear, true, .{}, .{ .width = w, .height = h, .pixels = a }, region);
         raster.renderRegionEach(&quads, clear, .{}, .{ .width = w, .height = h, .pixels = b }, region);
         try std.testing.expectEqualSlices(u8, b, a);
     }
@@ -341,4 +347,44 @@ test "cpu: a gradient box with windows and a photo at its size equal the math of
             try std.testing.expectEqual(@as(u8, @intFromFloat(std.math.clamp(@round(v), 0, 255))), px[i]);
         }
     };
+}
+
+test "cpu: a mesh with more triangles than one list holds equals the sum of its parts" {
+    // 600 triangles in the same rows: `drawMesh` makes its lists for
+    // smaller parts of the rows, and reads a row with too many from the
+    // mesh. A draw of one row at a time must give the same bytes.
+    const gpa = std.testing.allocator;
+    const w: u32 = 96;
+    const h: u32 = 64;
+    var prng = std.Random.DefaultPrng.init(0x7e57);
+    const rnd = prng.random();
+    const pts = try gpa.alloc([6]f32, 1800);
+    defer gpa.free(pts);
+    const idx = try gpa.alloc(u32, 1800);
+    defer gpa.free(idx);
+    for (pts, idx, 0..) |*p, *i, k| {
+        // Half of them cross each row, the rest are small.
+        const tall = k < 900;
+        const cy: f32 = @floatFromInt(k / 3 % h);
+        p.* = .{ rnd.float(f32) * w, if (tall) (if (k % 3 == 0) -1 else h + 1) else cy + rnd.float(f32) * 5, 0, 0, 0, 0 };
+        i.* = @intCast(k);
+    }
+    var q = std.mem.zeroes(raster.Quad);
+    q.kind = @backingInt(raster.Kind.mesh);
+    q.rect = .{ 0, 0, w, h };
+    q.clip = q.rect;
+    q.fill = .{ 0.3, 0.7, 0.9, 0.5 };
+    q.fill2 = q.fill;
+    q.params = .{ 0, 0, 0, 1 };
+    const a = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(a);
+    const b = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(b);
+    for ([_]u32{ 1800, 891, 90, 3 }) |n| {
+        q.mesh = .{ 1800 - n, n };
+        const pages: raster.Pages = .{ .mesh_pts = pts, .mesh_idx = idx };
+        raster.renderRegion(&.{q}, .{ 0, 0, 0, 1 }, pages, .{ .width = w, .height = h, .pixels = a }, .{ 0, 0, w, h });
+        for (0..h) |y| raster.renderRegion(&.{q}, .{ 0, 0, 0, 1 }, pages, .{ .width = w, .height = h, .pixels = b }, .{ 0, @intCast(y), w, @intCast(y + 1) });
+        try std.testing.expectEqualSlices(u8, b, a);
+    }
 }
