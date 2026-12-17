@@ -396,3 +396,37 @@ test "the primitives read their texels from the first pixel" {
     run(false, &q, t, .{ 0, 0, 8, 4 });
     try std.testing.expectEqual([4]u8{ 9, 9, 7, 7 }, [4]u8{ px[(3 * 8) * 4], px[(3 * 8 + 1) * 4], px[(3 * 8 + 2) * 4], px[(3 * 8 + 3) * 4] });
 }
+
+test "speed of the primitives: the code from the shaders and the reference" {
+    if (@import("builtin").mode == .debug) return error.SkipZigTest;
+    const W = 800;
+    const H = 480;
+    const px = try std.testing.allocator.alloc(u8, W * H * 4);
+    defer std.testing.allocator.free(px);
+    @memset(px, 90);
+    var mask: [W * H]u8 = undefined;
+    for (&mask, 0..) |*m, i| m.* = @truncate(i *% 2654435761 >> 24);
+    var tex: [64 * 64 * 4]u8 = undefined;
+    for (&tex, 0..) |*m, i| m.* = @truncate(i *% 40503 >> 7);
+    const t: Target = .{ .pixels = px, .width = W, .height = H };
+    const all: [4]i32 = .{ 0, 0, W, H };
+    const kinds = [_]Prim{
+        .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = .fill, .a = 200, .color = .{ 10, 20, 30, 0 } },
+        .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = .mask, .a = 255, .color = .{ 10, 20, 30, 0 }, .m_addr = @intFromPtr(&mask), .m_sx = 1, .m_sy = W },
+        .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = .bilin, .a = 255, .t_addr = @intFromPtr(&tex), .t_w = 64, .t_h = 64, .t_stride = 256, .ux = .{ .mag = 5000 }, .vy = .{ .mag = 5000 } },
+    };
+    for (kinds) |p| {
+        var best = [2]u64{ std.math.maxInt(u64), std.math.maxInt(u64) };
+        for (0..5) |_| {
+            const io = std.testing.io;
+            const t0 = std.Io.Clock.awake.now(io).toNanoseconds();
+            refRun(false, &p, t, all);
+            const t1 = std.Io.Clock.awake.now(io).toNanoseconds();
+            run(false, &p, t, all);
+            const t2 = std.Io.Clock.awake.now(io).toNanoseconds();
+            best[0] = @min(best[0], @as(u64, @intCast(t1 - t0)));
+            best[1] = @min(best[1], @as(u64, @intCast(t2 - t1)));
+        }
+        std.debug.print("{s}: reference {d} us, shader code {d} us\n", .{ @tagName(p.kind), best[0] / 1000, best[1] / 1000 });
+    }
+}
