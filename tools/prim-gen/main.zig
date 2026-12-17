@@ -24,7 +24,7 @@ pub fn main(init: std.process.Init) !void {
     var w: std.ArrayList(u8) = .empty;
     try w.appendSlice(a, "// Written by tools/prim-gen from the QPU shaders of ztcl. Do not edit.\n\n");
     try w.appendSlice(a, gen.lanes_src);
-    inline for (.{ "fill", "mask", "lcd", "tex", "texmask", "bilin", "erase" }) |name| {
+    inline for (.{ "fill", "mask", "lcd", "tex", "texmask", "bilin", "erase", "rbox" }) |name| {
         var diag: ztcl.subset.Diag = .{};
         try w.append(a, '\n');
         gen.compileZig(a, @field(texts, name), name, &w, &diag) catch |e| {

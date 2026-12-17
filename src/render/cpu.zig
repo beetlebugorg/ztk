@@ -158,6 +158,94 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     return true;
 }
 
+/// Draws the areas RECTS of a frame on the GPU: each tile of 64 by 64
+/// pixels that an area touches is one tile of a job of the device, with
+/// the primitives of each quad that reaches such a tile. A tile of the
+/// device draws all of its pixels from the whole scene, so the pixels
+/// outside the areas get the values they had. Gives false when the
+/// frame stays on the CPU: no device with tiles, a clear with alpha, or
+/// too many tiles or primitives.
+pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, rects: []const raster.Rect) bool {
+    if (raster_lib or rects.len == 0) return false;
+    const d = gpu.claim() orelse return false;
+    defer gpu.release();
+    const tiles_fn = d.vtable.tiles orelse return miss(0);
+    const wait_fn = d.vtable.wait orelse return miss(0);
+    if (scene.clear[3] < 1) return miss(1);
+    const arena = gpu_arena orelse blk: {
+        const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return miss(2);
+        gpu_arena = m;
+        break :blk m;
+    };
+    const side: i32 = @intCast(raster.tile_side);
+    const wt: u32 = (out.width + raster.tile_side - 1) / raster.tile_side;
+    const ht: u32 = (out.height + raster.tile_side - 1) / raster.tile_side;
+    if (wt * ht > gpu_marks.len) return miss(3);
+    // The tiles of the areas, each one time.
+    @memset(gpu_marks[0 .. wt * ht], false);
+    var k: usize = 0;
+    for (rects) |r| {
+        if (!(r[2] > r[0] and r[3] > r[1])) continue;
+        const tx0: u32 = @intCast(@divFloor(@max(r[0], 0), side));
+        const ty0: u32 = @intCast(@divFloor(@max(r[1], 0), side));
+        const tx1: u32 = @min(wt, @as(u32, @intCast(@divFloor(r[2] - 1, side))) + 1);
+        const ty1: u32 = @min(ht, @as(u32, @intCast(@divFloor(r[3] - 1, side))) + 1);
+        for (ty0..ty1) |ty| for (tx0..tx1) |tx| {
+            const i = ty * wt + tx;
+            if (gpu_marks[i]) continue;
+            gpu_marks[i] = true;
+            if (k == gpu_tiles.len) return miss(3);
+            gpu_tiles[k] = @intCast(i);
+            k += 1;
+        };
+    }
+    if (k == 0) return false;
+    // The quads that reach a marked tile, lowered in order.
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
+    const fw: f32 = @floatFromInt(out.width);
+    const fh: f32 = @floatFromInt(out.height);
+    const fs: f32 = @floatFromInt(side);
+    const max = @min(gpu_prims.len, d.vtable.max_prims);
+    var n: usize = 0;
+    var used: usize = 0;
+    for (scene.quads.items) |*q| {
+        const x0 = @max(@max(q.clip[0], q.rect[0]), 0);
+        const y0 = @max(@max(q.clip[1], q.rect[1]), 0);
+        const x1 = @min(@min(q.clip[0] + q.clip[2], q.rect[0] + q.rect[2]), fw);
+        const y1 = @min(@min(q.clip[1] + q.clip[3], q.rect[1] + q.rect[3]), fh);
+        if (!(x1 > x0 and y1 > y0) and q.kind != @backingInt(scene_mod.Kind.mesh)) continue;
+        if (q.kind != @backingInt(scene_mod.Kind.mesh)) {
+            const a0: u32 = @intFromFloat(@floor(x0 / fs));
+            const b0: u32 = @intFromFloat(@floor(y0 / fs));
+            const a1: u32 = @min(wt, @as(u32, @intFromFloat(@ceil(x1 / fs))));
+            const b1: u32 = @min(ht, @as(u32, @intFromFloat(@ceil(y1 / fs))));
+            var hit = false;
+            outer: for (b0..b1) |ty| for (a0..a1) |tx| if (gpu_marks[ty * wt + tx]) {
+                hit = true;
+                break :outer;
+            };
+            if (!hit) continue;
+        }
+        var o: lowering.Out = .{ .mem = arena[used..] };
+        if (!lowering.lower(q, pages, out.*, &o)) return miss(4);
+        if (n + o.n > max) return miss(5);
+        @memcpy(gpu_prims[n..][0..o.n], o.slice());
+        n += o.n;
+        used += std.mem.alignForward(usize, o.used, 64);
+    }
+    const cl = scene.clear;
+    const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+    if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return miss(6);
+    gpu.frames += 1;
+    if (wait_fn(d.ptr)) return true;
+    // The device failed: the CPU draws the areas.
+    return false;
+}
+
+/// The tiles of `gpuAreas`, marked once each.
+var gpu_marks: [4096]bool = undefined;
+
 /// One band of the rows of a region, for a core of `cores.run`.
 const Band = struct {
     quads: []const scene_mod.Quad,

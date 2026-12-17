@@ -34,8 +34,8 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
     defer arena.deinit();
     const A = arena.allocator();
     var diag: ztcl.subset.Diag = .{};
-    var code: [7][]const u64 = undefined;
-    inline for (.{ qp.texts.fill, qp.texts.mask, qp.texts.lcd, qp.texts.tex, qp.texts.texmask, qp.texts.bilin, qp.texts.erase }, 0..) |text, i| {
+    var code: [8][]const u64 = undefined;
+    inline for (.{ qp.texts.fill, qp.texts.mask, qp.texts.lcd, qp.texts.tex, qp.texts.texmask, qp.texts.bilin, qp.texts.erase, qp.texts.rbox }, 0..) |text, i| {
         code[i] = (ztcl.qpu.gen.compile(A, text, &diag) catch |e| {
             std.debug.print("shader {d}, line {d}: {s}\n", .{ i, diag.line, diag.msg });
             return e;
@@ -62,7 +62,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
             .y0 = y0,
             .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
             .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
-            .kind = @fromBackingInt(@intCast(n % 7)),
+            .kind = @fromBackingInt(@intCast(n % 8)),
             .a = switch (n % 4) {
                 0 => 255,
                 1 => 0,
@@ -79,6 +79,21 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
                 p.m_addr = @intFromPtr(&mem) + rnd.intRangeAtMost(u32, 0, 600);
             },
             .tex, .bilin => {},
+            .rbox => {
+                p.color[3] = if (n % 3 == 0) 255 else rnd.int(u8);
+                p.m_sx = rnd.int(u32);
+                const bx0: i32 = (@as(i32, p.x0) << 8) + rnd.intRangeAtMost(i32, -640, 640);
+                const by0: i32 = (@as(i32, p.y0) << 8) + rnd.intRangeAtMost(i32, -640, 640);
+                const bx1: i32 = bx0 + rnd.intRangeAtMost(i32, 128, 6400);
+                const by1: i32 = by0 + rnd.intRangeAtMost(i32, 128, 1920);
+                const ro = rnd.intRangeAtMost(i32, 0, @divTrunc(@min(bx1 - bx0, by1 - by0), 2));
+                const bw = rnd.intRangeAtMost(i32, 0, @divTrunc(@min(bx1 - bx0, by1 - by0), 3));
+                p.tu0 = bx0;
+                p.tv0 = by0;
+                p.ux = .{ .mag = @bitCast(bx1), .neg = @bitCast(by1) };
+                p.uy = .{ .mag = @bitCast(ro), .neg = @bitCast(bw) };
+                p.vx = .{ .mag = @bitCast(@as(i32, @max(ro - bw, 0))) };
+            },
         }
         if (p.kind == .tex or p.kind == .texmask or p.kind == .bilin) {
             p.edge = rnd.int(u1);

@@ -127,7 +127,13 @@ pub const Back = struct {
         }
         var parts: [Damage.max_parts]Rect = undefined;
         const whole = strips.n == 1 and area(strips.rects[0]) == @as(i64, width) * height;
-        const done = !whole and if (strips.parts(&parts)) |p| areas: {
+        // The GPU draws the frame when it can: the CPU raster is the
+        // fallback.
+        const on_gpu = gpu: {
+            var out = back;
+            break :gpu cpu.gpuAreas(scene, atlas, &out, if (whole) strips.items() else strips.parts(&parts) orelse strips.items());
+        };
+        const done = on_gpu or !whole and if (strips.parts(&parts)) |p| areas: {
             var out = back;
             break :areas cpu.renderAreas(scene, b.boxes.items, atlas, &out, p);
         } else false;

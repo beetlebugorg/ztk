@@ -53,7 +53,7 @@ pub inline fn blend(comptime alpha: bool, dst: *[4]u8, rgb: [3]u8, w: u32) void 
     if (alpha) dst[3] = mix(255, dst[3], w);
 }
 
-pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin, erase };
+pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin, erase, rbox };
 
 /// The step of an affine position: `sign` 1 for a step down.
 pub const Step = extern struct { mag: u32 = 0, neg: u32 = 0 };
@@ -207,12 +207,58 @@ pub fn refRun(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) v
                     const m = byteAt(p.m_addr + dx * p.m_sx + dy * p.m_sy);
                     blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(mul8(c[3], m), p.a));
                 },
+                .rbox => {
+                    const b = rboxOf(p);
+                    const px = (x << 8) + 128;
+                    const py = (y << 8) + 128;
+                    const co = cover(px, py, b.x0, b.y0, b.x1, b.y1, b.ro);
+                    const ci = cover(px, py, b.x0 + b.bw, b.y0 + b.bw, b.x1 - b.bw, b.y1 - b.bw, b.ri);
+                    blend(alpha, dst, rgb, mul8(ci, p.color[3]));
+                    const bc: [4]u8 = @bitCast(p.m_sx);
+                    blend(alpha, dst, .{ bc[0], bc[1], bc[2] }, mul8(co -| ci, bc[3]));
+                },
             }
             // An opaque target: the alpha byte of each pixel of a primitive
             // is 255. An erase takes it away as any other byte.
             if (!alpha and p.kind != .erase) dst[3] = 255;
         }
     }
+}
+
+/// The shape of an rbox: the outer box and its radius, the border width,
+/// and the inner radius, in 256ths of a pixel.
+const RBox = struct { x0: i32, y0: i32, x1: i32, y1: i32, ro: i32, bw: i32, ri: i32 };
+
+/// An rbox keeps its shape in the fields of the textures: tu0 tv0 the
+/// top left, ux the bottom right, uy the outer radius and the border
+/// width, vx.mag the inner radius. `color` is the fill with its alpha in
+/// the fourth byte, and m_sx the border as 4 bytes.
+pub fn rboxOf(p: *const Prim) RBox {
+    return .{ .x0 = p.tu0, .y0 = p.tv0, .x1 = @bitCast(p.ux.mag), .y1 = @bitCast(p.ux.neg), .ro = @bitCast(p.uy.mag), .bw = @bitCast(p.uy.neg), .ri = @bitCast(p.vx.mag) };
+}
+
+/// The floor of the square root of N, for 0 <= N < 2**31, as the proc
+/// isqrt of the shaders: one bit at a time, each step at most 46340.
+fn isqrt(n: i32) i32 {
+    var r: i32 = 0;
+    var bit: i32 = 1 << 15;
+    while (bit > 0) : (bit >>= 1) {
+        const t = @min(r + bit, 46340);
+        if (t * t <= n) r = t;
+    }
+    return r;
+}
+
+/// The coverage (0 to 255) of the pixel center PX PY by a box with round
+/// corners, all in 256ths of a pixel, as the proc cover of the shaders.
+fn cover(px: i32, py: i32, x0: i32, y0: i32, x1: i32, y1: i32, r: i32) u32 {
+    const dx = @max(x0 + r - px, px - x1 + r);
+    const dy = @max(y0 + r - py, py - y1 + r);
+    const ox = @min(@max(dx, 0), r + 256);
+    const oy = @min(@max(dy, 0), r + 256);
+    const sd = if (@min(dx, dy) > 0) isqrt(ox * ox + oy * oy) - r else @max(dx, dy) - r;
+    const c: u32 = @intCast(std.math.clamp(128 - sd, 0, 256));
+    return (c * 255 + 128) >> 8;
 }
 
 /// Runs the primitives in order over REGION.
@@ -232,6 +278,7 @@ pub fn uniforms(p: *const Prim, bus: anytype, sh: [4]u32, af: u32, out: *[max_un
     const v: []const u32 = switch (p.kind) {
         .erase => &.{ p.a, bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
         .fill => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af },
+        .rbox => &.{ c[0], c[1], c[2], c[3], p.m_sx & 255, (p.m_sx >> 8) & 255, (p.m_sx >> 16) & 255, p.m_sx >> 24, sh[0], sh[1], sh[2], sh[3], af, @bitCast(p.tu0), @bitCast(p.tv0), p.ux.mag, p.ux.neg, p.uy.mag, p.uy.neg, p.vx.mag },
         .mask, .lcd => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af, bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
         .tex, .texmask, .bilin => &.{
             p.a,              sh[0],    sh[1],    sh[2],      sh[3],           af,              p.x0,                                                               p.y0,
@@ -296,6 +343,7 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
                 .texmask => lanes.texmask(u[0..nu], xs, ys, tile, mem),
                 .bilin => lanes.bilin(u[0..nu], xs, ys, tile, mem),
                 .erase => lanes.erase(u[0..nu], xs, ys, tile, mem2),
+                .rbox => lanes.rbox(u[0..nu], xs, ys, tile, mem),
             };
             const words: [16]u32 = out;
             for (0..n) |l| {
@@ -319,7 +367,7 @@ test "the primitives of the shader compiler equal the reference" {
     const W = 40;
     const H = 12;
     var a: [W * H * 4]u8 = undefined;
-    for (0..600) |n| {
+    for (0..800) |n| {
         rnd.bytes(&a);
         var b = a;
         const x0 = rnd.intRangeAtMost(u16, 0, 30);
@@ -329,7 +377,7 @@ test "the primitives of the shader compiler equal the reference" {
             .y0 = y0,
             .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
             .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
-            .kind = @fromBackingInt(@intCast(n % 7)),
+            .kind = @fromBackingInt(@intCast(n % 8)),
             .a = if (n % 4 == 0) 255 else rnd.int(u8),
             .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 },
         };
@@ -350,6 +398,23 @@ test "the primitives of the shader compiler equal the reference" {
             inline for (.{ "ux", "uy", "vx", "vy" }) |f| {
                 @field(p, f) = .{ .mag = rnd.intRangeAtMost(u32, 0, 2 << 16), .neg = rnd.int(u1) };
             }
+        }
+        if (p.kind == .rbox) {
+            // A box near the rectangle, with corners from sharp to round
+            // and a border from none to thick.
+            p.color[3] = if (n % 3 == 0) 255 else rnd.int(u8);
+            p.m_sx = rnd.int(u32);
+            const bx0: i32 = (@as(i32, p.x0) << 8) + rnd.intRangeAtMost(i32, -640, 640);
+            const by0: i32 = (@as(i32, p.y0) << 8) + rnd.intRangeAtMost(i32, -640, 640);
+            const bx1: i32 = bx0 + rnd.intRangeAtMost(i32, 128, 6400);
+            const by1: i32 = by0 + rnd.intRangeAtMost(i32, 128, 1920);
+            const ro = rnd.intRangeAtMost(i32, 0, @divTrunc(@min(bx1 - bx0, by1 - by0), 2));
+            const bw = rnd.intRangeAtMost(i32, 0, @divTrunc(@min(bx1 - bx0, by1 - by0), 3));
+            p.tu0 = bx0;
+            p.tv0 = by0;
+            p.ux = .{ .mag = @bitCast(bx1), .neg = @bitCast(by1) };
+            p.uy = .{ .mag = @bitCast(ro), .neg = @bitCast(bw) };
+            p.vx = .{ .mag = @bitCast(@as(i32, @max(ro - bw, 0))) };
         }
         const all: [4]i32 = .{ 0, 0, W, H };
         if (n % 2 == 1) {

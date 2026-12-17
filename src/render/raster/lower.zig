@@ -183,6 +183,12 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
     const flat = raster.sameColor(q);
     const fa = if (flat) byte(q.fill[3] * op * 255) else byte(op * 255);
     const ba = byte(q.border_color[3] * op * 255);
+    // A box of one color with one radius and one border width: one rbox,
+    // whose shader gives each pixel its coverage from the shape.
+    if (flat and q.shape == 0) if (rboxOf(q, b, fa, ba)) |p| {
+        out.add(p);
+        return true;
+    };
     // The table of a gradient, over the bounds: each primitive of the
     // fill reads it at its own first pixel.
     var grad: Prim = undefined;
@@ -252,6 +258,50 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
         }
     }
     return true;
+}
+
+/// The rbox of the box Q over the pixels B, with the fill weight FA and
+/// the border weight BA, or null when its corners or its sides differ,
+/// or its radius is too large for the integer distance of the shader.
+fn rboxOf(q: *const Quad, b: [4]i32, fa: u8, ba: u8) ?Prim {
+    if (q.radii[1] != q.radii[0] or q.radii[2] != q.radii[0] or q.radii[3] != q.radii[0]) return null;
+    // A radius stops at half the short side, as in the float raster.
+    const r = @min(q.radii[0], @min(q.rect[2], q.rect[3]) * 0.5);
+    const w = q.border[0];
+    if (q.border[1] != w or q.border[2] != w or q.border[3] != w) return null;
+    if (r > 120 or w < 0) return null;
+    if (fa == 0 and (ba == 0 or w == 0)) return null;
+    const x0 = fixed256(q.rect[0]);
+    const y0 = fixed256(q.rect[1]);
+    const x1 = fixed256(q.rect[0] + q.rect[2]);
+    const y1 = fixed256(q.rect[1] + q.rect[3]);
+    const ro = fixed256(r);
+    // With no room inside the border, the inner box moves out of reach:
+    // the box is all border, as in the float raster.
+    const empty = q.rect[2] - 2 * w <= 0 or q.rect[3] - 2 * w <= 0;
+    const bw = if (empty) fixed256(@max(q.rect[2], q.rect[3])) + 512 else fixed256(w);
+    const fc = rgb(q.fill);
+    const bc = rgb(q.border_color);
+    return .{
+        .x0 = @intCast(b[0]),
+        .y0 = @intCast(b[1]),
+        .x1 = @intCast(b[2]),
+        .y1 = @intCast(b[3]),
+        .kind = .rbox,
+        .a = @max(fa, ba),
+        .color = .{ fc[0], fc[1], fc[2], fa },
+        .m_sx = @as(u32, bc[0]) | @as(u32, bc[1]) << 8 | @as(u32, bc[2]) << 16 | @as(u32, if (w > 0) ba else 0) << 24,
+        .tu0 = x0,
+        .tv0 = y0,
+        .ux = .{ .mag = @bitCast(x1), .neg = @bitCast(y1) },
+        .uy = .{ .mag = @bitCast(ro), .neg = @bitCast(bw) },
+        .vx = .{ .mag = @bitCast(@as(i32, @max(ro - bw, 0))) },
+    };
+}
+
+/// V in 256ths of a pixel, rounded to the nearest.
+fn fixed256(v: f32) i32 {
+    return @intFromFloat(@round(std.math.clamp(v, -8e5, 8e5) * 256));
 }
 
 /// A shadow: a `fill` of the pixels of coverage 1 (the deep span of an
