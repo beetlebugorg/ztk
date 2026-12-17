@@ -327,7 +327,8 @@ fn primLanesModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: st
 var prim_lanes: ?std.Build.LazyPath = null;
 
 /// The primitives of the integer raster spec for the CPU: tools/prim-gen
-/// compiles the QPU shaders of ztcl to Zig (docs/dev/raster-spec.md).
+/// compiles the QPU shaders of src/render/raster/shaders/ to Zig with the
+/// shader compiler of ztcl (docs/dev/raster-spec.md).
 fn primLanes(b: *std.Build) std.Build.LazyPath {
     if (prim_lanes) |p| return p;
     const host = b.graph.host;
@@ -339,6 +340,7 @@ fn primLanes(b: *std.Build) std.Build.LazyPath {
     }) });
     const run = b.addRunArtifact(gen);
     const out = run.addOutputFileArg("prim_lanes.zig");
+    run.addDirectoryArg(b.path("src/render/raster/shaders"));
     prim_lanes = out;
     return out;
 }

@@ -1,8 +1,8 @@
 //! The primitives of the integer raster spec (docs/dev/raster-spec.md):
 //! the rules that give each pixel its bytes with integer math only. The
 //! lowering turns each quad into a list of primitives; the CPU runs them
-//! here, and the QPU runs the same rules in the shaders of ztcl
-//! (`src/qpu/shaders/prim_*.tcl`), so the two give the same bytes.
+//! here, and the QPU runs the same rules in the shaders of
+//! `shaders/prim_*.tcl`, so the two give the same bytes.
 //!
 //! The arithmetic: bytes, weights of 0 to 255, and `div255`, the
 //! quotient by 255 rounded to the nearest, with no division. The blend
@@ -58,8 +58,8 @@ pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin, erase, rbox };
 /// The step of an affine position: `sign` 1 for a step down.
 pub const Step = extern struct { mag: u32 = 0, neg: u32 = 0 };
 
-/// One primitive. The layout is the item of a tile job of the V3D driver
-/// of ztcl (`v3d.Prim`); a test of `render/gpu/v3d.zig` checks it.
+/// One primitive: on the Pi, one item of a tile job of the V3D driver of
+/// ztcl (`render/gpu/v3d.zig`).
 pub const Prim = extern struct {
     x0: u16,
     y0: u16,
@@ -267,6 +267,30 @@ fn cover(px: i32, py: i32, x0: i32, y0: i32, x1: i32, y1: i32, r: i32) u32 {
 pub const lanes = @import("prim_lanes");
 
 pub const max_uniforms = 26;
+
+/// The shaders of the primitives (`shaders/prim_*.tcl`), each after the
+/// procs of `shaders/prim.tcl`: the source of the code of the QPU and of
+/// the lanes of the CPU (`tools/prim-gen`).
+pub const texts = struct {
+    const prelude = @embedFile("shaders/prim.tcl");
+    pub const fill = prelude ++ @embedFile("shaders/prim_fill.tcl");
+    pub const mask = prelude ++ @embedFile("shaders/prim_mask.tcl");
+    pub const lcd = prelude ++ @embedFile("shaders/prim_lcd.tcl");
+    pub const tex = prelude ++ @embedFile("shaders/prim_tex.tcl");
+    pub const texmask = prelude ++ @embedFile("shaders/prim_texmask.tcl");
+    pub const bilin = prelude ++ @embedFile("shaders/prim_bilin.tcl");
+    pub const erase = prelude ++ @embedFile("shaders/prim_erase.tcl");
+    pub const rbox = prelude ++ @embedFile("shaders/prim_rbox.tcl");
+};
+
+/// The shader of each kind, in the order of `Kind`: the programs of the
+/// GPU.
+pub const programs = blk: {
+    const names = @typeInfo(Kind).@"enum".field_names;
+    var list: [names.len][]const u8 = undefined;
+    for (names, 0..) |n, k| list[k] = @field(texts, n);
+    break :blk list;
+};
 
 /// The uniforms of the shader of P, and their count. BUS gives the
 /// address that a shader reads for an address of memory: the address of

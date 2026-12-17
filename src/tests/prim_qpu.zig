@@ -1,6 +1,6 @@
 //! The primitives of the integer raster spec (docs/dev/raster-spec.md) on
-//! the CPU (`raster.prim.run`) and on the QPU (the shaders of ztcl, run in
-//! its emulator) give the same bytes: random primitives over random
+//! the CPU (`raster.prim.run`) and on the QPU (the shaders of
+//! `raster/shaders/`, run in the emulator of ztcl) give the same bytes: random primitives over random
 //! pixels, each pixel compared.
 //!
 //! Copyright (c) 2026 Jeremy Collins
@@ -10,32 +10,26 @@ const std = @import("std");
 const raster = @import("raster");
 const ztcl = @import("ztcl");
 const prim = raster.prim;
-const qp = ztcl.qpu.prim;
 const sim = ztcl.qpu.sim;
-
-comptime {
-    std.debug.assert(@sizeOf(prim.Prim) == @sizeOf(qp.Prim));
-    for (@typeInfo(prim.Prim).@"struct".field_names) |f| {
-        std.debug.assert(@offsetOf(prim.Prim, f) == @offsetOf(qp.Prim, f));
-    }
-}
 
 /// The memory of the test: textures and masks. The emulator sees it at
 /// the bus address `bus_base`.
 var mem: [8192]u8 align(16) = undefined;
 const bus_base: u32 = 0xC000_0000;
 
-fn busOf(addr: u64) u32 {
-    return bus_base + @as(u32, @intCast(addr - @intFromPtr(&mem)));
-}
+const Bus = struct {
+    pub fn of(_: Bus, addr: u64) u32 {
+        return bus_base + @as(u32, @intCast(addr - @intFromPtr(&mem)));
+    }
+};
 
 test "the primitives give the same bytes on the CPU and in the shaders of the QPU" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const A = arena.allocator();
     var diag: ztcl.subset.Diag = .{};
-    var code: [8][]const u64 = undefined;
-    inline for (.{ qp.texts.fill, qp.texts.mask, qp.texts.lcd, qp.texts.tex, qp.texts.texmask, qp.texts.bilin, qp.texts.erase, qp.texts.rbox }, 0..) |text, i| {
+    var code: [prim.programs.len][]const u64 = undefined;
+    for (prim.programs, 0..) |text, i| {
         code[i] = (ztcl.qpu.gen.compile(A, text, &diag) catch |e| {
             std.debug.print("shader {d}, line {d}: {s}\n", .{ i, diag.line, diag.msg });
             return e;
@@ -115,8 +109,8 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
 
         // The shader, 16 pixels of a row at a time. A lane past the end
         // of the row repeats its last pixel.
-        var unis: [qp.max_uniforms]u32 = undefined;
-        const nu = qp.uniforms(@ptrCast(&p), busOf, .{ 0, 8, 16, 24 }, af, &unis);
+        var unis: [prim.max_uniforms]u32 = undefined;
+        const nu = prim.uniforms(&p, Bus{}, .{ 0, 8, 16, 24 }, af, &unis);
         const x1 = @min(p.x1, W);
         const y1 = @min(p.y1, H);
         var y: u32 = p.y0;
@@ -129,7 +123,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
                     b.x[l] = lx;
                     b.color[l] = std.mem.readInt(u32, gpu[(y * W + lx) * 4 ..][0..4], .little);
                 }
-                sim.run(code[qp.shaderIndex(@fromBackingInt(@intCast(@backingInt(p.kind))))], &b) catch |e| {
+                sim.run(code[@backingInt(p.kind)], &b) catch |e| {
                     std.debug.print("case {d}: {s} at {d}\n", .{ n, b.why, b.at });
                     return e;
                 };
