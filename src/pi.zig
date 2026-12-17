@@ -275,6 +275,7 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
         if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
     }
     const t2 = now();
+    last_damage = Headless.lastDamage(ctx);
     const c1 = pi.probe.counters();
     render_us += t1 - t0;
     copy_us += t2 - t1;
@@ -294,6 +295,19 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     s.kinstr += u(((c1[1] -% c0[1]) & 0xffff_ffff) / 1000);
     s.l2_miss += u((c1[4] -% c0[4]) & 0xffff_ffff);
     show_end = t2;
+}
+
+/// The changed areas of the last frame, for `tclos::damage`.
+var last_damage: ztk.renderer.Damage = .{};
+
+/// `tclos::damage`: the changed areas of the last frame, a list of x0 y0
+/// x1 y1 for each.
+fn cmdDamage(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::damage");
+    const d = last_damage;
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    for (d.items(), 0..) |r, k| out.writer.print("{s}{{{d} {d} {d} {d}}}", .{ if (k == 0) "" else " ", r[0], r[1], r[2], r[3] }) catch return error.OutOfMemory;
+    return .{ .str = out.written() };
 }
 
 /// `tclos::frames ?since?`: the frames with a number above SINCE that the
@@ -449,6 +463,7 @@ fn run() u32 {
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
+    it.register("tclos::damage", cmdDamage) catch return fail("no memory for tclos::damage");
     it.register("tclos::servo", cmdServo) catch return fail("no memory for tclos::servo");
     it.register("tclos::gpu", cmdGpu) catch return fail("no memory for tclos::gpu");
     it.register("tclos::publish", cmdPublish) catch return fail("no memory for tclos::publish");

@@ -1216,6 +1216,14 @@ pub const Headless = struct {
         return true;
     }
 
+    /// The changed areas of the last draw of the target `ctx`, with
+    /// `damage_only`.
+    pub fn lastDamage(ctx: *anyopaque) renderer.Damage {
+        const surf: *Surface = @ptrCast(@alignCast(ctx));
+        const b = &surf.back;
+        return b.hist[b.seq % b.hist.len];
+    }
+
     pub fn image(h: *Headless, w: *Window) ?Image {
         for (h.windows.items) |r| if (r.win == w) return r.surface.image;
         return null;
