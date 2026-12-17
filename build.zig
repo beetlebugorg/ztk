@@ -1174,7 +1174,11 @@ pub fn build(b: *std.Build) void {
         .root_module = ztk,
         .filters = if (filter) |f| &.{f} else &.{},
     });
-    b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
+    const test_step = b.step("test", "Run the unit tests");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+    // The raster is a module of its own: its tests run here too.
+    const raster_tests = b.addTest(.{ .root_module = rasterModule(b, target, optimize), .filters = if (filter) |f| &.{f} else &.{} });
+    test_step.dependOn(&b.addRunArtifact(raster_tests).step);
 }
 
 /// Links an Android library with LLVM and LLD, with its segments aligned

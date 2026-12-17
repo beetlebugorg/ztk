@@ -82,6 +82,13 @@ const max_px: i32 = 1 << 24;
 
 /// num.pxCeil, num.pxFloor, and num.byte: this module imports no file of
 /// the core, and a test of render/cpu.zig checks that they are equal.
+/// The primitives of the integer raster spec (docs/dev/raster-spec.md).
+pub const prim = @import("prim.zig");
+
+test {
+    _ = prim;
+}
+
 pub fn pxCeil(v: f64) i32 {
     if (std.math.isNan(v)) return 0;
     return @intFromFloat(std.math.clamp(@ceil(v), -@as(f64, max_px), @as(f64, max_px)));

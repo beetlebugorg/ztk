@@ -285,6 +285,7 @@ test {
         _ = @import("tests/record.zig");
         _ = @import("render/cpu.zig");
         _ = @import("render/gpu/device.zig");
+        _ = @import("tests/prim_qpu.zig");
         _ = @import("render/cpuframe.zig");
         _ = @import("tests/headless.zig");
         _ = @import("tests/cursor.zig");

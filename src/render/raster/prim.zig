@@ -1,0 +1,206 @@
+//! The primitives of the integer raster spec (docs/dev/raster-spec.md):
+//! the rules that give each pixel its bytes with integer math only. The
+//! lowering turns each quad into a list of primitives; the CPU runs them
+//! here, and the QPU runs the same rules in the shaders of ztcl
+//! (`src/qpu/shaders/prim_*.tcl`), so the two give the same bytes.
+//!
+//! The arithmetic: bytes, weights of 0 to 255, and `div255`, the
+//! quotient by 255 rounded to the nearest, with no division. The blend
+//! of a color byte `c` with the weight `w` over the byte `d` is
+//! `div255(c * w + d * (255 - w))`.
+//!
+//! A primitive has a rectangle of whole pixels, `x0, y0` to `x1, y1`, x1
+//! and y1 not included. A mask or a texture address is the address of
+//! the texel of the pixel `(x0, y0)`; the pixel `(x, y)` reads the texel
+//! at `(x - x0) * sx + (y - y0) * sy` bytes from it, so no address goes
+//! below its buffer. A texture of `tex` has an affine texel position in
+//! 16.16 fixed point, each step given as a magnitude and a sign, which
+//! the 24-bit multiply of the QPU needs.
+//!
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+
+/// `x / 255`, rounded to the nearest, for `0 <= x <= 255 * 255`.
+pub inline fn div255(x: u32) u32 {
+    const t = x + 128;
+    return (t + (t >> 8)) >> 8;
+}
+
+/// The product of two weights.
+pub inline fn mul8(a: u32, b: u32) u32 {
+    return div255(a * b);
+}
+
+/// The blend of the color byte C with the weight W over the byte D.
+pub inline fn mix(c: u32, d: u32, w: u32) u8 {
+    return @intCast(div255(c * w + d * (255 - w)));
+}
+
+/// One pixel: the color bytes RGB with the weight W over DST. An opaque
+/// target keeps its alpha byte.
+pub inline fn blend(comptime alpha: bool, dst: *[4]u8, rgb: [3]u8, w: u32) void {
+    if (w == 0) return;
+    if (w == 255) {
+        dst[0] = rgb[0];
+        dst[1] = rgb[1];
+        dst[2] = rgb[2];
+        if (alpha) dst[3] = 255;
+        return;
+    }
+    inline for (0..3) |i| dst[i] = mix(rgb[i], dst[i], w);
+    if (alpha) dst[3] = mix(255, dst[3], w);
+}
+
+pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask };
+
+/// The step of an affine position: `sign` 1 for a step down.
+pub const Step = extern struct { mag: u32 = 0, neg: u32 = 0 };
+
+/// One primitive. The layout is the item of a tile job of the V3D driver
+/// of ztcl (`v3d.Prim`); a test of `render/gpu/v3d.zig` checks it.
+pub const Prim = extern struct {
+    x0: u16,
+    y0: u16,
+    x1: u16,
+    y1: u16,
+    kind: Kind,
+    /// The weight of the whole primitive: fill alpha times opacity, as a
+    /// byte.
+    a: u8,
+    _pad: [2]u8 = .{ 0, 0 },
+    /// The color bytes of fill, mask, and lcd. The fourth is not used.
+    color: [4]u8 = .{ 0, 0, 0, 0 },
+    /// mask, lcd, texmask: the address of the texel of (x0, y0), and the
+    /// bytes from one pixel to the next in x and in y. An lcd mask has 3
+    /// bytes for each pixel.
+    m_addr: u64 = 0,
+    m_sx: u32 = 0,
+    m_sy: u32 = 0,
+    /// tex, texmask: the address of texel (0, 0) of an RGBA texture, its
+    /// size, and the bytes of a row.
+    t_addr: u64 = 0,
+    t_w: u16 = 0,
+    t_h: u16 = 0,
+    t_stride: u32 = 0,
+    /// The texel position of (x0, y0) in 16.16, and its steps for one
+    /// pixel in x and in y: u = tu0 + ux*(x - x0) + uy*(y - y0).
+    tu0: i32 = 0,
+    tv0: i32 = 0,
+    ux: Step = .{},
+    uy: Step = .{},
+    vx: Step = .{},
+    vy: Step = .{},
+};
+
+/// The target of the primitives: RGBA bytes, rows of `width` pixels.
+pub const Target = struct { pixels: []u8, width: u32, height: u32 };
+
+inline fn byteAt(addr: u64) u8 {
+    const p: *const u8 = @ptrFromInt(@as(usize, @intCast(addr)));
+    return p.*;
+}
+
+/// The step S times N, with its sign. N is at most 2**11, and the
+/// magnitude below 2**20, as the 24-bit multiply needs.
+inline fn stepTimes(s: Step, n: u32) i32 {
+    const p: i32 = @intCast(s.mag * n);
+    return if (s.neg != 0) -p else p;
+}
+
+fn texel(p: *const Prim, dx: u32, dy: u32) [4]u8 {
+    const u = p.tu0 + stepTimes(p.ux, dx) + stepTimes(p.uy, dy);
+    const v = p.tv0 + stepTimes(p.vx, dx) + stepTimes(p.vy, dy);
+    const tu: u32 = @intCast(std.math.clamp(u >> 16, 0, @as(i32, p.t_w) - 1));
+    const tv: u32 = @intCast(std.math.clamp(v >> 16, 0, @as(i32, p.t_h) - 1));
+    const q: *const [4]u8 = @ptrFromInt(@as(usize, @intCast(p.t_addr + tv * p.t_stride + tu * 4)));
+    return q.*;
+}
+
+/// Runs one primitive over the rows Y0 to Y1 of its rectangle, cut to
+/// REGION (x0, y0, x1, y1).
+pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void {
+    const x0: i32 = @max(p.x0, region[0]);
+    const y0: i32 = @max(p.y0, region[1]);
+    const x1: i32 = @min(@min(p.x1, region[2]), @as(i32, @intCast(t.width)));
+    const y1: i32 = @min(@min(p.y1, region[3]), @as(i32, @intCast(t.height)));
+    if (x1 <= x0 or y1 <= y0 or p.a == 0) return;
+    const stride = @as(usize, t.width) * 4;
+    var y = y0;
+    while (y < y1) : (y += 1) {
+        const row = t.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+        const dy: u32 = @intCast(y - p.y0);
+        var x = x0;
+        while (x < x1) : (x += 1) {
+            const dst: *[4]u8 = row[@as(usize, @intCast(x)) * 4 ..][0..4];
+            const dx: u32 = @intCast(x - p.x0);
+            const rgb = [3]u8{ p.color[0], p.color[1], p.color[2] };
+            switch (p.kind) {
+                .fill => blend(alpha, dst, rgb, p.a),
+                .mask => blend(alpha, dst, rgb, mul8(byteAt(p.m_addr + dx * p.m_sx + dy * p.m_sy), p.a)),
+                .lcd => {
+                    const at = p.m_addr + dx * p.m_sx + dy * p.m_sy;
+                    const m = [3]u32{ byteAt(at), byteAt(at + 1), byteAt(at + 2) };
+                    if (alpha) {
+                        // A target with alpha has no order of subpixels:
+                        // the mean of the three.
+                        blend(true, dst, rgb, mul8(div255((m[0] + m[1] + m[2]) * 85), p.a));
+                    } else inline for (0..3) |i| {
+                        dst[i] = mix(rgb[i], dst[i], mul8(m[i], p.a));
+                    }
+                },
+                .tex => {
+                    const c = texel(p, dx, dy);
+                    blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(c[3], p.a));
+                },
+                .texmask => {
+                    const c = texel(p, dx, dy);
+                    const m = byteAt(p.m_addr + dx * p.m_sx + dy * p.m_sy);
+                    blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(mul8(c[3], m), p.a));
+                },
+            }
+        }
+    }
+}
+
+/// Runs the primitives in order over REGION.
+pub fn runAll(comptime alpha: bool, prims: []const Prim, t: Target, region: [4]i32) void {
+    for (prims) |*p| run(alpha, p, t, region);
+}
+
+test "div255 equals the rounded quotient for each product of two bytes" {
+    var x: u32 = 0;
+    while (x <= 255 * 255) : (x += 1) {
+        const want: u32 = @intFromFloat(@round(@as(f64, @floatFromInt(x)) / 255));
+        try std.testing.expectEqual(want, div255(x));
+    }
+}
+
+test "the blend keeps a pixel at weight 0 and writes the color at 255" {
+    var d = [4]u8{ 10, 20, 30, 40 };
+    blend(false, &d, .{ 200, 100, 50 }, 0);
+    try std.testing.expectEqual([4]u8{ 10, 20, 30, 40 }, d);
+    blend(false, &d, .{ 200, 100, 50 }, 255);
+    try std.testing.expectEqual([4]u8{ 200, 100, 50, 40 }, d);
+    blend(true, &d, .{ 0, 0, 0 }, 128);
+    try std.testing.expectEqual([4]u8{ 100, 50, 25, 148 }, d);
+}
+
+test "the primitives read their texels from the first pixel" {
+    var px: [8 * 4 * 4]u8 = @splat(0);
+    const t: Target = .{ .pixels = &px, .width = 8, .height = 4 };
+    // A mask of 2 by 2 at pixels 3 to 5, rows 1 to 3.
+    const m = [_]u8{ 255, 0, 51, 102 };
+    const p: Prim = .{ .x0 = 3, .y0 = 1, .x1 = 5, .y1 = 3, .kind = .mask, .a = 255, .color = .{ 255, 255, 255, 0 }, .m_addr = @intFromPtr(&m), .m_sx = 1, .m_sy = 2 };
+    run(false, &p, t, .{ 0, 0, 8, 4 });
+    try std.testing.expectEqual(@as(u8, 255), px[(1 * 8 + 3) * 4]);
+    try std.testing.expectEqual(@as(u8, 0), px[(1 * 8 + 4) * 4]);
+    try std.testing.expectEqual(@as(u8, 51), px[(2 * 8 + 3) * 4]);
+    try std.testing.expectEqual(@as(u8, 102), px[(2 * 8 + 4) * 4]);
+    // A texture of 2 by 1 texels stretched to 4 pixels: the nearest texel.
+    const tx = [_]u8{ 9, 9, 9, 255, 7, 7, 7, 255 };
+    const q: Prim = .{ .x0 = 0, .y0 = 3, .x1 = 4, .y1 = 4, .kind = .tex, .a = 255, .t_addr = @intFromPtr(&tx), .t_w = 2, .t_h = 1, .t_stride = 8, .ux = .{ .mag = 1 << 15 } };
+    run(false, &q, t, .{ 0, 0, 8, 4 });
+    try std.testing.expectEqual([4]u8{ 9, 9, 7, 7 }, [4]u8{ px[(3 * 8) * 4], px[(3 * 8 + 1) * 4], px[(3 * 8 + 2) * 4], px[(3 * 8 + 3) * 4] });
+}
