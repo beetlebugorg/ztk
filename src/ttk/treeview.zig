@@ -1932,7 +1932,10 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         const h = hitTest(w, try pixArg(w, it, argv[2]), try pixArg(w, it, argv[3]));
         return switch (h.region) {
             .heading, .separator => .{ .str = try std.fmt.allocPrint(a, "heading #{d}", .{shownNumber(w, h)}) },
-            .tree, .cell => .{ .str = try std.fmt.allocPrint(a, "item {s} column #{d}", .{ h.item.?.id, shownNumber(w, h) }) },
+            // As in Tk 8.6: the element under a tree column, the column
+            // number of a cell.
+            .tree => .{ .str = try std.fmt.allocPrint(a, "item {s} {s}", .{ h.item.?.id, elementAt(w, h) }) },
+            .cell => .{ .str = try std.fmt.allocPrint(a, "cell {s} #{d}", .{ h.item.?.id, shownNumber(w, h) }) },
             .nothing => .{ .str = "nothing" },
         };
     }
@@ -1957,25 +1960,31 @@ fn cmdIdentify(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         1, 3 => return if (h.item) |x| Value{ .str = x.id } else Value.empty,
         2 => return if (h.col != null) Value{ .str = try std.fmt.allocPrint(a, "#{d}", .{shownNumber(w, h)}) } else Value.empty,
         else => {
-            const item = h.item orelse return Value.empty;
-            if (h.col.? != 0) return .{ .str = "text" };
-            const indent = indentOf(w);
-            const ind = levelPx(h.depth, indent);
-            if (h.x_in >= ind and h.x_in < ind + indent) return .{ .str = "Treeitem.indicator" };
-            if (h.x_in < ind) return .{ .str = "padding" };
-            // As in Tk, the text element is as wide as the text: a point
-            // past its end is on the padding of the item.
-            var end = ind + indent;
-            if (item.image.len > 0) if (w.app.images.find(item.image)) |ph| {
-                end += @as(i32, @intCast(ph.logicalWidth())) + 4;
-            };
-            var font = w.style.font;
-            if (lookOf(w, item).font) |fname| font = font_mod.Fonts.parseTk(fname, w.style.font, w.app.scaling) orelse font;
-            end += paint.textAdvance(w.app, item.text, font);
-            if (h.x_in >= end) return .{ .str = "padding" };
-            return .{ .str = "text" };
+            if (h.item == null) return Value.empty;
+            return .{ .str = elementAt(w, h) };
         },
     }
+}
+
+/// The name of the element of an item under a hit.
+fn elementAt(w: *Widget, h: Hit) []const u8 {
+    const item = h.item.?;
+    if (h.col.? != 0) return "text";
+    const indent = indentOf(w);
+    const ind = levelPx(h.depth, indent);
+    if (h.x_in >= ind and h.x_in < ind + indent) return "Treeitem.indicator";
+    if (h.x_in < ind) return "padding";
+    // As in Tk, the text element is as wide as the text: a point
+    // past its end is on the padding of the item.
+    var end = ind + indent;
+    if (item.image.len > 0) if (w.app.images.find(item.image)) |ph| {
+        end += @as(i32, @intCast(ph.logicalWidth())) + 4;
+    };
+    var font = w.style.font;
+    if (lookOf(w, item).font) |fname| font = font_mod.Fonts.parseTk(fname, w.style.font, w.app.scaling) orelse font;
+    end += paint.textAdvance(w.app, item.text, font);
+    if (h.x_in >= end) return "padding";
+    return "text";
 }
 
 /// The `#n` number of the column of a hit.

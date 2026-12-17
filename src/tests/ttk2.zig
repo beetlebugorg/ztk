@@ -585,6 +585,7 @@ test "ttk: the answers of wish 8.6 for #691: stop, step, selection, scale get, u
         .{ "expr {\"\" in [ttk::style element names]}", "0 0" },
         .{ "ttk::entry .e -validate key -validatecommand {error boom}; list [catch {.e insert 0 a} m] $m [.e cget -validate]", "0 {1 boom none}" },
         .{ "ttk::entry .e; .e insert 0 [string repeat x 30]; .e xview", "0 {0.0 0.0}" },
+        .{ "ttk::treeview .t -columns {a b}; .t insert {} end -id I1 -text xyz -values {1 2}; pack .t; update; list [.t identify 30 30] [.t identify 300 30]", "0 {{item I1 text} {cell I1 #1}}" },
         .{ "entry .e; .e insert 0 abc; .e xview", "0 {0.0 0.3333333333333333}" },
     };
     for (cases) |c| {
