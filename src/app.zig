@@ -424,6 +424,8 @@ pub const App = struct {
     text_input: @import("textinput.zig").State = .{},
     /// The on-screen keyboard (`osk/keyboard.zig`).
     osk: @import("osk/keyboard.zig").State = .{},
+    /// The magnifier of the text cursor (lens.zig).
+    lens: @import("lens.zig").State = .{},
     /// The font scale of the system (`Appearance.font_scale`).
     font_scale: f64 = 1,
     /// The icons of `ztk::tray`.
@@ -2083,6 +2085,7 @@ pub const App = struct {
             b.pushOffset(0, -lift);
             try app.paintNode(top, &b);
             b.popOffset();
+            try @import("lens.zig").paintLayer(app, top, &b);
             try @import("osk/keyboard.zig").paintLayer(app, top, &b);
             try @import("titlebar.zig").paintBar(app, top, &b);
             try @import("titlebar_content.zig").paintSlots(top, &b);

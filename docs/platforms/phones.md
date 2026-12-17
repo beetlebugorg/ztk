@@ -60,6 +60,18 @@ The menu of `tk_popup` opens under the finger, and stays open when the finger li
 
 On a widget with no binding of button 3, a long press presses button 1 at the point of the finger, so a drag after it selects text or rows.
 
+### The magnifier
+
+On an `entry`, a `ttk::entry`, a `spinbox`, a `ttk::spinbox`, a `ttk::combobox`, or a `text`, a long press shows a magnifier above the finger: the text under the finger at two times its size, with the insertion cursor. A drag moves the insertion cursor with the finger, and the magnifier follows. The lift leaves the cursor there, with the focus on the widget and no selection. Near the top of the window the magnifier shows below the finger. A tap on these widgets waits for the lift, and a drag before the long press selects, as before.
+
+Only a finger shows it: the mouse and the pen keep their behavior. Set the variable `::ztk::magnifier` to 0 to turn it off, and a long press then presses button 1:
+
+```tcl
+set ::ztk::magnifier 0
+```
+
+A widget with a binding of a press of button 3 keeps its menu: the long press opens the menu.
+
 ### Each finger
 
 Each finger, the first one too, also gives virtual events to the widget where it went down:

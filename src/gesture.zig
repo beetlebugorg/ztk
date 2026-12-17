@@ -30,7 +30,9 @@
 //! - A finger that stays for `hold_us` is a long press. With a binding of
 //!   button 3, it is a press of button 3, and the lift is its release.
 //!   With none, it is the press of button 1 at its start, so the drag
-//!   after it selects, as with a mouse.
+//!   after it selects, as with a mouse. On an entry, a spinbox, a
+//!   combobox, or a text it shows the magnifier (lens.zig): the drag moves
+//!   the insertion cursor, and the lift leaves it there.
 //!
 //! A finger on a view that glides stops the glide and gives no click. A
 //! second finger during the wait or the pan ends them with no click. A
@@ -49,6 +51,7 @@ const std = @import("std");
 const event = @import("base/event.zig");
 const bind = @import("bind.zig");
 const dispatch = @import("dispatch.zig");
+const lens_mod = @import("lens.zig");
 const scroll = @import("scroll.zig");
 const flex = @import("flex.zig");
 const widget_mod = @import("widget.zig");
@@ -83,6 +86,9 @@ pub const Mode = enum {
     direct,
     /// A long press: the finger is a mouse with button 3 down.
     hold,
+    /// A long press on a text widget: the finger moves its insertion
+    /// cursor under the magnifier (lens.zig).
+    lens,
     /// The finger gives no more events until it ends.
     dead,
 };
@@ -115,6 +121,9 @@ pub const State = struct {
     menu: bool = false,
     /// The widget under the first finger at its start, for the pinch.
     under: ?*Widget = null,
+    /// The text widget under the first finger, when a long press shows
+    /// the magnifier (lens.zig).
+    lens: ?*Widget = null,
     /// The second finger, its point, and the distance of the two fingers
     /// at the start of the pinch.
     second: ?u32 = null,
@@ -126,6 +135,10 @@ pub const State = struct {
     /// A widget that is deleted must not stay in the state.
     pub fn forget(s: *State, w: *const Widget) void {
         if (s.under == w) s.under = null;
+        if (s.lens == w) {
+            s.lens = null;
+            if (s.mode == .lens) s.mode = .dead;
+        }
         if (s.target == w) {
             s.target = null;
             s.views = .{ null, null };
@@ -256,7 +269,9 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
         s.layout = p.pan.layout;
         s.unit = p.pan.unit;
     }
-    if (found != null or s.menu) {
+    // A text widget waits too: a long press shows the magnifier.
+    if (!s.menu and lens_mod.takes(under) and lens_mod.enabled(app)) s.lens = under;
+    if (found != null or s.menu or s.lens != null) {
         s.mode = .wait;
         s.timer = app.loop.addNative(hold_us, holdFire, app) catch null;
         return;
@@ -286,6 +301,7 @@ fn move(app: *App, s: *State, t: TouchEvent) void {
         .pan => pan(s),
         .direct => send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button1 = true }, .time_ms = t.time_ms } }),
         .hold => send(app, s, .{ .motion = .{ .window = s.window.?, .x = t.x, .y = t.y, .mods = .{ .button3 = true }, .time_ms = t.time_ms } }),
+        .lens => lens_mod.move(app, t.x, t.y),
         .dead, .none => {},
     }
 }
@@ -308,6 +324,7 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
             release(app, s, t.time_ms);
         },
         .hold => if (s.window) |win| send(app, s, .{ .button = .{ .window = win, .button = 3, .pressed = false, .x = s.last[0], .y = s.last[1], .mods = .{ .button3 = true }, .time_ms = t.time_ms } }),
+        .lens => lens_mod.stop(app),
         .dead, .none => {},
     }
     if (s.window) |win| send(app, s, .{ .leave = .{ .window = win } });
@@ -323,6 +340,11 @@ fn holdFire(ctx: ?*anyopaque) void {
     if (s.mode != .wait) return;
     const win = s.window orelse return;
     const ms = s.start_ms +% @as(u32, @intCast(@divTrunc(hold_us, 1000)));
+    if (s.lens) |w| if (s.top) |top| {
+        s.mode = .lens;
+        lens_mod.start(app, top, w, s.last[0], s.last[1]);
+        return;
+    };
     if (s.menu) {
         s.mode = .hold;
         send(app, s, .{ .button = .{ .window = win, .button = 3, .pressed = true, .x = s.last[0], .y = s.last[1], .mods = .{}, .time_ms = ms } });

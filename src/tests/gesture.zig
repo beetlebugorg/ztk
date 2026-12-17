@@ -523,3 +523,75 @@ test "gesture: the pinch of a trackpad gives the pinch events to the widget unde
     try h.update();
     try t.expectEqualStrings("{.b PinchBegan 1.000 50 40} {.b PinchMoved 1.500 50 40} {.b PinchEnded 2.000 -50 40}", try h.eval("set log"));
 }
+
+/// The point in "." of the left edge of character `index` of `w`, at
+/// the middle of its line, for an entry (`bbox N`) or a text (`bbox 1.N`).
+fn charAt(h: *Harness, w: []const u8, index: []const u8) ![2]f32 {
+    var buf: [160]u8 = undefined;
+    const xy = try h.eval(try std.fmt.bufPrint(&buf, "lassign [{s} bbox {s}] x y w h; list [expr {{$x + [winfo rootx {s}] - [winfo rootx .] + 1}}] [expr {{$y + [winfo rooty {s}] - [winfo rooty .] + $h / 2}}]", .{ w, index, w, w }));
+    var it = std.mem.tokenizeScalar(u8, xy, ' ');
+    return .{ try std.fmt.parseFloat(f32, it.next().?), try std.fmt.parseFloat(f32, it.next().?) };
+}
+
+// ztk#2436: a long press on a text widget shows the magnifier, a drag
+// moves the insertion cursor, and the lift leaves it there.
+test "gesture: a long press on an entry and a text moves the insertion cursor under the magnifier" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\entry .e -width 30
+        \\text .t -width 30 -height 5
+        \\pack .e -pady {80 20}
+        \\pack .t
+        \\.e insert end "the quick brown fox"
+        \\.t insert end "jumps over the lazy dog"
+        \\update
+    );
+    const lens = @import("../lens.zig");
+    for ([_][3][]const u8{ .{ ".e", "2", "12" }, .{ ".t", "1.2", "1.14" } }) |c| {
+        const a = try charAt(&h, c[0], c[1]);
+        const b = try charAt(&h, c[0], c[2]);
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 1, .began, a[0], a[1]);
+        try h.update();
+        try t.expect(h.app.lens.widget == null);
+        h.head.now_us += 600_000;
+        try h.update();
+        // The lens shows, and the cursor is under the finger.
+        try t.expect(h.app.lens.widget != null);
+        const idx = if (c[0][1] == 'e') ".e index insert" else ".t index insert";
+        try t.expectEqualStrings(c[1], try h.eval(idx));
+        // The drag moves the cursor, with no selection.
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, (a[0] + b[0]) / 2, a[1]);
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, b[0], b[1]);
+        try h.update();
+        try t.expectEqualStrings(c[2], try h.eval(idx));
+        h.head.touch(h.win, 1, .ended, b[0], b[1]);
+        try h.update();
+        try t.expect(h.app.lens.widget == null);
+        try t.expectEqualStrings(c[2], try h.eval(idx));
+        try t.expectEqualStrings("", try h.eval(if (c[0][1] == 'e') "if {[.e selection present]} {list sel}" else ".t tag ranges sel"));
+        try t.expectEqualStrings(c[0], try h.eval("focus"));
+    }
+    // The frame of the lens stays in the window: above the finger, and
+    // below it near the top.
+    const above = lens.frame(&.{ .x = 200, .y = 200 }, 400, 300);
+    try t.expect(above[1] + above[3] <= 200 - 40);
+    const below = lens.frame(&.{ .x = 5, .y = 20 }, 400, 300);
+    try t.expect(below[1] >= 20 + 40 and below[0] >= 0);
+    // With ::ztk::magnifier 0 a long press is the drag of a mouse.
+    _ = try h.eval("set ::ztk::magnifier 0; .e icursor 0");
+    const a = try charAt(&h, ".e", "2");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 2, .began, a[0], a[1]);
+    try h.update();
+    h.head.now_us += 600_000;
+    try h.update();
+    try t.expect(h.app.lens.widget == null);
+    h.head.touch(h.win, 2, .ended, a[0], a[1]);
+    try h.update();
+}

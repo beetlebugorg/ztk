@@ -1178,6 +1178,21 @@ proc ::ttk::setTheme {theme} {
 # The bytes of a file, for `image create photo -file`.
 # The bytes of the file of `option readfile`. A read error names the
 # file, not the channel, as in wish.
+# The magnifier of a finger (src/lens.zig): puts the insertion cursor of
+# an entry, a spinbox, a combobox, or a text at the point x y of the
+# widget, with the focus, and no selection.
+proc ::ztk::priv::lensTo {w x y} {
+    if {[winfo class $w] eq "Text"} {
+        $w tag remove sel 1.0 end
+        $w mark set insert @$x,$y
+        $w see insert
+    } else {
+        $w selection clear
+        $w icursor @$x
+    }
+    focus $w
+}
+
 proc ::ztk::priv::readoptionfile {path} {
     set f [open $path rb]
     try {
