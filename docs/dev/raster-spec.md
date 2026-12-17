@@ -5,7 +5,12 @@ The raster of ztk draws each pixel with one definition in integer math. The CPU 
 ## Two layers
 
 1. **Lowering.** Each quad of a scene becomes a list of **primitives**: boxes of pixels with a fixed rule for each pixel. Only the lowering uses float math: the geometry of round corners, the profile of a blur, the stops of a gradient. Its results are data: rectangles, color bytes, weights, and small textures (masks and color tables). The lowering runs on the CPU, and the CPU and the GPU both read its data.
-2. **Execution.** Each primitive runs with integer math only. The CPU runs it in Zig; the GPU runs it in a shader. A test compares the two for each primitive on random inputs, in the QPU emulator (`ztcl src/qpu/sim.zig`), with no board.
+2. **Execution.** Each primitive runs with integer math only, from one source: its shader in the language of ztcl (`src/qpu/shaders/prim_*.tcl` of ztcl). The shader compiler of ztcl writes it two times: as QPU code, and as Zig of 16 lanes (`tools/prim-gen` writes `prim_lanes.zig` at build time). The Zig uses the functions of `src/qpu/lanes.zig` of ztcl, which give the bits of the QPU for each op. So the CPU and the GPU run the same ops in the same order.
+
+The tests:
+
+- `refRun` in `prim.zig` is the reference of the spec: the rule of each primitive, a pixel at a time, written by hand. The code from the shaders must give its bytes on random primitives, on targets with and with no alpha.
+- The QPU code in the emulator of ztcl (`src/qpu/sim.zig`) must give the same bytes too, with no board.
 
 ## The arithmetic
 
@@ -54,7 +59,7 @@ A mask of the lowering is data of the frame: the CPU computes it once and keeps 
 
 ## The order of work
 
-1. The arithmetic and the five primitives on the CPU, with tests of `div255` over all inputs.
-2. The six shaders in the language of ztcl, each compared with the CPU in the emulator.
+1. The arithmetic and the six primitives, with tests of `div255` over all inputs. Done.
+2. The six shaders in the language of ztcl, run on the CPU from the same source and compared with the reference and the emulator. Done.
 3. The lowering, kind by kind, from the most common in the film: boxes, glyphs, images, round boxes, borders, gradients, shadows, meshes. For each kind, the random scenes of the raster comparison check that the new bytes are within 2 levels of the float raster.
 4. The split of a frame on the Pi: each tile of 64 by 64 pixels goes to the GPU or to a core.
