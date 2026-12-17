@@ -931,7 +931,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             }
             try b.scene.mesh_pts.appendSlice(app.gpa, ret.pts.items);
             try b.scene.mesh_idx.ensureUnusedCapacity(app.gpa, ret.idx.items.len);
-            for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*d, x| d.* = at_pt + x;
+            for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(ret.idx.items.len), ret.idx.items) |*slot, x| slot.* = at_pt + x;
             for (b.scene.quads.items[at_q..]) |*q| {
                 if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] += at_idx;
             }
