@@ -62,7 +62,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
             .y0 = y0,
             .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
             .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
-            .kind = @enumFromInt(n % 6),
+            .kind = @fromBackingInt(@intCast(n % 6)),
             .a = switch (n % 4) {
                 0 => 255,
                 1 => 0,
@@ -92,13 +92,14 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
                 @field(p, f) = .{ .mag = rnd.intRangeAtMost(u32, 0, 2 << 16), .neg = rnd.int(u1) };
             }
         }
+        const af: u32 = @intCast(n / 6 % 2);
         const t: prim.Target = .{ .pixels = &cpu, .width = W, .height = H };
-        prim.run(false, &p, t, .{ 0, 0, W, H });
+        if (af == 1) prim.refRun(true, &p, t, .{ 0, 0, W, H }) else prim.refRun(false, &p, t, .{ 0, 0, W, H });
 
         // The shader, 16 pixels of a row at a time. A lane past the end
         // of the row repeats its last pixel.
         var unis: [qp.max_uniforms]u32 = undefined;
-        const nu = qp.uniforms(@ptrCast(&p), busOf, .{ 0, 8, 16 }, &unis);
+        const nu = qp.uniforms(@ptrCast(&p), busOf, .{ 0, 8, 16, 24 }, af, &unis);
         const x1 = @min(p.x1, W);
         const y1 = @min(p.y1, H);
         var y: u32 = p.y0;
@@ -111,7 +112,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
                     b.x[l] = lx;
                     b.color[l] = std.mem.readInt(u32, gpu[(y * W + lx) * 4 ..][0..4], .little);
                 }
-                sim.run(code[qp.shaderIndex(@enumFromInt(@intFromEnum(p.kind)))], &b) catch |e| {
+                sim.run(code[qp.shaderIndex(@fromBackingInt(@intCast(@backingInt(p.kind))))], &b) catch |e| {
                     std.debug.print("case {d}: {s} at {d}\n", .{ n, b.why, b.at });
                     return e;
                 };

@@ -157,7 +157,10 @@ fn bilinear(p: *const Prim, dx: u32, dy: u32) [4]u8 {
 
 /// Runs one primitive over the rows Y0 to Y1 of its rectangle, cut to
 /// REGION (x0, y0, x1, y1).
-pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void {
+/// The reference of the spec: the same bytes as `run`, a pixel at a
+/// time, written from the spec by hand. The tests compare the code from
+/// the shaders with it.
+pub fn refRun(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void {
     const x0: i32 = @max(p.x0, region[0]);
     const y0: i32 = @max(p.y0, region[1]);
     const x1: i32 = @min(@min(p.x1, region[2]), @as(i32, @intCast(t.width)));
@@ -210,22 +213,23 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
 /// QPU shaders: 16 pixels at a time, with the bits of the QPU.
 pub const lanes = @import("prim_lanes");
 
-pub const max_uniforms = 24;
+pub const max_uniforms = 26;
 
 /// The uniforms of the shader of P, and their count. BUS gives the
 /// address that a shader reads for an address of memory: the address of
 /// the bus on the QPU, or an offset with a tag on the CPU (`lanes.Mem`).
-/// SH is the bit of each channel in the word of a pixel.
-pub fn uniforms(p: *const Prim, bus: anytype, sh: [3]u32, out: *[max_uniforms]u32) usize {
+/// SH is the bit of each channel in the word of a pixel (r, g, b, a),
+/// and AF 1 for a target with alpha.
+pub fn uniforms(p: *const Prim, bus: anytype, sh: [4]u32, af: u32, out: *[max_uniforms]u32) usize {
     const c = p.color;
     const v: []const u32 = switch (p.kind) {
-        .fill => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2] },
-        .mask, .lcd => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
+        .fill => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af },
+        .mask, .lcd => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af, bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
         .tex, .texmask, .bilin => &.{
-            p.a,              sh[0],    sh[1],                                                              sh[2],                                           p.x0,            p.y0,
-            bus.of(p.t_addr), p.t_w,    p.t_h,                                                              p.t_stride,                                      @bitCast(p.tu0), @bitCast(p.tv0),
-            p.ux.mag,         p.ux.neg, p.uy.mag,                                                           p.uy.neg,                                        p.vx.mag,        p.vx.neg,
-            p.vy.mag,         p.vy.neg, if (p.kind == .bilin) p.edge else @intFromBool(p.kind == .texmask), if (p.kind == .texmask) bus.of(p.m_addr) else 0, p.m_sx,          p.m_sy,
+            p.a,              sh[0],    sh[1],    sh[2],      sh[3],           af,              p.x0,                                                               p.y0,
+            bus.of(p.t_addr), p.t_w,    p.t_h,    p.t_stride, @bitCast(p.tu0), @bitCast(p.tv0), p.ux.mag,                                                           p.ux.neg,
+            p.uy.mag,         p.uy.neg, p.vx.mag, p.vx.neg,   p.vy.mag,        p.vy.neg,        if (p.kind == .bilin) p.edge else @intFromBool(p.kind == .texmask), if (p.kind == .texmask) bus.of(p.m_addr) else 0,
+            p.m_sx,           p.m_sy,
         },
     };
     @memcpy(out[0..v.len], v);
@@ -243,9 +247,11 @@ const CpuBus = struct {
     }
 };
 
-/// As `run` on a target with no alpha, with the functions that the shader
-/// compiler writes from the QPU shaders.
-pub fn runLanes(p: *const Prim, t: Target, region: [4]i32) void {
+/// Runs the primitive P over the pixels of its rectangle in REGION, with
+/// the functions that the shader compiler writes from the QPU shaders:
+/// the same source and the same bits as the QPU. ALPHA for a target with
+/// alpha.
+pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void {
     const x0: i32 = @max(p.x0, region[0]);
     const y0: i32 = @max(p.y0, region[1]);
     const x1: i32 = @min(@min(p.x1, region[2]), @as(i32, @intCast(t.width)));
@@ -253,7 +259,7 @@ pub fn runLanes(p: *const Prim, t: Target, region: [4]i32) void {
     if (x1 <= x0 or y1 <= y0 or p.a == 0) return;
     const bus: CpuBus = .{ .t = p.t_addr, .m = p.m_addr };
     var u: [max_uniforms]u32 = undefined;
-    const nu = uniforms(p, bus, .{ 0, 8, 16 }, &u);
+    const nu = uniforms(p, bus, .{ 0, 8, 16, 24 }, @intFromBool(alpha), &u);
     const tb: [*]const u8 = if (p.t_addr != 0) @ptrFromInt(@as(usize, @intCast(p.t_addr))) else @ptrFromInt(@intFromPtr(&u));
     const mb: [*]const u8 = if (p.m_addr != 0) @ptrFromInt(@as(usize, @intCast(p.m_addr))) else tb;
     const mem: lanes.Mem = .{ .base = .{ tb, if (p.kind == .texmask) mb else if (p.t_addr == 0) mb else tb } };
@@ -291,7 +297,7 @@ pub fn runLanes(p: *const Prim, t: Target, region: [4]i32) void {
     }
 }
 
-test "the primitives of the shader compiler equal run" {
+test "the primitives of the shader compiler equal the reference" {
     var mem: [8192]u8 align(16) = undefined;
     var prng = std.Random.DefaultPrng.init(2440);
     const rnd = prng.random();
@@ -337,8 +343,13 @@ test "the primitives of the shader compiler equal run" {
             }
         }
         const all: [4]i32 = .{ 0, 0, W, H };
-        run(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
-        runLanes(&p, .{ .pixels = &b, .width = W, .height = H }, all);
+        if (n % 2 == 1) {
+            refRun(true, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+            run(true, &p, .{ .pixels = &b, .width = W, .height = H }, all);
+        } else {
+            refRun(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+            run(false, &p, .{ .pixels = &b, .width = W, .height = H }, all);
+        }
         if (!std.mem.eql(u8, &a, &b)) {
             std.debug.print("case {d} kind {s}\n", .{ n, @tagName(p.kind) });
             return error.TestUnexpectedResult;

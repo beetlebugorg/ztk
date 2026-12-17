@@ -149,7 +149,7 @@ fn quadOf(kind: raster.Kind) Quad {
         .border_color = .{ 0, 0, 0, 0 },
         .uv = .{ 0, 0, 0, 0 },
         .params = .{ 0, 0, 0, 1 },
-        .kind = @intFromEnum(kind),
+        .kind = @backingInt(kind),
     };
 }
 
