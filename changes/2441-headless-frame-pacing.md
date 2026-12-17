@@ -1,0 +1,1 @@
+- The headless backend with the real clock gives a window at most one frame each 16.7 ms. A transition or a held finger drew thousands of frames in one second (ztk#2441).

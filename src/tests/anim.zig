@@ -342,3 +342,23 @@ test "anim: a widget that pack moves goes to its new place over 120 ms (ztk#1938
     try h.update();
     try t.expectEqual(x0 + 40, try redX(&h));
 }
+
+test "headless: a held finger on an entry draws a few frames on the real clock, at most one each 16.7 ms (ztk#2441)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.animations = true;
+    _ = try h.eval("entry .e; pack .e; update");
+    try h.update();
+    h.head.real_clock = true;
+    const f0 = h.app.frames;
+    const t0 = h.app.platform.nowUs();
+    // The press starts the transition of the pressed state (120 ms).
+    h.head.touch(h.win, 1, .began, 10, 10);
+    while (h.app.platform.nowUs() - t0 < 300_000) _ = try h.app.doOneEvent(true);
+    const drawn = h.app.frames - f0;
+    h.head.touch(h.win, 1, .ended, 10, 10);
+    // 300 ms at 60 Hz is 18 frames. With no pacing the loop drew thousands.
+    try t.expect(drawn >= 1);
+    try t.expect(drawn <= 20);
+}

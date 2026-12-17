@@ -25,6 +25,11 @@
 //!
 //! The blink of a caret does not keep a headless run alive. A run ends
 //! when only caret timers are left.
+//!
+//! With `real_clock`, a window gets at most one frame each `frame_us`,
+//! as a display gives one at each refresh. A frame that is asked for
+//! sooner waits in `wait` until its time. Without it, a transition or a
+//! held finger drew thousands of frames in one second (ztk#2441).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -61,7 +66,7 @@ const Surface = struct {
 
 /// A window of the backend. `min` is the least size of the last
 /// `setMinSize`, for the tests; the backend does not enforce it.
-const WinRec = struct { win: *Window, frame_wanted: bool = false, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
+const WinRec = struct { win: *Window, frame_wanted: bool = false, last_frame_us: ?i64 = null, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
 
 /// A share sheet of `shareShow`.
 pub const ShareRec = struct {
@@ -85,6 +90,8 @@ pub const Headless = struct {
     set_us: ?i64 = null,
     /// True: the clock is the clock of the system, and `wait` sleeps.
     real_clock: bool = false,
+    /// The time between two frames of a window with `real_clock`: 60 Hz.
+    frame_us: i64 = 16_667,
     /// The window fills a screen of one size, as in the direct backend:
     /// a request of the App for a new size does nothing. The image of the
     /// Raspberry Pi (`pi.zig`) sets it.
@@ -1009,10 +1016,28 @@ pub const Headless = struct {
         };
     }
 
+    /// The time of the next frame of a window: now, or with `real_clock`
+    /// one `frame_us` after its last frame.
+    fn frameDue(h: *const Headless, r: WinRec) i64 {
+        if (!h.real_clock) return h.now_us;
+        const last = r.last_frame_us orelse return h.now_us;
+        return @max(h.now_us, last + h.frame_us);
+    }
+
     fn pending(h: *const Headless) bool {
         if (h.queue.items.len > 0) return true;
-        for (h.windows.items) |r| if (r.frame_wanted) return true;
+        for (h.windows.items) |r| if (r.frame_wanted and h.frameDue(r) <= h.now_us) return true;
         return false;
+    }
+
+    /// The time to the first frame that waits for its time, or null.
+    fn nextFrameIn(h: *const Headless) ?i64 {
+        var best: ?i64 = null;
+        for (h.windows.items) |r| if (r.frame_wanted) {
+            const d = h.frameDue(r) - h.now_us;
+            best = if (best) |b| @min(b, d) else d;
+        };
+        return best;
     }
 
     /// The longest sleep of `wait` with `real_clock`. The loop polls
@@ -1027,9 +1052,11 @@ pub const Headless = struct {
 
     fn vWait(ptr: *anyopaque, timeout_us: ?i64) void {
         const h = self(ptr);
+        if (h.real_clock) h.now_us = host.nowUs();
         if (h.pending()) return;
         if (h.real_clock) {
-            const t = @min(timeout_us orelse max_sleep_us, max_sleep_us);
+            var t = @min(timeout_us orelse max_sleep_us, max_sleep_us);
+            if (h.nextFrameIn()) |f| t = @min(t, f);
             // A run loop of the system, such as the one of WKWebView,
             // runs in place of the sleep (sys/hostloop.zig).
             if (hostloop.loop) |l| if (l.run(@max(t, 0))) {
@@ -1053,8 +1080,10 @@ pub const Headless = struct {
         std.mem.swap(std.ArrayListUnmanaged([]u8), &h.ime_texts, &h.ime_texts_old);
         try out.appendSlice(gpa, h.queue.items);
         h.queue.clearRetainingCapacity();
-        for (h.windows.items) |*r| if (r.frame_wanted) {
+        if (h.real_clock) h.now_us = host.nowUs();
+        for (h.windows.items) |*r| if (r.frame_wanted and h.frameDue(r.*) <= h.now_us) {
             r.frame_wanted = false;
+            r.last_frame_us = h.now_us;
             try out.append(gpa, .{ .frame = .{ .window = r.win, .time_us = h.set_us orelse h.now_us } });
         };
     }
