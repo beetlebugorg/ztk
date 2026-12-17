@@ -123,7 +123,7 @@ pub const Back = struct {
             cpu.renderBands(scene, atlas, &out, r, threads);
         }
         b.seq += 1;
-        b.hist[b.seq % b.hist.len] = damage;
+        b.hist[@intCast(b.seq % b.hist.len)] = damage;
         return .{ .damage = damage, .threads = most };
     }
 
@@ -136,7 +136,7 @@ pub const Back = struct {
         const have = dst_seq.*;
         if (have != 0 and have >= b.base and b.seq - have < b.hist.len) {
             var k = have + 1;
-            while (k <= b.seq) : (k += 1) for (b.hist[k % b.hist.len].items()) |r| out.add(r);
+            while (k <= b.seq) : (k += 1) for (b.hist[@intCast(k % b.hist.len)].items()) |r| out.add(r);
         } else out.add(.{ 0, 0, @intCast(back.width), @intCast(back.height) });
         for (out.items()) |r| copyBands(dst, back, r, xbgr, if (area(r) >= band_pixels) cpuThreads() else 1);
         dst_seq.* = b.seq;

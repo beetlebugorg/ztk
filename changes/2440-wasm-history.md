@@ -1,0 +1,1 @@
+- **The wasm build of the CPU renderer works again** (ztcl#2440): the index of the damage history is a `usize` on a 32-bit target.
