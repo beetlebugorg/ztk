@@ -262,10 +262,14 @@ fn reload(src: []const u8) void {
 
 /// `tclos::heaptop`: in a Debug build, the code addresses that hold the
 /// most heap memory: "heap ADDR:KB:BLOCKS ..." in hex addresses, for
-/// addr2line on kernel8.elf. Empty in other builds.
+/// addr2line on kernel8.elf. Other builds give only the counts of the
+/// collector.
 fn cmdHeapTop(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::heaptop");
-    if (!pi.heap.track) return .{ .str = "" };
+    if (!pi.heap.track) {
+        const g = i.heap;
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "heap used {d}K gc {d} fail {d} tcl {d}K live {d}K thr {d}K", .{ pi.heap.used / 1024, g.collections, g.mark_fails, g.bytes / 1024, g.live_bytes / 1024, g.threshold / 1024 }) };
+    }
     var top: [12]pi.heap.Site = undefined;
     const n = pi.heap.topSites(&top);
     var buf: [400]u8 = undefined;
