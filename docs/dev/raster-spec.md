@@ -27,8 +27,10 @@ Each primitive has a rectangle of whole pixels `x0, y0, x1, y1`, cut to the clip
 | `lcd` | three A8 coverages for each pixel, color `c`, weight `a` | each channel: `mul8(m_i, a)` | `c` |
 | `tex` | RGBA texture, an affine texel address, weight `a` | `mul8(texel.a, a)` | `texel.rgb` |
 | `texmask` | `tex` and `mask` | `mul8(mul8(texel.a, m), a)` | `texel.rgb` |
+| `bilin` | RGBA texture, an affine position, `edge` | `mul8(sample.a, a)` | `sample.rgb` |
 
 - **The texel address** of `tex` is integer and affine: `u = (ux·x + uy·y + u0) >> 16`, `v = (vx·x + vy·y + v0) >> 16`, each clamped to the texture. An image at 1:1 has `ux = vy = 1 << 16`. A scaled image takes the nearest texel. A linear gradient is a texture of one row: the CPU writes the color of each position along the line, and `u` follows the line.
+- **The sample of `bilin`** is the mean of the four texels around the position, with 8-bit fractions: the position is clamped to the last texel a read starts at (2 texels before the end for an image of the atlas page, with its border texel; 1 for a texture with `edge` 1), then `x0 = u >> 16`, `fx = (u >> 8) & 255`, `x1 = min(x0 + 1, w − 1)`, and each channel is `((c00·(256 − fx) + c10·fx)·(256 − fy) + (c01·(256 − fx) + c11·fx)·fy + 32768) >> 16`.
 - **A mask with `sx = 0` or `sy = 0`** repeats one column or one row: the edges of a blurred shadow and the edge strips of a box are 1D profiles.
 
 ## The lowering of each kind
@@ -43,7 +45,7 @@ Each primitive has a rectangle of whole pixels `x0, y0, x1, y1`, cut to the clip
 | Shadow | `fill` for the full inside; `mask` profiles (1D) for the edges and masks for the corners, from `shadowCoverage` |
 | Glyph | `mask` on the atlas page, `a` = fill alpha × opacity |
 | Subpixel glyph | `lcd` on the atlas page |
-| Image, external image | `tex` |
+| Image, external image | `bilin`; `tex` for the nearest filter (`params[0]`) |
 | Mesh | a `mask` of its coverage, from the cells of `drawMeshRows`; `texmask` for a mesh with a texture |
 | Hole | `fill` with the hole rule of `drawHole` |
 | A quad with a node (a transform) | the flattened scene of today, then as above |
@@ -53,6 +55,6 @@ A mask of the lowering is data of the frame: the CPU computes it once and keeps 
 ## The order of work
 
 1. The arithmetic and the five primitives on the CPU, with tests of `div255` over all inputs.
-2. The five shaders in the language of ztcl, each compared with the CPU in the emulator.
+2. The six shaders in the language of ztcl, each compared with the CPU in the emulator.
 3. The lowering, kind by kind, from the most common in the film: boxes, glyphs, images, round boxes, borders, gradients, shadows, meshes. For each kind, the random scenes of the raster comparison check that the new bytes are within 2 levels of the float raster.
 4. The split of a frame on the Pi: each tile of 64 by 64 pixels goes to the GPU or to a core.

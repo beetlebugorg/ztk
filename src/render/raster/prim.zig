@@ -53,7 +53,7 @@ pub inline fn blend(comptime alpha: bool, dst: *[4]u8, rgb: [3]u8, w: u32) void 
     if (alpha) dst[3] = mix(255, dst[3], w);
 }
 
-pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask };
+pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin };
 
 /// The step of an affine position: `sign` 1 for a step down.
 pub const Step = extern struct { mag: u32 = 0, neg: u32 = 0 };
@@ -69,7 +69,11 @@ pub const Prim = extern struct {
     /// The weight of the whole primitive: fill alpha times opacity, as a
     /// byte.
     a: u8,
-    _pad: [2]u8 = .{ 0, 0 },
+    /// tex, bilin: 0 for an image of the atlas page, with a border texel
+    /// that repeats its edge (a bilinear read starts at most 2 texels
+    /// before the end); 1 for a texture with no border.
+    edge: u8 = 0,
+    _pad: u8 = 0,
     /// The color bytes of fill, mask, and lcd. The fourth is not used.
     color: [4]u8 = .{ 0, 0, 0, 0 },
     /// mask, lcd, texmask: the address of the texel of (x0, y0), and the
@@ -118,6 +122,39 @@ fn texel(p: *const Prim, dx: u32, dy: u32) [4]u8 {
     return q.*;
 }
 
+/// The bilinear sample of the texture of P at the pixel DX, DY: the four
+/// texels around the position, mixed with 8-bit fractions.
+fn bilinear(p: *const Prim, dx: u32, dy: u32) [4]u8 {
+    const u = p.tu0 + stepTimes(p.ux, dx) + stepTimes(p.uy, dy);
+    const v = p.tv0 + stepTimes(p.vx, dx) + stepTimes(p.vy, dy);
+    const lx: i32 = @as(i32, p.t_w) - 2 + p.edge;
+    const ly: i32 = @as(i32, p.t_h) - 2 + p.edge;
+    const cu = std.math.clamp(u, 0, @max(lx, 0) << 16);
+    const cv = std.math.clamp(v, 0, @max(ly, 0) << 16);
+    const x0: u32 = @intCast(cu >> 16);
+    const y0: u32 = @intCast(cv >> 16);
+    const fx: u32 = @intCast((cu >> 8) & 255);
+    const fy: u32 = @intCast((cv >> 8) & 255);
+    const x1 = @min(x0 + 1, @as(u32, p.t_w) - 1);
+    const y1 = @min(y0 + 1, @as(u32, p.t_h) - 1);
+    const at = struct {
+        fn f(q: *const Prim, x: u32, y: u32) *const [4]u8 {
+            return @ptrFromInt(@as(usize, @intCast(q.t_addr + y * q.t_stride + x * 4)));
+        }
+    }.f;
+    const c00 = at(p, x0, y0);
+    const c10 = at(p, x1, y0);
+    const c01 = at(p, x0, y1);
+    const c11 = at(p, x1, y1);
+    var out: [4]u8 = undefined;
+    inline for (0..4) |k| {
+        const top = @as(u32, c00[k]) * (256 - fx) + @as(u32, c10[k]) * fx;
+        const bot = @as(u32, c01[k]) * (256 - fx) + @as(u32, c11[k]) * fx;
+        out[k] = @intCast((top * (256 - fy) + bot * fy + 32768) >> 16);
+    }
+    return out;
+}
+
 /// Runs one primitive over the rows Y0 to Y1 of its rectangle, cut to
 /// REGION (x0, y0, x1, y1).
 pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void {
@@ -152,6 +189,10 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
                 },
                 .tex => {
                     const c = texel(p, dx, dy);
+                    blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(c[3], p.a));
+                },
+                .bilin => {
+                    const c = bilinear(p, dx, dy);
                     blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(c[3], p.a));
                 },
                 .texmask => {
