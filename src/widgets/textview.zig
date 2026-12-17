@@ -942,6 +942,20 @@ pub fn overscan(w: *const Widget, h: i32) i32 {
     return h;
 }
 
+/// The pixels past the top (as a number of 0 or less) and past the
+/// bottom of the view that the paint covers: the overscan of a thumb
+/// drag, and during a smooth scroll on y the lines of its start and its
+/// end, the same at each phase of the move.
+fn yspan(w: *Widget, h: i32) [2]i32 {
+    const over = overscan(w, h);
+    const d = text.data(w);
+    if (!d.vy.moving) return .{ -over, over };
+    const shown = d.vy.shown(w);
+    const lo = @min(d.vy.from, d.vy.pos);
+    const hi = @max(d.vy.from, d.vy.pos);
+    return .{ @min(-over, num.pxRound(@floor(lo) - shown) - 1), @max(over, num.pxRound(@ceil(hi) - shown) + 1) };
+}
+
 pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     const app = w.app;
     const st = anim.shown(app, w);
@@ -963,9 +977,9 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
         report(w);
         return;
     }
-    if (d.vy.moving or d.vx.moving) {
-        // The lines in the window differ at the start and at the end of a
-        // smooth scroll, so the UI thread paints each frame of it.
+    if (d.vx.moving) {
+        // The columns in the window differ at the start and at the end of
+        // a smooth scroll on x, so the UI thread paints each frame of it.
         if (app.part_move != .blocked) app.part_move = .mixed;
     }
 
@@ -974,23 +988,28 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
     // above and below the view, kept outside the clip, so the render
     // thread can move the text that far before the next paint
     // (ztk#2321).
-    const over: i32 = overscan(w, c.h);
+    // A smooth scroll on y paints the lines of the start and of the end
+    // of the move, also at each phase, so the paint now and the paint at
+    // the end have the same quads and the render thread moves them.
+    const ys = yspan(w, c.h);
     const cull = b.cull;
-    if (over > 0) b.cull = false;
+    if (ys[0] < 0 or ys[1] > 0) b.cull = false;
     defer b.cull = cull;
     b.pushClip(c);
     var arena = std.heap.ArenaAllocator.init(app.gpa);
     defer arena.deinit();
     const a = arena.allocator();
     const yoff = d.vy.shown(w);
+    const over_top: i32 = num.pxRound(yoff - (@max(yoff + @as(f64, @floatFromInt(ys[0])), 0)));
+    const over_bot: i32 = ys[1];
     const xoff: i32 = num.pxRound(d.vx.shown(w));
     const ins = d.buf.getMark("insert").?.pos;
     const show_caret = w.state.focus and !text.disabled(w) and d.caret_on;
     const spell_on = d.spell != null and spell.active(w);
     const spell_color = if (spell_on) app.styles.compute(w, "spelling-error", st, app.env).color else st.color;
-    var line = lineAt(w, @intFromFloat(@max(@floor(yoff) - @as(f64, @floatFromInt(over)), 0)));
+    var line = lineAt(w, @intFromFloat(@max(@floor(yoff) - @as(f64, @floatFromInt(over_top)), 0)));
     var y: i32 = c.y + num.pxRound(@as(f64, @floatFromInt(lineY(w, line))) - yoff);
-    while (line < d.buf.lineCount() and y < c.y + c.h + over) : (line += 1) {
+    while (line < d.buf.lineCount() and y < c.y + c.h + over_bot) : (line += 1) {
         const para = try layoutLine(w, line, a);
         // The caret and the text of an input method are in the paragraph
         // of the insert mark.
@@ -1006,8 +1025,8 @@ pub fn paintText(w: *Widget, b: *scene.Builder) anyerror!void {
         for (para.lines, 0..) |dl, dli| {
             const s = dl.s;
             const top = y + dl.y;
-            if (top + dl.h <= c.y - over) continue;
-            if (top >= c.y + c.h + over) break;
+            if (top + dl.h <= c.y - over_top) continue;
+            if (top >= c.y + c.h + over_bot) break;
             const base_y = top + dl.ascent;
             const pre_x: i32 = if (pre and dli == pre_line) c.x + tl.xOf(w, dl, ins_ch, a) - xoff else 0;
             for (dl.pieces) |pc| {

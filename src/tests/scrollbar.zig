@@ -667,3 +667,30 @@ test "scrollbar: a thumb drag of a long text paints a window of lines above and 
     try h.update();
     try t.expect(h.app.scroll_link == null);
 }
+
+test "scrollbar: a smooth scroll of a text by the wheel moves on the render thread, with the lines of its start and its end (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -height 10 -width 30
+        \\pack .t
+        \\for {set i 0} {$i < 2000} {incr i} { .t insert end "line $i\n" }
+        \\.t yview moveto 0.5
+        \\update
+    );
+    h.head.pointerMove(h.win, 20, 20);
+    h.head.pointerScroll(h.win, 0, -1);
+    try h.update();
+    const f = h.app.render.last orelse return error.SkipZigTest;
+    // One move for the render thread, and the quads past the view.
+    try t.expect(f.anims.items.len >= 1);
+    const tw = h.app.find(".t").?;
+    const top: f32 = @as(f32, @floatFromInt(tw.geom.y)) * h.win.scale;
+    const bottom: f32 = @as(f32, @floatFromInt(tw.geom.y + tw.geom.h)) * h.win.scale;
+    var past = false;
+    for (f.scene.quads.items) |q| if (q.rect[1] >= bottom or q.rect[1] + q.rect[3] <= top) {
+        past = true;
+    };
+    try t.expect(past);
+}
