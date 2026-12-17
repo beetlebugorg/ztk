@@ -1179,6 +1179,58 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
     }
 }
 
+/// The coverage of the mesh of Q in the pixels B, a byte for each pixel
+/// in MASK (rows of the width of B): the sums of `drawMeshRows`, with the
+/// same triangles and edges.
+pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
+    @memset(mask, 0);
+    const first: usize = q.mesh[0];
+    const count: usize = q.mesh[1];
+    if (first + count > pages.mesh_idx.len) return;
+    const idx = pages.mesh_idx[first..][0..count];
+    const pts = pages.mesh_pts;
+    const bw: usize = @intCast(b[2] - b[0]);
+    var tris: [mesh_tris]Tri = undefined;
+    var cells: [mesh_cols + 2]f32 = undefined;
+    var y0 = b[1];
+    while (y0 < b[3]) {
+        var y1 = b[3];
+        var n: ?usize = listTris(&tris, idx, pts, y0, y1);
+        while (n == null and y1 - y0 > 1) {
+            y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
+            n = listTris(&tris, idx, pts, y0, y1);
+        }
+        const list: ?[]const Tri = if (n) |k| tris[0..k] else null;
+        const tcount = if (list) |l| l.len else idx.len / 3;
+        var x0 = b[0];
+        while (x0 < b[2]) : (x0 += mesh_cols) {
+            const x1 = @min(x0 + mesh_cols, b[2]);
+            const w: usize = @intCast(x1 - x0);
+            const fx0: f32 = @floatFromInt(x0);
+            var y = y0;
+            while (y < y1) : (y += 1) {
+                const fy: f32 = @floatFromInt(y);
+                @memset(cells[0 .. w + 2], 0);
+                for (0..tcount) |k| {
+                    const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
+                    if (tri.top >= fy + 1 or tri.bot <= fy) continue;
+                    meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
+                    meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
+                    meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
+                }
+                const row = mask[@as(usize, @intCast(y - b[1])) * bw + @as(usize, @intCast(x0 - b[0])) ..][0..w];
+                var sum: f32 = cells[0];
+                for (row, 0..) |*m, i| {
+                    sum += cells[i + 1];
+                    const cov = @min(@abs(sum), 1);
+                    m.* = if (cov < 1.0 / 512.0) 0 else byte(cov * 255);
+                }
+            }
+        }
+        y0 = y1;
+    }
+}
+
 /// The paint of a mesh quad, in `Quad.shape` (docs/dev/drawing-api.md,
 /// step 6): a solid color or a gradient of two colors (`boxColor`), a
 /// ramp, or a tile. A mesh fills with no stroke width, so the fields of a
@@ -1628,6 +1680,62 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, boxes: []const Box, cle
             fillPixels(row, px);
         }
     }
+    // The integer raster (docs/dev/raster-spec.md): each tile of the
+    // region, each quad cut to it, lowered to primitives and run. A quad
+    // whose lowering does not fit the scratch memory draws with the float
+    // code below, for that tile.
+    var scratch: [tile_scratch]u8 = undefined;
+    const t: prim.Target = .{ .pixels = out.pixels, .width = out.width, .height = out.height };
+    var ty = r[1];
+    while (ty < r[3]) : (ty += tile_side) {
+        var tx = r[0];
+        while (tx < r[2]) : (tx += tile_side) {
+            const tr: Rect = .{ tx, ty, @min(tx + tile_side, r[2]), @min(ty + tile_side, r[3]) };
+            const fx0: f32 = @floatFromInt(tr[0]);
+            const fy0: f32 = @floatFromInt(tr[1]);
+            const fx1: f32 = @floatFromInt(tr[2]);
+            const fy1: f32 = @floatFromInt(tr[3]);
+            for (quads, 0..) |*q0, i| {
+                if (boxes.len > 0 and misses(boxes[i], tr)) continue;
+                const x0 = @max(q0.clip[0], fx0);
+                const y0 = @max(q0.clip[1], fy0);
+                const x1 = @min(q0.clip[0] + q0.clip[2], fx1);
+                const y1 = @min(q0.clip[1] + q0.clip[3], fy1);
+                if (!(x1 > x0 and y1 > y0)) continue;
+                var cut = q0.*;
+                cut.clip = .{ x0, y0, x1 - x0, y1 - y0 };
+                var o: lowering.Out = .{ .mem = &scratch };
+                if (lowering.lower(&cut, pages, out, &o)) {
+                    prim.runAll(alpha, o.slice(), t, tr);
+                } else drawFloat(alpha, &cut, pages, out);
+            }
+        }
+    }
+}
+
+/// The side of a tile of the integer raster, as the tiles of the V3D.
+pub const tile_side = 64;
+/// The scratch memory of the lowering of one quad in one tile: a texture
+/// of the tile and two masks, and a table of a gradient.
+const tile_scratch = tile_side * tile_side * 6 + 4096;
+
+/// Draws Q with the float code of its kind.
+fn drawFloat(comptime alpha: bool, q: *const Quad, pages: Pages, out: Image) void {
+    switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
+        .box => drawBox(alpha, q, out),
+        .shadow => drawShadow(alpha, q, out),
+        .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
+        .image => if (pages.images.len > 0) drawImage(alpha, q, .{ .pixels = pages.images, .w = pages.size, .h = pages.size }, out),
+        .ext => if (pages.ext(q.mesh[0])) |e| drawImage(alpha, q, e, out),
+        .hole => drawHole(q, out),
+        .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
+        .ramp => if (pages.images.len > 0) drawRamp(alpha, q, pages, out),
+    }
+}
+
+/// The float raster of the quads, kept for the tests that compare the
+/// integer raster with it.
+pub fn renderFloat(comptime alpha: bool, quads: []const Quad, boxes: []const Box, pages: Pages, out: Image, r: Rect) void {
     const whole = r[0] == 0 and r[1] == 0 and r[2] == out.width and r[3] == out.height;
     const rx0: f32 = @floatFromInt(r[0]);
     const ry0: f32 = @floatFromInt(r[1]);
@@ -1647,16 +1755,7 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, boxes: []const Box, cle
             cut.clip = .{ x0, y0, x1 - x0, y1 - y0 };
             break :blk &cut;
         };
-        switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
-            .box => drawBox(alpha, q, out),
-            .shadow => drawShadow(alpha, q, out),
-            .glyph => if (pages.glyphs.len > 0) drawGlyph(alpha, q, pages, out),
-            .image => if (pages.images.len > 0) drawImage(alpha, q, .{ .pixels = pages.images, .w = pages.size, .h = pages.size }, out),
-            .ext => if (pages.ext(q.mesh[0])) |t| drawImage(alpha, q, t, out),
-            .hole => drawHole(q, out),
-            .mesh => if (pages.mesh_idx.len > 0) drawMesh(alpha, q, pages, out),
-            .ramp => if (pages.images.len > 0) drawRamp(alpha, q, pages, out),
-        }
+        drawFloat(alpha, q, pages, out);
     }
 }
 

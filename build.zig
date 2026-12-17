@@ -316,8 +316,12 @@ const Built = struct {
 /// module of its own so that the web build can make it ReleaseFast.
 fn rasterModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const m = b.createModule(.{ .root_source_file = b.path("src/render/raster/raster.zig"), .target = target, .optimize = optimize });
-    m.addImport("prim_lanes", b.createModule(.{ .root_source_file = primLanes(b), .target = target, .optimize = optimize }));
+    m.addImport("prim_lanes", primLanesModule(b, target, optimize));
     return m;
+}
+
+fn primLanesModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    return b.createModule(.{ .root_source_file = primLanes(b), .target = target, .optimize = optimize });
 }
 
 var prim_lanes: ?std.Build.LazyPath = null;
@@ -398,6 +402,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
             .optimize = .fast,
             .pic = true,
         }) });
+        raster_lib.root_module.addImport("prim_lanes", primLanesModule(b, target, .fast));
         ztk.linkLibrary(raster_lib);
     }
     if (vulkan_on) {
@@ -1084,6 +1089,7 @@ pub fn build(b: *std.Build) void {
             .optimize = .fast,
             .strip = true,
         }) });
+        raster_lib.root_module.addImport("prim_lanes", primLanesModule(b, wasm_target, .fast));
         wasm_mod.linkLibrary(raster_lib);
         // The web build has no embedded font (fonts_external). The names
         // stay for the files that name them in a test.

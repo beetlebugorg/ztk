@@ -208,6 +208,9 @@ pub fn refRun(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) v
                     blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(mul8(c[3], m), p.a));
                 },
             }
+            // An opaque target: the alpha byte of each pixel of a primitive
+            // is 255. An erase takes it away as any other byte.
+            if (!alpha and p.kind != .erase) dst[3] = 255;
         }
     }
 }

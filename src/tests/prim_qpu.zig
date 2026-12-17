@@ -95,6 +95,8 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
         const af: u32 = @intCast(n / 6 % 2);
         const t: prim.Target = .{ .pixels = &cpu, .width = W, .height = H };
         if (af == 1) prim.refRun(true, &p, t, .{ 0, 0, W, H }) else prim.refRun(false, &p, t, .{ 0, 0, W, H });
+        // A primitive of weight 0 changes nothing: the driver skips it.
+        if (p.a == 0) continue;
 
         // The shader, 16 pixels of a row at a time. A lane past the end
         // of the row repeats its last pixel.

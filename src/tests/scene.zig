@@ -105,11 +105,13 @@ test "cpu: stepped corners are stairs of whole pixels at scale 1 and 2" {
     }
 }
 
-test "cpu: a half transparent black box on white gives 128" {
+test "cpu: a half transparent black box on white gives 127" {
     var s: Scene = .{};
     defer s.deinit(t.allocator);
     s.reset(4, 4);
-    // The alpha is exactly 0.5: 255 * 0.5 = 127.5 rounds to 128.
+    // The alpha is exactly 0.5: the integer raster spec makes it the
+    // byte 128 (127.5 rounds up), and the blend over 255 gives
+    // div255(255 * (255 - 128)) = 127.
     var q: Quad = undefined;
     q = std.mem.zeroes(Quad);
     q.rect = .{ 0, 0, 4, 4 };
@@ -121,7 +123,7 @@ test "cpu: a half transparent black box on white gives 128" {
     var img = try newImage(t.allocator, 4, 4);
     defer t.allocator.free(img.pixels);
     cpu.render(&s, null, &img);
-    try t.expectEqual([4]u8{ 128, 128, 128, 255 }, px(img, 1, 1));
+    try t.expectEqual([4]u8{ 127, 127, 127, 255 }, px(img, 1, 1));
 }
 
 test "cpu: a clip cuts a box in half" {

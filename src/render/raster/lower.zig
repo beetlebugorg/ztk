@@ -57,6 +57,20 @@ fn step(v: f64) prim.Step {
     return .{ .mag = @intFromFloat(@min(f, 0x7fff_ffff)), .neg = @intFromBool(v < 0) };
 }
 
+/// The signed value of a step.
+fn signed(s: prim.Step) i64 {
+    return if (s.neg == 1) -@as(i64, s.mag) else s.mag;
+}
+
+/// The 16.16 position at the pixel (X, Y): the position A, rounded one
+/// time at the anchor pixel (AX, AY), plus the steps SX and SY for each
+/// pixel. The position of a pixel then does not depend on the tile or
+/// the clip that starts a primitive there.
+fn fromAnchor(a: i32, ax: i32, ay: i32, sx: prim.Step, sy: prim.Step, x: i32, y: i32) i32 {
+    const v = @as(i64, a) + signed(sx) * (x - ax) + signed(sy) * (y - ay);
+    return @intCast(std.math.clamp(v, -0x7fff_ffff, 0x7fff_ffff));
+}
+
 fn fixed(v: f64) i32 {
     return @intFromFloat(std.math.clamp(@round(v * 65536), -0x7fff_ffff, 0x7fff_ffff));
 }
@@ -72,10 +86,10 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
         .shadow => return shadow(q, img, out),
         .hole => return hole(q, img, out),
         .ramp => return pages.images.len == 0 or ramp(q, pages, img, out),
+        .mesh => return pages.mesh_idx.len == 0 or mesh(q, pages, img, out),
         .glyph => glyph(q, pages, img, out),
         .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
-        else => return false,
     }
     return true;
 }
@@ -143,7 +157,14 @@ fn gradient(q: *const Quad, r: [4]i32, out: *Out) ?Prim {
         .t_w = @intCast(n),
         .t_h = 1,
         .t_stride = @intCast(n * 4),
-        .tu0 = fixed(t0 * scale + off),
+        .tu0 = blk: {
+            // The anchor: the pixel of the top left corner of the rect.
+            const ax = raster.pxFloor(q.rect[0]);
+            const ay = raster.pxFloor(q.rect[1]);
+            var ta: f64 = 0.5;
+            if (len > 0) ta = (((@as(f64, @floatFromInt(ax)) + 0.5) - cx) * dx + ((@as(f64, @floatFromInt(ay)) + 0.5) - cy) * dy) / len + 0.5;
+            break :blk fromAnchor(fixed(ta * scale + off), ax, ay, step(tx * scale), step(ty * scale), r[0], r[1]);
+        },
         .ux = step(tx * scale),
         .uy = step(ty * scale),
     };
@@ -390,6 +411,53 @@ fn ramp(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool 
     return true;
 }
 
+/// A mesh: the coverage of its triangles (`meshCoverage`) as a mask. A
+/// solid paint is a `mask` of its color; a ramp, a tile, or a gradient is
+/// a `texmask` of a texture of `meshColor` at each pixel.
+fn mesh(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool {
+    const b = raster.bounds(q, 0, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return true;
+    const bw: usize = @intCast(b[2] - b[0]);
+    const bh: usize = @intCast(b[3] - b[1]);
+    const m = out.bytes(bw * bh) orelse return false;
+    raster.meshCoverage(q, pages, b, m);
+    const flat = q.shape == @backingInt(raster.MeshPaint.solid) and raster.sameColor(q);
+    var p: Prim = .{
+        .x0 = @intCast(b[0]),
+        .y0 = @intCast(b[1]),
+        .x1 = @intCast(b[2]),
+        .y1 = @intCast(b[3]),
+        .kind = .mask,
+        .a = if (flat) byte(q.fill[3] * q.params[3] * 255) else byte(q.params[3] * 255),
+        .color = rgb(q.fill),
+        .m_addr = @intFromPtr(m.ptr),
+        .m_sx = 1,
+        .m_sy = @intCast(bw),
+    };
+    if (!flat) {
+        const tex = out.bytes(bw * bh * 4) orelse return false;
+        for (0..bh) |j| for (0..bw) |i| {
+            if (m[j * bw + i] == 0) continue;
+            const px = @as(f32, @floatFromInt(b[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(b[1] + @as(i32, @intCast(j)))) + 0.5;
+            const c = raster.meshColor(q, pages, px, py);
+            tex[(j * bw + i) * 4 ..][0..4].* = .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), byte(c[3] * 255) };
+        };
+        p.kind = .texmask;
+        p.edge = 1;
+        p.t_addr = @intFromPtr(tex.ptr);
+        p.t_w = @intCast(bw);
+        p.t_h = @intCast(bh);
+        p.t_stride = @intCast(bw * 4);
+        p.tu0 = 0x8000;
+        p.tv0 = 0x8000;
+        p.ux = .{ .mag = 1 << 16 };
+        p.vy = .{ .mag = 1 << 16 };
+    }
+    if (p.a > 0) out.add(p);
+    return true;
+}
+
 /// The primitive T of a texture read 1:1 over its bounds, on the
 /// rectangle R inside them.
 fn texAt(t: Prim, r: [4]i32) Prim {
@@ -469,8 +537,11 @@ fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster
     // The texel position at the center of the first pixel; a bilinear
     // read starts half a texel before it.
     const half: f64 = if (nearest) 0 else 0.5;
-    const tu = q.uv[0] + (@as(f64, @floatFromInt(b[0])) + 0.5 - q.rect[0]) * sx - half;
-    const tv = q.uv[1] + (@as(f64, @floatFromInt(b[1])) + 0.5 - q.rect[1]) * sy - half;
+    // The anchor: the pixel of the top left corner of the rect.
+    const ax = raster.pxFloor(q.rect[0]);
+    const ay = raster.pxFloor(q.rect[1]);
+    const ua = fixed(q.uv[0] + (@as(f64, @floatFromInt(ax)) + 0.5 - q.rect[0]) * sx - half);
+    const va = fixed(q.uv[1] + (@as(f64, @floatFromInt(ay)) + 0.5 - q.rect[1]) * sy - half);
     out.add(.{
         .x0 = @intCast(b[0]),
         .y0 = @intCast(b[1]),
@@ -483,8 +554,8 @@ fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster
         .t_w = @intCast(w),
         .t_h = @intCast(h),
         .t_stride = @intCast(w * 4),
-        .tu0 = fixed(tu),
-        .tv0 = fixed(tv),
+        .tu0 = fromAnchor(ua, ax, 0, step(sx), .{}, b[0], 0),
+        .tv0 = fromAnchor(va, 0, ay, .{}, step(sy), 0, b[1]),
         .ux = step(sx),
         .vy = step(sy),
     });
@@ -500,7 +571,7 @@ pub fn render(comptime alpha: bool, quads: []const Quad, pages: raster.Pages, im
         if (lower(q, pages, img, &o)) {
             prim.runAll(alpha, o.slice(), t, all);
         } else {
-            raster.renderRegionFrom(q[0..1], .{ 0, 0, 0, @floatFromInt(@intFromBool(!alpha)) }, false, pages, img, all);
+            raster.renderFloat(alpha, q[0..1], &.{}, pages, img, all);
         }
     }
 }
@@ -588,7 +659,7 @@ test "the lowered glyphs and images are within 2 levels of the float raster" {
         }
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
-        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, pages, img_a, .{ 0, 0, W, H });
+        raster.renderFloat(false, &.{q}, &.{}, pages, img_a, .{ 0, 0, W, H });
         render(false, &.{q}, pages, img_b, &scratch);
         const d = maxDiff(&a, &b);
         if (d > 2) {
@@ -649,7 +720,7 @@ test "the lowered boxes are within 2 levels of the float raster" {
         q.params[3] = if (n % 3 == 0) 1 else rnd.float(f32);
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
-        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, .{}, img_a, .{ 0, 0, W, H });
+        raster.renderFloat(false, &.{q}, &.{}, .{}, img_a, .{ 0, 0, W, H });
         var o: Out = .{ .mem = &scratch };
         if (!lower(&q, .{}, img_b, &o)) {
             // A window that the table cannot show: the float raster.
@@ -706,7 +777,7 @@ test "the lowered shadows are within 2 levels of the float raster" {
         }
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
-        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, .{}, img_a, .{ 0, 0, W, H });
+        raster.renderFloat(false, &.{q}, &.{}, .{}, img_a, .{ 0, 0, W, H });
         var o: Out = .{ .mem = &scratch };
         try std.testing.expect(lower(&q, .{}, img_b, &o));
         prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
@@ -737,7 +808,7 @@ test "the lowered holes are within 2 levels of the float raster" {
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
         // A hole erases the alpha byte too: a target with alpha.
-        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 0 }, false, .{}, img_a, .{ 0, 0, W, H });
+        raster.renderFloat(true, &.{q}, &.{}, .{}, img_a, .{ 0, 0, W, H });
         var o: Out = .{ .mem = &scratch };
         try std.testing.expect(lower(&q, .{}, img_b, &o));
         prim.runAll(true, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
@@ -778,7 +849,7 @@ test "the lowered ramps are within 2 levels of the float raster" {
         q.params = .{ 0, 0, 0, if (n % 2 == 0) 1 else rnd.float(f32) };
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
-        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, pages, img_a, .{ 0, 0, W, H });
+        raster.renderFloat(false, &.{q}, &.{}, pages, img_a, .{ 0, 0, W, H });
         var o: Out = .{ .mem = &scratch };
         try std.testing.expect(lower(&q, pages, img_b, &o));
         prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
