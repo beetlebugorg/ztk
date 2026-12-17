@@ -22,7 +22,6 @@ command canvas {
     difference {`postscript` in the themes of ztk, or with `-dialect ztk`, writes ztk's own prolog and drawing: the page has the same place, size, and box as in Tk, but other PostScript procedures. In the themes of Tk it writes the form of Tk, except that a window item is absent, the straight edges of the outline of a pieslice or a chord are strokes, an image is a `colorimage`, and a stipple prints solid. `-dialect` is an addition of ztk. A text uses Helvetica, Times, or Courier, chosen from the family, unless `-fontmap` names a font.}
     difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
-    difference {`find enclosed` leaves out an item that touches the edge of the area. For example, `find enclosed 0 0 55 35` does not find the polygon `0 0 10 0 5 10`, and Tk 8.6.16 finds it.}
     difference {A tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`.}
     difference {An error of a widget command has the `-errorcode` `NONE`. Tk 8.6.16 gives a code such as `TK LOOKUP CANVAS_ITEM_TYPE`, `TK VALUE PIXELS`, or `TCL WRONGARGS`.}
     difference {`-confine`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}

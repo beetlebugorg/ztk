@@ -312,6 +312,20 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
                 const b = itemBox(w, item) orelse continue;
                 const fb = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
                 if (k == 4) {
+                    // A polygon with no outline is its points alone, as
+                    // PolygonToArea of Tk tests the shape.
+                    if (item.type == .polygon and item.style.attr.transform == null) {
+                        const pad = if (item.style.attr.outline != null) shownWidth(w, item) / 2 else 0;
+                        const rr = [4]f64{ r[0] + pad, r[1] + pad, r[2] - pad, r[3] - pad };
+                        const at = item.style.attr;
+                        if (at.smooth != .none and item.coords().len >= 6) {
+                            var sm: std.ArrayListUnmanaged([2]f64) = .empty;
+                            defer sm.deinit(w.app.gpa);
+                            try items.smoothPoints(w.app.gpa, &sm, item.coords(), at.spline_steps, at.smooth == .raw, true);
+                            if (std.mem.sliceAsBytes(sm.items).len > 0 and pointsIn(@as([*]const f64, @ptrCast(sm.items.ptr))[0 .. sm.items.len * 2], rr)) try out.append(a, item);
+                        } else if (pointsIn(item.coords(), rr)) try out.append(a, item);
+                        continue;
+                    }
                     if (fb[0] >= r[0] and fb[1] >= r[1] and fb[2] <= r[2] and fb[3] <= r[3]) try out.append(a, item);
                 } else if (overlaps(w, item, r)) try out.append(a, item);
             }
@@ -378,6 +392,15 @@ fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, sta
         }
     }
     return null;
+}
+
+/// True when each point of `c` is in the area `r`.
+fn pointsIn(c: []const f64, r: [4]f64) bool {
+    var i: usize = 0;
+    while (i + 1 < c.len) : (i += 2) {
+        if (c[i] < r[0] or c[i] > r[2] or c[i + 1] < r[1] or c[i + 1] > r[3]) return false;
+    }
+    return c.len >= 2;
 }
 
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {

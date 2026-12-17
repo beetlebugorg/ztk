@@ -2678,3 +2678,20 @@ test "canvas: a shelf of the glyph page that no paint uses goes for a new glyph,
     _ = try h.eval("frame .f2 -height 4; pack .f2; update");
     try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
 }
+
+test "canvas: find enclosed tests the points of a polygon, with half of its outline (ztk#692)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c
+        \\.c create polygon 0 0 10 0 5 10
+        \\.c create polygon 0 0 10 0 5 10 -outline red
+        \\.c create polygon 0 0 10 0 5 10 -outline red -width 4
+        \\.c create polygon 1 1 10 1 5 10 -smooth 1
+    );
+    try t.expectEqualStrings("1 4", try h.eval(".c find enclosed 0 0 55 35"));
+    try t.expectEqualStrings("1 2 4", try h.eval(".c find enclosed -1 -1 55 35"));
+    try t.expectEqualStrings("1 2 3 4", try h.eval(".c find enclosed -2 -2 55 35"));
+    try t.expectEqualStrings("4", try h.eval(".c find enclosed 0 0 9 9"));
+}
