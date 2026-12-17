@@ -55,7 +55,6 @@ color.test	skip	color-3.2	1	platform	a property of a real X11 display: a second 
 color.test	skip	color-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-4.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-config.test	fail	config-2.1	1	bug	a difference from wish with no rule
 config.test	skip	config-8.12	1	tcl	tcltest skips it in wish too
 cursor.test	skip	cursor-1.1	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.2	1	internals	a C test command of the Tk test binary
@@ -113,7 +112,7 @@ filebox.test	skip	filebox-1.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	fail	filebox-7.1-0	1	tcl	real wish fails it too
+filebox.test	fail	filebox-7.1-0	1	platform	a user that can read any folder (root): the folder of mode 300 is readable, so no message box shows; wish as root gives the same
 filebox.test	skip	filebox-1.1.2-1	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-1	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.1.2-1	1	platform	a constraint of Windows or Aqua
