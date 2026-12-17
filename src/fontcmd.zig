@@ -394,10 +394,9 @@ fn nativeFont(app: *App, name: []const u8) ?FontDesc {
 fn resolve(app: *App, v: Value) ztcl.Error!FontDesc {
     const it = app.it;
     const s = try it.str(v);
-    // Tk 9.1 takes an empty font as the default font on X11; on Windows
-    // an empty font does not exist (winfont-1.1).
+    // An empty font does not exist, in Tk 8.6 and 9.1 (unixfont-1.1,
+    // winfont-1.1).
     const win32 = std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32");
-    if (s.len == 0 and it.tcl9() and !win32) return baseDesc(app);
     if (win32) if (nativeFont(app, s)) |d| return d;
     if (parse(app, s, baseDesc(app))) |d| return d;
     // A font that starts with "-" is a list of options: Tk names its

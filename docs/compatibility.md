@@ -2,12 +2,12 @@
 
 ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-14, at commit `3d01ab8c`. 1,014 of the tests do not apply to ztk. Of the 9,207 tests that apply, 9,206 pass (100.0 %) and 1 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 10,927 tests that apply, 10,893 pass (99.7 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 11,093 tests that apply, 11,092 pass (100.0 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
 | Tk 8.6.16 | 10,221 | 9,207 | 9,206 | 100.0 % |
-| Tk 9.1.0 | 12,159 | 10,927 | 10,893 | 99.7 % |
+| Tk 9.1.0 | 12,159 | 11,093 | 11,092 | 100.0 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -32,9 +32,9 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 0 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 0 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 194 |
-| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 547 |
+| Other platform | No | The test is for Windows or macOS (Aqua), or needs a property of a real X11 display. | 548 |
 | Exact fonts | No | The test needs the exact X fonts or the metrics of one font. ztk has its own fonts. | 137 |
-| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 136 |
+| Skipped by wish too | No | wish 8.6.16 skips or fails the test too. | 135 |
 
 ## Open tests by area
 
@@ -176,42 +176,32 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-14, at commit `3d01ab8c`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,232 of the tests do not apply to ztk. Of the 10,927 tests that apply, 10,893 pass (99.7 %) and 34 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-17, at commit `9f2c9a56`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,066 of the tests do not apply to ztk. Of the 11,093 tests that apply, 11,092 pass (100.0 %) and 1 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
-| Tests that apply | 10,927 | 89.9 % |
-| Pass | 10,893 | 89.6 % |
-| Open | 34 | 0.3 % |
-| Do not apply | 1,232 | 10.1 % |
+| Tests that apply | 11,093 | 91.2 % |
+| Pass | 11,092 | 91.2 % |
+| Open | 1 | 0.0 % |
+| Do not apply | 1,066 | 8.8 % |
 
 | Result | Tests |
 |---|--:|
-| Pass | 10,893 |
-| Bug | 12 |
-| Missing feature | 12 |
-| Message differs | 10 |
-| Tk internals | 392 |
-| Other platform | 559 |
-| Exact fonts | 129 |
-| Skipped by wish too | 152 |
+| Pass | 11,092 |
+| Bug | 1 |
+| Missing feature | 0 |
+| Message differs | 0 |
+| Tk internals | 222 |
+| Other platform | 567 |
+| Exact fonts | 132 |
+| Skipped by wish too | 145 |
 
 The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate first.
 
 | File | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|
-| `cluster.test` | 73 | 64 | 0 | 9 | 0 | 87.7 % |
-| `imgSVGnano.test` | 26 | 24 | 0 | 0 | 2 | 92.3 % |
-| `visual.test` | 15 | 14 | 0 | 1 | 0 | 93.3 % |
-| `safe.test` | 16 | 15 | 1 | 0 | 0 | 93.8 % |
-| `menuDraw.test` | 60 | 57 | 3 | 0 | 0 | 95.0 % |
-| `ttk/progressbar.test` | 20 | 19 | 1 | 0 | 0 | 95.0 % |
-| `config.test` | 241 | 230 | 3 | 0 | 8 | 95.4 % |
-| `ttk/notebook.test` | 64 | 63 | 1 | 0 | 0 | 98.4 % |
-| `canvas.test` | 160 | 158 | 0 | 2 | 0 | 98.8 % |
-| `textTag.test` | 177 | 175 | 2 | 0 | 0 | 98.9 % |
-| `filebox.test` | 98 | 97 | 1 | 0 | 0 | 99.0 % |
+| `canvas.test` | 160 | 159 | 1 | 0 | 0 | 99.4 % |
 
 ## Run the suite again
 

@@ -521,6 +521,15 @@ test "font: Tk 9.1 on win32 keeps the family and knows the stock fonts" {
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
 
+// ztk#2387: an empty font does not exist in Tk 9.1 on X11 (unixfont-1.1).
+test "font: Tk 9.1 on x11 has no empty font" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("1 {font \"\" does not exist}", try h.eval("list [catch {font measure {} xyz} m] $m"));
+}
+
 // ztk#2387: Tk 9.1 on Windows has the attribute -appearance, and winfo
 // isdark follows it.
 test "wm: Tk 9.1 on win32 takes -appearance and winfo isdark follows it" {

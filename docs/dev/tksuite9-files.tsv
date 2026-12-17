@@ -1,6 +1,6 @@
 # The result of each test file of Tk 9.1.0 on ztk: file, total, pass,
 # fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on
-# 2026-12-14 at commit 3d01ab8c, on Linux x86_64.
+# 2026-12-17 at commit 9f2c9a56, on Linux x86_64.
 attribtable.test	16	16	0	0	0	ok
 bell.test	8	8	0	0	0	ok
 bgerror.test	3	3	0	0	0	ok
@@ -8,21 +8,21 @@ bind.test	558	550	0	8	0	ok
 bitmap.test	7	2	0	5	0	ok
 border.test	14	7	0	7	0	ok
 busy.test	59	54	0	5	0	ok
-button.test	414	400	0	14	0	ok
-canvImg.test	84	11	0	73	0	ok
+button.test	414	413	0	1	0	ok
+canvImg.test	84	84	0	0	0	ok
 canvMoveto.test	8	8	0	0	0	ok
 canvPs.test	11	10	0	1	0	ok
 canvRect.test	53	51	0	2	0	ok
 canvText.test	98	88	0	10	0	ok
 canvWind.test	5	5	0	0	0	ok
-canvas.test	162	158	2	2	0	ok
+canvas.test	162	159	1	2	0	ok
 choosedir.test	14	13	0	1	0	ok
 clipboard.test	41	41	0	0	0	ok
 clrpick.test	16	16	0	0	0	ok
-cluster.test	73	64	0	9	0	ok
+cluster.test	73	73	0	0	0	ok
 cmds.test	6	6	0	0	0	ok
 color.test	21	4	0	17	0	ok
-config.test	242	230	11	1	0	ok
+config.test	242	241	0	1	0	ok
 cursor.test	100	84	0	16	0	ok
 dialog.test	6	6	0	0	0	ok
 embed.test	7	5	0	2	0	ok
@@ -33,24 +33,24 @@ focus.test	58	25	0	33	0	ok
 focusTcl.test	42	42	0	0	0	ok
 font.test	293	254	0	39	0	ok
 fontchooser.test	19	19	0	0	0	ok
-frame.test	207	186	0	21	0	ok
+frame.test	207	194	0	13	0	ok
 geometry.test	14	14	0	0	0	ok
 get.test	15	15	0	0	0	ok
 grab.test	29	28	0	1	0	ok
 grid.test	204	202	0	2	0	ok
-image.test	52	22	1	29	0	ok
+image.test	52	46	0	6	0	ok
 imgBmap.test	60	60	0	0	0	ok
 imgListFormat.test	67	67	0	0	0	ok
 imgPNG.test	11	11	0	0	0	ok
 imgPPM.test	34	34	0	0	0	ok
-imgPhInstance.test	7	0	0	7	0	ok
+imgPhInstance.test	7	7	0	0	0	ok
 imgPhoto.test	243	239	0	4	0	ok
-imgSVGnano.test	26	24	2	0	0	ok
+imgSVGnano.test	26	26	0	0	0	ok
 listbox.test	380	344	0	36	0	ok
 main.test	7	6	0	1	0	ok
-menu.test	553	544	0	9	0	ok
-menuDraw.test	67	57	0	7	3	exit 1
-menubut.test	106	90	0	16	0	ok
+menu.test	553	549	0	4	0	ok
+menuDraw.test	67	64	0	3	0	ok
+menubut.test	106	98	0	8	0	ok
 message.test	53	53	0	0	0	ok
 msgbox.test	63	61	0	2	0	ok
 obj.test	4	4	0	0	0	ok
@@ -61,7 +61,7 @@ panedwindow.test	427	425	0	2	0	ok
 pkgconfig.test	9	9	0	0	0	ok
 place.test	55	54	0	1	0	ok
 raise.test	34	21	0	13	0	ok
-safe.test	16	15	1	0	0	ok
+safe.test	16	16	0	0	0	ok
 safePrimarySelection.test	60	60	0	0	0	ok
 scale.test	208	190	0	18	0	ok
 scrollbar.test	168	137	0	31	0	ok
@@ -76,17 +76,17 @@ textDisp.test	400	394	0	6	0	ok
 textImage.test	26	25	0	1	0	ok
 textIndex.test	190	179	0	11	0	ok
 textMark.test	46	46	0	0	0	ok
-textTag.test	177	175	2	0	0	ok
+textTag.test	177	177	0	0	0	ok
 textWind.test	112	112	0	0	0	ok
 tk.test	38	35	0	3	0	ok
-unixButton.test	12	6	0	6	0	ok
+unixButton.test	12	7	0	5	0	ok
 unixEmbed.test	56	35	0	21	0	ok
-unixFont.test	48	35	0	13	0	ok
-unixMenu.test	122	117	0	5	0	ok
+unixFont.test	48	35	3	10	0	ok
+unixMenu.test	122	122	0	0	0	ok
 unixSelect.test	19	19	0	0	0	ok
 unixWm.test	283	211	0	72	0	ok
 util.test	12	12	0	0	0	ok
-visual.test	41	14	0	27	0	ok
+visual.test	41	15	0	26	0	ok
 visual_bb.test	1	0	0	1	0	ok
 winButton.test	9	0	0	9	0	ok
 winClipboard.test	8	0	0	8	0	ok
@@ -106,10 +106,10 @@ ttk/entry.test	44	43	0	1	0	ok
 ttk/image.test	5	5	0	0	0	ok
 ttk/labelframe.test	21	21	0	0	0	ok
 ttk/layout.test	2	2	0	0	0	ok
-ttk/nodecache.test	20	1	0	19	0	ok
-ttk/notebook.test	64	63	1	0	0	ok
+ttk/nodecache.test	20	20	0	0	0	ok
+ttk/notebook.test	64	64	0	0	0	ok
 ttk/panedwindow.test	41	41	0	0	0	ok
-ttk/progressbar.test	20	19	1	0	0	ok
+ttk/progressbar.test	20	20	0	0	0	ok
 ttk/radiobutton.test	10	10	0	0	0	ok
 ttk/scale.test	4	4	0	0	0	ok
 ttk/scrollbar.test	12	9	0	3	0	ok

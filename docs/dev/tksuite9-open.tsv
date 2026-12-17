@@ -24,93 +24,7 @@ busy.test	skip	busy-4.4-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.5-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.7-win	1	platform	a constraint of Windows or Aqua
 busy.test	skip	busy-4.8-win	1	platform	a constraint of Windows or Aqua
-button.test	skip	button-1.151	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.153	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.155	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.157	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.215	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.217	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.239	1	internals	a C test command of the Tk test binary
-button.test	skip	button-1.241	1	internals	a C test command of the Tk test binary
-button.test	skip	button-4.1	1	internals	a C test command of the Tk test binary
-button.test	skip	button-5.5	1	internals	a C test command of the Tk test binary
-button.test	skip	button-5.22	1	internals	a C test command of the Tk test binary
-button.test	skip	button-5.23	1	internals	a C test command of the Tk test binary
 button.test	skip	button-5.24	1	fonts	the metrics of the fonts of an X server
-button.test	skip	button-11.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-1.3	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-1.5	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-2.6	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-3.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-3.2	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-3.3	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-3.4	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-3.5	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-4.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-4.2	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-4.3	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-5.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.2	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.4	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.5	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.6	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.7	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.8	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.9	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.10	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.11	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-6.12	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-7.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.2	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.3	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.4	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.5	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.6	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.7	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.8	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.9	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.10	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.11	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.12	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.13	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.14	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.15	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.16	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.17	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.18	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.19	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.20	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.21	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.22	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.23	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.24	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.25	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.26	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.27	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.28	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.29	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.30	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.31	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.32	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.33	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.34	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.35	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.36	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.37	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.38	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.39	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.40	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.41	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.42	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.43	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-8.44	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-9.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-10.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-11.1	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-11.2	1	internals	a C test command of the Tk test binary
-canvImg.test	skip	canvImg-11.3	1	internals	a C test command of the Tk test binary
 canvPs.test	skip	canvPs-2.4	1	platform	a constraint of Windows or Aqua
 canvRect.test	skip	canvRect-5.1.2	1	tcl	real wish skips it too
 canvRect.test	skip	canvRect-11.1	1	tcl	tcltest skips it in wish too
@@ -124,20 +38,10 @@ canvText.test	skip	canvText-6.7	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.8	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-6.9	1	fonts	the metrics of the fonts of an X server
 canvText.test	skip	canvText-19.1	1	platform	a constraint of Windows or Aqua
-canvas.test	fail	canvas-8.1	1	feature	an option that ztk does not have
-canvas.test	fail	canvas-8.2	1	feature	an option that ztk does not have
+canvas.test	fail	canvas-8.1	1	bug	a difference from wish with no rule
 canvas.test	skip	canvas-18.4	1	tcl	tcltest skips it in wish too
 canvas.test	skip	canvas-18.8	1	tcl	tcltest skips it in wish too
 choosedir.test	skip	choosedir-1.5.2	1	platform	a constraint of Windows or Aqua
-cluster.test	skip	cluster-1.2	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-1.3	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-1.4	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-1.5	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-1.7	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-2.1	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-2.2	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-2.5	1	feature	a constraint that is false in ztk and true in wish
-cluster.test	skip	cluster-2.7	1	feature	a constraint that is false in ztk and true in wish
 color.test	skip	color-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.2	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-1.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
@@ -155,18 +59,7 @@ color.test	skip	color-3.2	1	platform	a property of a real X11 display: a second 
 color.test	skip	color-3.3	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-3.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 color.test	skip	color-4.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-config.test	fail	config-2.1	1	bug	a difference from wish with no rule
-config.test	fail	config-3.8	1	message	the error message differs from wish
-config.test	fail	config-3.9	1	bug	a difference from wish with no rule
-config.test	fail	config-4.7	1	message	the error message differs from wish
-config.test	fail	config-4.29	1	message	the error message differs from wish
-config.test	fail	config-4.29a	1	message	the error message differs from wish
-config.test	fail	config-4.71	1	message	the error message differs from wish
-config.test	fail	config-4.85	1	message	the error message differs from wish
-config.test	fail	config-4.91	1	message	the error message differs from wish
-config.test	fail	config-4.97	1	message	the error message differs from wish
 config.test	skip	config-8.12	1	tcl	tcltest skips it in wish too
-config.test	fail	config-10.3	1	bug	a difference from wish with no rule
 cursor.test	skip	cursor-1.1	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.2	1	internals	a C test command of the Tk test binary
 cursor.test	skip	cursor-1.3	1	internals	a C test command of the Tk test binary
@@ -231,7 +124,7 @@ filebox.test	skip	filebox-1.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.1.2-0	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.3.2-0	1	platform	a constraint of Windows or Aqua
-filebox.test	fail	filebox-7.1-0	1	bug	a difference from wish with no rule
+filebox.test	fail	filebox-7.1-0	1	platform	a user that can read any folder (root): the folder of mode 300 is readable, so no message box shows; wish as root gives the same
 filebox.test	skip	filebox-1.1.2-1	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-1.3.2-1	1	platform	a constraint of Windows or Aqua
 filebox.test	skip	filebox-4.1.2-1	1	platform	a constraint of Windows or Aqua
@@ -321,60 +214,19 @@ frame.test	skip	frame-3.18	1	platform	a property of a real X11 display: a second
 frame.test	skip	frame-3.19	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.20	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 frame.test	skip	frame-3.21	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-frame.test	skip	frame-15.6	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.6a	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.7	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.7a	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.7b	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.7c	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.13	1	internals	a C test command of the Tk test binary
-frame.test	skip	frame-15.14	1	internals	a C test command of the Tk test binary
 grab.test	skip	grab-6.1	1	internals	a C test command of the Tk test binary
 grid.test	skip	grid-14.3	1	tcl	tcltest skips it in wish too
 grid.test	skip	grid-16.19	1	tcl	tcltest skips it in wish too
-image.test	skip	image-1.5	1	internals	a C test command of the Tk test binary
-image.test	skip	image-1.6	1	internals	a C test command of the Tk test binary
-image.test	skip	image-1.7	1	internals	a C test command of the Tk test binary
-image.test	skip	image-1.8	1	internals	a C test command of the Tk test binary
-image.test	skip	image-1.9	1	internals	a C test command of the Tk test binary
-image.test	skip	image-1.10	1	internals	a C test command of the Tk test binary
-image.test	skip	image-2.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-2.3	1	internals	a C test command of the Tk test binary
-image.test	skip	image-2.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-3.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-4.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-5.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-5.5	1	internals	a C test command of the Tk test binary
-image.test	skip	image-6.1	1	internals	a C test command of the Tk test binary
-image.test	fail	image-6.2	1	tcl	real wish fails it too
-image.test	skip	image-7.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-8.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-9.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-9.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-10.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-11.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-11.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.2	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.3	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.4	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.5	1	internals	a C test command of the Tk test binary
-image.test	skip	image-12.6	1	internals	a C test command of the Tk test binary
-image.test	skip	image-13.1	1	internals	a C test command of the Tk test binary
-image.test	skip	image-13.2	1	internals	a C test command of the Tk test binary
-imgPhInstance.test	skip	imgPhInstance-1.1	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-1.2	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-1.3	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-2.1	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-3.1	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-4.1	1	tcl	real wish skips it too
-imgPhInstance.test	skip	imgPhInstance-5.1	1	tcl	real wish skips it too
+image.test	skip	image-12.1	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.2	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.3	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.4	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.5	1	tcl	tcltest skips it in wish too
+image.test	skip	image-12.6	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-15.1	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-20.7	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-20.8	1	tcl	tcltest skips it in wish too
 imgPhoto.test	skip	imgPhoto-20.9	1	tcl	tcltest skips it in wish too
-imgSVGnano.test	fail	imgSVGnano-2.4	1	message	the error message differs from wish
-imgSVGnano.test	fail	imgSVGnano-4.2	1	message	the error message differs from wish
 listbox.test	skip	listbox-3.14	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.15	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-3.16	1	fonts	the metrics of the fonts of an X server
@@ -413,38 +265,20 @@ listbox.test	skip	listbox-19.1	1	fonts	the metrics of the fonts of an X server
 listbox.test	skip	listbox-28.3	1	platform	a constraint of Windows or Aqua
 main.test	skip	main-3.1	1	tcl	real wish skips it too
 menu.test	skip	menu-3.66c	1	platform	a constraint of Windows or Aqua
-menu.test	skip	menu-8.3	1	internals	a C test command of the Tk test binary
-menu.test	skip	menu-11.18	1	internals	a C test command of the Tk test binary
-menu.test	skip	menu-11.19	1	internals	a C test command of the Tk test binary
-menu.test	skip	menu-11.20	1	internals	a C test command of the Tk test binary
-menu.test	skip	menu-11.21	1	internals	a C test command of the Tk test binary
 menu.test	skip	menu-34.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 menu.test	skip	menu-40.1	1	internals	a C test command of the Tk test binary
 menu.test	skip	menu-40.2	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-8.1	1	platform	a constraint of Windows or Aqua
-menuDraw.test	skip	menuDraw-11.1	1	internals	a C test command of the Tk test binary
-menuDraw.test	skip	menuDraw-11.2	1	internals	a C test command of the Tk test binary
-menuDraw.test	skip	menuDraw-11.3	1	internals	a C test command of the Tk test binary
-menuDraw.test	skip	menuDraw-14.1	1	internals	a C test command of the Tk test binary
-menuDraw.test	skip	menuDraw-14.2	1	internals	a C test command of the Tk test binary
 menuDraw.test	skip	menuDraw-16.6	1	platform	a constraint of Windows or Aqua
-menuDraw.test	blocked	*	3	bug	a difference from wish with no rule
-menubut.test	skip	menubutton-1.36	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-4.7	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-4.8	1	internals	a C test command of the Tk test binary
+menuDraw.test	skip	menuDraw-17.2	1	platform	a constraint of Windows or Aqua
 menubut.test	skip	menubutton-4.9	1	tcl	tcltest skips it in wish too
-menubut.test	skip	menubutton-7.1	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.2	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.3	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.4	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.5	1	internals	a C test command of the Tk test binary
 menubut.test	skip	menubutton-7.9	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.10	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.11	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.12	1	fonts	the metrics of the fonts of an X server
 menubut.test	skip	menubutton-7.13	1	tcl	tcltest skips it in wish too
-menubut.test	skip	menubutton-7.14	1	internals	a C test command of the Tk test binary
-menubut.test	skip	menubutton-7.15	1	internals	a C test command of the Tk test binary
+menubut.test	skip	menubutton-7.14	1	tcl	tcltest skips it in wish too
+menubut.test	skip	menubutton-7.15	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.1.2	1	platform	a constraint of Windows or Aqua
 msgbox.test	skip	msgbox-1.2.2	1	platform	a constraint of Windows or Aqua
 pack.test	skip	pack-18.1.2	1	platform	a constraint of Windows or Aqua
@@ -464,7 +298,6 @@ raise.test	skip	raise-6.3	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.4	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.5	1	tcl	tcltest skips it in wish too
 raise.test	skip	raise-6.6	1	tcl	tcltest skips it in wish too
-safe.test	fail	safe-1.2	1	bug	a difference from wish with no rule
 scale.test	skip	scale-3.11	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.12	1	fonts	the metrics of the fonts of an X server
 scale.test	skip	scale-3.23	1	fonts	the metrics of the fonts of an X server
@@ -665,12 +498,9 @@ textIndex.test	skip	textIndex-5.5	1	fonts	the metrics of the fonts of an X serve
 textIndex.test	skip	textIndex-5.6	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.7	1	fonts	the metrics of the fonts of an X server
 textIndex.test	skip	textIndex-5.8	1	fonts	the metrics of the fonts of an X server
-textTag.test	fail	textTag-1.38	1	bug	a difference from wish with no rule
-textTag.test	fail	textTag-1.39	1	bug	a difference from wish with no rule
 tk.test	skip	tk-1.2	1	platform	a constraint of Windows or Aqua
 tk.test	skip	tk-4.7	1	platform	a constraint of Windows or Aqua
 tk.test	skip	tk-8.1	1	internals	a C test command of the Tk test binary
-unixButton.test	skip	unixbutton-1.1	1	internals	a C test command of the Tk test binary
 unixButton.test	skip	unixbutton-1.4	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.5	1	tcl	tcltest skips it in wish too
 unixButton.test	skip	unixbutton-1.6	1	tcl	tcltest skips it in wish too
@@ -698,9 +528,9 @@ unixEmbed.test	skip	unixEmbed-9.2	1	internals	a C test command of the Tk test bi
 unixEmbed.test	skip	unixEmbed-9.2a	1	internals	a C test command of the Tk test binary
 unixEmbed.test	skip	unixEmbed-11.2	1	internals	a C test command of the Tk test binary
 unixFont.test	skip	unixfont-1.2	1	fonts	the metrics of the fonts of an X server
-unixFont.test	skip	unixfont-2.2	1	tcl	real wish skips it too
-unixFont.test	skip	unixfont-2.3	1	tcl	real wish skips it too
-unixFont.test	skip	unixfont-2.4	1	tcl	real wish skips it too
+unixFont.test	fail	unixfont-2.2	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.3	1	fonts	the core fonts of an X server, which ztk does not use
+unixFont.test	fail	unixfont-2.4	1	fonts	the core fonts of an X server, which ztk does not use
 unixFont.test	skip	unixfont-2.6	1	fonts	the metrics of the fonts of an X server
 unixFont.test	skip	unixfont-2.8	1	fonts	the metrics of the fonts of an X server
 unixFont.test	skip	unixfont-5.6	1	tcl	real wish skips it too
@@ -710,11 +540,6 @@ unixFont.test	skip	unixfont-8.4	1	tcl	tcltest skips it in wish too
 unixFont.test	skip	unixfont-8.6	1	tcl	tcltest skips it in wish too
 unixFont.test	skip	unixfont-9.1	1	tcl	tcltest skips it in wish too
 unixFont.test	skip	unixfont-9.2	1	tcl	tcltest skips it in wish too
-unixMenu.test	skip	unixMenu-8.3	1	internals	a C test command of the Tk test binary
-unixMenu.test	skip	unixMenu-8.6	1	internals	a C test command of the Tk test binary
-unixMenu.test	skip	unixMenu-24.1	1	internals	a C test command of the Tk test binary
-unixMenu.test	skip	unixMenu-25.14	1	internals	a C test command of the Tk test binary
-unixMenu.test	skip	unixMenu-25.15	1	internals	a C test command of the Tk test binary
 unixWm.test	skip	unixWm-5.1	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.2	1	tcl	tcltest skips it in wish too
 unixWm.test	skip	unixWm-5.3	1	tcl	tcltest skips it in wish too
@@ -813,9 +638,8 @@ visual.test	skip	visual-7.3	1	platform	a property of a real X11 display: a secon
 visual.test	skip	visual-7.4	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-7.5	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 visual.test	skip	visual-7.6	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
-visual.test	skip	visual-9.1	1	feature	a constraint that is false in ztk and true in wish
 visual_bb.test	skip	1.1	1	tcl	tcltest skips it in wish too
-winButton.test	skip	winbutton-1.1	1	internals	a C test command of the Tk test binary
+winButton.test	skip	winbutton-1.1	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.2	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.3	1	platform	a constraint of Windows or Aqua
 winButton.test	skip	winbutton-1.4	1	platform	a constraint of Windows or Aqua
@@ -937,7 +761,7 @@ winMenu.test	skip	winMenu-4.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-4.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-5.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.1	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-6.2	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-6.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.3	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.4	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-6.5	1	platform	a constraint of Windows or Aqua
@@ -1044,7 +868,7 @@ winMenu.test	skip	winMenu-29.19	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.20	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.21	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-29.22	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-30.1	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-30.1	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.2	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.3	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-30.4	1	platform	a constraint of Windows or Aqua
@@ -1063,8 +887,8 @@ winMenu.test	skip	winMenu-32.10	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.11	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.12	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.13	1	platform	a constraint of Windows or Aqua
-winMenu.test	skip	winMenu-32.14	1	internals	a C test command of the Tk test binary
-winMenu.test	skip	winMenu-32.15	1	internals	a C test command of the Tk test binary
+winMenu.test	skip	winMenu-32.14	1	platform	a constraint of Windows or Aqua
+winMenu.test	skip	winMenu-32.15	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.16	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.17	1	platform	a constraint of Windows or Aqua
 winMenu.test	skip	winMenu-32.18	1	platform	a constraint of Windows or Aqua
@@ -1223,27 +1047,6 @@ wm.test	skip	wm-stackorder-5.2.1	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-state-2.18	1	platform	a constraint of Windows or Aqua
 wm.test	skip	wm-deletion-epoch-1.1	1	platform	a property of a real X11 display: a second display, a visual, free colors, or a clipboard manager
 ttk/entry.test	skip	entry-13.1	1	platform	a constraint of Windows or Aqua
-ttk/nodecache.test	skip	nodecache-1.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-1.2	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-2.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-2.2	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-2.3	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-3.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-3.2	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-3.3	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-4.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-4.2	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-5.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-5.2	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-6.1	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-6.3	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-6.4	1	internals	a C test command of the Tk test binary
-ttk/nodecache.test	skip	nodecache-7.1	1	tcl	real wish skips it too
-ttk/nodecache.test	skip	nodecache-7.2	1	tcl	real wish skips it too
-ttk/nodecache.test	skip	nodecache-7.3	1	tcl	real wish skips it too
-ttk/nodecache.test	skip	nodecache-8.1	1	internals	a C test command of the Tk test binary
-ttk/notebook.test	fail	notebook-9.1	1	bug	a difference from wish with no rule
-ttk/progressbar.test	fail	progressbar-3.3	1	bug	a difference from wish with no rule
 ttk/scrollbar.test	skip	scrollbar-swapout-1	1	platform	a constraint of Windows or Aqua
 ttk/scrollbar.test	skip	scrollbar-swapout-2	1	platform	a constraint of Windows or Aqua
 ttk/scrollbar.test	skip	scrollbar-swapout-3	1	platform	a constraint of Windows or Aqua

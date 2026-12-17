@@ -814,13 +814,13 @@ button.test	pass	button-1.147
 button.test	pass	button-1.148	
 button.test	pass	button-1.149	
 button.test	pass	button-1.150	
-button.test	skip	button-1.151	testImageType
+button.test	pass	button-1.151	
 button.test	pass	button-1.152	
-button.test	skip	button-1.153	testImageType
+button.test	pass	button-1.153	
 button.test	pass	button-1.154	
-button.test	skip	button-1.155	testImageType
+button.test	pass	button-1.155	
 button.test	pass	button-1.156	
-button.test	skip	button-1.157	testImageType
+button.test	pass	button-1.157	
 button.test	pass	button-1.158	
 button.test	pass	button-1.159	
 button.test	pass	button-1.160	
@@ -878,9 +878,9 @@ button.test	pass	button-1.211
 button.test	pass	button-1.212	
 button.test	pass	button-1.213	
 button.test	pass	button-1.214	
-button.test	skip	button-1.215	testImageType
+button.test	pass	button-1.215	
 button.test	pass	button-1.216	
-button.test	skip	button-1.217	testImageType
+button.test	pass	button-1.217	
 button.test	pass	button-1.218	
 button.test	pass	button-1.219	
 button.test	pass	button-1.220	
@@ -902,9 +902,9 @@ button.test	pass	button-1.235
 button.test	pass	button-1.236	
 button.test	pass	button-1.237	
 button.test	pass	button-1.238	
-button.test	skip	button-1.239	testImageType
+button.test	pass	button-1.239	
 button.test	pass	button-1.240	
-button.test	skip	button-1.241	testImageType
+button.test	pass	button-1.241	
 button.test	pass	button-1.242	
 button.test	pass	button-1.243	
 button.test	pass	button-1.244	
@@ -1014,12 +1014,12 @@ button.test	pass	button-3.53
 button.test	pass	button-3.54	
 button.test	pass	button-3.55	
 button.test	pass	button-3.56	
-button.test	skip	button-4.1	testImageType
+button.test	pass	button-4.1	
 button.test	pass	button-5.1	
 button.test	pass	button-5.2	
 button.test	pass	button-5.3	
 button.test	pass	button-5.4	
-button.test	skip	button-5.5	testImageType
+button.test	pass	button-5.5	
 button.test	pass	button-5.6	
 button.test	pass	button-5.7	
 button.test	pass	button-5.8	
@@ -1036,8 +1036,8 @@ button.test	pass	button-5.18
 button.test	pass	button-5.19	
 button.test	pass	button-5.20	
 button.test	pass	button-5.21	
-button.test	skip	button-5.22	testImageType
-button.test	skip	button-5.23	testImageType
+button.test	pass	button-5.22	
+button.test	pass	button-5.23	
 button.test	skip	button-5.24	fonts
 button.test	pass	button-5.25	
 button.test	pass	button-6.1	
@@ -1064,7 +1064,7 @@ button.test	pass	button-9.7
 button.test	pass	button-9.8	
 button.test	pass	button-10.1	
 button.test	pass	button-10.2	
-button.test	skip	button-11.1	testImageType
+button.test	pass	button-11.1	
 button.test	pass	button-12.1	
 button.test	pass	button-13.1	
 button.test	pass	button-13.2	
@@ -1080,88 +1080,88 @@ button.test	pass	button-15.2
 button.test	pass	button-15.3	
 canvImg.test	pass	canvImg-1.1	
 canvImg.test	pass	canvImg-1.2	
-canvImg.test	skip	canvImg-1.3	testImageType
+canvImg.test	pass	canvImg-1.3	
 canvImg.test	pass	canvImg-1.4	
-canvImg.test	skip	canvImg-1.5	testImageType
+canvImg.test	pass	canvImg-1.5	
 canvImg.test	pass	canvImg-2.1	
 canvImg.test	pass	canvImg-2.2	
 canvImg.test	pass	canvImg-2.3	
 canvImg.test	pass	canvImg-2.4	
 canvImg.test	pass	canvImg-2.5	
-canvImg.test	skip	canvImg-2.6	testImageType
-canvImg.test	skip	canvImg-3.1	testImageType
-canvImg.test	skip	canvImg-3.2	testImageType
-canvImg.test	skip	canvImg-3.3	testImageType
-canvImg.test	skip	canvImg-3.4	testImageType
-canvImg.test	skip	canvImg-3.5	testImageType
-canvImg.test	skip	canvImg-4.1	testImageType
-canvImg.test	skip	canvImg-4.2	testImageType
-canvImg.test	skip	canvImg-4.3	testImageType
-canvImg.test	skip	canvImg-5.1	testImageType
+canvImg.test	pass	canvImg-2.6	
+canvImg.test	pass	canvImg-3.1	
+canvImg.test	pass	canvImg-3.2	
+canvImg.test	pass	canvImg-3.3	
+canvImg.test	pass	canvImg-3.4	
+canvImg.test	pass	canvImg-3.5	
+canvImg.test	pass	canvImg-4.1	
+canvImg.test	pass	canvImg-4.2	
+canvImg.test	pass	canvImg-4.3	
+canvImg.test	pass	canvImg-5.1	
 canvImg.test	pass	canvImg-5.2	
-canvImg.test	skip	canvImg-6.1	testImageType
-canvImg.test	skip	canvImg-6.2	testImageType
+canvImg.test	pass	canvImg-6.1	
+canvImg.test	pass	canvImg-6.2	
 canvImg.test	pass	canvImg-6.3	
-canvImg.test	skip	canvImg-6.4	testImageType
-canvImg.test	skip	canvImg-6.5	testImageType
-canvImg.test	skip	canvImg-6.6	testImageType
-canvImg.test	skip	canvImg-6.7	testImageType
-canvImg.test	skip	canvImg-6.8	testImageType
-canvImg.test	skip	canvImg-6.9	testImageType
-canvImg.test	skip	canvImg-6.10	testImageType
-canvImg.test	skip	canvImg-6.11	testImageType
-canvImg.test	skip	canvImg-6.12	testImageType
-canvImg.test	skip	canvImg-7.1	testImageType
+canvImg.test	pass	canvImg-6.4	
+canvImg.test	pass	canvImg-6.5	
+canvImg.test	pass	canvImg-6.6	
+canvImg.test	pass	canvImg-6.7	
+canvImg.test	pass	canvImg-6.8	
+canvImg.test	pass	canvImg-6.9	
+canvImg.test	pass	canvImg-6.10	
+canvImg.test	pass	canvImg-6.11	
+canvImg.test	pass	canvImg-6.12	
+canvImg.test	pass	canvImg-7.1	
 canvImg.test	pass	canvImg-7.2	
-canvImg.test	skip	canvImg-8.1	testImageType
-canvImg.test	skip	canvImg-8.2	testImageType
-canvImg.test	skip	canvImg-8.3	testImageType
-canvImg.test	skip	canvImg-8.4	testImageType
-canvImg.test	skip	canvImg-8.5	testImageType
-canvImg.test	skip	canvImg-8.6	testImageType
-canvImg.test	skip	canvImg-8.7	testImageType
-canvImg.test	skip	canvImg-8.8	testImageType
-canvImg.test	skip	canvImg-8.9	testImageType
-canvImg.test	skip	canvImg-8.10	testImageType
-canvImg.test	skip	canvImg-8.11	testImageType
-canvImg.test	skip	canvImg-8.12	testImageType
-canvImg.test	skip	canvImg-8.13	testImageType
-canvImg.test	skip	canvImg-8.14	testImageType
-canvImg.test	skip	canvImg-8.15	testImageType
-canvImg.test	skip	canvImg-8.16	testImageType
-canvImg.test	skip	canvImg-8.17	testImageType
-canvImg.test	skip	canvImg-8.18	testImageType
-canvImg.test	skip	canvImg-8.19	testImageType
-canvImg.test	skip	canvImg-8.20	testImageType
-canvImg.test	skip	canvImg-8.21	testImageType
-canvImg.test	skip	canvImg-8.22	testImageType
-canvImg.test	skip	canvImg-8.23	testImageType
-canvImg.test	skip	canvImg-8.24	testImageType
-canvImg.test	skip	canvImg-8.25	testImageType
-canvImg.test	skip	canvImg-8.26	testImageType
-canvImg.test	skip	canvImg-8.27	testImageType
-canvImg.test	skip	canvImg-8.28	testImageType
-canvImg.test	skip	canvImg-8.29	testImageType
-canvImg.test	skip	canvImg-8.30	testImageType
-canvImg.test	skip	canvImg-8.31	testImageType
-canvImg.test	skip	canvImg-8.32	testImageType
-canvImg.test	skip	canvImg-8.33	testImageType
-canvImg.test	skip	canvImg-8.34	testImageType
-canvImg.test	skip	canvImg-8.35	testImageType
-canvImg.test	skip	canvImg-8.36	testImageType
-canvImg.test	skip	canvImg-8.37	testImageType
-canvImg.test	skip	canvImg-8.38	testImageType
-canvImg.test	skip	canvImg-8.39	testImageType
-canvImg.test	skip	canvImg-8.40	testImageType
-canvImg.test	skip	canvImg-8.41	testImageType
-canvImg.test	skip	canvImg-8.42	testImageType
-canvImg.test	skip	canvImg-8.43	testImageType
-canvImg.test	skip	canvImg-8.44	testImageType
-canvImg.test	skip	canvImg-9.1	testImageType
-canvImg.test	skip	canvImg-10.1	testImageType
-canvImg.test	skip	canvImg-11.1	testImageType
-canvImg.test	skip	canvImg-11.2	testImageType
-canvImg.test	skip	canvImg-11.3	testImageType
+canvImg.test	pass	canvImg-8.1	
+canvImg.test	pass	canvImg-8.2	
+canvImg.test	pass	canvImg-8.3	
+canvImg.test	pass	canvImg-8.4	
+canvImg.test	pass	canvImg-8.5	
+canvImg.test	pass	canvImg-8.6	
+canvImg.test	pass	canvImg-8.7	
+canvImg.test	pass	canvImg-8.8	
+canvImg.test	pass	canvImg-8.9	
+canvImg.test	pass	canvImg-8.10	
+canvImg.test	pass	canvImg-8.11	
+canvImg.test	pass	canvImg-8.12	
+canvImg.test	pass	canvImg-8.13	
+canvImg.test	pass	canvImg-8.14	
+canvImg.test	pass	canvImg-8.15	
+canvImg.test	pass	canvImg-8.16	
+canvImg.test	pass	canvImg-8.17	
+canvImg.test	pass	canvImg-8.18	
+canvImg.test	pass	canvImg-8.19	
+canvImg.test	pass	canvImg-8.20	
+canvImg.test	pass	canvImg-8.21	
+canvImg.test	pass	canvImg-8.22	
+canvImg.test	pass	canvImg-8.23	
+canvImg.test	pass	canvImg-8.24	
+canvImg.test	pass	canvImg-8.25	
+canvImg.test	pass	canvImg-8.26	
+canvImg.test	pass	canvImg-8.27	
+canvImg.test	pass	canvImg-8.28	
+canvImg.test	pass	canvImg-8.29	
+canvImg.test	pass	canvImg-8.30	
+canvImg.test	pass	canvImg-8.31	
+canvImg.test	pass	canvImg-8.32	
+canvImg.test	pass	canvImg-8.33	
+canvImg.test	pass	canvImg-8.34	
+canvImg.test	pass	canvImg-8.35	
+canvImg.test	pass	canvImg-8.36	
+canvImg.test	pass	canvImg-8.37	
+canvImg.test	pass	canvImg-8.38	
+canvImg.test	pass	canvImg-8.39	
+canvImg.test	pass	canvImg-8.40	
+canvImg.test	pass	canvImg-8.41	
+canvImg.test	pass	canvImg-8.42	
+canvImg.test	pass	canvImg-8.43	
+canvImg.test	pass	canvImg-8.44	
+canvImg.test	pass	canvImg-9.1	
+canvImg.test	pass	canvImg-10.1	
+canvImg.test	pass	canvImg-11.1	
+canvImg.test	pass	canvImg-11.2	
+canvImg.test	pass	canvImg-11.3	
 canvMoveto.test	pass	canvMoveto-1.1	
 canvMoveto.test	pass	canvMoveto-1.2	
 canvMoveto.test	pass	canvMoveto-1.3	
@@ -1399,8 +1399,8 @@ canvas.test	pass	canvas-6.3
 canvas.test	pass	canvas-6.4	
 canvas.test	pass	canvas-6.5	
 canvas.test	pass	canvas-7.1	
-canvas.test	fail	canvas-8.1	code 1/0,2: unknown option "-height" | want: {48 21 100 94} {248 21 300 94} {398 21 500 112} {98 171 302 202}
-canvas.test	fail	canvas-8.2	code 1/0,2: unknown option "-height" | want: {-1 99 1 101} {-2 98 2 102} {0.0 100.0 0.0 100.0} 0.0 0.0 1.0 0.0
+canvas.test	fail	canvas-8.1	code 0/0,2: {48 21 100 95} {248 21 300 95} {398 21 500 112} {98 171 302 202} | want: {48 21 100 94} {248 21 300 94} {398 21 500 112} {98 171 302 202}
+canvas.test	pass	canvas-8.2	
 canvas.test	pass	canvas-9.1	
 canvas.test	pass	canvas-10.1	
 canvas.test	pass	canvas-10.2	
@@ -1572,20 +1572,20 @@ clrpick.test	pass	clrpick-3.2
 clrpick.test	pass	clrpick-4.1	
 cluster.test	pass	cluster-1.0	
 cluster.test	pass	cluster-1.1	
-cluster.test	skip	cluster-1.2	needsICU
-cluster.test	skip	cluster-1.3	needsICU
-cluster.test	skip	cluster-1.4	needsICU
-cluster.test	skip	cluster-1.5	needsICU
+cluster.test	pass	cluster-1.2	
+cluster.test	pass	cluster-1.3	
+cluster.test	pass	cluster-1.4	
+cluster.test	pass	cluster-1.5	
 cluster.test	pass	cluster-1.6	
-cluster.test	skip	cluster-1.7	needsICU
+cluster.test	pass	cluster-1.7	
 cluster.test	pass	cluster-2.0	
-cluster.test	skip	cluster-2.1	needsICU
-cluster.test	skip	cluster-2.2	needsICU
+cluster.test	pass	cluster-2.1	
+cluster.test	pass	cluster-2.2	
 cluster.test	pass	cluster-2.3	
 cluster.test	pass	cluster-2.4	
-cluster.test	skip	cluster-2.5	needsICU
+cluster.test	pass	cluster-2.5	
 cluster.test	pass	cluster-2.6	
-cluster.test	skip	cluster-2.7	needsICU
+cluster.test	pass	cluster-2.7	
 cluster.test	pass	cluster-3.0	
 cluster.test	pass	cluster-3.1	
 cluster.test	pass	cluster-3.2	
@@ -1679,7 +1679,7 @@ config.test	pass	config-1.6
 config.test	pass	config-1.7	
 config.test	pass	config-1.8	
 config.test	pass	config-1.9	
-config.test	fail	config-2.1	code 0/0,2: {2 4 -three 3 2 -one} {3 2 -one} {1 4 -three 3 2 -one} {3 2 -one} | want: {3 4 -three 2 2 -one} {2 2 -one} {} {2 2 -one}
+config.test	pass	config-2.1	
 config.test	pass	config-3.1	
 config.test	pass	config-3.2	
 config.test	pass	config-3.3	
@@ -1687,15 +1687,15 @@ config.test	pass	config-3.4
 config.test	pass	config-3.5	
 config.test	pass	config-3.6	
 config.test	pass	config-3.7	
-config.test	fail	config-3.8	code 1/1: expected integer but got "bogus" | want: expected integer or "" but got "bogus"
-config.test	fail	config-3.9	code 2/0,2: expected integer but got "bogus"     (default value for "-int")     invoked from within "testobjconfig configerror" | want: expected integer or "" but got "bogus"     (default value for "-int")     invoked from within "testobjconfig configerror"
+config.test	pass	config-3.8	
+config.test	pass	config-3.9	
 config.test	pass	config-4.1	
 config.test	pass	config-4.2	
 config.test	pass	config-4.3	
 config.test	pass	config-4.4	
 config.test	pass	config-4.5	
 config.test	pass	config-4.6	
-config.test	fail	config-4.7	code 1/1: expected boolean value but got "foo" | want: expected boolean value or "" but got "foo"
+config.test	pass	config-4.7	
 config.test	pass	config-4.8	
 config.test	pass	config-4.9	
 config.test	pass	config-4.10	
@@ -1717,8 +1717,8 @@ config.test	pass	config-4.25
 config.test	pass	config-4.26	
 config.test	pass	config-4.27	
 config.test	pass	config-4.28	
-config.test	fail	config-4.29	code 1/1: bad stringtable "foo": must be one, two, three, or four | want: bad stringtable "foo": must be one, two, three, four, or ""
-config.test	fail	config-4.29a	code 1/1: bad stringtable2 "foo": must be one or two | want: bad stringtable2 "foo": must be one, two, or ""
+config.test	pass	config-4.29	
+config.test	pass	config-4.29a	
 config.test	pass	config-4.30	
 config.test	pass	config-4.31	
 config.test	pass	config-4.32	
@@ -1760,7 +1760,7 @@ config.test	pass	config-4.67
 config.test	pass	config-4.68	
 config.test	pass	config-4.69	
 config.test	pass	config-4.70	
-config.test	fail	config-4.71	code 1/1: bad relief "foo": must be flat, groove, raised, ridge, solid, or sunken | want: bad relief "foo": must be flat, groove, raised, ridge, solid, sunken, or ""
+config.test	pass	config-4.71	
 config.test	pass	config-4.72	
 config.test	pass	config-4.73	
 config.test	pass	config-4.74	
@@ -1774,19 +1774,19 @@ config.test	pass	config-4.81
 config.test	pass	config-4.82	
 config.test	pass	config-4.83	
 config.test	pass	config-4.84	
-config.test	fail	config-4.85	code 1/1: bad justification "foo": must be left, right, or center | want: bad justification "foo": must be left, right, center, or ""
+config.test	pass	config-4.85	
 config.test	pass	config-4.86	
 config.test	pass	config-4.87	
 config.test	pass	config-4.88	
 config.test	pass	config-4.89	
 config.test	pass	config-4.90	
-config.test	fail	config-4.91	code 1/1: bad anchor "foo": must be n, ne, e, se, s, sw, w, nw, or center | want: bad anchor "foo": must be n, ne, e, se, s, sw, w, nw, center, or ""
+config.test	pass	config-4.91	
 config.test	pass	config-4.92	
 config.test	pass	config-4.93	
 config.test	pass	config-4.94	
 config.test	pass	config-4.95	
 config.test	pass	config-4.96	
-config.test	fail	config-4.97	code 1/1: bad screen distance "foo" | want: expected screen distance or "" but got "foo"
+config.test	pass	config-4.97	
 config.test	pass	config-4.98	
 config.test	pass	config-4.99	
 config.test	pass	config-4.100	
@@ -1863,7 +1863,7 @@ config.test	pass	config-9.12
 config.test	pass	config-9.13	
 config.test	pass	config-10.1	
 config.test	pass	config-10.2	
-config.test	fail	config-10.3	code 0/0,2: {-boolean boolean Boolean 1 1} {-integer integer Integer 7 13563} {-double double Double 3.14159 3.14159} {-string string String foo foo} {- | want: {-boolean boolean Boolean {} {}} {-integer integer Integer 7 13563} {-double double Double 3.14159 3.14159} {-string string String foo foo}
+config.test	pass	config-10.3	
 config.test	pass	config-10.4	
 config.test	pass	config-11.1	
 config.test	pass	config-11.2	
@@ -3082,19 +3082,19 @@ frame.test	pass	frame-15.2
 frame.test	pass	frame-15.3	
 frame.test	pass	frame-15.4	
 frame.test	pass	frame-15.5	
-frame.test	skip	frame-15.6	testImageType
-frame.test	skip	frame-15.6a	testImageType
-frame.test	skip	frame-15.7	testImageType
-frame.test	skip	frame-15.7a	testImageType
-frame.test	skip	frame-15.7b	testImageType
-frame.test	skip	frame-15.7c	testImageType
+frame.test	pass	frame-15.6	
+frame.test	pass	frame-15.6a	
+frame.test	pass	frame-15.7	
+frame.test	pass	frame-15.7a	
+frame.test	pass	frame-15.7b	
+frame.test	pass	frame-15.7c	
 frame.test	pass	frame-15.8	
 frame.test	pass	frame-15.9	
 frame.test	pass	frame-15.10	
 frame.test	pass	frame-15.11	
 frame.test	pass	frame-15.12	
-frame.test	skip	frame-15.13	testImageType
-frame.test	skip	frame-15.14	testImageType
+frame.test	pass	frame-15.13	
+frame.test	pass	frame-15.14	
 geometry.test	pass	geometry-1.1	
 geometry.test	pass	geometry-1.2	
 geometry.test	pass	geometry-2.1	
@@ -3361,52 +3361,52 @@ image.test	pass	image-1.1
 image.test	pass	image-1.2	
 image.test	pass	image-1.3	
 image.test	pass	image-1.4	
-image.test	skip	image-1.5	testImageType
-image.test	skip	image-1.6	testImageType
-image.test	skip	image-1.7	testImageType
-image.test	skip	image-1.8	testImageType
-image.test	skip	image-1.9	testImageType
-image.test	skip	image-1.10	testImageType
+image.test	pass	image-1.5	
+image.test	pass	image-1.6	
+image.test	pass	image-1.7	
+image.test	pass	image-1.8	
+image.test	pass	image-1.9	
+image.test	pass	image-1.10	
 image.test	pass	image-1.11	
 image.test	pass	image-1.12	
 image.test	pass	image-1.13	
 image.test	pass	image-2.1	
-image.test	skip	image-2.2	testImageType
-image.test	skip	image-2.3	testImageType
-image.test	skip	image-2.4	testImageType
+image.test	pass	image-2.2	
+image.test	pass	image-2.3	
+image.test	pass	image-2.4	
 image.test	pass	image-3.1	
 image.test	pass	image-3.2	
 image.test	pass	image-3.3	
-image.test	skip	image-3.4	testImageType
+image.test	pass	image-3.4	
 image.test	pass	image-4.1	
-image.test	skip	image-4.2	testImageType
+image.test	pass	image-4.2	
 image.test	pass	image-4.3	
 image.test	pass	image-5.1	
 image.test	pass	image-5.2	
 image.test	pass	image-5.3	
-image.test	skip	image-5.4	testImageType
-image.test	skip	image-5.5	testImageType
-image.test	skip	image-6.1	testImageType
-image.test	fail	image-6.2	code 0/0,2: bitmap icon photo | want: bitmap*photo test
+image.test	pass	image-5.4	
+image.test	pass	image-5.5	
+image.test	pass	image-6.1	
+image.test	pass	image-6.2	
 image.test	pass	image-7.1	
 image.test	pass	image-7.2	
 image.test	pass	image-7.3	
-image.test	skip	image-7.4	testImageType
-image.test	skip	image-8.1	testImageType
-image.test	skip	image-9.1	testImageType
-image.test	skip	image-9.2	testImageType
+image.test	pass	image-7.4	
+image.test	pass	image-8.1	
+image.test	pass	image-9.1	
+image.test	pass	image-9.2	
 image.test	pass	image-10.1	
-image.test	skip	image-10.2	testImageType
-image.test	skip	image-11.1	testImageType
-image.test	skip	image-11.2	testImageType
-image.test	skip	image-12.1	testImageType
-image.test	skip	image-12.2	testImageType
-image.test	skip	image-12.3	testImageType
-image.test	skip	image-12.4	testImageType
-image.test	skip	image-12.5	testImageType
-image.test	skip	image-12.6	testImageType
-image.test	skip	image-13.1	testImageType
-image.test	skip	image-13.2	testImageType
+image.test	pass	image-10.2	
+image.test	pass	image-11.1	
+image.test	pass	image-11.2	
+image.test	skip	image-12.1	nonPortable
+image.test	skip	image-12.2	nonPortable
+image.test	skip	image-12.3	nonPortable
+image.test	skip	image-12.4	nonPortable
+image.test	skip	image-12.5	nonPortable
+image.test	skip	image-12.6	nonPortable
+image.test	pass	image-13.1	
+image.test	pass	image-13.2	
 image.test	pass	image-14.1	
 image.test	pass	image-15.1	
 imgBmap.test	pass	imageBmap-1.1	
@@ -3581,13 +3581,13 @@ imgPPM.test	pass	imgPPM-5.6
 imgPPM.test	pass	imgPPM-5.7	
 imgPPM.test	pass	imgPPM-5.8	
 imgPPM.test	pass	imgPPM-5.9	
-imgPhInstance.test	skip	imgPhInstance-1.1	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-1.2	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-1.3	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-2.1	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-3.1	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-4.1	pixelProbe
-imgPhInstance.test	skip	imgPhInstance-5.1	pixelProbe
+imgPhInstance.test	pass	imgPhInstance-1.1	
+imgPhInstance.test	pass	imgPhInstance-1.2	
+imgPhInstance.test	pass	imgPhInstance-1.3	
+imgPhInstance.test	pass	imgPhInstance-2.1	
+imgPhInstance.test	pass	imgPhInstance-3.1	
+imgPhInstance.test	pass	imgPhInstance-4.1	
+imgPhInstance.test	pass	imgPhInstance-5.1	
 imgPhoto.test	pass	imgPhoto-1.1	
 imgPhoto.test	pass	imgPhoto-1.2	
 imgPhoto.test	pass	imgPhoto-1.3	
@@ -3842,7 +3842,7 @@ imgSVGnano.test	pass	imgSVGnano-1.8
 imgSVGnano.test	pass	imgSVGnano-2.1	
 imgSVGnano.test	pass	imgSVGnano-2.2	
 imgSVGnano.test	pass	imgSVGnano-2.3	
-imgSVGnano.test	fail	imgSVGnano-2.4	code 1/1: couldn't recognize data in image file "bad.svg" | want: couldn't recognize data in image file "*/bad.svg"
+imgSVGnano.test	pass	imgSVGnano-2.4	
 imgSVGnano.test	pass	imgSVGnano-3.1	
 imgSVGnano.test	pass	imgSVGnano-3.2	
 imgSVGnano.test	pass	imgSVGnano-3.3	
@@ -3853,7 +3853,7 @@ imgSVGnano.test	pass	imgSVGnano-3.7
 imgSVGnano.test	pass	imgSVGnano-3.8	
 imgSVGnano.test	pass	imgSVGnano-3.10	
 imgSVGnano.test	pass	imgSVGnano-4.1	
-imgSVGnano.test	fail	imgSVGnano-4.2	code 1/1: couldn't open "tmpplus.svg": no such file or directory | want: couldn't open "*/tmpplus.svg": no such file or directory
+imgSVGnano.test	pass	imgSVGnano-4.2	
 imgSVGnano.test	pass	imgSVGnano-5.0	
 imgSVGnano.test	pass	imgSVGnano-5.1	
 imgSVGnano.test	pass	imgSVGnano-5.2	
@@ -4615,7 +4615,7 @@ menu.test	pass	menu-7.8
 menu.test	pass	menu-7.9	
 menu.test	pass	menu-8.1	
 menu.test	pass	menu-8.2	
-menu.test	skip	menu-8.3	testImageType
+menu.test	pass	menu-8.3	
 menu.test	pass	menu-8.4	
 menu.test	pass	menu-8.5	
 menu.test	pass	menu-8.6	
@@ -4648,10 +4648,10 @@ menu.test	pass	menu-11.14
 menu.test	pass	menu-11.15	
 menu.test	pass	menu-11.16	
 menu.test	pass	menu-11.17	
-menu.test	skip	menu-11.18	testImageType
-menu.test	skip	menu-11.19	testImageType
-menu.test	skip	menu-11.20	testImageType
-menu.test	skip	menu-11.21	testImageType
+menu.test	pass	menu-11.18	
+menu.test	pass	menu-11.19	
+menu.test	pass	menu-11.20	
+menu.test	pass	menu-11.21	
 menu.test	pass	menu-12.1	
 menu.test	pass	menu-12.2	
 menu.test	pass	menu-12.3	
@@ -4830,9 +4830,9 @@ menuDraw.test	pass	menuDraw-10.1
 menuDraw.test	pass	menuDraw-10.2	
 menuDraw.test	pass	menuDraw-10.3	
 menuDraw.test	pass	menuDraw-10.4	
-menuDraw.test	skip	menuDraw-11.1	testImageType
-menuDraw.test	skip	menuDraw-11.2	testImageType
-menuDraw.test	skip	menuDraw-11.3	testImageType
+menuDraw.test	pass	menuDraw-11.1	
+menuDraw.test	pass	menuDraw-11.2	
+menuDraw.test	pass	menuDraw-11.3	
 menuDraw.test	pass	menuDraw-12.1	
 menuDraw.test	pass	menuDraw-12.2	
 menuDraw.test	pass	menuDraw-12.3	
@@ -4846,8 +4846,8 @@ menuDraw.test	pass	menuDraw-13.1
 menuDraw.test	pass	menuDraw-13.2	
 menuDraw.test	pass	menuDraw-13.4	
 menuDraw.test	pass	menuDraw-13.5	
-menuDraw.test	skip	menuDraw-14.1	testImageType
-menuDraw.test	skip	menuDraw-14.2	testImageType
+menuDraw.test	pass	menuDraw-14.1	
+menuDraw.test	pass	menuDraw-14.2	
 menuDraw.test	pass	menuDraw-15.1	
 menuDraw.test	pass	menuDraw-15.2	
 menuDraw.test	pass	menuDraw-15.3	
@@ -4861,7 +4861,9 @@ menuDraw.test	pass	menuDraw-16.4
 menuDraw.test	pass	menuDraw-16.5	
 menuDraw.test	skip	menuDraw-16.6	win
 menuDraw.test	pass	menuDraw-16.7	
-menuDraw.test	blocked	*	3: exit 1
+menuDraw.test	pass	menuDraw-16.8	
+menuDraw.test	pass	menuDraw-17.1	
+menuDraw.test	skip	menuDraw-17.2	win
 menubut.test	pass	menubutton-1.1	
 menubut.test	pass	menubutton-1.2	
 menubut.test	pass	menubutton-1.3	
@@ -4897,7 +4899,7 @@ menubut.test	pass	menubutton-1.32
 menubut.test	pass	menubutton-1.33	
 menubut.test	pass	menubutton-1.34	
 menubut.test	pass	menubutton-1.35	
-menubut.test	skip	menubutton-1.36	testImageType
+menubut.test	pass	menubutton-1.36	
 menubut.test	pass	menubutton-1.37	
 menubut.test	pass	menubutton-1.38	
 menubut.test	pass	menubutton-1.39	
@@ -4943,18 +4945,18 @@ menubut.test	pass	menubutton-4.3
 menubut.test	pass	menubutton-4.4	
 menubut.test	pass	menubutton-4.5	
 menubut.test	pass	menubutton-4.6	
-menubut.test	skip	menubutton-4.7	testImageType
-menubut.test	skip	menubutton-4.8	testImageType
+menubut.test	pass	menubutton-4.7	
+menubut.test	pass	menubutton-4.8	
 menubut.test	skip	menubutton-4.9	nonPortable
 menubut.test	pass	menubutton-4.10	
 menubut.test	pass	menubutton-4.11	
 menubut.test	pass	menubutton-5.1	
 menubut.test	pass	menubutton-6.1	
-menubut.test	skip	menubutton-7.1	testImageType
-menubut.test	skip	menubutton-7.2	testImageType
-menubut.test	skip	menubutton-7.3	testImageType
-menubut.test	skip	menubutton-7.4	testImageType
-menubut.test	skip	menubutton-7.5	testImageType
+menubut.test	pass	menubutton-7.1	
+menubut.test	pass	menubutton-7.2	
+menubut.test	pass	menubutton-7.3	
+menubut.test	pass	menubutton-7.4	
+menubut.test	pass	menubutton-7.5	
 menubut.test	pass	menubutton-7.6	
 menubut.test	pass	menubutton-7.7	
 menubut.test	pass	menubutton-7.8	
@@ -4963,8 +4965,8 @@ menubut.test	skip	menubutton-7.10	fonts
 menubut.test	skip	menubutton-7.11	fonts
 menubut.test	skip	menubutton-7.12	fonts
 menubut.test	skip	menubutton-7.13	nonPortable
-menubut.test	skip	menubutton-7.14	testImageType
-menubut.test	skip	menubutton-7.15	testImageType
+menubut.test	skip	menubutton-7.14	nonPortable
+menubut.test	skip	menubutton-7.15	win
 menubut.test	pass	menubutton-8.1	
 menubut.test	pass	menubutton-9.1	
 menubut.test	pass	menubutton-9.2	
@@ -5936,7 +5938,7 @@ raise.test	pass	raise-7.6
 raise.test	pass	raise-7.7	
 raise.test	pass	raise-7.8	
 safe.test	pass	safe-1.1	
-safe.test	fail	safe-1.2	code 0/0,2: bell cd clipboard encoding exec exit fconfigure glob grab load menu open pwd selection send socket source tcl:encoding:dirs tcl:file:atime t | want: bell cd clipboard encoding exec exit fconfigure file glob grab load menu open pwd selection send socket source tcl:encoding:dirs tcl:file:a
+safe.test	pass	safe-1.2	
 safe.test	pass	safe-1.3	
 safe.test	pass	safe-2.1	
 safe.test	pass	safe-2.2	
@@ -8480,8 +8482,8 @@ textTag.test	pass	textTag-1.34
 textTag.test	pass	textTag-1.35	
 textTag.test	pass	textTag-1.36	
 textTag.test	pass	textTag-1.37	
-textTag.test	fail	textTag-1.38	cleanup: unknown option "-locale"
-textTag.test	fail	textTag-1.39	cleanup: unknown option "-locale"
+textTag.test	pass	textTag-1.38	
+textTag.test	pass	textTag-1.39	
 textTag.test	pass	textTag-2.1	
 textTag.test	pass	textTag-2.2	
 textTag.test	pass	textTag-2.3	
@@ -8760,7 +8762,7 @@ tk.test	pass	tk-6.5
 tk.test	pass	tk-7.1	
 tk.test	pass	tk-7.2	
 tk.test	skip	tk-8.1	testprintf
-unixButton.test	skip	unixbutton-1.1	testImageType
+unixButton.test	pass	unixbutton-1.1	
 unixButton.test	pass	unixbutton-1.2	
 unixButton.test	pass	unixbutton-1.3	
 unixButton.test	skip	unixbutton-1.4	nonPortable
@@ -8831,9 +8833,9 @@ unixEmbed.test	skip	unixEmbed-11.2	testpressbutton
 unixFont.test	pass	unixfont-1.1	
 unixFont.test	skip	unixfont-1.2	haveFixedFamilyFont
 unixFont.test	pass	unixfont-2.1	
-unixFont.test	skip	unixfont-2.2	hasTimesNew
-unixFont.test	skip	unixfont-2.3	hasCourierNew
-unixFont.test	skip	unixfont-2.4	hasArial
+unixFont.test	fail	unixfont-2.2	code 0/0,2: Times Times Times | want: times times times
+unixFont.test	fail	unixfont-2.3	code 0/0,2: Courier Courier Courier | want: courier courier courier
+unixFont.test	fail	unixfont-2.4	code 0/0,2: Helvetica Helvetica Helvetica | want: helvetica helvetica helvetica
 unixFont.test	pass	unixfont-2.5	
 unixFont.test	skip	unixfont-2.6	haveFixedFamilyFont
 unixFont.test	pass	unixfont-2.7	
@@ -8888,10 +8890,10 @@ unixMenu.test	pass	unixMenu-6.2
 unixMenu.test	pass	unixMenu-7.1	
 unixMenu.test	pass	unixMenu-8.1	
 unixMenu.test	pass	unixMenu-8.2	
-unixMenu.test	skip	unixMenu-8.3	testImageType
+unixMenu.test	pass	unixMenu-8.3	
 unixMenu.test	pass	unixMenu-8.4	
 unixMenu.test	pass	unixMenu-8.5	
-unixMenu.test	skip	unixMenu-8.6	testImageType
+unixMenu.test	pass	unixMenu-8.6	
 unixMenu.test	pass	unixMenu-8.7	
 unixMenu.test	pass	unixMenu-8.8	
 unixMenu.test	pass	unixMenu-8.9	
@@ -8973,7 +8975,7 @@ unixMenu.test	pass	unixMenu-23.19
 unixMenu.test	pass	unixMenu-23.20	
 unixMenu.test	pass	unixMenu-23.21	
 unixMenu.test	pass	unixMenu-23.22	
-unixMenu.test	skip	unixMenu-24.1	testImageType
+unixMenu.test	pass	unixMenu-24.1	
 unixMenu.test	pass	unixMenu-24.2	
 unixMenu.test	pass	unixMenu-24.3	
 unixMenu.test	pass	unixMenu-24.4	
@@ -8990,8 +8992,8 @@ unixMenu.test	pass	unixMenu-25.10
 unixMenu.test	pass	unixMenu-25.11	
 unixMenu.test	pass	unixMenu-25.12	
 unixMenu.test	pass	unixMenu-25.13	
-unixMenu.test	skip	unixMenu-25.14	testImageType
-unixMenu.test	skip	unixMenu-25.15	testImageType
+unixMenu.test	pass	unixMenu-25.14	
+unixMenu.test	pass	unixMenu-25.15	
 unixMenu.test	pass	unixMenu-25.16	
 unixMenu.test	pass	unixMenu-25.17	
 unixMenu.test	pass	unixMenu-25.18	
@@ -9352,9 +9354,9 @@ visual.test	skip	visual-7.5	defaultPseudocolor8
 visual.test	skip	visual-7.6	defaultPseudocolor8
 visual.test	pass	visual-8.1	
 visual.test	pass	visual-8.2	
-visual.test	skip	visual-9.1	have32bitsVisual
+visual.test	pass	visual-9.1	
 visual_bb.test	skip	1.1	userInteraction
-winButton.test	skip	winbutton-1.1	testImageType
+winButton.test	skip	winbutton-1.1	win
 winButton.test	skip	winbutton-1.2	win
 winButton.test	skip	winbutton-1.3	win
 winButton.test	skip	winbutton-1.4	win
@@ -9476,7 +9478,7 @@ winMenu.test	skip	winMenu-4.1	win
 winMenu.test	skip	winMenu-4.2	win
 winMenu.test	skip	winMenu-5.1	win
 winMenu.test	skip	winMenu-6.1	win
-winMenu.test	skip	winMenu-6.2	testImageType
+winMenu.test	skip	winMenu-6.2	win
 winMenu.test	skip	winMenu-6.3	win
 winMenu.test	skip	winMenu-6.4	win
 winMenu.test	skip	winMenu-6.5	win
@@ -9583,7 +9585,7 @@ winMenu.test	skip	winMenu-29.19	win
 winMenu.test	skip	winMenu-29.20	win
 winMenu.test	skip	winMenu-29.21	win
 winMenu.test	skip	winMenu-29.22	win
-winMenu.test	skip	winMenu-30.1	testImageType
+winMenu.test	skip	winMenu-30.1	win
 winMenu.test	skip	winMenu-30.2	win
 winMenu.test	skip	winMenu-30.3	win
 winMenu.test	skip	winMenu-30.4	win
@@ -9602,8 +9604,8 @@ winMenu.test	skip	winMenu-32.10	win
 winMenu.test	skip	winMenu-32.11	win
 winMenu.test	skip	winMenu-32.12	win
 winMenu.test	skip	winMenu-32.13	win
-winMenu.test	skip	winMenu-32.14	testImageType
-winMenu.test	skip	winMenu-32.15	testImageType
+winMenu.test	skip	winMenu-32.14	win
+winMenu.test	skip	winMenu-32.15	win
 winMenu.test	skip	winMenu-32.16	win
 winMenu.test	skip	winMenu-32.17	win
 winMenu.test	skip	winMenu-32.18	win
@@ -10210,26 +10212,26 @@ ttk/labelframe.test	pass	labelframe-7.1
 ttk/labelframe.test	pass	labelframe-7.2	
 ttk/layout.test	pass	layout-1.1	
 ttk/layout.test	pass	layout-2	
-ttk/nodecache.test	skip	nodecache-1.1	testImageType
-ttk/nodecache.test	skip	nodecache-1.2	testImageType
-ttk/nodecache.test	skip	nodecache-2.1	testImageType
-ttk/nodecache.test	skip	nodecache-2.2	testImageType
-ttk/nodecache.test	skip	nodecache-2.3	testImageType
-ttk/nodecache.test	skip	nodecache-3.1	testImageType
-ttk/nodecache.test	skip	nodecache-3.2	testImageType
-ttk/nodecache.test	skip	nodecache-3.3	testImageType
-ttk/nodecache.test	skip	nodecache-4.1	testImageType
-ttk/nodecache.test	skip	nodecache-4.2	testImageType
-ttk/nodecache.test	skip	nodecache-5.1	testImageType
-ttk/nodecache.test	skip	nodecache-5.2	testImageType
-ttk/nodecache.test	skip	nodecache-6.1	testImageType
+ttk/nodecache.test	pass	nodecache-1.1	
+ttk/nodecache.test	pass	nodecache-1.2	
+ttk/nodecache.test	pass	nodecache-2.1	
+ttk/nodecache.test	pass	nodecache-2.2	
+ttk/nodecache.test	pass	nodecache-2.3	
+ttk/nodecache.test	pass	nodecache-3.1	
+ttk/nodecache.test	pass	nodecache-3.2	
+ttk/nodecache.test	pass	nodecache-3.3	
+ttk/nodecache.test	pass	nodecache-4.1	
+ttk/nodecache.test	pass	nodecache-4.2	
+ttk/nodecache.test	pass	nodecache-5.1	
+ttk/nodecache.test	pass	nodecache-5.2	
+ttk/nodecache.test	pass	nodecache-6.1	
 ttk/nodecache.test	pass	nodecache-6.2	
-ttk/nodecache.test	skip	nodecache-6.3	testImageType
-ttk/nodecache.test	skip	nodecache-6.4	testImageType
-ttk/nodecache.test	skip	nodecache-7.1	pixelProbe
-ttk/nodecache.test	skip	nodecache-7.2	pixelProbe
-ttk/nodecache.test	skip	nodecache-7.3	pixelProbe
-ttk/nodecache.test	skip	nodecache-8.1	testImageType
+ttk/nodecache.test	pass	nodecache-6.3	
+ttk/nodecache.test	pass	nodecache-6.4	
+ttk/nodecache.test	pass	nodecache-7.1	
+ttk/nodecache.test	pass	nodecache-7.2	
+ttk/nodecache.test	pass	nodecache-7.3	
+ttk/nodecache.test	pass	nodecache-8.1	
 ttk/notebook.test	pass	notebook-1.0	
 ttk/notebook.test	pass	notebook-1.1	
 ttk/notebook.test	pass	notebook-1.3	
@@ -10290,7 +10292,7 @@ ttk/notebook.test	pass	notebook-8.1
 ttk/notebook.test	pass	notebook-8.2	
 ttk/notebook.test	pass	notebook-9.1	
 ttk/notebook.test	pass	notebook-9.2	
-ttk/notebook.test	fail	notebook-9.1	code 0/0,2: 0 | want: 1
+ttk/notebook.test	pass	notebook-9.1	
 ttk/notebook.test	pass	notebook-9.2	
 ttk/notebook.test	pass	notebook-9.3	
 ttk/notebook.test	pass	notebook-10.1	
@@ -10351,7 +10353,7 @@ ttk/progressbar.test	pass	progressbar-2.5
 ttk/progressbar.test	pass	progressbar-end	
 ttk/progressbar.test	pass	progressbar-3.1	
 ttk/progressbar.test	pass	progressbar-3.2	
-ttk/progressbar.test	fail	progressbar-3.3	code 0/0,2: 0 0 | want: 1 1
+ttk/progressbar.test	pass	progressbar-3.3	
 ttk/progressbar.test	pass	progressbar-3.4	
 ttk/progressbar.test	pass	progressbar-4.1	
 ttk/progressbar.test	pass	progressbar-4.2	
@@ -10682,7 +10684,7 @@ ttk/treeview.test	pass	Heading-13.14
 ttk/treeview.test	pass	Heading-13.15	
 ttk/treeview.test	pass	Heading-13.16	
 ttk/treeview.test	pass	Heading-13.17	
-ttk/treeview.test	fail	Heading-13.18	code 1/0,2: invalid command name "tcl::unsupported::representation" | want: *refcount of 3,*
+ttk/treeview.test	fail	Heading-13.18	code 0/0,2: value is a pure string with a refcount of 1, object pointer at 0x0, string representation "Hej" | want: *refcount of 3,*
 ttk/treeview.test	pass	Heading-13.19	
 ttk/treeview.test	pass	Drag_and_Drop-14.1	
 ttk/treeview.test	pass	Drag_and_Drop-14.2	
