@@ -278,6 +278,9 @@ pub const App = struct {
     /// glides only for such an event; a script, `event generate`, and a
     /// timer move it at once, as in Tk (scroll.zig).
     input: u32 = 0,
+    /// The clock of the last input event of the user, for `tk inactive`;
+    /// 0 until the first event or the first ask.
+    input_at_us: i64 = 0,
     /// The calls of `event generate` with `-when head`, `mark`, or `tail`,
     /// without the `-when` words, owned: the next pass runs them in this
     /// order. `gen_mark` is the last one of `-when mark`.
@@ -2368,12 +2371,14 @@ pub const App = struct {
                 if (app.dnd.session != null) @import("dnd.zig").pointer(app, e, top);
                 app.input += 1;
                 defer app.input -= 1;
+                app.input_at_us = app.platform.nowUs();
                 if (top.alive()) dispatch.handleIn(app, e, top);
             },
             .touch => |tc| {
                 if (@import("osk/keyboard.zig").touch(app, top, tc.id, tc.phase, tc.x, tc.y)) return;
                 app.input += 1;
                 defer app.input -= 1;
+                app.input_at_us = app.platform.nowUs();
                 const t = @import("lift.zig").shift(app, top, ev).touch;
                 dispatch.touchFinger(app, t, top);
                 @import("gesture.zig").feed(app, t, top);

@@ -613,3 +613,16 @@ test "wm: aspect, grid, and iconposition give TCL VALUE INTEGER" {
         try t.expectEqualStrings("1 {TCL VALUE INTEGER}", r);
     }
 }
+
+test "tk inactive: the milliseconds since the last input, and reset (ztk#2445)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("tk inactive reset");
+    const n = try std.fmt.parseInt(i64, try h.eval("tk inactive"), 10);
+    try std.testing.expect(n >= 0 and n < 1000);
+    h.head.pointerMove(h.win, 5, 5);
+    try h.update();
+    const m = try std.fmt.parseInt(i64, try h.eval("tk inactive"), 10);
+    try std.testing.expect(m >= 0 and m < 1000);
+}

@@ -779,8 +779,8 @@ proc ::ztk::priv::tk_displayof {args} {
     return [lrange $args 2 end]
 }
 
-# `tk inactive`: ztk does not measure the time with no input, so it
-# gives -1, as wish on a system that does not have it.
+# `tk inactive`: the milliseconds since the last input of the user, from
+# the clock of the app (`ztk::priv::display inactive`).
 proc ::ztk::priv::tk_inactive {args} {
     set args [tk_displayof {*}$args]
     if {[llength $args] > 1} {
@@ -794,9 +794,10 @@ proc ::ztk::priv::tk_inactive {args} {
         if {[info exists tkstate(safe)] && $tkstate(safe)} {
             return -code error "resetting the user inactivity timer is not allowed in a safe interpreter"
         }
+        ::ztk::priv::display inactive reset
         return
     }
-    return -1
+    ::ztk::priv::display inactive
 }
 
 proc ::ztk::priv::tk_useinputmethods {args} {

@@ -117,6 +117,9 @@ pub const Spec = struct {
     listed9: bool = false,
     /// An option of Tk 9 alone: in Tcl 8.6 mode it is hidden.
     tk9: bool = false,
+    /// A screen distance that Tk 8.6 reads as an integer, as the
+    /// `TK_OPTION_INT` of `-width` and `-height` of `ttk::notebook`.
+    int8: bool = false,
     /// The default of Tk 9, when it differs from `default`.
     default9: ?[]const u8 = null,
     /// A check of a value that is not empty, after the check of `type`.
@@ -422,6 +425,12 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
     norm.* = text;
     if (text.len == 0 and (spec.allow_empty or (spec.allow_empty9 and it.tcl9())) and spec.type != .synonym) return .{ .text = text };
     if (spec.check) |f| try f(w, it, text);
+    if (spec.int8 and !it.tcl9()) {
+        const v = intArg(it, .{ .str = text }) catch |e| return e;
+        if (v > std.math.maxInt(i32) or v < std.math.minInt(i32)) return overflow(it);
+        norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+        return .{ .pixels = @intCast(v) };
+    }
     switch (spec.type) {
         .string, .variable, .script => return .{ .text = text },
         .font => {

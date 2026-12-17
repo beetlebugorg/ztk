@@ -260,11 +260,11 @@ command tk {
         synopsis {tk inactive ?-displayof WINDOW? reset}
         summary {Gives the time since the last input of the user.}
         description {
-            ztk does not track the time with no input, so the result is -1, as in Tk on a system that does not track it. `reset` gives an empty string.
+            The result is the milliseconds since the last input event of the user in the app: a key, a pointer event, a wheel step, or a touch. With no input yet, the time counts from the first `tk inactive`. `reset` starts the time again and gives an empty string.
         }
-        returns {-1, or an empty string for `reset`.}
-        difference {The result is -1. Tk 8.6.16 on X11 gives the milliseconds since the last input.}
-        example {tk inactive} -1
+        returns {The milliseconds since the last input, or an empty string for `reset`.}
+        difference {Tk 8.6.16 on X11 counts the input of each app of the display, from the screen saver extension, and gives -1 when the display lacks it. ztk counts the input of its own windows.}
+        example {tk inactive reset; expr {[tk inactive] >= 0}} 1
         example {tk inactive reset} {}
         error {tk inactive now} {bad option "now": must be reset} {TCL LOOKUP INDEX option now}
         error {tk inactive reset now} {wrong # args: should be "tk inactive ?-displayof window? ?reset?"} {TCL WRONGARGS}

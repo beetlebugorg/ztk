@@ -335,6 +335,19 @@ pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     const app = App.of(it);
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "on")) return .{ .int = @intFromBool(app.shared_display != null) };
+    // `tk inactive`: the milliseconds since the last input event of the
+    // user, and `reset` starts them again, as wish does on a display with
+    // the screen saver extension.
+    if (std.mem.eql(u8, sub, "inactive")) {
+        const now = app.platform.nowUs();
+        // With no input yet, the time counts from the first ask.
+        if (app.input_at_us == 0) app.input_at_us = now;
+        if (argv.len == 3) {
+            app.input_at_us = now;
+            return Value.empty;
+        }
+        return .{ .int = @divTrunc(@max(now - app.input_at_us, 0), 1000) };
+    }
     const sh = app.shared_display orelse return it.fail("no shared display", .{});
     const a = it.alloc();
     var args: [3][]const u8 = undefined;
