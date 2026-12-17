@@ -2150,6 +2150,13 @@ test "canvas: a zoom that moves rasterizes no glyph until it rests" {
     @import("../canvas/canvas.zig").scrolled(w);
     _ = try h.eval("update");
     try t.expect(h.app.atlas.rasterized > before);
+    // The text at rest has the pixels of a fresh paint at that zoom.
+    const rest = try canvasCopy(&h, t.allocator);
+    defer t.allocator.free(rest);
+    d.retained.valid = false;
+    @import("../canvas/canvas.zig").scrolled(w);
+    _ = try h.eval("update");
+    try t.expectEqual(@as(usize, 0), differ(h.head.image(h.win).?.pixels, rest, 0));
 }
 
 /// The glyph quads of the last scene of "." whose place in the glyph page
