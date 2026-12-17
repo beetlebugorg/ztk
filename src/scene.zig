@@ -775,6 +775,14 @@ pub const Builder = struct {
         try b.replay(pic, m, opacity, null, 0);
     }
 
+    /// The hash of the device points and the indices of a mesh quad, for
+    /// the damage. One pass over all bytes: a hash of each byte cost more
+    /// than the rest of the mesh.
+    fn meshHash(pts: []const [6]f32, idx: []const u32) u32 {
+        const h = std.hash.Wyhash.hash(std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(pts)), std.mem.sliceAsBytes(idx));
+        return @truncate(h ^ (h >> 32));
+    }
+
     /// One quad of the kind mesh for `mesh` with the transform `m`. `hw`
     /// is the half width of a stroke in logical pixels, or 0 for a fill.
     fn pictureMesh(b: *Builder, mesh: *const draw.Mesh, m: draw.Mat, color: [4]f32, opacity: f32, hw: f64) !void {
@@ -785,14 +793,12 @@ pub const Builder = struct {
         const first_pt = b.scene.mesh_pts.items.len;
         var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
         var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
-        var hash = std.hash.Fnv1a_32.init();
         try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
         for (mesh.verts.items) |v| {
             const a = m.apply(v.x, v.y);
             const p: [6]f32 = .{ @floatCast((a[0] + ox) * sc), @floatCast((a[1] + oy) * sc), @floatCast(v.ox * sc), @floatCast(v.oy * sc), @floatCast(v.ex * sc), @floatCast(v.ey * sc) };
             lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
             hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
-            hash.update(std.mem.asBytes(&p));
             b.scene.mesh_pts.appendAssumeCapacity(p);
         }
         const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
@@ -805,14 +811,13 @@ pub const Builder = struct {
         try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
         const base_pt: u32 = @intCast(first_pt);
         for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
-        hash.update(std.mem.sliceAsBytes(mesh.indices.items));
         var q = b.base(.mesh, rect);
         q.fill = color;
         q.fill2 = color;
         q.params[3] = opacity;
         // The half width of a stroke in device pixels; 0 for a fill.
         q.params[2] = @floatCast(hw * sc);
-        q.uv[0] = @bitCast(hash.final());
+        q.uv[0] = @bitCast(meshHash(b.scene.mesh_pts.items[first_pt..], mesh.indices.items));
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
     }
@@ -1033,13 +1038,11 @@ pub const Builder = struct {
         const first_pt = b.scene.mesh_pts.items.len;
         var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
         var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
-        var hash = std.hash.Fnv1a_32.init();
         try b.scene.mesh_pts.ensureUnusedCapacity(b.gpa, mesh.verts.items.len);
         for (mesh.verts.items) |v| {
             const p: [6]f32 = .{ v.x, v.y, v.ox, v.oy, v.ex, v.ey };
             lo = .{ @min(lo[0], p[0] + p[2] + p[4]), @min(lo[1], p[1] + p[3] + p[5]) };
             hi = .{ @max(hi[0], p[0] + p[2] + p[4]), @max(hi[1], p[1] + p[3] + p[5]) };
-            hash.update(std.mem.asBytes(&p));
             b.scene.mesh_pts.appendAssumeCapacity(p);
         }
         const rect: [4]f32 = .{ lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1] };
@@ -1052,14 +1055,13 @@ pub const Builder = struct {
         try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
         const base_pt: u32 = @intCast(first_pt);
         for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
-        hash.update(std.mem.sliceAsBytes(mesh.indices.items));
         var q = b.base(.mesh, rect);
         q.clip = clip;
         q.fill = color;
         q.fill2 = color;
         q.params[3] = opacity;
         q.params[2] = hw;
-        q.uv[0] = @bitCast(hash.final());
+        q.uv[0] = @bitCast(meshHash(b.scene.mesh_pts.items[first_pt..], mesh.indices.items));
         q.mesh = .{ @intCast(first_idx), @intCast(mesh.indices.items.len) };
         try b.scene.quads.append(b.gpa, q);
     }
