@@ -1006,18 +1006,17 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
                 sum += cells[i + 1];
                 const cov = @min(@abs(sum), 1);
                 const x: i32 = x0 + @as(i32, @intCast(i));
-                // No edge is in a cell of 0, so the coverage stays.
-                var end = i + 1;
-                while (end < w and cells[end + 1] == 0) end += 1;
-                if (cov < 1.0 / 512.0) {
-                    i = end - 1;
-                    continue;
-                }
-                if (flat and end - i >= 4) {
-                    const at = @as(usize, @intCast(x)) * 4;
-                    flatSpan(alpha, row[at..][0 .. (end - i) * 4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
-                    i = end - 1;
-                    continue;
+                const none = cov < 1.0 / 512.0;
+                if (flat or none) {
+                    // No edge is in a cell of 0, so the coverage stays.
+                    var end = i + 1;
+                    while (end < w and cells[end + 1] == 0) end += 1;
+                    const n = end - i;
+                    if (none or n >= 4) {
+                        if (!none) flatSpan(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
+                        i = end - 1;
+                        continue;
+                    }
                 }
                 const px = @as(f32, @floatFromInt(x)) + 0.5;
                 const col = if (flat) q.fill else meshColor(q, pages, px, fy + 0.5);
@@ -1250,6 +1249,14 @@ fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
             while (x < b[2]) : (x += 1) {
                 const nx: usize = @intFromFloat(std.math.clamp(@floor(q.uv[0] + (@as(f32, @floatFromInt(x)) + 0.5 - q.rect[0]) * sx), 0, tw - 1));
                 const t = page[(ny * tex.w + nx) * 4 ..][0..4];
+                if (t[3] == 0) continue;
+                if (t[3] == 255 and q.params[3] == 1) {
+                    // An opaque texel: the blend gives its bytes. An opaque
+                    // target keeps its alpha, as in `blend`.
+                    const d = row[@as(usize, @intCast(x)) * 4 ..][0..4];
+                    d.* = .{ t[0], t[1], t[2], if (alpha) 255 else d[3] };
+                    continue;
+                }
                 const c: [4]f32 = .{ @as(f32, @floatFromInt(t[0])) / 255, @as(f32, @floatFromInt(t[1])) / 255, @as(f32, @floatFromInt(t[2])) / 255, @as(f32, @floatFromInt(t[3])) / 255 };
                 blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], .{ c[0], c[1], c[2] }, c[3] * q.params[3]);
             }
