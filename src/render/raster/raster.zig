@@ -85,8 +85,11 @@ const max_px: i32 = 1 << 24;
 /// The primitives of the integer raster spec (docs/dev/raster-spec.md).
 pub const prim = @import("prim.zig");
 
+pub const lowering = @import("lower.zig");
+
 test {
     _ = prim;
+    _ = lowering;
 }
 
 pub fn pxCeil(v: f64) i32 {
@@ -125,7 +128,7 @@ pub const Pages = struct {
     /// The external images, for the quads of kind `ext`.
     exts: []const Ext = &.{},
 
-    fn ext(p: Pages, id: u32) ?Tex {
+    pub fn ext(p: Pages, id: u32) ?Tex {
         for (p.exts) |e| if (e.id == id) return .{ .pixels = e.pixels[0 .. @as(usize, e.w) * e.h * 4], .w = e.w, .h = e.h, .edge = true };
         return null;
     }
@@ -280,7 +283,7 @@ pub fn boxColor(q: *const Quad, px: f32, py: f32) [4]f32 {
 }
 
 /// Pixel bounds [x0, x1) x [y0, y1) of a quad, with `pad` on each side.
-fn bounds(q: *const Quad, pad: f32, img: Image) [4]i32 {
+pub fn bounds(q: *const Quad, pad: f32, img: Image) [4]i32 {
     const x0 = @max(q.rect[0] - pad, q.clip[0], 0);
     const y0 = @max(q.rect[1] - pad, q.clip[1], 0);
     const x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2], @as(f32, @floatFromInt(img.width)));
@@ -1380,7 +1383,7 @@ fn imageRow(comptime alpha: bool, dst: []u8, src: []const u8, opacity: f32) void
 /// border of one texel that repeats its edge, so the reads of the page
 /// stay one texel inside it. An external image has no border (`edge`):
 /// its reads clamp to its last texel.
-const Tex = struct { pixels: []const u8, w: usize, h: usize, edge: bool = false };
+pub const Tex = struct { pixels: []const u8, w: usize, h: usize, edge: bool = false };
 
 fn drawImage(comptime alpha: bool, q: *const Quad, tex: Tex, img: Image) void {
     const page = tex.pixels;

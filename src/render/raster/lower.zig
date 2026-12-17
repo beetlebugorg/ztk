@@ -1,0 +1,234 @@
+//! The lowering of the quads of a scene to the primitives of the integer
+//! raster spec (docs/dev/raster-spec.md). Each kind of quad becomes a few
+//! primitives (`prim.Prim`) over its pixels, cut to its clip. The float
+//! math of a quad (positions, colors, opacity) runs here, once for each
+//! quad; the primitives then run in integer math on the CPU or on the
+//! QPU, with the same bytes.
+//!
+//! This file has the glyphs (`mask`), the subpixel glyphs (`lcd`), and
+//! the images of the page and the external images (`tex` for the nearest
+//! filter, else `bilin`). `lower` returns null for a kind with no
+//! lowering yet: the caller draws that quad with the float raster.
+//!
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: BSD-2-Clause
+
+const std = @import("std");
+const raster = @import("raster.zig");
+const prim = @import("prim.zig");
+
+const Quad = raster.Quad;
+const Prim = prim.Prim;
+const byte = raster.byte;
+
+/// The primitives of one quad.
+pub const Out = struct {
+    buf: [4]Prim = undefined,
+    n: usize = 0,
+
+    fn add(o: *Out, p: Prim) void {
+        o.buf[o.n] = p;
+        o.n += 1;
+    }
+
+    pub fn slice(o: *const Out) []const Prim {
+        return o.buf[0..o.n];
+    }
+};
+
+fn rgb(c: [4]f32) [4]u8 {
+    return .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), 0 };
+}
+
+/// The step in 16.16 fixed point of a float step.
+fn step(v: f64) prim.Step {
+    const f = @round(@abs(v) * 65536);
+    return .{ .mag = @intFromFloat(@min(f, 0x7fff_ffff)), .neg = @intFromBool(v < 0) };
+}
+
+fn fixed(v: f64) i32 {
+    return @intFromFloat(std.math.clamp(@round(v * 65536), -0x7fff_ffff, 0x7fff_ffff));
+}
+
+/// The primitives of Q over the image IMG, in OUT. False when the kind
+/// has no lowering yet.
+pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool {
+    out.n = 0;
+    const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
+    switch (kind) {
+        .glyph => glyph(q, pages, img, out),
+        .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
+        .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
+        else => return false,
+    }
+    return true;
+}
+
+fn glyph(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) void {
+    if (pages.glyphs.len == 0) return;
+    const b = raster.bounds(q, 0, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
+    const ux: i32 = @intFromFloat(q.uv[0]);
+    const uy: i32 = @intFromFloat(q.uv[1]);
+    const rx = raster.pxFloor(q.rect[0]);
+    const ry = raster.pxFloor(q.rect[1]);
+    const lcd = q.mesh[0] == 1;
+    const sx: u32 = if (lcd) 3 else 1;
+    // The texel of the first pixel of the bounds.
+    const at: usize = @as(usize, @intCast(uy + b[1] - ry)) * pages.size + @as(usize, @intCast(ux + (b[0] - rx) * @as(i32, @intCast(sx))));
+    out.add(.{
+        .x0 = @intCast(b[0]),
+        .y0 = @intCast(b[1]),
+        .x1 = @intCast(b[2]),
+        .y1 = @intCast(b[3]),
+        .kind = if (lcd) .lcd else .mask,
+        .a = byte(q.fill[3] * q.params[3] * 255),
+        .color = rgb(q.fill),
+        .m_addr = @intFromPtr(pages.glyphs.ptr) + at,
+        .m_sx = sx,
+        .m_sy = @intCast(pages.size),
+    });
+}
+
+/// An image quad: the texture TEX of W by H texels; EDGE when it has no
+/// border texel (an external image).
+fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster.Image, out: *Out) void {
+    if (w < 2 or h < 2) return;
+    const b = raster.bounds(q, 0, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return;
+    const sx: f64 = q.uv[2] / q.rect[2];
+    const sy: f64 = q.uv[3] / q.rect[3];
+    const nearest = q.params[0] > 0.5;
+    // The texel position at the center of the first pixel; a bilinear
+    // read starts half a texel before it.
+    const half: f64 = if (nearest) 0 else 0.5;
+    const tu = q.uv[0] + (@as(f64, @floatFromInt(b[0])) + 0.5 - q.rect[0]) * sx - half;
+    const tv = q.uv[1] + (@as(f64, @floatFromInt(b[1])) + 0.5 - q.rect[1]) * sy - half;
+    out.add(.{
+        .x0 = @intCast(b[0]),
+        .y0 = @intCast(b[1]),
+        .x1 = @intCast(b[2]),
+        .y1 = @intCast(b[3]),
+        .kind = if (nearest) .tex else .bilin,
+        .a = byte(q.params[3] * 255),
+        .edge = @intFromBool(edge),
+        .t_addr = tex,
+        .t_w = @intCast(w),
+        .t_h = @intCast(h),
+        .t_stride = @intCast(w * 4),
+        .tu0 = fixed(tu),
+        .tv0 = fixed(tv),
+        .ux = step(sx),
+        .vy = step(sy),
+    });
+}
+
+/// Draws QUADS over IMG: the lowered quads with the primitives, the
+/// others with the float raster.
+pub fn render(comptime alpha: bool, quads: []const Quad, pages: raster.Pages, img: raster.Image) void {
+    const t: prim.Target = .{ .pixels = img.pixels, .width = img.width, .height = img.height };
+    const all: [4]i32 = .{ 0, 0, @intCast(img.width), @intCast(img.height) };
+    for (quads) |*q| {
+        var o: Out = .{};
+        if (lower(q, pages, img, &o)) {
+            prim.runAll(alpha, o.slice(), t, all);
+        } else {
+            raster.renderRegionFrom(q[0..1], .{ 0, 0, 0, @floatFromInt(@intFromBool(!alpha)) }, false, pages, img, all);
+        }
+    }
+}
+
+fn quadOf(kind: raster.Kind) Quad {
+    return .{
+        .rect = .{ 0, 0, 0, 0 },
+        .clip = .{ 0, 0, 1e9, 1e9 },
+        .radii = .{ 0, 0, 0, 0 },
+        .border = .{ 0, 0, 0, 0 },
+        .fill = .{ 0, 0, 0, 1 },
+        .fill2 = .{ 0, 0, 0, 0 },
+        .border_color = .{ 0, 0, 0, 0 },
+        .uv = .{ 0, 0, 0, 0 },
+        .params = .{ 0, 0, 0, 1 },
+        .kind = @intFromEnum(kind),
+    };
+}
+
+/// The largest difference of a byte of A and B.
+fn maxDiff(a: []const u8, b: []const u8) u8 {
+    var m: u8 = 0;
+    for (a, b) |x, y| m = @max(m, if (x > y) x - y else y - x);
+    return m;
+}
+
+test "the lowered glyphs and images are within 2 levels of the float raster" {
+    const S = 64;
+    var page_g: [S * S]u8 = undefined;
+    var page_i: [S * S * 4]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2437);
+    const rnd = prng.random();
+    rnd.bytes(&page_g);
+    rnd.bytes(&page_i);
+    for (&page_g) |*g| if (rnd.boolean()) {
+        g.* = if (rnd.boolean()) 0 else 255;
+    };
+    // Smooth images: a sharp edge under a fractional scale moves with
+    // the 16.16 position, not with the filter.
+    for (0..S) |y| for (0..S) |x| {
+        const v: u8 = @intCast((x * 3 + y * 2) & 255);
+        page_i[(y * S + x) * 4 ..][0..4].* = .{ v, 255 - v, @intCast((x * y) & 255), @intCast(128 + (x & 127)) };
+    };
+    const ext_px = page_i[0 .. 20 * 16 * 4];
+    const exts = [_]raster.Ext{.{ .id = 7, .w = 20, .h = 16, .pixels = ext_px }};
+    const pages: raster.Pages = .{ .glyphs = &page_g, .images = &page_i, .size = S, .exts = &exts };
+    const W = 48;
+    const H = 32;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var worst: u8 = 0;
+    for (0..500) |n| {
+        rnd.bytes(&a);
+        b = a;
+        const kind: raster.Kind = switch (n % 4) {
+            0, 1 => .glyph,
+            2 => .image,
+            else => .ext,
+        };
+        var q = quadOf(kind);
+        const w = rnd.float(f32) * 30 + 1;
+        const h = rnd.float(f32) * 20 + 1;
+        q.rect = .{ @floor(rnd.float(f32) * 30), @floor(rnd.float(f32) * 20), @ceil(w), @ceil(h) };
+        q.clip = .{ @floor(rnd.float(f32) * 10), @floor(rnd.float(f32) * 10), 40, 30 };
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), rnd.float(f32) };
+        q.params[3] = if (n % 3 == 0) 1 else rnd.float(f32);
+        switch (kind) {
+            .glyph => {
+                q.mesh[0] = @intFromBool(n % 2 == 1);
+                q.uv = .{ @floor(rnd.float(f32) * 2), @floor(rnd.float(f32) * 30), 0, 0 };
+            },
+            else => {
+                q.mesh[0] = 7;
+                q.params[0] = if (rnd.boolean()) 1 else 0;
+                const tw: f32 = if (kind == .ext) 20 else 30;
+                q.uv = .{ rnd.float(f32) * 4 + 1, rnd.float(f32) * 4 + 1, rnd.float(f32) * (tw - 6) + 1, rnd.float(f32) * 10 + 1 };
+                if (n % 5 == 0) q.uv[2] = q.rect[2];
+                if (n % 5 == 0) q.uv[3] = q.rect[3];
+            },
+        }
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, pages, img_a, .{ 0, 0, W, H });
+        render(false, &.{q}, pages, img_b);
+        const d = maxDiff(&a, &b);
+        if (d > 2) {
+            std.debug.print("case {d} kind {s} lcd {d} nearest {d}: diff {d}\n", .{ n, @tagName(kind), q.mesh[0], q.params[0], d });
+            for (0..W * H * 4) |i| if (a[i] != b[i]) {
+                var o: Out = .{};
+                _ = lower(&q, pages, img_a, &o);
+                std.debug.print("px {d},{d} ch {d}: float {d} prim {d}; rect {any} clip {any} uv {any} prims {any}\n", .{ i / 4 % W, i / 4 / W, i % 4, a[i], b[i], q.rect, q.clip, q.uv, o.slice() });
+                break;
+            };
+            return error.TestUnexpectedResult;
+        }
+        worst = @max(worst, d);
+    }
+}
