@@ -265,7 +265,7 @@ fn lerpColor(a: [4]f32, b: [4]f32, t: f32) [4]f32 {
 }
 
 /// A box with one color: no gradient and no window of a gradient.
-fn sameColor(q: *const Quad) bool {
+pub fn sameColor(q: *const Quad) bool {
     return !(q.uv[3] > 0) and std.mem.eql(f32, &q.fill, &q.fill2);
 }
 
@@ -1592,7 +1592,7 @@ fn occluderIn(quads: []const Quad, boxes: []const Box, img: Image, r: Rect) ?Occ
 
 /// The pixels that `drawBox` sets with the color of an opaque flat box
 /// alone: the core rows, in the columns [a0, a1) of `drawBox`.
-fn solidCore(q: *const Quad, img: Image) Rect {
+pub fn solidCore(q: *const Quad, img: Image) Rect {
     const b = bounds(q, 1, img);
     var maxr: f32 = 0;
     var maxb: f32 = 0;

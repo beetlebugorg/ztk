@@ -5,9 +5,11 @@
 //! quad; the primitives then run in integer math on the CPU or on the
 //! QPU, with the same bytes.
 //!
-//! This file has the glyphs (`mask`), the subpixel glyphs (`lcd`), and
-//! the images of the page and the external images (`tex` for the nearest
-//! filter, else `bilin`). `lower` returns null for a kind with no
+//! This file has the glyphs (`mask`), the subpixel glyphs (`lcd`), the
+//! images of the page and the external images (`tex` for the nearest
+//! filter, else `bilin`), and the boxes of one color: a `fill` of the
+//! solid core, and around it four strips with a mask of the fill and a
+//! mask of the border, from the coverage of the float raster. `lower` returns null for a kind with no
 //! lowering yet: the caller draws that quad with the float raster.
 //!
 //! Copyright (c) 2026 Jeremy Collins
@@ -23,8 +25,17 @@ const byte = raster.byte;
 
 /// The primitives of one quad.
 pub const Out = struct {
-    buf: [4]Prim = undefined,
+    buf: [12]Prim = undefined,
     n: usize = 0,
+    /// The memory of the masks that the lowering makes.
+    mem: []u8 = &.{},
+    used: usize = 0,
+
+    fn bytes(o: *Out, n: usize) ?[]u8 {
+        if (o.used + n > o.mem.len) return null;
+        defer o.used += n;
+        return o.mem[o.used..][0..n];
+    }
 
     fn add(o: *Out, p: Prim) void {
         o.buf[o.n] = p;
@@ -54,12 +65,84 @@ fn fixed(v: f64) i32 {
 /// has no lowering yet.
 pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool {
     out.n = 0;
+    out.used = 0;
     const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
     switch (kind) {
+        .box => return box(q, img, out),
         .glyph => glyph(q, pages, img, out),
         .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
         else => return false,
+    }
+    return true;
+}
+
+/// A box of one color. False for a box with a gradient, or when the
+/// memory of the masks is too small.
+fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
+    if (!raster.sameColor(q)) return false;
+    const b = raster.bounds(q, 1, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return true;
+    const op = q.params[3];
+    const fa = byte(q.fill[3] * op * 255);
+    const ba = byte(q.border_color[3] * op * 255);
+    const core = raster.solidCore(q, img);
+    const has_core = core[2] > core[0] and core[3] > core[1];
+    if (has_core and fa > 0) out.add(.{
+        .x0 = @intCast(core[0]),
+        .y0 = @intCast(core[1]),
+        .x1 = @intCast(core[2]),
+        .y1 = @intCast(core[3]),
+        .kind = .fill,
+        .a = fa,
+        .color = rgb(q.fill),
+    });
+    // The strips around the core: the rows above it and below it, and
+    // the columns at its left and right.
+    const c: [4]i32 = if (has_core) core else .{ b[0], b[3], b[0], b[3] };
+    const strips = [4][4]i32{
+        .{ b[0], b[1], b[2], c[1] },
+        .{ b[0], c[3], b[2], b[3] },
+        .{ b[0], c[1], c[0], c[3] },
+        .{ c[2], c[1], b[2], c[3] },
+    };
+    for (strips) |s| {
+        if (s[2] <= s[0] or s[3] <= s[1]) continue;
+        const w: usize = @intCast(s[2] - s[0]);
+        const h: usize = @intCast(s[3] - s[1]);
+        const fm = out.bytes(w * h) orelse return false;
+        const bm = out.bytes(w * h) orelse return false;
+        var f_or: u8 = 0;
+        var f_and: u8 = 255;
+        var b_or: u8 = 0;
+        var b_and: u8 = 255;
+        for (0..h) |j| for (0..w) |i| {
+            const px = @as(f32, @floatFromInt(s[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(s[1] + @as(i32, @intCast(j)))) + 0.5;
+            const cov = raster.boxCoverage(q, px, py);
+            const k = j * w + i;
+            fm[k] = byte(cov.fill * 255);
+            bm[k] = byte(cov.border * 255);
+            f_or |= fm[k];
+            f_and &= fm[k];
+            b_or |= bm[k];
+            b_and &= bm[k];
+        };
+        const rect: Prim = .{ .x0 = @intCast(s[0]), .y0 = @intCast(s[1]), .x1 = @intCast(s[2]), .y1 = @intCast(s[3]), .kind = .fill, .a = 0 };
+        inline for (.{ .{ fm, f_or, f_and, fa, q.fill }, .{ bm, b_or, b_and, ba, q.border_color } }) |m| {
+            if (m[1] != 0 and m[3] > 0) {
+                var p = rect;
+                p.a = m[3];
+                p.color = rgb(m[4]);
+                if (m[2] != 255) {
+                    p.kind = .mask;
+                    p.m_addr = @intFromPtr(m[0].ptr);
+                    p.m_sx = 1;
+                    p.m_sy = @intCast(w);
+                }
+                out.add(p);
+            }
+        }
     }
     return true;
 }
@@ -125,11 +208,11 @@ fn image(q: *const Quad, tex: usize, w: usize, h: usize, edge: bool, img: raster
 
 /// Draws QUADS over IMG: the lowered quads with the primitives, the
 /// others with the float raster.
-pub fn render(comptime alpha: bool, quads: []const Quad, pages: raster.Pages, img: raster.Image) void {
+pub fn render(comptime alpha: bool, quads: []const Quad, pages: raster.Pages, img: raster.Image, scratch: []u8) void {
     const t: prim.Target = .{ .pixels = img.pixels, .width = img.width, .height = img.height };
     const all: [4]i32 = .{ 0, 0, @intCast(img.width), @intCast(img.height) };
     for (quads) |*q| {
-        var o: Out = .{};
+        var o: Out = .{ .mem = scratch };
         if (lower(q, pages, img, &o)) {
             prim.runAll(alpha, o.slice(), t, all);
         } else {
@@ -153,10 +236,14 @@ fn quadOf(kind: raster.Kind) Quad {
     };
 }
 
-/// The largest difference of a byte of A and B.
+/// The largest difference of a color byte of A and B. The alpha byte of
+/// an opaque target has no meaning: the fast spans of the float raster
+/// set it to 255, and a blend keeps it.
 fn maxDiff(a: []const u8, b: []const u8) u8 {
     var m: u8 = 0;
-    for (a, b) |x, y| m = @max(m, if (x > y) x - y else y - x);
+    for (a, b, 0..) |x, y, i| {
+        if (i % 4 != 3) m = @max(m, if (x > y) x - y else y - x);
+    }
     return m;
 }
 
@@ -185,6 +272,7 @@ test "the lowered glyphs and images are within 2 levels of the float raster" {
     var a: [W * H * 4]u8 = undefined;
     var b: [W * H * 4]u8 = undefined;
     var worst: u8 = 0;
+    var scratch: [1 << 16]u8 = undefined;
     for (0..500) |n| {
         rnd.bytes(&a);
         b = a;
@@ -217,7 +305,7 @@ test "the lowered glyphs and images are within 2 levels of the float raster" {
         const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
         const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
         raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, pages, img_a, .{ 0, 0, W, H });
-        render(false, &.{q}, pages, img_b);
+        render(false, &.{q}, pages, img_b, &scratch);
         const d = maxDiff(&a, &b);
         if (d > 2) {
             std.debug.print("case {d} kind {s} lcd {d} nearest {d}: diff {d}\n", .{ n, @tagName(kind), q.mesh[0], q.params[0], d });
@@ -230,5 +318,53 @@ test "the lowered glyphs and images are within 2 levels of the float raster" {
             return error.TestUnexpectedResult;
         }
         worst = @max(worst, d);
+    }
+}
+
+test "the lowered boxes of one color are within 2 levels of the float raster" {
+    const W = 64;
+    const H = 48;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2438);
+    const rnd = prng.random();
+    for (0..2000) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.box);
+        const frac = n % 3 != 0;
+        const x = rnd.float(f32) * 40 - 4;
+        const y = rnd.float(f32) * 30 - 4;
+        const w = rnd.float(f32) * 50 + 0.5;
+        const h = rnd.float(f32) * 30 + 0.5;
+        q.rect = if (frac) .{ x, y, w, h } else .{ @floor(x), @floor(y), @ceil(w), @ceil(h) };
+        q.clip = .{ @floor(rnd.float(f32) * 8), @floor(rnd.float(f32) * 8), 60, 44 };
+        if (n % 2 == 1) {
+            const r = rnd.float(f32) * 14;
+            q.radii = if (n % 4 == 1) .{ r, r, r, r } else .{ rnd.float(f32) * 14, rnd.float(f32) * 14, rnd.float(f32) * 14, rnd.float(f32) * 14 };
+        }
+        if (n % 5 < 2) {
+            const bw = rnd.float(f32) * 4;
+            q.border = if (n % 5 == 0) .{ bw, bw, bw, bw } else .{ rnd.float(f32) * 4, rnd.float(f32) * 4, rnd.float(f32) * 4, rnd.float(f32) * 4 };
+            q.border_color = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), rnd.float(f32) };
+        }
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (n % 7 == 0) 1 else rnd.float(f32) };
+        q.fill2 = q.fill;
+        q.params[3] = if (n % 3 == 0) 1 else rnd.float(f32);
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, .{}, img_a, .{ 0, 0, W, H });
+        var o: Out = .{ .mem = &scratch };
+        try std.testing.expect(lower(&q, .{}, img_b, &o));
+        prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
+        const d = maxDiff(&a, &b);
+        if (d > 2) {
+            for (0..W * H * 4) |i| if (i % 4 != 3 and a[i] != b[i] and (if (a[i] > b[i]) a[i] - b[i] else b[i] - a[i]) > 2) {
+                std.debug.print("case {d}: diff {d} at {d},{d} ch {d}: float {d} prim {d}; rect {any} radii {any} border {any} prims {d}\n", .{ n, d, i / 4 % W, i / 4 / W, i % 4, a[i], b[i], q.rect, q.radii, q.border, o.n });
+                break;
+            };
+            return error.TestUnexpectedResult;
+        }
     }
 }
