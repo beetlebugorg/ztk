@@ -84,12 +84,23 @@ pub var split_wait_us: i64 = 0;
 /// the same primitives as the CPU), and the cores the rows above them.
 /// False when the device has no tiles or the frame does not fit: the
 /// caller then draws it another way.
+/// The count of the frames that `splitFrame` gave back to the CPU, for
+/// each reason: no tile job, a clear color that is not opaque, no arena,
+/// too many tiles, a quad that does not lower, too many primitives, and a
+/// tile job that did not start.
+pub var split_miss: [7]u32 = @splat(0);
+
+fn miss(k: usize) bool {
+    split_miss[k] +%= 1;
+    return false;
+}
+
 fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
-    const tiles_fn = d.vtable.tiles orelse return false;
-    const wait_fn = d.vtable.wait orelse return false;
-    if (raster_lib or scene.clear[3] < 1) return false;
+    const tiles_fn = d.vtable.tiles orelse return miss(0);
+    const wait_fn = d.vtable.wait orelse return miss(0);
+    if (raster_lib or scene.clear[3] < 1) return miss(1);
     const arena = gpu_arena orelse blk: {
-        const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return false;
+        const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return miss(2);
         gpu_arena = m;
         break :blk m;
     };
@@ -100,7 +111,7 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const ht: u32 = (out.height + side - 1) / side;
     const g: u32 = std.math.clamp(ht * gpu_share / 32, 1, ht);
     const split_y: i32 = @intCast((ht - g) * side);
-    if (wt * g > gpu_tiles.len) return false;
+    if (wt * g > gpu_tiles.len) return miss(3);
     const fy0: f32 = @floatFromInt(split_y);
     const fh: f32 = @floatFromInt(out.height);
     // The quads cut to the rows of the GPU, lowered.
@@ -115,8 +126,8 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
         cut.clip[1] = y0;
         cut.clip[3] = y1 - y0;
         var o: lowering.Out = .{ .mem = arena[used..] };
-        if (!lowering.lower(&cut, pages, out.*, &o)) return false;
-        if (n + o.n > max) return false;
+        if (!lowering.lower(&cut, pages, out.*, &o)) return miss(4);
+        if (n + o.n > max) return miss(5);
         @memcpy(gpu_prims[n..][0..o.n], o.slice());
         n += o.n;
         used += std.mem.alignForward(usize, o.used, 64);
@@ -128,7 +139,7 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     };
     const cl = scene.clear;
     const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
-    if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return false;
+    if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return miss(6);
     gpu.frames += 1;
     const now = cores.now_us;
     const t0 = if (now) |f| f() else 0;

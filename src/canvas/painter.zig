@@ -779,11 +779,10 @@ pub const Painter = struct {
             // scene, and each mesh quad moves to them.
             const pt0: u32 = @intCast(sc.mesh_pts.items.len);
             const ix0: u32 = @intCast(sc.mesh_idx.items.len);
-            // The item moved by whole device pixels since the paint was
-            // kept (the key has the part of a pixel): the paint moves too.
+            // The item moved since the paint was kept: the paint moves too.
             const was = it.shapeAnchor();
-            const dx: f32 = @floatCast(@round(anchor[0] - was[0]));
-            const dy: f32 = @floatCast(@round(anchor[1] - was[1]));
+            const dx: f32 = @floatCast(anchor[0] - was[0]);
+            const dy: f32 = @floatCast(anchor[1] - was[1]);
             const moved = dx != 0 or dy != 0;
             try sc.mesh_pts.appendSlice(p.gpa, it.shapePts());
             if (moved) for (sc.mesh_pts.items[pt0..]) |*m| {
@@ -848,15 +847,11 @@ pub const Painter = struct {
     fn shapeKey(p: *Painter, it: *const ItemT) u64 {
         var h: Key = .{};
         h.add(@backingInt(it.type));
-        // The coordinates relative to the first point, and the part of a
-        // device pixel of the first point: an item that moves by whole
-        // pixels keeps its key, and the replay moves its paint.
+        // The coordinates relative to the first point: an item that moves
+        // keeps its key, and the replay moves its paint (`movable`).
         const c = it.coords();
         h.add(c.len);
         for (c, 0..) |v, i| h.add(v - c[i & 1]);
-        const a = p.anchorOf(it);
-        h.add(a[0] - @floor(a[0]));
-        h.add(a[1] - @floor(a[1]));
         const style = it.style;
         // A shape with paint layers paints again after a change of a paint.
         if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) h.add(dataOf(p.w).paint_epoch);
@@ -955,13 +950,20 @@ pub const Painter = struct {
     }
 
     /// A kept paint that the item moved can move only when the position of
-    /// each quad is in its rect and its mesh points. A ramp keeps the place
-    /// of its gradient in other fields, so it paints again.
+    /// each quad is in its rect and its mesh points. A cut of a shape is
+    /// the same at each place, but for the rounding of a float, so a move
+    /// by a part of a pixel keeps it too. A glyph stays on whole pixels, and
+    /// a ramp keeps the place of its gradient in other fields: those paint
+    /// again.
     fn movable(it: *const ItemT, anchor: [2]f64) bool {
         const was = it.shapeAnchor();
-        if (@round(anchor[0] - was[0]) == 0 and @round(anchor[1] - was[1]) == 0) return true;
+        const dx = anchor[0] - was[0];
+        const dy = anchor[1] - was[1];
+        if (dx == 0 and dy == 0) return true;
+        const whole = dx == @round(dx) and dy == @round(dy);
         for (it.shapeQuads()) |q| switch (q.kind) {
-            @backingInt(scene.Kind.box), @backingInt(scene.Kind.shadow), @backingInt(scene.Kind.glyph), @backingInt(scene.Kind.mesh) => {},
+            @backingInt(scene.Kind.box), @backingInt(scene.Kind.shadow), @backingInt(scene.Kind.mesh) => {},
+            @backingInt(scene.Kind.glyph) => if (!whole) return false,
             else => return false,
         };
         return true;
