@@ -261,7 +261,17 @@ var window_target: ztk.render_thread.Target = undefined;
 
 /// The draw of the render thread: the target of the window, then the copy
 /// of the changed rows to the screen.
+/// The period of the screen: 60 frames a second. A frame that comes
+/// sooner waits, so the board draws no frame that the screen cannot show.
+const frame_us: i64 = 16_667;
+var last_shown: i64 = 0;
+/// The longest gap between two shown frames since the chrome last read
+/// it: what a viewer sees as a stutter.
+var gap_max: i64 = 0;
+
 fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
+    const early = last_shown + frame_us - now();
+    if (early > 0) pi.smp.rest(early);
     const t0 = now();
     const c0 = pi.probe.counters();
     const gpu0 = ztk.gpu.frames;
@@ -284,6 +294,8 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     if (s.n != frame.serial) {
         s.* = .{ .n = frame.serial, .idle = u(t0 - show_end) };
         fresh += 1;
+        if (last_shown != 0) gap_max = @max(gap_max, t2 - last_shown);
+        last_shown = t2;
     }
     s.draw += u(t1 - t0);
     s.copy += u(t2 - t1);
@@ -590,7 +602,7 @@ fn drawChrome() void {
     const dt = total_us - l.total;
     const nf = fresh -% l.frames;
     const net = pi.wifi.net;
-    var b: [8][16]u8 = undefined;
+    var b: [9][16]u8 = undefined;
     const fps: f64 = if (dt > 0) 1e6 * @as(f64, @floatFromInt(nf)) / @as(f64, @floatFromInt(dt)) else 0;
     const cpu: f64 = if (dt > 0) 100 * @as(f64, @floatFromInt(busy_us - l.busy)) / @as(f64, @floatFromInt(dt)) else 0;
     const per: f64 = @floatFromInt(@max(nf, 1) * 1000);
@@ -605,15 +617,21 @@ fn drawChrome() void {
         std.fmt.bufPrint(&b[6], "{d}", .{net.sent -% l.tx}) catch "",
         std.fmt.bufPrint(&b[7], "{d}", .{net.received -% l.rx}) catch "",
     };
-    const led: chrome.Led = if (l.total == 0 or fps >= 55) .on else if (fps >= 30) .off else .stop;
+    const worst = @divTrunc(@atomicLoad(i64, &gap_max, .monotonic), 1000);
+    @atomicStore(i64, &gap_max, 0, .monotonic);
+    const max_ms = std.fmt.bufPrint(&b[8], "{d}", .{@min(worst, 9999)}) catch "";
+    // The LED goes by the worst gap: a stutter is what a viewer sees.
+    const led: chrome.Led = if (l.total == 0 or worst <= 25) .on else if (worst <= 50) .off else .stop;
     const c = chrome_rows;
     chrome.draw(c.mem, c.pitch, c.width, c.y0, led, &.{
-        .{ .key = "FPS", .value = v[0], .slot = 3 },
+        .{ .key = "FPS", .value = v[0], .slot = 2 },
+        .{ .key = "MAX", .value = max_ms, .slot = 4 },
+        .{ .value = "ms" },
         .{ .key = "CPU", .value = v[1], .sep = true, .slot = 4 },
         .{ .key = "MEM", .value = v[2], .slot = 5 },
-        .{ .key = "S", .value = v[3], .sep = true, .slot = 5 },
-        .{ .key = "D", .value = v[4], .slot = 5 },
-        .{ .key = "C", .value = v[5], .slot = 5 },
+        .{ .key = "S", .value = v[3], .sep = true, .slot = 4 },
+        .{ .key = "D", .value = v[4], .slot = 4 },
+        .{ .key = "C", .value = v[5], .slot = 4 },
         .{ .value = "ms" },
     }, &.{
         .{ .key = "TX", .value = v[6], .slot = 5 },
