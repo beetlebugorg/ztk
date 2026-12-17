@@ -57,6 +57,12 @@ var next_ns: i64 = 0;
 /// The longest wait between two works.
 const max_delay_ms = 33;
 
+/// Counts of the pump for `ZTK_FRAME_STATS` (ztk#2402): the works that
+/// ran, the asks of CEF with no delay, the asks that a sooner work made
+/// useless, the old works that a sooner one replaced, and the wakes of
+/// the run loop.
+pub var stats: struct { works: u64 = 0, asks_now: u64 = 0, asks_dropped: u64 = 0, stale: u64 = 0, wakes: u64 = 0 } = .{};
+
 /// Loads the functions, sets up NSApp and the run loop, and keeps
 /// `work`. False when the system lacks a function.
 pub fn open(work: *const fn () callconv(.c) void) bool {
@@ -83,6 +89,7 @@ fn runLoop(timeout_us: i64) bool {
 }
 
 fn wakeLoop() void {
+    _ = @atomicRmw(u64, &stats.wakes, .Add, 1, .monotonic);
     f.CFRunLoopWakeUp(f.CFRunLoopGetMain());
 }
 
@@ -91,9 +98,13 @@ fn wakeLoop() void {
 pub fn schedule(delay_ms: i64) void {
     if (!ready) return;
     const d = std.math.clamp(delay_ms, 0, max_delay_ms);
+    if (d == 0) _ = @atomicRmw(u64, &stats.asks_now, .Add, 1, .monotonic);
     const at = nowNs() + d * std.time.ns_per_ms;
     const cur = @atomicLoad(i64, &next_ns, .acquire);
-    if (cur != 0 and cur <= at) return;
+    if (cur != 0 and cur <= at) {
+        _ = @atomicRmw(u64, &stats.asks_dropped, .Add, 1, .monotonic);
+        return;
+    }
     @atomicStore(i64, &next_ns, at, .release);
     // DISPATCH_TIME_NOW is 0.
     f.dispatch_after_f(f.dispatch_time(0, d * std.time.ns_per_ms), main_queue, null, onWork);
@@ -103,9 +114,13 @@ pub fn schedule(delay_ms: i64) void {
 fn onWork(_: ?*anyopaque) callconv(.c) void {
     const due = @atomicLoad(i64, &next_ns, .acquire);
     // An older work, which a sooner one replaced: that one runs.
-    if (due != 0 and nowNs() + std.time.ns_per_ms < due) return;
+    if (due != 0 and nowNs() + std.time.ns_per_ms < due) {
+        stats.stale += 1;
+        return;
+    }
     @atomicStore(i64, &next_ns, 0, .release);
     const p = pump orelse return;
+    stats.works += 1;
     p();
     // CEF asks for its next work when it has one; the longest wait
     // keeps timers of the page going when it does not.
