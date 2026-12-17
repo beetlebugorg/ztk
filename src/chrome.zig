@@ -56,13 +56,13 @@ var cache: std.AutoHashMapUnmanaged(u32, Glyph) = .empty;
 
 pub fn init(a: std.mem.Allocator) void {
     gpa = a;
-    faces[@intFromEnum(Face.mono)] = ttf.Face.init(@embedFile("mono_regular")) catch null;
-    faces[@intFromEnum(Face.bold)] = ttf.Face.init(@embedFile("inter_bold")) catch null;
+    faces[@backingInt(Face.mono)] = ttf.Face.init(@embedFile("mono_regular")) catch null;
+    faces[@backingInt(Face.bold)] = ttf.Face.init(@embedFile("inter_bold")) catch null;
 }
 
 fn glyph(face: Face, size: f32, c: u8) ?Glyph {
-    const f = &(faces[@intFromEnum(face)] orelse return null);
-    const k: u32 = (@as(u32, @intFromEnum(face)) << 30) | (@as(u32, @intFromFloat(size * 4)) << 8) | c;
+    const f = &(faces[@backingInt(face)] orelse return null);
+    const k: u32 = (@as(u32, @backingInt(face)) << 30) | (@as(u32, @intFromFloat(size * 4)) << 8) | c;
     if (cache.get(k)) |g| return g;
     const id = f.glyphIndex(c);
     const scale = size / @as(f32, @floatFromInt(f.units_per_em));
@@ -171,6 +171,37 @@ fn fieldsWidth(fields: []const Field) f32 {
     return w;
 }
 
+/// The count of the first fields of LEFT that fit in ROOM pixels with all
+/// of RIGHT and a gap between them. The first 4 fields always stay.
+fn fitCount(left: []const Field, right: []const Field, room: f32) usize {
+    var n = left.len;
+    while (n > 4 and fieldsWidth(left[0..n]) + 24 + fieldsWidth(right) > room) n -= 1;
+    return n;
+}
+
+test "the fields of the two ends of the strip do not meet" {
+    const t = std.testing;
+    init(t.allocator);
+    defer {
+        var it = cache.valueIterator();
+        while (it.next()) |g| g.bm.deinit(t.allocator);
+        cache.deinit(t.allocator);
+        cache = .empty;
+    }
+    const left = [_]Field{
+        .{ .key = "FPS", .value = "60", .slot = 2 },               .{ .key = "MAX", .value = "17", .slot = 4 },
+        .{ .key = "CPU", .value = "43%", .sep = true, .slot = 4 }, .{ .key = "MEM", .value = "78", .slot = 5 },
+        .{ .key = "S", .value = "4", .sep = true, .slot = 4 },     .{ .key = "D", .value = "28", .slot = 4 },
+        .{ .key = "C", .value = "1", .slot = 4 },
+    };
+    const right = [_]Field{ .{ .key = "TX", .value = "12", .slot = 5 }, .{ .key = "RX", .value = "9", .slot = 5 } };
+    const all = fieldsWidth(&left) + 24 + fieldsWidth(&right);
+    try t.expectEqual(left.len, fitCount(&left, &right, all));
+    const n = fitCount(&left, &right, all - 1);
+    try t.expect(n < left.len and n >= 4);
+    try t.expect(fieldsWidth(left[0..n]) + 24 + fieldsWidth(&right) <= all - 1);
+}
+
 /// Draws the strip in rows Y0 to Y0 + `height` of the framebuffer MEM
 /// (STRIDE bytes for each row, W pixels): the name with the LED at the
 /// left, the name of the build (LABEL, if any) after the LED, then the
@@ -201,7 +232,10 @@ pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, label: []const u8, led: Led
     r.round(wx0, 5, wx1, h - 4, 5, edge);
     r.round(wx0 + 1, 6, wx1 - 1, h - 5, 4, lcd);
     r.fill(wx0 + 5, 6, wx1 - 5, 8, lcd_shade);
-    put(r, @floatFromInt(wx0 + 12), 25, left);
+    // The fields of the two ends must not meet: with too little room, the
+    // last fields of the left end (the stage times) go first.
+    const n = fitCount(left, right, @floatFromInt(wx1 - wx0 - 24));
+    put(r, @floatFromInt(wx0 + 12), 25, left[0..n]);
     put(r, @as(f32, @floatFromInt(wx1 - 12)) - fieldsWidth(right), 25, right);
 }
 
