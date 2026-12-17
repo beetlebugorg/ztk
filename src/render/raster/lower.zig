@@ -185,8 +185,30 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
     const ba = byte(q.border_color[3] * op * 255);
     // A box of one color with one radius and one border width: one rbox,
     // whose shader gives each pixel its coverage from the shape.
+    // The fill covers its solid core; the rbox runs only on the strips
+    // around it, where the edge, the corners, and the border are.
     if (flat and q.shape == 0) if (rboxOf(q, b, fa, ba)) |p| {
-        out.add(p);
+        const core = raster.solidCore(q, img);
+        const has_core = core[2] > core[0] and core[3] > core[1];
+        if (has_core and fa > 0) out.add(.{
+            .x0 = @intCast(core[0]),
+            .y0 = @intCast(core[1]),
+            .x1 = @intCast(core[2]),
+            .y1 = @intCast(core[3]),
+            .kind = .fill,
+            .a = fa,
+            .color = rgb(q.fill),
+        });
+        const c: [4]i32 = if (has_core) core else .{ b[0], b[3], b[0], b[3] };
+        for (strips(b, c)) |r| {
+            if (r[2] <= r[0] or r[3] <= r[1]) continue;
+            var e = p;
+            e.x0 = @intCast(r[0]);
+            e.y0 = @intCast(r[1]);
+            e.x1 = @intCast(r[2]);
+            e.y1 = @intCast(r[3]);
+            out.add(e);
+        }
         return true;
     };
     // The table of a gradient, over the bounds: each primitive of the
