@@ -744,7 +744,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "nearest")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} nearest y\"", .{w.path});
-        return .{ .int = nearest(w, try it.int(argv[2]), false) };
+        return .{ .int = nearest(w, try options.intArg(it, argv[2]), false) };
     }
     if (std.mem.eql(u8, sub, "scan")) {
         if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark|dragto x y\"", .{w.path});
@@ -896,7 +896,7 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
         if (!y) {
             // Tcl_GetIntFromObj in ListboxXviewSubCmd (listbox.c).
             const t = try it.str(argv[2]);
-            xi = std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
+            xi = if (!it.tcl9()) try options.intArg(it, argv[2]) else std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
                 return options.notInt(it, t);
         }
         const i = if (y) try getIndex(w, it, argv[2], false) else xi;

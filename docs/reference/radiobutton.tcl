@@ -233,7 +233,8 @@ command radiobutton {
             radiobutton .font -font {Helvetica 12 bold}
             .font cget -font
         } {Helvetica 12 bold}
-        error {radiobutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {radiobutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {radiobutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -foreground {
         look {#b91c1c #2563eb} -with {-text Small -variable ::ref::off -value 1}

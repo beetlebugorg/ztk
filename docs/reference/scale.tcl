@@ -176,7 +176,8 @@ command scale {
             scale .font -font {Helvetica 12 bold}
             .font cget -font
         } {Helvetica 12 bold}
-        error {scale .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {scale .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {scale .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -foreground {
         value COLOR

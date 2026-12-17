@@ -206,7 +206,8 @@ command label {
             A font name, such as `TkDefaultFont`, or a font description, such as `{Helvetica 12 bold}` or `{-family Helvetica -size 12}`. A larger font makes a larger label. A family that does not exist falls back to a font of the system.
         }
         error {label .fo4 -font {Helvetica 12 weird}} {unknown font style "weird"} {TK LOOKUP FONT_STYLE weird}
-        error {label .fo5 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {label .fo5 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {label .fo5 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
         error {label .fo6 -font {-family Helvetica -weight heavy}} {bad -weight value "heavy": must be normal, or bold} {TK LOOKUP -weight heavy}
         error {label .fo7 -font {}} {font "" doesn't exist} {TK LOOKUP FONT {}} -tcl 8.6
         error {label .fo7 -font {}} {font "" does not exist} {TK LOOKUP FONT {}} -tcl 9.1

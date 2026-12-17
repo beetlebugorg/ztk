@@ -200,7 +200,8 @@ command text {
             text .font -font {Helvetica 12 bold}
             .font cget -font
         } {Helvetica 12 bold}
-        error {text .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {text .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -foreground {
         look {#b91c1c #2563eb} -with {-width 24 -height 3}

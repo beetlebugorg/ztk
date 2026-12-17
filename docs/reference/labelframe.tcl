@@ -85,7 +85,8 @@ command labelframe {
             labelframe .font -font {Helvetica 12 bold}
             .font cget -font
         } {Helvetica 12 bold}
-        error {labelframe .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {labelframe .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {labelframe .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -foreground {
         look {#b91c1c #2563eb} -with {-text Name -width 120 -height 50}

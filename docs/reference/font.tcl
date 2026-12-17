@@ -76,7 +76,8 @@ command font {
                 font create Px -size -20
                 font configure Px -size
             } 15
-            error {font create Sz2 -size big} {expected integer but got "big"} {TCL VALUE NUMBER}
+            error {font create Sz2 -size big} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+            error {font create Sz2 -size big} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
         }
         option -weight {
             value WEIGHT

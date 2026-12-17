@@ -1443,7 +1443,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
     }
     if (std.mem.eql(u8, name, "sashpos")) {
         if (argv.len != 3 and argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} sashpos index ?newpos?\"", .{w.path});
-        const i = try sashNumber(it, argv[2]);
+        const i = try options.intArg(it, argv[2]);
         if (i < 0 or d.panes.items.len < 2 or i >= d.panes.items.len - 1) return it.failCode("TTK PANE SASH_INDEX", "sash index {d} out of range", .{i});
         const idx: usize = @intCast(i);
         if (argv.len == 3) return .{ .int = ttkSashpos(w, idx) };
@@ -1543,17 +1543,4 @@ pub fn register(app: *App) !void {
         \\bind Panedwindow <ButtonRelease-2> {::ztk::priv::paned release %W %x %y}
         \\unset ztk_class
     );
-}
-
-/// The index of a sash for `sashpos`: an integer. Tcl 8.6 gives the codes
-/// of Tcl_GetIntFromObj, TCL VALUE INTEGER and ARITH IOVERFLOW.
-fn sashNumber(it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
-    if (it.tcl9()) return it.int(v);
-    const t = try it.str(v);
-    const n = std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch |e| {
-        if (e == error.Overflow) return it.failCode("ARITH IOVERFLOW {integer value too large to represent}", "integer value too large to represent", .{});
-        return it.failCode("TCL VALUE INTEGER", "expected integer but got \"{s}\"", .{t});
-    };
-    if (n > std.math.maxInt(i32) or n < std.math.minInt(i32)) return it.failCode("ARITH IOVERFLOW {integer value too large to represent}", "integer value too large to represent", .{});
-    return n;
 }

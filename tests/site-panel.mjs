@@ -88,8 +88,14 @@ async function checkPane(where, pane, name) {
   // the layout of the last of them (ztk Docs run of 2026-12-12).
   const last = `${pane}?.querySelector(".fm-part table, .fm-related")`;
   await until(`!!${last} && !!${pane}?.querySelector(".fm-run")`, 10000);
-  const part = await js(`!!${pane}?.querySelector(".fm-part")`);
-  for (const [sel, what] of part ? partOfPage : parts) check(await until(`!!${pane}?.querySelector(${JSON.stringify(sel)})`, 10000), `${where} ${name}: ${what}`);
+  // The pane can still swap the usage line for the part of the page here:
+  // each wait reads the layout that the pane has at that moment.
+  const whats = [...new Set([...parts, ...partOfPage].map(([, what]) => what))];
+  for (const what of whats) {
+    const sel = (list) => JSON.stringify(list.find(([, w]) => w === what)?.[0] ?? "");
+    const pick = `(${pane}?.querySelector(".fm-part") ? ${sel(partOfPage)} : ${sel(parts)})`;
+    check(await until(`${pick} === "" || !!${pane}?.querySelector(${pick})`, 10000), `${where} ${name}: ${what}`);
+  }
   check(await until(`(${pane}?.querySelector(".fm-run-out")?.textContent ?? "") !== ""`), `${where} ${name}: the run gives an output`);
   const out = await js(`${pane}?.querySelector(".fm-run-out")?.textContent ?? ""`);
   check(!/^error/m.test(out), `${where} ${name}: the run gives no error: ${out.slice(0, 80)}`);

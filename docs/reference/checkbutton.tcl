@@ -233,7 +233,8 @@ command checkbutton {
             checkbutton .font -font {Helvetica 12 bold}
             .font cget -font
         } {Helvetica 12 bold}
-        error {checkbutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER}
+        error {checkbutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
+        error {checkbutton .font2 -font {Helvetica big}} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -foreground {
         look {#b91c1c #2563eb} -with {-text Agree -variable ::ref::off}

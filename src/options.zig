@@ -1134,6 +1134,24 @@ pub fn badManagedSpec(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     return it.failCode("TTK SLAVE SPEC", "Invalid slave specification {s}", .{t});
 }
 
+/// An integer argument of a widget command, as Tcl_GetIntFromObj reads it:
+/// in Tcl 8.6 a bad word gives TCL VALUE INTEGER and a number past 32 bits
+/// gives ARITH IOVERFLOW; Tcl 9.1 mode reads it as ztcl does.
+pub fn intArg(it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
+    if (it.tcl9()) return it.int(v);
+    const t = try it.str(v);
+    const n = std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch |e| {
+        if (e == error.Overflow) return overflow(it);
+        return notInt(it, t);
+    };
+    if (n > std.math.maxInt(u32) or n < std.math.minInt(i32)) return overflow(it);
+    return n;
+}
+
+fn overflow(it: *ztcl.Interp) ztcl.Error {
+    return it.failCode("ARITH IOVERFLOW {integer value too large to represent}", "integer value too large to represent", .{});
+}
+
 /// The error of a word that is not an integer: `TCL VALUE INTEGER`, and
 /// `TCL VALUE NUMBER` in Tcl 9.1.
 pub fn notInt(it: *ztcl.Interp, text: []const u8) ztcl.Error {

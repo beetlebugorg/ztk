@@ -493,6 +493,9 @@ test "ttk: frame padding, panedwindow cursor, and sashpos give the errors of wis
         .{ "ttk::panedwindow .q; list [catch {.q sashpos x} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
         .{ "list [catch {.q sashpos 0} m] $m $::errorCode", "1 {sash index 0 out of range} {TTK PANE SASH_INDEX}" },
         .{ "list [catch {ttk::labelframe .lf -labelanchor x} m] $m $::errorCode", "1 {Bad label anchor specification x} {TTK LABEL ANCHOR}" },
+        .{ "listbox .lb; list [catch {.lb nearest x} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
+        .{ "list [catch {.lb xview 99999999999999999999} m] $::errorCode", "1 {ARITH IOVERFLOW {integer value too large to represent}}" },
+        .{ "list [catch {label .fl -font {Helvetica x}} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }

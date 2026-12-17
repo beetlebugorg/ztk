@@ -861,6 +861,7 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
+8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -1427,7 +1428,7 @@
 8.6	button	.w cget -disabledforeground	crc:1048696490	same
 8.6		button .w -font {Helvetica 12}	crc:1619565830	same
 8.6		button .w -font {}	crc:3091329830	same
-8.6		button .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		button .w -font {Helvetica x}	crc:1741025496	same
 8.6	button	.w cget -font	crc:3812271271	same
 8.6		button .w -foreground red	crc:1619565830	same
 8.6		button .w -foreground #123456	crc:1619565830	same
@@ -1616,7 +1617,7 @@
 8.6	checkbutton	.w cget -disabledforeground	crc:1048696490	same
 8.6		checkbutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		checkbutton .w -font {}	crc:3091329830	same
-8.6		checkbutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		checkbutton .w -font {Helvetica x}	crc:1741025496	same
 8.6	checkbutton	.w cget -font	crc:3812271271	same
 8.6		checkbutton .w -foreground red	crc:1619565830	same
 8.6		checkbutton .w -foreground #123456	crc:1619565830	same
@@ -1863,7 +1864,7 @@
 8.6	entry	.w cget -exportselection	crc:3873242514	same
 8.6		entry .w -font {Helvetica 12}	crc:1619565830	same
 8.6		entry .w -font {}	crc:3091329830	same
-8.6		entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		entry .w -font {Helvetica x}	crc:1741025496	same
 8.6	entry	.w cget -font	crc:473905229	same
 8.6		entry .w -foreground red	crc:1619565830	same
 8.6		entry .w -foreground #123456	crc:1619565830	same
@@ -2313,7 +2314,7 @@
 8.6	label	.w cget -disabledforeground	crc:1048696490	same
 8.6		label .w -font {Helvetica 12}	crc:1619565830	same
 8.6		label .w -font {}	crc:3091329830	same
-8.6		label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		label .w -font {Helvetica x}	crc:1741025496	same
 8.6	label	.w cget -font	crc:3812271271	same
 8.6		label .w -foreground red	crc:1619565830	same
 8.6		label .w -foreground #123456	crc:1619565830	same
@@ -2423,7 +2424,7 @@
 8.6	labelframe	.w cget -class	crc:3728911348	same
 8.6		labelframe .w -font {Helvetica 12}	crc:1619565830	same
 8.6		labelframe .w -font {}	crc:3091329830	same
-8.6		labelframe .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		labelframe .w -font {Helvetica x}	crc:1741025496	same
 8.6	labelframe	.w cget -font	crc:3812271271	same
 8.6		labelframe .w -foreground red	crc:1619565830	same
 8.6		labelframe .w -foreground #123456	crc:1619565830	same
@@ -2553,7 +2554,7 @@
 8.6	listbox	.w cget -exportselection	crc:3873242514	same
 8.6		listbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		listbox .w -font {}	crc:3091329830	same
-8.6		listbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		listbox .w -font {Helvetica x}	crc:1741025496	same
 8.6	listbox	.w cget -font	crc:3812271271	same
 8.6		listbox .w -foreground red	crc:1619565830	same
 8.6		listbox .w -foreground #123456	crc:1619565830	same
@@ -2798,20 +2799,20 @@
 8.6	listbox	.w itemconfigure .w	crc:2706182140	same
 8.6	listbox	.w itemconfigure .	crc:3498717826	same
 8.6	listbox	.w nearest	crc:2402691894	same
-8.6	listbox	.w nearest {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest 1.5	1 {expected integer but got "1.5"} {TCL VALUE NUMBER}	differs
+8.6	listbox	.w nearest {}	crc:3253032991	same
+8.6	listbox	.w nearest x	crc:1741025496	same
+8.6	listbox	.w nearest 99999999999999999999	crc:1532354802	same
+8.6	listbox	.w nearest 1.5	crc:2075006425	same
 8.6	listbox	.w nearest -1	crc:2572673079	same
-8.6	listbox	.w nearest end-1	1 {expected integer but got "end-1"} {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	differs
+8.6	listbox	.w nearest end-1	crc:3351748160	same
+8.6	listbox	.w nearest hé中	crc:1658883647	same
+8.6	listbox	.w nearest -no_such_option	crc:2538176292	same
+8.6	listbox	.w nearest red	crc:3328844536	same
 8.6	listbox	.w nearest 10	crc:2572673079	same
-8.6	listbox	.w nearest 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	differs
+8.6	listbox	.w nearest 1c	crc:1622792216	same
 8.6	listbox	.w nearest -3	crc:2572673079	same
-8.6	listbox	.w nearest .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	differs
-8.6	listbox	.w nearest .	1 {expected integer but got "."} {TCL VALUE NUMBER}	differs
+8.6	listbox	.w nearest .w	crc:4259941171	same
+8.6	listbox	.w nearest .	crc:2394365406	same
 8.6	listbox	.w scan	crc:2444045107	same
 8.6	listbox	.w scan {}	crc:2444045107	same
 8.6	listbox	.w scan x	crc:2444045107	same
@@ -2875,7 +2876,7 @@
 8.6	listbox	.w xview	crc:3817236668	same
 8.6	listbox	.w xview {}	crc:3253032991	same
 8.6	listbox	.w xview x	crc:1741025496	same
-8.6	listbox	.w xview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE INTEGER}	differs
+8.6	listbox	.w xview 99999999999999999999	crc:1532354802	same
 8.6	listbox	.w xview 1.5	crc:2075006425	same
 8.6	listbox	.w xview -1	crc:4291182041	same
 8.6	listbox	.w xview end-1	crc:3351748160	same
@@ -2946,7 +2947,7 @@
 8.6	menu	.w cget -disabledforeground	crc:1048696490	same
 8.6		menu .w -font {Helvetica 12}	crc:1619565830	same
 8.6		menu .w -font {}	crc:3091329830	same
-8.6		menu .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		menu .w -font {Helvetica x}	crc:1741025496	same
 8.6	menu	.w cget -font	crc:3673487718	same
 8.6		menu .w -foreground red	crc:1619565830	same
 8.6		menu .w -foreground #123456	crc:1619565830	same
@@ -3267,7 +3268,7 @@
 8.6	menubutton	.w cget -disabledforeground	crc:1048696490	same
 8.6		menubutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		menubutton .w -font {}	crc:3091329830	same
-8.6		menubutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		menubutton .w -font {Helvetica x}	crc:1741025496	same
 8.6	menubutton	.w cget -font	crc:3812271271	same
 8.6		menubutton .w -foreground red	crc:1619565830	same
 8.6		menubutton .w -foreground #123456	crc:1619565830	same
@@ -3401,7 +3402,7 @@
 8.6	message	.w cget -cursor	crc:4291182041	same
 8.6		message .w -font {Helvetica 12}	crc:1619565830	same
 8.6		message .w -font {}	crc:3091329830	same
-8.6		message .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		message .w -font {Helvetica x}	crc:1741025496	same
 8.6	message	.w cget -font	crc:3812271271	same
 8.6		message .w -foreground red	crc:1619565830	same
 8.6		message .w -foreground #123456	crc:1619565830	same
@@ -3738,7 +3739,7 @@
 8.6	radiobutton	.w cget -disabledforeground	crc:1048696490	same
 8.6		radiobutton .w -font {Helvetica 12}	crc:1619565830	same
 8.6		radiobutton .w -font {}	crc:3091329830	same
-8.6		radiobutton .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		radiobutton .w -font {Helvetica x}	crc:1741025496	same
 8.6	radiobutton	.w cget -font	crc:3812271271	same
 8.6		radiobutton .w -foreground red	crc:1619565830	same
 8.6		radiobutton .w -foreground #123456	crc:1619565830	same
@@ -3970,7 +3971,7 @@
 8.6	scale	.w cget -digits	crc:1583389431	same
 8.6		scale .w -font {Helvetica 12}	crc:1619565830	same
 8.6		scale .w -font {}	crc:3091329830	same
-8.6		scale .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		scale .w -font {Helvetica x}	crc:1741025496	same
 8.6	scale	.w cget -font	crc:3812271271	same
 8.6		scale .w -foreground red	crc:1619565830	same
 8.6		scale .w -foreground #123456	crc:1619565830	same
@@ -4385,7 +4386,7 @@
 8.6	spinbox	.w cget -exportselection	crc:3873242514	same
 8.6		spinbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		spinbox .w -font {}	crc:3091329830	same
-8.6		spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		spinbox .w -font {Helvetica x}	crc:1741025496	same
 8.6	spinbox	.w cget -font	crc:473905229	same
 8.6		spinbox .w -foreground red	crc:1619565830	same
 8.6		spinbox .w -foreground #123456	crc:1619565830	same
@@ -5056,7 +5057,7 @@
 8.6	ttk::combobox	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::combobox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::combobox .w -font {}	crc:3091329830	same
-8.6		ttk::combobox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		ttk::combobox .w -font {Helvetica x}	crc:1741025496	same
 8.6	ttk::combobox	.w cget -font	crc:473905229	same
 8.6		ttk::combobox .w -foreground red	crc:1619565830	same
 8.6		ttk::combobox .w -foreground #123456	crc:1619565830	same
@@ -5378,7 +5379,7 @@
 8.6	ttk::entry	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::entry .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::entry .w -font {}	crc:3091329830	same
-8.6		ttk::entry .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		ttk::entry .w -font {Helvetica x}	crc:1741025496	same
 8.6	ttk::entry	.w cget -font	crc:473905229	same
 8.6		ttk::entry .w -foreground red	crc:1619565830	same
 8.6		ttk::entry .w -foreground #123456	crc:1619565830	same
@@ -5775,7 +5776,7 @@
 8.6	ttk::label	.w cget -cursor	crc:4291182041	same
 8.6		ttk::label .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::label .w -font {}	crc:1619565830	same
-8.6		ttk::label .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		ttk::label .w -font {Helvetica x}	crc:1741025496	same
 8.6	ttk::label	.w cget -font	crc:4291182041	same
 8.6		ttk::label .w -foreground red	crc:1619565830	same
 8.6		ttk::label .w -foreground #123456	crc:1619565830	same
@@ -7276,7 +7277,7 @@
 8.6	ttk::spinbox	.w cget -exportselection	crc:3873242514	same
 8.6		ttk::spinbox .w -font {Helvetica 12}	crc:1619565830	same
 8.6		ttk::spinbox .w -font {}	crc:3091329830	same
-8.6		ttk::spinbox .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		ttk::spinbox .w -font {Helvetica x}	crc:1741025496	same
 8.6	ttk::spinbox	.w cget -font	crc:473905229	same
 8.6		ttk::spinbox .w -foreground red	crc:1619565830	same
 8.6		ttk::spinbox .w -foreground #123456	crc:1619565830	same
@@ -9835,7 +9836,7 @@
 8.6	text	.w cget -exportselection	crc:3873242514	same
 8.6		text .w -font {Helvetica 12}	crc:1619565830	same
 8.6		text .w -font {}	crc:3091329830	same
-8.6		text .w -font {Helvetica x}	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
+8.6		text .w -font {Helvetica x}	crc:1741025496	same
 8.6	text	.w cget -font	crc:3622038607	same
 8.6		text .w -foreground red	crc:1619565830	same
 8.6		text .w -foreground #123456	crc:1619565830	same
@@ -12151,6 +12152,7 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
+9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -22205,7 +22207,7 @@
 9.1		font measure .w	crc:1357954866	same
 9.1		font measure .	crc:1357954866	same
 9.1		font metrics	crc:1634189823	same
-9.1		font metrics {}	0 crc:44:1561728514 {}	differs
+9.1		font metrics {}	1 {font "" does not exist} {TK LOOKUP FONT {}}	differs
 9.1		font metrics x	0 crc:44:1561728514 {}	differs
 9.1		font metrics 99999999999999999999	0 crc:44:1561728514 {}	differs
 9.1		font metrics 1.5	0 crc:44:1561728514 {}	differs

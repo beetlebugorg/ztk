@@ -309,7 +309,7 @@ fn sizeOf(s: []const u8) ?f64 {
 fn checkAttr(it: *ztcl.Interp, name: []const u8, s: []const u8) ztcl.Error!void {
     if (eq(name, "-family")) return;
     if (eq(name, "-size")) {
-        if (sizeOf(s) == null) return options.failCode(it, "TCL VALUE NUMBER", null, "expected integer but got \"{s}\"", .{s});
+        if (sizeOf(s) == null) return options.notInt(it, s);
     } else if (eq(name, "-weight")) {
         if (!eq(s, "bold") and !eq(s, "normal")) return options.failCode(it, "TK LOOKUP -weight", s, "bad -weight value \"{s}\": must be normal, or bold", .{s});
     } else if (eq(name, "-slant")) {
@@ -359,7 +359,7 @@ pub fn check(app: *App, text: []const u8) ztcl.Error!void {
     }
     if (words.len >= 2) {
         const s = try it.str(words[1]);
-        if (sizeOf(s) == null) return options.failCode(it, "TCL VALUE NUMBER", null, "expected integer but got \"{s}\"", .{s});
+        if (sizeOf(s) == null) return options.notInt(it, s);
     }
     if (words.len > 2) for (words[2..]) |wv| {
         for (try it.list(wv)) |sv| {
