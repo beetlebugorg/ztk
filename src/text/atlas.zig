@@ -75,6 +75,9 @@ pub const Atlas = struct {
     /// Counts up when the page starts again: the places of the glyphs
     /// that quads hold are then stale. Adding a glyph does not change it.
     restarts: u32 = 0,
+    /// Counts the glyph and outline images that the page rasterized
+    /// (`ZTK_FRAME_STATS`, ztk#2385).
+    rasterized: u32 = 0,
     /// The regions of the page that changed since `takePatches`: x, y, w, h.
     pending: std.ArrayListUnmanaged([4]u32) = .empty,
     /// Counts the takes that gave patches. `takePatchesFor` compares it
@@ -286,12 +289,14 @@ pub const Atlas = struct {
         defer bm.deinit(a.gpa);
         const entry = try a.place(bm);
         try a.outlines.put(a.gpa, key, entry);
+        a.rasterized +%= 1;
         return entry;
     }
 
     /// Puts the image of a glyph in the page under `key`.
     fn put(a: *Atlas, key: Key, bm: raster.Bitmap) !AtlasGlyph {
         const entry = try a.place(bm);
+        a.rasterized +%= 1;
         try a.map.put(a.gpa, key, entry);
         return entry;
     }
@@ -657,4 +662,23 @@ test "atlas: a paint runs at most max_tries times" {
         if (!a.paintAgain()) break;
     }
     try std.testing.expectEqual(@as(u32, Atlas.max_tries), n);
+}
+
+test "atlas: each new glyph and outline counts as one rasterization" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    const bytes = try gpa.alloc(u8, 10 * 10);
+    defer gpa.free(bytes);
+    @memset(bytes, 0xff);
+    _ = try putSquare(&a, 1, 10, bytes);
+    _ = try putSquare(&a, 2, 10, bytes);
+    try std.testing.expectEqual(@as(u32, 2), a.rasterized);
+    // A square outline at two sizes, then the first size again from the map.
+    const pts = [_]f32{ 0, 0, 4, 0, 4, 4, 0, 4 };
+    const ends = [_]u16{4};
+    _ = try a.getOutline(7, 40, 0, &pts, &ends);
+    _ = try a.getOutline(7, 80, 0, &pts, &ends);
+    _ = try a.getOutline(7, 40, 0, &pts, &ends);
+    try std.testing.expectEqual(@as(u32, 4), a.rasterized);
 }

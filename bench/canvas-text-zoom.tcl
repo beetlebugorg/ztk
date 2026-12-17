@@ -3,6 +3,8 @@
 # zoomed by the view from 0.25x to 8x and back in steps of 10%, then
 # turned from 0 to 360 degrees in steps of 10 by -angle.
 # Use: ztk --headless bench/canvas-text-zoom.tcl ?count?
+# With ZTK_FRAME_STATS=1 the end gives the glyph rasterizations and the
+# atlas restarts of the run.
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set n [expr {$argc > 0 ? [lindex $argv 0] : 10000}]
@@ -45,4 +47,4 @@ for {set a 10} {$a <= 360} {incr a 10} {
 puts "items $n"
 stats zoom $zoom
 stats turn $turn
-exit
+destroy .
