@@ -681,6 +681,13 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     const m0: i32 = std.math.clamp(pxCeil(left + m - 0.5), b[0], b[2]);
     const m1: i32 = std.math.clamp(pxCeil(right - m - 0.5), m0, b[2]);
     var y = b[1];
+    if (RoundRows.of(q)) |rr| {
+        while (y < b[3]) : (y += 1) {
+            const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+            rr.row(alpha, q, row, b[0], b[2], y, flat);
+        }
+        return;
+    }
     while (y < b[3]) : (y += 1) {
         const py = @as(f32, @floatFromInt(y)) + 0.5;
         const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
@@ -701,6 +708,105 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
         edgeSpan(alpha, q, row, x, b[2], y, flat);
     }
 }
+
+/// The rows of a box with round corners of one radius and a border of one
+/// width, such as a circle or a ring. For each row, the half widths of
+/// the outer and the inner shape, grown and shrunk by a pixel, give the
+/// pixels whose coverage is whole: in the inner shape less a pixel the
+/// fill is 1; outside the outer shape and a pixel there is nothing; in
+/// the outer shape less a pixel and out of the inner shape and a pixel
+/// the border is 1. One span draws each run of those; only the pixels
+/// near an edge find their distance. The margin of a pixel is twice the
+/// half pixel that a whole coverage needs, so the rounding of the floats
+/// cannot change a pixel.
+const RoundRows = struct {
+    cx: f32,
+    cy: f32,
+    // Half width, half height, and radius of the outer and inner shape.
+    o: [3]f32,
+    i: [3]f32,
+    has_inner: bool,
+
+    fn of(q: *const Quad) ?RoundRows {
+        if (q.shape != 0) return null;
+        const rad = q.radii[0];
+        if (q.radii[1] != rad or q.radii[2] != rad or q.radii[3] != rad) return null;
+        const bw = q.border[0];
+        if (q.border[1] != bw or q.border[2] != bw or q.border[3] != bw) return null;
+        if (!(q.rect[2] > 0 and q.rect[3] > 0) or !(rad >= 0) or !(bw >= 0) or !std.math.isFinite(rad) or !std.math.isFinite(bw)) return null;
+        const hw = q.rect[2] * 0.5;
+        const hh = q.rect[3] * 0.5;
+        var rr: RoundRows = .{
+            .cx = q.rect[0] + hw,
+            .cy = q.rect[1] + hh,
+            .o = .{ hw, hh, @min(rad, @min(hw, hh)) },
+            .i = undefined,
+            .has_inner = true,
+        };
+        if (bw == 0) {
+            rr.i = rr.o;
+        } else {
+            const iw = q.rect[2] - 2 * bw;
+            const ih = q.rect[3] - 2 * bw;
+            if (iw <= 0 or ih <= 0) {
+                rr.has_inner = false;
+                rr.i = .{ 0, 0, 0 };
+            } else rr.i = .{ iw * 0.5, ih * 0.5, @min(@max(rad - bw, 0), @min(iw * 0.5, ih * 0.5)) };
+        }
+        return rr;
+    }
+
+    /// The half width at the distance DY from the center of the shape S
+    /// grown by G (shrunk for a negative G), or -1 for none.
+    fn half(sh: [3]f32, dy: f32, g: f32) f32 {
+        const hw = sh[0] + g;
+        const hh = sh[1] + g;
+        const r = @max(sh[2] + g, 0);
+        if (hw <= 0 or hh <= 0 or dy >= hh) return -1;
+        if (dy <= hh - r) return hw;
+        const qy = dy - (hh - r);
+        return hw - r + @sqrt(@max(r * r - qy * qy, 0));
+    }
+
+    /// The pixels whose centers are within E of the center column.
+    fn span(rr: *const RoundRows, e: f32, x0: i32, x1: i32) [2]i32 {
+        if (!(e > 0)) return .{ x0, x0 };
+        const lo: i32 = @intFromFloat(@max(@floor(rr.cx - e - 0.5) + 1, @as(f32, @floatFromInt(x0))));
+        const hi: i32 = @intFromFloat(@min(@ceil(rr.cx + e - 0.5), @as(f32, @floatFromInt(x1))));
+        return if (hi > lo) .{ lo, hi } else .{ x0, x0 };
+    }
+
+    fn in(s: [2]i32, x: i32) bool {
+        return x >= s[0] and x < s[1];
+    }
+
+    fn row(rr: *const RoundRows, comptime alpha: bool, q: *const Quad, dst: []u8, x0: i32, x1: i32, y: i32, flat: bool) void {
+        const py = @as(f32, @floatFromInt(y)) + 0.5;
+        const dy = @abs(py - rr.cy);
+        const o_full = rr.span(half(rr.o, dy, -1), x0, x1);
+        const o_any = rr.span(half(rr.o, dy, 1), x0, x1);
+        const i_full = if (rr.has_inner) rr.span(half(rr.i, dy, -1), x0, x1) else [2]i32{ x0, x0 };
+        const i_any = if (rr.has_inner) rr.span(half(rr.i, dy, 1), x0, x1) else [2]i32{ x0, x0 };
+        var cuts = [_]i32{ o_any[0], o_full[0], i_any[0], i_full[0], i_full[1], i_any[1], o_full[1], o_any[1], x1 };
+        std.mem.sort(i32, &cuts, {}, std.sort.asc(i32));
+        var x = x0;
+        for (cuts) |end| {
+            const e = @min(end, x1);
+            if (e <= x) continue;
+            if (!in(o_any, x)) {
+                // No coverage: nothing to draw.
+            } else if (in(i_full, x)) {
+                evenSpan(alpha, q, dst, x, e, py, .{ .fill = 1, .border = 0 }, flat);
+            } else if (in(o_full, x) and !in(i_any, x)) {
+                evenSpan(alpha, q, dst, x, e, py, .{ .fill = 0, .border = 1 }, flat);
+            } else {
+                var k = x;
+                while (k < e) : (k += 1) boxPixel(alpha, q, dst[@as(usize, @intCast(k)) * 4 ..][0..4], k, y, flat);
+            }
+            x = e;
+        }
+    }
+};
 
 /// The pixels [s0, s1) of a row of a box, which all have the coverage C.
 fn evenSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i32, py: f32, c: Coverage, flat: bool) void {
