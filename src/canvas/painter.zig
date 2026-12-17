@@ -768,7 +768,9 @@ pub const Painter = struct {
         const sc = p.b.scene;
         const key = shapeKey(p, it);
         const mesh_kind = @backingInt(scene.Kind.mesh);
-        if (key == it.shapeKey() and key != 0) {
+        const anchor = p.anchorOf(it);
+        const col_now = colorWords(colorsOf(p.w, it, p.fg));
+        if (key == it.shapeKey() and key != 0 and movable(it, anchor) and recolor(it, col_now)) {
             // A widget recording sees only the calls of the Builder, and
             // this copy makes none: the widget keeps no picture of this
             // paint. A canvas that changes paints each frame anyway.
@@ -777,15 +779,32 @@ pub const Painter = struct {
             // scene, and each mesh quad moves to them.
             const pt0: u32 = @intCast(sc.mesh_pts.items.len);
             const ix0: u32 = @intCast(sc.mesh_idx.items.len);
+            // The item moved by whole device pixels since the paint was
+            // kept (the key has the part of a pixel): the paint moves too.
+            const was = it.shapeAnchor();
+            const dx: f32 = @floatCast(@round(anchor[0] - was[0]));
+            const dy: f32 = @floatCast(@round(anchor[1] - was[1]));
+            const moved = dx != 0 or dy != 0;
             try sc.mesh_pts.appendSlice(p.gpa, it.shapePts());
+            if (moved) for (sc.mesh_pts.items[pt0..]) |*m| {
+                m[0] += dx;
+                m[1] += dy;
+            };
             const idx = it.shapeIdx();
             try sc.mesh_idx.ensureUnusedCapacity(p.gpa, idx.len);
             for (sc.mesh_idx.addManyAsSliceAssumeCapacity(idx.len), idx) |*d, k| d.* = pt0 + k;
             const first = sc.quads.items.len;
             try sc.quads.appendSlice(p.gpa, it.shapeQuads());
-            for (sc.quads.items[first..]) |*q| if (q.kind == mesh_kind) {
-                q.mesh[0] += ix0;
-            };
+            for (sc.quads.items[first..]) |*q| {
+                if (q.kind == mesh_kind) q.mesh[0] += ix0;
+                if (moved) {
+                    q.rect[0] += dx;
+                    q.rect[1] += dy;
+                    // The hash of the points of a mesh tells the damage
+                    // that the mesh is another one.
+                    if (q.kind == mesh_kind) q.uv[0] = @bitCast(@as(u32, @bitCast(q.uv[0])) ^ @as(u32, @truncate(std.hash.Wyhash.hash(0, std.mem.asBytes(&[2]f32{ dx, dy })))));
+                }
+            }
             return;
         }
         const at = sc.quads.items.len;
@@ -821,7 +840,7 @@ pub const Painter = struct {
         };
         defer gpa.free(idx_rel);
         for (idx_src, idx_rel) |k, *o| o.* = k - @as(u32, @intCast(pt_at));
-        it.setShape(gpa, key, rel, sc.mesh_pts.items[pt_at..], idx_rel);
+        it.setShape(gpa, key, anchor, col_now, rel, sc.mesh_pts.items[pt_at..], idx_rel);
     }
 
     /// The key of the paint of a shape: each input of `itemPaint` for the
@@ -829,9 +848,15 @@ pub const Painter = struct {
     fn shapeKey(p: *Painter, it: *const ItemT) u64 {
         var h: Key = .{};
         h.add(@backingInt(it.type));
+        // The coordinates relative to the first point, and the part of a
+        // device pixel of the first point: an item that moves by whole
+        // pixels keeps its key, and the replay moves its paint.
         const c = it.coords();
         h.add(c.len);
-        for (c) |v| h.add(v);
+        for (c, 0..) |v, i| h.add(v - c[i & 1]);
+        const a = p.anchorOf(it);
+        h.add(a[0] - @floor(a[0]));
+        h.add(a[1] - @floor(a[1]));
         const style = it.style;
         // A shape with paint layers paints again after a change of a paint.
         if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) h.add(dataOf(p.w).paint_epoch);
@@ -849,10 +874,11 @@ pub const Painter = struct {
         };
         // The hash of a shared style has the text of each option.
         h.add(if (style.interned) style.hash else style.contentHash());
+        // Only whether each color is there: a change of a color keeps the
+        // shape (`recolor`).
         const col = colorsOf(p.w, it, p.fg);
-        for ([_]?geom.Color{ col.fill, col.outline }) |x| {
-            h.add(if (x) |v| @as(u64, 1) << 32 | @as(u32, @bitCast([4]u8{ v.r, v.g, v.b, v.a })) else 0);
-        }
+        h.add(col.fill != null);
+        h.add(col.outline != null);
         h.add(col.width);
         h.add(col.dash.n);
         h.add(col.dash.chars);
@@ -866,9 +892,89 @@ pub const Painter = struct {
                 h.add(x.oy);
             }
         }
-        for ([_]f64{ p.xf.ox, p.xf.oy, p.xf.s }) |v| h.add(v);
+        h.add(p.xf.s);
         for (p.xf.clip) |v| h.add(v);
         return if (h.v == 0) 1 else h.v;
+    }
+
+    /// A color as one word: 0 for none, else bit 32 and the bytes.
+    fn colorWord(x: ?geom.Color) u64 {
+        return if (x) |v| @as(u64, 1) << 32 | @as(u32, @bitCast([4]u8{ v.r, v.g, v.b, v.a })) else 0;
+    }
+
+    fn colorWords(col: Colors) [2]u64 {
+        return .{ colorWord(col.fill), colorWord(col.outline) };
+    }
+
+    /// The color of a quad for a color word, as the scene builder makes it.
+    fn quadColor(wd: u64) [4]f32 {
+        const b: [4]u8 = @bitCast(@as(u32, @truncate(wd)));
+        return .{ @as(f32, @floatFromInt(b[0])) / 255, @as(f32, @floatFromInt(b[1])) / 255, @as(f32, @floatFromInt(b[2])) / 255, @as(f32, @floatFromInt(b[3])) / 255 };
+    }
+
+    /// Gives the kept paint the colors NOW when only the colors changed:
+    /// each color of a quad that is exactly the old fill or the old outline
+    /// takes the new one. A quad of another kind, a color that is neither
+    /// (an opacity, a tint, a gradient), or an old fill equal to the old
+    /// outline with new colors that differ: the item paints again.
+    fn recolor(it: *ItemT, now: [2]u64) bool {
+        const was = it.shapeColors();
+        if (was[0] == now[0] and was[1] == now[1]) return true;
+        // The key has whether each color is there, so both words are not 0.
+        if (was[0] == was[1] and now[0] != now[1]) return false;
+        const old = [2][4]f32{ quadColor(was[0]), quadColor(was[1]) };
+        const new = [2][4]f32{ quadColor(now[0]), quadColor(now[1]) };
+        const Pick = struct {
+            fn of(v: [4]f32, o: [2][4]f32) ?usize {
+                for (o, 0..) |x, k| if (@reduce(.And, @as(@Vector(4, f32), x) == @as(@Vector(4, f32), v))) return k;
+                return null;
+            }
+        };
+        const box_kind = @backingInt(scene.Kind.box);
+        const mesh_kind = @backingInt(scene.Kind.mesh);
+        const qs = it.shapeQuads();
+        for (qs) |q| {
+            if (q.kind != box_kind and q.kind != mesh_kind) return false;
+            if (Pick.of(q.fill, old) == null) return false;
+            if (q.kind == box_kind) {
+                if (!@reduce(.And, @as(@Vector(4, f32), q.fill2) == @as(@Vector(4, f32), q.fill))) return false;
+                const bordered = q.border[0] != 0 or q.border[1] != 0 or q.border[2] != 0 or q.border[3] != 0;
+                if (bordered and Pick.of(q.border_color, old) == null) return false;
+            }
+        }
+        for (qs) |*q| {
+            const k = Pick.of(q.fill, old).?;
+            q.fill = new[k];
+            if (q.kind == box_kind) {
+                q.fill2 = new[k];
+                if (Pick.of(q.border_color, old)) |b| q.border_color = new[b];
+            }
+        }
+        it.setShapeColors(now);
+        return true;
+    }
+
+    /// A kept paint that the item moved can move only when the position of
+    /// each quad is in its rect and its mesh points. A ramp keeps the place
+    /// of its gradient in other fields, so it paints again.
+    fn movable(it: *const ItemT, anchor: [2]f64) bool {
+        const was = it.shapeAnchor();
+        if (@round(anchor[0] - was[0]) == 0 and @round(anchor[1] - was[1]) == 0) return true;
+        for (it.shapeQuads()) |q| switch (q.kind) {
+            @backingInt(scene.Kind.box), @backingInt(scene.Kind.shadow), @backingInt(scene.Kind.glyph), @backingInt(scene.Kind.mesh) => {},
+            else => return false,
+        };
+        return true;
+    }
+
+    /// The device pixel of the first point of an item: the logical point
+    /// of the transform at the scale of the scene. A replay moves the
+    /// kept paint by the whole pixels between two anchors.
+    fn anchorOf(p: *const Painter, it: *const ItemT) [2]f64 {
+        const c = it.coords();
+        if (c.len < 2) return .{ 0, 0 };
+        const s: f64 = p.b.scale;
+        return .{ (c[0] + p.xf.ox) * p.xf.s * s, (c[1] + p.xf.oy) * p.xf.s * s };
     }
 
     /// A hash of words: each step is one product of 128 bits, as in wyhash.

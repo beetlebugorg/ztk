@@ -444,6 +444,24 @@ fn cmdStalls(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     return .{ .str = out.written() };
 }
 
+/// Set by `tclos::keep`: the next kernel from the host goes to the card.
+var keep_next = false;
+
+/// `tclos::keep ?0|1?`: with 1 (the default), the next kernel that the
+/// host sends goes to NEXT.IMG of the card, and the board boots it from
+/// the card, with the image of the card as the fallback (`abboot.zig`).
+fn cmdKeep(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len > 2) return i.wrongArgs("tclos::keep ?0|1?");
+    keep_next = if (argv.len == 2) (try i.real(argv[1])) != 0 else true;
+    return .{ .str = if (keep_next) "1" else "0" };
+}
+
+/// `tclos::boot`: what the A/B boot did at the start.
+fn cmdBoot(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::boot");
+    return .{ .str = pi.abboot.note };
+}
+
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
     step();
     pi.smp.rest(idle_us);
@@ -463,6 +481,9 @@ fn fail(msg: []const u8) u32 {
 }
 
 fn run() u32 {
+    // The A/B boot, before the Wi-Fi takes the SDIO host: the fallback
+    // may start the next kernel of the card here, and not return.
+    pi.abboot.atStart();
     const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
@@ -525,6 +546,8 @@ fn run() u32 {
     it.register("tclos::frames", cmdFrames) catch return fail("no memory for tclos::frames");
     it.register("tclos::profile", cmdProfile) catch return fail("no memory for tclos::profile");
     it.register("tclos::stalls", cmdStalls) catch return fail("no memory for tclos::stalls");
+    it.register("tclos::keep", cmdKeep) catch return fail("no memory for tclos::keep");
+    it.register("tclos::boot", cmdBoot) catch return fail("no memory for tclos::boot");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
@@ -561,6 +584,9 @@ fn run() u32 {
             pi.printf("tclos: start a new kernel of {d} bytes from the host\n", .{img.len});
             // The render thread waits after it, and can leave its core.
             app.render.stopHeld();
+            // `tclos::keep`: the kernel goes to the card, and the board
+            // boots it from there, with this one as the fallback.
+            if (keep_next) pi.abboot.keep(img, pi.smp.others());
             pi.chain.boot(img, pi.smp.others());
         }
         if (pi.wifi.net.takeScript()) |src| {

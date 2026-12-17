@@ -1887,6 +1887,54 @@ test "canvas: a scroll inside the margin moves a node and draws what a full pain
     }
 }
 
+test "canvas: a kept shape that moves or changes color draws what a new paint draws" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 300x200; canvas .c -width 300 -height 200 -highlightthickness 0 -background #f4f0e8; pack .c -fill both -expand 1");
+    _ = try h.eval(".c paint create g -type linear -stops {0 #ff0000 1 #0000ff}");
+    _ = try h.eval(
+        \\.c create polygon 20 20 120 30 90 110 30 90 -fill #336699 -outline #112233 -width 3 -smooth 1 -tags a
+        \\.c create oval 150 20 230 90 -fill #cc8844 -outline #cc8844 -width 2 -tags b
+        \\.c create rectangle 40 120 140 180 -fill #88aa44 -outline black -tags c
+        \\.c create line 160 120 280 190 -width 5 -fill #aa2266 -tags d
+        \\.c create rectangle 180 110 260 150 -fills {{paint g}} -outline {} -tags e
+        \\update
+    );
+    const w = h.app.find(".c").?;
+    const steps = [_][]const u8{
+        ".c move all 3 0",
+        ".c itemconfigure a -fill #ff0000",
+        ".c move all 0 2; .c itemconfigure c -fill #000000 -outline #ffffff",
+        ".c itemconfigure b -fill #00ff00",
+        ".c itemconfigure d -fill #123456; .c move d -7 4",
+        ".c move all 0.5 0",
+        ".c move all -11 -6; .c itemconfigure a -outline #00ff00",
+        ".c move e 9 1",
+        ".c itemconfigure a -fill {}",
+        ".c itemconfigure a -fill #445566",
+    };
+    for (steps) |st| {
+        _ = try h.eval(st);
+        _ = try h.eval("update");
+        const fast = try canvasCopy(&h, t.allocator);
+        defer t.allocator.free(fast);
+        // A new paint of each item: no kept shape.
+        const d = @import("../canvas/canvas.zig").dataOf(w);
+        var id: u32 = 1;
+        while (id <= 5) : (id += 1) if (d.store.get(id)) |it| it.freeShape(h.app.gpa);
+        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        _ = try h.eval("update");
+        const full = h.head.image(h.win).?;
+        try t.expectEqual(full.pixels.len, fast.len);
+        for (full.pixels, fast, 0..) |a, f, px| {
+            if (@abs(@as(i16, a) - f) <= 1) continue;
+            std.debug.print("{s}: the frames differ at x {d} y {d}: {d} and {d}\n", .{ st, (px / 4) % full.width, (px / 4) / full.width, a, f });
+            return error.TestExpectedEqual;
+        }
+    }
+}
+
 test "canvas: changes records each change of an item once, and sends one CanvasChanged at idle" {
     var h: Harness = undefined;
     try h.init();

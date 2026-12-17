@@ -184,7 +184,11 @@ pub const TextCache = struct {
 /// then `npts` mesh points and `nidx` mesh indices. The points and the
 /// indices are relative to the first of the item: a quad of a mesh has its
 /// first index from 0, and an index counts from the first point.
-pub const ShapeHead = struct { key: u64, len: u32, npts: u32 = 0, nidx: u32 = 0 };
+/// `ax` and `ay`: the device pixel of the first point of the item when the
+/// paint was kept, so a replay can move the paint with the item.
+/// `colors`: the fill and the outline of the paint, as `Painter.colorWord`
+/// gives them, so a change of color only can keep the shape.
+pub const ShapeHead = struct { key: u64, len: u32, npts: u32 = 0, nidx: u32 = 0, ax: f64 = 0, ay: f64 = 0, colors: [2]u64 = .{ 0, 0 } };
 const shape_align = std.mem.Alignment.max(.of(ShapeHead), .of(scene.Quad));
 const shape_head = std.mem.alignForward(usize, @sizeOf(ShapeHead), @alignOf(scene.Quad));
 
@@ -305,6 +309,20 @@ pub const ItemT = struct {
         return if (it.shape) |h| h.key else 0;
     }
 
+    /// The fill and the outline of the kept paint.
+    pub fn shapeColors(it: *const ItemT) [2]u64 {
+        return if (it.shape) |h| h.colors else .{ 0, 0 };
+    }
+
+    pub fn setShapeColors(it: *ItemT, c: [2]u64) void {
+        if (it.shape) |h| h.colors = c;
+    }
+
+    /// The device pixel of the first point when the paint was kept.
+    pub fn shapeAnchor(it: *const ItemT) [2]f64 {
+        return if (it.shape) |h| .{ h.ax, h.ay } else .{ 0, 0 };
+    }
+
     pub fn shapeQuads(it: *const ItemT) []scene.Quad {
         const h = it.shape orelse return &.{};
         const base: [*]u8 = @ptrCast(h);
@@ -343,12 +361,12 @@ pub const ItemT = struct {
     /// points and indices that the quads of a mesh use, relative to the
     /// item. With no memory, the item has no cache and paints again the
     /// next time.
-    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, quads: []const scene.Quad, pts: []const [6]f32, idx: []const u32) void {
+    pub fn setShape(it: *ItemT, gpa: std.mem.Allocator, key: u64, anchor: [2]f64, colors: [2]u64, quads: []const scene.Quad, pts: []const [6]f32, idx: []const u32) void {
         it.freeShape(gpa);
         if (quads.len == 0 or quads.len > std.math.maxInt(u32) or pts.len > std.math.maxInt(u32) or idx.len > std.math.maxInt(u32)) return;
         const base = gpa.rawAlloc(shapeBytes(quads.len, pts.len, idx.len), shape_align, @returnAddress()) orelse return;
         const h: *ShapeHead = @ptrCast(@alignCast(base));
-        h.* = .{ .key = key, .len = @intCast(quads.len), .npts = @intCast(pts.len), .nidx = @intCast(idx.len) };
+        h.* = .{ .key = key, .len = @intCast(quads.len), .npts = @intCast(pts.len), .nidx = @intCast(idx.len), .ax = anchor[0], .ay = anchor[1], .colors = colors };
         it.shape = h;
         @memcpy(it.shapeQuads(), quads);
         @memcpy(it.shapePts(), pts);
