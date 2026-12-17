@@ -55,6 +55,27 @@ pub fn start(it: *ztcl.Interp, app: *App, address_flag: []const u8, program: []c
     return address;
 }
 
+/// Where push mode sends each snapshot line: a transport of the
+/// embedder, such as the Wi-Fi of a board. It gives false when it takes
+/// no line now; the next frame tries again.
+pub const Sink = *const fn (line: []const u8) bool;
+var sink: ?Sink = null;
+var push_hz: u32 = 4;
+var last_push_us: i64 = std.math.minInt(i64) / 2;
+var push_gpa: std.mem.Allocator = undefined;
+
+/// Starts the service in push mode (`ztcl.observe.startPush`), for a
+/// target with no local socket, such as a board: at most `hz` times a
+/// second, a frame samples the counters and gives the snapshot line to
+/// SINK. A relay on another machine serves the panel from the lines.
+pub fn startPush(it: *ztcl.Interp, app: *App, a: std.mem.Allocator, program: []const u8, hz_push: u32, to: Sink) !void {
+    push_gpa = a;
+    service = try ztcl.observe.startPush(a, .{ .program = program, .section = section, .hz = hz_push }, it);
+    sink = to;
+    push_hz = @max(1, hz_push);
+    app.frame_hook = frameDone;
+}
+
 /// Stops the service: its socket and its token file go away.
 pub fn stop() void {
     if (comptime !supported) return;
@@ -72,6 +93,13 @@ fn frameDone(app: *App, now_us: i64) void {
     var w: std.Io.Writer = .fixed(&buf);
     write(&w, &app.stats, app.widgets.count()) catch return;
     s.publish(w.buffered()) catch {};
+    const to = sink orelse return;
+    if (now_us - last_push_us < std.time.us_per_s / push_hz) return;
+    s.sample();
+    var line: std.Io.Writer.Allocating = .init(push_gpa);
+    defer line.deinit();
+    ztcl.observe.snapshotLine(s, &line.writer) catch return;
+    if (to(line.written())) last_push_us = now_us;
 }
 
 /// The JSON object of the section.

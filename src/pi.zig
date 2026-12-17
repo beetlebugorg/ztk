@@ -160,6 +160,10 @@ fn run() u32 {
     head.now_us = now();
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
     app.wait_step = waitStep;
+    // The observe service in push mode: 4 snapshots a second go over the
+    // Wi-Fi to a relay on the host, which serves the panel.
+    ztcl.observe.clock_hook = observeClock;
+    ztk.observe.startPush(&it, app, gpa, "ztk-pi", 4, pi.wifi.net.pushObserve) catch |e| pi.printf("tclos: no observe: {s}\n", .{@errorName(e)});
     // The splash of `--direct`: the lamplighter lights the lamp over the
     // first frames of the app.
     app.splash_art = .lamplighter;
@@ -283,6 +287,10 @@ fn cmdBootBuf(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     if (n == 0 or n > buf.len) return .{ .str = try std.fmt.allocPrint(i.alloc(), "0x{x}", .{@intFromPtr(buf.ptr)}) };
     pi.printf("tclos: start the kernel buffer of {d} bytes\n", .{n});
     pi.chain.boot(buf[0..n], pi.smp.others());
+}
+
+fn observeClock() u64 {
+    return @intCast(pi.timer.monoNow(null) * 1000);
 }
 
 /// `tclos::restart`: after this frame, the script runs again from the
