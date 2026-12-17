@@ -28,7 +28,11 @@
 //!
 //! With `real_clock`, a window gets at most one frame each `frame_us`,
 //! as a display gives one at each refresh. A frame that is asked for
-//! sooner waits in `wait` until its time. Without it, a transition or a
+//! sooner waits in `wait` until its time, once `quick_frames` frames
+//! came in a row with less time between them: a few frames of a change,
+//! such as the map of a window, still come at once. A pass that does not wait,
+//! such as `update`, takes it at once (`framesNow`), so the layout and
+//! the draw of an update come as before. Without it, a transition or a
 //! held finger drew thousands of frames in one second (ztk#2441).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -66,7 +70,7 @@ const Surface = struct {
 
 /// A window of the backend. `min` is the least size of the last
 /// `setMinSize`, for the tests; the backend does not enforce it.
-const WinRec = struct { win: *Window, frame_wanted: bool = false, last_frame_us: ?i64 = null, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
+const WinRec = struct { win: *Window, frame_wanted: bool = false, now: bool = false, last_frame_us: ?i64 = null, quick: u8 = 0, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
 
 /// A share sheet of `shareShow`.
 pub const ShareRec = struct {
@@ -398,6 +402,7 @@ pub const Headless = struct {
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
         .requestFrame = vRequestFrame,
+        .framesNow = vFramesNow,
         .wait = vWait,
         .wake = if (wake_mod.supported) vWake else null,
         .poll = vPoll,
@@ -1019,10 +1024,20 @@ pub const Headless = struct {
     /// The time of the next frame of a window: now, or with `real_clock`
     /// one `frame_us` after its last frame.
     fn frameDue(h: *const Headless, r: WinRec) i64 {
-        if (!h.real_clock) return h.now_us;
+        if (!h.real_clock or r.quick < quick_frames) return h.now_us;
         const last = r.last_frame_us orelse return h.now_us;
         return @max(h.now_us, last + h.frame_us);
     }
+
+    fn vFramesNow(ptr: *anyopaque) void {
+        for (self(ptr).windows.items) |*r| if (r.frame_wanted) {
+            r.now = true;
+        };
+    }
+
+    /// Frames in a row, each less than `frame_us` after the one before,
+    /// that come at once: a pacing starts only in a loop of frames.
+    const quick_frames = 3;
 
     fn pending(h: *const Headless) bool {
         if (h.queue.items.len > 0) return true;
@@ -1081,8 +1096,15 @@ pub const Headless = struct {
         try out.appendSlice(gpa, h.queue.items);
         h.queue.clearRetainingCapacity();
         if (h.real_clock) h.now_us = host.nowUs();
-        for (h.windows.items) |*r| if (r.frame_wanted and h.frameDue(r.*) <= h.now_us) {
+        // `framesNow` holds for this poll only.
+        defer for (h.windows.items) |*r| {
+            r.now = false;
+        };
+        for (h.windows.items) |*r| if (r.frame_wanted and (r.now or h.frameDue(r.*) <= h.now_us)) {
             r.frame_wanted = false;
+            if (r.last_frame_us) |l| {
+                r.quick = if (h.now_us - l < h.frame_us) r.quick +| 1 else 0;
+            }
             r.last_frame_us = h.now_us;
             try out.append(gpa, .{ .frame = .{ .window = r.win, .time_us = h.set_us orelse h.now_us } });
         };

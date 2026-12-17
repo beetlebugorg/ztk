@@ -397,8 +397,15 @@ fn sleepMs(l: *Loop, ms: i64) void {
     const end = now +| @max(ms, 0) *| 1000;
     while (now < end) {
         l.clock.wait(l.clock.ctx, end - now);
-        const next = l.clock.now(l.clock.ctx);
-        if (next == now) break;
+        var next = l.clock.now(l.clock.ctx);
+        // A wait that ends at once, as for a frame that waits for its
+        // time, can read the same microsecond: a real clock moves after a
+        // short sleep, and a virtual clock does not.
+        if (next == now) {
+            host.sleepUs(@min(1000, end - now));
+            next = l.clock.now(l.clock.ctx);
+            if (next == now) break;
+        }
         if (next - now < 1000 and next < end) host.sleepUs(@min(1000, end - next));
         now = l.clock.now(l.clock.ctx);
     }

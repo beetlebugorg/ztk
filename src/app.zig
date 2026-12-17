@@ -2624,6 +2624,7 @@ pub const App = struct {
         if (wait) app.loop.waits_done +%= 1;
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
+        if (!wait) if (app.platform.vtable.framesNow) |f| f(app.platform.ptr);
         if (try app.passAll()) return true;
         if (!wait) return false;
         // A pass that only drew a frame did no work of the script, but the

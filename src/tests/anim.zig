@@ -362,3 +362,22 @@ test "headless: a held finger on an entry draws a few frames on the real clock, 
     try t.expect(drawn >= 1);
     try t.expect(drawn <= 20);
 }
+
+test "headless: on the real clock an update draws at once, and after MS waits MS while a frame waits for its time (ztk#2441)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.animations = true;
+    h.head.real_clock = true;
+    _ = try h.eval("label .l -text a; pack .l; update");
+    // A change right after a frame: update draws it, with no wait for the
+    // next refresh.
+    const f0 = h.app.frames;
+    _ = try h.eval(".l configure -text b; update");
+    try t.expect(h.app.frames > f0);
+    // A frame that waits for its time does not end `after 50` early.
+    _ = try h.eval(".l configure -text c");
+    const t0 = h.app.platform.nowUs();
+    _ = try h.eval("after 50");
+    try t.expect(h.app.platform.nowUs() - t0 >= 50_000);
+}

@@ -742,6 +742,9 @@ pub const Platform = struct {
         setMinSize: *const fn (ptr: *anyopaque, w: *Window, size: geom.Size) void,
         /// Asks for one `frame` event at the next display refresh.
         requestFrame: *const fn (ptr: *anyopaque, w: *Window) void,
+        /// A pass that does not wait, such as `update`: a backend that
+        /// paces its frames gives the frames that wait at once.
+        framesNow: ?*const fn (ptr: *anyopaque) void = null,
         /// Blocks until an event exists or the time passed. Null: no limit.
         wait: *const fn (ptr: *anyopaque, timeout_us: ?i64) void,
         /// Ends the current or the next `wait` from any thread (#827): the
