@@ -780,6 +780,31 @@ test "evdev: a pipe of key records gives key events" {
     try t.expectEqual(@as(u32, 0xff0d), out.items[2].key.keysym);
 }
 
+// ztk#1344: a burst of 23 keys, more records than one read takes,
+// comes out of one read, so the keys share the next frame.
+test "evdev: one read takes a burst of keys larger than its buffer" {
+    const p = try pipePair();
+    defer _ = linux.close(p[1]);
+    var win: Window = .{ .size = .{ .w = 100, .h = 100 } };
+    var inp = Input.init(t.allocator, .{}, win.size);
+    defer inp.deinit();
+    try inp.addFd(p[0], .keyboard, null);
+    // Each key: a press, a sync, a release, and a sync, as a keyboard sends.
+    const codes = [_]u16{ 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 36, 37, 38, 44, 45, 46, 47 };
+    for (codes) |c| {
+        try rec(p[1], sys.EV_KEY, c, 1);
+        try rec(p[1], 0, 0, 0);
+        try rec(p[1], sys.EV_KEY, c, 0);
+        try rec(p[1], 0, 0, 0);
+    }
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try inp.read(0, &out, &win);
+    try t.expectEqual(@as(usize, 2 * codes.len), out.items.len);
+    try t.expectEqual(@as(u32, 'q'), out.items[0].key.keysym);
+    try t.expectEqual(@as(u32, 'v'), out.items[out.items.len - 2].key.keysym);
+}
+
 test "evdev: shift makes a capital letter" {
     const p = try pipePair();
     defer _ = linux.close(p[1]);
