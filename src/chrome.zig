@@ -41,6 +41,10 @@ const led_stop: u32 = 0xff5a4a;
 /// The state of the LED: the frame rate is good, low, or bad.
 pub const Led = enum { on, off, stop };
 
+/// A task of the OS that the strip shows after the label: a ring that
+/// fills, and a short text such as "trial 42 s" or "card 37%".
+pub const Task = struct { text: []const u8, done: f32 };
+
 /// One field of the LCD: a dim key and a bright value. A field with
 /// `sep` draws a thin cell line before it.
 /// `slot` is the count of characters that the value can take: the value
@@ -112,6 +116,46 @@ const Rows = struct {
             }
             var x = x0 + cut;
             while (x < x1 - cut) : (x += 1) r.set(x, y, c);
+        }
+    }
+
+    /// The color C over the pixel X Y with the weight COV (0 to 255).
+    fn blend(r: Rows, x: i32, y: i32, c: u32, cov: u32) void {
+        if (cov == 0 or x < 0 or y < 0 or x >= r.w or y >= height) return;
+        const d = r.get(x, y);
+        var out: u32 = 0;
+        inline for (.{ 0, 8, 16 }) |sh| {
+            const dc = (d >> sh) & 255;
+            const cc = (c >> sh) & 255;
+            out |= ((cc * cov + dc * (255 - cov) + 127) / 255) << sh;
+        }
+        r.set(x, y, out);
+    }
+
+    /// A ring of outer radius RO and stroke W around the center CX CY: a
+    /// dim track, and an arc in C from 12 o'clock, clockwise, over the
+    /// part DONE (0 to 1) of the circle. The edges have an antialias of
+    /// one pixel.
+    fn ring(r: Rows, cx: f32, cy: f32, ro: f32, w: f32, done: f32, c: u32, track: u32) void {
+        const ri = ro - w;
+        const x0: i32 = @intFromFloat(@floor(cx - ro - 1));
+        const y0: i32 = @intFromFloat(@floor(cy - ro - 1));
+        const x1: i32 = @intFromFloat(@ceil(cx + ro + 1));
+        const y1: i32 = @intFromFloat(@ceil(cy + ro + 1));
+        var y = y0;
+        while (y < y1) : (y += 1) {
+            var x = x0;
+            while (x < x1) : (x += 1) {
+                const dx = @as(f32, @floatFromInt(x)) + 0.5 - cx;
+                const dy = @as(f32, @floatFromInt(y)) + 0.5 - cy;
+                const d = @sqrt(dx * dx + dy * dy);
+                const cov = std.math.clamp(ro - d + 0.5, 0, 1) * std.math.clamp(d - ri + 0.5, 0, 1);
+                if (cov <= 0) continue;
+                // The angle from 12 o'clock, clockwise, as a part of the circle.
+                var a = std.math.atan2(dx, -dy) / (2 * std.math.pi);
+                if (a < 0) a += 1;
+                r.blend(x, y, if (a < done) c else track, @intFromFloat(@round(cov * 255)));
+            }
         }
     }
 
@@ -206,7 +250,7 @@ test "the fields of the two ends of the strip do not meet" {
 /// (STRIDE bytes for each row, W pixels): the name with the LED at the
 /// left, the name of the build (LABEL, if any) after the LED, then the
 /// LCD window with LEFT from its left end and RIGHT at its right end.
-pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, label: []const u8, led: Led, left: []const Field, right: []const Field) void {
+pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, label: []const u8, led: Led, task: ?Task, left: []const Field, right: []const Field) void {
     if (faces[0] == null or faces[1] == null) return;
     const r: Rows = .{ .mem = mem, .stride = stride, .w = w, .y0 = y0 };
     const wi: i32 = @intCast(w);
@@ -226,6 +270,10 @@ pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, label: []const u8, led: Led
     });
     x = @floatFromInt(lx + 22);
     if (label.len > 0) x = r.text(.mono, key_size, x - 6, 25, label, print) + 12;
+    if (task) |t| {
+        r.ring(x + 8, 18, 8, 3, std.math.clamp(t.done, 0, 1), ink, cell);
+        x = r.text(.mono, key_size, x + 22, 25, t.text, ink) + 12;
+    }
     // The LCD window: an edge, the dark glass, and a shadow along its top.
     const wx0: i32 = @intFromFloat(x);
     const wx1: i32 = wi - 6;
@@ -269,7 +317,7 @@ test "the strip draws inside its rows" {
     const buf = try t.allocator.alloc(u8, w * 4 * (height + 4));
     defer t.allocator.free(buf);
     @memset(buf, 0x55);
-    draw(buf, w * 4, w, 2, "pipe1", .on, &.{ .{ .key = "FPS", .value = "60" }, .{ .key = "CPU", .value = "43%", .sep = true } }, &.{.{ .key = "TX", .value = "12" }});
+    draw(buf, w * 4, w, 2, "pipe1", .on, .{ .text = "trial 42 s", .done = 0.7 }, &.{ .{ .key = "FPS", .value = "60" }, .{ .key = "CPU", .value = "43%", .sep = true } }, &.{.{ .key = "TX", .value = "12" }});
     // The rows above and below stay as they were.
     for (buf[0 .. 2 * w * 4]) |b| try t.expectEqual(@as(u8, 0x55), b);
     for (buf[(2 + height) * w * 4 ..]) |b| try t.expectEqual(@as(u8, 0x55), b);

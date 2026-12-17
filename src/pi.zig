@@ -578,7 +578,10 @@ fn run() u32 {
     // it plays with no long frame in it.
     if (app.splash != null) app.splash_t0 = now();
     pi.uart.write("tclos: ztk running\n");
+    trial_t0 = now();
+    gpu_at_start = gpu_dev != null;
     while (true) {
+        trialStep();
         if (pi.wifi.net.takeEval()) |src| ask(src);
         if (pi.wifi.net.takeKernel()) |img| {
             pi.printf("tclos: start a new kernel of {d} bytes from the host\n", .{img.len});
@@ -586,7 +589,10 @@ fn run() u32 {
             app.render.stopHeld();
             // `tclos::keep`: the kernel goes to the card, and the board
             // boots it from there, with this one as the fallback.
-            if (keep_next) pi.abboot.keep(img, pi.smp.others());
+            if (keep_next) pi.abboot.keep(img, pi.smp.others(), cardProgress());
+            // The new kernel runs on trial, and keeps itself on the card
+            // when it works.
+            pi.abboot.markPush(img);
             pi.chain.boot(img, pi.smp.others());
         }
         if (pi.wifi.net.takeScript()) |src| {
@@ -617,6 +623,66 @@ fn run() u32 {
 
 /// The rows of the framebuffer below the view of the app.
 var chrome_rows: struct { mem: []u8, pitch: u32, width: u32, y0: u32 } = undefined;
+/// A pushed kernel runs on trial for this time. When it works to the
+/// end, it keeps its image on the card: the next boot starts it, and a
+/// later push that fails falls back to it.
+const trial_us: i64 = 60_000_000;
+var trial_t0: i64 = 0;
+var gpu_at_start = false;
+/// Why the trial failed, or null.
+var trial_failed: ?[]const u8 = null;
+
+/// The end of the trial: a kernel that runs, and has its GPU when it
+/// started with one, works. It then writes its image to the card, which
+/// resets the board.
+fn trialStep() void {
+    if (pi.abboot.pushed == null or trial_failed != null) return;
+    if (now() - trial_t0 < trial_us) return;
+    if (gpu_at_start and (ztk.gpu.device == null or !pi.v3d.ready())) {
+        trial_failed = "trial: no GPU";
+        drawChrome();
+        return;
+    }
+    const img = pi.abboot.pushedImage() orelse {
+        trial_failed = "trial: image lost";
+        drawChrome();
+        return;
+    };
+    pi.printf("tclos: the trial worked: the kernel of {d} bytes goes to the card\n", .{img.len});
+    app.render.stopHeld();
+    pi.abboot.keep(img, pi.smp.others(), cardProgress());
+}
+
+var task_buf: [32]u8 = undefined;
+
+/// What the OS does, for the strip: the receive of a kernel, its trial,
+/// and its write to the card.
+fn task() ?chrome.Task {
+    if (pi.wifi.net.kernelProgress()) |p| return .{ .text = std.fmt.bufPrint(&task_buf, "receive {d}%", .{@as(u32, @intFromFloat(p * 100))}) catch "receive", .done = p };
+    if (pi.abboot.pushed != null) {
+        if (trial_failed) |why| return .{ .text = why, .done = 0 };
+        const up = now() - trial_t0;
+        const left = @max(@divTrunc(trial_us - up + 999_999, 1_000_000), 0);
+        return .{ .text = std.fmt.bufPrint(&task_buf, "trial {d} s", .{left}) catch "trial", .done = @as(f32, @floatFromInt(up)) / @as(f32, @floatFromInt(trial_us)) };
+    }
+    if (std.mem.eql(u8, pi.abboot.note, "chained from the card") and now() - trial_t0 < 30_000_000) return .{ .text = "kept", .done = 1 };
+    return null;
+}
+
+/// The strip with the share of the card write, during `abboot.keep`: the
+/// other cores are parked, so core 0 draws it.
+fn cardProgress() pi.bootfile.Progress {
+    return .{ .ctx = undefined, .f = struct {
+        fn f(_: *anyopaque, done: usize, total: usize) void {
+            const k: f32 = @as(f32, @floatFromInt(done)) / @as(f32, @floatFromInt(@max(total, 1)));
+            var b: [24]u8 = undefined;
+            const t = std.fmt.bufPrint(&b, "card {d}%", .{@as(u32, @intFromFloat(k * 100))}) catch "card";
+            const c = chrome_rows;
+            chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, .off, .{ .text = t, .done = k }, &.{}, &.{});
+        }
+    }.f };
+}
+
 /// The counts at the last draw of the chrome.
 var chrome_last: struct { total: i64 = 0, busy: i64 = 0, frames: u32 = 0, script: i64 = 0, draw: i64 = 0, copy: i64 = 0, tx: u32 = 0, rx: u32 = 0 } = .{};
 
@@ -649,7 +715,7 @@ fn drawChrome() void {
     // The LED goes by the worst gap: a stutter is what a viewer sees.
     const led: chrome.Led = if (l.total == 0 or worst <= 25) .on else if (worst <= 50) .off else .stop;
     const c = chrome_rows;
-    chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, led, &.{
+    chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, led, task(), &.{
         .{ .key = "FPS", .value = v[0], .slot = 2 },
         .{ .key = "MAX", .value = max_ms, .slot = 4 },
         .{ .value = "ms" },
