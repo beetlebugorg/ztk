@@ -1,5 +1,7 @@
 //! The button class. It shares the data, the measure, and the paint of
-//! the label. A press arms the button and gives it the focus. The release
+//! the label. A press arms the button. A classic button keeps the focus
+//! where it is, as in Tk, so a tap beside an entry keeps its keyboard
+//! (ztk#2442); a `ttk::button` takes it, as in wish 8.6. The release
 //! runs the `-command` script when the pointer is still on the button.
 //! The space key and the virtual event `<<Invoke>>` run it at once. The
 //! class bindings are on the tag `Button`, and each one is a call of
@@ -11,8 +13,8 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
-const debug = @import("../debug.zig");
 const focus = @import("../focus.zig");
+const debug = @import("../debug.zig");
 const label = @import("label.zig");
 const App = @import("../app.zig").App;
 const Spec = options.Spec;
@@ -153,7 +155,7 @@ fn cmdButton(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
                 return Value.empty;
             }
             d.armed = true;
-            if (focus.accepts(w)) focus.set(app, w);
+            if (std.mem.eql(u8, w.class.tk_class, "TButton") and focus.accepts(w)) focus.set(app, w);
         },
         .up => {
             const was = d.armed;

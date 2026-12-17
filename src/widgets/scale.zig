@@ -30,7 +30,6 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
-const focus = @import("../focus.zig");
 const varlink = @import("../varlink.zig");
 const style_mod = @import("../style.zig");
 const App = @import("../app.zig").App;
@@ -875,7 +874,7 @@ fn cmdScale(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
             switch (act) {
                 .press => {
-                    if (focus.accepts(w)) focus.set(app, w);
+                    // A press keeps the focus where it is, as in Tk (ztk#2442).
                     const part = identify(w, x, y);
                     if (part.len > 0 and (app.dispatch.gesture.mode == .direct or app.dispatch.gesture.mode == .hold)) {
                         // A finger: the slider jumps to it and follows it, as on a phone.

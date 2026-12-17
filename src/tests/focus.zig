@@ -298,3 +298,45 @@ test "focus: -force brings the window to the front in the macOS look, as wish (z
     _ = try h.eval("focus -force .e; update");
     try std.testing.expectEqualStrings("0", try h.eval("wm stackorder .g isabove ."));
 }
+
+// ztk#2442: a click on a classic button keeps the focus on the entry, as
+// in Tk, so the keyboard of the screen stays. The classic scale, check,
+// and radio button do the same; a ttk::button takes the focus, as in
+// wish 8.6.
+test "focus: a click on a button keeps the focus of an entry, as in Tk (ztk#2442)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc click {w} {
+        \\    set x [expr {[winfo rootx $w] - [winfo rootx .] + 5}]
+        \\    set y [expr {[winfo rooty $w] - [winfo rooty .] + 5}]
+        \\    ztk::inject . press 1 $x $y
+        \\    ztk::inject . release 1 $x $y
+        \\    update
+        \\}
+        \\proc try {kind} {
+        \\    destroy .e .b
+        \\    entry .e
+        \\    if {$kind in {button checkbutton radiobutton ttk::button}} {
+        \\        $kind .b -text Show -command {lappend ::in [focus]}
+        \\    } else {$kind .b}
+        \\    pack .e .b
+        \\    update
+        \\    focus -force .e
+        \\    update
+        \\    click .b
+        \\    focus
+        \\}
+        \\set ::in {}
+    );
+    try t.expectEqualStrings(".e", try h.eval("try button"));
+    // The command of the button sees the focus of the entry too.
+    try t.expectEqualStrings(".e", try h.eval("set ::in"));
+    try t.expectEqualStrings(".e", try h.eval("try checkbutton"));
+    try t.expectEqualStrings(".e", try h.eval("try radiobutton"));
+    try t.expectEqualStrings(".e", try h.eval("try scale"));
+    try t.expectEqualStrings(".b", try h.eval("try ttk::button"));
+    // -takefocus does not change it.
+    try t.expectEqualStrings(".e", try h.eval("destroy .b; button .b -text Show -takefocus 1; pack .b; update; focus -force .e; update; click .b; focus"));
+}

@@ -131,7 +131,8 @@ test "button: the pointer paths" {
     h.head.click(h.win, c[0], c[1]);
     try h.update();
     try t.expectEqualStrings("1", try n(&h));
-    try t.expectEqualStrings(".b", try h.eval("focus"));
+    // A click keeps the focus where it is, as in Tk (ztk#2442).
+    try t.expectEqualStrings("", try h.eval("focus"));
     // A release outside does not invoke.
     h.head.pointerMove(h.win, c[0], c[1]);
     h.head.pointerButton(h.win, 1, true);
@@ -250,6 +251,9 @@ test "button-pressed" {
     defer h.deinit();
     try h.update();
     const c = center(&h, ".s");
+    // The picture has the focus ring: a click keeps the focus where it
+    // is (ztk#2442), so the button gets it first.
+    _ = try h.eval("focus .s");
     h.head.pointerMove(h.win, c[0], c[1]);
     h.head.pointerButton(h.win, 1, true);
     try shot(&h, "button-pressed");
