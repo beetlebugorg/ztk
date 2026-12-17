@@ -928,7 +928,7 @@ fn levelFlip(q: *const Quad, py: f32, lo: i32, hi: i32, comptime l: Level) i32 {
 /// Inside the rect, past each corner circle, the distance is the
 /// distance to the nearest edge, so a margin of the largest radius and
 /// `m` keeps each pixel of the span there.
-fn deepSpan(rect: [4]f32, radii: [4]f32, m: f32) [4]i32 {
+pub fn deepSpan(rect: [4]f32, radii: [4]f32, m: f32) [4]i32 {
     const r = @max(@max(radii[0], radii[1]), @max(radii[2], radii[3]));
     const e = @max(r, m) + 1;
     const big: f32 = 1 << 20;

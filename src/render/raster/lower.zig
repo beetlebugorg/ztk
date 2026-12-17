@@ -69,6 +69,7 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
     const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
     switch (kind) {
         .box => return box(q, img, out),
+        .shadow => return shadow(q, img, out),
         .glyph => glyph(q, pages, img, out),
         .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
@@ -175,13 +176,7 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
     // The strips around the core: the rows above it and below it, and
     // the columns at its left and right.
     const c: [4]i32 = if (has_core) core else .{ b[0], b[3], b[0], b[3] };
-    const strips = [4][4]i32{
-        .{ b[0], b[1], b[2], c[1] },
-        .{ b[0], c[3], b[2], b[3] },
-        .{ b[0], c[1], c[0], c[3] },
-        .{ c[2], c[1], b[2], c[3] },
-    };
-    for (strips) |s| {
+    for (strips(b, c)) |s| {
         if (s[2] <= s[0] or s[3] <= s[1]) continue;
         const w: usize = @intCast(s[2] - s[0]);
         const h: usize = @intCast(s[3] - s[1]);
@@ -230,6 +225,70 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
         }
     }
     return true;
+}
+
+/// A shadow: a `fill` of the pixels of coverage 1 (the deep span of an
+/// outer shadow), and masks of `shadowCoverage` around them. The deep
+/// span of an inset shadow has coverage 0: no primitive. False when the
+/// memory of the masks is too small.
+fn shadow(q: *const Quad, img: raster.Image, out: *Out) bool {
+    const blur = @max(q.params[2], 1);
+    const kind = q.params[0];
+    const pad: f32 = if (kind > 0.5 and kind <= 1.5) 1 else blur + 1;
+    const b = raster.bounds(q, pad, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return true;
+    const a = byte(q.fill[3] * q.params[3] * 255);
+    if (a == 0) return true;
+    const color = rgb(q.fill);
+    var c: [4]i32 = .{ b[0], b[3], b[0], b[3] };
+    if (kind <= 1.5) {
+        const d = if (kind > 0.5) raster.deepSpan(q.uv, q.fill2, blur) else raster.deepSpan(q.rect, q.radii, blur);
+        const x0 = std.math.clamp(d[0], b[0], b[2]);
+        const x1 = std.math.clamp(d[2], x0, b[2]);
+        const y0 = std.math.clamp(d[1], b[1], b[3]);
+        const y1 = std.math.clamp(d[3], y0, b[3]);
+        if (x1 > x0 and y1 > y0) {
+            c = .{ x0, y0, x1, y1 };
+            if (kind <= 0.5) out.add(.{ .x0 = @intCast(x0), .y0 = @intCast(y0), .x1 = @intCast(x1), .y1 = @intCast(y1), .kind = .fill, .a = a, .color = color });
+        }
+    }
+    for (strips(b, c)) |s| {
+        if (s[2] <= s[0] or s[3] <= s[1]) continue;
+        const w: usize = @intCast(s[2] - s[0]);
+        const h: usize = @intCast(s[3] - s[1]);
+        const m = out.bytes(w * h) orelse return false;
+        var m_or: u8 = 0;
+        var m_and: u8 = 255;
+        for (0..h) |j| for (0..w) |i| {
+            const px = @as(f32, @floatFromInt(s[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(s[1] + @as(i32, @intCast(j)))) + 0.5;
+            const v = byte(raster.shadowCoverage(q, px, py) * 255);
+            m[j * w + i] = v;
+            m_or |= v;
+            m_and &= v;
+        };
+        if (m_or == 0) continue;
+        var p: Prim = .{ .x0 = @intCast(s[0]), .y0 = @intCast(s[1]), .x1 = @intCast(s[2]), .y1 = @intCast(s[3]), .kind = .fill, .a = a, .color = color };
+        if (m_and != 255) {
+            p.kind = .mask;
+            p.m_addr = @intFromPtr(m.ptr);
+            p.m_sx = 1;
+            p.m_sy = @intCast(w);
+        }
+        out.add(p);
+    }
+    return true;
+}
+
+/// The four strips of the bounds B around the inner rectangle C: the
+/// rows above it and below it, and the columns at its left and right.
+fn strips(b: [4]i32, c: [4]i32) [4][4]i32 {
+    return .{
+        .{ b[0], b[1], b[2], c[1] },
+        .{ b[0], c[3], b[2], b[3] },
+        .{ b[0], c[1], c[0], c[3] },
+        .{ c[2], c[1], b[2], c[3] },
+    };
 }
 
 /// The primitive of the gradient G (over the bounds of its box) on the
@@ -481,6 +540,56 @@ test "the lowered boxes are within 2 levels of the float raster" {
                 std.debug.print("case {d}: diff {d} at {d},{d} ch {d}: float {d} prim {d}; rect {any} radii {any} border {any} prims {d}\n", .{ n, d, i / 4 % W, i / 4 / W, i % 4, a[i], b[i], q.rect, q.radii, q.border, o.n });
                 break;
             };
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "the lowered shadows are within 2 levels of the float raster" {
+    const W = 64;
+    const H = 48;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2439);
+    const rnd = prng.random();
+    for (0..1500) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.shadow);
+        const x = rnd.float(f32) * 40;
+        const y = rnd.float(f32) * 30;
+        q.rect = .{ x, y, rnd.float(f32) * 30 + 1, rnd.float(f32) * 20 + 1 };
+        const r = rnd.float(f32) * 8;
+        q.radii = .{ r, r, r, r };
+        q.clip = .{ 0, 0, W, H };
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), rnd.float(f32) };
+        q.params = .{ 0, 0, rnd.float(f32) * 12, if (n % 3 == 0) 1 else rnd.float(f32) };
+        switch (n % 3) {
+            0 => {},
+            1 => {
+                // Inset: the hole in uv with its radii in fill2.
+                q.params[0] = 1;
+                const ix = q.rect[2] * 0.2;
+                const iy = q.rect[3] * 0.2;
+                q.uv = .{ q.rect[0] + ix, q.rect[1] + iy, q.rect[2] - 2 * ix, q.rect[3] - 2 * iy };
+                q.fill2 = .{ r * 0.5, r * 0.5, r * 0.5, r * 0.5 };
+            },
+            else => {
+                // A band of a flare.
+                q.params[0] = 2;
+                q.uv = .{ x, y, rnd.float(f32) * 6, if (rnd.boolean()) -1 else rnd.float(f32) * 6 + 8 };
+            },
+        }
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, .{}, img_a, .{ 0, 0, W, H });
+        var o: Out = .{ .mem = &scratch };
+        try std.testing.expect(lower(&q, .{}, img_b, &o));
+        prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
+        const d = maxDiff(&a, &b);
+        if (d > 2) {
+            std.debug.print("case {d} kind {d}: diff {d}, prims {d}\n", .{ n, q.params[0], d, o.n });
             return error.TestUnexpectedResult;
         }
     }
