@@ -641,21 +641,7 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
     const core_y0 = q.rect[1] + m;
     const core_y1 = q.rect[1] + q.rect[3] - m;
     const flat = sameColor(q);
-    const opacity = q.params[3];
-    const solid = flat and q.fill[3] * opacity >= 1;
     const stride: usize = @as(usize, img.width) * 4;
-    const solid_px = [4]u8{
-        byte(q.fill[0] * 255),
-        byte(q.fill[1] * 255),
-        byte(q.fill[2] * 255),
-        255,
-    };
-    const border_px = [4]u8{
-        byte(q.border_color[0] * 255),
-        byte(q.border_color[1] * 255),
-        byte(q.border_color[2] * 255),
-        255,
-    };
     const left = q.rect[0];
     const right = q.rect[0] + q.rect[2];
     // The pixel columns of the shared spans: [a0, a1) for core rows and [m0, m1) for the others.
@@ -671,37 +657,122 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
         const s0 = if (core_row) a0 else m0;
         const s1 = if (core_row) a1 else m1;
         var x = b[0];
-        while (x < s0) : (x += 1) boxPixel(alpha, q, row[@as(usize, @intCast(x)) * 4 ..][0..4], x, y, flat);
+        edgeSpan(alpha, q, row, x, s0, y, flat);
         if (s1 > s0) {
             // One coverage for the span.
             const c: Coverage = if (core_row)
                 .{ .fill = 1, .border = 0 }
             else
                 boxCoverage(q, @as(f32, @floatFromInt(s0)) + 0.5, py);
-            const span = row[@as(usize, @intCast(s0)) * 4 .. @as(usize, @intCast(s1)) * 4];
-            if (solid and c.fill >= 1) {
-                fillPixels(span, solid_px);
-            } else if (c.fill <= 0 and c.border >= 1 and q.border_color[3] * opacity >= 1) {
-                fillPixels(span, border_px);
-            } else if (!flat and c.border <= 0) {
-                if (c.fill > 0) gradientSpan(alpha, q, row, s0, s1, py, c.fill, opacity);
-            } else if (c.border <= 0) {
-                if (c.fill > 0) flatSpan(alpha, span, rgbOf(q.fill), q.fill[3] * c.fill * opacity);
-            } else {
-                x = s0;
-                while (x < s1) : (x += 1) {
-                    const dst = row[@as(usize, @intCast(x)) * 4 ..][0..4];
-                    if (c.fill > 0) {
-                        const col = if (flat) q.fill else boxColor(q, @as(f32, @floatFromInt(x)) + 0.5, py);
-                        blend(alpha, dst, rgbOf(col), col[3] * c.fill * opacity);
-                    }
-                    if (c.border > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
-                }
-            }
+            evenSpan(alpha, q, row, s0, s1, py, c, flat);
         }
         x = s1;
-        while (x < b[2]) : (x += 1) boxPixel(alpha, q, row[@as(usize, @intCast(x)) * 4 ..][0..4], x, y, flat);
+        edgeSpan(alpha, q, row, x, b[2], y, flat);
     }
+}
+
+/// The pixels [s0, s1) of a row of a box, which all have the coverage C.
+fn evenSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i32, py: f32, c: Coverage, flat: bool) void {
+    const opacity = q.params[3];
+    const span = row[@as(usize, @intCast(s0)) * 4 .. @as(usize, @intCast(s1)) * 4];
+    if (c.fill > 0) {
+        if (!flat) {
+            gradientSpan(alpha, q, row, s0, s1, py, c.fill, opacity);
+        } else if (c.fill >= 1 and q.fill[3] * opacity >= 1) {
+            fillPixels(span, opaquePixel(q.fill));
+        } else flatSpan(alpha, span, rgbOf(q.fill), q.fill[3] * c.fill * opacity);
+    }
+    if (c.border > 0) {
+        if (c.border >= 1 and q.border_color[3] * opacity >= 1) {
+            fillPixels(span, opaquePixel(q.border_color));
+        } else flatSpan(alpha, span, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
+    }
+}
+
+fn opaquePixel(c: [4]f32) [4]u8 {
+    return .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), 255 };
+}
+
+/// The least pixels for which the search of `edgeHalf` costs less than
+/// the distance of each pixel.
+const edge_search = 24;
+
+/// The pixels [x0, x1) of row Y of a box, outside the shared span of the
+/// row. In a circle, that is each pixel. From a side of the box to its
+/// center column the coverage only rises, so each half of a long span has
+/// few changes, which `edgeHalf` finds.
+fn edgeSpan(comptime alpha: bool, q: *const Quad, row: []u8, x0: i32, x1: i32, y: i32, flat: bool) void {
+    var x = x0;
+    // A stepped corner goes in and out, and borders of two widths give the
+    // inner box a center of its own.
+    if (x1 - x0 >= edge_search and q.shape & 0xff != 2 and q.border[1] == q.border[3]) {
+        // The two pixels at the center can be on either side of it, by the
+        // rounding of the inner box.
+        const mid = pxCeil(q.rect[0] + q.rect[2] * 0.5 - 0.5);
+        const l1 = std.math.clamp(mid - 1, x0, x1);
+        const r0 = std.math.clamp(mid + 1, l1, x1);
+        edgeHalf(alpha, q, row, x0, l1, y, flat);
+        x = l1;
+        while (x < r0) : (x += 1) boxPixel(alpha, q, row[@as(usize, @intCast(x)) * 4 ..][0..4], x, y, flat);
+        edgeHalf(alpha, q, row, r0, x1, y, flat);
+        return;
+    }
+    while (x < x1) : (x += 1) boxPixel(alpha, q, row[@as(usize, @intCast(x)) * 4 ..][0..4], x, y, flat);
+}
+
+/// The pixels [x0, x1) of a row on one side of the center of the box. The
+/// outer and the inner coverage change in one direction, so the places
+/// where each one leaves 0 or reaches 1 cut the row into at most five
+/// spans. A span with whole coverages has one value for all its pixels.
+fn edgeHalf(comptime alpha: bool, q: *const Quad, row: []u8, x0: i32, x1: i32, y: i32, flat: bool) void {
+    const py = @as(f32, @floatFromInt(y)) + 0.5;
+    var cuts = [5]i32{ x1, x1, x1, x1, x1 };
+    if (x1 - x0 >= edge_search) {
+        inline for (.{ Level.outer_some, Level.outer_full, Level.inner_some, Level.inner_full }, 0..) |l, k| {
+            cuts[k] = levelFlip(q, py, x0, x1, l);
+        }
+        std.mem.sort(i32, cuts[0..4], {}, std.sort.asc(i32));
+    }
+    var x = x0;
+    for (cuts) |end| {
+        if (end <= x) continue;
+        const c = boxCoverage(q, @as(f32, @floatFromInt(x)) + 0.5, py);
+        const whole = (c.fill == 0 or c.fill == 1) and (c.border == 0 or c.border == 1);
+        if (whole and end - x > 1 and x1 - x0 >= edge_search) {
+            evenSpan(alpha, q, row, x, end, py, c, flat);
+            x = end;
+        } else while (x < end) : (x += 1) boxPixel(alpha, q, row[@as(usize, @intCast(x)) * 4 ..][0..4], x, y, flat);
+    }
+}
+
+/// A test of the coverage of a pixel: the outer coverage, or the inner
+/// one (the fill inside the border), is above 0, or is 1.
+const Level = enum { outer_some, outer_full, inner_some, inner_full };
+
+/// The first x of [lo, hi) where the test L differs from its value at LO,
+/// or HI, by bisection.
+fn levelFlip(q: *const Quad, py: f32, lo: i32, hi: i32, comptime l: Level) i32 {
+    const at = struct {
+        fn f(qd: *const Quad, x: i32, y: f32) bool {
+            const px = @as(f32, @floatFromInt(x)) + 0.5;
+            // The outer coverage from its distance: the sum of the fill and
+            // the border can round to less than 1.
+            return switch (l) {
+                .outer_some => 0.5 - shapedDistance(px, y, qd.rect, qd.radii, qd.shape) > 0,
+                .outer_full => 0.5 - shapedDistance(px, y, qd.rect, qd.radii, qd.shape) >= 1,
+                .inner_some => boxCoverage(qd, px, y).fill > 0,
+                .inner_full => boxCoverage(qd, px, y).fill >= 1,
+            };
+        }
+    }.f;
+    const first = at(q, lo, py);
+    var a = lo + 1;
+    var b = hi;
+    while (a < b) {
+        const m = a + @divFloor(b - a, 2);
+        if (at(q, m, py) == first) a = m + 1 else b = m;
+    }
+    return a;
 }
 
 /// The pixels of `rect` where the distance of `roundedDistance` is at
@@ -930,11 +1001,24 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
             if (!any) continue;
             const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
             var sum: f32 = cells[0];
-            for (0..w) |i| {
+            var i: usize = 0;
+            while (i < w) : (i += 1) {
                 sum += cells[i + 1];
                 const cov = @min(@abs(sum), 1);
-                if (cov < 1.0 / 512.0) continue;
                 const x: i32 = x0 + @as(i32, @intCast(i));
+                // No edge is in a cell of 0, so the coverage stays.
+                var end = i + 1;
+                while (end < w and cells[end + 1] == 0) end += 1;
+                if (cov < 1.0 / 512.0) {
+                    i = end - 1;
+                    continue;
+                }
+                if (flat and end - i >= 4) {
+                    const at = @as(usize, @intCast(x)) * 4;
+                    flatSpan(alpha, row[at..][0 .. (end - i) * 4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
+                    i = end - 1;
+                    continue;
+                }
                 const px = @as(f32, @floatFromInt(x)) + 0.5;
                 const col = if (flat) q.fill else meshColor(q, pages, px, fy + 0.5);
                 blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(col), col[3] * cov * q.params[3]);
@@ -1423,4 +1507,60 @@ pub fn quadBounds(q: *const Quad, width: u32, height: u32) Rect {
         .mesh => bounds(q, 1, img),
         .ramp => bounds(q, 1, img),
     };
+}
+
+test "raster: a round box in spans equals the coverage of each pixel" {
+    const w = 260;
+    const h = 200;
+    var prng = std.Random.DefaultPrng.init(0xc1);
+    const rnd = prng.random();
+    const a = try std.testing.allocator.alloc(u8, w * h * 4);
+    defer std.testing.allocator.free(a);
+    const b = try std.testing.allocator.alloc(u8, w * h * 4);
+    defer std.testing.allocator.free(b);
+    for (0..300) |round| {
+        var q = std.mem.zeroes(Quad);
+        q.kind = @backingInt(Kind.box);
+        const size = 30 + rnd.float(f32) * 200;
+        // Circles, capsules, and boxes with one radius for each corner, at
+        // whole, half, and free places.
+        const steps: f32 = if (round % 3 == 0) 1 else 2;
+        const free = round % 3 == 2;
+        const x = rnd.float(f32) * 60 - 20;
+        const y = rnd.float(f32) * 40 - 20;
+        q.rect = .{ x, y, size, if (round % 4 == 3) size * 0.6 else size };
+        if (!free) for (&q.rect) |*v| {
+            v.* = @round(v.* * steps) / steps;
+        };
+        for (&q.radii) |*v| v.* = if (round % 5 == 4) rnd.float(f32) * size * 0.5 else size * 0.5;
+        const bw = @floor(rnd.float(f32) * 5);
+        q.border = .{ bw, bw, bw, bw };
+        if (round % 7 == 6) q.border[3] += 2;
+        q.shape = if (round % 6 == 5) 1 else 0;
+        q.clip = .{ 10, 5, w - 20, h - 10 };
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (round % 2 == 0) 1 else rnd.float(f32) };
+        q.fill2 = if (round % 8 == 7) .{ 0.1, 0.9, 0.4, 1 } else q.fill;
+        q.border_color = .{ 0.9, 0.2, 0.3, if (round % 3 == 0) 0.5 else 1 };
+        q.params = .{ 0.6, 0.8, 0, 1 };
+        const alpha = round % 2 == 1;
+        rnd.bytes(a);
+        // An opaque target has 255 in each alpha byte.
+        if (!alpha) for (0..w * h) |i| {
+            a[i * 4 + 3] = 255;
+        };
+        @memcpy(b, a);
+        const flat = sameColor(&q);
+        const img: Image = .{ .width = w, .height = h, .pixels = a };
+        if (alpha) drawBox(true, &q, img) else drawBox(false, &q, img);
+        const r = bounds(&q, 1, img);
+        var py = r[1];
+        while (py < r[3]) : (py += 1) {
+            var px = r[0];
+            while (px < r[2]) : (px += 1) {
+                const dst = b[(@as(usize, @intCast(py)) * w + @as(usize, @intCast(px))) * 4 ..][0..4];
+                if (alpha) boxPixel(true, &q, dst, px, py, flat) else boxPixel(false, &q, dst, px, py, flat);
+            }
+        }
+        try std.testing.expectEqualSlices(u8, b, a);
+    }
 }

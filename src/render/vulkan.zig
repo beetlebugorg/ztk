@@ -2357,10 +2357,11 @@ pub const Vulkan = struct {
             try v.createBuffer(&v.readback, bytes, c.VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         }
         const extent: c.VkExtent2D = .{ .width = t.width, .height = t.height };
-        var regions: [4]c.VkBufferImageCopy = undefined;
+        var regions: [renderer_mod.Damage.capacity]c.VkBufferImageCopy = undefined;
         var boxes: [renderer_mod.Damage.capacity]c.VkRect2D = undefined;
         var n: u32 = 0;
-        for (b[0..@min(b.len, 4)]) |r| {
+        std.debug.assert(b.len <= regions.len);
+        for (b) |r| {
             const box = clipBox(r, extent) orelse continue;
             boxes[n] = box;
             // Each box goes to its place in a buffer laid out as the image.

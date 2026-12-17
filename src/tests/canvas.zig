@@ -2644,7 +2644,7 @@ test "canvas: itemconfigure with the values that the item has changes nothing, a
     try std.testing.expect(!try args(&h, w, &.{ .{ .str = "-fill" }, .{ .str = "#102030" }, .{ .str = "-tags" }, .{ .str = "x" } }));
     try std.testing.expect(!try args(&h, w, &.{.{ .str = "-fill" }}));
     try expectAll(&h, &.{.{ ".c itemconfigure $a -fill #102030 -tags x; format {%s %s} [.c itemcget $a -fill] [.c gettags $a]", "#102030 x" }});
-    try expectAll(&h, &.{.{ ".c itemconfigure $a -fill #ff0000; list [.c itemcget $a -fill] [.c itemcget $b -fill]", "#ff0000 #102030" }});
+    try expectAll(&h, &.{.{ ".c itemconfigure $a -fill #ff0000; format {%s %s} [.c itemcget $a -fill] [.c itemcget $b -fill]", "#ff0000 #102030" }});
     try expectAll(&h, &.{.{ "catch {.c itemconfigure $a -fill #ff0000 -width zz} m; set m", "bad screen distance \"zz\"" }});
 }
 
