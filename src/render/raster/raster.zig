@@ -706,14 +706,15 @@ fn drawBox(comptime alpha: bool, q: *const Quad, img: Image) void {
 fn evenSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i32, py: f32, c: Coverage, flat: bool) void {
     const opacity = q.params[3];
     const span = row[@as(usize, @intCast(s0)) * 4 .. @as(usize, @intCast(s1)) * 4];
-    if (c.fill > 0) {
+    // A color of no alpha changes no pixel: the inside of a ring.
+    if (c.fill > 0 and !(flat and !(q.fill[3] * opacity > 0))) {
         if (!flat) {
             gradientSpan(alpha, q, row, s0, s1, py, c.fill, opacity);
         } else if (c.fill >= 1 and q.fill[3] * opacity >= 1) {
             fillPixels(span, opaquePixel(q.fill));
         } else flatSpan(alpha, span, rgbOf(q.fill), q.fill[3] * c.fill * opacity);
     }
-    if (c.border > 0) {
+    if (c.border > 0 and q.border_color[3] * opacity > 0) {
         if (c.border >= 1 and q.border_color[3] * opacity >= 1) {
             fillPixels(span, opaquePixel(q.border_color));
         } else flatSpan(alpha, span, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
