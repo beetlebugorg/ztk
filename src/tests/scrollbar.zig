@@ -626,3 +626,44 @@ test "scrollbar: a <MouseWheel> binding of a canvas gets a trackpad scroll befor
     try t.expectEqualStrings("", try h.eval("set ::z"));
     try t.expectEqualStrings("40.0", try h.eval(".c canvasy 0"));
 }
+
+test "scrollbar: a thumb drag of a long text paints a window of lines above and below, so the render thread moves the text that far (ztk#2321)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -height 10 -width 30 -yscrollcommand {.s set}
+        \\scrollbar .s -command {.t yview}
+        \\pack .s -side right -fill y
+        \\pack .t -side left
+        \\for {set i 0} {$i < 2000} {incr i} { .t insert end "line $i\n" }
+        \\.t yview moveto 0.5
+        \\update
+    );
+    const sb = h.app.find(".s").?;
+    const tw = h.app.find(".t").?;
+    const x: f32 = @floatFromInt(sb.geom.x + @divTrunc(sb.geom.w, 2));
+    const sy = try h.eval("for {set y 0} {$y < [winfo height .s]} {incr y} { if {[.s identify 6 $y] eq \"slider\"} break }; set y");
+    const y: f32 = @floatFromInt(sb.geom.y + try std.fmt.parseInt(i32, sy, 10));
+    h.head.pointerMove(h.win, x, y);
+    h.head.pointerButton(h.win, 1, true);
+    try h.update();
+    h.head.pointerMove(h.win, x, y - 20);
+    try h.update();
+    h.head.pointerMove(h.win, x, y - 40);
+    try h.update();
+    const fr = h.app.render.last orelse return error.SkipZigTest;
+    var range: f32 = 0;
+    var gain: f32 = 0;
+    for (fr.drags.items) |d| if (d.gain < 0) {
+        range = d.hi - d.lo;
+        gain = d.gain;
+    };
+    try t.expect(gain < 0);
+    // The text may move by at least most of a window each way.
+    const win_h: f32 = @floatFromInt(tw.geom.h);
+    try t.expect(range * -gain >= win_h);
+    h.head.pointerButton(h.win, 1, false);
+    try h.update();
+    try t.expect(h.app.scroll_link == null);
+}

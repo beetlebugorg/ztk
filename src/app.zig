@@ -1638,7 +1638,10 @@ pub const App = struct {
         app.anim_more = false;
         defer app.anim_more = app.anim_more or more;
         try f(w, b);
-        if (!pic.rec.broken and app.part_move == .none and !app.anim_more) pic.key = key;
+        // A drag of the frame does not replay: a paint while a thumb
+        // drags the view keeps no picture.
+        const dragged = if (app.scroll_link) |l| l.target == w else false;
+        if (!pic.rec.broken and app.part_move == .none and !app.anim_more and !dragged) pic.key = key;
     }
 
     /// `ZTK_RECORD_CHECK=1`: the replay, then a paint in its place, and a
