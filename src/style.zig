@@ -1176,6 +1176,9 @@ pub fn applyOptions(w: *const Widget, st: *Style) void {
             // client area (ttk/notebook.zig); its CSS padding is the space
             // of the theme at its edge.
             if (std.mem.eql(u8, w.class.command, "ttk::notebook")) continue;
+            // A treeview puts its -padding inside the border itself
+            // (ttk/treeview.zig), so it counts once, as in Tk.
+            if (std.mem.eql(u8, w.class.command, "ttk::treeview")) continue;
             if (parsePadding(slot.text)) |p| st.padding = p;
         }
     }

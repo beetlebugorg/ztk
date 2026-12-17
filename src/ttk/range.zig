@@ -332,8 +332,10 @@ fn measure(w: *Widget) geom.Size {
         defer if (t.owned) w.app.gpa.free(t.text);
         th = @max(th, paint.textSize(w.app, t.text, w.style.font).h);
     };
-    if (horizontal(w)) return .{ .w = num.add(length, ins.horizontal()), .h = num.add(th, ins.vertical()) };
-    return .{ .w = num.add(th, ins.horizontal()), .h = num.add(length, ins.vertical()) };
+    // `-length` is the whole length of the widget, its border included,
+    // as in Tk.
+    if (horizontal(w)) return .{ .w = length, .h = num.add(th, ins.vertical()) };
+    return .{ .w = num.add(th, ins.horizontal()), .h = length };
 }
 
 /// The rectangle of the track in the widget.
