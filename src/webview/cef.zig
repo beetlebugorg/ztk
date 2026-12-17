@@ -1045,6 +1045,15 @@ fn screenInfo(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, si: [*c]c.c
     return 1;
 }
 
+/// Counts of the paints of CEF for `ZTK_FRAME_STATS` (ztk#2402): the
+/// paints, and the bytes of their images.
+pub var paint_stats: struct { paints: u64 = 0, bytes: u64 = 0 } = .{};
+
+/// The counts of the pump of macOS, or null on another system.
+pub fn pumpStats() ?@TypeOf(mac.stats) {
+    return if (is_mac) mac.stats else null;
+}
+
 fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_paint_element_type_t, rect_count: usize, rects: [*c]const c.cef_rect_t, buffer: ?*const anyopaque, w: c_int, h: c_int) callconv(.c) void {
     if (w <= 0 or h <= 0) return;
     const v = viewOf("render", p);
@@ -1052,6 +1061,8 @@ fn onPaint(p: [*c]c.cef_render_handler_t, _: [*c]c.cef_browser_t, kind: c.cef_pa
     const fh: u32 = @intCast(h);
     const n = @as(usize, fw) * fh * 4;
     const src: [*]const u8 = @ptrCast(buffer orelse return);
+    _ = @atomicRmw(u64, &paint_stats.paints, .Add, 1, .monotonic);
+    _ = @atomicRmw(u64, &paint_stats.bytes, .Add, n, .monotonic);
     v.lock();
     defer v.mutex.unlock();
     if (kind == c.PET_POPUP) {
