@@ -1203,6 +1203,19 @@ pub const Headless = struct {
         return .{ .image = im, .rows = surf.back.rowsSince(seen) };
     }
 
+    /// Copies the image of the target `ctx` after a draw into DST, XRGB8888
+    /// pixels of a screen of W by H with no gap between the rows: only the
+    /// areas that changed since the frame `seen.*`, with `damage_only`.
+    /// Gives false, and copies nothing, when the image has another size.
+    /// Only the thread that draws the target calls it.
+    pub fn copyTo(ctx: *anyopaque, dst: []u8, w: u32, h: u32, seen: *u64) bool {
+        const surf: *Surface = @ptrCast(@alignCast(ctx));
+        const im = surf.back.image orelse return false;
+        if (im.width != w or im.height != h) return false;
+        _ = surf.back.copy(dst, seen, false);
+        return true;
+    }
+
     pub fn image(h: *Headless, w: *Window) ?Image {
         for (h.windows.items) |r| if (r.win == w) return r.surface.image;
         return null;

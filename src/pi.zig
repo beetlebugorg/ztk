@@ -266,7 +266,11 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     const gpu0 = ztk.gpu.frames;
     try window_target.draw(ctx, frame);
     const t1 = now();
-    if (Headless.drawn(ctx, &presented_seq)) |d| {
+    // The areas that changed go straight to a screen of the same layout.
+    const same = fb.rotation == .r0 and fb.format == .xrgb8888 and fb.stride == fb.width * 4;
+    if (same) {
+        _ = Headless.copyTo(ctx, fb.mem, fb.width, fb.height, &presented_seq);
+    } else if (Headless.drawn(ctx, &presented_seq)) |d| {
         const im = d.image;
         if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
     }
