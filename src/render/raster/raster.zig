@@ -399,20 +399,17 @@ fn gradientSpan(comptime alpha: bool, q: *const Quad, row: []u8, s0: i32, s1: i3
         const ia = @as(V8, @splat(1)) - a;
         const live = a > @as(V8, @splat(0));
         const dst = row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4];
+        const old = Pixels8.load(dst, n);
         var out: [4]V8 = undefined;
+        if (!alpha) out[3] = Pixels8.channel(old, 3);
         inline for (0..(if (alpha) 4 else 3)) |i| {
-            var da: [8]f32 = @splat(0);
-            for (0..n) |k| da[k] = @floatFromInt(dst[k * 4 + i]);
-            const d: V8 = da;
+            const d = Pixels8.channel(old, i);
             const src = if (i == 3) @as(V8, @splat(255)) * a else col[i] * @as(V8, @splat(255)) * a;
             const o = @round(src + d * ia);
             out[i] = @min(@max(o, @as(V8, @splat(0))), @as(V8, @splat(255)));
             out[i] = @select(f32, live, out[i], d);
         }
-        inline for (0..(if (alpha) 4 else 3)) |i| {
-            const oa: [8]f32 = out[i];
-            for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
-        }
+        Pixels8.store(dst, n, Pixels8.join(out));
         x += @intCast(n);
     }
 }
@@ -605,27 +602,61 @@ fn drawRamp(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     }
 }
 
+/// The bytes of 8 pixels as a vector for each channel, and back.
+const Pixels8 = struct {
+    const Bytes = @Vector(32, u8);
+
+    fn load(row: []const u8, n: usize) Bytes {
+        if (n == 8) return row[0..32].*;
+        var b: [32]u8 = @splat(0);
+        @memcpy(b[0 .. n * 4], row[0 .. n * 4]);
+        return b;
+    }
+
+    fn store(row: []u8, n: usize, v: Bytes) void {
+        if (n == 8) {
+            row[0..32].* = v;
+            return;
+        }
+        const b: [32]u8 = v;
+        @memcpy(row[0 .. n * 4], b[0 .. n * 4]);
+    }
+
+    inline fn channel(v: Bytes, comptime i: i32) V8 {
+        const c: @Vector(8, u8) = @shuffle(u8, v, undefined, @Vector(8, i32){ i, i + 4, i + 8, i + 12, i + 16, i + 20, i + 24, i + 28 });
+        return @floatFromInt(c);
+    }
+
+    /// The channels of whole values from 0 to 255 as pixels.
+    inline fn join(c: [4]V8) Bytes {
+        const r: @Vector(8, u8) = @intFromFloat(c[0]);
+        const g: @Vector(8, u8) = @intFromFloat(c[1]);
+        const b: @Vector(8, u8) = @intFromFloat(c[2]);
+        const a: @Vector(8, u8) = @intFromFloat(c[3]);
+        return std.simd.interlace(.{ r, g, b, a });
+    }
+};
+
 /// `blend` of one color on each pixel of SPAN (4 bytes for each pixel),
 /// 8 pixels at a time, with the arithmetic of `blend`, so the bytes are equal.
 fn flatSpan(comptime alpha: bool, span: []u8, rgb: [3]f32, a: f32) void {
     if (!(a > 0)) return;
-    const ia = 1 - a;
-    var src: [4]f32 = undefined;
-    inline for (0..3) |i| src[i] = rgb[i] * 255 * a;
-    src[3] = 255 * a;
+    const ia: V8 = @splat(1 - a);
+    var src: [4]V8 = undefined;
+    inline for (0..3) |i| src[i] = @splat(rgb[i] * 255 * a);
+    src[3] = @splat(255 * a);
     const n_px = span.len / 4;
     var x: usize = 0;
     while (x < n_px) {
         const n: usize = @min(n_px - x, 8);
         const dst = span[x * 4 ..][0 .. n * 4];
-        inline for (0..(if (alpha) 4 else 3)) |i| {
-            var da: [8]f32 = @splat(0);
-            for (0..n) |k| da[k] = @floatFromInt(dst[k * 4 + i]);
-            const d: V8 = da;
-            const o = @min(@max(@round(@as(V8, @splat(src[i])) + d * @as(V8, @splat(ia))), @as(V8, @splat(0))), @as(V8, @splat(255)));
-            const oa: [8]f32 = o;
-            for (0..n) |k| dst[k * 4 + i] = @intFromFloat(oa[k]);
+        const old = Pixels8.load(dst, n);
+        var out: [4]V8 = undefined;
+        inline for (0..4) |i| {
+            const d = Pixels8.channel(old, i);
+            out[i] = if (i < 3 or alpha) @min(@max(@round(src[i] + d * ia), @as(V8, @splat(0))), @as(V8, @splat(255))) else d;
         }
+        Pixels8.store(dst, n, Pixels8.join(out));
         x += n;
     }
 }
