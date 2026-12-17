@@ -466,8 +466,9 @@ const Retained = struct {
     fg: [4]u8 = .{ 0, 0, 0, 0 },
     region: [4]f64 = .{ 0, 0, 0, 0 },
     origin: [2]f64 = .{ 0, 0 },
-    /// The ranges of `quads` of the text, image, and bitmap items: a
-    /// scaled node draws the rest, and these items paint at the zoom.
+    /// The ranges of `quads` of the items that keep their size
+    /// (`keepsSize`): a scaled node draws the rest, and these items paint
+    /// at the zoom.
     loose: std.ArrayListUnmanaged([2]u32) = .empty,
     /// The paints that moved the node, the paints of them with a scale,
     /// and the paints that made new quads.
@@ -487,6 +488,15 @@ const max_level_scale: f64 = std.math.sqrt2;
 /// A shape with `-strokescale 0` does not scale either: its width stays.
 fn isLoose(item: *const ItemT) bool {
     return item.type == .text or item.type == .image or item.type == .bitmap or !item.style.attr.stroke_scale;
+}
+
+/// A loose item whose pixels keep their size while the zoom moves: an
+/// image, a bitmap, or a shape with `-strokescale 0`. A level text grows
+/// with the zoom, so while the zoom moves its glyph images scale in the
+/// node, and it paints with new glyphs at rest: a pinch rasterizes no
+/// glyph at each frame (ztk#2385).
+fn keepsSize(item: *const ItemT) bool {
+    return isLoose(item) and !(item.type == .text and item.style.attr.angle == 0);
 }
 
 /// Notes a change of the zoom: the retained paint draws scaled until the
@@ -804,7 +814,7 @@ fn paintLoose(w: *Widget, b: *scene.Builder, fg: geom.Color, xf: anytype, view: 
             ci += 1;
             break :blk cs[ci - 1];
         } else oi.next() orelse break;
-        if (!isLoose(item) or effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
+        if (!keepsSize(item) or effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
         const bx = itemBox(w, item) orelse continue;
         if (@as(f64, @floatFromInt(bx[2])) < view[0] or @as(f64, @floatFromInt(bx[0])) > view[2] or @as(f64, @floatFromInt(bx[3])) < view[1] or @as(f64, @floatFromInt(bx[1])) > view[3]) continue;
         try pt.item(item);
@@ -883,7 +893,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
             if (k == 1) {
                 try b.scene.quads.appendSlice(app.gpa, ret.quads.items);
             } else {
-                // The text, image, and bitmap items paint below, at the zoom.
+                // The items that keep their size paint below, at the zoom.
                 var from: u32 = 0;
                 for (ret.loose.items) |r| {
                     try b.scene.quads.appendSlice(app.gpa, ret.quads.items[from..r[0]]);
@@ -960,7 +970,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         const q0: u32 = @intCast(b.scene.quads.items.len - node_first);
         try pt.item(item);
         const q1: u32 = @intCast(b.scene.quads.items.len - node_first);
-        if (retain and again and q1 > q0 and isLoose(item)) {
+        if (retain and again and q1 > q0 and keepsSize(item)) {
             const lo = &ret.loose;
             if (lo.items.len > 0 and lo.items[lo.items.len - 1][1] == q0) {
                 lo.items[lo.items.len - 1][1] = q1;

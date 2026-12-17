@@ -2082,8 +2082,12 @@ test "canvas: while the zoom moves the retained paint draws scaled, near a paint
         const x = 100 + (i % 6) * 60;
         const y = 100 + (i / 6) * 50;
         try script.print(t.allocator, ".c create rectangle {d} {d} {d} {d} -fill #{x:0>2}88cc -outline #223344 -width 2\n", .{ x, y, x + 40, y + 30, (i * 23) % 256 });
-        try script.print(t.allocator, ".c create text {d} {d} -anchor nw -text {{n{d}}} -fill #112233\n", .{ x + 4, y + 8, i });
+        try script.print(t.allocator, ".c create text {d} {d} -anchor nw -text {{n{d}}} -fill #112233 -tags label\n", .{ x + 4, y + 8, i });
     }
+    // The pixels compare the shapes: while the zoom moves a text scales
+    // its glyph images, and at rest it has new glyphs (ztk#2385, the test
+    // "a zoom that moves rasterizes no glyph until it rests").
+    try script.appendSlice(t.allocator, ".c itemconfigure label -state hidden\n");
     _ = try h.eval(script.items);
     const w = h.app.find(".c").?;
     const cv = @import("../canvas/canvas.zig");
@@ -2108,8 +2112,7 @@ test "canvas: while the zoom moves the retained paint draws scaled, near a paint
         _ = try h.eval("update");
         try t.expectEqual(paints_before + 1, d.retained.paints);
         const full = h.head.image(h.win).?;
-        // The edges of the scaled paint are soft by up to a pixel, and a
-        // text at the zoom has the same pixels.
+        // The edges of the scaled paint are soft by up to a pixel.
         const n = differ(full.pixels, fast, 48);
         if (n > 50) {
             std.debug.print("zoom by {d}: {d} pixels differ\n", .{ f, n });
@@ -2122,6 +2125,31 @@ test "canvas: while the zoom moves the retained paint draws scaled, near a paint
     const paints_before = d.retained.paints;
     _ = try h.eval("update");
     try t.expectEqual(paints_before + 1, d.retained.paints);
+}
+
+// ztk#2385: while the zoom moves, a level text scales the glyph images
+// that it has, and only the paint at rest rasterizes the new size.
+test "canvas: a zoom that moves rasterizes no glyph until it rests" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("wm geometry . 400x300; canvas .c -width 400 -height 300 -highlightthickness 0 -scrollregion {0 0 2000 2000}; pack .c -fill both -expand 1");
+    _ = try h.eval("for {set i 0} {$i < 40} {incr i} {.c create text [expr {20 + ($i % 8) * 45}] [expr {20 + ($i / 8) * 50}] -anchor nw -text word$i}; update; .c xview scroll 1 units; update");
+    const w = h.app.find(".c").?;
+    const d = @import("../canvas/canvas.zig").dataOf(w);
+    const before = h.app.atlas.rasterized;
+    for ([_]f64{ 1.07, 1.07, 1.07, 1.07 }) |f| {
+        var buf: [64]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c view zoom {d} 200 150", .{f}));
+        d.zoom_us = std.math.maxInt(i64) / 2;
+        _ = try h.eval("update");
+    }
+    try t.expectEqual(before, h.app.atlas.rasterized);
+    // At rest the text paints with the glyphs of its size.
+    d.zoom_us = -(1 << 60);
+    @import("../canvas/canvas.zig").scrolled(w);
+    _ = try h.eval("update");
+    try t.expect(h.app.atlas.rasterized > before);
 }
 
 /// The glyph quads of the last scene of "." whose place in the glyph page
