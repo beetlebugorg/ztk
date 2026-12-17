@@ -289,11 +289,11 @@ inline fn boxPixel(comptime alpha: bool, q: *const Quad, dst: []u8, x: i32, y: i
     const py = @as(f32, @floatFromInt(y)) + 0.5;
     const c = boxCoverage(q, px, py);
     const opacity = q.params[3];
-    if (c.fill > 0) {
+    if (c.fill > 0 and !(flat and !(q.fill[3] * opacity > 0))) {
         const col = if (flat) q.fill else boxColor(q, px, py);
         blend(alpha, dst, rgbOf(col), col[3] * c.fill * opacity);
     }
-    if (c.border > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
+    if (c.border > 0 and q.border_color[3] * opacity > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
 }
 
 /// The rows far from the top and bottom edges ("core rows") have no
