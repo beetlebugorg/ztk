@@ -173,9 +173,9 @@ fn fieldsWidth(fields: []const Field) f32 {
 
 /// Draws the strip in rows Y0 to Y0 + `height` of the framebuffer MEM
 /// (STRIDE bytes for each row, W pixels): the name with the LED at the
-/// left, then the LCD window with LEFT from its left end and RIGHT at
-/// its right end.
-pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, led: Led, left: []const Field, right: []const Field) void {
+/// left, the name of the build (LABEL, if any) after the LED, then the
+/// LCD window with LEFT from its left end and RIGHT at its right end.
+pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, label: []const u8, led: Led, left: []const Field, right: []const Field) void {
     if (faces[0] == null or faces[1] == null) return;
     const r: Rows = .{ .mem = mem, .stride = stride, .w = w, .y0 = y0 };
     const wi: i32 = @intCast(w);
@@ -194,6 +194,7 @@ pub fn draw(mem: []u8, stride: u32, w: u32, y0: u32, led: Led, left: []const Fie
         .stop => led_stop,
     });
     x = @floatFromInt(lx + 22);
+    if (label.len > 0) x = r.text(.mono, key_size, x - 6, 25, label, print) + 12;
     // The LCD window: an edge, the dark glass, and a shadow along its top.
     const wx0: i32 = @intFromFloat(x);
     const wx1: i32 = wi - 6;
@@ -234,7 +235,7 @@ test "the strip draws inside its rows" {
     const buf = try t.allocator.alloc(u8, w * 4 * (height + 4));
     defer t.allocator.free(buf);
     @memset(buf, 0x55);
-    draw(buf, w * 4, w, 2, .on, &.{ .{ .key = "FPS", .value = "60" }, .{ .key = "CPU", .value = "43%", .sep = true } }, &.{.{ .key = "TX", .value = "12" }});
+    draw(buf, w * 4, w, 2, "pipe1", .on, &.{ .{ .key = "FPS", .value = "60" }, .{ .key = "CPU", .value = "43%", .sep = true } }, &.{.{ .key = "TX", .value = "12" }});
     // The rows above and below stay as they were.
     for (buf[0 .. 2 * w * 4]) |b| try t.expectEqual(@as(u8, 0x55), b);
     for (buf[(2 + height) * w * 4 ..]) |b| try t.expectEqual(@as(u8, 0x55), b);

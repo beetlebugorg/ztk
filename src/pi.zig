@@ -623,7 +623,7 @@ fn drawChrome() void {
     // The LED goes by the worst gap: a stutter is what a viewer sees.
     const led: chrome.Led = if (l.total == 0 or worst <= 25) .on else if (worst <= 50) .off else .stop;
     const c = chrome_rows;
-    chrome.draw(c.mem, c.pitch, c.width, c.y0, led, &.{
+    chrome.draw(c.mem, c.pitch, c.width, c.y0, build_options.pi_label, led, &.{
         .{ .key = "FPS", .value = v[0], .slot = 2 },
         .{ .key = "MAX", .value = max_ms, .slot = 4 },
         .{ .value = "ms" },
