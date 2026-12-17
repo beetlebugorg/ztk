@@ -7,8 +7,19 @@
 //! window, and `fbdev.zig` writes the changed rows of each frame into the
 //! framebuffer through the host of `platform/pi_fb.zig`.
 //!
-//! The loop runs the events and the timers that are due, draws a frame,
-//! and sleeps on the generic timer for the time of one display frame.
+//! The work of a frame is a pipeline over the cores:
+//!
+//! - Core 0 runs the script, the layout, and the paint of frame N + 1. It
+//!   gives the list of quads to the render thread (`render/thread.zig`).
+//! - Core 1 is the render thread. It draws frame N and copies the changed
+//!   rows to the screen.
+//! - Core 2 helps to draw. Core 0 and core 1 help too when they wait, so a
+//!   frame with much to draw and a short script gets three cores.
+//! - Core 3 runs the driver of the Wi-Fi.
+//!
+//! Core 0 starts the next frame when core 1 took the last one. So at most
+//! one frame waits, and the slower of the two steps sets the frame rate.
+//!
 //! The clock of the backend is the monotonic clock of the board. A
 //! `vwait` in the script runs the same step in each turn of its wait.
 //!
@@ -40,8 +51,45 @@ pub const ztk_host = struct {
         return pi.timer.monoNow(null);
     }
     pub fn sleepUs(us: i64) void {
-        pi.timer.event.sleep.?(null, us);
+        pi.smp.rest(us);
     }
+
+    /// The lock of the frames, for short work.
+    pub const Mutex = struct {
+        spin: pi.pool.Spin = .{},
+
+        pub const init: Mutex = .{};
+
+        pub fn lockUncancelable(m: *Mutex, _: std.Io) void {
+            m.spin.lock();
+        }
+        pub fn unlock(m: *Mutex, _: std.Io) void {
+            m.spin.unlock();
+        }
+    };
+
+    /// A wait ends with each wake of the cores, so the caller checks its
+    /// condition again. The core takes drawing jobs in the wait.
+    pub const Condition = struct {
+        pub const init: Condition = .{};
+
+        pub fn waitUncancelable(_: *Condition, _: std.Io, m: *Mutex) void {
+            m.spin.unlock();
+            pi.smp.idle();
+            m.spin.lock();
+        }
+        pub fn signal(_: *Condition, _: std.Io) void {
+            pi.smp.wake();
+        }
+        pub fn broadcast(_: *Condition, _: std.Io) void {
+            pi.smp.wake();
+        }
+    };
+
+    pub fn spawn(ctx: *anyopaque, run_task: *const fn (ctx: *anyopaque) void) bool {
+        return pi.smp.spawn(ctx, run_task);
+    }
+
     pub fn writeStderr(text: []const u8) void {
         pi.uart.write(text);
     }
@@ -118,97 +166,157 @@ fn ask(src: []const u8) void {
     pi.wifi.net.doneEval(good, asked_out[0..asked_len], it.str(it.result) catch "no text of the result");
 }
 
-/// One drawn frame: each time is in microseconds.
-const Row = struct {
-    n: u32,
-    at_ms: u32,
-    /// The time from the end of the last frame to the end of this one.
-    gap: u32,
-    script: u32,
-    /// The stages of the app in this step (`stats.zig`).
-    stage: [5]u32,
-    draw: u32,
-    present: u32,
-    pixels: u32,
-    areas: u32,
-    quads: u32,
-    heap_kb: u32,
-    tcl_kb: u32,
-    gcs: u32,
-    gc_us: u32,
-    gpu_us: u32,
+/// What core 0 did for a frame. Each time is in microseconds.
+const Made = struct {
+    n: u64 = 0,
+    at_ms: u32 = 0,
+    /// From the start of the last frame of core 0 to the start of this one.
+    gap: u32 = 0,
+    /// The wait for the render thread; core 0 helped to draw in it.
+    wait: u32 = 0,
+    script: u32 = 0,
+    /// The events, the style, the layout, and the paint (`stats.zig`).
+    stage: [4]u32 = @splat(0),
+    heap_kb: u32 = 0,
+    tcl_kb: u32 = 0,
+    gcs: u32 = 0,
+    gc_us: u32 = 0,
 };
-/// The last 4,096 frames: more than two minutes at 30 frames a second.
-var rows_ring: [4096]Row = undefined;
-var rows_n: u64 = 0;
-var row_end: i64 = 0;
-var row_stage: [5]i64 = @splat(0);
-var row_gcs: u64 = 0;
-var row_gc_ns: u64 = 0;
-var row_script: i64 = 0;
+/// What the render thread did for a frame.
+const Shown = struct {
+    n: u64 = 0,
+    /// The time from the end of the last draw to the start of this one.
+    idle: u32 = 0,
+    draw: u32 = 0,
+    copy: u32 = 0,
+    pixels: u32 = 0,
+    areas: u32 = 0,
+    quads: u32 = 0,
+    gpu_us: u32 = 0,
+    /// The draws of the frame: more than 1 when an animation moves it.
+    draws: u32 = 0,
+    /// The counters of core 1 in the draw, in thousands.
+    kcycles: u32 = 0,
+    kinstr: u32 = 0,
+    l2_miss: u32 = 0,
+};
+/// The last 4,096 frames: more than a minute at 60 frames a second. Each
+/// core writes its own ring. A row of the two has the number of its frame.
+const rows_len = 4096;
+var made: [rows_len]Made = @splat(.{});
+var shown: [rows_len]Shown = @splat(.{});
+var made_last: u64 = 0;
+var made_start: i64 = 0;
+var made_stage: [4]i64 = @splat(0);
+var made_gcs: u64 = 0;
+var made_gc_ns: u64 = 0;
+/// The times since the last frame of core 0, over the steps with no frame.
+var made_wait: i64 = 0;
+var made_script: i64 = 0;
+
+/// The totals of the render thread since the start.
+var render_us: i64 = 0;
+var copy_us: i64 = 0;
+var fresh: u32 = 0;
+var show_end: i64 = 0;
 
 fn u(v: anytype) u32 {
     return std.math.cast(u32, v) orelse if (v < 0) 0 else std.math.maxInt(u32);
 }
 
-/// Notes the frame that this step drew. The time of the steps with no
-/// frame before it goes into `script`.
-fn noteFrame(draw: i64, present: i64) void {
-    const t = now();
+/// Notes the frame that core 0 gave to the render thread.
+fn noteMade(t0: i64) void {
     const st = app.stats.stage_total;
-    var r: Row = .{
-        .n = head.frames_drawn,
-        .at_ms = u(@divTrunc(t, 1000)),
-        .gap = u(t - row_end),
-        .script = u(script_us - row_script),
-        .stage = undefined,
-        .draw = u(draw),
-        .present = u(present),
-        .pixels = u(head.last_draw.pixels),
-        .areas = head.last_draw.areas,
-        .quads = head.last_draw.quads,
+    var m: Made = .{
+        .n = app.render.serial,
+        .at_ms = u(@divTrunc(t0, 1000)),
+        .gap = u(t0 - made_start),
+        .wait = u(made_wait),
+        .script = u(made_script),
         .heap_kb = u(pi.heap.used / 1024),
         .tcl_kb = u(it.heap.bytes / 1024),
-        .gcs = u(it.heap.collections - row_gcs),
-        .gc_us = u((it.heap.stats.gc_ns - row_gc_ns) / 1000),
-        .gpu_us = u(pi.v3d.last_us),
+        .gcs = u(it.heap.collections - made_gcs),
+        .gc_us = u((it.heap.stats.gc_ns - made_gc_ns) / 1000),
     };
-    for (0..5) |k| {
-        r.stage[k] = u(st[k] - row_stage[k]);
-        row_stage[k] = st[k];
+    for (&m.stage, &made_stage, st[0..4]) |*out, *old, v| {
+        out.* = u(v - old.*);
+        old.* = v;
     }
-    rows_ring[@intCast(rows_n % rows_ring.len)] = r;
-    rows_n += 1;
-    row_end = t;
-    row_gcs = it.heap.collections;
-    row_gc_ns = it.heap.stats.gc_ns;
-    row_script = script_us;
+    made[@intCast(m.n % rows_len)] = m;
+    made_last = m.n;
+    made_start = t0;
+    made_gcs = it.heap.collections;
+    made_gc_ns = it.heap.stats.gc_ns;
+    made_wait = 0;
+    made_script = 0;
+}
+
+/// The target of the window as the backend made it.
+var window_target: ztk.render_thread.Target = undefined;
+
+/// The draw of the render thread: the target of the window, then the copy
+/// of the changed rows to the screen.
+fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
+    const t0 = now();
+    const c0 = pi.probe.counters();
+    const gpu0 = ztk.gpu.frames;
+    try window_target.draw(ctx, frame);
+    const t1 = now();
+    if (Headless.drawn(ctx, &presented_seq)) |d| {
+        const im = d.image;
+        if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
+    }
+    const t2 = now();
+    const c1 = pi.probe.counters();
+    render_us += t1 - t0;
+    copy_us += t2 - t1;
+    const s = &shown[@intCast(frame.serial % rows_len)];
+    if (s.n != frame.serial) {
+        s.* = .{ .n = frame.serial, .idle = u(t0 - show_end) };
+        fresh += 1;
+    }
+    s.draw += u(t1 - t0);
+    s.copy += u(t2 - t1);
+    s.draws += 1;
+    s.pixels +|= u(head.last_draw.pixels);
+    s.areas = head.last_draw.areas;
+    s.quads = head.last_draw.quads;
+    if (ztk.gpu.frames != gpu0) s.gpu_us += u(pi.v3d.last_us);
+    s.kcycles += u((c1[0] -% c0[0]) / 1000);
+    s.kinstr += u(((c1[1] -% c0[1]) & 0xffff_ffff) / 1000);
+    s.l2_miss += u((c1[4] -% c0[4]) & 0xffff_ffff);
+    show_end = t2;
 }
 
 /// `tclos::frames ?since?`: the frames with a number above SINCE that the
-/// ring still has: a line of names, then a line of numbers for each.
+/// rings still have and that the screen showed: a line of names, then a
+/// line of numbers for each.
 fn cmdFrames(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len > 2) return i.wrongArgs("tclos::frames ?since?");
-    const since: f64 = if (argv.len == 2) try i.real(argv[1]) else 0;
+    const since: u64 = if (argv.len == 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
     var out: std.Io.Writer.Allocating = .init(i.alloc());
     const w = &out.writer;
-    w.writeAll("n at_ms gap script ev style layout paint render draw copy pixels areas quads heap_kb tcl_kb gcs gc_us gpu_us") catch return error.OutOfMemory;
-    var k = rows_n -| rows_ring.len;
-    while (k < rows_n) : (k += 1) {
-        const r = rows_ring[@intCast(k % rows_ring.len)];
-        if (@as(f64, @floatFromInt(r.n)) <= since) continue;
-        w.print("\n{d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d}", .{ r.n, r.at_ms, r.gap, r.script, r.stage[0], r.stage[1], r.stage[2], r.stage[3], r.stage[4], r.draw, r.present, r.pixels, r.areas, r.quads, r.heap_kb, r.tcl_kb, r.gcs, r.gc_us, r.gpu_us }) catch return error.OutOfMemory;
+    w.writeAll("n at_ms gap wait script ev style layout paint idle draw copy pixels areas quads draws gpu_us kcycles kinstr l2_miss heap_kb tcl_kb gcs gc_us") catch return error.OutOfMemory;
+    var n = @max(since + 1, made_last -| (rows_len - 8));
+    while (n <= made_last) : (n += 1) {
+        const m = made[@intCast(n % rows_len)];
+        const s = shown[@intCast(n % rows_len)];
+        if (m.n != n or s.n != n) continue;
+        w.print("\n{d} {d} {d} {d} {d} {d} {d} {d} {d}", .{ n, m.at_ms, m.gap, m.wait, m.script, m.stage[0], m.stage[1], m.stage[2], m.stage[3] }) catch return error.OutOfMemory;
+        w.print(" {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d}", .{ s.idle, s.draw, s.copy, s.pixels, s.areas, s.quads, s.draws, s.gpu_us, s.kcycles, s.kinstr, s.l2_miss }) catch return error.OutOfMemory;
+        w.print(" {d} {d} {d} {d}", .{ m.heap_kb, m.tcl_kb, m.gcs, m.gc_us }) catch return error.OutOfMemory;
     }
     return .{ .str = out.written() };
 }
 
-/// `tclos::profile ?since?`: the count of the samples, then for each code
-/// address of the samples after SINCE a line "PC LR COUNT" in hex, hex,
+/// `tclos::profile ?since? ?core?`: the count of the samples of core 0, 1,
+/// or 2, then for each code address of the samples after SINCE a line "PC LR COUNT" in hex, hex,
 /// and decimal. The host finds the names in kernel8.elf.
 fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len > 2) return i.wrongArgs("tclos::profile ?since?");
-    const last = pi.probe.samples();
-    const asked: u64 = if (argv.len == 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
+    if (argv.len > 3) return i.wrongArgs("tclos::profile ?since? ?core?");
+    const core: u32 = if (argv.len == 3) @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, pi.probe.cores - 1)) else 0;
+    const last = pi.probe.samples(core);
+    const asked: u64 = if (argv.len >= 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
     const from = @max(asked, last -| (pi.probe.ring_len - 1));
     var out: std.Io.Writer.Allocating = .init(i.alloc());
     const w = &out.writer;
@@ -216,7 +324,7 @@ fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     if (from >= last) return .{ .str = out.written() };
     const list = try gpa.alloc(pi.probe.Sample, @intCast(last - from));
     defer gpa.free(list);
-    for (list, 0..) |*s, k| s.* = pi.probe.sample(from + k);
+    for (list, 0..) |*s, k| s.* = pi.probe.sample(core, from + k);
     std.mem.sortUnstable(pi.probe.Sample, list, {}, struct {
         fn less(_: void, a: pi.probe.Sample, b: pi.probe.Sample) bool {
             return if (a.pc != b.pc) a.pc < b.pc else a.lr < b.lr;
@@ -251,31 +359,25 @@ fn now() i64 {
 /// rows of the window into the framebuffer.
 fn step() void {
     pi.watchdog.beat();
-    const drawn = head.frames_drawn;
+    const t = now();
+    app.render.waitRoom();
     const t0 = now();
+    made_wait += t0 - t;
     head.now_us = t0;
     _ = app.doOneEvent(false) catch {};
     const t1 = now();
     app.flush() catch {};
     const t2 = now();
+    made_script += t1 - t0;
     script_us += t1 - t0;
-    draw_us += t2 - t1;
-    const win = app.window orelse return;
-    const img = head.image(win) orelse return;
-    // Only the rows that the damage of the frames since the last present
-    // touched: the rest of the screen has the same pixels.
-    const rows = head.changedRows(win, &presented_seq);
-    if (img.width == fb.width and img.height == fb.height and rows[1] > rows[0]) _ = fb.presentRows(img, rows[0], rows[1]);
-    const t3 = now();
-    present_us += t3 - t2;
-    if (head.frames_drawn != drawn) noteFrame(t2 - t1, t3 - t2);
+    paint_us += t2 - t1;
+    wait_us += t0 - t;
+    if (app.render.serial != made_last) noteMade(t0);
 }
 
-/// A turn of a `vwait` or a `tkwait`: one step, then a sleep of one
-/// display frame.
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
     step();
-    pi.timer.event.sleep.?(null, frame_us);
+    pi.smp.rest(frame_us);
     return true;
 }
 
@@ -306,9 +408,20 @@ fn run() u32 {
     it.hosts.clock = pi.timer.clock;
     it.hosts.event = pi.timer.event;
     it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event)) catch return fail("no memory");
+    // Core 3 runs the driver of the Wi-Fi on its own, so the start of the
+    // chip (seconds, with the firmware) does not hold the first frame. The
+    // cores run before the app, which gives core 1 its render thread.
+    pi.smp.own(3, wifiTask);
+    const n = pi.smp.start();
+    pi.probe.start(pi.probe.rate);
+    if (n > 1) {
+        ztk.cores.run = runOnCores;
+        pi.v3d.parallel = runOnCores;
+        ztk.cores.bands = n * 4;
+    }
     head = Headless.init(gpa) catch return fail("no memory for the backend");
     head.now_us = now();
-    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
+    app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .io = @as(std.Io, undefined), .render_mode = .threaded, .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
     app.wait_step = waitStep;
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
@@ -322,17 +435,6 @@ fn run() u32 {
     // frame; the reason is on the UART when it cannot.
     gpu_dev = @import("render/gpu/v3d.zig").open();
     ztk.gpu.device = gpu_dev;
-    // One fixed thread on each core; the CPU renderer draws the bands of
-    // a frame on them.
-    // Core 3 runs the driver of the Wi-Fi on its own, so the start of the
-    // chip (seconds, with the firmware) does not hold the first frame.
-    pi.smp.own(3, wifiTask);
-    const n = pi.smp.start();
-    if (n > 1) {
-        ztk.cores.run = runOnCores;
-        pi.v3d.parallel = runOnCores;
-        ztk.cores.bands = n * 4;
-    }
     pi.printf("tclos: {d} cores, ARM at {d} MHz\n", .{ n, pi.arm_hz / 1_000_000 });
     pi.printf("tclos: gpu: {s}\n", .{pi.v3d.status});
     it.register("tclos::stats", cmdStats) catch return fail("no memory for tclos::stats");
@@ -348,6 +450,9 @@ fn run() u32 {
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
+    window_target = app.render.target;
+    app.render.retarget(.{ .ctx = window_target.ctx, .draw = drawAndShow });
+    pi.printf("tclos: the frames draw on {s}\n", .{if (app.render.mode == .threaded) "core 1" else "core 0"});
     // A view wider than the framebuffer draws at a scale below 1: the
     // script keeps its layout, and the CPU draws only the pixels of the
     // screen.
@@ -366,12 +471,13 @@ fn run() u32 {
     // The animation of the splash starts after the load of the script, so
     // it plays with no long frame in it.
     if (app.splash != null) app.splash_t0 = now();
-    pi.probe.start(1000);
     pi.uart.write("tclos: ztk running\n");
     while (true) {
         if (pi.wifi.net.takeEval()) |src| ask(src);
         if (pi.wifi.net.takeKernel()) |img| {
             pi.printf("tclos: start a new kernel of {d} bytes from the host\n", .{img.len});
+            // The render thread waits after it, and can leave its core.
+            app.render.stopHeld();
             pi.chain.boot(img, pi.smp.others());
         }
         if (pi.wifi.net.takeScript()) |src| {
@@ -387,12 +493,13 @@ fn run() u32 {
             reload(pushed orelse script());
         }
         const t0 = pi.timer.monoNow(null);
+        const waited = wait_us;
         step();
         const t1 = pi.timer.monoNow(null);
         // The work of a frame takes part of its time, and the sleep the rest.
         const rest = frame_us - (t1 - t0);
-        if (rest > 0) pi.timer.event.sleep.?(null, rest);
-        busy_us += t1 - t0;
+        if (rest > 0) pi.smp.rest(rest);
+        busy_us += t1 - t0 - (wait_us - waited);
         total_us += pi.timer.monoNow(null) - t0;
     }
 }
@@ -515,8 +622,10 @@ var busy_us: i64 = 0;
 /// The parts of the busy time: the events and the script, the draw of the
 /// frame, and the copy to the framebuffer.
 var script_us: i64 = 0;
-var draw_us: i64 = 0;
-var present_us: i64 = 0;
+/// The style, the layout, and the paint on core 0, and the time that it
+/// waited for the render thread.
+var paint_us: i64 = 0;
+var wait_us: i64 = 0;
 var total_us: i64 = 0;
 
 /// `tclos::stats`: a dict of the frames that the backend drew, the busy
@@ -527,6 +636,6 @@ var total_us: i64 = 0;
 fn cmdStats(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::stats");
     const st = app.stats.stage_total;
-    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} script {d} draw {d} present {d} ev {d} style {d} layout {d} paint {d} render {d} wifi {{{s}}}", .{ head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, script_us, draw_us, present_us, st[0], st[1], st[2], st[3], st[4], pi.wifi.statusText() });
+    const text = try std.fmt.allocPrint(i.alloc(), "frames {d} draws {d} busy {d} total {d} used {d} peak {d} gpu {{{s}}} gpu_frames {d} gpu_fills {d} gpu_us {d} cores {d} mhz {d} wait {d} script {d} draw {d} present {d} ev {d} style {d} layout {d} paint {d} render {d} wifi {{{s}}}", .{ fresh, head.frames_drawn, busy_us, total_us, pi.heap.used, pi.heap.peak, pi.v3d.status, ztk.gpu.frames, ztk.gpu.fills_drawn, pi.v3d.last_us, pi.smp.cores, pi.arm_hz / 1_000_000, wait_us, script_us, paint_us + render_us, copy_us, st[0], st[1], st[2], st[3], render_us, pi.wifi.statusText() });
     return .{ .str = text };
 }

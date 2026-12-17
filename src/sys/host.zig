@@ -23,6 +23,17 @@ extern "env" fn ztk_now_ms() f64;
 extern "env" fn ztk_print(ptr: [*]const u8, len: usize) void;
 
 /// Microseconds on a clock that does not go back.
+/// The lock and the condition of the threads that draw. A board with no OS
+/// gives its own: its cores have no scheduler.
+pub const Mutex = if (is_board) root.ztk_host.Mutex else std.Io.Mutex;
+pub const Condition = if (is_board) root.ztk_host.Condition else std.Io.Condition;
+
+/// Runs RUN(CTX) on a core of a board with no OS, beside the caller. False
+/// when the platform has no such core. RUN does not return.
+pub fn spawnOnCore(ctx: *anyopaque, run: *const fn (ctx: *anyopaque) void) bool {
+    return if (is_board) root.ztk_host.spawn(ctx, run) else false;
+}
+
 pub fn nowUs() i64 {
     if (is_board) return root.ztk_host.nowUs();
     if (is_web) return @intFromFloat(ztk_now_ms() * 1000);

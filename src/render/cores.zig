@@ -2,8 +2,8 @@
 //! one core sets, so that `cpu.zig` draws the bands of a frame at once.
 //! `run(ctx, job, count)` calls `job(ctx, i)` for each i below count, on
 //! the cores of the platform, and returns when each call ended. The Pi
-//! with no OS sets it to the pool of `ztcl.pi.smp`: one fixed thread on
-//! each core. A job draws one band and does not allocate.
+//! with no OS sets it to the pool of `ztcl.pi.smp`, which each core with
+//! no other work helps. A job draws one band and does not allocate.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 

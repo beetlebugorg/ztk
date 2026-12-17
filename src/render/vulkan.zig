@@ -2023,7 +2023,7 @@ pub const Vulkan = struct {
         rb.framebuffer = fb;
         const full = c.VkRect2D{ .offset = .{ .x = 0, .y = 0 }, .extent = extent };
         // The boxes to draw: the whole target, or each box of the damage.
-        var boxes: [4]c.VkRect2D = @splat(full);
+        var boxes: [renderer_mod.Damage.capacity]c.VkRect2D = @splat(full);
         var nb: usize = 1;
         if (v.load) |ld| {
             nb = 0;
@@ -2358,7 +2358,7 @@ pub const Vulkan = struct {
         }
         const extent: c.VkExtent2D = .{ .width = t.width, .height = t.height };
         var regions: [4]c.VkBufferImageCopy = undefined;
-        var boxes: [4]c.VkRect2D = undefined;
+        var boxes: [renderer_mod.Damage.capacity]c.VkRect2D = undefined;
         var n: u32 = 0;
         for (b[0..@min(b.len, 4)]) |r| {
             const box = clipBox(r, extent) orelse continue;

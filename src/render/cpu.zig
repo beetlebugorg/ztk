@@ -39,7 +39,8 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
 /// and the opaque boxes at the start of the scene, and the CPU the rest.
 fn renderFull(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
-    if (gpu.device) |d| {
+    if (gpu.claim()) |d| {
+        defer gpu.release();
         if (raster_lib or scene.clear[3] < 1) return renderRegion(scene, atlas_ptr, out, full);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
         // The GPU path costs the cache work of the whole image. The CPU

@@ -1192,6 +1192,17 @@ pub const Headless = struct {
         return .{ 0, 0 };
     }
 
+    pub const Drawn = struct { image: Image, rows: [2]u32 };
+
+    /// The image of the target `ctx` (`platform.Platform.target`) after a
+    /// draw of it, and the rows that changed since the frame `seen.*`, with
+    /// `damage_only`. Only the thread that draws the target calls it.
+    pub fn drawn(ctx: *anyopaque, seen: *u64) ?Drawn {
+        const surf: *Surface = @ptrCast(@alignCast(ctx));
+        const im = surf.image orelse return null;
+        return .{ .image = im, .rows = surf.back.rowsSince(seen) };
+    }
+
     pub fn image(h: *Headless, w: *Window) ?Image {
         for (h.windows.items) |r| if (r.win == w) return r.surface.image;
         return null;

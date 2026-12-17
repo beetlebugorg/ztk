@@ -64,8 +64,8 @@ pub const RenderThread = struct {
     last: ?*Frame = null,
     serial: u64 = 0,
     quit: bool = false,
-    mutex: std.Io.Mutex = .init,
-    cond: std.Io.Condition = .init,
+    mutex: host.Mutex = .init,
+    cond: host.Condition = .init,
     io: std.Io,
     thread: ?std.Thread = null,
     // 32-bit counters: a wasm32 build has no 64-bit atomics.
@@ -102,9 +102,10 @@ pub const RenderThread = struct {
         r.free[0] = &r.frames[1];
         r.free[1] = &r.frames[2];
         if (mode == .threaded) {
-            // A build with one thread (the browser) draws inline.
+            // A build with one thread draws inline (the browser), or on a
+            // core of its own (a board with no OS).
             if (@import("builtin").single_threaded) {
-                r.mode = .inline_draw;
+                if (!host.spawnOnCore(r, runOnCore)) r.mode = .inline_draw;
             } else r.thread = try std.Thread.spawn(.{}, run, .{r});
         }
         return r;
@@ -343,6 +344,17 @@ pub const RenderThread = struct {
         while (r.waiting != null or r.drawing != null) r.cond.waitUncancelable(r.io, &r.mutex);
     }
 
+    /// Waits until no frame waits for its draw. A UI thread that makes
+    /// frames faster than the render thread draws them calls it before the
+    /// next frame: then it makes no frame that nobody sees, and a frame is
+    /// at most one draw old when its own draw starts.
+    pub fn waitRoom(r: *RenderThread) void {
+        if (r.mode == .inline_draw) return;
+        r.mutex.lockUncancelable(r.io);
+        defer r.mutex.unlock(r.io);
+        while (r.waiting != null) r.cond.waitUncancelable(r.io, &r.mutex);
+    }
+
     /// The frame that was drawn last. Call it after `flush`.
     pub fn lastFrame(r: *RenderThread) *const Frame {
         return r.last orelse r.back_frame;
@@ -373,6 +385,10 @@ pub const RenderThread = struct {
 
     fn keeps(f: *const Frame, running: bool) bool {
         return running or f.drags.items.len > 0;
+    }
+
+    fn runOnCore(ctx: *anyopaque) void {
+        run(@ptrCast(@alignCast(ctx)));
     }
 
     fn run(r: *RenderThread) void {

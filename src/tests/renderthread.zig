@@ -349,3 +349,28 @@ test "renderthread: submitHere draws on the calling thread and shows before it r
     try t.expect(p.last_thread.load(.monotonic) != std.Thread.getCurrentId());
     try t.expect(p.order_ok);
 }
+
+test "renderthread: waitRoom keeps a frame from being replaced, and one frame can wait" {
+    var p = Probe.init();
+    defer p.atlas.deinit();
+    const r = try thread.RenderThread.init(t.allocator, t.io, .threaded, p.target());
+    defer r.deinit();
+    // While one frame draws, the next one fits with no wait for the draw.
+    p.block.store(true, .release);
+    r.back().scene.reset(10, 10);
+    r.submit();
+    while (!p.entered.load(.acquire)) t.io.sleep(.fromMilliseconds(1), .awake) catch {};
+    r.waitRoom();
+    r.back().scene.reset(11, 10);
+    r.submit();
+    p.block.store(false, .release);
+    for (0..500) |_| {
+        r.waitRoom();
+        r.back().scene.reset(12, 10);
+        r.submit();
+    }
+    r.flush();
+    try t.expectEqual(@as(u32, 0), r.replaced.load(.monotonic));
+    try t.expectEqual(@as(u32, 502), r.drawn.load(.monotonic));
+    try t.expect(p.order_ok);
+}

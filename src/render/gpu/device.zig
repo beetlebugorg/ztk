@@ -44,6 +44,19 @@ pub const Device = struct {
 
 /// The device of the program, or null for the CPU alone.
 pub var device: ?Device = null;
+/// 1 while a thread uses the device and the list of fills of `cpu.zig`.
+var claimed = std.atomic.Value(u32).init(0);
+
+/// The device for one image, or null when there is none or another thread
+/// draws with it. Give it back with `release`.
+pub fn claim() ?Device {
+    const d = device orelse return null;
+    return if (claimed.swap(1, .acquire) == 0) d else null;
+}
+
+pub fn release() void {
+    claimed.store(0, .release);
+}
 /// The frames that the device started, and the fills it drew.
 pub var frames: u32 = 0;
 pub var fills_drawn: u64 = 0;
