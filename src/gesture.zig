@@ -245,6 +245,13 @@ fn begin(app: *App, s: *State, t: TouchEvent, top: *Widget) void {
     s.samples[0] = .{ .ms = t.time_ms, .x = t.x, .y = t.y };
     s.n = 1;
     s.aim = s.start;
+    // A finger on a handle of the selection drags that end at once.
+    if (lens_mod.handleAt(app, top, t.x, t.y)) |which| {
+        s.lens = app.lens.handles;
+        s.mode = .lens;
+        lens_mod.startHandle(app, top, which, t.x, t.y);
+        return;
+    }
     var px = @import("base/num.zig").pxFloor(t.x);
     var py = @import("base/num.zig").pxFloor(t.y);
     var under = dispatch.widgetAt(top, px, py);
@@ -327,6 +334,8 @@ fn end(app: *App, s: *State, t: TouchEvent) void {
         .lens => lens_mod.stop(app),
         .dead, .none => {},
     }
+    // The selection that a finger made or changed shows its handles.
+    if (t.phase == .ended) if (s.lens orelse s.under) |w| if (w.alive()) lens_mod.showHandles(app, w);
     if (s.window) |win| send(app, s, .{ .leave = .{ .window = win } });
     s.* = .{};
 }

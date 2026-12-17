@@ -72,6 +72,8 @@ set ::ztk::magnifier 0
 
 A widget with a binding of a press of button 3 keeps its menu: the long press opens the menu.
 
+After a finger leaves one of these widgets, its selection shows a handle at each end: a bar and a round knob below it, in the color of the focus border. A finger on a knob drags that end of the selection, with the magnifier at once and no long press, and the other end stays. The handles hide while the widget has no selection, and go when it loses the focus. `set ::ztk::magnifier 0` turns them off too.
+
 ### Each finger
 
 Each finger, the first one too, also gives virtual events to the widget where it went down:

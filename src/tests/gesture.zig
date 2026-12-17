@@ -595,3 +595,78 @@ test "gesture: a long press on an entry and a text moves the insertion cursor un
     h.head.touch(h.win, 2, .ended, a[0], a[1]);
     try h.update();
 }
+
+test "gesture: a finger drags the handles of the selection of an entry and a text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 400x300
+        \\entry .e -width 30
+        \\text .t -width 30 -height 5
+        \\pack .e -pady {80 20}
+        \\pack .t
+        \\.e insert end "the quick brown fox"
+        \\.t insert end "jumps over the lazy dog"
+        \\update
+    );
+    const cases = [_]struct { w: []const u8, sel: []const u8, first: []const u8, last: []const u8, to_last: []const u8, new_last: []const u8, to_first: []const u8, new_first: []const u8 }{
+        .{ .w = ".e", .sel = ".e selection range 4 9", .first = ".e index sel.first", .last = ".e index sel.last", .to_last = "14", .new_last = "14", .to_first = "1", .new_first = "1" },
+        .{ .w = ".t", .sel = ".t tag add sel 1.6 1.10", .first = ".t index sel.first", .last = ".t index sel.last", .to_last = "1.18", .new_last = "1.18", .to_first = "1.1", .new_first = "1.1" },
+    };
+    for (cases) |c| {
+        // A tap gives the widget the focus; the selection then shows handles.
+        const p = try charAt(&h, c.w, if (c.w[1] == 'e') "2" else "1.2");
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 1, .began, p[0], p[1]);
+        h.head.now_us += 50_000;
+        h.head.touch(h.win, 1, .ended, p[0], p[1]);
+        try h.update();
+        _ = try h.eval(c.sel);
+        try h.update();
+        try t.expect(h.app.lens.handles != null);
+        const e = h.app.lens.ends orelse return error.NoEnds;
+        var buf: [64]u8 = undefined;
+        const ox: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval(try std.fmt.bufPrint(&buf, "winfo x {s}", .{c.w})), 10));
+        const oy: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval(try std.fmt.bufPrint(&buf, "winfo y {s}", .{c.w})), 10));
+        const first0 = try h.gpa.dupe(u8, try h.eval(c.first));
+        defer h.gpa.free(first0);
+        // The knob of the end hangs below the end of the selection.
+        const kx = ox + e[3];
+        const ky = oy + e[4] + e[5] + 6;
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 1, .began, kx, ky);
+        try h.update();
+        // The lens shows at once, with no long press.
+        try t.expect(h.app.lens.widget != null);
+        const q = try charAt(&h, c.w, c.to_last);
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, q[0], ky);
+        try h.update();
+        h.head.touch(h.win, 1, .ended, q[0], ky);
+        try h.update();
+        try t.expect(h.app.lens.widget == null);
+        try t.expectEqualStrings(c.new_last, try h.eval(c.last));
+        try t.expectEqualStrings(first0, try h.eval(c.first));
+        // The knob of the start moves the start, and the end stays.
+        const e2 = h.app.lens.ends orelse return error.NoEnds;
+        const sx = ox + e2[0];
+        const sy = oy + e2[1] + e2[2] + 6;
+        h.head.now_us += 1_000_000;
+        h.head.touch(h.win, 1, .began, sx, sy);
+        const r = try charAt(&h, c.w, c.to_first);
+        h.head.now_us += 16_000;
+        h.head.touch(h.win, 1, .moved, r[0], sy);
+        h.head.touch(h.win, 1, .ended, r[0], sy);
+        try h.update();
+        try t.expectEqualStrings(c.new_first, try h.eval(c.first));
+        try t.expectEqualStrings(c.new_last, try h.eval(c.last));
+    }
+    // With no selection the handles hide, and they go with the focus.
+    _ = try h.eval(".t tag remove sel 1.0 end");
+    try h.update();
+    try t.expect(h.app.lens.ends == null);
+    _ = try h.eval("focus .e");
+    try h.update();
+    try t.expect(h.app.lens.handles == null);
+}

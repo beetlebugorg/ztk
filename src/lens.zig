@@ -46,11 +46,31 @@ pub const State = struct {
     /// The point of the finger in the toplevel, in logical pixels.
     x: f32 = 0,
     y: f32 = 0,
+    /// The widget whose selection shows handles: a finger left it last.
+    handles: ?*Widget = null,
+    /// The ends of that selection in the widget (`::ztk::priv::selEnds`):
+    /// x, top y, and height of the start, then of the end. Null with no
+    /// selection.
+    ends: ?[6]f32 = null,
+    /// The end that the finger drags: 0 the start, 1 the end.
+    drag: ?u1 = null,
 
     pub fn forget(s: *State, w: *const Widget) void {
-        if (s.widget == w or s.top == w) s.* = .{};
+        if (s.widget == w or s.top == w) {
+            s.widget = null;
+            s.top = null;
+            s.drag = null;
+        }
+        if (s.handles == w) {
+            s.handles = null;
+            s.ends = null;
+        }
     }
 };
+
+/// The radius of the knob of a handle, and the reach of a finger to it.
+const knob: f32 = 6;
+const reach: f32 = 22;
 
 /// True for a widget whose insertion cursor the lens moves.
 pub fn takes(w: *const Widget) bool {
@@ -71,7 +91,11 @@ pub fn enabled(app: *App) bool {
 /// Shows the lens for `w` at the point of the finger in `top`, and puts
 /// the insertion cursor there.
 pub fn start(app: *App, top: *Widget, w: *Widget, x: f32, y: f32) void {
-    app.lens = .{ .widget = w, .top = top, .x = x, .y = y };
+    app.lens.widget = w;
+    app.lens.top = top;
+    app.lens.x = x;
+    app.lens.y = y;
+    app.lens.drag = null;
     moveCursor(app, w, x, y);
     app.requestFrame();
 }
@@ -81,14 +105,128 @@ pub fn move(app: *App, x: f32, y: f32) void {
     const w = app.lens.widget orelse return;
     app.lens.x = x;
     app.lens.y = y;
-    moveCursor(app, w, x, y);
+    if (app.lens.drag) |which| moveEnd(app, w, which, x, y) else moveCursor(app, w, x, y);
     app.requestFrame();
+}
+
+/// The end of the selection of `top` whose handle is under the finger at
+/// x y of the toplevel, or null.
+pub fn handleAt(app: *App, top: *Widget, x: f32, y: f32) ?u1 {
+    const w = app.lens.handles orelse return null;
+    if (!w.alive() or !w.mapped or w.toplevel() != top) return null;
+    const e = app.lens.ends orelse return null;
+    const o = origin(w);
+    var best: ?u1 = null;
+    var dist = reach;
+    for (0..2) |i| {
+        if (e[i * 3 + 2] <= 0) continue;
+        const kx = @as(f32, @floatFromInt(o[0])) + e[i * 3];
+        const ky = @as(f32, @floatFromInt(o[1])) + e[i * 3 + 1] + e[i * 3 + 2] + knob;
+        const d = std.math.hypot(x - kx, y - ky);
+        if (d <= dist) {
+            dist = d;
+            best = @intCast(i);
+        }
+    }
+    return best;
+}
+
+/// Starts the drag of the handle `which`: the lens shows at once.
+pub fn startHandle(app: *App, top: *Widget, which: u1, x: f32, y: f32) void {
+    const w = app.lens.handles orelse return;
+    app.lens.widget = w;
+    app.lens.top = top;
+    app.lens.x = x;
+    app.lens.y = y;
+    app.lens.drag = which;
+    app.requestFrame();
+}
+
+/// Shows the handles of the selection of `w` after a finger left it.
+pub fn showHandles(app: *App, w: *Widget) void {
+    if (!takes(w) or !enabled(app)) return;
+    app.lens.handles = w;
+    app.lens.ends = null;
+    app.requestFrame();
+}
+
+/// Hides the handles, as at a press of the mouse.
+pub fn hideHandles(app: *App) void {
+    if (app.lens.handles == null) return;
+    app.lens.handles = null;
+    app.lens.ends = null;
+    app.requestFrame();
+}
+
+/// Reads the ends of the selection of the widget with handles before a
+/// paint of `top`. With no selection they hide; they go when the widget
+/// loses the focus.
+pub fn sync(app: *App, top: *Widget) void {
+    const w = app.lens.handles orelse return;
+    if (w.toplevel() != top) return;
+    const was = app.lens.ends;
+    if (!hasFocus(app, w)) {
+        app.lens.handles = null;
+        app.lens.ends = null;
+    } else app.lens.ends = readEnds(app, w);
+    if (!std.meta.eql(was, app.lens.ends)) top.dirty.paint = true;
+}
+
+fn hasFocus(app: *App, w: *Widget) bool {
+    if (!w.alive() or !w.mapped) return false;
+    const f = app.it.evalWords(&.{.{ .str = "focus" }}) catch return false;
+    return std.mem.eql(u8, app.it.str(f) catch return false, w.path);
+}
+
+fn readEnds(app: *App, w: *Widget) ?[6]f32 {
+    if (!w.alive() or !w.mapped) return null;
+    const v = app.it.evalWords(&.{ .{ .str = "::ztk::priv::selEnds" }, .{ .str = w.path } }) catch return null;
+    const text = app.it.str(v) catch return null;
+    var out: [6]f32 = undefined;
+    var it = std.mem.tokenizeScalar(u8, text, ' ');
+    for (&out) |*o| o.* = std.fmt.parseFloat(f32, it.next() orelse return null) catch return null;
+    return out;
+}
+
+fn moveEnd(app: *App, w: *Widget, which: u1, x: f32, y: f32) void {
+    const o = origin(w);
+    var bx: [16]u8 = undefined;
+    var by: [16]u8 = undefined;
+    // The knob hangs below the end: the finger aims at the line above it.
+    const e = app.lens.ends orelse @as([6]f32, @splat(0));
+    const up = e[@as(usize, which) * 3 + 2] / 2 + knob;
+    const sx = std.fmt.bufPrint(&bx, "{d}", .{num.pxFloor(x) - o[0]}) catch return;
+    const sy = std.fmt.bufPrint(&by, "{d}", .{num.pxFloor(y - up) - o[1]}) catch return;
+    const sw: []const u8 = if (which == 1) "1" else "0";
+    _ = app.it.evalWords(&.{ .{ .str = "::ztk::priv::lensHandle" }, .{ .str = w.path }, .{ .str = sw }, .{ .str = sx }, .{ .str = sy } }) catch |e2| app.backgroundError(e2);
+}
+
+/// Paints the handles: a bar at each end of the selection and a knob
+/// below it, in the color of the border of the focused widget.
+fn paintHandles(app: *App, top: *Widget, b: *scene.Builder) !void {
+    const w = app.lens.handles orelse return;
+    if (!w.alive() or !w.mapped or w.toplevel() != top) return;
+    const e = app.lens.ends orelse return;
+    const o = origin(w);
+    const c = w.style.border_color;
+    for (0..2) |i| {
+        const h = e[i * 3 + 2];
+        if (h <= 0) continue;
+        const x = @as(f32, @floatFromInt(o[0])) + e[i * 3];
+        const y = @as(f32, @floatFromInt(o[1])) + e[i * 3 + 1];
+        try b.box(.{ .x = num.pxRound(x - 1), .y = num.pxRound(y), .w = 2, .h = num.pxRound(h) }, .{ .fill = c });
+        const d = knob * 2;
+        const rr: [4]f32 = .{ knob, knob, knob, knob };
+        try b.box(.{ .x = num.pxRound(x - knob), .y = num.pxRound(y + h), .w = num.pxRound(d), .h = num.pxRound(d) }, .{ .fill = c, .radii = rr });
+    }
 }
 
 /// Hides the lens.
 pub fn stop(app: *App) void {
     if (app.lens.widget == null) return;
-    app.lens = .{};
+    app.lens.widget = null;
+    app.lens.top = null;
+    app.lens.drag = null;
     app.requestFrame();
 }
 
@@ -127,6 +265,7 @@ pub fn frame(s: *const State, top_w: f32, top_h: f32) [4]f32 {
 /// Paints the lens over the widgets of `top`.
 pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     const s = &app.lens;
+    try paintHandles(app, top, b);
     if (s.top != top) return;
     const w = s.widget orelse return;
     if (!w.alive() or !w.mapped) return;

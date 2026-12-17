@@ -1193,6 +1193,52 @@ proc ::ztk::priv::lensTo {w x y} {
     focus $w
 }
 
+# The ends of the selection of an entry or a text in the widget: x, top
+# y, and height of the start, then of the end. Empty with no selection.
+# An end out of view gives -1 -1 0.
+proc ::ztk::priv::selEnds {w} {
+    if {[winfo class $w] eq "Text"} {
+        if {[$w tag ranges sel] eq ""} {return {}}
+        set a [$w bbox sel.first]
+        set b [$w bbox "sel.last - 1 char"]
+        set r {}
+        if {$a eq ""} {lappend r -1 -1 0} else {lappend r [lindex $a 0] [lindex $a 1] [lindex $a 3]}
+        if {$b eq ""} {lappend r -1 -1 0} else {
+            lappend r [expr {[lindex $b 0] + [lindex $b 2]}] [lindex $b 1] [lindex $b 3]
+        }
+        return $r
+    }
+    if {![$w selection present]} {return {}}
+    set a [$w bbox [$w index sel.first]]
+    set b [$w bbox [expr {[$w index sel.last] - 1}]]
+    return [list [lindex $a 0] [lindex $a 1] [lindex $a 3] \
+        [expr {[lindex $b 0] + [lindex $b 2]}] [lindex $b 1] [lindex $b 3]]
+}
+
+# Moves one end of the selection to the point x y of the widget: the
+# start for which 0, the end for 1. The other end stays.
+proc ::ztk::priv::lensHandle {w which x y} {
+    if {[winfo class $w] eq "Text"} {
+        if {[$w tag ranges sel] eq ""} return
+        set other [$w index [expr {$which ? "sel.first" : "sel.last"}]]
+        set new [$w index @$x,$y]
+        if {$which && [$w compare $new <= $other]} {set new [$w index "$other + 1 char"]}
+        if {!$which && [$w compare $new >= $other]} {set new [$w index "$other - 1 char"]}
+        $w tag remove sel 1.0 end
+        if {$which} {$w tag add sel $other $new} else {$w tag add sel $new $other}
+        $w mark set insert $new
+        $w see $new
+        return
+    }
+    if {![$w selection present]} return
+    set other [$w index [expr {$which ? "sel.first" : "sel.last"}]]
+    set new [$w index @$x]
+    if {$which && $new <= $other} {set new [expr {$other + 1}]}
+    if {!$which && $new >= $other} {set new [expr {$other - 1}]}
+    if {$which} {$w selection range $other $new} else {$w selection range $new $other}
+    $w icursor $new
+}
+
 proc ::ztk::priv::readoptionfile {path} {
     set f [open $path rb]
     try {

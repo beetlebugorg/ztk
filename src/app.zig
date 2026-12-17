@@ -1988,6 +1988,7 @@ pub const App = struct {
         // A part that moved in the last frame paints again when the time moved on.
         if (app.anim_more and now != app.anim_more_us) top.dirty.paint = true;
         @import("titlebar.zig").sync(app, top);
+        @import("lens.zig").sync(app, top);
         if (app.segments_pending) @import("segments.zig").sync(app);
         // `@media (pointer: coarse)` follows the backend.
         if (app.env.coarse != app.platform.touch) {
