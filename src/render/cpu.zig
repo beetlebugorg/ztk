@@ -165,6 +165,10 @@ fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
 /// outside the areas get the values they had. Gives false when the
 /// frame stays on the CPU: no device with tiles, a clear with alpha, or
 /// too many tiles or primitives.
+/// The kinds of primitive (a bit for each `prim.Kind`) that a frame may
+/// send to the GPU; `tclos::gpu kinds` sets it.
+pub var gpu_kinds: u32 = 0xffff_ffff;
+
 pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, rects: []const raster.Rect) bool {
     if (raster_lib or rects.len == 0) return false;
     const d = gpu.claim() orelse return false;
@@ -236,6 +240,10 @@ pub fn gpuAreas(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image, 
     }
     const cl = scene.clear;
     const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+    // A frame with a kind of primitive that `gpu_kinds` leaves out draws
+    // on the CPU: a test on the board finds the kind of a job that does
+    // not end.
+    for (gpu_prims[0..n]) |p| if (gpu_kinds & (@as(u32, 1) << @intCast(@backingInt(p.kind))) == 0) return miss(6);
     if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return miss(6);
     gpu.frames += 1;
     if (wait_fn(d.ptr)) return true;

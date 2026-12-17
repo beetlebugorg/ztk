@@ -770,9 +770,22 @@ fn cmdPublish(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
 /// not, and gives the state; `blendtest` compares the float math of the
 /// QPU with the blend of the CPU. A test of the cost of the GPU path on the board.
 fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len > 2) return i.wrongArgs("tclos::gpu ?on|off|blendtest?");
+    if (argv.len > 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK??");
+    if (argv.len >= 2 and std.mem.eql(u8, try i.str(argv[1]), "kinds")) {
+        // The kinds of primitive that a frame may send to the GPU.
+        if (argv.len == 3) ztk.cpu.gpu_kinds = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 0xffff_ffff));
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{ztk.cpu.gpu_kinds}) };
+    }
+    if (argv.len == 3) return i.wrongArgs("tclos::gpu ?on|off|blendtest|reset|kinds ?MASK??");
     if (argv.len == 2) {
         const w = try i.str(argv[1]);
+        if (std.mem.eql(u8, w, "reset")) {
+            // The V3D from the start again: the reset line, the test job,
+            // and the programs. The status gives the result.
+            gpu_dev = @import("render/gpu/v3d.zig").open();
+            ztk.gpu.device = gpu_dev;
+            return .{ .str = pi.v3d.status };
+        }
         if (std.mem.eql(u8, w, "blendtest")) {
             // The test of the float math of the QPU against the CPU blend.
             const buf = std.heap.page_allocator.alignedAlloc(u8, .@"64", 256 * 256 * 4) catch return .{ .str = "no memory for the test" };
