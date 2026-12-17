@@ -950,20 +950,20 @@ pub const Painter = struct {
     }
 
     /// A kept paint that the item moved can move only when the position of
-    /// each quad is in its rect and its mesh points. A cut of a shape is
-    /// the same at each place, but for the rounding of a float, so a move
-    /// by a part of a pixel keeps it too. A glyph stays on whole pixels, and
-    /// a ramp keeps the place of its gradient in other fields: those paint
-    /// again.
+    /// each quad is in its rect and its mesh points, and only by whole
+    /// pixels: the paint snaps its edges at its own place, so a move by a
+    /// part of a pixel paints again. A ramp keeps the place of its gradient
+    /// in other fields, so it paints again too.
     fn movable(it: *const ItemT, anchor: [2]f64) bool {
         const was = it.shapeAnchor();
         const dx = anchor[0] - was[0];
         const dy = anchor[1] - was[1];
         if (dx == 0 and dy == 0) return true;
-        const whole = dx == @round(dx) and dy == @round(dy);
+        // The paint snaps edges to the pixels at its own place, so only a
+        // move by whole pixels gives the pixels of a new paint.
+        if (dx != @round(dx) or dy != @round(dy)) return false;
         for (it.shapeQuads()) |q| switch (q.kind) {
-            @backingInt(scene.Kind.box), @backingInt(scene.Kind.shadow), @backingInt(scene.Kind.mesh) => {},
-            @backingInt(scene.Kind.glyph) => if (!whole) return false,
+            @backingInt(scene.Kind.box), @backingInt(scene.Kind.shadow), @backingInt(scene.Kind.mesh), @backingInt(scene.Kind.glyph) => {},
             else => return false,
         };
         return true;

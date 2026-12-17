@@ -1928,7 +1928,7 @@ test "canvas: a kept shape that moves or changes color draws what a new paint dr
         const full = h.head.image(h.win).?;
         try t.expectEqual(full.pixels.len, fast.len);
         for (full.pixels, fast, 0..) |a, f, px| {
-            if (@abs(@as(i16, a) - f) <= 1) continue;
+            if (a == f) continue;
             std.debug.print("{s}: the frames differ at x {d} y {d}: {d} and {d}\n", .{ st, (px / 4) % full.width, (px / 4) / full.width, a, f });
             return error.TestExpectedEqual;
         }
