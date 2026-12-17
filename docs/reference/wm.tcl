@@ -435,7 +435,8 @@ command wm {
             wm iconposition .t
         } {5 6}
         error {wm iconposition .t 1} {wrong # args: should be "wm iconposition window ?x y?"} {TCL WRONGARGS}
-        error {wm iconposition .t x 1} {expected integer but got "x"} {TCL VALUE NUMBER}
+        error {wm iconposition .t x 1} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {wm iconposition .t x 1} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
 
     subcommand iconwindow {

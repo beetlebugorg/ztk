@@ -840,7 +840,7 @@ fn checkValue(app: *App, it: *ztcl.Interp, w: *Widget, name: []const u8, args: [
             empty = false;
         };
         if (empty) return;
-        for (args, 0..) |word, i| nums[i] = try it.int(word);
+        for (args, 0..) |word, i| nums[i] = try options.intArg(it, word);
         if (eq(name, "aspect")) {
             for (nums) |n| if (n <= 0) return it.fail("aspect number can't be <= 0", .{});
         } else if (eq(name, "grid")) {
