@@ -847,7 +847,13 @@ fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
         const w = try i.str(argv[1]);
         if (std.mem.eql(u8, w, "reset")) {
             // The V3D from the start again: the reset line, the test job,
-            // and the programs. The status gives the result.
+            // and the programs. The status gives the result. The frames
+            // stop their use of the V3D first: a read of its registers
+            // during the pulse of the reset line hangs the bus, and the
+            // watchdog then resets the board (board, 2026-12-17).
+            ztk.gpu.device = null;
+            gpu_dev = null;
+            app.render.stopHeld();
             gpu_dev = @import("render/gpu/v3d.zig").open();
             ztk.gpu.device = gpu_dev;
             return .{ .str = pi.v3d.status };
