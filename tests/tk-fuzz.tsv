@@ -5916,10 +5916,10 @@
 8.6		ttk::labelframe .w -height -3	crc:1619565830	same
 8.6		ttk::labelframe .w -height x	crc:1286612544	same
 8.6	ttk::labelframe	.w cget -height	crc:1583389431	same
-8.6		ttk::labelframe .w -labelanchor x	1 crc:74:1631477427 {TCL LOOKUP INDEX labelanchor x}	differs
-8.6		ttk::labelframe .w -labelanchor 1	1 crc:74:549689778 {TCL LOOKUP INDEX labelanchor 1}	differs
-8.6		ttk::labelframe .w -labelanchor -1	1 crc:75:3960308713 {TCL LOOKUP INDEX labelanchor -1}	differs
-8.6		ttk::labelframe .w -labelanchor {}	1 crc:79:2947183859 {TCL LOOKUP INDEX labelanchor {}}	differs
+8.6		ttk::labelframe .w -labelanchor x	crc:3750552517	same
+8.6		ttk::labelframe .w -labelanchor 1	crc:2437227740	same
+8.6		ttk::labelframe .w -labelanchor -1	crc:2009088860	same
+8.6		ttk::labelframe .w -labelanchor {}	crc:194099890	same
 8.6	ttk::labelframe	.w cget -labelanchor	crc:947635535	same
 8.6		ttk::labelframe .w -labelwidget x	crc:2485008957	same
 8.6		ttk::labelframe .w -labelwidget 1	crc:3226561885	same

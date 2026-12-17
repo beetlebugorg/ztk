@@ -127,7 +127,8 @@ command ttk::labelframe {
             ttk::labelframe .tlfla -text Title -labelanchor s
             .tlfla cget -labelanchor
         } s
-        error {ttk::labelframe .tlfla2 -labelanchor bogus} {bad labelanchor "bogus": must be e, en, es, n, ne, nw, s, se, sw, w, wn, or ws} {TCL LOOKUP INDEX labelanchor bogus}
+        error {ttk::labelframe .tlfla2 -labelanchor bogus} {Bad label anchor specification bogus} {TTK LABEL ANCHOR} -tcl 8.6
+        error {ttk::labelframe .tlfla2 -labelanchor bogus} {bad labelanchor "bogus": must be e, en, es, n, ne, nw, s, se, sw, w, wn, or ws} {TCL LOOKUP INDEX labelanchor bogus} -tcl 9.1
     }
     option -labelwidget {
         value WIDGET

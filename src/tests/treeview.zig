@@ -492,6 +492,7 @@ test "ttk: frame padding, panedwindow cursor, and sashpos give the errors of wis
         .{ "list [catch {ttk::panedwindow .p -cursor bad} m] $m", "1 {bad cursor spec \"bad\"}" },
         .{ "ttk::panedwindow .q; list [catch {.q sashpos x} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
         .{ "list [catch {.q sashpos 0} m] $m $::errorCode", "1 {sash index 0 out of range} {TTK PANE SASH_INDEX}" },
+        .{ "list [catch {ttk::labelframe .lf -labelanchor x} m] $m $::errorCode", "1 {Bad label anchor specification x} {TTK LABEL ANCHOR}" },
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
 }

@@ -24,7 +24,7 @@ const App = @import("../app.zig").App;
 const Spec = options.Spec;
 const Widget = widget.Widget;
 
-const anchor_words = [_][]const u8{ "e", "en", "es", "n", "ne", "nw", "s", "se", "sw", "w", "wn", "ws" };
+pub const anchor_words = [_][]const u8{ "e", "en", "es", "n", "ne", "nw", "s", "se", "sw", "w", "wn", "ws" };
 
 /// The options of `wish` 8.6.16 for `labelframe`, in its order.
 pub const specs = [_]Spec{

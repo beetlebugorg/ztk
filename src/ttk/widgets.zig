@@ -128,7 +128,11 @@ const frame_common = [_]Spec{
 const frame_specs = options.withHidden(&frame_common, &frame.specs);
 
 const labelframe_specs = options.withHidden(&([_]Spec{
-    pickFrom(&labelframe.specs, "-labelanchor"),
+    blk: {
+        var x = pickFrom(&labelframe.specs, "-labelanchor");
+        x.check = checkLabelAnchor;
+        break :blk x;
+    },
     s("-text", "text", "Text", .string, ""),
     s("-underline", "underline", "Underline", .int, "-1"),
     blk: {
@@ -243,6 +247,16 @@ pub const labelframe_class = derive(labelframe.class, "ttk::labelframe", "TLabel
 pub const entry_class = derive(entry.class, "ttk::entry", "TEntry", entry_specs, &entry_subs, "textarea");
 pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
 pub const sizegrip_class = derive(.{ .command = "", .tk_class = "", .role = "", .measure = measureSizegrip, .paint = paintSizegrip }, "ttk::sizegrip", "TSizegrip", &sizegrip_specs, &plain_subs, "sizegrip");
+
+/// The -labelanchor of ttk::labelframe in Tcl 8.6 mode: ttk 8.6 reads it
+/// by its own rule, with its own message and error code. Tcl 9.1 mode
+/// keeps the lookup of the classic labelframe.
+fn checkLabelAnchor(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
+    _ = w;
+    if (it.tcl9()) return;
+    for (labelframe.anchor_words) |a| if (std.mem.eql(u8, a, text)) return;
+    return it.failCode("TTK LABEL ANCHOR", "Bad label anchor specification {s}", .{text});
+}
 
 /// The ttk classes that check -padding when it is set.
 fn paddingChecked(w: *const Widget) bool {
