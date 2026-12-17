@@ -95,6 +95,152 @@ var fb: *fbdev.Fbdev = undefined;
 
 fn write(_: ?*anyopaque, text: []const u8) void {
     pi.uart.write(text);
+    if (!asking) return;
+    const n = @min(text.len, asked_out.len - asked_len);
+    @memcpy(asked_out[asked_len..][0..n], text[0..n]);
+    asked_len += n;
+}
+
+/// The output of the script of a question of the host (`ask`).
+var asked_out: [64 * 1024]u8 = undefined;
+var asked_len: usize = 0;
+var asking = false;
+
+/// Evaluates a question of the host in the running interp, and gives its
+/// output and its result back. The app runs on after it.
+fn ask(src: []const u8) void {
+    asked_len = 0;
+    asking = true;
+    defer asking = false;
+    const copy = gpa.dupe(u8, src) catch return pi.wifi.net.doneEval(false, "", "no memory for the script");
+    defer gpa.free(copy);
+    const good = if (app.runScript(copy)) |_| true else |_| false;
+    pi.wifi.net.doneEval(good, asked_out[0..asked_len], it.str(it.result) catch "no text of the result");
+}
+
+/// One drawn frame: each time is in microseconds.
+const Row = struct {
+    n: u32,
+    at_ms: u32,
+    /// The time from the end of the last frame to the end of this one.
+    gap: u32,
+    script: u32,
+    /// The stages of the app in this step (`stats.zig`).
+    stage: [5]u32,
+    draw: u32,
+    present: u32,
+    pixels: u32,
+    areas: u32,
+    quads: u32,
+    heap_kb: u32,
+    tcl_kb: u32,
+    gcs: u32,
+    gc_us: u32,
+    gpu_us: u32,
+};
+/// The last 4,096 frames: more than two minutes at 30 frames a second.
+var rows_ring: [4096]Row = undefined;
+var rows_n: u64 = 0;
+var row_end: i64 = 0;
+var row_stage: [5]i64 = @splat(0);
+var row_gcs: u64 = 0;
+var row_gc_ns: u64 = 0;
+var row_script: i64 = 0;
+
+fn u(v: anytype) u32 {
+    return std.math.cast(u32, v) orelse if (v < 0) 0 else std.math.maxInt(u32);
+}
+
+/// Notes the frame that this step drew. The time of the steps with no
+/// frame before it goes into `script`.
+fn noteFrame(draw: i64, present: i64) void {
+    const t = now();
+    const st = app.stats.stage_total;
+    var r: Row = .{
+        .n = head.frames_drawn,
+        .at_ms = u(@divTrunc(t, 1000)),
+        .gap = u(t - row_end),
+        .script = u(script_us - row_script),
+        .stage = undefined,
+        .draw = u(draw),
+        .present = u(present),
+        .pixels = u(head.last_draw.pixels),
+        .areas = head.last_draw.areas,
+        .quads = head.last_draw.quads,
+        .heap_kb = u(pi.heap.used / 1024),
+        .tcl_kb = u(it.heap.bytes / 1024),
+        .gcs = u(it.heap.collections - row_gcs),
+        .gc_us = u((it.heap.stats.gc_ns - row_gc_ns) / 1000),
+        .gpu_us = u(pi.v3d.last_us),
+    };
+    for (0..5) |k| {
+        r.stage[k] = u(st[k] - row_stage[k]);
+        row_stage[k] = st[k];
+    }
+    rows_ring[@intCast(rows_n % rows_ring.len)] = r;
+    rows_n += 1;
+    row_end = t;
+    row_gcs = it.heap.collections;
+    row_gc_ns = it.heap.stats.gc_ns;
+    row_script = script_us;
+}
+
+/// `tclos::frames ?since?`: the frames with a number above SINCE that the
+/// ring still has: a line of names, then a line of numbers for each.
+fn cmdFrames(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len > 2) return i.wrongArgs("tclos::frames ?since?");
+    const since: f64 = if (argv.len == 2) try i.real(argv[1]) else 0;
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    const w = &out.writer;
+    w.writeAll("n at_ms gap script ev style layout paint render draw copy pixels areas quads heap_kb tcl_kb gcs gc_us gpu_us") catch return error.OutOfMemory;
+    var k = rows_n -| rows_ring.len;
+    while (k < rows_n) : (k += 1) {
+        const r = rows_ring[@intCast(k % rows_ring.len)];
+        if (@as(f64, @floatFromInt(r.n)) <= since) continue;
+        w.print("\n{d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d} {d}", .{ r.n, r.at_ms, r.gap, r.script, r.stage[0], r.stage[1], r.stage[2], r.stage[3], r.stage[4], r.draw, r.present, r.pixels, r.areas, r.quads, r.heap_kb, r.tcl_kb, r.gcs, r.gc_us, r.gpu_us }) catch return error.OutOfMemory;
+    }
+    return .{ .str = out.written() };
+}
+
+/// `tclos::profile ?since?`: the count of the samples, then for each code
+/// address of the samples after SINCE a line "PC LR COUNT" in hex, hex,
+/// and decimal. The host finds the names in kernel8.elf.
+fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len > 2) return i.wrongArgs("tclos::profile ?since?");
+    const last = pi.probe.samples();
+    const asked: u64 = if (argv.len == 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
+    const from = @max(asked, last -| (pi.probe.ring_len - 1));
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    const w = &out.writer;
+    w.print("{d}", .{last}) catch return error.OutOfMemory;
+    if (from >= last) return .{ .str = out.written() };
+    const list = try gpa.alloc(pi.probe.Sample, @intCast(last - from));
+    defer gpa.free(list);
+    for (list, 0..) |*s, k| s.* = pi.probe.sample(from + k);
+    std.mem.sortUnstable(pi.probe.Sample, list, {}, struct {
+        fn less(_: void, a: pi.probe.Sample, b: pi.probe.Sample) bool {
+            return if (a.pc != b.pc) a.pc < b.pc else a.lr < b.lr;
+        }
+    }.less);
+    var k: usize = 0;
+    while (k < list.len) {
+        var e = k + 1;
+        while (e < list.len and list[e].pc == list[k].pc and list[e].lr == list[k].lr) e += 1;
+        w.print("\n{x} {x} {d}", .{ list[k].pc, list[k].lr, e - k }) catch return error.OutOfMemory;
+        k = e;
+    }
+    return .{ .str = out.written() };
+}
+
+/// `tclos::counters`: a dict of the counts of the CPU since the start:
+/// cycles, then the events of `probe.events`.
+fn cmdCounters(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::counters");
+    const c = pi.probe.counters();
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    out.writer.print("cycles {d}", .{c[0]}) catch return error.OutOfMemory;
+    for (pi.probe.events, c[1..]) |e, v| out.writer.print(" {s} {d}", .{ e.name, v }) catch return error.OutOfMemory;
+    return .{ .str = out.written() };
 }
 
 fn now() i64 {
@@ -104,6 +250,8 @@ fn now() i64 {
 /// Runs the events and the timers that are due, and writes the changed
 /// rows of the window into the framebuffer.
 fn step() void {
+    pi.watchdog.beat();
+    const drawn = head.frames_drawn;
     const t0 = now();
     head.now_us = t0;
     _ = app.doOneEvent(false) catch {};
@@ -118,7 +266,9 @@ fn step() void {
     // touched: the rest of the screen has the same pixels.
     const rows = head.changedRows(win, &presented_seq);
     if (img.width == fb.width and img.height == fb.height and rows[1] > rows[0]) _ = fb.presentRows(img, rows[0], rows[1]);
-    present_us += now() - t2;
+    const t3 = now();
+    present_us += t3 - t2;
+    if (head.frames_drawn != drawn) noteFrame(t2 - t1, t3 - t2);
 }
 
 /// A turn of a `vwait` or a `tkwait`: one step, then a sleep of one
@@ -163,6 +313,7 @@ fn run() u32 {
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
+    ztcl.meter.board_clock = observeClock;
     ztk.observe.startPush(&it, app, gpa, "ztk-pi", 4, pi.wifi.net.pushObserve) catch |e| pi.printf("tclos: no observe: {s}\n", .{@errorName(e)});
     // The splash of `--direct`: the lamplighter lights the lamp over the
     // first frames of the app.
@@ -191,6 +342,9 @@ fn run() u32 {
     it.register("tclos::restart", cmdRestart) catch return fail("no memory for tclos::restart");
     it.register("tclos::bootbuf", cmdBootBuf) catch return fail("no memory for tclos::bootbuf");
     it.register("tclos::heaptop", cmdHeapTop) catch return fail("no memory for tclos::heaptop");
+    it.register("tclos::frames", cmdFrames) catch return fail("no memory for tclos::frames");
+    it.register("tclos::profile", cmdProfile) catch return fail("no memory for tclos::profile");
+    it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
     head.damage_only = true;
@@ -212,8 +366,10 @@ fn run() u32 {
     // The animation of the splash starts after the load of the script, so
     // it plays with no long frame in it.
     if (app.splash != null) app.splash_t0 = now();
+    pi.probe.start(1000);
     pi.uart.write("tclos: ztk running\n");
     while (true) {
+        if (pi.wifi.net.takeEval()) |src| ask(src);
         if (pi.wifi.net.takeKernel()) |img| {
             pi.printf("tclos: start a new kernel of {d} bytes from the host\n", .{img.len});
             pi.chain.boot(img, pi.smp.others());

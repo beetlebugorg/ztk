@@ -115,6 +115,9 @@ pub const Headless = struct {
     /// Draw only the damage of each frame into a back image that keeps
     /// the last frame (`render/cpuframe.zig`). The Pi with no OS sets it.
     damage_only: bool = false,
+    /// The last draw with `damage_only`: its pixels, its redraw areas, and
+    /// the quads of the scene.
+    last_draw: struct { pixels: u64 = 0, areas: u32 = 0, quads: u32 = 0 } = .{},
     /// Counts the atlas patches that the draws applied, so a page knows when to upload the atlas again.
     patches_applied: u32 = 0,
     /// True: `draw` counts the frame and skips the CPU draw, for the benchmark.
@@ -1149,7 +1152,8 @@ pub const Headless = struct {
         if (h.damage_only) {
             // The back image keeps the last frame: draw only what changed.
             if (surf.back.image == null) if (surf.image) |im| h.gpa.free(im.pixels);
-            _ = try surf.back.draw(h.gpa, scene, &surf.atlas, frame.patches.items);
+            const d = try surf.back.draw(h.gpa, scene, &surf.atlas, frame.patches.items);
+            h.last_draw = .{ .pixels = d.damage.pixels(), .areas = @intCast(d.damage.n), .quads = @intCast(scene.quads.items.len) };
             surf.image = surf.back.image;
             h.frames_drawn += 1;
             return;

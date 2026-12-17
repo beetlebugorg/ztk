@@ -20,6 +20,7 @@ const ItemT = @import("canvas.zig").ItemT;
 const Spin = @import("extent.zig").Spin;
 const changed = @import("canvas.zig").changed;
 const configureItem = @import("create.zig").configureItem;
+const unchanged = @import("create.zig").unchanged;
 const coordIndex = @import("textedit.zig").coordIndex;
 const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
@@ -110,6 +111,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             return try ztcl.value.wrapList(a, vals.items);
         }
         for (list) |item| {
+            if (try unchanged(w, it, item, args[1..])) continue;
             try configureItem(w, it, item, args[1..]);
             touch(w, item);
         }

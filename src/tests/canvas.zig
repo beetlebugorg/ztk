@@ -2626,6 +2626,28 @@ test "canvas: the -height of an arc of Tcl 9.1" {
     try t.expectEqualStrings("0.0 90.0", try h.eval("list [.c itemcget p -start] [.c itemcget p -extent]"));
 }
 
+test "canvas: itemconfigure with the values that the item has changes nothing, and still checks the rest" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; set a [.c create rectangle 0 0 9 9 -fill #102030 -width 2]; set b [.c create rectangle 0 0 9 9 -fill #102030 -width 2]");
+    const canvas = @import("../canvas/canvas.zig");
+    const w = h.app.find(".c").?;
+    const args = struct {
+        fn unchanged(ht: *Harness, wt: anytype, pairs: []const ztcl.Value) !bool {
+            var it = canvas.dataOf(wt).order.iterator();
+            return @import("../canvas/create.zig").unchanged(wt, &ht.it, it.next().?, pairs);
+        }
+    }.unchanged;
+    try std.testing.expect(try args(&h, w, &.{ .{ .str = "-fill" }, .{ .str = "#102030" } }));
+    try std.testing.expect(!try args(&h, w, &.{ .{ .str = "-fill" }, .{ .str = "#102031" } }));
+    try std.testing.expect(!try args(&h, w, &.{ .{ .str = "-fill" }, .{ .str = "#102030" }, .{ .str = "-tags" }, .{ .str = "x" } }));
+    try std.testing.expect(!try args(&h, w, &.{.{ .str = "-fill" }}));
+    try expectAll(&h, &.{.{ ".c itemconfigure $a -fill #102030 -tags x; list [.c itemcget $a -fill] [.c gettags $a]", "#102030 x" }});
+    try expectAll(&h, &.{.{ ".c itemconfigure $a -fill #ff0000; list [.c itemcget $a -fill] [.c itemcget $b -fill]", "#ff0000 #102030" }});
+    try expectAll(&h, &.{.{ "catch {.c itemconfigure $a -fill #ff0000 -width zz} m; set m", "bad screen distance \"zz\"" }});
+}
+
 test "canvas: the subcommand errors of wish (#2400)" {
     var h: Harness = undefined;
     try h.init();

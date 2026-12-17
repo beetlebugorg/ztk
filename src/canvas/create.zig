@@ -134,10 +134,15 @@ fn restyle(w: *Widget, item: *ItemT) void {
 fn themeFlags(s: *styles_mod.Style, tcl9: bool) void {
     s.fill_theme = false;
     s.outline_theme = false;
-    for (items.optsOf(s.type), s.vals) |o, v| if (v == null and std.mem.eql(u8, items.defaultOf(s.type, o, tcl9), item_color)) {
-        if (o.field == .fill or o.field == .foreground) s.fill_theme = true;
-        if (o.field == .outline) s.outline_theme = true;
-    };
+    for (items.optsOf(s.type), s.vals) |o, v| {
+        if (v != null) continue;
+        switch (o.field) {
+            .fill, .foreground, .outline => {},
+            else => continue,
+        }
+        if (!std.mem.eql(u8, items.defaultOf(s.type, o, tcl9), item_color)) continue;
+        if (o.field == .outline) s.outline_theme = true else s.fill_theme = true;
+    }
 }
 
 /// Parses each option of a style from its texts and the defaults.
@@ -225,6 +230,25 @@ fn rebaseAll(attr: items.Attr, from: []const ?[]u8, to: []const ?[]u8) items.Att
         }
     }
     return a;
+}
+
+/// True when each pair gives a color, a number, or a state that the item
+/// already has, as the same text. An animation sets the same color at
+/// most frames, and then there is nothing to copy, to hash, or to draw.
+pub fn unchanged(w: *const Widget, it: *ztcl.Interp, item: *const ItemT, pairs: []const Value) ztcl.Error!bool {
+    if (pairs.len % 2 != 0 or item.style.scaling != w.app.scaling) return false;
+    const opts = items.optsOf(item.type);
+    var k: usize = 0;
+    while (k < pairs.len) : (k += 2) {
+        const i = optIndex(opts, try it.str(pairs[k])) orelse return false;
+        switch (opts[i].field) {
+            .fill, .outline, .foreground, .background, .width, .start, .extent, .angle, .state, .opacity, .fill_opacity, .stroke_opacity => {},
+            else => return false,
+        }
+        const old = item.style.vals[i] orelse return false;
+        if (!std.mem.eql(u8, old, try it.str(pairs[k + 1]))) return false;
+    }
+    return true;
 }
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
