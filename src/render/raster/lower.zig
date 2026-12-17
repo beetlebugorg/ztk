@@ -31,10 +31,14 @@ pub const Out = struct {
     mem: []u8 = &.{},
     used: usize = 0,
 
+    /// N bytes, at an address that is a multiple of 4: the QPU reads a
+    /// texture in words of 4 bytes at their bus addresses.
     fn bytes(o: *Out, n: usize) ?[]u8 {
-        if (o.used + n > o.mem.len) return null;
-        defer o.used += n;
-        return o.mem[o.used..][0..n];
+        const base = @intFromPtr(o.mem.ptr);
+        const at = std.mem.alignForward(usize, base + o.used, 4) - base;
+        if (at + n > o.mem.len) return null;
+        o.used = at + n;
+        return o.mem[at..][0..n];
     }
 
     fn add(o: *Out, p: Prim) void {

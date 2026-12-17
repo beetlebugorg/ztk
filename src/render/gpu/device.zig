@@ -16,6 +16,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const prim = @import("raster").prim;
 const raster = @import("raster");
 const Quad = raster.Quad;
 const Image = raster.Image;
@@ -39,6 +40,19 @@ pub const Device = struct {
         /// Clears `out` to `clear`, then fills each rectangle in order.
         /// False when the device failed: the CPU then draws the frame.
         fill: *const fn (ptr: ?*anyopaque, out: Image, clear: [4]u8, fills: []const Fill) bool,
+        /// Starts the draw of the tiles TILES (64 by 64 pixels, the index
+        /// row * columns + column of each) of `out`: the clear, then the
+        /// primitives of the integer raster spec in order. ALPHA for an
+        /// image with alpha. It returns before the device ends: `wait`
+        /// joins it. The masks and the textures of PRIMS stay in place
+        /// until then. False when the job does not start. Null for a
+        /// device with no tiles.
+        tiles: ?*const fn (ptr: ?*anyopaque, out: Image, clear: [4]u8, prims: []const prim.Prim, tiles: []const u16, alpha: bool) bool = null,
+        /// Waits for the job of `tiles`. False when it failed: the CPU
+        /// then draws its tiles.
+        wait: ?*const fn (ptr: ?*anyopaque) bool = null,
+        /// The most primitives of one job of `tiles`.
+        max_prims: usize = 0,
     };
 };
 

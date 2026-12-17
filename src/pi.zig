@@ -335,11 +335,12 @@ fn cmdFrames(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
 /// or 2, then for each code address of the samples after SINCE a line "PC LR COUNT" in hex, hex,
 /// and decimal. The host finds the names in kernel8.elf.
 fn cmdProfile(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len > 3) return i.wrongArgs("tclos::profile ?since? ?core?");
+    if (argv.len > 4) return i.wrongArgs("tclos::profile ?since? ?core? ?until?");
     const core: u32 = if (argv.len == 3) @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, pi.probe.cores - 1)) else 0;
-    const last = pi.probe.samples(core);
+    const now_n = pi.probe.samples(core);
+    const last: u64 = if (argv.len == 4) @min(now_n, @as(u64, @intFromFloat(std.math.clamp(try i.real(argv[3]), 0, 1e15)))) else now_n;
     const asked: u64 = if (argv.len >= 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
-    const from = @max(asked, last -| (pi.probe.ring_len - 1));
+    const from = @max(asked, now_n -| (pi.probe.ring_len - 1));
     var out: std.Io.Writer.Allocating = .init(i.alloc());
     const w = &out.writer;
     w.print("{d}", .{last}) catch return error.OutOfMemory;
@@ -388,13 +389,46 @@ fn step() void {
     head.now_us = t0;
     _ = app.doOneEvent(false) catch {};
     const t1 = now();
+    const s0 = pi.probe.samples(0);
     app.flush() catch {};
     const t2 = now();
+    if (t2 - t1 > stall_us) noteStall(t1, t2, s0, pi.probe.samples(0));
     made_script += t1 - t0;
     script_us += t1 - t0;
     paint_us += t2 - t1;
     wait_us += t0 - t;
     if (app.render.serial != made_last) noteMade(t0);
+}
+
+/// A paint of a frame longer than this is a stall: `tclos::stalls` keeps
+/// it, with the range of the samples of core 0 that it took.
+const stall_us = 20_000;
+const Stall = struct { serial: u64, at_ms: u64, paint_us: u64, s0: u64, s1: u64 };
+var stalls: [256]Stall = undefined;
+var stall_n: u64 = 0;
+
+fn noteStall(t1: i64, t2: i64, s0: u64, s1: u64) void {
+    stalls[@intCast(stall_n % stalls.len)] = .{ .serial = app.render.serial, .at_ms = u(@divTrunc(t1, 1000)), .paint_us = u(t2 - t1), .s0 = s0, .s1 = s1 };
+    stall_n += 1;
+}
+
+/// `tclos::stalls ?since?`: the stalls with a number at or above SINCE, a
+/// line for each: number, frame, time in ms, paint in us, and the first
+/// and the end sample of core 0 (`tclos::profile FIRST 0 END`). The
+/// first line is the count of all stalls.
+fn cmdStalls(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len > 2) return i.wrongArgs("tclos::stalls ?since?");
+    const asked: u64 = if (argv.len == 2) @intFromFloat(std.math.clamp(try i.real(argv[1]), 0, 1e15)) else 0;
+    const from = @max(asked, stall_n -| stalls.len);
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    const w = &out.writer;
+    w.print("{d}", .{stall_n}) catch return error.OutOfMemory;
+    var k = from;
+    while (k < stall_n) : (k += 1) {
+        const st = stalls[@intCast(k % stalls.len)];
+        w.print("\n{d} {d} {d} {d} {d} {d}", .{ k, st.serial, st.at_ms, st.paint_us, st.s0, st.s1 }) catch return error.OutOfMemory;
+    }
+    return .{ .str = out.written() };
 }
 
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
@@ -438,6 +472,7 @@ fn run() u32 {
     pi.probe.start(pi.probe.rate);
     if (n > 1) {
         ztk.cores.run = runOnCores;
+        ztk.cores.now_us = monoUs;
         pi.v3d.parallel = runOnCores;
         ztk.cores.bands = n * 4;
         // The areas of a frame go to the cores as one job: more of them
@@ -472,6 +507,7 @@ fn run() u32 {
     it.register("tclos::heaptop", cmdHeapTop) catch return fail("no memory for tclos::heaptop");
     it.register("tclos::frames", cmdFrames) catch return fail("no memory for tclos::frames");
     it.register("tclos::profile", cmdProfile) catch return fail("no memory for tclos::profile");
+    it.register("tclos::stalls", cmdStalls) catch return fail("no memory for tclos::stalls");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
@@ -613,6 +649,10 @@ fn wifiTask() void {
     }
     if (k == 4) pi.wifi.net.host = a;
     pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), @embedFile("wifi_clm"), ssid, pass);
+}
+
+fn monoUs() i64 {
+    return pi.timer.monoNow(null);
 }
 
 fn runOnCores(ctx: *anyopaque, job: ztk.cores.Job, count: u32) void {

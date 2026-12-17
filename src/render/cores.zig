@@ -15,3 +15,6 @@ pub var run: ?Run = null;
 /// The bands of a frame: more bands than cores, so that a core with a
 /// light band takes another.
 pub var bands: u32 = 1;
+/// The clock of the platform in microseconds, for the split of a frame
+/// between the GPU and the cores, or null.
+pub var now_us: ?*const fn () i64 = null;

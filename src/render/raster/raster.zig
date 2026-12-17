@@ -1684,7 +1684,7 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, boxes: []const Box, cle
     // region, each quad cut to it, lowered to primitives and run. A quad
     // whose lowering does not fit the scratch memory draws with the float
     // code below, for that tile.
-    var scratch: [tile_scratch]u8 = undefined;
+    var scratch: [tile_scratch]u8 align(4) = undefined;
     const t: prim.Target = .{ .pixels = out.pixels, .width = out.width, .height = out.height };
     var ty = r[1];
     while (ty < r[3]) : (ty += tile_side) {

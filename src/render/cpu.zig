@@ -41,6 +41,7 @@ fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     if (gpu.claim()) |d| {
         defer gpu.release();
+        if (splitFrame(scene, boxes, atlas_ptr, out, d)) return;
         if (raster_lib or scene.clear[3] < 1) return drawQuads(scene, boxes, atlas_ptr, out, full, 0, true);
         const p = gpu.prefix(scene.quads.items, out.width, out.height, &gpu_fills);
         // The GPU path costs the cache work of the whole image. The CPU
@@ -61,6 +62,90 @@ fn renderFull(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const
 
 const gpu = @import("gpu/device.zig");
 const cores = @import("cores.zig");
+const lowering = raster.lowering;
+
+/// The memory of the masks and the textures of the primitives of the
+/// GPU in one frame, made at the first frame of the GPU.
+var gpu_arena: ?[]align(64) u8 = null;
+const gpu_arena_size = 8 << 20;
+var gpu_prims: [1024]raster.prim.Prim = undefined;
+var gpu_tiles: [1024]u16 = undefined;
+/// The share of the rows of tiles that the GPU draws, in 1/32. The split
+/// moves each frame toward the share where the GPU and the cores end at
+/// one time.
+pub var gpu_share: u32 = 8;
+/// The last frame of the split: the time of the cores, and the wait for
+/// the GPU after them, in microseconds.
+pub var split_cpu_us: i64 = 0;
+pub var split_wait_us: i64 = 0;
+
+/// Draws the whole image with the GPU and the cores at one time: the GPU
+/// draws the rows of tiles at the bottom (the integer raster spec, from
+/// the same primitives as the CPU), and the cores the rows above them.
+/// False when the device has no tiles or the frame does not fit: the
+/// caller then draws it another way.
+fn splitFrame(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, d: gpu.Device) bool {
+    const tiles_fn = d.vtable.tiles orelse return false;
+    const wait_fn = d.vtable.wait orelse return false;
+    if (raster_lib or scene.clear[3] < 1) return false;
+    const arena = gpu_arena orelse blk: {
+        const m = std.heap.page_allocator.alignedAlloc(u8, .@"64", gpu_arena_size) catch return false;
+        gpu_arena = m;
+        break :blk m;
+    };
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
+    const side = raster.tile_side;
+    const wt: u32 = (out.width + side - 1) / side;
+    const ht: u32 = (out.height + side - 1) / side;
+    const g: u32 = std.math.clamp(ht * gpu_share / 32, 1, ht);
+    const split_y: i32 = @intCast((ht - g) * side);
+    if (wt * g > gpu_tiles.len) return false;
+    const fy0: f32 = @floatFromInt(split_y);
+    const fh: f32 = @floatFromInt(out.height);
+    // The quads cut to the rows of the GPU, lowered.
+    const max = @min(gpu_prims.len, d.vtable.max_prims);
+    var n: usize = 0;
+    var used: usize = 0;
+    for (scene.quads.items) |*q| {
+        const y0 = @max(q.clip[1], fy0);
+        const y1 = @min(q.clip[1] + q.clip[3], fh);
+        if (!(y1 > y0) or !(q.clip[2] > 0)) continue;
+        var cut = q.*;
+        cut.clip[1] = y0;
+        cut.clip[3] = y1 - y0;
+        var o: lowering.Out = .{ .mem = arena[used..] };
+        if (!lowering.lower(&cut, pages, out.*, &o)) return false;
+        if (n + o.n > max) return false;
+        @memcpy(gpu_prims[n..][0..o.n], o.slice());
+        n += o.n;
+        used += std.mem.alignForward(usize, o.used, 64);
+    }
+    var k: usize = 0;
+    for (ht - g..ht) |ty| for (0..wt) |tx| {
+        gpu_tiles[k] = @intCast(ty * wt + tx);
+        k += 1;
+    };
+    const cl = scene.clear;
+    const clear = [4]u8{ raster.byte(cl[0] * 255), raster.byte(cl[1] * 255), raster.byte(cl[2] * 255), 255 };
+    if (!tiles_fn(d.ptr, out.*, clear, gpu_prims[0..n], gpu_tiles[0..k], false)) return false;
+    gpu.frames += 1;
+    const now = cores.now_us;
+    const t0 = if (now) |f| f() else 0;
+    if (split_y > 0) drawQuads(scene, boxes, atlas_ptr, out, .{ 0, 0, @intCast(out.width), split_y }, 0, true);
+    const t1 = if (now) |f| f() else 0;
+    const ok = wait_fn(d.ptr);
+    const t2 = if (now) |f| f() else 0;
+    if (!ok) drawQuads(scene, boxes, atlas_ptr, out, .{ 0, split_y, @intCast(out.width), @intCast(out.height) }, 0, true);
+    split_cpu_us = t1 - t0;
+    split_wait_us = t2 - t1;
+    // A wait of more than 1 ms: the GPU has too much; none: too little.
+    if (now != null) {
+        if (split_wait_us > 1000 and gpu_share > 1) gpu_share -= 1;
+        if (split_wait_us < 200 and gpu_share < 32) gpu_share += 1;
+    }
+    return true;
+}
 
 /// One band of the rows of a region, for a core of `cores.run`.
 const Band = struct {
