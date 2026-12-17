@@ -112,6 +112,9 @@ test "treeview: options, items, and the messages of wish" {
         .{ ".t identify region x 1", "bad screen distance \"x\"" },
         .{ ".t configure -selectmode foo", "bad selectmode \"foo\": must be none, browse, or extended" },
         .{ ".t configure -show foo", "bad value \"foo\": must be tree or headings" },
+        .{ ".t configure -selectmode {}", "ambiguous selectmode \"\": must be none, browse, or extended" },
+        .{ ".t tag {}", "ambiguous command \"\": must be add, bind, configure, has, names, or remove" },
+        .{ ".t configure -cursor bad", "bad cursor spec \"bad\"" },
     });
 }
 

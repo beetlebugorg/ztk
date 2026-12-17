@@ -72,7 +72,7 @@ const specs = [_]Spec{
     s("-xscrollcommand", "xScrollCommand", "ScrollCommand", .string, ""),
     s("-yscrollcommand", "yScrollCommand", "ScrollCommand", .string, ""),
     ttk_widgets.takefocus,
-    s("-cursor", "cursor", "Cursor", .string, ""),
+    s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
     s("-headingheight", "headingHeight", "Height", .pixels, "0"),
@@ -411,8 +411,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             for (select_words[0..n]) |x| {
                 if (std.mem.eql(u8, x, t)) break;
             } else {
-                if (it.tcl9()) return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, single, browse, extended, or multiple", .{t});
-                return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "bad selectmode \"{s}\": must be none, browse, or extended", .{t});
+                // An empty name is a prefix of each word (Tcl_GetIndexFromObj).
+                const bad = if (t.len == 0) "ambiguous" else "bad";
+                if (it.tcl9()) return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "{s} selectmode \"{s}\": must be none, single, browse, extended, or multiple", .{ bad, t });
+                return options.failCode(it, "TCL LOOKUP INDEX selectmode", t, "{s} selectmode \"{s}\": must be none, browse, or extended", .{ bad, t });
             }
         } else if (it.tcl9() and (std.mem.eql(u8, name, "-rowheight") or std.mem.eql(u8, name, "-headingheight"))) {
             // A value over 0 holds until a change of the styles; 0 lets the
@@ -429,7 +431,7 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const words = try it.list(.{ .str = optText(w, "-show") });
             for (words) |v| {
                 const x = try it.str(v);
-                if (!std.mem.eql(u8, x, "tree") and !std.mem.eql(u8, x, "headings")) return it.fail("bad value \"{s}\": must be tree or headings", .{x});
+                if (!std.mem.eql(u8, x, "tree") and !std.mem.eql(u8, x, "headings")) return options.failCode(it, "TCL LOOKUP INDEX value", x, "bad value \"{s}\": must be tree or headings", .{x});
             }
         } else if (std.mem.eql(u8, name, "-columns")) {
             const words = try it.list(.{ .str = optText(w, "-columns") });
@@ -470,8 +472,6 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             try setDisplay(w, it, optText(w, "-displaycolumns"), false);
         } else if (std.mem.eql(u8, name, "-displaycolumns")) {
             try setDisplay(w, it, optText(w, "-displaycolumns"), true);
-        } else if (std.mem.eql(u8, name, "-padding")) {
-            _ = try parsePadding(w, optText(w, "-padding"));
         } else if (std.mem.eql(u8, name, "-style")) {
             d.dim_ok = false;
         } else if (std.mem.eql(u8, name, "-xscrollcommand") or std.mem.eql(u8, name, "-yscrollcommand")) {
@@ -2036,7 +2036,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         if (argv.len < 3) return usage(it, w, "tag option ?arg ...?", "tag command ?arg arg...?");
         const op = try it.str(argv[2]);
         for (ops, 0..) |o, i| if (std.mem.eql(u8, o, op)) break :blk i;
-        return options.failCode(it, "TCL LOOKUP INDEX command", op, "bad command \"{s}\": must be add, bind, configure, has, names, or remove", .{op});
+        return options.failCode(it, "TCL LOOKUP INDEX command", op, "{s} command \"{s}\": must be add, bind, configure, has, names, or remove", .{ if (op.len == 0) "ambiguous" else "bad", op });
     };
     switch (k) {
         0 => {

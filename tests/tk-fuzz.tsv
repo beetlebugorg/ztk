@@ -861,7 +861,6 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
-8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -7773,7 +7772,7 @@
 8.6	ttk::treeview	.w cget -columns	crc:4291182041	same
 8.6		ttk::treeview .w -cursor watch	crc:1619565830	same
 8.6		ttk::treeview .w -cursor {}	crc:1619565830	same
-8.6		ttk::treeview .w -cursor bad	0 .w {}	differs
+8.6		ttk::treeview .w -cursor bad	crc:1378436803	same
 8.6	ttk::treeview	.w cget -cursor	crc:4291182041	same
 8.6		ttk::treeview .w -displaycolumns x	crc:1236870235	same
 8.6		ttk::treeview .w -displaycolumns 1	crc:1605780604	same
@@ -7795,7 +7794,7 @@
 8.6		ttk::treeview .w -height 1.5	crc:1619565830	same
 8.6		ttk::treeview .w -height x	crc:1286612544	same
 8.6	ttk::treeview	.w cget -height	crc:2231107025	same
-8.6		ttk::treeview .w -padding x	1 {bad screen distance "x"} NONE	differs
+8.6		ttk::treeview .w -padding x	crc:1619565830	same
 8.6		ttk::treeview .w -padding 1	crc:1619565830	same
 8.6		ttk::treeview .w -padding -1	crc:1619565830	same
 8.6		ttk::treeview .w -padding {}	crc:1619565830	same
@@ -7808,7 +7807,7 @@
 8.6		ttk::treeview .w -selectmode x	crc:4077433711	same
 8.6		ttk::treeview .w -selectmode 1	crc:406251980	same
 8.6		ttk::treeview .w -selectmode -1	crc:3092455089	same
-8.6		ttk::treeview .w -selectmode {}	1 crc:52:1903759012 {TCL LOOKUP INDEX selectmode {}}	differs
+8.6		ttk::treeview .w -selectmode {}	crc:2721714087	same
 8.6	ttk::treeview	.w cget -selectmode	crc:2519579268	same
 8.6		ttk::treeview .w -selecttype x	1 {bad selecttype "x": must be item or cell} {TCL LOOKUP INDEX selecttype x}	differs
 8.6		ttk::treeview .w -selecttype 1	1 {bad selecttype "1": must be item or cell} {TCL LOOKUP INDEX selecttype 1}	differs
@@ -7819,9 +7818,9 @@
 8.6		ttk::treeview .w -striped no	0 .w {}	differs
 8.6		ttk::treeview .w -striped maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
 8.6	ttk::treeview	.w cget -striped	0 0 {}	differs
-8.6		ttk::treeview .w -show x	1 {bad value "x": must be tree or headings} NONE	differs
-8.6		ttk::treeview .w -show 1	1 {bad value "1": must be tree or headings} NONE	differs
-8.6		ttk::treeview .w -show -1	1 {bad value "-1": must be tree or headings} NONE	differs
+8.6		ttk::treeview .w -show x	crc:689928982	same
+8.6		ttk::treeview .w -show 1	crc:4045008625	same
+8.6		ttk::treeview .w -show -1	crc:2037452717	same
 8.6		ttk::treeview .w -show {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -show	crc:2930375212	same
 8.6		ttk::treeview .w -style x	crc:1255362131	same
@@ -8203,7 +8202,7 @@
 8.6	ttk::treeview	.w heading .w	crc:817139898	same
 8.6	ttk::treeview	.w heading .	crc:413446845	same
 8.6	ttk::treeview	.w tag	crc:64235357	same
-8.6	ttk::treeview	.w tag {}	1 crc:67:1583598803 {TCL LOOKUP INDEX command {}}	differs
+8.6	ttk::treeview	.w tag {}	crc:3949339519	same
 8.6	ttk::treeview	.w tag x	crc:1308724855	same
 8.6	ttk::treeview	.w tag 99999999999999999999	crc:392170818	same
 8.6	ttk::treeview	.w tag 1.5	crc:3964244310	same
@@ -12152,7 +12151,6 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
-9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -19064,7 +19062,7 @@
 9.1	ttk::treeview	.w cget -columns	crc:4291182041	same
 9.1		ttk::treeview .w -cursor watch	crc:1619565830	same
 9.1		ttk::treeview .w -cursor {}	crc:1619565830	same
-9.1		ttk::treeview .w -cursor bad	0 .w {}	differs
+9.1		ttk::treeview .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
 9.1	ttk::treeview	.w cget -cursor	crc:4291182041	same
 9.1		ttk::treeview .w -displaycolumns x	crc:4189844537	same
 9.1		ttk::treeview .w -displaycolumns 1	crc:569255103	same
@@ -19086,7 +19084,7 @@
 9.1		ttk::treeview .w -height 1.5	crc:1619565830	same
 9.1		ttk::treeview .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
 9.1	ttk::treeview	.w cget -height	crc:2231107025	same
-9.1		ttk::treeview .w -padding x	1 {bad screen distance "x"} NONE	differs
+9.1		ttk::treeview .w -padding x	0 .w {}	differs
 9.1		ttk::treeview .w -padding 1	crc:1619565830	same
 9.1		ttk::treeview .w -padding -1	crc:1619565830	same
 9.1		ttk::treeview .w -padding {}	crc:1619565830	same
@@ -19099,7 +19097,7 @@
 9.1		ttk::treeview .w -selectmode x	crc:473787440	same
 9.1		ttk::treeview .w -selectmode 1	crc:2458244467	same
 9.1		ttk::treeview .w -selectmode -1	crc:1360999184	same
-9.1		ttk::treeview .w -selectmode {}	1 crc:70:1146948912 {TCL LOOKUP INDEX selectmode {}}	differs
+9.1		ttk::treeview .w -selectmode {}	1 crc:76:1631773899 {TCL LOOKUP INDEX selectmode {}}	differs
 9.1	ttk::treeview	.w cget -selectmode	crc:2519579268	same
 9.1		ttk::treeview .w -selecttype x	crc:135000919	same
 9.1		ttk::treeview .w -selecttype 1	crc:1749925914	same
@@ -19110,9 +19108,9 @@
 9.1		ttk::treeview .w -striped no	crc:1619565830	same
 9.1		ttk::treeview .w -striped maybe	crc:2602392848	same
 9.1	ttk::treeview	.w cget -striped	crc:1583389431	same
-9.1		ttk::treeview .w -show x	1 {bad value "x": must be tree or headings} NONE	differs
-9.1		ttk::treeview .w -show 1	1 {bad value "1": must be tree or headings} NONE	differs
-9.1		ttk::treeview .w -show -1	1 {bad value "-1": must be tree or headings} NONE	differs
+9.1		ttk::treeview .w -show x	1 {bad value "x": must be tree or headings} {TCL LOOKUP INDEX value x}	differs
+9.1		ttk::treeview .w -show 1	1 {bad value "1": must be tree or headings} {TCL LOOKUP INDEX value 1}	differs
+9.1		ttk::treeview .w -show -1	1 {bad value "-1": must be tree or headings} {TCL LOOKUP INDEX value -1}	differs
 9.1		ttk::treeview .w -show {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -show	crc:2930375212	same
 9.1		ttk::treeview .w -style x	crc:1255362131	same
