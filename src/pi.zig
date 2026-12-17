@@ -627,12 +627,22 @@ fn cmdPublish(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
     return .{ .str = "" };
 }
 
-/// `tclos::gpu ?on|off?`: uses the GPU for the full frames, or not, and
-/// gives the state. A test of the cost of the GPU path on the board.
+/// `tclos::gpu ?on|off|blendtest?`: uses the GPU for the full frames, or
+/// not, and gives the state; `blendtest` compares the float math of the
+/// QPU with the blend of the CPU. A test of the cost of the GPU path on the board.
 fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len > 2) return i.wrongArgs("tclos::gpu ?on|off?");
+    if (argv.len > 2) return i.wrongArgs("tclos::gpu ?on|off|blendtest?");
     if (argv.len == 2) {
         const w = try i.str(argv[1]);
+        if (std.mem.eql(u8, w, "blendtest")) {
+            // The test of the float math of the QPU against the CPU blend.
+            const buf = std.heap.page_allocator.alignedAlloc(u8, .@"64", 256 * 256 * 4) catch return .{ .str = "no memory for the test" };
+            defer std.heap.page_allocator.free(buf);
+            _ = ztk.gpu.claim() orelse return .{ .str = "the GPU is busy or off" };
+            defer ztk.gpu.release();
+            var out: [400]u8 = undefined;
+            return .{ .str = try i.alloc().dupe(u8, pi.v3d.blendTest(buf, &out)) };
+        }
         const on = std.mem.eql(u8, w, "on") or std.mem.eql(u8, w, "1");
         ztk.gpu.device = if (on) gpu_dev else null;
     }
