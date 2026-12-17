@@ -733,7 +733,9 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
     const sub = try it.str(argv[1]);
     // A start of `configure` or `cget` names it when no other subcommand
     // starts with it: `.t co` is ambiguous with `compare` and `count`.
-    const short_ok = !w.class.own_options and sub.len >= 2 and (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "cget") or !(try startsMany(w, it, sub)));
+    // The names are read only for a word that starts one of the two.
+    const starts = std.mem.startsWith(u8, "configure", sub) or std.mem.startsWith(u8, "cget", sub);
+    const short_ok = starts and !w.class.own_options and sub.len >= 2 and (std.mem.eql(u8, sub, "configure") or std.mem.eql(u8, sub, "cget") or !(try startsMany(w, it, sub)));
     if (short_ok and std.mem.startsWith(u8, "configure", sub)) {
         if (app.dbg.sources) app.dbg.site = cmd;
         return own(it, try options.configure(w, it, argv[2..]));
