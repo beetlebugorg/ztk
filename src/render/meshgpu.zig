@@ -286,7 +286,7 @@ test "meshgpu: two trapezoids with their own copies of a point share their edge 
     defer s.deinit(gpa);
     // Two slabs of a sweep, each with its own 4 points: y 0..5 and 5..10.
     try s.mesh_pts.appendSlice(gpa, &.{
-        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 0, 5, 0, 0, 0, 0 },
+        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 },  .{ 0, 5, 0, 0, 0, 0 },
         .{ 0, 5, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 },
     });
     try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 });
@@ -311,8 +311,8 @@ test "meshgpu: a span above two spans gets no band between them (ztk#2405)" {
     // 6..10: the points of the lower ones at x 4 and 6 are on the edge of
     // the upper one.
     try s.mesh_pts.appendSlice(gpa, &.{
-        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 0, 5, 0, 0, 0, 0 },
-        .{ 0, 5, 0, 0, 0, 0 }, .{ 4, 5, 0, 0, 0, 0 },  .{ 4, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 },
+        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 },  .{ 0, 5, 0, 0, 0, 0 },
+        .{ 0, 5, 0, 0, 0, 0 }, .{ 4, 5, 0, 0, 0, 0 },  .{ 4, 10, 0, 0, 0, 0 },  .{ 0, 10, 0, 0, 0, 0 },
         .{ 6, 5, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 6, 10, 0, 0, 0, 0 },
     });
     try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11 });
