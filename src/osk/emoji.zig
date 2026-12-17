@@ -158,8 +158,10 @@ const Geo = struct {
     cols: i32,
     cw: i32,
 
+    /// The picker lays out at the width of the keyboard from x 0; the
+    /// paint, the touches, and the boxes of `cmd` move it by `x0`.
     fn of(top: *Widget) Geo {
-        const w = top.geom.w;
+        const w = kb.kbSpan(top.app, top.geom.w).w;
         const y0 = top.geom.h - kb.layerHeight(top.app, top.geom.w, top.geom.h);
         const cols = @max(1, @divTrunc(w - 2 * pad, cell_w));
         return .{
@@ -381,7 +383,7 @@ const Cells = struct {
 
 /// The box of tone `i` (0 is the emoji with no tone) above a pressed cell.
 fn toneBox(cell: geom.Rect, i: usize, w: i32) geom.Rect {
-    return kb.variantBox(cell, 6, i, w);
+    return kb.variantBox(cell, 6, i, 0, w);
 }
 
 fn toneAt(cell: geom.Rect, w: i32, x: f32, y: f32) ?usize {
@@ -451,6 +453,14 @@ fn act(app: *App, top: *Widget, win: anytype, hit: Hit) void {
 
 /// A touch in the layer while the picker is open (keyboard.touch).
 pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, y: f32) bool {
+    const sp = kb.kbSpan(app, top.geom.w);
+    const x0: f32 = @floatFromInt(sp.x0);
+    // Beside a narrower keyboard a new touch goes to the app.
+    if (phase == .began and (x < x0 or x >= x0 + @as(f32, @floatFromInt(sp.w)))) return false;
+    return touchAt(app, top, id, phase, x - x0, y);
+}
+
+fn touchAt(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, y: f32) bool {
     const s = &app.osk.emoji;
     const win = app.winOf(top).?;
     const g = Geo.of(top);
@@ -552,6 +562,12 @@ fn keyLabel(hit: Hit, buf: *[1]u8) []const u8 {
 
 /// Paints the picker in the layer (keyboard.paintLayer).
 pub fn paint(app: *App, top: *Widget, b: *scene.Builder) !void {
+    b.pushOffset(kb.kbSpan(app, top.geom.w).x0, 0);
+    defer b.popOffset();
+    return paintAt(app, top, b);
+}
+
+fn paintAt(app: *App, top: *Widget, b: *scene.Builder) !void {
     const s = &app.osk.emoji;
     const g = Geo.of(top);
     const bg = kb.opaque_(top.style.background);
@@ -641,10 +657,14 @@ pub fn paint(app: *App, top: *Widget, b: *scene.Builder) !void {
 
 // ---- ztk::keyboard emoji ----
 
+/// The left edge of the keyboard, for the boxes that `cmd` gives in the
+/// window.
+var box_dx: i32 = 0;
+
 fn box(it: *ztcl.Interp, t: []const u8, r: geom.Rect) ztcl.Error!Value {
     var l: std.ArrayListUnmanaged(Value) = .empty;
     try l.append(it.alloc(), .{ .str = try it.alloc().dupe(u8, t) });
-    for ([_]i32{ r.x, r.y, r.w, r.h }) |v| try l.append(it.alloc(), .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{v}) });
+    for ([_]i32{ r.x + box_dx, r.y, r.w, r.h }) |v| try l.append(it.alloc(), .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{v}) });
     return ztcl.value.newList(it.alloc(), l.items);
 }
 
@@ -696,6 +716,7 @@ pub fn cmd(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         return ztcl.value.newList(a, out.items);
     }
     const g = Geo.of(top);
+    box_dx = kb.kbSpan(app, top.geom.w).x0;
     if (eq(u8, sub, "cells")) {
         if (s.searching) {
             var rb: [max_results]u16 = undefined;

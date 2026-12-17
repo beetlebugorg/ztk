@@ -34,3 +34,11 @@ test "keyboard: the answers to a press: popup, slide, strip, hit areas, cursor, 
     const failed = try h.eval(@embedFile("keyboard_feedback.tcl"));
     try std.testing.expectEqualStrings("0", failed);
 }
+
+test "keyboard: -maxwidth and -anchor keep the keys, the touches, and the popups in a span (ztk#2444)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const failed = try h.eval(@embedFile("keyboard_width.tcl"));
+    try std.testing.expectEqualStrings("0", failed);
+}
