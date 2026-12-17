@@ -17,6 +17,10 @@
 //!   two triangles from the moved points, with the coverage 1, to the
 //!   points moved half a pixel out, with the coverage 0. The band and the
 //!   inside do not overlap, so a color with alpha blends one time.
+//!   Points in one place count as one point, and a triangle with no area
+//!   is left out. The slabs of a sweep meet on horizontal lines, where a
+//!   span can meet two spans on the other side: a horizontal edge that a
+//!   triangle on the other side overlaps on the same line gets no band.
 //!
 //! The vertices have no index: three for each triangle, each with the
 //! color, the opacity, and the clip of its quad, so one draw call can
@@ -85,16 +89,16 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: s
     const first: usize = q.mesh[0];
     const count: usize = q.mesh[1];
     if (first + count > scene.mesh_idx.items.len) return;
-    const idx = scene.mesh_idx.items[first..][0..count];
+    const idx_raw = scene.mesh_idx.items[first..][0..count];
     const raw = scene.mesh_pts.items;
-    for (idx) |k| if (k >= raw.len) return;
+    for (idx_raw) |k| if (k >= raw.len) return;
     const pts: Pts = .{ .raw = raw, .nd = nd };
     const a = q.fill[3] * q.params[3];
     const color: [4]f32 = .{ q.fill[0] * a, q.fill[1] * a, q.fill[2] * a, a };
     const hw = q.params[2];
     if (hw > 0) {
         const grow = (hw + 0.5) / hw;
-        for (idx) |k| {
+        for (idx_raw) |k| {
             const p = pts.at(k);
             const off: [2]f32 = .{ p[2] * grow, p[3] * grow };
             const ext: [2]f32 = .{ p[4] * grow, p[5] * grow };
@@ -103,6 +107,29 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: s
         return;
     }
 
+    // The points of one place get one index, so that two triangles with
+    // their own copies of a point share their edge: the sweep of the
+    // nonzero rule gives each trapezoid its own points (ztk#2405).
+    // A triangle with two points in one place has no area: it is left
+    // out, or its edge would hide an outer edge of the triangle beside it.
+    var welded: std.ArrayList(u32) = .empty;
+    defer welded.deinit(gpa);
+    {
+        var first_at: std.AutoHashMapUnmanaged([2]u32, u32) = .empty;
+        defer first_at.deinit(gpa);
+        var t: usize = 0;
+        while (t + 2 < idx_raw.len) : (t += 3) {
+            var w: [3]u32 = undefined;
+            for (&w, idx_raw[t..][0..3]) |*o, k| {
+                const p = pts.at(k);
+                const g = try first_at.getOrPut(gpa, .{ @bitCast(p[0]), @bitCast(p[1]) });
+                if (!g.found_existing) g.value_ptr.* = k;
+                o.* = g.value_ptr.*;
+            }
+            if (w[0] != w[1] and w[1] != w[2] and w[0] != w[2]) try welded.appendSlice(gpa, &w);
+        }
+    }
+    const idx = welded.items;
     // The count of the triangles of each edge, with the lower index first.
     var edges: std.AutoHashMapUnmanaged([2]u32, u32) = .empty;
     defer edges.deinit(gpa);
@@ -113,6 +140,22 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: s
             const j = idx[t + (e + 1) % 3];
             const g = try edges.getOrPut(gpa, .{ @min(i, j), @max(i, j) });
             g.value_ptr.* = if (g.found_existing) g.value_ptr.* + 1 else 1;
+        }
+    }
+    // The slabs of a sweep meet on horizontal lines, where one span above
+    // can meet two spans below: the edge of one triangle with the points
+    // of another on it. Such an edge is inside where a triangle on the
+    // other side has an edge on the same line that overlaps it.
+    const Flat = struct { y: f32, x0: f32, x1: f32, down: bool };
+    var flats: std.ArrayList(Flat) = .empty;
+    defer flats.deinit(gpa);
+    t = 0;
+    while (t + 2 < idx.len) : (t += 3) {
+        for (0..3) |e| {
+            const i = idx[t + e];
+            const j = idx[t + (e + 1) % 3];
+            if (edges.get(.{ @min(i, j), @max(i, j) }).? != 1) continue;
+            if (flatOf(pts.at(i), pts.at(j), pts.at(idx[t + (e + 2) % 3]))) |f| try flats.append(gpa, .{ .y = f[0], .x0 = f[1], .x1 = f[2], .down = f[3] > 0 });
         }
     }
     // The outer edges with their normals away from the inside, and for
@@ -128,6 +171,12 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: s
             const i = idx[t + e];
             const j = idx[t + (e + 1) % 3];
             if (edges.get(.{ @min(i, j), @max(i, j) }).? != 1) continue;
+            if (flatOf(pts.at(i), pts.at(j), pts.at(idx[t + (e + 2) % 3]))) |f| {
+                const covered = for (flats.items) |o| {
+                    if (o.down != (f[3] > 0) and o.y == f[0] and @min(o.x1, f[2]) - @max(o.x0, f[1]) > 1e-3) break true;
+                } else false;
+                if (covered) continue;
+            }
             const n = normal(pts.at(i), pts.at(j), pts.at(idx[t + (e + 2) % 3])) orelse continue;
             try outer.append(gpa, .{ .i = i, .j = j });
             for ([2]u32{ i, j }) |k| {
@@ -147,6 +196,14 @@ fn appendFlat(gpa: std.mem.Allocator, scene: *const Scene, q: *const Quad, nd: s
         const out_q = vert(moved(pts.at(o.j), sums.get(o.j), 1), 0, color, q.clip);
         try out.appendSlice(gpa, &.{ in_p, in_q, out_q, in_p, out_q, out_p });
     }
+}
+
+/// The line y, the span x0..x1, and the side (1 when the third point r
+/// is below) of a horizontal edge p, q; null for an edge that is not
+/// horizontal or for a triangle with no height.
+fn flatOf(p: [6]f32, q: [6]f32, r: [6]f32) ?[4]f32 {
+    if (p[1] != q[1] or p[0] == q[0] or r[1] == p[1]) return null;
+    return .{ p[1], @min(p[0], q[0]), @max(p[0], q[0]), if (r[1] > p[1]) 1 else -1 };
 }
 
 /// The unit normal of the edge p, q away from the third point r.
@@ -221,4 +278,52 @@ test "meshgpu: a fill square gets 2 triangles and 4 bands; a stroke grows by hal
     try std.testing.expectEqual(@as(usize, 6), out.items.len);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].off[1]);
     try std.testing.expectEqual(@as(f32, 2.5), out.items[1].pos[1]);
+}
+
+test "meshgpu: two trapezoids with their own copies of a point share their edge (ztk#2405)" {
+    const gpa = std.testing.allocator;
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    // Two slabs of a sweep, each with its own 4 points: y 0..5 and 5..10.
+    try s.mesh_pts.appendSlice(gpa, &.{
+        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 0, 5, 0, 0, 0, 0 },
+        .{ 0, 5, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 },
+    });
+    try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 });
+    var q = std.mem.zeroes(Quad);
+    q.fill = .{ 1, 0, 0, 1 };
+    q.params[3] = 1;
+    q.mesh = .{ 0, 12 };
+    var out: std.ArrayList(Vert) = .empty;
+    defer out.deinit(gpa);
+    try append(gpa, &s, &q, 0, &out);
+    // 4 triangles inside and a band on each of the 6 outer edges: no band
+    // on the line y 5 between the slabs.
+    try std.testing.expectEqual(@as(usize, 12 + 6 * 6), out.items.len);
+    for (out.items[12..]) |v| try std.testing.expect(v.pos[0] < 1 or v.pos[0] > 9);
+}
+
+test "meshgpu: a span above two spans gets no band between them (ztk#2405)" {
+    const gpa = std.testing.allocator;
+    var s: Scene = .{};
+    defer s.deinit(gpa);
+    // One trapezoid on y 0..5 over x 0..10, and two below on x 0..4 and
+    // 6..10: the points of the lower ones at x 4 and 6 are on the edge of
+    // the upper one.
+    try s.mesh_pts.appendSlice(gpa, &.{
+        .{ 0, 0, 0, 0, 0, 0 }, .{ 10, 0, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 0, 5, 0, 0, 0, 0 },
+        .{ 0, 5, 0, 0, 0, 0 }, .{ 4, 5, 0, 0, 0, 0 },  .{ 4, 10, 0, 0, 0, 0 }, .{ 0, 10, 0, 0, 0, 0 },
+        .{ 6, 5, 0, 0, 0, 0 }, .{ 10, 5, 0, 0, 0, 0 }, .{ 10, 10, 0, 0, 0, 0 }, .{ 6, 10, 0, 0, 0, 0 },
+    });
+    try s.mesh_idx.appendSlice(gpa, &.{ 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11 });
+    var q = std.mem.zeroes(Quad);
+    q.fill = .{ 1, 0, 0, 1 };
+    q.params[3] = 1;
+    q.mesh = .{ 0, 18 };
+    var out: std.ArrayList(Vert) = .empty;
+    defer out.deinit(gpa);
+    try append(gpa, &s, &q, 0, &out);
+    // The bands: top, the two outer sides of each slab, the two bottoms,
+    // the two inner sides of the gap: 9 edges, none on y 5 over 0..4.
+    try std.testing.expectEqual(@as(usize, 18 + 9 * 6), out.items.len);
 }
