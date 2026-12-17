@@ -315,7 +315,28 @@ const Built = struct {
 /// The pixel loops of the CPU renderer (src/render/raster/raster.zig), a
 /// module of its own so that the web build can make it ReleaseFast.
 fn rasterModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
-    return b.createModule(.{ .root_source_file = b.path("src/render/raster/raster.zig"), .target = target, .optimize = optimize });
+    const m = b.createModule(.{ .root_source_file = b.path("src/render/raster/raster.zig"), .target = target, .optimize = optimize });
+    m.addImport("prim_lanes", b.createModule(.{ .root_source_file = primLanes(b), .target = target, .optimize = optimize }));
+    return m;
+}
+
+var prim_lanes: ?std.Build.LazyPath = null;
+
+/// The primitives of the integer raster spec for the CPU: tools/prim-gen
+/// compiles the QPU shaders of ztcl to Zig (docs/dev/raster-spec.md).
+fn primLanes(b: *std.Build) std.Build.LazyPath {
+    if (prim_lanes) |p| return p;
+    const host = b.graph.host;
+    const gen = b.addExecutable(.{ .name = "prim-gen", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/prim-gen/main.zig"),
+        .target = host,
+        .optimize = .debug,
+        .imports = &.{.{ .name = "ztcl", .module = b.dependency("ztcl", .{ .target = host, .optimize = .debug }).module("ztcl") }},
+    }) });
+    const run = b.addRunArtifact(gen);
+    const out = run.addOutputFileArg("prim_lanes.zig");
+    prim_lanes = out;
+    return out;
 }
 
 fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, cfg: Config, shaders: Shaders, public: bool) Built {

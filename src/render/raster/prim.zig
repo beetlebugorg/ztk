@@ -206,6 +206,146 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
 }
 
 /// Runs the primitives in order over REGION.
+/// The functions of the primitives that tools/prim-gen writes from the
+/// QPU shaders: 16 pixels at a time, with the bits of the QPU.
+pub const lanes = @import("prim_lanes");
+
+pub const max_uniforms = 24;
+
+/// The uniforms of the shader of P, and their count. BUS gives the
+/// address that a shader reads for an address of memory: the address of
+/// the bus on the QPU, or an offset with a tag on the CPU (`lanes.Mem`).
+/// SH is the bit of each channel in the word of a pixel.
+pub fn uniforms(p: *const Prim, bus: anytype, sh: [3]u32, out: *[max_uniforms]u32) usize {
+    const c = p.color;
+    const v: []const u32 = switch (p.kind) {
+        .fill => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2] },
+        .mask, .lcd => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
+        .tex, .texmask, .bilin => &.{
+            p.a,              sh[0],    sh[1],                                                              sh[2],                                           p.x0,            p.y0,
+            bus.of(p.t_addr), p.t_w,    p.t_h,                                                              p.t_stride,                                      @bitCast(p.tu0), @bitCast(p.tv0),
+            p.ux.mag,         p.ux.neg, p.uy.mag,                                                           p.uy.neg,                                        p.vx.mag,        p.vx.neg,
+            p.vy.mag,         p.vy.neg, if (p.kind == .bilin) p.edge else @intFromBool(p.kind == .texmask), if (p.kind == .texmask) bus.of(p.m_addr) else 0, p.m_sx,          p.m_sy,
+        },
+    };
+    @memcpy(out[0..v.len], v);
+    return v.len;
+}
+
+/// The addresses of the CPU: the texture from base 0, the mask from base
+/// 1 (bit 31 set).
+const CpuBus = struct {
+    t: u64,
+    m: u64,
+    fn of(b: CpuBus, addr: u64) u32 {
+        if (addr == b.m and addr != b.t) return 1 << 31;
+        return 0;
+    }
+};
+
+/// As `run` on a target with no alpha, with the functions that the shader
+/// compiler writes from the QPU shaders.
+pub fn runLanes(p: *const Prim, t: Target, region: [4]i32) void {
+    const x0: i32 = @max(p.x0, region[0]);
+    const y0: i32 = @max(p.y0, region[1]);
+    const x1: i32 = @min(@min(p.x1, region[2]), @as(i32, @intCast(t.width)));
+    const y1: i32 = @min(@min(p.y1, region[3]), @as(i32, @intCast(t.height)));
+    if (x1 <= x0 or y1 <= y0 or p.a == 0) return;
+    const bus: CpuBus = .{ .t = p.t_addr, .m = p.m_addr };
+    var u: [max_uniforms]u32 = undefined;
+    const nu = uniforms(p, bus, .{ 0, 8, 16 }, &u);
+    const tb: [*]const u8 = if (p.t_addr != 0) @ptrFromInt(@as(usize, @intCast(p.t_addr))) else @ptrFromInt(@intFromPtr(&u));
+    const mb: [*]const u8 = if (p.m_addr != 0) @ptrFromInt(@as(usize, @intCast(p.m_addr))) else tb;
+    const mem: lanes.Mem = .{ .base = .{ tb, if (p.kind == .texmask) mb else if (p.t_addr == 0) mb else tb } };
+    const mem2: lanes.Mem = if (p.kind == .mask or p.kind == .lcd) .{ .base = .{ mb, mb } } else mem;
+    const stride = @as(usize, t.width) * 4;
+    const step: lanes.V = .{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+    var y = y0;
+    while (y < y1) : (y += 1) {
+        const row = t.pixels[@as(usize, @intCast(y)) * stride ..];
+        var x = x0;
+        while (x < x1) : (x += 16) {
+            const n: usize = @intCast(@min(16, x1 - x));
+            var tile: lanes.V = undefined;
+            inline for (0..16) |l| {
+                const lx: usize = @intCast(x + @as(i32, @intCast(@min(l, n - 1))));
+                tile[l] = std.mem.readInt(u32, row[lx * 4 ..][0..4], .little);
+            }
+            const last: lanes.V = @splat(@intCast(x1 - 1));
+            const xs = @min(@as(lanes.V, @splat(@intCast(x))) + step, last);
+            const ys: lanes.V = @splat(@intCast(y));
+            const out = switch (p.kind) {
+                .fill => lanes.fill(u[0..nu], xs, ys, tile, mem),
+                .mask => lanes.mask(u[0..nu], xs, ys, tile, mem2),
+                .lcd => lanes.lcd(u[0..nu], xs, ys, tile, mem2),
+                .tex => lanes.tex(u[0..nu], xs, ys, tile, mem),
+                .texmask => lanes.texmask(u[0..nu], xs, ys, tile, mem),
+                .bilin => lanes.bilin(u[0..nu], xs, ys, tile, mem),
+            };
+            const words: [16]u32 = out;
+            for (0..n) |l| {
+                const lx: usize = @intCast(x + @as(i32, @intCast(l)));
+                std.mem.writeInt(u32, row[lx * 4 ..][0..4], words[l], .little);
+            }
+        }
+    }
+}
+
+test "the primitives of the shader compiler equal run" {
+    var mem: [8192]u8 align(16) = undefined;
+    var prng = std.Random.DefaultPrng.init(2440);
+    const rnd = prng.random();
+    rnd.bytes(&mem);
+    for (mem[0..2048]) |*m| m.* = switch (rnd.uintLessThan(u8, 4)) {
+        0 => 0,
+        1 => 255,
+        else => m.*,
+    };
+    const W = 40;
+    const H = 12;
+    var a: [W * H * 4]u8 = undefined;
+    for (0..600) |n| {
+        rnd.bytes(&a);
+        var b = a;
+        const x0 = rnd.intRangeAtMost(u16, 0, 30);
+        const y0 = rnd.intRangeAtMost(u16, 0, 8);
+        var p: Prim = .{
+            .x0 = x0,
+            .y0 = y0,
+            .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
+            .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
+            .kind = @fromBackingInt(@intCast(n % 6)),
+            .a = if (n % 4 == 0) 255 else rnd.int(u8),
+            .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 },
+        };
+        const pw: u32 = p.x1 - p.x0;
+        if (p.kind == .mask or p.kind == .lcd or p.kind == .texmask) {
+            p.m_sx = if (p.kind == .lcd) 3 else rnd.intRangeAtMost(u32, 0, 1);
+            p.m_sy = rnd.intRangeAtMost(u32, 0, 1) * pw * p.m_sx + rnd.intRangeAtMost(u32, 0, 3);
+            p.m_addr = @intFromPtr(&mem) + rnd.intRangeAtMost(u32, 0, 600);
+        }
+        if (p.kind == .tex or p.kind == .texmask or p.kind == .bilin) {
+            p.edge = rnd.int(u1);
+            p.t_addr = @intFromPtr(&mem) + 4096;
+            p.t_w = rnd.intRangeAtMost(u16, 1, 16);
+            p.t_h = rnd.intRangeAtMost(u16, 1, 16);
+            p.t_stride = 64;
+            p.tu0 = rnd.intRangeAtMost(i32, -(4 << 16), 20 << 16);
+            p.tv0 = rnd.intRangeAtMost(i32, -(4 << 16), 20 << 16);
+            inline for (.{ "ux", "uy", "vx", "vy" }) |f| {
+                @field(p, f) = .{ .mag = rnd.intRangeAtMost(u32, 0, 2 << 16), .neg = rnd.int(u1) };
+            }
+        }
+        const all: [4]i32 = .{ 0, 0, W, H };
+        run(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+        runLanes(&p, .{ .pixels = &b, .width = W, .height = H }, all);
+        if (!std.mem.eql(u8, &a, &b)) {
+            std.debug.print("case {d} kind {s}\n", .{ n, @tagName(p.kind) });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
 pub fn runAll(comptime alpha: bool, prims: []const Prim, t: Target, region: [4]i32) void {
     for (prims) |*p| run(alpha, p, t, region);
 }
