@@ -1009,6 +1009,9 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
     const pts = pages.mesh_pts;
     const stride: usize = @as(usize, img.width) * 4;
     const flat = q.shape == @backingInt(MeshPaint.solid) and sameColor(q);
+    // A tile that repeats along the axes has one row of texels for each
+    // row of pixels (`tileSpan`).
+    const tiled = q.shape == @backingInt(MeshPaint.tile) and q.radii[1] == 0;
     var cells: [mesh_cols + 2]f32 = undefined;
     const count = if (list) |l| l.len else idx.len / 3;
     var x0 = b[0];
@@ -1038,13 +1041,15 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
                 const cov = @min(@abs(sum), 1);
                 const x: i32 = x0 + @as(i32, @intCast(i));
                 const none = cov < 1.0 / 512.0;
-                if (flat or none) {
+                if (flat or none or tiled) {
                     // No edge is in a cell of 0, so the coverage stays.
                     var end = i + 1;
                     while (end < w and cells[end + 1] == 0) end += 1;
                     const n = end - i;
-                    if (none or n >= 4) {
-                        if (!none) flatSpan(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
+                    if (none or n >= 4 or tiled) {
+                        if (none) {} else if (tiled) {
+                            tileSpan(alpha, q, pages, row, x, x + @as(i32, @intCast(n)), fy + 0.5, cov);
+                        } else flatSpan(alpha, row[@as(usize, @intCast(x)) * 4 ..][0 .. n * 4], rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
                         i = end - 1;
                         continue;
                     }
@@ -1095,6 +1100,34 @@ pub fn meshColor(q: *const Quad, pages: Pages, px: f32, py: f32) [4]f32 {
         else => return boxColor(q, px, py),
     };
     return .{ c[0] * q.fill[0], c[1] * q.fill[1], c[2] * q.fill[2], c[3] * q.fill[3] };
+}
+
+/// The pixels [x0, x1) of row PY of a tile mesh quad whose tile repeats
+/// along the axes, at the coverage COV: the math of `meshColor` and
+/// `blend` for each pixel, with the row of the tile found once.
+fn tileSpan(comptime alpha: bool, q: *const Quad, pages: Pages, row: []u8, x0: i32, x1: i32, py: f32, cov: f32) void {
+    const t = q.border_color;
+    if (pages.images.len == 0 or !(t[2] >= 1) or !(t[3] >= 1)) return;
+    // radii[1] is 0, so the place in the tile does not change along the row.
+    const px0 = @as(f32, @floatFromInt(x0)) + 0.5;
+    const v = q.radii[1] * px0 + q.radii[3] * py + q.border[1];
+    if (!std.math.isFinite(v)) return;
+    const ty = @as(usize, @intFromFloat(t[1])) + wrap(v, t[3]);
+    const tx0: usize = @intFromFloat(t[0]);
+    var x = x0;
+    while (x < x1) : (x += 1) {
+        const px = @as(f32, @floatFromInt(x)) + 0.5;
+        const u = q.radii[0] * px + q.radii[2] * py + q.border[0];
+        if (!std.math.isFinite(u)) continue;
+        const o = (ty * pages.size + tx0 + wrap(u, t[2])) * 4;
+        if (o + 4 > pages.images.len) continue;
+        const p = pages.images[o..][0..4];
+        // A texel of no alpha changes nothing.
+        if (p[3] == 0) continue;
+        var c: [4]f32 = undefined;
+        inline for (0..4) |k| c[k] = @as(f32, @floatFromInt(p[k])) / 255 * q.fill[k];
+        blend(alpha, row[@as(usize, @intCast(x)) * 4 ..][0..4], rgbOf(c), c[3] * cov * q.params[3]);
+    }
 }
 
 /// The texel of the tile of a mesh quad at a device point: nearest, and
