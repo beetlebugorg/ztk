@@ -1949,3 +1949,23 @@ test "text: the subcommand errors of wish (#2400)" {
         try std.testing.expectEqualStrings(c[1], try h.eval(s));
     }
 }
+
+test "text: an insert with newlines into a view on the line after the last newline makes lines after the buffer, as in wish 8.6 (ztk#692)" {
+    var h: tst.Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .a -startline 2
+        \\.a insert end "a\nb\nc\n" t1
+        \\.a peer create .a.p -startline {} -endline {}
+        \\text .c
+        \\.c insert end "q\n"
+        \\.c configure -startline 3
+        \\.c insert end "a\nb"
+        \\text .h -startline 2
+        \\.h insert end "x"
+    );
+    try std.testing.expectEqualStrings("{\na\nb\nc\n} {a\nb\nc\n} 4.0 {1.0 4.0}", try h.eval("list [.a.p get 1.0 end] [.a get 1.0 end] [.a index end] [.a tag ranges t1]"));
+    try std.testing.expectEqualStrings("{a\n} 2.0", try h.eval("list [.c get 1.0 end] [.c index end]"));
+    try std.testing.expectEqualStrings("{} 1.0", try h.eval("list [.h get 1.0 end] [.h index end]"));
+}

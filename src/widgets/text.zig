@@ -882,8 +882,26 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     // A position past the last line inserts before the last newline, as
     // `insert end` does: the buffer has no line there.
     // A view with no line (`-startline` on the line after the last
-    // newline) takes no text, as in Tk.
-    if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
+    // newline) is the empty last line of Tk. A text with no newline goes
+    // into that line, which no view shows. A text with newlines makes new
+    // lines after the buffer, up to its last newline, and the view starts
+    // at the first of them, as in wish 8.6.
+    if (d.buf.lineCount() <= d.buf.first) {
+        const k = std.mem.lastIndexOfScalar(u8, s, '\n') orelse return d.buf.start();
+        if (d.buf.stop != null) return d.buf.start();
+        const keep = viewLines(w);
+        const t = std.mem.concat(w.app.gpa, u8, &.{ "\n", s[0..k] }) catch return error.OutOfMemory;
+        defer w.app.gpa.free(t);
+        const n = d.buf.total();
+        setViewLines(w, .{ .first = 0, .stop = null });
+        _ = insertRaw(w, .{ .line = n - 1, .ch = d.buf.lineChars(n - 1) }, t) catch |e| {
+            setViewLines(w, keep);
+            return e;
+        };
+        setViewLines(w, keep);
+        d.view.dirty = true;
+        return d.buf.end();
+    }
     const p = if (at.line >= d.buf.lineCount()) d.buf.last() else at;
     // Each view keeps the text at its top: a top after the insert moves
     // with the text, and a top at the insert stays (text.test 18.4, 18.6).
