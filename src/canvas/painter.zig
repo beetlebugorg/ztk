@@ -780,7 +780,7 @@ pub const Painter = struct {
             try sc.mesh_pts.appendSlice(p.gpa, it.shapePts());
             const idx = it.shapeIdx();
             try sc.mesh_idx.ensureUnusedCapacity(p.gpa, idx.len);
-            for (idx) |k| sc.mesh_idx.appendAssumeCapacity(pt0 + k);
+            for (sc.mesh_idx.addManyAsSliceAssumeCapacity(idx.len), idx) |*d, k| d.* = pt0 + k;
             const first = sc.quads.items.len;
             try sc.quads.appendSlice(p.gpa, it.shapeQuads());
             for (sc.quads.items[first..]) |*q| if (q.kind == mesh_kind) {

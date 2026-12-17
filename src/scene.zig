@@ -810,7 +810,7 @@ pub const Builder = struct {
         const first_idx = b.scene.mesh_idx.items.len;
         try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
         const base_pt: u32 = @intCast(first_pt);
-        for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
+        for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(mesh.indices.items.len), mesh.indices.items) |*d, k| d.* = base_pt + k;
         var q = b.base(.mesh, rect);
         q.fill = color;
         q.fill2 = color;
@@ -1054,7 +1054,7 @@ pub const Builder = struct {
         const first_idx = b.scene.mesh_idx.items.len;
         try b.scene.mesh_idx.ensureUnusedCapacity(b.gpa, mesh.indices.items.len);
         const base_pt: u32 = @intCast(first_pt);
-        for (mesh.indices.items) |k| b.scene.mesh_idx.appendAssumeCapacity(base_pt + k);
+        for (b.scene.mesh_idx.addManyAsSliceAssumeCapacity(mesh.indices.items.len), mesh.indices.items) |*d, k| d.* = base_pt + k;
         var q = b.base(.mesh, rect);
         q.clip = clip;
         q.fill = color;
