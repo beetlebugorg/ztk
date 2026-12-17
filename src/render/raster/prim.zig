@@ -53,7 +53,7 @@ pub inline fn blend(comptime alpha: bool, dst: *[4]u8, rgb: [3]u8, w: u32) void 
     if (alpha) dst[3] = mix(255, dst[3], w);
 }
 
-pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin };
+pub const Kind = enum(u8) { fill, mask, lcd, tex, texmask, bilin, erase };
 
 /// The step of an affine position: `sign` 1 for a step down.
 pub const Step = extern struct { mag: u32 = 0, neg: u32 = 0 };
@@ -194,6 +194,10 @@ pub fn refRun(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) v
                     const c = texel(p, dx, dy);
                     blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(c[3], p.a));
                 },
+                .erase => {
+                    const k = 255 - mul8(byteAt(p.m_addr + dx * p.m_sx + dy * p.m_sy), p.a);
+                    for (dst) |*c| c.* = @intCast(div255(@as(u32, c.*) * k));
+                },
                 .bilin => {
                     const c = bilinear(p, dx, dy);
                     blend(alpha, dst, .{ c[0], c[1], c[2] }, mul8(c[3], p.a));
@@ -223,6 +227,7 @@ pub const max_uniforms = 26;
 pub fn uniforms(p: *const Prim, bus: anytype, sh: [4]u32, af: u32, out: *[max_uniforms]u32) usize {
     const c = p.color;
     const v: []const u32 = switch (p.kind) {
+        .erase => &.{ p.a, bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
         .fill => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af },
         .mask, .lcd => &.{ c[0], c[1], c[2], p.a, sh[0], sh[1], sh[2], sh[3], af, bus.of(p.m_addr), p.m_sx, p.m_sy, p.x0, p.y0 },
         .tex, .texmask, .bilin => &.{
@@ -263,7 +268,7 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
     const tb: [*]const u8 = if (p.t_addr != 0) @ptrFromInt(@as(usize, @intCast(p.t_addr))) else @ptrFromInt(@intFromPtr(&u));
     const mb: [*]const u8 = if (p.m_addr != 0) @ptrFromInt(@as(usize, @intCast(p.m_addr))) else tb;
     const mem: lanes.Mem = .{ .base = .{ tb, if (p.kind == .texmask) mb else if (p.t_addr == 0) mb else tb } };
-    const mem2: lanes.Mem = if (p.kind == .mask or p.kind == .lcd) .{ .base = .{ mb, mb } } else mem;
+    const mem2: lanes.Mem = if (p.kind == .mask or p.kind == .lcd or p.kind == .erase) .{ .base = .{ mb, mb } } else mem;
     const stride = @as(usize, t.width) * 4;
     const step: lanes.V = .{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
     var y = y0;
@@ -287,6 +292,7 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
                 .tex => lanes.tex(u[0..nu], xs, ys, tile, mem),
                 .texmask => lanes.texmask(u[0..nu], xs, ys, tile, mem),
                 .bilin => lanes.bilin(u[0..nu], xs, ys, tile, mem),
+                .erase => lanes.erase(u[0..nu], xs, ys, tile, mem2),
             };
             const words: [16]u32 = out;
             for (0..n) |l| {
@@ -320,12 +326,12 @@ test "the primitives of the shader compiler equal the reference" {
             .y0 = y0,
             .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
             .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
-            .kind = @fromBackingInt(@intCast(n % 6)),
+            .kind = @fromBackingInt(@intCast(n % 7)),
             .a = if (n % 4 == 0) 255 else rnd.int(u8),
             .color = .{ rnd.int(u8), rnd.int(u8), rnd.int(u8), 0 },
         };
         const pw: u32 = p.x1 - p.x0;
-        if (p.kind == .mask or p.kind == .lcd or p.kind == .texmask) {
+        if (p.kind == .mask or p.kind == .lcd or p.kind == .texmask or p.kind == .erase) {
             p.m_sx = if (p.kind == .lcd) 3 else rnd.intRangeAtMost(u32, 0, 1);
             p.m_sy = rnd.intRangeAtMost(u32, 0, 1) * pw * p.m_sx + rnd.intRangeAtMost(u32, 0, 3);
             p.m_addr = @intFromPtr(&mem) + rnd.intRangeAtMost(u32, 0, 600);

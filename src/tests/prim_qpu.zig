@@ -34,8 +34,8 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
     defer arena.deinit();
     const A = arena.allocator();
     var diag: ztcl.subset.Diag = .{};
-    var code: [6][]const u64 = undefined;
-    inline for (.{ qp.texts.fill, qp.texts.mask, qp.texts.lcd, qp.texts.tex, qp.texts.texmask, qp.texts.bilin }, 0..) |text, i| {
+    var code: [7][]const u64 = undefined;
+    inline for (.{ qp.texts.fill, qp.texts.mask, qp.texts.lcd, qp.texts.tex, qp.texts.texmask, qp.texts.bilin, qp.texts.erase }, 0..) |text, i| {
         code[i] = (ztcl.qpu.gen.compile(A, text, &diag) catch |e| {
             std.debug.print("shader {d}, line {d}: {s}\n", .{ i, diag.line, diag.msg });
             return e;
@@ -62,7 +62,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
             .y0 = y0,
             .x1 = x0 + rnd.intRangeAtMost(u16, 1, 24),
             .y1 = y0 + rnd.intRangeAtMost(u16, 1, 6),
-            .kind = @fromBackingInt(@intCast(n % 6)),
+            .kind = @fromBackingInt(@intCast(n % 7)),
             .a = switch (n % 4) {
                 0 => 255,
                 1 => 0,
@@ -73,7 +73,7 @@ test "the primitives give the same bytes on the CPU and in the shaders of the QP
         const pw: u32 = p.x1 - p.x0;
         switch (p.kind) {
             .fill => {},
-            .mask, .lcd, .texmask => {
+            .mask, .lcd, .texmask, .erase => {
                 p.m_sx = if (p.kind == .lcd) 3 else rnd.intRangeAtMost(u32, 0, 1);
                 p.m_sy = rnd.intRangeAtMost(u32, 0, 1) * pw * p.m_sx + rnd.intRangeAtMost(u32, 0, 3);
                 p.m_addr = @intFromPtr(&mem) + rnd.intRangeAtMost(u32, 0, 600);

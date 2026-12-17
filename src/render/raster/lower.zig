@@ -70,6 +70,7 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
     switch (kind) {
         .box => return box(q, img, out),
         .shadow => return shadow(q, img, out),
+        .hole => return hole(q, img, out),
         .glyph => glyph(q, pages, img, out),
         .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
@@ -276,6 +277,43 @@ fn shadow(q: *const Quad, img: raster.Image, out: *Out) bool {
             p.m_sy = @intCast(w);
         }
         out.add(p);
+    }
+    return true;
+}
+
+/// The mask of one byte 255, for an `erase` of whole pixels.
+const full: [4]u8 align(4) = .{ 255, 255, 255, 255 };
+
+/// A hole: an `erase` of the pixels of its rounded rect, with the
+/// coverage of `drawHole` (the distance to the rounded rect). The pixels
+/// of the solid core erase in whole, with the mask `full`.
+fn hole(q: *const Quad, img: raster.Image, out: *Out) bool {
+    const b = raster.bounds(q, 1, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return true;
+    var c: [4]i32 = .{ b[0], b[3], b[0], b[3] };
+    var nb = q.*;
+    nb.border = .{ 0, 0, 0, 0 };
+    const core = raster.solidCore(&nb, img);
+    if (core[2] > core[0] and core[3] > core[1]) {
+        c = core;
+        out.add(.{ .x0 = @intCast(c[0]), .y0 = @intCast(c[1]), .x1 = @intCast(c[2]), .y1 = @intCast(c[3]), .kind = .erase, .a = 255, .m_addr = @intFromPtr(&full) });
+    }
+    for (strips(b, c)) |s| {
+        if (s[2] <= s[0] or s[3] <= s[1]) continue;
+        const w: usize = @intCast(s[2] - s[0]);
+        const h: usize = @intCast(s[3] - s[1]);
+        const m = out.bytes(w * h) orelse return false;
+        var m_or: u8 = 0;
+        for (0..h) |j| for (0..w) |i| {
+            const px = @as(f32, @floatFromInt(s[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(s[1] + @as(i32, @intCast(j)))) + 0.5;
+            const d = raster.roundedDistance(px, py, q.rect, q.radii);
+            const v = byte(std.math.clamp(0.5 - d, 0, 1) * 255);
+            m[j * w + i] = v;
+            m_or |= v;
+        };
+        if (m_or == 0) continue;
+        out.add(.{ .x0 = @intCast(s[0]), .y0 = @intCast(s[1]), .x1 = @intCast(s[2]), .y1 = @intCast(s[3]), .kind = .erase, .a = 255, .m_addr = @intFromPtr(m.ptr), .m_sx = 1, .m_sy = @intCast(w) });
     }
     return true;
 }
@@ -590,6 +628,38 @@ test "the lowered shadows are within 2 levels of the float raster" {
         const d = maxDiff(&a, &b);
         if (d > 2) {
             std.debug.print("case {d} kind {d}: diff {d}, prims {d}\n", .{ n, q.params[0], d, o.n });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "the lowered holes are within 2 levels of the float raster" {
+    const W = 64;
+    const H = 48;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2441);
+    const rnd = prng.random();
+    for (0..1000) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.hole);
+        q.rect = .{ rnd.float(f32) * 40 - 4, rnd.float(f32) * 30 - 4, rnd.float(f32) * 40 + 0.5, rnd.float(f32) * 30 + 0.5 };
+        if (n % 2 == 0) q.rect = .{ @floor(q.rect[0]), @floor(q.rect[1]), @ceil(q.rect[2]), @ceil(q.rect[3]) };
+        q.radii = .{ rnd.float(f32) * 10, rnd.float(f32) * 10, rnd.float(f32) * 10, rnd.float(f32) * 10 };
+        q.clip = .{ @floor(rnd.float(f32) * 8), @floor(rnd.float(f32) * 8), 60, 44 };
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        // A hole erases the alpha byte too: a target with alpha.
+        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 0 }, false, .{}, img_a, .{ 0, 0, W, H });
+        var o: Out = .{ .mem = &scratch };
+        try std.testing.expect(lower(&q, .{}, img_b, &o));
+        prim.runAll(true, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
+        var d: u8 = 0;
+        for (a, b) |x, y| d = @max(d, if (x > y) x - y else y - x);
+        if (d > 2) {
+            std.debug.print("case {d}: diff {d}, prims {d}\n", .{ n, d, o.n });
             return error.TestUnexpectedResult;
         }
     }
