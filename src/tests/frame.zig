@@ -600,3 +600,16 @@ test "wm: an iconic window keeps its old geometry with win32" {
     try t.expectEqualStrings("200x50+10+10", try h.eval("wm deiconify .t; update; wm geometry .t"));
     _ = try h.eval("unset ::ztk::priv::windowingsystem");
 }
+
+// ztk#699: a word that is not an integer gives the code of Tcl 8.6, as
+// in wish 8.6.16.
+test "wm: aspect, grid, and iconposition give TCL VALUE INTEGER" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("toplevel .t");
+    for ([_][]const u8{ "wm aspect .t x 1 1 1", "wm grid .t 1 x 1 1", "wm iconposition .t x 1" }) |s| {
+        const r = try h.eval(try std.fmt.allocPrint(h.it.alloc(), "list [catch {{{s}}} m o] [dict get $o -errorcode]", .{s}));
+        try t.expectEqualStrings("1 {TCL VALUE INTEGER}", r);
+    }
+}
