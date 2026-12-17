@@ -479,3 +479,19 @@ test "treeview: with aqua, Command goes to the ends and Option to the ends of th
     _ = try h.eval(".tv focus b; event generate .tv <Control-Key-End>; update");
     try t.expectEqualStrings("d", try h.eval(".tv focus"));
 }
+
+// ztk#2400: the errors of wish 8.6 in the ttk containers.
+test "ttk: frame padding, panedwindow cursor, and sashpos give the errors of wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        .{ "list [catch {ttk::frame .f -padding x} m] $m $::errorCode", "1 {bad screen distance \"x\"} {TK VALUE PIXELS}" },
+        .{ "list [catch {ttk::notebook .n -padding {1 y}} m] $m", "1 {bad screen distance \"y\"}" },
+        .{ "list [catch {ttk::label .l -padding x}] [destroy .l]", "0 {}" },
+        .{ "list [catch {ttk::panedwindow .p -cursor bad} m] $m", "1 {bad cursor spec \"bad\"}" },
+        .{ "ttk::panedwindow .q; list [catch {.q sashpos x} m] $m $::errorCode", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
+        .{ "list [catch {.q sashpos 0} m] $m $::errorCode", "1 {sash index 0 out of range} {TTK PANE SASH_INDEX}" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+}

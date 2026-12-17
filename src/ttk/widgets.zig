@@ -244,6 +244,12 @@ pub const entry_class = derive(entry.class, "ttk::entry", "TEntry", entry_specs,
 pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
 pub const sizegrip_class = derive(.{ .command = "", .tk_class = "", .role = "", .measure = measureSizegrip, .paint = paintSizegrip }, "ttk::sizegrip", "TSizegrip", &sizegrip_specs, &plain_subs, "sizegrip");
 
+/// The ttk classes that check -padding when it is set.
+fn paddingChecked(w: *const Widget) bool {
+    const c = w.class.command;
+    return std.mem.eql(u8, c, "ttk::frame") or std.mem.eql(u8, c, "ttk::labelframe") or std.mem.eql(u8, c, "ttk::notebook");
+}
+
 /// The `configured` of a `ttk` class: the one of the classic class, then
 /// `-class`, `-state`, and `-style`.
 fn Wrap(comptime base: ?*const fn (w: *Widget, changed: []const usize) ztcl.Error!void) type {
@@ -256,6 +262,13 @@ fn Wrap(comptime base: ?*const fn (w: *Widget, changed: []const usize) ztcl.Erro
                 const slot = w.opts[i];
                 if (std.mem.eql(u8, name, "-class")) {
                     if (slot.text.len > 0) w.tk_class = slot.text;
+                } else if (std.mem.eql(u8, name, "-padding") and paddingChecked(w)) {
+                    // A frame, a labelframe, and a notebook check each
+                    // distance of -padding; a label keeps any text, as wish.
+                    var words = std.mem.tokenizeAny(u8, slot.text, " \t\n");
+                    while (words.next()) |word| {
+                        if (options.parsePixels(word, w.app.scaling) == null) return w.app.it.failCode("TK VALUE PIXELS", "bad screen distance \"{s}\"", .{word});
+                    }
                 } else if (std.mem.eql(u8, name, "-state") and w.class.specs[i].type == .string) {
                     // The compatibility option of `ttk`: disabled and readonly set the flag, other words clear it.
                     w.state.disabled = std.mem.eql(u8, slot.text, "disabled");

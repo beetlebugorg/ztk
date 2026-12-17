@@ -5669,7 +5669,7 @@
 8.6		ttk::frame .w -height -3	crc:1619565830	same
 8.6		ttk::frame .w -height x	crc:1286612544	same
 8.6	ttk::frame	.w cget -height	crc:1583389431	same
-8.6		ttk::frame .w -padding x	0 .w {}	differs
+8.6		ttk::frame .w -padding x	crc:1286612544	same
 8.6		ttk::frame .w -padding 1	crc:1619565830	same
 8.6		ttk::frame .w -padding -1	crc:1619565830	same
 8.6		ttk::frame .w -padding {}	crc:1619565830	same
@@ -5926,7 +5926,7 @@
 8.6		ttk::labelframe .w -labelwidget -1	crc:3807164731	same
 8.6		ttk::labelframe .w -labelwidget {}	crc:1619565830	same
 8.6	ttk::labelframe	.w cget -labelwidget	crc:4291182041	same
-8.6		ttk::labelframe .w -padding x	0 .w {}	differs
+8.6		ttk::labelframe .w -padding x	crc:1286612544	same
 8.6		ttk::labelframe .w -padding 1	crc:1619565830	same
 8.6		ttk::labelframe .w -padding -1	crc:1619565830	same
 8.6		ttk::labelframe .w -padding {}	crc:1619565830	same
@@ -6145,7 +6145,7 @@
 8.6		ttk::notebook .w -height -3	crc:1619565830	same
 8.6		ttk::notebook .w -height x	crc:1286612544	same
 8.6	ttk::notebook	.w cget -height	crc:1583389431	same
-8.6		ttk::notebook .w -padding x	0 .w {}	differs
+8.6		ttk::notebook .w -padding x	crc:1286612544	same
 8.6		ttk::notebook .w -padding 1	crc:1619565830	same
 8.6		ttk::notebook .w -padding -1	crc:1619565830	same
 8.6		ttk::notebook .w -padding {}	crc:1619565830	same
@@ -6343,7 +6343,7 @@
 8.6	ttk::panedwindow	.w cget -class	crc:4291182041	same
 8.6		ttk::panedwindow .w -cursor watch	crc:1619565830	same
 8.6		ttk::panedwindow .w -cursor {}	crc:1619565830	same
-8.6		ttk::panedwindow .w -cursor bad	0 .w {}	differs
+8.6		ttk::panedwindow .w -cursor bad	crc:1378436803	same
 8.6	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 8.6		ttk::panedwindow .w -height 10	crc:1619565830	same
 8.6		ttk::panedwindow .w -height 1c	0 .w {}	differs
@@ -6450,20 +6450,20 @@
 8.6	ttk::panedwindow	.w panes .w	crc:2414498399	same
 8.6	ttk::panedwindow	.w panes .	crc:2414498399	same
 8.6	ttk::panedwindow	.w sashpos	crc:362781090	same
-8.6	ttk::panedwindow	.w sashpos {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos 1.5	1 {expected integer but got "1.5"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos -1	1 {sash index -1 out of range} NONE	differs
-8.6	ttk::panedwindow	.w sashpos end-1	1 {expected integer but got "end-1"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos 10	1 {sash index 10 out of range} NONE	differs
-8.6	ttk::panedwindow	.w sashpos 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos -3	1 {sash index -3 out of range} NONE	differs
-8.6	ttk::panedwindow	.w sashpos .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	differs
-8.6	ttk::panedwindow	.w sashpos .	1 {expected integer but got "."} {TCL VALUE NUMBER}	differs
+8.6	ttk::panedwindow	.w sashpos {}	crc:3253032991	same
+8.6	ttk::panedwindow	.w sashpos x	crc:1741025496	same
+8.6	ttk::panedwindow	.w sashpos 99999999999999999999	crc:1532354802	same
+8.6	ttk::panedwindow	.w sashpos 1.5	crc:2075006425	same
+8.6	ttk::panedwindow	.w sashpos -1	crc:1289900337	same
+8.6	ttk::panedwindow	.w sashpos end-1	crc:3351748160	same
+8.6	ttk::panedwindow	.w sashpos hé中	crc:1658883647	same
+8.6	ttk::panedwindow	.w sashpos -no_such_option	crc:2538176292	same
+8.6	ttk::panedwindow	.w sashpos red	crc:3328844536	same
+8.6	ttk::panedwindow	.w sashpos 10	crc:2507256478	same
+8.6	ttk::panedwindow	.w sashpos 1c	crc:1622792216	same
+8.6	ttk::panedwindow	.w sashpos -3	crc:2524150094	same
+8.6	ttk::panedwindow	.w sashpos .w	crc:4259941171	same
+8.6	ttk::panedwindow	.w sashpos .	crc:2394365406	same
 8.6	ttk::panedwindow	.w identify	crc:2522946780	same
 8.6	ttk::panedwindow	.w identify {}	crc:2522946780	same
 8.6	ttk::panedwindow	.w identify x	crc:2522946780	same
@@ -16959,7 +16959,7 @@
 9.1		ttk::frame .w -height -3	0 .w {}	differs
 9.1		ttk::frame .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
 9.1	ttk::frame	.w cget -height	crc:1583389431	same
-9.1		ttk::frame .w -padding x	0 .w {}	differs
+9.1		ttk::frame .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
 9.1		ttk::frame .w -padding 1	crc:1619565830	same
 9.1		ttk::frame .w -padding -1	crc:1619565830	same
 9.1		ttk::frame .w -padding {}	crc:1619565830	same
@@ -17216,7 +17216,7 @@
 9.1		ttk::labelframe .w -labelwidget -1	crc:3807164731	same
 9.1		ttk::labelframe .w -labelwidget {}	crc:1619565830	same
 9.1	ttk::labelframe	.w cget -labelwidget	crc:4291182041	same
-9.1		ttk::labelframe .w -padding x	0 .w {}	differs
+9.1		ttk::labelframe .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
 9.1		ttk::labelframe .w -padding 1	crc:1619565830	same
 9.1		ttk::labelframe .w -padding -1	crc:1619565830	same
 9.1		ttk::labelframe .w -padding {}	crc:1619565830	same
@@ -17435,7 +17435,7 @@
 9.1		ttk::notebook .w -height -3	0 .w {}	differs
 9.1		ttk::notebook .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
 9.1	ttk::notebook	.w cget -height	crc:1583389431	same
-9.1		ttk::notebook .w -padding x	0 .w {}	differs
+9.1		ttk::notebook .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
 9.1		ttk::notebook .w -padding 1	crc:1619565830	same
 9.1		ttk::notebook .w -padding -1	crc:1619565830	same
 9.1		ttk::notebook .w -padding {}	crc:1619565830	same
@@ -17633,7 +17633,7 @@
 9.1	ttk::panedwindow	.w cget -class	crc:4291182041	same
 9.1		ttk::panedwindow .w -cursor watch	crc:1619565830	same
 9.1		ttk::panedwindow .w -cursor {}	crc:1619565830	same
-9.1		ttk::panedwindow .w -cursor bad	0 .w {}	differs
+9.1		ttk::panedwindow .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
 9.1	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 9.1		ttk::panedwindow .w -height 10	crc:1619565830	same
 9.1		ttk::panedwindow .w -height 1c	0 .w {}	differs
@@ -17744,14 +17744,14 @@
 9.1	ttk::panedwindow	.w sashpos x	crc:3868657917	same
 9.1	ttk::panedwindow	.w sashpos 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
 9.1	ttk::panedwindow	.w sashpos 1.5	crc:3776146348	same
-9.1	ttk::panedwindow	.w sashpos -1	1 {sash index -1 out of range} NONE	differs
+9.1	ttk::panedwindow	.w sashpos -1	1 {sash index -1 out of range} {TTK PANE SASH_INDEX}	differs
 9.1	ttk::panedwindow	.w sashpos end-1	crc:3994806301	same
 9.1	ttk::panedwindow	.w sashpos hé中	crc:3284073530	same
 9.1	ttk::panedwindow	.w sashpos -no_such_option	crc:1703653485	same
 9.1	ttk::panedwindow	.w sashpos red	crc:2564183644	same
-9.1	ttk::panedwindow	.w sashpos 10	1 {sash index 10 out of range} NONE	differs
+9.1	ttk::panedwindow	.w sashpos 10	1 {sash index 10 out of range} {TTK PANE SASH_INDEX}	differs
 9.1	ttk::panedwindow	.w sashpos 1c	crc:4152087033	same
-9.1	ttk::panedwindow	.w sashpos -3	1 {sash index -3 out of range} NONE	differs
+9.1	ttk::panedwindow	.w sashpos -3	1 {sash index -3 out of range} {TTK PANE SASH_INDEX}	differs
 9.1	ttk::panedwindow	.w sashpos .w	crc:1969182076	same
 9.1	ttk::panedwindow	.w sashpos .	crc:4158602235	same
 9.1	ttk::panedwindow	.w identify	crc:2522946780	same
