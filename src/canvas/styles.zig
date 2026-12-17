@@ -36,7 +36,8 @@ pub const Style = struct {
     interned: bool = false,
     hash: u64 = 0,
 
-    fn contentHash(s: *const Style) u64 {
+    /// The hash of the type, the scaling, and the texts.
+    pub fn contentHash(s: *const Style) u64 {
         var h = std.hash.Wyhash.init(0);
         h.update(std.mem.asBytes(&s.type));
         h.update(std.mem.asBytes(&s.scaling));

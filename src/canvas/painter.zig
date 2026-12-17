@@ -827,47 +827,67 @@ pub const Painter = struct {
     /// The key of the paint of a shape: each input of `itemPaint` for the
     /// type, the colors after the state and the theme, and the transform.
     fn shapeKey(p: *Painter, it: *const ItemT) u64 {
-        var h = std.hash.Wyhash.init(0x689);
-        h.update(std.mem.asBytes(&it.type));
-        h.update(std.mem.sliceAsBytes(it.coords()));
+        var h: Key = .{};
+        h.add(@backingInt(it.type));
+        const c = it.coords();
+        h.add(c.len);
+        for (c) |v| h.add(v);
+        const style = it.style;
         // A shape with paint layers paints again after a change of a paint.
-        if (it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0) h.update(std.mem.asBytes(&dataOf(p.w).paint_epoch));
+        if (style.attr.fills.len > 0 or style.attr.strokes.len > 0) h.add(dataOf(p.w).paint_epoch);
         // A ramp quad has the place of its row in the image page, which a
         // restart of the atlas moves.
-        if (it.style.attr.fills.len > 0) {
-            const e = p.w.app.atlas.epoch();
-            h.update(std.mem.asBytes(&e));
-        }
+        if (style.attr.fills.len > 0) h.add(p.w.app.atlas.epoch());
         // The commands of a path: equal points can be other curves.
         if (it.type == .path) for (it.ex().segs) |sg| {
-            h.update(&.{@backingInt(sg)});
-            if (sg == .arc) for ([_]f64{ sg.arc.rx, sg.arc.ry, sg.arc.rot, @floatFromInt(@intFromBool(sg.arc.large)), @floatFromInt(@intFromBool(sg.arc.sweep)) }) |v| h.update(std.mem.asBytes(&v));
+            h.add(@backingInt(sg));
+            if (sg == .arc) {
+                for ([_]f64{ sg.arc.rx, sg.arc.ry, sg.arc.rot }) |v| h.add(v);
+                h.add(sg.arc.large);
+                h.add(sg.arc.sweep);
+            }
         };
-        for (it.style.vals) |v| {
-            if (v) |s| h.update(s);
-            h.update(&.{0xff});
-        }
-        // Each field apart: the bytes of a struct can have padding.
+        // The hash of a shared style has the text of each option.
+        h.add(if (style.interned) style.hash else style.contentHash());
         const col = colorsOf(p.w, it, p.fg);
-        for ([_]?geom.Color{ col.fill, col.outline }) |c| {
-            if (c) |x| h.update(&.{ 1, x.r, x.g, x.b, x.a }) else h.update(&.{0});
+        for ([_]?geom.Color{ col.fill, col.outline }) |x| {
+            h.add(if (x) |v| @as(u64, 1) << 32 | @as(u32, @bitCast([4]u8{ v.r, v.g, v.b, v.a })) else 0);
         }
-        h.update(std.mem.asBytes(&col.width));
-        h.update(&.{ col.dash.n, @intFromBool(col.dash.chars) });
-        h.update(std.mem.sliceAsBytes(col.dash.v[0..col.dash.n]));
+        h.add(col.width);
+        h.add(col.dash.n);
+        h.add(col.dash.chars);
+        for (col.dash.v[0..col.dash.n]) |v| h.add(v);
         // The stipples after the state, and their origins.
         for ([_]?path.Mask{ col.fill_mask, col.outline_mask }) |m| {
+            h.add(m != null);
             if (m) |x| {
-                h.update(&.{1});
-                h.update(std.mem.asBytes(&x.bits.ptr));
-                for ([_]f32{ x.ox, x.oy }) |v| h.update(std.mem.asBytes(&v));
-            } else h.update(&.{0});
+                h.add(@intFromPtr(x.bits.ptr));
+                h.add(x.ox);
+                h.add(x.oy);
+            }
         }
-        for ([_]f64{ p.xf.ox, p.xf.oy, p.xf.s }) |v| h.update(std.mem.asBytes(&v));
-        h.update(std.mem.sliceAsBytes(&p.xf.clip));
-        const k = h.final();
-        return if (k == 0) 1 else k;
+        for ([_]f64{ p.xf.ox, p.xf.oy, p.xf.s }) |v| h.add(v);
+        for (p.xf.clip) |v| h.add(v);
+        return if (h.v == 0) 1 else h.v;
     }
+
+    /// A hash of words: each step is one product of 128 bits, as in wyhash.
+    /// A hash of bytes copies each small field into its block first.
+    const Key = struct {
+        v: u64 = 0x689,
+
+        fn add(k: *Key, x: anytype) void {
+            const w: u64 = switch (@typeInfo(@TypeOf(x))) {
+                .float => |f| if (f.bits == 64) @bitCast(x) else @as(u32, @bitCast(x)),
+                .bool => @intFromBool(x),
+                .comptime_int => x,
+                .int => |t| @as(@Int(.unsigned, t.bits), @bitCast(x)),
+                else => @compileError("no words for " ++ @typeName(@TypeOf(x))),
+            };
+            const m = @as(u128, w ^ 0xa0761d6478bd642f) * (k.v ^ 0xe7037ed1a0b428db);
+            k.v = @as(u64, @truncate(m)) ^ @as(u64, @truncate(m >> 64));
+        }
+    };
 
     /// The texels of a ramp row: the color of the paint at 256 values of t
     /// from 0 to 1, RGBA bytes.

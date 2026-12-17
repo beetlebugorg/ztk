@@ -58,9 +58,9 @@ pub fn unionRect(a: ?Rect, b: Rect) ?Rect {
     return .{ @min(r[0], b[0]), @min(r[1], b[1]), @max(r[2], b[2]), @max(r[3], b[3]) };
 }
 
-/// The damage of a frame: at most 4 rectangles. A rectangle that touches
-/// one of the list joins it, and a fifth rectangle joins the one that
-/// grows the least. Two small changes far apart stay two small rectangles.
+/// The damage of a frame: at most `capacity` rectangles. A rectangle that
+/// touches one of the list joins it, and a rectangle with no place joins
+/// the one that grows the least. Two small changes far apart stay two small rectangles.
 pub const Damage = struct {
     pub const capacity = 24;
     rects: [capacity]Rect = undefined,
@@ -99,6 +99,46 @@ pub const Damage = struct {
 
     pub fn items(d: *const Damage) []const Rect {
         return d.rects[0..d.n];
+    }
+
+    /// The most rectangles of `parts`.
+    pub const max_parts = capacity * 8;
+
+    /// The pixels of the rectangles as rectangles with no common pixel, so
+    /// that threads can draw them at the same time and no pixel is drawn
+    /// twice. Gives null when OUT is too small.
+    pub fn parts(d: *const Damage, out: *[max_parts]Rect) ?[]const Rect {
+        var n: usize = 0;
+        for (d.items()) |r| {
+            // R less each part that is in the list: a cut gives up to four
+            // pieces, which go through the rest of the list.
+            var todo: [max_parts]Rect = undefined;
+            var from: [max_parts]usize = undefined;
+            todo[0] = r;
+            from[0] = 0;
+            var k: usize = 1;
+            const have = n;
+            next: while (k > 0) {
+                k -= 1;
+                const p = todo[k];
+                for (out[from[k]..have], from[k]..) |e, i| {
+                    const c: Rect = .{ @max(p[0], e[0]), @max(p[1], e[1]), @min(p[2], e[2]), @min(p[3], e[3]) };
+                    if (c[2] <= c[0] or c[3] <= c[1]) continue;
+                    const cuts = [4]Rect{ .{ p[0], p[1], p[2], c[1] }, .{ p[0], c[3], p[2], p[3] }, .{ p[0], c[1], c[0], c[3] }, .{ c[2], c[1], p[2], c[3] } };
+                    for (cuts) |q| if (q[2] > q[0] and q[3] > q[1]) {
+                        if (k == todo.len) return null;
+                        todo[k] = q;
+                        from[k] = i + 1;
+                        k += 1;
+                    };
+                    continue :next;
+                }
+                if (n == out.len) return null;
+                out[n] = p;
+                n += 1;
+            }
+        }
+        return out[0..n];
     }
 
     /// The count of pixels of the rectangles (an overlap counts twice).
@@ -517,3 +557,27 @@ pub const History = struct {
         h.valid = false;
     }
 };
+
+test "damage: the parts cover each pixel of the rectangles one time" {
+    var prng = std.Random.DefaultPrng.init(0xda);
+    const rnd = prng.random();
+    for (0..400) |_| {
+        var d: Damage = .{};
+        // Straight into the list: `add` would join most of them.
+        d.n = rnd.intRangeAtMost(usize, 0, 12);
+        var want: [48][64]u8 = @splat(@splat(0));
+        for (d.rects[0..d.n]) |*r| {
+            const x = rnd.intRangeLessThan(i32, 0, 60);
+            const y = rnd.intRangeLessThan(i32, 0, 44);
+            r.* = .{ x, y, rnd.intRangeAtMost(i32, x + 1, 64), rnd.intRangeAtMost(i32, y + 1, 48) };
+            for (@intCast(r[1])..@intCast(r[3])) |py| @memset(want[py][@intCast(r[0])..@intCast(r[2])], 1);
+        }
+        var buf: [Damage.max_parts]Rect = undefined;
+        const got = d.parts(&buf) orelse continue;
+        var sum: [48][64]u8 = @splat(@splat(0));
+        for (got) |r| for (@intCast(r[1])..@intCast(r[3])) |py| {
+            for (sum[py][@intCast(r[0])..@intCast(r[2])]) |*v| v.* += 1;
+        };
+        try std.testing.expectEqualDeep(want, sum);
+    }
+}

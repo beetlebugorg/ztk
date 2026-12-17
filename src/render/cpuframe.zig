@@ -125,12 +125,18 @@ pub const Back = struct {
             try b.boxes.ensureTotalCapacity(gpa, scene.quads.items.len);
             for (scene.quads.items) |*q| b.boxes.appendAssumeCapacity(raster.boxOf(q, width, height));
         }
-        for (strips.items()) |r| {
+        var parts: [Damage.max_parts]Rect = undefined;
+        const whole = strips.n == 1 and area(strips.rects[0]) == @as(i64, width) * height;
+        const done = !whole and if (strips.parts(&parts)) |p| areas: {
+            var out = back;
+            break :areas cpu.renderAreas(scene, b.boxes.items, atlas, &out, p);
+        } else false;
+        if (!done) for (strips.items()) |r| {
             const threads = if (area(r) >= band_pixels) cpuThreads() else 1;
             most = @max(most, threads);
             var out = back;
             cpu.renderBands(scene, b.boxes.items, atlas, &out, r, threads);
-        }
+        };
         b.seq += 1;
         b.hist[@intCast(b.seq % b.hist.len)] = damage;
         return .{ .damage = damage, .threads = most };

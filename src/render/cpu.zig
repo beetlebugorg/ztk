@@ -99,15 +99,13 @@ pub fn renderRegion(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Ima
     drawQuads(scene, &.{}, atlas_ptr, out, region, 0, true);
 }
 
-/// Draws the quads of the scene from index FIRST into REGION, after the
-/// clear when `cleared`.
-fn drawQuads(scene: *const Scene, all_boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, first: usize, cleared: bool) void {
+/// The pages that the quads of SCENE read. EXTS holds the external images.
+fn pagesOf(scene: *const Scene, atlas_ptr: ?*const anyopaque, exts: *[max_exts]raster.Ext) raster.Pages {
     const atlas: ?*const Atlas = if (atlas_ptr) |p| @ptrCast(@alignCast(p)) else null;
     var pages: raster.Pages = if (atlas) |a| .{ .glyphs = a.page(), .images = a.imagePage(), .size = Atlas.page_size } else .{};
     pages.mesh_pts = scene.mesh_pts.items;
     pages.mesh_idx = scene.mesh_idx.items;
     // The external images of the atlas (`text/external.zig`), for the quads
-    var exts: [max_exts]raster.Ext = undefined;
     if (atlas) |a| {
         // The copies of a render side, or the pixels that the owners gave on
         // the UI side, for a draw of the UI thread such as `ztk::snapshot`.
@@ -122,6 +120,73 @@ fn drawQuads(scene: *const Scene, all_boxes: []const raster.Box, atlas_ptr: ?*co
         };
         pages.exts = exts[0..n];
     }
+    return pages;
+}
+
+/// The tiles of the areas of a frame, for the cores of `cores.run`.
+const Tiles = struct {
+    const most = 512;
+    const width = 160;
+    const height = 32;
+
+    quads: []const scene_mod.Quad,
+    boxes: []const raster.Box,
+    clear: [4]f32,
+    pages: raster.Pages,
+    out: Image,
+    list: [most]raster.Rect = undefined,
+    n: u32 = 0,
+
+    /// Adds the tiles of R, and keeps a place for each of the LEFT areas
+    /// that follow.
+    fn add(t: *Tiles, r: raster.Rect, left: usize) void {
+        var rows: i32 = @max(1, @divTrunc(r[3] - r[1], height));
+        var cols: i32 = @max(1, @divTrunc(r[2] - r[0], width));
+        if (t.n + @as(usize, @intCast(rows * cols)) + left > most) {
+            rows = 1;
+            cols = 1;
+        }
+        var row: i32 = 0;
+        while (row < rows) : (row += 1) {
+            var col: i32 = 0;
+            while (col < cols) : (col += 1) {
+                t.list[t.n] = .{
+                    r[0] + @divTrunc((r[2] - r[0]) * col, cols),
+                    r[1] + @divTrunc((r[3] - r[1]) * row, rows),
+                    r[0] + @divTrunc((r[2] - r[0]) * (col + 1), cols),
+                    r[1] + @divTrunc((r[3] - r[1]) * (row + 1), rows),
+                };
+                t.n += 1;
+            }
+        }
+    }
+
+    fn draw(ctx: *anyopaque, i: u32) void {
+        const t: *const Tiles = @ptrCast(@alignCast(ctx));
+        raster.renderRegionBoxes(t.quads, t.boxes, t.clear, true, t.pages, t.out, t.list[i]);
+    }
+};
+
+/// Draws all areas of a frame as one job of the cores, so that a core
+/// that ends one small area takes the next one. AREAS have no common
+/// pixel (`Damage.parts`). Gives false when the platform has no cores for
+/// it: the caller then draws each area alone.
+pub fn renderAreas(scene: *const Scene, boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, areas: []const raster.Rect) bool {
+    if (raster_lib) return false;
+    const run = cores.run orelse return false;
+    if (areas.len > Tiles.most) return false;
+    var exts: [max_exts]raster.Ext = undefined;
+    var t: Tiles = .{ .quads = scene.quads.items, .boxes = boxes, .clear = scene.clear, .pages = pagesOf(scene, atlas_ptr, &exts), .out = out.* };
+    for (areas, 0..) |r, i| t.add(r, areas.len - i - 1);
+    run(&t, Tiles.draw, t.n);
+    return true;
+}
+
+/// Draws the quads of the scene from index FIRST into REGION, after the
+/// clear when `cleared`.
+fn drawQuads(scene: *const Scene, all_boxes: []const raster.Box, atlas_ptr: ?*const anyopaque, out: *Image, region: raster.Rect, first: usize, cleared: bool) void {
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
     if (raster_lib) {
         const q = scene.quads.items;
         std.debug.assert(first == 0 and cleared);
@@ -387,4 +452,22 @@ test "cpu: a mesh with more triangles than one list holds equals the sum of its 
         for (0..h) |y| raster.renderRegion(&.{q}, .{ 0, 0, 0, 1 }, pages, .{ .width = w, .height = h, .pixels = b }, .{ 0, @intCast(y), w, @intCast(y + 1) });
         try std.testing.expectEqualSlices(u8, b, a);
     }
+}
+
+test "cpu: the tiles of the areas cover each pixel of them one time" {
+    var t: Tiles = .{ .quads = &.{}, .boxes = &.{}, .clear = @splat(0), .pages = .{}, .out = undefined };
+    // More tall areas than tiles: the last ones stay whole.
+    const areas = 100;
+    for (0..areas) |i| {
+        const x: i32 = @intCast(i * 5);
+        t.add(.{ x, 3, x + 4, 483 }, areas - i - 1);
+    }
+    t.add(.{ 500, 0, 1300, 470 }, 0);
+    try std.testing.expect(t.n <= Tiles.most);
+    var sum: i64 = 0;
+    for (t.list[0..t.n], 0..) |a, i| {
+        sum += @as(i64, a[2] - a[0]) * (a[3] - a[1]);
+        for (t.list[0..i]) |b| try std.testing.expect(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]);
+    }
+    try std.testing.expectEqual(@as(i64, areas * 4 * 480 + 800 * 470), sum);
 }

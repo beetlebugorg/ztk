@@ -1108,7 +1108,20 @@ pub fn maybe(w: *const Widget, name: []const u8) ?*const Slot {
 }
 
 pub fn get(w: *const Widget, comptime name: []const u8) *const Slot {
-    for (w.class.specs, 0..) |s, i| if (std.mem.eql(u8, s.name, name)) return &w.opts[i];
+    // The place of the option in the last class that asked for it. A class
+    // asks for one name many times, such as the canvas for `-state` with
+    // each item that it paints. The name decides, so a place of another
+    // class or another thread costs only the search.
+    const last = struct {
+        var at: std.atomic.Value(u32) = .init(0);
+    };
+    const specs = w.class.specs;
+    const at = last.at.load(.monotonic);
+    if (at < specs.len and std.mem.eql(u8, specs[at].name, name)) return &w.opts[at];
+    for (specs, 0..) |s, i| if (std.mem.eql(u8, s.name, name)) {
+        last.at.store(@intCast(i), .monotonic);
+        return &w.opts[i];
+    };
     @panic("no option " ++ name);
 }
 
