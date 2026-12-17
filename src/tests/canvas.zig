@@ -2206,6 +2206,8 @@ test "canvas: a glyph page that starts again in the paint of the retained copy d
     h.app.atlas.shelf_y = Atlas.page_size - 2;
     h.app.atlas.shelf_h = 0;
     h.app.atlas.cursor_x = 1;
+    // No shelf to drop: the page starts again.
+    h.app.atlas.shelves.clearRetainingCapacity();
     const e0 = h.app.atlas.epoch();
     // The next paint makes the retained copy again (as after a scroll
     // past its margin): the view and the margin, with the same content.
@@ -2641,4 +2643,38 @@ test "canvas: the subcommand errors of wish (#2400)" {
     for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
     try h.it.setTclVersion(.v9_1);
     try std.testing.expectEqualStrings("1 {wrong # args: should be \".c yview moveto|scroll args\"} {TCL WRONGARGS}", try h.eval(try std.fmt.bufPrint(&buf, run, .{".c yview {}"})));
+}
+
+test "canvas: a shelf of the glyph page that no paint uses goes for a new glyph, with no stale glyph (ztk#2385)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The glyphs of a label fill a shelf; the label goes, and the canvas
+    // then needs a new glyph in a full page.
+    const a = &h.app.atlas;
+    _ = try h.eval("label .l -text Hello -font {Helvetica 18}; pack .l; update");
+    // The glyphs of the canvas go in a shelf of their own.
+    a.shelf_y += a.shelf_h + 1;
+    a.shelf_h = 0;
+    a.cursor_x = 1;
+    _ = try h.eval("canvas .c -width 200 -height 100 -highlightthickness 0 -bd 0; pack .c; .c create text 20 20 -anchor nw -text aaaa; update");
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+    try t.expect(a.shelves.items.len >= 2);
+    // Each shelf is old and full, and no space is left at the bottom.
+    for (a.shelves.items) |*sh| {
+        sh.used = 0;
+        sh.x = @import("../text/atlas.zig").Atlas.page_size;
+    }
+    a.shelf_y = @import("../text/atlas.zig").Atlas.page_size - 2;
+    a.shelf_h = 0;
+    a.cursor_x = 1;
+    const ev0 = a.evictions;
+    const r0 = a.restarts -% a.evictions;
+    _ = try h.eval("destroy .l; .c create text 20 50 -anchor nw -text nnnn; update");
+    try t.expect(a.evictions > ev0);
+    // A shelf went, not the page.
+    try t.expectEqual(r0, a.restarts -% a.evictions);
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
+    _ = try h.eval("frame .f2 -height 4; pack .f2; update");
+    try t.expectEqual(@as(usize, 0), staleGlyphs(&h));
 }

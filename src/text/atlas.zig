@@ -1,7 +1,21 @@
 //! The glyph atlas: one page of 1024 by 1024 coverage bytes. A shelf
 //! packer puts the glyph images in rows with one texel of space between
 //! images. The key of an image is the font, the glyph, and the
-//! quarter-pixel x offset. A full page starts again empty one time in a
+//! quarter-pixel x offset.
+//!
+//! Each shelf keeps the number of the last paint that used one of its
+//! glyphs. When no space is left at the bottom, the shelf used longest
+//! ago that is high enough, and that the current paint did not use,
+//! starts again empty: its glyphs leave the maps, and the new glyph goes
+//! there. So a zoom, which asks for new sizes at each frame, drops the
+//! sizes of old frames and keeps the page (ztk#2385). The drop counts in
+//! `restarts`, so a retained paint with places of the old glyphs paints
+//! again. A record that the current try reused, with no lookup, can hold
+//! a dropped glyph, so the first drop of a paint sets `restarted` and the
+//! paint runs again; in that try each record paints again and looks up
+//! its glyphs, so its drops need no other try (`touch_all`).
+//!
+//! When no shelf can go, a full page starts again empty one time in a
 //! paint and sets `restarted`: the glyphs that a frame drew before it
 //! point to places that new glyphs take, so the frame paints again
 //! (ztk#779). A paint (`beginPaint`, `paintAgain`) that fills the page
@@ -70,6 +84,16 @@ pub const Atlas = struct {
     shelf_y: u32 = 1,
     shelf_h: u32 = 0,
     cursor_x: u32 = 1,
+    /// The shelves of the page, by y. The last one is the open shelf at
+    /// `shelf_y` while it has a glyph.
+    shelves: std.ArrayListUnmanaged(Shelf) = .empty,
+    /// Counts the paints (`beginPaint`): the number of the current one.
+    paint_no: u32 = 1,
+    /// Counts the shelves that started again empty (`evict`).
+    evictions: u32 = 0,
+    /// The try of the paint started after a restart or a drop in the
+    /// paint: each glyph of the try comes from a lookup.
+    touch_all: bool = false,
     /// Counts up at each change of the page.
     generation: u32 = 0,
     /// Counts up when the page starts again: the places of the glyphs
@@ -104,6 +128,8 @@ pub const Atlas = struct {
     /// The options of the rasterizer for the glyphs of the page.
     glyphs: fontrender.Glyphs = .{},
 
+    const Shelf = struct { y: u32, h: u32, x: u32, used: u32 };
+
     pub fn init(gpa: std.mem.Allocator) Atlas {
         return .{ .gpa = gpa };
     }
@@ -112,6 +138,7 @@ pub const Atlas = struct {
         a.map.deinit(a.gpa);
         a.outlines.deinit(a.gpa);
         a.pending.deinit(a.gpa);
+        a.shelves.deinit(a.gpa);
         a.gpa.free(a.pixels);
         a.images.deinit(a.gpa);
         a.ext.deinit(a.gpa);
@@ -222,7 +249,7 @@ pub const Atlas = struct {
     /// The image of a glyph. `sub` is the quarter-pixel x offset, 0..3.
     pub fn get(a: *Atlas, font: *Font, glyph: u16, sub: u2) !AtlasGlyph {
         const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub };
-        if (a.map.get(key)) |g| return g;
+        if (a.map.get(key)) |g| return a.touch(g);
         const sub_x = @as(f32, @floatFromInt(sub)) * 0.25;
         const bm = try glyphBitmapWith(a.gpa, font, glyph, sub_x, a.glyphs);
         defer bm.deinit(a.gpa);
@@ -239,7 +266,7 @@ pub const Atlas = struct {
     /// system has no outline to turn: error.NoOutline.
     pub fn getTurned(a: *Atlas, font: *Font, glyph: u16, sub_x: u2, sub_y: u2, turn: u16) !AtlasGlyph {
         const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
-        if (a.map.get(key)) |g| return g;
+        if (a.map.get(key)) |g| return a.touch(g);
         if (font.system != null) return error.NoOutline;
         const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
         defer o.deinit(a.gpa);
@@ -273,7 +300,7 @@ pub const Atlas = struct {
     /// pixels. `id` names the outline for each size.
     pub fn getOutline(a: *Atlas, id: u64, size4: u32, sub: u2, pts: []const f32, ends: []const u16) !AtlasGlyph {
         const key: OutlineKey = .{ .id = id, .size = size4, .sub = sub };
-        if (a.outlines.get(key)) |g| return g;
+        if (a.outlines.get(key)) |g| return a.touch(g);
         const n = pts.len / 2;
         const points = try a.gpa.alloc(ttf.Point, n);
         defer a.gpa.free(points);
@@ -316,6 +343,7 @@ pub const Atlas = struct {
             }
             if (bm.width + 2 > page_size) return error.AtlasFull;
             if (a.shelf_y + bm.height + 1 > page_size) {
+                if (try a.reuse(bm)) |e| return e;
                 // Glyphs of sizes and scales that are no longer in use
                 // fill the page, for example after a full screen.
                 if (a.glyph_restarted or a.shelf_y == 1) return error.AtlasFull;
@@ -329,6 +357,12 @@ pub const Atlas = struct {
                 @memcpy(a.pixels[dst..][0..bm.width], bm.pixels[y * bm.width ..][0..bm.width]);
             }
             entry.uv = .{ @floatFromInt(a.cursor_x), @floatFromInt(a.shelf_y), @floatFromInt(bm.width), @floatFromInt(bm.height) };
+            const open = a.shelves.items.len > 0 and a.shelves.items[a.shelves.items.len - 1].y == a.shelf_y;
+            if (!open) try a.shelves.append(a.gpa, .{ .y = a.shelf_y, .h = 0, .x = 0, .used = a.paint_no });
+            const sh = &a.shelves.items[a.shelves.items.len - 1];
+            sh.h = @max(sh.h, bm.height);
+            sh.x = a.cursor_x + bm.width + 1;
+            sh.used = a.paint_no;
             entry.w = @floatFromInt(if (bm.lcd) bm.width / 3 else bm.width);
             entry.lcd = bm.lcd;
             entry.h = @floatFromInt(bm.height);
@@ -340,10 +374,92 @@ pub const Atlas = struct {
         return entry;
     }
 
+    /// Marks the shelf of a glyph as used by the current paint.
+    fn touch(a: *Atlas, g: AtlasGlyph) AtlasGlyph {
+        if (g.uv[3] > 0) if (a.shelfAt(@intFromFloat(g.uv[1]))) |i| {
+            a.shelves.items[i].used = a.paint_no;
+        };
+        return g;
+    }
+
+    /// The index of the shelf that holds the row y.
+    fn shelfAt(a: *const Atlas, y: u32) ?usize {
+        var lo: usize = 0;
+        var hi: usize = a.shelves.items.len;
+        while (lo < hi) {
+            const mid = (lo + hi) / 2;
+            const sh = a.shelves.items[mid];
+            if (y < sh.y) hi = mid else if (y >= sh.y + sh.h) lo = mid + 1 else return mid;
+        }
+        return null;
+    }
+
+    /// Puts an image in a shelf above the bottom: one that this paint
+    /// uses with room left, else the shelf used longest ago, emptied.
+    /// Null when no shelf is high enough or each one is in use.
+    fn reuse(a: *Atlas, bm: raster.Bitmap) !?AtlasGlyph {
+        var pick: ?usize = null;
+        for (a.shelves.items, 0..) |sh, i| {
+            if (sh.h < bm.height or sh.y == a.shelf_y) continue;
+            // A shelf of the current paint with room: no drop.
+            if (sh.x + bm.width + 1 <= page_size and sh.used == a.paint_no) {
+                pick = i;
+                break;
+            }
+            if (sh.used == a.paint_no) continue;
+            // A shelf much higher than the glyph wastes its rows.
+            if (sh.h > bm.height * 2 + 8) continue;
+            if (pick == null or sh.used < a.shelves.items[pick.?].used) pick = i;
+        }
+        const i = pick orelse return null;
+        const sh = &a.shelves.items[i];
+        if (sh.used != a.paint_no or sh.x + bm.width + 1 > page_size) try a.evict(i);
+        var entry: AtlasGlyph = .{ .uv = .{ 0, 0, 0, 0 }, .left = @floatFromInt(bm.left), .top = @floatFromInt(bm.top), .w = 0, .h = 0 };
+        var y: u32 = 0;
+        while (y < bm.height) : (y += 1) {
+            const dst = (sh.y + y) * page_size + sh.x;
+            @memcpy(a.pixels[dst..][0..bm.width], bm.pixels[y * bm.width ..][0..bm.width]);
+        }
+        entry.uv = .{ @floatFromInt(sh.x), @floatFromInt(sh.y), @floatFromInt(bm.width), @floatFromInt(bm.height) };
+        entry.w = @floatFromInt(if (bm.lcd) bm.width / 3 else bm.width);
+        entry.lcd = bm.lcd;
+        entry.h = @floatFromInt(bm.height);
+        try a.pending.append(a.gpa, .{ sh.x, sh.y, bm.width, bm.height });
+        sh.x += bm.width + 1;
+        sh.used = a.paint_no;
+        a.generation += 1;
+        return entry;
+    }
+
+    /// Empties the shelf i: its glyphs leave the maps, and its rows go
+    /// to zero, so a filtered sample at the edge of a new glyph reads no
+    /// old one.
+    fn evict(a: *Atlas, i: usize) !void {
+        const sh = &a.shelves.items[i];
+        const y0: f32 = @floatFromInt(sh.y);
+        const y1: f32 = @floatFromInt(sh.y + sh.h);
+        inline for (.{ &a.map, &a.outlines }) |m| {
+            var it = m.iterator();
+            while (it.next()) |kv| {
+                const v = kv.value_ptr.uv;
+                if (v[3] > 0 and v[1] >= y0 and v[1] < y1) {
+                    m.removeByPtr(kv.key_ptr);
+                }
+            }
+        }
+        @memset(a.pixels[sh.y * page_size ..][0 .. sh.h * page_size], 0);
+        try a.pending.append(a.gpa, .{ 0, sh.y, page_size, sh.h });
+        sh.x = 1;
+        a.restarts +%= 1;
+        a.evictions +%= 1;
+        if (!a.touch_all) a.restarted = true;
+    }
+
     /// Starts the page again with no glyph. The bytes stay; no glyph
     /// points to them.
     fn empty(a: *Atlas) void {
         a.restarts +%= 1;
+        a.shelves.clearRetainingCapacity();
         a.map.clearRetainingCapacity();
         a.outlines.clearRetainingCapacity();
         a.pending.clearRetainingCapacity();
@@ -418,6 +534,8 @@ pub const Atlas = struct {
 
     /// Starts the paint of a frame or a popup: no page started again yet.
     pub fn beginPaint(a: *Atlas) void {
+        a.paint_no +%= 1;
+        a.touch_all = false;
         a.restarted = false;
         a.glyph_restarted = false;
         a.image_restarted = false;
@@ -431,6 +549,7 @@ pub const Atlas = struct {
     pub fn paintAgain(a: *Atlas) bool {
         if (!a.restarted) return false;
         a.restarted = false;
+        a.touch_all = true;
         a.tries += 1;
         return a.tries < max_tries;
     }
@@ -618,13 +737,14 @@ test "atlas: a restart of the image page lets the glyph page start again in the 
     const bytes = try gpa.alloc(u8, 100 * 100);
     defer gpa.free(bytes);
     @memset(bytes, 0xff);
-    // Ten rows of ten glyphs of 100 texels fill the glyph page.
+    // Ten rows of ten glyphs of 100 texels fill the glyph page, all in
+    // the frame, so no shelf can go.
+    a.beginPaint();
     var g: u16 = 0;
     while (g < 100) : (g += 1) _ = try putSquare(&a, g, 100, bytes);
     try std.testing.expectEqual(@as(u32, 0), a.restarts);
-    // A frame: two large images start the image page again, then a new
-    // glyph finds the glyph page full.
-    a.beginPaint();
+    // Two large images start the image page again, then a new glyph
+    // finds the glyph page full.
     const rgba = try gpa.alloc(u8, 1000 * 1000 * 4);
     defer gpa.free(rgba);
     @memset(rgba, 0x80);
@@ -681,4 +801,57 @@ test "atlas: each new glyph and outline counts as one rasterization" {
     _ = try a.getOutline(7, 80, 0, &pts, &ends);
     _ = try a.getOutline(7, 40, 0, &pts, &ends);
     try std.testing.expectEqual(@as(u32, 4), a.rasterized);
+}
+
+fn squareKey(glyph: u16) Key {
+    return .{ .font = @ptrFromInt(0x1000), .glyph = glyph, .sub = 0 };
+}
+
+test "atlas: a full page drops the shelf used longest ago and keeps the glyphs of the paint (ztk#2385)" {
+    const gpa = std.testing.allocator;
+    var a = Atlas.init(gpa);
+    defer a.deinit();
+    const bytes = try gpa.alloc(u8, 100 * 100);
+    defer gpa.free(bytes);
+    @memset(bytes, 0xff);
+    // Ten squares of 100 in a shelf, ten shelves in the page. The first
+    // paint fills five shelves, the second paint the other five.
+    a.beginPaint();
+    var g: u16 = 0;
+    while (g < 50) : (g += 1) _ = try putSquare(&a, g, 100, bytes);
+    a.beginPaint();
+    while (g < 100) : (g += 1) _ = try putSquare(&a, g, 100, bytes);
+    const y0 = a.map.get(squareKey(0)).?.uv[1];
+    // The third paint uses a glyph of the first paint, then needs a new one.
+    a.beginPaint();
+    _ = a.touch(a.map.get(squareKey(15)).?);
+    _ = a.touch(a.map.get(squareKey(60)).?);
+    const restarts = a.restarts;
+    const n = try putSquare(&a, 100, 100, bytes);
+    // The first shelf goes: no paint since the first used it.
+    try std.testing.expectEqual(y0, n.uv[1]);
+    try std.testing.expectEqual(@as(u32, 1), a.evictions);
+    try std.testing.expectEqual(restarts +% 1, a.restarts);
+    try std.testing.expect(a.map.get(squareKey(0)) == null);
+    try std.testing.expect(a.map.get(squareKey(15)) != null);
+    try std.testing.expect(a.map.get(squareKey(60)) != null);
+    // The page keeps its other glyphs: no restart.
+    try std.testing.expect(a.map.count() == 91);
+    // A record that the try reused can hold a dropped glyph: one more try.
+    try std.testing.expect(a.paintAgain());
+    // In that try each glyph comes from a lookup, so a drop needs no other try.
+    _ = a.touch(a.map.get(squareKey(15)).?);
+    _ = a.touch(a.map.get(squareKey(60)).?);
+    _ = a.touch(a.map.get(squareKey(100)).?);
+    g = 101;
+    while (g < 120) : (g += 1) _ = try putSquare(&a, g, 100, bytes);
+    try std.testing.expect(!a.paintAgain());
+    try std.testing.expect(a.evictions >= 2);
+    try std.testing.expect(a.map.get(squareKey(15)) != null);
+    try std.testing.expect(a.map.get(squareKey(60)) != null);
+    try std.testing.expect(a.map.get(squareKey(100)) != null);
+    // A dropped shelf is zero where no new glyph went.
+    const free_x: usize = @intFromFloat(a.map.get(squareKey(119)).?.uv[0] + 101);
+    const row: usize = @intFromFloat(a.map.get(squareKey(119)).?.uv[1]);
+    if (free_x < Atlas.page_size) try std.testing.expectEqual(@as(u8, 0), a.pixels[row * Atlas.page_size + free_x]);
 }
