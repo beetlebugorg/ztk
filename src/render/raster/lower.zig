@@ -71,6 +71,7 @@ pub fn lower(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) 
         .box => return box(q, img, out),
         .shadow => return shadow(q, img, out),
         .hole => return hole(q, img, out),
+        .ramp => return pages.images.len == 0 or ramp(q, pages, img, out),
         .glyph => glyph(q, pages, img, out),
         .image => if (pages.images.len > 0) image(q, @intFromPtr(pages.images.ptr), pages.size, pages.size, false, img, out),
         .ext => if (pages.ext(q.mesh[0])) |e| image(q, @intFromPtr(e.pixels.ptr), e.w, e.h, true, img, out),
@@ -316,6 +317,90 @@ fn hole(q: *const Quad, img: raster.Image, out: *Out) bool {
         out.add(.{ .x0 = @intCast(s[0]), .y0 = @intCast(s[1]), .x1 = @intCast(s[2]), .y1 = @intCast(s[3]), .kind = .erase, .a = 255, .m_addr = @intFromPtr(m.ptr), .m_sx = 1, .m_sy = @intCast(w) });
     }
     return true;
+}
+
+/// A ramp: a texture of the color of each pixel of the bounds (the ramp
+/// row of the page at the position `rampT`, as `rampColor` gives it), a
+/// `tex` of it over the pixels of full coverage, and a `texmask` with
+/// the coverage of the fill on the strips around them.
+fn ramp(q: *const Quad, pages: raster.Pages, img: raster.Image, out: *Out) bool {
+    const b = raster.bounds(q, 1, img);
+    if (b[2] <= b[0] or b[3] <= b[1]) return true;
+    const bw: usize = @intCast(b[2] - b[0]);
+    const bh: usize = @intCast(b[3] - b[1]);
+    const tex = out.bytes(bw * bh * 4) orelse return false;
+    for (0..bh) |j| for (0..bw) |i| {
+        const px = @as(f32, @floatFromInt(b[0] + @as(i32, @intCast(i)))) + 0.5;
+        const py = @as(f32, @floatFromInt(b[1] + @as(i32, @intCast(j)))) + 0.5;
+        const c = raster.rampColor(q, pages, raster.rampT(q, px, py));
+        tex[(j * bw + i) * 4 ..][0..4].* = .{ byte(c[0] * 255), byte(c[1] * 255), byte(c[2] * 255), byte(c[3] * 255) };
+    };
+    const a = byte(q.params[3] * 255);
+    if (a == 0) return true;
+    const whole: Prim = .{
+        .x0 = @intCast(b[0]),
+        .y0 = @intCast(b[1]),
+        .x1 = @intCast(b[2]),
+        .y1 = @intCast(b[3]),
+        .kind = .tex,
+        .a = a,
+        .edge = 1,
+        .t_addr = @intFromPtr(tex.ptr),
+        .t_w = @intCast(bw),
+        .t_h = @intCast(bh),
+        .t_stride = @intCast(bw * 4),
+        .tu0 = 0x8000,
+        .tv0 = 0x8000,
+        .ux = .{ .mag = 1 << 16 },
+        .vy = .{ .mag = 1 << 16 },
+    };
+    var nb = q.*;
+    nb.border = .{ 0, 0, 0, 0 };
+    var c: [4]i32 = .{ b[0], b[3], b[0], b[3] };
+    const core = raster.solidCore(&nb, img);
+    if (core[2] > core[0] and core[3] > core[1]) {
+        c = core;
+        out.add(texAt(whole, c));
+    }
+    for (strips(b, c)) |s| {
+        if (s[2] <= s[0] or s[3] <= s[1]) continue;
+        const w: usize = @intCast(s[2] - s[0]);
+        const h: usize = @intCast(s[3] - s[1]);
+        const m = out.bytes(w * h) orelse return false;
+        var m_or: u8 = 0;
+        var m_and: u8 = 255;
+        for (0..h) |j| for (0..w) |i| {
+            const px = @as(f32, @floatFromInt(s[0] + @as(i32, @intCast(i)))) + 0.5;
+            const py = @as(f32, @floatFromInt(s[1] + @as(i32, @intCast(j)))) + 0.5;
+            const v = byte(raster.boxCoverage(&nb, px, py).fill * 255);
+            m[j * w + i] = v;
+            m_or |= v;
+            m_and &= v;
+        };
+        if (m_or == 0) continue;
+        var p = texAt(whole, s);
+        if (m_and != 255) {
+            p.kind = .texmask;
+            p.m_addr = @intFromPtr(m.ptr);
+            p.m_sx = 1;
+            p.m_sy = @intCast(w);
+        }
+        out.add(p);
+    }
+    return true;
+}
+
+/// The primitive T of a texture read 1:1 over its bounds, on the
+/// rectangle R inside them.
+fn texAt(t: Prim, r: [4]i32) Prim {
+    var p = t;
+    p.x0 = @intCast(r[0]);
+    p.y0 = @intCast(r[1]);
+    p.x1 = @intCast(r[2]);
+    p.y1 = @intCast(r[3]);
+    p.tu0 = t.tu0 + ((r[0] - @as(i32, t.x0)) << 16);
+    p.tv0 = t.tv0 + ((r[1] - @as(i32, t.y0)) << 16);
+    return p;
 }
 
 /// The four strips of the bounds B around the inner rectangle C: the
@@ -660,6 +745,46 @@ test "the lowered holes are within 2 levels of the float raster" {
         for (a, b) |x, y| d = @max(d, if (x > y) x - y else y - x);
         if (d > 2) {
             std.debug.print("case {d}: diff {d}, prims {d}\n", .{ n, d, o.n });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+test "the lowered ramps are within 2 levels of the float raster" {
+    const W = 64;
+    const H = 48;
+    const S = 64;
+    var page: [S * S * 4]u8 = undefined;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2442);
+    const rnd = prng.random();
+    rnd.bytes(&page);
+    const pages: raster.Pages = .{ .images = &page, .size = S };
+    for (0..1200) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.ramp);
+        q.rect = .{ rnd.float(f32) * 30, rnd.float(f32) * 20, rnd.float(f32) * 30 + 1, rnd.float(f32) * 25 + 1 };
+        const r = rnd.float(f32) * 8;
+        q.radii = .{ r, r, r, r };
+        q.clip = .{ 0, 0, W, H };
+        q.fill = .{ 1, 0, 0, 1 };
+        q.fill2 = .{ 0, 0, @floatFromInt(n % 3), @floatFromInt(n / 3 % 3) };
+        q.border_color = .{ rnd.float(f32) * 60, rnd.float(f32) * 40, rnd.float(f32) * 60, rnd.float(f32) * 40 };
+        if (n % 3 != 0) q.border_color[2] = rnd.float(f32) * 30 + 1;
+        q.uv = .{ 0, @floor(rnd.float(f32) * 60), @floor(rnd.float(f32) * 60) + 2, 0 };
+        q.params = .{ 0, 0, 0, if (n % 2 == 0) 1 else rnd.float(f32) };
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        raster.renderRegionFrom(&.{q}, .{ 0, 0, 0, 1 }, false, pages, img_a, .{ 0, 0, W, H });
+        var o: Out = .{ .mem = &scratch };
+        try std.testing.expect(lower(&q, pages, img_b, &o));
+        prim.runAll(false, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
+        const d = maxDiff(&a, &b);
+        if (d > 2) {
+            std.debug.print("case {d} shape {d} spread {d}: diff {d}, prims {d}\n", .{ n, q.fill2[2], q.fill2[3], d, o.n });
             return error.TestUnexpectedResult;
         }
     }
