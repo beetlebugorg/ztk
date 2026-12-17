@@ -180,6 +180,11 @@ pub const State = struct {
     /// `-form`: null follows the size of the window.
     form: ?Form = null,
     split: bool = false,
+    /// `-maxwidth`: the widest the rows go, in logical pixels; 0 is the
+    /// full width of the window (ztk#2444).
+    max_width: i32 = 0,
+    /// `-anchor`: where a narrower keyboard sits.
+    anchor: Anchor = .center,
     /// The kind of the field with the focus, and the kinds that
     /// `ztk::keyboard field` set.
     field: Field = .text,
@@ -280,6 +285,22 @@ fn weight(k: layouts.Key) i32 {
 }
 
 /// The form of a window of width `w` and height `h`.
+pub const Anchor = enum { center, left, right };
+
+/// The left edge and the width of the keyboard in a window of width `w`:
+/// the full width, or `-maxwidth` at its `-anchor` (ztk#2444).
+pub const Span = struct { x0: i32, w: i32 };
+
+pub fn kbSpan(app: *const App, w: i32) Span {
+    const m = app.osk.max_width;
+    if (m <= 0 or m >= w) return .{ .x0 = 0, .w = w };
+    return .{ .x0 = switch (app.osk.anchor) {
+        .left => 0,
+        .right => w - m,
+        .center => @divTrunc(w - m, 2),
+    }, .w = m };
+}
+
 pub fn formOf(app: *App, w: i32, h: i32) Form {
     if (app.osk.form) |f| return f;
     const phone = @min(w, h) < phone_max;
@@ -350,7 +371,8 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
     const lh = keysHeight(app, w, h);
     const nrows: i32 = @intCast(rows.len);
     const kh = @max(@divTrunc(lh - g.pad, nrows) - g.pad, 1);
-    const gap: i32 = if (app.osk.split and f == .tablet) @divTrunc(w, 4) else 0;
+    const sp = kbSpan(app, w);
+    const gap: i32 = if (app.osk.split and f == .tablet) @divTrunc(sp.w, 4) else 0;
     var max_units: i32 = 0;
     for (rows[0 .. rows.len - 1]) |t| max_units = @max(max_units, rowWeight(t));
     var n: usize = 0;
@@ -369,10 +391,10 @@ pub fn keys(app: *App, w: i32, h: i32, out: *[max_keys]KeyBox) []KeyBox {
         const last = r == rows.len - 1;
         const stretch = last or f == .@"tablet-landscape" or max_units < total;
         const row_gap = if (last) 0 else gap;
-        const span = @max(w - g.pad - row_gap, 1);
+        const span = @max(sp.w - g.pad - row_gap, 1);
         const units = if (stretch) total else max_units;
         const y = h - lh + g.pad + @as(i32, @intCast(r)) * (kh + g.pad);
-        var x: i32 = g.pad + if (stretch) 0 else @divTrunc(span - @divTrunc(span * total, units), 2);
+        var x: i32 = sp.x0 + g.pad + if (stretch) 0 else @divTrunc(span - @divTrunc(span * total, units), 2);
         var acc: i32 = 0;
         var i: usize = first;
         while (i < n) : (i += 1) {
@@ -473,10 +495,10 @@ fn keyText(k: layouts.Key) []const u8 {
 
 /// The box of variant `i` of a pressed key.
 /// A cell is square, with the height of the key, and at least 44 wide.
-pub fn variantBox(key: geom.Rect, count: usize, i: usize, w: i32) geom.Rect {
+pub fn variantBox(key: geom.Rect, count: usize, i: usize, left: i32, w: i32) geom.Rect {
     const c = @max(key.h, 44);
     const total: i32 = @as(i32, @intCast(count)) * c;
-    const x0 = std.math.clamp(key.x, 0, @max(w - total, 0));
+    const x0 = std.math.clamp(key.x, left, left + @max(w - total, 0));
     return .{ .x = x0 + @as(i32, @intCast(i)) * c, .y = key.y - c - 4, .w = c, .h = c };
 }
 
@@ -484,12 +506,12 @@ pub fn variantBox(key: geom.Rect, count: usize, i: usize, w: i32) geom.Rect {
 /// three quarters of a key away from the thumb that pressed it: to the
 /// right for a key in the left half of the window, else to the left. It
 /// stays inside the window.
-pub fn popupBox(key: geom.Rect, w: i32) geom.Rect {
+pub fn popupBox(key: geom.Rect, left: i32, w: i32) geom.Rect {
     const pw = @max(key.w + 16, 44);
     const ph = @max(key.h, 44) + 8;
     const side = @divTrunc(key.w * 3, 4);
-    const off = if (key.x + @divTrunc(key.w, 2) < @divTrunc(w, 2)) side else -side;
-    const x = std.math.clamp(key.x + @divTrunc(key.w - pw, 2) + off, 0, @max(w - pw, 0));
+    const off = if (key.x + @divTrunc(key.w, 2) < left + @divTrunc(w, 2)) side else -side;
+    const x = std.math.clamp(key.x + @divTrunc(key.w - pw, 2) + off, left, left + @max(w - pw, 0));
     return .{ .x = x, .y = key.y - ph - 6, .w = pw, .h = ph };
 }
 
@@ -756,6 +778,9 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
     switch (phase) {
         .began => {
             if (y < @as(f32, @floatFromInt(h - layerHeight(app, w, h)))) return false;
+            // Beside a narrower keyboard the touch goes to the app.
+            const sp = kbSpan(app, w);
+            if (x < @as(f32, @floatFromInt(sp.x0)) or x >= @as(f32, @floatFromInt(sp.x0 + sp.w))) return false;
             s.press = null;
             const likely = likelyNow(app);
             if (keyAt(app, w, h, list, likely, x, y)) |i|
@@ -777,7 +802,7 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             holdCheck(app, p, list);
             if (p.long) {
                 const vs = layouts.variants(l, keyText(list[p.key].key));
-                p.sel = variantAt(list[p.key].r, vs, w, x, y);
+                p.sel = variantAt(list[p.key].r, vs, kbSpan(app, w), x, y);
             } else if (p.cursor) {
                 moveCursor(app, win, p, list[p.key].r.h);
             } else if (list[p.key].key != .backspace) {
@@ -802,7 +827,7 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             if (q.long) {
                 const kb = list[p.key];
                 const vs = layouts.variants(l, keyText(kb.key));
-                if (variantAt(kb.r, vs, w, x, y)) |i| {
+                if (variantAt(kb.r, vs, kbSpan(app, w), x, y)) |i| {
                     var it = std.mem.tokenizeScalar(u8, vs, ' ');
                     var n: usize = 0;
                     while (it.next()) |v| : (n += 1) if (n == i) {
@@ -842,7 +867,8 @@ fn released(app: *App, r: geom.Rect, text: []const u8, w: i32) void {
     const s = &app.osk;
     const now = nowUs(app);
     s.flash = .{ .r = r, .until = now + flash_us };
-    s.linger = if (text.len > 0) .{ .text = Short.of(text), .r = popupBox(r, w), .until = now + linger_us } else null;
+    const sp = kbSpan(app, w);
+    s.linger = if (text.len > 0) .{ .text = Short.of(text), .r = popupBox(r, sp.x0, sp.w), .until = now + linger_us } else null;
 }
 
 /// Sends the arrow keys of the slide of the finger on the space bar
@@ -924,7 +950,7 @@ fn holdCheck(app: *App, p: *Press, list: []const KeyBox) void {
 
 /// The variant under a point: the cell that holds its x, when the finger
 /// is at the height of the cells or of the key, and above the key.
-fn variantAt(key: geom.Rect, vs: []const u8, w: i32, x: f32, y: f32) ?usize {
+fn variantAt(key: geom.Rect, vs: []const u8, sp: Span, x: f32, y: f32) ?usize {
     var it = std.mem.tokenizeScalar(u8, vs, ' ');
     var count: usize = 0;
     while (it.next()) |_| count += 1;
@@ -932,7 +958,7 @@ fn variantAt(key: geom.Rect, vs: []const u8, w: i32, x: f32, y: f32) ?usize {
     if (py >= key.y + key.h) return null;
     var i: usize = 0;
     while (i < count) : (i += 1) {
-        const b = variantBox(key, count, i, w);
+        const b = variantBox(key, count, i, sp.x0, sp.w);
         const px: i32 = @intFromFloat(@floor(std.math.clamp(x, -1e6, 1e6)));
         if (px >= b.x and px < b.x + b.w) return i;
     }
@@ -997,7 +1023,8 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     st.radius = .{ 6, 6, 6, 6 };
     const lh = layerHeight(app, top.geom.w, top.geom.h);
     const f = formOf(app, top.geom.w, top.geom.h);
-    const bar: geom.Rect = .{ .x = 0, .y = top.geom.h - lh, .w = top.geom.w, .h = lh };
+    const sp = kbSpan(app, top.geom.w);
+    const bar: geom.Rect = .{ .x = sp.x0, .y = top.geom.h - lh, .w = sp.w, .h = lh };
     var bar_st = st;
     bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
@@ -1046,7 +1073,7 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     app.anim_more = true;
     // The popup of a pressed character, until the variants show.
     if (!p.long) switch (list[p.key].key) {
-        .text, .dead => try paintPopup(top, b, popupBox(list[p.key].r, top.geom.w), popupText(app, list[p.key].key), &st, bg, fg, 255),
+        .text, .dead => try paintPopup(top, b, popupBox(list[p.key].r, sp.x0, sp.w), popupText(app, list[p.key].key), &st, bg, fg, 255),
         else => {},
     };
     // The long press asks for frames until the variants show.
@@ -1063,7 +1090,7 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     var it = std.mem.tokenizeScalar(u8, vs, ' ');
     var i: usize = 0;
     while (it.next()) |v| : (i += 1) {
-        const r = variantBox(list[p.key].r, count, i, top.geom.w);
+        const r = variantBox(list[p.key].r, count, i, sp.x0, sp.w);
         try paint.styledBox(b, r, &st);
         if (p.sel == i) {
             var mark = st;
@@ -1201,10 +1228,10 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         const top = if (app.window) |w| app.topOfWindow(w) else null;
         const tw = if (top) |t| t.geom.w else 0;
         const th = if (top) |t| t.geom.h else 0;
-        const text = try std.fmt.allocPrint(it.alloc(), "visible {d} language {s} level {s} height {d} form {s} page {s} field {s}", .{
-            @intFromBool(s.visible),                        current(app).name,             levelName(s),
-            if (s.visible) layerHeight(app, tw, th) else 0, @tagName(formOf(app, tw, th)), @tagName(s.page),
-            @tagName(s.field),
+        const text = try std.fmt.allocPrint(it.alloc(), "visible {d} language {s} level {s} height {d} form {s} page {s} field {s} width {d}", .{
+            @intFromBool(s.visible),                        current(app).name,                       levelName(s),
+            if (s.visible) layerHeight(app, tw, th) else 0, @tagName(formOf(app, tw, th)),           @tagName(s.page),
+            @tagName(s.field),                              if (s.visible) kbSpan(app, tw).w else 0,
         });
         return .{ .str = text };
     }
@@ -1214,7 +1241,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         return str(it, current(app).name);
     }
     if (eq(u8, sub, "configure")) {
-        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list? ?-form name? ?-split boolean? ?-strip boolean? ?-haptics boolean? ?-command script?");
+        if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::keyboard configure ?-mode auto|on|off? ?-languages list? ?-form name? ?-split boolean? ?-strip boolean? ?-haptics boolean? ?-maxwidth pixels? ?-anchor center|left|right? ?-command script?");
         var i: usize = 2;
         while (i < argv.len) : (i += 2) {
             const opt = try it.str(argv[i]);
@@ -1235,12 +1262,20 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
                 const v = try it.str(argv[i + 1]);
                 const on = @import("../options.zig").parseBool(v) orelse return it.fail("expected boolean value but got \"{s}\"", .{v});
                 if (eq(u8, opt, "-strip")) s.strip = on else s.haptics = on;
+            } else if (eq(u8, opt, "-maxwidth")) {
+                const v = try it.str(argv[i + 1]);
+                const n = std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch return it.fail("expected integer but got \"{s}\"", .{v});
+                if (n < 0) return it.fail("bad maxwidth \"{s}\": must be 0 or more", .{v});
+                s.max_width = n;
+            } else if (eq(u8, opt, "-anchor")) {
+                const v = try it.str(argv[i + 1]);
+                s.anchor = std.meta.stringToEnum(Anchor, v) orelse return it.fail("bad anchor \"{s}\": must be center, left, or right", .{v});
             } else if (eq(u8, opt, "-command")) {
                 const v = try it.str(argv[i + 1]);
                 const copy = if (v.len == 0) null else app.gpa.dupe(u8, v) catch return error.OutOfMemory;
                 if (s.command) |c| app.gpa.free(c);
                 s.command = copy;
-            } else return it.fail("bad option \"{s}\": must be -command, -form, -haptics, -languages, -mode, -split, or -strip", .{opt});
+            } else return it.fail("bad option \"{s}\": must be -anchor, -command, -form, -haptics, -languages, -maxwidth, -mode, -split, or -strip", .{opt});
         }
         refresh(app);
         return Value.empty;
@@ -1282,7 +1317,8 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         if (p.key >= list.len) return Value.empty;
         const k = list[p.key];
         const has_popup = !p.long and (k.key == .text or k.key == .dead);
-        const r = popupBox(k.r, top.geom.w);
+        const ks = kbSpan(app, top.geom.w);
+        const r = popupBox(k.r, ks.x0, ks.w);
         const name = try ztcl.value.newList(it.alloc(), &.{try str(it, keyName(k.key))});
         const text = if (has_popup)
             try std.fmt.allocPrint(it.alloc(), "key {s} name {s} text {s} popup {{{d} {d} {d} {d}}} cursor {d}", .{ @tagName(k.key), try it.str(name), try it.str(try ztcl.value.newList(it.alloc(), &.{try str(it, popupText(app, k.key))})), r.x, r.y, r.w, r.h, @intFromBool(p.cursor) })
@@ -1368,7 +1404,8 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
             var vi = std.mem.tokenizeScalar(u8, vs, ' ');
             var n: usize = 0;
             while (vi.next()) |v| : (n += 1) {
-                const r = variantBox(list[p.key].r, cnt, n, top.geom.w);
+                const ks = kbSpan(app, top.geom.w);
+                const r = variantBox(list[p.key].r, cnt, n, ks.x0, ks.w);
                 try out.append(it.alloc(), try ztcl.value.newList(it.alloc(), &.{ try str(it, v), try num(it, r.x), try num(it, r.y), try num(it, r.w), try num(it, r.h) }));
             }
         };

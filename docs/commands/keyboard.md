@@ -33,7 +33,7 @@ iOS, the iPhone 18 Pro simulator, with `-mode on`: the form keeps out of the sta
 ## Synopsis
 
 ```tcl
-ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN? ?-strip BOOLEAN? ?-haptics BOOLEAN? ?-command SCRIPT?
+ztk::keyboard configure ?-mode auto|on|off? ?-languages LIST? ?-form FORM? ?-split BOOLEAN? ?-maxwidth PIXELS? ?-anchor center|left|right? ?-strip BOOLEAN? ?-haptics BOOLEAN? ?-command SCRIPT?
 ztk::keyboard field PATHNAME ?-inputtype text|number|email|url?
 ztk::keyboard show ?-layout NAME?
 ztk::keyboard hide
@@ -51,6 +51,8 @@ ztk::keyboard emoji search QUERY
 | `configure -languages` | list | the language of the locale | The languages of the globe key, in its order. |
 | `configure -form` | `auto`, `phone`, `phone-landscape`, `tablet`, or `tablet-landscape` | `auto` | The form of the keys. `auto` follows the size of the window: see [Forms](#forms). |
 | `configure -split` | boolean | `0` | With `1`, the tablet form in portrait has a gap in the middle of each row, for two thumbs. |
+| `configure -maxwidth` | integer | `0` | The most width of the keyboard in pixels. With `0` or a width of the window or less, the keyboard fills the width. On a wide screen, a tap beside a narrower keyboard goes to the app. |
+| `configure -anchor` | `center`, `left`, or `right` | `center` | The place of a keyboard narrower than the window. |
 | `configure -strip` | boolean | `0` | With `1`, a strip 34 pixels high at the top of the keyboard shows the last 8 texts typed since the keyboard showed, the newest at the right. The keyboard and its inset are 34 pixels higher. |
 | `configure -haptics` | boolean | `0` | With `1`, each sent key plays the light haptic of `ztcl::device haptic` through the device host of the embedder. With no device host, as in the default build and the headless backend, it plays no haptic. |
 | `configure -command` | script | empty | A command prefix that runs for each sent key with one more word: the text of a character key, or the name of a special key, such as `backspace`. An app can play a sound or a haptic from it. An error goes to `bgerror`. |
@@ -196,7 +198,8 @@ A pressed special key is darker until the release.
 | `bad form "X": must be auto, phone, phone-landscape, tablet, or tablet-landscape` | A wrong value of `-form`. |
 | `bad input type "X": must be text, number, email, or url` | A wrong value of `field -inputtype`. |
 | `bad window path name "X"` | `field` names no widget. |
-| `bad option "X": must be -command, -form, -haptics, -languages, -mode, -split, or -strip` | A wrong option of `configure`. |
+| `bad option "X": must be -anchor, -command, -form, -haptics, -languages, -maxwidth, -mode, -split, or -strip` | A wrong option of `configure`. |
+| `bad anchor "X": must be center, left, or right` | A wrong value of `-anchor`. |
 | `the keyboard does not show` | `emoji open` while the keyboard is hidden. |
 | `bad option "X": must be configure, emoji, field, hide, language, show, or state` | Another subcommand. |
 
