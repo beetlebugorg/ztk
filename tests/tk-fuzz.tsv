@@ -143,6 +143,7 @@
 8.6	toplevel	.w no_such_subcommand	crc:2158946156	same
 8.6		winfo	crc:3998177116	same
 8.6		winfo x	crc:270607654	same
+8.6		winfo x	crc:270607654	same
 8.6		winfo 99999999999999999999	crc:2616575092	same
 8.6		winfo 1.5	crc:3088319924	same
 8.6		winfo -1	crc:2210065702	same
@@ -861,7 +862,6 @@
 8.6		winfo width -3	crc:1086127588	same
 8.6		winfo width .w	crc:1680405830	same
 8.6		winfo width .	crc:3990403157	same
-8.6		winfo x	crc:270607654	same
 8.6		winfo x {}	crc:434440757	same
 8.6		winfo x x	crc:2485008957	same
 8.6		winfo x 99999999999999999999	crc:3412867866	same
@@ -10736,35 +10736,35 @@
 8.6		bindtags .	crc:3908848276	same
 8.6		bindtags a b c d e f g h	crc:2583203822	same
 8.6		event	crc:2973416942	same
-8.6		event x	1 crc:54:2863067687 NONE	differs
-8.6		event 99999999999999999999	1 crc:73:3150651434 NONE	differs
-8.6		event 1.5	1 crc:56:1942500912 NONE	differs
-8.6		event -1	1 crc:55:473697509 NONE	differs
-8.6		event end-1	1 crc:58:4127123895 NONE	differs
-8.6		event hé中	1 crc:56:816123236 NONE	differs
-8.6		event -no_such_option	1 crc:68:1859761568 NONE	differs
-8.6		event red	1 crc:56:537415085 NONE	differs
-8.6		event 10	1 crc:55:2234421899 NONE	differs
-8.6		event 1c	1 crc:55:3808089390 NONE	differs
-8.6		event -3	1 crc:55:2235433848 NONE	differs
-8.6		event .w	1 crc:55:3920012470 NONE	differs
-8.6		event .	1 crc:54:2235443223 NONE	differs
+8.6		event x	crc:2421991350	same
+8.6		event 99999999999999999999	crc:239267711	same
+8.6		event 1.5	crc:3624495649	same
+8.6		event -1	crc:1397409132	same
+8.6		event end-1	crc:3568415213	same
+8.6		event hé中	crc:2280848036	same
+8.6		event -no_such_option	crc:385453368	same
+8.6		event red	crc:650197463	same
+8.6		event 10	crc:925863114	same
+8.6		event 1c	crc:1497373140	same
+8.6		event -3	crc:3860530823	same
+8.6		event .w	crc:1348330405	same
+8.6		event .	crc:2389708151	same
 8.6		event a b c d e f g h	crc:3726321536	same
 8.6		event add	crc:2714906549	same
-8.6		event add {}	1 {virtual event "" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add x	1 {virtual event "x" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add 99999999999999999999	1 crc:52:246459924 {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add 1.5	1 {virtual event "1.5" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add -1	1 {virtual event "-1" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add end-1	1 {virtual event "end-1" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add hé中	1 {virtual event "hé中" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add -no_such_option	1 crc:47:3155919341 {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add red	1 {virtual event "red" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add 10	1 {virtual event "10" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add 1c	1 {virtual event "1c" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add -3	1 {virtual event "-3" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add .w	1 {virtual event ".w" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-8.6		event add .	1 {virtual event "." is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
+8.6		event add {}	crc:2714906549	same
+8.6		event add x	crc:2714906549	same
+8.6		event add 99999999999999999999	crc:2714906549	same
+8.6		event add 1.5	crc:2714906549	same
+8.6		event add -1	crc:2714906549	same
+8.6		event add end-1	crc:2714906549	same
+8.6		event add hé中	crc:2714906549	same
+8.6		event add -no_such_option	crc:2714906549	same
+8.6		event add red	crc:2714906549	same
+8.6		event add 10	crc:2714906549	same
+8.6		event add 1c	crc:2714906549	same
+8.6		event add -3	crc:2714906549	same
+8.6		event add .w	crc:2714906549	same
+8.6		event add .	crc:2714906549	same
 8.6		event delete	crc:1906658667	same
 8.6		event delete {}	crc:3625766126	same
 8.6		event delete x	crc:4269432795	same
@@ -10841,20 +10841,20 @@
 8.6		font create .w	crc:1619565830	same
 8.6		font create .	crc:4003904091	same
 8.6		font configure	crc:2241080141	same
-8.6		font configure {}	0 crc:80:656290854 {}	differs
-8.6		font configure x	0 crc:80:656290854 {}	differs
-8.6		font configure 99999999999999999999	0 crc:80:656290854 {}	differs
-8.6		font configure 1.5	0 crc:80:656290854 {}	differs
-8.6		font configure -1	1 {named font "-1" doesn't exist} NONE	differs
-8.6		font configure end-1	0 crc:80:656290854 {}	differs
-8.6		font configure hé中	0 crc:80:656290854 {}	differs
-8.6		font configure -no_such_option	1 crc:42:3997771064 NONE	differs
-8.6		font configure red	0 crc:80:656290854 {}	differs
-8.6		font configure 10	0 crc:80:656290854 {}	differs
-8.6		font configure 1c	0 crc:80:656290854 {}	differs
-8.6		font configure -3	1 {named font "-3" doesn't exist} NONE	differs
-8.6		font configure .w	0 crc:80:656290854 {}	differs
-8.6		font configure .	0 crc:80:656290854 {}	differs
+8.6		font configure {}	crc:3137471757	same
+8.6		font configure x	crc:3137471757	same
+8.6		font configure 99999999999999999999	crc:3137471757	same
+8.6		font configure 1.5	crc:3137471757	same
+8.6		font configure -1	crc:319685071	same
+8.6		font configure end-1	crc:3137471757	same
+8.6		font configure hé中	crc:3137471757	same
+8.6		font configure -no_such_option	crc:3381479069	same
+8.6		font configure red	crc:3137471757	same
+8.6		font configure 10	crc:3137471757	same
+8.6		font configure 1c	crc:3137471757	same
+8.6		font configure -3	crc:4222176050	same
+8.6		font configure .w	crc:3137471757	same
+8.6		font configure .	crc:3137471757	same
 8.6		font actual	crc:2483771297	same
 8.6		font actual {}	0 crc:80:3592665417 {}	differs
 8.6		font actual x	0 crc:80:3592665417 {}	differs
@@ -10991,20 +10991,20 @@
 8.6		option get .w	crc:3309312546	same
 8.6		option get .	crc:3309312546	same
 8.6		option clear	crc:4291182041	same
-8.6		option clear {}	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear x	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear 99999999999999999999	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear 1.5	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear -1	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear end-1	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear hé中	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear -no_such_option	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear red	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear 10	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear 1c	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear -3	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear .w	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-8.6		option clear .	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
+8.6		option clear {}	crc:1595549714	same
+8.6		option clear x	crc:1595549714	same
+8.6		option clear 99999999999999999999	crc:1595549714	same
+8.6		option clear 1.5	crc:1595549714	same
+8.6		option clear -1	crc:1595549714	same
+8.6		option clear end-1	crc:1595549714	same
+8.6		option clear hé中	crc:1595549714	same
+8.6		option clear -no_such_option	crc:1595549714	same
+8.6		option clear red	crc:1595549714	same
+8.6		option clear 10	crc:1595549714	same
+8.6		option clear 1c	crc:1595549714	same
+8.6		option clear -3	crc:1595549714	same
+8.6		option clear .w	crc:1595549714	same
+8.6		option clear .	crc:1595549714	same
 8.6		option readfile	crc:2790010373	same
 8.6		option readfile {}	crc:2377352549	same
 8.6		option readfile x	crc:902102447	same
@@ -11019,7 +11019,7 @@
 8.6		option readfile 1c	crc:1120741459	same
 8.6		option readfile -3	crc:3328423317	same
 8.6		option readfile .w	crc:1989359718	same
-8.6		option readfile .	1 crc:55:1419761926 {POSIX EISDIR {illegal operation on a directory}}	differs
+8.6		option readfile .	crc:35043473	same
 8.6		ttk::style	crc:858296720	same
 8.6		ttk::style x	crc:993989993	same
 8.6		ttk::style 99999999999999999999	crc:1379661644	same
@@ -11433,6 +11433,7 @@
 9.1	toplevel	.w configure	0 crc:856:3217429433 {}	differs
 9.1	toplevel	.w no_such_subcommand	crc:2158946156	same
 9.1		winfo	crc:3998177116	same
+9.1		winfo x	crc:270607654	same
 9.1		winfo x	crc:270607654	same
 9.1		winfo 99999999999999999999	crc:3576205120	same
 9.1		winfo 1.5	crc:4143429581	same
@@ -12152,7 +12153,6 @@
 9.1		winfo width -3	crc:1086127588	same
 9.1		winfo width .w	crc:1680405830	same
 9.1		winfo width .	crc:3990403157	same
-9.1		winfo x	crc:270607654	same
 9.1		winfo x {}	crc:434440757	same
 9.1		winfo x x	crc:2485008957	same
 9.1		winfo x 99999999999999999999	crc:3412867866	same
@@ -22027,35 +22027,35 @@
 9.1		bindtags .	crc:3908848276	same
 9.1		bindtags a b c d e f g h	crc:2583203822	same
 9.1		event	crc:2973416942	same
-9.1		event x	1 crc:54:2863067687 NONE	differs
-9.1		event 99999999999999999999	1 crc:73:3150651434 NONE	differs
-9.1		event 1.5	1 crc:56:1942500912 NONE	differs
-9.1		event -1	1 crc:55:473697509 NONE	differs
-9.1		event end-1	1 crc:58:4127123895 NONE	differs
-9.1		event hé中	1 crc:56:816123236 NONE	differs
-9.1		event -no_such_option	1 crc:68:1859761568 NONE	differs
-9.1		event red	1 crc:56:537415085 NONE	differs
-9.1		event 10	1 crc:55:2234421899 NONE	differs
-9.1		event 1c	1 crc:55:3808089390 NONE	differs
-9.1		event -3	1 crc:55:2235433848 NONE	differs
-9.1		event .w	1 crc:55:3920012470 NONE	differs
-9.1		event .	1 crc:54:2235443223 NONE	differs
+9.1		event x	1 crc:54:2863067687 {TCL LOOKUP INDEX option x}	differs
+9.1		event 99999999999999999999	1 crc:73:3150651434 {TCL LOOKUP INDEX option 99999999999999999999}	differs
+9.1		event 1.5	1 crc:56:1942500912 {TCL LOOKUP INDEX option 1.5}	differs
+9.1		event -1	1 crc:55:473697509 {TCL LOOKUP INDEX option -1}	differs
+9.1		event end-1	1 crc:58:4127123895 {TCL LOOKUP INDEX option end-1}	differs
+9.1		event hé中	1 crc:56:816123236 {TCL LOOKUP INDEX option hé中}	differs
+9.1		event -no_such_option	1 crc:68:1859761568 {TCL LOOKUP INDEX option -no_such_option}	differs
+9.1		event red	1 crc:56:537415085 {TCL LOOKUP INDEX option red}	differs
+9.1		event 10	1 crc:55:2234421899 {TCL LOOKUP INDEX option 10}	differs
+9.1		event 1c	1 crc:55:3808089390 {TCL LOOKUP INDEX option 1c}	differs
+9.1		event -3	1 crc:55:2235433848 {TCL LOOKUP INDEX option -3}	differs
+9.1		event .w	1 crc:55:3920012470 {TCL LOOKUP INDEX option .w}	differs
+9.1		event .	1 crc:54:2235443223 {TCL LOOKUP INDEX option .}	differs
 9.1		event a b c d e f g h	crc:3726321536	same
 9.1		event add	crc:2714906549	same
-9.1		event add {}	1 {virtual event "" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add x	1 {virtual event "x" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add 99999999999999999999	1 crc:52:246459924 {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add 1.5	1 {virtual event "1.5" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add -1	1 {virtual event "-1" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add end-1	1 {virtual event "end-1" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add hé中	1 {virtual event "hé中" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add -no_such_option	1 crc:47:3155919341 {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add red	1 {virtual event "red" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add 10	1 {virtual event "10" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add 1c	1 {virtual event "1c" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add -3	1 {virtual event "-3" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add .w	1 {virtual event ".w" is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
-9.1		event add .	1 {virtual event "." is badly formed} {TK EVENT VIRTUAL MALFORMED}	differs
+9.1		event add {}	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add x	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add 99999999999999999999	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add 1.5	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add -1	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add end-1	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add hé中	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add -no_such_option	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add red	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add 10	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add 1c	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add -3	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add .w	1 crc:67:624981672 {TCL WRONGARGS}	differs
+9.1		event add .	1 crc:67:624981672 {TCL WRONGARGS}	differs
 9.1		event delete	crc:1906658667	same
 9.1		event delete {}	crc:3625766126	same
 9.1		event delete x	crc:4269432795	same
@@ -22132,20 +22132,20 @@
 9.1		font create .w	crc:1619565830	same
 9.1		font create .	crc:4003904091	same
 9.1		font configure	crc:2241080141	same
-9.1		font configure {}	0 crc:80:656290854 {}	differs
-9.1		font configure x	0 crc:80:656290854 {}	differs
-9.1		font configure 99999999999999999999	0 crc:80:656290854 {}	differs
-9.1		font configure 1.5	0 crc:80:656290854 {}	differs
-9.1		font configure -1	1 {named font "-1" does not exist} NONE	differs
-9.1		font configure end-1	0 crc:80:656290854 {}	differs
-9.1		font configure hé中	0 crc:80:656290854 {}	differs
-9.1		font configure -no_such_option	1 crc:43:3628040690 NONE	differs
-9.1		font configure red	0 crc:80:656290854 {}	differs
-9.1		font configure 10	0 crc:80:656290854 {}	differs
-9.1		font configure 1c	0 crc:80:656290854 {}	differs
-9.1		font configure -3	1 {named font "-3" does not exist} NONE	differs
-9.1		font configure .w	0 crc:80:656290854 {}	differs
-9.1		font configure .	0 crc:80:656290854 {}	differs
+9.1		font configure {}	0 crc:73:3417119426 {}	differs
+9.1		font configure x	0 crc:73:3417119426 {}	differs
+9.1		font configure 99999999999999999999	0 crc:73:3417119426 {}	differs
+9.1		font configure 1.5	0 crc:73:3417119426 {}	differs
+9.1		font configure -1	1 {named font "-1" does not exist} {TK LOOKUP FONT -1}	differs
+9.1		font configure end-1	0 crc:73:3417119426 {}	differs
+9.1		font configure hé中	0 crc:73:3417119426 {}	differs
+9.1		font configure -no_such_option	1 crc:43:3628040690 {TK LOOKUP FONT -no_such_option}	differs
+9.1		font configure red	0 crc:73:3417119426 {}	differs
+9.1		font configure 10	0 crc:73:3417119426 {}	differs
+9.1		font configure 1c	0 crc:73:3417119426 {}	differs
+9.1		font configure -3	1 {named font "-3" does not exist} {TK LOOKUP FONT -3}	differs
+9.1		font configure .w	0 crc:73:3417119426 {}	differs
+9.1		font configure .	0 crc:73:3417119426 {}	differs
 9.1		font actual	crc:1395282954	same
 9.1		font actual {}	0 crc:80:3592665417 {}	differs
 9.1		font actual x	0 crc:80:3592665417 {}	differs
@@ -22282,20 +22282,20 @@
 9.1		option get .w	crc:3309312546	same
 9.1		option get .	crc:3309312546	same
 9.1		option clear	crc:4291182041	same
-9.1		option clear {}	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear x	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear 99999999999999999999	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear 1.5	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear -1	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear end-1	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear hé中	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear -no_such_option	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear red	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear 10	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear 1c	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear -3	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear .w	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
-9.1		option clear .	1 {wrong # args: should be "option clear"} {TCL WRONGARGS}	differs
+9.1		option clear {}	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear x	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear 99999999999999999999	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear 1.5	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear -1	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear end-1	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear hé中	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear -no_such_option	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear red	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear 10	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear 1c	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear -3	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear .w	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
+9.1		option clear .	1 {wrong # args: should be "option clear "} {TCL WRONGARGS}	differs
 9.1		option readfile	crc:2790010373	same
 9.1		option readfile {}	crc:2377352549	same
 9.1		option readfile x	crc:902102447	same
@@ -22310,7 +22310,7 @@
 9.1		option readfile 1c	crc:1120741459	same
 9.1		option readfile -3	crc:3328423317	same
 9.1		option readfile .w	crc:1989359718	same
-9.1		option readfile .	1 crc:55:1419761926 {POSIX EISDIR {illegal operation on a directory}}	differs
+9.1		option readfile .	1 crc:56:1617372134 {POSIX EISDIR {illegal operation on a directory}}	differs
 9.1		ttk::style	crc:858296720	same
 9.1		ttk::style x	crc:993989993	same
 9.1		ttk::style 99999999999999999999	crc:1379661644	same

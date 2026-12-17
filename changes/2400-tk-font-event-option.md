@@ -1,0 +1,2 @@
+<!-- area: Tk compatibility -->
+- **`event`, `font`, and `option` give the errors of wish (ztk#2400).** A bad subcommand of `event` gives the error code `TCL LOOKUP INDEX option`, `event add` with no sequence gives the usage first, `font configure` of an unknown font gives `TK LOOKUP FONT`, a font that `font create` makes with no `-family` reports the family `{}`, `option clear` has the usage text of wish, and a read error of `option readfile` names the file.

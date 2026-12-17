@@ -1176,6 +1176,20 @@ proc ::ttk::setTheme {theme} {
 }
 
 # The bytes of a file, for `image create photo -file`.
+# The bytes of the file of `option readfile`. A read error names the
+# file, not the channel, as in wish.
+proc ::ztk::priv::readoptionfile {path} {
+    set f [open $path rb]
+    try {
+        return [read $f]
+    } trap POSIX {msg opts} {
+        regsub {^error reading "[^"]*": } $msg {} why
+        return -code error -errorcode [dict get $opts -errorcode] "error reading file \"$path\": $why"
+    } finally {
+        close $f
+    }
+}
+
 proc ::ztk::priv::readbinary {path} {
     set f [open $path rb]
     try {

@@ -27,7 +27,7 @@ command event {
         set go
     } 1 -note {The key F5 is a sequence of `<<Go>>`, so the binding of `<<Go>>` runs.}
     error {event} {wrong # args: should be "event option ?arg?"} {TCL WRONGARGS}
-    error {event bogus} {bad option "bogus": must be add, delete, generate, or info} NONE
+    error {event bogus} {bad option "bogus": must be add, delete, generate, or info} {TCL LOOKUP INDEX option bogus}
 
     subcommand add {
         synopsis {event add VIRTUAL SEQUENCE ?SEQUENCE ...?}

@@ -1009,6 +1009,8 @@ fn virtualCmd(app: *App, it: *ztcl.Interp, sub: []const u8, args: []const Value)
         return ztcl.value.wrapList(a, out.items);
     }
     if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"event {s} virtual {s}?sequence ...?\"", .{ sub, if (std.mem.eql(u8, sub, "add")) "sequence " else "" });
+    // Tk counts the words of `event add` before it reads the name.
+    if (std.mem.eql(u8, sub, "add") and args.len < 2) return it.wrongArgs("event add virtual sequence ?sequence ...?");
     const name = try virtualName(it, try it.str(args[0]));
     if (std.mem.eql(u8, sub, "delete")) {
         var k: usize = 0;
@@ -1074,7 +1076,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     const subs = [_][]const u8{ "add", "delete", "generate", "info" };
     const sub = for (subs) |n| {
         if (word.len > 0 and std.mem.startsWith(u8, n, word)) break n;
-    } else return it.fail("{s} option \"{s}\": must be add, delete, generate, or info", .{ if (word.len == 0) "ambiguous" else "bad", word });
+    } else return it.failWords(&.{ "TCL", "LOOKUP", "INDEX", "option", word }, "{s} option \"{s}\": must be add, delete, generate, or info", .{ if (word.len == 0) "ambiguous" else "bad", word });
     if (!std.mem.eql(u8, sub, "generate")) return virtualCmd(app, it, sub, argv[2..]);
     if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"event generate window event ?-option value ...?\"", .{});
     const path = try it.str(argv[2]);

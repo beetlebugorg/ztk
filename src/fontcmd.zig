@@ -543,12 +543,14 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (eq(c, "configure")) {
         if (argv.len < 3) return it.wrongArgs("font configure fontname ?-option value ...?");
         const name = try it.str(argv[2]);
-        const n = app.named_fonts.fonts.getPtr(name) orelse return it.fail("named font \"{s}\" {s}", .{ name, options.notExist(it) });
+        const n = app.named_fonts.fonts.getPtr(name) orelse return it.failWords(&.{ "TK", "LOOKUP", "FONT", name }, "named font \"{s}\" {s}", .{ name, options.notExist(it) });
         var d = apply(app, n.attrs, n.fixed, baseDesc(app));
         // A font that a script made has size 0 until the script sets one.
+        // Its family is empty until the script sets one, as in wish.
         if (n.attrs.size == null and !isStandard(name)) d.size = 0;
-        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null, n.attrs.family);
-        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]), n.attrs.family);
+        const fam: ?[]const u8 = n.attrs.family orelse if (isStandard(name)) null else "";
+        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null, fam);
+        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]), fam);
         var attrs = n.attrs;
         try setPairs(app, &attrs, argv[3..]);
         n.attrs = attrs;

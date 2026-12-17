@@ -160,8 +160,8 @@ command font {
             font configure Grow -size 30
             expr {[winfo reqheight .l] > $h}
         } 1
-        error {font configure nofont} {named font "nofont" doesn't exist} NONE -tcl 8.6
-        error {font configure nofont} {named font "nofont" does not exist} NONE -tcl 9.1
+        error {font configure nofont} {named font "nofont" doesn't exist} {TK LOOKUP FONT nofont} -tcl 8.6
+        error {font configure nofont} {named font "nofont" does not exist} {TK LOOKUP FONT nofont} -tcl 9.1
         error {font create C1; font configure C1 -color red} {bad option "-color": must be -family, -size, -weight, -slant, -underline, or -overstrike} {TCL LOOKUP INDEX option -color}
         error {font create C2; font configure C2 -size 10 -weight} {value for "-weight" option missing} {TK FONT NO_ATTRIBUTE}
     }

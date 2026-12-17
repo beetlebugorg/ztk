@@ -171,7 +171,7 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         return Value.empty;
     }
     if (eq(sub, "clear")) {
-        if (argv.len != 2) return it.wrongArgs("option clear");
+        if (argv.len != 2) return it.wrongArgs("option clear "); // wish ends the usage with a space
         app.option_db.clear(app.gpa);
         return Value.empty;
     }
@@ -186,7 +186,7 @@ pub fn cmdOption(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         if (argv.len != 3 and argv.len != 4) return it.wrongArgs("option readfile fileName ?priority?");
         const prio: u8 = if (argv.len == 4) try parsePriority(it, try it.str(argv[3])) else 80;
         // The file is UTF-8, as option.n says.
-        const bytes = try it.evalWords(&.{ .{ .str = "::ztk::priv::readbinary" }, argv[2] });
+        const bytes = try it.evalWords(&.{ .{ .str = "::ztk::priv::readoptionfile" }, argv[2] });
         const text = try it.str(try it.evalWords(&.{ .{ .str = "encoding" }, .{ .str = "convertfrom" }, .{ .str = "utf-8" }, bytes }));
         try readText(app, it, text, prio);
         return Value.empty;

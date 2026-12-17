@@ -112,7 +112,7 @@ command option {
             button .c
             .c cget -text
         } {}
-        error {option clear all} {wrong # args: should be "option clear"} {TCL WRONGARGS}
+        error {option clear all} {wrong # args: should be "option clear "} {TCL WRONGARGS}
     }
 
     subcommand readfile {
