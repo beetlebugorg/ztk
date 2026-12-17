@@ -66,6 +66,7 @@ pack .f.nb -fill both -expand 1
 | `mono` | Black and white, as the desktops of the late 1980s: lines of 1 pixel, a hard shadow of 1 pixel, and a thick ring on the default button. |
 | `phosphor` | A green text terminal: the monospace font and a selection in reverse video. No glow. |
 | `blueprint` | Ink on drafting paper in light, and white lines on blueprint blue in dark. |
+| `deck` | A piece of equipment, after the UI of Printdeck: a grey chassis, key caps that travel, dark LCD windows with amber text, and safety orange as the one accent. The theme of TclOS. |
 
 ## The pictures
 

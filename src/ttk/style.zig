@@ -308,7 +308,11 @@ pub fn setup(app: *App) !void {
         try d.themes.append(gpa, .{ .name = owned, .parent = d.find("default"), .tk = null, .skin = @intCast(k) });
     }
     // `modern`: the modern sheet with the sheet of the platform.
-    try d.themes.append(gpa, .{ .name = try gpa.dupe(u8, "modern"), .parent = d.find("default"), .tk = null });
+    const modern = try gpa.dupe(u8, "modern");
+    d.themes.append(gpa, .{ .name = modern, .parent = d.find("default"), .tk = null }) catch |e| {
+        gpa.free(modern);
+        return e;
+    };
     // `clam` and `alt` come before `default` in the list, as in `wish`.
     d.themes.items[0].parent = 2;
     d.themes.items[1].parent = 2;

@@ -1604,7 +1604,7 @@ proc z::demobar {resize} {
     }
     append out [{*}$b reset Reset "Put back the code of the page"]
     append out {<select data-act="renderer" title="The renderer of the window" aria-label="Renderer"><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL 2</option><option value="cpu">CPU</option></select>}
-    append out {<select data-act="theme" title="The theme of the window" aria-label="Theme"><option value="ember">Ember</option><option value="modern">Modern</option><option value="classic">Classic Tk</option><option value="pixel">Pixel</option><option value="mono">Mono</option><option value="phosphor">Phosphor</option><option value="blueprint">Blueprint</option></select>}
+    append out {<select data-act="theme" title="The theme of the window" aria-label="Theme"><option value="ember">Ember</option><option value="modern">Modern</option><option value="classic">Classic Tk</option><option value="pixel">Pixel</option><option value="mono">Mono</option><option value="phosphor">Phosphor</option><option value="blueprint">Blueprint</option><option value="deck">Deck</option></select>}
     append out [{*}$b xray X-ray "Show the box of each widget and the cells of each grid" { aria-pressed="false"}]
     append out [{*}$b inspect Inspect "Point at a widget to see its options; click it to edit them" { aria-pressed="false"}]
     append out [{*}$b console Console "Type Tcl commands, such as ztk::debug explain, into the running window" { aria-pressed="false"}]

@@ -35,6 +35,7 @@ const ztk = @import("ztk.zig");
 const Headless = @import("platform/headless.zig").Headless;
 const fbdev = @import("platform/fbdev.zig");
 const pi_fb = @import("platform/pi_fb.zig");
+const chrome = @import("chrome.zig");
 const build_options = @import("build_options");
 
 pub const panic = std.debug.FullPanic(pi.panic);
@@ -454,7 +455,11 @@ fn run() u32 {
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
     @memset(@as([*]volatile u8, @ptrFromInt(f.base))[0..f.size], 0);
-    pi_fb.buffer = .{ .base = f.base, .size = f.size, .width = f.width, .height = f.height, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
+    // The app gets the rows above the chrome of the OS (`chrome.zig`).
+    const app_h = f.height - chrome.height;
+    pi_fb.buffer = .{ .base = f.base, .size = @as(usize, f.pitch) * app_h, .width = f.width, .height = app_h, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
+    chrome_rows = .{ .mem = @as([*]u8, @ptrFromInt(f.base))[0..f.size], .pitch = f.pitch, .width = f.width, .y0 = app_h };
+    chrome.init(gpa);
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
     // A collection at least each 64 MB: the board has little RAM.
@@ -522,8 +527,12 @@ fn run() u32 {
     if (vw != 0 and vw != f.width) {
         const k = @as(f32, @floatFromInt(f.width)) / @as(f32, @floatFromInt(vw));
         head.setScale(win, k);
-        head.resize(win, .{ .w = @intCast(vw), .h = @intFromFloat(@round(@as(f32, @floatFromInt(f.height)) / k)) });
-    } else head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(f.height) });
+        head.resize(win, .{ .w = @intCast(vw), .h = @intFromFloat(@round(@as(f32, @floatFromInt(app_h)) / k)) });
+    } else head.resize(win, .{ .w = @intCast(f.width), .h = @intCast(app_h) });
+    drawChrome();
+    // Each part of the screen of the OS uses the theme Deck, in its night
+    // scheme. A script can set another theme for itself.
+    app.runScript("ztk::style theme deck; ztk::style scheme dark") catch {};
     // The first frame of the splash before the script loads, so the screen
     // goes from black to the splash at once.
     step();
@@ -564,7 +573,53 @@ fn run() u32 {
         pi.smp.rest(@min(app.loop.nextTimeoutUs() orelse idle_us, idle_us));
         busy_us += t1 - t0 - (wait_us - waited);
         total_us += pi.timer.monoNow(null) - t0;
+        if (total_us - chrome_last.total >= 1_000_000) drawChrome();
     }
+}
+
+/// The rows of the framebuffer below the view of the app.
+var chrome_rows: struct { mem: []u8, pitch: u32, width: u32, y0: u32 } = undefined;
+/// The counts at the last draw of the chrome.
+var chrome_last: struct { total: i64 = 0, busy: i64 = 0, frames: u32 = 0, script: i64 = 0, draw: i64 = 0, copy: i64 = 0, tx: u32 = 0, rx: u32 = 0 } = .{};
+
+/// Draws the chrome with the counts of the last second: the frames, the
+/// use of core 0, the heap, the ms of a frame (script, draw, copy), and
+/// the packets of the Wi-Fi.
+fn drawChrome() void {
+    const l = chrome_last;
+    const dt = total_us - l.total;
+    const nf = fresh -% l.frames;
+    const net = pi.wifi.net;
+    var b: [8][16]u8 = undefined;
+    const fps: f64 = if (dt > 0) 1e6 * @as(f64, @floatFromInt(nf)) / @as(f64, @floatFromInt(dt)) else 0;
+    const cpu: f64 = if (dt > 0) 100 * @as(f64, @floatFromInt(busy_us - l.busy)) / @as(f64, @floatFromInt(dt)) else 0;
+    const per: f64 = @floatFromInt(@max(nf, 1) * 1000);
+    const draw_us = paint_us + render_us;
+    const v = [8][]const u8{
+        std.fmt.bufPrint(&b[0], "{d:.0}", .{fps}) catch "",
+        std.fmt.bufPrint(&b[1], "{d:.0}%", .{cpu}) catch "",
+        std.fmt.bufPrint(&b[2], "{d}M", .{pi.heap.used >> 20}) catch "",
+        std.fmt.bufPrint(&b[3], "{d:.1}", .{@as(f64, @floatFromInt(script_us - l.script)) / per}) catch "",
+        std.fmt.bufPrint(&b[4], "{d:.1}", .{@as(f64, @floatFromInt(draw_us - l.draw)) / per}) catch "",
+        std.fmt.bufPrint(&b[5], "{d:.1}", .{@as(f64, @floatFromInt(copy_us - l.copy)) / per}) catch "",
+        std.fmt.bufPrint(&b[6], "{d}", .{net.sent -% l.tx}) catch "",
+        std.fmt.bufPrint(&b[7], "{d}", .{net.received -% l.rx}) catch "",
+    };
+    const led: chrome.Led = if (l.total == 0 or fps >= 55) .on else if (fps >= 30) .off else .stop;
+    const c = chrome_rows;
+    chrome.draw(c.mem, c.pitch, c.width, c.y0, led, &.{
+        .{ .key = "FPS", .value = v[0], .slot = 3 },
+        .{ .key = "CPU", .value = v[1], .sep = true, .slot = 4 },
+        .{ .key = "MEM", .value = v[2], .slot = 5 },
+        .{ .key = "S", .value = v[3], .sep = true, .slot = 5 },
+        .{ .key = "D", .value = v[4], .slot = 5 },
+        .{ .key = "C", .value = v[5], .slot = 5 },
+        .{ .value = "ms" },
+    }, &.{
+        .{ .key = "TX", .value = v[6], .slot = 5 },
+        .{ .key = "RX", .value = v[7], .slot = 5 },
+    });
+    chrome_last = .{ .total = total_us, .busy = busy_us, .frames = fresh, .script = script_us, .draw = draw_us, .copy = copy_us, .tx = net.sent, .rx = net.received };
 }
 
 /// The last script from the host, which a restart runs again.

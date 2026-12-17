@@ -25,6 +25,7 @@ pub const list = [_]Theme{
     .{ .name = "mono", .label = "Mono", .css = @embedFile("mono.css") },
     .{ .name = "phosphor", .label = "Phosphor", .css = @embedFile("phosphor.css") },
     .{ .name = "blueprint", .label = "Blueprint", .css = @embedFile("blueprint.css") },
+    .{ .name = "deck", .label = "Deck", .css = @embedFile("deck.css") },
 };
 
 /// The name of each theme for `ztk::style themes`: Ember, modern,
