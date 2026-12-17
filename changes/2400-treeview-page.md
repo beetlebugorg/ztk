@@ -1,0 +1,1 @@
+- **The page of `ttk::treeview` gives the error code of `-show`** (#2400): `TCL LOOKUP INDEX value bogus`, as wish 8.6 and 9.1 give it.

@@ -258,7 +258,7 @@ command ttk::treeview {
             ttk::treeview .ttvsh -show headings
             .ttvsh cget -show
         } headings
-        error {ttk::treeview .ttvsh2 -show bogus} {bad value "bogus": must be tree or headings} NONE
+        error {ttk::treeview .ttvsh2 -show bogus} {bad value "bogus": must be tree or headings} {TCL LOOKUP INDEX value bogus}
     }
     option -style {
         value STYLE
