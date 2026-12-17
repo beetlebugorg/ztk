@@ -64,6 +64,24 @@ On a widget with no binding of button 3, a long press presses button 1 at the po
 
 On an `entry`, a `ttk::entry`, a `spinbox`, a `ttk::spinbox`, a `ttk::combobox`, or a `text`, a long press shows a magnifier above the finger: the text under the finger at two times its size, with the insertion cursor. A drag moves the insertion cursor with the finger, and the magnifier follows. The lift leaves the cursor there, with the focus on the widget and no selection. Near the top of the window the magnifier shows below the finger. A tap on these widgets waits for the lift, and a drag before the long press selects, as before.
 
+![A phone form with an entry: a long press on the word "tent" shows a rounded box above the finger with the text "the tent a" at two times its size and the insertion cursor in the word](../site/shots/magnifier-entry-light.png)
+
+![The same magnifier in the dark scheme](../site/shots/magnifier-entry-dark.png)
+
+A drag in a `text` moves the cursor along the line, and the magnifier follows the finger:
+
+![A text of three lines: the finger has moved the insertion cursor into the word "and", and the magnifier above it shows "and clim" at two times its size](../site/shots/magnifier-text-light.png)
+
+![The same drag in the dark scheme](../site/shots/magnifier-text-dark.png)
+
+Near the top of the window the magnifier shows below the finger:
+
+![An entry at the top of the window: the magnifier with "the tent" shows below the finger, over the text widget](../site/shots/magnifier-top-light.png)
+
+One long press, a drag, and the lift:
+
+![An animation: a finger presses the entry, the magnifier appears, the cursor moves to the right with the finger, and the magnifier goes at the lift](../site/shots/magnifier-drag-light.png)
+
 Only a finger shows it: the mouse and the pen keep their behavior. Set the variable `::ztk::magnifier` to 0 to turn it off, and a long press then presses button 1:
 
 ```tcl
@@ -73,6 +91,12 @@ set ::ztk::magnifier 0
 A widget with a binding of a press of button 3 keeps its menu: the long press opens the menu.
 
 After a finger leaves one of these widgets, its selection shows a handle at each end: a bar and a round knob below it, in the color of the focus border. A finger on a knob drags that end of the selection, with the magnifier at once and no long press, and the other end stays. The handles hide while the widget has no selection, and go when it loses the focus. `set ::ztk::magnifier 0` turns them off too.
+
+![A text with the words "trail starts at the" selected: a bar and a round knob mark each end of the selection](../site/shots/magnifier-handles-light.png)
+
+![The same handles in the dark scheme](../site/shots/magnifier-handles-dark.png)
+
+The pictures come from `zig-out/bin/ztk --headless --scale 2 --allow file,channels,event tools/magnifier-shots.tcl`, with `ztk::snapshot` and the touches of `ztk::inject`.
 
 ### Each finger
 
