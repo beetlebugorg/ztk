@@ -307,6 +307,8 @@ pub fn cpuThreads() u32 {
 /// each band. The caller's thread copies the first band, and a thread
 /// that does not start leaves its band to the caller's thread.
 pub fn copyBands(dst: []u8, src: Image, r: Rect, xbgr: bool, threads: u32) void {
+    // A build with no threads (the Pi with no OS) copies on this core.
+    if (comptime @import("builtin").single_threaded) return copyRect(dst, src, r, xbgr);
     const rows: u32 = @intCast(@max(r[3] - r[1], 0));
     const n: u32 = @max(1, @min(@min(threads, cpu.max_bands), rows / 64));
     if (n <= 1) return copyRect(dst, src, r, xbgr);
