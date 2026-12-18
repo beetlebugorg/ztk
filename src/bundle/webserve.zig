@@ -16,7 +16,11 @@
 //! page does not catch, with `navigator.sendBeacon` to `POST /__ztk/log`.
 //! The server writes each one to the terminal as `page: LEVEL: TEXT`.
 //! The bridge is only in the answers of this server: the zip has the
-//! page as it is.
+//! page as it is. The log takes a request only with a Host of loopback
+//! and no Origin of another site, so another page of the browser cannot
+//! write to the terminal, and each control byte of a line, and of a
+//! path of a 404, prints as \xHH (`visible`), so a page cannot send
+//! escape sequences to the terminal.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -129,6 +133,10 @@ fn handle(io: Io, a: std.mem.Allocator, out: *Io.Writer, s: Io.net.Stream, files
     const method = words.next() orelse return;
     const target = words.next() orelse return;
     var length: usize = 0;
+    var host_buf: [128]u8 = undefined;
+    var origin_buf: [160]u8 = undefined;
+    var host: []const u8 = "";
+    var origin: ?[]const u8 = null;
     while (true) {
         const line = try r.interface.takeDelimiterInclusive('\n');
         const l = std.mem.trimEnd(u8, line, "\r\n");
@@ -136,14 +144,31 @@ fn handle(io: Io, a: std.mem.Allocator, out: *Io.Writer, s: Io.net.Stream, files
         const colon = std.mem.indexOfScalar(u8, l, ':') orelse continue;
         if (std.ascii.eqlIgnoreCase(l[0..colon], "content-length"))
             length = std.fmt.parseInt(usize, std.mem.trim(u8, l[colon + 1 ..], " "), 10) catch 0;
+        const v = std.mem.trim(u8, l[colon + 1 ..], " \t");
+        if (std.ascii.eqlIgnoreCase(l[0..colon], "host") and v.len <= host_buf.len) {
+            @memcpy(host_buf[0..v.len], v);
+            host = host_buf[0..v.len];
+        }
+        if (std.ascii.eqlIgnoreCase(l[0..colon], "origin")) origin = if (v.len <= origin_buf.len) blk: {
+            @memcpy(origin_buf[0..v.len], v);
+            break :blk origin_buf[0..v.len];
+        } else "?";
     }
     var wbuf: [8192]u8 = undefined;
     var w = s.writer(io, &wbuf);
     const wi = &w.interface;
     if (std.mem.eql(u8, method, "POST") and std.mem.eql(u8, target, log_path)) {
+        if (!sameSite(host, origin)) {
+            try wi.writeAll("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            return wi.flush();
+        }
         const body = try r.interface.take(@min(length, 64 << 10));
         const sp = std.mem.indexOfScalar(u8, body, ' ') orelse body.len;
-        try out.print("page: {s}: {s}\n", .{ body[0..sp], if (sp < body.len) body[sp + 1 ..] else "" });
+        try out.writeAll("page: ");
+        try visible(out, body[0..sp]);
+        try out.writeAll(": ");
+        try visible(out, if (sp < body.len) body[sp + 1 ..] else "");
+        try out.writeAll("\n");
         try out.flush();
         try wi.writeAll("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
         return wi.flush();
@@ -157,7 +182,9 @@ fn handle(io: Io, a: std.mem.Allocator, out: *Io.Writer, s: Io.net.Stream, files
         try wi.writeAll("HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\nno file.\r\n");
         // The browser asks for /favicon.ico by itself.
         if (!std.mem.eql(u8, target, "/favicon.ico")) {
-            try out.print("404 {s}\n", .{target});
+            try out.writeAll("404 ");
+            try visible(out, target);
+            try out.writeAll("\n");
             try out.flush();
         }
         return wi.flush();
@@ -167,6 +194,53 @@ fn handle(io: Io, a: std.mem.Allocator, out: *Io.Writer, s: Io.net.Stream, files
     try wi.print("HTTP/1.1 200 OK\r\nContent-Type: {s}\r\nContent-Length: {d}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", .{ contentType(f.path), data.len });
     if (!head) try wi.writeAll(data);
     try wi.flush();
+}
+
+/// True when the request comes from the page of this server: the Host is
+/// loopback, and an Origin, when the browser sends one, is that host.
+fn sameSite(host: []const u8, origin: ?[]const u8) bool {
+    const name = if (std.mem.startsWith(u8, host, "[")) blk: {
+        const end = std.mem.indexOfScalar(u8, host, ']') orelse return false;
+        break :blk host[0 .. end + 1];
+    } else host[0 .. std.mem.indexOfScalar(u8, host, ':') orelse host.len];
+    const loop = std.mem.eql(u8, name, "127.0.0.1") or std.mem.eql(u8, name, "localhost") or std.mem.eql(u8, name, "[::1]");
+    if (!loop) return false;
+    const o = origin orelse return true;
+    return std.mem.startsWith(u8, o, "http://") and std.mem.eql(u8, o["http://".len..], host);
+}
+
+/// Writes `text` with each control character, C0, DEL, and C1, and each
+/// byte of bad UTF-8, as \xHH.
+fn visible(out: *Io.Writer, text: []const u8) !void {
+    var i: usize = 0;
+    while (i < text.len) {
+        const n = std.unicode.utf8ByteSequenceLength(text[i]) catch 0;
+        const cp: ?u21 = if (n > 0 and i + n <= text.len) std.unicode.utf8Decode(text[i .. i + n]) catch null else null;
+        if (cp) |c| if (c >= 0x20 and !(c >= 0x7f and c <= 0x9f)) {
+            try out.writeAll(text[i .. i + n]);
+            i += n;
+            continue;
+        };
+        try out.print("\\x{x:0>2}", .{text[i]});
+        i += 1;
+    }
+}
+
+test "webserve: a line of the page prints no control byte" {
+    var buf: [256]u8 = undefined;
+    var w: Io.Writer = .fixed(&buf);
+    try visible(&w, "ok \x1b]52;c;eA==\x07 \x1b[2J \xc2\x9b é");
+    try std.testing.expectEqualStrings("ok \\x1b]52;c;eA==\\x07 \\x1b[2J \\xc2\\x9b é", w.buffered());
+}
+
+test "webserve: the log takes a request only from the page of the server" {
+    try std.testing.expect(sameSite("127.0.0.1:8080", null));
+    try std.testing.expect(sameSite("localhost:8080", "http://localhost:8080"));
+    try std.testing.expect(sameSite("[::1]:8080", "http://[::1]:8080"));
+    try std.testing.expect(!sameSite("evil.example:8080", null));
+    try std.testing.expect(!sameSite("127.0.0.1:8080", "http://evil.example"));
+    try std.testing.expect(!sameSite("127.0.0.1:8080", "null"));
+    try std.testing.expect(!sameSite("", null));
 }
 
 /// The command that opens a URL in the browser of this system.

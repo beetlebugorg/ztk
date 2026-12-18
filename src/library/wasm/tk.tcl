@@ -334,4 +334,18 @@ proc ztk::wasm::tk::item_bind {c i e callback} {
 
 proc ztk::wasm::tk::call {words} { return [uplevel #0 $words] }
 proc ztk::wasm::tk::result {} { return $::ztk::wasm::kept }
-proc ztk::wasm::tk::log {message} { puts stderr $message; return }
+# The text with each control character, but for a tab and a new line,
+# as \xHH: the module sends no escape sequence to the terminal.
+proc ztk::wasm::tk::visible {text} {
+    set safe {}
+    foreach ch [split $text {}] {
+        scan $ch %c c
+        if {($c < 0x20 && $c != 9 && $c != 10) || ($c >= 0x7f && $c <= 0x9f)} {
+            append safe [format {\x%02x} $c]
+        } else {
+            append safe $ch
+        }
+    }
+    return $safe
+}
+proc ztk::wasm::tk::log {message} { puts stderr [visible $message]; return }

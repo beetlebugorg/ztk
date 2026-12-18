@@ -281,3 +281,16 @@ test "wasm app: a module gets the device APIs of the app, and their events" {
     try t.expectEqualStrings("4 82.0 42.3314", try h.eval("set w $ztk::wasm::inst; list [ztcl::wasm call $w count] [ztcl::wasm call $w last_level] [ztcl::wasm call $w last_lat]"));
     try t.expectEqualStrings("", h.err.items);
 }
+
+test "wasm app: the log of a module prints no control character" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const wasmapp = @import("../wasmapp.zig");
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(t.io, "tests/wasm/hello.wasm", t.allocator, .limited(1 << 20));
+    defer t.allocator.free(bytes);
+    wasmapp.remote = bytes;
+    defer wasmapp.remote = null;
+    _ = try h.eval("ztk::wasm::run -remote; update");
+    try t.expectEqualStrings("a\\x1b]52;c;eA==\\x07b\tc\\x9b", try h.eval("ztk::wasm::tk::visible \"a\\x1b\\]52;c;eA==\\x07b\\tc\\u009b\""));
+}
