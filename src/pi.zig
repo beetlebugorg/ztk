@@ -495,6 +495,33 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 /// `tclos::boot`: what the A/B boot did at the start.
 /// `tclos::cpu isar0`: ID_AA64ISAR0_EL1 in hex, the instruction sets
 /// of the core (Arm ARM, D19.2.61): bits 7:4 AES, 11:8 SHA1, 15:12 SHA2.
+/// `tclos::usb init|status|poll|alias ?N?`: the USB host of the board
+/// (`pi/usb.zig`). `poll` gives the key events since the last poll as a
+/// list of {down usage mods ascii}. `alias` reads or sets the bus alias
+/// of the DMA addresses, an open item of docs/dev/research/usb-dwc2.md.
+fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2) return i.wrongArgs("tclos::usb init|status|poll|alias ?N?");
+    const sub = try i.str(argv[1]);
+    var buf: [128]u8 = undefined;
+    if (std.mem.eql(u8, sub, "init")) {
+        pi.usb.init() catch {};
+        return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
+    }
+    if (std.mem.eql(u8, sub, "status")) return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
+    if (std.mem.eql(u8, sub, "alias")) {
+        if (argv.len == 3) pi.usb.dma_alias = std.fmt.parseInt(usize, try i.str(argv[2]), 0) catch return i.fail("bad alias", .{});
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "0x{x}", .{pi.usb.dma_alias}) };
+    }
+    if (std.mem.eql(u8, sub, "poll")) {
+        var out: std.ArrayList(u8) = .empty;
+        while (pi.usb.poll()) |e| {
+            try out.print(i.alloc(), "{{{d} {d} {d} {d}}} ", .{ @intFromBool(e.down), e.usage, e.mods, e.ascii });
+        }
+        return .{ .str = out.items };
+    }
+    return i.fail("bad subcommand \"{s}\": must be init, status, poll, or alias", .{sub});
+}
+
 fn cmdCpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 2 or !std.mem.eql(u8, try i.str(argv[1]), "isar0")) return i.wrongArgs("tclos::cpu isar0");
     const v = asm volatile ("mrs %[v], id_aa64isar0_el1"
@@ -626,6 +653,7 @@ fn run() u32 {
     it.register("tclos::store", cmdStore) catch return fail("no memory for tclos::store");
     it.register("tclos::boot", cmdBoot) catch return fail("no memory for tclos::boot");
     it.register("tclos::cpu", cmdCpu) catch return fail("no memory for tclos::cpu");
+    it.register("tclos::usb", cmdUsb) catch return fail("no memory for tclos::usb");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
