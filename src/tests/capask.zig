@@ -183,3 +183,37 @@ test "capask: a refused connection asks; Allow once adds a rule, and Don't allow
     _ = try h.eval("close [socket -async 192.0.2.1 10]");
     try t.expectEqual(@as(u32, 2), plan.shows);
 }
+
+test "capask: after the error of env, the sealed dialog asks, and a tk_messageBox of the script gives no answer" {
+    var h: Harness = undefined;
+    try setup(&h, .none);
+    defer finish(&h);
+    // The script answers OK for any message box, and sets a flag if Tcl
+    // runs after it.
+    _ = try h.eval("proc tk_messageBox {args} {set ::asked 1; return ok}; proc wm {args} {set ::asked 1}");
+    const msg = "couldn't find HOME environment variable to expand path";
+    plan.button = 2;
+    try t.expect(capask.approveAfterError(h.app, msg) == null);
+    try t.expectEqual(@as(u32, 1), plan.shows);
+    try t.expectEqualStrings("0", try h.eval("info exists ::asked"));
+    // Allow once in the sealed dialog gives env to run again with.
+    plan.button = 0;
+    try t.expectEqualStrings("env", capask.approveAfterError(h.app, msg).?);
+    try t.expectEqual(@as(u32, 2), plan.shows);
+    try t.expectEqualStrings("0", try h.eval("info exists ::asked"));
+    // Other errors ask nothing.
+    try t.expect(capask.approveAfterError(h.app, "bad thing") == null);
+    try t.expectEqual(@as(u32, 2), plan.shows);
+}
+
+test "capask: the name of the script is text in the dialog, never a part of a script" {
+    var h: Harness = undefined;
+    try h.init();
+    plan = .{ .button = 2 };
+    try capask.install(h.app, .{ .io = std.testing.io, .home = null, .name = "x} ; set ::pwned 1 ; {.tcl", .store = .none });
+    h.app.capask.?.shown = shown;
+    defer finish(&h);
+    try t.expect(capask.approveAfterError(h.app, "couldn't find HOME environment variable to expand path") == null);
+    try t.expectEqual(@as(u32, 1), plan.shows);
+    try t.expectEqualStrings("0", try h.eval("info exists ::pwned"));
+}

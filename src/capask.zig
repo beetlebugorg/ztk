@@ -212,6 +212,25 @@ fn cmdMissing(it: *ztcl.Interp, argv: []const Value, c: ?*ztcl.interp.Cmd) ztcl.
     return it.call(cmd, argv, c);
 }
 
+/// The capability to run the script again with, after the script ended
+/// with the error `msg` of a capability that is off and the user allowed
+/// it in the sealed dialog; null with no dialog, no such error, or no.
+/// No Tcl runs: the script cannot answer for the user, and the name of
+/// the script is text in a label, never a part of a script (ztk#F-01).
+pub fn approveAfterError(app: *App, msg: []const u8) ?[]const u8 {
+    const st = app.capask orelse return null;
+    const m = errreport.missing(msg) orelse return null;
+    // A command of a capability that is off asked already in cmdMissing.
+    if (!std.mem.eql(u8, m.cap, "env")) return null;
+    if (st.busy or app.closing) return null;
+    if (Capability.parse(m.cap)) |bit| if (st.denied & bit != 0) return null;
+    var text = capText(app.it.alloc(), st, m) catch return null;
+    text.always = false;
+    const answer = ask(app, st, text) catch return null;
+    if (answer == .deny) return null;
+    return m.cap;
+}
+
 /// Shows the dialog for `m` and waits for the answer.
 /// The words of a dialog: the request, the detail, and whether it has
 /// the button "Always allow".

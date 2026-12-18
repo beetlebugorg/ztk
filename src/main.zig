@@ -1914,16 +1914,14 @@ fn mainHost(init: std.process.Init) !void {
         // A window app that needs a capability that is off asks the user.
         // Allow runs the program again with the capability.
         if (e == error.TclError and !headless and !shell_mode and !mcp and !mcp_window and own_app == null) {
-            if (ztk.errreport.missing(it.str(it.result) catch "")) |m| {
-                // The dialog of capask.zig asked already for a command.
-                const asked = app.capask != null and !std.mem.eql(u8, m.cap, "env");
-                if (!asked and askPermission(&it, m, path)) {
-                    var again: std.ArrayList([]const u8) = .empty;
-                    try withCapability(arena, &again, args, m.cap);
-                    err.flush() catch {};
-                    const r = std.process.replace(io, .{ .argv = again.items });
-                    err.print("ztk: cannot run again: {s}\n", .{@errorName(r)}) catch {};
-                }
+            // The sealed dialog of capask.zig asks: no Tcl runs after the
+            // script, so the script cannot give the answer.
+            if (ztk.capask.approveAfterError(app, it.str(it.result) catch "")) |cap| {
+                var again: std.ArrayList([]const u8) = .empty;
+                try withCapability(arena, &again, args, cap);
+                err.flush() catch {};
+                const r = std.process.replace(io, .{ .argv = again.items });
+                err.print("ztk: cannot run again: {s}\n", .{@errorName(r)}) catch {};
             }
         }
         scriptError(&it, err, e, args, path, color_err);
@@ -2054,21 +2052,6 @@ fn scriptError(it: *ztcl.Interp, err: *Io.Writer, e: anyerror, args: []const []c
     const info = it.getVarPlain("::errorInfo") catch it.result;
     const text = it.str(info) catch "";
     ztk.errreport.write(err, .{ .msg = msg, .info = text, .args = args, .script = path, .color = color }) catch {};
-}
-
-/// Asks the user in a dialog whether the script may use the capability of
-/// `m`. The windows of the script go first. True for Allow.
-fn askPermission(it: *ztcl.Interp, m: ztk.errreport.Missing, path: []const u8) bool {
-    const name = std.fs.path.basename(if (path.len == 0) "the script" else path);
-    var buf: [1024]u8 = undefined;
-    const script = std.fmt.bufPrint(&buf,
-        \\foreach w [winfo children .] {{ catch {{destroy $w}} }}
-        \\wm title . {{{s}}}
-        \\tk_messageBox -parent . -type okcancel -default cancel -icon warning -title {{Permission}} -message {{{s} wants to use {s}.}} -detail {{It needs the capability "{s}", which is off. OK runs {s} again with it. Cancel quits.}}
-    , .{ name, name, m.what, m.cap, name }) catch return false;
-    const answer = it.eval(script) catch return false;
-    const a = it.str(answer) catch return false;
-    return std.mem.eql(u8, a, "ok");
 }
 
 /// `args` with `cap` added to the first `--allow`, or with `--allow cap`
