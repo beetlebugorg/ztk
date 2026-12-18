@@ -880,6 +880,13 @@ const lift_hold_us: i64 = 40_000;
 var lift_at: ?struct { t: i64, x: f32, y: f32 } = null;
 var touch_drops: u32 = 0;
 
+/// The entropy of `ztcl::crypto random`: the RNG of the Pi, which any
+/// core can call (`rng.fill` holds a lock).
+fn randomFill(_: ?*anyopaque, buf: []u8) bool {
+    pi.rng.fill(buf);
+    return true;
+}
+
 fn pollInput() void {
     if (!pi.usb.isReportDevice()) return;
     if (lift_at) |l| if (now() - l.t >= lift_hold_us) {
@@ -1250,7 +1257,8 @@ fn run() u32 {
     it.output = .{ .ctx = null, .write = write };
     it.hosts.clock = pi.timer.clock;
     it.hosts.event = pi.timer.event;
-    it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.socket) | @backingInt(ztcl.interp.Capability.channels) |
+    it.hosts.random = .{ .fill = &randomFill };
+    it.allow(@backingInt(ztcl.interp.Capability.random) | @backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.socket) | @backingInt(ztcl.interp.Capability.channels) |
         // `file` reaches only the files in memory and the zip of the app:
         // the board has no other file system.
         @backingInt(ztcl.interp.Capability.file)) catch return fail("no memory");
