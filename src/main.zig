@@ -1745,8 +1745,15 @@ fn mainHost(init: std.process.Init) !void {
     defer stop_app.store(null, .release);
     // `tk appdata` and the folder of `game save` on a desktop: the data
     // folders of the user, with the name of the app. A phone backend
-    // gives its own folder.
-    if (platform.app_data.len == 0) {
+    // gives its own folder. An app from a URL gets no folder of the host,
+    // and in the jail of --root the data folder is the root, "/" to the
+    // script, and the saves of a game go to the root or to memory. The
+    // name of the app picks no folder of the host there.
+    if (platform.app_data.len == 0 and from_url) {
+        // None: `tk appdata` is empty, and the saves stay in memory.
+    } else if (platform.app_data.len == 0 and root_dir != null) {
+        app.desktop_data = Io.Dir.cwd().realPathFileAlloc(io, root_dir.?, arena) catch "";
+    } else if (platform.app_data.len == 0) {
         const env = init.environ_map;
         const os = @import("builtin").os.tag;
         const saved_games: ?[]const u8 = if (comptime ztk.windows_enabled) ztk.windows.savedGamesDir(arena) else null;

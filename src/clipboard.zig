@@ -420,6 +420,8 @@ fn clipboardAnswer(app: *App, a: std.mem.Allocator, typ: []const u8) platform.Sh
 /// display, or null.
 fn readShared(app: *App, it: *ztcl.Interp, typ: []const u8) ztcl.Error!?[]const u8 {
     if (app.clipboard.owned and app.clipboard.active) return null;
+    // A sandboxed app reads no other app.
+    if (app.sandboxed) return null;
     const sh = app.shared_display orelse return null;
     const r = (sh.vt.get(sh.ctx, it.alloc(), "CLIPBOARD", typ) catch return null) orelse return null;
     if (!r.ok) return null;
@@ -467,6 +469,7 @@ fn hostCall(app: *App, a: std.mem.Allocator, words: []const Value) platform.Shar
 
 fn hostGet(ctx: *anyopaque, a: std.mem.Allocator, sel: []const u8, typ: []const u8) platform.SharedResult {
     const app: *App = @ptrCast(@alignCast(ctx));
+    if (app.sandboxed) return .{ .ok = false, .data = "the app is sandboxed" };
     if (eq(sel, "CLIPBOARD") and (app.it.getVarOpt("::ztk::priv::sel::owner(CLIPBOARD)") catch null) == null) {
         return clipboardAnswer(app, a, typ);
     }
@@ -489,5 +492,7 @@ fn hostUnfocus(ctx: *anyopaque) void {
 
 fn hostSend(ctx: *anyopaque, a: std.mem.Allocator, script: []const u8) platform.SharedResult {
     const app: *App = @ptrCast(@alignCast(ctx));
+    // `send` from another app runs no script in a sandboxed app.
+    if (app.sandboxed) return .{ .ok = false, .data = "the app is sandboxed" };
     return hostCall(app, a, &.{ .{ .str = "::ztk::priv::display::Send" }, .{ .str = script } });
 }

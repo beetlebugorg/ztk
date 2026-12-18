@@ -1348,6 +1348,8 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // as the folder of an app of `ztk bundle` on a phone, that is the
         // path from the root.
         if (argv.len != 2) return it.wrongArgs("tk appdata");
+        // A sandboxed app has no folder of the host.
+        if (app.sandboxed) return Value.empty;
         const dir = if (app.platform.app_data.len > 0) app.platform.app_data else app.desktop_data;
         if (dir.len == 0) return Value.empty;
         return .{ .str = try @import("scriptpaths.zig").toScript(it, dir) };
@@ -1357,6 +1359,7 @@ pub fn cmdTk(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.E
         // commands name it. In the jail of a root folder, a folder out of
         // the root gives an empty string: the file commands cannot reach it.
         if (argv.len != 2) return it.wrongArgs("tk documents");
+        if (app.sandboxed) return Value.empty;
         const dir = if (app.platform.documents.len > 0) app.platform.documents else app.desktop_documents;
         if (dir.len == 0) return Value.empty;
         // A root in memory (the web build) has no host path: the folder

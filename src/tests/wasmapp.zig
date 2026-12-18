@@ -90,6 +90,20 @@ test "wasm app: a module of a URL runs with no capability and without the host c
         \\set left
     ));
     try t.expectEqualStrings("", try h.eval("concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*]"));
+    // The commands that keep data of the host, the helpers of the shared
+    // display, and the folders of the host are gone too.
+    try t.expectEqualStrings("", try h.eval(
+        \\set left {}
+        \\foreach c {ztk::game ztk::documents ztk::document ztk::get ztk::shortcut ztk::share::sheet
+        \\    ztk::priv::display ztk::priv::spell ztk::priv::get_ci ztk::priv::documents_argv} {
+        \\    if {[llength [info commands $c]]} { lappend left $c }
+        \\}
+        \\set left
+    ));
+    try t.expectEqualStrings("", try h.eval("tk appdata"));
+    try t.expectEqualStrings("", try h.eval("tk documents"));
+    // The widgets work with the helpers that stay.
+    try t.expectEqualStrings("ok", try h.eval("ttk::combobox .c -values {a b}; entry .e; listbox .l; scale .s; destroy .c .e .l .s; set _ ok"));
     try t.expectEqualStrings("invalid command name \"interp\"", try h.evalError("ztk::wasm::tk::call {interp create}"));
     // The clipboard is the store of the app, and the memory has a limit.
     try t.expect(h.app.sandboxed);

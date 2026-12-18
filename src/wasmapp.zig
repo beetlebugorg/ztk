@@ -118,7 +118,11 @@ pub fn isWasm(bytes: []const u8) bool {
 /// The commands that a sandboxed app does not get. Each one reaches the
 /// desktop, another program, or the files of the program outside the
 /// window of the app. The clipboard commands stay: they use the store of
-/// the app only (`App.sandboxed`).
+/// the app only (`App.sandboxed`). The commands of `::ztk` and
+/// `::ztk::priv` are an allowlist: a command that a later change adds
+/// is gone in the sandbox until it is named here. The namespaces of
+/// `::ztk` other than `priv`, `dialog`, and `wasm` go, and the share
+/// sheet.
 const sandbox_script =
     \\foreach ztk_c {
     \\    send interp package zipfs source cd pwd glob open file exec socket load
@@ -129,6 +133,25 @@ const sandbox_script =
     \\foreach ztk_c [concat [info commands ::ztk::mac::*] [info commands ::ztk::win::*] [info commands ::ztcl::*]] {
     \\    if {$ztk_c ne "::ztcl::wasm"} { catch {rename $ztk_c {}} }
     \\}
+    \\foreach ztk_c [info commands ::ztk::*] {
+    \\    if {[namespace tail $ztk_c] ni {
+    \\        accessible animate badge canvas class clock draw flex has keyboard
+    \\        limit photo platform scene style titlebar tooltip tree
+    \\    }} { catch {rename $ztk_c {}} }
+    \\}
+    \\foreach ztk_c [info commands ::ztk::priv::*] {
+    \\    if {[info procs $ztk_c] eq "" && [namespace tail $ztk_c] ni {
+    \\        attribtable button check checkvar combo entry entry_var focus_follow
+    \\        focus_move focus_ok imageerror listbox listboxvar menu menubutton
+    \\        notebook paned photostringmatch progress progressvar scale scalevar
+    \\        scroll_retry scrollbar spin text textvar tk_core treeview vwait
+    \\    }} { catch {rename $ztk_c {}} }
+    \\}
+    \\foreach ztk_c [namespace children ::ztk] {
+    \\    if {[namespace tail $ztk_c] ni {priv dialog wasm}} { catch {namespace delete $ztk_c} }
+    \\}
+    \\foreach ztk_c [info commands ::ztk::share::*] { catch {rename $ztk_c {}} }
+    \\catch {namespace delete ::ztk::priv::display}
     \\unset ztk_c
     \\
 ;
