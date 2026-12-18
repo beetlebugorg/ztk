@@ -77,6 +77,29 @@ proc ::tclos::wifi {cmd args} { if {$cmd eq "ap" && [lindex $args 0] eq "start"}
 update
 check fallback $::workshop::ui::screen wifi
 
+# After the setup: the key from a phone on the home Wi-Fi.
+rename ::tclos::wifi {}
+rename ::tclos::wifi_ok ::tclos::wifi
+dict set ::wifi addr 127.0.0.1
+rename ::tclos::wifi ::tclos::wifi_home
+proc ::tclos::wifi {cmd args} {
+    if {$cmd eq "status"} { return [dict create state up addr [dict get $::wifi addr]] }
+    ::tclos::wifi_home $cmd {*}$args
+}
+::workshop::ui::show setup
+dict set ::wifi ap off
+::workshop::ui::phoneStart
+update
+check home-screen $::workshop::ui::screen pair
+check home-step $::workshop::pairscreen::step 2
+check home-no-ap [dict get $::wifi ap] off
+check home-post [lindex [split [post "key=sk-home"] "\r"] 0] {HTTP/1.? 200*}
+wait 800
+check home-key [::workshop::store::setting key] sk-home
+check home-back $::workshop::ui::screen setup
+check home-closed $::workshop::pair::server {}
+check no-poll-left [lsearch -all -inline [lmap a [after info] {lindex [after info $a] 0}] *pairscreen::watch*] {}
+
 file delete -force $data
 puts [expr {$fails ? "$fails failed" : "all passed"}]
 exit [expr {$fails > 0}]

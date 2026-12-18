@@ -29,6 +29,8 @@ namespace eval ::workshop::pairscreen {
     if {![info exists port]} { set port 80 }
     variable got {}
     variable poll ""
+    # setup: the network of the board; home: the home Wi-Fi.
+    variable mode setup
     # Called with no argument once the board is online and the key is
     # set, or with the word "screen" to ask on the screen instead.
     variable finish ""
@@ -54,6 +56,7 @@ proc ::workshop::pairscreen::build {f} {
 proc ::workshop::pairscreen::start {f done} {
     variable sec; variable addr; variable step; variable got; variable finish; variable port
     variable frame $f
+    variable mode setup
     set finish $done
     set got {}
     set sec [::workshop::pair::secrets]
@@ -74,15 +77,44 @@ proc ::workshop::pairscreen::start {f done} {
     watch
 }
 
+# After the setup: the board is on the home Wi-Fi, and a phone on the
+# same network types the key on the page. No network of the board.
+# DONE gets no argument after the key, and "screen" when the page closed
+# or the board has no address.
+proc ::workshop::pairscreen::startHome {f done} {
+    variable sec; variable addr; variable step; variable got; variable finish; variable port
+    variable frame $f
+    variable mode home
+    variable note ""
+    set finish $done
+    set got {}
+    set sec [::workshop::pair::secrets]
+    if {[catch {::tclos::wifi status} st] || ![dict exists $st addr] || [dict get $st addr] eq ""} {
+        {*}$finish screen
+        return
+    }
+    set addr [dict get $st addr]
+    if {[catch {::workshop::pair::start $port [dict get $sec code] \
+            {{key {The key of the API} secret}} ::workshop::pairscreen::took}]} {
+        {*}$finish screen
+        return
+    }
+    set step 2
+    draw
+    watch
+}
+
 # Each second until the join: step 2 once a phone is on the network of
 # the board, and the end of the network when the page closed by itself
 # (10 minutes with no request): then the setup asks on the screen.
 proc ::workshop::pairscreen::watch {} {
     variable step; variable poll; variable finish
-    set poll ""
+    # A new start while a poll waits: one poll only.
+    if {$poll ne ""} { after cancel $poll; set poll "" }
     if {$step >= 4} return
+    variable mode
     if {$::workshop::pair::server eq ""} {
-        catch {::tclos::wifi ap stop}
+        if {$mode eq "setup"} { catch {::tclos::wifi ap stop} }
         {*}$finish screen
         return
     }
@@ -112,6 +144,15 @@ proc ::workshop::pairscreen::took {what args} {
         return
     }
     # done: the board leaves its network and joins the home one.
+    variable mode; variable finish; variable poll
+    if {$mode eq "home"} {
+        ::workshop::pair::stop
+        if {$poll ne ""} { after cancel $poll; set poll "" }
+        set got {}
+        set step 4
+        after 300 $finish
+        return
+    }
     after 300 ::workshop::pairscreen::join
 }
 
@@ -152,17 +193,17 @@ proc ::workshop::pairscreen::failed {why} {
 }
 
 proc ::workshop::pairscreen::stop {} {
-    variable poll
+    variable poll; variable mode
     ::workshop::pair::stop
-    if {$poll ne ""} { after cancel $poll }
-    catch {::tclos::wifi ap stop}
+    if {$poll ne ""} { after cancel $poll; set poll "" }
+    if {$mode eq "setup"} { catch {::tclos::wifi ap stop} }
 }
 
 # A font of SIZE points at the scale U.
 proc ::workshop::pairscreen::F {u size {bold ""}} { list TkDefaultFont [expr {max(9, round($size * $u))}] {*}$bold }
 
 proc ::workshop::pairscreen::draw {} {
-    variable frame; variable step; variable sec; variable addr; variable port; variable note
+    variable frame; variable step; variable sec; variable addr; variable port; variable note; variable mode
     if {![info exists frame] || ![winfo exists $frame.c]} return
     set c $frame.c
     $c delete all
@@ -170,6 +211,7 @@ proc ::workshop::pairscreen::draw {} {
     set h [winfo height $c]
     if {$w < 50 || $sec eq ""} return
     set u [expr {min($w, $h) / 1080.0}]
+    set home [expr {$mode eq "home"}]
     set wide [expr {$w >= $h * 1.2}]
     # The code of the step.
     set text [expr {$step == 1 ? [::workshop::qr::wifi [dict get $sec ssid] [dict get $sec password]] \
@@ -199,22 +241,27 @@ proc ::workshop::pairscreen::draw {} {
         1 {format "Network  %s" [dict get $sec ssid]}
         2 {string cat "Waiting for your phone…"}
         3 {string cat "Your phone is typing…"}
-        default {string cat "Joining your Wi-Fi…"}
+        default {expr {$home ? "Saved." : "Joining your Wi-Fi…"}}
     }]
     $c create text [expr {$qx + $side / 2.0}] [expr {$qy + $side + $pad + 40 * $u}] -text $cap -fill #8f8a80 -font [F $u 18]
     # The title and the steps.
-    $c create text $lx $ty -anchor w -text "Set up with your phone" -fill #f4efe6 -font [F $u 44 bold]
+    $c create text $lx $ty -anchor w -text [expr {$home ? "Type on your phone" : "Set up with your phone"}] -fill #f4efe6 -font [F $u 44 bold]
     set sub [expr {[info exists note] && $note ne "" ? $note : "Your phone's keyboard is easier than this screen. Nothing you type is shown here."}]
     $c create text $lx [expr {$ty + 50 * $u}] -anchor nw -width $tw -fill [expr {[info exists note] && $note ne "" ? "#ff9a5a" : "#a8a197"}] -font [F $u 20] -text $sub
     set y [expr {$ty + 200 * $u}]
     set n 1
-    foreach {title sub} {
+    set steps [expr {$home ? {
+        {Open the page} {Scan with a phone on the same Wi-Fi.}
+        {Type on your phone} {Your key goes to this board only.}
+    } : {
         {Join the setup Wi-Fi} {Point your camera at the code, and tap Join.}
         {Open the setup page} {Scan the new code. It works for this phone only.}
         {Type on your phone} {Your home Wi-Fi and its password, then your key.}
-    } {
-        set on [expr {$n == $step}]
-        set done [expr {$n < $step}]
+    }}]
+    foreach {title sub} $steps {
+        set k [expr {$home ? $n + 1 : $n}]
+        set on [expr {$k == $step}]
+        set done [expr {$k < $step}]
         set col [expr {$on ? "#ff9a5a" : ($done ? "#6f9a6a" : "#4a4640")}]
         set r [expr {26 * $u}]
         $c create oval $lx [expr {$y - $r}] [expr {$lx + 2 * $r}] [expr {$y + $r}] -fill [expr {$on ? "#ff9a5a" : "#0c0b0a"}] -outline $col -width [expr {max(1, 3 * $u)}]
@@ -224,5 +271,5 @@ proc ::workshop::pairscreen::draw {} {
         set y [expr {$y + 130 * $u}]
         incr n
     }
-    $c create text [expr {$w - 104 * $u}] [expr {$h - 60 * $u}] -anchor e -text "The setup network closes by itself in 10 minutes." -fill #4a4640 -font [F $u 15]
+    $c create text [expr {$w - 104 * $u}] [expr {$h - 60 * $u}] -anchor e -text [expr {$home ? "The page closes by itself in 10 minutes." : "The setup network closes by itself in 10 minutes."}] -fill #4a4640 -font [F $u 15]
 }

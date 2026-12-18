@@ -1,2 +1,3 @@
 <!-- area: examples -->
 - Workshop: set up a TclOS board with a phone. On the first run with no network, the board starts its own Wi-Fi with a random name and password and shows it as a QR code. A second code opens a one-time page on the board, where the phone types the home Wi-Fi and the API key. The board then closes its network and joins the home Wi-Fi. The page serves only the first phone, and the network closes after 10 minutes with no request. The QR encoder (versions 1 to 10, level M) is in Tcl.
+- Workshop: after the setup, Settings has "Type on phone": a phone on the same Wi-Fi scans a code and types the key on a one-time page of the board.

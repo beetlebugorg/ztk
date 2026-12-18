@@ -165,6 +165,9 @@ proc ::workshop::ui::build {} {
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
     ttk::button .setup.save -text "Next  →" -command ::workshop::ui::saveSetup -style Accent.TButton
     pack .setup.list -in .setup.keys -side left
+    # On TclOS a phone on the same Wi-Fi can type the key.
+    ttk::button .setup.phone -text "Type on phone" -command ::workshop::ui::phoneStart
+    if {[info commands ::tclos::wifi] ne ""} { pack .setup.phone -in .setup.keys -side left -padx {8 8} }
     pack .setup.save -in .setup.keys -side right
     raise .setup.list .setup.keys
     raise .setup.save .setup.keys
@@ -810,6 +813,23 @@ proc ::workshop::ui::pairDone {{how ""}} {
     setupStartQuiet
     # A key from the phone: the models come next, as after Save.
     if {[::workshop::store::setting key] ne "" && [::workshop::store::setting model] eq ""} { listModels }
+}
+
+# The key from a phone on the home Wi-Fi (pairscreen.tcl).
+proc ::workshop::ui::phoneStart {} {
+    show pair
+    ::workshop::pairscreen::startHome .pair ::workshop::ui::phoneDone
+}
+
+proc ::workshop::ui::phoneDone {{how ""}} {
+    ::workshop::pairscreen::stop
+    show setup
+    if {$how eq "screen"} {
+        .setup.note configure -text "The phone page could not start. Type the key here."
+        return
+    }
+    .setup.note configure -text "The key came from your phone. It stays on this device."
+    if {[::workshop::store::setting model] eq ""} { listModels }
 }
 
 proc ::workshop::ui::setupStartQuiet {} {
