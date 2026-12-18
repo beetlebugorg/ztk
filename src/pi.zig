@@ -281,12 +281,18 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     const t1 = now();
     // The areas that changed go straight to a screen of the same layout.
     const same = fb.rotation == .r0 and fb.format == .xrgb8888 and fb.stride == fb.width * 4;
+    // The dot is out of the frame buffer while the frame goes in, so the
+    // pixels under it stay those of the app.
+    dotLock();
+    dotRemove();
     if (same) {
         _ = Headless.copyTo(ctx, fb.mem, fb.width, fb.height, &presented_seq);
     } else if (Headless.drawn(ctx, &presented_seq)) |d| {
         const im = d.image;
         if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
     }
+    dotPlace();
+    dotUnlock();
     const t2 = now();
     last_damage = Headless.lastDamage(ctx);
     const c1 = pi.probe.counters();
@@ -437,6 +443,74 @@ fn parseTouch(r: []const u8) ?TouchReport {
 /// Reads the USB port and gives each new report of the touch panel to
 /// the first window as a touch: began when the tip goes down, moved
 /// while it stays down, and ended when it goes up.
+/// The touch dot in the frame buffer: the pixels under it, its place,
+/// and the place that the last touch report asks for. A lock keeps the
+/// copy of a frame (`drawAndShow`) and a move (`pollInput`) apart.
+const dot_side = 40;
+var dot_img: [dot_side * dot_side]u32 = undefined;
+var dot_img_ok = false;
+var dot_under: [dot_side * dot_side]u32 = undefined;
+var dot_at: ?[2]u32 = null;
+var dot_want: ?[2]u32 = null;
+var dot_lock = std.atomic.Value(bool).init(false);
+var screen_h: u32 = 0;
+
+fn dotLock() void {
+    while (dot_lock.swap(true, .acquire)) std.atomic.spinLoopHint();
+}
+
+fn dotUnlock() void {
+    dot_lock.store(false, .release);
+}
+
+fn dotRow(y: u32) [*]u32 {
+    return @ptrCast(@alignCast(chrome_rows.mem.ptr + @as(usize, y) * chrome_rows.pitch));
+}
+
+fn dotRemove() void {
+    const at = dot_at orelse return;
+    for (0..dot_side) |j| @memcpy(dotRow(at[1] + @as(u32, @intCast(j)))[at[0]..][0..dot_side], dot_under[j * dot_side ..][0..dot_side]);
+    dot_at = null;
+}
+
+fn dotPlace() void {
+    const want = dot_want orelse return;
+    if (!pi_fb.buffer.xrgb or chrome_rows.width < dot_side or screen_h < dot_side) return;
+    if (!dot_img_ok) {
+        for (0..dot_side) |j| for (0..dot_side) |i| {
+            dot_img[j * dot_side + i] = pi.cursor.dotPixel(dot_side, @intCast(i), @intCast(j), 0xff7a45);
+        };
+        dot_img_ok = true;
+    }
+    const x0 = @min(want[0] -| dot_side / 2, chrome_rows.width - dot_side);
+    const y0 = @min(want[1] -| dot_side / 2, screen_h - dot_side);
+    for (0..dot_side) |j| {
+        const row = dotRow(y0 + @as(u32, @intCast(j)))[x0..][0..dot_side];
+        @memcpy(dot_under[j * dot_side ..][0..dot_side], row);
+        for (row, dot_img[j * dot_side ..][0..dot_side]) |*d, c| {
+            const a = c >> 24;
+            if (a == 0) continue;
+            var o: u32 = 0;
+            inline for (.{ 0, 8, 16 }) |sh| {
+                const f = (c >> sh) & 0xff;
+                const b = (d.* >> sh) & 0xff;
+                o |= ((f * a + b * (255 - a) + 127) / 255) << sh;
+            }
+            d.* = o;
+        }
+    }
+    dot_at = .{ x0, y0 };
+}
+
+/// Moves the dot to WANT, a point of the frame buffer, or takes it away.
+fn dotMove(want: ?[2]u32) void {
+    dotLock();
+    defer dotUnlock();
+    dot_want = want;
+    dotRemove();
+    dotPlace();
+}
+
 /// The hardware cursor under the finger: on by default, and
 /// `tclos::cursor on|off` turns it on or off.
 var cursor_on = true;
@@ -460,7 +534,7 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     }
     if (std.mem.eql(u8, a, "on")) cursor_on = true else if (std.mem.eql(u8, a, "off")) {
         cursor_on = false;
-        _ = pi.cursor.show(false, 0, 0);
+        dotMove(null);
     } else return i.fail("bad state \"{s}\": must be on or off", .{a});
     return .{ .str = "" };
 }
@@ -486,9 +560,11 @@ fn pollInput() void {
     const app_h: f32 = @floatFromInt(chrome_rows.y0);
     const x = sx / k;
     const y = @min(sy, app_h - 1) / k;
-    // The hardware cursor follows the finger at once, before the app
-    // draws its next frame (`pi.cursor`).
-    if (cursor_on) _ = pi.cursor.show(r.tip, @intFromFloat(sx), @intFromFloat(sy));
+    // The dot follows the finger at once, before the app draws its next
+    // frame. The firmware cursor (`pi.cursor`) takes the calls but this
+    // display shows nothing of it (measured on the board), so the dot
+    // goes into the frame buffer here.
+    dotMove(if (cursor_on and r.tip) .{ @intFromFloat(sx), @intFromFloat(sy) } else null);
     if (r.tip) {
         head.touch(w, 0, if (touch_down) .moved else .began, x, y);
         touch_down = true;
@@ -813,6 +889,7 @@ fn run() u32 {
     const app_h = f.height - chrome.height;
     pi_fb.buffer = .{ .base = f.base, .size = @as(usize, f.pitch) * app_h, .width = f.width, .height = app_h, .pitch = f.pitch, .xrgb = f.format == .xrgb8888 };
     chrome_rows = .{ .mem = @as([*]u8, @ptrFromInt(f.base))[0..f.size], .pitch = f.pitch, .width = f.width, .y0 = app_h };
+    screen_h = f.height;
     chrome.init(gpa);
     fb = fbdev.Fbdev.open(gpa, "pi", .r0, &pi_fb.host) catch |e| return fail(@errorName(e));
     it.init(gpa) catch return fail("no memory for the interpreter");
@@ -857,8 +934,6 @@ fn run() u32 {
     // The Wi-Fi core polls the port all the time, so a touch reaches the
     // app in a few ms, also while this core draws a frame.
     pi.wifi.extra_poll = pi.usb.pollReports;
-    // A dot of 40 pixels of the frame buffer, about 17 on the panel.
-    _ = pi.cursor.setDot(40, 0xff7a45);
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
