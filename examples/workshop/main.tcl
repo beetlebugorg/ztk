@@ -78,7 +78,7 @@ proc ::workshop::ui::show {name} {
     if {$name in {setup wifi}} { setupLayout }
     if {$name eq "chat"} {
         chatLayout
-        if {[empty]} { ::workshop::face::say "What do you want to build today?" }
+        if {[empty]} { ::workshop::face::say "Hi, I'm Bit. Tell me an idea, and I'll make it a program." }
     }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
 }
@@ -187,8 +187,8 @@ proc ::workshop::ui::build {} {
     ttk::label .chat.bar.t -text Workshop -style Title.TLabel
     ttk::button .chat.bar.programs -text Programs -command {::workshop::ui::show programs}
     ttk::button .chat.bar.settings -text Settings -command {::workshop::ui::show setup}
-    ttk::label .chat.bar.voice -style Status.TLabel
-    ttk::checkbutton .chat.bar.mute -text Mute -variable ::workshop::ui::muted -command ::workshop::ui::muteChanged
+    ttk::label .chat.bar.voice -style Caption.TLabel
+    ttk::checkbutton .chat.bar.mute -text Mute -variable ::workshop::ui::muted -command ::workshop::ui::muteChanged -style Toolbutton
     pack .chat.bar.t -side left
     if {[voiceReady]} { pack .chat.bar.voice .chat.bar.mute -side left -padx {12 0} }
     pack .chat.bar.settings .chat.bar.programs -side right -padx 4
@@ -231,7 +231,7 @@ proc ::workshop::ui::build {} {
     pack .chat.status -in .chat.strip -side left -fill x -expand 1
     raise .chat.status .chat.strip
     ttk::frame .chat.in
-    ttk::entry .chat.in.e
+    ttk::entry .chat.in.e -placeholder "Tell Bit what to build…"
     ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
     ttk::button .chat.in.cancel -text Cancel -command ::workshop::ui::cancelPending
     pack .chat.in.send -side right -padx {6 0}
@@ -839,6 +839,18 @@ proc ::workshop::ui::greet {} {
     focus .chat.in.e
 }
 
+# Bit's display shows the first sentence of each reply as it comes.
+proc ::workshop::ui::headline {text} {
+    variable reply
+    if {![info exists reply] || $reply eq "\0"} { return }
+    append reply $text
+    if {[regexp {^\s*([^\n`]*?[.!?])(\s|$)} $reply - first] || [string length $reply] > 160} {
+        if {![info exists first]} { set first "[string range [string trim $reply] 0 120]…" }
+        ::workshop::face::say $first
+        set reply "\0"
+    }
+}
+
 proc ::workshop::ui::idea {text} {
     .chat.in.e delete 0 end
     .chat.in.e insert 0 "Make me [string tolower [string index $text 0]][string range $text 1 end]"
@@ -869,6 +881,8 @@ proc ::workshop::ui::log {text {tag ""}} {
     .chat.log configure -state disabled
     .chat.log see end
     if {$was} { ::workshop::face::say ""; chatLayout }
+    # The end stays in view once the talk has its size.
+    after idle {catch {.chat.log see end}}
 }
 
 # Shows the text of an answer as it streams, with each block of code
@@ -897,14 +911,16 @@ proc ::workshop::ui::send {} {
     if {$t eq "" || $::workshop::session::busy} { return }
     .chat.in.e delete 0 end
     pack forget .chat.retry .chat.settings
-    log "\n$t\n" user
+    log "$t\n" user
+    variable reply ""
+    ::workshop::face::say "Let me think…"
     ::workshop::session::ask $t
 }
 
 # The callbacks of the session.
 proc ::workshop::ui::view {kind args} {
     switch -- $kind {
-        chunk { ::workshop::face::talk [lindex $args 0]; chunk [lindex $args 0] }
+        chunk { ::workshop::face::talk [lindex $args 0]; chunk [lindex $args 0]; headline [lindex $args 0] }
         answer { chunk "\n"; set ::workshop::ui::fence 0; set ::workshop::ui::partial "" }
         status {
             set say [voice [lindex $args 0]]
