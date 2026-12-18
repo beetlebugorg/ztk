@@ -1822,7 +1822,7 @@ fn mainHost(init: std.process.Init) !void {
         const home = init.environ_map.get(if (builtin.os.tag == .windows) "USERPROFILE" else "HOME");
         const given_net = cli_net;
         if (!headless and !mcp) {
-            if (try ztk.runperm.pending(io, arena, home, prep.allow & ~run_given_allow, prep.grants & ~givenGrants(app), prep.net, given_net, prep.code)) |p| {
+            if (try ztk.runperm.pending(io, arena, home, .{ .folder = prep.folder, .confine = ztcl.scriptallow.confinement(root_dir) }, prep.allow & ~run_given_allow, prep.grants & ~givenGrants(app), prep.net, given_net, prep.code)) |p| {
                 _ = try it.eval(ztk.runperm.dialog_script);
                 _ = try it.eval(try ztk.runperm.showCommand(arena, prep.name, p));
                 app.runScript("tkwait variable ::ztk::priv::perm::answer\n::ztk::priv::perm::done") catch {};
@@ -1880,12 +1880,13 @@ fn mainHost(init: std.process.Init) !void {
             if (Io.Dir.cwd().realPathFileAlloc(io, path, arena)) |real| {
                 const key = ztcl.scriptallow.hash(real, text);
                 store = .{ .script = key };
-                const bits = ztk.capask.storedScript(io, arena, home, &key);
+                const bits = ztk.capask.storedScript(io, arena, home, &key, ztcl.scriptallow.confinement(root_dir));
                 if (bits != 0) try it.allow(bits);
             } else |_| {}
         }
         const name = if (run_prep) |p| p.name else std.fs.path.basename(if (path.len == 0) "the script" else path);
-        try ztk.capask.install(app, .{ .io = io, .home = home, .name = name, .store = store });
+        const where: ztk.runperm.Where = .{ .folder = if (run_prep) |p| p.folder else null, .confine = ztcl.scriptallow.confinement(root_dir) };
+        try ztk.capask.install(app, .{ .io = io, .home = home, .name = name, .store = store, .where = where });
     }
     defer ztk.capask.deinit(app);
     var status: u8 = 0;

@@ -145,18 +145,20 @@ test "capask: Always allow writes one line, and the next run reads it" {
     var h: Harness = undefined;
     try h.init();
     plan = .{ .button = 1 };
-    try capask.install(h.app, .{ .io = std.testing.io, .home = home, .name = "test.tcl", .store = .{ .script = key } });
+    try capask.install(h.app, .{ .io = std.testing.io, .home = home, .name = "test.tcl", .store = .{ .script = key }, .where = .{ .folder = null, .confine = "host" } });
     h.app.capask.?.shown = shown;
     defer finish(&h);
     try t.expectStringStartsWith(try h.evalError("socket"), "wrong # args");
     try t.expectEqual(@as(u32, 1), plan.shows);
     var arena = std.heap.ArenaAllocator.init(t.allocator);
     defer arena.deinit();
-    const bits = capask.storedScript(std.testing.io, arena.allocator(), home, &key);
+    const bits = capask.storedScript(std.testing.io, arena.allocator(), home, &key, "host");
     try t.expectEqual(@backingInt(@import("ztcl").interp.Capability.socket), bits);
     // Another script has no line.
     const other = @import("ztcl").scriptallow.hash("/a/other.tcl", "socket");
-    try t.expectEqual(@as(u32, 0), capask.storedScript(std.testing.io, arena.allocator(), home, &other));
+    try t.expectEqual(@as(u32, 0), capask.storedScript(std.testing.io, arena.allocator(), home, &other, "host"));
+    // A run under --root does not get the answer of a run on the host.
+    try t.expectEqual(@as(u32, 0), capask.storedScript(std.testing.io, arena.allocator(), home, &key, "/jail"));
 }
 
 test "capask: a refused connection asks; Allow once adds a rule, and Don't allow asks no more" {

@@ -66,6 +66,9 @@ pub const Options = struct {
     /// The name of the app in the dialog.
     name: []const u8,
     store: Store = .none,
+    /// The folder of the project and the confinement of the run, for the
+    /// stored answers.
+    where: runperm.Where = .{ .folder = null, .confine = "" },
 };
 
 pub const State = struct {
@@ -74,6 +77,8 @@ pub const State = struct {
     home: ?[]const u8,
     name: []const u8,
     store: Store,
+    /// Borrowed: it lives as long as the run.
+    where: runperm.Where,
     /// The capabilities of "Don't allow" in this run.
     denied: u64 = 0,
     busy: bool = false,
@@ -93,7 +98,7 @@ pub const State = struct {
 /// Installs the dialog in the main interpreter of `app`.
 pub fn install(app: *App, o: Options) !void {
     const st = try app.gpa.create(State);
-    st.* = .{ .prev = app.it.missing, .io = o.io, .home = o.home, .name = try app.gpa.dupe(u8, o.name), .store = o.store, .net_arena = .init(app.gpa) };
+    st.* = .{ .prev = app.it.missing, .io = o.io, .home = o.home, .name = try app.gpa.dupe(u8, o.name), .store = o.store, .where = o.where, .net_arena = .init(app.gpa) };
     app.capask = st;
     app.it.missing = .{ .name = "unknown", .impl = .{ .native = cmdMissing } };
     app.it.hosts.net_ask = netAsk;
@@ -115,14 +120,14 @@ pub fn deinit(app: *App) void {
 
 /// The capabilities of the lines of the store for the script of hash
 /// `key`, to turn on at the start of a run.
-pub fn storedScript(io: Io, a: std.mem.Allocator, home: ?[]const u8, key: []const u8) u64 {
+pub fn storedScript(io: Io, a: std.mem.Allocator, home: ?[]const u8, key: []const u8, confine: []const u8) u64 {
     const store = consent.readStore(runperm.asker(io, a, home));
-    return linesOf(a, store.text, key, null);
+    return linesOf(a, store.text, key, confine, null);
 }
 
 /// The capabilities of the lines for `key` in `text`, and with `out`, the
 /// text with those lines left out.
-fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, out: ?*std.ArrayList(u8)) u64 {
+fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, want: []const u8, out: ?*std.ArrayList(u8)) u64 {
     var bits: u64 = 0;
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |line| {
@@ -131,7 +136,7 @@ fn linesOf(a: std.mem.Allocator, text: []const u8, key: []const u8, out: ?*std.A
         const names = f.next();
         const confine = f.next();
         const mine = std.mem.eql(u8, k, key) and names != null and confine != null and f.next() == null and
-            std.mem.eql(u8, confine.?, sa.confinement(null));
+            want.len > 0 and std.mem.eql(u8, confine.?, want);
         if (mine) {
             if (Capability.parse(names.?)) |b| bits |= b;
         } else if (out) |o| if (line.len > 0) {
@@ -147,8 +152,10 @@ fn saveScript(st: *State, a: std.mem.Allocator, key: []const u8, bit: u64) bool 
     const store = consent.readStore(q);
     const path = store.path orelse return false;
     var rest: std.ArrayList(u8) = .empty;
-    const have = linesOf(a, store.text, key, &rest);
-    const line = sa.storeLine(a, key, sa.withIncluded(have | bit), sa.confinement(null)) catch return false;
+    const confine = st.where.confine;
+    if (confine.len == 0 or !sa.storable(confine)) return false;
+    const have = linesOf(a, store.text, key, confine, &rest);
+    const line = sa.storeLine(a, key, sa.withIncluded(have | bit), confine) catch return false;
     const all = std.mem.concat(a, u8, &.{ rest.items, line }) catch return false;
     return consent.saveStore(q, path, all);
 }
@@ -158,7 +165,7 @@ fn save(st: *State, a: std.mem.Allocator, bit: u64) bool {
         .none => return false,
         .script => |k| return saveScript(st, a, &k, bit),
         .project => |code| {
-            const p = (runperm.pending(st.io, a, st.home, bit, 0, null, null, code) catch return false) orelse return true;
+            const p = (runperm.pending(st.io, a, st.home, st.where, bit, 0, null, null, code) catch return false) orelse return true;
             return runperm.save(st.io, a, st.home, p) catch false;
         },
     }

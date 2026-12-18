@@ -41,6 +41,8 @@ pub const Pending = struct {
     key: [64]u8,
     net_key: [64]u8,
     confine: []const u8,
+    /// The real path of the folder was not read: store no answer.
+    folder_unknown: bool = false,
     code: [64]u8,
 };
 
@@ -102,10 +104,19 @@ pub fn asker(io: Io, a: std.mem.Allocator, home: ?[]const u8) consent.Asker {
     return .{ .io = io, .a = a, .in = &S.in, .out = &S.out.writer, .home = home, .cmd = "ztk run" };
 }
 
-/// What the project of this folder asks for that `--net` and the store
-/// do not give, or null when nothing needs an answer or the real path of
-/// the folder cannot be read (then the terminal question decides).
-pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, allow: u64, grants: u8, net: ?[]const u8, given_net: ?[]const u8, code: [64]u8) !?Pending {
+/// Where a run is: the real path of the folder of the project, or null
+/// when it cannot be read, and the confinement of the run (the --root
+/// folder, or "host"). A stored answer counts only for the same folder
+/// and the same confinement.
+pub const Where = struct {
+    folder: ?[]const u8,
+    confine: []const u8,
+};
+
+/// What the project of `w.folder` asks for that `--net` and the store
+/// do not give, or null when nothing needs an answer. With no folder, no
+/// stored answer counts, and `save` stores none.
+pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, w: Where, allow: u64, grants: u8, net: ?[]const u8, given_net: ?[]const u8, code: [64]u8) !?Pending {
     const policy: ?[]const u8 = if (net) |n| blk: {
         const t = std.mem.trim(u8, n, " \t");
         if (t.len == 0 or std.mem.eql(u8, t, "loopback")) break :blk null;
@@ -113,30 +124,31 @@ pub fn pending(io: Io, a: std.mem.Allocator, home: ?[]const u8, allow: u64, gran
         break :blk t;
     } else null;
     if (allow == 0 and grants == 0 and policy == null) return null;
-    const folder = Io.Dir.cwd().realPathFileAlloc(io, ".", a) catch return null;
+    const folder = w.folder orelse "";
     const key = sa.projectKey(folder);
     const net_key = sa.netKey(folder);
-    const confine = sa.confinement(null);
-    const store = consent.readStore(asker(io, a, home));
-    const prev = sa.projectStored(store.text, &key, confine);
+    const confine = w.confine;
+    const text: []const u8 = if (w.folder != null) consent.readStore(asker(io, a, home)).text else "";
+    const prev = sa.projectStored(text, &key, confine);
     const changed = if (prev) |pv| !std.mem.eql(u8, pv.code, &code) else false;
     const keep: u64 = if (prev) |pv| (if (changed) 0 else sa.withIncluded(pv.have) & allow) else 0;
     var need = allow & ~keep;
     if (need & @backingInt(Capability.exec) != 0) need &= ~@backingInt(Capability.env);
-    const left = if (policy) |p| (if (sa.netStored(store.text, &net_key, p, &code)) null else p) else null;
+    const left = if (policy) |p| (if (sa.netStored(text, &net_key, p, &code)) null else p) else null;
     const grant_key = grantKey(folder);
-    const grants_left = try grantsLeft(a, store.text, &grant_key, grants, &code);
+    const grants_left = try grantsLeft(a, text, &grant_key, grants, &code);
     if (need == 0 and grants_left == 0 and left == null) return null;
-    return .{ .need = need, .grants = grants_left, .grant_key = grant_key, .net = left, .keep = keep, .changed = changed, .key = key, .net_key = net_key, .confine = confine, .code = code };
+    return .{ .need = need, .grants = grants_left, .grant_key = grant_key, .net = left, .keep = keep, .changed = changed, .key = key, .net_key = net_key, .confine = confine, .code = code, .folder_unknown = w.folder == null };
 }
 
 /// Stores the answer "always" for `p`. False when the store cannot be
 /// written.
 pub fn save(io: Io, a: std.mem.Allocator, home: ?[]const u8, p: Pending) !bool {
+    if (p.folder_unknown) return false;
     const q = asker(io, a, home);
     const store = consent.readStore(q);
     const path = store.path orelse return false;
-    if (!sa.storable(p.confine) or !sa.storable(&p.key)) return false;
+    if (p.confine.len == 0 or !sa.storable(p.confine) or !sa.storable(&p.key)) return false;
     var all = store.text;
     if (p.need != 0) all = try sa.projectStore(a, all, &p.key, sa.withIncluded(p.keep | p.need), p.confine, &p.code);
     if (p.grants != 0) all = try sa.netStore(a, all, &p.grant_key, try grantNames(a, p.grants, ","), &p.code);
@@ -204,4 +216,25 @@ test "runperm: the key allow gives the grants of ztk apart from the capabilities
     // The dialog names the grants after the capabilities.
     const cmd = try showCommand(a, "Probe", .{ .need = @backingInt(Capability.file), .grants = 3, .net = null, .keep = 0, .changed = false, .key = key, .net_key = key, .confine = "host", .code = code });
     try std.testing.expect(std.mem.indexOf(u8, cmd, "{file webview chromium}") != null);
+}
+
+test "pending: a stored answer counts only for its folder and its confinement" {
+    const io = std.testing.io;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const home = try tmp.dir.realPathFileAlloc(io, ".", a);
+    const file = @backingInt(Capability.file);
+    const code: [64]u8 = @splat('1');
+    const here: Where = .{ .folder = "/p/app", .confine = "host" };
+    const p = (try pending(io, a, home, here, file, 0, null, null, code)).?;
+    try std.testing.expect(try save(io, a, home, p));
+    try std.testing.expect(try pending(io, a, home, here, file, 0, null, null, code) == null);
+    // Under --root, in another folder, or with no folder: it asks.
+    try std.testing.expect(try pending(io, a, home, .{ .folder = "/p/app", .confine = "/jail" }, file, 0, null, null, code) != null);
+    try std.testing.expect(try pending(io, a, home, .{ .folder = "/p/other", .confine = "host" }, file, 0, null, null, code) != null);
+    const none = (try pending(io, a, home, .{ .folder = null, .confine = "host" }, file, 0, null, null, code)).?;
+    try std.testing.expect(!try save(io, a, home, none));
 }

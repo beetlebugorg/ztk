@@ -44,6 +44,9 @@ pub const Prepared = struct {
     payload: []u8,
     /// The name of the app: the key `name`, or the name of the folder.
     name: []const u8 = "",
+    /// The real path of the folder of the project, or null when it
+    /// cannot be read: then no stored answer counts.
+    folder: ?[]const u8 = null,
     /// The capabilities of the key `allow`.
     allow: u64 = 0,
     /// The grants of ztk of the key `allow` (`runperm.Grant` bits).
@@ -87,11 +90,13 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.proces
         if (!try addPath(io, a, dir, "ztk run", path, &files, err)) return null;
     };
     if (!try addExtensions(io, a, dir, "ztk run", proj, env, build, &files, err)) return null;
+    const folder: ?[]const u8 = dir.realPathFileAlloc(io, ".", a) catch null;
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
         .ok => |p| .{
             .payload = p,
             .net = net,
-            .name = try titleOf(a, proj.name orelse std.fs.path.basename(Io.Dir.cwd().realPathFileAlloc(io, ".", a) catch "app")),
+            .name = try titleOf(a, proj.name orelse std.fs.path.basename(folder orelse "app")),
+            .folder = folder,
             .allow = if (@import("runperm.zig").allowOf(proj.allow)) |al| al.caps else 0,
             .grants = if (@import("runperm.zig").allowOf(proj.allow)) |al| al.grants else 0,
             .code = runcmd.codeHash(m, main_data, files.items),
