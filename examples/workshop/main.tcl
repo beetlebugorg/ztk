@@ -56,6 +56,9 @@ proc ::workshop::ui::show {name} {
     set screen $name
     pack .$name -fill both -expand 1
     if {$name eq "programs"} { fillPrograms }
+    if {$name eq "setup"} { setupLayout }
+    if {$name eq "chat"} { chatLayout }
+    if {$name eq "programs" || $name eq "grant"} { grid forget .face }
 }
 
 proc ::workshop::ui::build {} {
@@ -82,6 +85,10 @@ proc ::workshop::ui::build {} {
 
     # The first-run setup.
     ttk::frame .setup -padding 24
+    # The form is in a frame of its own, and Bit beside it or above it
+    # (setupLayout). The frame comes first, so the widgets of the form
+    # are above it.
+    ttk::frame .setup.form
     ttk::label .setup.t -text "Hi, I'm Bit." -style Title.TLabel
     ttk::label .setup.hi -text "I write small programs for this machine with you. First I need a key of the API to think with."
     ttk::label .setup.kl -text "Key of the API"
@@ -91,15 +98,15 @@ proc ::workshop::ui::build {} {
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
     ttk::label .setup.note -text "The key stays on this device, and I never show it again." -style Status.TLabel -wraplength 600
     ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
-    grid .setup.t - -sticky w
-    grid .setup.hi - -sticky w -pady {4 16}
-    grid .setup.kl .setup.key -sticky w -pady 6
-    grid .setup.ml .setup.model -sticky w -pady 6
+    grid .setup.t - -in .setup.form -sticky w
+    grid .setup.hi - -in .setup.form -sticky w -pady {4 16}
+    grid .setup.kl .setup.key -in .setup.form -sticky w -pady 6
+    grid .setup.ml .setup.model -in .setup.form -sticky w -pady 6
     grid configure .setup.key .setup.model -sticky we
-    grid x .setup.list -sticky w
-    grid .setup.note - -sticky w -pady 12
-    grid .setup.save - -sticky e
-    grid columnconfigure .setup 1 -weight 1
+    grid x .setup.list -in .setup.form -sticky w
+    grid .setup.note - -in .setup.form -sticky w -pady 12
+    grid .setup.save - -in .setup.form -sticky e
+    grid columnconfigure .setup.form 1 -weight 1
     catch {ztk::keyboard field .setup.key}
     bind .setup.key <Return> ::workshop::ui::saveSetup
 
@@ -117,7 +124,9 @@ proc ::workshop::ui::build {} {
     # The background of the frames of workshop.css: Bit and the talk
     # sit on it with no box.
     set bg #14171a
-    ::workshop::face::create .chat.face $bg
+    # Bit is one canvas, which the screen that shows goes on grids in
+    # its own place: the setup and the conversation.
+    ::workshop::face::create .face $bg
     ttk::frame .chat.talk
     text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set} -borderwidth 0 -highlightthickness 0 -background $bg
     ttk::scrollbar .chat.sb -command {.chat.log yview}
@@ -426,6 +435,7 @@ proc ::workshop::ui::fit {w {force 0}} {
     }
     for {set c 0} {$c < 5} {incr c} { grid columnconfigure .programs.b $c -weight [expr {$c < $n ? 1 : 0}] -uniform b }
     chatLayout
+    setupLayout
 }
 
 # Bit at the left of the talk in a wide window, above it in a tall
@@ -434,7 +444,10 @@ proc ::workshop::ui::chatLayout {} {
     variable kb_h
     set w [winfo width .]
     set h [winfo height .]
-    grid forget .chat.face .chat.talk .chat.strip
+    grid forget .chat.talk .chat.strip
+    variable screen
+    set here [expr {$screen eq "chat"}]
+    if {$here} { grid forget .face }
     foreach i {0 1} { grid columnconfigure .chat $i -weight 0 -minsize 0 }
     foreach i {1 2 3} { grid rowconfigure .chat $i -weight 0 -minsize 0 }
     if {$kb_h > 0} {
@@ -443,14 +456,14 @@ proc ::workshop::ui::chatLayout {} {
         grid rowconfigure .chat 2 -weight 1
         grid columnconfigure .chat 0 -weight 1
     } elseif {$w >= $h * 1.3} {
-        grid .chat.face -row 1 -column 0 -rowspan 3 -sticky nswe -padx {0 8}
+        if {$here} { grid .face -in .chat -row 1 -column 0 -rowspan 3 -sticky nswe -padx {0 8} }
         grid .chat.talk -row 1 -column 1 -rowspan 2 -sticky nswe
         grid .chat.strip -row 3 -column 1 -sticky we
         grid columnconfigure .chat 0 -minsize [expr {int($w * 0.36)}]
         grid columnconfigure .chat 1 -weight 1
         grid rowconfigure .chat 1 -weight 1
     } else {
-        grid .chat.face -row 1 -column 0 -columnspan 2 -sticky nswe
+        if {$here} { grid .face -in .chat -row 1 -column 0 -columnspan 2 -sticky nswe }
         grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
         grid .chat.strip -row 3 -column 0 -columnspan 2 -sticky we
         grid rowconfigure .chat 1 -minsize [expr {int($h * 0.28)}]
@@ -459,9 +472,44 @@ proc ::workshop::ui::chatLayout {} {
     }
 }
 
+# The setup screen: Bit beside the form on a wide screen, above it on
+# a tall one, and not at all when the keyboard leaves too little room.
+proc ::workshop::ui::setupLayout {} {
+    variable kb_h
+    variable screen
+    if {$screen ne "setup"} { return }
+    set w [winfo width .]
+    set h [expr {[winfo height .] - $kb_h}]
+    grid forget .face .setup.form
+    foreach i {0 1} {
+        grid columnconfigure .setup $i -weight 0 -minsize 0
+        grid rowconfigure .setup $i -weight 0 -minsize 0
+    }
+    if {$w >= $h * 1.3} {
+        grid .face -in .setup -row 0 -column 0 -sticky nswe -padx {0 16}
+        grid .setup.form -row 0 -column 1 -sticky nwe
+        grid columnconfigure .setup 0 -minsize [expr {int($w * 0.3)}]
+        grid columnconfigure .setup 1 -weight 1
+        grid rowconfigure .setup 0 -weight 1
+    } elseif {$h >= 420} {
+        grid .face -in .setup -row 0 -column 0 -sticky nswe -pady {0 8}
+        grid .setup.form -row 1 -column 0 -sticky nwe
+        grid rowconfigure .setup 0 -minsize [expr {int($h * 0.22)}] -weight 1
+        grid columnconfigure .setup 0 -weight 1
+    } else {
+        grid .setup.form -row 0 -column 0 -sticky nwe
+        grid columnconfigure .setup 0 -weight 1
+    }
+    # The text wraps in the column of the form.
+    set wrap [expr {max(200, ($w >= $h * 1.3 ? int($w * 0.7) - 16 : $w) - 64)}]
+    foreach l {.setup.hi .setup.note} { $l configure -wraplength $wrap }
+    raise .face
+}
+
 proc ::workshop::ui::fitKeyboard {h} {
     variable kb_h $h
     chatLayout
+    setupLayout
     foreach s {setup chat} {
         set p [expr {$s eq "setup" ? 24 : 8}]
         .$s configure -padding [list $p $p $p [expr {$p + $h}]]
@@ -732,6 +780,7 @@ if {[::workshop::store::configured]} {
     ::workshop::ui::greet
 } else {
     ::workshop::ui::show setup
+    ::workshop::face::talk "Hi, I'm Bit. I write small programs for this machine with you."
     focus .setup.key
 }
 ::workshop::ui::voiceListen

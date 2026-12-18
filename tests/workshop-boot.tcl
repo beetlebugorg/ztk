@@ -24,12 +24,16 @@ update
 wait 100
 check setup-first $::workshop::ui::screen setup
 check key-focus [focus] .setup.key
+# Bit is on the setup, beside the form, and says hello with no model.
+check bit-on-setup [list [winfo ismapped .face] [expr {[winfo rootx .face] < [winfo rootx .setup.form]}]] {1 1}
+check bit-talks [expr {[llength $::workshop::face::syl_q] > 0 || $::workshop::face::voice > 0}] 1
 # A tap on the key field shows the keys of the screen.
 ztk::inject .setup.key press 1 10 10
 ztk::inject .setup.key release 1 10 10
 update
 wait 100
 check keyboard-up [dict get [ztk::keyboard state] visible] 1
+check bit-with-keys [winfo ismapped .face] 1
 check masked [.setup.key cget -show] •
 ztk::inject .setup.key text skboot42
 update
@@ -45,6 +49,9 @@ check still-setup $::workshop::ui::screen setup
 .setup.save invoke
 update
 check chat $::workshop::ui::screen chat
+update
+# Bit leaves the setup; the chat hides it while the keys are up.
+check bit-left-setup [expr {[dict exists [grid info .face] -in] && [dict get [grid info .face] -in] eq ".setup"}] 0
 check question [string trim [.chat.log get 1.0 end]] "What do you want to build?"
 check entry-focus [focus] .chat.in.e
 check no-key-on-screen [string first skboot42 [.chat.log get 1.0 end][.setup.note cget -text][.setup.key get]] -1
