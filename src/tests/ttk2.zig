@@ -652,3 +652,16 @@ test "ttk::notebook: the -image and -compound of a tab set its size as in Tk 8.6
     );
     try std.testing.expectEqualStrings("20 34 0", r);
 }
+
+test "scale and ttk::scale: a disabled scale is faded (#775)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const r = try h.eval(
+        \\scale .a -orient horizontal -length 100; scale .b -orient horizontal -length 100 -state disabled
+        \\ttk::scale .c -length 100; ttk::scale .d -length 100 -state disabled
+        \\pack .a .b .c .d; update
+        \\list [expr {[ztk::snapshot .a] eq [ztk::snapshot .b]}] [expr {[ztk::snapshot .c] eq [ztk::snapshot .d]}]
+    );
+    try std.testing.expectEqualStrings("0 0", r);
+}

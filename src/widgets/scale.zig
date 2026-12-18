@@ -643,10 +643,12 @@ fn paintScale(w: *Widget, b: *scene.Builder) anyerror!void {
     const g = geo(w);
     const d = data(w);
     const hz = horizontal(w);
-    const trough = paint.partStyle(w, "trough", &d.trough).style;
-    const slider = paint.partStyle(w, "slider", &d.slider).style;
-    const fill = app.styles.compute(w, "fill", &w.style, app.env);
-    const value_st = app.styles.compute(w, "value", &w.style, app.env);
+    var trough = paint.partStyle(w, "trough", &d.trough).style;
+    var slider = paint.partStyle(w, "slider", &d.slider).style;
+    var fill = app.styles.compute(w, "fill", &w.style, app.env);
+    var value_st = app.styles.compute(w, "value", &w.style, app.env);
+    // The opacity of the widget, as of `Scale:disabled`, fades each part.
+    inline for (.{ &trough, &slider, &fill, &value_st }) |p| p.opacity *= st.opacity;
     // The thickness of the trough of a progressbar (ttk/range.zig,
     // `thickness`), so a slider and a progressbar match (Q263).
     const th: i32 = @max(num.pxRound(@as(f64, w.style.font.size) * 0.45), 4);

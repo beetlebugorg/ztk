@@ -15,7 +15,7 @@ command scale {
     returns {PATHNAME.}
     difference {A press on the trough moves one step. Holding the button does not repeat, so `-repeatdelay` and `-repeatinterval` have no effect.}
     difference {An error of a wrong count of arguments of a widget command, or of a bad number in `set`, has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL WRONGARGS` or `TCL VALUE NUMBER`.}
-    difference {`-sliderlength`, `-sliderrelief`, `-troughcolor`, `-highlightbackground`, and `-highlightcolor` are stored with no effect. The theme gives the look of the trough and the slider.}
+    difference {In the look of ztk, `-foreground`, `-relief`, `-sliderlength`, `-sliderrelief`, `-troughcolor`, `-width`, `-highlightbackground`, and `-highlightcolor` change no pixel: the theme draws the trough, the slider, and the value. The classic look (`ztk --theme classic`) draws them as Tk 8.6.16. A scale with `-state disabled` is faded in each look.}
     see {scrollbar entry {scale set} {scale configure}}
     binding <Button-1> {A press on the slider starts a drag, and gives the widget the focus. A press on the trough moves the value one step of `-resolution` toward the pointer.}
     binding <B1-Motion> {During a drag, the slider follows the pointer, and the value changes.}
