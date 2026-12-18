@@ -457,12 +457,10 @@ const trail_gap = 10; // pixels of the frame buffer between two puffs
 const box_max = 256;
 const Puff = struct { x: i32, y: i32, frame: u8, born: i64 };
 
-/// The burst of a press: `ring_n` puffs fly out from the point of the
-/// press in a ring, which grows to `ring_r` pixels, slows as it grows,
-/// turns a little, and fades in `ring_life_us`.
-const ring_n = 16;
+/// The burst of a press: a vortex ring of smoke (`ringOver`) that grows
+/// to `ring_r` pixels, slows as it grows, and fades in `ring_life_us`.
 const ring_r: f32 = 110;
-const ring_life_us: i64 = 600_000;
+const ring_life_us: i64 = 900_000;
 /// The rings on the screen: each tap starts one, so quick taps send a
 /// wave of rings out. The oldest goes when a new one has no room.
 const rings_max = 4;
@@ -470,20 +468,36 @@ const Ring = struct { x: i32, y: i32, born: i64 };
 var rings: [rings_max]Ring = undefined;
 var rings_len: usize = 0;
 
-fn ringPuff(r0: Ring, k: usize, t: i64) ?struct { p: Puff, fade: u32 } {
+/// The pixel of a ring over C: a vortex ring of smoke, as a ring of air
+/// that a diver blows. The band grows from the press, thins as it grows,
+/// and fades. Light bands run across its thickness, so it rolls; its edge
+/// wobbles with the angle, so it is smoke and not a circle.
+fn ringOver(r0: Ring, x: u32, y: u32, c: u32, t: i64) u32 {
     const age = t - r0.born;
-    if (age >= ring_life_us or age < 0) return null;
+    if (age >= ring_life_us or age < 0) return c;
     const q = @as(f32, @floatFromInt(age)) / @as(f32, @floatFromInt(ring_life_us));
     const grow = 1 - (1 - q) * (1 - q);
-    const ang = @as(f32, @floatFromInt(k)) * (std.math.tau / @as(f32, ring_n)) + q * 0.6;
-    const rad = 8 + (ring_r - 8) * grow;
-    const fade: u32 = @intFromFloat(@round(255 * std.math.pow(f32, 1 - q, 1.5)));
-    return .{ .p = .{
-        .x = r0.x + @as(i32, @intFromFloat(@round(rad * @cos(ang)))) - puff_side / 2,
-        .y = r0.y + @as(i32, @intFromFloat(@round(rad * @sin(ang)))) - puff_side / 2,
-        .frame = @intCast((k + @as(usize, @intFromFloat(q * 12))) % puff_frames),
-        .born = r0.born,
-    }, .fade = fade };
+    const big = 10 + (ring_r - 14) * grow;
+    const thick = 13 - 6 * grow;
+    const dx = @as(f32, @floatFromInt(@as(i64, x) - r0.x)) + 0.5;
+    const dy = @as(f32, @floatFromInt(@as(i64, y) - r0.y)) + 0.5;
+    const d = @sqrt(dx * dx + dy * dy);
+    if (@abs(d - big) > thick + 3) return c;
+    const th = std.math.atan2(dy, dx);
+    const wob = 1.6 * @sin(5 * th + q * 5) + 1.1 * @sin(7 * th - q * 3);
+    const sd = (d - big - wob) / thick;
+    if (@abs(sd) >= 1) return c;
+    const body = (1 - sd * sd) * (1 - sd * sd);
+    // The roll: bands that run from the outer edge over to the inner.
+    const roll = 0.62 + 0.38 * @cos(sd * 3.4 - @as(f32, @floatFromInt(age)) * 0.000022 + 0.5 * @sin(3 * th));
+    const fade = std.math.pow(f32, 1 - q, 1.3);
+    const a = std.math.clamp(body * fade * (0.55 + 0.45 * roll), 0, 1);
+    // Pale where it rolls toward the light, amber in the shade.
+    const k = 1 - roll;
+    const r: u32 = 255;
+    const g: u32 = @intFromFloat(@round(236 + (0x9a - 236.0) * k));
+    const bl: u32 = @intFromFloat(@round(214 + (0x5a - 214.0) * k));
+    return blend(r << 16 | g << 8 | bl, @intFromFloat(@round(a * 255)), c);
 }
 
 var puff_imgs: [puff_frames][puff_n]u32 = undefined;
@@ -582,9 +596,7 @@ fn trailAlpha(age: i64) u32 {
 /// the trail from the oldest puff, then the head puff.
 fn smokeAt(x: u32, y: u32, base: u32, t: i64) u32 {
     var c = base;
-    for (rings[0..rings_len]) |r0| for (0..ring_n) |k| {
-        if (ringPuff(r0, k, t)) |rp| c = puffOver(rp.p, rp.fade, x, y, c);
-    };
+    for (rings[0..rings_len]) |r0| c = ringOver(r0, x, y, c, t);
     for (trail[0..trail_len]) |p| c = puffOver(p, trailAlpha(t - p.born), x, y, c);
     if (head_puff) |p| c = puffOver(p, 255, x, y, c);
     return c;
