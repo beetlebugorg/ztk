@@ -1,13 +1,19 @@
-/* The look of the Workshop: dark and crisp, with large targets for a
-   touch panel of 800 by 480. No glow and no gradient. */
-TFrame, Frame { background-color: #14171a; }
-TLabel { color: #e6e9ec; background-color: #14171a; font-size: 16px; }
-TLabel.Title { font-size: 22px; font-weight: bold; }
-TLabel.Status { color: #9aa3ad; font-size: 14px; }
-TButton { min-height: 44px; padding: 6px 16px; font-size: 16px; }
-TButton.Accent { background-color: #2f6fde; color: #ffffff; }
-TEntry { min-height: 40px; font-size: 16px; }
-TCheckbutton { color: #e6e9ec; background-color: #14171a; font-size: 18px; min-height: 40px; }
-Text { background-color: #0d0f11; color: #e6e9ec; font-size: 16px; }
-Listbox { background-color: #0d0f11; color: #e6e9ec; font-size: 18px; }
-TCombobox { min-height: 40px; font-size: 16px; }
+/* The Workshop on the theme deck of TclOS: the large targets of a
+   touch panel of 800 by 480, and the parts of the console of the first
+   run, with the tokens of deck only. */
+TLabel { font-size: 16px; }
+TLabel.Title { font-size: 26px; font-weight: bold; color: var(--fg); }
+TLabel.Status { color: var(--muted); font-size: 14px; }
+TLabel.Caption { color: var(--muted); font-size: 12px; font-weight: bold; }
+TLabel.Step { color: var(--off-fg); font-size: 13px; font-weight: bold; }
+TLabel.StepDone { color: var(--muted); font-size: 13px; font-weight: bold; }
+TLabel.StepOn { color: var(--accent); font-size: 13px; font-weight: bold; }
+TButton { min-height: 48px; padding: 6px 18px; font-size: 16px; }
+TButton.Accent { background-color: var(--accent); color: var(--accent-fg); border-color: var(--edge); min-width: 140px; }
+TButton.Accent:disabled { background-color: var(--surface); color: var(--off-fg); }
+TEntry { min-height: 48px; font-size: 18px; }
+TCombobox { min-height: 48px; font-size: 16px; }
+TCheckbutton { font-size: 18px; min-height: 40px; }
+Text { font-size: 16px; }
+Listbox { font-size: 18px; }
+Listbox::item { min-height: 48px; padding: 4px 12px; }

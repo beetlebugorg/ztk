@@ -39,12 +39,13 @@
 namespace eval ::workshop::face {
     variable c ""
     variable mood idle
-    variable bg #14171a
-    variable smoke #d4dbe3
-    # The tint of the smoke in each mood.
+    variable smoke #ff9a5a
+    # The tint of the smoke in each mood: the amber of an LCD of the
+    # theme deck of TclOS, a shade for each mood. Thinking is the orange
+    # of the accent, happy a pale gold, and oops a dim red.
     variable tint {
-        idle #d4dbe3 listening #9fe7df talking #e6ebf0 thinking #c4b5fd
-        happy #a7f3c0 oops #fcd29a
+        idle #ff9a5a listening #ffb46e talking #ffc08a thinking #ff7a3a
+        happy #ffd89a oops #e0604a
     }
     variable n 44
     variable motes {}
@@ -81,14 +82,18 @@ namespace eval ::workshop::face {
     variable voice 0.0
     # How much the traces of the waveform show, from 0 to 1.
     variable tmix 0.0
+    # The line that Bit says on its display, typed out from say_at.
+    variable say_text ""
+    variable say_at 0
 }
 
-proc ::workshop::face::create {w {bg #14171a}} {
+proc ::workshop::face::create {w} {
     variable c $w
     variable n
     variable motes {}
-    set ::workshop::face::bg $bg
-    canvas $w -background $bg -highlightthickness 0 -width 200 -height 140
+    # The theme gives the background: an LCD window in deck. The smoke
+    # is drawn on a clear picture, so it needs no color of its own.
+    canvas $w -highlightthickness 0 -width 200 -height 140
     for {set i 0} {$i < $n} {incr i} {
         # x y, the phase and speed of its orbit, its radius, and its size.
         lappend motes [list 0.5 0.5 [expr {rand() * 6.283}] [expr {0.4 + rand() * 0.9}] \
@@ -110,8 +115,9 @@ proc ::workshop::face::create {w {bg #14171a}} {
         $w create line 0 0 0 0 -tags [list wave l$i] -width 1.6 -smooth 1 -capstyle round -state hidden
     }
     $w raise syn
+    $w create text 0 0 -tags say -anchor n -justify center -fill #ffc08a -state hidden
     $w paint create spark -type radial -center {0.5 0.5} -radius 0.5 -units item \
-        -stops {0 #ffffffff 0.25 #bfe8ffc0 1 #7fc8ff00}
+        -stops {0 #fff4e6ff 0.25 #ffc08ac0 1 #ff7a3a00}
     bind $w <Map> ::workshop::face::Tick
     return $w
 }
@@ -163,6 +169,38 @@ proc ::workshop::face::mood {m} {
 }
 
 # A chunk of the answer arrived: the wave grows.
+# The middle of the cloud: higher while a line is on the display.
+proc ::workshop::face::Mid {h} {
+    variable say_text
+    return [expr {$say_text eq "" ? $h / 2.0 : $h * 0.4}]
+}
+
+# Says TEXT on the display of Bit: the waveform speaks it, and the line
+# types out under the cloud. An empty TEXT clears the display.
+proc ::workshop::face::say {text} {
+    variable say_text $text
+    variable say_at [clock milliseconds]
+    if {$text ne ""} { talk $text }
+}
+
+# Types the line out at about 30 characters a second, with a block of
+# cursor while it types, as an LCD of a terminal does.
+proc ::workshop::face::Say {now w h} {
+    variable c
+    variable say_text
+    variable say_at
+    if {$say_text eq ""} {
+        $c itemconfigure say -state hidden
+        return
+    }
+    set n [expr {min([string length $say_text], int(($now - $say_at) * 0.03))}]
+    set text [string range $say_text 0 [expr {$n - 1}]]
+    if {$n < [string length $say_text]} { append text "▌" }
+    set size [expr {$w < 300 ? 12 : 14}]
+    $c coords say [expr {$w / 2.0}] [expr {$h * 0.62}]
+    $c itemconfigure say -state normal -text $text -width [expr {max(80, $w - 40)}] -font [list TkFixedFont $size]
+}
+
 proc ::workshop::face::talk {{text ""}} {
     variable energy
     variable syl_q
@@ -208,7 +246,7 @@ proc ::workshop::face::Traces {m t w h u} {
         for {set j 0} {$j <= 64} {incr j} {
             set k [expr {$j / 64.0}]
             set x [expr {($w - $u) / 2.0 + (0.5 + ($k - 0.5) * 0.86) * $u}]
-            set y [expr {$h / 2.0 + ([Wave $s $k $t $voice] - 0.5) * $u / 1.6}]
+            set y [expr {[Mid $h] + ([Wave $s $k $t $voice] - 0.5) * $u / 1.6}]
             lappend pts $x $y
         }
         set a1 [expr {int(255 * $tmix * (0.16 - 0.04 * $s))}]
@@ -275,7 +313,6 @@ proc ::workshop::face::Frame {} {
     variable drift
     variable drift_at
     variable tint
-    variable bg
     variable shown
     set now [clock milliseconds]
     set t [expr {$now / 1000.0}]
@@ -413,7 +450,7 @@ proc ::workshop::face::Frame {} {
         set y [expr {$y + ($ty - $y) * $ease}]
         lappend out [list $x $y $ph $sp $r $sz $k]
         set px [expr {($w - $u) / 2.0 + $x * $u}]
-        set py [expr {$h / 2.0 + ($y - 0.5) * $u / 1.6}]
+        set py [expr {[Mid $h] + ($y - 0.5) * $u / 1.6}]
         lappend pos $px $py
         # A puff is wider than high, more so in the wave, and it
         # breathes a little as smoke does.
@@ -437,6 +474,7 @@ proc ::workshop::face::Frame {} {
     ztk::draw clear ::workshop::face::full
     ztk::draw image ::workshop::face::full ::workshop::face::half 0 0 $w $h
     Traces $m $t $w $h $u
+    Say $now $w $h
     Fire $m $now $u
 }
 
@@ -487,7 +525,7 @@ proc ::workshop::face::Fire {m now u} {
         set xe [expr {$x1 + ($x2 - $x1) * $grow}]
         set ye [expr {$y1 + ($y2 - $y1) * $grow}]
         $c coords s$i $x1 $y1 $xe $ye
-        $c itemconfigure s$i -state normal -fill [format #cfeeff%02x [expr {int(200 * $fade)}]]
+        $c itemconfigure s$i -state normal -fill [format #ffd8b0%02x [expr {int(200 * $fade)}]]
         set kr [expr {$u * (0.008 + 0.02 * $fade)}]
         $c coords k$i [expr {$xe - $kr}] [expr {$ye - $kr}] [expr {$xe + $kr}] [expr {$ye + $kr}]
         $c itemconfigure k$i -state normal -fills [list [dict create paint spark opacity $fade blend screen]]

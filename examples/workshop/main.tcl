@@ -24,6 +24,10 @@ namespace eval ::workshop::ui {
     variable kb_h 0
     # The networks of the last scan of the Wi-Fi step.
     variable nets {}
+    # The step of the first run whose lamp is on; empty after it.
+    variable lamp ""
+    # True when the first run started with the Wi-Fi.
+    variable wifi_step 0
     variable thinking_lines {"Hmm, let me think…" "Counting braces…" "Reading the manual pages…" "Sketching it out…" "Thinking in Tcl…"}
     variable partial ""
     # What each service lets a program do, for the grant screen.
@@ -58,7 +62,19 @@ proc ::workshop::ui::show {name} {
     set screen $name
     pack .$name -fill both -expand 1
     if {$name eq "programs"} { fillPrograms }
-    if {$name eq "setup"} { grid .setup.kl .setup.key }
+    variable lamp
+    if {$name eq "setup"} {
+        grid .setup.kl .setup.key
+        if {$lamp eq ""} {
+            # Settings, after the first run.
+            .setup.t configure -text Settings
+            .setup.save configure -text Save
+        }
+    }
+    if {$name ni {setup wifi}} {
+        set lamp ""
+        ::workshop::face::say ""
+    }
     if {$name in {setup wifi}} { setupLayout }
     if {$name eq "chat"} { chatLayout }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
@@ -74,82 +90,91 @@ proc ::workshop::ui::build {} {
     } else {
         wm geometry . 800x480
     }
-    # The look of TclOS is the theme deck. Where the theme is not in the
-    # build, the sheet of the Workshop gives a dark look. The style
-    # folder is the folder of the first script, so the sheet is read
-    # here: the Workshop can start from another script.
-    if {"deck" in [ztk::style themes]} {
-        ztk::style theme deck
-    } else {
-        set f [open [file join $::workshop::here workshop.css] r]
-        ztk::style add [read $f]
-        close $f
+    # The look of TclOS is the theme deck. workshop.css adds the large
+    # targets of a touch panel with the tokens of deck. The style folder
+    # is the folder of the first script, so the sheet is read here: the
+    # Workshop can start from another script.
+    if {"deck" in [ztk::style themes]} { ztk::style theme deck }
+    set f [open [file join $::workshop::here workshop.css] r]
+    ztk::style add [read $f]
+    close $f
+
+    # The first run is a console of three steps, Wi-Fi, key, and model,
+    # with a lamp for each. Bit is in its own display beside the step,
+    # and says what to do there: the step itself has only a headline,
+    # its controls, and one line of status.
+    ttk::frame .steps
+    foreach {k text} {wifi WI-FI key KEY model MODEL} {
+        ttk::label .steps.$k -text "■ $text" -style Step.TLabel
+        pack .steps.$k -side left -padx {0 18}
     }
 
-    # The first step of the first run on the board: the Wi-Fi. Bit
-    # guides it with lines of its own, with no model, since no model is
-    # reachable before the network.
-    ttk::frame .wifi -padding 24
+    # Step 1, on the board: the Wi-Fi. No model is reachable before the
+    # network, so Bit guides it with lines of its own.
+    ttk::frame .wifi -padding {24 20}
     ttk::frame .wifi.form
-    ttk::label .wifi.t -text "Hi, I'm Bit." -style Title.TLabel
-    ttk::label .wifi.hi -text "First, let's get this machine online. Pick your Wi-Fi."
-    listbox .wifi.list -height 5 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1 \
-        -background #1e2328 -foreground #e6ebf0 -selectbackground #2f6fdf -selectforeground #ffffff -font {TkDefaultFont 14}
-    ttk::button .wifi.scan -text "Look again" -command ::workshop::ui::wifiScan
-    ttk::label .wifi.pl -text Password
+    ttk::label .wifi.t -text "Connect to Wi-Fi" -style Title.TLabel
+    listbox .wifi.list -height 4 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1
+    ttk::label .wifi.pl -text PASSWORD -style Caption.TLabel
     ttk::entry .wifi.pw -show • -width 10
-    ttk::button .wifi.join -text Join -command ::workshop::ui::wifiJoin -style Accent.TButton
     ttk::label .wifi.note -text "" -style Status.TLabel -wraplength 600
-    grid .wifi.t - -in .wifi.form -sticky w
-    grid .wifi.hi - -in .wifi.form -sticky w -pady {4 12}
-    grid .wifi.list - -in .wifi.form -sticky we
-    grid x .wifi.scan -in .wifi.form -sticky e -pady 4
-    grid .wifi.pl .wifi.pw -in .wifi.form -sticky we -pady 6
-    grid configure .wifi.pl -sticky w
-    grid .wifi.note - -in .wifi.form -sticky w -pady 8
-    grid .wifi.join - -in .wifi.form -sticky e
-    grid columnconfigure .wifi.form 1 -weight 1
+    ttk::frame .wifi.keys
+    ttk::button .wifi.scan -text "Look again" -command ::workshop::ui::wifiScan
+    ttk::button .wifi.join -text "Join  →" -command ::workshop::ui::wifiJoin -style Accent.TButton
+    pack .wifi.scan -in .wifi.keys -side left
+    pack .wifi.join -in .wifi.keys -side right
+    raise .wifi.scan .wifi.keys
+    raise .wifi.join .wifi.keys
+    grid .wifi.t -in .wifi.form -sticky w -pady {14 10}
+    grid .wifi.list -in .wifi.form -sticky we
+    grid .wifi.pl -in .wifi.form -sticky w -pady {12 2}
+    grid .wifi.pw -in .wifi.form -sticky we
+    grid .wifi.note -in .wifi.form -sticky w -pady {8 0}
+    grid .wifi.keys -in .wifi.form -sticky we -pady {10 0}
+    grid columnconfigure .wifi.form 0 -weight 1
+    grid rowconfigure .wifi.form 4 -weight 1
     catch {ztk::keyboard field .wifi.pw}
     bind .wifi.pw <Return> ::workshop::ui::wifiJoin
     bind .wifi.list <<ListboxSelect>> ::workshop::ui::wifiPicked
 
-    # The first-run setup.
-    ttk::frame .setup -padding 24
-    # The form is in a frame of its own, and Bit beside it or above it
-    # (setupLayout). The frame comes first, so the widgets of the form
-    # are above it.
+    # Steps 2 and 3: the key, then the model, which shows once the key
+    # works. Settings opens the same screen later, with no lamps.
+    ttk::frame .setup -padding {24 20}
     ttk::frame .setup.form
-    ttk::label .setup.t -text "Hi, I'm Bit." -style Title.TLabel
-    ttk::label .setup.hi -text "I write small programs for this machine with you. First I need a key of the API to think with."
-    ttk::label .setup.kl -text "Key of the API"
+    ttk::label .setup.t -text "Add your API key" -style Title.TLabel
+    ttk::label .setup.kl -text "API KEY" -style Caption.TLabel
     ttk::entry .setup.key -show • -width 10
-    ttk::label .setup.ml -text "Model"
+    ttk::label .setup.ml -text MODEL -style Caption.TLabel
     ttk::combobox .setup.model -width 10 -state readonly
     # On a touch screen a list is easier than a combobox: the list shows
     # the models, and a tap puts the pick in .setup.model, which keeps
     # the value.
-    listbox .setup.mlist -height 4 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1 \
-        -background #1e2328 -foreground #e6ebf0 -selectbackground #2f6fdf -selectforeground #ffffff -font {TkDefaultFont 14}
+    listbox .setup.mlist -height 4 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1
     bind .setup.mlist <<ListboxSelect>> {
         set i [lindex [.setup.mlist curselection] 0]
         if {$i ne ""} { .setup.model set [.setup.mlist get $i] }
     }
     bind .setup.mlist <Double-1> ::workshop::ui::saveSetup
+    ttk::label .setup.note -text "The key stays on this device. I never show it again." -style Status.TLabel -wraplength 600
+    ttk::frame .setup.keys
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
-    ttk::label .setup.note -text "The key stays on this device, and I never show it again." -style Status.TLabel -wraplength 600
-    ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
-    grid .setup.t - -in .setup.form -sticky w
-    grid .setup.hi - -in .setup.form -sticky w -pady {4 16}
-    grid .setup.kl .setup.key -in .setup.form -sticky w -pady 6
-    grid .setup.ml .setup.model -in .setup.form -sticky w -pady 6
-    grid configure .setup.key .setup.model -sticky we
-    grid x .setup.list -in .setup.form -sticky w
+    ttk::button .setup.save -text "Next  →" -command ::workshop::ui::saveSetup -style Accent.TButton
+    pack .setup.list -in .setup.keys -side left
+    pack .setup.save -in .setup.keys -side right
+    raise .setup.list .setup.keys
+    raise .setup.save .setup.keys
+    grid .setup.t -in .setup.form -sticky w -pady {14 10}
+    grid .setup.kl -in .setup.form -sticky w -pady {4 2}
+    grid .setup.key -in .setup.form -sticky we
+    grid .setup.ml -in .setup.form -sticky w -pady {12 2}
+    grid .setup.model -in .setup.form -sticky we
     # The list of the models takes the cell of the combobox.
-    grid .setup.mlist -in .setup.form -row [dict get [grid info .setup.model] -row] -column 1 -sticky we -pady 6
+    grid .setup.mlist -in .setup.form -row [dict get [grid info .setup.model] -row] -column 0 -sticky we
     grid remove .setup.mlist
-    grid .setup.note - -in .setup.form -sticky w -pady 12
-    grid .setup.save - -in .setup.form -sticky e
-    grid columnconfigure .setup.form 1 -weight 1
+    grid .setup.note -in .setup.form -sticky w -pady {8 0}
+    grid .setup.keys -in .setup.form -sticky we -pady {10 0}
+    grid columnconfigure .setup.form 0 -weight 1
+    grid rowconfigure .setup.form 6 -weight 1
     catch {ztk::keyboard field .setup.key}
     bind .setup.key <Return> ::workshop::ui::saveSetup
 
@@ -164,24 +189,23 @@ proc ::workshop::ui::build {} {
     pack .chat.bar.t -side left
     if {[voiceReady]} { pack .chat.bar.voice .chat.bar.mute -side left -padx {12 0} }
     pack .chat.bar.settings .chat.bar.programs -side right -padx 4
-    # The background of the frames of workshop.css: Bit and the talk
-    # sit on it with no box.
-    set bg #14171a
     # Bit is one canvas, which the screen that shows goes on grids in
     # its own place: the setup and the conversation.
-    ::workshop::face::create .face $bg
+    ::workshop::face::create .face
     ttk::frame .chat.talk
-    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set} -borderwidth 0 -highlightthickness 0 -background $bg
+    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set} -highlightthickness 0
     ttk::scrollbar .chat.sb -command {.chat.log yview}
     pack .chat.sb -in .chat.talk -side right -fill y
     pack .chat.log -in .chat.talk -side left -fill both -expand 1
     raise .chat.log .chat.talk
     raise .chat.sb .chat.talk
-    .chat.log tag configure user -foreground #7fb4ff
-    .chat.log tag configure status -foreground #9aa3ad
+    # The log is an LCD window of the theme, dark in each scheme: the
+    # lines of the person are in a dimmer amber, the status in grey.
+    .chat.log tag configure user -foreground #d98a55
+    .chat.log tag configure status -foreground #8f8a80
     .chat.log configure -font TkDefaultFont -padx 8 -pady 6 -spacing1 2 -spacing3 2
     .chat.log tag configure user -justify right -rmargin 4 -lmargin1 48 -lmargin2 48 -spacing1 10
-    .chat.log tag configure code -foreground #9aa3ad -font TkFixedFont
+    .chat.log tag configure code -foreground #8f8a80 -font TkFixedFont
     .chat.log tag configure bit -font {TkDefaultFont 20}
     ttk::label .chat.status -text "" -style Status.TLabel -wraplength 600
     # The strip under the talk: the status, and after a failure the
@@ -306,7 +330,7 @@ proc ::workshop::ui::listModels {} {
         # The same text as in the chat, with List the models as the retry.
         .setup.note configure -text [string map {"tap Retry" "tap List the models" "Tap Retry" "Tap List the models" "Open Settings and type" "Type"} $text]
         ::workshop::face::mood oops
-        ::workshop::face::talk [expr {$what eq "key" ? "Hmm, that key doesn't work. Check it and try again." : "I couldn't check the key."}]
+        ::workshop::face::say [expr {$what eq "key" ? "Hmm, that key doesn't work. Check it and try again." : "I couldn't check the key."}]
         return
     }
     .setup.model configure -values $names
@@ -316,26 +340,50 @@ proc ::workshop::ui::listModels {} {
     set i [lsearch -exact $names [.setup.model get]]
     if {$i >= 0} { .setup.mlist selection set $i; .setup.mlist see $i }
     modelRows 1
-    .setup.note configure -text "Pick a model, then Save."
-    .setup.hi configure -text "That key works. Now pick the model I think with: a larger one writes better programs, a smaller one answers faster."
+    .setup.t configure -text "Choose a model"
+    .setup.note configure -text "A larger model writes better programs; a smaller one answers faster."
+    .setup.save configure -text "Start  →"
+    lamps model
     ::workshop::face::mood happy
-    ::workshop::face::talk "That key works. Which model should I think with?"
+    ::workshop::face::say "That key works. Which model should I think with?"
 }
 
 # Shows the rows of the model, which the first run hides until the key
 # works.
 proc ::workshop::ui::modelRows {on} {
-    foreach w {.setup.ml .setup.model .setup.list .setup.mlist} {
+    foreach w {.setup.ml .setup.model .setup.mlist} {
         if {$on} { grid $w } else { grid remove $w }
     }
+    if {$on} { pack .setup.list -in .setup.keys -side left } else { pack forget .setup.list }
     # The list shows the models once they are known; the combobox then
     # only keeps the value.
     if {$on && [.setup.mlist size] > 0} {
         # The key works and is kept: its row goes until Settings opens.
-        grid remove .setup.model .setup.list .setup.kl .setup.key
+        grid remove .setup.model .setup.kl .setup.key
+        pack forget .setup.list
         focus .setup.mlist
     }
     if {$on && [.setup.mlist size] == 0} { grid remove .setup.mlist }
+}
+
+# Lights the lamps of the first run: the steps before CUR are done, CUR
+# is on, and the rest are off. With no CUR the lamps go.
+proc ::workshop::ui::lamps {{cur ""}} {
+    variable lamp $cur
+    variable wifi_step
+    # The Wi-Fi lamp only where the first run had that step.
+    if {$wifi_step} { pack .steps.wifi -side left -padx {0 18} -before .steps.key } else { pack forget .steps.wifi }
+    set seen 0
+    foreach k {wifi key model} {
+        if {$k eq $cur} {
+            set style StepOn.TLabel
+            set seen 1
+        } else {
+            set style [expr {$seen ? "Step.TLabel" : "StepDone.TLabel"}]
+        }
+        .steps.$k configure -style $style
+    }
+    setupLayout
 }
 
 # The voice of the device (tclos::voice). `listen -command CB` listens
@@ -492,7 +540,7 @@ proc ::workshop::ui::fit {w {force 0}} {
     if {!$force && [info exists fitted] && $fitted == $w} { return }
     set fitted $w
     set wrap [expr {max(200, $w - 64)}]
-    foreach l {.setup.hi .setup.note .grant.what .grant.note .programs.empty} { $l configure -wraplength $wrap }
+    foreach l {.setup.note .grant.what .grant.note .programs.empty} { $l configure -wraplength $wrap }
     # The status wraps beside Retry and Settings, in the column of the talk.
     set h [winfo height .]
     .chat.status configure -wraplength [expr {max(160, ($w >= $h * 1.3 ? int($w * 0.62) : $w) - 260)}]
@@ -551,41 +599,52 @@ proc ::workshop::ui::chatLayout {} {
 proc ::workshop::ui::setupLayout {} {
     variable kb_h
     variable screen
+    variable lamp
     if {$screen ni {setup wifi}} { return }
     set f .$screen
     set w [winfo width .]
     set h [expr {[winfo height .] - $kb_h}]
-    grid forget .face $f.form
-    foreach i {0 1} {
+    grid forget .face .steps $f.form
+    foreach i {0 1 2} {
         grid columnconfigure $f $i -weight 0 -minsize 0
         grid rowconfigure $f $i -weight 0 -minsize 0
     }
-    if {$w >= $h * 1.3} {
-        grid .face -in $f -row 0 -column 0 -sticky nswe -padx {0 16}
-        grid $f.form -row 0 -column 1 -sticky nwe
-        grid columnconfigure $f 0 -minsize [expr {int($w * 0.3)}]
+    set wide [expr {$w >= $h * 1.3}]
+    if {$wide} {
+        # Bit's display on the left, the full height; the lamps and the
+        # step on the right.
+        grid .face -in $f -row 0 -column 0 -rowspan 2 -sticky nswe -padx {0 24}
+        if {$lamp ne ""} { grid .steps -in $f -row 0 -column 1 -sticky w }
+        grid $f.form -row 1 -column 1 -sticky nswe
+        grid columnconfigure $f 0 -minsize [expr {int($w * 0.36)}]
         grid columnconfigure $f 1 -weight 1
-        grid rowconfigure $f 0 -weight 1
+        grid rowconfigure $f 1 -weight 1
     } elseif {$h >= 420} {
-        grid .face -in $f -row 0 -column 0 -sticky nswe -pady {0 8}
-        grid $f.form -row 1 -column 0 -sticky nwe
-        grid rowconfigure $f 0 -minsize [expr {int($h * 0.22)}] -weight 1
+        grid .face -in $f -row 0 -column 0 -sticky nswe -pady {0 12}
+        if {$lamp ne ""} { grid .steps -in $f -row 1 -column 0 -sticky w }
+        grid $f.form -row 2 -column 0 -sticky nswe
+        grid rowconfigure $f 0 -minsize [expr {int($h * 0.3)}]
+        grid rowconfigure $f 2 -weight 1
         grid columnconfigure $f 0 -weight 1
     } else {
-        grid $f.form -row 0 -column 0 -sticky nwe
+        if {$lamp ne ""} { grid .steps -in $f -row 0 -column 0 -sticky w }
+        grid $f.form -row 1 -column 0 -sticky nswe
+        grid rowconfigure $f 1 -weight 1
         grid columnconfigure $f 0 -weight 1
     }
-    # The text wraps in the column of the form.
-    set wrap [expr {max(200, ($w >= $h * 1.3 ? int($w * 0.7) - 16 : $w) - 64)}]
-    foreach l [list $f.hi $f.note] { $l configure -wraplength $wrap }
+    # The status wraps in the column of the step.
+    set wrap [expr {max(200, ($wide ? int($w * 0.64) - 24 : $w) - 48)}]
+    $f.note configure -wraplength $wrap
     raise .face
+    raise .steps
 }
 
 # The first run: the key and the model.
 proc ::workshop::ui::setupStart {} {
+    lamps key
     show setup
     if {[::workshop::store::setting model] eq ""} { modelRows 0 }
-    ::workshop::face::talk "Hi, I'm Bit. I write small programs for this machine with you."
+    ::workshop::face::say "Hi, I'm Bit. I need an API key to think with."
     focus .setup.key
 }
 
@@ -598,12 +657,13 @@ proc ::workshop::ui::wifiNeeded {} {
 }
 
 proc ::workshop::ui::wifiStart {} {
+    variable wifi_step 1
+    lamps wifi
     show wifi
-    ::workshop::face::talk "Hi, I'm Bit. First, let's get this machine online. Pick your Wi-Fi."
-    wifiScan
+    wifiScan 1
 }
 
-proc ::workshop::ui::wifiScan {} {
+proc ::workshop::ui::wifiScan {{first 0}} {
     variable nets
     .wifi.note configure -text "Looking for networks…"
     update idletasks
@@ -615,14 +675,15 @@ proc ::workshop::ui::wifiScan {} {
     }
     if {[llength $nets] == 0} {
         .wifi.note configure -text "I see no network. Move closer to the router, then tap Look again."
-        ::workshop::face::talk "I can't see any network yet."
+        ::workshop::face::say "I can't see any network yet."
         return
     }
     .wifi.note configure -text ""
     # The scan is sorted by strength: the first one is picked, and the
     # person still taps Join. Bit never joins by itself.
     .wifi.list selection set 0
-    ::workshop::face::talk "[dict get [lindex $nets 0] ssid] looks strongest."
+    set best "[dict get [lindex $nets 0] ssid] looks strongest."
+    ::workshop::face::say [expr {$first ? "Hi, I'm Bit. Let's get this machine online first. $best" : $best}]
     wifiPicked
 }
 
@@ -659,6 +720,7 @@ proc ::workshop::ui::wifiJoin {} {
     focus .wifi
     .wifi.note configure -text "Joining [dict get $n ssid]…"
     ::workshop::face::mood thinking
+    ::workshop::face::say "Joining [dict get $n ssid]…"
     after 500 ::workshop::ui::wifiWatch
 }
 
@@ -669,7 +731,7 @@ proc ::workshop::ui::wifiWatch {} {
         up {
             .wifi.join state !disabled
             ::workshop::face::mood happy
-            ::workshop::face::talk "We're online. Now I need a key of the API to think with."
+            ::workshop::face::say "We're online. Now I need a key of the API to think with."
             after 1500 ::workshop::ui::setupStartQuiet
         }
         failed {
@@ -677,7 +739,7 @@ proc ::workshop::ui::wifiWatch {} {
             ::workshop::face::mood oops
             set why [expr {[dict exists $st why] ? [dict get $st why] : ""}]
             .wifi.note configure -text "That didn't work[expr {$why ne "" ? ": $why" : ""}]. Check the password and tap Join again."
-            ::workshop::face::talk "Hmm, that didn't work. Check the password and try again."
+            ::workshop::face::say "Hmm, that didn't work. Check the password and try again."
             focus .wifi.pw
         }
         default { after 500 ::workshop::ui::wifiWatch }
@@ -685,6 +747,7 @@ proc ::workshop::ui::wifiWatch {} {
 }
 
 proc ::workshop::ui::setupStartQuiet {} {
+    lamps key
     show setup
     if {[::workshop::store::setting model] eq ""} { modelRows 0 }
     focus .setup.key
