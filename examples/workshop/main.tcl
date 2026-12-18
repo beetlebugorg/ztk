@@ -1,0 +1,305 @@
+# The Workshop of TclOS: the window. Screens: the first-run setup (the
+# key and the model), the conversation, the grant of services, the list
+# of programs, the code of a program, and the run of a program. One
+# screen shows at a time in the window, for a touch panel of 800 by 480.
+#
+# Run: ztk --allow interp,file,channels,event,package,clock,env main.tcl ?-dir FOLDER?
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: BSD-2-Clause
+
+namespace eval ::workshop {}
+set ::workshop::here [file dirname [file normalize [info script]]]
+source [file join $::workshop::here lib load.tcl]
+
+namespace eval ::workshop::ui {
+    variable screen ""
+    variable grant_vars
+    array set grant_vars {}
+}
+
+# The folder of the data: -dir, else the folder of the user on a desktop.
+proc ::workshop::ui::dataDir {} {
+    set i [lsearch -exact $::argv -dir]
+    if {$i >= 0} { return [lindex $::argv [expr {$i + 1}]] }
+    if {[info exists ::env(XDG_DATA_HOME)]} { return [file join $::env(XDG_DATA_HOME) tclos-workshop] }
+    if {[info exists ::env(HOME)]} { return [file join $::env(HOME) .local share tclos-workshop] }
+    return [file join [pwd] tclos-workshop]
+}
+
+proc ::workshop::ui::show {name} {
+    variable screen
+    if {$screen ne ""} { pack forget .$screen }
+    set screen $name
+    pack .$name -fill both -expand 1
+    if {$name eq "programs"} { fillPrograms }
+}
+
+proc ::workshop::ui::build {} {
+    wm title . Workshop
+    wm minsize . 480 320
+    if {[winfo screenwidth .] <= 800} { wm attributes . -fullscreen 1 } else { wm geometry . 800x480 }
+    # The style folder is the folder of the first script, so the sheet
+    # is read here: the Workshop can start from another script.
+    set f [open [file join $::workshop::here workshop.css] r]
+    ztk::style add [read $f]
+    close $f
+    catch {ztk::keyboard configure -mode auto}
+
+    # The first-run setup.
+    ttk::frame .setup -padding 24
+    ttk::label .setup.t -text "Set up the Workshop" -style Title.TLabel
+    ttk::label .setup.kl -text "Key of the API"
+    ttk::entry .setup.key -show • -width 40
+    ttk::label .setup.ml -text "Model"
+    ttk::entry .setup.model -width 40
+    ttk::label .setup.note -text "The key stays in the settings of this device. It is not shown again." -wraplength 600
+    ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
+    grid .setup.t - -sticky w -pady {0 16}
+    grid .setup.kl .setup.key -sticky w -pady 6
+    grid .setup.ml .setup.model -sticky w -pady 6
+    grid .setup.note - -sticky w -pady 12
+    grid .setup.save - -sticky e
+    grid columnconfigure .setup 1 -weight 1
+    foreach e {.setup.key .setup.model} { catch {ztk::keyboard field $e} }
+
+    # The conversation.
+    ttk::frame .chat -padding 8
+    ttk::frame .chat.bar
+    ttk::label .chat.bar.t -text Workshop -style Title.TLabel
+    ttk::button .chat.bar.programs -text Programs -command {::workshop::ui::show programs}
+    ttk::button .chat.bar.settings -text Settings -command {::workshop::ui::show setup}
+    pack .chat.bar.t -side left
+    pack .chat.bar.settings .chat.bar.programs -side right -padx 4
+    text .chat.log -wrap word -height 10 -state disabled -yscrollcommand {.chat.sb set}
+    ttk::scrollbar .chat.sb -command {.chat.log yview}
+    .chat.log tag configure user -foreground #7fb4ff
+    .chat.log tag configure status -foreground #9aa3ad
+    ttk::label .chat.status -text "" -style Status.TLabel
+    ttk::frame .chat.in
+    ttk::entry .chat.in.e
+    ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
+    pack .chat.in.send -side right -padx {6 0}
+    pack .chat.in.e -side left -fill x -expand 1
+    bind .chat.in.e <Return> ::workshop::ui::send
+    catch {ztk::keyboard field .chat.in.e}
+    grid .chat.bar - -sticky we -pady {0 6}
+    grid .chat.log .chat.sb -sticky nswe
+    grid .chat.status - -sticky we
+    grid .chat.in - -sticky we -pady {6 0}
+    grid rowconfigure .chat 1 -weight 1
+    grid columnconfigure .chat 0 -weight 1
+
+    # The grant of services.
+    ttk::frame .grant -padding 24
+    ttk::label .grant.t -style Title.TLabel
+    ttk::label .grant.what -text "The program asks for these services:"
+    ttk::frame .grant.list
+    ttk::frame .grant.b
+    ttk::button .grant.b.allow -text Allow -command {::workshop::ui::grantDone 1} -style Accent.TButton
+    ttk::button .grant.b.deny -text "Deny all" -command {::workshop::ui::grantDone 0}
+    pack .grant.b.allow .grant.b.deny -side right -padx 4
+    pack .grant.t -anchor w
+    pack .grant.what -anchor w -pady 8
+    pack .grant.list -anchor w -fill x
+    pack .grant.b -side bottom -fill x
+
+    # The list of programs.
+    ttk::frame .programs -padding 8
+    ttk::frame .programs.bar
+    ttk::label .programs.bar.t -text Programs -style Title.TLabel
+    ttk::button .programs.bar.back -text Back -command {::workshop::ui::show chat}
+    pack .programs.bar.t -side left
+    pack .programs.bar.back -side right
+    listbox .programs.l -height 8 -exportselection 0
+    ttk::frame .programs.b
+    foreach {w t c} {run Run runSelected pin "Pin to home" pinSelected boot "Start at boot" bootSelected code Code codeSelected del Delete deleteSelected} {
+        ttk::button .programs.b.$w -text $t -command ::workshop::ui::$c
+        pack .programs.b.$w -side left -padx 4
+    }
+    pack .programs.bar -fill x -pady {0 6}
+    pack .programs.b -side bottom -fill x -pady {6 0}
+    pack .programs.l -fill both -expand 1
+
+    # The code of a program, read only.
+    ttk::frame .code -padding 8
+    ttk::frame .code.bar
+    ttk::label .code.bar.t -style Title.TLabel
+    ttk::button .code.bar.back -text Back -command {::workshop::ui::show programs}
+    pack .code.bar.t -side left
+    pack .code.bar.back -side right
+    text .code.t -wrap none -state disabled -font TkFixedFont -yscrollcommand {.code.sb set}
+    ttk::scrollbar .code.sb -command {.code.t yview}
+    pack .code.bar -fill x -pady {0 6}
+    pack .code.sb -side right -fill y
+    pack .code.t -fill both -expand 1
+
+    # The run of a program: its display is in the frame .run.host.
+    ttk::frame .run
+    ttk::frame .run.bar -padding 4
+    ttk::label .run.bar.t
+    ttk::button .run.bar.stop -text Stop -command ::workshop::ui::stopRun
+    pack .run.bar.t -side left
+    pack .run.bar.stop -side right
+    frame .run.host -container 1 -background black
+    pack .run.bar -fill x
+    pack .run.host -fill both -expand 1
+
+    set ::workshop::session::host .run.host
+    set ::workshop::session::view ::workshop::ui::view
+    set f [open [file join $::workshop::here services.md] r]
+    fconfigure $f -encoding utf-8
+    set ::workshop::session::services_md [read $f]
+    close $f
+}
+
+proc ::workshop::ui::saveSetup {} {
+    set key [string trim [.setup.key get]]
+    set model [string trim [.setup.model get]]
+    if {$key ne ""} { ::workshop::store::setSettings key $key }
+    if {$model ne ""} { ::workshop::store::setSettings model $model }
+    # The key leaves the entry at once.
+    .setup.key delete 0 end
+    if {![::workshop::store::configured]} {
+        .setup.note configure -text "The Workshop needs a key and the name of a model."
+        return
+    }
+    .setup.note configure -text "A key is set. Type a new key to change it."
+    show chat
+}
+
+proc ::workshop::ui::log {text {tag ""}} {
+    .chat.log configure -state normal
+    .chat.log insert end $text $tag
+    .chat.log configure -state disabled
+    .chat.log see end
+}
+
+proc ::workshop::ui::send {} {
+    set t [string trim [.chat.in.e get]]
+    if {$t eq "" || $::workshop::session::busy} { return }
+    .chat.in.e delete 0 end
+    log "\n$t\n" user
+    ::workshop::session::ask $t
+}
+
+# The callbacks of the session.
+proc ::workshop::ui::view {kind args} {
+    switch -- $kind {
+        chunk { log [lindex $args 0] }
+        answer { log "\n" }
+        status { .chat.status configure -text [lindex $args 0]; log "[lindex $args 0]\n" status }
+        grant { grantShow {*}$args }
+        ran {
+            lassign $args name n how msg
+            if {$how eq "error"} { show chat; log "Version $n of $name failed: $msg\n" status }
+        }
+    }
+    if {$kind eq "status" && [string match Running* [lindex $args 0]]} {
+        .run.bar.t configure -text [lindex $args 0]
+        show run
+    }
+}
+
+proc ::workshop::ui::grantShow {name services} {
+    variable grant_vars
+    array unset grant_vars
+    .grant.t configure -text "Grant the services of $name"
+    foreach w [winfo children .grant.list] { destroy $w }
+    set i 0
+    foreach s $services {
+        set grant_vars($s) 1
+        ttk::checkbutton .grant.list.c$i -text $s -variable ::workshop::ui::grant_vars($s)
+        pack .grant.list.c$i -anchor w -pady 4
+        incr i
+    }
+    set ::workshop::ui::grant_name $name
+    show grant
+}
+
+proc ::workshop::ui::grantDone {allow} {
+    variable grant_vars
+    set answers {}
+    foreach s [array names grant_vars] { dict set answers $s [expr {$allow && $grant_vars($s)}] }
+    show chat
+    ::workshop::session::granted $::workshop::ui::grant_name $answers
+}
+
+proc ::workshop::ui::selected {} {
+    set i [.programs.l curselection]
+    if {$i eq ""} { return "" }
+    return [lindex [.programs.l get $i] 0]
+}
+
+proc ::workshop::ui::fillPrograms {} {
+    # The selection stays on its program.
+    set keep [selected]
+    .programs.l delete 0 end
+    set boot [::workshop::store::setting boot]
+    foreach n [::workshop::store::programs] {
+        set marks {}
+        if {[::workshop::store::state $n pinned] eq 1} { lappend marks pinned }
+        if {$n eq $boot} { lappend marks "starts at boot" }
+        if {[::workshop::store::good $n] eq ""} { lappend marks "on trial" }
+        .programs.l insert end [string trim "$n  [join $marks {, }]"]
+        if {$n eq $keep} { .programs.l selection set end }
+    }
+}
+
+proc ::workshop::ui::runSelected {} {
+    set n [selected]
+    if {$n eq ""} { return }
+    set v [::workshop::store::good $n]
+    if {$v eq ""} { set v [::workshop::store::state $n trial] }
+    .run.bar.t configure -text "$n, version $v"
+    show run
+    ::workshop::run::start $n $v .run.host ::workshop::ui::ranDirect
+}
+
+proc ::workshop::ui::ranDirect {how name n args} {
+    if {$how eq "error"} { show programs; tk_messageBox -parent . -title Workshop -message "$name failed: [lindex $args 0]" }
+}
+
+proc ::workshop::ui::stopRun {} {
+    ::workshop::run::stop
+    show programs
+}
+
+proc ::workshop::ui::pinSelected {} {
+    set n [selected]
+    if {$n eq ""} { return }
+    ::workshop::store::setState $n pinned [expr {[::workshop::store::state $n pinned] ne 1}]
+    fillPrograms
+}
+
+proc ::workshop::ui::bootSelected {} {
+    set n [selected]
+    if {$n eq ""} { return }
+    ::workshop::store::setSettings boot [expr {[::workshop::store::setting boot] eq $n ? "" : $n}]
+    fillPrograms
+}
+
+proc ::workshop::ui::codeSelected {} {
+    set n [selected]
+    if {$n eq ""} { return }
+    set v [::workshop::store::good $n]
+    if {$v eq ""} { set v [::workshop::store::state $n trial] }
+    set main [dict get [::workshop::store::version $n $v] main]
+    .code.bar.t configure -text "$n, version $v"
+    .code.t configure -state normal
+    .code.t delete 1.0 end
+    .code.t insert end $main
+    .code.t configure -state disabled
+    show code
+}
+
+proc ::workshop::ui::deleteSelected {} {
+    set n [selected]
+    if {$n eq ""} { return }
+    if {[tk_messageBox -parent . -type yesno -icon warning -title Workshop -message "Delete $n and all its versions?"] ne "yes"} { return }
+    ::workshop::store::delete $n
+    fillPrograms
+}
+
+::workshop::store::init [::workshop::ui::dataDir]
+::workshop::ui::build
+::workshop::ui::show [expr {[::workshop::store::configured] ? "chat" : "setup"}]

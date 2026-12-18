@@ -1,0 +1,12 @@
+/* The look of the Workshop: dark and crisp, with large targets for a
+   touch panel of 800 by 480. No glow and no gradient. */
+TFrame, Frame { background-color: #14171a; }
+TLabel { color: #e6e9ec; background-color: #14171a; font-size: 16px; }
+TLabel.Title { font-size: 22px; font-weight: bold; }
+TLabel.Status { color: #9aa3ad; font-size: 14px; }
+TButton { min-height: 44px; padding: 6px 16px; font-size: 16px; }
+TButton.Accent { background-color: #2f6fde; color: #ffffff; }
+TEntry { min-height: 40px; font-size: 16px; }
+TCheckbutton { color: #e6e9ec; background-color: #14171a; font-size: 18px; min-height: 40px; }
+Text { background-color: #0d0f11; color: #e6e9ec; font-size: 16px; }
+Listbox { background-color: #0d0f11; color: #e6e9ec; font-size: 18px; }

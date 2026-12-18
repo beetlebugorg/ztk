@@ -10,6 +10,7 @@ The Workshop is the first program of TclOS: a person asks a model for a program,
 | `lib/store.tcl` | The settings and the programs in a folder of the host. Each version of a program is a folder `vN`. |
 | `lib/ai.tcl` | A stub of `ztcl::ai::send` and `ztcl::ai::stream`, until that package is in ztcl. |
 | `lib/runner.tcl` | The run of a version in a safe child with only the granted services, and the keep of a version that runs 10 seconds with no error. |
+| `main.tcl` | The window: the setup, the conversation, the grant of services, the list of programs (run, pin to home, start at boot, code, delete), the code, and the run of a program in a frame. Its look is in `workshop.css`. |
 | `lib/session.tcl` | The conversation: an error of a parse or of a run goes back to the model with its stack, at most 3 times. |
 
 ## Rules
@@ -18,10 +19,22 @@ The Workshop is the first program of TclOS: a person asks a model for a program,
 - The key of the API is in the settings file, with the mode 0600. It goes to the client of the model only, never to the screen, a log, or a message to the model.
 - The settings have no default model: the user gives the name of the model at the first run.
 
+## Run
+
+```sh
+ztk --allow interp,file,channels,event,package,clock,env examples/workshop/main.tcl ?-dir FOLDER?
+```
+
+The data is in FOLDER, else in `~/.local/share/tclos-workshop`.
+
 ## Tests
 
 ```sh
 ztk --headless --allow interp,file,channels,event,package,clock tests/workshop.tcl
 ```
 
-The test uses a fake model, and prints `all passed`.
+```sh
+ztk --headless --allow interp,file,channels,event,package,clock,env tests/workshop-ui.tcl
+```
+
+Each test uses a fake model, and prints `all passed`.
