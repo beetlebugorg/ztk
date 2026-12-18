@@ -10,3 +10,4 @@ TEntry { min-height: 40px; font-size: 16px; }
 TCheckbutton { color: #e6e9ec; background-color: #14171a; font-size: 18px; min-height: 40px; }
 Text { background-color: #0d0f11; color: #e6e9ec; font-size: 16px; }
 Listbox { background-color: #0d0f11; color: #e6e9ec; font-size: 18px; }
+TCombobox { min-height: 40px; font-size: 16px; }

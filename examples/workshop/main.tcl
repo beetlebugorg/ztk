@@ -80,7 +80,7 @@ proc ::workshop::ui::build {} {
     ttk::button .chat.bar.settings -text Settings -command {::workshop::ui::show setup}
     pack .chat.bar.t -side left
     pack .chat.bar.settings .chat.bar.programs -side right -padx 4
-    text .chat.log -wrap word -height 10 -state disabled -yscrollcommand {.chat.sb set}
+    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set}
     ttk::scrollbar .chat.sb -command {.chat.log yview}
     .chat.log tag configure user -foreground #7fb4ff
     .chat.log tag configure status -foreground #9aa3ad
@@ -89,6 +89,12 @@ proc ::workshop::ui::build {} {
     ttk::entry .chat.in.e
     ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
     pack .chat.in.send -side right -padx {6 0}
+    # The microphone: hold it and talk. It shows when the device has
+    # the voice service (tclos::voice).
+    ttk::button .chat.in.mic -text Talk
+    bind .chat.in.mic <ButtonPress-1> ::workshop::ui::voiceStart
+    bind .chat.in.mic <ButtonRelease-1> ::workshop::ui::voiceStop
+    if {[voiceReady]} { pack .chat.in.mic -side right -padx {6 0} }
     pack .chat.in.e -side left -fill x -expand 1
     bind .chat.in.e <Return> ::workshop::ui::send
     catch {ztk::keyboard field .chat.in.e}
@@ -154,6 +160,10 @@ proc ::workshop::ui::build {} {
     pack .run.bar -fill x
     pack .run.host -fill both -expand 1
 
+    foreach e {.setup.key .chat.in.e} {
+        bind $e <FocusIn> {after 50 ::workshop::ui::fitKeyboard}
+        bind $e <FocusOut> {after 50 ::workshop::ui::fitKeyboard}
+    }
     set ::workshop::session::host .run.host
     set ::workshop::session::view ::workshop::ui::view
     set f [open [file join $::workshop::here services.md] r]
@@ -175,6 +185,51 @@ proc ::workshop::ui::listModels {} {
     .setup.model configure -values $names
     if {[.setup.model get] eq "" && [llength $names]} { .setup.model set [lindex $names 0] }
     .setup.note configure -text "Pick a model, then Save."
+}
+
+# The voice of the device: tclos::voice start -command CB begins a
+# take, and tclos::voice stop ends it. CB gets: partial TEXT, final
+# TEXT, or error MSG. The text goes into the entry of the request, so
+# the person can read it and change it before Send.
+# The on-screen keyboard covers the bottom of the window. The screen
+# with the focus gets a bottom pad of the height of the keyboard, so its
+# header stays in view and its entry sits above the keys.
+proc ::workshop::ui::fitKeyboard {} {
+    variable screen
+    set h 0
+    if {![catch {ztk::keyboard state} st] && [dict get $st visible]} { set h [dict get $st height] }
+    foreach s {setup chat} {
+        set p [expr {$s eq "setup" ? 24 : 8}]
+        .$s configure -padding [list $p $p $p [expr {$p + ($s eq $screen ? $h : 0)}]]
+    }
+}
+
+proc ::workshop::ui::voiceReady {} {
+    expr {[info commands ::tclos::voice] ne ""}
+}
+
+proc ::workshop::ui::voiceStart {} {
+    if {![voiceReady]} { return }
+    .chat.status configure -text "Listening…"
+    if {[catch {tclos::voice start -command ::workshop::ui::heard} m]} {
+        .chat.status configure -text "The microphone does not work: $m"
+    }
+}
+
+proc ::workshop::ui::voiceStop {} {
+    if {![voiceReady]} { return }
+    catch {tclos::voice stop}
+}
+
+proc ::workshop::ui::heard {kind text} {
+    switch -- $kind {
+        partial - final {
+            .chat.in.e delete 0 end
+            .chat.in.e insert 0 $text
+            .chat.status configure -text [expr {$kind eq "final" ? "Read it, then Send." : "Listening…"}]
+        }
+        error { .chat.status configure -text "The microphone does not work: $text" }
+    }
 }
 
 proc ::workshop::ui::saveSetup {} {

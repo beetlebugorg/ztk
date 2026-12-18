@@ -54,6 +54,30 @@ check boot [::workshop::store::setting boot] clock
 check code [string trim [.code.t get 1.0 end]] {label .l -text 12:00; pack .l -expand 1}
 check no-key-on-screen [string first sk-ui-secret [.chat.log get 1.0 end][.code.t get 1.0 end][.setup.key get]] -1
 
+# The voice: a fake tclos::voice gives a take; the text goes into the entry.
+check no-mic [winfo ismapped .chat.in.mic] 0
+namespace eval ::tclos {}
+proc ::tclos::voice {sub args} {
+    if {$sub eq "start"} { set cb [lindex $args 1]; after 10 [list {*}$cb partial "a big"]; after 20 [list {*}$cb final "a big timer"] }
+    return ""
+}
+::workshop::ui::show chat
+::workshop::ui::voiceStart
+wait 100
+::workshop::ui::voiceStop
+check voice-text [.chat.in.e get] "a big timer"
+
+# The header of the conversation stays on the screen with the keyboard up.
+catch {ztk::keyboard configure -mode on}
+focus .chat.in.e
+catch {ztk::keyboard show}
+wait 300
+::workshop::ui::fitKeyboard
+update
+set kh [dict get [ztk::keyboard state] height]
+check header-shown [expr {[winfo rooty .chat.bar.programs] >= 0}] 1
+check entry-above-keys [expr {[winfo rooty .chat.in.e] + [winfo height .chat.in.e] <= [winfo height .] - $kh}] 1
+
 file delete -force $data
 puts "[expr {$fails ? "FAILED $fails" : "all passed"}]"
 exit [expr {$fails > 0}]
