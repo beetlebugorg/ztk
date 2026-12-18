@@ -33,6 +33,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const label = @import("../widgets/label.zig");
 const ztcl = @import("ztcl");
 const num = @import("../base/num.zig");
 const geom = @import("../base/geom.zig");
@@ -243,7 +244,7 @@ fn rowDepth(w: *Widget) i32 {
     const ins = paint.insets(&st);
     var m: i32 = 0;
     for (d.tabs.items) |t| {
-        if (t.state != .hidden) m = @max(m, paint.textSize(w.app, t.text, st.font).w + ins.horizontal());
+        if (t.state != .hidden) m = @max(m, tabSize(w, t, &st, 0).w + ins.horizontal());
     }
     return m;
 }
@@ -278,12 +279,12 @@ fn rowHeight(w: *Widget) i32 {
     const st = tabStyle(w);
     const ins = paint.insets(&st);
     const deg = tabAngle(w);
-    if (deg == 0) return paint.lineHeight(w.app, st.font) + ins.vertical();
-    // A turned label: the highest box of the turned texts.
+    // The highest box of the turned texts and the images.
     var h: i32 = paint.lineHeight(w.app, st.font);
     for (data(w).tabs.items) |t| {
         if (t.state == .hidden) continue;
-        h = @max(h, turnedText(w, t.text, &st, deg).h);
+        if (deg == 0 and tabPhoto(w, t) == null) continue;
+        h = @max(h, tabSize(w, t, &st, deg).h);
     }
     return h + ins.vertical();
 }
@@ -309,6 +310,45 @@ fn tabAngle(w: *Widget) f64 {
     const deg = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return 0;
     if (!std.math.isFinite(deg)) return 0;
     return @mod(deg, 360);
+}
+
+/// The photo of the `-image` of a tab: the first word of the image
+/// list, or null.
+fn tabPhoto(w: *Widget, t: *const Tab) ?*const @import("../image.zig").Photo {
+    var it = std.mem.tokenizeAny(u8, t.image, " \t\n");
+    const name = it.next() orelse return null;
+    return w.app.images.find(name);
+}
+
+const tab_gap = 4;
+
+/// How a tab shows its image and its text, by `-compound`: as in Tk, no
+/// compound shows the image alone when the tab has one.
+const TabShow = struct { image: bool, text: bool, side: u8 };
+
+fn tabShow(w: *Widget, t: *const Tab) TabShow {
+    const has = tabPhoto(w, t) != null;
+    const c = t.compound;
+    if (!has) return .{ .image = false, .text = true, .side = 0 };
+    if (c.len == 0 or std.mem.eql(u8, c, "none") or std.mem.eql(u8, c, "image")) return .{ .image = true, .text = false, .side = 0 };
+    if (std.mem.eql(u8, c, "text")) return .{ .image = false, .text = true, .side = 0 };
+    return .{ .image = true, .text = true, .side = if (std.mem.eql(u8, c, "center")) 'c' else c[0] };
+}
+
+/// The size of the content of a tab: its text turned by `deg`, and its
+/// image by `-compound`.
+fn tabSize(w: *Widget, t: *const Tab, st: *const style_mod.Style, deg: f64) geom.Size {
+    const show = tabShow(w, t);
+    const txt = if (show.text) turnedText(w, t.text, st, deg) else geom.Size{};
+    if (!show.image) return txt;
+    const ph = tabPhoto(w, t).?;
+    const img: geom.Size = .{ .w = @intCast(ph.logicalWidth()), .h = @intCast(ph.logicalHeight()) };
+    if (!show.text) return img;
+    return switch (show.side) {
+        'l', 'r' => .{ .w = img.w + tab_gap + txt.w, .h = @max(img.h, txt.h) },
+        't', 'b' => .{ .w = @max(img.w, txt.w), .h = img.h + tab_gap + txt.h },
+        else => .{ .w = @max(img.w, txt.w), .h = @max(img.h, txt.h) },
+    };
 }
 
 /// The size of the text of a tab, turned by `deg`.
@@ -337,7 +377,7 @@ fn placeTabs(w: *Widget) i32 {
     var len: i32 = 0;
     for (d.tabs.items) |t| {
         if (t.state == .hidden) continue;
-        len += if (vert) line else turnedText(w, t.text, &st, deg).w + ins.horizontal();
+        len += if (vert) line else tabSize(w, t, &st, deg).w + ins.horizontal();
     }
     // The start and the length of the side, along the row.
     const lo = if (vert) o.top + p.top else o.left + p.left;
@@ -356,7 +396,7 @@ fn placeTabs(w: *Widget) i32 {
     };
     var at: i32 = at0;
     for (d.tabs.items) |t| {
-        const tw = turnedText(w, t.text, &st, deg).w + ins.horizontal();
+        const tw = tabSize(w, t, &st, deg).w + ins.horizontal();
         if (vert) {
             t.x = if (sd == .w) near - tw else near;
             t.y = at;
@@ -664,10 +704,43 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         const ins = paint.insets(ts);
         const inner: geom.Rect = .{ .x = r.x + ins.left, .y = r.y + ins.top, .w = r.w - ins.horizontal(), .h = r.h - ins.vertical() };
         const deg = tabAngle(w);
-        if (deg != 0)
-            try paint.labelTurned(w, b, inner, t.text, ts, .center, .center, deg)
+        const show = tabShow(w, t);
+        var text_r = inner;
+        if (show.image) {
+            const ph = tabPhoto(w, t).?;
+            const iw: i32 = @intCast(ph.logicalWidth());
+            const ih: i32 = @intCast(ph.logicalHeight());
+            const all = tabSize(w, t, ts, deg);
+            // The image and the text are one block in the center of the tab.
+            const bx = inner.x + @divTrunc(inner.w - all.w, 2);
+            const by = inner.y + @divTrunc(inner.h - all.h, 2);
+            var ix = inner.x + @divTrunc(inner.w - iw, 2);
+            var iy = inner.y + @divTrunc(inner.h - ih, 2);
+            switch (if (show.text) show.side else 0) {
+                'l' => {
+                    ix = bx;
+                    text_r = .{ .x = bx + iw + tab_gap, .y = inner.y, .w = all.w - iw - tab_gap, .h = inner.h };
+                },
+                'r' => {
+                    ix = bx + all.w - iw;
+                    text_r = .{ .x = bx, .y = inner.y, .w = all.w - iw - tab_gap, .h = inner.h };
+                },
+                't' => {
+                    iy = by;
+                    text_r = .{ .x = inner.x, .y = by + ih + tab_gap, .w = inner.w, .h = all.h - ih - tab_gap };
+                },
+                'b' => {
+                    iy = by + all.h - ih;
+                    text_r = .{ .x = inner.x, .y = by, .w = inner.w, .h = all.h - ih - tab_gap };
+                },
+                else => {},
+            }
+            try label.drawImage(b, &app.atlas, ph, ix, iy, ts.opacity, ts.color);
+        }
+        if (!show.text) {} else if (deg != 0)
+            try paint.labelTurned(w, b, text_r, t.text, ts, .center, .center, deg)
         else
-            try paint.labelUnderline(w, b, inner, t.text, ts, .center, .center, t.underline);
+            try paint.labelUnderline(w, b, text_r, t.text, ts, .center, .center, t.underline);
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);
