@@ -20,6 +20,7 @@ const std = @import("std");
 const ztk = @import("ztk.zig");
 const ttf = ztk.ttf;
 const graster = ztk.raster;
+const path = @import("path.zig");
 
 /// The rows of the strip.
 pub const height: u32 = 36;
@@ -134,27 +135,35 @@ const Rows = struct {
 
     /// A ring of outer radius RO and stroke W around the center CX CY: a
     /// dim track, and an arc in C from 12 o'clock, clockwise, over the
-    /// part DONE (0 to 1) of the circle. The edges have an antialias of
-    /// one pixel.
+    /// part DONE (0 to 1) of the circle. The bands come from `Shape.arc`,
+    /// as the ring type of `ttk::progressbar` draws them (#2447). The
+    /// cover of a pixel is the count of its 16 samples inside a band.
     fn ring(r: Rows, cx: f32, cy: f32, ro: f32, w: f32, done: f32, c: u32, track: u32) void {
-        const ri = ro - w;
-        const x0: i32 = @intFromFloat(@floor(cx - ro - 1));
-        const y0: i32 = @intFromFloat(@floor(cy - ro - 1));
-        const x1: i32 = @intFromFloat(@ceil(cx + ro + 1));
-        const y1: i32 = @intFromFloat(@ceil(cy + ro + 1));
+        var buf: [16 * 1024]u8 = undefined;
+        var fba = std.heap.FixedBufferAllocator.init(&buf);
+        const a = fba.allocator();
+        var on: path.Shape = .{};
+        var off: path.Shape = .{};
+        const sweep = std.math.clamp(done, 0, 1) * std.math.tau;
+        on.arc(a, cx, cy, ro, w, 0, sweep) catch return;
+        off.arc(a, cx, cy, ro, w, sweep, std.math.tau - sweep) catch return;
+        const x0: i32 = @intFromFloat(@floor(cx - ro));
+        const y0: i32 = @intFromFloat(@floor(cy - ro));
+        const x1: i32 = @intFromFloat(@ceil(cx + ro));
+        const y1: i32 = @intFromFloat(@ceil(cy + ro));
         var y = y0;
         while (y < y1) : (y += 1) {
             var x = x0;
             while (x < x1) : (x += 1) {
-                const dx = @as(f32, @floatFromInt(x)) + 0.5 - cx;
-                const dy = @as(f32, @floatFromInt(y)) + 0.5 - cy;
-                const d = @sqrt(dx * dx + dy * dy);
-                const cov = std.math.clamp(ro - d + 0.5, 0, 1) * std.math.clamp(d - ri + 0.5, 0, 1);
-                if (cov <= 0) continue;
-                // The angle from 12 o'clock, clockwise, as a part of the circle.
-                var a = std.math.atan2(dx, -dy) / (2 * std.math.pi);
-                if (a < 0) a += 1;
-                r.blend(x, y, if (a < done) c else track, @intFromFloat(@round(cov * 255)));
+                var n_on: u32 = 0;
+                var n_off: u32 = 0;
+                for (0..4) |j| for (0..4) |k| {
+                    const sx = @as(f32, @floatFromInt(x)) + (@as(f32, @floatFromInt(k)) + 0.5) / 4;
+                    const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(j)) + 0.5) / 4;
+                    if (path.inside(&on, sx, sy)) n_on += 1 else if (path.inside(&off, sx, sy)) n_off += 1;
+                };
+                r.blend(x, y, track, n_off * 255 / 16);
+                r.blend(x, y, c, n_on * 255 / 16);
             }
         }
     }
