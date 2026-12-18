@@ -17,10 +17,7 @@ command font {
         ztk draws text with the faces in its package: Inter and JetBrains Mono, each with all its weights. A monospace family, such as `Courier`, gets JetBrains Mono, and each other family gets Inter. On Linux, the `ztk` program also finds the installed fonts, and a family of an installed font gets its nearest face. On Windows, DirectWrite draws the fonts of the system. The headless backend uses only the faces of the package. [`font load`](cmd:font load) adds the faces of a font file of the app, and their family comes before each other face of that name.
     }
     difference {`font actual` gives the family of the face that draws the text: `JetBrains Mono` for a monospace family, else `Inter`, or the family of an installed font or of a font file of the app. In the Tk themes (default, clam, alt, and classic) on Linux and in the headless backend, Courier, Helvetica, Times, their aliases, and the generic names draw with Liberation Mono, Sans, and Serif, fonts with the widths of those families, and `font actual` gives `Courier`, `Helvetica`, or `Times`. A name of a set of aliases of Tk gives the first name of its set (`Times`, `Helvetica`, `Courier`), so that `Times New Roman` and `times` give one family. Tk 8.6.16 gives the family that it found on the system, such as `Nimbus Sans`.}
-    difference {A size in a description or in `-size` can have a fraction, such as `12.5`, and ztk drops the fraction. Tk 8.6.16 gives `expected integer but got "12.5"`.}
-    difference {A size in pixels, such as `-size -20`, is kept as the size in points: `font configure F -size` gives 15. Tk 8.6.16 keeps -20.}
     difference {The errors have the `-errorcode` `NONE`, except a wrong count of arguments, the bad name of an option, and a bad value of an attribute. Tk 8.6.16 gives codes such as `TK LOOKUP FONT`.}
-    difference {`font c` gives `bad option "c"`. Tk 8.6.16 gives `ambiguous option "c"`.}
     see {{font create} {font configure} {font measure} {font metrics} {tk scaling}}
     example {font measure {Courier 12} abc} 29
     example {
@@ -75,7 +72,7 @@ command font {
             example {
                 font create Px -size -20
                 font configure Px -size
-            } 15
+            } -20
             error {font create Sz2 -size big} {expected integer but got "big"} {TCL VALUE INTEGER} -tcl 8.6
             error {font create Sz2 -size big} {expected integer but got "big"} {TCL VALUE NUMBER} -tcl 9.1
         }

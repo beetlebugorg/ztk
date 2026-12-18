@@ -556,12 +556,12 @@ proc ::bell {args} {
         set k [lindex $args $i]
         set m [lsearch -all -inline -glob {-displayof -nice} $k*]
         if {$k eq "" || [llength $m] != 1} {
-            return -code error "bad option \"$k\": must be -displayof or -nice"
+            return -code error -errorcode [list TCL LOOKUP INDEX option $k] "bad option \"$k\": must be -displayof or -nice"
         }
         if {[lindex $m 0] eq "-displayof"} {
             if {[incr i] >= [llength $args]} {return -code error -errorcode {TCL WRONGARGS} $usage}
             set w [lindex $args $i]
-            if {![winfo exists $w]} {return -code error "bad window path name \"$w\""}
+            if {![winfo exists $w]} {return -code error -errorcode [list TK LOOKUP WINDOW $w] "bad window path name \"$w\""}
         }
     }
 }

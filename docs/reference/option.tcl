@@ -151,7 +151,7 @@ command option {
             puts $f "no colon here"
             close $f
             option readfile $path
-        } {missing colon on line 1} NONE
+        } {missing colon on line 1} {TK OPTIONDB COLON}
         error {option readfile /nonexistent/app.txt} {couldn't open "/nonexistent/app.txt": no such file or directory} {POSIX ENOENT {no such file or directory}}
     }
 }

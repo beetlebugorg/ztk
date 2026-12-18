@@ -215,7 +215,7 @@ fn readText(app: *App, it: *ztcl.Interp, text: []const u8, prio: u8) ztcl.Error!
         const full = std.mem.trimStart(u8, joined.items, " \t");
         defer joined.clearRetainingCapacity();
         if (std.mem.trim(u8, full, " \t").len == 0 or full[0] == '!' or full[0] == '#') continue;
-        const colon = std.mem.indexOfScalar(u8, full, ':') orelse return it.fail("missing colon on line {d}", .{first});
+        const colon = std.mem.indexOfScalar(u8, full, ':') orelse return it.failCode("TK OPTIONDB COLON", "missing colon on line {d}", .{first});
         const pat = std.mem.trim(u8, full[0..colon], " \t");
         const val = try unescape(a, std.mem.trimStart(u8, full[colon + 1 ..], " \t"), it.tcl9());
         add(app, pat, val, prio) catch return it.memError();
