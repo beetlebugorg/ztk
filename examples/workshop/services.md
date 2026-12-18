@@ -64,6 +64,7 @@ Each program must have an icon and a personality. The home screen shows the icon
   "title": "Egg Timer",
   "color": "#ff8a3d",
   "tagline": "Tea, eggs, pasta. Ding.",
+  "smoke": "fall",
   "icon": [
     {"poly": [30,12, 70,12, 56,50, 70,88, 30,88, 44,50], "stroke": "#ff8a3d", "width": 5},
     {"poly": [36,20, 64,20, 52,44, 48,44], "fill": "#ffc08a"},
@@ -75,6 +76,7 @@ Each program must have an icon and a personality. The home screen shows the icon
 - `title` has at most 32 characters, in title case. Give it a name with character, not the file name: "Thirsty" for a plant waterer.
 - `color` is `#rrggbb`, a color of its own that the dark screen shows well.
 - `tagline` has at most 80 characters and says what the program does, with a smile if it fits.
+- `smoke` is how the cloud of smoke behind the icon moves, so that it fits the program: `fall` (sand of a timer), `rise` (steam, a plant), `drift` (clouds, pages), `pulse` (a beat), `bounce` (a ball), `twinkle` (stars), `swirl` (paint), `orbit`, or `breathe`.
 - `icon` is a list of at most 24 shapes on a square of 100 by 100: `circle` [cx, cy, r], `rect` [x, y, w, h], `line` [x1, y1, x2, y2, ...], `poly` [x1, y1, ...], `arc` [cx, cy, r, start, extent], or `text` [x, y, "AB"]. Each shape can have `fill`, `stroke` (`#rrggbb`), and `width` (0.5 to 12). Draw one bold, simple picture of what the program is, in 2 or 3 colors, with no frame: the hexagon is the frame.
 
 [↑ Contents](#contents)
