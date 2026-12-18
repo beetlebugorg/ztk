@@ -22,6 +22,13 @@ fn has(screen: []const u8, part: []const u8) !void {
 }
 
 test "complete: Tab gives the options, values, and widgets of Tk in the shell" {
+    // The terminal logs a warning for a mode that it does not know (mode
+    // 8), and the test runner prints each warning on stderr, so the step
+    // fails with all tests passed. The app drops the logs of this scope
+    // (src/main.zig), as the test of terminal.zig does (#927).
+    const level = std.testing.log_level;
+    std.testing.log_level = .err;
+    defer std.testing.log_level = level;
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
