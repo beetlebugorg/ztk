@@ -1,13 +1,13 @@
 # Compatibility
 
-ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-14, at commit `3d01ab8c`. 1,014 of the tests do not apply to ztk. Of the 9,207 tests that apply, 9,206 pass (100.0 %) and 1 are open.
+ztk runs the test suite of Tk 8.6.16: 109 files with 10,221 tests, on the headless backend with the classic theme. The run is from 2026-12-17, at commit `157a1811`. 1,014 of the tests do not apply to ztk. Of the 9,207 tests that apply, 9,207 pass (100.0 %) and 0 are open.
 
-ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 11,093 tests that apply, 11,092 pass (100.0 %). [Tk 9.1.0](#tk-910) has its totals and its files.
+ztk runs the test suite of Tk 9.1.0 too: 119 files with 12,159 tests. Of the 11,093 tests that apply, 11,093 pass (100.0 %). [Tk 9.1.0](#tk-910) has its totals and its files.
 
 | Suite | Tests | Apply | Pass | Pass rate |
 |---|--:|--:|--:|--:|
-| Tk 8.6.16 | 10,221 | 9,207 | 9,206 | 100.0 % |
-| Tk 9.1.0 | 12,159 | 11,093 | 11,092 | 100.0 % |
+| Tk 8.6.16 | 10,221 | 9,207 | 9,207 | 100.0 % |
+| Tk 9.1.0 | 12,159 | 11,093 | 11,093 | 100.0 % |
 
 The pass rate is the count of the tests that pass, divided by the count of the tests that apply. A test that real wish of the same release skips or fails does not apply.
 
@@ -19,16 +19,16 @@ A test is open when it applies and does not pass. Each open test is a bug, a mis
 |---|--:|--:|
 | All tests | 10,221 | 100.0 % |
 | Tests that apply | 9,207 | 90.1 % |
-| Pass | 9,206 | 90.1 % |
-| Open | 1 | 0.0 % |
+| Pass | 9,207 | 90.1 % |
+| Open | 0 | 0.0 % |
 | Do not apply | 1,014 | 9.9 % |
 
 ## What each result means
 
 | Result | Applies | Meaning | Tests |
 |---|---|---|--:|
-| Pass | Yes | The test passes. | 9,206 |
-| Bug | Yes | A bug in ztk. | 1 |
+| Pass | Yes | The test passes. | 9,207 |
+| Bug | Yes | A bug in ztk. | 0 |
 | Missing feature | Yes | ztk does not have the command, the option, or the behavior yet. A test that did not run because its file stopped early counts here too. | 0 |
 | Message differs | Yes | The error message or the `-errorcode` differs from wish. | 0 |
 | Tk internals | No | The test needs a C test command of the Tk test binary. | 194 |
@@ -42,10 +42,10 @@ Each test file has one area in `tools/tksuite-areas.tsv`. The table has the area
 
 | Area | Files | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|--:|
-| Core, options, and send | 20 | 701 | 700 | 1 | 0 | 0 | 99.9 % |
 | Buttons, scales, and other classic widgets | 8 | 1,393 | 1,393 | 0 | 0 | 0 | 100.0 % |
 | Canvas | 7 | 382 | 382 | 0 | 0 | 0 | 100.0 % |
 | Clipboard and selection | 5 | 215 | 215 | 0 | 0 | 0 | 100.0 % |
+| Core, options, and send | 20 | 701 | 701 | 0 | 0 | 0 | 100.0 % |
 | Dialogs | 8 | 199 | 199 | 0 | 0 | 0 | 100.0 % |
 | Entry and spinbox | 2 | 552 | 552 | 0 | 0 | 0 | 100.0 % |
 | Events and bindings | 6 | 653 | 653 | 0 | 0 | 0 | 100.0 % |
@@ -64,7 +64,6 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 | File | Area | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|---|--:|--:|--:|--:|--:|--:|
-| `config.test` | Core, options, and send | 241 | 240 | 1 | 0 | 0 | 99.6 % |
 | `bell.test` | Core, options, and send | 8 | 8 | 0 | 0 | 0 | 100.0 % |
 | `bgerror.test` | Events and bindings | 3 | 3 | 0 | 0 | 0 | 100.0 % |
 | `bind.test` | Events and bindings | 537 | 537 | 0 | 0 | 0 | 100.0 % |
@@ -84,6 +83,7 @@ The table has the files with the lowest pass rate first, so the worst file is at
 | `clrpick.test` | Dialogs | 16 | 16 | 0 | 0 | 0 | 100.0 % |
 | `cmds.test` | Core, options, and send | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `color.test` | Core, options, and send | 4 | 4 | 0 | 0 | 0 | 100.0 % |
+| `config.test` | Core, options, and send | 241 | 241 | 0 | 0 | 0 | 100.0 % |
 | `cursor.test` | Core, options, and send | 84 | 84 | 0 | 0 | 0 | 100.0 % |
 | `dialog.test` | Dialogs | 6 | 6 | 0 | 0 | 0 | 100.0 % |
 | `embed.test` | Window manager | 5 | 5 | 0 | 0 | 0 | 100.0 % |
@@ -176,20 +176,20 @@ The table has the files with the lowest pass rate first, so the worst file is at
 
 ## Tk 9.1.0
 
-ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-17, at commit `9f2c9a56`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,066 of the tests do not apply to ztk. Of the 11,093 tests that apply, 11,092 pass (100.0 %) and 1 are open.
+ztk runs the test suite of Tk 9.1.0 in Tcl 9.1 mode: 119 files with 12,159 tests, on the headless backend. The run is from 2026-12-17, at commit `9f2c9a56`. The results and the rule of the pass rate are the same as for Tk 8.6.16, but the result Skipped by wish too compares with real wish 9.1.0 (`tools/tksuite-wish91-tests.tsv`). 1,066 of the tests do not apply to ztk. Of the 11,093 tests that apply, 11,093 pass (100.0 %) and 0 are open.
 
 | Tests | Count | Share of all tests |
 |---|--:|--:|
 | All tests | 12,159 | 100.0 % |
 | Tests that apply | 11,093 | 91.2 % |
-| Pass | 11,092 | 91.2 % |
-| Open | 1 | 0.0 % |
+| Pass | 11,093 | 91.2 % |
+| Open | 0 | 0.0 % |
 | Do not apply | 1,066 | 8.8 % |
 
 | Result | Tests |
 |---|--:|
-| Pass | 11,092 |
-| Bug | 1 |
+| Pass | 11,093 |
+| Bug | 0 |
 | Missing feature | 0 |
 | Message differs | 0 |
 | Tk internals | 222 |
@@ -201,7 +201,6 @@ The table has the files of Tk 9.1.0 with an open test, with the lowest pass rate
 
 | File | Apply | Pass | Bug | Missing feature | Message differs | Pass % |
 |---|--:|--:|--:|--:|--:|--:|
-| `canvas.test` | 160 | 159 | 1 | 0 | 0 | 99.4 % |
 
 ## Run the suite again
 

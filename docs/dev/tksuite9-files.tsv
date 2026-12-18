@@ -15,7 +15,7 @@ canvPs.test	11	10	0	1	0	ok
 canvRect.test	53	51	0	2	0	ok
 canvText.test	98	88	0	10	0	ok
 canvWind.test	5	5	0	0	0	ok
-canvas.test	162	159	1	2	0	ok
+canvas.test	162	160	0	2	0	ok
 choosedir.test	14	13	0	1	0	ok
 clipboard.test	41	41	0	0	0	ok
 clrpick.test	16	16	0	0	0	ok

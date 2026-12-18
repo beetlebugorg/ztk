@@ -1399,7 +1399,7 @@ canvas.test	pass	canvas-6.3
 canvas.test	pass	canvas-6.4	
 canvas.test	pass	canvas-6.5	
 canvas.test	pass	canvas-7.1	
-canvas.test	fail	canvas-8.1	code 0/0,2: {48 21 100 95} {248 21 300 95} {398 21 500 112} {98 171 302 202} | want: {48 21 100 94} {248 21 300 94} {398 21 500 112} {98 171 302 202}
+canvas.test	pass	canvas-8.1	
 canvas.test	pass	canvas-8.2	
 canvas.test	pass	canvas-9.1	
 canvas.test	pass	canvas-10.1	
