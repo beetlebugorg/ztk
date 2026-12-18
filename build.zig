@@ -1004,7 +1004,7 @@ pub fn build(b: *std.Build) void {
         const pi_fast = b.option(bool, "pi-fast", "Build zig build pi as ReleaseFast, with no safety checks") orelse false;
         const pi_debug = b.option(bool, "pi-debug", "Build zig build pi as Debug: a fast build with each safety check, for work on drivers") orelse false;
         const pi_optimize: std.builtin.OptimizeMode = if (pi_debug) .Debug else if (pi_fast) .ReleaseFast else .ReleaseSafe;
-        const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = pi_optimize, .drop = drop.ztcl });
+        const pi_dep = b.dependency("ztcl", .{ .target = pi_target, .optimize = pi_optimize, .drop = drop.ztcl, .memfs = true });
         const pi_mod = b.createModule(.{
             .root_source_file = b.path("src/pi.zig"),
             .target = pi_target,
