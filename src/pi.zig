@@ -454,7 +454,7 @@ const puff_frames = 6;
 const trail_max = 14;
 const trail_life_us: i64 = 700_000;
 const trail_gap = 10; // pixels of the frame buffer between two puffs
-const box_max = 128;
+const box_max = 192;
 const Puff = struct { x: i32, y: i32, frame: u8, born: i64 };
 
 var puff_imgs: [puff_frames][puff_n]u32 = undefined;
