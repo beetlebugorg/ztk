@@ -454,7 +454,7 @@ fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
             return xs[@min(xs.len - 1, xs.len * q / 100)];
         }
     }.f;
-    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1] }) };
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d} drops {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1], touch_drops }) };
 }
 
 /// The state of the touch panel on the USB port, for `pollInput`.
@@ -873,8 +873,21 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
 /// Reads the USB port and gives each new report of the touch panel to
 /// the first window as a touch: began when the tip goes down, moved
 /// while it stays down, and ended when it goes up.
+/// A lift of the finger waits `lift_hold_us`: the panel sends a short
+/// "up" report now and then in the middle of a drag, and a touch that
+/// comes back within the hold goes on as the same drag.
+const lift_hold_us: i64 = 40_000;
+var lift_at: ?struct { t: i64, x: f32, y: f32 } = null;
+var touch_drops: u32 = 0;
+
 fn pollInput() void {
     if (!pi.usb.isReportDevice()) return;
+    if (lift_at) |l| if (now() - l.t >= lift_hold_us) {
+        lift_at = null;
+        if (head.windows.items.len > 0) head.touch(head.windows.items[0].win, 0, .ended, l.x, l.y);
+        touch_down = false;
+        smokeMove(null);
+    };
     // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
     // the newest report only.
     var buf: [64]u8 = undefined;
@@ -898,13 +911,16 @@ fn pollInput() void {
     // frame. The firmware cursor (`pi.cursor`) takes the calls but this
     // display shows nothing of it (measured on the board), so the dot
     // goes into the frame buffer here.
-    smokeMove(if (cursor_on and r.tip) .{ @intFromFloat(sx), @intFromFloat(sy) } else null);
     if (r.tip) {
+        if (lift_at != null) {
+            lift_at = null;
+            touch_drops +%= 1;
+        }
+        if (cursor_on) smokeMove(.{ @intFromFloat(sx), @intFromFloat(sy) });
         head.touch(w, 0, if (touch_down) .moved else .began, x, y);
         touch_down = true;
-    } else if (touch_down) {
-        head.touch(w, 0, .ended, x, y);
-        touch_down = false;
+    } else if (touch_down and lift_at == null) {
+        lift_at = .{ .t = now(), .x = x, .y = y };
     }
 }
 
