@@ -68,6 +68,11 @@ namespace eval ::workshop::face {
     variable mix 1.0
     # Until when the cloud leans toward the person who types.
     variable attend_until 0
+    # At rest it glances aside now and then, as at a passing thought, and
+    # a few synapses fire: the start, the side, and the firings to add.
+    variable glance_at 0
+    variable glance_side 1
+    variable idea 0
 }
 
 proc ::workshop::face::create {w {bg #14171a}} {
@@ -205,11 +210,28 @@ proc ::workshop::face::Frame {} {
     # It leans down toward the entry while the person types.
     variable attend_until
     if {$now < $attend_until && $m in {idle listening}} { set sy [expr {$sy + 0.06}] }
+    # The glance: a quick turn to one side and back in 0.9 s, every 8
+    # to 16 s at rest.
+    variable glance_at
+    variable glance_side
+    variable idea
+    if {$glance_at == 0} { set glance_at [expr {$now + 6000}] }
+    set gp [expr {($now - $glance_at) / 900.0}]
+    if {$gp >= 1.0} {
+        set glance_at [expr {$now + 8000 + int(rand() * 8000)}]
+        set glance_side [expr {rand() < 0.5 ? -1 : 1}]
+    } elseif {$gp >= 0.0 && $m eq "idle"} {
+        if {$idea == 0 && $gp > 0.3} { set idea 3 }
+        set sx [expr {$sx + 0.035 * $glance_side * sin($gp * 3.1416)}]
+        set sy [expr {$sy - 0.015 * sin($gp * 3.1416)}]
+    } elseif {$gp < 0.0} {
+        set idea 0
+    }
 
     set w [winfo width $c]
     set h [winfo height $c]
     set u [expr {min($w, $h * 1.6) * 0.8}]
-    set amp [expr {0.03 + 0.11 * $energy}]
+    set amp [expr {0.04 + 0.15 * $energy}]
     set target [expr {$m eq "oops" ? 0.55 : 1.0}]
     set shown [expr {$shown + ($target - $shown) * 0.05}]
     variable from
@@ -231,7 +253,10 @@ proc ::workshop::face::Frame {} {
                 set tx $wx
                 # Two waves of other lengths and speeds, so the shape
                 # never repeats, as a voice does not.
-                set ty [expr {0.5 + $amp * $env * (0.7 * sin($k * 8.0 - $t * 4.3) + 0.3 * sin($k * 17.0 - $t * 6.1 + 1.3)) + 0.015 * sin($ph + $t * 2)}]
+                # The band has a body: each mote keeps a place above or
+                # below the line, wide in the middle and thin at the ends.
+                set band [expr {(0.025 + 0.025 * $energy) * $env * sin($ph * 3.0 + $t * 1.5)}]
+                set ty [expr {0.5 + $band + $amp * $env * (0.7 * sin($k * 8.0 - $t * 4.3) + 0.3 * sin($k * 17.0 - $t * 6.1 + 1.3)) + 0.015 * sin($ph + $t * 2)}]
                 set ease 0.12
             }
             listening {
@@ -272,6 +297,10 @@ proc ::workshop::face::Frame {} {
         }
         set tx [expr {$tx + $sx + $tb * sin($ty * 9.0 + $t * 0.9 + $ph) + 0.5 * $tb * sin($ty * 23.0 - $t * 1.7)}]
         set ty [expr {$ty + $sy + $tb * 0.7 * cos($tx * 11.0 - $t * 1.1 + $ph)}]
+        # The motes at the edge follow late, so each move of the cloud
+        # draws a trail of smoke behind it. The wave needs each mote
+        # on its place, so it has no trail.
+        if {$m ne "talking"} { set ease [expr {$ease / (1.0 + 2.5 * $r)}] }
         set x [expr {$x + ($tx - $x) * $ease}]
         set y [expr {$y + ($ty - $y) * $ease}]
         lappend out [list $x $y $ph $sp $r $sz $k]
@@ -282,9 +311,9 @@ proc ::workshop::face::Frame {} {
         # breathes a little as smoke does.
         set fl [expr {0.75 + 0.25 * sin($t * 1.7 * $sp + $ph)}]
         # Small puffs are dense, large ones faint.
-        set rx [expr {$u * (0.025 + 0.1 * $sz * $sz) * ($m eq "talking" ? 0.75 : 1.0) * (0.9 + 0.15 * $fl)}]
+        set rx [expr {$u * (0.025 + 0.1 * $sz * $sz) * ($m eq "talking" ? 0.9 : 1.0) * (0.9 + 0.15 * $fl)}]
         set op [expr {min(1.0, 0.14 + 0.45 / (1.0 + 2.5 * $sz)) * $fl * $shown * ($m eq "thinking" ? 0.7 : 1.0)}]
-        set ry [expr {$rx * ($m in {talking listening} ? 0.55 : 0.8)}]
+        set ry [expr {$rx * ($m in {talking listening} ? 0.7 : 0.8)}]
         set dx [expr {($px - $rx) / 2.0}]
         set dy [expr {($py - $ry) / 2.0}]
         if {$mix < 1.0} {
@@ -312,6 +341,12 @@ proc ::workshop::face::Fire {m now u} {
     set n [expr {[llength $pos] / 2}]
     if {$n < 2} { return }
     set rate [dict get {idle 0.04 listening 0.08 talking 0.25 thinking 0.6 happy 0.35 oops 0.01} $m]
+    variable idea
+    if {$idea > 0 && [llength $sparks] < $pool} {
+        set a [expr {int(rand() * $n)}]
+        lappend sparks [list $a [Near $a $u] $now [expr {220 + int(rand() * 180)}]]
+        set idea [expr {$idea == 1 ? -1 : $idea - 1}]
+    }
     if {[llength $sparks] < $pool && rand() < $rate} {
         set a [expr {int(rand() * $n)}]
         lappend sparks [list $a [Near $a $u] $now [expr {180 + int(rand() * 220)}]]
