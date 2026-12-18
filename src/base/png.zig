@@ -8,6 +8,11 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+
+/// The most pixels of one decoded image, for PNG and GIF: 8,192 by
+/// 8,192, the largest photo of `ztk::photo` (src/photo_ops.zig), so 256
+/// MiB of RGBA at most.
+pub const max_pixels: u64 = 8192 * 8192;
 const Io = std.Io;
 const flate = std.compress.flate;
 const Image = @import("../render/renderer.zig").Image;
@@ -146,6 +151,10 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) !Image {
             };
             if (!ok) return error.Unsupported;
             if (width == 0 or height == 0 or width > 1 << 15 or height > 1 << 15) return error.BadHeader;
+            // A small file of uniform data can name a huge image: the
+            // pixels of a decode stay under one limit (F-07 of the
+            // review of 2026-12-18).
+            if (@as(u64, width) * height > max_pixels) return error.BadHeader;
             have_header = true;
         } else if (std.mem.eql(u8, kind, "PLTE")) {
             palette = data;
@@ -274,4 +283,19 @@ test "png: the pHYs chunk goes out and comes back" {
     const plain = try encode(std.testing.allocator, .{ .width = 1, .height = 1, .pixels = @constCast(&px) });
     defer std.testing.allocator.free(plain);
     try std.testing.expect(readPhys(plain) == null);
+}
+
+test "png: a header past the pixel limit is refused before any allocation" {
+    // A signature and an IHDR of 20,000 by 20,000, 8-bit RGBA.
+    var b: [33]u8 = undefined;
+    @memcpy(b[0..8], "\x89PNG\r\n\x1a\n");
+    std.mem.writeInt(u32, b[8..12], 13, .big);
+    @memcpy(b[12..16], "IHDR");
+    std.mem.writeInt(u32, b[16..20], 20000, .big);
+    std.mem.writeInt(u32, b[20..24], 20000, .big);
+    @memcpy(b[24..29], &[_]u8{ 8, 6, 0, 0, 0 });
+    var crc = std.hash.Crc32.init();
+    crc.update(b[12..29]);
+    std.mem.writeInt(u32, b[29..33], crc.final(), .big);
+    try std.testing.expectError(error.BadHeader, decode(std.testing.failing_allocator, &b));
 }

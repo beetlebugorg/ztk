@@ -365,6 +365,10 @@ pub fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         var w = try int(it, rest[0]);
         var h = try int(it, rest[1]);
         if (w < 0 or h < 0 or (w == 0 and h == 0)) return it.fail("bad size \"{d} {d}\": the width and the height must be 0 or more, and one more than 0", .{ w, h });
+        // Each side past the limit fails here, before the aspect ratio
+        // math: a huge side gives a float past the range of i64 (F-07 of
+        // the review of 2026-12-18).
+        if (w > max_side or h > max_side) return it.fail("the result of {d} by {d} pixels is larger than {d}", .{ w, h, max_side });
         // A 0 keeps the aspect ratio of the source, rounded, at least 1.
         if (w == 0) w = if (in.h == 0) 0 else @max(1, @as(i64, @intFromFloat(@round(@as(f64, @floatFromInt(h)) * @as(f64, @floatFromInt(in.w)) / @as(f64, @floatFromInt(in.h))))));
         if (h == 0) h = if (in.w == 0) 0 else @max(1, @as(i64, @intFromFloat(@round(@as(f64, @floatFromInt(w)) * @as(f64, @floatFromInt(in.h)) / @as(f64, @floatFromInt(in.w))))));

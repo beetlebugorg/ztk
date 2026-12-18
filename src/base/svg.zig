@@ -383,7 +383,29 @@ fn number(s: []const u8) ?struct { v: f32, n: usize } {
         }
     }
     const v = std.fmt.parseFloat(f32, s[0..i]) catch return null;
+    // A number too large for f32, such as 1e999, parses as an infinity:
+    // it is not a number of an image (F-07 of the review of 2026-12-18).
+    if (!std.math.isFinite(v)) return null;
     return .{ .v = v, .n = i };
+}
+
+/// The count of the line pieces of a curve: ceil(X) + ADD, held to
+/// LO..HI. The clamp runs on the float first, so an infinity, a NaN, or
+/// a value past the range of usize gives a bound, not a trap of
+/// `@intFromFloat` (F-07 of the review of 2026-12-18).
+fn steps(x: f32, add: usize, lo: usize, hi: usize) usize {
+    if (!(x > 0)) return lo;
+    if (x >= @as(f32, @floatFromInt(hi))) return hi;
+    return std.math.clamp(@as(usize, @intFromFloat(@ceil(x))) + add, lo, hi);
+}
+
+test "svg: no trap on a huge or bad number" {
+    try std.testing.expect(number("1e999") == null);
+    try std.testing.expect(number("-1e999") == null);
+    try std.testing.expectEqual(@as(usize, 720), steps(std.math.inf(f32), 12, 12, 720));
+    try std.testing.expectEqual(@as(usize, 12), steps(std.math.nan(f32), 12, 12, 720));
+    try std.testing.expectEqual(@as(usize, 720), steps(3.0e38, 12, 12, 720));
+    try std.testing.expectEqual(@as(usize, 14), steps(1.5, 12, 12, 720));
 }
 
 /// A length in px, with its unit.
@@ -542,7 +564,7 @@ pub fn attrNum(attrs: *const Attrs, name: []const u8) f32 {
 /// The points of a flattened cubic, in device pixels, after `from`.
 fn cubic(gpa: std.mem.Allocator, out: *Path, p0: Pt, p1: Pt, p2: Pt, p3: Pt) !void {
     const est = @abs(p1.x - p0.x) + @abs(p1.y - p0.y) + @abs(p2.x - p1.x) + @abs(p2.y - p1.y) + @abs(p3.x - p2.x) + @abs(p3.y - p2.y);
-    const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(est / 2))), 2, 128);
+    const n: usize = steps(est / 2, 0, 2, 128);
     for (1..n + 1) |i| {
         const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n));
         const u = 1 - t;
@@ -588,7 +610,7 @@ fn arc(gpa: std.mem.Allocator, out: *Path, m: Mat, from: Pt, rx_in: f32, ry_in: 
     if (sweep and dt < 0) dt += std.math.tau;
     if (!sweep and dt > 0) dt -= std.math.tau;
     const r = @max(rx, ry) * m.scale();
-    const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(@abs(dt) * r / 2))) + 2, 4, 256);
+    const n: usize = steps(@abs(dt) * r / 2, 2, 4, 256);
     for (1..n + 1) |i| {
         const t = t1 + dt * @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n));
         const ex = rx * @cos(t);
@@ -721,7 +743,7 @@ fn shape(gpa: std.mem.Allocator, out: *Path, name: []const u8, attrs: *const Att
         } else {
             // Each corner is a quarter of an ellipse.
             const corners = [_][3]f32{ .{ x + w - rx, y + ry, -0.25 }, .{ x + w - rx, y + h - ry, 0 }, .{ x + rx, y + h - ry, 0.25 }, .{ x + rx, y + ry, 0.5 } };
-            const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(@max(rx, ry) * m.scale()))) + 2, 3, 64);
+            const n: usize = steps(@max(rx, ry) * m.scale(), 2, 3, 64);
             for (corners) |c| {
                 for (0..n + 1) |i| {
                     const t = (c[2] + 0.25 * @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n))) * std.math.tau;
@@ -738,7 +760,7 @@ fn shape(gpa: std.mem.Allocator, out: *Path, name: []const u8, attrs: *const Att
         const rx = if (name[0] == 'c') attrNum(attrs, "r") else attrNum(attrs, "rx");
         const ry = if (name[0] == 'c') rx else attrNum(attrs, "ry");
         if (!(rx > 0 and ry > 0)) return false;
-        const n: usize = std.math.clamp(@as(usize, @intFromFloat(@ceil(@max(rx, ry) * m.scale() * 1.5))) + 12, 12, 720);
+        const n: usize = steps(@max(rx, ry) * m.scale() * 1.5, 12, 12, 720);
         for (0..n) |i| {
             const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n)) * std.math.tau;
             try out.pts.append(gpa, m.apply(.{ .x = cx + rx * @cos(t), .y = cy + ry * @sin(t) }));
@@ -1003,6 +1025,27 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
 
 fn at(img: Image, x: usize, y: usize) [4]u8 {
     return img.pixels[(y * img.width + x) * 4 ..][0..4].*;
+}
+
+test "svg: a huge radius, a huge path, and a huge transform decode with no trap" {
+    const gpa = std.testing.allocator;
+    const docs = [_][]const u8{
+        \\<svg width="10" height="10"><circle r="1e999" fill="red"/></svg>
+        ,
+        \\<svg width="10" height="10"><circle r="3e38" fill="red"/></svg>
+        ,
+        \\<svg width="10" height="10"><ellipse rx="3e38" ry="1" fill="red"/></svg>
+        ,
+        \\<svg width="10" height="10"><rect width="5" height="5" rx="3e38" fill="red"/></svg>
+        ,
+        \\<svg width="10" height="10"><path d="M0 0 C 3e38 3e38 -3e38 3e38 1 1 A 3e38 3e38 0 1 1 5 5 Z" fill="red"/></svg>
+        ,
+        \\<svg width="10" height="10"><g transform="scale(3e38)"><circle r="3e38" fill="red"/></g></svg>
+        ,
+    };
+    for (docs) |d| {
+        if (decode(gpa, d, .{})) |img| gpa.free(img.pixels) else |_| {}
+    }
 }
 
 test "svg: a rect, a circle, and the size" {

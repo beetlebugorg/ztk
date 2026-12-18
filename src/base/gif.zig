@@ -195,8 +195,9 @@ pub fn decodeGifMeta(gpa: std.mem.Allocator, bytes: []const u8, index: u32, meta
                     if (meta) |m| m.control = false;
                     continue;
                 }
-                // The limit of Tk: a photo of more than 4 GB has no memory.
-                if (@as(u64, sw) * sh * 4 > 1 << 32) return error.TooLarge;
+                // The limit of a decode (`png.max_pixels`): a screen of a
+                // GIF names the size of each frame of the animation.
+                if (@as(u64, sw) * sh > @import("png.zig").max_pixels) return error.TooLarge;
                 const frame = decodeImage(gpa, &r, global, transparent) catch |e| return switch (e) {
                     error.OutOfMemory => error.OutOfMemory,
                     else => error.Malformed,
@@ -283,6 +284,7 @@ fn decodeImage(gpa: std.mem.Allocator, r: *Reader, global: []const u8, transpare
     // The limit of the PNG decoder: 32,768 pixels on each side.
     if (w == 0 or h == 0 or w > 1 << 15 or h > 1 << 15) return error.BadGif;
     const count = @as(usize, w) * h;
+    if (count > @import("png.zig").max_pixels) return error.BadGif;
     // A code of the LZW data has 3 bits or more and gives 4,096 pixels at
     // most. A large image whose data cannot have that many pixels is no
     // image: a file of 35 bytes with a size of 32,768 by 32,768 asked for
