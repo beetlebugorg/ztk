@@ -508,6 +508,11 @@ fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
         return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
     }
     if (std.mem.eql(u8, sub, "status")) return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
+    if (std.mem.eql(u8, sub, "raw")) {
+        var big: [700]u8 = undefined;
+        _ = pi.usb.poll();
+        return .{ .str = try i.alloc().dupe(u8, pi.usb.rawText(&big)) };
+    }
     if (std.mem.eql(u8, sub, "desc")) {
         var big: [400]u8 = undefined;
         return .{ .str = try i.alloc().dupe(u8, pi.usb.descText(&big)) };
