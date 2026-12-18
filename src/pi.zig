@@ -393,6 +393,33 @@ fn now() i64 {
     return pi.timer.monoNow(null);
 }
 
+/// The delays from a report of the panel to its event in the app, in
+/// microseconds: the last 256, for `tclos::touch`.
+var touch_delays: [256]u32 = @splat(0);
+var touch_n: u32 = 0;
+
+fn noteTouchDelay(us: i64) void {
+    touch_delays[touch_n % touch_delays.len] = @intCast(std.math.clamp(us, 0, std.math.maxInt(u32)));
+    touch_n +%= 1;
+}
+
+/// `tclos::touch`: the count of reports, and the median, the 99th
+/// percentile, and the most of their delays to the app, in microseconds.
+fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 1) return i.wrongArgs("tclos::touch");
+    const k = @min(touch_n, touch_delays.len);
+    var d: [256]u32 = undefined;
+    @memcpy(d[0..k], touch_delays[0..k]);
+    std.mem.sort(u32, d[0..k], {}, std.sort.asc(u32));
+    const at = struct {
+        fn f(xs: []const u32, q: usize) u32 {
+            if (xs.len == 0) return 0;
+            return xs[@min(xs.len - 1, xs.len * q / 100)];
+        }
+    }.f;
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "n {d} med {d} p99 {d} max {d}", .{ touch_n, at(d[0..k], 50), at(d[0..k], 99), if (k == 0) 0 else d[k - 1] }) };
+}
+
 /// The state of the touch panel on the USB port, for `pollInput`.
 var touch_down = false;
 
@@ -412,10 +439,12 @@ fn parseTouch(r: []const u8) ?TouchReport {
 /// while it stays down, and ended when it goes up.
 fn pollInput() void {
     if (!pi.usb.isReportDevice()) return;
-    _ = pi.usb.poll();
+    // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
+    // the newest report only.
     var buf: [64]u8 = undefined;
     const n = pi.usb.takeReport(&buf);
     if (n == 0) return;
+    noteTouchDelay(now() - @atomicLoad(i64, &pi.usb.pub_us, .monotonic));
     const r = parseTouch(buf[0..n]) orelse return;
     if (head.windows.items.len == 0) return;
     const w = head.windows.items[0].win;
@@ -659,6 +688,7 @@ fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
     var buf: [128]u8 = undefined;
     if (std.mem.eql(u8, sub, "init")) {
         pi.usb.init() catch {};
+        pi.wifi.extra_poll = pi.usb.pollReports;
         return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
     }
     if (std.mem.eql(u8, sub, "status")) return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
@@ -825,6 +855,7 @@ fn run() u32 {
     it.register("tclos::cpu", cmdCpu) catch return fail("no memory for tclos::cpu");
     it.register("tclos::usb", cmdUsb) catch return fail("no memory for tclos::usb");
     it.register("tclos::wifi", cmdWifi) catch return fail("no memory for tclos::wifi");
+    it.register("tclos::touch", cmdTouch) catch return fail("no memory for tclos::touch");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
