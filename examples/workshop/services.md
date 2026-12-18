@@ -8,6 +8,7 @@ Status: draft. Nothing on this page is built yet.
 
 - [Rules of the design](#rules-of-the-design)
 - [The manifest](#the-manifest)
+- [The look](#the-look)
 - [The services](#the-services)
 - [Errors](#errors)
 - [WebAssembly](#webassembly)
@@ -47,9 +48,34 @@ Each program comes with a manifest. TclOS makes the interpreter of the program w
 }
 ```
 
+- `look` is the personality of the program on the home screen: see [The look](#the-look).
 - `prompt` stays with the program, so that a new prompt can change it or make it again.
 - `store.scope` is `own` (the folder of the program) or `shared` (the library of the user, in typed folders).
 - `net.hosts` limits the network to a list of hosts: `"net": { "hosts": ["api.example.com"] }`.
+
+[↑ Contents](#contents)
+
+## The look
+
+Each program must have an icon and a personality. The home screen shows the icon in a hexagon of its color, with the title under it.
+
+```json
+"look": {
+  "title": "Egg Timer",
+  "color": "#ff8a3d",
+  "tagline": "Tea, eggs, pasta. Ding.",
+  "icon": [
+    {"poly": [30,12, 70,12, 56,50, 70,88, 30,88, 44,50], "stroke": "#ff8a3d", "width": 5},
+    {"poly": [36,20, 64,20, 52,44, 48,44], "fill": "#ffc08a"},
+    {"poly": [50,62, 64,82, 36,82], "fill": "#ffc08a"}
+  ]
+}
+```
+
+- `title` has at most 32 characters, in title case. Give it a name with character, not the file name: "Thirsty" for a plant waterer.
+- `color` is `#rrggbb`, a color of its own that the dark screen shows well.
+- `tagline` has at most 80 characters and says what the program does, with a smile if it fits.
+- `icon` is a list of at most 24 shapes on a square of 100 by 100: `circle` [cx, cy, r], `rect` [x, y, w, h], `line` [x1, y1, x2, y2, ...], `poly` [x1, y1, ...], `arc` [cx, cy, r, start, extent], or `text` [x, y, "AB"]. Each shape can have `fill`, `stroke` (`#rrggbb`), and `width` (0.5 to 12). Draw one bold, simple picture of what the program is, in 2 or 3 colors, with no frame: the hexagon is the frame.
 
 [↑ Contents](#contents)
 

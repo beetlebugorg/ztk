@@ -22,7 +22,9 @@ proc ::workshop::proto::system {services_md} {
 
 Answer with exactly two fenced blocks and no other code:
 
-1. A block ```json with the manifest of the program.
+1. A block ```json with the manifest of the program. It must have a
+   \"look\": the personality of the program on the home screen (see
+   The look).
 2. A block ```tcl with the whole script main.tcl.
 
 When the user sends an error with its stack, answer with a new version

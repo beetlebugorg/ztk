@@ -81,6 +81,7 @@ proc ::workshop::ui::show {name} {
         if {[empty]} { ::workshop::face::say "Hi, I'm Bit. Tell me an idea, and I'll make it a program." }
     }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
+    if {$name eq "programs"} { place forget .programs.d }
 }
 
 proc ::workshop::ui::build {} {
@@ -267,24 +268,27 @@ proc ::workshop::ui::build {} {
     pack .grant.note -anchor w -pady 8
 
     # The list of programs.
-    ttk::frame .programs -padding 8
-    ttk::frame .programs.bar
-    ttk::label .programs.bar.t -text Programs -style Title.TLabel
-    ttk::button .programs.bar.back -text Back -command {::workshop::ui::show chat}
-    pack .programs.bar.t -side left
-    pack .programs.bar.back -side right
+    ttk::frame .programs
     listbox .programs.l -height 4 -exportselection 0 -activestyle none
     bind .programs.l <<ListboxSelect>> ::workshop::ui::programButtons
     bind .programs.l <Double-1> ::workshop::ui::runSelected
-    ttk::label .programs.empty -style Status.TLabel -text "No programs yet. Ask for one in the conversation."
-    ttk::frame .programs.b
+    # The programs as tiles, each with art made from its name. The
+    # listbox holds the order and the selection; the tiles draw it.
+    canvas .programs.tiles -highlightthickness 0 -borderwidth 0 -yscrollincrement 8
+    bind .programs.tiles <Configure> ::workshop::ui::drawTiles
+    bind .programs.tiles <ButtonPress-1> {::workshop::ui::tileTap %x %y}
+    bind .programs.tiles <ButtonRelease-1> ::workshop::ui::tileRelease
+    # The program that is picked: its name, its state, and its keys.
+    ttk::frame .programs.d -padding 20 -style Sheet.TFrame
+    ttk::label .programs.d.name -style Hero.TLabel
+    ttk::label .programs.d.tag -style Status.TLabel
+    ttk::label .programs.d.meta -style Status.TLabel
+    ttk::frame .programs.d.b
     foreach {w t c} {run Run runSelected pin "Pin to home" pinSelected boot "Start at boot" bootSelected code Code codeSelected del Delete deleteSelected} {
-        ttk::button .programs.b.$w -text $t -command ::workshop::ui::$c
+        ttk::button .programs.d.b.$w -text $t -command ::workshop::ui::$c
     }
-    .programs.b.run configure -style Accent.TButton
-    pack .programs.bar -fill x -pady {0 6}
-    pack .programs.b -side bottom -fill x -pady {6 0}
-    pack .programs.l -fill both -expand 1
+    .programs.d.b.run configure -style Accent.TButton
+    pack .programs.tiles -fill both -expand 1
 
     # The code of a program, read only.
     ttk::frame .code -padding 8
@@ -561,22 +565,14 @@ proc ::workshop::ui::fit {w {force 0}} {
     if {!$force && [info exists fitted] && $fitted == $w} { return }
     set fitted $w
     set wrap [expr {max(200, $w - 64)}]
-    foreach l {.setup.note .grant.what .grant.note .programs.empty} { $l configure -wraplength $wrap }
+    foreach l {.setup.note .grant.what .grant.note} { $l configure -wraplength $wrap }
     # The status wraps beside Retry and Settings, in the column of the talk.
     set h [winfo height .]
     .chat.status configure -wraplength [expr {max(160, ($w >= $h * 1.3 ? int($w * 0.62) : $w) - 260)}]
     foreach c [winfo children .grant.list] {
         if {[winfo class $c] eq "TLabel"} { $c configure -wraplength [expr {$wrap - 40}] }
     }
-    set n [expr {$w >= 620 ? 5 : ($w >= 420 ? 3 : 2)}]
-    set bs [winfo children .programs.b]
-    foreach b $bs { grid forget $b }
-    set i 0
-    foreach b $bs {
-        grid $b -row [expr {$i / $n}] -column [expr {$i % $n}] -sticky we -padx 4 -pady 2
-        incr i
-    }
-    for {set c 0} {$c < 5} {incr c} { grid columnconfigure .programs.b $c -weight [expr {$c < $n ? 1 : 0}] -uniform b }
+    programsLayout
     chatLayout
     setupLayout
 }
@@ -1020,36 +1016,238 @@ proc ::workshop::ui::grantDone {allow} {
 proc ::workshop::ui::selected {} {
     set i [.programs.l curselection]
     if {$i eq ""} { return "" }
-    return [lindex [.programs.l get $i] 0]
+    return [lindex [.programs.l get $i] end]
 }
 
 proc ::workshop::ui::fillPrograms {} {
     # The selection stays on its program.
     set keep [selected]
     .programs.l delete 0 end
+    variable names {}
     set boot [::workshop::store::setting boot]
     foreach n [::workshop::store::programs] {
         set marks {}
         if {[::workshop::store::state $n pinned] eq 1} { lappend marks pinned }
         if {$n eq $boot} { lappend marks "starts at boot" }
         if {[::workshop::store::good $n] eq ""} { lappend marks "on trial" }
-        .programs.l insert end [string trim "$n  [join $marks {, }]"]
+        # The list has the names; the marks show under the picked one.
+        .programs.l insert end "[expr {"pinned" in $marks ? "★ " : ""}]$n"
+        lappend names $n [join $marks ", "]
         if {$n eq $keep} { .programs.l selection set end }
     }
-    if {[.programs.l size] == 0} {
-        pack forget .programs.l
-        pack .programs.empty -anchor w -pady 12
-    } else {
-        pack forget .programs.empty
-        pack .programs.l -fill both -expand 1
-    }
+    if {[.programs.l size] > 0 && [.programs.l curselection] eq ""} { .programs.l selection set 0 }
+    .programs.l configure -height 0
+    programsLayout
     programButtons
+}
+
+# The list and the picked program: side by side on a wide screen, one
+# over the other on a tall one. With no program, the empty state alone.
+proc ::workshop::ui::programsLayout {} {
+    set f .programs
+    pack forget $f.d.name $f.d.tag $f.d.meta $f.d.b
+    pack $f.d.name -anchor w
+    pack $f.d.tag -anchor w -pady {2 0}
+    pack $f.d.meta -anchor w -pady {2 12}
+    pack $f.d.b -fill x
+    raise $f.d.b
+    set bs [winfo children $f.d.b]
+    foreach b $bs { grid forget $b }
+    set cols [expr {[winfo width .] >= 600 ? 5 : 2}]
+    set i 0
+    foreach b $bs {
+        grid $b -row [expr {$i / $cols}] -column [expr {$i % $cols}] -sticky we -padx 4 -pady 4
+        incr i
+    }
+    for {set c 0} {$c < 5} {incr c} { grid columnconfigure $f.d.b $c -weight [expr {$c < $cols}] -uniform [expr {$c < $cols ? "b" : ""}] }
+    drawTiles
+}
+
+# The springboard: the whole screen is the home of the programs. A line
+# of state at the top (the time and the network), a honeycomb of
+# hexagons with the icon of each program and its title under it, and a
+# dock at the bottom with Bit, to ask for a new program, and the
+# settings. A tap runs a program; a press of half a second opens its
+# sheet: the tagline, and the keys to pin, start at boot, see the code,
+# or delete.
+proc ::workshop::ui::drawTiles {} {
+    variable names
+    variable tiles {}
+    set c .programs.tiles
+    $c delete all
+    $c configure -background #0c0b0a
+    set w [winfo width $c]
+    set h [winfo height $c]
+    if {$w < 40 || ![info exists names]} { return }
+    set big [expr {min($w, $h) >= 900}]
+    # The line of state.
+    set fs [expr {$big ? 18 : 13}]
+    $c create text 20 18 -anchor w -text [clock format [clock seconds] -format %H:%M] -fill #c9c3b8 -font [list TkDefaultFont $fs bold]
+    $c create text [expr {$w - 20}] 18 -anchor e -text "TclOS" -fill #6a655d -font [list TkDefaultFont $fs bold]
+    # The dock.
+    set dh [expr {$big ? 140 : 92}]
+    set top 40
+    set avail [expr {$h - $top - $dh}]
+    # The size of an icon: as large as fits, from 64 to 150.
+    set n [llength $names]
+    set n [expr {$n / 2}]
+    set s 56
+    foreach try {220 190 160 140 124 108 96 84 72 64 56} {
+        set cellw [expr {$try * 1.12 + 18}]
+        set cols [expr {max(1, int(($w - 40) / $cellw))}]
+        set rows [HoneyRows $n $cols]
+        if {$rows * ($try * 0.9 + 46) + $try * 0.1 <= $avail - 16} { set s $try; break }
+    }
+    set cellw [expr {$s * 1.12 + 18}]
+    set cellh [expr {$s * 0.9 + 46}]
+    # A honeycomb: rows of COLS and of COLS - 1, each in the middle.
+    set cols [expr {max(1, int(($w - 40) / $cellw))}]
+    set pick [.programs.l curselection]
+    set places {}
+    # The honeycomb sits in the middle of the room above the dock.
+    set y0 [expr {$top + max(12, ($avail - [HoneyRows $n $cols] * $cellh - $s * 0.1) / 2.0)}]
+    set row 0
+    set left $n
+    while {$left > 0} {
+        set k [expr {min($left, $cols > 1 && $row % 2 ? $cols - 1 : $cols)}]
+        set x0 [expr {($w - $k * $cellw) / 2.0}]
+        for {set j 0} {$j < $k} {incr j} { lappend places [expr {$x0 + $j * $cellw + ($cellw - $s) / 2.0}] [expr {$y0 + $row * $cellh}] }
+        incr left -$k
+        incr row
+    }
+    set i 0
+    foreach {name marks} $names {
+        set look [lookOf $name]
+        lassign [lrange $places [expr {2 * $i}] [expr {2 * $i + 1}]] x y
+        ::workshop::icon::draw $c $x $y $s $look t$i
+        if {$i == $pick && [winfo ismapped .programs.d]} {
+            $c create polygon [Hex [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] [expr {$s * 0.64}]] -fill "" -outline [dict get $look color] -width 2
+        }
+        $c create text [expr {$x + $s / 2.0}] [expr {$y + $s * 1.06 + ($big ? 22 : 14)}] -text [dict get $look title] \
+            -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 17 : 13}] bold] -width [expr {$cellw - 8}] -justify center
+        if {[string match *pinned* $marks]} {
+            $c create polygon [Hex [expr {$x + $s * 0.9}] [expr {$y + $s * 0.06}] [expr {max(5, $s * 0.08)}]] -fill [dict get $look color] -outline #0c0b0a -width 2
+        }
+        lappend tiles [list [expr {$x - 9}] $y [expr {$x + $s + 9}] [expr {$y + $s + 34}] prog $i]
+        incr i
+    }
+    # The dock: a bar with Bit in the middle and the settings.
+    set dy [expr {$h - $dh + 10}]
+    $c create rectangle 0 [expr {$h - $dh}] $w $h -fill #141210 -outline ""
+    $c create line 0 [expr {$h - $dh}] $w [expr {$h - $dh}] -fill #2a2724
+    set ds [expr {$dh - 40}]
+    set bx [expr {$w / 2.0 - $ds / 2.0}]
+    ::workshop::icon::draw $c $bx $dy $ds [dict create color #ff9a5a icon {
+        {line {8 50 20 50 28 30 38 72 48 18 58 80 68 34 76 56 82 50 92 50} {} 5}}] dock
+    $c create text [expr {$w / 2.0}] [expr {$dy + $ds + 14}] -text "Ask Bit" -fill #ffb46e -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
+    lappend tiles [list $bx $dy [expr {$bx + $ds}] [expr {$dy + $ds + 24}] dock bit]
+    set gx [expr {$w - 40 - $ds}]
+    ::workshop::icon::draw $c $gx $dy $ds [dict create color #8f8a80 icon {
+        {circle {50 50 22} {} 7} {circle {50 50 7} {fill #8f8a80} 1}
+        {line {50 10 50 24} {} 8} {line {50 76 50 90} {} 8} {line {10 50 24 50} {} 8} {line {76 50 90 50} {} 8}}] dock
+    $c create text [expr {$gx + $ds / 2.0}] [expr {$dy + $ds + 14}] -text Settings -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
+    lappend tiles [list $gx $dy [expr {$gx + $ds}] [expr {$dy + $ds + 24}] dock settings]
+    if {$n == 0} {
+        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 - 14}] -text "No programs yet" -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 40 : 26}] bold]
+        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 + 22}] -text "Tap Bit, and say what you want to make." -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 20 : 14}]]
+    }
+}
+
+# The count of rows of a honeycomb of N cells, rows of COLS and COLS - 1.
+proc ::workshop::ui::HoneyRows {n cols} {
+    set rows 0
+    while {$n > 0} {
+        incr n [expr {-($cols > 1 && $rows % 2 ? $cols - 1 : $cols)}]
+        incr rows
+    }
+    return $rows
+}
+
+proc ::workshop::ui::Hex {cx cy r} {
+    set pts {}
+    for {set i 0} {$i < 6} {incr i} {
+        set a [expr {acos(-1) / 3 * $i + acos(-1) / 6}]
+        lappend pts [expr {$cx + $r * cos($a)}] [expr {$cy + $r * sin($a)}]
+    }
+    return $pts
+}
+
+# The look of the good (or trial) version of a program.
+proc ::workshop::ui::lookOf {name} {
+    set v [::workshop::store::good $name]
+    if {$v eq ""} { set v [::workshop::store::state $name trial] }
+    set m [dict create name $name]
+    catch {set m [dict get [::workshop::store::version $name $v] manifest]}
+    if {[catch {dict set m name $name}]} { set m [dict create name $name] }
+    ::workshop::icon::look $m
+}
+
+# A tap runs the program; a press of half a second opens its sheet.
+proc ::workshop::ui::tileTap {x y} {
+    variable press
+    set hit [TileAt $x $y]
+    if {$hit eq ""} { sheet 0; return }
+    lassign $hit kind i
+    if {$kind eq "dock"} {
+        if {$i eq "bit"} { show chat } else { show setup }
+        return
+    }
+    .programs.l selection clear 0 end
+    .programs.l selection set $i
+    programButtons
+    set press [after 500 [list ::workshop::ui::sheet 1]]
+}
+
+proc ::workshop::ui::tileRelease {} {
+    variable press
+    if {![info exists press] || $press eq ""} { return }
+    if {[after info $press] ne ""} {
+        after cancel $press
+        set press ""
+        runSelected
+    }
+    set press ""
+}
+
+proc ::workshop::ui::TileAt {x y} {
+    variable tiles
+    foreach t $tiles {
+        lassign $t x0 y0 x1 y1 kind i
+        if {$x >= $x0 && $x < $x1 && $y >= $y0 && $y < $y1} { return [list $kind $i] }
+    }
+    return ""
+}
+
+# The sheet of the picked program, over the bottom of the springboard.
+proc ::workshop::ui::sheet {on} {
+    set f .programs.d
+    if {!$on} { place forget $f; drawTiles; return }
+    set n [selected]
+    if {$n eq ""} { return }
+    set look [lookOf $n]
+    .programs.d.name configure -text [dict get $look title]
+    set t [dict get $look tagline]
+    .programs.d.tag configure -text $t
+    place $f -in .programs.tiles -relx 0.5 -rely 1 -anchor s -relwidth [expr {[winfo width .] > 900 ? 0.6 : 1}]
+    raise $f
+    drawTiles
 }
 
 # The buttons of a program work when a program is selected.
 proc ::workshop::ui::programButtons {} {
-    set st [expr {[selected] eq "" ? "disabled" : "!disabled"}]
-    foreach b [winfo children .programs.b] { $b state $st }
+    variable names
+    set n [selected]
+    set st [expr {$n eq "" ? "disabled" : "!disabled"}]
+    foreach b [winfo children .programs.d.b] { $b state $st }
+    if {$n eq ""} { return }
+    set v [::workshop::store::good $n]
+    if {$v eq ""} { set v [::workshop::store::state $n trial] }
+    set marks [dict get $names $n]
+    .programs.d.name configure -text $n
+    .programs.d.meta configure -text "Version $v[expr {$marks eq "" ? "" : " · $marks"}]"
+    .programs.d.b.run configure -text "▶  Run $n"
+    .programs.d.b.pin configure -text [expr {[::workshop::store::state $n pinned] eq 1 ? "Unpin" : "Pin to home"}]
+    .programs.d.b.boot configure -text [expr {[::workshop::store::setting boot] eq $n ? "Don't start at boot" : "Start at boot"}]
 }
 
 proc ::workshop::ui::runSelected {} {

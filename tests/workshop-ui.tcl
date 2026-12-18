@@ -47,6 +47,11 @@ wait 300
 check kept [::workshop::store::good clock] 1
 ::workshop::ui::stopRun
 check programs [.programs.l get 0] clock
+check program-picked [.programs.d.name cget -text] clock
+check run-key [.programs.d.b.run cget -text] "▶  Run clock"
+update
+::workshop::ui::drawTiles
+check springboard [lmap t $::workshop::ui::tiles {lindex $t 4}] {prog dock dock}
 .programs.l selection set 0
 ::workshop::ui::bootSelected
 check boot [::workshop::store::setting boot] clock

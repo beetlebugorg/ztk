@@ -1,3 +1,4 @@
 <!-- area: workshop -->
 - The conversation of the Workshop starts with "What do you want to build today?" and four ideas, names each turn YOU or BIT, keeps Bit beside the talk while the keys of the screen show, holds the talk to a readable width on a large monitor, and shows Bit listening and the words it hears while one holds the key to talk.
 - Bit's display shows the first sentence of each reply as it comes, and "Let me think…" while it waits. The entry has a hint, and the end of the conversation stays in view.
+- The programs of the Workshop are a home screen: the whole screen is a honeycomb of hexagon icons, with the time at the top and a dock with Bit and the settings. A tap runs a program, and a press of half a second opens its sheet. Each program has a look in its manifest (a title, a color, a tagline, and an icon of checked shapes), which the model must write; a program with no look gets one from its name.

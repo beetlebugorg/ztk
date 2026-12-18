@@ -25,6 +25,15 @@ check parse-service [catch {::workshop::proto::parse [answer {{"name":"x","servi
 check parse-name-bad [catch {::workshop::proto::parse [answer {{"name":"Bad Name","services":{}}} {}]}] 1
 check parse-incomplete [catch {::workshop::proto::parse [answer {{"name":"x","services":{}}} "proc a \{"]} m o][lindex [dict get $o -errorcode] 2] 1TCL
 
+# The look: a checked icon, a shape that is wrong is dropped, and a
+# program with no look gets one from its name.
+set lk [::workshop::icon::look [json::json2dict {{"name":"egg-timer","look":{"title":"Egg Timer","color":"#ff8a3d","tagline":"Ding.","icon":[{"circle":[50,50,30],"fill":"#ffffff"},{"rocket":[1]},{"line":[1,2,"x",4]}]}}}]]
+check look-title [dict get $lk title] "Egg Timer"
+check look-icon [llength [dict get $lk icon]] 1
+check look-bad-color [dict get [::workshop::icon::look {name a look {color red}}] color] [dict get [::workshop::icon::fallback a] color]
+check look-fallback [dict get [::workshop::icon::look {name kitchen-timer}] color] #ff8a3d
+check look-fallback-title [dict get [::workshop::icon::look {name plant-water}] title] "Plant Water"
+
 # the store
 set dir [file join [pwd] .workshop-test-[clock clicks]]
 file delete -force $dir
