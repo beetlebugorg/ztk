@@ -46,7 +46,8 @@ check key-saved [::workshop::store::setting key] skboot42
 check key-cleared [.setup.key get] ""
 check models-listed [.setup.model cget -values] {model-a model-b}
 update
-check model-shown [winfo ismapped .setup.model] 1
+check model-list-shown [list [winfo ismapped .setup.mlist] [.setup.mlist get 0 end]] {1 {model-a model-b}}
+check key-row-gone [winfo ismapped .setup.key] 0
 check bit-happy $::workshop::face::mood happy
 check still-setup $::workshop::ui::screen setup
 .setup.model set model-b

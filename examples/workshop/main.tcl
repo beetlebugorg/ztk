@@ -58,6 +58,7 @@ proc ::workshop::ui::show {name} {
     set screen $name
     pack .$name -fill both -expand 1
     if {$name eq "programs"} { fillPrograms }
+    if {$name eq "setup"} { grid .setup.kl .setup.key }
     if {$name in {setup wifi}} { setupLayout }
     if {$name eq "chat"} { chatLayout }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
@@ -124,6 +125,16 @@ proc ::workshop::ui::build {} {
     ttk::entry .setup.key -show • -width 10
     ttk::label .setup.ml -text "Model"
     ttk::combobox .setup.model -width 10 -state readonly
+    # On a touch screen a list is easier than a combobox: the list shows
+    # the models, and a tap puts the pick in .setup.model, which keeps
+    # the value.
+    listbox .setup.mlist -height 4 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1 \
+        -background #1e2328 -foreground #e6ebf0 -selectbackground #2f6fdf -selectforeground #ffffff -font {TkDefaultFont 14}
+    bind .setup.mlist <<ListboxSelect>> {
+        set i [lindex [.setup.mlist curselection] 0]
+        if {$i ne ""} { .setup.model set [.setup.mlist get $i] }
+    }
+    bind .setup.mlist <Double-1> ::workshop::ui::saveSetup
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
     ttk::label .setup.note -text "The key stays on this device, and I never show it again." -style Status.TLabel -wraplength 600
     ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
@@ -133,6 +144,9 @@ proc ::workshop::ui::build {} {
     grid .setup.ml .setup.model -in .setup.form -sticky w -pady 6
     grid configure .setup.key .setup.model -sticky we
     grid x .setup.list -in .setup.form -sticky w
+    # The list of the models takes the cell of the combobox.
+    grid .setup.mlist -in .setup.form -row [dict get [grid info .setup.model] -row] -column 1 -sticky we -pady 6
+    grid remove .setup.mlist
     grid .setup.note - -in .setup.form -sticky w -pady 12
     grid .setup.save - -in .setup.form -sticky e
     grid columnconfigure .setup.form 1 -weight 1
@@ -297,8 +311,13 @@ proc ::workshop::ui::listModels {} {
     }
     .setup.model configure -values $names
     if {[.setup.model get] eq "" && [llength $names]} { .setup.model set [lindex $names 0] }
+    .setup.mlist delete 0 end
+    foreach m $names { .setup.mlist insert end $m }
+    set i [lsearch -exact $names [.setup.model get]]
+    if {$i >= 0} { .setup.mlist selection set $i; .setup.mlist see $i }
     modelRows 1
     .setup.note configure -text "Pick a model, then Save."
+    .setup.hi configure -text "That key works. Now pick the model I think with: a larger one writes better programs, a smaller one answers faster."
     ::workshop::face::mood happy
     ::workshop::face::talk "That key works. Which model should I think with?"
 }
@@ -306,9 +325,17 @@ proc ::workshop::ui::listModels {} {
 # Shows the rows of the model, which the first run hides until the key
 # works.
 proc ::workshop::ui::modelRows {on} {
-    foreach w {.setup.ml .setup.model .setup.list} {
+    foreach w {.setup.ml .setup.model .setup.list .setup.mlist} {
         if {$on} { grid $w } else { grid remove $w }
     }
+    # The list shows the models once they are known; the combobox then
+    # only keeps the value.
+    if {$on && [.setup.mlist size] > 0} {
+        # The key works and is kept: its row goes until Settings opens.
+        grid remove .setup.model .setup.list .setup.kl .setup.key
+        focus .setup.mlist
+    }
+    if {$on && [.setup.mlist size] == 0} { grid remove .setup.mlist }
 }
 
 # The voice of the device (tclos::voice). `listen -command CB` listens
