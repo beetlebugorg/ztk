@@ -454,8 +454,37 @@ const puff_frames = 6;
 const trail_max = 14;
 const trail_life_us: i64 = 700_000;
 const trail_gap = 10; // pixels of the frame buffer between two puffs
-const box_max = 192;
+const box_max = 256;
 const Puff = struct { x: i32, y: i32, frame: u8, born: i64 };
+
+/// The burst of a press: `ring_n` puffs fly out from the point of the
+/// press in a ring, which grows to `ring_r` pixels, slows as it grows,
+/// turns a little, and fades in `ring_life_us`.
+const ring_n = 16;
+const ring_r: f32 = 110;
+const ring_life_us: i64 = 600_000;
+/// The rings on the screen: each tap starts one, so quick taps send a
+/// wave of rings out. The oldest goes when a new one has no room.
+const rings_max = 4;
+const Ring = struct { x: i32, y: i32, born: i64 };
+var rings: [rings_max]Ring = undefined;
+var rings_len: usize = 0;
+
+fn ringPuff(r0: Ring, k: usize, t: i64) ?struct { p: Puff, fade: u32 } {
+    const age = t - r0.born;
+    if (age >= ring_life_us or age < 0) return null;
+    const q = @as(f32, @floatFromInt(age)) / @as(f32, @floatFromInt(ring_life_us));
+    const grow = 1 - (1 - q) * (1 - q);
+    const ang = @as(f32, @floatFromInt(k)) * (std.math.tau / @as(f32, ring_n)) + q * 0.6;
+    const rad = 8 + (ring_r - 8) * grow;
+    const fade: u32 = @intFromFloat(@round(255 * std.math.pow(f32, 1 - q, 1.5)));
+    return .{ .p = .{
+        .x = r0.x + @as(i32, @intFromFloat(@round(rad * @cos(ang)))) - puff_side / 2,
+        .y = r0.y + @as(i32, @intFromFloat(@round(rad * @sin(ang)))) - puff_side / 2,
+        .frame = @intCast((k + @as(usize, @intFromFloat(q * 12))) % puff_frames),
+        .born = r0.born,
+    }, .fade = fade };
+}
 
 var puff_imgs: [puff_frames][puff_n]u32 = undefined;
 var puff_ok = false;
@@ -553,6 +582,9 @@ fn trailAlpha(age: i64) u32 {
 /// the trail from the oldest puff, then the head puff.
 fn smokeAt(x: u32, y: u32, base: u32, t: i64) u32 {
     var c = base;
+    for (rings[0..rings_len]) |r0| for (0..ring_n) |k| {
+        if (ringPuff(r0, k, t)) |rp| c = puffOver(rp.p, rp.fade, x, y, c);
+    };
     for (trail[0..trail_len]) |p| c = puffOver(p, trailAlpha(t - p.born), x, y, c);
     if (head_puff) |p| c = puffOver(p, 255, x, y, c);
     return c;
@@ -566,37 +598,63 @@ fn puffOver(p: Puff, fade: u32, x: u32, y: u32, c: u32) u32 {
     return blend(px, (px >> 24) * fade / 255, c);
 }
 
-/// The box that holds the head and the trail, clipped to the screen and
-/// to `box_max`: the trail puffs that fall out of it are dropped.
+/// The box that holds the rings, the head, and the trail, clipped to the
+/// screen. It is at most `box_max` a side: the rings come first, from
+/// the newest; then the head; then the trail puffs, from the newest. A
+/// thing that does not fit is dropped.
 fn smokeBox() Box {
-    if (head_puff == null and trail_len == 0) return .{};
-    const anchor = head_puff orelse trail[trail_len - 1];
-    var x0: i32 = anchor.x;
-    var y0: i32 = anchor.y;
-    var x1: i32 = anchor.x + puff_side;
-    var y1: i32 = anchor.y + puff_side;
-    var keep: usize = 0;
-    var i = trail_len;
-    // From the newest trail puff back: keep each that fits the box.
+    const t = now();
+    // The rings that still fade, kept in order.
+    var live: usize = 0;
+    for (rings[0..rings_len]) |r0| {
+        if (t - r0.born < ring_life_us) {
+            rings[live] = r0;
+            live += 1;
+        }
+    }
+    rings_len = live;
+    var b: [4]i32 = .{ std.math.maxInt(i32), std.math.maxInt(i32), std.math.minInt(i32), std.math.minInt(i32) };
+    const Fit = struct {
+        fn grow(bb: *[4]i32, x0: i32, y0: i32, x1: i32, y1: i32) bool {
+            const n: [4]i32 = .{ @min(bb[0], x0), @min(bb[1], y0), @max(bb[2], x1), @max(bb[3], y1) };
+            if (n[2] - n[0] > box_max or n[3] - n[1] > box_max) return false;
+            bb.* = n;
+            return true;
+        }
+    };
+    const e: i32 = @intFromFloat(ring_r + puff_side / 2 + 1);
+    var kept_rings: [rings_max]Ring = undefined;
+    var nk: usize = 0;
+    var i = rings_len;
+    while (i > 0) {
+        i -= 1;
+        const r0 = rings[i];
+        if (!Fit.grow(&b, r0.x - e, r0.y - e, r0.x + e, r0.y + e)) break;
+        kept_rings[nk] = r0;
+        nk += 1;
+    }
+    for (0..nk) |k| rings[k] = kept_rings[nk - 1 - k];
+    rings_len = nk;
+    if (head_puff) |h| {
+        if (!Fit.grow(&b, h.x, h.y, h.x + puff_side, h.y + puff_side)) head_puff = null;
+    }
     var kept: [trail_max]Puff = undefined;
+    var keep: usize = 0;
+    i = trail_len;
     while (i > 0) {
         i -= 1;
         const p = trail[i];
-        const nx0 = @min(x0, p.x);
-        const ny0 = @min(y0, p.y);
-        const nx1 = @max(x1, p.x + puff_side);
-        const ny1 = @max(y1, p.y + puff_side);
-        if (nx1 - nx0 > box_max or ny1 - ny0 > box_max) break;
-        x0 = nx0;
-        y0 = ny0;
-        x1 = nx1;
-        y1 = ny1;
+        if (!Fit.grow(&b, p.x, p.y, p.x + puff_side, p.y + puff_side)) break;
         kept[keep] = p;
         keep += 1;
     }
-    // The kept puffs, oldest first.
     for (0..keep) |k| trail[k] = kept[keep - 1 - k];
     trail_len = keep;
+    if (b[2] < b[0]) return .{};
+    return clipBox(b[0], b[1], b[2], b[3]);
+}
+
+fn clipBox(x0: i32, y0: i32, x1: i32, y1: i32) Box {
     const sw: i32 = @intCast(chrome_rows.width);
     const sh: i32 = @intCast(screen_h);
     const cx0 = std.math.clamp(x0, 0, sw);
@@ -675,7 +733,15 @@ fn smokeMove(want: ?[2]u32) void {
             const dx = np.x - last.x;
             const dy = np.y - last.y;
             if (dx * dx + dy * dy >= trail_gap * trail_gap) pushTrail(.{ .x = h.x, .y = h.y, .frame = h.frame, .born = t });
-        } else touch_began = t;
+        } else {
+            touch_began = t;
+            if (rings_len == rings_max) {
+                std.mem.copyForwards(Ring, rings[0 .. rings_max - 1], rings[1..rings_max]);
+                rings_len -= 1;
+            }
+            rings[rings_len] = .{ .x = @intCast(w[0]), .y = @intCast(w[1]), .born = t };
+            rings_len += 1;
+        }
         head_puff = np;
     } else if (head_puff) |h| {
         // The lift leaves the last puff to fade as the trail does.
@@ -699,7 +765,7 @@ fn pushTrail(p: Puff) void {
 /// on the screen.
 var smoke_tick_at: i64 = 0;
 fn smokeTick() void {
-    if (trail_len == 0) return;
+    if (trail_len == 0 and rings_len == 0) return;
     const t = now();
     if (t - smoke_tick_at < 16_000) return;
     smoke_tick_at = t;
