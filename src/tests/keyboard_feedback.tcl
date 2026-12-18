@@ -218,4 +218,30 @@ foreach name [ztk::keyboard layouts] {
     ok "$name linger" {[lindex [fb linger] 0] eq [lindex $k2 1]}
 }
 
+# A masked field (-show) shows no letter: no popup at the press or after
+# the release, no strip, and no likely letters.
+ztk::keyboard language en-US
+foreach {w cmd} {.pw entry .tpw ttk::entry} {
+    $cmd $w -show *
+    pack $w
+    focus $w
+    update
+    set k [keyOf {$text eq "s"}]
+    down {*}[center $k]
+    ok "$w no-popup" {[dict get [ztk::keyboard pressed] popup] eq ""}
+    up {*}[center $k]
+    ok "$w typed" {[$w get] eq "s"}
+    ok "$w no-linger" {[fb linger] eq ""}
+    ok "$w no-strip" {[fb strip] eq ""}
+    ok "$w no-likely" {[fb likely] eq ""}
+    destroy $w
+}
+focus .e
+update
+reset
+set k [keyOf {$text eq "s"}]
+down {*}[center $k]
+ok plain-popup {[dict get [ztk::keyboard pressed] popup] ne ""}
+up {*}[center $k]
+
 set ::failed

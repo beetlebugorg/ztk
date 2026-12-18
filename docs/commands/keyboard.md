@@ -123,7 +123,7 @@ The key `123` shows the digits and the common symbols, and `#+=` on that page sh
 
 ### Answers to a press
 
-A pressed key changes its color in the frame of the touch, and keeps its size. A pressed letter shows a popup with its character above the key and on the side away from the thumb that pressed it: to the right for a key in the left half of the window, to the left for a key in the right half. The popup shows the text that goes in: the case of the level, and after a dead key, the joined character, such as `ê` after `^` on `e`. After the release the popup stays 150 ms and fades, and the outline of the sent key flashes for 120 ms.
+A pressed key changes its color in the frame of the touch, and keeps its size. A pressed letter shows a popup with its character above the key and on the side away from the thumb that pressed it: to the right for a key in the left half of the window, to the left for a key in the right half. The popup shows the text that goes in: the case of the level, and after a dead key, the joined character, such as `ê` after `^` on `e`. After the release the popup stays 150 ms and fades, and the outline of the sent key flashes for 120 ms. While the focus is in a field with a `-show` that is not empty, such as a password `entry` or `ttk::entry`, the keyboard shows no letter: no popup, no text in the strip, and no hit areas of likely letters.
 
 ![A finger on s, in the left half of the phone keyboard: the key is darker, and the popup with s is above the key and to its right](../site/shots/keyboard-popup-left-light.png)
 

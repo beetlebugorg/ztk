@@ -459,6 +459,26 @@ fn keyAt(app: *App, w: i32, h: i32, list: []const KeyBox, likely: []const u8, x:
     return null;
 }
 
+/// Whether the field with the focus hides its text: an entry or a
+/// ttk::entry with a `-show` that is not empty. The keyboard then shows
+/// no popup, keeps no strip, and guesses no next letter, so no letter
+/// of a password shows on the screen.
+fn masked(app: *App) bool {
+    const it = app.it;
+    const saved = it.result;
+    defer it.result = saved;
+    const script =
+        \\apply {{} {
+        \\    set w [focus]
+        \\    if {$w eq "" || [catch {$w cget -show} s]} { return 0 }
+        \\    expr {$s ne ""}
+        \\}}
+    ;
+    const v = it.eval(script) catch return false;
+    const t = it.str(v) catch return false;
+    return std.mem.eql(u8, t, "1");
+}
+
 /// The text before the cursor of the field with the focus, up to 64
 /// characters of its line. Empty when no field has the focus.
 fn beforeCursor(app: *App) []const u8 {
@@ -481,7 +501,7 @@ fn beforeCursor(app: *App) []const u8 {
 /// The letters likely next in the field with the focus.
 fn likelyNow(app: *App) []const u8 {
     const l = current(app);
-    if (l.pairs == null or app.osk.page != .letters) return "";
+    if (l.pairs == null or app.osk.page != .letters or masked(app)) return "";
     return layouts.likely(l, beforeCursor(app));
 }
 
@@ -519,6 +539,7 @@ pub fn popupBox(key: geom.Rect, left: i32, w: i32) geom.Rect {
 /// waiting dead key joined.
 fn popupText(app: *App, k: layouts.Key) []const u8 {
     const s = &app.osk;
+    if ((k == .text or k == .dead) and masked(app)) return "";
     return switch (k) {
         .text => |t| if (s.dead) |d| layouts.compose(current(app), d, t) orelse t else t,
         .dead => |d| d,
@@ -636,6 +657,11 @@ pub fn sendKey(app: *App, win: *plat.Window, name: []const u8) void {
 /// Commits a text and adds it to the strip.
 fn commitTyped(app: *App, win: *plat.Window, text: []const u8) void {
     const s = &app.osk;
+    if (masked(app)) {
+        s.recent_n = 0;
+        commitText(app, win, text);
+        return;
+    }
     if (s.recent_n == strip_max) {
         std.mem.copyForwards(Short, s.recent[0 .. strip_max - 1], s.recent[1..strip_max]);
         s.recent_n -= 1;
@@ -1329,7 +1355,7 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         const list = keys(app, top.geom.w, top.geom.h, &buf);
         if (p.key >= list.len) return Value.empty;
         const k = list[p.key];
-        const has_popup = !p.long and (k.key == .text or k.key == .dead);
+        const has_popup = !p.long and (k.key == .text or k.key == .dead) and popupText(app, k.key).len > 0;
         const ks = kbSpan(app, top.geom.w);
         const r = popupBox(k.r, ks.x0, ks.w);
         const name = try ztcl.value.newList(it.alloc(), &.{try str(it, keyName(k.key))});
