@@ -499,6 +499,68 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 /// (`pi/usb.zig`). `poll` gives the key events since the last poll as a
 /// list of {down usage mods ascii}. `alias` reads or sets the bus alias
 /// of the DMA addresses, an open item of docs/dev/research/usb-dwc2.md.
+/// The name of the network that the board joins, for `tclos::wifi status`.
+var wifi_ssid: [pi.wifiset.max_ssid]u8 = undefined;
+var wifi_ssid_len: usize = 0;
+
+/// Writes NET to `WIFI.TXT` of the card, and makes the file first when the
+/// card has none. Runs on the core that owns the card.
+fn saveNet(net: ?pi.wifiset.Net) void {
+    var text: [pi.wifiset.file_size]u8 = undefined;
+    pi.wifiset.format(net, &text);
+    const dev = pi.bootfile.sdDev();
+    _ = pi.bootfile.create(dev, pi.wifiset.file_name, pi.wifiset.file_size) catch return;
+    pi.bootfile.writeInPlace(dev, pi.wifiset.file_name, &text) catch {};
+}
+
+const SaveJob = struct {
+    net: ?pi.wifiset.Net,
+    fn run(ctx: ?*anyopaque) void {
+        const job: *SaveJob = @ptrCast(@alignCast(ctx.?));
+        saveNet(job.net);
+    }
+};
+
+/// `tclos::wifi status|join SSID PASSWORD|forget`. Only the parent
+/// interpreter of TclOS has it: a program never sees the password, and
+/// no subcommand gives the password back. `join` and `forget` write the
+/// card and start the board again, so the Wi-Fi core joins the new
+/// network from its first step.
+fn cmdWifi(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2) return i.wrongArgs("tclos::wifi status|scan|join SSID PASSWORD|forget");
+    const sub = try i.str(argv[1]);
+    if (std.mem.eql(u8, sub, "status")) {
+        if (argv.len != 2) return i.wrongArgs("tclos::wifi status");
+        const text = pi.wifi.statusText();
+        const state: []const u8 = if (pi.wifi.link()) "up" else if (wifi_ssid_len == 0) "off" else if (std.mem.indexOf(u8, text, "fail") != null or std.mem.indexOf(u8, text, "no network") != null) "failed" else "joining";
+        const ip = pi.wifi.net.ip;
+        const items = [_]ztcl.Value{
+            .{ .str = "state" }, .{ .str = state },
+            .{ .str = "ssid" },  .{ .str = try i.alloc().dupe(u8, wifi_ssid[0..wifi_ssid_len]) },
+            .{ .str = "ip" },    .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}.{d}.{d}.{d}", .{ ip[0], ip[1], ip[2], ip[3] }) },
+            .{ .str = "rssi" },  .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{pi.wifi.rssi}) },
+            .{ .str = "why" },   .{ .str = try i.alloc().dupe(u8, text) },
+        };
+        return ztcl.value.newList(i.alloc(), &items);
+    }
+    if (std.mem.eql(u8, sub, "scan")) return i.fail("tclos::wifi scan: the scan of the chip is not done yet", .{});
+    if (std.mem.eql(u8, sub, "join") or std.mem.eql(u8, sub, "forget")) {
+        const join = std.mem.eql(u8, sub, "join");
+        if (join and argv.len != 4) return i.wrongArgs("tclos::wifi join SSID PASSWORD");
+        if (!join and argv.len != 2) return i.wrongArgs("tclos::wifi forget");
+        var job: SaveJob = .{ .net = null };
+        if (join) {
+            const s = try i.str(argv[2]);
+            const p = try i.str(argv[3]);
+            if (p.len != 0 and p.len < 8) return i.fail("a WPA2 password has 8 to 63 characters", .{});
+            job.net = pi.wifiset.Net.init(s, p) orelse return i.fail("the name has 1 to 32 bytes, and the password at most 63", .{});
+        }
+        pi.wifi.withCard(SaveJob.run, &job);
+        pi.watchdog.reset();
+    }
+    return i.fail("bad subcommand \"{s}\": must be status, scan, join, or forget", .{sub});
+}
+
 fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len < 2) return i.wrongArgs("tclos::usb init|status|poll|alias ?N?");
     const sub = try i.str(argv[1]);
@@ -663,6 +725,7 @@ fn run() u32 {
     it.register("tclos::boot", cmdBoot) catch return fail("no memory for tclos::boot");
     it.register("tclos::cpu", cmdCpu) catch return fail("no memory for tclos::cpu");
     it.register("tclos::usb", cmdUsb) catch return fail("no memory for tclos::usb");
+    it.register("tclos::wifi", cmdWifi) catch return fail("no memory for tclos::wifi");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
@@ -922,8 +985,27 @@ fn cmdRestart(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) z
 
 /// The task of core 3: the start of the Wi-Fi chip; the status shows the step.
 fn wifiTask() void {
-    const ssid = std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n");
-    const pass = std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n");
+    // The network of the card (`WIFI.TXT`) wins. The files of the build
+    // are only for a board with no network on its card yet: the first
+    // join writes them to the card, and a later build leaves them out.
+    var card: ?pi.wifiset.Net = null;
+    var text: [pi.wifiset.file_size]u8 = undefined;
+    if (pi.bootfile.readPart(pi.bootfile.sdDev(), pi.wifiset.file_name, &text)) |_| {
+        card = pi.wifiset.parse(&text);
+    } else |_| {}
+    const built: ?pi.wifiset.Net = pi.wifiset.Net.init(
+        std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n"),
+        std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n"),
+    );
+    const net = card orelse built orelse {
+        wifi_ssid_len = 0;
+        return;
+    };
+    if (card == null) saveNet(net);
+    @memcpy(wifi_ssid[0..net.ssid().len], net.ssid());
+    wifi_ssid_len = net.ssid().len;
+    const ssid = net.ssid();
+    const pass = net.pass();
     // The host that gets the stats: the file `host` of the folder.
     var parts = std.mem.tokenizeScalar(u8, std.mem.trim(u8, @embedFile("wifi_host"), " \r\n"), '.');
     var a: [4]u8 = .{ 0, 0, 0, 0 };
