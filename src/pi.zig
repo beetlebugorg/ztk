@@ -502,6 +502,8 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 /// The name of the network that the board joins, for `tclos::wifi status`.
 var wifi_ssid: [pi.wifiset.max_ssid]u8 = undefined;
 var wifi_ssid_len: usize = 0;
+/// Where the network came from: "card" (`WIFI.TXT`), "build", or "none".
+var wifi_from: []const u8 = "none";
 
 /// Writes NET to `WIFI.TXT` of the card, and makes the file first when the
 /// card has none. Runs on the core that owns the card.
@@ -539,11 +541,36 @@ fn cmdWifi(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
             .{ .str = "ssid" },  .{ .str = try i.alloc().dupe(u8, wifi_ssid[0..wifi_ssid_len]) },
             .{ .str = "ip" },    .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}.{d}.{d}.{d}", .{ ip[0], ip[1], ip[2], ip[3] }) },
             .{ .str = "rssi" },  .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{pi.wifi.rssi}) },
+            .{ .str = "from" },  .{ .str = wifi_from },
             .{ .str = "why" },   .{ .str = try i.alloc().dupe(u8, text) },
         };
         return ztcl.value.newList(i.alloc(), &items);
     }
-    if (std.mem.eql(u8, sub, "scan")) return i.fail("tclos::wifi scan: the scan of the chip is not done yet", .{});
+    if (std.mem.eql(u8, sub, "scan")) {
+        // The Wi-Fi core sends the escan and keeps the results; this core
+        // waits at most 8 s for the end of the scan.
+        if (argv.len != 2) return i.wrongArgs("tclos::wifi scan");
+        if (!pi.wifi.scanStart() and !pi.wifi.scanRunning()) return i.fail("tclos::wifi scan: the chip does not take a scan now", .{});
+        const t0 = pi.timer.monoNow(null);
+        while (pi.wifi.scanRunning()) {
+            if (pi.timer.monoNow(null) - t0 > 8_000_000) return i.fail("tclos::wifi scan: no end of the scan in 8 s", .{});
+            std.atomic.spinLoopHint();
+        }
+        var found: [24]pi.wifi.Bss = undefined;
+        const n = pi.wifi.scanResults(&found);
+        var nets: std.ArrayList(ztcl.Value) = .empty;
+        for (found[0..n]) |b| {
+            const items = [_]ztcl.Value{
+                .{ .str = "ssid" },     .{ .str = try i.alloc().dupe(u8, b.ssid_buf[0..b.ssid_len]) },
+                .{ .str = "rssi" },     .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{b.rssi}) },
+                .{ .str = "secure" },   .{ .str = if (b.security == .open) "0" else "1" },
+                .{ .str = "security" }, .{ .str = @tagName(b.security) },
+                .{ .str = "channel" },  .{ .str = try std.fmt.allocPrint(i.alloc(), "{d}", .{b.channel}) },
+            };
+            try nets.append(i.alloc(), try ztcl.value.newList(i.alloc(), &items));
+        }
+        return ztcl.value.newList(i.alloc(), nets.items);
+    }
     if (std.mem.eql(u8, sub, "join") or std.mem.eql(u8, sub, "forget")) {
         const join = std.mem.eql(u8, sub, "join");
         if (join and argv.len != 4) return i.wrongArgs("tclos::wifi join SSID PASSWORD");
@@ -1001,6 +1028,7 @@ fn wifiTask() void {
         wifi_ssid_len = 0;
         return;
     };
+    wifi_from = if (card != null) "card" else "build";
     if (card == null) saveNet(net);
     @memcpy(wifi_ssid[0..net.ssid().len], net.ssid());
     wifi_ssid_len = net.ssid().len;
