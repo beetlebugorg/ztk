@@ -11,8 +11,9 @@
 #              slow orbit, and the cloud sways and shifts a little
 #   listening  the cloud gathers into a calm line with a small ripple
 #   thinking   the cloud turns in a tight swirl
-#   talking    the motes spread into a wave that travels; its height
-#              follows the flow of the text, and falls when it stops
+#   talking    the smoke lies on a line that swings as the waveform of
+#              a voice: each syllable of the text makes a burst of
+#              waves, and between words the line is flat
 #   happy      the cloud blooms out and rises a little, then settles
 #   oops       the cloud sinks and grows dim, then settles
 #
@@ -73,6 +74,13 @@ namespace eval ::workshop::face {
     variable glance_at 0
     variable glance_side 1
     variable idea 0
+    # The syllables still to say, and the one now: start, length, height.
+    variable syl_q {}
+    variable syl {0 0 0.0}
+    # The loudness of the voice, eased.
+    variable voice 0.0
+    # How much the traces of the waveform show, from 0 to 1.
+    variable tmix 0.0
 }
 
 proc ::workshop::face::create {w {bg #14171a}} {
@@ -95,6 +103,13 @@ proc ::workshop::face::create {w {bg #14171a}} {
         $w create line 0 0 0 0 -tags [list syn s$i] -width 1.5 -capstyle round -state hidden
         $w create oval 0 0 0 0 -tags [list syn k$i] -outline "" -state hidden
     }
+    # The traces of the waveform: for each strand a wide faint glow and
+    # a thin bright line, under the synapses.
+    for {set i 0} {$i < 3} {incr i} {
+        $w create line 0 0 0 0 -tags [list wave g$i] -width 7 -smooth 1 -capstyle round -state hidden
+        $w create line 0 0 0 0 -tags [list wave l$i] -width 1.6 -smooth 1 -capstyle round -state hidden
+    }
+    $w raise syn
     $w paint create spark -type radial -center {0.5 0.5} -radius 0.5 -units item \
         -stops {0 #ffffffff 0.25 #bfe8ffc0 1 #7fc8ff00}
     bind $w <Map> ::workshop::face::Tick
@@ -148,9 +163,87 @@ proc ::workshop::face::mood {m} {
 }
 
 # A chunk of the answer arrived: the wave grows.
-proc ::workshop::face::talk {} {
+proc ::workshop::face::talk {{text ""}} {
     variable energy
+    variable syl_q
     set energy [expr {min(1.0, $energy + 0.25)}]
+    # Each group of vowels of the text is a syllable, and the end of a
+    # sentence is a longer rest. With no text, a chunk is 2 syllables.
+    if {$text eq ""} {
+        lappend syl_q 1 0 gap
+        return
+    }
+    foreach w [regexp -all -inline {\S+} $text] {
+        set n [llength [regexp -all -inline -nocase {[aeiouy]+} $w]]
+        for {set i 0} {$i < max(1, $n)} {incr i} { lappend syl_q [expr {$i == 0 ? 1 : 0}] }
+        lappend syl_q gap
+        if {[regexp {[.!?:]$} $w]} { lappend syl_q gap gap }
+    }
+}
+
+# The height of strand s of the waveform at the place k from 0 to 1,
+# at the time t, for the loudness v: tall in the middle, flat at the
+# ends, each strand with its own length and speed of wave.
+proc ::workshop::face::Wave {s k t v} {
+    set env [expr {pow(max(0.0, sin($k * 3.1416)), 1.5)}]
+    set f [lindex {8.0 13.0 19.0} $s]
+    set sp [lindex {9.0 -7.0 12.0} $s]
+    return [expr {0.5 + (0.3 - 0.09 * $s) * $v * $env * sin($k * $f - $t * $sp + $s * 2.1)}]
+}
+
+# Draws the traces of the waveform, which show while it talks.
+proc ::workshop::face::Traces {m t w h u} {
+    variable c
+    variable tmix
+    variable voice
+    variable tint
+    set tmix [expr {$tmix + (($m eq "talking" ? 1.0 : 0.0) - $tmix) * 0.08}]
+    if {$tmix < 0.02} {
+        $c itemconfigure wave -state hidden
+        return
+    }
+    set col [dict get $tint talking]
+    for {set s 0} {$s < 3} {incr s} {
+        set pts {}
+        for {set j 0} {$j <= 64} {incr j} {
+            set k [expr {$j / 64.0}]
+            set x [expr {($w - $u) / 2.0 + (0.5 + ($k - 0.5) * 0.86) * $u}]
+            set y [expr {$h / 2.0 + ([Wave $s $k $t $voice] - 0.5) * $u / 1.6}]
+            lappend pts $x $y
+        }
+        set a1 [expr {int(255 * $tmix * (0.16 - 0.04 * $s))}]
+        set a2 [expr {int(255 * $tmix * (0.85 - 0.22 * $s))}]
+        $c coords g$s $pts
+        $c coords l$s $pts
+        $c itemconfigure g$s -state normal -fill [format %s%02x $col $a1]
+        $c itemconfigure l$s -state normal -fill [format %s%02x $col $a2]
+    }
+}
+
+# The loudness of the voice now, from 0 to about 1.2: each syllable
+# rises and falls in 140 to 240 ms, a stressed one wider, and a gap keeps
+# it closed for a moment, as a voice does.
+proc ::workshop::face::Voice {now} {
+    variable syl_q
+    variable syl
+    lassign $syl start len amp
+    if {$now - $start >= $len} {
+        if {[llength $syl_q] == 0} { return 0.0 }
+        set kind [lindex $syl_q 0]
+        set syl_q [lrange $syl_q 1 end]
+        # Speech goes at about 5 syllables a second; a long queue speeds
+        # it up so the voice keeps up with the text.
+        set fast [expr {[llength $syl_q] > 40 ? 0.7 : 1.0}]
+        if {$kind eq "gap"} {
+            set syl [list $now [expr {int(90 * $fast)}] 0.0]
+        } else {
+            set a [expr {0.55 + 0.35 * rand() + ($kind ? 0.3 : 0.0)}]
+            set syl [list $now [expr {int((140 + rand() * 100) * $fast)}] $a]
+        }
+        lassign $syl start len amp
+    }
+    set p [expr {($now - $start) / double($len)}]
+    return [expr {$amp * pow(sin(3.1416 * min(1.0, $p)), 0.8)}]
 }
 
 proc ::workshop::face::Mix {a b f} {
@@ -188,6 +281,11 @@ proc ::workshop::face::Frame {} {
     set t [expr {$now / 1000.0}]
     if {$mood in {happy oops} && $now - $mood_since > 3500} { set mood idle }
     set energy [expr {$energy * 0.95}]
+    variable voice
+    variable syl_q
+    set v [Voice $now]
+    if {$v > 0.0 || [llength $syl_q]} { set energy [expr {max($energy, 0.3)}] }
+    set voice [expr {$voice + ($v - $voice) * 0.55}]
     set m $mood
     if {$m in {idle listening} && $energy > 0.08} { set m talking }
 
@@ -247,6 +345,16 @@ proc ::workshop::face::Frame {} {
         lassign $mote x y ph sp r sz k
         switch -- $m {
             talking {
+                # A waveform of the voice: the smoke lies on a line, and
+                # each syllable makes it swing, tall in the middle and
+                # flat at the ends. The motes are on 3 strands, each of
+                # its own length of wave, so the strands cross as the
+                # traces of a sound do. Between words the line is flat.
+                set tx [expr {0.5 + ($k - 0.5) * 0.86}]
+                set ty [expr {[Wave [expr {$i % 3}] $k $t $voice] + 0.03 * sin($ph * 5.0 + $t * 1.3)}]
+                set ease 0.3
+            }
+            wave {
                 # A wave across the cloud: the place along it is k.
                 set wx [expr {0.5 + ($k - 0.5) * 0.9}]
                 set env [expr {sin($k * 3.1416)}]
@@ -311,9 +419,9 @@ proc ::workshop::face::Frame {} {
         # breathes a little as smoke does.
         set fl [expr {0.75 + 0.25 * sin($t * 1.7 * $sp + $ph)}]
         # Small puffs are dense, large ones faint.
-        set rx [expr {$u * (0.025 + 0.1 * $sz * $sz) * ($m eq "talking" ? 0.9 : 1.0) * (0.9 + 0.15 * $fl)}]
-        set op [expr {min(1.0, 0.14 + 0.45 / (1.0 + 2.5 * $sz)) * $fl * $shown * ($m eq "thinking" ? 0.7 : 1.0)}]
-        set ry [expr {$rx * ($m in {talking listening} ? 0.7 : 0.8)}]
+        set rx [expr {$u * (0.025 + 0.1 * $sz * $sz) * ($m eq "talking" ? 0.8 : 1.0) * (0.9 + 0.15 * $fl)}]
+        set op [expr {min(1.0, 0.14 + 0.45 / (1.0 + 2.5 * $sz)) * $fl * $shown * ($m eq "thinking" ? 0.7 : $m eq "talking" ? 1.6 : 1.0)}]
+        set ry [expr {$rx * ($m eq "talking" ? 0.32 : $m eq "listening" ? 0.7 : 0.8)}]
         set dx [expr {($px - $rx) / 2.0}]
         set dy [expr {($py - $ry) / 2.0}]
         if {$mix < 1.0} {
@@ -328,6 +436,7 @@ proc ::workshop::face::Frame {} {
     ztk::draw render ::workshop::face::small ::workshop::face::half $hw $hh
     ztk::draw clear ::workshop::face::full
     ztk::draw image ::workshop::face::full ::workshop::face::half 0 0 $w $h
+    Traces $m $t $w $h $u
     Fire $m $now $u
 }
 

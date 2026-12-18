@@ -538,7 +538,7 @@ proc ::workshop::ui::send {} {
 # The callbacks of the session.
 proc ::workshop::ui::view {kind args} {
     switch -- $kind {
-        chunk { ::workshop::face::talk; chunk [lindex $args 0] }
+        chunk { ::workshop::face::talk [lindex $args 0]; chunk [lindex $args 0] }
         answer { chunk "\n"; set ::workshop::ui::fence 0; set ::workshop::ui::partial "" }
         status {
             set say [voice [lindex $args 0]]
