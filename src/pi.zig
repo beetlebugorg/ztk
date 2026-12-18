@@ -493,7 +493,8 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 /// `tclos::boot`: what the A/B boot did at the start.
 /// `tclos::cpu isar0`: ID_AA64ISAR0_EL1 in hex, the instruction sets
 /// of the core (Arm ARM, D19.2.61): bits 7:4 AES, 11:8 SHA1, 15:12 SHA2.
-fn cmdCpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.Cmd) ztcl.Error!ztcl.Value {
+fn cmdCpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+Buf(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 2 or !std.mem.eql(u8, i.str(argv[1]), "isar0")) return i.wrongArgs("tclos::cpu isar0");
     const v = asm volatile ("mrs %[v], id_aa64isar0_el1"
         : [v] "=r" (-> u64),
