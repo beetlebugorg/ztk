@@ -115,6 +115,7 @@ proc ::workshop::ui::build {} {
 
     # Step 1, on the board: the Wi-Fi. No model is reachable before the
     # network, so Bit guides it with lines of its own.
+    ::workshop::pairscreen::build .pair
     ttk::frame .wifi -padding {24 20}
     ttk::frame .wifi.form
     ttk::label .wifi.t -text "Connect to Wi-Fi" -style Title.TLabel
@@ -789,6 +790,28 @@ proc ::workshop::ui::wifiWatch {} {
     }
 }
 
+# The setup with a phone (pairscreen.tcl): the board makes its own
+# network, and a phone types the home Wi-Fi and the key.
+proc ::workshop::ui::pairStart {} {
+    variable wifi_step 1
+    lamps wifi
+    show pair
+    ::workshop::pairscreen::start .pair ::workshop::ui::pairDone
+}
+
+# The board is online, or the phone setup cannot go on (HOW is screen).
+proc ::workshop::ui::pairDone {{how ""}} {
+    if {$how eq "screen"} {
+        ::workshop::pairscreen::stop
+        wifiStart
+        return
+    }
+    ::workshop::face::mood happy
+    setupStartQuiet
+    # A key from the phone: the models come next, as after Save.
+    if {[::workshop::store::setting key] ne "" && [::workshop::store::setting model] eq ""} { listModels }
+}
+
 proc ::workshop::ui::setupStartQuiet {} {
     lamps key
     show setup
@@ -1327,6 +1350,8 @@ proc ::workshop::ui::deleteSelected {} {
 if {[::workshop::store::configured]} {
     ::workshop::ui::show chat
     ::workshop::ui::greet
+} elseif {[::workshop::ui::wifiNeeded] && [::workshop::pairscreen::available]} {
+    ::workshop::ui::pairStart
 } elseif {[::workshop::ui::wifiNeeded]} {
     ::workshop::ui::wifiStart
 } else {
