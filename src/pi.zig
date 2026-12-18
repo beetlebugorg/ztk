@@ -442,8 +442,22 @@ fn parseTouch(r: []const u8) ?TouchReport {
 var cursor_on = true;
 
 fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-    if (argv.len != 2) return i.wrongArgs("tclos::cursor on|off");
+    if (argv.len != 2) return i.wrongArgs("tclos::cursor on|off|status");
     const a = try i.str(argv[1]);
+    if (std.mem.startsWith(u8, a, "flags")) {
+        pi.cursor.flags = if (std.mem.endsWith(u8, a, "0")) 0 else 1;
+        return .{ .str = "" };
+    }
+    if (std.mem.eql(u8, a, "dot")) {
+        _ = pi.cursor.setDot(40, 0xff7a45);
+        _ = pi.cursor.show(true, 400, 240);
+        return .{ .str = "" };
+    }
+    if (std.mem.eql(u8, a, "status")) {
+        const f = pi.cursor.info_answer;
+        const g = pi.cursor.state_answer;
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "info {d} {x} {x} {d} state {d} {x} {x} {d}", .{ f[0], f[1], f[2], f[3], g[0], g[1], g[2], g[3] }) };
+    }
     if (std.mem.eql(u8, a, "on")) cursor_on = true else if (std.mem.eql(u8, a, "off")) {
         cursor_on = false;
         _ = pi.cursor.show(false, 0, 0);
