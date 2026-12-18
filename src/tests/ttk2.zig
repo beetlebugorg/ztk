@@ -636,3 +636,19 @@ test "ttk::progressbar: the types ring, spinner, segments, and line (#2447)" {
     try typesShot(false, "progressbar-types-light");
     try typesShot(true, "progressbar-types-dark");
 }
+
+test "ttk::notebook: the -image and -compound of a tab set its size as in Tk 8.6 (#691)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // wish 8.6.16 gives "20 34 0": the compound left adds the image and a
+    // gap of 4 pixels to the text, and the compound top the same in height.
+    const r = try h.eval(
+        \\image create photo im -width 16 -height 30
+        \\set r {}
+        \\foreach c {text image left top} {ttk::notebook .n; ttk::frame .n.a; .n add .n.a -text Tab -image im -compound $c; pack .n; update; lappend r [winfo reqwidth .n] [winfo reqheight .n]; destroy .n}
+        \\lassign $r tw th iw ih lw lh pw ph
+        \\list [expr {$lw - $tw}] [expr {$ph - $th}] [expr {$lh - $ih}]
+    );
+    try std.testing.expectEqualStrings("20 34 0", r);
+}

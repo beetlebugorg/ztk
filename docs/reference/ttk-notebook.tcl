@@ -20,7 +20,6 @@ command ttk::notebook {
     difference {The states `active` and `hover` are one flag, so `state active` turns on both.}
     difference {The errors of the widget commands, such as a bad tab or a wrong count of arguments, have the error code `NONE`. Tk 8.6.16 gives a code such as `TTK SLAVE SPEC` or `TCL WRONGARGS`.}
     difference {The row of tabs has the height of the theme, so the requested height and the place of a page differ from Tk 8.6.16. `identify element` gives `tab` on a tab, where Tk 8.6.16 can give an inner element such as `focus`.}
-    difference {The tab options `-image` and `-compound` are stored with no effect on the tab.}
     see {ttk::frame ttk::label {ttk::notebook add} {ttk::notebook select} {ttk::notebook tab}}
     example {
         ttk::notebook .tabs
