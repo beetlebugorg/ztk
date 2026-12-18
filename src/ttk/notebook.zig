@@ -817,7 +817,7 @@ fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Ta
         switch (k) {
             0 => o.padding = .{ .insets = try parsePadding(it, w.app, v), .text = v },
             1 => o.sticky = try parseSticky(it, v),
-            2 => o.state = std.meta.stringToEnum(TabState, v) orelse return it.fail("bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
+            2 => o.state = std.meta.stringToEnum(TabState, v) orelse return options.failCode(it, "TCL LOOKUP INDEX state", v, "bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
             3 => o.text = v,
             4 => o.image = v,
             5 => o.compound = v,

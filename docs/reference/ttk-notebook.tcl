@@ -304,7 +304,7 @@ command ttk::notebook {
             .tnbta2 tab 0 -text Renamed
             .tnbta2 tab 0 -text
         } Renamed
-        error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be normal, disabled, or hidden} NONE
+        error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be normal, disabled, or hidden} {TCL LOOKUP INDEX state bogus}
         error {ttk::notebook .tnbta4; ttk::frame .tnbta4.a; .tnbta4 add .tnbta4.a; .tnbta4 tab 0 -sticky bogus} {Bad -sticky specification bogus} NONE
         error {ttk::notebook .tnbta5; .tnbta5 tab} {wrong # args: should be ".tnbta5 tab tab ?-option ?value??..."} {TCL WRONGARGS}
     }

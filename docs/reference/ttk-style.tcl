@@ -123,10 +123,10 @@ command ttk::style {
             ttk::style theme use default
             set fg
         } green
-        error {ttk::style theme use nosuch} {theme "nosuch" doesn't exist} NONE -tcl 8.6
-        error {ttk::style theme use nosuch} {theme "nosuch" does not exist} NONE -tcl 9.1
+        error {ttk::style theme use nosuch} {theme "nosuch" doesn't exist} {TTK LOOKUP THEME nosuch} -tcl 8.6
+        error {ttk::style theme use nosuch} {theme "nosuch" does not exist} {TTK LOOKUP THEME nosuch} -tcl 9.1
         example {expr {"TButton" in [ttk::style theme styles default]}} 1 -tcl 9.1
-        error {ttk::style theme styles nosuch} {theme "nosuch" does not exist} NONE -tcl 9.1
+        error {ttk::style theme styles nosuch} {theme "nosuch" does not exist} {TTK LOOKUP THEME nosuch} -tcl 9.1
         error {ttk::style theme create default} {Theme default already exists} NONE
         error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, or use} {TCL LOOKUP INDEX command bogus} -tcl 8.6
         error {ttk::style theme bogus} {bad command "bogus": must be create, names, settings, styles, or use} {TCL LOOKUP INDEX command bogus} -tcl 9.1

@@ -588,6 +588,10 @@ test "ttk: the answers of wish 8.6 for #691: stop, step, selection, scale get, u
         .{ "ttk::treeview .t -columns {a b}; .t insert {} end -id I1 -text xyz -values {1 2}; pack .t; update; list [.t identify 30 30] [.t identify 300 30]", "0 {{item I1 text} {cell I1 #1}}" },
         .{ "ttk::treeview .t; .t focus a b", "1 {wrong # args: should be \".t focus ?newFocus?\"} {TCL WRONGARGS}" },
         .{ "ttk::treeview .t; .t tag configure", "1 {wrong # args: should be \".t tag configure tagName ?-option ?value ...??\"} {TCL WRONGARGS}" },
+        .{ "ttk::labelframe .l -text Hello; pack .l; update; list [winfo reqwidth .l] [winfo reqheight .l]", "0 {1 1}" },
+        .{ "labelframe .l -text Hello -width 30; pack .l; update; list [winfo reqwidth .l] [winfo reqheight .l]", "0 {30 1}" },
+        .{ "ttk::notebook .n; .n add [ttk::frame .n.f]; .n tab 0 -state bogus", "1 {bad state \"bogus\": must be normal, disabled, or hidden} {TCL LOOKUP INDEX state bogus}" },
+        .{ "ttk::style theme use nosuch", "1 {theme \"nosuch\" doesn't exist} {TTK LOOKUP THEME nosuch}" },
         .{ "entry .e; .e insert 0 abc; .e xview", "0 {0.0 0.3333333333333333}" },
     };
     for (cases) |c| {

@@ -956,7 +956,7 @@ fn themeStyles(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
     const a = it.alloc();
     const start: usize = if (argv.len == 4) blk: {
         const name = try it.str(argv[3]);
-        break :blk d.find(name) orelse return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
+        break :blk d.find(name) orelse return options.failCode(it, "TTK LOOKUP THEME", name, "theme \"{s}\" {s}", .{ name, options.notExist(it) });
     } else d.current;
     var seen: std.StringArrayHashMapUnmanaged(void) = .empty;
     var t: ?usize = start;
@@ -1026,14 +1026,14 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         2 => {
             if (argv.len != 5) return it.wrongArgs("ttk::style theme settings theme script");
             const name = try it.str(argv[3]);
-            const i = d.find(name) orelse return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
+            const i = d.find(name) orelse return options.failCode(it, "TTK LOOKUP THEME", name, "theme \"{s}\" {s}", .{ name, options.notExist(it) });
             return settings(app, it, i, argv[4]);
         },
         3 => {
             if (argv.len > 4) return it.wrongArgs("ttk::style theme use ?theme?");
             if (argv.len == 3) return str(it, d.themes.items[d.current].name);
             const name = try it.str(argv[3]);
-            if (!try useTheme(app, name)) return it.fail("theme \"{s}\" {s}", .{ name, options.notExist(it) });
+            if (!try useTheme(app, name)) return options.failCode(it, "TTK LOOKUP THEME", name, "theme \"{s}\" {s}", .{ name, options.notExist(it) });
             return Value.empty;
         },
         else => unreachable,

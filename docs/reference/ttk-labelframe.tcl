@@ -233,6 +233,7 @@ command ttk::labelframe {
         example {
             ttk::labelframe .tlftx -text Hi
             ttk::labelframe .tlftx2 -text "Hi there everyone"
+            pack [ttk::frame .tlftx.f] [ttk::frame .tlftx2.f]
             expr {[winfo reqwidth .tlftx2] > [winfo reqwidth .tlftx]}
         } 1
     }

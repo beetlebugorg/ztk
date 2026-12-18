@@ -54,7 +54,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
 };
 
-pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .req_floor = floor, .paint = paintFrame, .extra_insets = extraInsets, .arrange_extra = arrangeLabel, .deinit = deinit };
+pub const class: widget.Class = .{ .command = "labelframe", .tk_class = "Labelframe", .role = "group", .specs = &specs, .configured = configured, .measure = measure, .req_floor = reqFloor, .paint = paintFrame, .extra_insets = extraInsets, .arrange_extra = arrangeLabel, .deinit = deinit };
 
 fn text(w: *const Widget) []const u8 {
     const s = options.get(w, "-text");
@@ -285,8 +285,17 @@ fn measure(w: *Widget) geom.Size {
     const wd = options.get(w, "-width").value;
     const ht = options.get(w, "-height").value;
     const size: geom.Size = .{ .w = if (wd == .pixels) wd.pixels else 0, .h = if (ht == .pixels) ht.pixels else 0 };
+    if (!@import("../layout.zig").hasContent(w)) return size;
     const fl = floor(w);
     return .{ .w = @max(size.w, fl.w), .h = @max(size.h, fl.h) };
+}
+
+/// The floor of the request. As in Tk, the least size counts only in the
+/// request of a geometry manager: a frame with no content asks for -width
+/// and -height.
+fn reqFloor(w: *Widget) geom.Size {
+    if (!@import("../layout.zig").hasContent(w)) return .{};
+    return floor(w);
 }
 
 /// The least size of the frame: SetMinimumRequestSize at the end of
