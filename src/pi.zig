@@ -904,6 +904,10 @@ fn cmdGpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
             ztk.gpu.device = gpu_dev;
             return .{ .str = pi.v3d.status };
         }
+        if (std.mem.eql(u8, w, "regs")) {
+            const buf = try i.alloc().alloc(u8, 1024);
+            return .{ .str = pi.v3d.regsText(buf) };
+        }
         if (std.mem.eql(u8, w, "blendtest")) {
             // The test of the float math of the QPU against the CPU blend.
             const buf = std.heap.page_allocator.alignedAlloc(u8, .@"64", 256 * 256 * 4) catch return .{ .str = "no memory for the test" };
