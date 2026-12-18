@@ -16,10 +16,14 @@
 #   happy      the cloud blooms out and rises a little, then settles
 #   oops       the cloud sinks and grows dim, then settles
 #
-# A mote is a soft puff: an oval with a radial paint that fades to clear
-# at its edge, drawn with the blend `screen`, so the puffs brighten
-# where they overlap as smoke does. A paint for each mood gives the
-# tint.
+# A mote is a soft puff: a photo of 64 by 64 pixels, white in its middle
+# and clear at its edge, that the script makes once for the tint of each
+# mood as a PNG. Each frame draws the puffs with `ztk::draw image`, each
+# at its size and opacity, into a picture at half the size of the
+# canvas; `ztk::draw render` makes a photo of it, and a picture item
+# shows that photo at the full size. Smoke has no sharp edge, so the
+# half size does not show, and it fills a quarter of the pixels. When
+# the mood changes, the puffs of the old tint fade out under the new.
 #
 # Synapses fire inside the smoke: a thin line of light between two
 # motes that fades in a third of a second, with a spark at its end.
@@ -41,7 +45,7 @@ namespace eval ::workshop::face {
         idle #d4dbe3 listening #9fe7df talking #e6ebf0 thinking #c4b5fd
         happy #a7f3c0 oops #fcd29a
     }
-    variable n 72
+    variable n 44
     variable motes {}
     # The center of the cloud, and where it drifts to.
     variable cx 0.5
@@ -58,6 +62,12 @@ namespace eval ::workshop::face {
     variable pool 14
     # The place of each mote on the canvas in the last frame.
     variable pos {}
+    # The paint that the puffs have now: they change it only with the
+    # mood, and each frame sets only their place and opacity.
+    variable from idle
+    variable mix 1.0
+    # Until when the cloud leans toward the person who types.
+    variable attend_until 0
 }
 
 proc ::workshop::face::create {w {bg #14171a}} {
@@ -70,8 +80,11 @@ proc ::workshop::face::create {w {bg #14171a}} {
         # x y, the phase and speed of its orbit, its radius, and its size.
         lappend motes [list 0.5 0.5 [expr {rand() * 6.283}] [expr {0.4 + rand() * 0.9}] \
             [expr {0.03 + pow(rand(), 1.6) * 0.34}] [expr {pow(rand(), 2.2) * 1.6 + 0.2}] [expr {$i / double($n)}]]
-        $w create oval 0 0 0 0 -tags [list puff p$i] -outline ""
     }
+    ztk::draw create ::workshop::face::small
+    ztk::draw create ::workshop::face::full
+    image create photo ::workshop::face::half
+    $w create picture 0 0 -picture ::workshop::face::full -tags smoke
     variable pool
     for {set i 0} {$i < $pool} {incr i} {
         $w create line 0 0 0 0 -tags [list syn s$i] -width 1.5 -capstyle round -state hidden
@@ -79,17 +92,53 @@ proc ::workshop::face::create {w {bg #14171a}} {
     }
     $w paint create spark -type radial -center {0.5 0.5} -radius 0.5 -units item \
         -stops {0 #ffffffff 0.25 #bfe8ffc0 1 #7fc8ff00}
-    variable tint
-    dict for {m col} $tint {
-        $w paint create smoke-$m -type radial -center {0.5 0.5} -radius 0.5 -units item \
-            -stops [list 0 ${col}ff 0.35 ${col}70 1 ${col}00]
-    }
     bind $w <Map> ::workshop::face::Tick
     return $w
 }
 
+# The person types: the cloud leans toward the entry for a moment.
+proc ::workshop::face::attend {} {
+    variable attend_until [expr {[clock milliseconds] + 1200}]
+}
+
+# The photo of a puff in the tint of a mood, made at its first use.
+proc ::workshop::face::Sprite {m} {
+    variable tint
+    set img ::workshop::face::puff-$m
+    if {[info commands $img] ne ""} { return $img }
+    scan [dict get $tint $m] #%2x%2x%2x r g b
+    set n 64
+    set c [expr {($n - 1) / 2.0}]
+    set raw ""
+    for {set y 0} {$y < $n} {incr y} {
+        append raw \x00
+        for {set x 0} {$x < $n} {incr x} {
+            set d [expr {hypot($x - $c, $y - $c) / $c}]
+            set a [expr {$d >= 1 ? 0 : int(255 * pow(1 - $d * $d, 2.0))}]
+            append raw [binary format cccc $r $g $b $a]
+        }
+    }
+    set png "\x89PNG\r\n\x1a\n"
+    append png [Chunk IHDR [binary format IIccccc $n $n 8 6 0 0 0]]
+    append png [Chunk IDAT [zlib compress $raw]]
+    append png [Chunk IEND ""]
+    image create photo $img -data $png -format png
+    return $img
+}
+
+proc ::workshop::face::Chunk {type data} {
+    binary format Ia*a*I [string length $data] $type $data [zlib crc32 $type$data]
+}
+
 proc ::workshop::face::mood {m} {
-    variable mood $m
+    variable mood
+    variable from
+    variable mix
+    if {$m ne $mood} {
+        set from $mood
+        set mix 0.0
+    }
+    set mood $m
     variable mood_since [clock milliseconds]
 }
 
@@ -151,6 +200,11 @@ proc ::workshop::face::Frame {} {
     # The sway of a body at rest, and a small nod while it talks.
     set sx [expr {0.018 * sin($t * 0.5) + 0.008 * sin($t * 1.3)}]
     set sy [expr {0.012 * sin($t * 0.8) + ($m eq "talking" ? 0.01 * sin($t * 4.0) * $energy : 0)}]
+    # A breath of about 4.5 s: the cloud swells and settles.
+    set breath [expr {1.0 + 0.05 * sin($t * 1.4)}]
+    # It leans down toward the entry while the person types.
+    variable attend_until
+    if {$now < $attend_until && $m in {idle listening}} { set sy [expr {$sy + 0.06}] }
 
     set w [winfo width $c]
     set h [winfo height $c]
@@ -158,7 +212,12 @@ proc ::workshop::face::Frame {} {
     set amp [expr {0.03 + 0.11 * $energy}]
     set target [expr {$m eq "oops" ? 0.55 : 1.0}]
     set shown [expr {$shown + ($target - $shown) * 0.05}]
-    set col [dict get $tint $m]
+    variable from
+    variable mix
+    set mix [expr {min(1.0, $mix + 0.06)}]
+    set new [Sprite $m]
+    set old [Sprite $from]
+    ztk::draw clear ::workshop::face::small
     set out {}
     set pos {}
     set i 0
@@ -170,7 +229,9 @@ proc ::workshop::face::Frame {} {
                 set wx [expr {0.5 + ($k - 0.5) * 0.9}]
                 set env [expr {sin($k * 3.1416)}]
                 set tx $wx
-                set ty [expr {0.5 + $amp * $env * sin($k * 9.0 - $t * 4.5) + 0.015 * sin($ph + $t * 2)}]
+                # Two waves of other lengths and speeds, so the shape
+                # never repeats, as a voice does not.
+                set ty [expr {0.5 + $amp * $env * (0.7 * sin($k * 8.0 - $t * 4.3) + 0.3 * sin($k * 17.0 - $t * 6.1 + 1.3)) + 0.015 * sin($ph + $t * 2)}]
                 set ease 0.12
             }
             listening {
@@ -205,6 +266,10 @@ proc ::workshop::face::Frame {} {
         # A slow turbulence that pulls wisps out of the cloud: a sum of
         # waves across space and time, stronger at the edge.
         set tb [expr {$m eq "talking" ? 0.012 : 0.03 + 0.05 * $r}]
+        if {$m in {idle oops happy}} {
+            set tx [expr {$cx + ($tx - $cx) * $breath}]
+            set ty [expr {$cy + ($ty - $cy) * $breath}]
+        }
         set tx [expr {$tx + $sx + $tb * sin($ty * 9.0 + $t * 0.9 + $ph) + 0.5 * $tb * sin($ty * 23.0 - $t * 1.7)}]
         set ty [expr {$ty + $sy + $tb * 0.7 * cos($tx * 11.0 - $t * 1.1 + $ph)}]
         set x [expr {$x + ($tx - $x) * $ease}]
@@ -218,13 +283,22 @@ proc ::workshop::face::Frame {} {
         set fl [expr {0.75 + 0.25 * sin($t * 1.7 * $sp + $ph)}]
         # Small puffs are dense, large ones faint.
         set rx [expr {$u * (0.025 + 0.1 * $sz * $sz) * ($m eq "talking" ? 0.75 : 1.0) * (0.9 + 0.15 * $fl)}]
-        set op [expr {(0.06 + 0.22 / (1.0 + 2.5 * $sz)) * $fl * $shown * ($m eq "thinking" ? 0.7 : 1.0)}]
+        set op [expr {min(1.0, 0.14 + 0.45 / (1.0 + 2.5 * $sz)) * $fl * $shown * ($m eq "thinking" ? 0.7 : 1.0)}]
         set ry [expr {$rx * ($m in {talking listening} ? 0.55 : 0.8)}]
-        $c coords p$i [expr {$px - $rx}] [expr {$py - $ry}] [expr {$px + $rx}] [expr {$py + $ry}]
-        $c itemconfigure p$i -fills [list [dict create paint smoke-$m opacity $op blend screen]]
+        set dx [expr {($px - $rx) / 2.0}]
+        set dy [expr {($py - $ry) / 2.0}]
+        if {$mix < 1.0} {
+            ztk::draw image ::workshop::face::small $old $dx $dy $rx $ry -opacity [expr {$op * (1.0 - $mix)}]
+        }
+        ztk::draw image ::workshop::face::small $new $dx $dy $rx $ry -opacity [expr {$op * $mix}]
         incr i
     }
     set motes $out
+    set hw [expr {max(1, $w / 2)}]
+    set hh [expr {max(1, $h / 2)}]
+    ztk::draw render ::workshop::face::small ::workshop::face::half $hw $hh
+    ztk::draw clear ::workshop::face::full
+    ztk::draw image ::workshop::face::full ::workshop::face::half 0 0 $w $h
     Fire $m $now $u
 }
 

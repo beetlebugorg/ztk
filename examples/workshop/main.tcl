@@ -145,6 +145,7 @@ proc ::workshop::ui::build {} {
     if {[voiceReady]} { pack .chat.in.mic -side right -padx {6 0} }
     pack .chat.in.e -side left -fill x -expand 1
     bind .chat.in.e <Return> ::workshop::ui::send
+    bind .chat.in.e <KeyPress> {+::workshop::face::attend}
     catch {ztk::keyboard field .chat.in.e}
     # The place of Bit and of the talk follows the shape of the window
     # (chatLayout).
