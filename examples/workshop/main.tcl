@@ -1,7 +1,9 @@
 # The Workshop of TclOS: the window. Screens: the first-run setup (the
 # key and the model), the conversation, the grant of services, the list
 # of programs, the code of a program, and the run of a program. One
-# screen shows at a time in the window, for a touch panel of 800 by 480.
+# screen shows at a time in the window. The layout fits each size, from
+# a phone held upright to a desktop window: the touch panel of TclOS is
+# 800 by 480.
 #
 # Run: ztk --allow interp,file,channels,event,package,clock,env main.tcl ?-dir FOLDER?
 # Copyright (c) 2026 Jeremy Collins
@@ -10,11 +12,31 @@
 namespace eval ::workshop {}
 set ::workshop::here [file dirname [file normalize [info script]]]
 source [file join $::workshop::here lib load.tcl]
+source [file join $::workshop::here lib face.tcl]
 
 namespace eval ::workshop::ui {
     variable screen ""
     variable grant_vars
     array set grant_vars {}
+    # Whether the answer that streams is inside a block of code, and
+    # the end of its last line that has no newline yet.
+    variable fence 0
+    variable kb_h 0
+    variable thinking_lines {"Hmm, let me think…" "Counting braces…" "Reading the manual pages…" "Sketching it out…" "Thinking in Tcl…"}
+    variable partial ""
+    # What each service lets a program do, for the grant screen.
+    variable about {
+        display "Draw its window on the screen."
+        timer "Run code later or at a steady pace."
+        store "Keep its own files on this device."
+        "pick and save" "Open and save the files that you pick."
+        ask "Ask you a question in a dialog."
+        net "Reach the hosts that it names on the network."
+        "keys and pointer" "Read the keys, the touches, and the pointer."
+        gamepad "Read a gamepad."
+        audio "Play and record sound."
+        Bluetooth "Talk to Bluetooth devices."
+    }
 }
 
 # The store: tclos::store on TclOS, else -dir, else the folder of the
@@ -38,8 +60,14 @@ proc ::workshop::ui::show {name} {
 
 proc ::workshop::ui::build {} {
     wm title . Workshop
-    wm minsize . 480 320
-    if {[winfo screenwidth .] <= 800} { wm attributes . -fullscreen 1 } else { wm geometry . 800x480 }
+    wm minsize . 320 320
+    # A small screen, such as the panel of TclOS or a phone, gets the
+    # whole screen; a desktop gets a window of the size of the panel.
+    if {[winfo screenwidth .] <= 1024 || [winfo screenheight .] <= 600} {
+        wm attributes . -fullscreen 1
+    } else {
+        wm geometry . 800x480
+    }
     # The look of TclOS is the theme deck. Where the theme is not in the
     # build, the sheet of the Workshop gives a dark look. The style
     # folder is the folder of the first script, so the sheet is read
@@ -54,17 +82,20 @@ proc ::workshop::ui::build {} {
 
     # The first-run setup.
     ttk::frame .setup -padding 24
-    ttk::label .setup.t -text "Set up the Workshop" -style Title.TLabel
+    ttk::label .setup.t -text "Hi, I'm Bit." -style Title.TLabel
+    ttk::label .setup.hi -text "I write small programs for this machine with you. First I need a key of the API to think with."
     ttk::label .setup.kl -text "Key of the API"
-    ttk::entry .setup.key -show • -width 40
+    ttk::entry .setup.key -show • -width 10
     ttk::label .setup.ml -text "Model"
-    ttk::combobox .setup.model -width 38 -state readonly
+    ttk::combobox .setup.model -width 10 -state readonly
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
-    ttk::label .setup.note -text "The key stays in the settings of this device. It is not shown again." -wraplength 600
+    ttk::label .setup.note -text "The key stays on this device, and I never show it again." -style Status.TLabel -wraplength 600
     ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
-    grid .setup.t - -sticky w -pady {0 16}
+    grid .setup.t - -sticky w
+    grid .setup.hi - -sticky w -pady {4 16}
     grid .setup.kl .setup.key -sticky w -pady 6
     grid .setup.ml .setup.model -sticky w -pady 6
+    grid configure .setup.key .setup.model -sticky we
     grid x .setup.list -sticky w
     grid .setup.note - -sticky w -pady 12
     grid .setup.save - -sticky e
@@ -83,10 +114,23 @@ proc ::workshop::ui::build {} {
     pack .chat.bar.t -side left
     if {[voiceReady]} { pack .chat.bar.voice .chat.bar.mute -side left -padx {12 0} }
     pack .chat.bar.settings .chat.bar.programs -side right -padx 4
-    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set}
+    # The background of the frames of workshop.css: Bit and the talk
+    # sit on it with no box.
+    set bg #14171a
+    ::workshop::face::create .chat.face $bg
+    ttk::frame .chat.talk
+    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set} -borderwidth 0 -highlightthickness 0 -background $bg
     ttk::scrollbar .chat.sb -command {.chat.log yview}
+    pack .chat.sb -in .chat.talk -side right -fill y
+    pack .chat.log -in .chat.talk -side left -fill both -expand 1
+    raise .chat.log .chat.talk
+    raise .chat.sb .chat.talk
     .chat.log tag configure user -foreground #7fb4ff
     .chat.log tag configure status -foreground #9aa3ad
+    .chat.log configure -font TkDefaultFont -padx 8 -pady 6 -spacing1 2 -spacing3 2
+    .chat.log tag configure user -justify right -rmargin 4 -lmargin1 48 -lmargin2 48 -spacing1 10
+    .chat.log tag configure code -foreground #9aa3ad -font TkFixedFont
+    .chat.log tag configure bit -font {TkDefaultFont 20}
     ttk::label .chat.status -text "" -style Status.TLabel
     ttk::frame .chat.in
     ttk::entry .chat.in.e
@@ -102,26 +146,26 @@ proc ::workshop::ui::build {} {
     pack .chat.in.e -side left -fill x -expand 1
     bind .chat.in.e <Return> ::workshop::ui::send
     catch {ztk::keyboard field .chat.in.e}
-    grid .chat.bar - -sticky we -pady {0 6}
-    grid .chat.log .chat.sb -sticky nswe
-    grid .chat.status - -sticky we
-    grid .chat.in - -sticky we -pady {6 0}
-    grid rowconfigure .chat 1 -weight 1
-    grid columnconfigure .chat 0 -weight 1
+    # The place of Bit and of the talk follows the shape of the window
+    # (chatLayout).
+    grid .chat.bar -row 0 -column 0 -columnspan 2 -sticky we -pady {0 6}
+    grid .chat.in -row 4 -column 0 -columnspan 2 -sticky we -pady {6 0}
 
     # The grant of services.
     ttk::frame .grant -padding 24
     ttk::label .grant.t -style Title.TLabel
     ttk::label .grant.what -text "The program asks for these services:"
     ttk::frame .grant.list
+    ttk::label .grant.note -style Status.TLabel -text "Clear a service to deny it. You can run the program again to change this."
     ttk::frame .grant.b
     ttk::button .grant.b.allow -text Allow -command {::workshop::ui::grantDone 1} -style Accent.TButton
     ttk::button .grant.b.deny -text "Deny all" -command {::workshop::ui::grantDone 0}
     pack .grant.b.allow .grant.b.deny -side right -padx 4
     pack .grant.t -anchor w
     pack .grant.what -anchor w -pady 8
-    pack .grant.list -anchor w -fill x
     pack .grant.b -side bottom -fill x
+    pack .grant.list -anchor w -fill x
+    pack .grant.note -anchor w -pady 8
 
     # The list of programs.
     ttk::frame .programs -padding 8
@@ -130,12 +174,15 @@ proc ::workshop::ui::build {} {
     ttk::button .programs.bar.back -text Back -command {::workshop::ui::show chat}
     pack .programs.bar.t -side left
     pack .programs.bar.back -side right
-    listbox .programs.l -height 8 -exportselection 0
+    listbox .programs.l -height 4 -exportselection 0 -activestyle none
+    bind .programs.l <<ListboxSelect>> ::workshop::ui::programButtons
+    bind .programs.l <Double-1> ::workshop::ui::runSelected
+    ttk::label .programs.empty -style Status.TLabel -text "No programs yet. Ask for one in the conversation."
     ttk::frame .programs.b
     foreach {w t c} {run Run runSelected pin "Pin to home" pinSelected boot "Start at boot" bootSelected code Code codeSelected del Delete deleteSelected} {
         ttk::button .programs.b.$w -text $t -command ::workshop::ui::$c
-        pack .programs.b.$w -side left -padx 4
     }
+    .programs.b.run configure -style Accent.TButton
     pack .programs.bar -fill x -pady {0 6}
     pack .programs.b -side bottom -fill x -pady {6 0}
     pack .programs.l -fill both -expand 1
@@ -164,6 +211,8 @@ proc ::workshop::ui::build {} {
     pack .run.bar -fill x
     pack .run.host -fill both -expand 1
 
+    # The layout follows the size of the window.
+    bind . <Configure> {if {"%W" eq "."} { ::workshop::ui::fit %w }}
     bind . <<KeyboardShown>> {::workshop::ui::fitKeyboard %d}
     bind . <<KeyboardHidden>> {::workshop::ui::fitKeyboard 0}
     set ::workshop::session::host .run.host
@@ -335,7 +384,64 @@ proc ::workshop::ui::heard {kind {text ""}} {
 # shows, each screen with an entry gets a bottom pad of the height of
 # the keys (<<KeyboardShown>>, %d), so its header stays in view and its
 # entry sits above the keys.
+# Fits the screens to a width: the wrap of the long labels, and the
+# buttons of the programs in one row, or in rows of two or three on a
+# narrow screen.
+proc ::workshop::ui::fit {w {force 0}} {
+    variable fitted
+    if {!$force && [info exists fitted] && $fitted == $w} { return }
+    set fitted $w
+    set wrap [expr {max(200, $w - 64)}]
+    foreach l {.setup.hi .setup.note .grant.what .grant.note .programs.empty} { $l configure -wraplength $wrap }
+    foreach c [winfo children .grant.list] {
+        if {[winfo class $c] eq "TLabel"} { $c configure -wraplength [expr {$wrap - 40}] }
+    }
+    set n [expr {$w >= 620 ? 5 : ($w >= 420 ? 3 : 2)}]
+    set bs [winfo children .programs.b]
+    foreach b $bs { grid forget $b }
+    set i 0
+    foreach b $bs {
+        grid $b -row [expr {$i / $n}] -column [expr {$i % $n}] -sticky we -padx 4 -pady 2
+        incr i
+    }
+    for {set c 0} {$c < 5} {incr c} { grid columnconfigure .programs.b $c -weight [expr {$c < $n ? 1 : 0}] -uniform b }
+    chatLayout
+}
+
+# Bit at the left of the talk in a wide window, above it in a tall
+# one, and away while the keyboard of the screen is up.
+proc ::workshop::ui::chatLayout {} {
+    variable kb_h
+    set w [winfo width .]
+    set h [winfo height .]
+    grid forget .chat.face .chat.talk .chat.status
+    foreach i {0 1} { grid columnconfigure .chat $i -weight 0 -minsize 0 }
+    foreach i {1 2 3} { grid rowconfigure .chat $i -weight 0 -minsize 0 }
+    if {$kb_h > 0} {
+        grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
+        grid .chat.status -row 3 -column 0 -columnspan 2 -sticky we
+        grid rowconfigure .chat 2 -weight 1
+        grid columnconfigure .chat 0 -weight 1
+    } elseif {$w >= $h * 1.3} {
+        grid .chat.face -row 1 -column 0 -rowspan 3 -sticky nswe -padx {0 8}
+        grid .chat.talk -row 1 -column 1 -rowspan 2 -sticky nswe
+        grid .chat.status -row 3 -column 1 -sticky we
+        grid columnconfigure .chat 0 -minsize [expr {int($w * 0.36)}]
+        grid columnconfigure .chat 1 -weight 1
+        grid rowconfigure .chat 1 -weight 1
+    } else {
+        grid .chat.face -row 1 -column 0 -columnspan 2 -sticky nswe
+        grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
+        grid .chat.status -row 3 -column 0 -columnspan 2 -sticky we
+        grid rowconfigure .chat 1 -minsize [expr {int($h * 0.28)}]
+        grid rowconfigure .chat 2 -weight 1
+        grid columnconfigure .chat 0 -weight 1
+    }
+}
+
 proc ::workshop::ui::fitKeyboard {h} {
+    variable kb_h $h
+    chatLayout
     foreach s {setup chat} {
         set p [expr {$s eq "setup" ? 24 : 8}]
         .$s configure -padding [list $p $p $p [expr {$p + $h}]]
@@ -367,8 +473,8 @@ proc ::workshop::ui::saveSetup {} {
 
 # The first words of the conversation.
 proc ::workshop::ui::greet {} {
-    log "What do you want to build?\n" status
-    .chat.status configure -text "Type a request, or say it."
+    log "What do you want to build?\n" bit
+    .chat.status configure -text "A clock, a game, a drum machine… tell me, or say it."
     focus .chat.in.e
 }
 
@@ -377,6 +483,27 @@ proc ::workshop::ui::log {text {tag ""}} {
     .chat.log insert end $text $tag
     .chat.log configure -state disabled
     .chat.log see end
+}
+
+# Shows the text of an answer as it streams, with each block of code
+# in its place as one line: the code is on the screen of the code.
+proc ::workshop::ui::chunk {text} {
+    variable fence
+    variable partial
+    append partial $text
+    while {[set i [string first "\n" $partial]] >= 0} {
+        set line [string range $partial 0 $i]
+        set partial [string range $partial [expr {$i + 1}] end]
+        if {[string match "```*" [string trimleft $line]]} {
+            if {!$fence} {
+                set lang [string trim [string range [string trim $line] 3 end]]
+                log [expr {$lang eq "json" ? "· The list of services\n" : "· The code of the program\n"}] code
+            }
+            set fence [expr {!$fence}]
+            continue
+        }
+        if {!$fence} { log $line }
+    }
 }
 
 proc ::workshop::ui::send {} {
@@ -390,23 +517,59 @@ proc ::workshop::ui::send {} {
 # The callbacks of the session.
 proc ::workshop::ui::view {kind args} {
     switch -- $kind {
-        chunk { log [lindex $args 0] }
-        answer { log "\n" }
+        chunk { ::workshop::face::talk; chunk [lindex $args 0] }
+        answer { chunk "\n"; set ::workshop::ui::fence 0; set ::workshop::ui::partial "" }
         status {
-            .chat.status configure -text [lindex $args 0]
-            log "[lindex $args 0]\n" status
+            set say [voice [lindex $args 0]]
+            .chat.status configure -text ""
+            if {$say ne ""} { log "$say\n" status }
             voiceState [expr {$::workshop::session::busy ? "thinking" : "listening"}]
         }
         grant { grantShow {*}$args }
         ran {
             lassign $args name n how msg
-            if {$how eq "error"} { show chat; log "Version $n of $name failed: $msg\n" status }
+            if {$how eq "error"} {
+                show chat
+                ::workshop::face::mood oops
+                log "Oops, $name broke: $msg\n" status
+            }
         }
     }
     if {$kind eq "status" && [string match Running* [lindex $args 0]]} {
         .run.bar.t configure -text [lindex $args 0]
         show run
     }
+}
+
+# Says a line of the session in the voice of Bit, and sets its mood.
+proc ::workshop::ui::voice {line} {
+    variable thinking_lines
+    switch -glob -- $line {
+        "The model is writing*" {
+            ::workshop::face::mood thinking
+            return [lindex $thinking_lines [expr {int(rand() * [llength $thinking_lines])}]]
+        }
+        "Running *" {
+            regexp {^Running (\S+), version (\d+)} $line - name n
+            ::workshop::face::mood idle
+            return "Let me try $name…"
+        }
+        "* works and is kept." {
+            ::workshop::face::mood happy
+            regexp {^(\S+) version (\d+)} $line - name n
+            return "It works! I kept $name, version $n."
+        }
+        "*still fails after*" {
+            ::workshop::face::mood oops
+            return "I could not make it work after a few tries. Can you say it another way?"
+        }
+        "The model did not answer*" {
+            ::workshop::face::mood oops
+            return "I can't reach my model right now[string range $line [string length "The model did not answer"] end]"
+        }
+    }
+    ::workshop::face::mood idle
+    return $line
 }
 
 proc ::workshop::ui::grantShow {name services} {
@@ -418,9 +581,14 @@ proc ::workshop::ui::grantShow {name services} {
     foreach s $services {
         set grant_vars($s) 1
         ttk::checkbutton .grant.list.c$i -text $s -variable ::workshop::ui::grant_vars($s)
-        pack .grant.list.c$i -anchor w -pady 4
+        pack .grant.list.c$i -anchor w -pady {6 0}
+        if {[dict exists $::workshop::ui::about $s]} {
+            ttk::label .grant.list.d$i -text [dict get $::workshop::ui::about $s] -style Status.TLabel
+            pack .grant.list.d$i -anchor w -padx {32 0}
+        }
         incr i
     }
+    fit [winfo width .] 1
     set ::workshop::ui::grant_name $name
     show grant
 }
@@ -452,6 +620,20 @@ proc ::workshop::ui::fillPrograms {} {
         .programs.l insert end [string trim "$n  [join $marks {, }]"]
         if {$n eq $keep} { .programs.l selection set end }
     }
+    if {[.programs.l size] == 0} {
+        pack forget .programs.l
+        pack .programs.empty -anchor w -pady 12
+    } else {
+        pack forget .programs.empty
+        pack .programs.l -fill both -expand 1
+    }
+    programButtons
+}
+
+# The buttons of a program work when a program is selected.
+proc ::workshop::ui::programButtons {} {
+    set st [expr {[selected] eq "" ? "disabled" : "!disabled"}]
+    foreach b [winfo children .programs.b] { $b state $st }
 }
 
 proc ::workshop::ui::runSelected {} {
