@@ -21,8 +21,12 @@ check first-screen $::workshop::ui::screen setup
 .setup.key insert 0 sk-ui-secret
 ::workshop::ui::saveSetup
 check needs-model $::workshop::ui::screen setup
-.setup.model insert 0 test-model
+set ::workshop::ai::fake_models {model-a model-b}
+::workshop::ui::listModels
+check models [.setup.model cget -values] {model-a model-b}
+.setup.model set model-b
 ::workshop::ui::saveSetup
+check model [::workshop::store::setting model] model-b
 check chat $::workshop::ui::screen chat
 check key-cleared [.setup.key get] ""
 if {$tcl_platform(platform) eq "unix"} { check mode [file attributes [file join $data settings] -permissions] 0o600 }

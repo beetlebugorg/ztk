@@ -51,16 +51,18 @@ proc ::workshop::ui::build {} {
     ttk::label .setup.kl -text "Key of the API"
     ttk::entry .setup.key -show • -width 40
     ttk::label .setup.ml -text "Model"
-    ttk::entry .setup.model -width 40
+    ttk::combobox .setup.model -width 38 -state readonly
+    ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
     ttk::label .setup.note -text "The key stays in the settings of this device. It is not shown again." -wraplength 600
     ttk::button .setup.save -text Save -command ::workshop::ui::saveSetup -style Accent.TButton
     grid .setup.t - -sticky w -pady {0 16}
     grid .setup.kl .setup.key -sticky w -pady 6
     grid .setup.ml .setup.model -sticky w -pady 6
+    grid x .setup.list -sticky w
     grid .setup.note - -sticky w -pady 12
     grid .setup.save - -sticky e
     grid columnconfigure .setup 1 -weight 1
-    foreach e {.setup.key .setup.model} { catch {ztk::keyboard field $e} }
+    catch {ztk::keyboard field .setup.key}
 
     # The conversation.
     ttk::frame .chat -padding 8
@@ -150,6 +152,21 @@ proc ::workshop::ui::build {} {
     fconfigure $f -encoding utf-8
     set ::workshop::session::services_md [read $f]
     close $f
+}
+
+# Lists the models of the key in the entry or of the saved key, for the
+# person to pick one.
+proc ::workshop::ui::listModels {} {
+    set key [string trim [.setup.key get]]
+    if {$key eq ""} { set key [::workshop::store::setting key] }
+    if {$key eq ""} { .setup.note configure -text "Type the key first."; return }
+    if {[catch {ztcl::ai::models -key $key} names]} {
+        .setup.note configure -text "The models cannot be listed: $names"
+        return
+    }
+    .setup.model configure -values $names
+    if {[.setup.model get] eq "" && [llength $names]} { .setup.model set [lindex $names 0] }
+    .setup.note configure -text "Pick a model, then Save."
 }
 
 proc ::workshop::ui::saveSetup {} {

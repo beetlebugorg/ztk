@@ -6,6 +6,8 @@
 #   ztcl::ai::send -key K -model M -system S MESSAGES
 #   ztcl::ai::stream -key K -model M -system S -command CB MESSAGES
 #
+#   ztcl::ai::models -key K     the names of the models of the key
+#
 # MESSAGES is a list of dicts with the keys role (user or assistant)
 # and content. stream calls CB with: text CHUNK, then done FULLTEXT, or
 # error MSG.
@@ -14,6 +16,8 @@
 
 namespace eval ::workshop::ai {
     variable fake ""
+    # A test sets the list that models gives.
+    variable fake_models ""
 }
 
 if {[catch {package require ztcl::ai}]} {
@@ -38,6 +42,14 @@ if {[catch {package require ztcl::ai}]} {
             return -code error -errorcode {AI NOCLIENT} "no client of the model: the package ztcl::ai is not in this build"
         }
         return [uplevel #0 [list {*}$::workshop::ai::fake [dict get $o messages]]]
+    }
+
+    proc ::ztcl::ai::models {args} {
+        if {[llength $args] != 2 || [lindex $args 0] ne "-key"} { return -code error "wrong # args: should be \"ztcl::ai::models -key key\"" }
+        if {$::workshop::ai::fake_models eq ""} {
+            return -code error -errorcode {AI NOCLIENT} "no client of the model: the package ztcl::ai is not in this build"
+        }
+        return $::workshop::ai::fake_models
     }
 
     # The stub sends the whole answer as one chunk, after the event loop
