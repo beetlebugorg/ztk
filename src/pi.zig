@@ -501,7 +501,10 @@ fn run() u32 {
     it.output = .{ .ctx = null, .write = write };
     it.hosts.clock = pi.timer.clock;
     it.hosts.event = pi.timer.event;
-    it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event)) catch return fail("no memory");
+    it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.socket)) catch return fail("no memory");
+    // The network of the shell: HTTP and HTTPS to any IPv4 host. Each
+    // program gets only the hosts of its manifest (ztcl#2530).
+    it.hosts.net = .{ .allow = &shell_net };
     // Core 3 runs the driver of the Wi-Fi on its own, so the start of the
     // chip (seconds, with the firmware) does not hold the first frame. The
     // cores run before the app, which gives core 1 its render thread.
@@ -731,6 +734,11 @@ fn drawChrome() void {
     });
     chrome_last = .{ .total = total_us, .busy = busy_us, .frames = fresh, .script = script_us, .draw = draw_us, .copy = copy_us, .tx = net.sent, .rx = net.received };
 }
+
+const shell_net = [_]ztcl.sock.Rule{
+    .{ .net = .{}, .bits = 0, .port_lo = 443, .port_hi = 443 },
+    .{ .net = .{}, .bits = 0, .port_lo = 80, .port_hi = 80 },
+};
 
 /// The last script from the host, which a restart runs again.
 var pushed: ?[]u8 = null;
