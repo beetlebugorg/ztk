@@ -57,6 +57,25 @@ test "snapshot: the image shows the widgets after the last pass of the flush" {
     try t.expect(!std.mem.eql(u8, try h.eval("set ::n"), "40"));
 }
 
+test "snapshot: the picture of a window has the app of a child embedded with safe::loadTk -use (ztk#2448)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 200x100; frame .f -container 1 -width 80 -height 50 -background blue; place .f -x 100 -y 20
+        \\update; interp create -safe c; safe::loadTk c -use [winfo id .f]
+        \\c eval {. configure -background red; frame .g -width 20 -height 10 -background green; place .g -x 0 -y 0}; update
+    );
+    _ = try h.eval("image create photo shot -data [ztk::snapshot .]");
+    // The child fills the container: red in its middle, its own frame
+    // green at its corner, and the parent its own color outside.
+    try t.expectEqualStrings("255 0 0", try h.eval("shot get 140 45"));
+    try t.expectEqualStrings("0 128 0", try h.eval("shot get 105 25"));
+    try t.expectEqualStrings("1", try h.eval("expr {[shot get 50 50] ni {{255 0 0} {0 128 0}}}"));
+    // A picture of the container alone has the child too.
+    try t.expectEqualStrings("255 0 0", try h.eval("image create photo f2 -data [ztk::snapshot .f]; f2 get 40 25"));
+}
+
 test "tree: the widgets with their geometry" {
     var h: Harness = undefined;
     try h.init();

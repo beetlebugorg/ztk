@@ -38,6 +38,7 @@ const cpu = @import("render/cpu.zig");
 const png = @import("base/png.zig");
 const Image = @import("render/renderer.zig").Image;
 const menupop = @import("widgets/menupop.zig");
+const embed = @import("embed.zig");
 const scene_mod = @import("scene.zig");
 const App = app_mod.App;
 const Value = ztcl.Value;
@@ -126,6 +127,7 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
     defer gpa.free(full.pixels);
     const win_scale = shot.scale;
     try drawPopups(app, (pop_top orelse w).toplevel(), full, win_scale);
+    try drawEmbedded(it, app, (pop_top orelse w).toplevel(), full, win_scale, 0);
 
     // The rectangle of the widget in device pixels, inside the image.
     const box: [4]i32 = if (pop_top != null) b: {
@@ -190,6 +192,48 @@ fn drawFrame(app: *App, frame: *const scene_mod.Frame, out: *Image) ztcl.Error!v
 /// `img`, the picture of `top` at `scale`, with source over and the
 /// premultiplied alpha of the popup, as the headless backend composes a
 /// screenshot.
+/// Draws over `img` each toplevel that is embedded in a container of
+/// `top` (`-use`), of this app or of an app of a child interpreter
+/// (`safe::loadTk -use`), at the place of its container. The embedded
+/// toplevel has a window of its own, as the child window of X, so the
+/// scene of `top` does not have it. Its own embedded toplevels follow,
+/// to a depth of 8.
+fn drawEmbedded(it: *ztcl.Interp, app: *App, top: *widget.Widget, img: Image, scale: f64, depth: u8) ztcl.Error!void {
+    if (depth >= 8) return;
+    for (app.hub.apps.items) |a| {
+        var vi = a.widgets.valueIterator();
+        while (vi.next()) |p| {
+            const c = p.*;
+            if (c.toplevel() != top) continue;
+            const inner = embed.topIn(c) orelse continue;
+            if (!inner.mapped) continue;
+            const ia = inner.app;
+            if (ia != app) {
+                try ia.flush();
+                ia.flushRender();
+            }
+            const shot = renderTop(it, ia, inner, ".") catch continue;
+            defer ia.gpa.free(shot.image.pixels);
+            try drawEmbedded(it, ia, inner, shot.image, shot.scale, depth + 1);
+            const pos = posInTop(c);
+            blit(img, shot.image, clampPx(@as(f64, @floatFromInt(pos[0])) * scale, img.width), clampPx(@as(f64, @floatFromInt(pos[1])) * scale, img.height));
+        }
+    }
+}
+
+/// Copies `src` into `dst` with its corner at x, y, clipped to `dst`.
+fn blit(dst: Image, src: Image, x: u32, y: u32) void {
+    if (x >= dst.width or y >= dst.height) return;
+    const w = @min(src.width, dst.width - x);
+    const h = @min(src.height, dst.height - y);
+    var row: u32 = 0;
+    while (row < h) : (row += 1) {
+        const from = @as(usize, row) * src.width * 4;
+        const to = (@as(usize, y + row) * dst.width + x) * 4;
+        @memcpy(dst.pixels[to..][0 .. @as(usize, w) * 4], src.pixels[from..][0 .. @as(usize, w) * 4]);
+    }
+}
+
 fn drawPopups(app: *App, top: *widget.Widget, img: Image, scale: f64) ztcl.Error!void {
     const ps = &app.menu_pops;
     for (ps.live[0..ps.n], 0..) |p, k| {
