@@ -1116,37 +1116,44 @@ proc ::workshop::ui::drawTiles {} {
         incr row
     }
     set i 0
+    set clouds {}
     foreach {name marks} $names {
         set look [lookOf $name]
         lassign [lrange $places [expr {2 * $i}] [expr {2 * $i + 1}]] x y
         ::workshop::icon::draw $c $x $y $s $look t$i
+        lappend clouds [list [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] $s [dict get $look color] $name [dict get $look smoke] $look]
         if {$i == $pick && [winfo ismapped .programs.d]} {
             $c create polygon [Hex [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] [expr {$s * 0.64}]] -fill "" -outline [dict get $look color] -width 2
         }
         $c create text [expr {$x + $s / 2.0}] [expr {$y + $s * 1.06 + ($big ? 22 : 14)}] -text [dict get $look title] \
             -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 17 : 13}] bold] -width [expr {$cellw - 8}] -justify center
         if {[string match *pinned* $marks]} {
-            $c create polygon [Hex [expr {$x + $s * 0.9}] [expr {$y + $s * 0.06}] [expr {max(5, $s * 0.08)}]] -fill [dict get $look color] -outline #0c0b0a -width 2
+            set pr [expr {max(4, $s * 0.05)}]
+            $c create oval [expr {$x + $s - $pr}] [expr {$y - $pr}] [expr {$x + $s + $pr}] [expr {$y + $pr}] -fill [dict get $look color] -outline #0c0b0a -width 2
         }
         lappend tiles [list [expr {$x - 9}] $y [expr {$x + $s + 9}] [expr {$y + $s + 34}] prog $i]
         incr i
     }
     # The dock: a bar with Bit in the middle and the settings.
     set dy [expr {$h - $dh + 10}]
-    $c create rectangle 0 [expr {$h - $dh}] $w $h -fill #141210 -outline ""
+    $c create rectangle 0 [expr {$h - $dh}] $w $h -fill #141210 -outline "" -tags dockbg
     $c create line 0 [expr {$h - $dh}] $w [expr {$h - $dh}] -fill #2a2724
     set ds [expr {$dh - 40}]
     set bx [expr {$w / 2.0 - $ds / 2.0}]
-    ::workshop::icon::draw $c $bx $dy $ds [dict create color #ff9a5a icon {
+    ::workshop::icon::draw $c $bx $dy $ds [dict create color #ff9a5a art bit icon {
         {line {8 50 20 50 28 30 38 72 48 18 58 80 68 34 76 56 82 50 92 50} {} 5}}] dock
     $c create text [expr {$w / 2.0}] [expr {$dy + $ds + 14}] -text "Ask Bit" -fill #ffb46e -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
     lappend tiles [list $bx $dy [expr {$bx + $ds}] [expr {$dy + $ds + 24}] dock bit]
     set gx [expr {$w - 40 - $ds}]
-    ::workshop::icon::draw $c $gx $dy $ds [dict create color #8f8a80 icon {
+    ::workshop::icon::draw $c $gx $dy $ds [dict create color #8f8a80 art settings icon {
         {circle {50 50 22} {} 7} {circle {50 50 7} {fill #8f8a80} 1}
         {line {50 10 50 24} {} 8} {line {50 76 50 90} {} 8} {line {10 50 24 50} {} 8} {line {76 50 90 50} {} 8}}] dock
     $c create text [expr {$gx + $ds / 2.0}] [expr {$dy + $ds + 14}] -text Settings -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
     lappend tiles [list $gx $dy [expr {$gx + $ds}] [expr {$dy + $ds + 24}] dock settings]
+    lappend clouds [list [expr {$w / 2.0}] [expr {$dy + $ds / 2.0}] $ds #ff9a5a bit pulse] \
+        [list [expr {$gx + $ds / 2.0}] [expr {$dy + $ds / 2.0}] $ds #8f8a80 settings swirl]
+    catch {::workshop::icon::clouds $c $clouds}
+    $c lower dockbg
     if {$n == 0} {
         $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 - 14}] -text "No programs yet" -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 40 : 26}] bold]
         $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 + 22}] -text "Tap Bit, and say what you want to make." -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 20 : 14}]]
@@ -1196,6 +1203,12 @@ proc ::workshop::ui::tileTap {x y} {
     .programs.l selection set $i
     programButtons
     set press [after 500 [list ::workshop::ui::sheet 1]]
+}
+
+# A drag is no tap: the program does not run, and the sheet does not open.
+proc ::workshop::ui::dragged {} {
+    variable press
+    if {[info exists press] && $press ne ""} { after cancel $press; set press "" }
 }
 
 proc ::workshop::ui::tileRelease {} {
