@@ -493,7 +493,8 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 /// `tclos::boot`: what the A/B boot did at the start.
 fn cmdBoot(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::boot");
-    return .{ .str = pi.abboot.note };
+    if (pi.abboot.last_keep.len == 0) return .{ .str = pi.abboot.note };
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "{s}; the last keep: {s}", .{ pi.abboot.note, pi.abboot.last_keep }) };
 }
 
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
