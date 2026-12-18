@@ -282,15 +282,15 @@ fn drawAndShow(ctx: *anyopaque, frame: *const ztk.scene.Frame) anyerror!void {
     // The areas that changed go straight to a screen of the same layout.
     const same = fb.rotation == .r0 and fb.format == .xrgb8888 and fb.stride == fb.width * 4;
     // The dot stays on the screen through the copy (`dotRepair`).
-    dotLock();
+    smokeLock();
     if (same) {
         _ = Headless.copyTo(ctx, fb.mem, fb.width, fb.height, &presented_seq);
     } else if (Headless.drawn(ctx, &presented_seq)) |d| {
         const im = d.image;
         if (im.width == fb.width and im.height == fb.height and d.rows[1] > d.rows[0]) _ = fb.presentRows(im, d.rows[0], d.rows[1]);
     }
-    dotRepair();
-    dotUnlock();
+    smokeRepair();
+    smokeUnlock();
     const t2 = now();
     last_damage = Headless.lastDamage(ctx);
     const c1 = pi.probe.counters();
@@ -438,39 +438,54 @@ fn parseTouch(r: []const u8) ?TouchReport {
     return .{ .tip = r[0] & 1 != 0, .x = @as(u16, r[2]) | @as(u16, r[3]) << 8, .y = @as(u16, r[4]) | @as(u16, r[5]) << 8 };
 }
 
-/// Reads the USB port and gives each new report of the touch panel to
-/// the first window as a touch: began when the tip goes down, moved
-/// while it stays down, and ended when it goes up.
-/// The touch dot in the frame buffer: the pixels under it, its place,
-/// and the place that the last touch report asks for. A lock keeps the
-/// copy of a frame (`drawAndShow`) and a move (`pollInput`) apart.
-const dot_side = 22;
-const dot_n = dot_side * dot_side;
-var dot_img: [dot_n]u32 = undefined;
-var dot_img_ok = false;
-/// The pixels of the app under the dot, and the pixels that the dot wrote.
-var dot_under: [dot_n]u32 = undefined;
-var dot_drawn: [dot_n]u32 = undefined;
-var dot_at: ?[2]u32 = null;
-var dot_want: ?[2]u32 = null;
-var dot_lock = std.atomic.Value(bool).init(false);
+/// The touch smoke in the frame buffer: a puff of the smoke of Bit (the
+/// presence of the Workshop) under the finger, and a trail of puffs that
+/// fade behind it. It lives in a box of at most `box_max` pixels a side:
+/// the box keeps the pixels of the app under it (`under`) and the pixels
+/// that the smoke wrote (`drawn`). A new box goes on the screen in one
+/// pass, and the old box gets its pixels back where the new box does not
+/// cover it, so no moment of the screen shows no smoke. After the copy of
+/// a frame, a pixel of the box that the copy wrote over is a new pixel of
+/// the app (`smokeRepair`). A lock keeps the copy (`drawAndShow`) and an
+/// update (`pollInput`, `smokeTick`) apart.
+const puff_side = 32;
+const puff_n = puff_side * puff_side;
+const puff_frames = 6;
+const trail_max = 10;
+const trail_life_us: i64 = 400_000;
+const trail_gap = 10; // pixels of the frame buffer between two puffs
+const box_max = 128;
+const Puff = struct { x: i32, y: i32, frame: u8, born: i64 };
+
+var puff_imgs: [puff_frames][puff_n]u32 = undefined;
+var puff_ok = false;
+var head_puff: ?Puff = null;
+var trail: [trail_max]Puff = undefined;
+var trail_len: usize = 0;
+var smoke_moves: u32 = 0;
+var smoke_lock = std.atomic.Value(bool).init(false);
 var screen_h: u32 = 0;
 
-fn dotLock() void {
-    while (dot_lock.swap(true, .acquire)) std.atomic.spinLoopHint();
+const Box = struct { x: u32 = 0, y: u32 = 0, w: u32 = 0, h: u32 = 0 };
+var box: Box = .{};
+var box_under: [2][box_max * box_max]u32 = undefined;
+var box_drawn: [box_max * box_max]u32 = undefined;
+var box_cur: u1 = 0;
+
+fn smokeLock() void {
+    while (smoke_lock.swap(true, .acquire)) std.atomic.spinLoopHint();
 }
 
-fn dotUnlock() void {
-    dot_lock.store(false, .release);
+fn smokeUnlock() void {
+    smoke_lock.store(false, .release);
 }
 
-fn dotPx(x: u32, y: u32) *u32 {
+fn fbPx(x: u32, y: u32) *u32 {
     const row: [*]u32 = @ptrCast(@alignCast(chrome_rows.mem.ptr + @as(usize, y) * chrome_rows.pitch));
     return &row[x];
 }
 
-fn blend(c: u32, under: u32) u32 {
-    const a = c >> 24;
+fn blend(c: u32, a: u32, under: u32) u32 {
     if (a == 0) return under;
     var o: u32 = 0;
     inline for (.{ 0, 8, 16 }) |sh| {
@@ -481,71 +496,219 @@ fn blend(c: u32, under: u32) u32 {
     return o;
 }
 
-fn dotReady() bool {
-    if (!(if (pi_fb.buffer) |b| b.xrgb else false) or chrome_rows.width < dot_side or screen_h < dot_side) return false;
-    if (!dot_img_ok) {
-        for (0..dot_side) |j| for (0..dot_side) |i| {
-            dot_img[j * dot_side + i] = pi.cursor.dotPixel(dot_side, @intCast(i), @intCast(j), 0xff7a45);
-        };
-        dot_img_ok = true;
+fn smokeReady() bool {
+    if (!(if (pi_fb.buffer) |b| b.xrgb else false) or chrome_rows.width < box_max or screen_h < box_max) return false;
+    if (!puff_ok) {
+        for (&puff_imgs, 0..) |*img, f| smokeFrame(@intCast(f), img);
+        puff_ok = true;
     }
     return true;
 }
 
-/// After the copy of a frame: a pixel of the dot that the copy wrote over
-/// is a new pixel of the app. Keep it as the pixel under the dot, and draw
-/// the dot over it again. The dot stays on the screen through the copy.
-fn dotRepair() void {
-    const at = dot_at orelse return;
-    for (0..dot_side) |j| for (0..dot_side) |i| {
-        const k = j * dot_side + i;
-        const p = dotPx(at[0] + @as(u32, @intCast(i)), at[1] + @as(u32, @intCast(j)));
-        if (p.* != dot_drawn[k]) {
-            dot_under[k] = p.*;
-            dot_drawn[k] = blend(dot_img[k], p.*);
-            p.* = dot_drawn[k];
+/// One frame of a puff: the smoke of Bit (examples/workshop/lib/face.tcl)
+/// in small. Five soft motes, each dense in its middle and clear at its
+/// edge, sit around the center; each frame turns them a step, so the puff
+/// swirls as the finger moves. The middle is pale and the edge has the
+/// amber of Bit (#ff9a5a).
+fn smokeFrame(f: u32, out: *[puff_n]u32) void {
+    const h: f32 = puff_side / 2;
+    const turn = @as(f32, @floatFromInt(f)) * (std.math.tau / @as(f32, puff_frames)) / 5;
+    var motes: [5][3]f32 = undefined;
+    for (&motes, 0..) |*m, i| {
+        const fi: f32 = @floatFromInt(i);
+        const ang = turn * (1 + 0.3 * fi) + fi * 2.4;
+        const off = if (i == 0) 0 else h * (0.22 + 0.06 * @as(f32, @floatFromInt(i % 3)));
+        m.* = .{ h + off * @cos(ang), h + off * @sin(ang), h * (if (i == 0) 0.62 else 0.42) };
+    }
+    for (0..puff_side) |y| for (0..puff_side) |x| {
+        const px = @as(f32, @floatFromInt(x)) + 0.5;
+        const py = @as(f32, @floatFromInt(y)) + 0.5;
+        var clear: f32 = 1;
+        for (motes) |m| {
+            const d = @sqrt((px - m[0]) * (px - m[0]) + (py - m[1]) * (py - m[1])) / m[2];
+            if (d < 1) clear *= 1 - 0.7 * (1 - d) * (1 - d);
+        }
+        const t = std.math.clamp(@sqrt((px - h) * (px - h) + (py - h) * (py - h)) / h, 0, 1);
+        const mix = struct {
+            fn c(pale: f32, amber: f32, k: f32) u32 {
+                return @intFromFloat(@round(pale + (amber - pale) * k));
+            }
+        }.c;
+        const al: u32 = @intFromFloat(@round(std.math.clamp(1 - clear, 0, 1) * 255));
+        out[y * puff_side + x] = al << 24 | mix(255, 0xff, t) << 16 | mix(236, 0x9a, t) << 8 | mix(214, 0x5a, t);
+    };
+}
+
+/// The opacity of a trail puff of AGE, out of 255: 0.7 at birth, then a
+/// fall to 0 at `trail_life_us`.
+fn trailAlpha(age: i64) u32 {
+    if (age >= trail_life_us) return 0;
+    const k = 1 - @as(f32, @floatFromInt(@max(age, 0))) / @as(f32, @floatFromInt(trail_life_us));
+    return @intFromFloat(@round(178 * k * k));
+}
+
+/// The pixel of the smoke over BASE at the point (X, Y) of the screen:
+/// the trail from the oldest puff, then the head puff.
+fn smokeAt(x: u32, y: u32, base: u32, t: i64) u32 {
+    var c = base;
+    for (trail[0..trail_len]) |p| c = puffOver(p, trailAlpha(t - p.born), x, y, c);
+    if (head_puff) |p| c = puffOver(p, 255, x, y, c);
+    return c;
+}
+
+fn puffOver(p: Puff, fade: u32, x: u32, y: u32, c: u32) u32 {
+    const lx = @as(i64, x) - p.x;
+    const ly = @as(i64, y) - p.y;
+    if (lx < 0 or ly < 0 or lx >= puff_side or ly >= puff_side or fade == 0) return c;
+    const px = puff_imgs[p.frame][@intCast(ly * puff_side + lx)];
+    return blend(px, (px >> 24) * fade / 255, c);
+}
+
+/// The box that holds the head and the trail, clipped to the screen and
+/// to `box_max`: the trail puffs that fall out of it are dropped.
+fn smokeBox() Box {
+    if (head_puff == null and trail_len == 0) return .{};
+    const anchor = head_puff orelse trail[trail_len - 1];
+    var x0: i32 = anchor.x;
+    var y0: i32 = anchor.y;
+    var x1: i32 = anchor.x + puff_side;
+    var y1: i32 = anchor.y + puff_side;
+    var keep: usize = 0;
+    var i = trail_len;
+    // From the newest trail puff back: keep each that fits the box.
+    var kept: [trail_max]Puff = undefined;
+    while (i > 0) {
+        i -= 1;
+        const p = trail[i];
+        const nx0 = @min(x0, p.x);
+        const ny0 = @min(y0, p.y);
+        const nx1 = @max(x1, p.x + puff_side);
+        const ny1 = @max(y1, p.y + puff_side);
+        if (nx1 - nx0 > box_max or ny1 - ny0 > box_max) break;
+        x0 = nx0;
+        y0 = ny0;
+        x1 = nx1;
+        y1 = ny1;
+        kept[keep] = p;
+        keep += 1;
+    }
+    // The kept puffs, oldest first.
+    for (0..keep) |k| trail[k] = kept[keep - 1 - k];
+    trail_len = keep;
+    const sw: i32 = @intCast(chrome_rows.width);
+    const sh: i32 = @intCast(screen_h);
+    const cx0 = std.math.clamp(x0, 0, sw);
+    const cy0 = std.math.clamp(y0, 0, sh);
+    const cx1 = std.math.clamp(x1, 0, sw);
+    const cy1 = std.math.clamp(y1, 0, sh);
+    return .{ .x = @intCast(cx0), .y = @intCast(cy0), .w = @intCast(cx1 - cx0), .h = @intCast(cy1 - cy0) };
+}
+
+fn inBox(b: Box, x: u32, y: u32) bool {
+    return x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h;
+}
+
+/// Writes the smoke of the current puffs to the screen: the new box first,
+/// then the pixels of the app back on the rest of the old box.
+fn smokeShow() void {
+    const t = now();
+    const old = box;
+    const old_under = &box_under[box_cur];
+    const nb = smokeBox();
+    const new_under = &box_under[box_cur ^ 1];
+    for (0..nb.h) |j| for (0..nb.w) |i| {
+        const x = nb.x + @as(u32, @intCast(i));
+        const y = nb.y + @as(u32, @intCast(j));
+        const p = fbPx(x, y);
+        const base = if (inBox(old, x, y)) old_under[(y - old.y) * old.w + (x - old.x)] else p.*;
+        const k = j * nb.w + i;
+        new_under[k] = base;
+        box_drawn[k] = smokeAt(x, y, base, t);
+        p.* = box_drawn[k];
+    };
+    for (0..old.h) |j| for (0..old.w) |i| {
+        const x = old.x + @as(u32, @intCast(i));
+        const y = old.y + @as(u32, @intCast(j));
+        if (inBox(nb, x, y)) continue;
+        fbPx(x, y).* = old_under[j * old.w + i];
+    };
+    box = nb;
+    box_cur ^= 1;
+}
+
+/// After the copy of a frame: a pixel of the box that the copy wrote over
+/// is a new pixel of the app. Keep it as the pixel under the smoke, and
+/// draw the smoke over it again.
+fn smokeRepair() void {
+    const t = now();
+    const under = &box_under[box_cur];
+    for (0..box.h) |j| for (0..box.w) |i| {
+        const k = j * box.w + i;
+        const x = box.x + @as(u32, @intCast(i));
+        const y = box.y + @as(u32, @intCast(j));
+        const p = fbPx(x, y);
+        if (p.* != box_drawn[k]) {
+            under[k] = p.*;
+            box_drawn[k] = smokeAt(x, y, p.*, t);
+            p.* = box_drawn[k];
         }
     };
 }
 
-/// Moves the dot to WANT, a point of the frame buffer, or takes it away.
-/// The new dot goes on the screen first, then the old place gets its
-/// pixels back where the new dot does not cover it: no frame of the
-/// screen shows no dot.
-fn dotMove(want: ?[2]u32) void {
-    dotLock();
-    defer dotUnlock();
-    dot_want = want;
-    if (!dotReady()) return;
-    const old = dot_at;
-    var old_under: [dot_n]u32 = undefined;
-    if (old != null) old_under = dot_under;
-    var at: ?[2]u32 = null;
+/// Moves the head puff to WANT, a point of the frame buffer, or lifts it.
+/// A move of `trail_gap` pixels or more leaves a trail puff at the old
+/// place.
+fn smokeMove(want: ?[2]u32) void {
+    smokeLock();
+    defer smokeUnlock();
+    if (!smokeReady()) return;
+    const t = now();
     if (want) |w| {
-        const x0 = @min(w[0] -| dot_side / 2, chrome_rows.width - dot_side);
-        const y0 = @min(w[1] -| dot_side / 2, screen_h - dot_side);
-        at = .{ x0, y0 };
-        for (0..dot_side) |j| for (0..dot_side) |i| {
-            const x = x0 + @as(u32, @intCast(i));
-            const y = y0 + @as(u32, @intCast(j));
-            const k = j * dot_side + i;
-            const p = dotPx(x, y);
-            var base = p.*;
-            if (old) |o| if (x >= o[0] and x < o[0] + dot_side and y >= o[1] and y < o[1] + dot_side) {
-                base = old_under[(y - o[1]) * dot_side + (x - o[0])];
-            };
-            dot_under[k] = base;
-            dot_drawn[k] = blend(dot_img[k], base);
-            p.* = dot_drawn[k];
-        };
+        smoke_moves +%= 1;
+        const np: Puff = .{ .x = @as(i32, @intCast(w[0])) - puff_side / 2, .y = @as(i32, @intCast(w[1])) - puff_side / 2, .frame = @intCast((smoke_moves / 2) % puff_frames), .born = t };
+        if (head_puff) |h| {
+            const dx = np.x - h.x;
+            const dy = np.y - h.y;
+            if (dx * dx + dy * dy >= trail_gap * trail_gap) pushTrail(.{ .x = h.x, .y = h.y, .frame = h.frame, .born = t });
+        }
+        head_puff = np;
+    } else if (head_puff) |h| {
+        // The lift leaves the last puff to fade as the trail does.
+        pushTrail(.{ .x = h.x, .y = h.y, .frame = h.frame, .born = t });
+        head_puff = null;
     }
-    if (old) |o| for (0..dot_side) |j| for (0..dot_side) |i| {
-        const x = o[0] + @as(u32, @intCast(i));
-        const y = o[1] + @as(u32, @intCast(j));
-        if (at) |n| if (x >= n[0] and x < n[0] + dot_side and y >= n[1] and y < n[1] + dot_side) continue;
-        dotPx(x, y).* = old_under[j * dot_side + i];
-    };
-    dot_at = at;
+    smokeShow();
+}
+
+fn pushTrail(p: Puff) void {
+    if (trail_len == trail_max) {
+        std.mem.copyForwards(Puff, trail[0 .. trail_max - 1], trail[1..trail_max]);
+        trail_len -= 1;
+    }
+    trail[trail_len] = p;
+    trail_len += 1;
+}
+
+/// The fade of the trail: core 0 calls it at each step. It drops the
+/// puffs that faded out, and draws the rest each 16 ms while a trail is
+/// on the screen.
+var smoke_tick_at: i64 = 0;
+fn smokeTick() void {
+    if (trail_len == 0) return;
+    const t = now();
+    if (t - smoke_tick_at < 16_000) return;
+    smoke_tick_at = t;
+    smokeLock();
+    defer smokeUnlock();
+    var k: usize = 0;
+    for (trail[0..trail_len]) |p| {
+        if (t - p.born < trail_life_us) {
+            trail[k] = p;
+            k += 1;
+        }
+    }
+    trail_len = k;
+    smokeShow();
 }
 
 /// The hardware cursor under the finger: on by default, and
@@ -571,11 +734,14 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
     }
     if (std.mem.eql(u8, a, "on")) cursor_on = true else if (std.mem.eql(u8, a, "off")) {
         cursor_on = false;
-        dotMove(null);
+        smokeMove(null);
     } else return i.fail("bad state \"{s}\": must be on or off", .{a});
     return .{ .str = "" };
 }
 
+/// Reads the USB port and gives each new report of the touch panel to
+/// the first window as a touch: began when the tip goes down, moved
+/// while it stays down, and ended when it goes up.
 fn pollInput() void {
     if (!pi.usb.isReportDevice()) return;
     // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
@@ -601,7 +767,7 @@ fn pollInput() void {
     // frame. The firmware cursor (`pi.cursor`) takes the calls but this
     // display shows nothing of it (measured on the board), so the dot
     // goes into the frame buffer here.
-    dotMove(if (cursor_on and r.tip) .{ @intFromFloat(sx), @intFromFloat(sy) } else null);
+    smokeMove(if (cursor_on and r.tip) .{ @intFromFloat(sx), @intFromFloat(sy) } else null);
     if (r.tip) {
         head.touch(w, 0, if (touch_down) .moved else .began, x, y);
         touch_down = true;
@@ -625,6 +791,7 @@ test "the report of the touch panel" {
 fn step() void {
     pi.watchdog.beat();
     pollInput();
+    smokeTick();
     const t = now();
     app.render.waitRoom();
     const t0 = now();
