@@ -409,6 +409,35 @@ fn noteTouchDelay(us: i64) void {
 
 /// `tclos::touch`: the count of reports, and the median, the 99th
 /// percentile, and the most of their delays to the app, in microseconds.
+/// `tclos::hvs read OFF ?N?` and `tclos::hvs write OFF VALUE`: the
+/// registers and the display list memory of the HVS, the block that
+/// builds the picture of the screen from its planes, at offset 0x400000
+/// of the peripherals. Only the window of the HVS (0x0 to 0x8000), and
+/// 32-bit words. It is a tool to learn the HVS on the board: no driver
+/// that we may read documents it.
+fn cmdHvs(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 3 or argv.len > 4) return i.wrongArgs("tclos::hvs read OFF ?N? | write OFF VALUE");
+    const sub = try i.str(argv[1]);
+    const off: u32 = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 0x8000));
+    if (off % 4 != 0 or off >= 0x8000) return i.fail("bad offset: a word of 0x0 to 0x7ffc", .{});
+    const base: usize = pi.board.peri_base + 0x40_0000;
+    if (std.mem.eql(u8, sub, "write")) {
+        if (argv.len != 4) return i.wrongArgs("tclos::hvs write OFF VALUE");
+        const v: u32 = @intFromFloat(std.math.clamp(try i.real(argv[3]), 0, 0xffff_ffff));
+        @as(*volatile u32, @ptrFromInt(base + off)).* = v;
+        return .{ .str = "" };
+    }
+    if (!std.mem.eql(u8, sub, "read")) return i.fail("bad subcommand \"{s}\": must be read or write", .{sub});
+    const n: u32 = if (argv.len == 4) @intFromFloat(std.math.clamp(try i.real(argv[3]), 1, 512)) else 1;
+    var out: std.Io.Writer.Allocating = .init(i.alloc());
+    var k: u32 = 0;
+    while (k < n and off + k * 4 < 0x8000) : (k += 1) {
+        const v = @as(*volatile u32, @ptrFromInt(base + off + k * 4)).*;
+        out.writer.print("{s}{x:0>8}", .{ if (k == 0) "" else " ", v }) catch return error.OutOfMemory;
+    }
+    return .{ .str = out.written() };
+}
+
 fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::touch");
     const k = @min(touch_n, touch_delays.len);
@@ -1269,6 +1298,7 @@ fn run() u32 {
     it.register("tclos::wifi", cmdWifi) catch return fail("no memory for tclos::wifi");
     it.register("tclos::touch", cmdTouch) catch return fail("no memory for tclos::touch");
     it.register("tclos::cursor", cmdCursor) catch return fail("no memory for tclos::cursor");
+    it.register("tclos::hvs", cmdHvs) catch return fail("no memory for tclos::hvs");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
