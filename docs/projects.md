@@ -99,7 +99,7 @@ tests/twice.test:	Total	2	Passed	2	Skipped	0	Failed	0
 
 - Each file runs in a new interpreter and a new app. The files of `main`, `files`, `data`, and `tests` are at `//zipfs:/app/`, as with `ztk run`.
 - The file has the capability `embedded` only, as in `ztcl test`: no file of the host, no channel, no process, no socket, and no clock.
-- A file can get more capabilities from the key `allow` of the project. `ztk test --allow audio` gives `audio` to each file, and a line `#: allow audio` at the top of a file, before its first command, gives it to that file. A capability that the key `allow` does not have is an error:
+- A file can get more capabilities from the key `allow` of the project, when you give them with `--allow`. `ztk test --allow audio` gives `audio` to each file. A line `#: allow audio` at the top of a file, before its first command, says that the file needs it: with no `--allow audio`, the file is an error and does not run, so the files of a project do not give themselves a capability. A capability that the key `allow` does not have is an error:
 
   ```tcl
   # tests/sound.test
