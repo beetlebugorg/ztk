@@ -17,8 +17,10 @@ namespace eval ::workshop::ui {
     array set grant_vars {}
 }
 
-# The folder of the data: -dir, else the folder of the user on a desktop.
+# The store: tclos::store on TclOS, else -dir, else the folder of the
+# user on a desktop.
 proc ::workshop::ui::dataDir {} {
+    if {[info commands ::tclos::store] ne ""} { return -tclos }
     set i [lsearch -exact $::argv -dir]
     if {$i >= 0} { return [lindex $::argv [expr {$i + 1}]] }
     if {[info exists ::env(XDG_DATA_HOME)]} { return [file join $::env(XDG_DATA_HOME) tclos-workshop] }
@@ -38,11 +40,17 @@ proc ::workshop::ui::build {} {
     wm title . Workshop
     wm minsize . 480 320
     if {[winfo screenwidth .] <= 800} { wm attributes . -fullscreen 1 } else { wm geometry . 800x480 }
-    # The style folder is the folder of the first script, so the sheet
-    # is read here: the Workshop can start from another script.
-    set f [open [file join $::workshop::here workshop.css] r]
-    ztk::style add [read $f]
-    close $f
+    # The look of TclOS is the theme deck. Where the theme is not in the
+    # build, the sheet of the Workshop gives a dark look. The style
+    # folder is the folder of the first script, so the sheet is read
+    # here: the Workshop can start from another script.
+    if {"deck" in [ztk::style themes]} {
+        ztk::style theme deck
+    } else {
+        set f [open [file join $::workshop::here workshop.css] r]
+        ztk::style add [read $f]
+        close $f
+    }
     catch {ztk::keyboard configure -mode auto}
 
     # The first-run setup.

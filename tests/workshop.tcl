@@ -100,5 +100,28 @@ check no-key [string first sk-test-secret $::seen] -1
 
 ::workshop::run::stop
 file delete -force $dir
+
+# 5. The store of the board: a fake tclos::store of names and values.
+namespace eval ::tclos {}
+set ::kv {}
+proc ::tclos::store {sub args} {
+    switch -- $sub {
+        names { set p [lindex $args 0]; return [lsort [lmap k [dict keys $::kv] {expr {[string match $p* $k] ? $k : [continue]}}]] }
+        get { if {![dict exists $::kv [lindex $args 0]]} { error "no file" }; return [dict get $::kv [lindex $args 0]] }
+        put { dict set ::kv [lindex $args 0] [lindex $args 1]; return "" }
+        delete { dict unset ::kv [lindex $args 0]; return "" }
+    }
+}
+::workshop::store::init -tclos
+::workshop::store::setSettings key k1 model m1
+check kv-configured [::workshop::store::configured] 1
+set n [::workshop::store::addVersion pad [::workshop::proto::parse [answer {{"name":"pad","services":{}}} {set x é}]] "a pad"]
+check kv-version $n 1
+check kv-next [::workshop::store::addVersion pad [::workshop::proto::parse [answer {{"name":"pad","services":{}}} {set x 2}]] "a pad"] 2
+::workshop::store::keep pad 2
+check kv-programs [::workshop::store::programs] pad
+check kv-main [dict get [::workshop::store::version pad 1] main] {set x é}
+::workshop::store::delete pad
+check kv-deleted [dict keys $::kv] settings
 puts "[expr {$fails ? "FAILED $fails" : "all passed"}]"
 exit [expr {$fails > 0}]

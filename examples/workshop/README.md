@@ -7,7 +7,7 @@ The Workshop is the first program of TclOS: a person asks a model for a program,
 | File | What it does |
 |---|---|
 | `lib/proto.tcl` | The system prompt, and the parse of an answer: one `json` block with the manifest, and one `tcl` block with `main.tcl`. |
-| `lib/store.tcl` | The settings and the programs in a folder of the host. Each version of a program is a folder `vN`. |
+| `lib/store.tcl` | The settings and the programs: in a folder of the host on a desktop, in `tclos::store` on TclOS. Each version of a program is a folder `vN`. |
 | `lib/ai.tcl` | A stub of `ztcl::ai::send` and `ztcl::ai::stream`, until that package is in ztcl. |
 | `lib/runner.tcl` | The run of a version in a safe child with only the granted services, and the keep of a version that runs 10 seconds with no error. |
 | `main.tcl` | The window: the setup, the conversation, the grant of services, the list of programs (run, pin to home, start at boot, code, delete), the code, and the run of a program in a frame. Its look is in `workshop.css`. |
