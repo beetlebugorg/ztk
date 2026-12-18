@@ -74,13 +74,14 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.proces
         try err.print("ztk run: the project file has no main\n", .{});
         return null;
     };
+    if (!try plainPath(io, dir, "ztk run", m, err)) return null;
     const main_data = dir.readFileAlloc(io, m, a, .limited(max_file)) catch |e| {
         try err.print("ztk run: {s}: {s}\n", .{ m, @errorName(e) });
         return null;
     };
     var files: std.ArrayList(runcmd.File) = .empty;
     for ([_][]const []const u8{ proj.files, proj.data }) |list| for (list) |path| {
-        if (!try runcmd.addPathOf(io, a, dir, "ztk run", path, &files, err)) return null;
+        if (!try addPath(io, a, dir, "ztk run", path, &files, err)) return null;
     };
     if (!try addExtensions(io, a, dir, proj, env, &files, err)) return null;
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
@@ -114,6 +115,41 @@ pub fn netNeedsConsent(net: ?[]const u8) bool {
     return !std.mem.eql(u8, n, "loopback");
 }
 
+/// Whether `path` of the project is relative, with no "..", and has no
+/// symbolic link in any of its parts, so a project reads only its own
+/// files (F-02). A folder of the project can have no link either: the
+/// walk of `runcmd.addPathOf` skips each entry that is not a file.
+pub fn plainPath(io: Io, dir: Io.Dir, cmd: []const u8, path: []const u8, err: *Io.Writer) !bool {
+    if (!runcmd.relative(path)) {
+        try err.print("{s}: {s}: a path of the project is relative, with no \"..\"\n", .{ cmd, path });
+        return false;
+    }
+    var end: usize = 0;
+    while (end < path.len) {
+        end = if (std.mem.indexOfAnyPos(u8, path, end + 1, "/\\")) |i| i else path.len;
+        const part = std.mem.trimEnd(u8, path[0..end], "/\\");
+        if (part.len == 0) continue;
+        const st = dir.statFile(io, part, .{ .follow_symlinks = false }) catch |e| switch (e) {
+            error.FileNotFound => return true,
+            else => {
+                try err.print("{s}: {s}: {s}\n", .{ cmd, part, @errorName(e) });
+                return false;
+            },
+        };
+        if (st.kind == .sym_link) {
+            try err.print("{s}: {s}: a file of the project is not a link\n", .{ cmd, part });
+            return false;
+        }
+    }
+    return true;
+}
+
+/// `runcmd.addPathOf` for a path that `plainPath` takes.
+pub fn addPath(io: Io, a: std.mem.Allocator, dir: Io.Dir, cmd: []const u8, path: []const u8, files: *std.ArrayList(runcmd.File), err: *Io.Writer) !bool {
+    if (!try plainPath(io, dir, cmd, path, err)) return false;
+    return runcmd.addPathOf(io, a, dir, cmd, path, files, err);
+}
+
 test "runproject: the network policy needs consent unless it is loopback" {
     try std.testing.expect(!netNeedsConsent(null));
     try std.testing.expect(!netNeedsConsent("loopback"));
@@ -136,7 +172,9 @@ fn titleOf(a: std.mem.Allocator, name: []const u8) ![]const u8 {
 }
 
 test "titleOf" {
-    try std.testing.expectEqualStrings("Notebook", try titleOf(std.testing.allocator_instance.allocator(), "notebook"));
+    const t = try titleOf(std.testing.allocator, "notebook");
+    defer std.testing.allocator.free(t);
+    try std.testing.expectEqualStrings("Notebook", t);
 }
 
 /// Builds the commands in Rust and Go of the project (the key
@@ -153,4 +191,51 @@ pub fn addExtensions(io: Io, a: std.mem.Allocator, dir: Io.Dir, proj: anytype, e
     if (built.failed) return false;
     for (built.entries) |e| try files.append(a, .{ .name = e.name, .data = e.data });
     return true;
+}
+
+test "ztk run: a project reads no file through a link, and main stays in the project (F-02)" {
+    const io = std.testing.io;
+    var out = std.testing.tmpDir(.{});
+    defer out.cleanup();
+    try out.dir.writeFile(io, .{ .sub_path = "secret", .data = "s3cret" });
+    try out.dir.createDirPath(io, "sdir");
+    try out.dir.writeFile(io, .{ .sub_path = "sdir/key", .data = "s3cret" });
+    var buf: [512]u8 = undefined;
+    const n = try out.dir.realPathFile(io, ".", &buf);
+    const outside = buf[0..n];
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var env: std.process.Environ.Map = .init(std.testing.allocator);
+    defer env.deinit();
+    const Case = struct { main: []const u8, files: []const u8, link: ?[2][]const u8 };
+    const cases = [_]Case{
+        .{ .main = "main.tcl", .files = "secrets", .link = .{ "secrets", "secret" } },
+        .{ .main = "main.tcl", .files = "d", .link = .{ "d", "sdir" } },
+        .{ .main = "main.tcl", .files = "d/key", .link = .{ "d", "sdir" } },
+        .{ .main = "m.tcl", .files = "", .link = .{ "m.tcl", "secret" } },
+        .{ .main = "../secret", .files = "", .link = null },
+        .{ .main = "/etc/hostname", .files = "", .link = null },
+    };
+    for (cases) |c| {
+        var tmp = std.testing.tmpDir(.{});
+        defer tmp.cleanup();
+        const proj = try std.fmt.allocPrint(a, "format 1\nkind app\nname t\nversion 0.1.0\nmain {s}\nfiles {{{s}}}\n", .{ c.main, c.files });
+        try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = proj });
+        try tmp.dir.writeFile(io, .{ .sub_path = "main.tcl", .data = "" });
+        if (c.link) |l| try tmp.dir.symLink(io, try std.fmt.allocPrint(a, "{s}/{s}", .{ outside, l[1] }), l[0], .{});
+        var err_buf: [1024]u8 = undefined;
+        var err: Io.Writer = .fixed(&err_buf);
+        try std.testing.expect(try prepare(io, a, tmp.dir, &env, &err) == null);
+    }
+    // A project with no link reads its files.
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nname t\nversion 0.1.0\nmain main.tcl\nfiles {d}\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "main.tcl", .data = "" });
+    try tmp.dir.createDirPath(io, "d");
+    try tmp.dir.writeFile(io, .{ .sub_path = "d/x", .data = "x" });
+    var err_buf: [1024]u8 = undefined;
+    var err: Io.Writer = .fixed(&err_buf);
+    try std.testing.expect(try prepare(io, a, tmp.dir, &env, &err) != null);
 }

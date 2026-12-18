@@ -160,11 +160,11 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
         return 1;
     }
     var files: std.ArrayList(runcmd.File) = .empty;
-    if (proj.main) |m| if (!try runcmd.addPathOf(io, a, dir, "ztk test", m, &files, err)) return 1;
+    if (proj.main) |m| if (!try @import("runproject.zig").addPath(io, a, dir, "ztk test", m, &files, err)) return 1;
     for ([_][]const []const u8{ proj.files, proj.data }) |list| for (list) |path| {
-        if (!try runcmd.addPathOf(io, a, dir, "ztk test", path, &files, err)) return 1;
+        if (!try @import("runproject.zig").addPath(io, a, dir, "ztk test", path, &files, err)) return 1;
     };
-    if (!try runcmd.addPathOf(io, a, dir, "ztk test", proj.tests, &files, err)) return 1;
+    if (!try @import("runproject.zig").addPath(io, a, dir, "ztk test", proj.tests, &files, err)) return 1;
     // The commands in Rust and Go of the project, loaded before each test file.
     if (!try @import("runproject.zig").addExtensions(io, a, dir, proj, env, &files, err)) return 1;
     const loader = for (files.items) |f| {
