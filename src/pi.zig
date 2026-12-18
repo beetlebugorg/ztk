@@ -688,7 +688,6 @@ fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
     var buf: [128]u8 = undefined;
     if (std.mem.eql(u8, sub, "init")) {
         pi.usb.init() catch {};
-        pi.wifi.extra_poll = pi.usb.pollReports;
         return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
     }
     if (std.mem.eql(u8, sub, "status")) return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
@@ -824,6 +823,9 @@ fn run() u32 {
     // The USB port: the touch panel of the board, or a keyboard. A board
     // with no device gives an error here, and the app runs on.
     pi.usb.init() catch {};
+    // The Wi-Fi core polls the port all the time, so a touch reaches the
+    // app in a few ms, also while this core draws a frame.
+    pi.wifi.extra_poll = pi.usb.pollReports;
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
