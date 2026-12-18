@@ -117,6 +117,21 @@ set kh [dict get [ztk::keyboard state] height]
 check header-shown [expr {[winfo rooty .chat.bar.programs] >= 0}] 1
 check entry-above-keys [expr {[winfo rooty .chat.in.e] + [winfo height .chat.in.e] <= [winfo height .] - $kh}] 1
 
+# An empty conversation shows the start; a tap on an idea fills the
+# entry; each turn has the name of who talks.
+.chat.log configure -state normal; .chat.log delete 1.0 end; .chat.log configure -state disabled
+set ::workshop::ui::who ""
+::workshop::ui::chatLayout; update
+check start-shown [winfo ismapped .chat.start] 1
+.chat.start.ideas.timer invoke
+check idea-in-entry [.chat.in.e get] "Make me a big kitchen timer"
+::workshop::ui::log "a timer\n" user
+::workshop::ui::log "Sure.\n"
+::workshop::ui::log "orange?\n" user
+update
+check start-gone [winfo ismapped .chat.start] 0
+check names [.chat.log get 1.0 end] "YOU\na timer\nBIT\nSure.\nYOU\norange?\n\n"
+
 file delete -force $data
 puts "[expr {$fails ? "FAILED $fails" : "all passed"}]"
 exit [expr {$fails > 0}]

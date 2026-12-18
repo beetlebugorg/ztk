@@ -17,3 +17,9 @@ TCheckbutton { font-size: 18px; min-height: 40px; }
 Text { font-size: 16px; }
 Listbox { font-size: 18px; }
 Listbox::item { min-height: 48px; padding: 4px 12px; }
+TButton.Mic { background-color: var(--surface); color: var(--accent); min-width: 180px; font-weight: bold; }
+TButton.Mic:pressed { background-color: var(--accent); color: var(--accent-fg); }
+TLabel.Hero { font-size: 30px; font-weight: bold; color: var(--fg); }
+TButton.Idea { min-height: 56px; min-width: 200px; font-size: 16px; }
+TButton.MicDot { background-color: var(--surface); color: var(--accent); min-width: 56px; padding: 6px 12px; }
+TButton.MicDot:pressed { background-color: var(--accent); color: var(--accent-fg); }

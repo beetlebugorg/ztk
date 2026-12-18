@@ -76,7 +76,10 @@ proc ::workshop::ui::show {name} {
         ::workshop::face::say ""
     }
     if {$name in {setup wifi}} { setupLayout }
-    if {$name eq "chat"} { chatLayout }
+    if {$name eq "chat"} {
+        chatLayout
+        if {[empty]} { ::workshop::face::say "What do you want to build today?" }
+    }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
 }
 
@@ -201,15 +204,27 @@ proc ::workshop::ui::build {} {
     raise .chat.sb .chat.talk
     # The log is an LCD window of the theme, dark in each scheme: the
     # lines of the person are in a dimmer amber, the status in grey.
-    .chat.log tag configure user -foreground #d98a55
     .chat.log tag configure status -foreground #8f8a80
     .chat.log configure -font TkDefaultFont -padx 8 -pady 6 -spacing1 2 -spacing3 2
-    .chat.log tag configure user -justify right -rmargin 4 -lmargin1 48 -lmargin2 48 -spacing1 10
+    .chat.log tag configure user -foreground #f2ede4 -justify right -rmargin 4 -lmargin1 64 -lmargin2 64
+    .chat.log tag configure name-you -foreground #8f8a80 -justify right -rmargin 4 -font {TkDefaultFont 11 bold} -spacing1 14
+    .chat.log tag configure name-bit -foreground #ff7a3a -font {TkDefaultFont 11 bold} -spacing1 14
     .chat.log tag configure code -foreground #8f8a80 -font TkFixedFont
     .chat.log tag configure bit -font {TkDefaultFont 20}
     ttk::label .chat.status -text "" -style Status.TLabel -wraplength 600
     # The strip under the talk: the status, and after a failure the
     # buttons Retry and Settings.
+    # The start: the question, and ideas that a tap puts in the entry.
+    ttk::frame .chat.start
+    ttk::label .chat.start.q -text "What do you want to build today?" -style Hero.TLabel -justify center
+    ttk::label .chat.start.hint -text "Say it, or type it. A tap on an idea starts you off." -style Status.TLabel -justify center
+    ttk::frame .chat.start.ideas
+    foreach {n t} {timer "A big kitchen timer" weather "A weather board" game "A game for two" notes "A notes pad"} {
+        ttk::button .chat.start.ideas.$n -text $t -style Idea.TButton -command [list ::workshop::ui::idea $t]
+    }
+    pack .chat.start.q -pady {0 8}
+    pack .chat.start.hint -pady {0 24}
+    pack .chat.start.ideas
     ttk::frame .chat.strip
     ttk::button .chat.retry -text Retry -command ::workshop::ui::retry -style Accent.TButton
     ttk::button .chat.settings -text Settings -command {::workshop::ui::show setup}
@@ -222,7 +237,7 @@ proc ::workshop::ui::build {} {
     pack .chat.in.send -side right -padx {6 0}
     # The microphone: hold it and talk. It shows when the device has
     # the voice service (tclos::voice).
-    ttk::button .chat.in.mic -text Talk
+    ttk::button .chat.in.mic -text "●  Hold to talk" -style Mic.TButton
     bind .chat.in.mic <ButtonPress-1> ::workshop::ui::voiceStart
     bind .chat.in.mic <ButtonRelease-1> ::workshop::ui::voiceStop
     if {[voiceReady]} { pack .chat.in.mic -side right -padx {6 0} }
@@ -479,6 +494,8 @@ proc ::workshop::ui::voiceStart {} {
     if {![voiceReady]} { return }
     set take 1
     .chat.status configure -text "Listening…"
+    ::workshop::face::mood listening
+    ::workshop::face::say "I'm listening."
     if {[catch {tclos::voice start -command ::workshop::ui::heard} m]} {
         set take 0
         .chat.status configure -text "The microphone does not work: $m"
@@ -504,12 +521,15 @@ proc ::workshop::ui::heard {kind {text ""}} {
         }
         partial {
             voiceState heard
+            ::workshop::face::say $text
             .chat.in.e delete 0 end
             .chat.in.e insert 0 $text
         }
         final {
             .chat.in.e delete 0 end
             .chat.in.e insert 0 $text
+            ::workshop::face::mood idle
+            ::workshop::face::say $text
             if {$take} {
                 set take 0
                 .chat.status configure -text "Read it, then Send."
@@ -522,6 +542,7 @@ proc ::workshop::ui::heard {kind {text ""}} {
         }
         error {
             set take 0
+            ::workshop::face::mood oops
             .chat.status configure -text "The microphone does not work: $text"
             voiceState listening
         }
@@ -564,34 +585,60 @@ proc ::workshop::ui::fit {w {force 0}} {
 # one, and away while the keyboard of the screen is up.
 proc ::workshop::ui::chatLayout {} {
     variable kb_h
-    set w [winfo width .]
-    set h [winfo height .]
-    grid forget .chat.talk .chat.strip
     variable screen
+    set w [winfo width .]
+    set h [expr {[winfo height .] - $kb_h}]
+    grid forget .chat.talk .chat.strip .chat.start
     set here [expr {$screen eq "chat"}]
     if {$here} { grid forget .face }
     foreach i {0 1} { grid columnconfigure .chat $i -weight 0 -minsize 0 }
     foreach i {1 2 3} { grid rowconfigure .chat $i -weight 0 -minsize 0 }
-    if {$kb_h > 0} {
-        grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
-        grid .chat.strip -row 3 -column 0 -columnspan 2 -sticky we
-        grid rowconfigure .chat 2 -weight 1
-        grid columnconfigure .chat 0 -weight 1
-    } elseif {$w >= $h * 1.3} {
-        if {$here} { grid .face -in .chat -row 1 -column 0 -rowspan 3 -sticky nswe -padx {0 8} }
+    # A large screen, such as a monitor of 27 inches at 4K, keeps the
+    # talk to a width that reads well: the rest is margin on both sides,
+    # and the text is larger.
+    set big [expr {$w >= 1400 && $h >= 860}]
+    set side [expr {$w > 2000 ? ($w - 2000) / 2 : 0}]
+    set p [expr {$big ? 24 : 8}]
+    .chat configure -padding [list [expr {$p + $side}] $p [expr {$p + $side}] [expr {$p + $kb_h}]]
+    .chat.log configure -font [list TkDefaultFont [expr {$big ? 20 : 16}]] -padx [expr {$big ? 20 : 8}]
+    set cw [expr {$w - 2 * $side}]
+    if {$w >= $h * 1.3} {
+        # Bit's display on the left. With the keys up it is narrower and
+        # stays beside the talk, so Bit still answers what one types.
+        set f [expr {$kb_h > 0 ? 0.26 : ($big ? 0.32 : 0.36)}]
+        if {$here} { grid .face -in .chat -row 1 -column 0 -rowspan 3 -sticky nswe -padx [list 0 [expr {$big ? 24 : 8}]] }
         grid .chat.talk -row 1 -column 1 -rowspan 2 -sticky nswe
         grid .chat.strip -row 3 -column 1 -sticky we
-        grid columnconfigure .chat 0 -minsize [expr {int($w * 0.36)}]
+        grid columnconfigure .chat 0 -minsize [expr {int($cw * $f)}]
         grid columnconfigure .chat 1 -weight 1
         grid rowconfigure .chat 1 -weight 1
     } else {
-        if {$here} { grid .face -in .chat -row 1 -column 0 -columnspan 2 -sticky nswe }
+        # A tall screen: Bit above the talk, unless the keys leave no room.
+        if {$here && $h >= 420} {
+            grid .face -in .chat -row 1 -column 0 -columnspan 2 -sticky nswe
+            grid rowconfigure .chat 1 -minsize [expr {int($h * ($kb_h > 0 ? 0.2 : 0.28))}]
+        }
         grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
         grid .chat.strip -row 3 -column 0 -columnspan 2 -sticky we
-        grid rowconfigure .chat 1 -minsize [expr {int($h * 0.28)}]
         grid rowconfigure .chat 2 -weight 1
         grid columnconfigure .chat 0 -weight 1
     }
+    if {[empty]} {
+        set t [grid info .chat.talk]
+        grid forget .chat.talk
+        grid .chat.start {*}[lrange $t 2 end]
+        grid configure .chat.start -sticky {}
+        set n [expr {$cw * ($w >= $h * 1.3 ? 0.6 : 1) >= 440 ? 2 : 1}]
+        set i 0
+        foreach b [winfo children .chat.start.ideas] {
+            grid $b -row [expr {$i / $n}] -column [expr {$i % $n}] -sticky we -padx 6 -pady 6
+            incr i
+        }
+        .chat.start.q configure -wraplength [expr {int($cw * ($w >= $h * 1.3 ? 0.55 : 0.9))}]
+    }
+    # A narrow screen keeps the entry wide: the microphone key is a dot.
+    .chat.in.mic configure -text [expr {$cw < 600 ? "●" : "●  Hold to talk"}] -style [expr {$cw < 600 ? "MicDot.TButton" : "Mic.TButton"}]
+    raise .face
 }
 
 # The setup screen: Bit beside the form on a wide screen, above it on
@@ -757,9 +804,8 @@ proc ::workshop::ui::fitKeyboard {h} {
     variable kb_h $h
     chatLayout
     setupLayout
-    foreach s {wifi setup chat} {
-        set p [expr {$s eq "chat" ? 8 : 24}]
-        .$s configure -padding [list $p $p $p [expr {$p + $h}]]
+    foreach s {wifi setup} {
+        .$s configure -padding [list 24 24 24 [expr {24 + $h}]]
     }
 }
 
@@ -793,11 +839,36 @@ proc ::workshop::ui::greet {} {
     focus .chat.in.e
 }
 
+proc ::workshop::ui::idea {text} {
+    .chat.in.e delete 0 end
+    .chat.in.e insert 0 "Make me [string tolower [string index $text 0]][string range $text 1 end]"
+    .chat.in.e icursor end
+    focus .chat.in.e
+}
+
+# The conversation has no line yet: the start shows in place of the talk.
+proc ::workshop::ui::empty {} {
+    expr {[.chat.log count -chars 1.0 end] <= 1}
+}
+
 proc ::workshop::ui::log {text {tag ""}} {
+    variable who
+    set was [empty]
+    # A name over each turn, so one sees at a glance who talks: YOU on
+    # the right in white, BIT on the left in amber.
+    if {![info exists who]} { set who "" }
+    set w [expr {$tag eq "user" ? "you" : ($tag eq "" ? "bit" : $who)}]
+    if {$w ne $who && $w ne ""} {
+        set who $w
+        .chat.log configure -state normal
+        .chat.log insert end [expr {$w eq "you" ? "YOU\n" : "BIT\n"}] [list name-$w]
+        .chat.log configure -state disabled
+    }
     .chat.log configure -state normal
     .chat.log insert end $text $tag
     .chat.log configure -state disabled
     .chat.log see end
+    if {$was} { ::workshop::face::say ""; chatLayout }
 }
 
 # Shows the text of an answer as it streams, with each block of code
