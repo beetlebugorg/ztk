@@ -85,6 +85,15 @@ test "tree: the widgets with their geometry" {
     try t.expectEqualStrings(". Ztk 0 0 200 100 1", try h.eval("lindex [ztk::tree] 0"));
 }
 
+test "tree: a sealed widget is not listed" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .s; frame .f; update");
+    h.app.lookup(".s").?.sealed = true;
+    try t.expectEqualStrings(".f", try h.eval("lrange [lmap e [ztk::tree] {lindex $e 0}] 1 end"));
+}
+
 // The reliefs of Tk (ztk#821): in each theme, a frame and a label give six
 // different pictures for the six reliefs, and `raised` has a top edge
 // lighter than its bottom edge, both from the background as in Tk. In the

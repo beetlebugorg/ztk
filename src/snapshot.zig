@@ -295,5 +295,6 @@ fn walk(it: *ztcl.Interp, w: *widget.Widget, items: *std.ArrayList(Value)) ztcl.
     fields[5] = .{ .int = w.geom.h };
     fields[6] = .{ .int = @intFromBool(w.mapped) };
     try items.append(a, try ztcl.value.wrapList(a, fields));
-    for (w.children.items) |c| try walk(it, c, items);
+    // The sealed dialog of ztk (capask.zig) is no part of the app.
+    for (w.children.items) |c| if (!c.sealed) try walk(it, c, items);
 }

@@ -71,7 +71,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     };
     const id = try std.fmt.allocPrint(a, "org.ztk.run.{s}", .{try idPart(a, stem)});
     const tmp = env.get("TMPDIR") orelse "/tmp";
-    const out_dir = try std.fs.path.join(a, &.{ tmp, "ztk-ios" });
+    const out_dir = try bundle.privateTemp(io, a, tmp, "ztk-ios");
     const app_path = try std.fs.path.join(a, &.{ out_dir, try std.fmt.allocPrint(a, "{s}.app", .{stem}) });
     cwd.deleteTree(io, app_path) catch {};
 

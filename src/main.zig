@@ -1510,7 +1510,9 @@ fn mainHost(init: std.process.Init) !void {
     // env, and the environment and the PATH of each program of exec.
     // The capability exec includes env (ztcl#1179).
     it.hosts.env = try envPairs(arena, init.environ_map);
-    try it.allow(allow_bits);
+    // `ztk run`: the capabilities of the project turn on after the
+    // consent below; before it, only those of --allow.
+    try it.allow(if (run_payload != null) allow_bits & run_given_allow else allow_bits);
     if (net_text) |n| it.hosts.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.
@@ -1874,6 +1876,7 @@ fn mainHost(init: std.process.Init) !void {
                 setGrants(app, left);
             }
         }
+        try it.allow(allow_bits);
     }
     // A run with a window asks for a capability at its first use
     // (capask.zig). A script gets the capabilities of its lines in the

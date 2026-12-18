@@ -131,7 +131,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, o:
     const name = if (std.mem.endsWith(u8, base, ".tcl")) base[0 .. base.len - 4] else base;
     const id = try bundle.defaultId(a, name);
     const tmp = env.get("TMPDIR") orelse env.get("TEMP") orelse env.get("TMP") orelse "/tmp";
-    const apk = try std.fs.path.join(a, &.{ tmp, try std.fmt.allocPrint(a, "ztk-android-{s}.apk", .{name}) });
+    const apk = try std.fs.path.join(a, &.{ try bundle.privateTemp(io, a, tmp, "ztk-android"), try std.fmt.allocPrint(a, "{s}.apk", .{name}) });
     var args: std.ArrayList([:0]const u8) = .empty;
     try args.appendSlice(a, &.{ "-o", try a.dupeSentinel(u8, apk, 0), "--target", try a.dupeSentinel(u8, target, 0), "--name", try a.dupeSentinel(u8, name, 0) });
     if (o.allow) |v| try args.appendSlice(a, &.{ "--allow", try std.fmt.allocPrintSentinel(a, "file,channels,clock,{s}", .{v}, 0) });

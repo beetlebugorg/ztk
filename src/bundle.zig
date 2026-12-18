@@ -840,6 +840,41 @@ fn isMachO(bytes: []const u8) bool {
 
 /// The default bundle identifier: org.ztk. and the letters and digits of
 /// the name in lower case.
+/// A new folder `PREFIX-HEX` in the temporary folder `tmp`, with a
+/// random name, made by this call alone (it fails when the name exists)
+/// and open only to the user. Another user of a shared /tmp cannot put
+/// a link or a file in its place before the build writes to it.
+pub fn privateTemp(io: std.Io, a: std.mem.Allocator, tmp: []const u8, prefix: []const u8) ![]const u8 {
+    const perm: std.Io.Dir.Permissions = if (@import("builtin").os.tag == .windows) .default_dir else .fromMode(0o700);
+    var tries: u32 = 0;
+    while (true) : (tries += 1) {
+        var raw: [8]u8 = undefined;
+        io.random(&raw);
+        const path = try std.fmt.allocPrint(a, "{s}{c}{s}-{x}", .{ tmp, std.fs.path.sep, prefix, &raw });
+        std.Io.Dir.cwd().createDir(io, path, perm) catch |e| switch (e) {
+            error.PathAlreadyExists => if (tries < 8) continue else return e,
+            else => return e,
+        };
+        return path;
+    }
+}
+
+test "privateTemp: a new folder of the user only" {
+    const io = std.testing.io;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try tmp.dir.realPathFileAlloc(io, ".", arena.allocator());
+    const one = try privateTemp(io, arena.allocator(), base, "ztk-x");
+    const two = try privateTemp(io, arena.allocator(), base, "ztk-x");
+    try std.testing.expect(!std.mem.eql(u8, one, two));
+    if (@import("builtin").os.tag != .windows) {
+        const st = try std.Io.Dir.cwd().statFile(io, one, .{});
+        try std.testing.expectEqual(@as(std.posix.mode_t, 0o700), st.permissions.toMode() & 0o777);
+    }
+}
+
 pub fn defaultId(a: std.mem.Allocator, name: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     try out.appendSlice(a, "org.ztk.");

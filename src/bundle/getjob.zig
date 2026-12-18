@@ -57,7 +57,6 @@ pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::priv::get_start", cmdStart);
     try it.register("ztk::priv::get_poll", cmdPoll);
     try it.register("ztk::priv::get_offerchecked", cmdOfferChecked);
-    try it.register("ztk::priv::get_ci", cmdCi);
     try it.register("ztk::webview::offerCodecs", cmdOfferCodecs);
     try it.register("ztk::webview::offerEngine", cmdOfferEngine);
     try it.register("ztk::priv::get_offerdone", cmdOfferDone);
@@ -249,7 +248,7 @@ fn run(job: *Job, io: std.Io, name: []const u8) void {
     finish(job, .ok, folder);
 }
 
-/// `ztk::priv::get_ci`: 1 when the variable CI of the environment is set,
+/// 1 when the variable CI of the environment is set,
 /// as in a run of CI, where the offers of a download show no dialog.
 fn cmdCi(_: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (comptime !builtin.link_libc) return .{ .int = 0 };
