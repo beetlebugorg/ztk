@@ -420,7 +420,11 @@ fn cmdHvs(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
     const sub = try i.str(argv[1]);
     const off: u32 = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 0x8000));
     if (off % 4 != 0 or off >= 0x8000) return i.fail("bad offset: a word of 0x0 to 0x7ffc", .{});
-    const base: usize = pi.board.peri_base + 0x40_0000;
+    // `tclos::hvs pv ...`: the window of pixel valve 2 (0x807000), which
+    // drives the HDMI, for its registers (0x0 to 0x100).
+    const pv = std.mem.eql(u8, try i.str(argv[0]), "tclos::pv");
+    const base: usize = pi.board.peri_base + @as(usize, if (pv) 0x80_7000 else 0x40_0000);
+    if (pv and off >= 0x100) return i.fail("bad offset: a word of 0x0 to 0xfc", .{});
     if (std.mem.eql(u8, sub, "write")) {
         if (argv.len != 4) return i.wrongArgs("tclos::hvs write OFF VALUE");
         const v: u32 = @intFromFloat(std.math.clamp(try i.real(argv[3]), 0, 0xffff_ffff));
@@ -1299,6 +1303,7 @@ fn run() u32 {
     it.register("tclos::touch", cmdTouch) catch return fail("no memory for tclos::touch");
     it.register("tclos::cursor", cmdCursor) catch return fail("no memory for tclos::cursor");
     it.register("tclos::hvs", cmdHvs) catch return fail("no memory for tclos::hvs");
+    it.register("tclos::pv", cmdHvs) catch return fail("no memory for tclos::pv");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
