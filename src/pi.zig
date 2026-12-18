@@ -518,7 +518,7 @@ fn smokeFrame(f: u32, out: *[puff_n]u32) void {
         const fi: f32 = @floatFromInt(i);
         const ang = turn * (1 + 0.3 * fi) + fi * 2.4;
         const off = if (i == 0) 0 else h * (0.22 + 0.06 * @as(f32, @floatFromInt(i % 3)));
-        m.* = .{ h + off * @cos(ang), h + off * @sin(ang), h * (if (i == 0) 0.62 else 0.42) };
+        m.* = .{ h + off * @cos(ang), h + off * @sin(ang), h * @as(f32, if (i == 0) 0.62 else 0.42) };
     }
     for (0..puff_side) |y| for (0..puff_side) |x| {
         const px = @as(f32, @floatFromInt(x)) + 0.5;
