@@ -51,7 +51,6 @@ proc ::workshop::ui::build {} {
         ztk::style add [read $f]
         close $f
     }
-    catch {ztk::keyboard configure -mode auto}
 
     # The first-run setup.
     ttk::frame .setup -padding 24
@@ -71,6 +70,7 @@ proc ::workshop::ui::build {} {
     grid .setup.save - -sticky e
     grid columnconfigure .setup 1 -weight 1
     catch {ztk::keyboard field .setup.key}
+    bind .setup.key <Return> ::workshop::ui::saveSetup
 
     # The conversation.
     ttk::frame .chat -padding 8
@@ -349,12 +349,27 @@ proc ::workshop::ui::saveSetup {} {
     if {$model ne ""} { ::workshop::store::setSettings model $model }
     # The key leaves the entry at once.
     .setup.key delete 0 end
-    if {![::workshop::store::configured]} {
-        .setup.note configure -text "The Workshop needs a key and the name of a model."
+    if {[::workshop::store::setting key] eq ""} {
+        .setup.note configure -text "Type the key of the API."
+        focus .setup.key
+        return
+    }
+    if {[::workshop::store::setting model] eq ""} {
+        # The first run: a key with no model lists the models at once.
+        listModels
         return
     }
     .setup.note configure -text "A key is set. Type a new key to change it."
+    set first [expr {[.chat.log count -chars 1.0 end] <= 1}]
     show chat
+    if {$first} { greet }
+}
+
+# The first words of the conversation.
+proc ::workshop::ui::greet {} {
+    log "What do you want to build?\n" status
+    .chat.status configure -text "Type a request, or say it."
+    focus .chat.in.e
 }
 
 proc ::workshop::ui::log {text {tag ""}} {
@@ -496,5 +511,11 @@ proc ::workshop::ui::deleteSelected {} {
 
 ::workshop::store::init [::workshop::ui::dataDir]
 ::workshop::ui::build
-::workshop::ui::show [expr {[::workshop::store::configured] ? "chat" : "setup"}]
+if {[::workshop::store::configured]} {
+    ::workshop::ui::show chat
+    ::workshop::ui::greet
+} else {
+    ::workshop::ui::show setup
+    focus .setup.key
+}
 ::workshop::ui::voiceListen
