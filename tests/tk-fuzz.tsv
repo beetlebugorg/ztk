@@ -1381,7 +1381,7 @@
 8.6		button .w -activeforeground red	crc:1619565830	same
 8.6		button .w -activeforeground #123456	crc:1619565830	same
 8.6		button .w -activeforeground #zz	crc:2656754763	same
-8.6		button .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		button .w -activeforeground {}	crc:1619565830	same
 8.6	button	.w cget -activeforeground	crc:3252116804	same
 8.6		button .w -anchor nw	crc:1619565830	same
 8.6		button .w -anchor center	crc:1619565830	same
@@ -1574,7 +1574,7 @@
 8.6		checkbutton .w -activeforeground red	crc:1619565830	same
 8.6		checkbutton .w -activeforeground #123456	crc:1619565830	same
 8.6		checkbutton .w -activeforeground #zz	crc:2656754763	same
-8.6		checkbutton .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		checkbutton .w -activeforeground {}	crc:1619565830	same
 8.6	checkbutton	.w cget -activeforeground	crc:3252116804	same
 8.6		checkbutton .w -anchor nw	crc:1619565830	same
 8.6		checkbutton .w -anchor center	crc:1619565830	same
@@ -2276,7 +2276,7 @@
 8.6		label .w -activeforeground red	crc:1619565830	same
 8.6		label .w -activeforeground #123456	crc:1619565830	same
 8.6		label .w -activeforeground #zz	crc:2656754763	same
-8.6		label .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		label .w -activeforeground {}	crc:1619565830	same
 8.6	label	.w cget -activeforeground	crc:3252116804	same
 8.6		label .w -anchor nw	crc:1619565830	same
 8.6		label .w -anchor center	crc:1619565830	same
@@ -2546,7 +2546,7 @@
 8.6		listbox .w -disabledforeground red	crc:1619565830	same
 8.6		listbox .w -disabledforeground #123456	crc:1619565830	same
 8.6		listbox .w -disabledforeground #zz	crc:2656754763	same
-8.6		listbox .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		listbox .w -disabledforeground {}	crc:1619565830	same
 8.6	listbox	.w cget -disabledforeground	crc:1048696490	same
 8.6		listbox .w -exportselection 1	crc:1619565830	same
 8.6		listbox .w -exportselection no	crc:1619565830	same
@@ -2615,7 +2615,7 @@
 8.6		listbox .w -selectforeground red	crc:1619565830	same
 8.6		listbox .w -selectforeground #123456	crc:1619565830	same
 8.6		listbox .w -selectforeground #zz	crc:2656754763	same
-8.6		listbox .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		listbox .w -selectforeground {}	crc:1619565830	same
 8.6	listbox	.w cget -selectforeground	crc:3252116804	same
 8.6		listbox .w -selectmode x	crc:1619565830	same
 8.6		listbox .w -selectmode 1	crc:1619565830	same
@@ -3696,7 +3696,7 @@
 8.6		radiobutton .w -activeforeground red	crc:1619565830	same
 8.6		radiobutton .w -activeforeground #123456	crc:1619565830	same
 8.6		radiobutton .w -activeforeground #zz	crc:2656754763	same
-8.6		radiobutton .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		radiobutton .w -activeforeground {}	crc:1619565830	same
 8.6	radiobutton	.w cget -activeforeground	crc:3252116804	same
 8.6		radiobutton .w -anchor nw	crc:1619565830	same
 8.6		radiobutton .w -anchor center	crc:1619565830	same
@@ -9084,7 +9084,7 @@
 8.6		canvas .w -selectforeground red	crc:1619565830	same
 8.6		canvas .w -selectforeground #123456	crc:1619565830	same
 8.6		canvas .w -selectforeground #zz	crc:2656754763	same
-8.6		canvas .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		canvas .w -selectforeground {}	crc:1619565830	same
 8.6	canvas	.w cget -selectforeground	crc:3252116804	same
 8.6		canvas .w -state normal	crc:1619565830	same
 8.6		canvas .w -state disabled	crc:1619565830	same
@@ -9942,7 +9942,7 @@
 8.6		text .w -selectforeground red	crc:1619565830	same
 8.6		text .w -selectforeground #123456	crc:1619565830	same
 8.6		text .w -selectforeground #zz	crc:2656754763	same
-8.6		text .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+8.6		text .w -selectforeground {}	crc:1619565830	same
 8.6	text	.w cget -selectforeground	crc:3252116804	same
 8.6		text .w -setgrid 1	crc:1619565830	same
 8.6		text .w -setgrid no	crc:1619565830	same
@@ -12672,7 +12672,7 @@
 9.1		button .w -activeforeground red	crc:1619565830	same
 9.1		button .w -activeforeground #123456	crc:1619565830	same
 9.1		button .w -activeforeground #zz	crc:2656754763	same
-9.1		button .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		button .w -activeforeground {}	0 .w {}	differs
 9.1	button	.w cget -activeforeground	crc:3252116804	same
 9.1		button .w -anchor nw	crc:1619565830	same
 9.1		button .w -anchor center	crc:1619565830	same
@@ -12865,7 +12865,7 @@
 9.1		checkbutton .w -activeforeground red	crc:1619565830	same
 9.1		checkbutton .w -activeforeground #123456	crc:1619565830	same
 9.1		checkbutton .w -activeforeground #zz	crc:2656754763	same
-9.1		checkbutton .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		checkbutton .w -activeforeground {}	0 .w {}	differs
 9.1	checkbutton	.w cget -activeforeground	crc:3252116804	same
 9.1		checkbutton .w -anchor nw	crc:1619565830	same
 9.1		checkbutton .w -anchor center	crc:1619565830	same
@@ -13567,7 +13567,7 @@
 9.1		label .w -activeforeground red	crc:1619565830	same
 9.1		label .w -activeforeground #123456	crc:1619565830	same
 9.1		label .w -activeforeground #zz	crc:2656754763	same
-9.1		label .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		label .w -activeforeground {}	0 .w {}	differs
 9.1	label	.w cget -activeforeground	crc:3252116804	same
 9.1		label .w -anchor nw	crc:1619565830	same
 9.1		label .w -anchor center	crc:1619565830	same
@@ -13837,7 +13837,7 @@
 9.1		listbox .w -disabledforeground red	crc:1619565830	same
 9.1		listbox .w -disabledforeground #123456	crc:1619565830	same
 9.1		listbox .w -disabledforeground #zz	crc:2656754763	same
-9.1		listbox .w -disabledforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		listbox .w -disabledforeground {}	0 .w {}	differs
 9.1	listbox	.w cget -disabledforeground	crc:1048696490	same
 9.1		listbox .w -exportselection 1	crc:1619565830	same
 9.1		listbox .w -exportselection no	crc:1619565830	same
@@ -13906,7 +13906,7 @@
 9.1		listbox .w -selectforeground red	crc:1619565830	same
 9.1		listbox .w -selectforeground #123456	crc:1619565830	same
 9.1		listbox .w -selectforeground #zz	crc:2656754763	same
-9.1		listbox .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		listbox .w -selectforeground {}	0 .w {}	differs
 9.1	listbox	.w cget -selectforeground	crc:3252116804	same
 9.1		listbox .w -selectmode x	crc:1619565830	same
 9.1		listbox .w -selectmode 1	crc:1619565830	same
@@ -14987,7 +14987,7 @@
 9.1		radiobutton .w -activeforeground red	crc:1619565830	same
 9.1		radiobutton .w -activeforeground #123456	crc:1619565830	same
 9.1		radiobutton .w -activeforeground #zz	crc:2656754763	same
-9.1		radiobutton .w -activeforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		radiobutton .w -activeforeground {}	0 .w {}	differs
 9.1	radiobutton	.w cget -activeforeground	crc:3252116804	same
 9.1		radiobutton .w -anchor nw	crc:1619565830	same
 9.1		radiobutton .w -anchor center	crc:1619565830	same
@@ -20375,7 +20375,7 @@
 9.1		canvas .w -selectforeground red	crc:1619565830	same
 9.1		canvas .w -selectforeground #123456	crc:1619565830	same
 9.1		canvas .w -selectforeground #zz	crc:2656754763	same
-9.1		canvas .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		canvas .w -selectforeground {}	0 .w {}	differs
 9.1	canvas	.w cget -selectforeground	crc:3252116804	same
 9.1		canvas .w -state normal	crc:1619565830	same
 9.1		canvas .w -state disabled	crc:1619565830	same
@@ -21233,7 +21233,7 @@
 9.1		text .w -selectforeground red	crc:1619565830	same
 9.1		text .w -selectforeground #123456	crc:1619565830	same
 9.1		text .w -selectforeground #zz	crc:2656754763	same
-9.1		text .w -selectforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
+9.1		text .w -selectforeground {}	0 .w {}	differs
 9.1	text	.w cget -selectforeground	crc:3252116804	same
 9.1		text .w -setgrid 1	crc:1619565830	same
 9.1		text .w -setgrid no	crc:1619565830	same

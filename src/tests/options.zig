@@ -247,3 +247,24 @@ test "options: testobjconfig of Tcl 9.1 takes an empty value of a null option (z
     _ = try h.eval("destroy .b; ::ztk::priv::testobjconfig chain1 .c1; ::ztk::priv::testobjconfig chain2 .c2; ::ztk::priv::testobjconfig chain3 .c3");
     try t.expectEqualStrings("3 4 -three 2 2 -one", try h.eval("::ztk::priv::testobjconfig info chain2"));
 }
+
+test "options: an empty -activeforeground, -selectforeground, or -disabledforeground is accepted as in wish 8.6 (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        .{ "button", "-activeforeground" },      .{ "checkbutton", "-activeforeground" },
+        .{ "radiobutton", "-activeforeground" }, .{ "label", "-activeforeground" },
+        .{ "listbox", "-disabledforeground" },   .{ "listbox", "-selectforeground" },
+        .{ "text", "-selectforeground" },        .{ "canvas", "-selectforeground" },
+    };
+    var buf: [256]u8 = undefined;
+    for (cases) |c| {
+        const s = try std.fmt.bufPrint(&buf, "destroy .w; {s} .w {s} {{}}; pack .w; update; list [.w cget {s}] [lindex [.w configure {s}] 3]", .{ c[0], c[1], c[1], c[1] });
+        const got = try h.eval(s);
+        try t.expect(std.mem.startsWith(u8, got, "{} #"));
+    }
+    // A selection and a disabled state draw with the empty colors.
+    _ = try h.eval("destroy .w; text .w -selectforeground {}; .w insert end hello; .w tag add sel 1.0 1.3; pack .w; " ++
+        "listbox .l -selectforeground {} -disabledforeground {}; .l insert end a b; .l selection set 0; .l configure -state disabled; pack .l; update");
+}

@@ -26,7 +26,7 @@ const state_words = [_][]const u8{ "active", "disabled", "normal" };
 /// A subset of the options of `wish`, in the order of `wish`.
 pub const specs = [_]Spec{
     .{ .name = "-activebackground", .db_name = "activeBackground", .db_class = "Foreground", .type = .color, .default = "#ececec" },
-    .{ .name = "-activeforeground", .db_name = "activeForeground", .db_class = "Background", .type = .color, .default = "#000000" },
+    .{ .name = "-activeforeground", .db_name = "activeForeground", .db_class = "Background", .type = .color, .default = "#000000", .allow_empty = true },
     .{ .name = "-anchor", .db_name = "anchor", .db_class = "Anchor", .type = .anchor, .default = "center" },
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
