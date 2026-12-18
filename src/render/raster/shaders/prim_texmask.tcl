@@ -34,8 +34,12 @@ set masked [qpu uniform]
 set m0 [qpu uniform]
 set sx [qpu uniform]
 set sy [qpu uniform]
-set dx [expr {[qpu x] - $x0}]
-set dy [expr {[qpu y] - $y0}]
+# The QPU shades whole quads of 2x2 pixels: a lane left of x0 or above
+# y0 has a negative offset, which the unsigned mul24 makes a read at a
+# wild bus address, and the V3D hangs (board, 2026-12-17). Its pixel is
+# not written, so the read clamps at 0.
+set dx [expr {max([qpu x] - $x0, 0)}]
+set dy [expr {max([qpu y] - $y0, 0)}]
 set u [expr {($u0 + [step $uxm $uxn $dx] + [step $uym $uyn $dy]) >> 16}]
 set v [expr {($v0 + [step $vxm $vxn $dx] + [step $vym $vyn $dy]) >> 16}]
 set tu [clampto $u [expr {$tw - 1}]]
