@@ -544,6 +544,14 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
     const a = it.alloc();
     if (args.len < 1 or args.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bind tagOrId ?sequence? ?command?\"", .{w.path});
     const tag = try it.str(args[0]);
+    // An id of no item is an error, as in Tk; a tag of no item is not.
+    if (tag.len > 0 and std.ascii.isDigit(tag[0]) and for (tag) |ch| {
+        if (!std.ascii.isDigit(ch)) break false;
+    } else true) {
+        const id = std.fmt.parseInt(u32, tag, 10) catch 0;
+        const live = if (id == 0) false else if (d.store.get(id)) |item| !item.deleted else false;
+        if (!live) return it.failWords(&.{ "TK", "LOOKUP", "CANVAS_ITEM", tag }, "item \"{s}\" {s}", .{ tag, if (it.tcl9()) "does not exist" else "doesn't exist" });
+    }
     if (args.len == 1) {
         const pats = try d.bindings.list(tag, a);
         const vals = try a.alloc(Value, pats.len);

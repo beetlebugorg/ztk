@@ -9183,14 +9183,14 @@
 8.6	canvas	.w bind	crc:904504466	same
 8.6	canvas	.w bind {}	crc:4291182041	same
 8.6	canvas	.w bind x	crc:4291182041	same
-8.6	canvas	.w bind 99999999999999999999	0 {} {}	differs
+8.6	canvas	.w bind 99999999999999999999	crc:1537910528	same
 8.6	canvas	.w bind 1.5	crc:4291182041	same
 8.6	canvas	.w bind -1	crc:4291182041	same
 8.6	canvas	.w bind end-1	crc:4291182041	same
 8.6	canvas	.w bind hé中	crc:4291182041	same
 8.6	canvas	.w bind -no_such_option	crc:4291182041	same
 8.6	canvas	.w bind red	crc:4291182041	same
-8.6	canvas	.w bind 10	0 {} {}	differs
+8.6	canvas	.w bind 10	crc:2513061898	same
 8.6	canvas	.w bind 1c	crc:4291182041	same
 8.6	canvas	.w bind -3	crc:4291182041	same
 8.6	canvas	.w bind .w	crc:4291182041	same
@@ -20474,14 +20474,14 @@
 9.1	canvas	.w bind	crc:904504466	same
 9.1	canvas	.w bind {}	crc:4291182041	same
 9.1	canvas	.w bind x	crc:4291182041	same
-9.1	canvas	.w bind 99999999999999999999	0 {} {}	differs
+9.1	canvas	.w bind 99999999999999999999	1 crc:42:2555329413 {TK LOOKUP CANVAS_ITEM 99999999999999999999}	differs
 9.1	canvas	.w bind 1.5	crc:4291182041	same
 9.1	canvas	.w bind -1	crc:4291182041	same
 9.1	canvas	.w bind end-1	crc:4291182041	same
 9.1	canvas	.w bind hé中	crc:4291182041	same
 9.1	canvas	.w bind -no_such_option	crc:4291182041	same
 9.1	canvas	.w bind red	crc:4291182041	same
-9.1	canvas	.w bind 10	0 {} {}	differs
+9.1	canvas	.w bind 10	1 {item "10" does not exist} {TK LOOKUP CANVAS_ITEM 10}	differs
 9.1	canvas	.w bind 1c	crc:4291182041	same
 9.1	canvas	.w bind -3	crc:4291182041	same
 9.1	canvas	.w bind .w	crc:4291182041	same

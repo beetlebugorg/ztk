@@ -2765,3 +2765,23 @@ test "canvas: find enclosed tests the points of a polygon, with half of its outl
     try t.expectEqualStrings("1 2 3 4", try h.eval(".c find enclosed -2 -2 55 35"));
     try t.expectEqualStrings("4", try h.eval(".c find enclosed 0 0 9 9"));
 }
+
+test "canvas: bind of an item id that does not exist is an error, as in wish 8.6 (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v8_6);
+    _ = try h.eval("canvas .c; .c create line 0 0 1 1");
+    const run = "list [catch {{.c bind {s}}} r] $r [expr {{[catch {{.c bind {s}}}] ? $::errorCode : {{}}}}]";
+    var buf: [256]u8 = undefined;
+    const cases = [_][2][]const u8{
+        .{ "999", "1 {item \"999\" doesn't exist} {TK LOOKUP CANVAS_ITEM 999}" },
+        .{ "999 <1>", "1 {item \"999\" doesn't exist} {TK LOOKUP CANVAS_ITEM 999}" },
+        .{ "999 <1> x", "1 {item \"999\" doesn't exist} {TK LOOKUP CANVAS_ITEM 999}" },
+        .{ "99999999999999999999", "1 {item \"99999999999999999999\" doesn't exist} {TK LOOKUP CANVAS_ITEM 99999999999999999999}" },
+        .{ "1 <1> x", "0 {} {}" },
+        .{ "foo <1> x", "0 {} {}" },
+        .{ "999x", "0 {} {}" },
+    };
+    for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{ c[0], c[0] })));
+}
