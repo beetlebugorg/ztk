@@ -2,8 +2,9 @@
 # clock, event, socket, and channels, with no file, exec, or env. The
 # store is a fake tclos::store in memory, as the board gives it. A call
 # of the model goes through ztcl::ai with the key of the settings of the
-# store, and with no other key: the test sets an env key that must not
-# reach the call.
+# store, and with no other key. The flow is the first boot: the setup,
+# the key, the models, the first prompt, the grant, a run that keeps the
+# program in the store, and a second run from the store.
 # Run: tests/workshop-pi.sh (a bundle: the ztk program always adds file)
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
@@ -76,6 +77,8 @@ check models [.setup.model cget -values] {model-a model-b}
 .setup.model set model-b
 ::workshop::ui::saveSetup
 check chat $::workshop::ui::screen chat
+check first-prompt [string trim [.chat.log get 1.0 end]] "What do you want to build?"
+check key-field-empty [.setup.key get] ""
 check key-in-store [dict get $::store settings] [dict get $::store settings]
 check key-stored [string match *sk-board-key* [encoding convertfrom utf-8 [dict get $::store settings]]] 1
 
@@ -87,11 +90,28 @@ check grant $::workshop::ui::screen grant
 ::workshop::ui::grantDone 1
 wait 500
 check kept [::workshop::store::good dot] 1
+check run-screen $::workshop::ui::screen run
 set c [::workshop::run::running]
+check child-window [$c eval {list [winfo ismapped .l] [.l cget -text]}] [list 1 "dot é"]
 check child-store [$c eval {set ::out}] [list "dot é" notes/a.txt 1 6 1 1]
 check data-key [encoding convertfrom utf-8 [dict get $::store programs/dot/data/notes/a.txt]] "dot é"
 check program-in-store [expr {"programs/dot/v1/main.tcl" in [dict keys $::store]}] 1
 check keys $::keys {sk-board-key sk-board-key}
+
+# The saved program runs again from the store, with no call of the
+# model, as after a restart of the board.
+::workshop::ui::stopRun
+::workshop::run::stop
+array unset ::workshop::run::state
+.programs.l selection clear 0 end
+.programs.l selection set 0
+check listed [::workshop::ui::selected] dot
+::workshop::ui::runSelected
+wait 300
+set c [::workshop::run::running]
+check rerun-window [$c eval {.l cget -text}] "dot é"
+check rerun-no-model [llength $::keys] 2
+::workshop::ui::stopRun
 
 if {$fails} { puts "$fails failed"; exit 1 }
 puts "all passed"
