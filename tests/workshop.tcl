@@ -82,10 +82,14 @@ set ::events {}
 set ::queue [list [answer {{"name":"escape","services":{}}} {open ../../settings r}]]
 ::workshop::session::ask "read the settings"
 check denied [waitFor {ran escape 1 error*not granted*}] 1
+# The error goes back to the model, which has no more answers: wait
+# until the retries give up, so no send of this part is counted later.
+check denied-settled [waitFor {status*still fails after 3 tries*}] 1
 set ::events {}
 set ::queue [list [answer {{"name":"escape2","services":{"store":{}}}} {open ../../settings r}]]
 ::workshop::session::ask "read the settings"
 check confined [waitFor {ran escape2 1 error*outside the folder*}] 1
+check confined-settled [waitFor {status*still fails after 3 tries*}] 1
 
 # 3. Three failures in a row stop the retries.
 set ::events {}
