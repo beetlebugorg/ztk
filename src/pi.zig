@@ -506,7 +506,7 @@ var wifi_ssid_len: usize = 0;
 var wifi_from: []const u8 = "none";
 
 /// Writes NET to `WIFI.TXT` of the card, and makes the file first when the
-/// card has none. Runs on the core that owns the card.
+/// card has none. Run it with `pi.wifi.withCard`.
 fn saveNet(net: ?pi.wifiset.Net) void {
     var text: [pi.wifiset.file_size]u8 = undefined;
     pi.wifiset.format(net, &text);
@@ -514,6 +514,16 @@ fn saveNet(net: ?pi.wifiset.Net) void {
     _ = pi.bootfile.create(dev, pi.wifiset.file_name, pi.wifiset.file_size) catch return;
     pi.bootfile.writeInPlace(dev, pi.wifiset.file_name, &text) catch {};
 }
+
+const ReadJob = struct {
+    net: ?pi.wifiset.Net = null,
+    fn run(ctx: ?*anyopaque) void {
+        const job: *ReadJob = @ptrCast(@alignCast(ctx.?));
+        var text: [pi.wifiset.file_size]u8 = undefined;
+        pi.bootfile.readPart(pi.bootfile.sdDev(), pi.wifiset.file_name, &text) catch return;
+        job.net = pi.wifiset.parse(&text);
+    }
+};
 
 const SaveJob = struct {
     net: ?pi.wifiset.Net,
@@ -720,6 +730,9 @@ fn run() u32 {
     }
     head = Headless.init(gpa) catch return fail("no memory for the backend");
     head.now_us = now();
+    // The clock of the board, read at each call: a script that waits
+    // (`after 200`) inside one frame sees the time go on.
+    head.real_clock = true;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .io = @as(std.Io, undefined), .render_mode = .threaded, .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
     app.wait_step = waitStep;
     // The observe service in push mode: 4 snapshots a second go over the
@@ -1015,11 +1028,11 @@ fn wifiTask() void {
     // The network of the card (`WIFI.TXT`) wins. The files of the build
     // are only for a board with no network on its card yet: the first
     // join writes them to the card, and a later build leaves them out.
-    var card: ?pi.wifiset.Net = null;
-    var text: [pi.wifiset.file_size]u8 = undefined;
-    if (pi.bootfile.readPart(pi.bootfile.sdDev(), pi.wifiset.file_name, &text)) |_| {
-        card = pi.wifiset.parse(&text);
-    } else |_| {}
+    // The card and the chip share one SD host: `withCard` attaches the
+    // card for the read, and gives the host back.
+    var read: ReadJob = .{};
+    pi.wifi.withCard(ReadJob.run, &read);
+    const card = read.net;
     const built: ?pi.wifiset.Net = pi.wifiset.Net.init(
         std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n"),
         std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n"),
@@ -1029,7 +1042,10 @@ fn wifiTask() void {
         return;
     };
     wifi_from = if (card != null) "card" else "build";
-    if (card == null) saveNet(net);
+    if (card == null) {
+        var job: SaveJob = .{ .net = net };
+        pi.wifi.withCard(SaveJob.run, &job);
+    }
     @memcpy(wifi_ssid[0..net.ssid().len], net.ssid());
     wifi_ssid_len = net.ssid().len;
     const ssid = net.ssid();
