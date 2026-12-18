@@ -13,6 +13,7 @@ namespace eval ::workshop::art {
     variable R 0 G 0 B 0 A 0 W 0.01 N 128 tint #8a5cf6
     variable C
     variable cache {}
+    variable queue {}
 }
 
 proc ::workshop::art::cl {v} {expr {$v<0?0.0:($v>1?1.0:$v)}}
@@ -266,24 +267,69 @@ proc ::workshop::art::image {kind size {tint #8a5cf6}} {
     set file ""
     if {[info exists ::workshop::store::dir] && $::workshop::store::dir ne ""} {
         set file [file join $::workshop::store::dir art v1-$kind-$size-[string trimleft $tint #].png]
-        if {[file exists $file] && ![catch {::image create photo -file $file} img]} {
+        if {[file exists $file]} {
+            set img [::image create photo -width $size -height $size]
             dict set cache $key $img
+            variable queue
+            lappend queue [list $img read $size $tint 0 $file 0]
+            if {[llength $queue] == 1} { after idle {after 0 ::workshop::art::Step} }
             return $img
         }
+    }
+    # A new picture draws a few rows at a time from the event loop (Step),
+    # so no frame waits for it: the photo shows empty until its rows come.
+    set img [::image create photo -width $size -height $size]
+    dict set cache $key $img
+    variable queue
+    lappend queue [list $img $kind $size $tint 0 $file]
+    if {[llength $queue] == 1} { after idle {after 0 ::workshop::art::Step} }
+    return $img
+}
+
+# Draws pixels of the first picture of the queue for about 6 ms, puts
+# them in its photo, and comes back from the event loop for the rest.
+proc ::workshop::art::Step {} {
+    variable queue
+    if {![llength $queue]} return
+    lassign [lindex $queue 0] img kind size tint j0 file i0
+    if {$i0 eq ""} { set i0 0 }
+    if {[catch {$img cget -width}]} {
+        set queue [lrange $queue 1 end]
+        if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
+        return
+    }
+    if {$kind eq "read"} {
+        # A picture of the store: one file in a slice. A bad file draws again.
+        if {[catch {$img read $file -format png}]} {
+            lset queue 0 1 [lindex [split [file rootname [file tail $file]] -] 1]
+            lset queue 0 5 $file
+        } else {
+            set queue [lrange $queue 1 end]
+            if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
+            return
+        }
+    }
+    if {$kind eq "write"} {
+        catch { file mkdir [file dirname $file]; $img write $file -format png }
+        set queue [lrange $queue 1 end]
+        if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
+        return
     }
     variable W [expr {1.6 / $size}]
     variable N $size
     set ::workshop::art::tint $tint
     variable R; variable G; variable B; variable A
-    set img [::image create photo -width $size -height $size]
     set pitch [expr {max(2.2, $size / 44.0)}]
-    set rows {}
-    for {set j 0} {$j < $size} {incr j} {
-        set row {}
-        for {set i 0} {$i < $size} {incr i} {
-            set R 0; set G 0; set B 0; set A 0
-            i_$kind [expr {($i + 0.5) / $size}] [expr {($j + 0.5) / $size}]
-            if {$A <= 0.004} { lappend row #00000000; continue }
+    set end [expr {[clock milliseconds] + 6}]
+    set j $j0
+    set i $i0
+    set row {}
+    while {$j < $size} {
+        set R 0; set G 0; set B 0; set A 0
+        i_$kind [expr {($i + 0.5) / $size}] [expr {($j + 0.5) / $size}]
+        if {$A <= 0.004} {
+            lappend row #00000000
+        } else {
             set rr [expr {int($j / ($pitch * 0.866))}]
             set gx [expr {fmod($i + ($rr % 2) * $pitch / 2, $pitch) - $pitch / 2}]
             set gy [expr {fmod($j, $pitch * 0.866) - $pitch * 0.433}]
@@ -291,10 +337,21 @@ proc ::workshop::art::image {kind size {tint #8a5cf6}} {
             lappend row [format #%02x%02x%02x%02x [expr {int(255 * min(1.0, $R * $k + 0.02))}] \
                 [expr {int(255 * min(1.0, $G * $k + 0.005))}] [expr {int(255 * min(1.0, $B * $k * 0.96))}] [expr {int(255 * min(1.0, $A))}]]
         }
-        lappend rows $row
+        incr i
+        # A whole row, or the end of the time: the pixels go in the photo.
+        if {$i == $size || [clock milliseconds] >= $end} {
+            $img put [list $row] -to [expr {$i - [llength $row]}] $j
+            set row {}
+            if {$i == $size} { set i 0; incr j }
+            if {[clock milliseconds] >= $end} break
+        }
     }
-    $img put $rows
-    if {$file ne ""} { catch { file mkdir [file dirname $file]; $img write $file -format png } }
-    dict set cache $key $img
-    return $img
+    if {$j < $size} {
+        lset queue 0 [list $img $kind $size $tint $j $file $i]
+    } else {
+        # The write to the store is a slice of its own.
+        set queue [lrange $queue 1 end]
+        if {$file ne ""} { lappend queue [list $img write $size $tint 0 $file 0] }
+    }
+    if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
 }

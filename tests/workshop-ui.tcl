@@ -137,6 +137,13 @@ update
 check start-gone [winfo ismapped .chat.start] 0
 check names [.chat.log get 1.0 end] "YOU\na timer\nBIT\nSure.\nYOU\norange?\n\n"
 
+# A new icon comes at once as an empty photo, and its pixels come from
+# the event loop: no call waits for the drawing (art.tcl).
+set t0 [clock milliseconds]
+set img [::workshop::art::image pong 97 #c07040]
+check art-at-once [expr {[clock milliseconds] - $t0 < 50}] 1
+check art-queued [expr {[llength $::workshop::art::queue] > 0}] 1
+
 file delete -force $data
 puts "[expr {$fails ? "FAILED $fails" : "all passed"}]"
 exit [expr {$fails > 0}]
