@@ -1080,32 +1080,36 @@ proc ::workshop::ui::drawTiles {} {
     set h [winfo height $c]
     if {$w < 40 || ![info exists names]} { return }
     set big [expr {min($w, $h) >= 900}]
+    # A screen past 1080 lines (a 4K screen) scales the whole layout: the
+    # icons, the dock, the text, and the gaps.
+    set u [expr {max(1.0, min($w, $h) / 1080.0)}]
     # The line of state.
-    set fs [expr {$big ? 18 : 13}]
-    $c create text 20 18 -anchor w -text [clock format [clock seconds] -format %H:%M] -fill #c9c3b8 -font [list TkDefaultFont $fs bold]
-    $c create text [expr {$w - 20}] 18 -anchor e -text "TclOS" -fill #6a655d -font [list TkDefaultFont $fs bold]
+    set fs [expr {round(($big ? 18 : 13) * $u)}]
+    $c create text [expr {20 * $u}] [expr {18 * $u}] -anchor w -text [clock format [clock seconds] -format %H:%M] -fill #c9c3b8 -font [list TkDefaultFont $fs bold]
+    $c create text [expr {$w - 20 * $u}] [expr {18 * $u}] -anchor e -text "TclOS" -fill #6a655d -font [list TkDefaultFont $fs bold]
     # The dock.
-    set dh [expr {$big ? 140 : 92}]
-    set top 40
+    set dh [expr {round(($big ? 140 : 92) * $u)}]
+    set top [expr {round(40 * $u)}]
     set avail [expr {$h - $top - $dh}]
     # The size of an icon: as large as fits, from 64 to 150.
     set n [llength $names]
     set n [expr {$n / 2}]
     set s 56
     foreach try {220 190 160 140 124 108 96 84 72 64 56} {
-        set cellw [expr {$try * 1.12 + 18}]
-        set cols [expr {max(1, int(($w - 40) / $cellw))}]
+        set try [expr {round($try * $u)}]
+        set cellw [expr {$try * 1.12 + 18 * $u}]
+        set cols [expr {max(1, int(($w - 40 * $u) / $cellw))}]
         set rows [HoneyRows $n $cols]
-        if {$rows * ($try * 0.9 + 46) + $try * 0.1 <= $avail - 16} { set s $try; break }
+        if {$rows * ($try * 0.9 + 46 * $u) + $try * 0.1 <= $avail - 16 * $u} { set s $try; break }
     }
-    set cellw [expr {$s * 1.12 + 18}]
-    set cellh [expr {$s * 0.9 + 46}]
+    set cellw [expr {$s * 1.12 + 18 * $u}]
+    set cellh [expr {$s * 0.9 + 46 * $u}]
     # A honeycomb: rows of COLS and of COLS - 1, each in the middle.
-    set cols [expr {max(1, int(($w - 40) / $cellw))}]
+    set cols [expr {max(1, int(($w - 40 * $u) / $cellw))}]
     set pick [.programs.l curselection]
     set places {}
     # The honeycomb sits in the middle of the room above the dock.
-    set y0 [expr {$top + max(12, ($avail - [HoneyRows $n $cols] * $cellh - $s * 0.1) / 2.0)}]
+    set y0 [expr {$top + max(12 * $u, ($avail - [HoneyRows $n $cols] * $cellh - $s * 0.1) / 2.0)}]
     set row 0
     set left $n
     while {$left > 0} {
@@ -1123,40 +1127,40 @@ proc ::workshop::ui::drawTiles {} {
         ::workshop::icon::draw $c $x $y $s $look t$i
         lappend clouds [list [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] $s [dict get $look color] $name [dict get $look smoke] $look]
         if {$i == $pick && [winfo ismapped .programs.d]} {
-            $c create polygon [Hex [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] [expr {$s * 0.64}]] -fill "" -outline [dict get $look color] -width 2
+            $c create polygon [Hex [expr {$x + $s / 2.0}] [expr {$y + $s / 2.0}] [expr {$s * 0.64}]] -fill "" -outline [dict get $look color] -width [expr {2 * $u}]
         }
-        $c create text [expr {$x + $s / 2.0}] [expr {$y + $s * 1.06 + ($big ? 22 : 14)}] -text [dict get $look title] \
-            -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 17 : 13}] bold] -width [expr {$cellw - 8}] -justify center
+        $c create text [expr {$x + $s / 2.0}] [expr {$y + $s * 1.06 + ($big ? 22 : 14) * $u}] -text [dict get $look title] \
+            -fill #e8e4dc -font [list TkDefaultFont [expr {round(($big ? 17 : 13) * $u)}] bold] -width [expr {$cellw - 8 * $u}] -justify center
         if {[string match *pinned* $marks]} {
             set pr [expr {max(4, $s * 0.05)}]
             $c create oval [expr {$x + $s - $pr}] [expr {$y - $pr}] [expr {$x + $s + $pr}] [expr {$y + $pr}] -fill [dict get $look color] -outline #0c0b0a -width 2
         }
-        lappend tiles [list [expr {$x - 9}] $y [expr {$x + $s + 9}] [expr {$y + $s + 34}] prog $i]
+        lappend tiles [list [expr {$x - 9 * $u}] $y [expr {$x + $s + 9 * $u}] [expr {$y + $s + 34 * $u}] prog $i]
         incr i
     }
     # The dock: a bar with Bit in the middle and the settings.
-    set dy [expr {$h - $dh + 10}]
+    set dy [expr {$h - $dh + 10 * $u}]
     $c create rectangle 0 [expr {$h - $dh}] $w $h -fill #141210 -outline "" -tags dockbg
     $c create line 0 [expr {$h - $dh}] $w [expr {$h - $dh}] -fill #2a2724
-    set ds [expr {$dh - 40}]
+    set ds [expr {$dh - 40 * $u}]
     set bx [expr {$w / 2.0 - $ds / 2.0}]
     ::workshop::icon::draw $c $bx $dy $ds [dict create color #ff9a5a art bit icon {
         {line {8 50 20 50 28 30 38 72 48 18 58 80 68 34 76 56 82 50 92 50} {} 5}}] dock
-    $c create text [expr {$w / 2.0}] [expr {$dy + $ds + 14}] -text "Ask Bit" -fill #ffb46e -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
-    lappend tiles [list $bx $dy [expr {$bx + $ds}] [expr {$dy + $ds + 24}] dock bit]
-    set gx [expr {$w - 40 - $ds}]
+    $c create text [expr {$w / 2.0}] [expr {$dy + $ds + 14 * $u}] -text "Ask Bit" -fill #ffb46e -font [list TkDefaultFont [expr {round(($big ? 15 : 12) * $u)}] bold]
+    lappend tiles [list $bx $dy [expr {$bx + $ds}] [expr {$dy + $ds + 24 * $u}] dock bit]
+    set gx [expr {$w - 40 * $u - $ds}]
     ::workshop::icon::draw $c $gx $dy $ds [dict create color #8f8a80 art settings icon {
         {circle {50 50 22} {} 7} {circle {50 50 7} {fill #8f8a80} 1}
         {line {50 10 50 24} {} 8} {line {50 76 50 90} {} 8} {line {10 50 24 50} {} 8} {line {76 50 90 50} {} 8}}] dock
-    $c create text [expr {$gx + $ds / 2.0}] [expr {$dy + $ds + 14}] -text Settings -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 15 : 12}] bold]
-    lappend tiles [list $gx $dy [expr {$gx + $ds}] [expr {$dy + $ds + 24}] dock settings]
+    $c create text [expr {$gx + $ds / 2.0}] [expr {$dy + $ds + 14 * $u}] -text Settings -fill #8f8a80 -font [list TkDefaultFont [expr {round(($big ? 15 : 12) * $u)}] bold]
+    lappend tiles [list $gx $dy [expr {$gx + $ds}] [expr {$dy + $ds + 24 * $u}] dock settings]
     lappend clouds [list [expr {$w / 2.0}] [expr {$dy + $ds / 2.0}] $ds #ff9a5a bit pulse] \
         [list [expr {$gx + $ds / 2.0}] [expr {$dy + $ds / 2.0}] $ds #8f8a80 settings swirl]
     catch {::workshop::icon::clouds $c $clouds}
     $c lower dockbg
     if {$n == 0} {
-        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 - 14}] -text "No programs yet" -fill #e8e4dc -font [list TkDefaultFont [expr {$big ? 40 : 26}] bold]
-        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 + 22}] -text "Tap Bit, and say what you want to make." -fill #8f8a80 -font [list TkDefaultFont [expr {$big ? 20 : 14}]]
+        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 - 14}] -text "No programs yet" -fill #e8e4dc -font [list TkDefaultFont [expr {round(($big ? 40 : 26) * $u)}] bold]
+        $c create text [expr {$w / 2.0}] [expr {$top + $avail / 2.0 + 22}] -text "Tap Bit, and say what you want to make." -fill #8f8a80 -font [list TkDefaultFont [expr {round(($big ? 20 : 14) * $u)}]]
     }
 }
 
