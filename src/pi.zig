@@ -456,6 +456,40 @@ fn cmdKeep(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
     return .{ .str = if (keep_next) "1" else "0" };
 }
 
+/// `tclos::store status|names ?PREFIX?|get NAME|put NAME DATA|delete NAME`:
+/// the store of TclOS on the card. Only the shell and the Workshop have
+/// it: a program reaches its own files through `open` (ztcl#2530).
+fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const usage = "tclos::store status|names ?PREFIX?|get NAME|put NAME DATA|delete NAME";
+    if (argv.len < 2) return i.wrongArgs(usage);
+    const sub = try i.str(argv[1]);
+    if (std.mem.eql(u8, sub, "status") and argv.len == 2) return .{ .str = pi.osstore.status };
+    const st = &(pi.osstore.main orelse return i.fail("the store is not open: {s}", .{pi.osstore.status}));
+    if (std.mem.eql(u8, sub, "names") and argv.len <= 3) {
+        const prefix = if (argv.len == 3) try i.str(argv[2]) else "";
+        var list: std.ArrayList(ztcl.Value) = .empty;
+        var it2 = st.names();
+        while (it2.next()) |k| if (std.mem.startsWith(u8, k.*, prefix)) try list.append(i.alloc(), .{ .str = try i.alloc().dupe(u8, k.*) });
+        return ztcl.value.newList(i.alloc(), list.items);
+    }
+    if (std.mem.eql(u8, sub, "get") and argv.len == 3) {
+        const name = try i.str(argv[2]);
+        const n = pi.osstore.size(name) orelse return i.fail("no file \"{s}\" in the store", .{name});
+        const buf = try i.alloc().alloc(u8, n);
+        _ = pi.osstore.read(name, buf) catch |e| return i.fail("the store: {s}", .{@errorName(e)});
+        return .{ .str = buf };
+    }
+    if (std.mem.eql(u8, sub, "put") and argv.len == 4) {
+        pi.osstore.put(try i.str(argv[2]), try i.str(argv[3])) catch |e| return i.fail("the store: {s}", .{@errorName(e)});
+        return .{ .str = "" };
+    }
+    if (std.mem.eql(u8, sub, "delete") and argv.len == 3) {
+        pi.osstore.remove(try i.str(argv[2])) catch |e| return i.fail("the store: {s}", .{@errorName(e)});
+        return .{ .str = "" };
+    }
+    return i.wrongArgs(usage);
+}
+
 /// `tclos::boot`: what the A/B boot did at the start.
 fn cmdBoot(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::boot");
@@ -484,6 +518,9 @@ fn run() u32 {
     // The A/B boot, before the Wi-Fi takes the SDIO host: the fallback
     // may start the next kernel of the card here, and not return.
     pi.abboot.atStart();
+    // The store of TclOS (`TCLOS.DAT`), also before the Wi-Fi: the first
+    // boot makes the file.
+    pi.osstore.openAtBoot(gpa);
     const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
@@ -550,6 +587,7 @@ fn run() u32 {
     it.register("tclos::profile", cmdProfile) catch return fail("no memory for tclos::profile");
     it.register("tclos::stalls", cmdStalls) catch return fail("no memory for tclos::stalls");
     it.register("tclos::keep", cmdKeep) catch return fail("no memory for tclos::keep");
+    it.register("tclos::store", cmdStore) catch return fail("no memory for tclos::store");
     it.register("tclos::boot", cmdBoot) catch return fail("no memory for tclos::boot");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
