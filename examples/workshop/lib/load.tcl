@@ -3,5 +3,5 @@
 # SPDX-License-Identifier: BSD-2-Clause
 
 set dir [file dirname [info script]]
-foreach f {proto icon store ai runner session} { source [file join $dir $f.tcl] }
+foreach f {proto icon art store ai runner session} { source [file join $dir $f.tcl] }
 unset dir f
