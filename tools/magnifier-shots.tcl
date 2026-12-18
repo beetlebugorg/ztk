@@ -7,9 +7,12 @@
 # the top of the window, and the handles of a selection that a finger
 # made. Last it joins the frames of one long press, a drag, and the lift
 # into an APNG. Each picture goes to docs/site/shots/magnifier-NAME.png.
-# Run: zig-out/bin/ztk --headless --scale 2 --allow file,channels,event tools/magnifier-shots.tcl ?OUTDIR?
+# Run: zig-out/bin/ztk --headless --scale 2 --allow file,channels,event tools/magnifier-shots.tcl ?OUTDIR? ?SUFFIX?
+# With --scale 1 and the suffix -1x, it makes the pictures at a scale of 1:
+# magnifier-NAME-1x.png.
 set root [file dirname [file dirname [file normalize [info script]]]]
 set out [expr {[llength $argv] ? [lindex $argv 0] : [file join $root docs site shots]}]
+set sfx [lindex $argv 1]
 file mkdir $out
 
 # The keyboard of the screen stays out of the pictures.
@@ -43,14 +46,14 @@ proc press {xy} { down $xy; pause 650 }
 
 # The picture of `.` from Y0 to Y1 in the units of the window, as a PNG.
 proc shot {name y0 y1} {
-    global out
+    global out sfx
     image create photo ::img -data [ztk::snapshot .]
     set s [expr {double([image width ::img]) / [winfo width .]}]
     image create photo ::crop
     ::crop copy ::img -from 0 [expr {max(0, round($y0 * $s))}] [image width ::img] [expr {min(round($y1 * $s), [image height ::img])}]
-    ::crop write [file join $out magnifier-$name.png] -format png
+    ::crop write [file join $out magnifier-$name$sfx.png] -format png
     image delete ::crop ::img
-    puts magnifier-$name.png
+    puts magnifier-$name$sfx.png
 }
 proc setup {scheme} {
     ztk::style scheme $scheme
@@ -109,10 +112,10 @@ setup light
 set frames {}
 set n 0
 proc grab {} {
-    global out frames n
+    global out frames n sfx
     incr n
     shot apng-$n {*}[rows]
-    lappend frames [file join $out magnifier-apng-$n.png]
+    lappend frames [file join $out magnifier-apng-$n$sfx.png]
 }
 set a [at .e 5]
 set b [at .e 22]
@@ -176,8 +179,8 @@ foreach file $frames {
     file delete $file
 }
 append apng [chunk IEND ""]
-set f [open [file join $out magnifier-drag-light.png] wb]
+set f [open [file join $out magnifier-drag-light$sfx.png] wb]
 puts -nonewline $f $apng
 close $f
-puts magnifier-drag-light.png
+puts magnifier-drag-light$sfx.png
 exit

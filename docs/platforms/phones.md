@@ -68,6 +68,12 @@ On an `entry`, a `ttk::entry`, a `spinbox`, a `ttk::spinbox`, a `ttk::combobox`,
 
 ![The same magnifier in the dark scheme](../site/shots/magnifier-entry-dark.png)
 
+At a scale of 1, as on a touch panel of 800 by 480, the magnifier keeps its size in logical pixels and its text stays sharp:
+
+![The same form at a scale of 1: the magnifier above the finger shows "the tent a" at two times its size](../site/shots/magnifier-entry-light-1x.png)
+
+![The magnifier at a scale of 1 in the dark scheme](../site/shots/magnifier-entry-dark-1x.png)
+
 A drag in a `text` moves the cursor along the line, and the magnifier follows the finger:
 
 ![A text of three lines: the finger has moved the insertion cursor into the word "and", and the magnifier above it shows "and clim" at two times its size](../site/shots/magnifier-text-light.png)
