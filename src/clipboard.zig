@@ -339,6 +339,9 @@ pub fn cmdDisplay(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) z
     // user, and `reset` starts them again, as wish does on a display with
     // the screen saver extension.
     if (std.mem.eql(u8, sub, "inactive")) {
+        // A safe interpreter does not see the input of the user: -1, as
+        // wish gives (tk.test tk-7.1).
+        if (it.is_safe and argv.len == 2) return .{ .int = -1 };
         const now = app.platform.nowUs();
         // With no input yet, the time counts from the first ask.
         if (app.input_at_us == 0) app.input_at_us = now;
