@@ -15,10 +15,17 @@ namespace eval ::workshop::art {
     variable cache {}
     variable queue {}
     # The built-in kinds, and the folder of their pictures, which a start
-    # scales to each size: share/ztk/workshop/art next to the ztk program
-    # (`zig build workshop-art` draws them). With none, they are drawn.
+    # scales to each size (`zig build workshop-art` draws them): the folder
+    # art of the Workshop, as a bundle for the Pi has it, else
+    # share/ztk/workshop/art next to the ztk program. With none, they are
+    # drawn.
     variable kinds {notes pong sky bit settings clock paint music}
-    variable masters [file join [file dirname [file dirname [info nameofexecutable]]] share ztk workshop art]
+    variable masters ""
+    foreach d [list [file join [file dirname [file dirname [file normalize [info script]]]] art] \
+            [file join [file dirname [file dirname [info nameofexecutable]]] share ztk workshop art]] {
+        if {[file exists [file join $d bit.png]]} { set masters $d; break }
+    }
+    unset -nocomplain d
     variable master {}
 }
 
