@@ -1026,9 +1026,18 @@ pub fn build(b: *std.Build) void {
         // folder the image has no firmware, and the Wi-Fi stops at the chip id.
         const wifi_dir = b.option([]const u8, "pi-wifi-fw", "A folder with the closed firmware of the Wi-Fi chip of zig build pi (43430b0.bin, 43430b0.txt)");
         const empty_file = b.addWriteFiles().add("empty", "");
-        // The folder also has the test network: `ssid` and `pass`.
-        inline for (.{ .{ "wifi_fw", "43430b0.bin" }, .{ "wifi_nvram", "43430b0.txt" }, .{ "wifi_clm", "43430b0.clm_blob" }, .{ "wifi_host", "host" }, .{ "wifi_ssid", "ssid" }, .{ "wifi_pass", "pass" } }) |e| {
+        inline for (.{ .{ "wifi_fw", "43430b0.bin" }, .{ "wifi_nvram", "43430b0.txt" }, .{ "wifi_clm", "43430b0.clm_blob" }, .{ "wifi_host", "host" } }) |e| {
             const lp: std.Build.LazyPath = if (wifi_dir) |d| .{ .cwd_relative = b.pathJoin(&.{ d, e[1] }) } else empty_file;
+            pi_mod.addAnonymousImport(e[0], .{ .root_source_file = lp });
+        }
+        // The network of a board stays on its card (`WIFI.TXT`, written by
+        // `tclos::wifi join`). Only an image for a card with no network
+        // yet takes one from a folder (`ssid` and `pass`): its first join
+        // writes them to the card. With no folder the image holds no
+        // name and no password.
+        const net_dir = b.option([]const u8, "pi-wifi-net", "A folder with ssid and pass, for an image that starts a card with no Wi-Fi network yet");
+        inline for (.{ .{ "wifi_ssid", "ssid" }, .{ "wifi_pass", "pass" } }) |e| {
+            const lp: std.Build.LazyPath = if (net_dir) |d| .{ .cwd_relative = b.pathJoin(&.{ d, e[1] }) } else empty_file;
             pi_mod.addAnonymousImport(e[0], .{ .root_source_file = lp });
         }
         pi_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
