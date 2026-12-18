@@ -282,15 +282,33 @@ proc ::workshop::ui::listModels {} {
     set key [string trim [.setup.key get]]
     if {$key eq ""} { set key [::workshop::store::setting key] }
     if {$key eq ""} { .setup.note configure -text "Type the key first."; return }
+    # The list of the models is the check of the key: Bit says how it
+    # went, with lines of its own.
+    .setup.note configure -text "Checking the key…"
+    ::workshop::face::mood thinking
+    update idletasks
     if {[catch {ztcl::ai::models -key $key} names opts]} {
         lassign [::workshop::proto::failure [dict get $opts -errorcode] $names $key] what text
         # The same text as in the chat, with List the models as the retry.
         .setup.note configure -text [string map {"tap Retry" "tap List the models" "Tap Retry" "Tap List the models" "Open Settings and type" "Type"} $text]
+        ::workshop::face::mood oops
+        ::workshop::face::talk [expr {$what eq "key" ? "Hmm, that key doesn't work. Check it and try again." : "I couldn't check the key."}]
         return
     }
     .setup.model configure -values $names
     if {[.setup.model get] eq "" && [llength $names]} { .setup.model set [lindex $names 0] }
+    modelRows 1
     .setup.note configure -text "Pick a model, then Save."
+    ::workshop::face::mood happy
+    ::workshop::face::talk "That key works. Which model should I think with?"
+}
+
+# Shows the rows of the model, which the first run hides until the key
+# works.
+proc ::workshop::ui::modelRows {on} {
+    foreach w {.setup.ml .setup.model .setup.list} {
+        if {$on} { grid $w } else { grid remove $w }
+    }
 }
 
 # The voice of the device (tclos::voice). `listen -command CB` listens
@@ -539,6 +557,7 @@ proc ::workshop::ui::setupLayout {} {
 # The first run: the key and the model.
 proc ::workshop::ui::setupStart {} {
     show setup
+    if {[::workshop::store::setting model] eq ""} { modelRows 0 }
     ::workshop::face::talk "Hi, I'm Bit. I write small programs for this machine with you."
     focus .setup.key
 }
@@ -573,7 +592,10 @@ proc ::workshop::ui::wifiScan {} {
         return
     }
     .wifi.note configure -text ""
+    # The scan is sorted by strength: the first one is picked, and the
+    # person still taps Join. Bit never joins by itself.
     .wifi.list selection set 0
+    ::workshop::face::talk "[dict get [lindex $nets 0] ssid] looks strongest."
     wifiPicked
 }
 
@@ -637,6 +659,7 @@ proc ::workshop::ui::wifiWatch {} {
 
 proc ::workshop::ui::setupStartQuiet {} {
     show setup
+    if {[::workshop::store::setting model] eq ""} { modelRows 0 }
     focus .setup.key
 }
 

@@ -24,6 +24,7 @@ update
 wait 100
 check setup-first $::workshop::ui::screen setup
 check key-focus [focus] .setup.key
+check model-hidden [winfo ismapped .setup.model] 0
 # Bit is on the setup, beside the form, and says hello with no model.
 check bit-on-setup [list [winfo ismapped .face] [expr {[winfo rootx .face] < [winfo rootx .setup.form]}]] {1 1}
 check bit-talks [expr {[llength $::workshop::face::syl_q] > 0 || $::workshop::face::voice > 0}] 1
@@ -44,6 +45,9 @@ update
 check key-saved [::workshop::store::setting key] skboot42
 check key-cleared [.setup.key get] ""
 check models-listed [.setup.model cget -values] {model-a model-b}
+update
+check model-shown [winfo ismapped .setup.model] 1
+check bit-happy $::workshop::face::mood happy
 check still-setup $::workshop::ui::screen setup
 .setup.model set model-b
 .setup.save invoke
