@@ -83,9 +83,22 @@ check command-no-model [llength $::workshop::session::messages] $sent
 ::workshop::ui::show chat
 set ::workshop::ai::fake {apply {{m} {return "no code"}}}
 set ::workshop::session::retries 0
+set ::workshop::ui::confirm_ms 100
+{*}$::listen_cb final "a secret plan"
+update
+check held [winfo ismapped .chat.in.cancel] 1
+{*}$::listen_cb command cancel
+wait 200
+check cancelled-not-sent [llength $::workshop::session::messages] $sent
+check cancelled-cleared [.chat.in.e get] ""
+{*}$::listen_cb final "another plan"
+::workshop::ui::cancelPending
+wait 200
+check tap-cancel [llength $::workshop::session::messages] $sent
 {*}$::listen_cb final "a stopwatch"
-check final-to-model [dict get [lindex $::workshop::session::messages end] content] "a stopwatch"
-check thinking $::workshop::ui::voice_state thinking
+check not-yet [llength $::workshop::session::messages] $sent
+wait 150
+check final-to-model [dict get [lindex $::workshop::session::messages $sent] content] "a stopwatch"
 wait 100
 set ::workshop::ui::muted 1
 ::workshop::ui::muteChanged

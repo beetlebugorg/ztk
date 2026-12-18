@@ -91,6 +91,7 @@ proc ::workshop::ui::build {} {
     ttk::frame .chat.in
     ttk::entry .chat.in.e
     ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
+    ttk::button .chat.in.cancel -text Cancel -command ::workshop::ui::cancelPending
     pack .chat.in.send -side right -padx {6 0}
     # The microphone: hold it and talk. It shows when the device has
     # the voice service (tclos::voice).
@@ -210,6 +211,40 @@ namespace eval ::workshop::ui {
         stop {::workshop::ui::stopRun}
         send {::workshop::ui::send}
         mute {set ::workshop::ui::muted 1; ::workshop::ui::muteChanged}
+        cancel {::workshop::ui::cancelPending}
+    }
+    # A spoken request waits this long on the screen, with Cancel,
+    # before it goes to the model.
+    variable confirm_ms 2000
+    variable pending ""
+}
+
+# A spoken request shows for confirm_ms with Cancel; a tap of Cancel or
+# the word "cancel" drops it, and nothing goes to the model. The text is
+# kept nowhere but in the entry until then.
+proc ::workshop::ui::hold {} {
+    variable pending
+    variable confirm_ms
+    cancelPending 0
+    pack .chat.in.cancel -side right -padx {6 0} -before .chat.in.send
+    .chat.status configure -text "Sending in [expr {$confirm_ms / 1000}] s. Tap Cancel or say \"cancel\" to stop it."
+    set pending [after $confirm_ms ::workshop::ui::sendPending]
+}
+
+proc ::workshop::ui::sendPending {} {
+    variable pending ""
+    pack forget .chat.in.cancel
+    send
+}
+
+proc ::workshop::ui::cancelPending {{clear 1}} {
+    variable pending
+    if {$pending ne ""} { after cancel $pending; set pending "" }
+    pack forget .chat.in.cancel
+    if {$clear} {
+        .chat.in.e delete 0 end
+        .chat.status configure -text "Cancelled. Nothing was sent."
+        voiceState listening
     }
 }
 
@@ -282,8 +317,10 @@ proc ::workshop::ui::heard {kind {text ""}} {
                 set take 0
                 .chat.status configure -text "Read it, then Send."
                 voiceState listening
+            } elseif {[string tolower [string trim $text]] eq "cancel"} {
+                cancelPending
             } else {
-                send
+                hold
             }
         }
         error {
