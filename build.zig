@@ -973,6 +973,11 @@ pub fn build(b: *std.Build) void {
             .os_tag = .freestanding,
             .abi = .none,
             .cpu_model = .{ .explicit = &std.Target.aarch64.cpu.cortex_a53 },
+            // The BCM2710A1 of the Pi Zero 2 W has no Cryptographic
+            // Extension: ID_AA64ISAR0_EL1 reads 0 in its AES and SHA
+            // fields (measured: `tclos::cpu isar0`). An AES or SHA
+            // instruction there is undefined, and it stops the core.
+            .cpu_features_sub = std.Target.aarch64.featureSet(&.{ .aes, .sha2, .sha3, .sm4, .crypto }),
         });
         const pi_script = b.option([]const u8, "pi-script", "The script of the image of zig build pi") orelse "tests/pi/hello.tcl";
         const pi_width = b.option(u32, "pi-width", "The width of the framebuffer of zig build pi (0: the display)") orelse 800;

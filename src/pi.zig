@@ -491,6 +491,16 @@ fn cmdStore(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztc
 }
 
 /// `tclos::boot`: what the A/B boot did at the start.
+/// `tclos::cpu isar0`: ID_AA64ISAR0_EL1 in hex, the instruction sets
+/// of the core (Arm ARM, D19.2.61): bits 7:4 AES, 11:8 SHA1, 15:12 SHA2.
+fn cmdCpu(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2 or !std.mem.eql(u8, i.str(argv[1]), "isar0")) return i.wrongArgs("tclos::cpu isar0");
+    const v = asm volatile ("mrs %[v], id_aa64isar0_el1"
+        : [v] "=r" (-> u64),
+    );
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "{x:0>16}", .{v}) };
+}
+
 fn cmdBoot(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::boot");
     if (pi.abboot.last_keep.len == 0) return .{ .str = pi.abboot.note };
@@ -590,6 +600,7 @@ fn run() u32 {
     it.register("tclos::keep", cmdKeep) catch return fail("no memory for tclos::keep");
     it.register("tclos::store", cmdStore) catch return fail("no memory for tclos::store");
     it.register("tclos::boot", cmdBoot) catch return fail("no memory for tclos::boot");
+    it.register("tclos::cpu", cmdCpu) catch return fail("no memory for tclos::cpu");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
