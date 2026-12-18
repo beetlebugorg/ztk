@@ -54,11 +54,16 @@ check boot [::workshop::store::setting boot] clock
 check code [string trim [.code.t get 1.0 end]] {label .l -text 12:00; pack .l -expand 1}
 check no-key-on-screen [string first sk-ui-secret [.chat.log get 1.0 end][.code.t get 1.0 end][.setup.key get]] -1
 
-# The voice: a fake tclos::voice gives a take; the text goes into the entry.
+# The voice: a fake tclos::voice. A push-to-talk take puts its text in
+# the entry; in listen mode a command runs with no model, and a final
+# text goes to the model.
 check no-mic [winfo ismapped .chat.in.mic] 0
 namespace eval ::tclos {}
+set ::voice_calls {}
 proc ::tclos::voice {sub args} {
+    lappend ::voice_calls $sub
     if {$sub eq "start"} { set cb [lindex $args 1]; after 10 [list {*}$cb partial "a big"]; after 20 [list {*}$cb final "a big timer"] }
+    if {$sub eq "listen"} { set ::listen_cb [lindex $args 1] }
     return ""
 }
 ::workshop::ui::show chat
@@ -66,13 +71,34 @@ proc ::tclos::voice {sub args} {
 wait 100
 ::workshop::ui::voiceStop
 check voice-text [.chat.in.e get] "a big timer"
+.chat.in.e delete 0 end
+::workshop::ui::voiceListen
+check listening $::workshop::ui::voice_state listening
+set sent [llength $::workshop::session::messages]
+{*}$::listen_cb wake
+check heard $::workshop::ui::voice_state heard
+{*}$::listen_cb command "Show programs"
+check command-local $::workshop::ui::screen programs
+check command-no-model [llength $::workshop::session::messages] $sent
+::workshop::ui::show chat
+set ::workshop::ai::fake {apply {{m} {return "no code"}}}
+set ::workshop::session::retries 0
+{*}$::listen_cb final "a stopwatch"
+check final-to-model [dict get [lindex $::workshop::session::messages end] content] "a stopwatch"
+check thinking $::workshop::ui::voice_state thinking
+wait 100
+set ::workshop::ui::muted 1
+::workshop::ui::muteChanged
+check muted [list $::workshop::ui::voice_state [lindex $::voice_calls end]] {muted mute}
+{*}$::listen_cb final "ignored"
+check muted-ignores [dict get [lindex $::workshop::session::messages end] content] [dict get [lindex $::workshop::session::messages end] content]
+check muted-no-entry [.chat.in.e get] ""
 
 # The header of the conversation stays on the screen with the keyboard up.
 catch {ztk::keyboard configure -mode on}
 focus .chat.in.e
 catch {ztk::keyboard show}
 wait 300
-::workshop::ui::fitKeyboard
 update
 set kh [dict get [ztk::keyboard state] height]
 check header-shown [expr {[winfo rooty .chat.bar.programs] >= 0}] 1

@@ -78,7 +78,10 @@ proc ::workshop::ui::build {} {
     ttk::label .chat.bar.t -text Workshop -style Title.TLabel
     ttk::button .chat.bar.programs -text Programs -command {::workshop::ui::show programs}
     ttk::button .chat.bar.settings -text Settings -command {::workshop::ui::show setup}
+    ttk::label .chat.bar.voice -style Status.TLabel
+    ttk::checkbutton .chat.bar.mute -text Mute -variable ::workshop::ui::muted -command ::workshop::ui::muteChanged
     pack .chat.bar.t -side left
+    if {[voiceReady]} { pack .chat.bar.voice .chat.bar.mute -side left -padx {12 0} }
     pack .chat.bar.settings .chat.bar.programs -side right -padx 4
     text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set}
     ttk::scrollbar .chat.sb -command {.chat.log yview}
@@ -160,10 +163,8 @@ proc ::workshop::ui::build {} {
     pack .run.bar -fill x
     pack .run.host -fill both -expand 1
 
-    foreach e {.setup.key .chat.in.e} {
-        bind $e <FocusIn> {after 50 ::workshop::ui::fitKeyboard}
-        bind $e <FocusOut> {after 50 ::workshop::ui::fitKeyboard}
-    }
+    bind . <<KeyboardShown>> {::workshop::ui::fitKeyboard %d}
+    bind . <<KeyboardHidden>> {::workshop::ui::fitKeyboard 0}
     set ::workshop::session::host .run.host
     set ::workshop::session::view ::workshop::ui::view
     set f [open [file join $::workshop::here services.md] r]
@@ -187,20 +188,28 @@ proc ::workshop::ui::listModels {} {
     .setup.note configure -text "Pick a model, then Save."
 }
 
-# The voice of the device: tclos::voice start -command CB begins a
-# take, and tclos::voice stop ends it. CB gets: partial TEXT, final
-# TEXT, or error MSG. The text goes into the entry of the request, so
-# the person can read it and change it before Send.
-# The on-screen keyboard covers the bottom of the window. The screen
-# with the focus gets a bottom pad of the height of the keyboard, so its
-# header stays in view and its entry sits above the keys.
-proc ::workshop::ui::fitKeyboard {} {
-    variable screen
-    set h 0
-    if {![catch {ztk::keyboard state} st] && [dict get $st visible]} { set h [dict get $st height] }
-    foreach s {setup chat} {
-        set p [expr {$s eq "setup" ? 24 : 8}]
-        .$s configure -padding [list $p $p $p [expr {$p + ($s eq $screen ? $h : 0)}]]
+# The voice of the device (tclos::voice). `listen -command CB` listens
+# all the time; `start` and `stop` are a take of push to talk. CB gets:
+#   wake            the wake word: the indicator shows "heard"
+#   command TEXT    a phrase of the local grammar: the Workshop runs it,
+#                   with no model
+#   partial TEXT    the text so far, in the entry
+#   final TEXT      the request: it goes to the model in listen mode,
+#                   and into the entry for a push-to-talk take
+#   error MSG
+# Only a final text of a request costs a call of the model.
+namespace eval ::workshop::ui {
+    variable muted 0
+    variable take 0
+    # The local grammar: a phrase and its command.
+    variable grammar {
+        programs {::workshop::ui::show programs}
+        "show programs" {::workshop::ui::show programs}
+        back {::workshop::ui::show chat}
+        settings {::workshop::ui::show setup}
+        stop {::workshop::ui::stopRun}
+        send {::workshop::ui::send}
+        mute {set ::workshop::ui::muted 1; ::workshop::ui::muteChanged}
     }
 }
 
@@ -208,10 +217,38 @@ proc ::workshop::ui::voiceReady {} {
     expr {[info commands ::tclos::voice] ne ""}
 }
 
-proc ::workshop::ui::voiceStart {} {
+# The indicator: listening, heard, thinking, or muted.
+proc ::workshop::ui::voiceState {st} {
+    variable muted
     if {![voiceReady]} { return }
+    if {$muted} { set st muted }
+    .chat.bar.voice configure -text [dict get {listening "● Listening" heard "● Heard" thinking "● Thinking" muted "○ Muted"} $st]
+    set ::workshop::ui::voice_state $st
+}
+
+proc ::workshop::ui::voiceListen {} {
+    if {![voiceReady]} { return }
+    if {[catch {tclos::voice listen -command ::workshop::ui::heard} m]} {
+        .chat.status configure -text "The microphone does not work: $m"
+        return
+    }
+    voiceState listening
+}
+
+proc ::workshop::ui::muteChanged {} {
+    variable muted
+    # A device that can turn the microphone off does so.
+    catch {tclos::voice mute $muted}
+    voiceState [expr {$muted ? "muted" : "listening"}]
+}
+
+proc ::workshop::ui::voiceStart {} {
+    variable take
+    if {![voiceReady]} { return }
+    set take 1
     .chat.status configure -text "Listening…"
     if {[catch {tclos::voice start -command ::workshop::ui::heard} m]} {
+        set take 0
         .chat.status configure -text "The microphone does not work: $m"
     }
 }
@@ -221,14 +258,50 @@ proc ::workshop::ui::voiceStop {} {
     catch {tclos::voice stop}
 }
 
-proc ::workshop::ui::heard {kind text} {
+proc ::workshop::ui::heard {kind {text ""}} {
+    variable muted
+    variable take
+    variable grammar
+    if {$muted && !$take} { return }
     switch -- $kind {
-        partial - final {
+        wake { voiceState heard }
+        command {
+            set phrase [string tolower [string trim $text]]
+            if {[dict exists $grammar $phrase]} { uplevel #0 [dict get $grammar $phrase] }
+            voiceState listening
+        }
+        partial {
+            voiceState heard
             .chat.in.e delete 0 end
             .chat.in.e insert 0 $text
-            .chat.status configure -text [expr {$kind eq "final" ? "Read it, then Send." : "Listening…"}]
         }
-        error { .chat.status configure -text "The microphone does not work: $text" }
+        final {
+            .chat.in.e delete 0 end
+            .chat.in.e insert 0 $text
+            if {$take} {
+                set take 0
+                .chat.status configure -text "Read it, then Send."
+                voiceState listening
+            } else {
+                send
+            }
+        }
+        error {
+            set take 0
+            .chat.status configure -text "The microphone does not work: $text"
+            voiceState listening
+        }
+    }
+}
+
+# The on-screen keyboard covers the bottom of the window. While it
+# shows, each screen with an entry gets a bottom pad of the height of
+# the keys (<<KeyboardShown>>, %d), so its header stays in view and its
+# entry sits above the keys.
+proc ::workshop::ui::fitKeyboard {h} {
+    foreach s {setup chat} {
+        set p [expr {$s eq "setup" ? 24 : 8}]
+        .$s configure -padding [list $p $p $p [expr {$p + $h}]]
     }
 }
 
@@ -267,7 +340,11 @@ proc ::workshop::ui::view {kind args} {
     switch -- $kind {
         chunk { log [lindex $args 0] }
         answer { log "\n" }
-        status { .chat.status configure -text [lindex $args 0]; log "[lindex $args 0]\n" status }
+        status {
+            .chat.status configure -text [lindex $args 0]
+            log "[lindex $args 0]\n" status
+            voiceState [expr {$::workshop::session::busy ? "thinking" : "listening"}]
+        }
         grant { grantShow {*}$args }
         ran {
             lassign $args name n how msg
@@ -383,3 +460,4 @@ proc ::workshop::ui::deleteSelected {} {
 ::workshop::store::init [::workshop::ui::dataDir]
 ::workshop::ui::build
 ::workshop::ui::show [expr {[::workshop::store::configured] ? "chat" : "setup"}]
+::workshop::ui::voiceListen
