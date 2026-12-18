@@ -1533,7 +1533,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, name, "cellfocus")) return try sel9.cellfocus(w, it, argv);
     if (eq(u8, name, "selection")) return try cmdSelection(w, it, argv);
     if (eq(u8, name, "focus")) {
-        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus ?item?\"", .{w.path});
+        if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus {s}\"", .{ w.path, if (it.tcl9()) "?item?" else "?newFocus?" });
         if (argv.len == 2) return if (d.focus) |f| Value{ .str = f.id } else Value.empty;
         const t = try it.str(argv[2]);
         const item = if (t.len == 0) null else try find(w, it, argv[2]);
@@ -2092,7 +2092,7 @@ fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             return Value.empty;
         },
         2 => {
-            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName ?-option ?value??...\"", .{w.path});
+            if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} tag configure tagName {s}\"", .{ w.path, if (it.tcl9()) "?-option ?value??..." else "?-option ?value ...??" });
             const t = try ensureTag(w, try it.str(argv[3]));
             if (argv.len == 4) {
                 var out: std.ArrayList(Value) = .empty;
