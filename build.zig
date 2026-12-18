@@ -1162,6 +1162,19 @@ pub fn build(b: *std.Build) void {
     addWidgetExamples(b, target, optimize, main_ztk);
     addDocSnippets(b, target, optimize, main_ztk);
 
+    // The icons of the built-in programs of Workshop, drawn by its Tcl
+    // code at the size of the screen into share/ztk/workshop/art.
+    {
+        const size = b.option(u32, "workshop-art-size", "The size in pixels of the icons of `zig build workshop-art` (224)") orelse 224;
+        const art = b.addRunArtifact(exe);
+        art.addArgs(&.{ "--headless", "--allow", "file,channels,clock,event" });
+        art.addFileArg(b.path("examples/workshop/art/make.tcl"));
+        const out = art.addOutputDirectoryArg("art");
+        art.addArg(b.fmt("{d}", .{size}));
+        const inst = b.addInstallDirectory(.{ .source_dir = out, .install_dir = .prefix, .install_subdir = "share/ztk/workshop/art" });
+        b.step("workshop-art", "Draw the icons of the built-in programs of Workshop into share/ztk/workshop/art (-Dworkshop-art-size)").dependOn(&inst.step);
+    }
+
     const run = b.addRunArtifact(exe);
     run.addPassthruArgs();
     b.step("run", "Run a script: zig build run -- script.tcl").dependOn(&run.step);
