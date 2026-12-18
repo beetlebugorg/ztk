@@ -717,11 +717,11 @@ pub const App = struct {
                 app.render_pool.append(gpa, spare) catch spare.deinit();
             }
         }
-        _ = try app.styles.add(.base, "base", @embedFile("themes/base.css"));
+        _ = try app.styles.addStatic(.base, "base", @embedFile("themes/base.css"));
         // The default look is Ember: the modern sheet with the sheet of
         // Ember over it. `ztk::style theme modern` gives the sheet of the
         // platform in its place.
-        app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
+        app.theme_sheet = try app.styles.addStatic(.theme, "modern", @embedFile("themes/modern.css"));
         if (app.skin) |k| {
             try app.addSkinSheet(k);
         } else {
@@ -733,7 +733,7 @@ pub const App = struct {
     /// font files of its `@font-face` rules.
     fn addSkinSheet(app: *App, k: u8) !void {
         const th = themes.list[k];
-        app.skin_sheet = try app.styles.add(.platform, th.name, th.css);
+        app.skin_sheet = try app.styles.addStatic(.platform, th.name, th.css);
         try style_mod.loadBuiltinFonts(app, app.skin_sheet);
     }
 
@@ -741,9 +741,9 @@ pub const App = struct {
     /// platform (Fluent on Windows), or the sheet of Linux.
     fn addPlatformSheet(app: *App) !u32 {
         const look = app.platform.nativeLook() orelse "";
-        if (std.mem.eql(u8, look, "windows")) return app.styles.add(.platform, "fluent-windows", @embedFile("themes/fluent-windows.css"));
-        if (std.mem.eql(u8, look, "macos")) return app.styles.add(.platform, "aqua-macos", @embedFile("themes/aqua-macos.css"));
-        return app.styles.add(.platform, "modern-linux", @embedFile("themes/modern-linux.css"));
+        if (std.mem.eql(u8, look, "windows")) return app.styles.addStatic(.platform, "fluent-windows", @embedFile("themes/fluent-windows.css"));
+        if (std.mem.eql(u8, look, "macos")) return app.styles.addStatic(.platform, "aqua-macos", @embedFile("themes/aqua-macos.css"));
+        return app.styles.addStatic(.platform, "modern-linux", @embedFile("themes/modern-linux.css"));
     }
 
     /// Adds or removes the cursors that a web page has: the hand over a
@@ -751,7 +751,7 @@ pub const App = struct {
     pub fn setWebCursors(app: *App, on: bool) !void {
         if (on == (app.web_cursor_sheet != 0)) return;
         if (on) {
-            app.web_cursor_sheet = try app.styles.add(.platform, "web-cursors", @embedFile("themes/web-cursors.css"));
+            app.web_cursor_sheet = try app.styles.addStatic(.platform, "web-cursors", @embedFile("themes/web-cursors.css"));
         } else {
             app.styles.remove(app.web_cursor_sheet);
             app.web_cursor_sheet = 0;
@@ -818,9 +818,9 @@ pub const App = struct {
                 .clam => classic_css ++ @embedFile("themes/tk-default.css") ++ @embedFile("themes/tk-clam.css"),
                 .alt => classic_css ++ @embedFile("themes/tk-default.css") ++ @embedFile("themes/tk-alt.css"),
             };
-            app.theme_sheet = try app.styles.add(.theme, @tagName(t), text);
+            app.theme_sheet = try app.styles.addStatic(.theme, @tagName(t), text);
         } else {
-            app.theme_sheet = try app.styles.add(.theme, "modern", @embedFile("themes/modern.css"));
+            app.theme_sheet = try app.styles.addStatic(.theme, "modern", @embedFile("themes/modern.css"));
             if (want) |k| {
                 try app.addSkinSheet(k);
             } else {

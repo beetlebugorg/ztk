@@ -321,7 +321,44 @@ const Sheet = struct {
     origin: Origin,
     name: []const u8,
     sheet: css_parse.Sheet,
+    /// The parse that the apps of the process share, for a sheet of
+    /// `addStatic`. The arena of `sheet` is then not this sheet's own.
+    shared: ?*Shared = null,
 };
+
+/// The parse of a built-in sheet, which each app of the process uses.
+/// A child interpreter with Tk then parses no theme again (ztk#2449).
+/// The parse is in the page allocator, outside the heap of each
+/// interpreter, and goes when the last app removes the sheet.
+const Shared = struct {
+    src: []const u8,
+    sheet: css_parse.Sheet,
+    refs: u32,
+};
+
+var shared_lock: std.atomic.Mutex = .unlocked;
+var shared_list: std.ArrayListUnmanaged(*Shared) = .empty;
+
+fn lockShared() void {
+    while (!shared_lock.tryLock()) std.atomic.spinLoopHint();
+}
+
+fn releaseShared(sh: *Shared) void {
+    lockShared();
+    defer shared_lock.unlock();
+    sh.refs -= 1;
+    if (sh.refs > 0) return;
+    for (shared_list.items, 0..) |x, i| if (x == sh) {
+        _ = shared_list.swapRemove(i);
+        break;
+    };
+    if (shared_list.items.len == 0) {
+        shared_list.deinit(std.heap.page_allocator);
+        shared_list = .empty;
+    }
+    sh.sheet.deinit();
+    std.heap.page_allocator.destroy(sh);
+}
 
 /// The result of `StyleSet.explain`: the sheet and the declaration.
 pub const Explained = struct { sheet: []const u8, origin: Origin, decl: css_parse.Decl };
@@ -522,6 +559,8 @@ const Entry = struct {
 pub const StyleSet = struct {
     gpa: std.mem.Allocator,
     sheets: std.ArrayListUnmanaged(Sheet) = .empty,
+    /// The diagnostics that this set adds to a shared sheet.
+    extra: std.heap.ArenaAllocator,
     next_id: u32 = 1,
     strings: std.StringHashMapUnmanaged(void) = .empty,
     /// The custom properties that a widget declares. A widget with none has no entry.
@@ -545,16 +584,17 @@ pub const StyleSet = struct {
     width_conds: std.ArrayListUnmanaged(WidthCond) = .empty,
 
     pub fn init(gpa: std.mem.Allocator) StyleSet {
-        return .{ .gpa = gpa };
+        return .{ .gpa = gpa, .extra = std.heap.ArenaAllocator.init(gpa) };
     }
 
     pub fn deinit(s: *StyleSet) void {
         s.clearCache();
         for (s.sheets.items) |*sh| {
             s.gpa.free(sh.name);
-            sh.sheet.deinit();
+            if (sh.shared) |x| releaseShared(x) else sh.sheet.deinit();
         }
         s.sheets.deinit(s.gpa);
+        s.extra.deinit();
         var it = s.strings.keyIterator();
         while (it.next()) |k| s.gpa.free(k.*);
         s.strings.deinit(s.gpa);
@@ -691,6 +731,42 @@ pub const StyleSet = struct {
 
     /// Adds a sheet. Returns an id for `remove`. The diagnostics of the
     /// parser stay with the sheet.
+    /// Adds a built-in sheet, whose text lives as long as the process.
+    /// The apps of the process share one parse of each text.
+    pub fn addStatic(s: *StyleSet, origin: Origin, name: []const u8, src: []const u8) !u32 {
+        const owned = try s.gpa.dupe(u8, name);
+        errdefer s.gpa.free(owned);
+        try s.sheets.ensureUnusedCapacity(s.gpa, 1);
+        const sh = try s.sharedParse(src);
+        const id = s.next_id;
+        s.sheets.appendAssumeCapacity(.{ .id = id, .origin = origin, .name = owned, .sheet = sh.sheet, .shared = sh });
+        s.next_id += 1;
+        s.generation += 1;
+        s.freeVars();
+        s.clearCache();
+        return id;
+    }
+
+    /// The shared parse of `src`, with one more user.
+    fn sharedParse(s: *StyleSet, src: []const u8) !*Shared {
+        lockShared();
+        defer shared_lock.unlock();
+        for (shared_list.items) |x| if (x.src.ptr == src.ptr and x.src.len == src.len) {
+            x.refs += 1;
+            return x;
+        };
+        const pa = std.heap.page_allocator;
+        try shared_list.ensureUnusedCapacity(pa, 1);
+        const sh = try pa.create(Shared);
+        errdefer pa.destroy(sh);
+        var sheet = try css_parse.parse(pa, src);
+        errdefer sheet.deinit();
+        try s.checkValues(&sheet);
+        sh.* = .{ .src = src, .sheet = sheet, .refs = 1 };
+        shared_list.appendAssumeCapacity(sh);
+        return sh;
+    }
+
     pub fn add(s: *StyleSet, origin: Origin, name: []const u8, src: []const u8) !u32 {
         var sheet = try css_parse.parse(s.gpa, src);
         errdefer sheet.deinit();
@@ -756,7 +832,7 @@ pub const StyleSet = struct {
     pub fn remove(s: *StyleSet, id: u32) void {
         for (s.sheets.items, 0..) |*sh, i| if (sh.id == id) {
             s.gpa.free(sh.name);
-            sh.sheet.deinit();
+            if (sh.shared) |x| releaseShared(x) else sh.sheet.deinit();
             _ = s.sheets.orderedRemove(i);
             s.generation += 1;
             s.freeVars();
@@ -814,7 +890,9 @@ pub const StyleSet = struct {
     /// Adds a diagnostic to the sheet `id`, after its parse.
     pub fn addDiagnostic(s: *StyleSet, id: u32, line: u32, message: []const u8) !void {
         for (s.sheets.items) |*sh| if (sh.id == id) {
-            const a = sh.sheet.arena.allocator();
+            // A shared parse stays as it is: the list of this app goes
+            // in its own arena.
+            const a = if (sh.shared != null) s.extra.allocator() else sh.sheet.arena.allocator();
             const old = sh.sheet.diagnostics;
             const list = try a.alloc(css_parse.Diagnostic, old.len + 1);
             @memcpy(list[0..old.len], old);
@@ -3078,4 +3156,20 @@ pub fn cmdClass(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     for (argv[3..], names) |nv, *n| n.* = try it.str(nv);
     try classEdit(w, e, names);
     return ztcl.Value.empty;
+}
+
+test "two style sets share the parse of a built-in sheet" {
+    const src = "button { color: red; }";
+    var a = StyleSet.init(std.testing.allocator);
+    defer a.deinit();
+    var b = StyleSet.init(std.testing.allocator);
+    defer b.deinit();
+    const ia = try a.addStatic(.base, "t", src);
+    _ = try b.addStatic(.base, "t", src);
+    try std.testing.expect(a.sheets.items[0].shared.? == b.sheets.items[0].shared.?);
+    try std.testing.expectEqual(@as(u32, 2), a.sheets.items[0].shared.?.refs);
+    try a.addDiagnostic(ia, 1, "x: only a");
+    try std.testing.expectEqual(@as(usize, 0), b.sheets.items[0].sheet.diagnostics.len);
+    a.remove(ia);
+    try std.testing.expectEqual(@as(u32, 1), b.sheets.items[0].shared.?.refs);
 }
