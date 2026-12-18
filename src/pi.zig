@@ -393,10 +393,65 @@ fn now() i64 {
     return pi.timer.monoNow(null);
 }
 
+/// The state of the touch panel on the USB port, for `pollInput`.
+var touch_down = false;
+
+/// One report of the touch panel: the tip bit (a finger on the glass),
+/// and X and Y from 0 to 4095. This is the layout of the report
+/// descriptor of the panel of the board (Digitizer, Touch Screen: tip
+/// and in-range bits, 14 bits of padding, X and Y of 16 bits).
+const TouchReport = struct { tip: bool, x: u16, y: u16 };
+
+fn parseTouch(r: []const u8) ?TouchReport {
+    if (r.len < 6) return null;
+    return .{ .tip = r[0] & 1 != 0, .x = @as(u16, r[2]) | @as(u16, r[3]) << 8, .y = @as(u16, r[4]) | @as(u16, r[5]) << 8 };
+}
+
+/// Reads the USB port and gives each new report of the touch panel to
+/// the first window as a touch: began when the tip goes down, moved
+/// while it stays down, and ended when it goes up.
+fn pollInput() void {
+    if (!pi.usb.isReportDevice()) return;
+    _ = pi.usb.poll();
+    var buf: [64]u8 = undefined;
+    const n = pi.usb.takeReport(&buf);
+    if (n == 0) return;
+    const r = parseTouch(buf[0..n]) orelse return;
+    if (head.windows.items.len == 0) return;
+    const w = head.windows.items[0].win;
+    // The panel covers the whole screen; the app has the rows above the
+    // status bar, at the scale of its view (see `run`).
+    const sw: f32 = @floatFromInt(fb.width);
+    const sx = @as(f32, @floatFromInt(@min(r.x, 4095))) * sw / 4096.0;
+    const sy = @as(f32, @floatFromInt(@min(r.y, 4095))) * @as(f32, @floatFromInt(fb.height)) / 4096.0;
+    const vw = build_options.pi_view_width;
+    const k: f32 = if (vw != 0) sw / @as(f32, @floatFromInt(vw)) else 1;
+    const app_h: f32 = @floatFromInt(chrome_rows.y0);
+    const x = sx / k;
+    const y = @min(sy, app_h - 1) / k;
+    if (r.tip) {
+        head.touch(w, 0, if (touch_down) .moved else .began, x, y);
+        touch_down = true;
+    } else if (touch_down) {
+        head.touch(w, 0, .ended, x, y);
+        touch_down = false;
+    }
+}
+
+test "the report of the touch panel" {
+    const r = parseTouch(&.{ 0x03, 0x00, 0xdc, 0x06, 0xa4, 0x0a }).?;
+    try std.testing.expect(r.tip);
+    try std.testing.expectEqual(@as(u16, 0x06dc), r.x);
+    try std.testing.expectEqual(@as(u16, 0x0aa4), r.y);
+    try std.testing.expect(!parseTouch(&.{ 0x02, 0x00, 0x3e, 0x06, 0x0c, 0x0e }).?.tip);
+    try std.testing.expect(parseTouch(&.{ 0x03, 0x00 }) == null);
+}
+
 /// Runs the events and the timers that are due, and writes the changed
 /// rows of the window into the framebuffer.
 fn step() void {
     pi.watchdog.beat();
+    pollInput();
     const t = now();
     app.render.waitRoom();
     const t0 = now();
@@ -645,6 +700,7 @@ fn cmdBoot(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl
 }
 
 fn waitStep(_: *ztk.App) ztcl.Error!bool {
+    pollInput();
     step();
     pi.smp.rest(idle_us);
     return true;
@@ -735,6 +791,9 @@ fn run() u32 {
     head.real_clock = true;
     app = ztk.App.init(gpa, &it, .{ .platform = head.platform(), .io = @as(std.Io, undefined), .render_mode = .threaded, .err_output = .{ .ctx = null, .write = write } }) catch |e| return fail(@errorName(e));
     app.wait_step = waitStep;
+    // The USB port: the touch panel of the board, or a keyboard. A board
+    // with no device gives an error here, and the app runs on.
+    pi.usb.init() catch {};
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
