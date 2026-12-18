@@ -437,6 +437,20 @@ fn parseTouch(r: []const u8) ?TouchReport {
 /// Reads the USB port and gives each new report of the touch panel to
 /// the first window as a touch: began when the tip goes down, moved
 /// while it stays down, and ended when it goes up.
+/// The hardware cursor under the finger: on by default, and
+/// `tclos::cursor on|off` turns it on or off.
+var cursor_on = true;
+
+fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return i.wrongArgs("tclos::cursor on|off");
+    const a = try i.str(argv[1]);
+    if (std.mem.eql(u8, a, "on")) cursor_on = true else if (std.mem.eql(u8, a, "off")) {
+        cursor_on = false;
+        _ = pi.cursor.show(false, 0, 0);
+    } else return i.fail("bad state \"{s}\": must be on or off", .{a});
+    return .{ .str = "" };
+}
+
 fn pollInput() void {
     if (!pi.usb.isReportDevice()) return;
     // The Wi-Fi core polls the port (`usb.pollReports`); this core takes
@@ -458,6 +472,9 @@ fn pollInput() void {
     const app_h: f32 = @floatFromInt(chrome_rows.y0);
     const x = sx / k;
     const y = @min(sy, app_h - 1) / k;
+    // The hardware cursor follows the finger at once, before the app
+    // draws its next frame (`pi.cursor`).
+    if (cursor_on) _ = pi.cursor.show(r.tip, @intFromFloat(sx), @intFromFloat(sy));
     if (r.tip) {
         head.touch(w, 0, if (touch_down) .moved else .began, x, y);
         touch_down = true;
@@ -826,6 +843,8 @@ fn run() u32 {
     // The Wi-Fi core polls the port all the time, so a touch reaches the
     // app in a few ms, also while this core draws a frame.
     pi.wifi.extra_poll = pi.usb.pollReports;
+    // A dot of 40 pixels of the frame buffer, about 17 on the panel.
+    _ = pi.cursor.setDot(40, 0xff7a45);
     // The observe service in push mode: 4 snapshots a second go over the
     // Wi-Fi to a relay on the host, which serves the panel.
     ztcl.observe.clock_hook = observeClock;
@@ -858,6 +877,7 @@ fn run() u32 {
     it.register("tclos::usb", cmdUsb) catch return fail("no memory for tclos::usb");
     it.register("tclos::wifi", cmdWifi) catch return fail("no memory for tclos::wifi");
     it.register("tclos::touch", cmdTouch) catch return fail("no memory for tclos::touch");
+    it.register("tclos::cursor", cmdCursor) catch return fail("no memory for tclos::cursor");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
