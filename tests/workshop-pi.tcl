@@ -38,6 +38,37 @@ proc ::tclos::store {sub args} {
     }
 }
 
+# tclos::wifi of the board: no network at the first boot. A join with
+# the password "right" comes up after two looks at the status; any
+# other password fails. The test keeps each password it gets, to check
+# that the Workshop keeps none.
+set ::wifi {state off}
+set ::wifi_pw {}
+proc ::tclos::wifi {sub args} {
+    switch -- $sub {
+        status {
+            if {[dict get $::wifi state] eq "joining" && [incr ::wifi_n -1] <= 0} {
+                if {$::wifi_try eq "right"} {
+                    set ::wifi [list state up ssid [dict get $::wifi ssid] ip 192.168.1.20 rssi -50]
+                } else {
+                    set ::wifi {state failed why "wrong password"}
+                }
+            }
+            return $::wifi
+        }
+        scan { return {{ssid home rssi -48 secure 1} {ssid cafe rssi -75 secure 0}} }
+        join {
+            lassign $args ssid pw
+            lappend ::wifi_pw $pw
+            set ::wifi_try $pw
+            set ::wifi_n 2
+            set ::wifi [list state joining ssid $ssid]
+            return
+        }
+        forget { set ::wifi {state off}; return }
+    }
+}
+
 set here [file dirname [file normalize [info script]]]
 set argv {}
 # In the bundle the folder of the Workshop is next to this script.
@@ -79,7 +110,27 @@ proc ::ztcl::ai::stream {args} {
     return
 }
 
-check first-screen $::workshop::ui::screen setup
+# The first step is the Wi-Fi, with Bit and no model.
+check first-screen $::workshop::ui::screen wifi
+check bit-on-wifi [winfo ismapped .face] 1
+check wifi-list [.wifi.list get 0 end] [list "home  ·  strong  🔒" "cafe  ·  weak"]
+check wifi-no-model [llength $::keys] 0
+.wifi.list selection clear 0 end
+.wifi.list selection set 0
+::workshop::ui::wifiPicked
+.wifi.pw insert 0 wrong
+::workshop::ui::wifiJoin
+check wifi-pw-cleared [.wifi.pw get] ""
+wait 1500
+check wifi-failed [string match "That didn't work: wrong password*" [.wifi.note cget -text]] 1
+check wifi-still $::workshop::ui::screen wifi
+.wifi.pw insert 0 right
+::workshop::ui::wifiJoin
+wait 3000
+check wifi-up [dict get $::wifi state] up
+check wifi-passwords $::wifi_pw {wrong right}
+check wifi-pw-nowhere [expr {[string first right $::store] < 0}] 1
+check second-screen $::workshop::ui::screen setup
 .setup.key insert 0 sk-board-key
 ::workshop::ui::saveSetup
 check models [.setup.model cget -values] {model-a model-b}

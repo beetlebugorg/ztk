@@ -22,6 +22,8 @@ namespace eval ::workshop::ui {
     # the end of its last line that has no newline yet.
     variable fence 0
     variable kb_h 0
+    # The networks of the last scan of the Wi-Fi step.
+    variable nets {}
     variable thinking_lines {"Hmm, let me think…" "Counting braces…" "Reading the manual pages…" "Sketching it out…" "Thinking in Tcl…"}
     variable partial ""
     # What each service lets a program do, for the grant screen.
@@ -56,7 +58,7 @@ proc ::workshop::ui::show {name} {
     set screen $name
     pack .$name -fill both -expand 1
     if {$name eq "programs"} { fillPrograms }
-    if {$name eq "setup"} { setupLayout }
+    if {$name in {setup wifi}} { setupLayout }
     if {$name eq "chat"} { chatLayout }
     if {$name eq "programs" || $name eq "grant"} { grid forget .face }
 }
@@ -82,6 +84,33 @@ proc ::workshop::ui::build {} {
         ztk::style add [read $f]
         close $f
     }
+
+    # The first step of the first run on the board: the Wi-Fi. Bit
+    # guides it with lines of its own, with no model, since no model is
+    # reachable before the network.
+    ttk::frame .wifi -padding 24
+    ttk::frame .wifi.form
+    ttk::label .wifi.t -text "Hi, I'm Bit." -style Title.TLabel
+    ttk::label .wifi.hi -text "First, let's get this machine online. Pick your Wi-Fi."
+    listbox .wifi.list -height 5 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1 \
+        -background #1e2328 -foreground #e6ebf0 -selectbackground #2f6fdf -selectforeground #ffffff -font {TkDefaultFont 14}
+    ttk::button .wifi.scan -text "Look again" -command ::workshop::ui::wifiScan
+    ttk::label .wifi.pl -text Password
+    ttk::entry .wifi.pw -show • -width 10
+    ttk::button .wifi.join -text Join -command ::workshop::ui::wifiJoin -style Accent.TButton
+    ttk::label .wifi.note -text "" -style Status.TLabel -wraplength 600
+    grid .wifi.t - -in .wifi.form -sticky w
+    grid .wifi.hi - -in .wifi.form -sticky w -pady {4 12}
+    grid .wifi.list - -in .wifi.form -sticky we
+    grid x .wifi.scan -in .wifi.form -sticky e -pady 4
+    grid .wifi.pl .wifi.pw -in .wifi.form -sticky we -pady 6
+    grid configure .wifi.pl -sticky w
+    grid .wifi.note - -in .wifi.form -sticky w -pady 8
+    grid .wifi.join - -in .wifi.form -sticky e
+    grid columnconfigure .wifi.form 1 -weight 1
+    catch {ztk::keyboard field .wifi.pw}
+    bind .wifi.pw <Return> ::workshop::ui::wifiJoin
+    bind .wifi.list <<ListboxSelect>> ::workshop::ui::wifiPicked
 
     # The first-run setup.
     ttk::frame .setup -padding 24
@@ -477,41 +506,146 @@ proc ::workshop::ui::chatLayout {} {
 proc ::workshop::ui::setupLayout {} {
     variable kb_h
     variable screen
-    if {$screen ne "setup"} { return }
+    if {$screen ni {setup wifi}} { return }
+    set f .$screen
     set w [winfo width .]
     set h [expr {[winfo height .] - $kb_h}]
-    grid forget .face .setup.form
+    grid forget .face $f.form
     foreach i {0 1} {
-        grid columnconfigure .setup $i -weight 0 -minsize 0
-        grid rowconfigure .setup $i -weight 0 -minsize 0
+        grid columnconfigure $f $i -weight 0 -minsize 0
+        grid rowconfigure $f $i -weight 0 -minsize 0
     }
     if {$w >= $h * 1.3} {
-        grid .face -in .setup -row 0 -column 0 -sticky nswe -padx {0 16}
-        grid .setup.form -row 0 -column 1 -sticky nwe
-        grid columnconfigure .setup 0 -minsize [expr {int($w * 0.3)}]
-        grid columnconfigure .setup 1 -weight 1
-        grid rowconfigure .setup 0 -weight 1
+        grid .face -in $f -row 0 -column 0 -sticky nswe -padx {0 16}
+        grid $f.form -row 0 -column 1 -sticky nwe
+        grid columnconfigure $f 0 -minsize [expr {int($w * 0.3)}]
+        grid columnconfigure $f 1 -weight 1
+        grid rowconfigure $f 0 -weight 1
     } elseif {$h >= 420} {
-        grid .face -in .setup -row 0 -column 0 -sticky nswe -pady {0 8}
-        grid .setup.form -row 1 -column 0 -sticky nwe
-        grid rowconfigure .setup 0 -minsize [expr {int($h * 0.22)}] -weight 1
-        grid columnconfigure .setup 0 -weight 1
+        grid .face -in $f -row 0 -column 0 -sticky nswe -pady {0 8}
+        grid $f.form -row 1 -column 0 -sticky nwe
+        grid rowconfigure $f 0 -minsize [expr {int($h * 0.22)}] -weight 1
+        grid columnconfigure $f 0 -weight 1
     } else {
-        grid .setup.form -row 0 -column 0 -sticky nwe
-        grid columnconfigure .setup 0 -weight 1
+        grid $f.form -row 0 -column 0 -sticky nwe
+        grid columnconfigure $f 0 -weight 1
     }
     # The text wraps in the column of the form.
     set wrap [expr {max(200, ($w >= $h * 1.3 ? int($w * 0.7) - 16 : $w) - 64)}]
-    foreach l {.setup.hi .setup.note} { $l configure -wraplength $wrap }
+    foreach l [list $f.hi $f.note] { $l configure -wraplength $wrap }
     raise .face
+}
+
+# The first run: the key and the model.
+proc ::workshop::ui::setupStart {} {
+    show setup
+    ::workshop::face::talk "Hi, I'm Bit. I write small programs for this machine with you."
+    focus .setup.key
+}
+
+# The Wi-Fi step, on a board with tclos::wifi that has no network yet.
+# Bit talks through it with its own lines: no model is reachable yet.
+proc ::workshop::ui::wifiNeeded {} {
+    if {[info commands ::tclos::wifi] eq ""} { return 0 }
+    if {[catch {::tclos::wifi status} st]} { return 0 }
+    return [expr {[dict get $st state] ne "up"}]
+}
+
+proc ::workshop::ui::wifiStart {} {
+    show wifi
+    ::workshop::face::talk "Hi, I'm Bit. First, let's get this machine online. Pick your Wi-Fi."
+    wifiScan
+}
+
+proc ::workshop::ui::wifiScan {} {
+    variable nets
+    .wifi.note configure -text "Looking for networks…"
+    update idletasks
+    if {[catch {::tclos::wifi scan} nets]} { set nets {} }
+    .wifi.list delete 0 end
+    foreach n $nets {
+        set bars [expr {[dict get $n rssi] >= -60 ? "strong" : [dict get $n rssi] >= -72 ? "good" : "weak"}]
+        .wifi.list insert end "[dict get $n ssid]  ·  $bars[expr {[dict get $n secure] ? "  🔒" : ""}]"
+    }
+    if {[llength $nets] == 0} {
+        .wifi.note configure -text "I see no network. Move closer to the router, then tap Look again."
+        ::workshop::face::talk "I can't see any network yet."
+        return
+    }
+    .wifi.note configure -text ""
+    .wifi.list selection set 0
+    wifiPicked
+}
+
+proc ::workshop::ui::wifiPicked {} {
+    variable nets
+    set i [lindex [.wifi.list curselection] 0]
+    if {$i eq "" || $i >= [llength $nets]} { return }
+    set secure [dict get [lindex $nets $i] secure]
+    .wifi.pw configure -state [expr {$secure ? "normal" : "disabled"}]
+    if {$secure} { focus .wifi.pw }
+}
+
+proc ::workshop::ui::wifiJoin {} {
+    variable nets
+    set i [lindex [.wifi.list curselection] 0]
+    if {$i eq "" || $i >= [llength $nets]} {
+        .wifi.note configure -text "Pick a network first."
+        return
+    }
+    set n [lindex $nets $i]
+    set pw [.wifi.pw get]
+    if {[dict get $n secure] && $pw eq ""} {
+        .wifi.note configure -text "Type the password of [dict get $n ssid] first."
+        return
+    }
+    # The password goes to the board and is kept nowhere here.
+    .wifi.pw delete 0 end
+    if {[catch {::tclos::wifi join [dict get $n ssid] $pw} err]} {
+        .wifi.note configure -text "I couldn't start to join: $err"
+        return
+    }
+    .wifi.join state disabled
+    # The keys of the screen go down, so Bit and the progress show.
+    focus .wifi
+    .wifi.note configure -text "Joining [dict get $n ssid]…"
+    ::workshop::face::mood thinking
+    after 500 ::workshop::ui::wifiWatch
+}
+
+# Follows the join with tclos::wifi status until it is up or failed.
+proc ::workshop::ui::wifiWatch {} {
+    if {[catch {::tclos::wifi status} st]} { set st {state failed why "no status"} }
+    switch -- [dict get $st state] {
+        up {
+            .wifi.join state !disabled
+            ::workshop::face::mood happy
+            ::workshop::face::talk "We're online. Now I need a key of the API to think with."
+            after 1500 ::workshop::ui::setupStartQuiet
+        }
+        failed {
+            .wifi.join state !disabled
+            ::workshop::face::mood oops
+            set why [expr {[dict exists $st why] ? [dict get $st why] : ""}]
+            .wifi.note configure -text "That didn't work[expr {$why ne "" ? ": $why" : ""}]. Check the password and tap Join again."
+            ::workshop::face::talk "Hmm, that didn't work. Check the password and try again."
+            focus .wifi.pw
+        }
+        default { after 500 ::workshop::ui::wifiWatch }
+    }
+}
+
+proc ::workshop::ui::setupStartQuiet {} {
+    show setup
+    focus .setup.key
 }
 
 proc ::workshop::ui::fitKeyboard {h} {
     variable kb_h $h
     chatLayout
     setupLayout
-    foreach s {setup chat} {
-        set p [expr {$s eq "setup" ? 24 : 8}]
+    foreach s {wifi setup chat} {
+        set p [expr {$s eq "chat" ? 8 : 24}]
         .$s configure -padding [list $p $p $p [expr {$p + $h}]]
     }
 }
@@ -778,9 +912,9 @@ proc ::workshop::ui::deleteSelected {} {
 if {[::workshop::store::configured]} {
     ::workshop::ui::show chat
     ::workshop::ui::greet
+} elseif {[::workshop::ui::wifiNeeded]} {
+    ::workshop::ui::wifiStart
 } else {
-    ::workshop::ui::show setup
-    ::workshop::face::talk "Hi, I'm Bit. I write small programs for this machine with you."
-    focus .setup.key
+    ::workshop::ui::setupStart
 }
 ::workshop::ui::voiceListen
