@@ -508,6 +508,10 @@ fn cmdUsb(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
         return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
     }
     if (std.mem.eql(u8, sub, "status")) return .{ .str = try i.alloc().dupe(u8, pi.usb.status(&buf)) };
+    if (std.mem.eql(u8, sub, "desc")) {
+        var big: [400]u8 = undefined;
+        return .{ .str = try i.alloc().dupe(u8, pi.usb.descText(&big)) };
+    }
     if (std.mem.eql(u8, sub, "alias")) {
         if (argv.len == 3) pi.usb.dma_alias = std.fmt.parseInt(usize, try i.str(argv[2]), 0) catch return i.fail("bad alias", .{});
         return .{ .str = try std.fmt.allocPrint(i.alloc(), "0x{x}", .{pi.usb.dma_alias}) };
