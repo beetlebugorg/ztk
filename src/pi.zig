@@ -440,7 +440,7 @@ fn parseTouch(r: []const u8) ?TouchReport {
 
 /// The touch smoke in the frame buffer: a puff of the smoke of Bit (the
 /// presence of the Workshop) under the finger, and a trail of puffs that
-/// fade behind it. It lives in a box of at most `box_max` pixels a side:
+/// fade behind it in 0.7 s. It lives in a box of at most `box_max` pixels a side:
 /// the box keeps the pixels of the app under it (`under`) and the pixels
 /// that the smoke wrote (`drawn`). A new box goes on the screen in one
 /// pass, and the old box gets its pixels back where the new box does not
@@ -451,8 +451,8 @@ fn parseTouch(r: []const u8) ?TouchReport {
 const puff_side = 32;
 const puff_n = puff_side * puff_side;
 const puff_frames = 6;
-const trail_max = 10;
-const trail_life_us: i64 = 400_000;
+const trail_max = 14;
+const trail_life_us: i64 = 700_000;
 const trail_gap = 10; // pixels of the frame buffer between two puffs
 const box_max = 128;
 const Puff = struct { x: i32, y: i32, frame: u8, born: i64 };
@@ -463,6 +463,8 @@ var head_puff: ?Puff = null;
 var trail: [trail_max]Puff = undefined;
 var trail_len: usize = 0;
 var smoke_moves: u32 = 0;
+/// The time of the touch that the head puff follows.
+var touch_began: i64 = 0;
 var smoke_lock = std.atomic.Value(bool).init(false);
 var screen_h: u32 = 0;
 
@@ -666,11 +668,14 @@ fn smokeMove(want: ?[2]u32) void {
     if (want) |w| {
         smoke_moves +%= 1;
         const np: Puff = .{ .x = @as(i32, @intCast(w[0])) - puff_side / 2, .y = @as(i32, @intCast(w[1])) - puff_side / 2, .frame = @intCast((smoke_moves / 2) % puff_frames), .born = t };
+        // The distance from the last trail puff, not from the last
+        // report: reports come each 2 ms, so one step is a few pixels.
         if (head_puff) |h| {
-            const dx = np.x - h.x;
-            const dy = np.y - h.y;
+            const last = if (trail_len > 0 and trail[trail_len - 1].born >= touch_began) trail[trail_len - 1] else h;
+            const dx = np.x - last.x;
+            const dy = np.y - last.y;
             if (dx * dx + dy * dy >= trail_gap * trail_gap) pushTrail(.{ .x = h.x, .y = h.y, .frame = h.frame, .born = t });
-        }
+        } else touch_began = t;
         head_puff = np;
     } else if (head_puff) |h| {
         // The lift leaves the last puff to fade as the trail does.
