@@ -14,6 +14,11 @@ namespace eval ::workshop::art {
     variable C
     variable cache {}
     variable queue {}
+    # The built-in kinds, and the folder of their pictures at 320 pixels
+    # (art/make.tcl draws them), which a start scales to each size.
+    variable kinds {notes pong sky bit settings clock paint music}
+    variable masters [file join [file dirname [file dirname [file normalize [info script]]]] art]
+    variable master {}
 }
 
 proc ::workshop::art::cl {v} {expr {$v<0?0.0:($v>1?1.0:$v)}}
@@ -263,6 +268,16 @@ proc ::workshop::art::image {kind size {tint #8a5cf6}} {
     set size [expr {max(16, int($size))}]
     set key $kind/$size/$tint
     if {[dict exists $cache $key]} { return [dict get $cache $key] }
+    # A built-in kind: its picture of the art folder, scaled (Step).
+    variable kinds; variable masters
+    if {$kind in $kinds && $masters ne "" && [file exists [file join $masters $kind.png]]} {
+        set img [::image create photo -width $size -height $size]
+        dict set cache $key $img
+        variable queue
+        lappend queue [list $img master $size $tint 0 [file join $masters $kind.png] 0]
+        if {[llength $queue] == 1} { after idle {after 0 ::workshop::art::Step} }
+        return $img
+    }
     # A photo made before is in the folder of the store.
     set file ""
     if {[info exists ::workshop::store::dir] && $::workshop::store::dir ne ""} {
@@ -295,6 +310,24 @@ proc ::workshop::art::Step {} {
     if {$i0 eq ""} { set i0 0 }
     if {[catch {$img cget -width}]} {
         set queue [lrange $queue 1 end]
+        if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
+        return
+    }
+    if {$kind eq "master"} {
+        # One step loads the picture of the folder, the next one scales it.
+        variable master
+        if {![dict exists $master $file]} {
+            if {[catch {::image create photo -file $file} m]} {
+                lset queue 0 1 [file rootname [file tail $file]]
+                lset queue 0 5 ""
+                after idle {after 0 ::workshop::art::Step}
+                return
+            }
+            dict set master $file $m
+        } else {
+            ztk::photo resize [dict get $master $file] $img $size $size -filter smooth
+            set queue [lrange $queue 1 end]
+        }
         if {[llength $queue]} { after idle {after 0 ::workshop::art::Step} }
         return
     }
