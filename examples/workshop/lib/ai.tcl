@@ -57,13 +57,25 @@ if {[catch {package require ztcl::ai}]} {
     proc ::ztcl::ai::stream {args} {
         set o [Opts $args]
         set cb [dict get $o -command]
-        after 0 [list ::ztcl::ai::StreamNow $o $cb]
-        return ""
+        variable seq
+        if {![info exists seq]} { set seq 0 }
+        set id ai[incr seq]
+        variable live
+        set live($id) [after 0 [list ::ztcl::ai::StreamNow $o $cb]]
+        return $id
+    }
+
+    proc ::ztcl::ai::cancel {id} {
+        variable live
+        if {![info exists live($id)]} { return -code error -errorcode {AI USAGE} "no stream \"$id\"" }
+        after cancel $live($id)
+        unset live($id)
+        return
     }
 
     proc ::ztcl::ai::StreamNow {o cb} {
-        if {[catch {send -key [dict get $o -key] -model [dict get $o -model] -system [dict get $o -system] [dict get $o messages]} text]} {
-            uplevel #0 [list {*}$cb error $text]
+        if {[catch {send -key [dict get $o -key] -model [dict get $o -model] -system [dict get $o -system] [dict get $o messages]} text opts]} {
+            uplevel #0 [list {*}$cb error [dict get $opts -errorcode] $text]
             return
         }
         foreach chunk [regexp -all -inline {(?s).{1,64}} $text] {

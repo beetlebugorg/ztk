@@ -39,6 +39,51 @@ proc ::workshop::proto::blocks {text lang} {
     return $out
 }
 
+# The kind and the text of a failure of a call of the model, from the
+# error code and the message of ztcl::ai: offline, dns, tls, timeout,
+# key, rate, busy, or other. The text says what happened and what to do,
+# and never has the key: each copy of KEY, and each word that looks like
+# a key of the API, becomes "•••".
+proc ::workshop::proto::failure {code msg {key ""}} {
+    if {$key ne ""} { set msg [string map [list $key •••] $msg] }
+    regsub -all {sk-[A-Za-z0-9_-]{6,}} $msg ••• msg
+    lassign $code ai what status
+    set kind other
+    if {$what eq "NET"} {
+        if {[string match -nocase "*not known*" $msg] || [string match -nocase "*host is unknown*" $msg] || [string match -nocase "*resolve*" $msg]} {
+            set kind dns
+        } elseif {[string match -nocase "*timed out*" $msg]} {
+            set kind timeout
+        } elseif {[string match -nocase "*tls*" $msg] || [string match -nocase "*certificate*" $msg] || [string match -nocase "*handshake*" $msg]} {
+            set kind tls
+        } else {
+            set kind offline
+        }
+    } elseif {$what eq "TIMEOUT"} {
+        set kind timeout
+    } elseif {$what eq "HTTP"} {
+        if {$status in {401 403}} {
+            set kind key
+        } elseif {$status eq "429"} {
+            set kind rate
+        } elseif {$status in {500 502 503 504 529}} {
+            set kind busy
+        }
+    }
+    set text [dict get {
+        offline "I can't reach the network. Check the Wi-Fi, then tap Retry."
+        dns "I can't find the server of the model: the name lookup failed. Check the Wi-Fi, then tap Retry."
+        tls "The secure connection to the model failed. The clock of this device may be wrong, or the network blocks it. Tap Retry."
+        timeout "The model took too long to answer. Tap Retry."
+        key "The key was refused. Open Settings and type the key again, then tap Retry."
+        rate "Too many requests for now. Wait a minute, then tap Retry."
+        busy "The model is busy. Tap Retry in a moment."
+        other ""
+    } $kind]
+    if {$kind eq "other"} { set text "The model did not answer: $msg. Tap Retry." }
+    return [list $kind $text]
+}
+
 proc ::workshop::proto::Bad {what msg} {
     return -code error -errorcode [list WORKSHOP ANSWER $what] $msg
 }

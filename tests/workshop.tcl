@@ -69,8 +69,8 @@ set ::queue [list \
     [answer {{"name":"counter","services":{"display":{},"store":{"scope":"own"}}}} {set f [open n.txt w]; puts $f 1; close $f; label .l -text [glob *]; pack .l}]]
 ::workshop::session::ask "a counter"
 check kept [waitFor {ran counter 2 ok*}] 1
-check bad-answer-back [string match "*cannot be used*" [dict get [lindex [lindex $::seen 1] end] content]] 1
-check run-error-back [string match "*boom here*Stack:*" [dict get [lindex [lindex $::seen 2] end] content]] 1
+check bad-answer-back [string match "*cannot be used*" [lindex [lindex $::seen 1] end 1]] 1
+check run-error-back [string match "*boom here*Stack:*" [lindex [lindex $::seen 2] end 1]] 1
 check good [::workshop::store::good counter] 2
 check trial-1-dropped [::workshop::store::state counter trial] ""
 check store-file [file exists [file join $dir programs counter data n.txt]] 1

@@ -60,10 +60,19 @@ set ::out [list $t [glob notes/*] [file exists notes/a.txt] [file size notes/a.t
 label .l -text $t
 pack .l}
 proc ::ztcl::ai::models {args} { lappend ::keys [dict get $args -key]; return {model-a model-b} }
+# ::fail makes the next calls fail: {CODE MESSAGE}, or hang for no answer.
+set ::fail ""
+set ::calls 0
 proc ::ztcl::ai::stream {args} {
     set o [lrange $args 0 end-1]
     lappend ::keys [dict get $o -key]
     set cb [dict get $o -command]
+    incr ::calls
+    if {$::fail eq "hang"} { return ai-hang }
+    if {$::fail ne ""} {
+        after 0 [list {*}$cb error {*}$::fail]
+        return ai-fail
+    }
     set text "Here it is.\n```json\n{\"name\":\"dot\",\"services\":{\"display\":{},\"store\":{}}}\n```\n```tcl\n$::program\n```"
     after 0 [list {*}$cb text $text]
     after 0 [list {*}$cb done $text]
@@ -112,6 +121,53 @@ set c [::workshop::run::running]
 check rerun-window [$c eval {.l cget -text}] "dot é"
 check rerun-no-model [llength $::keys] 2
 ::workshop::ui::stopRun
+
+# The failures of a call of the model: each one gives a clear text on
+# the strip with Retry, and no text on the screen has the key.
+proc screen {} {
+    return "[.chat.log get 1.0 end] [.chat.status cget -text] [.setup.note cget -text] [.setup.key get]"
+}
+set ::workshop::session::timeout_ms 300
+foreach {name fail want} {
+    offline {{AI NET} {couldn't open socket: connection refused}} "*can't reach the network*Retry*"
+    dns {{AI NET} {couldn't open socket: host is unreachable (Name or service not known)}} "*name lookup failed*Retry*"
+    tls {{AI NET} {TLS handshake failed: bad record (sk-board-key)}} "*secure connection*Retry*"
+    key {{AI HTTP 401 authentication_error {invalid x-api-key sk-board-key}} {invalid x-api-key sk-board-key}} "*key was refused*Settings*"
+    rate {{AI HTTP 429 rate_limit_error {Slow down.}} {Slow down.}} "*Too many requests*Retry*"
+    busy {{AI HTTP 529 overloaded_error {Overloaded}} Overloaded} "*busy*Retry*"
+    timeout hang "*too long*Retry*"
+} {
+    ::workshop::ui::show chat
+    set ::fail $fail
+    .chat.in.e insert 0 "a dot again"
+    ::workshop::ui::send
+    wait 500
+    check $name-text [string match $want [.chat.status cget -text]] 1
+    check $name-retry [winfo ismapped .chat.retry] 1
+    check $name-settings [winfo ismapped .chat.settings] [expr {$name eq "key"}]
+    check $name-no-key [string first sk-board-key [screen]] -1
+    check $name-idle $::workshop::session::busy 0
+    # Retry sends the same request again; this time it works.
+    set ::fail ""
+    set before $::calls
+    .chat.retry invoke
+    wait 300
+    check $name-resent [expr {$::calls - $before}] 1
+    check $name-strip-clear [winfo ismapped .chat.retry] 0
+    if {$::workshop::ui::screen eq "grant"} { ::workshop::ui::grantDone 1; wait 300 }
+    ::workshop::ui::stopRun
+}
+# A late answer of a call that timed out is dropped.
+check late-dropped [::workshop::session::Got 1 text late] ""
+
+# The list of the models on the setup screen, with a key that is refused.
+proc ::ztcl::ai::models {args} { return -code error -errorcode {AI HTTP 401 authentication_error {bad sk-board-key}} "bad sk-board-key" }
+::workshop::ui::show setup
+.setup.key insert 0 sk-board-key
+::workshop::ui::listModels
+check models-key-text [string match "*key was refused*" [.setup.note cget -text]] 1
+.setup.key delete 0 end
+check models-no-key [string first sk-board-key [screen]] -1
 
 if {$fails} { puts "$fails failed"; exit 1 }
 puts "all passed"

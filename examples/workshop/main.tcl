@@ -131,7 +131,14 @@ proc ::workshop::ui::build {} {
     .chat.log tag configure user -justify right -rmargin 4 -lmargin1 48 -lmargin2 48 -spacing1 10
     .chat.log tag configure code -foreground #9aa3ad -font TkFixedFont
     .chat.log tag configure bit -font {TkDefaultFont 20}
-    ttk::label .chat.status -text "" -style Status.TLabel
+    ttk::label .chat.status -text "" -style Status.TLabel -wraplength 600
+    # The strip under the talk: the status, and after a failure the
+    # buttons Retry and Settings.
+    ttk::frame .chat.strip
+    ttk::button .chat.retry -text Retry -command ::workshop::ui::retry -style Accent.TButton
+    ttk::button .chat.settings -text Settings -command {::workshop::ui::show setup}
+    pack .chat.status -in .chat.strip -side left -fill x -expand 1
+    raise .chat.status .chat.strip
     ttk::frame .chat.in
     ttk::entry .chat.in.e
     ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
@@ -226,12 +233,21 @@ proc ::workshop::ui::build {} {
 
 # Lists the models of the key in the entry or of the saved key, for the
 # person to pick one.
+# Sends the last request again after a failure.
+proc ::workshop::ui::retry {} {
+    pack forget .chat.retry .chat.settings
+    .chat.status configure -text ""
+    ::workshop::session::again
+}
+
 proc ::workshop::ui::listModels {} {
     set key [string trim [.setup.key get]]
     if {$key eq ""} { set key [::workshop::store::setting key] }
     if {$key eq ""} { .setup.note configure -text "Type the key first."; return }
-    if {[catch {ztcl::ai::models -key $key} names]} {
-        .setup.note configure -text "The models cannot be listed: $names"
+    if {[catch {ztcl::ai::models -key $key} names opts]} {
+        lassign [::workshop::proto::failure [dict get $opts -errorcode] $names $key] what text
+        # The same text as in the chat, with List the models as the retry.
+        .setup.note configure -text [string map {"tap Retry" "tap List the models" "Tap Retry" "Tap List the models" "Open Settings and type" "Type"} $text]
         return
     }
     .setup.model configure -values $names
@@ -394,6 +410,9 @@ proc ::workshop::ui::fit {w {force 0}} {
     set fitted $w
     set wrap [expr {max(200, $w - 64)}]
     foreach l {.setup.hi .setup.note .grant.what .grant.note .programs.empty} { $l configure -wraplength $wrap }
+    # The status wraps beside Retry and Settings, in the column of the talk.
+    set h [winfo height .]
+    .chat.status configure -wraplength [expr {max(160, ($w >= $h * 1.3 ? int($w * 0.62) : $w) - 260)}]
     foreach c [winfo children .grant.list] {
         if {[winfo class $c] eq "TLabel"} { $c configure -wraplength [expr {$wrap - 40}] }
     }
@@ -415,25 +434,25 @@ proc ::workshop::ui::chatLayout {} {
     variable kb_h
     set w [winfo width .]
     set h [winfo height .]
-    grid forget .chat.face .chat.talk .chat.status
+    grid forget .chat.face .chat.talk .chat.strip
     foreach i {0 1} { grid columnconfigure .chat $i -weight 0 -minsize 0 }
     foreach i {1 2 3} { grid rowconfigure .chat $i -weight 0 -minsize 0 }
     if {$kb_h > 0} {
         grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
-        grid .chat.status -row 3 -column 0 -columnspan 2 -sticky we
+        grid .chat.strip -row 3 -column 0 -columnspan 2 -sticky we
         grid rowconfigure .chat 2 -weight 1
         grid columnconfigure .chat 0 -weight 1
     } elseif {$w >= $h * 1.3} {
         grid .chat.face -row 1 -column 0 -rowspan 3 -sticky nswe -padx {0 8}
         grid .chat.talk -row 1 -column 1 -rowspan 2 -sticky nswe
-        grid .chat.status -row 3 -column 1 -sticky we
+        grid .chat.strip -row 3 -column 1 -sticky we
         grid columnconfigure .chat 0 -minsize [expr {int($w * 0.36)}]
         grid columnconfigure .chat 1 -weight 1
         grid rowconfigure .chat 1 -weight 1
     } else {
         grid .chat.face -row 1 -column 0 -columnspan 2 -sticky nswe
         grid .chat.talk -row 2 -column 0 -columnspan 2 -sticky nswe
-        grid .chat.status -row 3 -column 0 -columnspan 2 -sticky we
+        grid .chat.strip -row 3 -column 0 -columnspan 2 -sticky we
         grid rowconfigure .chat 1 -minsize [expr {int($h * 0.28)}]
         grid rowconfigure .chat 2 -weight 1
         grid columnconfigure .chat 0 -weight 1
@@ -511,6 +530,7 @@ proc ::workshop::ui::send {} {
     set t [string trim [.chat.in.e get]]
     if {$t eq "" || $::workshop::session::busy} { return }
     .chat.in.e delete 0 end
+    pack forget .chat.retry .chat.settings
     log "\n$t\n" user
     ::workshop::session::ask $t
 }
@@ -527,6 +547,19 @@ proc ::workshop::ui::view {kind args} {
             voiceState [expr {$::workshop::session::busy ? "thinking" : "listening"}]
         }
         grant { grantShow {*}$args }
+        failure {
+            lassign $args what text
+            ::workshop::face::mood oops
+            log "$text\n" status
+            .chat.status configure -text $text
+            set ::workshop::ui::failed $what
+            pack .chat.retry -in .chat.strip -side right -padx {6 0} -before .chat.status
+            raise .chat.retry .chat.strip
+            if {$what eq "key"} {
+                pack .chat.settings -in .chat.strip -side right -padx {6 0} -before .chat.status
+                raise .chat.settings .chat.strip
+            }
+        }
         ran {
             lassign $args name n how msg
             if {$how eq "error"} {
