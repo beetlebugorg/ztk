@@ -1051,7 +1051,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (tcl_flag == null) tcl_flag = proj.tcl;
         if (allow_flag == null) allow_flag = try std.mem.join(a, ",", proj.allow);
         var exts: std.ArrayList(ztcl.runcmd.File) = .empty;
-        if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), proj, env, &exts, err)) return 1;
+        if (!try @import("runproject.zig").addExtensions(io, a, Io.Dir.cwd(), "ztk bundle", proj, env, true, &exts, err)) return 1;
         if (exts.items.len > 0) {
             const list = try a.alloc(appbin.File, exts.items.len);
             for (exts.items, list) |e, *f| f.* = .{ .name = e.name, .data = e.data };

@@ -2,7 +2,7 @@
 
 A small Markdown note: a window in Tcl, file work in Go, and fast counts in Rust, in one program with one interpreter. The folder has the example in two forms:
 
-1. **A project** (`ztcl.project`): the window `main.tcl` is the app, and the folders `go` and `rust` are extensions that the build compiles and puts in the app. `ztk run`, `ztk test`, and `ztk bundle` build the extensions and load them before the script.
+1. **A project** (`ztcl.project`): the window `main.tcl` is the app, and the folders `go` and `rust` are extensions that the build compiles and puts in the app. `ztk run --build-extensions`, `ztk test --build-extensions`, and `ztk bundle` build the extensions and load them before the script.
 2. **A Go program that embeds ztk** (`embed/`): a Go main program links libztk and a Rust static library, and runs the same `main.tcl`.
 
 ![The window of the example](../../docs/site/shots/polyglot-light.png)
@@ -17,8 +17,8 @@ The script calls Go and Rust, and each calls back into the script. Go gives the 
 
 ```sh
 cd examples/polyglot
-ztk run --allow file
-ztk test
+ztk run --build-extensions --allow file
+ztk test --build-extensions --allow file
 ztk bundle -o polyglot
 ```
 

@@ -948,7 +948,13 @@ fn mainHost(init: std.process.Init) !void {
                 } else |_| {}
             } else |_| {}
         }
-        const prep = (ztk.runproject.prepare(io, arena, dir, init.environ_map, err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
+        // `--build-extensions` among the flags lets the run build the
+        // commands in Rust and Go of the project.
+        const build_ext = for (args[2 + run_skip ..]) |a| {
+            if (a.len == 0 or a[0] != '-' or std.mem.eql(u8, a, "--")) break false;
+            if (std.mem.eql(u8, a, "--build-extensions")) break true;
+        } else false;
+        const prep = (ztk.runproject.prepare(io, arena, dir, init.environ_map, build_ext, err) catch |e| fail(err, "ztk run: {s}\n", .{@errorName(e)})) orelse {
             err.flush() catch {};
             std.process.exit(1);
         };
@@ -1072,7 +1078,9 @@ fn mainHost(init: std.process.Init) !void {
             rest = args[i..];
             break;
         }
-        if (std.mem.eql(u8, a, "--headless")) {
+        if (run_payload != null and std.mem.eql(u8, a, "--build-extensions")) {
+            // Read by `ztk run` above.
+        } else if (std.mem.eql(u8, a, "--headless")) {
             headless = true;
         } else if (std.mem.eql(u8, a, "--android")) {
             android = true;

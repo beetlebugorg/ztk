@@ -58,7 +58,7 @@ fn hostLocal(_: ?*anyopaque, a: Allocator) ?[]const u8 {
 }
 
 pub const usage =
-    \\usage: ztk test [--allow NAME,...] [FILE ...]
+    \\usage: ztk test [--allow NAME,...] [--build-extensions] [FILE ...]
     \\
     \\Runs the test files of the project of this folder (ztcl.project) with
     \\Tk on the headless backend: the words, or else each file *.test in the
@@ -71,6 +71,9 @@ pub const usage =
     \\to that file. Each one must be in the key allow of the project.
     \\--allow also takes the grants of ztk, hotkey, webview, and chromium, as
     \\the run of a program does.
+    \\
+    \\--build-extensions builds the commands in Rust and Go of the key
+    \\extensions. The build runs code of the project, so it needs the flag.
     \\
 ;
 
@@ -166,7 +169,10 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
     };
     if (!try @import("runproject.zig").addPath(io, a, dir, "ztk test", proj.tests, &files, err)) return 1;
     // The commands in Rust and Go of the project, loaded before each test file.
-    if (!try @import("runproject.zig").addExtensions(io, a, dir, proj, env, &files, err)) return 1;
+    const build_ext = for (args) |w| {
+        if (std.mem.eql(u8, w, "--build-extensions")) break true;
+    } else false;
+    if (!try @import("runproject.zig").addExtensions(io, a, dir, "ztk test", proj, env, build_ext, &files, err)) return 1;
     const loader = for (files.items) |f| {
         if (std.mem.eql(u8, f.name, ztcl.extensions.loader_name)) break true;
     } else false;
@@ -189,6 +195,7 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
     var k: usize = 0;
     while (k < args.len) : (k += 1) {
         const w = args[k];
+        if (std.mem.eql(u8, w, "--build-extensions")) continue;
         const list = if (std.mem.eql(u8, w, "--allow")) blk: {
             k += 1;
             if (k == args.len) {

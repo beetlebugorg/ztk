@@ -32,6 +32,9 @@ pub const usage =
     \\The flags of ztk go before the arguments of the script. A -- ends the
     \\flags, and the words after it are the arguments, in $argv.
     \\
+    \\  --build-extensions
+    \\               build the commands in Rust and Go of the key
+    \\               extensions: the build runs the code of the project
     \\  --help, -h   print this text and stop
     \\
 ;
@@ -54,7 +57,7 @@ pub const Prepared = struct {
 
 /// The payload of the project of the folder `dir`, or null after a
 /// message on `err`.
-pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.process.Environ.Map, err: *Io.Writer) !?Prepared {
+pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.process.Environ.Map, build: bool, err: *Io.Writer) !?Prepared {
     dir.access(io, "ztcl.project", .{}) catch {
         try err.print("ztk run: no ztcl.project in this folder: run a script with ztk FILE\n", .{});
         return null;
@@ -83,7 +86,7 @@ pub fn prepare(io: Io, a: std.mem.Allocator, dir: Io.Dir, env: *const std.proces
     for ([_][]const []const u8{ proj.files, proj.data }) |list| for (list) |path| {
         if (!try addPath(io, a, dir, "ztk run", path, &files, err)) return null;
     };
-    if (!try addExtensions(io, a, dir, proj, env, &files, err)) return null;
+    if (!try addExtensions(io, a, dir, "ztk run", proj, env, build, &files, err)) return null;
     return switch (try runcmd.payloadOf(a, proj, main_data, files.items)) {
         .ok => |p| .{
             .payload = p,
@@ -179,11 +182,20 @@ test "titleOf" {
 
 /// Builds the commands in Rust and Go of the project (the key
 /// `extensions` of ztcl.project, ztcl#2379) and adds their modules and
-/// the loader `ext/load.tcl` to `files`. A module whose sources did not
+/// the loader `ext/load.tcl` to `files`. Only the key names an
+/// extension: a Cargo.toml or a go.mod alone is none. The build runs
+/// code of the project before the user gives it a capability, so it
+/// needs `build`, the flag --build-extensions. A module whose sources did not
 /// change comes from the cache in `build/ext`. False after an error of
 /// the build, with its findings on `err`.
-pub fn addExtensions(io: Io, a: std.mem.Allocator, dir: Io.Dir, proj: anytype, env: *const std.process.Environ.Map, files: *std.ArrayList(runcmd.File), err: *Io.Writer) !bool {
+pub fn addExtensions(io: Io, a: std.mem.Allocator, dir: Io.Dir, cmd: []const u8, proj: anytype, env: *const std.process.Environ.Map, build: bool, files: *std.ArrayList(runcmd.File), err: *Io.Writer) !bool {
     const ext = ztcl.extensions;
+    const list = proj.extensions orelse return true;
+    if (list.len == 0) return true;
+    if (!build) {
+        try err.print("{s}: the project has extensions in Rust or Go, and their build runs code of the project: run {s} --build-extensions to build them\n", .{ cmd, cmd });
+        return false;
+    }
     const exts = try ext.plan(io, a, dir, proj);
     if (exts.len == 0) return true;
     const built = try ext.build(io, a, dir, exts, env, err);
@@ -226,7 +238,7 @@ test "ztk run: a project reads no file through a link, and main stays in the pro
         if (c.link) |l| try tmp.dir.symLink(io, try std.fmt.allocPrint(a, "{s}/{s}", .{ outside, l[1] }), l[0], .{});
         var err_buf: [1024]u8 = undefined;
         var err: Io.Writer = .fixed(&err_buf);
-        try std.testing.expect(try prepare(io, a, tmp.dir, &env, &err) == null);
+        try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) == null);
     }
     // A project with no link reads its files.
     var tmp = std.testing.tmpDir(.{});
@@ -237,5 +249,27 @@ test "ztk run: a project reads no file through a link, and main stays in the pro
     try tmp.dir.writeFile(io, .{ .sub_path = "d/x", .data = "x" });
     var err_buf: [1024]u8 = undefined;
     var err: Io.Writer = .fixed(&err_buf);
-    try std.testing.expect(try prepare(io, a, tmp.dir, &env, &err) != null);
+    try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) != null);
+}
+
+test "ztk run builds no extension without --build-extensions" {
+    const io = std.testing.io;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var env: std.process.Environ.Map = .init(a);
+    // A Cargo.toml alone names no extension, and the run builds nothing.
+    try tmp.dir.writeFile(io, .{ .sub_path = "main.tcl", .data = "puts hi\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "Cargo.toml", .data = "[package]\nname = \"x\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nmain main.tcl\n" });
+    var buf: [512]u8 = undefined;
+    var err: Io.Writer = .fixed(&buf);
+    try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) != null);
+    // The key names one: the run stops before the build.
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nmain main.tcl\nextensions {{path .}}\n" });
+    err = .fixed(&buf);
+    try std.testing.expect(try prepare(io, a, tmp.dir, &env, false, &err) == null);
+    try std.testing.expect(std.mem.indexOf(u8, err.buffered(), "--build-extensions") != null);
 }
