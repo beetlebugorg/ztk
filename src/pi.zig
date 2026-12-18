@@ -732,6 +732,21 @@ fn cmdCursor(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) zt
         _ = pi.cursor.show(true, 400, 240);
         return .{ .str = "" };
     }
+    if (std.mem.eql(u8, a, "drag")) {
+        // A test of the touch smoke with no touch: a drag across the
+        // screen with a report each 2 ms, then a lift and the fade.
+        var k: u32 = 0;
+        while (k < 300) : (k += 1) {
+            smokeMove(.{ 200 + k * 4, 200 + k });
+            smokeTick();
+            const t0 = now();
+            while (now() - t0 < 2000) {}
+        }
+        smokeMove(null);
+        const t0 = now();
+        while (now() - t0 < trail_life_us + 100_000) smokeTick();
+        return .{ .str = try std.fmt.allocPrint(i.alloc(), "trail {d} box {d}x{d}", .{ trail_len, box.w, box.h }) };
+    }
     if (std.mem.eql(u8, a, "status")) {
         const f = pi.cursor.info_answer;
         const g = pi.cursor.state_answer;
