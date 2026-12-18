@@ -16,7 +16,6 @@ command clipboard {
 
         A subcommand can have a short form of two or more letters, such as `clipboard ap` for `clipboard append`.
     }
-    difference {A subcommand of one letter, such as `clipboard a`, is an error. Tk 8.6.16 accepts each unique short form, also of one letter.}
     difference {Some errors still have the `-errorcode` `NONE`, except a wrong count of arguments. Tk 8.6.16 gives codes such as `TCL LOOKUP INDEX option` and `TK LOOKUP WINDOW`.}
     see {{clipboard append} {clipboard get} {clipboard clear}}
     example {

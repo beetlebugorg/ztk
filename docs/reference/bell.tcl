@@ -14,16 +14,14 @@ command bell {
     }
     returns {An empty string.}
     difference {`bell` makes no sound and shows no change. In Tk 8.6.16 on X11 it rings the bell of the display.}
-    difference {`bell -displayof .nope` gives an empty string, and `bell -displayof` with no window gives an empty string. Tk 8.6.16 gives the error `bad window path name ".nope"` for the first and a wrong # args error for the second.}
-    difference {The error of a bad option has the `-errorcode` `NONE`. Tk 8.6.16 gives `TCL LOOKUP INDEX option` and the bad word.}
     example {bell} {}
     example {
         entry .e
         bind .e <Key-Escape> {bell}
         bind .e <Key-Escape>
     } bell -note {A binding that rings the bell on a key the entry does not use.}
-    error {bell -foo} {bad option "-foo": must be -displayof or -nice} NONE
-    error {bell now} {bad option "now": must be -displayof or -nice} NONE
+    error {bell -foo} {bad option "-foo": must be -displayof or -nice} {TCL LOOKUP INDEX option -foo}
+    error {bell now} {bad option "now": must be -displayof or -nice} {TCL LOOKUP INDEX option now}
     option -displayof {
         value WINDOW
         type window

@@ -310,6 +310,8 @@ fn checkAttr(it: *ztcl.Interp, name: []const u8, s: []const u8) ztcl.Error!void 
     if (eq(name, "-family")) return;
     if (eq(name, "-size")) {
         if (sizeOf(s) == null) return options.notInt(it, s);
+        // Tk 8.6 needs an integer; Tk 9 takes a fraction.
+        if (!it.tcl9()) _ = std.fmt.parseInt(i64, std.mem.trim(u8, s, " \t\n"), 0) catch return options.notInt(it, s);
     } else if (eq(name, "-weight")) {
         if (!eq(s, "bold") and !eq(s, "normal")) return options.failCode(it, "TK LOOKUP -weight", s, "bad -weight value \"{s}\": must be normal, or bold", .{s});
     } else if (eq(name, "-slant")) {
@@ -445,10 +447,12 @@ fn winFamily(app: *App, family: []const u8, asked: []const u8) []const u8 {
 }
 
 /// The attribute list of `font actual` and `font configure`.
-fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[]const u8) ztcl.Error!Value {
+fn attrList(app: *App, d: FontDesc, lines: [2]bool, only: ?[]const u8, given: ?[]const u8, given_size: ?f64) ztcl.Error!Value {
     const it = app.it;
     const a = it.alloc();
-    const pts: i64 = @intFromFloat(@round(@as(f64, d.size) / app.scaling));
+    // A named font gives the size that the script set: a negative size
+    // is in pixels, as in Tk.
+    const pts: i64 = if (given_size) |g| @intFromFloat(@round(g)) else @intFromFloat(@round(@as(f64, d.size) / app.scaling));
     const family = given orelse winFamily(app, app.fonts.actualFamily(d), d.family);
     const items = [_][2]Value{
         .{ .{ .str = "-family" }, .{ .str = family } },
@@ -495,13 +499,17 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     const sub = try it.str(argv[1]);
     const subs = [_][]const u8{ "actual", "configure", "create", "delete", "families", "load", "measure", "metrics", "names" };
     var pick: ?[]const u8 = null;
+    var many = false;
     for (subs) |c| if (std.mem.startsWith(u8, c, sub) and sub.len > 0) {
-        if (pick != null) {
-            pick = null;
+        if (eq(c, sub)) {
+            pick = c;
+            many = false;
             break;
         }
+        if (pick != null) many = true;
         pick = c;
     };
+    if (many) return options.failCode(it, "TCL LOOKUP INDEX option", sub, "ambiguous option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
     const c = pick orelse return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be actual, configure, create, delete, families, measure, metrics, or names", .{sub});
     const a = it.alloc();
     if (eq(c, "actual")) {
@@ -530,15 +538,15 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             for (ch) |b| count += @intFromBool(b & 0xC0 != 0x80);
             if (count != 1) {
                 // Tcl_AppendLimitedToObj: at most 40 bytes, or 37 and "...".
-                if (ch.len <= 40) return it.fail("expected a single character but got \"{s}\"", .{ch});
+                if (ch.len <= 40) return it.failCode("TK VALUE FONT_SAMPLE", "expected a single character but got \"{s}\"", .{ch});
                 var cut: usize = 37;
                 while (cut > 0 and ch[cut] & 0xC0 == 0x80) cut -= 1;
-                return it.fail("expected a single character but got \"{s}...\"", .{ch[0..cut]});
+                return it.failCode("TK VALUE FONT_SAMPLE", "expected a single character but got \"{s}...\"", .{ch[0..cut]});
             }
         }
         try check(app, try it.str(argv[2]));
         const d = try resolve(app, argv[2]);
-        return attrList(app, d, underlineOf(app, argv[2]), only, null);
+        return attrList(app, d, underlineOf(app, argv[2]), only, null, null);
     }
     if (eq(c, "configure")) {
         if (argv.len < 3) return it.wrongArgs("font configure fontname ?-option value ...?");
@@ -549,8 +557,8 @@ pub fn cmdFont(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         // Its family is empty until the script sets one, as in wish.
         if (n.attrs.size == null and !isStandard(name)) d.size = 0;
         const fam: ?[]const u8 = n.attrs.family orelse if (isStandard(name)) null else "";
-        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null, fam);
-        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]), fam);
+        if (argv.len == 3) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, null, fam, n.attrs.size);
+        if (argv.len == 4) return attrList(app, d, .{ n.attrs.underline, n.attrs.overstrike }, try it.str(argv[3]), fam, n.attrs.size);
         var attrs = n.attrs;
         try setPairs(app, &attrs, argv[3..]);
         n.attrs = attrs;

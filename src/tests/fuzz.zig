@@ -48,3 +48,23 @@ test "fuzz: ttk::notebook -width and -height are integers in Tcl 8.6 mode (ztk#2
         try t.expectEqualStrings(c[1], try h.eval(s));
     }
 }
+
+test "bell, clipboard, font, and option answer as wish 8.6 (#695)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const cases = [_][2][]const u8{
+        .{ "clipboard clear; clipboard a x; clipboard get", "0 x" },
+        .{ "font c", "1 {ambiguous option \"c\": must be actual, configure, create, delete, families, measure, metrics, or names} {TCL LOOKUP INDEX option c}" },
+        .{ "font create f1 -size -20; font configure f1 -size", "0 -20" },
+        .{ "font create f2 -size 12.5", "1 {expected integer but got \"12.5\"} {TCL VALUE INTEGER}" },
+        .{ "font actual {Helvetica 12} -size extra", "1 {expected a single character but got \"extra\"} {TK VALUE FONT_SAMPLE}" },
+        .{ "bell -displayof .nope", "1 {bad window path name \".nope\"} {TK LOOKUP WINDOW .nope}" },
+        .{ "bell -foo", "1 {bad option \"-foo\": must be -displayof or -nice} {TCL LOOKUP INDEX option -foo}" },
+    };
+    for (cases) |c| {
+        var buf: [256]u8 = undefined;
+        const s = try std.fmt.bufPrint(&buf, "set c [catch {{{s}}} r]; if {{$c}} {{list $c $r $::errorCode}} else {{list $c $r}}", .{c[0]});
+        try t.expectEqualStrings(c[1], try h.eval(s));
+    }
+}

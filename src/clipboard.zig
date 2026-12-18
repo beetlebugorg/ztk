@@ -161,7 +161,7 @@ fn option(it: *ztcl.Interp, text: []const u8, names: []const []const u8, list: [
     var found: ?usize = null;
     for (names, 0..) |n, i| {
         if (eq(n, text)) return i;
-        if (text.len > 1 and std.mem.startsWith(u8, n, text)) {
+        if (text.len > 0 and std.mem.startsWith(u8, n, text)) {
             if (found != null) return it.fail("ambiguous option \"{s}\": must be {s}", .{ text, list });
             found = i;
         }
