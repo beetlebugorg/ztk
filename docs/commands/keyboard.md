@@ -185,6 +185,15 @@ A pressed special key is darker until the release.
 
 ![The word hello typed key by key on the phone form: the popup of each letter shows above it while it is pressed](../site/shots/keyboard-typing-light.png)
 
+### Events
+
+When the keyboard shows, the toplevel of its window gets the virtual event `<<KeyboardShown>>`, with the height of the keyboard in logical pixels in `%d`. When it hides, the toplevel gets `<<KeyboardHidden>>` with `%d` 0. A screen can make room for the keys with them:
+
+```tcl
+bind . <<KeyboardShown>> {.form configure -pady [list 0 %d]}
+bind . <<KeyboardHidden>> {.form configure -pady 0}
+```
+
 ## Return value
 
 `state` and `emoji state` give a dict, `emoji groups` and `emoji search` give a list, `language` gives the name of the language, and `field` gives the kind of the field. The other subcommands give an empty string.

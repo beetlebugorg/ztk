@@ -557,6 +557,18 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.recent_n = 0;
     s.emoji.close();
     sendInsets(app, win, true);
+    announce(app, win, true);
+}
+
+/// Sends `<<KeyboardShown>>` or `<<KeyboardHidden>>` to the toplevel of
+/// the window, with the height of the keyboard in logical pixels in %d
+/// (0 when it hides), so a script can make room for the keys.
+fn announce(app: *App, win: *plat.Window, on: bool) void {
+    const top = app.topOfWindow(win) orelse return;
+    const h = if (on) layerHeight(app, top.geom.w, top.geom.h) else 0;
+    var buf: [16]u8 = undefined;
+    const d = std.fmt.bufPrint(&buf, "{d}", .{h}) catch return;
+    app.virtualEventData(top, if (on) "KeyboardShown" else "KeyboardHidden", d);
 }
 
 fn hideNow(app: *App) void {
@@ -570,6 +582,7 @@ fn hideNow(app: *App) void {
     const win: *plat.Window = @ptrCast(@alignCast(@constCast(s.win.?)));
     s.win = null;
     sendInsets(app, win, false);
+    announce(app, win, false);
     if (app.topOfWindow(win)) |top| top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
 }
 

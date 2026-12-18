@@ -42,3 +42,18 @@ test "keyboard: -maxwidth and -anchor keep the keys, the touches, and the popups
     const failed = try h.eval(@embedFile("keyboard_width.tcl"));
     try std.testing.expectEqualStrings("0", failed);
 }
+
+test "keyboard: <<KeyboardShown>> and <<KeyboardHidden>> on the toplevel give the height in %d" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const r = try h.eval(
+        \\set ::e {}
+        \\bind . <<KeyboardShown>> {lappend ::e shown [expr {%d > 0 && %d == [dict get [ztk::keyboard state] height]}]}
+        \\bind . <<KeyboardHidden>> {lappend ::e hidden %d}
+        \\entry .e; pack .e; ztk::keyboard configure -mode on; focus .e; ztk::keyboard show; update
+        \\ztk::keyboard show; ztk::keyboard hide; update
+        \\set ::e
+    );
+    try std.testing.expectEqualStrings("shown 1 hidden 0", r);
+}
