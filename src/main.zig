@@ -47,6 +47,7 @@ const usage =
     \\       ztk help [COMMAND]                                  the usage of ztk, or of run, test, bundle, runtime, get, or sdk
     \\       ztk test [--allow NAMES] [FILE...]                  run the tests of the project of this folder headless, with tcltest
     \\       ztk direct list                                     list the screens and the input devices for --direct, with a command for each screen
+    \\       ztk direct perf [options]                           time the scroll and drag scenes on --direct and print a report
     \\  --headless               use the headless backend and the CPU renderer; on Linux, the apps with the same
     \\                           folder in ZTK_HEADLESS_DISPLAY share one display: selections, send, and winfo interps
     \\  --mcp                    run the script headless, then serve the MCP tools of ztk::debug on stdin and stdout
@@ -966,6 +967,12 @@ fn mainHost(init: std.process.Init) !void {
         ztk.direct.list(gpa, out) catch |e| fail(err, "ztk direct list: {s}\n", .{@errorName(e)});
         try out.flush();
         std.process.exit(0);
+    }
+    if (plain and ztk.direct_enabled and args.len >= 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "perf")) {
+        const code = ztk.direct_perf.run(gpa, arena, io, init.environ_map, args[0], args[3..], out, err) catch |e| fail(err, "ztk direct perf: {s}\n", .{@errorName(e)});
+        out.flush() catch {};
+        err.flush() catch {};
+        std.process.exit(code);
     }
     if (plain and args.len > 1 and std.mem.eql(u8, args[1], "test")) {
         for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {

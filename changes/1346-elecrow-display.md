@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **`--direct` selects the touch panel that fits the screen, reads absolute-pointer panels with `BTN_LEFT`, and has `ztk direct perf` for a test report (ztk#1346).** `ztk direct list` prints the axis ranges of each touch panel. The backend uses KMS on any HDMI or DSI connector with the Vulkan renderer when the screen shows its images. The Elecrow DIS85101D and the ILITEK ILI2130 panel have their USB touch ranges in the list.

@@ -26,7 +26,7 @@ const Window = plat.Window;
 
 pub const Kind = enum { keyboard, mouse, touch };
 
-const Axis = struct { min: i32 = 0, max: i32 = 1 };
+pub const Axis = struct { min: i32 = 0, max: i32 = 1 };
 
 const Device = struct {
     fd: i32,
@@ -121,10 +121,67 @@ pub fn busOfConnector(name: []const u8) ?Bus {
     return null;
 }
 
+/// The touch devices found in /sys/class/input, for `chooseTouch`.
+pub const TouchCandidate = struct {
+    n: u32,
+    bus: Bus,
+    ranges: ?[2]Axis = null,
+    /// True for a panel with `BTN_TOUCH` or protocol B slots. A companion
+    /// absolute pointer of the same device has neither.
+    full: bool = false,
+};
+
+/// The index of the touch panel for an output of `out_px` pixels on a
+/// connector of `bus`. A panel on the bus of the connector wins; among
+/// those, the ranges that fit the output win, then a full panel over an
+/// absolute pointer. Without a panel on the bus, the ranges choose.
+pub fn chooseTouch(cands: []const TouchCandidate, out_px: ?[2]u32, bus: ?Bus) ?usize {
+    if (cands.len == 0) return null;
+    var best: ?usize = null;
+    var best_bus: u8 = 2;
+    var best_score: f32 = std.math.inf(f32);
+    var best_full: bool = false;
+    for (cands, 0..) |c, idx| {
+        const bus_rank: u8 = if (bus) |b| (if (c.bus == b) 0 else 1) else 0;
+        const score: f32 = if (out_px) |sz| if (c.ranges) |r| fitScore(r, sz[0], sz[1]) else std.math.inf(f32) else 0;
+        const better = if (best == null) true else if (bus_rank != best_bus) bus_rank < best_bus else if (score != best_score) score < best_score else c.full and !best_full;
+        if (better) {
+            best = idx;
+            best_bus = bus_rank;
+            best_score = score;
+            best_full = c.full;
+        }
+    }
+    return best;
+}
+
+/// How well the axis ranges fit an output of W by H pixels. Lower is
+/// better. It compares the aspect ratio of the ranges with that of the
+/// output in its two orientations, and then their spans with the pixels.
+pub fn fitScore(r: [2]Axis, w: u32, h: u32) f32 {
+    if (w == 0 or h == 0) return 0;
+    const rw: f32 = @floatFromInt(@max(@as(i64, r[0].max) - r[0].min, 1));
+    const rh: f32 = @floatFromInt(@max(@as(i64, r[1].max) - r[1].min, 1));
+    const fw: f32 = @floatFromInt(w);
+    const fh: f32 = @floatFromInt(h);
+    const a_out = fw / fh;
+    const a_dev = rw / rh;
+    const e0 = @abs(a_dev / a_out - 1);
+    const e90 = @abs((1 / a_dev) / a_out - 1);
+    const a_err = @min(e0, e90);
+    const s0 = @max(@abs(rw - fw) / fw, @abs(rh - fh) / fh);
+    const s90 = @max(@abs(rh - fw) / fw, @abs(rw - fh) / fh);
+    const s_err = @min(s0, s90);
+    return a_err + 0.05 * s_err;
+}
+
 pub const Input = struct {
-    /// With a value, `discover` opens only the touch panels on this bus, when
-    /// one is there: each app of two screens takes the panel of its screen.
+    /// With a value, `discover` prefers the touch panels on this bus: each
+    /// app of two screens takes the panel of its screen.
     touch_bus: ?Bus = null,
+    /// The output size in pixels before rotation, to choose the touch panel
+    /// by its axis ranges when there are several.
+    output_px: ?[2]u32 = null,
     gpa: std.mem.Allocator,
     devices: std.ArrayListUnmanaged(Device) = .empty,
     touch: touch_mod.Touch,
@@ -179,6 +236,9 @@ pub const Input = struct {
         const has_rel = hasBit(ev_text, sys.EV_REL);
         const has_abs = hasBit(ev_text, sys.EV_ABS);
         if (has_abs and hasBit(key_text, sys.BTN_TOUCH)) return .touch;
+        // Some HID panels are an absolute pointer with BTN_LEFT and no
+        // BTN_TOUCH. A mouse has relative axes as well.
+        if (has_abs and has_key and hasBit(key_text, sys.BTN_LEFT) and !has_rel) return .touch;
         if (has_rel and has_key and hasBit(key_text, sys.BTN_LEFT)) return .mouse;
         if (has_key and hasBit(key_text, 30)) return .keyboard;
         return null;
@@ -205,24 +265,65 @@ pub const Input = struct {
     }
 
     /// Finds the devices in /dev/input. It reads the capability files of /sys/class/input.
+    /// Of the touch panels, it opens one: the one whose bus and axis ranges
+    /// fit this screen. Keyboards and mice open as they are.
     pub fn discover(i: *Input) !void {
-        // The bus filter holds only when a touch panel is on that bus.
-        const want: ?Bus = if (i.touch_bus) |b| blk: {
-            var k: u32 = 0;
-            while (k < max_devices) : (k += 1) {
-                if ((kindOfEvent(k) catch continue) == .touch and busOf(k) == b) break :blk b;
-            }
-            break :blk null;
-        } else null;
+        var cands: [max_devices]TouchCandidate = undefined;
+        var nc: usize = 0;
         var n: u32 = 0;
         while (n < max_devices) : (n += 1) {
-            if (want) |b| if ((kindOfEvent(n) catch .keyboard) == .touch and busOf(n) != b) continue;
+            const kind = kindOfEvent(n) catch continue;
+            if (kind != .touch) continue;
+            cands[nc] = .{
+                .n = n,
+                .bus = busOf(n),
+                .ranges = eventRanges(n),
+                .full = isFullTouch(n),
+            };
+            nc += 1;
+        }
+        const pick = chooseTouch(cands[0..nc], i.output_px, i.touch_bus);
+        n = 0;
+        while (n < max_devices) : (n += 1) {
+            const kind = kindOfEvent(n) catch continue;
+            if (kind == .touch) {
+                const chosen = if (pick) |p| cands[p].n == n else false;
+                if (!chosen) continue;
+            }
             i.addEvent(n) catch |e| switch (e) {
                 error.TooManyDevices, error.OutOfMemory => return e,
                 error.NotInputDevice, error.UnknownDevice => {},
                 else => std.debug.print("ztk: cannot open /dev/input/event{d}: {s}\n", .{ n, @errorName(e) }),
             };
         }
+    }
+
+    /// True for a touch panel with `BTN_TOUCH` or protocol B slots. A
+    /// companion absolute pointer of the same device has neither.
+    pub fn isFullTouch(n: u32) bool {
+        return hasCapBit(n, "key", sys.BTN_TOUCH) or hasCapBit(n, "abs", sys.ABS_MT_SLOT);
+    }
+
+    /// True when a capability file of /dev/input/eventN has `bit`.
+    fn hasCapBit(n: u32, file: []const u8, bit: u32) bool {
+        var path: [96]u8 = undefined;
+        var buf: [512]u8 = undefined;
+        const base = std.fmt.bufPrint(&path, "/sys/class/input/event{d}/device/capabilities/{s}", .{ n, file }) catch return false;
+        const text = hexFile(base, &buf) orelse return false;
+        return hasBit(text, bit);
+    }
+
+    /// The axis ranges of /dev/input/eventN from EVIOCGABS. Null when the
+    /// device cannot open or has no absolute axes.
+    pub fn eventRanges(n: u32) ?[2]Axis {
+        var path: [48]u8 = undefined;
+        const p = std.fmt.bufPrint(&path, "/dev/input/event{d}", .{n}) catch return null;
+        const fd = sys.open(p, .{ .ACCMODE = .RDONLY, .NONBLOCK = true }) catch return null;
+        defer _ = linux.close(fd);
+        const x = absRange(fd, sys.ABS_X) orelse absRange(fd, sys.ABS_MT_POSITION_X);
+        const y = absRange(fd, sys.ABS_Y) orelse absRange(fd, sys.ABS_MT_POSITION_Y);
+        if (x == null or y == null) return null;
+        return .{ x.?, y.? };
     }
 
     /// Adds the device at `path` (`--input`). For /dev/input/eventN, or a
@@ -489,7 +590,9 @@ pub const Input = struct {
     fn handle(i: *Input, d: *Device, ev: sys.InputEvent, now_ms: u64, out: *std.ArrayListUnmanaged(Event), window: *Window) !void {
         switch (ev.type) {
             sys.EV_KEY => {
-                if (ev.code == sys.BTN_TOUCH and d.kind == .touch) {
+                // A touch panel with BTN_TOUCH or an absolute pointer with
+                // BTN_LEFT and no BTN_TOUCH: the key starts and ends a touch.
+                if (d.kind == .touch and (ev.code == sys.BTN_TOUCH or ev.code == sys.BTN_LEFT)) {
                     d.touching = ev.value != 0;
                 } else try i.handleKey(d, ev.code, ev.value, now_ms, out, window);
             },
@@ -1041,6 +1144,68 @@ test "evdev: the kinds of the devices of a Raspberry Pi 5" {
     try std.testing.expectEqual(@as(?Kind, .mouse), I.kindOf("17", "70000 0 0 0 0"));
     // A USB keyboard.
     try std.testing.expectEqual(@as(?Kind, .keyboard), I.kindOf("120013", "1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe"));
+    // The QDtech MPI1001 of the DIS85101D: protocol B, 5 slots, USB.
+    try std.testing.expectEqual(@as(?Kind, .touch), I.kindOf("1b", "400 0 0 0 0 0"));
+    // The companion absolute pointer of the ILITEK panel: ABS_X/Y and
+    // BTN_LEFT, no BTN_TOUCH and no relative axes.
+    try std.testing.expectEqual(@as(?Kind, .touch), I.kindOf("1b", "1f0000 0 0 0 0"));
+    // An absolute pointer that also reports a relative axis is a mouse.
+    try std.testing.expectEqual(@as(?Kind, .mouse), I.kindOf("1f", "1f0000 0 0 0 0"));
+}
+
+test "evdev: an absolute pointer with BTN_LEFT starts and ends a touch" {
+    const p = try pipePair();
+    defer _ = linux.close(p[1]);
+    var win: Window = .{ .size = .{ .w = 100, .h = 50 } };
+    var inp = Input.init(t.allocator, .{ .debounce_ms = 0 }, win.size);
+    defer inp.deinit();
+    try inp.addFd(p[0], .touch, .{ .{ .min = 0, .max = 100 }, .{ .min = 0, .max = 50 } });
+    try rec(p[1], sys.EV_ABS, sys.ABS_X, 50);
+    try rec(p[1], sys.EV_ABS, sys.ABS_Y, 25);
+    try rec(p[1], sys.EV_KEY, sys.BTN_LEFT, 1);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    try rec(p[1], sys.EV_KEY, sys.BTN_LEFT, 0);
+    try rec(p[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    try inp.read(10, &out, &win);
+    try t.expectEqual(@as(usize, 2), out.items.len);
+    try t.expectEqual(event.TouchPhase.began, out.items[0].touch.phase);
+    try t.expectEqual(event.TouchPhase.ended, out.items[1].touch.phase);
+    try t.expect(@abs(out.items[0].touch.x - 50) < 1 and @abs(out.items[0].touch.y - 25) < 1);
+}
+
+test "evdev: the touch panel whose ranges fit the screen is chosen" {
+    const qd = [_]Axis{ .{ .min = 0, .max = 1280 }, .{ .min = 0, .max = 800 } };
+    const goodix = [_]Axis{ .{ .min = 0, .max = 720 }, .{ .min = 0, .max = 1280 } };
+    const ilitek = [_]Axis{ .{ .min = 0, .max = 16384 }, .{ .min = 0, .max = 16384 } };
+    // The two panels of a Pi with a DSI panel and an HDMI screen: each
+    // output takes the panel whose ranges fit it.
+    const cands = [_]TouchCandidate{
+        .{ .n = 1, .bus = .i2c, .ranges = goodix, .full = true },
+        .{ .n = 2, .bus = .usb, .ranges = qd, .full = true },
+    };
+    try t.expectEqual(@as(?usize, 1), chooseTouch(&cands, .{ 1280, 800 }, .usb));
+    try t.expectEqual(@as(?usize, 0), chooseTouch(&cands, .{ 720, 1280 }, .i2c));
+    // The bus of the connector wins over a panel with no pixel-scale ranges.
+    const ai = [_]TouchCandidate{
+        .{ .n = 1, .bus = .i2c, .ranges = goodix, .full = true },
+        .{ .n = 2, .bus = .usb, .ranges = ilitek, .full = true },
+    };
+    try t.expectEqual(@as(?usize, 1), chooseTouch(&ai, .{ 2560, 1440 }, .usb));
+    // The ILITEK panel has a companion absolute pointer with no slots and
+    // no BTN_TOUCH. The full panel wins.
+    const il = [_]TouchCandidate{
+        .{ .n = 2, .bus = .usb, .ranges = ilitek, .full = true },
+        .{ .n = 3, .bus = .usb, .ranges = ilitek, .full = false },
+    };
+    try t.expectEqual(@as(?usize, 0), chooseTouch(&il, .{ 2560, 1440 }, .usb));
+    // A panel with no pixel-scale ranges is selected when it is the only one.
+    const only = [_]TouchCandidate{.{ .n = 2, .bus = .usb, .ranges = ilitek, .full = true }};
+    try t.expectEqual(@as(?usize, 0), chooseTouch(&only, .{ 2560, 1440 }, .usb));
+    try t.expectEqual(@as(?usize, null), chooseTouch(&.{}, .{ 1280, 800 }, .usb));
+    // The fit score puts an exact aspect and scale first.
+    try t.expect(fitScore(qd, 1280, 800) < fitScore(goodix, 1280, 800));
 }
 
 test "evdev: the event number of an --input path" {

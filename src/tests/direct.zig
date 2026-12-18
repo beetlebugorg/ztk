@@ -234,6 +234,25 @@ test "direct: a tap on Count through the touch pipe runs its command" {
     try t.expectEqualStrings("Clicks: 1", try w.eval("set msg"));
 }
 
+test "direct: a tap from an absolute pointer with BTN_LEFT runs its command" {
+    // Some HID panels send BTN_LEFT and no BTN_TOUCH. The direct backend
+    // treats that panel as touch, not as a mouse button.
+    var w: World = undefined;
+    try w.init();
+    defer w.deinit();
+    const c = w.app.find(".count").?;
+    const x: i32 = c.geom.x + @divTrunc(c.geom.w, 2);
+    const y: i32 = c.geom.y + @divTrunc(c.geom.h, 2);
+    try World.rec(w.pipe_touch[1], sys.EV_ABS, sys.ABS_X, x);
+    try World.rec(w.pipe_touch[1], sys.EV_ABS, sys.ABS_Y, y);
+    try World.rec(w.pipe_touch[1], sys.EV_KEY, sys.BTN_LEFT, 1);
+    try World.rec(w.pipe_touch[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    try World.rec(w.pipe_touch[1], sys.EV_KEY, sys.BTN_LEFT, 0);
+    try World.rec(w.pipe_touch[1], sys.EV_SYN, sys.SYN_REPORT, 0);
+    _ = try w.eval("update");
+    try t.expectEqualStrings("Clicks: 1", try w.eval("set msg"));
+}
+
 // ---- The console and the failure paths. A fake host stands in for the terminal. ----
 
 const console = @import("../platform/console.zig");

@@ -236,19 +236,34 @@ The desktop gets each shortcut with the name of `add` (`hotkey1`, `hotkey2`, and
 
 ## A device with no desktop
 
-The direct backend draws on the framebuffer of the kernel, with no Wayland or X server, for a device such as a panel with a touch screen. It reads the keyboard, the mouse, and the touch panel from `/dev/input`. A touch is button 1.
+The direct backend draws on the display of the kernel, with no Wayland or X server, for a device such as a panel with a touch screen. It uses KMS on any connector, such as `HDMI-A-1` or `DSI-2`, and takes the first connected connector by default. With KMS, Vulkan draws into the images that the screen shows, with no copy, and the CPU renderer draws when Vulkan cannot start. It uses the framebuffer when KMS is not available. It reads the keyboard, the mouse, and the touch panel from `/dev/input`. A touch is button 1.
 
 ```sh
-ztk --direct --direct-unsafe-test-device --fb /dev/fb0 --rotate 90 app.tcl
+ztk --direct --direct-unsafe-test-device --connector HDMI-A-1 app.tcl
 ```
+
+`ztk direct list` prints the screens, the input devices with the ranges of each touch panel, and a command for each connected screen. With no `--input`, the backend opens one touch panel: the one on the bus of the connector, whose ranges fit the size of the screen, and a full panel over its companion absolute pointer. Give `--input DEVICE` to choose a panel.
 
 | Option | Description |
 |---|---|
+| `--connector NAME` | The connector for KMS, as `HDMI-A-1` or `DSI-2` (default: the first connected). |
+| `--output NAME` | `auto` (KMS, else framebuffer), `kms`, `framebuffer`, or `vulkan`. |
+| `--renderer NAME` | `auto`, `cpu`, or `vulkan`. |
 | `--fb DEVICE` | The framebuffer. The default is `/dev/fb0`. |
 | `--rotate 0\|90\|180\|270` | The rotation of the panel. |
+| `--touch-rotate 0\|90\|180\|270` | The turn of the touch panel against the display. |
 | `--touch-debounce MS` | Joins two touches that come within MS milliseconds. |
+| `--input DEVICE` | An input device, as `/dev/input/event1` or a link in `/dev/input/by-id`; give it again for more. |
 | `--tty DEVICE` | The virtual terminal, such as `/dev/tty1`. |
 | `--splash ART` | The splash at the start: `lamplighter` (the default), `none`, or a PNG or SVG file. |
+
+`ztk direct perf` runs the scroll and drag scenes for a set time with `ZTK_FRAME_STATS=1`, and prints a report with the board, the kernel, the mode, the touch panel and its ranges, and the frame and input times. Run it as root on the active VT, in the repository:
+
+```sh
+sudo zig-out/bin/ztk direct perf --time 10
+```
+
+Give `--connector NAME` for a specific screen, `--input DEVICE` for a specific touch panel, or `--renderer cpu` to compare the GPU and CPU renderers.
 
 ### The splash
 

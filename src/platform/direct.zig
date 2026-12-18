@@ -214,8 +214,9 @@ pub const Direct = struct {
         d.console = c;
         errdefer d.deinit();
         if (opts.input.len == 0) {
-            // The touch panel of this screen only, when its bus tells it apart.
-            if (opts.connector) |name| d.input.touch_bus = evdev.busOfConnector(name);
+            // The touch panel of this screen only: the one on its bus or
+            // the one whose ranges fit its size.
+            if (k) |x| d.input.touch_bus = evdev.busOfConnector(x.name()) else if (opts.connector) |name| d.input.touch_bus = evdev.busOfConnector(name);
             try d.input.discover();
         } else for (opts.input) |path| {
             d.input.addPath(path) catch |e| {
@@ -247,16 +248,19 @@ pub const Direct = struct {
         const d = try gpa.create(Direct);
         errdefer gpa.destroy(d);
         const size = if (k) |x| x.imageSize() else fb.?.imageSize();
+        const native: [2]u32 = if (k) |x| .{ x.width, x.height } else .{ fb.?.width, fb.?.height };
         const rotation = if (k) |x| x.rotation else fb.?.rotation;
         const logical: geom.Size = .{
             .w = @max(num.pxRound(@as(f64, @floatFromInt(size[0])) / scale), 1),
             .h = @max(num.pxRound(@as(f64, @floatFromInt(size[1])) / scale), 1),
         };
+        var input = evdev.Input.init(gpa, .{ .rotation = addRotation(rotation, opts.touch_rotation), .debounce_ms = opts.touch_debounce_ms }, logical);
+        input.output_px = native;
         d.* = .{
             .gpa = gpa,
             .fb = fb,
             .kms = k,
-            .input = evdev.Input.init(gpa, .{ .rotation = addRotation(rotation, opts.touch_rotation), .debounce_ms = opts.touch_debounce_ms }, logical),
+            .input = input,
             .logical = logical,
             .scale = scale,
             .frame_clock = opts.frame_clock,
@@ -837,11 +841,15 @@ pub fn list(gpa: std.mem.Allocator, out: *std.Io.Writer) !void {
         var p: [64]u8 = undefined;
         var buf: [128]u8 = undefined;
         const name = readText(try std.fmt.bufPrint(&p, "/sys/class/input/event{d}/device/name", .{n}), &buf);
-        try out.print("  /dev/input/event{d:<3} {s:<8} {s:<5} {s}\n", .{ n, @tagName(kind), @tagName(evdev.busOf(n)), name });
+        try out.print("  /dev/input/event{d:<3} {s:<8} {s:<5} {s}", .{ n, @tagName(kind), @tagName(evdev.busOf(n)), name });
+        if (evdev.Input.eventRanges(n)) |r| {
+            try out.print("  x {d}..{d}, y {d}..{d}", .{ r[0].min, r[0].max, r[1].min, r[1].max });
+        }
+        try out.writeAll("\n");
         any = true;
     }
     if (!any) try out.writeAll("  none: no device in /dev/input, or no access (the group input)\n");
-    try out.writeAll("Commands (each takes the touch panel on the bus of its screen)\n");
+    try out.writeAll("Commands (each takes the touch panel whose bus and ranges fit its screen; --input DEVICE chooses one)\n");
     var first = true;
     for (scr.items) |*s| {
         if (!s.connected) continue;

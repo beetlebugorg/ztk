@@ -1,7 +1,13 @@
 # The scene of ztk#1298 for --direct: 300 rows of two labels and a button in
 # a canvas window item, the size of the screen. The canvas scrolls by 6
-# pixels every 16 ms, down and up, 600 times, and the window closes. Run it
-# with ZTK_FRAME_STATS=1 for the times of the frames (docs/dev/direct-gpu.md).
+# pixels every 16 ms, down and up, and the window closes. Run it with
+# ZTK_FRAME_STATS=1 for the times of the frames (docs/dev/direct-gpu.md).
+# The optional argument is the time in milliseconds (default 9600, 600
+# steps). `ztk direct perf` runs it for a set time.
+set run_ms 9600
+if {[llength $argv] > 0} {set run_ms [lindex $argv 0]}
+set steps [expr {int(($run_ms + 8) / 16)}]
+if {$steps < 1} {set steps 1}
 set W [winfo screenwidth .]; set H [winfo screenheight .]
 wm geometry . ${W}x$H
 canvas .c -yscrollincrement 1 -highlightthickness 0
@@ -22,11 +28,11 @@ update
 .c configure -scrollregion [.c bbox all]
 set n 0; set dir 6
 proc step {} {
-    global n dir
+    global n dir steps
     .c yview scroll $dir units
     incr n
     if {$n % 150 == 0} {set dir [expr {-$dir}]}
-    if {$n >= 600} {destroy .; return}
+    if {$n >= $steps} {destroy .; return}
     after 16 step
 }
 after 500 step

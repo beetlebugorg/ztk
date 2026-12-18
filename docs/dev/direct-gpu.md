@@ -51,6 +51,12 @@ showed. Times are p50 / p99 in microseconds.
 
 The framebuffer has no flip to wait for, so its draw time has no wait.
 
+## Touch selection and the perf kit
+
+With no `--input`, the backend opens one touch panel. It prefers a panel on the bus of the connector (I2C for DSI, USB for HDMI and DP), then the panel whose `ABS_X` and `ABS_Y` ranges fit the screen size, and a panel with `BTN_TOUCH` or protocol B slots over a companion absolute pointer. A panel that sends `BTN_LEFT` and no `BTN_TOUCH` is a touch panel. `ztk direct list` prints the ranges of each touch panel, and `--input DEVICE` chooses one.
+
+`ztk direct perf` runs `bench/direct-scroll.tcl` (ztk#1298) and `bench/direct-drag.tcl` (ztk#1340) for a set time each with `ZTK_FRAME_STATS=1`. It prints the board, the kernel, the mode, the selected touch panel and its ranges, and the frame, draw, input-to-draw, and input-to-vblank times. Run it in the repository on the active VT. The optional time argument of each scene gives the duration in milliseconds.
+
 ## Time from a touch to the screen
 
 `bench/direct-drag.tcl` pans the same scene with a finger of `ztk::inject`

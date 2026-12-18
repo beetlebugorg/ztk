@@ -124,6 +124,7 @@ foreach s {runtime get sdk} {
     row "$s --help" 0 1 "^usage: ztk $s" [run $ztk $s --help]
 }
 lappend covered direct
+row "direct perf --help" 0 1 "^usage: ztk direct perf" [run $ztk direct perf --help]
 
 # Each subcommand of ztk --help has rows.
 lassign [run $ztk --help] code help

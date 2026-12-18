@@ -30,6 +30,7 @@ pub const console = if (direct_enabled) @import("platform/console.zig") else @im
 pub const touch = @import("platform/touch.zig");
 pub const keymap = @import("platform/keymap.zig");
 pub const direct = if (direct_enabled) @import("platform/direct.zig") else @import("platform/direct_off.zig");
+pub const direct_perf = if (direct_enabled) @import("platform/direct_perf.zig") else struct {};
 pub const vkdisplay = if (@import("build_options").vulkan) @import("platform/vkdisplay.zig") else struct {};
 pub const wayland_enabled = @import("build_options").wayland;
 pub const appkit_enabled = @import("build_options").appkit;

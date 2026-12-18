@@ -26,7 +26,7 @@ The X11 client has no menus outside the window, no input method, no drags, no tr
 
 ## The direct backend
 
-`--direct` needs `--direct-unsafe-test-device`, because the backend does not take full control of the virtual terminal: it sets no keyboard mode and does not handle a switch of the terminal. It has one window, the CPU renderer, and the keys of the US layout.
+`--direct` needs `--direct-unsafe-test-device`, because the backend does not take full control of the virtual terminal: it sets no keyboard mode and does not handle a switch of the terminal. It has one window, the keys of the US layout, and the CPU renderer when Vulkan cannot start. It does not use a swapchain on a display plane (`VK_KHR_display`).
 
 ## Accessibility
 
