@@ -97,6 +97,8 @@ pub const ztk_host = struct {
 };
 
 const built_script = @embedFile("pi_script");
+/// The zip payload of an app (`zig build pi -Dpi-app=ZIP`), or empty.
+const built_app = @embedFile("pi_app");
 
 /// The slot of the script: a tool of the build host writes a new script
 /// into the image file, after the magic, with no build (tools in the
@@ -525,6 +527,26 @@ fn fail(msg: []const u8) u32 {
     return 1;
 }
 
+/// Mounts the app of the image and sources its scripts in the order of
+/// its manifest. The app keeps the capabilities of the shell: the
+/// `allow` line of the manifest gives it no more.
+fn runApp() void {
+    const m = ztk.appbin.mount(&it, gpa, built_app) catch |e| {
+        pi.printf("tclos: the app does not mount: {s}\n", .{@errorName(e)});
+        return;
+    };
+    for (m.before) |path| sourceApp(path);
+    sourceApp(m.main);
+}
+
+fn sourceApp(path: []const u8) void {
+    const cmd = std.fmt.allocPrint(gpa, "source {{{s}}}", .{path}) catch return;
+    defer gpa.free(cmd);
+    app.runScript(cmd) catch {
+        pi.printf("tclos: error in {s}: {s}\n", .{ path, it.str(it.result) catch "out of memory" });
+    };
+}
+
 fn run() u32 {
     // The A/B boot, before the Wi-Fi takes the SDIO host: the fallback
     // may start the next kernel of the card here, and not return.
@@ -624,7 +646,7 @@ fn run() u32 {
     // The first frame of the splash before the script loads, so the screen
     // goes from black to the splash at once.
     step();
-    app.runScript(script()) catch {
+    if (built_app.len > 0) runApp() else app.runScript(script()) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
     // The animation of the splash starts after the load of the script, so
