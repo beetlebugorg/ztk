@@ -9,8 +9,9 @@
 //! the offset and the length into the slot of the copy. The runtime of a
 //! target is the `ztk` program of that target.
 //!
-//! At the start, `own` reads the slot of this program. With a payload,
-//! `mount` mounts it at `//zipfs:/app` and gives the main script, the
+//! At the start, `own` reads the slot of this program, then only the
+//! bytes of the payload from the program file. With a payload, `mount`
+//! mounts it at `//zipfs:/app` and gives the main script, the
 //! capabilities, and the root of the manifest. `payload` and `build` use
 //! only byte slices, so the browser build also runs them.
 //!
@@ -111,9 +112,14 @@ pub fn describe(e: anyerror) []const u8 {
 pub fn own(io: Io, a: std.mem.Allocator) !?[]const u8 {
     const r = bn.payloadRange() orelse return null;
     const exe = try std.process.executablePathAlloc(io, a);
-    const whole = try Io.Dir.cwd().readFileAlloc(io, exe, a, .unlimited);
-    if (r.off > whole.len or whole.len - r.off < r.len) return error.PayloadPastEnd;
-    return whole[@intCast(r.off)..][0..@intCast(r.len)];
+    // Only the bytes of the payload: the runtime before it is most of
+    // the file, and it would stay in memory for the whole run.
+    const f = try Io.Dir.cwd().openFile(io, exe, .{});
+    defer f.close(io);
+    const buf = try a.alloc(u8, @intCast(r.len));
+    const n = try f.readPositionalAll(io, buf, r.off);
+    if (n != buf.len) return error.PayloadPastEnd;
+    return buf;
 }
 
 /// The start of an app of a payload.
