@@ -538,7 +538,7 @@ fn run() u32 {
     it.output = .{ .ctx = null, .write = write };
     it.hosts.clock = pi.timer.clock;
     it.hosts.event = pi.timer.event;
-    it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.socket)) catch return fail("no memory");
+    it.allow(@backingInt(ztcl.interp.Capability.clock) | @backingInt(ztcl.interp.Capability.event) | @backingInt(ztcl.interp.Capability.socket) | @backingInt(ztcl.interp.Capability.channels)) catch return fail("no memory");
     // The network of the shell: HTTP and HTTPS to any IPv4 host. Each
     // program gets only the hosts of its manifest (ztcl#2530).
     it.hosts.net = .{ .allow = &shell_net };
