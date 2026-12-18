@@ -475,7 +475,7 @@ fn dotRemove() void {
 
 fn dotPlace() void {
     const want = dot_want orelse return;
-    if (!pi_fb.buffer.xrgb or chrome_rows.width < dot_side or screen_h < dot_side) return;
+    if (!(if (pi_fb.buffer) |b| b.xrgb else false) or chrome_rows.width < dot_side or screen_h < dot_side) return;
     if (!dot_img_ok) {
         for (0..dot_side) |j| for (0..dot_side) |i| {
             dot_img[j * dot_side + i] = pi.cursor.dotPixel(dot_side, @intCast(i), @intCast(j), 0xff7a45);
