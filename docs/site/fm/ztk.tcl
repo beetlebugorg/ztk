@@ -1044,7 +1044,13 @@ proc z::oneLine {text n} {
 # first widget or command in its bold start gives its area by the table
 # below, then the keywords of the second table, then Core.
 proc z::area {entry} {
-    if {[regexp -line {^<!--[ ]*area:[ ]*(.+?)[ ]*-->$} $entry -> a]} { return $a }
+    # A named area starts with a capital, and a name of compatibility is
+    # Compatibility: "compatibility" and "Tk compatibility" made groups of
+    # their own.
+    if {[regexp -line {^<!--[ ]*area:[ ]*(.+?)[ ]*-->$} $entry -> a]} {
+        if {[regexp -nocase {compatib} $a]} { return Compatibility }
+        return [string toupper $a 0 0]
+    }
     set b [title $entry]
     set map {
         Canvas {canvas draw photo image bitmap}
