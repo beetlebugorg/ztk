@@ -24,10 +24,12 @@
 //! `tests/*.test` below the folder of the key `tests`, in sorted order.
 //!
 //! A file can get more capabilities (ztk#1921): `--allow NAME,...` gives
-//! them to each file, and the lines `#: allow NAME ...` before the first
+//! them to each file. The lines `#: allow NAME ...` before the first
 //! command of a file (the form of the `ztcl` runner, `scriptallow.zig` of
-//! ztcl) give them to that file. Each one must be in the key `allow` of
-//! the project, so a test gets no more than the app.
+//! ztcl) name what the file needs. Each one must be in the key `allow` of
+//! the project, so a test gets no more than the app, and be given with
+//! `--allow`: the files of a project do not give themselves a capability
+//! that the user did not name.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -67,8 +69,9 @@ pub const usage =
     \\each test passes.
     \\
     \\A file has only the capability embedded. --allow gives more to each
-    \\file, and the lines "#: allow NAME ..." at the top of a file give more
-    \\to that file. Each one must be in the key allow of the project.
+    \\file. The lines "#: allow NAME ..." at the top of a file name what that
+    \\file needs; each one must be in the key allow of the project and be
+    \\given with --allow.
     \\--allow also takes the grants of ztk, hotkey, webview, and chromium, as
     \\the run of a program does.
     \\
@@ -269,6 +272,12 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
             bad += 1;
             continue;
         }
+        // A line of the file asks; the user gives with --allow. The key
+        // allow of the project is the most a file can get, not consent.
+        if (!try consented(a, out, name, lines, given)) {
+            bad += 1;
+            continue;
+        }
         const c = try runFile(gpa, io, payload, tcl, name, given | lines, grants, loader, out) orelse {
             bad += 1;
             try out.flush();
@@ -284,6 +293,24 @@ pub fn run(io: Io, gpa: Allocator, a: Allocator, dir: Io.Dir, env: *const std.pr
         try out.writeAll("\n");
     }
     return if (sum.failed == 0 and bad == 0) 0 else 1;
+}
+
+/// Whether the capabilities of the lines "#: allow" of a file are given
+/// with --allow; prints the others. A file of the project cannot give
+/// itself a capability that the user did not name.
+fn consented(a: Allocator, w: *Io.Writer, what: []const u8, bits: u64, given: u64) !bool {
+    const extra = bits & ~given;
+    if (extra == 0) return true;
+    var names: std.ArrayList(u8) = .empty;
+    inline for (comptime std.enums.values(ztcl.interp.Capability)) |c| {
+        const bit: u64 = @backingInt(c);
+        if (bit != 0 and std.math.isPowerOfTwo(bit) and extra & bit != 0) {
+            if (names.items.len > 0) try names.append(a, ',');
+            try names.appendSlice(a, @tagName(c));
+        }
+    }
+    try w.print("ztk test: {s}: the file asks for {s}: run ztk test --allow {s} to give it\n", .{ what, names.items, names.items });
+    return false;
 }
 
 /// The bits of the names of the key allow, or null with an unknown name.
@@ -428,4 +455,28 @@ test "ztk test: the names of the key allow are capabilities and grants" {
     try std.testing.expect(bitsOf(&.{"nosuch"}) == null);
     const g = grantsOf(&.{ "clock", "chromium", " hotkey" });
     try std.testing.expect(g.hotkey and g.webview and g.chromium);
+}
+
+test "ztk test: a line #: allow of a file gives nothing that --allow does not give" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "ztcl.project", .data = "format 1\nkind app\nname t\nversion 0.1.0\nmain main.tcl\nallow {exec}\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "main.tcl", .data = "" });
+    try tmp.dir.createDirPath(io, "tests");
+    try tmp.dir.writeFile(io, .{ .sub_path = "tests/x.test", .data = "#: allow exec\ntest exec-1 {} -body { llength [info commands exec] } -result 1\n" });
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    var env: std.process.Environ.Map = .init(std.testing.allocator);
+    defer env.deinit();
+    var out_buf: [2048]u8 = undefined;
+    var err_buf: [2048]u8 = undefined;
+    var out: Io.Writer = .fixed(&out_buf);
+    var err: Io.Writer = .fixed(&err_buf);
+    try std.testing.expectEqual(@as(u8, 1), try run(io, std.testing.allocator, arena.allocator(), tmp.dir, &env, &.{}, &out, &err));
+    try std.testing.expect(std.mem.indexOf(u8, out.buffered(), "--allow exec") != null);
+    try std.testing.expect(std.mem.indexOf(u8, out.buffered(), "Passed") == null);
+    // With --allow exec the user gives it.
+    out = .fixed(&out_buf);
+    try std.testing.expectEqual(@as(u8, 0), try run(io, std.testing.allocator, arena.allocator(), tmp.dir, &env, &.{ "--allow", "exec" }, &out, &err));
 }

@@ -18,7 +18,7 @@ The script calls Go and Rust, and each calls back into the script. Go gives the 
 ```sh
 cd examples/polyglot
 ztk run --allow file
-ztk test
+ztk test --allow file
 ztk bundle -o polyglot
 ```
 

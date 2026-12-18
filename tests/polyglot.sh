@@ -73,7 +73,7 @@ elif ! rustup target list --installed 2>/dev/null | grep -qx wasm32-wasip1; then
 elif ! go env GOVERSION | grep -Eq '^go1\.(2[4-9]|[3-9][0-9])'; then
     echo "SKIP: the project form: a Go extension needs Go 1.24 or later"
 else
-    (cd "$root/examples/polyglot" && timeout 600 "$ztk" test) >"$work/project.log" 2>&1
+    (cd "$root/examples/polyglot" && timeout 600 "$ztk" test --allow file) >"$work/project.log" 2>&1
     rc=$?
     if [ "$rc" -eq 0 ] && grep -q "Failed	0" "$work/project.log"; then
         echo "ok: ztk test of the project with its Rust and Go extensions"
