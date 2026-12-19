@@ -42,7 +42,10 @@ permissions:
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  # A deploy of main runs to its end: a land every few minutes cancelled
+  # each deploy before it ended, so the site stayed on an old commit. The
+  # newest waiting run of main goes next. A check branch still cancels.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
