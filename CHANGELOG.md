@@ -2,6 +2,43 @@
 
 ## Unreleased
 
+## v1.0.0-beta.24 (2026-12-19)
+
+`ztcl::websocket` in a web app with the grant `web:websocket`; CSS `translate`, `scale`, `rotate`, and `transform`, on Vulkan and in the CPU raster; a check in each release that each Linux program reaches a Vulkan driver, and a fix of the static program for it; a playground that waits for Run on a shared link; a safer run of a project and of an app from a URL; images that cannot crash the program; touch in under 10 ms, a smoke cursor, and the setup with a phone on TclOS.
+
+- **`--direct` selects the touch panel that fits the screen, reads absolute-pointer panels with `BTN_LEFT`, and has `ztk direct perf` for a test report (ztk#1346).** `ztk direct list` prints the axis ranges of each touch panel. The backend uses KMS on any HDMI or DSI connector with the Vulkan renderer when the screen shows its images. The Elecrow DIS85101D and the ILITEK ILI2130 panel have their USB touch ranges in the list.
+- `.c bind` with the id of an item that does not exist gives the error `item "N" doesn't exist` with the error code `TK LOOKUP CANVAS_ITEM N`, as wish 8.6 does, in place of an empty result.
+- An empty `-activeforeground` of a button, checkbutton, radiobutton, or label, an empty `-selectforeground` of a listbox, text, or canvas, and an empty `-disabledforeground` of a listbox are accepted, as in wish 8.6, in place of the error `unknown color name ""`.
+- `ztk::snapshot` of a window shows the app of a child interpreter that is embedded with `safe::loadTk -use`, and any toplevel embedded with `-use`, in its container.
+- **An animation with `-delay`, or one that changes nothing, now runs when nothing else draws** (ztk#2451, ztk#2452): a frame with nothing to draw still asks for the next frame while an animation waits or runs, so the animation starts at the end of its delay and ends with its `-command`.
+- `rotate`, `scale`, and `transform` now map the quads of a widget, on Vulkan and in the CPU raster, in place of drawing a picture of it first. Text and edges stay sharp. Direct3D 12, Metal, the web build, and the Pi keep the picture for now.
+- CSS `scale`, `rotate`, `transform`, and `transform-origin` turn, scale, and skew a widget and its children, in a rule, a transition, or `@keyframes`. Each renderer draws the same pixels. The layout, `winfo`, and the hit tests keep the box of the geometry manager (see Animation).
+- CSS `translate` moves the paint of a widget and its children by an offset, in a rule, a transition, or `@keyframes`. The layout, `winfo`, and the hit tests keep the place of the geometry manager (see Animation).
+- The test of the title of a project frees its text.
+- `ztk --gpu-info` opens Vulkan with no window and prints the device. The release checks that the static and the glibc Linux programs reach Mesa lavapipe.
+- The static Linux program loads lavapipe: the ELF loader gives `__timezone`, `__daylight`, and `__tzname`.
+- **`tools/pi-app.tcl` writes the app zip of a TclOS image** (ztcl#2530): it draws the art of the app, adds the manifest, and writes the zip for `zig build pi -Dpi-app=ZIP`.
+- A window app that stops for want of the capability `env` asks in the sealed capability dialog, which the script cannot answer or change. No Tcl runs after the script to ask.
+- `ztk run`, `ztk test`, and `ztk bundle` of a project read no file through a symbolic link, and the key `main` is a relative path in the project, as the other keys of files are.
+- `ztk run` and `ztk test` build the extensions in Rust and Go of a project only with the new flag `--build-extensions`, because the build runs code of the project before the user gives it a capability. A `Cargo.toml` or a `go.mod` with no key `extensions` is no extension.
+- An app from a URL keeps only an allowlist of the commands of `ztk::`. The games, the documents and their recent list, the package fetch, the share sheet, and the helpers of the spell check and of the shared display are gone there, `tk appdata` and `tk documents` give an empty string, and another app of the shared display cannot read its clipboard or send it a script.
+- The console of `ztk bundle --target web --serve` and the log of a WebAssembly app print each control character as `\xHH`, and the server takes a log line only from its own page on loopback.
+- An answer "Always allow" counts only for the same folder of the project and the same `--root`. `ztk run FOLDER` keys the answer on FOLDER, not on the current folder, and when the real path of the folder cannot be read, ztk asks and stores nothing.
+- `ztk run` turns on the capabilities of a project only after the consent, `ztk::tree` lists no widget of the sealed permission dialog, `ztk --ios` and `ztk --android` build in a new temporary folder of the user only, the command `ztk::priv::get_ci` is gone, and the gate checks the hash of the Chrome download.
+- **A bad image file can no longer crash ztk or ask for gigabytes of memory.** The SVG reader refuses a number too large for its math, such as `1e999`, and holds the piece count of each curve to its range. PNG and GIF decodes stop at 8,192 by 8,192 pixels, the largest photo of `ztk::photo`. `ztk::photo resize` checks each side before its aspect-ratio math.
+- **A shared playground link shows its code and waits for Run (ztk site).** The playground no longer runs code from a `#code=` link on load. A shared link uses no saved files, the playground sets compute and memory limits, the test hooks of the page act only on a loopback host, and an `example` query must name an example.
+- **Touch on TclOS answers in under 10 ms** (ztcl#2530): the Wi-Fi core polls the USB touch panel each 2 ms and hands the newest report to the app, so the delay from the panel to the app is 0.6 ms at the median and 3 to 5 ms at p99 (`tclos::touch`). A short lift of the finger in a drag no longer ends the drag.
+- **A smoke cursor on TclOS** (ztcl#2530): `tclos::cursor on` draws a puff of smoke at the finger, a trail that fades, and a ring of smoke that rolls out from each tap.
+- **`ztcl::crypto random` uses the RNG of the Pi** on TclOS, and `tclos::hvs` and `tclos::pv` read and write the registers of the display (ztcl#2530).
+- `tk inactive` gives -1 in a safe interpreter again, as Tk does.
+- A web app can use `ztcl::websocket` on the WebSocket of the page with the grant `allow: ["web:websocket"]` of `mount` and `Interp`. The npm package has `ztcl-web.mjs` and `webidl-table.mjs` for it. ztk follows ztcl 86b86920.
+- A page that instantiates `ztk.wasm` itself gives the import `ztcl_host.web` next to `ztcl_host.dom`.
+- Workshop: the icons of the home screen draw from the event loop, a few pixels at a time, and a picture of the cache loads in a step of its own, so no frame waits for them.
+- Workshop: the icons of the built-in programs come from `zig build workshop-art`, which draws them at the size of the screen, and a start scales them, and the home screen scales its icons, dock, and text on a screen larger than 1080 lines, such as 4K.
+- Workshop: each built-in program of the home screen has a drawn icon, an object with soft light and a faint grain of dots, kept in a cache on disk after the first draw.
+- Workshop: set up a TclOS board with a phone. On the first run with no network, the board starts its own Wi-Fi with a random name and password and shows it as a QR code. A second code opens a one-time page on the board, where the phone types the home Wi-Fi and the API key. The board then closes its network and joins the home Wi-Fi. The page serves only the first phone, and the network closes after 10 minutes with no request. The QR encoder (versions 1 to 10, level M) is in Tcl.
+- Workshop: after the setup, Settings has "Type on phone": a phone on the same Wi-Fi scans a code and types the key on a one-time page of the board.
+
 ## v1.0.0-beta.23 (2026-12-18)
 
 TclOS: ztk runs with no OS on the Raspberry Pi Zero 2 W, with the GPU and the other cores of the Pi; the Workshop, the first-run app of TclOS, with Bit, a home screen of hexagons, and the setup of the Wi-Fi and the key for touch; each test of the Tk 8.6.16 and Tk 9.1.0 suites that applies to ztk passes; the errors of wish for `event`, `font`, `option`, `wm`, and the ttk containers; four more types of `ttk::progressbar`; Tk on Windows: embedded toplevels, `wm`, and fonts.
