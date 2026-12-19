@@ -7,7 +7,8 @@
 #   chunk TEXT            a piece of the answer as it streams
 #   answer TEXT           the whole answer
 #   status TEXT           a line for the user
-#   grant NAME SERVICES   asks the user; the view calls `granted` after
+#   grant NAME SERVICES SPEC   asks the user (SPEC: the services of
+#                         the manifest, with the `why` of each); the view calls `granted` after
 #   ran NAME N ok|error MSG
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
@@ -150,7 +151,7 @@ proc ::workshop::session::Answer {text} {
     set ask {}
     foreach s $wanted { if {![dict exists $grants $s]} { lappend ask $s } }
     if {[llength $ask]} {
-        Tell grant $name $ask
+        Tell grant $name $ask [dict get $a manifest services]
         return
     }
     Run $name $n

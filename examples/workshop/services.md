@@ -52,6 +52,7 @@ Each program comes with a manifest. TclOS makes the interpreter of the program w
 - `prompt` stays with the program, so that a new prompt can change it or make it again.
 - `store.scope` is `own` (the folder of the program) or `shared` (the library of the user, in typed folders).
 - `net.hosts` limits the network to a list of hosts: `"net": { "hosts": ["api.example.com"] }`.
+- `why` gives, in one short sentence for the person, what the program does with `net`, `audio.in`, or `bt`: `"net": { "hosts": ["api.open-meteo.com"], "why": "Get the forecast for your town." }`. The grant shows it.
 
 [↑ Contents](#contents)
 
@@ -198,7 +199,7 @@ More rules:
 
 ## Rules for the model
 
-1. Ask only for the services that the prompt needs.
+1. Ask only for the services that the prompt needs. Give `net`, `audio.in`, and `bt` a `why`: one short sentence that tells the person what the program does with it.
 2. Use the standard commands of Tcl and Tk where they exist.
 3. Trap `SVC DENIED` and `SVC UNAVAILABLE`, and show a clear message on the screen. When a controller goes away, say so, and wait for `<<PadAttach>>`.
 4. Save the work of the user only in standard formats.

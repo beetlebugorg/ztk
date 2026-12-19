@@ -30,18 +30,35 @@ namespace eval ::workshop::ui {
     variable wifi_step 0
     variable thinking_lines {"Hmm, let me think…" "Counting braces…" "Reading the manual pages…" "Sketching it out…" "Thinking in Tcl…"}
     variable partial ""
-    # What each service lets a program do, for the grant screen.
+    # What each service of the manifest (services.md) lets a program do.
     variable about {
         display "Draw its window on the screen."
-        timer "Run code later or at a steady pace."
         store "Keep its own files on this device."
-        "pick and save" "Open and save the files that you pick."
-        ask "Ask you a question in a dialog."
+        input "Read the keys, the touches, and a gamepad."
+        audio.out "Play sound."
+        audio.in "Record sound from the microphone or the AUX input."
         net "Reach the hosts that it names on the network."
-        "keys and pointer" "Read the keys, the touches, and the pointer."
-        gamepad "Read a gamepad."
-        audio "Play and record sound."
-        Bluetooth "Talk to Bluetooth devices."
+        bt "Talk to Bluetooth devices."
+    }
+    # The name of each service for people.
+    variable label {
+        display Display
+        store Files
+        input "Keys and touch"
+        audio.out Speaker
+        audio.in Microphone/AUX
+        net Network
+        bt Bluetooth
+    }
+    # The services that reach past the program: the network, the
+    # microphone, and devices. Only these are asked; the rest stay in the
+    # program's own window and folder, and are granted.
+    variable asked {net audio.in bt}
+    # The question of each asked service, when it is the only one.
+    variable question {
+        net "Let %s use the network?"
+        audio.in "Let %s use the microphone or AUX in?"
+        bt "Let %s talk to Bluetooth devices?"
     }
 }
 
@@ -93,9 +110,20 @@ proc ::workshop::ui::show {name} {
     if {$name eq "programs"} { place forget .programs.d }
 }
 
+# A font of the family of FONT, LINE pixels high, with more options.
+proc ::workshop::ui::sized {font px args} {
+    if {$font eq ""} { set font TkDefaultFont }
+    set f [font actual $font]
+    dict set f -size -$px
+    foreach {k v} $args { dict set f $k $v }
+    return $f
+}
+
 proc ::workshop::ui::build {} {
     wm title . Workshop
     wm minsize . 320 320
+    # The help lines are read at the length of an arm on a small panel.
+    set ::workshop::ui::help [sized TkFixedFont 16]
     # A small screen, such as the panel of TclOS or a phone, gets the
     # whole screen; a desktop gets a window of the size of the panel.
     if {[winfo screenwidth .] <= 1024 || [winfo screenheight .] <= 600} {
@@ -131,7 +159,7 @@ proc ::workshop::ui::build {} {
     listbox .wifi.list -height 4 -activestyle none -exportselection 0 -borderwidth 0 -highlightthickness 1
     ttk::label .wifi.pl -text PASSWORD -style Caption.TLabel
     ttk::entry .wifi.pw -show • -width 10
-    ttk::label .wifi.note -text "" -style Status.TLabel -wraplength 600
+    ttk::label .wifi.note -text "" -style Status.TLabel -font $::workshop::ui::help -wraplength 600
     ttk::frame .wifi.keys
     ttk::button .wifi.scan -text "Look again" -command ::workshop::ui::wifiScan
     ttk::button .wifi.join -text "Join  →" -command ::workshop::ui::wifiJoin -style Accent.TButton
@@ -169,7 +197,7 @@ proc ::workshop::ui::build {} {
         if {$i ne ""} { .setup.model set [.setup.mlist get $i] }
     }
     bind .setup.mlist <Double-1> ::workshop::ui::saveSetup
-    ttk::label .setup.note -text "The key stays on this device. I never show it again." -style Status.TLabel -wraplength 600
+    ttk::label .setup.note -text "The key stays on this device. I never show it again." -style Status.TLabel -font $::workshop::ui::help -wraplength 600
     ttk::frame .setup.keys
     ttk::button .setup.list -text "List the models" -command ::workshop::ui::listModels
     ttk::button .setup.save -text "Next  →" -command ::workshop::ui::saveSetup -style Accent.TButton
@@ -210,9 +238,11 @@ proc ::workshop::ui::build {} {
     # its own place: the setup and the conversation.
     ::workshop::face::create .face
     ttk::frame .chat.talk
-    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand {.chat.sb set} -highlightthickness 0
+    text .chat.log -wrap word -height 3 -state disabled -yscrollcommand ::workshop::ui::chatScroll -highlightthickness 0
     ttk::scrollbar .chat.sb -command {.chat.log yview}
-    pack .chat.sb -in .chat.talk -side right -fill y
+    # The bar shows only when the talk is longer than the log. Its place
+    # stays as a margin, so the log keeps one width.
+    .chat.talk configure -padding [list 0 0 [winfo reqwidth .chat.sb] 0]
     pack .chat.log -in .chat.talk -side left -fill both -expand 1
     raise .chat.log .chat.talk
     raise .chat.sb .chat.talk
@@ -225,13 +255,13 @@ proc ::workshop::ui::build {} {
     .chat.log tag configure name-bit -foreground #ff7a3a -font {TkDefaultFont 11 bold} -spacing1 14
     .chat.log tag configure code -foreground #8f8a80 -font TkFixedFont
     .chat.log tag configure bit -font {TkDefaultFont 20}
-    ttk::label .chat.status -text "" -style Status.TLabel -wraplength 600
+    ttk::label .chat.status -text "" -style Status.TLabel -font $::workshop::ui::help -wraplength 600
     # The strip under the talk: the status, and after a failure the
     # buttons Retry and Settings.
     # The start: the question, and ideas that a tap puts in the entry.
     ttk::frame .chat.start
     ttk::label .chat.start.q -text "What do you want to build today?" -style Hero.TLabel -justify center
-    ttk::label .chat.start.hint -text "Say it, or type it. A tap on an idea starts you off." -style Status.TLabel -justify center
+    ttk::label .chat.start.hint -text "Say it, or type it. A tap on an idea starts you off." -style Status.TLabel -font $::workshop::ui::help -justify center
     ttk::frame .chat.start.ideas
     foreach {n t} {timer "A big kitchen timer" weather "A weather board" game "A game for two" notes "A notes pad"} {
         ttk::button .chat.start.ideas.$n -text $t -style Idea.TButton -command [list ::workshop::ui::idea $t]
@@ -244,6 +274,9 @@ proc ::workshop::ui::build {} {
     ttk::button .chat.settings -text Settings -command {::workshop::ui::show setup}
     pack .chat.status -in .chat.strip -side left -fill x -expand 1
     raise .chat.status .chat.strip
+    # Bit asks for a service in the talk; these answer it.
+    ttk::button .chat.yes -text "Sure" -command {::workshop::ui::askAnswer 1} -style Accent.TButton
+    ttk::button .chat.no -text "Not now" -command {::workshop::ui::askAnswer 0}
     ttk::frame .chat.in
     ttk::entry .chat.in.e -placeholder "Tell Bit what to build…"
     ttk::button .chat.in.send -text Send -command ::workshop::ui::send -style Accent.TButton
@@ -267,15 +300,13 @@ proc ::workshop::ui::build {} {
     # The grant of services.
     ttk::frame .grant -padding 24
     ttk::label .grant.t -style Title.TLabel
-    ttk::label .grant.what -text "The program asks for these services:"
     ttk::frame .grant.list
-    ttk::label .grant.note -style Status.TLabel -text "Clear a service to deny it. You can run the program again to change this."
+    ttk::label .grant.note -style Status.TLabel -font $::workshop::ui::help -text "Clear a service to deny it. You can run the program again to change this."
     ttk::frame .grant.b
     ttk::button .grant.b.allow -text Allow -command {::workshop::ui::grantDone 1} -style Accent.TButton
     ttk::button .grant.b.deny -text "Deny all" -command {::workshop::ui::grantDone 0}
     pack .grant.b.allow .grant.b.deny -side right -padx 4
     pack .grant.t -anchor w
-    pack .grant.what -anchor w -pady 8
     pack .grant.b -side bottom -fill x
     pack .grant.list -anchor w -fill x
     pack .grant.note -anchor w -pady 8
@@ -294,8 +325,8 @@ proc ::workshop::ui::build {} {
     # The program that is picked: its name, its state, and its keys.
     ttk::frame .programs.d -padding 20 -style Sheet.TFrame
     ttk::label .programs.d.name -style Hero.TLabel
-    ttk::label .programs.d.tag -style Status.TLabel
-    ttk::label .programs.d.meta -style Status.TLabel
+    ttk::label .programs.d.tag -style Status.TLabel -font $::workshop::ui::help
+    ttk::label .programs.d.meta -style Status.TLabel -font $::workshop::ui::help
     ttk::frame .programs.d.b
     foreach {w t c} {run Run runSelected pin "Pin to home" pinSelected boot "Start at boot" bootSelected code Code codeSelected del Delete deleteSelected} {
         ttk::button .programs.d.b.$w -text $t -command ::workshop::ui::$c
@@ -310,7 +341,7 @@ proc ::workshop::ui::build {} {
     ttk::button .code.bar.back -text Back -command {::workshop::ui::show programs}
     pack .code.bar.t -side left
     pack .code.bar.back -side right
-    text .code.t -wrap none -state disabled -font TkFixedFont -yscrollcommand {.code.sb set}
+    text .code.t -wrap word -state disabled -font [sized TkFixedFont 19] -yscrollcommand {.code.sb set}
     ttk::scrollbar .code.sb -command {.code.t yview}
     pack .code.bar -fill x -pady {0 6}
     pack .code.sb -side right -fill y
@@ -318,11 +349,13 @@ proc ::workshop::ui::build {} {
 
     # The run of a program: its display is in the frame .run.host.
     ttk::frame .run
-    ttk::frame .run.bar -padding 4
-    ttk::label .run.bar.t
-    ttk::button .run.bar.stop -text Stop -command ::workshop::ui::stopRun
+    # The bar and Stop are 44 pixels high: a touch target.
+    ttk::frame .run.bar -padding {8 4} -height 56
+    ttk::label .run.bar.t -font [sized [ttk::style lookup TLabel -font] 18 -weight bold]
+    ttk::button .run.bar.stop -text Stop -command ::workshop::ui::stopRun -padding {24 12}
+    pack propagate .run.bar 0
     pack .run.bar.t -side left
-    pack .run.bar.stop -side right
+    pack .run.bar.stop -side right -ipady 8
     frame .run.host -container 1 -background black
     pack .run.bar -fill x
     pack .run.host -fill both -expand 1
@@ -519,6 +552,21 @@ proc ::workshop::ui::voiceStart {} {
     }
 }
 
+# The scroll command of the log: it sets the bar, and shows the bar in
+# the margin of .chat.talk only when the talk does not fit.
+proc ::workshop::ui::chatScroll {first last} {
+    .chat.sb set $first $last
+    if {$first > 0 || $last < 1} {
+        if {![winfo ismapped .chat.sb] && [winfo manager .chat.sb] eq ""} {
+            .chat.talk configure -padding 0
+            pack .chat.sb -in .chat.talk -side right -fill y -before .chat.log
+        }
+    } elseif {[winfo manager .chat.sb] ne ""} {
+        pack forget .chat.sb
+        .chat.talk configure -padding [list 0 0 [winfo reqwidth .chat.sb] 0]
+    }
+}
+
 proc ::workshop::ui::voiceStop {} {
     if {![voiceReady]} { return }
     catch {tclos::voice stop}
@@ -578,7 +626,7 @@ proc ::workshop::ui::fit {w {force 0}} {
     if {!$force && [info exists fitted] && $fitted == $w} { return }
     set fitted $w
     set wrap [expr {max(200, $w - 64)}]
-    foreach l {.setup.note .grant.what .grant.note} { $l configure -wraplength $wrap }
+    foreach l {.setup.note .grant.note} { $l configure -wraplength $wrap }
     # The status wraps beside Retry and Settings, in the column of the talk.
     set h [winfo height .]
     .chat.status configure -wraplength [expr {max(160, ($w >= $h * 1.3 ? int($w * 0.62) : $w) - 260)}]
@@ -1036,31 +1084,92 @@ proc ::workshop::ui::voice {line} {
     return $line
 }
 
-proc ::workshop::ui::grantShow {name services} {
+# The line under an asked service: the reason that the program gives in
+# its manifest, else what the service lets it do. The network adds its
+# hosts.
+proc ::workshop::ui::reason {s spec} {
+    set d [expr {[dict exists $spec $s] ? [dict get $spec $s] : {}}]
+    set why [expr {[catch {dict get $d why} w] || $w eq "" ? [dict get $::workshop::ui::about $s] : $w}]
+    if {$s eq "net" && ![catch {dict get $d hosts} h] && [llength $h]} {
+        append why "\n[join $h {, }]"
+    }
+    return $why
+}
+
+# What Bit says to ask for a service: the reason of the program, then
+# what it needs, in the words of a person.
+# What a program does with each asked service, as Bit says it.
+set ::workshop::ui::need {
+    net "go online"
+    audio.in "use the microphone or AUX in"
+    bt "connect to Bluetooth"
+}
+
+# One question for all the asked services: what the program would do
+# and why, joined as a person says it. "Get the forecast." in the
+# manifest becomes "to get the forecast".
+proc ::workshop::ui::askLine {name asks spec} {
+    set parts {}
+    foreach s $asks {
+        set d [expr {[dict exists $spec $s] ? [dict get $spec $s] : {}}]
+        set p [dict get $::workshop::ui::need $s]
+        if {$s eq "net" && ![catch {dict get $d hosts} h] && [llength $h]} {
+            append p " ([join $h {, }])"
+        }
+        if {![catch {dict get $d why} w] && [set w [string trim [string trimright [string trim $w] .]]] ne ""} {
+            append p " to [string tolower [string index $w 0]][string range $w 1 end]"
+        }
+        lappend parts $p
+    }
+    if {[llength $parts] > 1} {
+        set parts [list [join [lrange $parts 0 end-1] ", "] "and [lindex $parts end]"]
+        set parts [join $parts [expr {[llength $asks] > 2 ? ", " : " "}]]
+    }
+    return "[string toupper [string index $name 0]][string range $name 1 end] would like to [join $parts]. Okay?"
+}
+
+proc ::workshop::ui::askAnswer {ok} {
     variable grant_vars
+    variable asks
+    foreach s $asks { set grant_vars($s) $ok }
+    pack forget .chat.yes .chat.no
+    log "[expr {$ok ? "Sure." : "Not now."}]\n" user
+    if {!$ok} { log "No problem. It runs without that.\n" }
+    grantDone 1
+}
+
+proc ::workshop::ui::grantShow {name services {spec {}}} {
+    variable grant_vars
+    variable asked
     array unset grant_vars
-    .grant.t configure -text "Grant the services of $name"
-    foreach w [winfo children .grant.list] { destroy $w }
-    set i 0
+    set ask {}
     foreach s $services {
         set grant_vars($s) 1
-        ttk::checkbutton .grant.list.c$i -text $s -variable ::workshop::ui::grant_vars($s)
-        pack .grant.list.c$i -anchor w -pady {6 0}
-        if {[dict exists $::workshop::ui::about $s]} {
-            ttk::label .grant.list.d$i -text [dict get $::workshop::ui::about $s] -style Status.TLabel
-            pack .grant.list.d$i -anchor w -padx {32 0}
-        }
-        incr i
+        if {$s in $asked} { lappend ask $s }
     }
-    fit [winfo width .] 1
     set ::workshop::ui::grant_name $name
-    show grant
+    # A program that stays in its window and folder runs at once.
+    if {[llength $ask] == 0} {
+        grantDone 1
+        return
+    }
+    # Bit asks in the talk, with one question.
+    variable asks $ask
+    show chat
+    ::workshop::face::mood idle
+    log "[askLine $name $ask $spec]\n"
+    pack .chat.no .chat.yes -in .chat.strip -side right -padx {6 0} -before .chat.status
+    raise .chat.no .chat.strip
+    raise .chat.yes .chat.strip
 }
 
 proc ::workshop::ui::grantDone {allow} {
     variable grant_vars
     set answers {}
-    foreach s [array names grant_vars] { dict set answers $s [expr {$allow && $grant_vars($s)}] }
+    foreach s [array names grant_vars] {
+        set ok [expr {$grant_vars($s) && ($allow || $s ni $::workshop::ui::asked)}]
+        dict set answers $s $ok
+    }
     show chat
     ::workshop::session::granted $::workshop::ui::grant_name $answers
 }
