@@ -151,7 +151,8 @@ const testMode = testing && params.has("test");
 const pick = document.getElementById("pick");
 for (const e of examples) pick.add(new Option(e, e));
 const askedExample = params.get("example");
-if (askedExample === "none") pick.value = "gallery";
+// ?example=none: an empty editor, and no example is selected.
+if (askedExample === "none") pick.selectedIndex = -1;
 else pick.value = askedExample && examples.includes(askedExample) ? askedExample : "gallery";
 const code = document.getElementById("code");
 const logEl = document.getElementById("log");
@@ -359,7 +360,8 @@ async function run() {
   ztk = await start(canvas, {
     log,
     loop: !testMode,
-    colorSpace: params.get("colorspace") || undefined,
+    // Only the color spaces of a canvas; another value is the default.
+    colorSpace: ["srgb", "display-p3"].includes(params.get("colorspace")) ? params.get("colorspace") : undefined,
     dark: params.has("dark") ? true : (params.has("light") ? false : undefined),
     storage: sharedActive ? false : undefined,
     // The playground shows code that a reader can edit: stop a loop with

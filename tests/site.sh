@@ -283,6 +283,11 @@ timeout 180 node "$root/tests/debug-form.mjs" "$browser" "$work/profile-form" "h
 # (tests/playground-output.mjs).
 timeout 180 node "$root/tests/playground-output.mjs" "$browser" "$work/profile-output" "http://127.0.0.1:$port/play/" \
     --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test playground-output
+# Each example of the playground runs in its compute and memory limits,
+# and the parameters example=none and colorspace of the link
+# (tests/playground-examples.mjs).
+timeout 900 node "$root/tests/playground-examples.mjs" "$browser" "$work/profile-examples" "http://127.0.0.1:$port/play/" \
+    --use-angle=swiftshader --enable-unsafe-swiftshader || failed_test playground-examples
 # The color theme: the forced theme Dark on a light system gives a dark
 # page and the dark pictures (tests/theme.mjs).
 timeout 90 node "$root/tests/theme.mjs" "$browser" "$work/profile-theme" "http://127.0.0.1:$port/" || failed_test theme
