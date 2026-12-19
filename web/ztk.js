@@ -1386,7 +1386,14 @@ export async function start(firstCanvas, options = {}) {
       webQueued = false;
       if (signal.aborted || !w) return;
       for (const ev of w.bridge.take()) {
-        if (webEvent(w, withBytes, ex, ev) !== 0) log("ztk: web:: event: " + result());
+        if (signal.aborted) break;
+        try {
+          // Each event starts with its own limits, as each eval and frame does.
+          limits();
+          if (webEvent(w, withBytes, ex, ev) !== 0) log("ztk: web:: event: " + result());
+        } catch (e) {
+          log("ztk: web:: event: " + (e && e.message ? e.message : String(e)));
+        }
       }
     };
     w = await webGrants(ex, allow, { web: options.web, webRoot: options.webRoot, kick: () => { if (!webQueued) { webQueued = true; setTimeout(drain, 0); } } });
@@ -1399,6 +1406,7 @@ export async function start(firstCanvas, options = {}) {
   const withBytes = (text, f) => {
     const b = typeof text === "string" ? enc.encode(text) : text;
     const p = ex.ztk_alloc(Math.max(b.length, 1));
+    if (!p) throw new Error("ztk_alloc: out of memory");
     new Uint8Array(ex.memory.buffer, p, b.length).set(b);
     try { return f(p, b.length); } finally { ex.ztk_free(p, Math.max(b.length, 1)); }
   };

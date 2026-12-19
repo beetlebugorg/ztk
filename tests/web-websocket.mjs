@@ -92,6 +92,14 @@ check(r.ok, `send binary (got ${r.result})`);
 await until(() => ev("llength $::got").result === "2");
 r = ev("lassign [lindex $::got 1] tok type data; binary scan $data cu* v; list $type $v");
 check(r.result === "binary {1 2 255}", `a binary echo (got ${r.result})`);
+// A message that looks like Tcl syntax is data: it must not run as code.
+const tricky = "a]} $x ; [error pwned] {\\";
+made[0].dispatchEvent(new MessageEvent("message", { data: tricky }));
+await until(() => ev("llength $::got").result === "3");
+r = ev("lindex [lindex $::got 2] 1");
+check(r.ok && r.result === "text", `a Tcl-like message keeps its type (got ${r.result})`);
+r = ev("lindex [lindex $::got 2] 2");
+check(r.ok && r.result === tricky, `a Tcl-like message is data (got ${JSON.stringify(r.result)})`);
 r = ev("ztcl::websocket close $c 1000 bye");
 check(r.ok, `close (got ${r.result})`);
 t.close();
