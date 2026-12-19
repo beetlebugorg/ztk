@@ -1019,7 +1019,7 @@ pub fn build(b: *std.Build) void {
         pi_mod.addAnonymousImport("pi_script", .{ .root_source_file = b.path(pi_script) });
         // An app as a zip payload of appbin.zig (files + `.ztcl/manifest`),
         // mounted at //zipfs:/app in place of the script. Empty: the script.
-        const pi_app = b.option([]const u8, "pi-app", "A zip payload of an app for the image of zig build pi (its manifest names the scripts)");
+        const pi_app = b.option([]const u8, "pi-app", "A zip payload of an app for the image of zig build pi (its manifest names the scripts); tools/pi-app.tcl writes one");
         pi_mod.addAnonymousImport("pi_app", .{ .root_source_file = if (pi_app) |z| b.path(z) else b.addWriteFiles().add("empty-app.zip", "") });
         // The closed firmware of the Wi-Fi chip, from a folder of the
         // build host (never in git): 43430b0.bin and 43430b0.txt. With no
