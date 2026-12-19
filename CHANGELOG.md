@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v1.0.0-beta.24 (2026-12-19)
+## v1.0.0-beta.25 (2026-12-19)
 
 `ztcl::websocket` in a web app with the grant `web:websocket`; CSS `translate`, `scale`, `rotate`, and `transform`, on Vulkan and in the CPU raster; a check in each release that each Linux program reaches a Vulkan driver, and a fix of the static program for it; a playground that waits for Run on a shared link; a safer run of a project and of an app from a URL; images that cannot crash the program; touch in under 10 ms, a smoke cursor, and the setup with a phone on TclOS.
 
