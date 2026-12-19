@@ -2022,6 +2022,13 @@ pub const App = struct {
         // frame, and its time does not count for a later frame (ztk#1344).
         if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) {
             rend.dropInput();
+            // An animation in its delay draws nothing yet, but it still
+            // asks for the next frame, so it starts when its delay ends
+            // (ztk#2451).
+            if (animating and now != app.anim_requested_us) {
+                app.anim_requested_us = now;
+                app.requestFrame();
+            }
             return false;
         }
         if (wms.bar_pending) {

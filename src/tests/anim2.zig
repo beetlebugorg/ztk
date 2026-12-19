@@ -327,6 +327,40 @@ test "anim2: ztk::animate with cancel, pause, resume, info, replace, and -comman
     try t.expectEqualStrings("bad easing \"bounce\": must be linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier, steps, or spring", try h.evalError("ztk::animate .f -width 3 -easing bounce"));
 }
 
+test "anim2: an animation that waits or changes nothing asks for the next frame (ztk#2451, ztk#2452)" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval("set log {}; canvas .c -width 200 -height 100; pack .c; .c create rectangle 0 20 10 30 -tags b; .c create rectangle 0 40 10 50 -tags c; update");
+    // b waits 1000 ms. Nothing else is dirty, so the frame draws nothing,
+    // but it asks for the next frame.
+    _ = try h.eval("ztk::animate {.c b} -coords {20 20 30 30} -duration 100 -delay 1000 -command {lappend log b}");
+    try h.update();
+    h.app.frame_requested = false;
+    var n = h.head.frames_requested;
+    h.head.advance(16);
+    try h.update();
+    try t.expect(h.head.frames_requested > n);
+    h.head.advance(1200);
+    try h.update();
+    try h.update();
+    try t.expectEqualStrings("b", try h.eval("set log"));
+    // c goes to the place where it is: no frame changes a pixel, and it
+    // still ends and runs its command.
+    _ = try h.eval("ztk::animate {.c c} -coords {0 40 10 50} -duration 100 -command {lappend log c}");
+    try h.update();
+    h.app.frame_requested = false;
+    n = h.head.frames_requested;
+    h.head.advance(16);
+    try h.update();
+    try t.expect(h.head.frames_requested > n);
+    h.head.advance(200);
+    try h.update();
+    try h.update();
+    try t.expectEqualStrings("b c", try h.eval("set log"));
+    try t.expectEqualStrings("", try h.eval("ztk::animate info"));
+}
+
 test "anim2: reduced motion gives the end state in the next frame" {
     var h: Harness = undefined;
     try h.initAnimated();
