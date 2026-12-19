@@ -47,6 +47,15 @@ namespace eval ::workshop::ui {
 
 # The store: tclos::store on TclOS, else -dir, else the folder of the
 # user on a desktop.
+# Marks an entry for the on-screen keyboard. A board where the keyboard
+# cannot show is a fault to see, so the error goes to stderr; it names
+# only the widget.
+proc oskField {w} {
+    if {[catch {ztk::keyboard field $w} e]} {
+        puts stderr "workshop: ztk::keyboard field $w: $e"
+    }
+}
+
 proc ::workshop::ui::dataDir {} {
     if {[info commands ::tclos::store] ne ""} { return -tclos }
     set i [lsearch -exact $::argv -dir]
@@ -138,7 +147,7 @@ proc ::workshop::ui::build {} {
     grid .wifi.keys -in .wifi.form -sticky we -pady {10 0}
     grid columnconfigure .wifi.form 0 -weight 1
     grid rowconfigure .wifi.form 4 -weight 1
-    catch {ztk::keyboard field .wifi.pw}
+    oskField .wifi.pw
     bind .wifi.pw <Return> ::workshop::ui::wifiJoin
     bind .wifi.list <<ListboxSelect>> ::workshop::ui::wifiPicked
 
@@ -183,7 +192,7 @@ proc ::workshop::ui::build {} {
     grid .setup.keys -in .setup.form -sticky we -pady {10 0}
     grid columnconfigure .setup.form 0 -weight 1
     grid rowconfigure .setup.form 6 -weight 1
-    catch {ztk::keyboard field .setup.key}
+    oskField .setup.key
     bind .setup.key <Return> ::workshop::ui::saveSetup
 
     # The conversation.
@@ -249,7 +258,7 @@ proc ::workshop::ui::build {} {
     pack .chat.in.e -side left -fill x -expand 1
     bind .chat.in.e <Return> ::workshop::ui::send
     bind .chat.in.e <KeyPress> {+::workshop::face::attend}
-    catch {ztk::keyboard field .chat.in.e}
+    oskField .chat.in.e
     # The place of Bit and of the talk follows the shape of the window
     # (chatLayout).
     grid .chat.bar -row 0 -column 0 -columnspan 2 -sticky we -pady {0 6}
