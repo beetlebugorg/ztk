@@ -253,6 +253,19 @@ foreach cmd [lsort -unique [regexp -all -inline {"command": "[^"]+"} [readFile b
     }
 }
 
+# The page Download names the release of the docs build: the version of
+# docs/download.md is ZTK_VERSION of .github/workflows/docs.yml, so its
+# links go to the files of the release that the site shows.
+set dl [readFile docs/download.md]
+set wf [readFile .github/workflows/docs.yml]
+if {![regexp {The current release is \*\*([^*]+)\*\*} $dl - dlv]} {
+    lappend bad "docs/download.md: no line \"The current release is **VERSION**\""
+} elseif {![regexp {ZTK_VERSION: (\S+)} $wf - wfv]} {
+    lappend bad ".github/workflows/docs.yml: no ZTK_VERSION"
+} elseif {$dlv ne $wfv || [regsub -all {\d+\.\d+\.\d+-[a-z]+\.\d+} $dl $wfv] ne $dl} {
+    lappend bad "docs/download.md: each version must be $wfv, the ZTK_VERSION of .github/workflows/docs.yml"
+}
+
 if {[llength $bad]} {
     puts stderr "site-check: [llength $bad] faults:\n[join $bad \n]"
     exit 1

@@ -12,15 +12,15 @@ Homebrew on Linux installs the release program for x86-64 or arm64. `brew upgrad
 
 ## From the release archive
 
-Each [release](https://github.com/beetlebugorg/ztk/releases) has `ztk-VERSION-x86_64-linux-musl.tar.gz` and `ztk-VERSION-aarch64-linux-musl.tar.gz`. The archive has the program `ztk`, the README, and the licenses. Put the program in a folder of your `PATH`:
+Each [release](https://github.com/beetlebugorg/ztk/releases) has two archives for each CPU ([Download](../../download.md) links them). `ztk-VERSION-x86_64-linux-gnu.tar.gz` and `ztk-VERSION-aarch64-linux-gnu.tar.gz` use the glibc of the system (2.28 or newer): take them on most distributions. `ztk-VERSION-x86_64-linux-musl.tar.gz` and `ztk-VERSION-aarch64-linux-musl.tar.gz` are static: they run on Alpine and on a distribution with an older glibc. The archive has the program `ztk`, the README, and the licenses. Put the program in a folder of your `PATH`:
 
 ```sh
-tar -xzf ztk-VERSION-x86_64-linux-musl.tar.gz
+tar -xzf ztk-VERSION-x86_64-linux-gnu.tar.gz
 mkdir -p ~/.local/bin
-cp ztk-VERSION-x86_64-linux-musl/ztk ~/.local/bin/
+cp ztk-VERSION-x86_64-linux-gnu/ztk ~/.local/bin/
 ```
 
-The program needs no other package. It opens the Vulkan loader of the system when it exists, and it uses the CPU renderer when it does not.
+The program opens the Vulkan loader of the system when it exists, and it uses the CPU renderer when it does not.
 
 ## From source
 
