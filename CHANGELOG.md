@@ -2,6 +2,113 @@
 
 ## Unreleased
 
+## v1.0.0-beta.23 (2026-12-18)
+
+TclOS: ztk runs with no OS on the Raspberry Pi Zero 2 W, with the GPU and the other cores of the Pi; the Workshop, the first-run app of TclOS, with Bit, a home screen of hexagons, and the setup of the Wi-Fi and the key for touch; each test of the Tk 8.6.16 and Tk 9.1.0 suites that applies to ztk passes; the errors of wish for `event`, `font`, `option`, `wm`, and the ttk containers; four more types of `ttk::progressbar`; Tk on Windows: embedded toplevels, `wm`, and fonts.
+
+- A labelframe with no content asks for its `-width` and `-height`, as Tk does: the size of its label counts only when it manages a widget. `ttk::style theme use` and the tab `-state` of a notebook give the error codes of Tk (#691).
+- The `-image` and `-compound` of a tab of `ttk::notebook` show the image and set the size of the tab, as Tk 8.6 does (#691).
+- The form `identify x y` of a ttk treeview gives `item ID ELEMENT` for the tree column and `cell ID #N` for another column, as Tk 8.6 does (#691).
+- The wrong-args messages of `focus` and `tag configure` of a ttk treeview are those of Tk 8.6 in Tcl 8.6 mode (#691).
+- `-length` of a ttk scale and a ttk progressbar is the whole length of the widget, and the `-padding` of a ttk treeview counts once, as in Tk 8.6. This changes the geometry on each platform: `-length 200` asked for 204 pixels before, and `-padding 10` added 40 pixels to the treeview, where it now adds 20 (#691).
+- ttk widgets answer as wish 8.6 does in more cases: `progressbar stop` sets the value to 0, a ttk scale gives a double from its variable, a ttk checkbutton keeps `selected` when its variable is unset, an error of `-validatecommand` is the error of `insert` and `delete`, the `selection` of a ttk entry has only `clear`, `present`, and `range`, a pane refuses a negative weight with `TTK PANE WEIGHT`, `-orient` of a ttk panedwindow is read-only after the create in Tcl 8.6 mode, `element create NAME from THEME` checks the theme, `element names` has no empty name, and an entry before its first layout gives the view of a window 1 pixel wide (#691).
+- `find enclosed` tests the points of a polygon, with half of its outline when it has one, as Tk does: a polygon with no outline that touches the edge of the area is found (#692).
+- An insert with newlines into a text whose `-startline` is the line after the last newline makes new lines after the buffer, and the view shows them, as in wish 8.6 (#692).
+- `font configure -size` gives a negative size in pixels as it was set, `font create -size 12.5` is an error in Tcl 8.6 mode, `font c` is an ambiguous option, `clipboard` takes a short form of one letter, and `bell`, `font actual`, and `option readfile` give the error codes of wish 8.6 (#695).
+- **`wm aspect`, `wm grid`, and `wm iconposition` give the integer error code of Tcl 8.6 (ztk#699).** In Tcl 8.6 mode, a word that is not an integer gives `TCL VALUE INTEGER`, as wish 8.6 does.
+- A `scale` or a `ttk::scale` with the state `disabled` is faded: the opacity of `Scale:disabled` now reaches the trough, the slider, and the value (#775).
+- **A test of a burst of keys on the direct backend (ztk#1344).** One read of an evdev keyboard takes a burst of 23 keys, more than its buffer, so the keys share one frame.
+- **Embedded toplevels on Windows** (#1851): with the windowing system win32, the container stays when its embedded toplevel is destroyed, and `toplevel -use` of a window that is no container fails with "the window to use is not a Tk container", as Tk on Windows does.
+- **The families of `font actual` on Windows** (#1851): with the windowing system win32, Times, Helvetica, and Courier give Times New Roman, Arial, and Courier New, as Tk on Windows does.
+- **The `wm` of a menu** (#1851): `wm title` and `wm transient` of a menu changed the main window, so a second torn-off menu on Windows failed with an error of a management loop. Each menu now keeps its own title and master.
+- **The PostScript name of Symbol on Windows** (#1851): with the windowing system win32, `canvas postscript` names a bold or italic Symbol font Symbol-Bold, Symbol-Italic, or Symbol-BoldItalic, as Tk on Windows does.
+- **The main script on Windows** (#1851): a collection in a top command of the main script could free the parsed script, and ztk then stopped with a panic. The script stays live until its last command runs.
+- **The targets of the selection on Windows** (#1851): with the windowing system win32, `selection get TARGETS` gives no UTF8_STRING, as Tk on Windows does.
+- The Tk 8.6.16 suite has no open test in the bug bucket: config-2.1 passes, and filebox-7.1-0 is a test of a root user (ztk#1851).
+- **The Tk suite on Windows** (#1851): `tools/tksuite.tcl -ws win32` runs the suite of Tk 8.6.16 with the constraints of Windows, and compares it with the counts of real wish on Windows in `tools/tksuite-wish-win.tsv`. `tools/tk-run.tcl` runs a wish of Windows.
+- **`wm geometry` of an iconic window on Windows** (#1851): with the windowing system win32, a new geometry of an iconic window shows in `wm geometry` after the window comes back, as in Tk on Windows.
+- **`wm` on Windows** (#1851): with the windowing system win32, `wm attributes` gives the usage of Windows, `-fullscreen` fails for a window with override-redirect or a small `wm maxsize`, `wm iconbitmap` takes `-default`, `wm deiconify` and `wm iconify` of an embedded window give the error of Tk on Windows, and `wm state` gives back `zoomed`.
+- A drag of the scrollbar thumb of a long text moves the text on the render thread up to one window each way, and a frame that replays the picture of the text keeps that move (#2321).
+- A smooth scroll of a text by the wheel or a key moves on the render thread: the paint covers the lines of the start and of the end of the move, so the UI thread does not paint each frame of it (#2321).
+- **A full glyph page drops its oldest glyphs (ztk#2385).** When the glyph atlas is full, it empties the shelf of glyphs used longest ago in place of the whole page. A zoom of 10,000 canvas text items had 2 full restarts and now has none. `ZTK_FRAME_STATS` gives the count of shelves dropped.
+- **`ZTK_FRAME_STATS` counts the glyph rasterizations (ztk#2385).** The table at the end of a run has a line `glyphs` with the glyph images that the atlas rasterized, its restarts, and the glyphs that a full page left out.
+- **A canvas zoom rasterizes no glyph while it moves (ztk#2385).** During a pinch or a wheel zoom, a level text item scales the glyph images that it has, with the shapes of the canvas, and it paints with the glyphs of its new size when the zoom rests.
+- **The Tk 9.1 suite as Aqua** (#2387): `tools/tksuite.tcl -ws aqua` also runs the tests of Tk 9.1.0, with the totals of real wish 9.1.0 on macOS in `tools/tksuite-wish91-aqua.tsv`. The first run: 8,404 of 9,725 tests pass, 40 fail, and 113 are blocked.
+- **The box of an arc follows Tk 9.1 in Tcl 9.1 mode.** `bbox` of an arc holds the edges of its stroke, with butt ends and the miter of the center of a pieslice, and one more pixel on each side (canvas-8.1, canvas-8.2). Tcl 8.6 mode keeps the box of Tk 8.6.
+- **The list of a combobox with no current value** (#2387): with Tk 9.1, the list opens and the wheel steps the value when the text of the combobox is not in its values. `current` gives the empty string in that case, and the library failed with "expected number but got """.
+- **An empty font is an error in Tcl 9.1 mode.** `font measure {} xyz` gives `font "" does not exist`, as wish 9.1 does (unixfont-1.1).
+- **The temp folder of the Tk suite** (#2387): `tcltest::configure -tmpdir` and `-workingdir` in `tools/tktest.tcl` give the folder of the run, as tcltest does, in place of the empty string. imgSVGnano-2.4 and imgSVGnano-4.2 of the 9.1 suite pass.
+- **Windows `-appearance` with Tk 9.1**: `wm attributes` accepts
+  `-appearance auto|dark|light`, and `winfo isdark` reports it. The value
+  is only stored: no window changes how it looks (#2387).
+- **Windows fonts with Tk 9.1**: `font actual` keeps the family that a
+  script asks for (Times, Courier, Helvetica, Arial, Courier New, Times
+  New Roman), the stock names such as `ansifixed` and `system` map to
+  Windows fonts, and an empty font name is an error as in Tk 9.1 (#2387).
+- **Integer arguments give the error codes of Tcl 8.6.** In Tcl 8.6 mode, listbox `nearest` and `xview`, ttk `sashpos`, and the size of a font give `TCL VALUE INTEGER` for a bad word and `ARITH IOVERFLOW` for a number past 32 bits, as wish 8.6 does.
+- spinbox, ttk::spinbox, entry, and the ttk entries give the errors of
+  wish: the error codes of a bad format, a bad range, and a bad element,
+  "ambiguous" for an empty word, and the sorted element names at
+  Tcl 9.1. The disabled, readonly, and select colors of entry and
+  spinbox take an empty value. ttk::spinbox takes any `-format`, and
+  at Tcl 9.1 its `-from`, `-to`, and `-increment` default to `0.0`,
+  `0.0`, and `1.0`. (#2400)
+- **`event`, `font`, and `option` give the errors of wish (ztk#2400).** A bad subcommand of `event` gives the error code `TCL LOOKUP INDEX option`, `event add` with no sequence gives the usage first, `font configure` of an unknown font gives `TK LOOKUP FONT`, a font that `font create` makes with no `-family` reports the family `{}`, `option clear` has the usage text of wish, and a read error of `option readfile` names the file.
+- **ttk::treeview gives the errors of wish for more options.** `-cursor` checks the cursor, `-padding` takes any text as wish does, an empty `-selectmode` or `tag` subcommand is "ambiguous", and a bad `-show` gives the error code `TCL LOOKUP INDEX value`.
+- **The page of `ttk::treeview` gives the error code of `-show`** (#2400): `TCL LOOKUP INDEX value bogus`, as wish 8.6 and 9.1 give it.
+- **The ttk containers give the errors of wish.** `ttk::frame`, `ttk::labelframe`, and `ttk::notebook` check each distance of `-padding`, `ttk::panedwindow` checks `-cursor`, and `sashpos` gives the error codes of Tk 8.6 for a bad index.
+`ttk::entry`, `ttk::combobox`, and `ttk::spinbox` read the empty index as the first character, as wish does, and give the usage text of wish for `selection`. With Tcl 9.1, their `-justify` defaults to the empty string, an index past 64 bits is the end, `ttk::combobox current` gives the empty string for no current value, and the message of a bad value of an option that takes the empty value in Tk 9.1 lists `""`.
+- **A bad `-labelanchor` of ttk::labelframe gives the error of wish 8.6.** In Tcl 8.6 mode the message is `Bad label anchor specification X` with the error code `TTK LABEL ANCHOR`.
+- ttk::notebook, ttk::panedwindow, ttk::progressbar, ttk::scale, and
+  scale give the error codes of wish: `TCL VALUE NUMBER` for a bad
+  number, and `TTK SLAVE MANAGER` (Tcl 8.6) or `TTK MANAGED MANAGER`
+  (Tcl 9.1) for a window that the widget does not manage. At Tcl 9.1
+  the default of `-from` and `-value` of ttk::scale is `0.0`. (#2400)
+- **Counts of the Chromium engine in `ZTK_FRAME_STATS` (ztk#2402).** The end of a run gives the paints of a `ztk::webview` page and, on macOS, the works and wakes of its pump on the main thread.
+- **A gradient fill of a canvas path has no light lines (ztk#2405).** In the WebGL 2 and WebGPU renderers, the edge blend of a fill now finds the edges that two pieces of a nonzero fill share, so it blends only the outline of the path.
+- **Selection handles on touch screens (ztk#2436).** After a finger leaves an entry, a spinbox, a combobox, or a text, each end of its selection shows a handle. A finger drags an end under the magnifier.
+- **Pictures of the magnifier at a scale of 1 (ztk#2436).** The phone page shows the magnifier at a scale of 1 too, in light and dark. `tools/magnifier-shots.tcl` takes a suffix for the names of its pictures.
+- **A magnifier for the text cursor on touch screens (ztk#2436).** A long press of a finger on an entry, a spinbox, a combobox, or a text shows the text under the finger at two times its size, and a drag moves the insertion cursor. `set ::ztk::magnifier 0` turns it off.
+- **Photo images in widgets** (#2438): a `label`, a `button`, and a `ttk::label` ask for a new size when the photo that they show changes size, as in Tk. Before, the new size came only after `-image` was set again.
+The direct mode ends its wait at once when another thread wakes it, as the other backends do. A `thread::send` answer, or another message of a thread, no longer waits up to 5 ms for the next check of the event loop (#2439).
+- **The GPU and the cores of the Pi with no OS** (ztcl#2440): the image for the Pi Zero 2 W draws the clear and the first opaque boxes of each frame on the V3D, through a GPU device interface (`render/gpu/device.zig`) that a driver for another GPU can implement, and it draws the rest of each frame in bands on all four cores. It shows the lamplighter splash, draws at the size of the screen with a scale for a wider view (`-Dpi-view-width`), builds as ReleaseFast with `-Dpi-fast`, and gives `tclos::stats`.
+- **Raspberry Pi with no operating system** (ztcl#2440): `zig build pi` builds `kernel8.img`, an image of ztk for the Raspberry Pi Zero 2 W that boots with no Linux. The board layer of ztcl starts the board and allocates the framebuffer through the mailbox of the firmware. The CPU renderer draws the window, and the framebuffer output of the direct mode writes its changed rows to the screen. The image runs one embedded script (`-Dpi-script`). It has no input yet.
+- **The wasm build of the CPU renderer works again** (ztcl#2440): the index of the damage history is a `usize` on a 32-bit target.
+- The headless backend with the real clock gives a window at most one frame each 16.7 ms. A transition or a held finger drew thousands of frames in one second (ztk#2441).
+- **The frame pacing of the headless backend keeps the Tk tests (ztk#2441).** The pacing of ztk#2441 starts only after three quick frames in a row, `update` draws at once, and `after MS` waits its full time while a frame waits. Six tests of the Tk suite that the pacing broke pass again.
+- **A click on a classic button or scale keeps the focus (ztk#2442).** As in Tk, a press on a `button` or a `scale` no longer moves the focus to it, so a tap on a button beside an entry keeps the keyboard of the screen. A `ttk::button` takes the focus, as in wish 8.6.
+- **Pictures of the magnifier and the selection handles (ztk#2443).** The section "The magnifier" of the phone page shows the magnifier on an entry and a text, below the finger near the top, the handles, and an animation of a drag. `tools/magnifier-shots.tcl` makes them.
+- `ztk::keyboard configure` takes `-maxwidth` and `-anchor`, so the on-screen keyboard on a wide screen can be narrower than the window; a tap beside it goes to the app (ztk#2444).
+- In Tcl 8.6 mode `ttk::notebook -width` and `-height` take an integer, as in Tk 8.6, and `tk inactive` gives the milliseconds since the last input of the user, and no longer -1 (#2445).
+- `ttk::progressbar` has four more types, each a ttk style that works in the two modes: a ring (`Ring.TProgressbar`), a spinner (`Spinner.TProgressbar`), segments (`Segments.Horizontal.TProgressbar`, `Segments.Vertical.TProgressbar`), and a line (`Line.Horizontal.TProgressbar`). A bar with no style keeps the bar of Tk. The ring is a band of a circle from `Shape.arc` of `src/path.zig`, which needs no widget (#2447).
+- The apps of one process share the parse of each built-in theme sheet, so a child interpreter that loads Tk uses about 1.7 MB less (ztk#2449).
+- A bundled app reads only its own payload from its program file at the start, not the whole file: an idle Workshop bundle uses 14 MB of private memory in place of 44 MB.
+- The test of Tab completion in the shell no longer fails the unit test step on the warning of the terminal for mode 8.
+- The on-screen keyboard sends `<<KeyboardShown>>` and `<<KeyboardHidden>>` to the toplevel, with the height of the keys in `%d`.
+- The on-screen keyboard shows no letter while a field with `-show` has the focus: no popup of a pressed or released key, no strip of the last texts, and no likely letters.
+- Each test of the Tk 8.6.16 and Tk 9.1.0 suites that applies to ztk passes: 9,207 of 9,207 and 11,093 of 11,093.
+- Bit guides the key step of the first run: the model row shows only when the key works, Bit says whether the key works with lines of its own, and on the Wi-Fi step it names the strongest network, which is picked for one tap on Join.
+- Bit is on the setup screen of the Workshop: beside the form on a wide screen, above it on a tall one, and it says hello there with no model.
+- Bit, the presence of the Workshop, talks in a band of smoke with a body in place of a thin line, trails wisps when it moves, and at rest glances aside now and then as a few synapses fire.
+- Bit, the presence of the Workshop, talks as the waveform of a voice: three glowing traces swell on each syllable of the text as it streams, and lie flat between words.
+- The Workshop has Bit, its presence: a cloud of smoke that drifts, forms a wave while it talks, swirls while it thinks, and has synapses that fire inside it. The conversation is in Bit's own words, the code of an answer shows as one line, and each screen fits any size of window.
+- The Workshop runs with only the capabilities of the board: clock, event, socket, and channels. Its child interpreter is a plain safe interp, and on tclos::store a program keeps its files as keys of the store.
+- The conversation of the Workshop starts with "What do you want to build today?" and four ideas, names each turn YOU or BIT, keeps Bit beside the talk while the keys of the screen show, holds the talk to a readable width on a large monitor, and shows Bit listening and the words it hears while one holds the key to talk.
+- Bit's display shows the first sentence of each reply as it comes, and "Let me think…" while it waits. The entry has a hint, and the end of the conversation stays in view.
+- The programs of the Workshop are a home screen: the whole screen is a honeycomb of hexagon icons, with the time at the top and a dock with Bit and the settings. A tap runs a program, and a press of half a second opens its sheet. Each program has a look in its manifest (a title, a color, a tagline, and an icon of checked shapes), which the model must write; a program with no look gets one from its name.
+- The first run of the Workshop is a console on the theme deck of TclOS: lamps for the steps Wi-Fi, key, and model, a headline and large touch targets for each step, and Bit in its own display, in the amber of deck, where its lines type out under the waveform. The Workshop loads no dark sheet of its own.
+- The first part of the Workshop of TclOS in `examples/workshop/`: the parse of the answer of a model, the store of the settings and of the versions of each program, the run in a safe child with only the granted services, the keep of a version after its trial, and the errors back to the model. `tests/workshop.tcl` tests it with a fake model.
+- The Workshop says what went wrong with a call of the model, with Retry: no network, a failed name lookup, a failed secure connection, a refused key (with Settings), a rate limit, a busy model, and a call with no answer in 60 s. No text on the screen has the key.
+- The Workshop example opens on its setup screen with the key field focused, lists the models after the key is saved, and asks "What do you want to build?" on the first chat.
+- The Workshop fits 800 by 480 with the on-screen keyboard: the screen with the focus keeps its header and its entry above the keys. A Talk button shows when the device has `tclos::voice`, and puts the spoken text in the entry.
+- The model step of the first run of the Workshop is a list for touch, with a line of Bit on what a larger and a smaller model give; the key row goes once the key works.
+- The setup of the Workshop lists the models of the key with `ztcl::ai::models`, and the person picks one: the Workshop has no default model.
+- The Workshop keeps its settings and programs in `tclos::store` on TclOS and in a folder on a desktop, and takes the theme `deck` when the build has it.
+- The window of the Workshop of TclOS (`examples/workshop/main.tcl`): the setup of the key and the model, the conversation, the grant of services, the list of programs with run, pin, start at boot, code, and delete, and the run of a program in a frame. `tests/workshop-ui.tcl` tests it.
+- A spoken request in the Workshop shows for 2 seconds with Cancel before it goes to the model; a tap of Cancel or the word "cancel" drops it, and nothing is sent.
+- The Workshop makes room for the on-screen keyboard with `<<KeyboardShown>>`. On a device with `tclos::voice` it listens all the time: a phrase of a short local grammar runs with no model, a final request goes to the model, an indicator shows listening, heard, thinking, or muted, and a Mute toggle turns the microphone off.
+- The first run of the Workshop on a board with no network starts with the Wi-Fi: Bit says what to do with no model, lists the networks of `tclos::wifi`, joins with the password, and goes on to the key when the network is up. The password goes to the board and is kept nowhere in the Workshop.
+
 ## v1.0.0-beta.22 (2026-12-16)
 
 An on-screen keyboard in the window of the app, `ztk::keyboard`, with forms for phones and tablets, an emoji picker, and 22 more languages; the feel of macOS: the key bindings of the user, Share, spell check, autocorrect, and the Tk 8.6 and 9.1 suites as Aqua; pinch and touch on macOS, Wayland, Windows, and the web; the error codes of Tk for bad subcommands and options, found by a fuzz test against wish; and Tcl 9.1 by default in the Zig API.
