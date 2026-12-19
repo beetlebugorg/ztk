@@ -37,7 +37,7 @@ pub const Origin = enum(u8) { base, theme, platform, option_db, ttk, app, widget
 const easing = @import("base/easing.zig");
 
 /// The properties that a transition or an animation moves.
-pub const AnimProp = enum(u4) { color, background, border_color, outline_color, caret_color, opacity, radius, shadow, outline, padding, min_size };
+pub const AnimProp = enum(u4) { color, background, border_color, outline_color, caret_color, opacity, radius, shadow, outline, padding, min_size, translate };
 pub const n_anim_props = @typeInfo(AnimProp).@"enum".field_names.len;
 
 /// The timing of one property.
@@ -241,6 +241,10 @@ pub const Style = struct {
     /// its new place over 120 ms (`layout.startSlide`).
     layout_animation: bool = true,
     opacity: f32 = 1,
+    /// `translate: X Y`: the paint of the widget and its subtree moves by
+    /// this offset in logical pixels. The layout, `winfo`, and the hit
+    /// tests keep the place of the geometry manager.
+    translate: [2]f32 = .{ 0, 0 },
     shadow: ?scene.Shadow = null,
     outline_width: f32 = 0,
     outline_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
@@ -1560,6 +1564,7 @@ const Ctx = struct {
                 .width_hold => st.width_hold = src.width_hold,
                 .layout_animation => st.layout_animation = src.layout_animation,
                 .opacity => st.opacity = src.opacity,
+                .translate => st.translate = src.translate,
                 .box_shadow => st.shadow = src.shadow,
                 .outline => {
                     st.outline_width = src.outline_width;
@@ -1739,6 +1744,7 @@ const Ctx = struct {
                     else => {},
                 };
             },
+            .translate => c.applyTranslate(st, v, em),
             .box_shadow => c.applyShadow(st, v),
             .outline => c.applyOutline(st, v),
             .corner_flare => {
@@ -2298,6 +2304,27 @@ const Ctx = struct {
         f.pct.basis = basis_pct;
     }
 
+    /// `translate: none`, `X`, or `X Y`, in lengths. A percentage of the
+    /// box of the widget is not kept: the declaration is left out.
+    fn applyTranslate(c: Ctx, st: *Style, v: []const Token, em: f32) void {
+        if (isKeyword(v, "none")) {
+            st.translate = .{ 0, 0 };
+            return;
+        }
+        var out: [2]f32 = .{ 0, 0 };
+        var n: usize = 0;
+        for (v) |t| {
+            if (t == .whitespace) continue;
+            if (n == 2) return;
+            const l = css_value.parseLength(t) orelse return;
+            if (l.unit == .percent) return;
+            out[n] = c.lengthPx(l, em);
+            n += 1;
+        }
+        if (n == 0) return;
+        st.translate = out;
+    }
+
     fn single(c: Ctx, v: []const Token) ?css_value.Length {
         _ = c;
         const t = trim(v);
@@ -2637,6 +2664,7 @@ const Ctx = struct {
             .{ "outline-offset", one(.outline) },
             .{ "caret-color", one(.caret_color) },
             .{ "opacity", one(.opacity) },
+            .{ "translate", one(.translate) },
             .{ "border-radius", one(.radius) },
             .{ "box-shadow", one(.shadow) },
             .{ "padding", one(.padding) },

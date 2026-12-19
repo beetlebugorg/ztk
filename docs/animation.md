@@ -35,6 +35,36 @@ label .badge -text "Live"
 pack .badge -padx 20 -pady 20
 ```
 
+## Move a widget
+
+`translate` moves the paint of a widget and its children. Its place in the layout stays, so the widgets around it do not move. A keyframe animation of `translate` shakes a row of dots:
+
+```tcl
+. configure -background #16171a
+ztk::style add {
+    .dot { background-color: #e7e4dd; border-radius: 9px; }
+    .dot.wrong { background-color: #e5484d; }
+    @keyframes shake {
+        0% { translate: 12px; } 20% { translate: -10px; } 40% { translate: 7px; }
+        60% { translate: -4px; } 80% { translate: 2px; } 100% { translate: 0px; }
+    }
+    #pin.wrong { animation: shake 400ms ease-out 1; }
+}
+frame .pin -background #16171a
+pack .pin -padx 40 -pady 40
+for {set i 0} {$i < 4} {incr i} {
+    frame .pin.d$i -width 18 -height 18
+    ztk::class .pin.d$i add dot
+    pack .pin.d$i -side left -padx 11
+}
+bind . <ButtonRelease-1> {
+    foreach w [list .pin {*}[winfo children .pin]] { ztk::class $w add wrong }
+    after 1000 { foreach w [list .pin {*}[winfo children .pin]] { ztk::class $w remove wrong } }
+}
+```
+
+`transition: translate 200ms ease` moves a widget to a new `translate` when its state changes. ztk has no `scale`, `rotate`, or `transform` for widgets: a canvas item has `-transform`.
+
 ## `ztk::animate`
 
 `ztk::animate` moves widget options of the types color, distance, and number from their current values to new values.

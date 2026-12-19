@@ -97,6 +97,7 @@ pub fn mixEach(from: *const Style, to: *const Style, t: [n_props]f32) Style {
     out.outline_color = lerpColor(from.outline_color, to.outline_color, at(t, .outline_color));
     out.caret_color = lerpColor(from.caret_color, to.caret_color, at(t, .caret_color));
     out.opacity = lerp(from.opacity, to.opacity, at(t, .opacity));
+    for (&out.translate, from.translate, to.translate) |*o, a, b| o.* = lerp(a, b, at(t, .translate));
     for (&out.radius, from.radius, to.radius) |*o, a, b| o.* = lerp(a, b, at(t, .radius));
     const ts = at(t, .shadow);
     if (from.shadow != null or to.shadow != null) {
@@ -173,6 +174,13 @@ fn find(app: *App, w: *const Widget) ?usize {
 fn findKey(app: *App, w: *const Widget) ?usize {
     for (app.key_anims.items, 0..) |a, i| if (a.widget == w) return i;
     return null;
+}
+
+/// True when a stop of a keyframe animation has another `translate` than
+/// the computed style `base`.
+pub fn keyMovesTranslate(k: *const KeyAnim, base: *const Style) bool {
+    for (k.stops) |*s| if (!std.meta.eql(s.translate, base.translate)) return true;
+    return false;
 }
 
 /// True when animations show their end state at once: `ZTK_NO_ANIMATION`,
