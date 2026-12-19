@@ -442,6 +442,71 @@ fn cmdHvs(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.
     return .{ .str = out.written() };
 }
 
+/// A layer of the HVS over the screen (ztcl#2530, docs/dev/research/hvs.md
+/// of ztcl). `tclos::plane test MODE` copies the display list of the
+/// firmware (the index in DISPLIST1) to a free place of the context
+/// memory, adds a plane of the size of the screen in ARGB, and makes it
+/// the list of the HDMI channel at the next frame. The plane is red, with
+/// an alpha from 0 at the left edge to 255 at the right edge: with the
+/// alpha of each pixel it fades in from the left, with a fixed alpha it
+/// is all red. MODE is the alpha mode, bits 31:30 of the third word.
+/// `tclos::plane off` puts the list of the firmware back.
+const hvs_list_at: u32 = 0xe00;
+var plane_buf: ?[]align(64) u32 = null;
+var plane_saved: u32 = 0;
+
+fn hvsReg(off: usize) *volatile u32 {
+    return @ptrFromInt(pi.board.peri_base + 0x40_0000 + off);
+}
+
+fn hvsWord(index: u32) *volatile u32 {
+    return hvsReg(0x2000 + @as(usize, index) * 4);
+}
+
+fn cmdPlane(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len < 2) return i.wrongArgs("tclos::plane test MODE | off");
+    const sub = try i.str(argv[1]);
+    if (std.mem.eql(u8, sub, "off")) {
+        if (plane_saved != 0) hvsReg(0x24).* = plane_saved;
+        plane_saved = 0;
+        return .{ .str = "" };
+    }
+    if (!std.mem.eql(u8, sub, "test") or argv.len != 3) return i.wrongArgs("tclos::plane test MODE | off");
+    const mode: u32 = @intFromFloat(std.math.clamp(try i.real(argv[2]), 0, 3));
+    const w = chrome_rows.width;
+    const h = screen_h;
+    if (w == 0 or h == 0) return i.fail("no screen", .{});
+    const buf = plane_buf orelse blk: {
+        const b = gpa.alignedAlloc(u32, .fromByteUnits(64), @as(usize, w) * h) catch return error.OutOfMemory;
+        plane_buf = b;
+        break :blk b;
+    };
+    for (0..h) |y| for (0..w) |x| {
+        const a: u32 = @intCast(x * 255 / (w - 1));
+        buf[y * w + x] = (a << 24) | 0x00ff_0000;
+    };
+    pi.v3d.cleanRange(@intFromPtr(buf.ptr), buf.len * 4);
+    // The list of the firmware ends at the word 0x80000000.
+    const fw: u32 = if (plane_saved != 0) plane_saved else hvsReg(0x24).*;
+    var n: u32 = 0;
+    while (n < 64 and hvsWord(fw + n).* != 0x8000_0000) : (n += 1) hvsWord(hvs_list_at + n).* = hvsWord(fw + n).*;
+    if (n == 64) return i.fail("the list of the firmware at 0x{x} has no end", .{fw});
+    const words = [_]u32{
+        hvsWord(fw).*, // the control word of the plane of the firmware: format and order
+        0xff00_0000, // x 0, y 0, the fixed alpha 255
+        (mode << 30) | (h << 16) | w,
+        0, // the context of the plane
+        pi.v3d.busOf(@intFromPtr(buf.ptr)),
+        0, // the context of the pointer
+        w * 4, // the pitch
+        0x8000_0000,
+    };
+    for (words, 0..) |v, k| hvsWord(hvs_list_at + n + @as(u32, @intCast(k))).* = v;
+    plane_saved = fw;
+    hvsReg(0x24).* = hvs_list_at;
+    return .{ .str = try std.fmt.allocPrint(i.alloc(), "list 0x{x} from 0x{x}, {d} words of the firmware, plane {d}x{d} mode {d} at 0x{x:0>8}", .{ hvs_list_at, fw, n, w, h, mode, pi.v3d.busOf(@intFromPtr(buf.ptr)) }) };
+}
+
 fn cmdTouch(i: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     if (argv.len != 1) return i.wrongArgs("tclos::touch");
     const k = @min(touch_n, touch_delays.len);
@@ -1328,6 +1393,7 @@ fn run() u32 {
     it.register("tclos::cursor", cmdCursor) catch return fail("no memory for tclos::cursor");
     it.register("tclos::hvs", cmdHvs) catch return fail("no memory for tclos::hvs");
     it.register("tclos::pv", cmdHvs) catch return fail("no memory for tclos::pv");
+    it.register("tclos::plane", cmdPlane) catch return fail("no memory for tclos::plane");
     it.register("tclos::counters", cmdCounters) catch return fail("no memory for tclos::counters");
     const win = app.window orelse return fail("no window");
     head.fixed_size = true;
