@@ -2,7 +2,7 @@
 //! It is a layer at the bottom of a window, after the widgets, and no
 //! widget of the tree. `textinput.sync` calls `focus` when a text widget
 //! gets or loses the focus: the keyboard shows (with the mode `on`, or
-//! `auto` on the direct backend) and gives the window an `insets` event
+//! `auto` on the direct backend and on a TclOS board) and gives the window an `insets` event
 //! with its height, so `lift.zig` moves the field up. Its keys are a
 //! function of the layout record (`layouts.zig`), the level (base or
 //! shift), and the size of the window: `keys` computes the boxes, and
@@ -229,7 +229,11 @@ pub fn enabled(app: *App) bool {
     return switch (s.mode) {
         .on => true,
         .off => false,
-        .auto => std.mem.eql(u8, app.platform.vtable.name, "direct"),
+        // The direct backend, and a TclOS board, whose only input is a
+        // touch screen until a USB keyboard comes (its backend has the
+        // name headless).
+        .auto => std.mem.eql(u8, app.platform.vtable.name, "direct") or
+            @import("builtin").os.tag == .freestanding,
     };
 }
 

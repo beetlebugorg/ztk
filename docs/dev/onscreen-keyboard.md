@@ -9,7 +9,7 @@ touch panel needs one.
 
 - The option `-keyboard auto|on|off` of the app, and the command
   `ztk::keyboard`, turn it on. `auto` is the default: on for the direct
-  backend, off for the other backends. On Wayland with a system keyboard,
+  backend and on a TclOS board, off for the other backends. On Wayland with a system keyboard,
   on Android, and on iOS, the system keyboard stays the default.
 - `-keyboard on -languages {en de fr}` sets the list of languages.
 - `ztk::keyboard show ?-layout NAME?`, `ztk::keyboard hide`, and
