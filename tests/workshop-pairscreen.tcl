@@ -83,7 +83,7 @@ rename ::tclos::wifi_ok ::tclos::wifi
 dict set ::wifi addr 127.0.0.1
 rename ::tclos::wifi ::tclos::wifi_home
 proc ::tclos::wifi {cmd args} {
-    if {$cmd eq "status"} { return [dict create state up addr [dict get $::wifi addr]] }
+    if {$cmd eq "status"} { return [dict create state up ssid Home ip [dict get $::wifi addr]] }
     ::tclos::wifi_home $cmd {*}$args
 }
 ::workshop::ui::show setup

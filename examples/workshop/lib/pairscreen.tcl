@@ -89,11 +89,11 @@ proc ::workshop::pairscreen::startHome {f done} {
     set finish $done
     set got {}
     set sec [::workshop::pair::secrets]
-    if {[catch {::tclos::wifi status} st] || ![dict exists $st addr] || [dict get $st addr] eq ""} {
+    if {[catch {::tclos::wifi status} st] || [dict get $st state] ne "up" || ![dict exists $st ip] || [dict get $st ip] eq ""} {
         {*}$finish screen
         return
     }
-    set addr [dict get $st addr]
+    set addr [dict get $st ip]
     if {[catch {::workshop::pair::start $port [dict get $sec code] \
             {{key {The key of the API} secret}} ::workshop::pairscreen::took}]} {
         {*}$finish screen
