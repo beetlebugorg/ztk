@@ -102,6 +102,56 @@ test "anim2: padding moves with the layout" {
     try t.expectEqualStrings("40", try h.eval("winfo reqwidth .l"));
 }
 
+fn pixelAt(h: *Harness, path: []const u8, dx: i32) u24 {
+    const img = h.head.image(h.win).?;
+    const w = h.app.find(path).?;
+    const x: usize = @intCast(w.geom.x + dx);
+    const y: usize = @intCast(w.geom.y + 5);
+    const px = img.pixels[(y * img.width + x) * 4 ..][0..3];
+    return (@as(u24, px[0]) << 16) | (@as(u24, px[1]) << 8) | px[2];
+}
+
+test "anim2: translate moves the paint of a widget and its children, not its place" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Frame.x { translate: 0px; transition: translate 100ms linear }
+        \\  Frame.x.on { translate: 40px 0px }
+        \\  Frame.k { animation: nudge 100ms linear 1 }
+        \\  @keyframes nudge { from { translate: 30px; } to { translate: 0px; } }
+        \\}
+        \\frame .f -width 40 -height 20 -background #ff0000; ztk::class .f add x
+        \\frame .f.c -width 10 -height 10 -background #0000ff; place .f.c -x 0 -y 0
+        \\pack .f -anchor w; update
+        \\set x0 [winfo x .f]
+        \\ztk::class .f add on; update
+    );
+    const w = h.app.find(".f").?;
+    h.head.advance(50);
+    try h.update();
+    try t.expectApproxEqAbs(@as(f32, 20), anim.shown(h.app, w).translate[0], 0.01);
+    // The box is 20 px to the right: its first pixels show the root, and
+    // the child moved with it.
+    try t.expect(red(pixelAt(&h, ".f", 3)) != 255);
+    try t.expectEqual(@as(u24, 0x0000ff), pixelAt(&h, ".f", 23));
+    try t.expectEqual(@as(u24, 0xff0000), pixelAt(&h, ".f", 33));
+    h.head.advance(100);
+    try h.update();
+    try t.expectApproxEqAbs(@as(f32, 40), anim.shown(h.app, w).translate[0], 0.01);
+    // The layout, winfo, and the hit tests keep the place of pack.
+    try t.expectEqualStrings("1", try h.eval("expr {[winfo x .f] == $x0}"));
+    // A keyframe animation starts at its first stop and ends at the computed style.
+    _ = try h.eval("ztk::class .f remove x on; ztk::class .f add k; update");
+    try t.expectApproxEqAbs(@as(f32, 30), anim.shown(h.app, w).translate[0], 0.01);
+    h.head.advance(150);
+    try h.update();
+    try t.expectApproxEqAbs(@as(f32, 0), anim.shown(h.app, w).translate[0], 0.01);
+    // A percentage is not kept, and the diagnostics name it.
+    try t.expect(std.mem.indexOf(u8, try h.eval("ztk::style diagnostics [ztk::style add {Frame.p { translate: 10% }}]"), "translate") != null);
+}
+
 test "anim2: keyframes with three stops, infinite and alternate" {
     var h: Harness = undefined;
     try h.initAnimated();

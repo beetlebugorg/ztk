@@ -1412,7 +1412,11 @@ pub const App = struct {
     pub fn paintNode(app: *App, w: *widget.Widget, b: *scene_mod.Builder) anyerror!void {
         if (!w.mapped) return;
         // The time of the frame (`anim.tick`), so each widget moves by one time.
-        const slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        var slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
+        // `translate` of the shown style: a keyframe or a transition moves it.
+        const tr = anim.shown(app, w).translate;
+        slid[0] += tr[0];
+        slid[1] += tr[1];
         w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
         if (w.slide != null) app.slides_painted = true;
         b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
@@ -1500,7 +1504,9 @@ pub const App = struct {
         if (app.anim_frame == null) return f(w, b);
         const now = app.anim_frame.?.time_us;
         if (anim.keyOf(app, w)) |k| {
-            if (!k.done and k.offsets.len >= 2) {
+            // A move of `translate` moves the children too, so the script
+            // paints each frame at the shown offset (`paintNode`).
+            if (!k.done and k.offsets.len >= 2 and !anim.keyMovesTranslate(k, &w.style)) {
                 const sp = k.spec.spec;
                 const delay = @as(i64, sp.delay_ms) * 1000;
                 const tmpl: scene_mod.FrameAnim = .{
@@ -1536,7 +1542,7 @@ pub const App = struct {
             }
         }
         if (anim.transitionOf(app, w)) |a| {
-            if (a.layout) return f(w, b);
+            if (a.layout or !std.meta.eql(a.from.translate, a.to.translate)) return f(w, b);
             // One timing moves all quads: the property with the longest time.
             var spec: style_mod.TransSpec = .{};
             for (a.spec.props) |p| if (p.active() and p.totalUs() > spec.totalUs()) {
