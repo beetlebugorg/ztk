@@ -63,7 +63,23 @@ bind . <ButtonRelease-1> {
 }
 ```
 
-`transition: translate 200ms ease` moves a widget to a new `translate` when its state changes. ztk has no `scale`, `rotate`, or `transform` for widgets: a canvas item has `-transform`.
+`transition: translate 200ms ease` moves a widget to a new `translate` when its state changes.
+
+`scale`, `rotate`, and `transform` turn, scale, and skew a widget and its children about `transform-origin`, the center by default. Each one moves in a transition and in `@keyframes`:
+
+```tcl
+ztk::style add {
+    @keyframes spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+    #busy { animation: spin 1s linear infinite; background-color: #ff8a4c; }
+    #press { transition: scale 120ms ease-out; }
+    #press:pressed { scale: 0.94; }
+}
+frame .busy -width 24 -height 24
+button .press -text "Press me"
+pack .busy .press -padx 20 -pady 10
+```
+
+A widget with a map draws as a layer: the CPU raster draws the widget and its children, maps the picture, and the renderer draws it as one image, with the same pixels on each renderer. While a map moves, the script paints each frame. A click goes to the box of the geometry manager, not to the mapped box.
 
 ## `ztk::animate`
 

@@ -17,7 +17,7 @@ Each specification is a W3C document. https://www.w3.org/Style/CSS/
 | CSS Images Module Level 3 | `linear-gradient` and its angle and length rule |
 | CSS Values and Units Module Level 3 | `px`, `pt`, `em`, `rem`, and percentages |
 | CSS Transitions Level 1 | `transition` with the property list, the duration, the timing function, and the delay; a change during a transition starts from the shown value |
-| CSS Transforms Module Level 2 | The property `translate` with one or two lengths, and `none` |
+| CSS Transforms Module Level 1 and Level 2 | `transform` with `translate`, `translateX`, `translateY`, `scale`, `scaleX`, `scaleY`, `rotate`, `skew`, `skewX`, `skewY`, and `matrix`; `transform-origin`; the properties `translate`, `scale`, and `rotate`; the order of the three and `transform` about the origin |
 | CSS Animations Level 1 | `@keyframes`, `animation`, the count, the direction, and the fill mode |
 | CSS Easing Functions Level 1 | `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier()`, and `steps()` with its jump positions |
 | The damped harmonic oscillator of classical mechanics | The closed form of the motion of `spring()`, a ztk timing function that CSS does not have |

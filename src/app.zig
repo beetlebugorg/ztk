@@ -236,6 +236,8 @@ pub const App = struct {
     event_head: usize = 0,
     fonts: font_mod.Fonts,
     atlas: atlas_mod.Atlas,
+    /// The pixels of the layer images of `transform` (layers.zig).
+    layer_cache: @import("layers.zig").Cache = .{},
     /// The render thread, or the inline draw. It owns the renderer and the present step.
     render: *render_thread.RenderThread = undefined,
     /// True after `render` is valid, until `deinit` frees it.
@@ -926,6 +928,7 @@ pub const App = struct {
         app.pictures.deinit(app.gpa);
         app.file_bitmaps.deinit(app.gpa);
         app.fonts.deinit();
+        app.layer_cache.deinit(app.gpa);
         app.atlas.deinit();
         app.wm.deinit(app.gpa);
         var menus = app.menu_wm.valueIterator();
@@ -1414,13 +1417,21 @@ pub const App = struct {
         // The time of the frame (`anim.tick`), so each widget moves by one time.
         var slid: [2]f32 = if (w.slide != null) layout.slideOffset(w, app.anim_last_us) else .{ 0, 0 };
         // `translate` of the shown style: a keyframe or a transition moves it.
-        const tr = anim.shown(app, w).translate;
+        const shown = anim.shown(app, w);
+        const tr = shown.translate;
         slid[0] += tr[0];
         slid[1] += tr[1];
         w.painted = .{ .x = w.geom.x, .y = w.geom.y, .frame = app.paint_frame };
         if (w.slide != null) app.slides_painted = true;
         b.pushOffset(w.geom.x + num.pxRound(slid[0]), w.geom.y + num.pxRound(slid[1]));
         defer b.popOffset();
+        // `rotate`, `scale`, and `transform` map the paint of the subtree.
+        const dr = b.deviceRect(.{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h });
+        const mapped = if (shown.transformMatrix(dr[0], dr[1], dr[2], dr[3], b.scale)) |m| blk: {
+            b.pushTransform(m) catch break :blk false;
+            break :blk true;
+        } else false;
+        defer if (mapped) b.popTransform();
         const outer = b.clip;
         const ov = paint.reach(w, &w.style);
         b.pushClip(.{ .x = -ov, .y = -ov, .w = w.geom.w + 2 * ov, .h = w.geom.h + 2 * ov });
@@ -1542,7 +1553,7 @@ pub const App = struct {
             }
         }
         if (anim.transitionOf(app, w)) |a| {
-            if (a.layout or !std.meta.eql(a.from.translate, a.to.translate)) return f(w, b);
+            if (a.layout or anim.otherPlace(&a.from, &a.to)) return f(w, b);
             // One timing moves all quads: the property with the longest time.
             var spec: style_mod.TransSpec = .{};
             for (a.spec.props) |p| if (p.active() and p.totalUs() > spec.totalUs()) {
@@ -2111,6 +2122,8 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
+        // The layers of `transform` become external images (layers.zig).
+        try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);

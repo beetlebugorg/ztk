@@ -9,6 +9,13 @@
 //! flattened first: each quad moves by the translation of its node. A pixel in the solid core of a box
 //! (farther from each edge than the largest radius and border) skips the
 //! distance math.
+//!
+//! A quad of a node with a map (`scene.Xform`, CSS `transform`) is in a
+//! layer: each run of quads of one layer draws to a scratch image with
+//! premultiplied alpha, at the place of the quads before the map. Each
+//! pixel of the target in the clip of the layer then takes the point
+//! under the inverse map, samples the scratch image there with a
+//! bilinear filter, and blends it "source over" (`drawLayer`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -17,7 +24,7 @@ const num = @import("../base/num.zig");
 const scene_mod = @import("../scene.zig");
 const raster = @import("raster");
 const Scene = scene_mod.Scene;
-const Image = @import("renderer.zig").Image;
+pub const Image = @import("renderer.zig").Image;
 const Atlas = @import("../text/atlas.zig").Atlas;
 
 /// Draws the scene. `atlas` is the glyph atlas, or null for a scene
@@ -30,9 +37,155 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
         var scratch: scene_mod.Scene.Flat = .{};
         defer scratch.deinit(gpa);
         const flat = scene.flattened(gpa, &scratch) catch return;
+        if (flat.hasXforms()) return renderLayers(&flat, atlas_ptr, out);
         return renderFull(&flat, &.{}, atlas_ptr, out);
     }
     renderFull(scene, &.{}, atlas_ptr, out);
+}
+
+fn layerOf(scene: *const Scene, q: *const raster.Quad) u16 {
+    return if (scene.xformOf(q.node)) |x| x.layer else 0;
+}
+
+/// Draws a scene with layers (`drawLayer`): the runs of quads with no
+/// layer as `renderRegionFrom` draws them, and each run of a layer
+/// through its map, in the order of the list.
+pub fn renderLayers(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
+    const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
+    const quads = scene.quads.items;
+    raster.renderRegionFrom(&.{}, scene.clear, false, pages, out.*, full);
+    var i: usize = 0;
+    while (i < quads.len) {
+        const layer = layerOf(scene, &quads[i]);
+        var j = i + 1;
+        while (j < quads.len and layerOf(scene, &quads[j]) == layer) j += 1;
+        if (layer == 0) {
+            raster.renderRegionFrom(quads[i..j], scene.clear, true, pages, out.*, full);
+        } else drawLayer(quads[i..j], scene.xformOf(quads[i].node).?, scene.clear[3] < 1, pages, out, .{ 0, 0 }, null);
+        i = j;
+    }
+}
+
+/// The pixels that the quads can change, cut to the image: x0, y0, x1, y1.
+fn layerBounds(quads: []const raster.Quad, w: u32, h: u32) ?raster.Rect {
+    var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+    var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+    for (quads) |*q| {
+        const pad: f32 = switch (q.kind) {
+            @backingInt(raster.Kind.shadow) => @max(q.params[2], 1) + 1,
+            else => 1,
+        };
+        const x0 = @max(q.rect[0] - pad, q.clip[0]);
+        const y0 = @max(q.rect[1] - pad, q.clip[1]);
+        const x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2]);
+        const y1 = @min(q.rect[1] + q.rect[3] + pad, q.clip[1] + q.clip[3]);
+        if (x1 <= x0 or y1 <= y0) continue;
+        lo = .{ @min(lo[0], x0), @min(lo[1], y0) };
+        hi = .{ @max(hi[0], x1), @max(hi[1], y1) };
+    }
+    if (hi[0] <= lo[0]) return null;
+    const r: raster.Rect = .{
+        std.math.clamp(raster.pxFloor(lo[0]), 0, @as(i32, @intCast(w))),
+        std.math.clamp(raster.pxFloor(lo[1]), 0, @as(i32, @intCast(h))),
+        std.math.clamp(raster.pxCeil(hi[0]), 0, @as(i32, @intCast(w))),
+        std.math.clamp(raster.pxCeil(hi[1]), 0, @as(i32, @intCast(h))),
+    };
+    if (r[2] <= r[0] or r[3] <= r[1]) return null;
+    return r;
+}
+
+/// The box of the target that the map X of the quads covers, in the
+/// clip of the layer and in a scene of W by H: x0, y0, x1, y1, or null.
+pub fn layerBox(quads: []const raster.Quad, x: scene_mod.Xform, w: u32, h: u32) ?raster.Rect {
+    const b = layerBounds(quads, w, h) orelse return null;
+    const r = mappedBox(b, x, w, h);
+    return if (r[2] <= r[0] or r[3] <= r[1]) null else r;
+}
+
+fn mappedBox(b: raster.Rect, x: scene_mod.Xform, w: u32, h: u32) raster.Rect {
+    var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+    var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+    for ([4][2]i32{ .{ b[0], b[1] }, .{ b[2], b[1] }, .{ b[2], b[3] }, .{ b[0], b[3] } }) |c| {
+        const p = scene_mod.Xform.apply(x.m, @floatFromInt(c[0]), @floatFromInt(c[1]));
+        lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+        hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+    }
+    const cl = x.clip;
+    return .{
+        @max(@max(raster.pxFloor(lo[0]), raster.pxFloor(cl[0])), 0),
+        @max(@max(raster.pxFloor(lo[1]), raster.pxFloor(cl[1])), 0),
+        @min(@min(raster.pxCeil(hi[0]), raster.pxCeil(cl[0] + cl[2])), @as(i32, @intCast(w))),
+        @min(@min(raster.pxCeil(hi[1]), raster.pxCeil(cl[1] + cl[3])), @as(i32, @intCast(h))),
+    };
+}
+
+/// Draws a run of the quads of one layer of SCENE through the map X into
+/// OUT, whose pixel (0, 0) is the pixel ORIGIN of the scene; with ALPHA,
+/// OUT has premultiplied alpha. For `layers.zig`.
+pub fn drawLayerOf(scene: *const Scene, atlas_ptr: ?*const anyopaque, quads: []const raster.Quad, x: scene_mod.Xform, out: *Image, origin: [2]i32, alpha: bool) void {
+    var exts: [max_exts]raster.Ext = undefined;
+    const pages = pagesOf(scene, atlas_ptr, &exts);
+    drawLayer(quads, x, alpha, pages, out, origin, .{ scene.width, scene.height });
+}
+
+/// Draws one run of the quads of a layer through its map X (see the top
+/// of the file) into OUT, whose pixel (0, 0) is the pixel ORIGIN of the
+/// scene. SIZE is the size of the scene, or null for that of OUT. The
+/// scratch image has the size of the scene, and only the bounds of the
+/// quads are drawn and read.
+fn drawLayer(quads: []const raster.Quad, x: scene_mod.Xform, alpha: bool, pages: raster.Pages, out: *Image, origin: [2]i32, size: ?[2]u32) void {
+    const inv = scene_mod.Xform.invert(x.m) orelse return;
+    const sw, const sh = size orelse .{ out.width, out.height };
+    const b = layerBounds(quads, sw, sh) orelse return;
+    const gpa = std.heap.page_allocator;
+    const pixels = gpa.alloc(u8, @as(usize, sw) * sh * 4) catch return;
+    defer gpa.free(pixels);
+    const tmp: Image = .{ .width = sw, .height = sh, .pixels = pixels };
+    raster.renderRegionFrom(quads, .{ 0, 0, 0, 0 }, false, pages, tmp, b);
+    // The box of the scene that the map of the bounds covers, in the
+    // clip of the layer and in OUT.
+    const mb = mappedBox(b, x, sw, sh);
+    const tx0 = @max(mb[0], origin[0]);
+    const ty0 = @max(mb[1], origin[1]);
+    const tx1 = @min(mb[2], origin[0] + @as(i32, @intCast(out.width)));
+    const ty1 = @min(mb[3], origin[1] + @as(i32, @intCast(out.height)));
+    var y = ty0;
+    while (y < ty1) : (y += 1) {
+        var px = tx0;
+        while (px < tx1) : (px += 1) {
+            const p = scene_mod.Xform.apply(inv, @as(f32, @floatFromInt(px)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5);
+            const s = sampleLayer(tmp, b, p[0] - 0.5, p[1] - 0.5);
+            if (s[3] <= 0) continue;
+            const o = out.pixels[(@as(usize, @intCast(y - origin[1])) * out.width + @as(usize, @intCast(px - origin[0]))) * 4 ..][0..4];
+            const k = 1 - s[3] / 255;
+            for (0..3) |c| o[c] = raster.byte(s[c] + @as(f32, @floatFromInt(o[c])) * k);
+            if (alpha) o[3] = raster.byte(s[3] + @as(f32, @floatFromInt(o[3])) * k);
+        }
+    }
+}
+
+/// The premultiplied color of the scratch image at (fx, fy) in texel
+/// units, with a bilinear filter; texels outside the bounds B are clear.
+fn sampleLayer(img: Image, b: raster.Rect, fx: f32, fy: f32) [4]f32 {
+    const x0f = @floor(fx);
+    const y0f = @floor(fy);
+    const ax = fx - x0f;
+    const ay = fy - y0f;
+    const x0: i32 = @intFromFloat(std.math.clamp(x0f, -2, 1 << 24));
+    const y0: i32 = @intFromFloat(std.math.clamp(y0f, -2, 1 << 24));
+    var acc: [4]f32 = .{ 0, 0, 0, 0 };
+    inline for (.{ .{ 0, 0 }, .{ 1, 0 }, .{ 0, 1 }, .{ 1, 1 } }) |d| {
+        const tx = x0 + d[0];
+        const ty = y0 + d[1];
+        if (tx >= b[0] and tx < b[2] and ty >= b[1] and ty < b[3]) {
+            const wgt = (if (d[0] == 1) ax else 1 - ax) * (if (d[1] == 1) ay else 1 - ay);
+            const t = img.pixels[(@as(usize, @intCast(ty)) * img.width + @as(usize, @intCast(tx))) * 4 ..][0..4];
+            for (0..4) |c| acc[c] += @as(f32, @floatFromInt(t[c])) * wgt;
+        }
+    }
+    return acc;
 }
 
 /// Draws the whole image: with a GPU device, the device draws the clear

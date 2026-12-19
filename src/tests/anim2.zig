@@ -152,6 +152,89 @@ test "anim2: translate moves the paint of a widget and its children, not its pla
     try t.expect(std.mem.indexOf(u8, try h.eval("ztk::style diagnostics [ztk::style add {Frame.p { translate: 10% }}]"), "translate") != null);
 }
 
+test "anim2: rotate, scale, and transform map the paint of a subtree" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    const style = @import("../style.zig");
+    const X = @import("../scene.zig").Xform;
+    // The map of the functions, about the origin.
+    var st: style.Style = .{};
+    try t.expect(st.transformMatrix(0, 0, 100, 50, 1) == null);
+    st.rotate = 90;
+    const m = st.transformMatrix(0, 0, 100, 50, 1).?;
+    const p = X.apply(m, 100, 25);
+    try t.expectApproxEqAbs(@as(f32, 50), p[0], 0.001);
+    try t.expectApproxEqAbs(@as(f32, 75), p[1], 0.001);
+    const back = X.apply(X.invert(m).?, p[0], p[1]);
+    try t.expectApproxEqAbs(@as(f32, 100), back[0], 0.001);
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  Frame.r { rotate: 90deg; transition: rotate 100ms linear }
+        \\  Frame.s { transform: translateX(10px) scale(2, 0.5) skewX(0deg); transform-origin: left top }
+        \\  Frame.m { transform: rotate(0.25turn) }
+        \\}
+        \\frame .f -width 60 -height 20 -background #ff0000
+        \\place .f -x 40 -y 60; update
+    );
+    const w = h.app.find(".f").?;
+    // A turn of 90 degrees about the center: the box of 60 by 20 stands
+    // up, 20 wide and 60 high, with the same center (70, 70).
+    _ = try h.eval("ztk::class .f add r; update");
+    h.head.advance(50);
+    try h.update();
+    try t.expectApproxEqAbs(@as(f32, 45), anim.shown(h.app, w).rotate, 0.01);
+    h.head.advance(100);
+    try h.update();
+    const img = h.head.image(h.win).?;
+    const at = struct {
+        fn red(i: anytype, x: usize, y: usize) u8 {
+            return i.pixels[(y * i.width + x) * 4];
+        }
+    }.red;
+    try t.expectEqual(@as(u8, 255), at(img, 70, 45));
+    try t.expect(at(img, 45, 70) != 255);
+    try t.expectEqualStrings("40", try h.eval("winfo x .f"));
+    // The parse of the functions and of the origin.
+    _ = try h.eval("ztk::class .f remove r; ztk::class .f add s; update");
+    const tr = w.style.transform;
+    try t.expectEqual(@as(u8, 3), tr.n);
+    try t.expectEqual(@as(f32, 2), tr.ops[1].a[0]);
+    try t.expectEqual(@as(f32, 0.5), tr.ops[1].a[1]);
+    try t.expectEqual(@as(f32, 0), w.style.transform_origin[0].v);
+    _ = try h.eval("ztk::class .f remove s; ztk::class .f add m; update");
+    try t.expectApproxEqAbs(@as(f32, 90), w.style.transform.ops[0].a[0], 0.001);
+    // A function that ztk does not know leaves the declaration out.
+    try t.expect(std.mem.indexOf(u8, try h.eval("ztk::style diagnostics [ztk::style add {Frame.q { transform: perspective(10px) }}]"), "transform") != null);
+}
+
+test "anim2: the layers of two windows keep their own images" {
+    var h: Harness = undefined;
+    try h.initAnimated();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add { Frame.r { rotate: 10deg } }
+        \\frame .a -width 30 -height 30 -background #00ff00; ztk::class .a add r; place .a -x 10 -y 10
+        \\toplevel .t; frame .t.b -width 30 -height 30 -background #0000ff; ztk::class .t.b add r; place .t.b -x 10 -y 10
+        \\update
+    );
+    const layers = @import("../layers.zig");
+    var owners: usize = 0;
+    var first: usize = 0;
+    for (h.app.layer_cache.owner) |o| if (o != 0) {
+        if (first == 0) first = o;
+        if (o != first) owners += 1;
+    };
+    try t.expectEqual(@as(usize, 1), owners);
+    _ = try h.eval("destroy .t; update");
+    var left: usize = 0;
+    for (h.app.layer_cache.owner) |o| {
+        if (o != 0) left += 1;
+    }
+    try t.expectEqual(@as(usize, 1), left);
+    _ = layers.first_id;
+}
+
 test "anim2: keyframes with three stops, infinite and alternate" {
     var h: Harness = undefined;
     try h.initAnimated();

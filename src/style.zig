@@ -37,7 +37,7 @@ pub const Origin = enum(u8) { base, theme, platform, option_db, ttk, app, widget
 const easing = @import("base/easing.zig");
 
 /// The properties that a transition or an animation moves.
-pub const AnimProp = enum(u4) { color, background, border_color, outline_color, caret_color, opacity, radius, shadow, outline, padding, min_size, translate };
+pub const AnimProp = enum(u4) { color, background, border_color, outline_color, caret_color, opacity, radius, shadow, outline, padding, min_size, translate, scale, rotate, transform };
 pub const n_anim_props = @typeInfo(AnimProp).@"enum".field_names.len;
 
 /// The timing of one property.
@@ -206,6 +206,41 @@ pub const TextOverflow = enum { clip, ellipsis };
 /// The lines of `text-decoration`, drawn across the text in its color.
 pub const TextDecoration = struct { underline: bool = false, line_through: bool = false };
 
+/// One function of `transform`, with its arguments in logical pixels and
+/// degrees: translate x y, scale x y, rotate a, skew ax ay, or matrix
+/// a b c d e f.
+pub const TransformOp = struct {
+    kind: enum(u8) { translate, scale, rotate, skew, matrix } = .translate,
+    a: [6]f32 = .{ 0, 0, 0, 0, 0, 0 },
+
+    /// The affine map of the function, with lengths times K (device
+    /// pixels for each logical pixel).
+    pub fn matrix(op: TransformOp, k: f32) [6]f32 {
+        const a = op.a;
+        return switch (op.kind) {
+            .translate => .{ 1, 0, 0, 1, a[0] * k, a[1] * k },
+            .scale => .{ a[0], 0, 0, a[1], 0, 0 },
+            .rotate => rot(a[0]),
+            .skew => .{ 1, @tan(a[1] * std.math.pi / 180), @tan(a[0] * std.math.pi / 180), 1, 0, 0 },
+            .matrix => .{ a[0], a[1], a[2], a[3], a[4] * k, a[5] * k },
+        };
+    }
+
+    fn rot(deg: f32) [6]f32 {
+        const r = deg * std.math.pi / 180;
+        return .{ @cos(r), @sin(r), -@sin(r), @cos(r), 0, 0 };
+    }
+};
+
+/// The functions of `transform`, at most 8.
+pub const Transform = struct {
+    n: u8 = 0,
+    ops: [8]TransformOp = @splat(.{}),
+};
+
+/// A coordinate of `transform-origin`: a length, or a percent of the box.
+pub const OriginLen = struct { v: f32 = 50, pct: bool = true };
+
 pub const Style = struct {
     color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
     background: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 },
@@ -245,6 +280,13 @@ pub const Style = struct {
     /// this offset in logical pixels. The layout, `winfo`, and the hit
     /// tests keep the place of the geometry manager.
     translate: [2]f32 = .{ 0, 0 },
+    /// `scale: X Y`, `rotate: A` (degrees), `transform`, and
+    /// `transform-origin`: the paint of the widget and its subtree goes
+    /// through their map about the origin (`transformMatrix`).
+    scale: [2]f32 = .{ 1, 1 },
+    rotate: f32 = 0,
+    transform: Transform = .{},
+    transform_origin: [2]OriginLen = .{ .{}, .{} },
     shadow: ?scene.Shadow = null,
     outline_width: f32 = 0,
     outline_color: geom.Color = .{ .r = 0, .g = 0, .b = 0 },
@@ -280,6 +322,26 @@ pub const Style = struct {
     /// the option database, or `ttk::style`, not the theme. The text on a
     /// `-background` of the script keeps it (`readableText`).
     color_named: bool = false,
+
+    /// The map of `rotate`, `scale`, and `transform` about the origin, in
+    /// device pixels, for a box at X, Y of size W, H in device pixels with
+    /// K device pixels for each logical pixel; null with no map. CSS
+    /// Transforms 2: the origin, then rotate, scale, and the functions of
+    /// transform in order, then back from the origin. `translate` is the
+    /// offset of the paint (`App.paintNode`).
+    pub fn transformMatrix(st: *const Style, x: f32, y: f32, w: f32, h: f32, k: f32) ?[6]f32 {
+        if (st.rotate == 0 and st.scale[0] == 1 and st.scale[1] == 1 and st.transform.n == 0) return null;
+        const o = st.transform_origin;
+        const ox = x + (if (o[0].pct) w * o[0].v / 100 else o[0].v * k);
+        const oy = y + (if (o[1].pct) h * o[1].v / 100 else o[1].v * k);
+        const X = scene.Xform;
+        var m: [6]f32 = .{ 1, 0, 0, 1, ox, oy };
+        if (st.rotate != 0) m = X.compose(m, TransformOp.rot(st.rotate));
+        if (st.scale[0] != 1 or st.scale[1] != 1) m = X.compose(m, .{ st.scale[0], 0, 0, st.scale[1], 0, 0 });
+        for (st.transform.ops[0..st.transform.n]) |op| m = X.compose(m, op.matrix(k));
+        m = X.compose(m, .{ 1, 0, 0, 1, -ox, -oy });
+        return m;
+    }
 
     pub fn eql(a: *const Style, b: *const Style) bool {
         return std.meta.eql(a.*, b.*);
@@ -1565,6 +1627,10 @@ const Ctx = struct {
                 .layout_animation => st.layout_animation = src.layout_animation,
                 .opacity => st.opacity = src.opacity,
                 .translate => st.translate = src.translate,
+                .scale => st.scale = src.scale,
+                .rotate => st.rotate = src.rotate,
+                .transform => st.transform = src.transform,
+                .transform_origin => st.transform_origin = src.transform_origin,
                 .box_shadow => st.shadow = src.shadow,
                 .outline => {
                     st.outline_width = src.outline_width;
@@ -1745,6 +1811,14 @@ const Ctx = struct {
                 };
             },
             .translate => c.applyTranslate(st, v, em),
+            .scale => applyScale(st, v),
+            .rotate => if (isKeyword(v, "none")) {
+                st.rotate = 0;
+            } else if (trim(v).len == 1) {
+                if (angleOf(trim(v)[0])) |a| st.rotate = a;
+            },
+            .transform => c.applyTransform(st, v, em),
+            .transform_origin => c.applyOrigin(st, v, em),
             .box_shadow => c.applyShadow(st, v),
             .outline => c.applyOutline(st, v),
             .corner_flare => {
@@ -2325,6 +2399,177 @@ const Ctx = struct {
         st.translate = out;
     }
 
+    /// An angle in degrees: deg, rad, grad, turn, or the number 0.
+    fn angleOf(t: Token) ?f32 {
+        switch (t) {
+            .number => |n| return if (n == 0) 0 else null,
+            .dimension => |d| {
+                const u = d.unit;
+                if (std.ascii.eqlIgnoreCase(u, "deg")) return d.value;
+                if (std.ascii.eqlIgnoreCase(u, "rad")) return d.value * 180 / std.math.pi;
+                if (std.ascii.eqlIgnoreCase(u, "grad")) return d.value * 0.9;
+                if (std.ascii.eqlIgnoreCase(u, "turn")) return d.value * 360;
+                return null;
+            },
+            else => return null,
+        }
+    }
+
+    /// A factor of `scale`: a number, or a percent.
+    fn factorOf(t: Token) ?f32 {
+        return switch (t) {
+            .number => |n| n,
+            .percentage => |p| p / 100,
+            else => null,
+        };
+    }
+
+    /// `scale: none`, `S`, or `SX SY`.
+    fn applyScale(st: *Style, v: []const Token) void {
+        if (isKeyword(v, "none")) {
+            st.scale = .{ 1, 1 };
+            return;
+        }
+        var out: [2]f32 = undefined;
+        var n: usize = 0;
+        for (v) |t| {
+            if (t == .whitespace) continue;
+            if (n == 2) return;
+            out[n] = factorOf(t) orelse return;
+            n += 1;
+        }
+        if (n == 0) return;
+        st.scale = .{ out[0], if (n == 2) out[1] else out[0] };
+    }
+
+    /// `transform: none` or a list of the functions translate, translateX,
+    /// translateY, scale, scaleX, scaleY, rotate, skew, skewX, skewY, and
+    /// matrix. A function that ztk does not know, or a percentage in
+    /// translate, leaves the declaration out.
+    fn applyTransform(c: Ctx, st: *Style, v: []const Token, em: f32) void {
+        if (isKeyword(v, "none")) {
+            st.transform = .{};
+            return;
+        }
+        var t: Transform = .{};
+        var i: usize = 0;
+        while (i < v.len) {
+            if (v[i] == .whitespace) {
+                i += 1;
+                continue;
+            }
+            if (v[i] != .function or t.n == t.ops.len) return;
+            const name = v[i].function;
+            i += 1;
+            var args: [6]Token = undefined;
+            var na: usize = 0;
+            while (i < v.len and v[i] != .rparen) : (i += 1) {
+                if (v[i] == .whitespace or v[i] == .comma) continue;
+                if (na == args.len) return;
+                args[na] = v[i];
+                na += 1;
+            }
+            if (i == v.len) return;
+            i += 1;
+            t.ops[t.n] = c.transformOp(name, args[0..na], em) orelse return;
+            t.n += 1;
+        }
+        st.transform = t;
+    }
+
+    fn transformOp(c: Ctx, name: []const u8, a: []const Token, em: f32) ?TransformOp {
+        const eq = std.ascii.eqlIgnoreCase;
+        const len = struct {
+            fn of(cx: Ctx, t: Token, e: f32) ?f32 {
+                if (t == .number and t.number == 0) return 0;
+                const l = css_value.parseLength(t) orelse return null;
+                if (l.unit == .percent) return null;
+                return cx.lengthPx(l, e);
+            }
+        }.of;
+        var op: TransformOp = .{};
+        if (eq(name, "translate") or eq(name, "translateX") or eq(name, "translateY")) {
+            if (a.len < 1 or a.len > 2 or (!eq(name, "translate") and a.len != 1)) return null;
+            const x = len(c, a[0], em) orelse return null;
+            const y = if (a.len == 2) len(c, a[1], em) orelse return null else 0;
+            op = .{ .kind = .translate, .a = .{ 0, 0, 0, 0, 0, 0 } };
+            if (eq(name, "translateY")) op.a[1] = x else op.a = .{ x, y, 0, 0, 0, 0 };
+        } else if (eq(name, "scale") or eq(name, "scaleX") or eq(name, "scaleY")) {
+            if (a.len < 1 or a.len > 2 or (!eq(name, "scale") and a.len != 1)) return null;
+            const x = factorOf(a[0]) orelse return null;
+            const y = if (a.len == 2) factorOf(a[1]) orelse return null else x;
+            op = .{ .kind = .scale, .a = .{ x, y, 0, 0, 0, 0 } };
+            if (eq(name, "scaleX")) op.a[1] = 1;
+            if (eq(name, "scaleY")) op.a = .{ 1, x, 0, 0, 0, 0 };
+        } else if (eq(name, "rotate")) {
+            if (a.len != 1) return null;
+            op = .{ .kind = .rotate, .a = .{ angleOf(a[0]) orelse return null, 0, 0, 0, 0, 0 } };
+        } else if (eq(name, "skew") or eq(name, "skewX") or eq(name, "skewY")) {
+            if (a.len < 1 or a.len > 2 or (!eq(name, "skew") and a.len != 1)) return null;
+            const x = angleOf(a[0]) orelse return null;
+            const y = if (a.len == 2) angleOf(a[1]) orelse return null else 0;
+            op = .{ .kind = .skew, .a = .{ x, y, 0, 0, 0, 0 } };
+            if (eq(name, "skewY")) op.a = .{ 0, x, 0, 0, 0, 0 };
+        } else if (eq(name, "matrix")) {
+            if (a.len != 6) return null;
+            op.kind = .matrix;
+            for (a, 0..) |t, j| op.a[j] = switch (t) {
+                .number => |n| n,
+                else => return null,
+            };
+        } else return null;
+        return op;
+    }
+
+    /// `transform-origin: X ?Y?` with the keywords left, center, right,
+    /// top, and bottom, lengths, and percents. One value: Y is center.
+    fn applyOrigin(c: Ctx, st: *Style, v: []const Token, em: f32) void {
+        var vals: [2]Token = undefined;
+        var n: usize = 0;
+        for (v) |t| {
+            if (t == .whitespace) continue;
+            if (n == 2) return;
+            vals[n] = t;
+            n += 1;
+        }
+        if (n == 0) return;
+        var o: [2]OriginLen = .{ .{}, .{} };
+        // A keyword of the other axis first (top left) swaps the two.
+        var xs = vals[0];
+        var ys: ?Token = if (n == 2) vals[1] else null;
+        if (xs == .ident and (std.ascii.eqlIgnoreCase(xs.ident, "top") or std.ascii.eqlIgnoreCase(xs.ident, "bottom"))) {
+            if (ys) |y| {
+                const tmp = xs;
+                xs = y;
+                ys = tmp;
+            } else {
+                o[1] = c.originOf(xs, em, false) orelse return;
+                st.transform_origin = o;
+                return;
+            }
+        }
+        o[0] = c.originOf(xs, em, true) orelse return;
+        if (ys) |y| o[1] = c.originOf(y, em, false) orelse return;
+        st.transform_origin = o;
+    }
+
+    fn originOf(c: Ctx, t: Token, em: f32, x: bool) ?OriginLen {
+        if (t == .ident) {
+            const n = t.ident;
+            const eq = std.ascii.eqlIgnoreCase;
+            if (eq(n, "center")) return .{ .v = 50, .pct = true };
+            if (x and eq(n, "left")) return .{ .v = 0, .pct = true };
+            if (x and eq(n, "right")) return .{ .v = 100, .pct = true };
+            if (!x and eq(n, "top")) return .{ .v = 0, .pct = true };
+            if (!x and eq(n, "bottom")) return .{ .v = 100, .pct = true };
+            return null;
+        }
+        if (t == .percentage) return .{ .v = t.percentage, .pct = true };
+        if (t == .number and t.number == 0) return .{ .v = 0, .pct = false };
+        const l = css_value.parseLength(t) orelse return null;
+        return .{ .v = c.lengthPx(l, em), .pct = false };
+    }
+
     fn single(c: Ctx, v: []const Token) ?css_value.Length {
         _ = c;
         const t = trim(v);
@@ -2665,6 +2910,9 @@ const Ctx = struct {
             .{ "caret-color", one(.caret_color) },
             .{ "opacity", one(.opacity) },
             .{ "translate", one(.translate) },
+            .{ "scale", one(.scale) },
+            .{ "rotate", one(.rotate) },
+            .{ "transform", one(.transform) },
             .{ "border-radius", one(.radius) },
             .{ "box-shadow", one(.shadow) },
             .{ "padding", one(.padding) },

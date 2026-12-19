@@ -67,6 +67,51 @@ pub const Node = extern struct {
     }
 };
 
+/// The affine map of a node that turns, skews, or scales its quads
+/// (`Builder.pushTransform`): a device point (x, y) of a quad goes to
+/// (a x + c y + e, b x + d y + f), with `m` = a, b, c, d, e, f, after the
+/// move of the node. `layer` is the node of the `pushTransform` that made
+/// it: a renderer draws each run of quads of one layer as a group
+/// (`cpu.zig`). The clip of the node cuts the quads after the map, in the
+/// pixels of the scene.
+pub const Xform = struct {
+    m: [6]f32 = identity,
+    layer: u16 = 0,
+    /// The clip after the map, in the pixels of the scene.
+    clip: [4]f32 = no_clip,
+
+    pub const identity: [6]f32 = .{ 1, 0, 0, 1, 0, 0 };
+
+    /// The map of `outer` after the map `inner`.
+    pub fn compose(outer: [6]f32, inner: [6]f32) [6]f32 {
+        const o = outer;
+        const i = inner;
+        return .{
+            o[0] * i[0] + o[2] * i[1],
+            o[1] * i[0] + o[3] * i[1],
+            o[0] * i[2] + o[2] * i[3],
+            o[1] * i[2] + o[3] * i[3],
+            o[0] * i[4] + o[2] * i[5] + o[4],
+            o[1] * i[4] + o[3] * i[5] + o[5],
+        };
+    }
+
+    /// The inverse map, or null for a map with no area.
+    pub fn invert(m: [6]f32) ?[6]f32 {
+        const det = m[0] * m[3] - m[1] * m[2];
+        if (@abs(det) < 1e-6) return null;
+        const a = m[3] / det;
+        const b = -m[1] / det;
+        const c = -m[2] / det;
+        const d = m[0] / det;
+        return .{ a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5]) };
+    }
+
+    pub fn apply(m: [6]f32, x: f32, y: f32) [2]f32 {
+        return .{ m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5] };
+    }
+};
+
 /// A clip that cuts nothing, with edges that a float32 holds exactly.
 pub const no_clip: [4]f32 = .{ -1e9, -1e9, 2e9, 2e9 };
 
@@ -74,6 +119,9 @@ pub const Scene = struct {
     quads: std.ArrayListUnmanaged(Quad) = .empty,
     /// The node table. Empty: every quad is in node 0.
     nodes: std.ArrayListUnmanaged(Node) = .empty,
+    /// The maps of the nodes (`Xform`), one for each node, or empty when
+    /// no node has one. A node with `layer` 0 has none.
+    xforms: std.ArrayListUnmanaged(Xform) = .empty,
     /// The holes of the scene with their materials, in paint order.
     backdrops: std.ArrayListUnmanaged(Backdrop) = .empty,
     /// The points of the triangles of the mesh quads, in device pixels:
@@ -90,6 +138,7 @@ pub const Scene = struct {
     pub fn reset(s: *Scene, width: u32, height: u32) void {
         s.quads.clearRetainingCapacity();
         s.nodes.clearRetainingCapacity();
+        s.xforms.clearRetainingCapacity();
         s.backdrops.clearRetainingCapacity();
         s.mesh_pts.clearRetainingCapacity();
         s.mesh_idx.clearRetainingCapacity();
@@ -100,6 +149,7 @@ pub const Scene = struct {
     pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
         s.quads.deinit(gpa);
         s.nodes.deinit(gpa);
+        s.xforms.deinit(gpa);
         s.backdrops.deinit(gpa);
         s.mesh_pts.deinit(gpa);
         s.mesh_idx.deinit(gpa);
@@ -108,6 +158,20 @@ pub const Scene = struct {
     /// True when a quad has a node that moves or cuts it.
     pub fn hasNodes(s: *const Scene) bool {
         for (s.quads.items) |q| if (q.node != 0 and q.node < s.nodes.items.len) return true;
+        return false;
+    }
+
+    /// The map of a node, or null for a node with none.
+    pub fn xformOf(s: *const Scene, node: u16) ?Xform {
+        if (node == 0 or node >= s.xforms.items.len) return null;
+        const x = s.xforms.items[node];
+        return if (x.layer == 0) null else x;
+    }
+
+    /// True when a quad of the scene has a node with a map.
+    pub fn hasXforms(s: *const Scene) bool {
+        if (s.xforms.items.len == 0) return false;
+        for (s.quads.items) |q| if (s.xformOf(q.node) != null) return true;
         return false;
     }
 
@@ -129,10 +193,12 @@ pub const Scene = struct {
             const cy0 = @floor(q.clip[1] * k + 0.5);
             break :blk .{ cx0, cy0, @floor((q.clip[0] + q.clip[2]) * k + 0.5) - cx0, @floor((q.clip[1] + q.clip[3]) * k + 0.5) - cy0 };
         };
-        const x0 = @max(qc[0] + n.tx, n.clip[0]);
-        const y0 = @max(qc[1] + n.ty, n.clip[1]);
-        const x1 = @min(qc[0] + qc[2] + n.tx, n.clip[0] + n.clip[2]);
-        const y1 = @min(qc[1] + qc[3] + n.ty, n.clip[1] + n.clip[3]);
+        // The clip of a node with a map cuts after the map (`Xform`).
+        const nc = if (s.xformOf(q.node) != null) no_clip else n.clip;
+        const x0 = @max(qc[0] + n.tx, nc[0]);
+        const y0 = @max(qc[1] + n.ty, nc[1]);
+        const x1 = @min(qc[0] + qc[2] + n.tx, nc[0] + nc[2]);
+        const y1 = @min(qc[1] + qc[3] + n.ty, nc[1] + nc[3]);
         o.clip = .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
         scaleSizes(&o, n);
         // The matrix of a ramp takes a device point to the paint: a point
@@ -214,15 +280,22 @@ pub const Scene = struct {
     pub fn flattened(s: *const Scene, gpa: std.mem.Allocator, scratch: *Flat) !Scene {
         var out = s.*;
         out.nodes = .empty;
-        if (!s.hasNodes()) return out;
+        if (!s.hasNodes()) {
+            out.xforms = .empty;
+            return out;
+        }
         // A quad that the clip of its node hides leaves the list: a canvas
         // keeps quads for a margin around its view.
         scratch.quads.clearRetainingCapacity();
         try scratch.quads.ensureTotalCapacity(gpa, s.quads.items.len);
         var moved_mesh = false;
         for (s.quads.items) |q| {
-            const o = s.resolve(q);
-            if (q.node != 0 and hidden(&o)) continue;
+            var o = s.resolve(q);
+            // A quad of a node with a map keeps the node: the table of
+            // maps goes with the result, and the renderer maps the quad.
+            if (s.xformOf(q.node) != null) {
+                o.node = q.node;
+            } else if (q.node != 0 and hidden(&o)) continue;
             if (q.kind == @backingInt(Kind.mesh) and q.node != 0 and q.node < s.nodes.items.len) moved_mesh = true;
             scratch.quads.appendAssumeCapacity(o);
         }
@@ -430,6 +503,9 @@ pub const Builder = struct {
     node: u16 = 0,
     nodes: [max_depth]struct { node: u16, first: usize } = undefined,
     n_nodes: usize = 0,
+    /// The clips that `pushTransform` set aside, one for each open map.
+    xclips: [max_depth][4]f32 = undefined,
+    n_xclips: usize = 0,
     /// The recording mode (`record.zig`): each call adds a command here
     /// and adds its quads as before. A call made inside another call
     /// (the commands of a picture) adds no command of its own.
@@ -507,10 +583,48 @@ pub const Builder = struct {
         if (nodes.items.len == 0) try nodes.append(b.gpa, .{});
         const index: u16 = @intCast(nodes.items.len);
         try nodes.append(b.gpa, .{ .tx = tx, .ty = ty, .clip = clip });
+        // A node inside a node with a map has the same map: its quads
+        // move by its own translation, then the map moves them.
+        if (b.scene.xformOf(b.node)) |x| try b.setXform(index, x);
         b.nodes[b.n_nodes] = .{ .node = b.node, .first = b.scene.quads.items.len };
         b.n_nodes += 1;
         b.node = index;
         return index;
+    }
+
+    fn setXform(b: *Builder, index: u16, x: Xform) !void {
+        const xs = &b.scene.xforms;
+        if (xs.items.len <= index) try xs.appendNTimes(b.gpa, .{}, index + 1 - xs.items.len);
+        xs.items[index] = x;
+    }
+
+    /// Opens a map: the quads that the builder adds until `popTransform`
+    /// go through the affine map M (`Xform`) in device pixels. Inside a
+    /// map, M follows the outer map. The clip of the builder cuts the
+    /// quads after the map; inside, the quads have no clip but their own
+    /// and the clips that the content pushes. A map with no area hides
+    /// the quads.
+    pub fn pushTransform(b: *Builder, m: [6]f32) !void {
+        if (b.n_xclips == max_depth) {
+            b.failed = true;
+            return error.NestingTooDeep;
+        }
+        const outer = b.scene.xformOf(b.node);
+        const total = if (outer) |o| Xform.compose(o.m, m) else m;
+        // The clip cuts after the map: the clip of an outer map stays.
+        const clip = if (outer != null) b.scene.nodes.items[b.node].clip else b.clip;
+        const index: u16 = @intCast(try b.pushNode(0, 0, clip));
+        try b.setXform(index, .{ .m = total, .layer = index, .clip = clip });
+        b.xclips[b.n_xclips] = b.clip;
+        b.n_xclips += 1;
+        b.clip = no_clip;
+    }
+
+    pub fn popTransform(b: *Builder) void {
+        if (b.n_xclips == 0) return;
+        b.popNode();
+        b.n_xclips -= 1;
+        b.clip = b.xclips[b.n_xclips];
     }
 
     /// Closes the node of the last `pushNode`. The quads added since, which

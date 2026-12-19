@@ -67,6 +67,7 @@ src/focus.zig core
 src/grab.zig core
 src/loop.zig core
 src/layout.zig core
+src/layers.zig core
 src/pack.zig core
 src/segments.zig core
 src/flex.zig core

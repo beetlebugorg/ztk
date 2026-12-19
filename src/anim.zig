@@ -98,6 +98,9 @@ pub fn mixEach(from: *const Style, to: *const Style, t: [n_props]f32) Style {
     out.caret_color = lerpColor(from.caret_color, to.caret_color, at(t, .caret_color));
     out.opacity = lerp(from.opacity, to.opacity, at(t, .opacity));
     for (&out.translate, from.translate, to.translate) |*o, a, b| o.* = lerp(a, b, at(t, .translate));
+    for (&out.scale, from.scale, to.scale) |*o, a, b| o.* = lerp(a, b, at(t, .scale));
+    out.rotate = lerp(from.rotate, to.rotate, at(t, .rotate));
+    out.transform = mixTransform(&from.transform, &to.transform, at(t, .transform));
     for (&out.radius, from.radius, to.radius) |*o, a, b| o.* = lerp(a, b, at(t, .radius));
     const ts = at(t, .shadow);
     if (from.shadow != null or to.shadow != null) {
@@ -117,6 +120,56 @@ pub fn mixEach(from: *const Style, to: *const Style, t: [n_props]f32) Style {
     const tm = at(t, .min_size);
     out.min_width = lerpI(from.min_width, to.min_width, tm);
     out.min_height = lerpI(from.min_height, to.min_height, tm);
+    return out;
+}
+
+/// The functions of `transform` between two lists. Two lists with the
+/// same kinds of function in the same order move each argument; a
+/// missing list is the same functions at their values of no change. Two
+/// other lists move the entries of their matrices.
+fn mixTransform(a: *const style_mod.Transform, b: *const style_mod.Transform, t: f32) style_mod.Transform {
+    if (t <= 0) return a.*;
+    if (t >= 1) return b.*;
+    const none = struct {
+        fn of(op: style_mod.TransformOp) style_mod.TransformOp {
+            return switch (op.kind) {
+                .scale => .{ .kind = .scale, .a = .{ 1, 1, 0, 0, 0, 0 } },
+                .matrix => .{ .kind = .matrix, .a = .{ 1, 0, 0, 1, 0, 0 } },
+                else => .{ .kind = op.kind },
+            };
+        }
+    }.of;
+    var x = a.*;
+    var y = b.*;
+    if (x.n == 0 and y.n > 0) {
+        x.n = y.n;
+        for (y.ops[0..y.n], 0..) |op, i| x.ops[i] = none(op);
+    }
+    if (y.n == 0 and x.n > 0) {
+        y.n = x.n;
+        for (x.ops[0..x.n], 0..) |op, i| y.ops[i] = none(op);
+    }
+    var out: style_mod.Transform = .{ .n = x.n };
+    var same = x.n == y.n;
+    if (same) for (x.ops[0..x.n], y.ops[0..x.n]) |p, q| {
+        if (p.kind != q.kind) same = false;
+    };
+    if (same) {
+        for (x.ops[0..x.n], y.ops[0..x.n], 0..) |p, q, i| {
+            out.ops[i].kind = p.kind;
+            for (&out.ops[i].a, p.a, q.a) |*o, u, v| o.* = lerp(u, v, t);
+        }
+        return out;
+    }
+    // Matrices of logical pixels (k = 1).
+    const X = @import("scene.zig").Xform;
+    var ma: [6]f32 = X.identity;
+    for (x.ops[0..x.n]) |op| ma = X.compose(ma, op.matrix(1));
+    var mb: [6]f32 = X.identity;
+    for (y.ops[0..y.n]) |op| mb = X.compose(mb, op.matrix(1));
+    out.n = 1;
+    out.ops[0].kind = .matrix;
+    for (&out.ops[0].a, ma, mb) |*o, u, v| o.* = lerp(u, v, t);
     return out;
 }
 
@@ -176,10 +229,16 @@ fn findKey(app: *App, w: *const Widget) ?usize {
     return null;
 }
 
-/// True when a stop of a keyframe animation has another `translate` than
-/// the computed style `base`.
+/// True when two styles have another `translate`, `scale`, `rotate`, or
+/// `transform`: a move of the paint of the subtree.
+pub fn otherPlace(a: *const Style, b: *const Style) bool {
+    return !std.meta.eql(a.translate, b.translate) or !std.meta.eql(a.scale, b.scale) or a.rotate != b.rotate or !std.meta.eql(a.transform, b.transform);
+}
+
+/// True when a stop of a keyframe animation has another place of the
+/// paint (`otherPlace`) than the computed style `base`.
 pub fn keyMovesTranslate(k: *const KeyAnim, base: *const Style) bool {
-    for (k.stops) |*s| if (!std.meta.eql(s.translate, base.translate)) return true;
+    for (k.stops) |*s| if (otherPlace(s, base)) return true;
     return false;
 }
 

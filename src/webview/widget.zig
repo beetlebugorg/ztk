@@ -70,7 +70,8 @@ const ext_max_side: f32 = 8192;
 var next_ext: u32 = 0;
 
 fn newExtId() u32 {
-    next_ext = if (next_ext >= @import("../text/external.zig").max_id) 1 else next_ext + 1;
+    // The ids from `layers.first_id` up are the layers of `transform`.
+    next_ext = if (next_ext >= @import("../layers.zig").first_id - 1) 1 else next_ext + 1;
     return next_ext;
 }
 
