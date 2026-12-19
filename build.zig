@@ -1143,6 +1143,23 @@ pub fn build(b: *std.Build) void {
         // ztk.js with the grant "dom" (ztk#1404). Its checks match the
         // command `dom` of the same ztcl.
         wasm_step.dependOn(&b.addInstallFileWithDir(b.dependency("ztcl", .{}).path("web/ztcl.mjs"), .{ .custom = "web" }, "ztcl.mjs").step);
+        // The bridge of `web::` of the pinned ztcl and its table of the Web
+        // IDL, for the grants "web:GROUP", such as "web:websocket" for
+        // ztcl::websocket on the WebSocket of the page. ztcl writes the
+        // table at build time from its .webidl files, so it is made here.
+        {
+            const zdep = b.dependency("ztcl", .{});
+            wasm_step.dependOn(&b.addInstallFileWithDir(zdep.path("web/ztcl-web.mjs"), .{ .custom = "web" }, "ztcl-web.mjs").step);
+            const webidl_exe = b.addExecutable(.{ .name = "webidl", .root_module = b.createModule(.{
+                .root_source_file = zdep.path("tools/wasm/webidl/main.zig"),
+                .target = b.graph.host,
+                .optimize = .Debug,
+            }) });
+            const webidl_run = b.addRunArtifact(webidl_exe);
+            webidl_run.addDirectoryArg(zdep.path("tools/wasm/webidl/idl"));
+            const table = webidl_run.addOutputFileArg("webidl-table.mjs");
+            wasm_step.dependOn(&b.addInstallFileWithDir(table, .{ .custom = "web" }, "webidl-table.mjs").step);
+        }
         // The threads of the grant "thread" (ztk#2262): each one is a
         // worker of ztcl-thread-worker.mjs with ztcl-async.wasm.
         const thread_files = [_]struct { std.Build.LazyPath, []const u8 }{

@@ -48,6 +48,10 @@ const copies = [
   ["ztk.wasm", "zig-out/web/ztk.wasm"],
   // The DomHost of ztcl, for the grant dom of Interp (ztk#1404).
   ["ztcl.mjs", "zig-out/web/ztcl.mjs"],
+  // The bridge of web:: and its Web IDL table, for the grants "web:GROUP",
+  // such as "web:websocket".
+  ["ztcl-web.mjs", "zig-out/web/ztcl-web.mjs"],
+  ["webidl-table.mjs", "zig-out/web/webidl-table.mjs"],
   // The threads of the grant "thread" (ztk#2262).
   ["ztcl-thread-worker.mjs", "zig-out/web/ztcl-thread-worker.mjs"],
   ["ztcl-async.wasm", "zig-out/web/ztcl-async.wasm"],

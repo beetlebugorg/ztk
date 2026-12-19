@@ -1353,6 +1353,49 @@ export fn ztk_dom_event(sptr: [*]const u8, slen: usize, vptr: [*]const u8, vlen:
     }
 }
 
+/// Adds the commands `web::` of ztcl (`ztcl.wasmweb`) and the Tcl wrapper
+/// of the group `ptr[0..len]`, for a page that gives the grant
+/// "web:GROUP", such as "web:websocket" for `ztcl::websocket` on the
+/// WebSocket of the page. The page gives the import `ztcl_host.web` with
+/// the `Bridge` of `ztcl-web.mjs`, which allows only the granted groups.
+/// Gives 0, 1 with the error in the result, or 2 for a group with no
+/// wrapper.
+export fn ztk_web_allow(ptr: [*]const u8, len: usize) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
+    result_buf.clearRetainingCapacity();
+    if (it.findCommand("web::new") == null) ztcl.wasmweb.Commands(gpa).register(&it) catch return 1;
+    const found = ztcl.wasmweb.loadLib(&it, ptr[0..len]) catch {
+        result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
+        return 1;
+    };
+    return if (found) 0 else 2;
+}
+
+/// Runs the script of one event of `web::` (`web::on`, or the end of a
+/// promise of `-command`) with its values in the byte form of the bridge
+/// (`ztcl.wasmweb.runEvent`). Returns 0 for ok and 1 for an error, as
+/// `ztk_eval` does.
+export fn ztk_web_event(sptr: [*]const u8, slen: usize, vptr: [*]const u8, vlen: usize, subst: i32) i32 {
+    if (!ready) return 1;
+    const s = Suspend.set(false);
+    defer s.end();
+    result_buf.clearRetainingCapacity();
+    if (ztcl.wasmweb.runEvent(&it, sptr[0..slen], vptr[0..vlen], subst != 0)) |v| {
+        result_buf.appendSlice(gpa, it.str(v) catch "") catch {};
+        return 0;
+    } else |_| {
+        result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
+        return 1;
+    }
+}
+
+/// Splits a Tcl list for the bridge of `web::`, as `ztcl_web_split` of
+/// ztcl-host.wasm does (`ztcl.wasmweb.split`).
+export fn ztcl_web_split(ptr: [*]const u8, len: usize) i32 {
+    return ztcl.wasmweb.split(gpa, ptr[0..len]);
+}
+
 /// Turns on `open`, `file`, and `glob` on the files in memory, for a page
 /// that asks for them. Gives 0, or 1 when the memory ends.
 export fn ztk_fs_allow() i32 {

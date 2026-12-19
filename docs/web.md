@@ -42,7 +42,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 |---|---|
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |
-| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. |
+| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. `["web:websocket"]`: [`ztcl::websocket`](#websocket) on the WebSocket of the page. |
 | `storage` | The key of the saved files of `tk appdata` and `tk documents` in IndexedDB. The default is the path of the page. `false`: no save. When the read of the saved files takes more than 1 s on the clock of the page, the app starts with no saved files and saves no file. Chrome with `--virtual-time-budget`, as a screenshot tool runs it, does not wait for IndexedDB. |
 | `theme` | `"auto"` (the color scheme of the page), `"light"`, or `"dark"`. |
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |
@@ -68,7 +68,7 @@ The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`,
 
 | Option | Description |
 |---|---|
-| `allow` | `["dom"]` adds the command [`dom`](https://beetlebug.org/ztcl/dom/) of ztcl, and `"dom-html"` lets `dom html` set HTML. With no `allow`, the command `dom` does not exist. No other grant exists. |
+| `allow` | `["dom"]` adds the command [`dom`](https://beetlebug.org/ztcl/dom/) of ztcl, and `"dom-html"` lets `dom html` set HTML. With no `allow`, the command `dom` does not exist. `"web:websocket"` adds [`ztcl::websocket`](#websocket). No other grant exists. |
 | `domRoot` | The element of the handle 0 of `dom`. The default is `document.body`. |
 | `ztcl` | The module `ztcl.mjs`, for its class `DomHost`, which checks each call of `dom`. The default is the file `ztcl.mjs` next to `ztk.js`, which `zig build wasm` installs from the pinned ztcl. |
 | `computeLimit`, `memLimit` | The compute units of each eval and of each frame of the timers, and the bytes of the interpreter. The default is no limit. |
@@ -174,6 +174,18 @@ The main interpreter stays on the main thread of the page, so no command can wai
 - `tpool::create`, `tpool::post`, `tpool::get` of a done job, `tpool::names`, `tpool::preserve`, and `tpool::release`.
 
 The commands that wait give an error that names the limit, for example `thread::send without -async needs a cross-origin isolated page (COOP and COEP headers)`. `thread::join`, `thread::cancel`, `tpool::wait`, `tsv`, and the mutexes and conditions do the same. `thread::create -isolation process` and `-isolation vm` give `thread::create -isolation process: the WebAssembly build has only the level interp`. Only the main interpreter makes threads and pools. A thread gets the compute limit and the memory limit of `mount`. `tests/web-threads.sh` checks the commands in a headless Chromium.
+
+## WebSocket
+
+With the option `allow: ["web:websocket"]`, the script has [`ztcl::websocket`](https://beetlebug.org/ztcl/modules/websocket/) on the `WebSocket` of the page, with no `package require`. The browser does the handshake, the frames, and TLS, so a `wss://` URL works. `connect` gives the token at once, in the state `connecting`, and `send` keeps each message until the connection opens. `recv` cannot wait in a page, so the script takes its messages with `-onmessage`, and each message runs in the event loop of ztk:
+
+```tcl
+proc got {tok type data} { .log insert end "$type: $data\n" }
+set c [ztcl::websocket connect wss://example.org/chat -onmessage got]
+ztcl::websocket send $c hello
+```
+
+The grant loads `ztcl-web.mjs` and `webidl-table.mjs`, the two files next to `ztk.js`, which call only the members of the `WebSocket` interface. With no grant, `ztcl::websocket` and `web::` do not exist.
 
 ## Drag and drop
 

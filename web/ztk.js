@@ -415,9 +415,56 @@ const bigLimit = (n) => (n == null ? NO_LIMIT : BigInt(Math.max(0, Math.floor(Nu
 // `ztcl_host.dom`. `host()` gives the DomHost of ztcl.mjs, or null when
 // the page gave no grant "dom". With no grant the command `dom` does not
 // exist, so no call comes.
-function addDomImport(module, imports, host) {
+// The same module imports `ztcl_host.web` for the commands `web::` of
+// ztcl: `web()` gives the Bridge of ztcl-web.mjs, or null with no grant
+// "web:GROUP".
+function addDomImport(module, imports, host, web = () => null) {
   if (!WebAssembly.Module.imports(module).some((i) => i.module === "ztcl_host")) return;
-  imports.ztcl_host = { dom: (op, h, a, aLen, b, bLen) => host()?.call(op, h, a, aLen, b, bLen) ?? -1 };
+  imports.ztcl_host = {
+    dom: (op, h, a, aLen, b, bLen) => host()?.call(op, h, a, aLen, b, bLen) ?? -1,
+    web: (op, h, a, aLen, b, bLen) => web()?.call(op, h, a, aLen, b, bLen) ?? -1,
+  };
+}
+
+// ---- The commands web:: of ztcl ----
+// A grant "web:GROUP", such as "web:websocket", loads ztcl-web.mjs, the
+// bridge of the pinned ztcl, which calls only the members of the Web IDL
+// of the granted groups. The module then has `web::` and the Tcl wrapper
+// of each group: "web:websocket" gives ztcl::websocket on the WebSocket
+// of the page. Each event of the bridge (a message, the end of a
+// promise) runs in the module with `ztk_web_event`, from `run(ev)`.
+// `kick` asks for that run. Gives { bridge, module } or null.
+async function webGrants(ex, allow, { web, webRoot, kick }) {
+  const groups = allow.filter((c) => c.startsWith("web:")).map((c) => c.slice(4));
+  if (!groups.length) return null;
+  if (!ex.ztk_web_allow) throw new Error(`web:${groups[0]}: this ztk.wasm has no web:: (an older build)`);
+  const module = web ?? await import(new URL("./ztcl-web.mjs", import.meta.url).href);
+  // The bridge reads the memory and the exports of ztcl-host.wasm by
+  // these names; ztk.wasm has the same calls under its own names.
+  const x = {
+    get memory() { return ex.memory; },
+    ztcl_alloc: (n) => ex.ztk_alloc(n),
+    ztcl_free: (p, n) => ex.ztk_free(p, n),
+    ztcl_web_split: (p, n) => ex.ztcl_web_split(p, n),
+    ztcl_web_reply: ex.ztcl_web_reply,
+  };
+  const bridge = new module.Bridge({ h: 0, x, _kick: kick }, { groups, root: webRoot ?? globalThis });
+  return { bridge, module, groups };
+}
+
+// Grants each group of WEB (webGrants) in the module with `ztk_web_allow`.
+function allowWebGroups(web, withBytes, ex, result) {
+  for (const g of web.groups) {
+    const rc = withBytes(g, (p, n) => ex.ztk_web_allow(p, n));
+    if (rc === 1) throw new Error(`web:${g}: ${result()}`);
+    if (rc === 2) throw new Error(`web:${g}: ztcl has no wrapper of the group "${g}"`);
+  }
+}
+
+// Runs one event of the bridge: gives the code of ztk_web_event.
+function webEvent(web, withBytes, ex, { script, vals, subst = false }) {
+  const v = web.module.encodeReply(vals);
+  return withBytes(script, (sp, sn) => withBytes(v, (vp, vn) => ex.ztk_web_event(sp, sn, vp, vn, subst ? 1 : 0)));
 }
 
 // ---- Threads (ztk#2262) ----
@@ -1115,7 +1162,8 @@ export async function start(firstCanvas, options = {}) {
   };
   // A page with several demos compiles the module one time and gives it as options.module.
   const module = options.module || await compileModule(options.wasm);
-  addDomImport(module, imports, () => null);
+  let web = null;
+  addDomImport(module, imports, () => null, () => web?.bridge ?? null);
   const threads = threadHost(() => ex, options, (t) => log(t));
   addThreadImport(module, imports, threads);
   const instance = await WebAssembly.instantiate(module, imports);
@@ -1329,6 +1377,23 @@ export async function start(firstCanvas, options = {}) {
     if (withBytes(path, (pp, pn) => withBytes(text, (pd, nd) => ex.ztk_fs_load(pp, pn, pd, nd, Date.now()))) !== 0) throw new Error(`ztk_fs_load: ${path}`);
   };
   const allowFiles = () => { if (ex.ztk_fs_allow && ex.ztk_fs_allow() !== 0) throw new Error("ztk_fs_allow: out of memory"); };
+  // The grants "web:GROUP" (webGrants). The events of the bridge run
+  // after the current task, as the events of the page do.
+  let webQueued = false;
+  const allowWeb = async (allow) => {
+    let w = null;
+    const drain = () => {
+      webQueued = false;
+      if (signal.aborted || !w) return;
+      for (const ev of w.bridge.take()) {
+        if (webEvent(w, withBytes, ex, ev) !== 0) log("ztk: web:: event: " + result());
+      }
+    };
+    w = await webGrants(ex, allow, { web: options.web, webRoot: options.webRoot, kick: () => { if (!webQueued) { webQueued = true; setTimeout(drain, 0); } } });
+    if (w) allowWebGroups(w, withBytes, ex, result);
+    web = w;
+    return w;
+  };
 
   // Puts a string (as UTF-8) or a Uint8Array into the memory of the module for f.
   const withBytes = (text, f) => {
@@ -2192,7 +2257,7 @@ export async function start(firstCanvas, options = {}) {
     if (!ex.ztk_thread_allow) throw new Error("thread: this ztk.wasm has no threads (an older build)");
     if (ex.ztk_thread_allow() !== 0) throw new Error("ztk_thread_allow: out of memory");
   };
-  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
+  return { wakes: true, eval: evalScript, evalAsync, bundle, prepareImages, allowFiles, putFile, allowWebview, allowThreads, allowWeb, loadFiles, filesOn: () => ex.ztk_fs_on?.() === 1, get saved() { return saving; }, exports: ex, frame, frameAsync, get waiting() { return busy > 0; }, tree, addFile, get canvas() { return canvas; }, resize, setTheme, destroy, get renderer() { return renderer?.name ?? "none"; }, redraw, snapshot, picture, widgets, loseDevice, signal, zoom };
 }
 
 /// Mounts a ztk app on an element. `el` is a canvas, or an element that
@@ -2295,6 +2360,7 @@ export async function mount(el, options = {}) {
     if ((options.allow || []).includes("file")) app.allowFiles();
     if ((options.allow || []).includes("webview")) app.allowWebview();
     if ((options.allow || []).includes("thread")) app.allowThreads();
+    await app.allowWeb(options.allow || []);
     if (app.filesOn()) await app.loadFiles();
   } catch (e) {
     app.destroy();
@@ -2347,7 +2413,7 @@ export class Interp {
     if (module && typeof module === "object" && !(module instanceof WebAssembly.Module) && !(module instanceof URL)) [module, options] = [undefined, module];
     const mod = module instanceof WebAssembly.Module ? module : options.module || await compileModule(module ?? options.wasm);
     const allow = options.allow ?? [];
-    for (const c of allow) if (c !== "dom" && c !== "dom-html") throw new Error(`ztk Interp: no grant "${c}": the grants are dom and dom-html`);
+    for (const c of allow) if (c !== "dom" && c !== "dom-html" && !c.startsWith("web:")) throw new Error(`ztk Interp: no grant "${c}": the grants are dom, dom-html, and web:GROUP`);
     let self = null;
     // Each import of "env" gives 0 or the time: the Interp has no frame
     // wait, font wait, decode of an image, or dialog of files.
@@ -2358,7 +2424,7 @@ export class Interp {
     env.ztk_image_decode = () => 3;
     env.ztk_share = () => 1;
     const imports = { env };
-    addDomImport(mod, imports, () => self?._domHost ?? null);
+    addDomImport(mod, imports, () => self?._domHost ?? null, () => self?._web?.bridge ?? null);
     addThreadImport(mod, imports, null);
     const instance = await WebAssembly.instantiate(mod, imports);
     self = new Interp(instance, mod, options);
@@ -2374,6 +2440,8 @@ export class Interp {
       const z = options.ztcl ?? await import(new URL("./ztcl.mjs", import.meta.url).href);
       self._allowDom(z.DomHost, options.domRoot ?? globalThis.document?.body, allow.includes("dom-html"));
     }
+    self._web = await webGrants(self.x, allow, { web: options.web, webRoot: options.webRoot, kick: () => self._kick() });
+    if (self._web) allowWebGroups(self._web, (t, f) => self._withBytes(t, f), self.x, () => self._result());
     return self;
   }
 
@@ -2444,6 +2512,23 @@ export class Interp {
     return { ok: rc === 0, result, output };
   }
 
+  // Copies a string (as UTF-8) or a Uint8Array into the memory of the
+  // module for f(ptr, len).
+  _withBytes(data, f) {
+    return typeof data === "string" ? this._withText(data, f) : this._withRaw(data, f);
+  }
+
+  _withRaw(b, f) {
+    const p = this.x.ztk_alloc(Math.max(b.length, 1));
+    if (!p) throw new Error("ztk_alloc: out of memory");
+    new Uint8Array(this.x.memory.buffer, p, b.length).set(b);
+    try { return f(p, b.length); } finally { this.x.ztk_free(p, Math.max(b.length, 1)); }
+  }
+
+  _result() {
+    return new TextDecoder().decode(new Uint8Array(this.x.memory.buffer, this.x.ztk_result_ptr(), this.x.ztk_result_len()));
+  }
+
   // Copies text into the memory of the module for f(ptr, len).
   _withText(text, f) {
     const b = new TextEncoder().encode(String(text));
@@ -2471,6 +2556,10 @@ export class Interp {
     };
     for (const { script, vals } of this._domHost?.take() ?? []) {
       add(this._call(() => this._withText(script, (sp, sn) => this._withText(vals.join("\0"), (vp, vn) => this.x.ztk_dom_event(sp, sn, vp, vn))), this.domComputeLimit));
+    }
+    // The events of web::, such as the messages of ztcl::websocket.
+    for (const ev of this._web?.bridge.take() ?? []) {
+      add(this._call(() => webEvent(this._web, (t, f) => this._withBytes(t, f), this.x, ev), this.domComputeLimit));
     }
     if (this.x.ztk_next_ms() === 0 || this._due) add(this._call(() => { this._due = false; this.x.ztk_frame(performance.now()); return 0; }));
     this._plan();
