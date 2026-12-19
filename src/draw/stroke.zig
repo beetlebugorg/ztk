@@ -13,7 +13,9 @@
 //! - A join is miter, bevel, or round. A miter longer than the miter
 //!   limit times the half width is a bevel. A round join shallower than
 //!   the round limit is a miter.
-//! - A round join or cap has one triangle for each 0.4 rad of its turn.
+//! - A round join or cap is a fan of triangles. Each chord stays within
+//!   a quarter pixel of the arc, and spans 0.4 rad at most, so a cap is
+//!   round at any width (ztk#2455).
 //! - The dashes are lengths in multiples of the width, from the start of
 //!   each line at phase 0. A dash of length 0 draws nothing. Each dash is
 //!   a line of its own, with joins and caps.
@@ -61,9 +63,26 @@ pub const Options = struct {
     closed: bool = false,
 };
 
-/// Round join/cap segmentation: one triangle per 0.4 rad of sweep (lookout
-/// fanBetween's step) — 4 per right-angle join, 8 per half-circle cap.
+/// Round join/cap segmentation: the largest step of a fan, 0.4 rad (4
+/// triangles per right-angle join, 8 per half-circle cap). A wide line
+/// uses a smaller step (`roundStep`).
 const ROUND_STEP_RAD = 0.4;
+
+/// The farthest that a chord of a round join or cap is from its arc, in
+/// pixels.
+const ROUND_SAG_PX = 0.25;
+
+/// The most triangles in one fan: a cap of a very wide line stays
+/// within its budget.
+const ROUND_MAX_STEPS = 256;
+
+/// The step of a fan on a circle of radius `r` pixels: the angle whose
+/// chord is `ROUND_SAG_PX` from the arc, r * (1 - cos(step / 2)), and
+/// 0.4 rad at most.
+fn roundStep(r: f64) f64 {
+    if (!(r > ROUND_SAG_PX)) return ROUND_STEP_RAD;
+    return @min(ROUND_STEP_RAD, 2.0 * std.math.acos(1.0 - ROUND_SAG_PX / r));
+}
 
 /// Above this many dash cycles over one line the pattern is sub-pixel noise
 /// and the line draws solid (lookout's MAX_DASHES_PER_SEG guard: the cut
@@ -264,7 +283,7 @@ const Emitter = struct {
     /// the hw circle.
     fn fan(e: *Emitter, p: Pt, a0: f64, sweep: f64) Allocator.Error!void {
         if (sweep == 0) return;
-        const steps: usize = @intFromFloat(@max(1.0, @ceil(@abs(sweep) / ROUND_STEP_RAD)));
+        const steps: usize = @intFromFloat(@min(@as(f64, ROUND_MAX_STEPS), @max(1.0, @ceil(@abs(sweep) / roundStep(e.hw)))));
         const c = try e.push(p, 0, 0);
         var prev = try e.push(p, @cos(a0) * e.hw, @sin(a0) * e.hw);
         var i: usize = 1;
@@ -458,4 +477,21 @@ fn pointAt(pts: []const Pt, cum: []const f64, seg: usize, t: f64) Pt {
         .x = pts[seg].x + (pts[seg + 1].x - pts[seg].x) * f,
         .y = pts[seg].y + (pts[seg + 1].y - pts[seg].y) * f,
     };
+}
+
+test "a round cap of a wide line keeps each chord near its arc (ztk#2455)" {
+    const gpa = std.testing.allocator;
+    var verts: std.ArrayList(Vertex) = .empty;
+    defer verts.deinit(gpa);
+    var indices: std.ArrayList(u32) = .empty;
+    defer indices.deinit(gpa);
+    const line = [_]Point{ .{ .x = 120, .y = 120 }, .{ .x = 280, .y = 120 } };
+    const parts = [_][]const Point{&line};
+    try stroke(gpa, &parts, 1.0, .{ .width_px = 160, .cap = .round }, &verts, &indices);
+    // A half circle of radius 80: about 20 triangles a cap, not 8.
+    const steps = @ceil(std.math.pi / roundStep(80));
+    try std.testing.expect(steps >= 20);
+    try std.testing.expect(indices.items.len / 3 >= 2 * @as(usize, @intFromFloat(steps)));
+    // A thin line keeps the old step.
+    try std.testing.expectEqual(ROUND_STEP_RAD, roundStep(2));
 }
