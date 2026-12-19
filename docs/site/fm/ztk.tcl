@@ -597,6 +597,100 @@ proc z::rail {ref extra} {
     }
 }
 
+# The namespaces whose commands keep their full names in the rail.
+namespace eval z { variable nsFlat {ztk tk} }
+
+# The commands of an area as a tree of their namespaces: a namespace with
+# two or more commands below it is a group that shows its name once, and
+# each command in it shows only its last name. ztcl::train::bpe and
+# ztcl::train::model go in the group ztcl::train as "bpe" and "model";
+# web::call goes in the group web, and web::usb::open in the group
+# web::usb inside it. A namespace of nsFlat is no group: its commands,
+# such as ztk::chart or ttk::button, keep their full names. The full name stays in the
+# title of each link, and a group is open when it has the command of the
+# page. In a group, its own commands come before its namespaces.
+proc z::nestNs {items} {
+    set rows {}
+    foreach line [split [string trimright $items \n] \n] {
+        if {![regexp {^<li><a class="cmd" href="([^"]*)"([^>]*)>(.*)</a></li>$} $line -> href mark title]} {
+            lappend rows [list "" $line]
+            continue
+        }
+        lappend rows [list [z::unesc $title] $href $mark $line]
+    }
+    return [z::nestRows $rows ""]
+}
+
+# The rows below the namespace NS, in their order. A row is {} LINE for a
+# line that is no command, else NAME HREF MARK LINE.
+proc z::nestRows {rows ns} {
+    set out ""
+    # In a group, its own commands come first, then its namespaces.
+    set subs ""
+    set n [llength $rows]
+    set i 0
+    while {$i < $n} {
+        set row [lindex $rows $i]
+        set name [lindex $row 0]
+        set child [z::nsBelow $name $ns]
+        if {$child ne ""} {
+            set j $i
+            while {$j < $n && [z::nsBelow [lindex $rows $j 0] $ns] eq $child} { incr j }
+        }
+        if {$child eq "" || $j - $i < 2} {
+            if {$name eq ""} {
+                append out [lindex $row 1] \n
+            } elseif {$ns eq ""} {
+                append out [lindex $row 3] \n
+            } else {
+                lassign $row name href mark
+                append out "<li><a class=\"cmd\" href=\"$href\" title=\"[z::esc $name]\"$mark>[z::esc [z::nsTail $name $ns]]</a></li>\n"
+            }
+            incr i
+            continue
+        }
+        set group [lrange $rows $i [expr {$j - 1}]]
+        set open 0
+        foreach r $group { if {[lindex $r 2] ne ""} { set open 1 } }
+        set inner [z::nestRows $group $child]
+        # A namespace of nsFlat is the top of many commands: no group.
+        if {$child in $::z::nsFlat} {
+            append out [z::nestRows $group "$child:flat"]
+        } else {
+            append [expr {$ns eq "" ? "out" : "subs"}] "<li><details class=\"cmd-ns\"[expr {$open ? " open" : ""}]><summary>[z::esc [z::nsTail $child $ns]]</summary><ul>\n$inner</ul></details></li>\n"
+        }
+        set i $j
+    }
+    return $out$subs
+}
+
+# The namespace one level below NS that has the command NAME, or "" when
+# NAME is a command of NS itself. NS "TOP:flat" is the namespace TOP of
+# nsFlat, whose commands keep their full names.
+proc z::nsBelow {name ns} {
+    if {$name eq ""} { return "" }
+    set q [namespace qualifiers $name]
+    if {[string match *:flat $ns]} {
+        set top [string range $ns 0 end-5]
+        if {$q eq $top} { return "" }
+        if {![string match ${top}::* $name]} { return "" }
+        set rest [string range $name [string length ${top}::] end]
+        return ${top}::[lindex [split [string map {:: \x01} $rest] \x01] 0]
+    }
+    if {$q eq $ns} { return "" }
+    if {$ns eq ""} { return [lindex [split [string map {:: \x01} $name] \x01] 0] }
+    if {![string match ${ns}::* $name]} { return "" }
+    set rest [string range $name [string length ${ns}::] end]
+    return ${ns}::[lindex [split [string map {:: \x01} $rest] \x01] 0]
+}
+
+# The name below NS that the rail shows: the full name in a namespace of
+# nsFlat, else the part after NS.
+proc z::nsTail {name ns} {
+    if {$ns eq "" || [string match *:flat $ns]} { return $name }
+    return [string range $name [string length ${ns}::] end]
+}
+
 # The menu of a page: the rail of the reference after the link to
 # reference/ (All commands), one folding group for each area, open on a
 # page of the area. The current command is marked.
@@ -611,16 +705,18 @@ proc z::nav {page nav} {
     foreach {area title top} $rail {
         if {$top eq $p || [string match $top* $p]} { set open $area }
     }
+    set items ""
     foreach {area title top} $rail {
         if {$area ne $last} {
-            if {$last ne ""} { append out "</ul></details></li>\n" }
+            if {$last ne ""} { append out "[z::nestNs $items]</ul></details></li>\n" }
             append out "<li><details class=\"cmd-area\"[expr {$area eq $open ? " open" : ""}]><summary>[esc [dict get $titles $area]]</summary><ul>\n"
             set last $area
+            set items ""
         }
         set mark [expr {$top eq $p ? { aria-current="page"} : [string match $top* $p] ? { aria-current="true"} : ""}]
-        append out "<li><a class=\"cmd\" href=\"[rel $p $top]\"$mark>[esc $title]</a></li>\n"
+        append items "<li><a class=\"cmd\" href=\"[rel $p $top]\"$mark>[esc $title]</a></li>\n"
     }
-    if {$last ne ""} { append out "</ul></details></li>\n" }
+    if {$last ne ""} { append out "[z::nestNs $items]</ul></details></li>\n" }
     set link ">All commands</a></li>\n"
     set at [string first $link $nav]
     if {$at < 0} { return $nav }

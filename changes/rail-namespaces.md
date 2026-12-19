@@ -1,0 +1,1 @@
+- The rail of the command reference groups each namespace: `ztk::ios`, `ztk::android`, `ttk`, and the others are one group that opens and closes, and each command in it shows only its last name.
