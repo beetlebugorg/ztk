@@ -220,7 +220,8 @@ class Demo {
     this.first = null;
     this.visible = false;
     this.times = [];
-    this.renderer = params.get("renderer") || "auto";
+    const renderer = params.get("renderer");
+    this.renderer = ["auto", "webgpu", "webgl2", "cpu"].includes(renderer) ? renderer : "auto";
     this.editor();
     this.toolbar();
     if (fig.dataset.resize) this.resizer();
@@ -657,6 +658,7 @@ class Demo {
     out.scrollTop = out.scrollHeight;
   }
 
+  // The playground shows this code and waits for Run.
   link() {
     return new URL(`index.html#code=${b64(this.ta.value)}`, base).href;
   }

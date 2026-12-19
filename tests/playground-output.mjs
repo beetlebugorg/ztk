@@ -12,6 +12,7 @@
 // Use: node tests/playground-output.mjs <browser> <profile dir> <url of the playground> [flag ...] [--shots DIR]
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--shots");
@@ -90,9 +91,14 @@ try {
   session = (await send("Target.attachToTarget", { targetId, flatten: true })).result.sessionId;
   await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  // The first script has no puts, so the panel stays empty.
+  // The first script has no puts, so the panel stays empty. A #code= link
+  // shows its code and waits for Run; it does not run the code on load.
   const first = Buffer.from("label .l -text hi\npack .l\n").toString("base64url");
   await send("Page.navigate", { url: `${base.replace(/\/?$/, "/")}index.html#code=${first}` });
+  check(await until(`document.getElementById("code").value.includes("label .l -text hi")`, 10000), "a shared link puts its code in the editor");
+  await wait(800);
+  check(await value(`window.ztk == null && document.title === "ztk playground"`), "a shared link does not run its code on load");
+  await value(`document.getElementById("run").click(); true`);
   check(await until(`document.title.startsWith("ztk: ")`, 60000), "the playground runs its first script");
   await value(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`);
   check(await value(`document.querySelector("#output h2").textContent === "Output"`), "the panel has the heading Output");
@@ -168,6 +174,27 @@ try {
   await wait(300);
   const def = consoleText.filter((c) => c.text.includes("mount-default-line"));
   check(def.length === 1 && def[0].type === "log", `mount with no log option sends puts to console.log (${JSON.stringify(def)})`);
+
+  // A page that is not loopback ignores the test hooks and still waits for
+  // Run on a shared link. A small proxy on 127.0.0.2 serves the playground
+  // with a host name that is not in the loopback test list.
+  const origin = new URL(base);
+  const proxy = createServer((req, res) => {
+    const up = request({ host: origin.hostname, port: origin.port, path: req.url, method: req.method, headers: { ...req.headers, host: origin.host } }, (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    });
+    up.on("error", () => { res.writeHead(502); res.end(); });
+    req.pipe(up);
+  });
+  await new Promise((res) => proxy.listen(0, "127.0.0.2", res));
+  const hostile = `http://127.0.0.2:${proxy.address().port}${origin.pathname.replace(/\/$/, "/")}index.html`;
+  const evil = Buffer.from("label .l -text pwned\npack .l\n").toString("base64url");
+  await send("Page.navigate", { url: `${hostile}?test=1&pre=${encodeURIComponent("error hostile")}#code=${evil}` });
+  check(await until(`document.getElementById("code")?.value.includes("pwned")`, 10000), "a non-loopback shared link puts its code in the editor");
+  await wait(1200);
+  check(await value(`window.ztk == null && document.title === "ztk playground" && !document.getElementById("result")`), "a non-loopback page ignores test hooks and does not run shared code");
+  await new Promise((res) => proxy.close(res));
 } catch (e) {
   check(false, `the test ran to its end (${e.message})`);
 } finally {

@@ -144,13 +144,19 @@ import { start } from "./ztk.js";
 import { panel } from "./download.js";
 const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd", "vector"];
 const params = new URLSearchParams(location.search);
+// The test hooks below run only on a loopback page. The deployed site
+// ignores them. A link cannot make the page run Tcl code through them.
+const testing = location.protocol === "file:" || ["127.0.0.1", "localhost", "::1", "[::1]"].includes(location.hostname);
+const testMode = testing && params.has("test");
 const pick = document.getElementById("pick");
 for (const e of examples) pick.add(new Option(e, e));
-pick.value = params.get("example") || "gallery";
+const askedExample = params.get("example");
+if (askedExample === "none") pick.value = "gallery";
+else pick.value = askedExample && examples.includes(askedExample) ? askedExample : "gallery";
 const code = document.getElementById("code");
 const logEl = document.getElementById("log");
 // A test can fix the size of the window of the script: ?size=WxH.
-if (params.get("size")) {
+if (testing && params.get("size")) {
   const [w, h] = params.get("size").split("x").map(Number);
   const st = document.querySelector(".stage");
   st.style.cssText = `width:${w}px;height:${h}px;border:0;border-radius:0;`;
@@ -246,7 +252,7 @@ new IntersectionObserver((es) => {
 // check runs at each display frame and writes only a change.
 const stage = document.querySelector(".stage");
 const mainEl = document.querySelector(".work");
-const fixedStage = Boolean(params.get("size"));
+const fixedStage = testing && Boolean(params.get("size"));
 function fit() {
   fitNow();
   requestAnimationFrame(fit);
@@ -262,7 +268,8 @@ function fitNow() {
     const pw = stage.clientWidth;
     // ?cssscale=S: a test draws the canvas at S times its size, as a
     // narrow page does.
-    const s = params.get("cssscale") ? Number(params.get("cssscale")) : Math.min(1, pw / w, one ? 1 : stage.clientHeight / h);
+    const cssscale = testing ? params.get("cssscale") : null;
+    const s = cssscale ? Number(cssscale) : Math.min(1, pw / w, one ? 1 : stage.clientHeight / h);
     if (one) {
       const sh = `${Math.ceil(h * s) + stage.offsetHeight - stage.clientHeight}px`;
       if (stage.style.height !== sh) stage.style.height = sh;
@@ -271,7 +278,7 @@ function fitNow() {
     const top = `${Math.max(0, Math.floor((stage.clientHeight - h * s) / 2))}px`;
     // A zoom moves the size of the window a little (the fonts round), so
     // a change under 1 % waits, and the window does not jump between two sizes.
-    if (ztk.zoom && !params.get("cssscale")) {
+    if (ztk.zoom && !cssscale) {
       if (Math.abs(s - z) / z > 0.01) ztk.zoom(s);
     } else {
       const tf = s < 1 ? `scale(${s})` : "";
@@ -300,9 +307,20 @@ split.addEventListener("keydown", (e) => {
   if (d) { e.preventDefault(); setSplit(code.offsetWidth + d); }
 });
 let ztk = null;
-// A link with #code=TEXT (base64url of UTF-8) opens that code, for the
-// live snippets of the docs site.
-const shared = location.hash.startsWith("#code=") ? new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))) : null;
+// A link with #code=TEXT (base64url of UTF-8) opens that code in the
+// editor, for the live snippets of the docs site. It does not run the
+// code: the reader checks it and presses Run. The code runs in an
+// instance with no saved files and no downloads of stored documents.
+const shared = (() => {
+  if (!location.hash.startsWith("#code=")) return null;
+  try {
+    const raw = atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/"));
+    return new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+})();
+let sharedActive = shared != null;
 // The files of a project folder of examples/ (ztk#2424): its path in the
 // file system of the app, and its text.
 let folder = [];
@@ -312,6 +330,11 @@ async function load(name) {
     code.value = shared;
     return name;
   }
+  if (name === "none") {
+    code.value = "";
+    return name;
+  }
+  if (!examples.includes(name)) name = "gallery";
   const one = await fetch(`examples/${name}.tcl`);
   if (one.ok) {
     code.value = await one.text();
@@ -333,12 +356,23 @@ async function run() {
   const canvas = old.cloneNode();
   old.parentElement.replaceChildren(canvas);
   clearOutput();
-  ztk = await start(canvas, { log, loop: !params.has("test"), colorSpace: params.get("colorspace") || undefined, dark: params.has("dark") ? true : (params.has("light") ? false : undefined) });
+  ztk = await start(canvas, {
+    log,
+    loop: !testMode,
+    colorSpace: params.get("colorspace") || undefined,
+    dark: params.has("dark") ? true : (params.has("light") ? false : undefined),
+    storage: sharedActive ? false : undefined,
+    // The playground shows code that a reader can edit: stop a loop with
+    // no end and bound the memory of the interpreter.
+    computeLimit: 100_000_000,
+    memLimit: 256 * 1024 * 1024,
+  });
   window.ztk = ztk;
   // The scripts get the files in memory (ztk#2343): /documents and
-  // /appdata stay in IndexedDB, and the file dialogs list them.
+  // /appdata stay in IndexedDB, and the file dialogs list them. A shared
+  // link gets no saved files and no saved changes.
   ztk.allowFiles();
-  await ztk.loadFiles();
+  if (!sharedActive) await ztk.loadFiles();
   // The style sheets that the script names, such as demo.css.
   for (const name of examples) {
     if (!code.value.includes(name + ".css")) continue;
@@ -361,17 +395,22 @@ async function run() {
   document.title = r.ok ? "ztk: ok" : "ztk: error";
 }
 document.getElementById("run").addEventListener("click", run);
-pick.addEventListener("change", async () => { await load(pick.value); await run(); });
+pick.addEventListener("change", async () => { sharedActive = shared != null && pick.value === ""; await load(pick.value); await run(); });
 if (shared != null) {
   pick.add(new Option("shared code", ""));
   pick.value = "";
+  code.value = shared;
+  document.getElementById("renderer").textContent = "Review the code, then press Run";
+} else if (askedExample === "none") {
+  await load("none");
+} else {
+  await load(pick.value);
+  await run();
 }
-await load(pick.value);
-await run();
 // The native download, when the site has the runtimes and the build core.
 panel(document.getElementById("download"), { base: new URL("./", location.href), script: () => code.value, name: pick.value || "app" });
 window.ztk = ztk;
-if (params.has("test")) {
+if (testMode && ztk) {
   // The browser test: the script of the page runs a check and writes the result into the page.
   const out = document.createElement("pre");
   out.id = "result";

@@ -105,6 +105,8 @@ The ztk library turns on no capability of ztcl, except `interp` at the first cal
 
 In the browser, the page is the embedder. A script there has no file, network, or process access.
 
+The [playground](https://beetlebug.org/ztk/play/index.html) shows a script from a `#code=` link in its editor and waits for the reader to press Run. The script has no saved files, and the page sets a compute limit and a memory limit. The test options of its address act only on a loopback host.
+
 ## The desktop
 
 A script in the `ztk` program reaches parts of the desktop through the backend of each system:

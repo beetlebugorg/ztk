@@ -140,6 +140,8 @@ await send("Emulation.setDeviceMetricsOverride", { width: 700, height: 500, devi
 await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 await send("Runtime.enable");
 await send("Page.navigate", { url: `${base}/index.html?size=460x300&light#code=${code}` });
+for (let t = 0; t < 100 && !(await evalJs("document.getElementById('code').value.includes('tk_messageBox')")); t++) await sleep(100);
+await evalJs("document.getElementById('run').click()");
 for (let t = 0; t < 100 && !(await evalJs("Boolean(window.ztk)")); t++) await sleep(100);
 const jspi = await evalJs("typeof WebAssembly.Suspending === 'function' && typeof WebAssembly.promising === 'function'");
 if (!jspi) {

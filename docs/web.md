@@ -62,6 +62,10 @@ The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`,
 
 `computeLimit` and `memLimit` of `mount` and `start` set the compute units and the bytes of each eval and of each frame. Each call counts down from the limit again. A page that shows code that it did not write, such as a box where a reader types a script, sets them, so a loop with no end stops with an error.
 
+## The playground and shared code
+
+The playground runs the selected example when the page opens. A link with `#code=` (the Copy link button of a live snippet) puts its code in the editor and does not run it. The reader presses Run to run it. A shared link runs in an instance with no saved files, with a compute limit of 100,000,000 units and a memory limit of 256 MiB. The query options for the tests act only on a loopback host (`127.0.0.1`, `localhost`, or `::1`).
+
 ## Interp: Tcl with no canvas
 
 `Interp.create(wasm, options)` runs `ztk.wasm` with no canvas, for a page that runs Tcl on its own elements, such as the search panel of a docs site. The window `.` exists and does not show. `eval(script)` and `runEvents()` give `{ ok, result, output }`, and `close()` ends the timers and the listeners.

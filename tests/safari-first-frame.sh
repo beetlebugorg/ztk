@@ -42,6 +42,8 @@ for case in "label:label .l -text {First frame}; pack .l" "fails:expr {1/0}"; do
     code=${case#*:}
     n=$((n + 1))
     go "http://127.0.0.1:$port/index.html?renderer=webgpu&light&n=$n#code=$(enc "$code")"
+    sleep 1
+    js "document.getElementById('run').click(); 'ok'" >/dev/null
     sleep 5
     renderer=$(js "document.getElementById('renderer').textContent")
     # The box of the preview in the picture: device pixels, below the toolbar.
