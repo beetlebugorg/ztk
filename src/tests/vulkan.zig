@@ -34,6 +34,16 @@ fn open() ?*vk.Vulkan {
     };
 }
 
+test "vulkan: info names the device that a renderer opens" {
+    const v = open() orelse return error.SkipZigTest;
+    v.deinit();
+    var buf: [256]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try t.expect(try vk.deviceInfo(t.allocator, &w));
+    try t.expect(std.mem.startsWith(u8, w.buffered(), "vulkan: "));
+    try t.expect(std.mem.indexOf(u8, w.buffered(), "(API 1.") != null);
+}
+
 fn newImage(w: u32, h: u32) !r.Image {
     return .{ .width = w, .height = h, .pixels = try t.allocator.alloc(u8, @as(usize, w) * h * 4) };
 }

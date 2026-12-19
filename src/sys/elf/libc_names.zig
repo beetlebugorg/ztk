@@ -1,7 +1,8 @@
 //! The glibc names that the ELF loader (`loader.zig`) gives to the
 //! libraries it loads, each with the name of its definition in this
 //! program: the C library that the static program links, or a function
-//! of `shim.c` (prefix `ztk_`). tools/gen-elf-names.py writes this file.
+//! of `shim.c` (prefix `ztk_`). tools/gen-elf-names.py wrote this file; the glibc aliases __daylight,
+//! __timezone, and __tzname of the time zone are added by hand.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -15,6 +16,7 @@ pub const names = [_][2][]const u8{
     .{ "__cxa_atexit", "__cxa_atexit" },
     .{ "__cxa_finalize", "__cxa_finalize" },
     .{ "__cxa_thread_atexit_impl", "ztk___cxa_thread_atexit_impl" },
+    .{ "__daylight", "daylight" },
     .{ "__duplocale", "duplocale" },
     .{ "__environ", "__environ" },
     .{ "__errno_location", "__errno_location" },
@@ -159,6 +161,8 @@ pub const names = [_][2][]const u8{
     .{ "__towlower_l", "towlower_l" },
     .{ "__towupper_l", "towupper_l" },
     .{ "__uflow", "__uflow" },
+    .{ "__timezone", "timezone" },
+    .{ "__tzname", "tzname" },
     .{ "__uselocale", "uselocale" },
     .{ "__vasprintf_chk", "ztk___vasprintf_chk" },
     .{ "__vfprintf_chk", "ztk___vfprintf_chk" },

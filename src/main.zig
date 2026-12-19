@@ -86,6 +86,7 @@ const usage =
     \\  --tcl 8.6|9.0|9.1        the Tcl and Tk release that the script follows (default 9.1, or ZTCL_TCL)
     \\  --device SERIAL          with --android: the device (default: ANDROID_SERIAL, or the one device of adb devices)
     \\  --device NAME            with --ios: the simulator, a name or a UDID (default: ZTK_IOS_SIMULATOR, a booted iPhone, or the newest iPhone)
+    \\  --gpu-info               open Vulkan with no window, print the device, and exit; the status is 1 when no device opens
     \\  version, --version       print the version, the Tcl release, the target, the build mode, and the commit
     \\  --help, -h               print this text
     \\  -name NAME               the name of the app (tk appname) and of the class of ".", as in wish
@@ -1178,6 +1179,11 @@ fn mainHost(init: std.process.Init) !void {
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});
             tcl_release = ztcl.interp.TclVersion.parse(args[i]) orelse fail(err, "ztk: --tcl needs 8.6, 9.0, or 9.1\n", .{});
             tcl_text = args[i];
+        } else if (std.mem.eql(u8, a, "--gpu-info")) {
+            const ok = try ztk.vulkan.deviceInfo(gpa, out);
+            try out.flush();
+            if (!ok) std.process.exit(1);
+            return;
         } else if (std.mem.eql(u8, a, "--version") or (std.mem.eql(u8, a, "version") and script == null and args.len == 2)) {
             try printVersion(out);
             return;

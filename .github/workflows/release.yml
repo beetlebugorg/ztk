@@ -202,6 +202,20 @@ jobs:
           newest=$(objdump -T "$RUNNER_TEMP/$name/ztk" | grep -o 'GLIBC_[0-9.]*' | sort -u -V | tail -n 1)
           echo "the newest glibc symbol: $newest"
           test "$(printf '%s\nGLIBC_2.28\n' "$newest" | sort -V | tail -n 1)" = GLIBC_2.28
+      # Each Linux program must reach a real Vulkan driver: Mesa lavapipe
+      # on the runner. The static program loads the loader and the driver
+      # with src/sys/elf/loader.zig. A ztk with no GPU is not shipped.
+      - env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          set -eu
+          sudo apt-get update -q
+          sudo apt-get install -y -q mesa-vulkan-drivers libvulkan1
+          for name in "ztk-$VERSION-x86_64-linux-musl" "ztk-$VERSION-x86_64-linux-gnu"; do
+            line=$("$RUNNER_TEMP/$name/ztk" --gpu-info) || { echo "$name: $line"; exit 1; }
+            echo "$name: $line"
+            case $line in *llvmpipe*) ;; *) echo "$name: not lavapipe"; exit 1 ;; esac
+          done
 
   # The runtimes of `ztk runtime` and `ztk bundle --target`
   # (src/bundle/runtimes.zig): one file for each target, one job for each

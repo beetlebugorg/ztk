@@ -67,6 +67,23 @@ var reason_buf: [512]u8 = undefined;
 var reason_len: usize = 0;
 
 /// The cause of the last `error.NoVulkan` of `init`.
+/// Opens Vulkan with no window, as a renderer of ztk opens it, and writes
+/// one line: `vulkan: DEVICE (API x.y.z)`, or `vulkan: none: REASON`.
+/// Gives false when no device opens. `ztk --gpu-info` prints it, and the
+/// release check runs it on a real driver.
+pub fn deviceInfo(gpa: std.mem.Allocator, w: *std.Io.Writer) !bool {
+    const v = Vulkan.init(gpa, .{}) catch |e| {
+        try w.print("vulkan: none: {s}: {s}\n", .{ @errorName(e), reason() });
+        return false;
+    };
+    defer v.deinit();
+    var props: c.VkPhysicalDeviceProperties = undefined;
+    v.ifn.vkGetPhysicalDeviceProperties.?(v.phys, &props);
+    const api = props.apiVersion;
+    try w.print("vulkan: {s} (API {d}.{d}.{d})\n", .{ v.deviceName(), (api >> 22) & 0x7f, (api >> 12) & 0x3ff, api & 0xfff });
+    return true;
+}
+
 pub fn reason() []const u8 {
     return reason_buf[0..reason_len];
 }
