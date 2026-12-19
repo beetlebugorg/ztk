@@ -5,6 +5,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const ztcl = @import("ztcl");
 const Harness = @import("../testing.zig").Harness;
 const testing_h = @import("../testing.zig");
 const paint = @import("../paint.zig");
@@ -625,4 +626,12 @@ test "tk inactive: the milliseconds since the last input, and reset (ztk#2445)" 
     try h.update();
     const m = try std.fmt.parseInt(i64, try h.eval("tk inactive"), 10);
     try std.testing.expect(m >= 0 and m < 1000);
+}
+
+test "tk inactive: -1 in a safe interpreter, as Tk gives (ztk#2450)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
+    try std.testing.expectEqualStrings("-1", try h.eval("safe::interpCreate kid; safe::loadTk kid; set r [kid eval {tk inactive}]; safe::interpDelete kid; set r"));
 }

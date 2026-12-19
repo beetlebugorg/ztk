@@ -797,6 +797,9 @@ proc ::ztk::priv::tk_inactive {args} {
         ::ztk::priv::display inactive reset
         return
     }
+    # A safe interpreter does not learn the time of the input, as in Tk.
+    variable tkstate
+    if {[info exists tkstate(safe)] && $tkstate(safe)} {return -1}
     ::ztk::priv::display inactive
 }
 
