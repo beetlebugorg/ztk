@@ -847,6 +847,30 @@ pub fn buildMovedOn(gpa: std.mem.Allocator, s: *Scene, dx: i32, dy: i32, by_hand
     try b.box(.{ .x = 0, .y = 110, .w = 200, .h = 10 }, .{ .fill = c(0x222222, 255) });
 }
 
+/// A scene with a turned group (`Builder.pushTransform`): the boxes of
+/// `buildMoved` turned by DEG about (100, 60) and scaled by K, cut to
+/// the view after the map.
+pub fn buildTurned(gpa: std.mem.Allocator, s: *Scene, deg: f32, k: f32) !void {
+    s.reset(200, 120);
+    var b = Builder.init(gpa, s, 1);
+    try b.box(.{ .x = 0, .y = 0, .w = 200, .h = 120 }, .{ .fill = c(0xffffff, 255), .fill2 = c(0xccddee, 255) });
+    b.pushClip(.{ .x = 10, .y = 5, .w = 180, .h = 100 });
+    const rad = deg * std.math.pi / 180;
+    const ca = @cos(rad) * k;
+    const sa = @sin(rad) * k;
+    // About (100, 60): x' = A (x - o) + o.
+    try b.pushTransform(.{ ca, sa, -sa, ca, 100 - ca * 100 + sa * 60, 60 - sa * 100 - ca * 60 });
+    try b.shadow(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ 6, 6, 6, 6 }, .{ .dy = 3, .blur = 8, .color = c(0x000000, 100) });
+    try b.box(.{ .x = 40, .y = 30, .w = 60, .h = 40 }, .{ .fill = c(0x3366cc, 255), .fill2 = c(0x99ccff, 255), .radii = .{ 6, 6, 6, 6 }, .border = .{ 2, 2, 2, 2 }, .border_color = c(0x112244, 255) });
+    try b.box(.{ .x = 110, .y = 60, .w = 50, .h = 50 }, .{ .fill = c(0xcc6633, 200), .radii = .{ 25, 25, 25, 25 } });
+    b.pushClip(.{ .x = 60, .y = 50, .w = 70, .h = 40 });
+    try b.box(.{ .x = 50, .y = 45, .w = 90, .h = 30 }, .{ .fill = c(0x339966, 255) });
+    b.popClip();
+    b.popTransform();
+    b.popClip();
+    try b.box(.{ .x = 0, .y = 110, .w = 200, .h = 10 }, .{ .fill = c(0x222222, 255) });
+}
+
 test "scene: a node that moves draws what the same quads moved by hand draw" {
     const gpa = t.allocator;
     const shifts = [_][2]i32{ .{ 0, 0 }, .{ 13, -7 }, .{ -40, 25 }, .{ 100, 100 }, .{ -300, 5 } };

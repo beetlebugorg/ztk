@@ -209,30 +209,38 @@ test "anim2: rotate, scale, and transform map the paint of a subtree" {
 }
 
 test "anim2: the layers of two windows keep their own images" {
+    // The headless backend maps quads, so it bakes nothing; the bake of
+    // a renderer that cannot runs here on scenes of two windows.
     var h: Harness = undefined;
     try h.initAnimated();
     defer h.deinit();
     _ = try h.eval(
         \\ztk::style add { Frame.r { rotate: 10deg } }
         \\frame .a -width 30 -height 30 -background #00ff00; ztk::class .a add r; place .a -x 10 -y 10
-        \\toplevel .t; frame .t.b -width 30 -height 30 -background #0000ff; ztk::class .t.b add r; place .t.b -x 10 -y 10
         \\update
     );
+    for (h.app.layer_cache.owner) |o| try t.expectEqual(@as(usize, 0), o);
     const layers = @import("../layers.zig");
-    var owners: usize = 0;
-    var first: usize = 0;
-    for (h.app.layer_cache.owner) |o| if (o != 0) {
-        if (first == 0) first = o;
-        if (o != first) owners += 1;
-    };
-    try t.expectEqual(@as(usize, 1), owners);
-    _ = try h.eval("destroy .t; update");
-    var left: usize = 0;
-    for (h.app.layer_cache.owner) |o| {
-        if (o != 0) left += 1;
+    const scene_tests = @import("scene.zig");
+    const gpa = h.app.gpa;
+    var cache: layers.Cache = .{};
+    defer cache.deinit(gpa);
+    defer layers.release(gpa, &h.app.atlas, &cache, 2);
+    for ([_]usize{ 1, 2 }) |owner| {
+        var s: @import("../scene.zig").Scene = .{};
+        defer s.deinit(gpa);
+        try scene_tests.buildTurned(gpa, &s, 10, 1);
+        try layers.bake(gpa, &s, &h.app.atlas, &cache, owner);
     }
-    try t.expectEqual(@as(usize, 1), left);
-    _ = layers.first_id;
+    var n: [3]usize = .{ 0, 0, 0 };
+    for (cache.owner) |o| n[o] += 1;
+    try t.expectEqual(@as(usize, 1), n[1]);
+    try t.expectEqual(@as(usize, 1), n[2]);
+    layers.release(gpa, &h.app.atlas, &cache, 1);
+    n = .{ 0, 0, 0 };
+    for (cache.owner) |o| n[o] += 1;
+    try t.expectEqual(@as(usize, 0), n[1]);
+    try t.expectEqual(@as(usize, 1), n[2]);
 }
 
 test "anim2: keyframes with three stops, infinite and alternate" {

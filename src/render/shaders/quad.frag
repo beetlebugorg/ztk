@@ -20,6 +20,9 @@ layout(location = 7) flat in vec4 f_uv;
 layout(location = 8) flat in vec4 f_params;
 layout(location = 9) flat in uint f_kind;
 layout(location = 10) flat in uint f_shape;
+layout(location = 11) flat in vec4 f_inv;
+layout(location = 12) flat in vec4 f_inv_e;
+layout(location = 13) flat in vec4 f_node_clip;
 
 layout(set = 0, binding = 0) uniform texture2D atlas;
 layout(set = 0, binding = 1) uniform texture2D images;
@@ -37,12 +40,22 @@ layout(push_constant) uniform Push {
 // The point of the scene of this fragment: gl_FragCoord with the turn
 // taken back. The sides of the scene are whole pixels, so the centers
 // keep their 0.5.
-vec2 scenePoint() {
+vec2 targetPoint() {
     vec2 f = gl_FragCoord.xy;
     if (pc.rot == 1u) return vec2(f.y, pc.target.y - f.x);
     if (pc.rot == 2u) return pc.target - f;
     if (pc.rot == 3u) return vec2(pc.target.x - f.y, f.x);
     return f;
+}
+
+// The point of the quad of this fragment: the point of the scene, or for
+// a quad of a node with a map, that point taken back through the inverse
+// map. A pixel outside the clip of the node gets nothing.
+vec2 scenePoint() {
+    vec2 f = targetPoint();
+    if (f_inv_e.z < 0.5) return f;
+    if (f.x < f_node_clip.x || f.y < f_node_clip.y || f.x >= f_node_clip.x + f_node_clip.z || f.y >= f_node_clip.y + f_node_clip.w) discard;
+    return vec2(f_inv.x * f.x + f_inv.z * f.y, f_inv.y * f.x + f_inv.w * f.y) + f_inv_e.xy;
 }
 
 float clamp01(float x) {

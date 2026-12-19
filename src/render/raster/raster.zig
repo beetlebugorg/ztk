@@ -1873,3 +1873,143 @@ test "raster: a round box in spans equals the coverage of each pixel" {
         try std.testing.expectEqualSlices(u8, b, a);
     }
 }
+
+/// The point (x, y) through the affine map M: a, b, c, d, e, f as in CSS,
+/// x' = a x + c y + e and y' = b x + d y + f.
+pub fn mapPoint(m: [6]f32, x: f32, y: f32) [2]f32 {
+    return .{ m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5] };
+}
+
+/// Draws Q through the affine map FWD (from the space of the quad to the
+/// target), whose inverse is INV, cut to CLIP in the target: for each
+/// pixel of the box of the mapped quad, the center goes back through INV,
+/// and the code of the kind gives the color at that point of the quad. The
+/// clip of the quad applies before the map. The GPU path of a node with
+/// a map (shaders/quad.frag) does the same. A ramp and a mesh have no
+/// point form and draw nothing here; `mappedKind` says which kinds draw.
+pub fn drawMapped(comptime alpha: bool, q: *const Quad, fwd: [6]f32, inv: [6]f32, clip: [4]f32, pages: Pages, img: Image) void {
+    const pad: f32 = if (q.kind == @backingInt(Kind.shadow)) @max(q.params[2], 1) + 1 else 1;
+    const x0 = @max(q.rect[0] - pad, q.clip[0]);
+    const y0 = @max(q.rect[1] - pad, q.clip[1]);
+    const x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2]);
+    const y1 = @min(q.rect[1] + q.rect[3] + pad, q.clip[1] + q.clip[3]);
+    if (!(x1 > x0 and y1 > y0)) return;
+    var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+    var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+    for ([4][2]f32{ .{ x0, y0 }, .{ x1, y0 }, .{ x1, y1 }, .{ x0, y1 } }) |c| {
+        const p = mapPoint(fwd, c[0], c[1]);
+        lo = .{ @min(lo[0], p[0]), @min(lo[1], p[1]) };
+        hi = .{ @max(hi[0], p[0]), @max(hi[1], p[1]) };
+    }
+    const w: i32 = @intCast(img.width);
+    const h: i32 = @intCast(img.height);
+    const bx0 = std.math.clamp(pxFloor(@max(lo[0], clip[0])), 0, w);
+    const by0 = std.math.clamp(pxFloor(@max(lo[1], clip[1])), 0, h);
+    const bx1 = std.math.clamp(pxCeil(@min(hi[0], clip[0] + clip[2])), 0, w);
+    const by1 = std.math.clamp(pxCeil(@min(hi[1], clip[1] + clip[3])), 0, h);
+    const stride: usize = @as(usize, img.width) * 4;
+    var y = by0;
+    while (y < by1) : (y += 1) {
+        const row = img.pixels[@as(usize, @intCast(y)) * stride ..][0..stride];
+        var x = bx0;
+        while (x < bx1) : (x += 1) {
+            const p = mapPoint(inv, @as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5);
+            if (!(p[0] >= q.clip[0] and p[0] < q.clip[0] + q.clip[2] and p[1] >= q.clip[1] and p[1] < q.clip[1] + q.clip[3])) continue;
+            mappedPixel(alpha, q, pages, row[@as(usize, @intCast(x)) * 4 ..][0..4], p[0], p[1]);
+        }
+    }
+}
+
+/// Whether `drawMapped` draws a quad of kind K.
+pub fn mappedKind(k: u32) bool {
+    return switch (@as(Kind, @fromBackingInt(@intCast(k)))) {
+        .box, .shadow, .hole, .glyph, .image, .ext => true,
+        .mesh, .ramp => false,
+    };
+}
+
+/// The color of Q at the point (px, py) of its space, blended into DST.
+fn mappedPixel(comptime alpha: bool, q: *const Quad, pages: Pages, dst: []u8, px: f32, py: f32) void {
+    switch (@as(Kind, @fromBackingInt(@intCast(q.kind)))) {
+        .box => {
+            const c = boxCoverage(q, px, py);
+            const opacity = q.params[3];
+            if (c.fill > 0) {
+                const col = boxColor(q, px, py);
+                blend(alpha, dst, rgbOf(col), col[3] * c.fill * opacity);
+            }
+            if (c.border > 0) blend(alpha, dst, rgbOf(q.border_color), q.border_color[3] * c.border * opacity);
+        },
+        .shadow => blend(alpha, dst, rgbOf(q.fill), q.fill[3] * shadowCoverage(q, px, py) * q.params[3]),
+        .hole => {
+            const cov = clamp01(0.5 - roundedDistance(px, py, q.rect, q.radii));
+            if (!(cov > 0)) return;
+            const k = 1 - cov;
+            for (dst[0..4]) |*c| c.* = byte(@as(f32, @floatFromInt(c.*)) * k);
+        },
+        .glyph => {
+            if (pages.glyphs.len == 0) return;
+            // The texel under the point; a subpixel glyph gives the mean
+            // of its three texels, as on a target with alpha.
+            const tx = @floor(px - q.rect[0]);
+            const ty = @floor(py - q.rect[1]);
+            if (tx < 0 or ty < 0 or tx >= q.uv[2] or ty >= q.uv[3]) return;
+            const row: usize = @as(usize, @intFromFloat(q.uv[1] + ty)) * pages.size;
+            const cov: f32 = if (q.mesh[0] == 1) blk: {
+                const t = pages.glyphs[row + @as(usize, @intFromFloat(q.uv[0] + tx * 3)) ..][0..3];
+                break :blk (@as(f32, @floatFromInt(t[0])) + @as(f32, @floatFromInt(t[1])) + @as(f32, @floatFromInt(t[2]))) / (3 * 255);
+            } else @as(f32, @floatFromInt(pages.glyphs[row + @as(usize, @intFromFloat(q.uv[0] + tx))])) / 255;
+            blend(alpha, dst, rgbOf(q.fill), q.fill[3] * cov * q.params[3]);
+        },
+        .image, .ext => {
+            const tex: Tex = if (q.kind == @backingInt(Kind.ext))
+                (pages.ext(q.mesh[0]) orelse return)
+            else
+                .{ .pixels = pages.images, .w = pages.size, .h = pages.size };
+            if (tex.pixels.len == 0 or tex.w < 2 or tex.h < 2) return;
+            if (px < q.rect[0] or py < q.rect[1] or px >= q.rect[0] + q.rect[2] or py >= q.rect[1] + q.rect[3]) return;
+            const c = texelAt(q, tex, px, py);
+            blend(alpha, dst, .{ c[0], c[1], c[2] }, c[3] * q.params[3]);
+        },
+        .mesh, .ramp => {},
+    }
+}
+
+/// The color of the image of Q at the point (px, py), straight alpha in
+/// 0..1: the nearest texel when params[0] is set, else a bilinear read,
+/// as `drawImage` reads.
+fn texelAt(q: *const Quad, tex: Tex, px: f32, py: f32) [4]f32 {
+    const sx = q.uv[2] / q.rect[2];
+    const sy = q.uv[3] / q.rect[3];
+    const tw: f32 = @floatFromInt(tex.w);
+    const th: f32 = @floatFromInt(tex.h);
+    const u = q.uv[0] + (px - q.rect[0]) * sx;
+    const v = q.uv[1] + (py - q.rect[1]) * sy;
+    var c: [4]f32 = .{ 0, 0, 0, 0 };
+    if (q.params[0] > 0.5) {
+        const nx: usize = @intFromFloat(std.math.clamp(@floor(u), 0, tw - 1));
+        const ny: usize = @intFromFloat(std.math.clamp(@floor(v), 0, th - 1));
+        const t = tex.pixels[(ny * tex.w + nx) * 4 ..][0..4];
+        inline for (0..4) |k| c[k] = @as(f32, @floatFromInt(t[k])) / 255;
+        return c;
+    }
+    const lx: f32 = if (tex.edge) tw - 1 else tw - 2;
+    const ly: f32 = if (tex.edge) th - 1 else th - 2;
+    const tx = std.math.clamp(u - 0.5, 0, lx);
+    const ty = std.math.clamp(v - 0.5, 0, ly);
+    const x0: usize = @intFromFloat(@floor(tx));
+    const y0: usize = @intFromFloat(@floor(ty));
+    const x1: usize = @min(x0 + 1, tex.w - 1);
+    const y1: usize = @min(y0 + 1, tex.h - 1);
+    const fx = tx - @floor(tx);
+    const fy = ty - @floor(ty);
+    const taps = [_]struct { usize, usize, f32 }{
+        .{ x0, y0, (1 - fx) * (1 - fy) }, .{ x1, y0, fx * (1 - fy) },
+        .{ x0, y1, (1 - fx) * fy },       .{ x1, y1, fx * fy },
+    };
+    for (taps) |tap| {
+        const t = tex.pixels[(tap[1] * tex.w + tap[0]) * 4 ..][0..4];
+        inline for (0..4) |k| c[k] += @as(f32, @floatFromInt(t[k])) / 255 * tap[2];
+    }
+    return c;
+}

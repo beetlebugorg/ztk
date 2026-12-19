@@ -98,6 +98,13 @@ fn compareWith(v: *vk.Vulkan, name: []const u8, s: *const Scene, atlas: *const a
         const db = try png.encode(t.allocator, .{ .width = cpu_img.width, .height = cpu_img.height, .pixels = diff });
         defer t.allocator.free(db);
         try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = dp, .data = db });
+        {
+            var p3: [600]u8 = undefined;
+            const cp = try std.fmt.bufPrint(&p3, "{s}.cpu.png", .{base});
+            const cb = try png.encode(t.allocator, cpu_img);
+            defer t.allocator.free(cb);
+            try std.Io.Dir.cwd().writeFile(t.io, .{ .sub_path = cp, .data = cb });
+        }
         return error.GpuMismatch;
     }
 }
@@ -321,6 +328,20 @@ test "vulkan: a node that moves draws what the same quads moved by hand draw" {
         try t.expectEqualSlices(u8, ib.pixels, ia.pixels);
         // The CPU renderer draws the node scene within the tolerance of the others.
         try compare(v, "node-moved", &a, &atlas);
+    }
+    try t.expectEqual(@as(u32, 0), v.validation_messages);
+}
+
+test "vulkan: a turned and scaled group is near the CPU renderer" {
+    const v = open() orelse return error.SkipZigTest;
+    defer v.deinit();
+    var atlas = atlas_mod.Atlas.init(t.allocator);
+    defer atlas.deinit();
+    for ([_][2]f32{ .{ 0, 1 }, .{ 30, 1 }, .{ -12, 1.25 }, .{ 90, 0.8 } }) |p| {
+        var s: Scene = .{};
+        defer s.deinit(t.allocator);
+        try scene_tests.buildTurned(t.allocator, &s, p[0], p[1]);
+        try compareWith(v, "node-turned", &s, &atlas, .{ .per_mille = 2, .big_per_mille = 0 });
     }
     try t.expectEqual(@as(u32, 0), v.validation_messages);
 }

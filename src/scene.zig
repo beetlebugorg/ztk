@@ -58,12 +58,29 @@ pub const Node = extern struct {
     s: f32 = 1,
     _pad: f32 = 0,
     clip: [4]f32 = no_clip,
+    /// The map of a node of `Builder.pushTransform` (`Xform`): a point
+    /// after the scale and the move goes to (m0 x + m2 y + e0, m1 x +
+    /// m3 y + e1). `e[2]` is 1 for a node with a map; then `clip` cuts
+    /// after the map. The shaders read the same layout.
+    m: [4]f32 = .{ 1, 0, 0, 1 },
+    e: [4]f32 = .{ 0, 0, 0, 0 },
+
+    pub fn mapped(n: Node) bool {
+        return n.e[2] != 0;
+    }
 
     /// A point of a mesh (`Scene.mesh_pts`: the anchor, the offset of a
     /// stroke, the end offset of a cap) under the scale and the move.
     pub fn point(n: Node, p: [6]f32) [6]f32 {
         const k = n.s;
-        return .{ p[0] * k + n.tx, p[1] * k + n.ty, p[2] * k, p[3] * k, p[4] * k, p[5] * k };
+        const q: [6]f32 = .{ p[0] * k + n.tx, p[1] * k + n.ty, p[2] * k, p[3] * k, p[4] * k, p[5] * k };
+        if (!n.mapped()) return q;
+        const m = n.m;
+        return .{
+            m[0] * q[0] + m[2] * q[1] + n.e[0], m[1] * q[0] + m[3] * q[1] + n.e[1],
+            m[0] * q[2] + m[2] * q[3],          m[1] * q[2] + m[3] * q[3],
+            m[0] * q[4] + m[2] * q[5],          m[1] * q[4] + m[3] * q[5],
+        };
     }
 };
 
@@ -596,6 +613,11 @@ pub const Builder = struct {
         const xs = &b.scene.xforms;
         if (xs.items.len <= index) try xs.appendNTimes(b.gpa, .{}, index + 1 - xs.items.len);
         xs.items[index] = x;
+        // The node has the map too, for a renderer that maps the quads.
+        const n = &b.scene.nodes.items[index];
+        n.m = .{ x.m[0], x.m[1], x.m[2], x.m[3] };
+        n.e = .{ x.m[4], x.m[5], 1, 0 };
+        n.clip = x.clip;
     }
 
     /// Opens a map: the quads that the builder adds until `popTransform`

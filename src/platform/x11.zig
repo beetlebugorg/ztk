@@ -1285,7 +1285,7 @@ pub const X11 = struct {
 
     fn vTarget(ptr: *anyopaque, win: *Window) Target {
         _ = ptr;
-        return .{ .ctx = xwinOf(win), .draw = drawFrame };
+        return .{ .ctx = xwinOf(win), .draw = drawFrame, .maps = true };
     }
 
     fn drawFrame(ctx: *anyopaque, frame: *const Frame) anyerror!void {

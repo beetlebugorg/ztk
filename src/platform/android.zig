@@ -858,7 +858,7 @@ pub const Android = struct {
     }
 
     fn vTarget(ptr: *anyopaque, _: *Window) rthread.Target {
-        return .{ .ctx = self(ptr), .draw = drawFrame };
+        return .{ .ctx = self(ptr), .draw = drawFrame, .maps = true };
     }
 
     /// A system property, or "" when it is not set.

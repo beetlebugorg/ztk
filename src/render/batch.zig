@@ -89,6 +89,12 @@ pub const Batch = struct {
         return @reduce(.And, e == @round(e));
     }
 
+    /// True when the node of Q has a map (CSS transform): the main
+    /// pipeline draws it, and it hides no quad under it.
+    pub fn mappedQuad(scene: *const Scene, q: *const Quad) bool {
+        return q.node != 0 and q.node < scene.nodes.items.len and scene.nodes.items[q.node].mapped();
+    }
+
     /// The pipeline of a quad: 1 solid, 2 gradient, 3 ramp, 0 the main one.
     pub fn pipelineOf(q: *const Quad) u2 {
         if (isSolid(q)) return 1;
@@ -116,6 +122,22 @@ pub const Batch = struct {
         var y0 = @max(q.rect[1] - pad, q.clip[1]);
         var x1 = @min(q.rect[0] + q.rect[2] + pad, q.clip[0] + q.clip[2]);
         var y1 = @min(q.rect[1] + q.rect[3] + pad, q.clip[1] + q.clip[3]);
+        if (q.node != 0 and q.node < nodes.len and nodes[q.node].mapped()) {
+            // The box of the four mapped corners, cut to the clip of the node.
+            const nd = nodes[q.node];
+            const k = nd.s;
+            var lo: [2]f32 = .{ std.math.inf(f32), std.math.inf(f32) };
+            var hi: [2]f32 = .{ -std.math.inf(f32), -std.math.inf(f32) };
+            for ([4][2]f32{ .{ x0, y0 }, .{ x1, y0 }, .{ x1, y1 }, .{ x0, y1 } }) |c| {
+                const px = c[0] * k + nd.tx;
+                const py = c[1] * k + nd.ty;
+                const mx = nd.m[0] * px + nd.m[2] * py + nd.e[0];
+                const my = nd.m[1] * px + nd.m[3] * py + nd.e[1];
+                lo = .{ @min(lo[0], mx), @min(lo[1], my) };
+                hi = .{ @max(hi[0], mx), @max(hi[1], my) };
+            }
+            return .{ @max(@floor(lo[0]), nd.clip[0]), @max(@floor(lo[1]), nd.clip[1]), @min(@ceil(hi[0]), nd.clip[0] + nd.clip[2]), @min(@ceil(hi[1]), nd.clip[1] + nd.clip[3]) };
+        }
         if (q.node != 0 and q.node < nodes.len) {
             const nd = nodes[q.node];
             x0 = @max(x0 + nd.tx, nd.clip[0]);
@@ -160,6 +182,7 @@ pub const Batch = struct {
             return;
         }
         for (quads, 0..) |*q_in, i| {
+            if (mappedQuad(scene, q_in)) continue;
             const qr = flatOf(scene, q_in);
             const q = &qr;
             if (!isSolid(q) or q.fill[3] * q.params[3] < 1) continue;
@@ -184,7 +207,7 @@ pub const Batch = struct {
             if (hidden) continue;
             // A mesh keeps its node: meshgpu.zig scales its points.
             const keep = if (q_in.kind == @backingInt(Kind.mesh)) q_in else q;
-            if (!(opts.split and try b.split(keep))) try b.kept.append(b.gpa, keep.*);
+            if (!(opts.split and !mappedQuad(scene, q_in) and try b.split(keep))) try b.kept.append(b.gpa, keep.*);
         }
         b.culled = quads.len -| b.kept.items.len;
     }
@@ -196,6 +219,8 @@ pub const Batch = struct {
     /// the vertex shader moves it.
     fn flatOf(scene: *const Scene, q: *const Quad) Quad {
         if (q.node == 0 or q.node >= scene.nodes.items.len or scene.nodes.items[q.node].s == 1) return q.*;
+        // A quad of a node with a map keeps it: the vertex shader maps it.
+        if (scene.nodes.items[q.node].mapped()) return q.*;
         return scene.resolve(q.*);
     }
 

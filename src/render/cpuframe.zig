@@ -48,6 +48,10 @@ pub const Back = struct {
     raw: std.ArrayListUnmanaged(Quad) = .empty,
     raw_nodes: std.ArrayListUnmanaged(scene_mod.Node) = .empty,
     clear: [4]f32 = .{ 0, 0, 0, 0 },
+    /// True when the last frame had a node with a map (`Scene.Xform`):
+    /// its quads keep the space of the node, so the damage of the next
+    /// frame cannot come from a compare of the quads.
+    mapped: bool = false,
     /// The count of drawn frames, and the damage of the last ones, by count.
     seq: u64 = 0,
     hist: [8]Damage = undefined,
@@ -79,7 +83,11 @@ pub const Back = struct {
         const scene = &(try scene_in.flattened(gpa, &b.flat));
         const width = scene.width;
         const height = scene.height;
-        const same = if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
+        // A frame with a map, or after one, draws each pixel
+        // (`cpu.renderLayers`).
+        const mapped = scene.hasXforms();
+        const same = !mapped and !b.mapped and if (b.image) |p| p.width == width and p.height == height and std.mem.eql(f32, &b.clear, &scene.clear) else false;
+        b.mapped = mapped;
         var damage: Damage = .{};
         var strips: Damage = .{};
         var moved = false;
@@ -129,6 +137,13 @@ pub const Back = struct {
         const whole = strips.n == 1 and area(strips.rects[0]) == @as(i64, width) * height;
         // The GPU draws the frame when it can: the CPU raster is the
         // fallback.
+        if (mapped) {
+            var out = back;
+            cpu.renderLayers(scene, atlas, &out);
+            b.seq += 1;
+            b.hist[@intCast(b.seq % b.hist.len)] = damage;
+            return .{ .damage = damage, .threads = 1 };
+        }
         const on_gpu = gpu: {
             var out = back;
             break :gpu cpu.gpuAreas(scene, atlas, &out, if (whole) strips.items() else strips.parts(&parts) orelse strips.items());

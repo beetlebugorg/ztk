@@ -18,6 +18,11 @@ layout(set = 0, binding = 1) uniform texture2D images;
 struct Node {
     vec4 t;
     vec4 clip;
+    // The map of a node (`scene.Node.m`, `Node.e`): a point p of the
+    // quad, after the move, goes to (m.x p.x + m.z p.y, m.y p.x + m.w p.y)
+    // + e.xy; e.z is 1 for a node with a map.
+    vec4 m;
+    vec4 e;
 };
 
 layout(std430, set = 0, binding = 2) readonly buffer Nodes {

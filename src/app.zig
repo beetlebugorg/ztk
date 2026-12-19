@@ -2122,8 +2122,9 @@ pub const App = struct {
             try app.paintSplash(now, dw, dh, &b);
             if (!app.atlas.paintAgain()) break;
         }
-        // The layers of `transform` become external images (layers.zig).
-        try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
+        // A renderer that cannot map quads gets the layers of `transform`
+        // as external images (layers.zig).
+        if (!app.platform.target(win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);

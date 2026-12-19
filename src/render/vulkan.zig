@@ -1786,7 +1786,10 @@ pub const Vulkan = struct {
         // part that comes into view.
         var move: ?renderer_mod.History.Scroll = null;
         const size = sceneSize(.{ .width = t.width, .height = t.height }, t.turns);
-        if (v.shortcuts) if (t.history.scrollOf(scene, key)) |sc| {
+        // A scene with a map (CSS transform) draws in full: the damage
+        // of the history does not know the mapped boxes.
+        const mapped = scene.hasXforms();
+        if (v.shortcuts and !mapped) if (t.history.scrollOf(scene, key)) |sc| {
             if (!renderer_mod.History.mostly(&sc.damage, size[0], size[1])) move = sc;
         };
         // A damage of half the target or more draws in full: a draw of
@@ -1794,7 +1797,7 @@ pub const Vulkan = struct {
         const whole = if (move) |sc| blk: {
             dmg = sc.damage;
             break :blk false;
-        } else !v.shortcuts or t.history.damage(&flat, key, &dmg) or
+        } else !v.shortcuts or mapped or t.history.damage(&flat, key, &dmg) or
             renderer_mod.History.mostly(&dmg, size[0], size[1]);
         t.history.forget();
         if (move != null) try v.ensureScratch(t.width, t.height);
@@ -2095,9 +2098,9 @@ pub const Vulkan = struct {
                         i += 1;
                         continue;
                     }
-                    const kind = if (v.shortcuts) pipelineOf(&quads[i]) else 0;
+                    const kind = if (v.shortcuts and !batch_mod.Batch.mappedQuad(scene, &quads[i])) pipelineOf(&quads[i]) else 0;
                     var j = i + 1;
-                    while (j < n and quads[j].kind != mesh_kind and quads[j].kind != ext_kind and (if (v.shortcuts) pipelineOf(&quads[j]) else 0) == kind) j += 1;
+                    while (j < n and quads[j].kind != mesh_kind and quads[j].kind != ext_kind and (if (v.shortcuts and !batch_mod.Batch.mappedQuad(scene, &quads[j])) pipelineOf(&quads[j]) else 0) == kind) j += 1;
                     const pipe = switch (kind) {
                         1 => v.solid_pipeline,
                         2 => v.grad_pipeline,

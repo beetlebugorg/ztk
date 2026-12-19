@@ -2423,8 +2423,8 @@ pub const Wayland = struct {
     }
 
     fn vTarget(ptr: *anyopaque, win: *Window) Target {
-        if (popOf(win)) |p| return .{ .ctx = p, .draw = drawPopup };
-        return .{ .ctx = self(ptr), .draw = drawFrame };
+        if (popOf(win)) |p| return .{ .ctx = p, .draw = drawPopup, .maps = true };
+        return .{ .ctx = self(ptr), .draw = drawFrame, .maps = true };
     }
 
     /// Draws one frame into a shared memory buffer. The draw reads the

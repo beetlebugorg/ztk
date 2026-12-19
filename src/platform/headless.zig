@@ -1130,7 +1130,7 @@ pub const Headless = struct {
     /// atlas patches to its own copy of the page and draws with the CPU renderer.
     fn vTarget(ptr: *anyopaque, w: *Window) Target {
         const h = self(ptr);
-        for (h.windows.items) |r| if (r.win == w) return .{ .ctx = r.surface, .draw = drawFrame };
+        for (h.windows.items) |r| if (r.win == w) return .{ .ctx = r.surface, .draw = drawFrame, .maps = true };
         unreachable;
     }
 

@@ -55,16 +55,30 @@ pub fn renderLayers(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Ima
     const pages = pagesOf(scene, atlas_ptr, &exts);
     const full: raster.Rect = .{ 0, 0, @intCast(out.width), @intCast(out.height) };
     const quads = scene.quads.items;
-    raster.renderRegionFrom(&.{}, scene.clear, false, pages, out.*, full);
+    raster.renderRegionFrom(&.{}, scene.clear, true, pages, out.*, full);
     var i: usize = 0;
     while (i < quads.len) {
         const layer = layerOf(scene, &quads[i]);
         var j = i + 1;
         while (j < quads.len and layerOf(scene, &quads[j]) == layer) j += 1;
         if (layer == 0) {
-            raster.renderRegionFrom(quads[i..j], scene.clear, true, pages, out.*, full);
-        } else drawLayer(quads[i..j], scene.xformOf(quads[i].node).?, scene.clear[3] < 1, pages, out, .{ 0, 0 }, null);
+            raster.renderRegionFrom(quads[i..j], scene.clear, false, pages, out.*, full);
+        } else drawRun(quads[i..j], scene.xformOf(quads[i].node).?, scene.clear[3] < 1, pages, out);
         i = j;
+    }
+}
+
+/// Draws a run of the quads of one layer through its map X: each quad
+/// with `raster.drawMapped`, which maps the quad and not its pixels. A
+/// run with a ramp or a mesh, which have no point form, goes through a
+/// picture of the run (`drawLayer`).
+fn drawRun(quads: []const raster.Quad, x: scene_mod.Xform, alpha: bool, pages: raster.Pages, out: *Image) void {
+    for (quads) |*q| {
+        if (!raster.mappedKind(q.kind)) return drawLayer(quads, x, alpha, pages, out, .{ 0, 0 }, null);
+    }
+    const inv = scene_mod.Xform.invert(x.m) orelse return;
+    for (quads) |*q| {
+        if (alpha) raster.drawMapped(true, q, x.m, inv, x.clip, pages, out.*) else raster.drawMapped(false, q, x.m, inv, x.clip, pages, out.*);
     }
 }
 

@@ -47,6 +47,11 @@ pub const Target = struct {
     ctx: *anyopaque,
     /// Draws and shows one frame. It runs on the render thread.
     draw: *const fn (ctx: *anyopaque, frame: *const Frame) anyerror!void,
+    /// True when the renderer of the target draws the quads of a node
+    /// with a map (`Scene.Xform`) through the map: the CPU raster
+    /// (`cpu.renderLayers`) and Vulkan. Else the app draws each such
+    /// node into a picture first (`layers.zig`).
+    maps: bool = false,
 };
 
 pub const RenderThread = struct {
