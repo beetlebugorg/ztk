@@ -103,7 +103,7 @@ puts [dict keys [ztk::style system]]
 
 {1 {bad value nocolor for color}}
 {1 {display: table is not supported}}
-ember modern classic pixel mono phosphor blueprint
+ember modern classic pixel mono phosphor blueprint deck
 dark
 scheme contrast transparency motion text-scale
 ```
