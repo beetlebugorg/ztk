@@ -1,6 +1,6 @@
 # Download
 
-The current release is **1.0.0-beta.23**. Pick your computer below and download one file. It holds the `ztk` program, the README, and the licenses. [All releases](https://github.com/beetlebugorg/ztk/releases) has the older versions.
+The current release is **1.0.0-beta.25**. Pick your computer below and download one file. It holds the `ztk` program, the README, and the licenses. [All releases](https://github.com/beetlebugorg/ztk/releases) has the older versions.
 
 On macOS or Linux, Homebrew is the shortest way:
 
@@ -12,15 +12,15 @@ brew install beetlebugorg/tap/ztk
 
 | Your Mac | The file |
 |---|---|
-| Apple silicon (M1 or newer) | [ztk-1.0.0-beta.23-aarch64-macos.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-aarch64-macos.tar.gz) |
-| Intel | [ztk-1.0.0-beta.23-x86_64-macos.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-x86_64-macos.tar.gz) |
+| Apple silicon (M1 or newer) | [ztk-1.0.0-beta.25-aarch64-macos.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-aarch64-macos.tar.gz) |
+| Intel | [ztk-1.0.0-beta.25-x86_64-macos.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-x86_64-macos.tar.gz) |
 
 The Apple menu, **About This Mac**, tells which one you have: "Chip: Apple M…" is Apple silicon.
 
 ```sh
-tar -xzf ztk-1.0.0-beta.23-aarch64-macos.tar.gz
+tar -xzf ztk-1.0.0-beta.25-aarch64-macos.tar.gz
 mkdir -p ~/.local/bin
-cp ztk-1.0.0-beta.23-aarch64-macos/ztk ~/.local/bin/
+cp ztk-1.0.0-beta.25-aarch64-macos/ztk ~/.local/bin/
 ztk --version
 ```
 
@@ -28,13 +28,13 @@ ztk --version
 
 | Your PC | The file |
 |---|---|
-| Windows 10 or 11, x86-64 | [ztk-1.0.0-beta.23-x86_64-windows.zip](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-x86_64-windows.zip) |
+| Windows 10 or 11, x86-64 | [ztk-1.0.0-beta.25-x86_64-windows.zip](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-x86_64-windows.zip) |
 
 In PowerShell:
 
 ```powershell
-Expand-Archive ztk-1.0.0-beta.23-x86_64-windows.zip $env:LOCALAPPDATA\Programs
-$dir = "$env:LOCALAPPDATA\Programs\ztk-1.0.0-beta.23-x86_64-windows"
+Expand-Archive ztk-1.0.0-beta.25-x86_64-windows.zip $env:LOCALAPPDATA\Programs
+$dir = "$env:LOCALAPPDATA\Programs\ztk-1.0.0-beta.25-x86_64-windows"
 [Environment]::SetEnvironmentVariable("Path", "$env:Path;$dir", "User")
 ```
 
@@ -44,17 +44,17 @@ Open a new terminal, then run `ztk --version`.
 
 | Your computer | The file |
 |---|---|
-| x86-64 (most PCs): Ubuntu, Debian, Fedora, Arch, and the other distributions with glibc 2.28 or newer | [ztk-1.0.0-beta.23-x86_64-linux-gnu.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-x86_64-linux-gnu.tar.gz) |
-| arm64 (a Raspberry Pi 4 or 5 with a 64-bit OS, other ARM boards), glibc 2.28 or newer | [ztk-1.0.0-beta.23-aarch64-linux-gnu.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-aarch64-linux-gnu.tar.gz) |
-| x86-64, musl: Alpine, or a distribution with an older glibc | [ztk-1.0.0-beta.23-x86_64-linux-musl.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-x86_64-linux-musl.tar.gz) |
-| arm64, musl: Alpine, or a distribution with an older glibc | [ztk-1.0.0-beta.23-aarch64-linux-musl.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.23/ztk-1.0.0-beta.23-aarch64-linux-musl.tar.gz) |
+| x86-64 (most PCs): Ubuntu, Debian, Fedora, Arch, and the other distributions with glibc 2.28 or newer | [ztk-1.0.0-beta.25-x86_64-linux-gnu.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-x86_64-linux-gnu.tar.gz) |
+| arm64 (a Raspberry Pi 4 or 5 with a 64-bit OS, other ARM boards), glibc 2.28 or newer | [ztk-1.0.0-beta.25-aarch64-linux-gnu.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-aarch64-linux-gnu.tar.gz) |
+| x86-64, musl: Alpine, or a distribution with an older glibc | [ztk-1.0.0-beta.25-x86_64-linux-musl.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-x86_64-linux-musl.tar.gz) |
+| arm64, musl: Alpine, or a distribution with an older glibc | [ztk-1.0.0-beta.25-aarch64-linux-musl.tar.gz](https://github.com/beetlebugorg/ztk/releases/download/v1.0.0-beta.25/ztk-1.0.0-beta.25-aarch64-linux-musl.tar.gz) |
 
 `uname -m` tells which one you have: `x86_64` or `aarch64`. Take the `glibc` file on most distributions: it uses the C library and the GPU driver of the system with the dynamic linker. The `musl` file is static: it needs no package of the system, so it runs on Alpine and on a distribution older than glibc 2.28. It loads the GPU driver with a loader of its own, and it uses the CPU renderer when that fails.
 
 ```sh
-tar -xzf ztk-1.0.0-beta.23-x86_64-linux-gnu.tar.gz
+tar -xzf ztk-1.0.0-beta.25-x86_64-linux-gnu.tar.gz
 mkdir -p ~/.local/bin
-cp ztk-1.0.0-beta.23-x86_64-linux-gnu/ztk ~/.local/bin/
+cp ztk-1.0.0-beta.25-x86_64-linux-gnu/ztk ~/.local/bin/
 ztk --version
 ```
 
