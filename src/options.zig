@@ -1090,10 +1090,26 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
 /// layout (Ttk_CreateLayout in ttkLayout.c, code `TTK LOOKUP LAYOUT`),
 /// and a variable needs a namespace that exists (Ttk_TraceVariable in
 /// ttkTrace.c, which fails in Tcl_TraceVar2 with `TCL LOOKUP VARNAME`).
+/// "Horizontal" or "Vertical" for a ttk widget with -orient, else null.
+/// The panedwindow has one layout for both orientations.
+fn orientOf(w: *Widget, it: *ztcl.Interp) ztcl.Error!?[]const u8 {
+    if (std.mem.eql(u8, w.class.tk_class, "TPanedwindow")) return null;
+    for (w.class.specs, 0..) |sp, i| if (std.mem.eql(u8, sp.name, "-orient")) {
+        const t = try textOf(w, it, i);
+        return if (t.len > 0 and t[0] == 'v') "Vertical" else "Horizontal";
+    };
+    return null;
+}
+
 fn checkTtk(w: *Widget, it: *ztcl.Interp, name: []const u8, text: []const u8) ztcl.Error!void {
     if (text.len == 0) return;
     if (std.mem.eql(u8, name, "-style")) {
-        if (!@import("ttk/style.zig").styleKnown(w.app, text, w.tk_class)) return it.failWords(&.{ "TTK", "LOOKUP", "LAYOUT", text }, "Layout {s} not found", .{text});
+        if (!@import("ttk/style.zig").styleKnown(w.app, text, w.tk_class)) {
+            // A widget with -orient looks for the layout of its
+            // orientation, as TtkGetOrientedLayout of ttkWidget.c does.
+            const name_ = if (try orientOf(w, it)) |o| try std.fmt.allocPrint(it.alloc(), "{s}.{s}", .{ o, text }) else text;
+            return it.failWords(&.{ "TTK", "LOOKUP", "LAYOUT", name_ }, "Layout {s} not found", .{name_});
+        }
     } else if (std.mem.eql(u8, name, "-variable") or std.mem.eql(u8, name, "-textvariable")) {
         const full = try widget_mod.globalVar(it.alloc(), text);
         const base = full[0 .. std.mem.indexOfScalar(u8, full, '(') orelse full.len];
