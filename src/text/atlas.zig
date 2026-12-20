@@ -73,11 +73,24 @@ const Key = struct { font: *const Font, glyph: u16, sub: u2, sub_y: u2 = 0, turn
 /// id, its size in quarter pixels, and its offset in quarter pixels in x.
 const OutlineKey = struct { id: u64, size: u32, sub: u2 };
 
+/// Zeroes the rows of PIXELS (ROW bytes each) from `zeroed.*` up to
+/// TO, at most to the end of the page.
+fn zeroRows(pixels: []u8, zeroed: *u32, to: u32, row: usize) void {
+    const end: u32 = @intCast(@min(@as(usize, to), pixels.len / row));
+    if (end <= zeroed.*) return;
+    @memset(pixels[@as(usize, zeroed.*) * row .. @as(usize, end) * row], 0);
+    zeroed.* = end;
+}
+
 pub const Atlas = struct {
     pub const page_size = 1024;
 
     gpa: std.mem.Allocator,
     pixels: []u8 = &.{},
+    /// The rows of `pixels` from the top that are zero or hold images.
+    /// A page is zeroed a row at a time as its shelves grow, so the
+    /// rows that no image reaches take no memory of the system (#2449).
+    zeroed: u32 = 0,
     map: std.AutoHashMapUnmanaged(Key, AtlasGlyph) = .empty,
     /// The images of `getOutline`, on the same page.
     outlines: std.AutoHashMapUnmanaged(OutlineKey, AtlasGlyph) = .empty,
@@ -334,7 +347,7 @@ pub const Atlas = struct {
         if (bm.width > 0 and bm.height > 0) {
             if (a.pixels.len == 0) {
                 a.pixels = try a.gpa.alloc(u8, page_size * page_size);
-                @memset(a.pixels, 0);
+                a.zeroed = 0;
             }
             if (a.cursor_x + bm.width + 1 > page_size) {
                 a.shelf_y += a.shelf_h + 1;
@@ -351,6 +364,7 @@ pub const Atlas = struct {
                 a.restarted = true;
                 a.glyph_restarted = true;
             }
+            zeroRows(a.pixels, &a.zeroed, a.shelf_y + bm.height + 1, page_size);
             var y: u32 = 0;
             while (y < bm.height) : (y += 1) {
                 const dst = (a.shelf_y + y) * page_size + a.cursor_x;
@@ -517,8 +531,9 @@ pub const Atlas = struct {
         if (p.rgba) return a.images.apply(a.gpa, p);
         if (a.pixels.len == 0) {
             a.pixels = try a.gpa.alloc(u8, page_size * page_size);
-            @memset(a.pixels, 0);
+            a.zeroed = 0;
         }
+        zeroRows(a.pixels, &a.zeroed, p.y + p.h + 1, page_size);
         var y: u32 = 0;
         while (y < p.h) : (y += 1) {
             const dst = (p.y + y) * page_size + p.x;
@@ -569,6 +584,10 @@ pub const Atlas = struct {
 pub const ImagePage = struct {
     pub const page_size = Atlas.page_size;
     pixels: []u8 = &.{},
+    /// The rows of `pixels` from the top that are zero or hold images.
+    /// A page is zeroed a row at a time as its shelves grow, so the
+    /// rows that no image reaches take no memory of the system (#2449).
+    zeroed: u32 = 0,
     map: std.AutoHashMapUnmanaged(u64, [4]f32) = .empty,
     shelf_y: u32 = 0,
     shelf_h: u32 = 0,
@@ -586,7 +605,7 @@ pub const ImagePage = struct {
     fn ensure(p: *ImagePage, gpa: std.mem.Allocator) !void {
         if (p.pixels.len > 0) return;
         p.pixels = try gpa.alloc(u8, page_size * page_size * 4);
-        @memset(p.pixels, 0);
+        p.zeroed = 0;
     }
 
     /// Starts the page again with no image.
@@ -621,6 +640,7 @@ pub const ImagePage = struct {
         }
         const x0 = p.cursor_x;
         const y0 = p.shelf_y;
+        zeroRows(p.pixels, &p.zeroed, y0 + h, page_size * 4);
         var y: u32 = 0;
         while (y < h) : (y += 1) {
             const sy = std.math.clamp(@as(i64, part[1]) + y - 1, 0, height - 1);
@@ -677,6 +697,7 @@ pub const ImagePage = struct {
 
     fn apply(p: *ImagePage, gpa: std.mem.Allocator, patch: AtlasPatch) !void {
         try p.ensure(gpa);
+        zeroRows(p.pixels, &p.zeroed, patch.y + patch.h, page_size * 4);
         const row = @as(usize, patch.w) * 4;
         var y: u32 = 0;
         while (y < patch.h) : (y += 1) {
@@ -854,4 +875,19 @@ test "atlas: a full page drops the shelf used longest ago and keeps the glyphs o
     const free_x: usize = @intFromFloat(a.map.get(squareKey(119)).?.uv[0] + 101);
     const row: usize = @intFromFloat(a.map.get(squareKey(119)).?.uv[1]);
     if (free_x < Atlas.page_size) try std.testing.expectEqual(@as(u8, 0), a.pixels[row * Atlas.page_size + free_x]);
+}
+
+test "zeroRows zeroes only the rows up to the mark, once" {
+    var px: [32]u8 = @splat(0xAA);
+    var z: u32 = 0;
+    zeroRows(&px, &z, 2, 8);
+    try std.testing.expectEqual(@as(u32, 2), z);
+    try std.testing.expect(std.mem.allEqual(u8, px[0..16], 0));
+    try std.testing.expect(std.mem.allEqual(u8, px[16..], 0xAA));
+    px[0] = 7;
+    zeroRows(&px, &z, 1, 8);
+    try std.testing.expectEqual(@as(u8, 7), px[0]);
+    zeroRows(&px, &z, 99, 8);
+    try std.testing.expectEqual(@as(u32, 4), z);
+    try std.testing.expect(std.mem.allEqual(u8, px[16..], 0));
 }
