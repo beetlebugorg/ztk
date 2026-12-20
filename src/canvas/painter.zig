@@ -793,6 +793,15 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// A solid box in canvas units, such as an artboard.
+    pub fn solidBox(p: *Painter, box: [4]f64, c: geom.Color) !void {
+        const x0 = p.xf.x(box[0]);
+        const y0 = p.xf.y(box[1]);
+        const r: [4]f32 = .{ x0, y0, p.xf.x(box[2]) - x0, p.xf.y(box[3]) - y0 };
+        if (!visibleClip(r, p.xf.clip)) return;
+        try p.add(quad(r, p.xf.clip, colorF(c)));
+    }
+
     pub fn item(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},

@@ -700,7 +700,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 |---|---|---|---|
 | E1 | `-zoom`, `-yorigin`, `CANVAS view`, `canvasx` and `canvasy` with a zoom, the scroll region with a zoom. The zoom levels: the scale of a node in each renderer, the paint at the level, text at the zoom. Done: the scale of a node (ztk#1734); `-zoom`, `view zoom|box|center|map|unmap`, the old commands with a zoom, and the zoom levels (ztk#1265). Left: `-yorigin` and `view bind`. | A8 | 300 |
 | E2 | `-space screen` of a layer, `-strokescale`. | E1, B5 | 90 |
-| E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. | E1 | 120 |
+| E3 | `CANVAS artboard` with the DIN A sizes, Letter, Legal, and a free size. Done: `create`, `configure`, `cget`, `names`, `delete`, `at`, and the paint under the items (ztk#1267). Left: `-artboard NAME` of the export commands, and `-clip`. | E1 | 120 |
 | E4 | The tile cache of a layer, with the counts of each renderer in this page. | A8, B5, B6 | 240 |
 | E5 | The level of detail for leaves under one device pixel. | E4 | 90 |
 | E6 | Scaled tiles during a zoom gesture, new tiles at rest. | E4 | 90 |

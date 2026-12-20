@@ -1557,6 +1557,40 @@ command canvas {
         }
     }
 
+    subcommand artboard {
+        since 1.0.0-beta.26
+        synopsis {PATHNAME artboard create NAME ?OPTION VALUE ...?}
+        synopsis {PATHNAME artboard configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME artboard cget NAME OPTION}
+        synopsis {PATHNAME artboard names}
+        synopsis {PATHNAME artboard delete ?NAME ...?}
+        synopsis {PATHNAME artboard at X Y}
+        summary {Makes named boxes, such as the pages of a document, that draw under the items.}
+        description {
+            An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
+
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size in points, one canvas unit to a point: `A3` (842 by 1191), `A4` (595 by 842), `A5` (420 by 595), `Letter` (612 by 792), `Legal` (612 by 1008), or a list of a width and a height. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again.
+            - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. `-clip` is kept for the export of an artboard.
+            - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
+            - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
+        }
+        returns {The name for `create`; a list for `names` and `configure` with no option; a value for `cget`; a name or an empty string for `at`; else an empty result.}
+        see {{canvas layer} {canvas pdf} {canvas svg}}
+        example {
+            canvas .ab
+            .ab artboard create page -size A4 -orientation landscape -origin {10 10}
+            .ab artboard cget page -box
+        } {10 10 852 605}
+        example {
+            canvas .ab2
+            .ab2 artboard create a -box {0 0 100 100}
+            .ab2 artboard create b -box {50 50 150 150}
+            list [.ab2 artboard at 75 75] [.ab2 artboard at 10 10] [.ab2 artboard at 200 200]
+        } {b a {}}
+        error {canvas .ab3; .ab3 artboard create p -size B5} {bad size "B5": must be A3, A4, A5, Letter, Legal, or a list of a width and a height} {NONE}
+        error {canvas .ab4; .ab4 artboard cget p -box} {artboard "p" does not exist} {TK LOOKUP ARTBOARD p}
+        error {canvas .ab5; .ab5 artboard create p -fill nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
+    }
     subcommand layer {
         since 1.0.0-beta.17
         synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}
