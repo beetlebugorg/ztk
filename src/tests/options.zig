@@ -268,3 +268,16 @@ test "options: an empty -activeforeground, -selectforeground, or -disabledforegr
     _ = try h.eval("destroy .w; text .w -selectforeground {}; .w insert end hello; .w tag add sel 1.0 1.3; pack .w; " ++
         "listbox .l -selectforeground {} -disabledforeground {}; .l insert end a b; .l selection set 0; .l configure -state disabled; pack .l; update");
 }
+
+test "options: the classic widgets of win32 have the colors of the system of Windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; entry .e");
+    try t.expectEqualStrings("SystemButtonFace", try h.eval(".b cget -background"));
+    try t.expectEqualStrings("SystemButtonText", try h.eval(".b cget -foreground"));
+    try t.expectEqualStrings("SystemWindow", try h.eval(".e cget -background"));
+    try t.expectEqualStrings("-highlightcolor highlightColor HighlightColor SystemWindowFrame SystemWindowFrame", try h.eval(".e configure -highlightcolor"));
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}

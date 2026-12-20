@@ -1263,6 +1263,10 @@ pub const App = struct {
     fn computeOne(app: *App, w: *widget.Widget) void {
         defer if (w.class.restyled) |f| f(w);
         const parent_style: ?*const style_mod.Style = if (w.parent) |p| &p.style else null;
+        // `@media (-ztk-platform: NAME)` follows the windowing system of
+        // Tk: windows for win32, macos for aqua, linux for x11.
+        const ws = @import("wm.zig").windowingOf(app);
+        app.env.platform = if (std.mem.eql(u8, ws, "win32")) "windows" else if (std.mem.eql(u8, ws, "aqua")) "macos" else "linux";
         var new = app.styles.compute(w, null, parent_style, app.env);
         // A side of the padding in percent keeps the size that the flex
         // or grid layout gave it, until the next layout (ztk#2281).

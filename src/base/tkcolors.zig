@@ -4,7 +4,9 @@
 //! tools/fetch-apps.tcl downloads the Tk release that has the page. The
 //! page spells two names wrong: "agua" and "crymson". `winfo rgb` of
 //! wish 8.6.16 accepts "aqua" and "crimson", so the table has those names.
-//! tools/oracle-colors.tcl compares each name with wish.
+//! tools/oracle-colors.tcl compares each name with wish. The names that
+//! start with System are the colors of the system of Tk on Windows, with
+//! the default values of Windows 10 and 11, as wish 9.1.0 gives them.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -730,6 +732,33 @@ pub const table = [_]Entry{
     .{ "steelblue2", .{ 92, 172, 238 } },
     .{ "steelblue3", .{ 79, 148, 205 } },
     .{ "steelblue4", .{ 54, 100, 139 } },
+    .{ "system3ddarkshadow", .{ 105, 105, 105 } },
+    .{ "system3dlight", .{ 227, 227, 227 } },
+    .{ "systemactiveborder", .{ 180, 180, 180 } },
+    .{ "systemactivecaption", .{ 153, 180, 209 } },
+    .{ "systemappworkspace", .{ 171, 171, 171 } },
+    .{ "systembackground", .{ 0, 0, 0 } },
+    .{ "systembuttonface", .{ 240, 240, 240 } },
+    .{ "systembuttonhighlight", .{ 255, 255, 255 } },
+    .{ "systembuttonshadow", .{ 160, 160, 160 } },
+    .{ "systembuttontext", .{ 0, 0, 0 } },
+    .{ "systemcaptiontext", .{ 0, 0, 0 } },
+    .{ "systemdisabledtext", .{ 109, 109, 109 } },
+    .{ "systemgraytext", .{ 109, 109, 109 } },
+    .{ "systemhighlight", .{ 0, 120, 215 } },
+    .{ "systemhighlighttext", .{ 255, 255, 255 } },
+    .{ "systeminactiveborder", .{ 244, 247, 252 } },
+    .{ "systeminactivecaption", .{ 191, 205, 219 } },
+    .{ "systeminactivecaptiontext", .{ 0, 0, 0 } },
+    .{ "systeminfobackground", .{ 255, 255, 225 } },
+    .{ "systeminfotext", .{ 0, 0, 0 } },
+    .{ "systemmenu", .{ 240, 240, 240 } },
+    .{ "systemmenutext", .{ 0, 0, 0 } },
+    .{ "systemplaceholdertext", .{ 109, 109, 109 } },
+    .{ "systemscrollbar", .{ 200, 200, 200 } },
+    .{ "systemwindow", .{ 255, 255, 255 } },
+    .{ "systemwindowframe", .{ 100, 100, 100 } },
+    .{ "systemwindowtext", .{ 0, 0, 0 } },
     .{ "tan", .{ 210, 180, 140 } },
     .{ "tan1", .{ 255, 165, 79 } },
     .{ "tan2", .{ 238, 154, 73 } },

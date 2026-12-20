@@ -843,6 +843,12 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
         w.app.ensureStyle(w);
         switch (sp.style_prop) {
             .background => {
+                // The name of a color of the system of Windows, when the
+                // style paints that color.
+                if (winDefault(w, sp)) |d| if (geom.Color.parseTk(d)) |c| {
+                    const b = w.style.background;
+                    if (b.r == c.r and b.g == c.g and b.b == c.b) return d;
+                };
                 var buf: [7]u8 = undefined;
                 return try it.alloc().dupe(u8, w.style.background.formatTk(&buf));
             },
@@ -859,13 +865,27 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
             .none => {},
         }
     }
-    return defaultOf(sp, it);
+    return widgetDefault(w, sp, it);
 }
 
 /// The default of an option in the Tcl release of `it`.
 pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
     if (sp.default9) |d| if (it.tcl9()) return d;
     return sp.default;
+}
+
+/// The default of Tk on Windows of an option of a classic widget, with the
+/// classic theme and the windowing system win32, or null.
+fn winDefault(w: *Widget, sp: Spec) ?[]const u8 {
+    if (w.class.ttk or !w.app.classic_look) return null;
+    if (!std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32")) return null;
+    return @import("widgets/windefaults.zig").find(w.class.command, sp.name);
+}
+
+/// The default of an option of widget `w`: that of Windows, else
+/// `defaultOf`.
+pub fn widgetDefault(w: *Widget, sp: Spec, it: *const ztcl.Interp) []const u8 {
+    return winDefault(w, sp) orelse defaultOf(sp, it);
 }
 
 fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
@@ -879,7 +899,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        .{ .str = defaultOf(sp, it) },
+        .{ .str = widgetDefault(w, sp, it) },
         .{ .str = try a.dupe(u8, try textOf(w, it, i)) },
     });
 }
@@ -1192,7 +1212,7 @@ pub fn initSlots(w: *Widget, it: *ztcl.Interp) !void {
     w.opts = try gpa.alloc(Slot, specs.len);
     for (w.opts) |*s| s.* = .{};
     for (specs, w.opts) |sp, *s| {
-        const def = defaultOf(sp, it);
+        const def = widgetDefault(w, sp, it);
         if (sp.type == .synonym or def.len == 0) continue;
         var norm: []const u8 = undefined;
         s.value = parseValue(w, it, sp, def, &norm) catch .none;

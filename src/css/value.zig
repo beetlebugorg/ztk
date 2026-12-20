@@ -83,6 +83,11 @@ pub fn parseColor(tokens: []const Token) ?geom.Color {
         .ident => |name| {
             if (tk.len != 1) return null;
             if (std.ascii.eqlIgnoreCase(name, "transparent")) return .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+            // The colors of the system of Tk on Windows, such as
+            // SystemButtonFace, for the classic theme of win32.
+            if (name.len > 6 and std.ascii.eqlIgnoreCase(name[0..6], "system")) {
+                if (@import("../base/tkcolors.zig").find(name)) |c| return .{ .r = c[0], .g = c[1], .b = c[2] };
+            }
             const v = colors.lookup(name) orelse return null;
             return .{ .r = @truncate(v >> 16), .g = @truncate(v >> 8), .b = @truncate(v) };
         },
