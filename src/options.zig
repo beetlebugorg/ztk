@@ -502,8 +502,13 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
         },
         .pixels => {
             const old = oldConfig(w);
+            // -width and -height of a ttk widget take no "" in Tk.
+            const empty_ok = spec.allow_empty and !(w.class.ttk and (std.mem.eql(u8, spec.name, "-width") or std.mem.eql(u8, spec.name, "-height")));
             const v = parsePixels(text, w.app.scaling) orelse
-                return failPixels(it, if (old) "TK VALUE FRACTIONAL_PIXELS" else "TK VALUE PIXELS", text, spec.allow_empty);
+                return failPixels(it, if (old) "TK VALUE FRACTIONAL_PIXELS" else "TK VALUE PIXELS", text, empty_ok);
+            // A ttk widget of Tk 9.1 refuses a negative distance too.
+            if (it.tcl9() and w.class.ttk and v < 0 and !spec.neg_ok and !std.mem.eql(u8, w.class.tk_class, "TPanedwindow") and
+                !std.mem.eql(u8, spec.name, "-rowheight") and !std.mem.eql(u8, spec.name, "-headingheight")) return failPixels(it, "TK VALUE PIXELS", text, empty_ok);
             // Tk 9.1 keeps the text of a screen distance of a classic
             // widget, and a negative distance is an error
             // (TK_OPTION_PIXELS of generic/tkConfig.c at core-9-1-0).
