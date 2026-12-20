@@ -2100,6 +2100,8 @@ test "canvas: -zoom keeps the point at the top-left corner, and the view counts 
     try t.expectEqualStrings("105.0", try h.eval(".c canvasx 0"));
     // A bad zoom keeps the last one.
     try t.expectEqualStrings("bad zoom \"0.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 0"));
+    // -zoom is an option of ztk: its error has no code of Tk.
+    try t.expectEqualStrings("NONE", try h.eval("catch {.c configure -zoom 0} m o; dict get $o -errorcode"));
     try t.expectEqualStrings("2", try h.eval(".c cget -zoom"));
     try t.expectEqualStrings("bad zoom \"100.0\": must be from 0.015625 to 64", try h.evalError(".c configure -zoom 100"));
 }

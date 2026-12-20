@@ -326,7 +326,7 @@ command canvas {
             canvas .scrollregion -scrollregion {0 0 1000 800}
             .scrollregion cget -scrollregion
         } {0 0 1000 800}
-        error {canvas .scrollregion2 -scrollregion {1 2}} {bad scrollRegion "1 2"} {NONE}
+        error {canvas .scrollregion2 -scrollregion {1 2}} {bad scrollRegion "1 2"} {TK CANVAS SCROLL_REGION}
     }
     option -selectbackground {
         value COLOR
@@ -720,10 +720,10 @@ command canvas {
             .cr7 create picture 10 10 -picture cr7pic -tags p
             .cr7 bbox p
         } {9 14 52 41}
-        error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {NONE}
-        error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {NONE}
-        error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {NONE}
-        error {canvas .cr6; .cr6 create line 1 2 3 4 -foo 1} {unknown option "-foo"} {NONE}
+        error {canvas .cr3; .cr3 create bogus 1 2} {unknown or ambiguous item type "bogus"} {TK LOOKUP CANVAS_ITEM_TYPE bogus}
+        error {canvas .cr4; .cr4 create rectangle 1 2} {wrong # coordinates: expected 0 or 4, got 2} {TK CANVAS COORDS RECTANGLE}
+        error {canvas .cr5; .cr5 create line 0 0 10 10 -arrow sideways} {bad arrow spec "sideways": must be none, first, last, or both} {TK CANVAS ARROW}
+        error {canvas .cr6; .cr6 create line 1 2 3 4 -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
 
     subcommand dchars {
@@ -868,7 +868,7 @@ command canvas {
             .ic icursor 1 end
             .ic index 1 insert
         } 5
-        error {canvas .ic2; .ic2 create text 0 0 -text abc; .ic2 icursor 1 bogus} {bad index "bogus"} {NONE}
+        error {canvas .ic2; .ic2 create text 0 0 -text abc; .ic2 icursor 1 bogus} {bad index "bogus"} {TK CANVAS ITEM_INDEX TEXT}
         error {canvas .ic3; .ic3 icursor} {wrong # args: should be ".ic3 icursor tagOrId index"} {TCL WRONGARGS}
     }
 
@@ -1201,8 +1201,8 @@ command canvas {
             .ix create text 0 0 -text abc
             .ix index 1 end
         } 3
-        error {canvas .ix2; .ix2 index 1 end} {can't find an indexable item "1"} {NONE}
-        error {canvas .ix3; .ix3 create text 0 0 -text abc; .ix3 index 1 bogus} {bad index "bogus"} {NONE}
+        error {canvas .ix2; .ix2 index 1 end} {can't find an indexable item "1"} {TK CANVAS INDEXABLE_ITEM}
+        error {canvas .ix3; .ix3 create text 0 0 -text abc; .ix3 index 1 bogus} {bad index "bogus"} {TK CANVAS ITEM_INDEX TEXT}
     }
 
     subcommand insert {
@@ -1264,7 +1264,7 @@ command canvas {
             .ifc2 create rectangle 0 0 10 10
             llength [.ifc2 itemconfigure 1]
         } 23
-        error {canvas .ifc3; .ifc3 create rectangle 0 0 1 1; .ifc3 itemconfigure 1 -foo 1} {unknown option "-foo"} {NONE}
+        error {canvas .ifc3; .ifc3 create rectangle 0 0 1 1; .ifc3 itemconfigure 1 -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
 
     subcommand lower {
@@ -1282,7 +1282,7 @@ command canvas {
             .lo lower 2
             .lo find all
         } {2 1}
-        error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
+        error {canvas .lo2; .lo2 create oval 0 0 1 1; .lo2 lower 1 99} {tagOrId "99" doesn't match any items} {TK CANVAS ITEM} -tcl 8.6
         example {
             canvas .lo9
             .lo9 create oval 0 0 1 1
@@ -1615,7 +1615,7 @@ command canvas {
             set line
         } {/Courier findfont 12 scalefont ISOEncode setfont} -note {The form of Tk names the PostScript font and its size in points.}
         error {canvas .ps5; .ps5 postscript -dialect pdf} {bad dialect "pdf": must be tk or ztk} {NONE}
-        error {canvas .ps3; .ps3 postscript -bogus 1} {unknown option "-bogus"} {NONE}
+        error {canvas .ps3; .ps3 postscript -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }
 
     subcommand raise {
@@ -1633,7 +1633,7 @@ command canvas {
             .ra raise 1
             .ra find all
         } {2 1}
-        error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {NONE} -tcl 8.6
+        error {canvas .ra2; .ra2 create oval 0 0 1 1; .ra2 raise 1 99} {tagOrId "99" doesn't match any items} {TK CANVAS ITEM} -tcl 8.6
         example {
             canvas .ra9
             .ra9 create oval 0 0 1 1
@@ -1714,8 +1714,8 @@ command canvas {
             .sn scan mark 0 0
             .sn scan dragto 10 10 1
         } {}
-        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be mark or dragto} {NONE} -tcl 8.6
-        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be dragto or mark} {NONE} -tcl 9.1
+        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be mark or dragto} {TCL LOOKUP INDEX {scan option} bogus} -tcl 8.6
+        error {canvas .sn2; .sn2 scan bogus 1 1} {bad scan option "bogus": must be dragto or mark} {TCL LOOKUP INDEX {scan option} bogus} -tcl 9.1
     }
 
     subcommand select {
