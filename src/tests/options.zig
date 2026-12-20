@@ -502,3 +502,16 @@ test "options: an option that Tk reads as a list is a list (ztk#885)" {
         .{ "button", "-image", "image create photo im1", "text im1", "text im1" },
     });
 }
+
+test "options: the classic widgets of win32 have the colors of the system of Windows" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; ztk::style theme classic");
+    _ = try h.eval("button .b; entry .e");
+    try t.expectEqualStrings("SystemButtonFace", try h.eval(".b cget -background"));
+    try t.expectEqualStrings("SystemButtonText", try h.eval(".b cget -foreground"));
+    try t.expectEqualStrings("SystemWindow", try h.eval(".e cget -background"));
+    try t.expectEqualStrings("-highlightcolor highlightColor HighlightColor SystemWindowFrame SystemWindowFrame", try h.eval(".e configure -highlightcolor"));
+    try t.expectEqualStrings("61680 61680 61680", try h.eval("winfo rgb . SystemButtonFace"));
+}

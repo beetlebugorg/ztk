@@ -13,6 +13,19 @@
   --mark: #b03060;
 }
 
+/* Tk on Windows: the names of the colors of the system. */
+@media (-ztk-platform: windows) {
+  :root {
+    --bg: SystemButtonFace;
+    --fg: SystemButtonText;
+    --muted: SystemDisabledText;
+    --active: SystemButtonFace;
+    --trough: SystemScrollbar;
+    --select: SystemHighlight;
+    --field-bg: SystemWindow;
+  }
+}
+
 :root {
   color: var(--fg);
   background-color: var(--bg);

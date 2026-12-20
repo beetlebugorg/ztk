@@ -948,6 +948,9 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     if (s.set) return s.text;
     const sp = w.class.specs[i];
     if (sp.now9) |n| if (it.tcl9()) return n;
+    // With win32 the default of Tk on Windows comes before the one of
+    // the classic widgets of X11.
+    if (winDefault(w, sp)) |d| return d;
     if (classicOf(w, sp)) |d| {
         if (!it.tcl9()) if (sp.classic_now8) |n| return n;
         return d;
@@ -957,6 +960,12 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
         w.app.ensureStyle(w);
         switch (sp.style_prop) {
             .background => {
+                // The name of a color of the system of Windows, when the
+                // style paints that color.
+                if (winDefault(w, sp)) |d| if (geom.Color.parseTk(d)) |c| {
+                    const b = w.style.background;
+                    if (b.r == c.r and b.g == c.g and b.b == c.b) return d;
+                };
                 var buf: [7]u8 = undefined;
                 return try it.alloc().dupe(u8, w.style.background.formatTk(&buf));
             },
@@ -973,7 +982,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
             .none => {},
         }
     }
-    return defaultOf(sp, it);
+    return widgetDefault(w, sp, it);
 }
 
 /// The default of Tk for a classic widget under the classic look.
@@ -988,6 +997,20 @@ pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
     return sp.default;
 }
 
+/// The default of Tk on Windows of an option of a classic widget, with the
+/// classic theme and the windowing system win32, or null.
+fn winDefault(w: *Widget, sp: Spec) ?[]const u8 {
+    if (w.class.ttk or !w.app.classic_look) return null;
+    if (!std.mem.eql(u8, @import("wm.zig").windowingOf(w.app), "win32")) return null;
+    return @import("widgets/windefaults.zig").find(w.class.command, sp.name);
+}
+
+/// The default of an option of widget `w`: that of Windows, else
+/// `defaultOf`.
+pub fn widgetDefault(w: *Widget, sp: Spec, it: *const ztcl.Interp) []const u8 {
+    return winDefault(w, sp) orelse defaultOf(sp, it);
+}
+
 fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
     const a = it.alloc();
     const sp = w.class.specs[i];
@@ -995,7 +1018,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         const to = if (w.class.synonym_db_name) w.class.specs[try resolve(it, w.class.specs, i)].db_name else sp.target;
         return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = to } });
     }
-    const default = sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it);
+    const default = sp.listed_default orelse winDefault(w, sp) orelse classicOf(w, sp) orelse defaultOf(sp, it);
     return ztcl.value.newList(a, &.{
         .{ .str = sp.name },
         .{ .str = sp.db_name },
@@ -1397,7 +1420,7 @@ pub fn initSlots(w: *Widget, it: *ztcl.Interp) !void {
     w.opts = try gpa.alloc(Slot, specs.len);
     for (w.opts) |*s| s.* = .{};
     for (specs, w.opts) |sp, *s| {
-        const def = defaultOf(sp, it);
+        const def = widgetDefault(w, sp, it);
         if (sp.type == .synonym or def.len == 0) continue;
         var norm: []const u8 = undefined;
         s.value = parseValue(w, it, sp, def, &norm) catch .none;
