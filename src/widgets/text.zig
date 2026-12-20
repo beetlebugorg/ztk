@@ -420,7 +420,11 @@ fn syncSel(w: *Widget) !void {
             try texttag.showOnly(w, sel, pr[0], spec.default);
         }
     }
-    if (sel.text[@backingInt(T.relief)].len == 0) try texttag.showOnly(w, sel, .relief, "raised");
+    // The tag sel of Tk on Windows has a flat relief (text-2.7).
+    if (sel.text[@backingInt(T.relief)].len == 0) {
+        const win = std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32");
+        try texttag.showOnly(w, sel, .relief, if (win) "flat" else "raised");
+    }
 }
 
 /// The option of `sel` that shows a selection option of the widget: the

@@ -751,6 +751,11 @@ if {[string match 9.* [info tclversion]]} {
         return $created
     }
     proc ::tk::Sysnotify {title message} {
+        # On Windows a notification comes from the tray icon, so it needs
+        # one (sysnotify-2.1 of Tk 9.1).
+        if {[tk windowingsystem] eq "win32" && !$::tk::systray::created} {
+            return -code error "must create a system tray icon with the \"tk systray\" command first"
+        }
         return
     }
     namespace ensemble configure ::tk -map [dict merge [namespace ensemble configure ::tk -map] {systray ::tk::systray sysnotify ::tk::Sysnotify attribtable ::ztk::priv::attribtable}]
