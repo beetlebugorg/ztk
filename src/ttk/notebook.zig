@@ -829,6 +829,11 @@ fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
     if (t.len > 0 and t[0] == '.') if (w.app.find(t)) |c| {
         return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
     };
+    // Tk 9.1 reads end-1 and a large integer as an index too.
+    if (it.tcl9()) if (options.managedIndex9(t, @as(i64, @intCast(d.tabs.items.len)) - 1)) |i| {
+        if (i < 0 or i >= d.tabs.items.len) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
+        return @intCast(i);
+    };
     return options.badManagedSpec(it, t);
 }
 
