@@ -364,6 +364,8 @@ fn pixelOpt(w: *Widget, name: []const u8) i32 {
 /// a `-width` or a `-height` above 0 is in pixels, and the border and the
 /// highlight count with each relief. A button has one
 /// more pixel on each side, and 5 more when `-default` is not `disabled`.
+/// On Windows a check or radio button has one more pixel, and a button
+/// one more only when `-default` is not `disabled`.
 /// The indicator of a check or radio button comes in `check.measure`.
 pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
     if (w.class.ttk) return null;
@@ -372,7 +374,16 @@ pub fn imageOnlySize(w: *Widget, img: geom.Size) ?geom.Size {
     const is_button = eql(u8, cmd, "button");
     if (!is_button and !eql(u8, cmd, "checkbutton") and !eql(u8, cmd, "radiobutton") and !eql(u8, cmd, "label") and !eql(u8, cmd, "menubutton")) return null;
     var side = pixelOpt(w, "-borderwidth") + pixelOpt(w, "-highlightthickness");
-    if (is_button) {
+    if (eql(u8, @import("../wm.zig").windowingOf(w.app), "win32")) {
+        // Tk on Windows (winButton.test): a button has one more pixel on
+        // each side only when `-default` is not `disabled`, and a check or
+        // radio button has one more pixel on each side.
+        if (eql(u8, cmd, "checkbutton") or eql(u8, cmd, "radiobutton")) side += 1;
+        if (is_button) {
+            const d = shownOpt(w, "-default");
+            if (d.len > 0 and !eql(u8, d, "disabled")) side += 1;
+        }
+    } else if (is_button) {
         side += 1;
         const d = shownOpt(w, "-default");
         if (d.len > 0 and !eql(u8, d, "disabled")) side += 5;
