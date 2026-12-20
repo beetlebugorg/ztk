@@ -435,7 +435,7 @@ fn importImage(w: *Widget, it: *ztcl.Interp, im: svgread.Image, tags: ?Value) zt
     try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "image" }, .{ .int = 0 }, .{ .int = 0 }, .{ .str = "-image" }, photo, .{ .str = "-anchor" }, .{ .str = "nw" } });
     try addTransform(a, &words, placed(im.m, sx, sy, im.x, im.y));
     if (tags) |tg| try words.appendSlice(a, &.{ .{ .str = "-tags" }, tg });
-    return @import("create.zig").createItem(w, it, words.items);
+    return try @import("create.zig").createItem(w, it, words.items);
 }
 
 /// `CANVAS svg import DATA ?-tags TAGS?`: a path item for each shape, a
