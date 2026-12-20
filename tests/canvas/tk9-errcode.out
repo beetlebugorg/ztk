@@ -1,0 +1,97 @@
+{.c create bogus 1 2} 1 {TK LOOKUP CANVAS_ITEM_TYPE bogus} {unknown or ambiguous item type "bogus"}
+{.c create} 1 {TCL WRONGARGS} {wrong # args: should be ".c create type coords ?arg ...?"}
+{.c create rectangle 1 2} 1 {TK CANVAS COORDS RECTANGLE} {wrong # coordinates: expected 0 or 4, got 2}
+{.c create line 1} 1 {TK CANVAS COORDS LINE} {wrong # coordinates: expected an even number, got 1}
+{.c create arc 1 2 3} 1 {TK CANVAS COORDS ARC} {wrong # coordinates: expected 0 or 4, got 3}
+{.c create text} 1 {TCL WRONGARGS} {wrong # args: should be ".c create text coords ?arg ...?"}
+{.c create polygon 1 2} 0 {} 9
+{.c create bitmap} 1 {TCL WRONGARGS} {wrong # args: should be ".c create bitmap coords ?arg ...?"}
+{.c create image} 1 {TCL WRONGARGS} {wrong # args: should be ".c create image coords ?arg ...?"}
+{.c create window} 1 {TCL WRONGARGS} {wrong # args: should be ".c create window coords ?arg ...?"}
+{.c create oval 1 2 3} 1 {TK CANVAS COORDS OVAL} {wrong # coordinates: expected 0 or 4, got 3}
+{.c create rectangle 1 2 3 4 -bogus 1} 1 {TK LOOKUP OPTION -bogus} {unknown option "-bogus"}
+{.c create rectangle 1 2 3 4 -fill} 1 {TK VALUE_MISSING} {value for "-fill" missing}
+{.c create rectangle 1 2 3 4 -fill nocolor} 1 {TK LOOKUP COLOR nocolor} {unknown color name "nocolor"}
+{.c create arc 1 2 3 4 -style bogus} 1 {TK CANVAS ARC_STYLE} {bad -style option "bogus": must be arc, chord, or pieslice}
+{.c create line 1 2 3 4 -arrow bogus} 1 {TK CANVAS ARROW} {bad arrow spec "bogus": must be none, first, last, or both}
+{.c create line 1 2 3 4 -arrowshape {1 2}} 1 {TK CANVAS ARROW_SHAPE} {bad arrow shape "1 2": must be list with three numbers}
+{.c create line 1 2 3 4 -capstyle bogus} 1 {TK VALUE CAP} {bad cap style "bogus": must be butt, projecting, or round}
+{.c create line 1 2 3 4 -joinstyle bogus} 1 {TK VALUE JOIN} {bad join style "bogus": must be bevel, miter, or round}
+{.c create text 1 2 -anchor bogus} 1 {TCL LOOKUP INDEX anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center}
+{.c create text 1 2 -justify bogus} 1 {TCL LOOKUP INDEX justification bogus} {bad justification "bogus": must be left, right, or center}
+{.c create rectangle 1 2 3 4 -state bogus} 1 {TK VALUE STATE} {bad state value "bogus": must be normal, hidden, or disabled}
+{.c create rectangle 1 2 3 4 -width -1} 1 {TK VALUE PIXELS} {expected screen distance but got "-1"}
+{.c create rectangle 1 2 3 4 -width x} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c create rectangle 1 2 3 4 -dash bogus} 1 {TK VALUE DASH} {expected integer in the range 1..255 but got "bogus"}
+{.c create rectangle 1 2 3 4 -stipple bogus} 1 {TK LOOKUP BITMAP bogus} {bitmap "bogus" not defined}
+{.c create rectangle 1 2 3 4 -offset bogus} 1 {TK VALUE OFFSET} {bad offset "bogus": expected "x,y", "#x,y", n, ne, e, se, s, sw, w, nw, or center}
+{.c create rectangle 1 x 3 4} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c coords r 1 2 3} 1 {TK CANVAS COORDS RECTANGLE} {wrong # coordinates: expected 0 or 4, got 3}
+{.c coords r x 2 3 4} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c coords l 1} 1 {TK CANVAS COORDS LINE} {wrong # coordinates: expected an even number, got 1}
+{.c coords t 1 2 3} 1 {TK CANVAS COORDS TEXT} {wrong # coordinates: expected 0 or 2, got 3}
+{.c coords a 1 2} 1 {TK CANVAS COORDS ARC} {wrong # coordinates: expected 0 or 4, got 2}
+{.c itemconfigure r -bogus 1} 1 {TK LOOKUP OPTION -bogus} {unknown option "-bogus"}
+{.c itemconfigure r -fill} 0 {} {-fill {} {} {} {}}
+{.c itemcget r -bogus} 1 {TK LOOKUP OPTION -bogus} {unknown option "-bogus"}
+{.c itemcget nosuch -fill} 0 {} {}
+.c 1 {TCL WRONGARGS} {wrong # args: should be ".c option ?arg ...?"}
+{.c configure -bogus} 1 {TK LOOKUP OPTION -bogus} {unknown option "-bogus"}
+{.c configure -scrollregion {1 2 3}} 1 {TK CANVAS SCROLL_REGION} {bad scrollRegion "1 2 3"}
+{.c scale r 0 0 x 1} 1 {TCL VALUE NUMBER} {expected floating-point number but got "x"}
+{.c scale r 0 0 1} 1 {TCL WRONGARGS} {wrong # args: should be ".c scale tagOrId xOrigin yOrigin xScale yScale"}
+{.c move r x 1} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c moveto r x 1} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c find bogus} 1 {TCL LOOKUP INDEX {search command} bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag}
+{.c find withtag} 1 {TCL WRONGARGS} {wrong # args: should be ".c find withtag tagOrId"}
+{.c find closest x 1} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c find above} 1 {TCL WRONGARGS} {wrong # args: should be ".c find above tagOrId"}
+{.c find enclosed 1 2 3} 1 {TCL WRONGARGS} {wrong # args: should be ".c find enclosed x1 y1 x2 y2"}
+{.c find overlapping 1 2 3 x} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c addtag x bogus} 1 {TCL LOOKUP INDEX {search command} bogus} {bad search command "bogus": must be above, all, below, closest, enclosed, overlapping, or withtag}
+{.c bind r <1> {} extra} 1 {TCL WRONGARGS} {wrong # args: should be ".c bind tagOrId ?sequence? ?command?"}
+{.c index t bogus} 1 {TK CANVAS ITEM_INDEX TEXT} {bad index "bogus"}
+{.c index r 0} 1 {TK CANVAS INDEXABLE_ITEM} {can't find an indexable item "r"}
+{.c insert r 0 x} 0 {} {}
+{.c insert t bogus x} 1 {TK CANVAS ITEM_INDEX TEXT} {bad index "bogus"}
+{.c dchars t bogus} 1 {TK CANVAS ITEM_INDEX TEXT} {bad index "bogus"}
+{.c icursor t bogus} 1 {TK CANVAS ITEM_INDEX TEXT} {bad index "bogus"}
+{.c select bogus} 1 {TCL LOOKUP INDEX {select option} bogus} {bad select option "bogus": must be adjust, clear, from, item, or to}
+{.c select from t bogus} 1 {TK CANVAS ITEM_INDEX TEXT} {bad index "bogus"}
+{.c xview bogus} 1 {TCL WRONGARGS} {wrong # args: should be ".c xview moveto|scroll args"}
+{.c xview moveto x} 1 {TCL VALUE NUMBER} {expected floating-point number but got "x"}
+{.c xview scroll 1 bogus} 1 {TK VALUE SCROLL_UNITS} {bad argument "bogus": must be pages or units}
+{.c scan bogus 1 2} 1 {TCL LOOKUP INDEX {scan option} bogus} {bad scan option "bogus": must be dragto or mark}
+{.c canvasx x} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c canvasy 1 x} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c postscript -bogus 1} 1 {TK LOOKUP OPTION -bogus} {unknown option "-bogus"}
+{.c postscript -colormode bogus} 1 {TK CANVAS PS COLORMODE} {bad color mode "bogus": must be monochrome, gray, or color}
+{.c postscript -pageanchor bogus} 1 {TCL LOOKUP INDEX anchor bogus} {bad anchor "bogus": must be n, ne, e, se, s, sw, w, nw, or center}
+{.c raise r nosuch} 0 {} {}
+{.c lower r nosuch} 0 {} {}
+{.c gettags} 1 {TCL WRONGARGS} {wrong # args: should be ".c gettags tagOrId"}
+{.c delete} 0 {} {}
+{.c dtag} 1 {TCL WRONGARGS} {wrong # args: should be ".c dtag tagOrId ?tagToDelete?"}
+{.c focus a b} 1 {TCL WRONGARGS} {wrong # args: should be ".c focus ?tagOrId?"}
+{.c type} 1 {TCL WRONGARGS} {wrong # args: should be ".c type tag"}
+{.c bbox} 1 {TCL WRONGARGS} {wrong # args: should be ".c bbox tagOrId ?tagOrId ...?"}
+{.c itemconfigure} 1 {TCL WRONGARGS} {wrong # args: should be ".c itemconfigure tagOrId ?-option value ...?"}
+{.c lower} 1 {TCL WRONGARGS} {wrong # args: should be ".c lower tagOrId ?belowThis?"}
+{.c raise} 1 {TCL WRONGARGS} {wrong # args: should be ".c raise tagOrId ?aboveThis?"}
+{.c imove l 0 x 1} 1 {TK VALUE PIXELS} {expected screen distance but got "x"}
+{.c imove r 0 1 1} 0 {} {}
+{.c rchars l 0 bogus x} 1 {TK CANVAS ITEM_INDEX LINE} {bad index "bogus"}
+{.c rchars r 0 1 x} 0 {} {}
+{.c find withtag {a &&}} 1 {TK CANVAS SEARCH NO_TAG} {missing tag in tag search expression}
+{.c find withtag {(a}} 0 {} {}
+{.c find withtag {a ^^ b}} 1 {TK CANVAS SEARCH UNEXPECTED} {unexpected operator in tag search expression}
+{.c create line 1 2 3 4 -smooth bogus} 1 {TCL VALUE BOOLEAN} {expected boolean value but got "bogus"}
+{.c create line 1 2 3 4 -splinesteps x} 1 {TCL VALUE NUMBER} {expected integer but got "x"}
+{.c create text 1 2 -font {}} 1 {TK LOOKUP FONT {}} {font "" does not exist}
+{.c create text 1 2 -underline x} 1 NONE {bad index "x": must be integer?[+-]integer?, end?[+-]integer?, or ""}
+{.c create text 1 2 -angle x} 1 {TCL VALUE NUMBER} {expected floating-point number but got "x"}
+{.c create image 1 2 -image nosuch} 1 {TK LOOKUP IMAGE nosuch} {image "nosuch" does not exist}
+{.c create window 1 2 -window nosuch} 1 {TK LOOKUP WINDOW nosuch} {bad window path name "nosuch"}
+{.c create bitmap 1 2 -bitmap nosuch} 1 {TK LOOKUP BITMAP nosuch} {bitmap "nosuch" not defined}
+{.c itemconfigure a -start x} 1 {TCL VALUE NUMBER} {expected floating-point number but got "x"}
+{.c itemconfigure a -extent x} 1 {TCL VALUE NUMBER} {expected floating-point number but got "x"}

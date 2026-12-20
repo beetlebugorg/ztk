@@ -702,7 +702,7 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
                 if (slot.set) gpa.free(slot.text);
                 slot.* = .{ .set = d.region_text.len > 0, .text = if (d.region_text.len > 0) try gpa.dupe(u8, d.region_text) else "", .value = .{ .text = "" } };
                 if (slot.set) slot.value = .{ .text = slot.text };
-                return w.app.it.fail("{s}", .{msg});
+                return w.app.it.failCode("TK CANVAS SCROLL_REGION", "{s}", .{msg});
             }
             gpa.free(d.region_text);
             d.region_text = try gpa.dupe(u8, text);
@@ -728,7 +728,7 @@ fn configured(w: *Widget, list: []const usize) ztcl.Error!void {
             if (!(z >= min_zoom and z <= max_zoom)) {
                 const msg = try std.fmt.allocPrint(w.app.it.alloc(), "bad zoom \"{s}\": must be from {d} to {d}", .{ w.opts[i].text, min_zoom, max_zoom });
                 try setZoomText(w, i, d.zoom);
-                return w.app.it.fail("{s}", .{msg});
+                return w.app.it.failCode("TK CANVAS SCROLL_REGION", "{s}", .{msg});
             }
             try @import("view.zig").setZoom(w, z, null);
         } else if (std.mem.eql(u8, name, "-state")) {

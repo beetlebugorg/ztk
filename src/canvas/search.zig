@@ -55,7 +55,11 @@ const Search = struct {
 
 pub fn search(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!Search {
     const text = try it.str(v);
-    const q = tags_mod.parse(it.alloc(), text) catch |e| return it.fail("{s}", .{tags_mod.message(e)});
+    const q = tags_mod.parse(it.alloc(), text) catch |e| return switch (e) {
+        error.MissingTag => it.failCode("TK CANVAS SEARCH NO_TAG", "{s}", .{tags_mod.message(e)}),
+        error.Unexpected => it.failCode("TK CANVAS SEARCH UNEXPECTED", "{s}", .{tags_mod.message(e)}),
+        else => it.fail("{s}", .{tags_mod.message(e)}),
+    };
     return .{ .q = q, .d = dataOf(w) };
 }
 

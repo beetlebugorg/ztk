@@ -632,7 +632,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 v[n] = parseDist(w, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{w}) catch "bad";
                 n += 1;
             }
-            if (n != 3) return "bad arrow shape \"" ++ "\": must be list with three numbers";
+            if (n != 3) return std.fmt.bufPrint(buf, "bad arrow shape \"{s}\": must be list with three numbers", .{text}) catch "bad arrow shape";
             a.arrow_shape = v;
         },
         .cap => a.cap = word(Cap, text, &.{ "butt", "projecting", "round" }) orelse

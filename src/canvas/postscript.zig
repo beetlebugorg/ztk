@@ -88,7 +88,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
     while (k < args.len) : (k += 2) {
         const given = try it.str(args[k]);
         const found = optName(given) catch return it.fail("ambiguous option \"{s}\"", .{given});
-        const name = found orelse return it.fail("unknown option \"{s}\"", .{given});
+        const name = found orelse return options.failCode(it, "TK LOOKUP OPTION", given, "unknown option \"{s}\"", .{given});
         if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{given});
         const v = try it.str(args[k + 1]);
         if (std.mem.eql(u8, name, "-channel")) {
@@ -108,9 +108,12 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
                 o.mode = .gray;
             } else if (v.len > 0 and std.mem.startsWith(u8, "color", v)) {
                 o.mode = .color;
-            } else return it.fail("bad color mode \"{s}\": must be monochrome, gray, or color", .{v});
+            } else return it.failCode("TK CANVAS PS COLORMODE", "bad color mode \"{s}\": must be monochrome, gray, or color", .{v});
         } else if (std.mem.eql(u8, name, "-pageanchor")) {
-            o.anchor = std.meta.stringToEnum(options.Anchor, v) orelse return it.fail("bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
+            o.anchor = std.meta.stringToEnum(options.Anchor, v) orelse return if (it.tcl9())
+                options.failCode(it, "TCL LOOKUP INDEX anchor", v, "bad anchor \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v})
+            else
+                it.failCode("TK VALUE ANCHOR", "bad anchor position \"{s}\": must be n, ne, e, se, s, sw, w, nw, or center", .{v});
         } else if (std.mem.eql(u8, name, "-rotate")) {
             o.rotate = options.parseBool(v) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{v});
         } else if (name[1] == 'p') {

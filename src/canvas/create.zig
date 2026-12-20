@@ -347,7 +347,7 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         const i = try findOpt(it, opts, name);
         if (k + 1 >= pairs.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const text = try it.str(pairs[k + 1]);
-        if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, m);
+        if (items.parse(&probe, opts[i].field, text, w.app.scaling, nc.names(), &buf)) |m| return failAttr(it, opts[i].field, text, m);
     }
     k = 0;
     while (k < pairs.len) : (k += 2) {
@@ -402,7 +402,7 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
-    return optIndex(opts, name) orelse it.fail("unknown option \"{s}\"", .{name});
+    return optIndex(opts, name) orelse options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
 /// The index of the option `name`: its full name, or else a prefix of
@@ -469,19 +469,27 @@ pub fn byteOf(s: []const u8, chars: usize) usize {
     return s.len;
 }
 
+/// Fails with a wrong count of coordinates, with the code of Tk:
+/// TK CANVAS COORDS and the item type in capitals.
+fn failCoords(it: *ztcl.Interp, t: items.Type, comptime fmt: []const u8, args: anytype) ztcl.Error {
+    var buf: [32]u8 = undefined;
+    const up = std.ascii.upperString(&buf, @tagName(t)[0..@min(@tagName(t).len, buf.len)]);
+    return it.failWords(&.{ "TK", "CANVAS", "COORDS", up }, fmt, args);
+}
+
 pub fn expectCoords(it: *ztcl.Interp, t: items.Type, n: usize) ztcl.Error!void {
     switch (t) {
-        .rectangle, .oval, .arc => if (n != 4) return it.fail("wrong # coordinates: expected {s}4, got {d}", .{ if (n == 0) "" else "0 or ", n }),
+        .rectangle, .oval, .arc => if (n != 4) return failCoords(it, t, "wrong # coordinates: expected {s}4, got {d}", .{ if (n == 0) "" else "0 or ", n }),
         .line => {
-            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
-            if (n < 4) return it.fail("wrong # coordinates: expected at least 4, got {d}", .{n});
+            if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n});
+            if (n < 4) return failCoords(it, t, "wrong # coordinates: expected at least 4, got {d}", .{n});
         },
-        .polygon => if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n}),
+        .polygon => if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n}),
         .path => {
-            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
-            if (n < 2) return it.fail("wrong # coordinates: expected at least 2, got {d}", .{n});
+            if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n});
+            if (n < 2) return failCoords(it, t, "wrong # coordinates: expected at least 2, got {d}", .{n});
         },
-        else => if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n}),
+        else => if (n != 2) return failCoords(it, t, "wrong # coordinates: expected 2, got {d}", .{n}),
     }
 }
 
@@ -499,19 +507,19 @@ pub fn checkCoordWords(it: *ztcl.Interp, t: items.Type, words: []const Value) zt
     const n = if (listed) (try it.list(words[0])).len else words.len;
     switch (t) {
         .arc => if (n != 4) return if (listed)
-            it.fail("wrong # coordinates: expected 4, got {d}", .{n})
+            failCoords(it, t, "wrong # coordinates: expected 4, got {d}", .{n})
         else
-            it.fail("wrong # coordinates: expected 0 or 4, got {d}", .{n}),
-        .rectangle, .oval => if (n != 4) return it.fail("wrong # coordinates: expected 0 or 4, got {d}", .{n}),
+            failCoords(it, t, "wrong # coordinates: expected 0 or 4, got {d}", .{n}),
+        .rectangle, .oval => if (n != 4) return failCoords(it, t, "wrong # coordinates: expected 0 or 4, got {d}", .{n}),
         .line => {
-            if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n});
-            if (n < 4) return it.fail("wrong # coordinates: expected at least 4, got {d}", .{n});
+            if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n});
+            if (n < 4) return failCoords(it, t, "wrong # coordinates: expected at least 4, got {d}", .{n});
         },
-        .polygon => if (n % 2 == 1) return it.fail("wrong # coordinates: expected an even number, got {d}", .{n}),
+        .polygon => if (n % 2 == 1) return failCoords(it, t, "wrong # coordinates: expected an even number, got {d}", .{n}),
         .path => {},
         else => if (listed) {
-            if (n != 2) return it.fail("wrong # coordinates: expected 2, got {d}", .{n});
-        } else if (n != 2) return it.fail("wrong # coordinates: expected 0 or 2, got {d}", .{n}),
+            if (n != 2) return failCoords(it, t, "wrong # coordinates: expected 2, got {d}", .{n});
+        } else if (n != 2) return failCoords(it, t, "wrong # coordinates: expected 0 or 2, got {d}", .{n}),
     }
 }
 
@@ -521,7 +529,7 @@ pub fn readCoords(w: *Widget, it: *ztcl.Interp, args: []const Value, out: *std.A
     if (args.len == 1) vals = try it.list(args[0]);
     for (vals) |v| {
         const t = try it.str(v);
-        const f = items.parseDist(t, w.app.scaling) orelse return options.failPixels(it, null, t, false);
+        const f = items.parseDist(t, w.app.scaling) orelse return options.failPixels(it, "TK VALUE PIXELS", t, false);
         try out.append(it.alloc(), f);
     }
 }
@@ -554,7 +562,7 @@ pub fn typeArg(it: *ztcl.Interp, v: Value) ztcl.Error!items.Type {
         };
         if (hits > 0) break;
     }
-    if (hits != 1) return it.fail("unknown or ambiguous item type \"{s}\"", .{tname});
+    if (hits != 1) return it.failWords(&.{ "TK", "LOOKUP", "CANVAS_ITEM_TYPE", tname }, "unknown or ambiguous item type \"{s}\"", .{tname});
     return ty.?;
 }
 
@@ -715,15 +723,48 @@ fn compactCoords(w: *Widget) void {
     d.coords = q;
 }
 
-/// Fails with the message of a bad item option. A bad screen distance
+/// Fails with the message of a bad item option, and the error code that
+/// Tk 8.6 or Tk 9.1 gives for the option `field`. A bad screen distance
 /// and a missing image or font get the message of the Tcl release
 /// (options.failPixels, options.notExist).
-fn failAttr(it: *ztcl.Interp, m: []const u8) ztcl.Error {
+fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u8) ztcl.Error {
+    const t9 = it.tcl9();
     const head = "bad screen distance \"";
-    if (std.mem.startsWith(u8, m, head) and m.len > head.len and m[m.len - 1] == '"')
-        return options.failPixels(it, null, m[head.len .. m.len - 1], false);
-    const old = "doesn't exist";
-    if (it.tcl9() and std.mem.endsWith(u8, m, old))
-        return it.fail("{s}does not exist", .{m[0 .. m.len - old.len]});
-    return it.fail("{s}", .{m});
+    if (std.mem.startsWith(u8, m, head) and m.len > head.len and m[m.len - 1] == '"') {
+        const bad = m[head.len .. m.len - 1];
+        const code8: ?[]const u8 = switch (field) {
+            .width, .active_width, .disabled_width => if (items.parseDist(text, 1) != null) "TK VALUE PIXELS" else "TK VALUE FRACTIONAL_PIXELS",
+            else => null,
+        };
+        return options.failPixels(it, code8, bad, false);
+    }
+    const msg = if (t9 and std.mem.endsWith(u8, m, "doesn't exist"))
+        try std.fmt.allocPrint(it.alloc(), "{s}does not exist", .{m[0 .. m.len - "doesn't exist".len]})
+    else
+        m;
+    const Code = struct { []const u8, ?[]const u8 };
+    const c: ?Code = switch (field) {
+        .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => .{ "TK LOOKUP COLOR", text },
+        .arc_style => .{ "TK CANVAS ARC_STYLE", null },
+        .arrow => .{ "TK CANVAS ARROW", null },
+        .arrow_shape => .{ "TK CANVAS ARROW_SHAPE", null },
+        .cap => .{ "TK VALUE CAP", null },
+        .join => .{ "TK VALUE JOIN", null },
+        .anchor => if (t9) .{ "TCL LOOKUP INDEX anchor", text } else .{ "TK VALUE ANCHOR", null },
+        .justify => if (t9) .{ "TCL LOOKUP INDEX justification", text } else .{ "TK VALUE JUSTIFY", null },
+        .state => .{ "TK VALUE STATE", null },
+        .dash, .active_dash, .disabled_dash => .{ "TK VALUE DASH", null },
+        .offset, .outline_offset => .{ "TK VALUE OFFSET", null },
+        .stipple, .active_stipple, .disabled_stipple, .outline_stipple, .active_outline_stipple, .disabled_outline_stipple, .bitmap, .active_bitmap, .disabled_bitmap => .{ "TK LOOKUP BITMAP", text },
+        .image, .active_image, .disabled_image => .{ "TK LOOKUP IMAGE", text },
+        .font => .{ "TK LOOKUP FONT", text },
+        .window => .{ "TK LOOKUP WINDOW", text },
+        .start, .extent, .angle, .opacity, .fill_opacity, .stroke_opacity, .miter_limit => .{ "TCL VALUE NUMBER", null },
+        .smooth, .stroke_scale => .{ "TCL VALUE BOOLEAN", null },
+        .spline_steps => .{ if (t9) "TCL VALUE NUMBER" else "TCL VALUE INTEGER", null },
+        .underline => if (t9) null else .{ "TCL VALUE INTEGER", null },
+        else => null,
+    };
+    const code = c orelse return it.fail("{s}", .{msg});
+    return options.failCode(it, code[0], code[1], "{s}", .{msg});
 }

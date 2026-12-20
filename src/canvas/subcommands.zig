@@ -279,7 +279,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 // Tk 9 does nothing, with no error (CANV_RAISE and
                 // CANV_LOWER of generic/tkCanvas.c at core-9-1-0).
                 if (it.tcl9()) return Value.empty;
-                return it.fail("tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
+                return it.failCode("TK CANVAS ITEM", "tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
             }
             ref = if (up) r[r.len - 1] else r[0];
         }
@@ -346,7 +346,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             setOrigin(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)), true);
             return Value.empty;
         }
-        return it.fail("bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        return options.failCode(it, "TCL LOOKUP INDEX {scan option}", op, "bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
     }
     if (std.mem.eql(u8, sub, "focus")) {
         if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});
@@ -376,7 +376,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         for (try matching(w, it, args[0])) |item| if (editable(item)) {
             return .{ .int = @intCast(try textIndex(w, it, item, args[1])) };
         };
-        return it.fail("can't find an indexable item \"{s}\"", .{try it.str(args[0])});
+        return it.failCode("TK CANVAS INDEXABLE_ITEM", "can't find an indexable item \"{s}\"", .{try it.str(args[0])});
     }
     if (std.mem.eql(u8, sub, "insert")) {
         if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert tagOrId beforeThis string\"", .{w.path});
@@ -418,8 +418,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
 
 pub fn dbl(it: *ztcl.Interp, v: Value) ztcl.Error!f64 {
     const t = try it.str(v);
-    const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
-    if (!std.math.isFinite(f)) return it.fail("expected floating-point number but got \"{s}\"", .{t});
+    const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
+    if (!std.math.isFinite(f)) return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
     return f;
 }
 

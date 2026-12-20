@@ -53,12 +53,12 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     if (t.len > 1 and t[0] == '@') {
         var parts = std.mem.splitScalar(u8, t[1..], ',');
         const xs = parts.next() orelse "";
-        const ys = parts.next() orelse return it.fail("bad index \"{s}\"", .{t});
-        const x = items.parseDist(xs, w.app.scaling) orelse return it.fail("bad index \"{s}\"", .{t});
-        const y = items.parseDist(ys, w.app.scaling) orelse return it.fail("bad index \"{s}\"", .{t});
+        const ys = parts.next() orelse return failIndex(it, item, t);
+        const x = items.parseDist(xs, w.app.scaling) orelse return failIndex(it, item, t);
+        const y = items.parseDist(ys, w.app.scaling) orelse return failIndex(it, item, t);
         return charAt(w, item, x, y);
     }
-    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
+    const i = std.fmt.parseInt(i64, t, 10) catch return failIndex(it, item, t);
     return @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
 }
 
@@ -67,8 +67,8 @@ pub fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Err
     const t = try it.str(v);
     const n = item.coords().len;
     if (std.mem.eql(u8, t, "end")) return n;
-    if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse it.fail("bad index \"{s}\"", .{t});
-    const i = std.fmt.parseInt(i64, t, 10) catch return it.fail("bad index \"{s}\"", .{t});
+    if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse failIndex(it, item, t);
+    const i = std.fmt.parseInt(i64, t, 10) catch return failIndex(it, item, t);
     const c: usize = @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
     return c & ~@as(usize, 1);
 }
@@ -307,4 +307,13 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     }
     changed(w);
     return Value.empty;
+}
+
+/// Fails with a bad index of an item, with the code of Tk:
+/// TK CANVAS ITEM_INDEX and the item type in capitals.
+fn failIndex(it: *ztcl.Interp, item: *const ItemT, t: []const u8) ztcl.Error {
+    var buf: [32]u8 = undefined;
+    const name = @tagName(item.type);
+    const up = std.ascii.upperString(&buf, name[0..@min(name.len, buf.len)]);
+    return it.failWords(&.{ "TK", "CANVAS", "ITEM_INDEX", up }, "bad index \"{s}\"", .{t});
 }

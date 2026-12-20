@@ -334,8 +334,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
             return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} moveto fraction\"", .{ w.path, try it.str(argv[1]) });
         }
         const t = try it.str(argv[3]);
-        const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
-        if (!std.math.isFinite(f)) return it.fail("expected floating-point number but got \"{s}\"", .{t});
+        const f = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
+        if (!std.math.isFinite(f)) return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
         // A canvas view can move its content inside a larger window, so
         // its fraction can be below 0, as in wish.
         const p = (if (v.fit_inside) f else std.math.clamp(f, 0, 1)) * v.total;
@@ -378,7 +378,7 @@ pub fn scrollUnit(it: *ztcl.Interp, what: []const u8, steps: Steps) ztcl.Error!f
     if (what.len > 0 and std.mem.startsWith(u8, "units", what)) return steps.unit;
     if (what.len > 0 and std.mem.startsWith(u8, "pages", what)) return steps.page;
     if (what.len > 1 and std.mem.startsWith(u8, "pixels", what)) return steps.pixel;
-    return it.fail("bad argument \"{s}\": must be {s}", .{ what, if (it.tcl9()) "pages or units" else "units or pages" });
+    return it.failCode("TK VALUE SCROLL_UNITS", "bad argument \"{s}\": must be {s}", .{ what, if (it.tcl9()) "pages or units" else "units or pages" });
 }
 
 fn changed(w: *Widget) void {

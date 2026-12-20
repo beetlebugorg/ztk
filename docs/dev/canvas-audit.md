@@ -100,8 +100,14 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
 ## Next
 
-ztk#1453 has the parts that are still open: the error codes against
-Tk 9.1 and Tk 8.6, the sections of the reference page for each item type, the contact sheet,
+The error codes of the canvas subcommands and of the item options are
+as wish 8.6 and wish 9.1 (probes `errcode` and `tk9-errcode`). Still
+open: the codes of the widget options `-confine`, `-width`, and
+`-state` of the canvas, and of `scan mark` and `postscript -rotate`
+(Tk 8.6); `bind` of an unknown event, which Tk takes with no error; and
+the message of `addtag` with no tag.
+
+ztk#1453 has the parts that are still open: the sections of the reference page for each item type, the contact sheet,
 and a picture compare with wish.
 
 ## The reference
