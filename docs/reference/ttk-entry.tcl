@@ -432,7 +432,8 @@ command ttk::entry {
             ttk::entry .tewi30 -width 30
             expr {[winfo reqwidth .tewi30] > [winfo reqwidth .tewi]}
         } 1
-        error {ttk::entry .tewi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::entry .tewi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::entry .tewi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -xscrollcommand {
         value PREFIX

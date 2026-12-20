@@ -268,7 +268,8 @@ command radiobutton {
             radiobutton .height -height 5
             .height cget -height
         } 5
-        error {radiobutton .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {radiobutton .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {radiobutton .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -667,7 +668,8 @@ command radiobutton {
             radiobutton .width -width 5
             .width cget -width
         } 5
-        error {radiobutton .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {radiobutton .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {radiobutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -wraplength {
         value DISTANCE

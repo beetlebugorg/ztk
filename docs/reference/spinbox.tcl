@@ -460,7 +460,8 @@ command spinbox {
             spinbox .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {spinbox .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {spinbox .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {spinbox .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertontime {
         value N
@@ -476,7 +477,8 @@ command spinbox {
             spinbox .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {spinbox .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {spinbox .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {spinbox .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertwidth {
         value DISTANCE
@@ -593,7 +595,8 @@ command spinbox {
             spinbox .repeatdelay -repeatdelay 5
             .repeatdelay cget -repeatdelay
         } 5
-        error {spinbox .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {spinbox .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {spinbox .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -repeatinterval {
         value N
@@ -609,7 +612,8 @@ command spinbox {
             spinbox .repeatinterval -repeatinterval 5
             .repeatinterval cget -repeatinterval
         } 5
-        error {spinbox .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {spinbox .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {spinbox .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -selectbackground {
         value COLOR
@@ -799,7 +803,8 @@ command spinbox {
             spinbox .width -width 5
             .width cget -width
         } 5
-        error {spinbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {spinbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {spinbox .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -wrap {
         value BOOLEAN

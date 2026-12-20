@@ -201,7 +201,8 @@ command listbox {
             listbox .height -height 5
             .height cget -height
         } 5
-        error {listbox .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {listbox .height2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {listbox .height2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
@@ -454,7 +455,8 @@ command listbox {
             listbox .width -width 5
             .width cget -width
         } 5
-        error {listbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {listbox .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {listbox .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -xscrollcommand {
         value SCRIPT

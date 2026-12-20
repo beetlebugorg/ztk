@@ -226,7 +226,8 @@ command ttk::progressbar {
             .tpbph step
             .tpbph cget -phase
         } 0
-        error {ttk::progressbar .tpbph2 -phase x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::progressbar .tpbph2 -phase x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::progressbar .tpbph2 -phase x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -style {
         value STYLE

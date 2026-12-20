@@ -496,7 +496,8 @@ command ttk::spinbox {
             ttk::spinbox .tsbwi30 -width 30
             expr {[winfo reqwidth .tsbwi30] > [winfo reqwidth .tsbwi]}
         } 1
-        error {ttk::spinbox .tsbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::spinbox .tsbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::spinbox .tsbwi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -wrap {
         value BOOLEAN
