@@ -2801,3 +2801,69 @@ test "canvas: bind of an item id that does not exist is an error, as in wish 8.6
     };
     for (cases) |c| try std.testing.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{ c[0], c[0] })));
 }
+
+// ztk#1242: an image, a bitmap, and a text item paint under -transform.
+fn redBoxes(h: *Harness) [4]f32 {
+    var bb: [4]f32 = .{ std.math.inf(f32), std.math.inf(f32), -std.math.inf(f32), -std.math.inf(f32) };
+    for (h.app.lastScene().quads.items) |q| {
+        if (!(q.fill[0] > 0.9 and q.fill[1] < 0.1 and q.fill[2] < 0.1 and q.fill[3] > 0.9)) continue;
+        bb = .{ @min(bb[0], q.rect[0]), @min(bb[1], q.rect[1]), @max(bb[2], q.rect[0] + q.rect[2]), @max(bb[3], q.rect[1] + q.rect[3]) };
+    }
+    return bb;
+}
+
+test "canvas: an image item under a transform paints its pixels mapped" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // A red photo of 10 by 10 at (20, 20), scaled by 2 about the origin:
+    // its pixels cover (40, 40) to (60, 60) of the canvas, in a window at
+    // the origin of the test screen.
+    _ = try h.eval(
+        \\image create photo red -width 10 -height 10
+        \\red put red -to 0 0 10 10
+        \\canvas .c -width 100 -height 100 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\.c create image 20 20 -image red -anchor nw -transform {2 0 0 2 0 0}
+        \\update
+    );
+    const bb = redBoxes(&h);
+    // The edge pixels sample half the photo, so they are not full red.
+    try t.expect(bb[0] >= 40 and bb[0] <= 42 and bb[2] >= 58 and bb[2] <= 60);
+    try t.expect(bb[1] >= 40 and bb[1] <= 42 and bb[3] >= 58 and bb[3] <= 60);
+    try t.expectEqualStrings("40 40 60 60", try h.eval(".c bbox 1"));
+    // A bitmap under a transform paints its set bits mapped, as quads of
+    // boxes, and no image quad.
+    _ = try h.eval(".c delete all; .c create bitmap 50 50 -bitmap gray50 -foreground red -transform {1 0 0 1 10 0}; update");
+    var img: usize = 0;
+    for (h.app.lastScene().quads.items) |q| if (q.kind == @backingInt(@import("../scene.zig").Kind.image)) {
+        img += 1;
+    };
+    try t.expectEqual(@as(usize, 0), img);
+    const bb2 = redBoxes(&h);
+    try t.expect(bb2[2] > bb2[0]);
+}
+
+test "canvas: a text item under a transform paints its glyphs mapped" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0 -borderwidth 0 -background white
+        \\pack .c
+        \\.c create text 20 20 -text MMMM -anchor nw -fill red
+        \\update
+    );
+    const level = redBoxes(&h);
+    try t.expect(level[2] > level[0]);
+    // Moved by (60, 80): the glyphs move with it.
+    _ = try h.eval(".c itemconfigure 1 -transform {1 0 0 1 60 80}; update");
+    const moved = redBoxes(&h);
+    try t.expect(@abs((moved[0] - level[0]) - 60) <= 1);
+    try t.expect(@abs((moved[1] - level[1]) - 80) <= 1);
+    // Scaled by 2 about the origin: the glyphs cover about twice the width.
+    _ = try h.eval(".c itemconfigure 1 -transform {2 0 0 2 0 0}; update");
+    const wide = redBoxes(&h);
+    const lw = level[2] - level[0];
+    try t.expect(wide[2] - wide[0] > 1.8 * lw and wide[2] - wide[0] < 2.2 * lw);
+}
