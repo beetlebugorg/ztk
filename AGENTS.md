@@ -28,6 +28,8 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | Command | What it does |
 |---|---|
 | `tclsh tools/fetch-tk.tcl [tag]` | Downloads a Tk release into the ignored folder `.tk-src/`. |
+| `tools/build-tk9.sh PREFIX` | Builds Tcl 9.1.0 and Tk 9.1.0 from their tags into PREFIX, the oracle of the probes `tk9*` of `tests/canvas-diff.sh` (`--oracle9 PREFIX/bin/wish9.1` under `xvfb-run -a`). |
+| `tests/canvas-pixels.sh WISH91 [ztk] [THRESHOLD] [MAX]` | Draws `tests/canvas-pixels/scene.tcl` in wish 9.1 under Xvfb and in `ztk --headless`, and fails when more than MAX percent of the pixels differ by more than THRESHOLD. It needs Pillow. |
 | `tclsh tools/tk-count.tcl .tk-src/core-8-6-16` | Counts the manual pages and the tests of Tk. |
 | `xvfb-run -a wish tools/tk-introspect.tcl` | Counts the commands and the options of a real `wish`. |
 | `xvfb-run -a tclsh tools/tk-run.tcl .tk-src/core-8-6-16 <work folder> [log folder]` | Runs the tests of Tk on a real `wish`. With a log folder, it keeps the output of each file with `-verbose pse`. |
