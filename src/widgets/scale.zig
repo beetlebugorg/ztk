@@ -47,7 +47,7 @@ pub const specs = [_]Spec{
     .{ .name = "-bigincrement", .db_name = "bigIncrement", .db_class = "BigIncrement", .type = .double, .default = "0" },
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
-    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
+    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width, .classic = "1" },
     .{ .name = "-command", .db_name = "command", .db_class = "Command", .type = .script, .allow_empty = true },
     .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-digits", .db_name = "digits", .db_class = "Digits", .type = .int, .default = "0" },

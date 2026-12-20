@@ -1475,17 +1475,17 @@
 8.6		button .w -padx 2.5p	crc:1619565830	same
 8.6		button .w -padx -3	crc:1619565830	same
 8.6		button .w -padx x	crc:1286612544	same
-8.6	button	.w cget -padx	0 10 {}	differs
+8.6	button	.w cget -padx	crc:3344726478	same
 8.6		button .w -pady 10	crc:1619565830	same
 8.6		button .w -pady 1c	crc:1619565830	same
 8.6		button .w -pady 2.5p	crc:1619565830	same
 8.6		button .w -pady -3	crc:1619565830	same
 8.6		button .w -pady x	crc:1286612544	same
-8.6	button	.w cget -pady	0 4 {}	differs
+8.6	button	.w cget -pady	crc:3181128366	same
 8.6		button .w -relief sunken	crc:1619565830	same
 8.6		button .w -relief flat	crc:1619565830	same
 8.6		button .w -relief bad	crc:2039424473	same
-8.6	button	.w cget -relief	0 flat {}	differs
+8.6	button	.w cget -relief	crc:1654175546	same
 8.6		button .w -repeatdelay 3	crc:1619565830	same
 8.6		button .w -repeatdelay -1	crc:1619565830	same
 8.6		button .w -repeatdelay 1.5	crc:2075006425	same
@@ -1532,7 +1532,7 @@
 8.6		button .w -wraplength x	crc:1286612544	same
 8.6	button	.w cget -wraplength	crc:1583389431	same
 8.6	button	.w	crc:1515532442	same
-8.6	button	.w configure	0 crc:1430:3177900130 {}	differs
+8.6	button	.w configure	crc:3003785672	same
 8.6	button	.w no_such_subcommand	crc:8531135	same
 8.6	button	.w invoke	crc:4291182041	same
 8.6	button	.w invoke {}	crc:179623740	same
@@ -1595,7 +1595,7 @@
 8.6		checkbutton .w -borderwidth 2.5p	crc:1619565830	same
 8.6		checkbutton .w -borderwidth -3	crc:1619565830	same
 8.6		checkbutton .w -borderwidth x	crc:1286612544	same
-8.6	checkbutton	.w cget -borderwidth	0 0 {}	differs
+8.6	checkbutton	.w cget -borderwidth	crc:3873242514	same
 8.6		checkbutton .w -command x	crc:1619565830	same
 8.6		checkbutton .w -command 1	crc:1619565830	same
 8.6		checkbutton .w -command -1	crc:1619565830	same
@@ -1682,7 +1682,7 @@
 8.6		checkbutton .w -padx 2.5p	crc:1619565830	same
 8.6		checkbutton .w -padx -3	crc:1619565830	same
 8.6		checkbutton .w -padx x	crc:1286612544	same
-8.6	checkbutton	.w cget -padx	0 2 {}	differs
+8.6	checkbutton	.w cget -padx	crc:3873242514	same
 8.6		checkbutton .w -pady 10	crc:1619565830	same
 8.6		checkbutton .w -pady 1c	crc:1619565830	same
 8.6		checkbutton .w -pady 2.5p	crc:1619565830	same
@@ -1754,7 +1754,7 @@
 8.6		checkbutton .w -wraplength x	crc:1286612544	same
 8.6	checkbutton	.w cget -wraplength	crc:1583389431	same
 8.6	checkbutton	.w	crc:1515532442	same
-8.6	checkbutton	.w configure	0 crc:1675:1450951154 {}	differs
+8.6	checkbutton	.w configure	crc:188427162	same
 8.6	checkbutton	.w no_such_subcommand	crc:1232780549	same
 8.6	checkbutton	.w deselect	crc:4291182041	same
 8.6	checkbutton	.w deselect {}	crc:2068073593	same
@@ -2297,7 +2297,7 @@
 8.6		label .w -borderwidth 2.5p	crc:1619565830	same
 8.6		label .w -borderwidth -3	crc:1619565830	same
 8.6		label .w -borderwidth x	crc:1286612544	same
-8.6	label	.w cget -borderwidth	0 0 {}	differs
+8.6	label	.w cget -borderwidth	crc:3873242514	same
 8.6		label .w -compound x	crc:3533088035	same
 8.6		label .w -compound 1	crc:4169632516	same
 8.6		label .w -compound -1	crc:868907294	same
@@ -2357,13 +2357,13 @@
 8.6		label .w -padx 2.5p	crc:1619565830	same
 8.6		label .w -padx -3	crc:1619565830	same
 8.6		label .w -padx x	crc:1286612544	same
-8.6	label	.w cget -padx	0 0 {}	differs
+8.6	label	.w cget -padx	crc:3873242514	same
 8.6		label .w -pady 10	crc:1619565830	same
 8.6		label .w -pady 1c	crc:1619565830	same
 8.6		label .w -pady 2.5p	crc:1619565830	same
 8.6		label .w -pady -3	crc:1619565830	same
 8.6		label .w -pady x	crc:1286612544	same
-8.6	label	.w cget -pady	0 0 {}	differs
+8.6	label	.w cget -pady	crc:3873242514	same
 8.6		label .w -relief sunken	crc:1619565830	same
 8.6		label .w -relief flat	crc:1619565830	same
 8.6		label .w -relief bad	crc:2039424473	same
@@ -2407,7 +2407,7 @@
 8.6		label .w -wraplength x	crc:1286612544	same
 8.6	label	.w cget -wraplength	crc:1583389431	same
 8.6	label	.w	crc:1515532442	same
-8.6	label	.w configure	0 crc:1249:2698010448 {}	differs
+8.6	label	.w configure	0 crc:1249:2822785067 {}	differs
 8.6	label	.w no_such_subcommand	crc:2158946156	same
 8.6		labelframe .w	crc:1619565830	same
 8.6		labelframe .w -no_such_option 1	crc:2754376312	same
@@ -2519,7 +2519,7 @@
 8.6		labelframe .w -width x	crc:1286612544	same
 8.6	labelframe	.w cget -width	crc:1583389431	same
 8.6	labelframe	.w	crc:1515532442	same
-8.6	labelframe	.w configure	0 crc:914:2499447626 {}	differs
+8.6	labelframe	.w configure	crc:2616115321	same
 8.6	labelframe	.w no_such_subcommand	crc:2158946156	same
 8.6		listbox .w	crc:1619565830	same
 8.6		listbox .w -no_such_option 1	crc:2754376312	same
@@ -3320,13 +3320,13 @@
 8.6		menubutton .w -padx 2.5p	crc:1619565830	same
 8.6		menubutton .w -padx -3	crc:1619565830	same
 8.6		menubutton .w -padx x	crc:1286612544	same
-8.6	menubutton	.w cget -padx	0 0 {}	differs
+8.6	menubutton	.w cget -padx	crc:2064368939	same
 8.6		menubutton .w -pady 10	crc:1619565830	same
 8.6		menubutton .w -pady 1c	crc:1619565830	same
 8.6		menubutton .w -pady 2.5p	crc:1619565830	same
 8.6		menubutton .w -pady -3	crc:1619565830	same
 8.6		menubutton .w -pady x	crc:1286612544	same
-8.6	menubutton	.w cget -pady	0 0 {}	differs
+8.6	menubutton	.w cget -pady	crc:3506572704	same
 8.6		menubutton .w -relief sunken	crc:1619565830	same
 8.6		menubutton .w -relief flat	crc:1619565830	same
 8.6		menubutton .w -relief bad	crc:2039424473	same
@@ -3372,7 +3372,7 @@
 8.6		menubutton .w -wraplength x	crc:1286612544	same
 8.6	menubutton	.w cget -wraplength	crc:1583389431	same
 8.6	menubutton	.w	crc:1515532442	same
-8.6	menubutton	.w configure	0 crc:1324:3831894014 {}	differs
+8.6	menubutton	.w configure	crc:3514646548	same
 8.6	menubutton	.w no_such_subcommand	crc:2158946156	same
 8.6		message .w	crc:1619565830	same
 8.6		message .w -no_such_option 1	crc:2754376312	same
@@ -3395,7 +3395,7 @@
 8.6		message .w -borderwidth 2.5p	crc:1619565830	same
 8.6		message .w -borderwidth -3	crc:1619565830	same
 8.6		message .w -borderwidth x	crc:1286612544	same
-8.6	message	.w cget -borderwidth	0 0 {}	differs
+8.6	message	.w cget -borderwidth	crc:3873242514	same
 8.6		message .w -cursor watch	crc:1619565830	same
 8.6		message .w -cursor {}	crc:1619565830	same
 8.6		message .w -cursor bad	crc:1378436803	same
@@ -3468,7 +3468,7 @@
 8.6		message .w -width x	crc:1286612544	same
 8.6	message	.w cget -width	crc:1583389431	same
 8.6	message	.w	crc:1515532442	same
-8.6	message	.w configure	0 crc:801:472551408 {}	differs
+8.6	message	.w configure	crc:2872769314	same
 8.6	message	.w no_such_subcommand	crc:2158946156	same
 8.6		panedwindow .w	crc:1619565830	same
 8.6		panedwindow .w -no_such_option 1	crc:2754376312	same
@@ -3717,7 +3717,7 @@
 8.6		radiobutton .w -borderwidth 2.5p	crc:1619565830	same
 8.6		radiobutton .w -borderwidth -3	crc:1619565830	same
 8.6		radiobutton .w -borderwidth x	crc:1286612544	same
-8.6	radiobutton	.w cget -borderwidth	0 0 {}	differs
+8.6	radiobutton	.w cget -borderwidth	crc:3873242514	same
 8.6		radiobutton .w -command x	crc:1619565830	same
 8.6		radiobutton .w -command 1	crc:1619565830	same
 8.6		radiobutton .w -command -1	crc:1619565830	same
@@ -3794,7 +3794,7 @@
 8.6		radiobutton .w -padx 2.5p	crc:1619565830	same
 8.6		radiobutton .w -padx -3	crc:1619565830	same
 8.6		radiobutton .w -padx x	crc:1286612544	same
-8.6	radiobutton	.w cget -padx	0 2 {}	differs
+8.6	radiobutton	.w cget -padx	crc:3873242514	same
 8.6		radiobutton .w -pady 10	crc:1619565830	same
 8.6		radiobutton .w -pady 1c	crc:1619565830	same
 8.6		radiobutton .w -pady 2.5p	crc:1619565830	same
@@ -3871,7 +3871,7 @@
 8.6		radiobutton .w -wraplength x	crc:1286612544	same
 8.6	radiobutton	.w cget -wraplength	crc:1583389431	same
 8.6	radiobutton	.w	crc:1515532442	same
-8.6	radiobutton	.w configure	0 crc:1667:2355134496 {}	differs
+8.6	radiobutton	.w configure	crc:1160305836	same
 8.6	radiobutton	.w no_such_subcommand	crc:3315886184	same
 8.6	radiobutton	.w deselect	crc:4291182041	same
 8.6	radiobutton	.w deselect {}	crc:2068073593	same
@@ -3954,7 +3954,7 @@
 8.6		scale .w -borderwidth 2.5p	crc:1619565830	same
 8.6		scale .w -borderwidth -3	crc:1619565830	same
 8.6		scale .w -borderwidth x	crc:1286612544	same
-8.6	scale	.w cget -borderwidth	0 0 {}	differs
+8.6	scale	.w cget -borderwidth	crc:3873242514	same
 8.6		scale .w -command x	crc:1619565830	same
 8.6		scale .w -command 1	crc:1619565830	same
 8.6		scale .w -command -1	crc:1619565830	same
@@ -4080,7 +4080,7 @@
 8.6		scale .w -width x	crc:1286612544	same
 8.6	scale	.w cget -width	crc:3005550051	same
 8.6	scale	.w	crc:1515532442	same
-8.6	scale	.w configure	0 crc:1363:2593212506 {}	differs
+8.6	scale	.w configure	crc:2734631629	same
 8.6	scale	.w no_such_subcommand	crc:3757097408	same
 8.6	scale	.w coords	0 {35 18} {}	differs
 8.6	scale	.w coords {}	crc:4052014778	same
@@ -4157,7 +4157,7 @@
 8.6		scrollbar .w -background #123456	crc:1619565830	same
 8.6		scrollbar .w -background #zz	crc:2656754763	same
 8.6		scrollbar .w -background {}	crc:1522237578	same
-8.6	scrollbar	.w cget -background	0 #c3c3c3 {}	differs
+8.6	scrollbar	.w cget -background	crc:2972249336	same
 8.6		scrollbar .w -borderwidth 10	crc:1619565830	same
 8.6		scrollbar .w -borderwidth 1c	crc:1619565830	same
 8.6		scrollbar .w -borderwidth 2.5p	crc:1619565830	same
@@ -4234,7 +4234,7 @@
 8.6		scrollbar .w -width x	crc:1505143156	same
 8.6	scrollbar	.w cget -width	crc:1011325620	same
 8.6	scrollbar	.w	crc:1515532442	same
-8.6	scrollbar	.w configure	0 crc:899:1323857682 {}	differs
+8.6	scrollbar	.w configure	0 crc:899:790216447 {}	differs
 8.6	scrollbar	.w no_such_subcommand	crc:3943938864	same
 8.6	scrollbar	.w activate	crc:4291182041	same
 8.6	scrollbar	.w activate {}	crc:4291182041	same
@@ -12766,17 +12766,17 @@
 9.1		button .w -padx 2.5p	crc:1619565830	same
 9.1		button .w -padx -3	crc:1686791363	same
 9.1		button .w -padx x	crc:4183598035	same
-9.1	button	.w cget -padx	0 10 {}	differs
+9.1	button	.w cget -padx	crc:3344726478	same
 9.1		button .w -pady 10	crc:1619565830	same
 9.1		button .w -pady 1c	crc:1619565830	same
 9.1		button .w -pady 2.5p	crc:1619565830	same
 9.1		button .w -pady -3	crc:1686791363	same
 9.1		button .w -pady x	crc:4183598035	same
-9.1	button	.w cget -pady	0 4 {}	differs
+9.1	button	.w cget -pady	crc:3181128366	same
 9.1		button .w -relief sunken	crc:1619565830	same
 9.1		button .w -relief flat	crc:1619565830	same
 9.1		button .w -relief bad	crc:2039424473	same
-9.1	button	.w cget -relief	0 flat {}	differs
+9.1	button	.w cget -relief	crc:1654175546	same
 9.1		button .w -repeatdelay 3	crc:1619565830	same
 9.1		button .w -repeatdelay -1	crc:1619565830	same
 9.1		button .w -repeatdelay 1.5	crc:3776146348	same
@@ -12823,7 +12823,7 @@
 9.1		button .w -wraplength x	crc:4183598035	same
 9.1	button	.w cget -wraplength	crc:1583389431	same
 9.1	button	.w	crc:1515532442	same
-9.1	button	.w configure	0 crc:1430:1104051956 {}	differs
+9.1	button	.w configure	crc:2900335656	same
 9.1	button	.w no_such_subcommand	crc:8531135	same
 9.1	button	.w invoke	crc:4291182041	same
 9.1	button	.w invoke {}	crc:179623740	same
@@ -12886,7 +12886,7 @@
 9.1		checkbutton .w -borderwidth 2.5p	crc:1619565830	same
 9.1		checkbutton .w -borderwidth -3	crc:1686791363	same
 9.1		checkbutton .w -borderwidth x	crc:4183598035	same
-9.1	checkbutton	.w cget -borderwidth	0 0 {}	differs
+9.1	checkbutton	.w cget -borderwidth	crc:3873242514	same
 9.1		checkbutton .w -command x	crc:1619565830	same
 9.1		checkbutton .w -command 1	crc:1619565830	same
 9.1		checkbutton .w -command -1	crc:1619565830	same
@@ -12973,7 +12973,7 @@
 9.1		checkbutton .w -padx 2.5p	crc:1619565830	same
 9.1		checkbutton .w -padx -3	crc:1686791363	same
 9.1		checkbutton .w -padx x	crc:4183598035	same
-9.1	checkbutton	.w cget -padx	0 2 {}	differs
+9.1	checkbutton	.w cget -padx	crc:3873242514	same
 9.1		checkbutton .w -pady 10	crc:1619565830	same
 9.1		checkbutton .w -pady 1c	crc:1619565830	same
 9.1		checkbutton .w -pady 2.5p	crc:1619565830	same
@@ -13045,7 +13045,7 @@
 9.1		checkbutton .w -wraplength x	crc:4183598035	same
 9.1	checkbutton	.w cget -wraplength	crc:1583389431	same
 9.1	checkbutton	.w	crc:1515532442	same
-9.1	checkbutton	.w configure	0 crc:1675:779547274 {}	differs
+9.1	checkbutton	.w configure	crc:1760395107	same
 9.1	checkbutton	.w no_such_subcommand	crc:1232780549	same
 9.1	checkbutton	.w deselect	crc:4291182041	same
 9.1	checkbutton	.w deselect {}	crc:2068073593	same
@@ -13588,7 +13588,7 @@
 9.1		label .w -borderwidth 2.5p	crc:1619565830	same
 9.1		label .w -borderwidth -3	crc:1686791363	same
 9.1		label .w -borderwidth x	crc:4183598035	same
-9.1	label	.w cget -borderwidth	0 0 {}	differs
+9.1	label	.w cget -borderwidth	crc:3873242514	same
 9.1		label .w -compound x	crc:3533088035	same
 9.1		label .w -compound 1	crc:4169632516	same
 9.1		label .w -compound -1	crc:868907294	same
@@ -13648,13 +13648,13 @@
 9.1		label .w -padx 2.5p	crc:1619565830	same
 9.1		label .w -padx -3	crc:1686791363	same
 9.1		label .w -padx x	crc:4183598035	same
-9.1	label	.w cget -padx	0 0 {}	differs
+9.1	label	.w cget -padx	crc:3873242514	same
 9.1		label .w -pady 10	crc:1619565830	same
 9.1		label .w -pady 1c	crc:1619565830	same
 9.1		label .w -pady 2.5p	crc:1619565830	same
 9.1		label .w -pady -3	crc:1686791363	same
 9.1		label .w -pady x	crc:4183598035	same
-9.1	label	.w cget -pady	0 0 {}	differs
+9.1	label	.w cget -pady	crc:3873242514	same
 9.1		label .w -relief sunken	crc:1619565830	same
 9.1		label .w -relief flat	crc:1619565830	same
 9.1		label .w -relief bad	crc:2039424473	same
@@ -13698,7 +13698,7 @@
 9.1		label .w -wraplength x	crc:4183598035	same
 9.1	label	.w cget -wraplength	crc:1583389431	same
 9.1	label	.w	crc:1515532442	same
-9.1	label	.w configure	0 crc:1249:1551157702 {}	differs
+9.1	label	.w configure	0 crc:1249:1424285373 {}	differs
 9.1	label	.w no_such_subcommand	crc:2158946156	same
 9.1		labelframe .w	crc:1619565830	same
 9.1		labelframe .w -no_such_option 1	crc:2754376312	same
@@ -13810,7 +13810,7 @@
 9.1		labelframe .w -width x	crc:4183598035	same
 9.1	labelframe	.w cget -width	crc:1583389431	same
 9.1	labelframe	.w	crc:1515532442	same
-9.1	labelframe	.w configure	0 crc:914:2499447626 {}	differs
+9.1	labelframe	.w configure	crc:2616115321	same
 9.1	labelframe	.w no_such_subcommand	crc:2158946156	same
 9.1		listbox .w	crc:1619565830	same
 9.1		listbox .w -no_such_option 1	crc:2754376312	same
@@ -14611,13 +14611,13 @@
 9.1		menubutton .w -padx 2.5p	crc:1619565830	same
 9.1		menubutton .w -padx -3	crc:1686791363	same
 9.1		menubutton .w -padx x	crc:4183598035	same
-9.1	menubutton	.w cget -padx	0 0 {}	differs
+9.1	menubutton	.w cget -padx	crc:3608095388	same
 9.1		menubutton .w -pady 10	crc:1619565830	same
 9.1		menubutton .w -pady 1c	crc:1619565830	same
 9.1		menubutton .w -pady 2.5p	crc:1619565830	same
 9.1		menubutton .w -pady -3	crc:1686791363	same
 9.1		menubutton .w -pady x	crc:4183598035	same
-9.1	menubutton	.w cget -pady	0 0 {}	differs
+9.1	menubutton	.w cget -pady	crc:1697642124	same
 9.1		menubutton .w -relief sunken	crc:1619565830	same
 9.1		menubutton .w -relief flat	crc:1619565830	same
 9.1		menubutton .w -relief bad	crc:2039424473	same
@@ -14663,7 +14663,7 @@
 9.1		menubutton .w -wraplength x	crc:4183598035	same
 9.1	menubutton	.w cget -wraplength	crc:1583389431	same
 9.1	menubutton	.w	crc:1515532442	same
-9.1	menubutton	.w configure	0 crc:1324:415406440 {}	differs
+9.1	menubutton	.w configure	crc:1078709293	same
 9.1	menubutton	.w no_such_subcommand	crc:2158946156	same
 9.1		message .w	crc:1619565830	same
 9.1		message .w -no_such_option 1	crc:2754376312	same
@@ -14686,7 +14686,7 @@
 9.1		message .w -borderwidth 2.5p	crc:1619565830	same
 9.1		message .w -borderwidth -3	crc:1686791363	same
 9.1		message .w -borderwidth x	crc:4183598035	same
-9.1	message	.w cget -borderwidth	0 0 {}	differs
+9.1	message	.w cget -borderwidth	crc:3873242514	same
 9.1		message .w -cursor watch	crc:1619565830	same
 9.1		message .w -cursor {}	crc:1619565830	same
 9.1		message .w -cursor bad	crc:1378436803	same
@@ -14759,7 +14759,7 @@
 9.1		message .w -width x	crc:4183598035	same
 9.1	message	.w cget -width	crc:1583389431	same
 9.1	message	.w	crc:1515532442	same
-9.1	message	.w configure	0 crc:801:726606998 {}	differs
+9.1	message	.w configure	crc:3228425105	same
 9.1	message	.w no_such_subcommand	crc:2158946156	same
 9.1		panedwindow .w	crc:1619565830	same
 9.1		panedwindow .w -no_such_option 1	crc:2754376312	same
@@ -15008,7 +15008,7 @@
 9.1		radiobutton .w -borderwidth 2.5p	crc:1619565830	same
 9.1		radiobutton .w -borderwidth -3	crc:1686791363	same
 9.1		radiobutton .w -borderwidth x	crc:4183598035	same
-9.1	radiobutton	.w cget -borderwidth	0 0 {}	differs
+9.1	radiobutton	.w cget -borderwidth	crc:3873242514	same
 9.1		radiobutton .w -command x	crc:1619565830	same
 9.1		radiobutton .w -command 1	crc:1619565830	same
 9.1		radiobutton .w -command -1	crc:1619565830	same
@@ -15085,7 +15085,7 @@
 9.1		radiobutton .w -padx 2.5p	crc:1619565830	same
 9.1		radiobutton .w -padx -3	crc:1686791363	same
 9.1		radiobutton .w -padx x	crc:4183598035	same
-9.1	radiobutton	.w cget -padx	0 2 {}	differs
+9.1	radiobutton	.w cget -padx	crc:3873242514	same
 9.1		radiobutton .w -pady 10	crc:1619565830	same
 9.1		radiobutton .w -pady 1c	crc:1619565830	same
 9.1		radiobutton .w -pady 2.5p	crc:1619565830	same
@@ -15162,7 +15162,7 @@
 9.1		radiobutton .w -wraplength x	crc:4183598035	same
 9.1	radiobutton	.w cget -wraplength	crc:1583389431	same
 9.1	radiobutton	.w	crc:1515532442	same
-9.1	radiobutton	.w configure	0 crc:1667:3344808143 {}	differs
+9.1	radiobutton	.w configure	crc:1789585740	same
 9.1	radiobutton	.w no_such_subcommand	crc:3315886184	same
 9.1	radiobutton	.w deselect	crc:4291182041	same
 9.1	radiobutton	.w deselect {}	crc:2068073593	same
@@ -15245,7 +15245,7 @@
 9.1		scale .w -borderwidth 2.5p	crc:1619565830	same
 9.1		scale .w -borderwidth -3	crc:1686791363	same
 9.1		scale .w -borderwidth x	crc:4183598035	same
-9.1	scale	.w cget -borderwidth	0 0 {}	differs
+9.1	scale	.w cget -borderwidth	crc:3873242514	same
 9.1		scale .w -command x	crc:1619565830	same
 9.1		scale .w -command 1	crc:1619565830	same
 9.1		scale .w -command -1	crc:1619565830	same
@@ -15371,7 +15371,7 @@
 9.1		scale .w -width x	crc:4183598035	same
 9.1	scale	.w cget -width	0 15 {}	differs
 9.1	scale	.w	crc:1515532442	same
-9.1	scale	.w configure	0 crc:1363:2593212506 {}	differs
+9.1	scale	.w configure	0 crc:1363:3703448725 {}	differs
 9.1	scale	.w no_such_subcommand	crc:3757097408	same
 9.1	scale	.w coords	0 {35 18} {}	differs
 9.1	scale	.w coords {}	crc:4052014778	same
@@ -15448,7 +15448,7 @@
 9.1		scrollbar .w -background #123456	crc:1619565830	same
 9.1		scrollbar .w -background #zz	crc:2656754763	same
 9.1		scrollbar .w -background {}	crc:1522237578	same
-9.1	scrollbar	.w cget -background	0 #c3c3c3 {}	differs
+9.1	scrollbar	.w cget -background	crc:2972249336	same
 9.1		scrollbar .w -borderwidth 10	crc:1619565830	same
 9.1		scrollbar .w -borderwidth 1c	crc:1619565830	same
 9.1		scrollbar .w -borderwidth 2.5p	crc:1619565830	same
@@ -15525,7 +15525,7 @@
 9.1		scrollbar .w -width x	crc:4183598035	same
 9.1	scrollbar	.w cget -width	0 11 {}	differs
 9.1	scrollbar	.w	crc:1515532442	same
-9.1	scrollbar	.w configure	0 crc:899:2782753429 {}	differs
+9.1	scrollbar	.w configure	0 crc:899:3291265912 {}	differs
 9.1	scrollbar	.w no_such_subcommand	crc:3943938864	same
 9.1	scrollbar	.w activate	crc:4291182041	same
 9.1	scrollbar	.w activate {}	crc:4291182041	same

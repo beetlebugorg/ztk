@@ -29,7 +29,7 @@ pub const anchor_words = [_][]const u8{ "e", "en", "es", "n", "ne", "nw", "s", "
 /// The options of `wish` 8.6.16 for `labelframe`, in its order.
 pub const specs = [_]Spec{
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
-    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
+    .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width, .classic = "2" },
     .{ .name = "-class", .db_name = "class", .db_class = "Class", .type = .string, .default = "Labelframe", .create_only = true },
     .{ .name = "-fg", .type = .synonym, .target = "-foreground" },
     .{ .name = "-font", .db_name = "font", .db_class = "Font", .type = .font, .default = "TkDefaultFont" },
