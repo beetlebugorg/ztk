@@ -455,7 +455,7 @@ command canvas {
             .state cget -state
         } disabled
         error {canvas .state2 -state bogus} {bad state value "bogus": must be normal or disabled} {TK VALUE STATE} -tcl 8.6
-        error {canvas .state2 -state bogus} {bad state value "bogus": must be normal or disabled} {TCL LOOKUP INDEX state value bogus} -tcl 9.1
+        error {canvas .state2 -state bogus} {bad state value "bogus": must be normal or disabled} {TK VALUE STATE} -tcl 9.1
     }
     option -takefocus {
         value TEXT

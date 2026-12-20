@@ -506,8 +506,11 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             const old = oldConfig(w);
             // -width and -height of a ttk widget take no "" in Tk.
             const empty_ok = spec.allow_empty and !(w.class.ttk and (std.mem.eql(u8, spec.name, "-width") or std.mem.eql(u8, spec.name, "-height")));
-            const v = parsePixels(text, w.app.scaling) orelse
+            const v = parsePixels(text, w.app.scaling) orelse {
+                // -elementborderwidth of the scrollbar of 9.1 has no code.
+                if (old and it.tcl9() and empty_ok) return it.fail("expected screen distance or \"\" but got \"{s}\"", .{text});
                 return failPixels(it, if (old) "TK VALUE FRACTIONAL_PIXELS" else "TK VALUE PIXELS", text, empty_ok);
+            };
             // A ttk widget of Tk 9.1 refuses a negative distance too.
             if (it.tcl9() and w.class.ttk and v < 0 and !spec.neg_ok and !std.mem.eql(u8, w.class.tk_class, "TPanedwindow") and
                 !std.mem.eql(u8, spec.name, "-rowheight") and !std.mem.eql(u8, spec.name, "-headingheight")) return failPixels(it, "TK VALUE PIXELS", text, empty_ok);
@@ -579,8 +582,11 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                     return it.failCode("TK VALUE ORIENTATION", "bad orientation \"{s}\": must be vertical or horizontal", .{text});
                 const listed = if (it.tcl9()) spec.words9 orelse spec.words else spec.words8 orelse spec.words;
                 const words = if (emptyNote(it, w, spec).len > 0) try joinEmpty(it, listed) else try joinWords(it, listed);
-                // The state of the older table of the canvas, at 8.6.
-                if (!it.tcl9() and oldConfig(w) and std.mem.eql(u8, what, "state value"))
+                // The bad anchor of the label of a ttk labelframe of 9.1.
+                if (it.tcl9() and w.class.ttk and std.mem.eql(u8, what, "labelanchor"))
+                    return it.failCode("TTK LABEL ANCHOR", "Bad label anchor specification {s}", .{text});
+                // The state of the older table of the canvas.
+                if (oldConfig(w) and std.mem.eql(u8, what, "state value"))
                     return it.failCode("TK VALUE STATE", "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, words });
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
                 return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, words });
