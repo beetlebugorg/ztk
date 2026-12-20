@@ -1365,6 +1365,10 @@ fn highlightSpace(w: *const Widget, st: *Style) void {
         if (std.mem.eql(u8, sp.name, "-highlightthickness")) {
             def = @max(options.parsePixels(sp.default, 1) orelse 0, 0);
             if (slot.set and slot.value == .pixels) hl = @max(slot.value.pixels, 0);
+            // An option with no value of the script has the default of the
+            // widget: on Windows it can differ from the one of X11 that
+            // the stylesheet counts.
+            if (hl == null) hl = @max(options.parsePixels(options.widgetDefault(@constCast(w), sp, w.app.it), 1) orelse def, 0);
         } else if (std.mem.eql(u8, sp.name, "-padx")) {
             padx = slot.set and slot.value == .pixels;
         } else if (std.mem.eql(u8, sp.name, "-pady")) {

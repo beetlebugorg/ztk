@@ -578,3 +578,14 @@ TNotebook::indicator {
 Toggleswitch.switch {
   padding: 2px;
 }
+
+/* Tk on Windows: the borders and the focus rings of the classic widgets. */
+@media (-ztk-platform: windows) {
+  Button {
+    border-width: 2px;
+  }
+
+  Entry:focus {
+    outline-width: 0px;
+  }
+}
