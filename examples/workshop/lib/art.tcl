@@ -18,14 +18,15 @@ namespace eval ::workshop::art {
     # scales to each size (`zig build workshop-art` draws them): the folder
     # art of the Workshop, as a bundle for the Pi has it, else
     # share/ztk/workshop/art next to the ztk program. With none, they are
-    # drawn.
+    # drawn. A bundle with no host folder cannot look at the folder next
+    # to the program: that check fails, and the pictures are drawn.
     variable kinds {notes pong sky bit settings clock paint music}
     variable masters ""
     foreach d [list [file join [file dirname [file dirname [file normalize [info script]]]] art] \
             [file join [file dirname [file dirname [info nameofexecutable]]] share ztk workshop art]] {
-        if {[file exists [file join $d bit.png]]} { set masters $d; break }
+        if {![catch {file exists [file join $d bit.png]} ok] && $ok} { set masters $d; break }
     }
-    unset -nocomplain d
+    unset -nocomplain d ok
     variable master {}
 }
 
