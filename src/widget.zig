@@ -728,6 +728,9 @@ pub fn runOn(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value, cmd: ?*ztcl
     app.enter();
     defer app.leave();
     if (argv.len < 2) {
+        // The classic panedwindow of Tk 8.6 says ?arg arg...? (tkPanedWindow.c).
+        if (!it.tcl9() and std.mem.eql(u8, w.class.tk_class, "Panedwindow"))
+            return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} option ?arg arg...?\"", .{w.path});
         return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} option ?arg ...?\"", .{w.path});
     }
     const sub = try it.str(argv[1]);

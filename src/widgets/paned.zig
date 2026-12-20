@@ -1224,7 +1224,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             return try paneValue(it, d.panes.items[i], opt);
         },
         6 => {
-            if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paneconfigure pane ?option? ?value option value ...?\"", .{w.path});
+            if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} paneconfigure pane {s}\"", .{ w.path, if (it.tcl9()) "?-option value ...?" else "?option? ?value option value ...?" });
             const path = try it.str(argv[2]);
             const c = app.find(path) orelse return options.badWindow(it, path);
             // tkPanedWindow.c, PanedWindowWidgetObjCmd: a query of a window that

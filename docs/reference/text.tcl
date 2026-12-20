@@ -966,7 +966,7 @@ command text {
             .du2 mark set here 1.1
             .du2 dump -mark 1.0 1.2
         } {mark here 1.1}
-        error {text .du3; .du3 dump} {Usage: .du3 dump ?-all -image -text -mark -tag -window? ?-command script? index ?index2?} {NONE}
+        error {text .du3; .du3 dump} {Usage: .du3 dump ?-all -image -text -mark -tag -window? ?-command script? index ?index2?} {TCL WRONGARGS}
     }
 
     subcommand edit {
