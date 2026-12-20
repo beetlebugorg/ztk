@@ -18,4 +18,5 @@ A function has one of these tags when libztk is not the same as Tk:
 The pages:
 
 - [Start Tk](start.md): `Tk_Init`, `Tk_MainWindow`, `Tk_GetNumMainWindows`, `Tk_CreateWindow`, and `Tk_MainLoop`.
+- [Windows and events](windows.md): `Tk_NameToWindow`, the names and the size of a window, `Tk_GeometryRequest`, and the event handlers.
 - [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
