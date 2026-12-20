@@ -13,7 +13,6 @@ const geom = @import("base/geom.zig");
 const event = @import("base/event.zig");
 const platform_mod = @import("platform/platform.zig");
 const App = @import("app.zig").App;
-const Atlas = @import("text/atlas.zig").Atlas;
 const Window = platform_mod.Window;
 
 pub const Hub = struct {
@@ -28,21 +27,15 @@ pub const Hub = struct {
     /// next safe point, so the garbage of `load` and of the deleted
     /// interpreter goes back to the heap (ztk#2449).
     collect_due: bool = false,
-    /// The glyph atlas of all the apps. A page of the atlas is 1 MB, so a
-    /// child app with a page of its own cost 1 MB more (ztk#2449). Each
-    /// surface takes the patches since its own last take
-    /// (`Atlas.takePatchesFor`), so the apps can share it.
-    atlas: Atlas,
 
     pub fn create(gpa: std.mem.Allocator) !*Hub {
         const h = try gpa.create(Hub);
-        h.* = .{ .gpa = gpa, .atlas = Atlas.init(gpa) };
+        h.* = .{ .gpa = gpa };
         return h;
     }
 
     pub fn destroy(h: *Hub) void {
         h.apps.deinit(h.gpa);
-        h.atlas.deinit();
         h.gpa.destroy(h);
     }
 

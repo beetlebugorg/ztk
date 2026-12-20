@@ -383,7 +383,7 @@ test "d3d12: the demo scene equals the CPU renderer" {
     defer h.deinit();
     try h.loadFile("examples/demo.tcl");
     try h.update();
-    try compare(v, "demo-start", h.app.lastScene(), h.app.atlas);
+    try compare(v, "demo-start", h.app.lastScene(), &h.app.atlas);
 }
 
 test "d3d12-speed: 10,000 quads" {
@@ -498,7 +498,7 @@ test "d3d12: the scene of the label-photo golden equals the CPU renderer" {
     _ = try h.eval("wm geometry . 60x40");
     _ = try h.eval("image create photo dot -width 4 -height 2; dot put {{#ff0000 #00ff00 #0000ff #ffffff} {#000000 #000000 #000000 #000000}}; ttk::label .l -image dot -padding 0; place .l -x 10 -y 10");
     try h.update();
-    try compare(v, "label-photo", h.app.lastScene(), h.app.atlas);
+    try compare(v, "label-photo", h.app.lastScene(), &h.app.atlas);
 }
 
 // ztk#1356: on some machines a draw after a pause waits about 0.5 s. This

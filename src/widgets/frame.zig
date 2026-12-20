@@ -76,7 +76,7 @@ pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
         var y = area.y;
         while (y < area.y + area.h) : (y += ih) {
             var x = area.x;
-            while (x < area.x + area.w) : (x += iw) try label.drawImage(b, w.app.atlas, ph, x, y, st.opacity, st.color);
+            while (x < area.x + area.w) : (x += iw) try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
         }
         // A test image logs each tile, a column at a time, as
         // DrawFrameBackground draws them.
@@ -91,7 +91,7 @@ pub fn paintBgImage(w: *widget.Widget, b: *scene.Builder) !void {
     }
     const x = if (area.w > iw) @divTrunc(w.geom.w - iw, 2) else bw - @divTrunc(iw - area.w, 2);
     const y = if (area.h > ih) @divTrunc(w.geom.h - ih, 2) else bw - @divTrunc(ih - area.h, 2);
-    try label.drawImage(b, w.app.atlas, ph, x, y, st.opacity, st.color);
+    try label.drawImage(b, &w.app.atlas, ph, x, y, st.opacity, st.color);
     if (ph.tst != null) testShown(w, ph, area, x, y, iw, ih);
 }
 
