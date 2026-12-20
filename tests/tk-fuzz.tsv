@@ -13313,10 +13313,10 @@
 9.1	entry	.w bbox	crc:408851298	same
 9.1	entry	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	entry	.w bbox x	crc:1554036849	same
-9.1	entry	.w bbox 99999999999999999999	1 {bad entry index "99999999999999999999"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	entry	.w bbox 1.5	crc:1579695309	same
 9.1	entry	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	entry	.w bbox end-1	1 {bad entry index "end-1"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w bbox end-1	0 {3 -4 0 14} {}	differs
 9.1	entry	.w bbox hé中	crc:4229543761	same
 9.1	entry	.w bbox -no_such_option	crc:609026093	same
 9.1	entry	.w bbox red	crc:318564516	same
@@ -13328,10 +13328,10 @@
 9.1	entry	.w delete	crc:1738193483	same
 9.1	entry	.w delete {}	crc:4291182041	same
 9.1	entry	.w delete x	crc:1554036849	same
-9.1	entry	.w delete 99999999999999999999	1 {bad entry index "99999999999999999999"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w delete 99999999999999999999	crc:4291182041	same
 9.1	entry	.w delete 1.5	crc:1579695309	same
 9.1	entry	.w delete -1	crc:4291182041	same
-9.1	entry	.w delete end-1	1 {bad entry index "end-1"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w delete end-1	crc:4291182041	same
 9.1	entry	.w delete hé中	crc:4229543761	same
 9.1	entry	.w delete -no_such_option	crc:609026093	same
 9.1	entry	.w delete red	crc:318564516	same
@@ -13358,10 +13358,10 @@
 9.1	entry	.w icursor	crc:630910309	same
 9.1	entry	.w icursor {}	crc:4291182041	same
 9.1	entry	.w icursor x	crc:1554036849	same
-9.1	entry	.w icursor 99999999999999999999	1 {bad entry index "99999999999999999999"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	entry	.w icursor 1.5	crc:1579695309	same
 9.1	entry	.w icursor -1	crc:4291182041	same
-9.1	entry	.w icursor end-1	1 {bad entry index "end-1"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w icursor end-1	crc:4291182041	same
 9.1	entry	.w icursor hé中	crc:4229543761	same
 9.1	entry	.w icursor -no_such_option	crc:609026093	same
 9.1	entry	.w icursor red	crc:318564516	same
@@ -13373,10 +13373,10 @@
 9.1	entry	.w index	crc:2233422133	same
 9.1	entry	.w index {}	crc:1583389431	same
 9.1	entry	.w index x	crc:1554036849	same
-9.1	entry	.w index 99999999999999999999	1 {bad entry index "99999999999999999999"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w index 99999999999999999999	crc:1583389431	same
 9.1	entry	.w index 1.5	crc:1579695309	same
 9.1	entry	.w index -1	crc:1583389431	same
-9.1	entry	.w index end-1	1 {bad entry index "end-1"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w index end-1	crc:1583389431	same
 9.1	entry	.w index hé中	crc:4229543761	same
 9.1	entry	.w index -no_such_option	crc:609026093	same
 9.1	entry	.w index red	crc:318564516	same
@@ -13448,10 +13448,10 @@
 9.1	entry	.w xview	crc:3817236668	same
 9.1	entry	.w xview {}	crc:4291182041	same
 9.1	entry	.w xview x	crc:1554036849	same
-9.1	entry	.w xview 99999999999999999999	1 {bad entry index "99999999999999999999"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w xview 99999999999999999999	crc:4291182041	same
 9.1	entry	.w xview 1.5	crc:1579695309	same
 9.1	entry	.w xview -1	crc:4291182041	same
-9.1	entry	.w xview end-1	1 {bad entry index "end-1"} {TK ENTRY BAD_INDEX}	differs
+9.1	entry	.w xview end-1	crc:4291182041	same
 9.1	entry	.w xview hé中	crc:4229543761	same
 9.1	entry	.w xview -no_such_option	crc:609026093	same
 9.1	entry	.w xview red	crc:318564516	same
@@ -14289,10 +14289,10 @@
 9.1	menu	.w activate	crc:433605938	same
 9.1	menu	.w activate {}	crc:4291182041	same
 9.1	menu	.w activate x	crc:1547166939	same
-9.1	menu	.w activate 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w activate 99999999999999999999	crc:4291182041	same
 9.1	menu	.w activate 1.5	crc:2797342563	same
 9.1	menu	.w activate -1	crc:1035013775	same
-9.1	menu	.w activate end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w activate end-1	crc:4291182041	same
 9.1	menu	.w activate hé中	crc:1138359295	same
 9.1	menu	.w activate -no_such_option	crc:3943671954	same
 9.1	menu	.w activate red	crc:2808196197	same
@@ -14334,10 +14334,10 @@
 9.1	menu	.w delete	crc:2156594953	same
 9.1	menu	.w delete {}	crc:4291182041	same
 9.1	menu	.w delete x	crc:1547166939	same
-9.1	menu	.w delete 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w delete 99999999999999999999	crc:4291182041	same
 9.1	menu	.w delete 1.5	crc:2797342563	same
 9.1	menu	.w delete -1	crc:1035013775	same
-9.1	menu	.w delete end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w delete end-1	crc:4291182041	same
 9.1	menu	.w delete hé中	crc:1138359295	same
 9.1	menu	.w delete -no_such_option	crc:3943671954	same
 9.1	menu	.w delete red	crc:2808196197	same
@@ -14364,10 +14364,10 @@
 9.1	menu	.w entryconfigure	crc:2840577013	same
 9.1	menu	.w entryconfigure {}	crc:4291182041	same
 9.1	menu	.w entryconfigure x	crc:1547166939	same
-9.1	menu	.w entryconfigure 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w entryconfigure 99999999999999999999	crc:4291182041	same
 9.1	menu	.w entryconfigure 1.5	crc:2797342563	same
 9.1	menu	.w entryconfigure -1	crc:1035013775	same
-9.1	menu	.w entryconfigure end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w entryconfigure end-1	crc:4291182041	same
 9.1	menu	.w entryconfigure hé中	crc:1138359295	same
 9.1	menu	.w entryconfigure -no_such_option	crc:3943671954	same
 9.1	menu	.w entryconfigure red	crc:2808196197	same
@@ -14379,10 +14379,10 @@
 9.1	menu	.w index	crc:2233422133	same
 9.1	menu	.w index {}	crc:4291182041	same
 9.1	menu	.w index x	crc:1547166939	same
-9.1	menu	.w index 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w index 99999999999999999999	crc:4291182041	same
 9.1	menu	.w index 1.5	crc:2797342563	same
 9.1	menu	.w index -1	crc:1035013775	same
-9.1	menu	.w index end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w index end-1	crc:4291182041	same
 9.1	menu	.w index hé中	crc:1138359295	same
 9.1	menu	.w index -no_such_option	crc:3943671954	same
 9.1	menu	.w index red	crc:2808196197	same
@@ -14409,10 +14409,10 @@
 9.1	menu	.w invoke	crc:579438712	same
 9.1	menu	.w invoke {}	crc:4291182041	same
 9.1	menu	.w invoke x	crc:1547166939	same
-9.1	menu	.w invoke 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w invoke 99999999999999999999	crc:4291182041	same
 9.1	menu	.w invoke 1.5	crc:2797342563	same
 9.1	menu	.w invoke -1	crc:1035013775	same
-9.1	menu	.w invoke end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w invoke end-1	crc:4291182041	same
 9.1	menu	.w invoke hé中	crc:1138359295	same
 9.1	menu	.w invoke -no_such_option	crc:3943671954	same
 9.1	menu	.w invoke red	crc:2808196197	same
@@ -14439,10 +14439,10 @@
 9.1	menu	.w postcascade	crc:3202916336	same
 9.1	menu	.w postcascade {}	crc:4291182041	same
 9.1	menu	.w postcascade x	crc:1547166939	same
-9.1	menu	.w postcascade 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w postcascade 99999999999999999999	crc:4291182041	same
 9.1	menu	.w postcascade 1.5	crc:2797342563	same
 9.1	menu	.w postcascade -1	crc:1035013775	same
-9.1	menu	.w postcascade end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w postcascade end-1	crc:4291182041	same
 9.1	menu	.w postcascade hé中	crc:1138359295	same
 9.1	menu	.w postcascade -no_such_option	crc:3943671954	same
 9.1	menu	.w postcascade red	crc:2808196197	same
@@ -14454,10 +14454,10 @@
 9.1	menu	.w type	crc:609058606	same
 9.1	menu	.w type {}	crc:4291182041	same
 9.1	menu	.w type x	crc:1547166939	same
-9.1	menu	.w type 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w type 99999999999999999999	crc:4291182041	same
 9.1	menu	.w type 1.5	crc:2797342563	same
 9.1	menu	.w type -1	crc:1035013775	same
-9.1	menu	.w type end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w type end-1	crc:4291182041	same
 9.1	menu	.w type hé中	crc:1138359295	same
 9.1	menu	.w type -no_such_option	crc:3943671954	same
 9.1	menu	.w type red	crc:2808196197	same
@@ -14484,10 +14484,10 @@
 9.1	menu	.w xposition	crc:2154677642	same
 9.1	menu	.w xposition {}	0 1 {}	differs
 9.1	menu	.w xposition x	crc:1547166939	same
-9.1	menu	.w xposition 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w xposition 99999999999999999999	0 1 {}	differs
 9.1	menu	.w xposition 1.5	crc:2797342563	same
 9.1	menu	.w xposition -1	crc:1035013775	same
-9.1	menu	.w xposition end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w xposition end-1	0 1 {}	differs
 9.1	menu	.w xposition hé中	crc:1138359295	same
 9.1	menu	.w xposition -no_such_option	crc:3943671954	same
 9.1	menu	.w xposition red	crc:2808196197	same
@@ -14499,10 +14499,10 @@
 9.1	menu	.w yposition	crc:3063895417	same
 9.1	menu	.w yposition {}	crc:1583389431	same
 9.1	menu	.w yposition x	crc:1547166939	same
-9.1	menu	.w yposition 99999999999999999999	1 crc:43:2645269722 {TK MENU INDEX}	differs
+9.1	menu	.w yposition 99999999999999999999	crc:1583389431	same
 9.1	menu	.w yposition 1.5	crc:2797342563	same
 9.1	menu	.w yposition -1	crc:1035013775	same
-9.1	menu	.w yposition end-1	1 {bad menu entry index "end-1"} {TK MENU INDEX}	differs
+9.1	menu	.w yposition end-1	crc:1583389431	same
 9.1	menu	.w yposition hé中	crc:1138359295	same
 9.1	menu	.w yposition -no_such_option	crc:3943671954	same
 9.1	menu	.w yposition red	crc:2808196197	same
@@ -15853,10 +15853,10 @@
 9.1	spinbox	.w bbox	crc:408851298	same
 9.1	spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	spinbox	.w bbox x	crc:1131442617	same
-9.1	spinbox	.w bbox 99999999999999999999	1 {bad spinbox index "99999999999999999999"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	spinbox	.w bbox 1.5	crc:3485728468	same
 9.1	spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	spinbox	.w bbox end-1	1 {bad spinbox index "end-1"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w bbox end-1	0 {3 -4 0 14} {}	differs
 9.1	spinbox	.w bbox hé中	crc:134980850	same
 9.1	spinbox	.w bbox -no_such_option	crc:3388030394	same
 9.1	spinbox	.w bbox red	crc:4198659107	same
@@ -15868,10 +15868,10 @@
 9.1	spinbox	.w delete	crc:1738193483	same
 9.1	spinbox	.w delete {}	crc:4291182041	same
 9.1	spinbox	.w delete x	crc:1131442617	same
-9.1	spinbox	.w delete 99999999999999999999	1 {bad spinbox index "99999999999999999999"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	spinbox	.w delete 1.5	crc:3485728468	same
 9.1	spinbox	.w delete -1	crc:4291182041	same
-9.1	spinbox	.w delete end-1	1 {bad spinbox index "end-1"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w delete end-1	crc:4291182041	same
 9.1	spinbox	.w delete hé中	crc:134980850	same
 9.1	spinbox	.w delete -no_such_option	crc:3388030394	same
 9.1	spinbox	.w delete red	crc:4198659107	same
@@ -15898,10 +15898,10 @@
 9.1	spinbox	.w icursor	crc:630910309	same
 9.1	spinbox	.w icursor {}	crc:4291182041	same
 9.1	spinbox	.w icursor x	crc:1131442617	same
-9.1	spinbox	.w icursor 99999999999999999999	1 {bad spinbox index "99999999999999999999"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	spinbox	.w icursor 1.5	crc:3485728468	same
 9.1	spinbox	.w icursor -1	crc:4291182041	same
-9.1	spinbox	.w icursor end-1	1 {bad spinbox index "end-1"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w icursor end-1	crc:4291182041	same
 9.1	spinbox	.w icursor hé中	crc:134980850	same
 9.1	spinbox	.w icursor -no_such_option	crc:3388030394	same
 9.1	spinbox	.w icursor red	crc:4198659107	same
@@ -15928,10 +15928,10 @@
 9.1	spinbox	.w index	crc:2233422133	same
 9.1	spinbox	.w index {}	crc:1583389431	same
 9.1	spinbox	.w index x	crc:1131442617	same
-9.1	spinbox	.w index 99999999999999999999	1 {bad spinbox index "99999999999999999999"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w index 99999999999999999999	crc:1583389431	same
 9.1	spinbox	.w index 1.5	crc:3485728468	same
 9.1	spinbox	.w index -1	crc:1583389431	same
-9.1	spinbox	.w index end-1	1 {bad spinbox index "end-1"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w index end-1	crc:1583389431	same
 9.1	spinbox	.w index hé中	crc:134980850	same
 9.1	spinbox	.w index -no_such_option	crc:3388030394	same
 9.1	spinbox	.w index red	crc:4198659107	same
@@ -16033,10 +16033,10 @@
 9.1	spinbox	.w xview	crc:3817236668	same
 9.1	spinbox	.w xview {}	crc:4291182041	same
 9.1	spinbox	.w xview x	crc:1131442617	same
-9.1	spinbox	.w xview 99999999999999999999	1 {bad spinbox index "99999999999999999999"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w xview 99999999999999999999	crc:4291182041	same
 9.1	spinbox	.w xview 1.5	crc:3485728468	same
 9.1	spinbox	.w xview -1	crc:4291182041	same
-9.1	spinbox	.w xview end-1	1 {bad spinbox index "end-1"} {TK SPINBOX BAD_INDEX}	differs
+9.1	spinbox	.w xview end-1	crc:4291182041	same
 9.1	spinbox	.w xview hé中	crc:134980850	same
 9.1	spinbox	.w xview -no_such_option	crc:3388030394	same
 9.1	spinbox	.w xview red	crc:4198659107	same
@@ -16444,7 +16444,7 @@
 9.1	ttk::combobox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::combobox	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w bbox end-1	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::combobox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w bbox red	crc:3405560290	same
@@ -16474,7 +16474,7 @@
 9.1	ttk::combobox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w delete 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w delete -1	crc:4291182041	same
-9.1	ttk::combobox	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w delete end-1	crc:4291182041	same
 9.1	ttk::combobox	.w delete hé中	crc:2420020493	same
 9.1	ttk::combobox	.w delete -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w delete red	crc:3405560290	same
@@ -16504,7 +16504,7 @@
 9.1	ttk::combobox	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w icursor -1	crc:4291182041	same
-9.1	ttk::combobox	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w icursor end-1	crc:4291182041	same
 9.1	ttk::combobox	.w icursor hé中	crc:2420020493	same
 9.1	ttk::combobox	.w icursor -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w icursor red	crc:3405560290	same
@@ -16519,7 +16519,7 @@
 9.1	ttk::combobox	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::combobox	.w index 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w index -1	crc:1583389431	same
-9.1	ttk::combobox	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w index end-1	crc:1583389431	same
 9.1	ttk::combobox	.w index hé中	crc:2420020493	same
 9.1	ttk::combobox	.w index -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w index red	crc:3405560290	same
@@ -16594,7 +16594,7 @@
 9.1	ttk::combobox	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::combobox	.w xview 1.5	crc:3547983339	same
 9.1	ttk::combobox	.w xview -1	crc:4291182041	same
-9.1	ttk::combobox	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::combobox	.w xview end-1	crc:4291182041	same
 9.1	ttk::combobox	.w xview hé中	crc:2420020493	same
 9.1	ttk::combobox	.w xview -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w xview red	crc:3405560290	same
@@ -16764,7 +16764,7 @@
 9.1	ttk::entry	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::entry	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::entry	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w bbox end-1	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox hé中	crc:2420020493	same
 9.1	ttk::entry	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w bbox red	crc:3405560290	same
@@ -16779,7 +16779,7 @@
 9.1	ttk::entry	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w delete 1.5	crc:3547983339	same
 9.1	ttk::entry	.w delete -1	crc:4291182041	same
-9.1	ttk::entry	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w delete end-1	crc:4291182041	same
 9.1	ttk::entry	.w delete hé中	crc:2420020493	same
 9.1	ttk::entry	.w delete -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w delete red	crc:3405560290	same
@@ -16809,7 +16809,7 @@
 9.1	ttk::entry	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::entry	.w icursor -1	crc:4291182041	same
-9.1	ttk::entry	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w icursor end-1	crc:4291182041	same
 9.1	ttk::entry	.w icursor hé中	crc:2420020493	same
 9.1	ttk::entry	.w icursor -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w icursor red	crc:3405560290	same
@@ -16824,7 +16824,7 @@
 9.1	ttk::entry	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::entry	.w index 1.5	crc:3547983339	same
 9.1	ttk::entry	.w index -1	crc:1583389431	same
-9.1	ttk::entry	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w index end-1	crc:1583389431	same
 9.1	ttk::entry	.w index hé中	crc:2420020493	same
 9.1	ttk::entry	.w index -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w index red	crc:3405560290	same
@@ -16884,7 +16884,7 @@
 9.1	ttk::entry	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::entry	.w xview 1.5	crc:3547983339	same
 9.1	ttk::entry	.w xview -1	crc:4291182041	same
-9.1	ttk::entry	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::entry	.w xview end-1	crc:4291182041	same
 9.1	ttk::entry	.w xview hé中	crc:2420020493	same
 9.1	ttk::entry	.w xview -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w xview red	crc:3405560290	same
@@ -18672,7 +18672,7 @@
 9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::spinbox	.w bbox end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w bbox end-1	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w bbox red	crc:3405560290	same
@@ -18687,7 +18687,7 @@
 9.1	ttk::spinbox	.w delete 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w delete 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w delete -1	crc:4291182041	same
-9.1	ttk::spinbox	.w delete end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w delete end-1	crc:4291182041	same
 9.1	ttk::spinbox	.w delete hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w delete -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w delete red	crc:3405560290	same
@@ -18717,7 +18717,7 @@
 9.1	ttk::spinbox	.w icursor 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w icursor 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w icursor -1	crc:4291182041	same
-9.1	ttk::spinbox	.w icursor end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w icursor end-1	crc:4291182041	same
 9.1	ttk::spinbox	.w icursor hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w icursor -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w icursor red	crc:3405560290	same
@@ -18732,7 +18732,7 @@
 9.1	ttk::spinbox	.w index 99999999999999999999	crc:1583389431	same
 9.1	ttk::spinbox	.w index 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w index -1	crc:1583389431	same
-9.1	ttk::spinbox	.w index end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w index end-1	crc:1583389431	same
 9.1	ttk::spinbox	.w index hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w index -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w index red	crc:3405560290	same
@@ -18807,7 +18807,7 @@
 9.1	ttk::spinbox	.w xview 99999999999999999999	crc:4291182041	same
 9.1	ttk::spinbox	.w xview 1.5	crc:3547983339	same
 9.1	ttk::spinbox	.w xview -1	crc:4291182041	same
-9.1	ttk::spinbox	.w xview end-1	1 {bad entry index "end-1"} {TTK ENTRY INDEX}	differs
+9.1	ttk::spinbox	.w xview end-1	crc:4291182041	same
 9.1	ttk::spinbox	.w xview hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w xview -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w xview red	crc:3405560290	same

@@ -606,6 +606,9 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         if (i < 0) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
         return @min(i, n - 1);
     } else |_| {}
+    // Tk 9.1 reads end-1 and an integer past 64 bits as an index
+    // (TkGetIntForIndex in GetMenuIndex of tkMenu.c).
+    if (it.tcl9()) if (options.managedIndex9(text, n - 1)) |i| return @min(i, n - 1);
     if (it.tcl9()) if (idIndex(w, text)) |i| return @intCast(i);
     for (d.entries.items, 0..) |*en, i| {
         if (!en.has(.label)) continue;
