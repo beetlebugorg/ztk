@@ -82,8 +82,9 @@ const s = ttk_widgets.s;
 /// The options of `ttk::panedwindow`, in the order of `wish`.
 const ttk_specs = options.withHidden(&[_]Spec{
     .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "vertical", .words = &orient_words, .create_only8 = true },
-    s("-width", "width", "Width", .pixels, "0"),
-    s("-height", "height", "Height", .pixels, "0"),
+    // Integers in Tk (TK_OPTION_INT of ttkPanedwindow.c).
+    s("-width", "width", "Width", .int, "0"),
+    s("-height", "height", "Height", .int, "0"),
     ttk_widgets.takefocus_none,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
@@ -215,7 +216,11 @@ fn placeSashesAtSize(w: *Widget) void {
     if (d.panes.items.len == 0) return;
     const hz = horizontal(w);
     const o = if (hz) options.get(w, "-width") else options.get(w, "-height");
-    const own: i32 = if (o.value == .pixels) @intCast(@min(o.value.pixels, num.max_px)) else 0;
+    const own: i32 = switch (o.value) {
+        .pixels => |v| @intCast(@min(v, num.max_px)),
+        .int => |v| @intCast(std.math.clamp(v, 0, num.max_px)),
+        else => 0,
+    };
     const avail = if (own > 0) own else @max(if (hz) w.geom.w else w.geom.h, 0);
     // The panes keep their request first, so a new size changes only the share.
     for (d.panes.items) |p| if (!p.req_seen) {
@@ -336,6 +341,9 @@ fn reqSize(w: *Widget) geom.Size {
     const oh = options.get(w, "-height");
     if (ow.value == .pixels and (w.class.ttk and ow.value.pixels > 0 or !w.class.ttk and ow.set and ow.text.len > 0)) size.w = ow.value.pixels;
     if (oh.value == .pixels and (w.class.ttk and oh.value.pixels > 0 or !w.class.ttk and oh.set and oh.text.len > 0)) size.h = oh.value.pixels;
+    // The sizes of a ttk panedwindow are integers.
+    if (ow.value == .int and ow.value.int > 0) size.w = @intCast(@min(ow.value.int, num.max_px));
+    if (oh.value == .int and oh.value.int > 0) size.h = @intCast(@min(oh.value.int, num.max_px));
     return size;
 }
 

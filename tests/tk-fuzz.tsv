@@ -6347,10 +6347,10 @@
 8.6		ttk::panedwindow .w -cursor bad	crc:1378436803	same
 8.6	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 8.6		ttk::panedwindow .w -height 10	crc:1619565830	same
-8.6		ttk::panedwindow .w -height 1c	0 .w {}	differs
-8.6		ttk::panedwindow .w -height 2.5p	0 .w {}	differs
+8.6		ttk::panedwindow .w -height 1c	crc:1622792216	same
+8.6		ttk::panedwindow .w -height 2.5p	crc:3885396686	same
 8.6		ttk::panedwindow .w -height -3	crc:1619565830	same
-8.6		ttk::panedwindow .w -height x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		ttk::panedwindow .w -height x	crc:1741025496	same
 8.6	ttk::panedwindow	.w cget -height	crc:1583389431	same
 8.6		ttk::panedwindow .w -orient horizontal	crc:1619565830	same
 8.6		ttk::panedwindow .w -orient vertical	crc:1619565830	same
@@ -6367,10 +6367,10 @@
 8.6		ttk::panedwindow .w -takefocus {}	crc:1619565830	same
 8.6	ttk::panedwindow	.w cget -takefocus	crc:4291182041	same
 8.6		ttk::panedwindow .w -width 10	crc:1619565830	same
-8.6		ttk::panedwindow .w -width 1c	0 .w {}	differs
-8.6		ttk::panedwindow .w -width 2.5p	0 .w {}	differs
+8.6		ttk::panedwindow .w -width 1c	crc:1622792216	same
+8.6		ttk::panedwindow .w -width 2.5p	crc:3885396686	same
 8.6		ttk::panedwindow .w -width -3	crc:1619565830	same
-8.6		ttk::panedwindow .w -width x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		ttk::panedwindow .w -width x	crc:1741025496	same
 8.6	ttk::panedwindow	.w cget -width	crc:1583389431	same
 8.6	ttk::panedwindow	.w	crc:1515532442	same
 8.6	ttk::panedwindow	.w configure	crc:1871227965	same
@@ -7785,7 +7785,7 @@
 8.6		ttk::treeview .w -emptytext -1	0 .w {}	extension
 8.6		ttk::treeview .w -emptytext {}	0 .w {}	extension
 8.6	ttk::treeview	.w cget -emptytext	0 {} {}	extension
-8.6		ttk::treeview .w -headingheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	extension
+8.6		ttk::treeview .w -headingheight x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -headingheight 1	0 .w {}	extension
 8.6		ttk::treeview .w -headingheight -1	0 .w {}	extension
 8.6		ttk::treeview .w -headingheight {}	0 .w {}	extension
@@ -7800,7 +7800,7 @@
 8.6		ttk::treeview .w -padding -1	crc:1619565830	same
 8.6		ttk::treeview .w -padding {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -padding	crc:4291182041	same
-8.6		ttk::treeview .w -rowheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	extension
+8.6		ttk::treeview .w -rowheight x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -rowheight 1	0 .w {}	extension
 8.6		ttk::treeview .w -rowheight -1	0 .w {}	extension
 8.6		ttk::treeview .w -rowheight {}	0 .w {}	extension
@@ -17638,10 +17638,10 @@
 9.1		ttk::panedwindow .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
 9.1	ttk::panedwindow	.w cget -cursor	crc:4291182041	same
 9.1		ttk::panedwindow .w -height 10	crc:1619565830	same
-9.1		ttk::panedwindow .w -height 1c	0 .w {}	differs
-9.1		ttk::panedwindow .w -height 2.5p	0 .w {}	differs
+9.1		ttk::panedwindow .w -height 1c	crc:4152087033	same
+9.1		ttk::panedwindow .w -height 2.5p	crc:3497186664	same
 9.1		ttk::panedwindow .w -height -3	crc:1619565830	same
-9.1		ttk::panedwindow .w -height x	1 {expected screen distance but got "x"} {TK VALUE PIXELS}	differs
+9.1		ttk::panedwindow .w -height x	crc:3868657917	same
 9.1	ttk::panedwindow	.w cget -height	crc:1583389431	same
 9.1		ttk::panedwindow .w -orient horizontal	crc:1619565830	same
 9.1		ttk::panedwindow .w -orient vertical	crc:1619565830	same
@@ -17658,10 +17658,10 @@
 9.1		ttk::panedwindow .w -takefocus {}	crc:1619565830	same
 9.1	ttk::panedwindow	.w cget -takefocus	crc:4291182041	same
 9.1		ttk::panedwindow .w -width 10	crc:1619565830	same
-9.1		ttk::panedwindow .w -width 1c	0 .w {}	differs
-9.1		ttk::panedwindow .w -width 2.5p	0 .w {}	differs
+9.1		ttk::panedwindow .w -width 1c	crc:4152087033	same
+9.1		ttk::panedwindow .w -width 2.5p	crc:3497186664	same
 9.1		ttk::panedwindow .w -width -3	crc:1619565830	same
-9.1		ttk::panedwindow .w -width x	1 {expected screen distance but got "x"} {TK VALUE PIXELS}	differs
+9.1		ttk::panedwindow .w -width x	crc:3868657917	same
 9.1	ttk::panedwindow	.w cget -width	crc:1583389431	same
 9.1	ttk::panedwindow	.w	crc:1515532442	same
 9.1	ttk::panedwindow	.w configure	crc:1871227965	same
@@ -19076,7 +19076,7 @@
 9.1		ttk::treeview .w -emptytext -1	0 .w {}	extension
 9.1		ttk::treeview .w -emptytext {}	0 .w {}	extension
 9.1	ttk::treeview	.w cget -emptytext	0 {} {}	extension
-9.1		ttk::treeview .w -headingheight x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::treeview .w -headingheight x	crc:3868657917	same
 9.1		ttk::treeview .w -headingheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight -1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight {}	0 .w {}	differs
@@ -19091,7 +19091,7 @@
 9.1		ttk::treeview .w -padding -1	crc:1619565830	same
 9.1		ttk::treeview .w -padding {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -padding	crc:4291182041	same
-9.1		ttk::treeview .w -rowheight x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::treeview .w -rowheight x	crc:3868657917	same
 9.1		ttk::treeview .w -rowheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -rowheight -1	crc:1619565830	same
 9.1		ttk::treeview .w -rowheight {}	0 .w {}	differs
