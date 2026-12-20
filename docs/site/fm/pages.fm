@@ -155,6 +155,7 @@ docs/commands/shortcut.md commands/shortcut/ ztk::shortcut
 docs/commands/tooltip.md commands/tooltip/ ztk::tooltip
 docs/commands/titlebar.md commands/titlebar/ ztk::titlebar
 docs/commands/accessible.md commands/accessible/ ztk::accessible
+docs/commands/announce.md commands/announce/ ztk::announce
 docs/commands/draw.md commands/draw/ ztk::draw
 docs/commands/pdfview.md commands/pdfview/ ztk::pdfview
 docs/commands/scene.md commands/scene/ ztk::scene

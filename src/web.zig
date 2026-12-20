@@ -723,11 +723,12 @@ fn a11yNode(w: *ztk.widget.Widget, ox: i32, oy: i32) !void {
         if (a11y_buf.items.len > 1) try a11y_buf.append(gpa, ',');
         try a11y_buf.appendSlice(gpa, "{\"path\":");
         try appendJsonString(&a11y_buf, w.path);
+        const a11y = @import("a11y.zig");
         try a11y_buf.appendSlice(gpa, ",\"role\":");
-        try appendJsonString(&a11y_buf, w.class.role);
+        try appendJsonString(&a11y_buf, if (a11y.getText(w, .role).len > 0) a11y.getText(w, .role) else w.class.role);
         try a11y_buf.appendSlice(gpa, ",\"name\":");
-        try appendJsonString(&a11y_buf, @import("a11y.zig").nameOf(w));
-        try a11y_buf.print(gpa, ",\"x\":{d},\"y\":{d},\"w\":{d},\"h\":{d},\"selected\":{},\"disabled\":{},\"focus\":{}}}", .{ x, y, w.geom.w, w.geom.h, w.state.selected, w.state.disabled, w.state.focus });
+        try appendJsonString(&a11y_buf, a11y.nameOf(w));
+        try a11y_buf.print(gpa, ",\"x\":{d},\"y\":{d},\"w\":{d},\"h\":{d},\"selected\":{},\"disabled\":{},\"focus\":{},\"live\":\"{s}\"}}", .{ x, y, w.geom.w, w.geom.h, w.state.selected, w.state.disabled, w.state.focus, @tagName(a11y.liveOf(w)) });
     }
     for (w.children.items) |c| try a11yNode(c, x, y);
 }
@@ -743,6 +744,31 @@ export fn ztk_a11y() usize {
 
 export fn ztk_a11y_ptr() [*]const u8 {
     return a11y_buf.items.ptr;
+}
+
+var said_buf: std.ArrayListUnmanaged(u8) = .empty;
+var said_seen: u64 = 0;
+
+/// The texts said to the screen readers since the last call, from
+/// `ztk::announce` and the live regions (ztk#2466), as JSON: a list of
+/// [politeness, text]. The page puts each one in its live region.
+export fn ztk_announced() usize {
+    said_buf.clearRetainingCapacity();
+    said_buf.append(gpa, '[') catch return 0;
+    const log = &app.a11y_log;
+    for (log.since(said_seen), 0..) |e, i| {
+        if (i > 0) said_buf.append(gpa, ',') catch return 0;
+        said_buf.print(gpa, "[\"{s}\",", .{@tagName(e.politeness)}) catch return 0;
+        appendJsonString(&said_buf, e.text) catch return 0;
+        said_buf.append(gpa, ']') catch return 0;
+    }
+    said_seen = log.count;
+    said_buf.append(gpa, ']') catch return 0;
+    return said_buf.items.len;
+}
+
+export fn ztk_announced_ptr() [*]const u8 {
+    return said_buf.items.ptr;
 }
 
 /// The files that the page gave, by name: the style sheets of the examples.

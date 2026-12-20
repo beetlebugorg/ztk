@@ -456,6 +456,9 @@ pub const App = struct {
     /// The hub of the apps of the process (hub.zig), and whether this app made it.
     hub: *Hub = undefined,
     hub_owned: bool = false,
+    /// The texts spoken by the screen readers: the last of `ztk::announce`
+    /// and of the live regions (`a11y.zig`).
+    a11y_log: @import("a11y.zig").Log = .{},
     /// True while `exit` destroys the windows before the process ends.
     exiting: bool = false,
     /// Called by `exit` before it destroys the windows: the `ztk` program
@@ -867,6 +870,7 @@ pub const App = struct {
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
+        app.a11y_log.deinit(app.gpa);
         if (app.stats.rings) |g| app.gpa.destroy(g);
         app.stats.rings = null;
         if (app.chan_wake) |cw| cw.deinit(app.gpa);
@@ -2058,6 +2062,8 @@ pub const App = struct {
         app.stats.end(.layout, wall.*());
         app.fitTop(top, wms);
         app.mediaCheck(top, wms);
+        // A live region whose text changed is spoken (ztk#2466).
+        if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, win);
         app.syncMinSize(top, wms, win);
         top.dirty.style = false;
         top.dirty.measure = false;

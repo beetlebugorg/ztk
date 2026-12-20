@@ -17,6 +17,16 @@
 //! pixels of the window. The strings of a node point into the widgets:
 //! they are valid until the next change of the widget tree.
 //!
+//! A live region (ztk#2466) is a widget with the role `status` or
+//! `alert`, or with `-live polite` or `-live assertive`: when its name
+//! changes, `checkLive` gives the new text to the screen readers on the
+//! next frame, and the focus stays where it is. The widget keeps the
+//! text that it said last, so a frame with no change says nothing. An
+//! empty text says nothing. `ztk::announce` says a text with no widget.
+//! Each text that goes to the screen readers goes in a log of the last
+//! 32 too, which `ztk::announce` with no argument gives, so a script and
+//! a headless test see what was said.
+//!
 //! The web build has the same data as JSON (`web.zig`). The Win32
 //! backend gives the list to UI Automation (`platform/winuia.zig`).
 //! Copyright (c) 2026 Jeremy Collins
@@ -30,6 +40,81 @@ const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 
 pub const Node = plat.AccessNode;
+pub const Politeness = plat.Politeness;
+
+/// The texts said to the screen readers, the last `max` of them, with a
+/// count of all, so a reader such as the web page takes each one once.
+pub const Log = struct {
+    pub const max = 32;
+    pub const Entry = struct { text: []const u8, politeness: Politeness };
+    entries: std.ArrayListUnmanaged(Entry) = .empty,
+    /// The count of all the texts said since the start.
+    count: u64 = 0,
+    /// The count of widgets that were made live regions: while it is 0,
+    /// a frame checks no widget.
+    live_widgets: u32 = 0,
+
+    pub fn add(l: *Log, gpa: std.mem.Allocator, text: []const u8, politeness: Politeness) !void {
+        const copy = try gpa.dupe(u8, text);
+        errdefer gpa.free(copy);
+        if (l.entries.items.len == max) {
+            gpa.free(l.entries.orderedRemove(0).text);
+        }
+        try l.entries.append(gpa, .{ .text = copy, .politeness = politeness });
+        l.count += 1;
+    }
+
+    /// The entries said after the first `seen` texts.
+    pub fn since(l: *const Log, seen: u64) []const Entry {
+        const new = @min(l.count -| seen, l.entries.items.len);
+        return l.entries.items[l.entries.items.len - new ..];
+    }
+
+    pub fn deinit(l: *Log, gpa: std.mem.Allocator) void {
+        for (l.entries.items) |e| gpa.free(e.text);
+        l.entries.deinit(gpa);
+    }
+};
+
+/// How a screen reader speaks a change of the name of `w`: the option
+/// `-live`, else from the role: `status` is polite and `alert` is
+/// assertive, as on the web. Off for each other widget.
+pub fn liveOf(w: *const Widget) Politeness {
+    const t = w.a11y orelse return .off;
+    if (std.meta.stringToEnum(Politeness, t.get(.live))) |p| return p;
+    const role = t.get(.role);
+    if (std.mem.eql(u8, role, "status")) return .polite;
+    if (std.mem.eql(u8, role, "alert")) return .assertive;
+    return .off;
+}
+
+/// Says `text` to the screen readers of the window `win`, and keeps it
+/// in the log of the app.
+pub fn announce(app: *App, win: ?*plat.Window, text: []const u8, politeness: Politeness) !void {
+    if (text.len == 0 or politeness == .off) return;
+    try app.a11y_log.add(app.gpa, text, politeness);
+    if (win) |w| app.platform.announce(w, text, politeness);
+}
+
+/// Says the new name of each live region of the window of `top` whose
+/// name changed since it last said one.
+pub fn checkLive(app: *App, top: *Widget, win: *plat.Window) void {
+    checkTree(app, top, win) catch {};
+}
+
+fn checkTree(app: *App, w: *Widget, win: *plat.Window) !void {
+    if (w.a11y) |t| {
+        const live = liveOf(w);
+        if (live != .off) {
+            const name = nameOf(w);
+            if (!std.mem.eql(u8, name, t.said)) {
+                try t.setSaid(app.gpa, name);
+                if (w.mapped) try announce(app, win, name, live);
+            }
+        }
+    }
+    for (w.children.items) |c| if (!c.isToplevel()) try checkTree(app, c, win);
+}
 
 /// The id of a widget: a hash of its path.
 pub fn idOf(path: []const u8) u64 {
@@ -121,6 +206,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
             .disabled = w.state.disabled,
             .selected = w.state.selected,
             .focused = w.state.focus,
+            .live = liveOf(w),
         });
     }
     for (w.children.items) |c| try walk(gpa, c, x, y, me, out);
@@ -143,14 +229,25 @@ pub fn find(root: *Widget, id: u64) ?*Widget {
 pub const Texts = struct {
     text: std.EnumArray(Key, []const u8) = .initFill(""),
 
-    /// The keys: the attributes of `tk accessible` of Tk 9.1.
-    pub const Key = enum { name, description, role, value, state, action, help };
+    /// The text that a live region said last (`checkLive`).
+    said: []const u8 = "",
+
+    /// The keys: the attributes of `tk accessible` of Tk 9.1, and the
+    /// politeness of a live region (`-live` of `ztk::accessible`).
+    pub const Key = enum { name, description, role, value, state, action, help, live };
 
     pub fn get(t: *const Texts, k: Key) []const u8 {
         return t.text.get(k);
     }
 
+    pub fn setSaid(t: *Texts, gpa: std.mem.Allocator, text: []const u8) !void {
+        const copy = if (text.len > 0) try gpa.dupe(u8, text) else "";
+        if (t.said.len > 0) gpa.free(t.said);
+        t.said = copy;
+    }
+
     pub fn destroy(t: *Texts, gpa: std.mem.Allocator) void {
+        if (t.said.len > 0) gpa.free(t.said);
         for (t.text.values) |v| if (v.len > 0) gpa.free(v);
         gpa.destroy(t);
     }
@@ -171,10 +268,17 @@ pub fn setOne(w: *Widget, k: Texts.Key, v: []const u8) !void {
         w.a11y = t;
     }
     const t = w.a11y.?;
+    const was_live = liveOf(w) != .off;
     const copy = if (v.len > 0) try gpa.dupe(u8, v) else "";
     const old = t.text.get(k);
     if (old.len > 0) gpa.free(old);
     t.text.set(k, copy);
+    // A widget that becomes a live region says its next change, not the
+    // text that it shows now.
+    if (!was_live and liveOf(w) != .off) {
+        try t.setSaid(gpa, nameOf(w));
+        w.app.a11y_log.live_widgets += 1;
+    }
 }
 
 pub fn setText(w: *Widget, name: ?[]const u8, description: ?[]const u8) !void {
@@ -182,27 +286,79 @@ pub fn setText(w: *Widget, name: ?[]const u8, description: ?[]const u8) !void {
     if (description) |d| try setOne(w, .description, d);
 }
 
-/// `ztk::accessible PATH ?-name TEXT? ?-description TEXT?`: sets what a
-/// screen reader says about the widget. With no option, gives a dict of
-/// both.
+/// `ztk::accessible PATH ?-name TEXT? ?-description TEXT? ?-role ROLE?
+/// ?-live off|polite|assertive?`: sets what a screen reader says about
+/// the widget, and makes it a live region. With no option, gives a dict
+/// of the four, with the role of the class when none was set, and the
+/// politeness that the role gives when `-live` was not set.
 pub fn cmdAccessible(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = App.of(it);
-    if (argv.len < 2 or argv.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::accessible pathName ?-name text? ?-description text?\"", .{});
+    if (argv.len < 2 or argv.len % 2 != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::accessible pathName ?-option value ...?\"", .{});
     const path = try it.str(argv[1]);
     const w = app.find(path) orelse return @import("options.zig").badWindow(it, path);
     if (argv.len == 2) {
-        const words = [_]ztcl.Value{ .{ .str = "-name" }, .{ .str = getText(w, .name) }, .{ .str = "-description" }, .{ .str = getText(w, .description) } };
+        const role = if (getText(w, .role).len > 0) getText(w, .role) else w.class.role;
+        const words = [_]ztcl.Value{
+            .{ .str = "-name" },        .{ .str = getText(w, .name) },
+            .{ .str = "-description" }, .{ .str = getText(w, .description) },
+            .{ .str = "-role" },        .{ .str = role },
+            .{ .str = "-live" },        .{ .str = @tagName(liveOf(w)) },
+        };
         return ztcl.value.wrapList(it.alloc(), try it.alloc().dupe(ztcl.Value, &words));
     }
-    var name: ?[]const u8 = null;
-    var desc: ?[]const u8 = null;
+    // Each option is checked before any is set.
     var i: usize = 2;
     while (i < argv.len) : (i += 2) {
         const k = try it.str(argv[i]);
-        const v = try it.str(argv[i + 1]);
-        if (std.mem.eql(u8, k, "-name")) name = v else if (std.mem.eql(u8, k, "-description")) desc = v else return options.failCode(it, "TCL LOOKUP INDEX option", k, "bad option \"{s}\": must be -name or -description", .{k});
+        const key = optionKey(k) orelse return options.failCode(it, "TCL LOOKUP INDEX option", k, "bad option \"{s}\": must be -name, -description, -role, or -live", .{k});
+        if (key == .live) {
+            const v = try it.str(argv[i + 1]);
+            if (std.meta.stringToEnum(Politeness, v) == null) return options.failCode(it, "TCL LOOKUP INDEX politeness", v, "bad politeness \"{s}\": must be off, polite, or assertive", .{v});
+        }
     }
-    try setText(w, name, desc);
+    i = 2;
+    while (i < argv.len) : (i += 2) {
+        setOne(w, optionKey(try it.str(argv[i])).?, try it.str(argv[i + 1])) catch return error.OutOfMemory;
+    }
+    return ztcl.Value.empty;
+}
+
+fn optionKey(k: []const u8) ?Texts.Key {
+    const map = [_]struct { []const u8, Texts.Key }{ .{ "-name", .name }, .{ "-description", .description }, .{ "-role", .role }, .{ "-live", .live } };
+    for (map) |m| if (std.mem.eql(u8, k, m[0])) return m[1];
+    return null;
+}
+
+/// `ztk::announce TEXT ?-politeness polite|assertive?`: says a text to
+/// the screen readers, polite by default, with no widget and with the
+/// focus where it is. With no argument, gives the last texts said, of
+/// `ztk::announce` and of the live regions, as a list of politeness and
+/// text pairs, the oldest first.
+pub fn cmdAnnounce(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    const app = App.of(it);
+    if (argv.len == 1) {
+        const items = app.a11y_log.entries.items;
+        const words = try it.alloc().alloc(ztcl.Value, items.len * 2);
+        for (items, 0..) |e, n| {
+            words[2 * n] = .{ .str = @tagName(e.politeness) };
+            words[2 * n + 1] = .{ .str = try it.alloc().dupe(u8, e.text) };
+        }
+        return ztcl.value.wrapList(it.alloc(), words);
+    }
+    if (argv.len != 2 and argv.len != 4) return it.wrongArgs("ztk::announce ?text? ?-politeness polite|assertive?");
+    var politeness: Politeness = .polite;
+    if (argv.len == 4) {
+        const k = try it.str(argv[2]);
+        if (!std.mem.eql(u8, k, "-politeness")) return options.failCode(it, "TCL LOOKUP INDEX option", k, "bad option \"{s}\": must be -politeness", .{k});
+        const v = try it.str(argv[3]);
+        politeness = std.meta.stringToEnum(Politeness, v) orelse .off;
+        if (politeness == .off) return options.failCode(it, "TCL LOOKUP INDEX politeness", v, "bad politeness \"{s}\": must be polite or assertive", .{v});
+    }
+    const text = try it.str(argv[1]);
+    // The window of the focus, else the main window.
+    const top: ?*Widget = if (app.focus.current) |f| f.toplevel() else app.root;
+    const win = if (top) |t| app.winOf(t) else null;
+    announce(app, win, text, politeness) catch return error.OutOfMemory;
     return ztcl.Value.empty;
 }
 
@@ -236,7 +392,7 @@ pub fn tkAccessible(it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.
     }
     const set = std.mem.startsWith(u8, sub, "set_acc_");
     if (set or std.mem.startsWith(u8, sub, "get_acc_")) {
-        if (std.meta.stringToEnum(Texts.Key, sub[8..])) |k| {
+        if (std.meta.stringToEnum(Texts.Key, sub[8..])) |k| if (k != .live) {
             if (set) {
                 if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk accessible {s} window value\"", .{sub});
                 setOne(w, k, try it.str(argv[4])) catch return error.OutOfMemory;
@@ -244,7 +400,7 @@ pub fn tkAccessible(it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!ztcl.
             }
             if (argv.len != 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"tk accessible {s} window\"", .{sub});
             return .{ .str = try it.alloc().dupe(u8, getText(w, k)) };
-        }
+        };
     }
     return it.fail("unknown or ambiguous subcommand \"{s}\": must be add_acc_object, check_screenreader, emit_focus_change, emit_selection_change, get_acc_action, get_acc_description, get_acc_help, get_acc_name, get_acc_role, get_acc_state, get_acc_value, set_acc_action, set_acc_description, set_acc_help, set_acc_name, set_acc_role, set_acc_state, or set_acc_value", .{sub});
 }

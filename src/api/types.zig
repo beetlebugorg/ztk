@@ -173,6 +173,13 @@ pub const AfterIdle = struct { command: Callback(Press) };
 /// The id of a timer of `after`.
 pub const Id = struct { id: []const u8 };
 
+/// The text and the politeness of `ztk::announce`.
+pub const Announce = struct {
+    text: []const u8,
+    /// `polite` (the default) or `assertive`.
+    politeness: ?[]const u8 = null,
+};
+
 /// The text and the options of `ztk::toast`.
 pub const Toast = struct {
     text: []const u8,
@@ -1220,7 +1227,9 @@ pub const NativeTextField = struct { text: ?[]const u8 = null, placeholder: ?[]c
 /// The options of a native text view.
 pub const NativeTextView = struct { text: ?[]const u8 = null, font: ?[]const u8 = null, editable: ?bool = null, hidden: ?bool = null };
 /// The accessible name and description of a widget.
-pub const Accessible = struct { name: ?[]const u8 = null, description: ?[]const u8 = null };
+/// The options of `ztk::accessible`: the role `status` or `alert`, or
+/// `live` (`off`, `polite`, or `assertive`), makes a live region.
+pub const Accessible = struct { name: ?[]const u8 = null, description: ?[]const u8 = null, role: ?[]const u8 = null, live: ?[]const u8 = null };
 /// A menu widget.
 pub const MenuArg = struct { menu: Widget };
 /// A word to look up and its point in the window.

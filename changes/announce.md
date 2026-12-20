@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- `ztk::announce TEXT ?-politeness polite|assertive?` gives a text to the screen reader with the focus where it is, and `ztk::accessible W -role status|alert` or `-live polite|assertive` makes a live region, whose new text the screen reader says. `tk accessible set_acc_role W status` of Tk 9.1 does the same. They go to AT-SPI on Wayland, UI Automation on Windows, VoiceOver on macOS and iOS, and `aria-live` on the web; `ztk::announce` with no argument gives the texts said (ztk#2466).

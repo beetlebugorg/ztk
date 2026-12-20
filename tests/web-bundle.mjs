@@ -83,4 +83,18 @@ check(bundle.evalText("set ::prefix").result === "1", "the variable of the prefi
 check(bundle.printed() === plain.printed() && bundle.printed().length > 0, `the same output: ${JSON.stringify(bundle.printed())}`);
 const b = bundle.frame();
 check(a.w === b.w && a.h === b.h && a.px.equals(b.px), `the same frame (${a.w}x${a.h})`);
+// A live region and ztk::announce (ztk#2466): the node has its role and
+// its politeness, and the page gets each text once.
+const ex = plain.ex;
+const json = (n, ptr) => JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ptr(), n)));
+check(plain.evalText("label .live -text {}; pack .live; ztk::accessible .live -role status").ok, "a label with the role status");
+plain.frame();
+json(ex.ztk_announced(), ex.ztk_announced_ptr);
+check(plain.evalText("ztk::announce Saved -politeness assertive; .live configure -text {2 items}").ok, "an announcement and a new text");
+plain.frame();
+const node = json(ex.ztk_a11y(), ex.ztk_a11y_ptr).find((n) => n.path === ".live");
+check(node?.role === "status" && node?.live === "polite", `the node of the live region: ${JSON.stringify(node)}`);
+const said = json(ex.ztk_announced(), ex.ztk_announced_ptr);
+check(JSON.stringify(said) === '[["assertive","Saved"],["polite","2 items"]]', `the texts said: ${JSON.stringify(said)}`);
+check(json(ex.ztk_announced(), ex.ztk_announced_ptr).length === 0, "each text once");
 process.exit(failed ? 1 : 0);

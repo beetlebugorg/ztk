@@ -129,6 +129,11 @@ pub const LiveResize = struct {
 /// One accessible node of a window, for the screen readers of the system
 /// (`a11y.zig`): the window itself, or a widget with a role. The strings
 /// are valid only during the call of `AccessTree`.
+/// How a screen reader speaks a change of the text of a live region, or
+/// a text of `ztk::announce`: not at all, after what it says now, or at
+/// once (`aria-live` of the web).
+pub const Politeness = enum { off, polite, assertive };
+
 pub const AccessNode = struct {
     /// A number that stays the same while the widget lives.
     id: u64,
@@ -142,6 +147,8 @@ pub const AccessNode = struct {
     disabled: bool = false,
     selected: bool = false,
     focused: bool = false,
+    /// A live region: a change of its name is spoken (`a11y.liveOf`).
+    live: Politeness = .off,
 };
 
 /// The text value of an accessible node. The text of a password field
@@ -975,6 +982,11 @@ pub const Platform = struct {
         /// The keyboard focus moved to the node `id` of a window. A backend
         /// tells the screen readers, which follow the focus.
         accessFocus: ?*const fn (ptr: *anyopaque, w: *Window, id: u64) void = null,
+        /// Gives the screen readers a text to speak, from a live region
+        /// of `w` or from `ztk::announce`, with the focus where it is.
+        /// Polite waits for what the reader says now; assertive speaks
+        /// at once.
+        announce: ?*const fn (ptr: *anyopaque, w: *Window, text: []const u8, politeness: Politeness) void = null,
 
         /// The text engine of the system for the fonts of the app
         /// (`text/system.zig`), or null for the TrueType faces of ztk.
@@ -1183,6 +1195,9 @@ pub const Platform = struct {
     }
     pub fn setAccessTree(p: Platform, hook: AccessTree) void {
         if (p.vtable.setAccessTree) |f| f(p.ptr, hook);
+    }
+    pub fn announce(p: Platform, w: *Window, text: []const u8, politeness: Politeness) void {
+        if (p.vtable.announce) |f| f(p.ptr, w, text, politeness);
     }
     pub fn accessFocus(p: Platform, w: *Window, id: u64) void {
         if (p.vtable.accessFocus) |f| f(p.ptr, w, id);

@@ -1175,7 +1175,7 @@ export async function start(firstCanvas, options = {}) {
   // needs no frame (`ztk_next_ms`).
   const quiet = new Set(["memory", "ztk_cursor", "ztk_frame", "ztk_frame_async", "ztk_eval_async", "ztk_next_ms", "ztk_quads", "ztk_scene_width",
     "ztk_scene_height", "ztk_clear_color", "ztk_atlas", "ztk_atlas_version", "ztk_images", "ztk_image", "ztk_result_ptr",
-    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
+    "ztk_result_len", "ztk_alloc", "ztk_free", "ztk_bundle_images", "ztk_bundle_image_ptr", "ztk_bundle_image_len", "ztk_image_put", "ztk_bundle_images_done", "ztk_font_set", "ztk_a11y", "ztk_a11y_ptr", "ztk_announced", "ztk_announced_ptr", "ztk_popups", "ztk_popup_image", "ztk_popup_rect",
     "ztk_draws", "ztk_frames", "ztk_screen", "ztk_clock", "ztk_time_origin", "ztk_zone", "ztk_locale",
     "ztk_layers", "ztk_layer_rect", "ztk_layer_image", "ztk_webviews", "ztk_webview_places", "ztk_set_limits", "ztk_fs_changes", "ztk_fs_get", "ztk_fs_mtime"]);
   let wake = () => {};
@@ -1873,12 +1873,42 @@ export async function start(firstCanvas, options = {}) {
   const tree = document.createElement("div");
   tree.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;";
   canvas.parentElement.appendChild(tree);
-  const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog" };
+  const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog", "status": "status", "alert": "alert" };
   let lastA11y = "";
+  // The live regions of the page (ztk#2466): one polite and one
+  // assertive, made once, so a screen reader hears each change of their
+  // text. The tree above is made again at each change, and a new element
+  // is not heard. The texts of ztk::announce and of the live regions of
+  // the app go here.
+  const liveRegion = (politeness) => {
+    const el = document.createElement("div");
+    el.setAttribute("aria-live", politeness);
+    el.setAttribute("aria-atomic", "true");
+    el.dataset.ztkLive = politeness;
+    el.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;";
+    tree.parentElement.appendChild(el);
+    return el;
+  };
+  const live = { polite: liveRegion("polite"), assertive: liveRegion("assertive") };
+  // The same text twice in a row is heard twice: the text goes away and
+  // comes back.
+  const say = (politeness, text) => {
+    const el = live[politeness];
+    if (!el) return;
+    if (el.textContent === text) el.textContent = "";
+    queueMicrotask(() => { el.textContent = text; });
+  };
+  const updateAnnounced = () => {
+    if (!ex.ztk_announced) return;
+    const n = ex.ztk_announced();
+    if (n <= 2) return;
+    for (const [politeness, text] of JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_announced_ptr(), n)))) say(politeness, text);
+  };
   // True while a widget for typed text has the focus.
   let textFocus = false;
   const TEXT = new Set(["text field", "spin button", "combo box", "text area", "terminal"]);
   const updateA11y = () => {
+    updateAnnounced();
     const n = ex.ztk_a11y();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), n));
     if (text === lastA11y) return;
@@ -1890,6 +1920,9 @@ export async function start(firstCanvas, options = {}) {
       const el = document.createElement("div");
       el.setAttribute("role", ARIA[node.role] || "generic");
       el.setAttribute("aria-label", node.name);
+      // The node of a live region shows its text; the region of the page
+      // says its changes.
+      if (node.live && node.live !== "off") el.setAttribute("aria-live", "off");
       el.dataset.path = node.path;
       if (node.role === "check box" || node.role === "radio button") el.setAttribute("aria-checked", String(node.selected));
       if (node.disabled) el.setAttribute("aria-disabled", "true");

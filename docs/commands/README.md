@@ -22,7 +22,8 @@ These commands exist on each backend. The table Platforms of each page gives the
 - [`ztk::clock`](clock.md): reads the clock of the animations, and sets it in the headless backend.
 - [`ztk::keyboard`](keyboard.md): draws a keyboard on the screen, at the bottom of the window of the app, for a touch panel.
 - [`ztk::game`](game.md): runs the loop of a 2D game at a fixed step, reads its input as actions, and keeps its random numbers, its fit, and its saves.
-- [`ztk::accessible`](accessible.md): sets what a screen reader says about a widget: its name and its description.
+- [`ztk::accessible`](accessible.md): sets what a screen reader says about a widget: its name, its description, and its role, and makes it a live region.
+- [`ztk::announce`](announce.md): gives a text to the screen reader, with no widget and with the focus where it is.
 - [`ztk::animate`](animate.md): moves options of a widget or of canvas items from their current values to new values, with easing.
 - [`ztk::style`](style.md): adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
 - [`ztk::class`](class.md): reads and changes the style classes of a widget, for the selectors of a stylesheet.

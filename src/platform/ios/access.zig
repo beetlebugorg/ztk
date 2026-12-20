@@ -46,6 +46,8 @@ extern "UIKit" const UIAccessibilityTraitHeader: u64;
 extern "UIKit" const UIAccessibilityLayoutChangedNotification: u32;
 extern "UIKit" fn UIAccessibilityPostNotification(notification: u32, argument: ?Id) void;
 extern "UIKit" fn UIAccessibilityIsVoiceOverRunning() bool;
+extern "UIKit" const UIAccessibilityAnnouncementNotification: u32;
+extern "UIKit" const UIAccessibilitySpeechAttributeQueueAnnouncement: Id;
 
 /// What a view needs to make its elements: its window, the hook of the
 /// core, and the zoom of the window.
@@ -201,6 +203,24 @@ pub fn focus(view: Id, id: u64) void {
     if (!UIAccessibilityIsVoiceOverRunning()) return;
     const e = cache.get(shared.keyOf(view, id)) orelse return;
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, e);
+}
+
+/// Says `text` with an announcement of UIAccessibility (ztk#2466). A
+/// polite text waits in the queue of VoiceOver; an assertive one stops
+/// what VoiceOver says.
+pub fn announce(said: []const u8, politeness: plat.Politeness) void {
+    if (!UIAccessibilityIsVoiceOverRunning()) return;
+    const s = objc.nsString(said);
+    defer objc.release(s);
+    if (politeness == .assertive) return UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, s);
+    const yes = objc.call(fn (Class, Sel, bool) callconv(.c) Id, objc.class("NSNumber").?, "numberWithBool:", .{true});
+    const keys = [_]Id{UIAccessibilitySpeechAttributeQueueAnnouncement};
+    const values = [_]Id{yes};
+    const attrs = objc.call(fn (Class, Sel, [*]const Id, [*]const Id, usize) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObjects:forKeys:count:", .{ &values, &keys, 1 });
+    const alloc = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSAttributedString").?, "alloc", .{});
+    const queued = objc.call(fn (Id, Sel, Id, Id) callconv(.c) Id, alloc, "initWithString:attributes:", .{ s, attrs });
+    defer objc.release(queued);
+    UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, queued);
 }
 
 /// The hash of the nodes of the last frame, to see a change.

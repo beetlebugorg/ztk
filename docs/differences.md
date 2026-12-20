@@ -125,6 +125,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - `ztk::style`, `ztk::class`, and `ztk::animate`: CSS styles, style classes, and animation ([Styling and themes](styling.md), [Animation](animation.md)).
 - `flex` (also `ztk::flex`), a geometry manager with the flexible box layout of CSS, and `display: flex` with the flex properties in a stylesheet ([Flex layout](flex.md)).
 - `ztk::tooltip`, `ztk::limit`, and `ztk::clock` ([`ztk::limit`](commands/limit.md)).
+- `ztk::announce`, a text for the screen reader with no move of the focus, and the live regions of `ztk::accessible -role status|alert` and `-live` ([`ztk::announce`](commands/announce.md)).
 - `ztk::game`, the loop, the actions, the random numbers, the fit, and the saves of a 2D game ([Games: the loop and actions](game-loop.md)).
 - `ztk::snapshot`, `ztk::tree`, and `ztk::inject` for tests and agents ([For agents](agents.md)), and `ztk::debug` with the Inspect panel and its Probe tab on the site ([Debugging](debugging.md)).
 - The platform commands: `ztk::dnd`, `ztk::tray`, `ztk::taskbar`, `ztk::recent`, `ztk::hotkey`, `ztk::win::*`, and `ztk::mac::*`.

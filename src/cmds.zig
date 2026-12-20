@@ -40,6 +40,7 @@ pub fn register(app: *App) !void {
     try it.register("ztk::style", style.cmdStyle);
     try it.register("ztk::class", style.cmdClass);
     try it.register("ztk::accessible", @import("a11y.zig").cmdAccessible);
+    try it.register("ztk::announce", @import("a11y.zig").cmdAnnounce);
     try it.register("ztk::animate", @import("animate.zig").cmdAnimate);
     try it.register("grab", @import("grab.zig").cmdGrab);
     try it.register("ztk::wasm::run", @import("wasmapp.zig").cmdRun);

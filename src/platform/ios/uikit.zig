@@ -363,6 +363,7 @@ pub const UIKit = struct {
         .native = vNative,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .announce = vAnnounce,
         .nativeQuery = vNativeQuery,
         .shareShow = vShareShow,
     };
@@ -425,6 +426,10 @@ pub const UIKit = struct {
 
     fn vAccessFocus(_: *anyopaque, win: *Window, id: u64) void {
         access.focus(winOf(win).view, id);
+    }
+
+    fn vAnnounce(_: *anyopaque, _: *Window, text: []const u8, politeness: plat.Politeness) void {
+        access.announce(text, politeness);
     }
 
     /// The window, the hook, and the zoom of a Tk view, for its elements.

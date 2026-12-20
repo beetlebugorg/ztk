@@ -39,6 +39,10 @@ const Window = plat.Window;
 extern "AppKit" const NSAccessibilityFocusedUIElementChangedNotification: Id;
 extern "AppKit" const NSAccessibilityLayoutChangedNotification: Id;
 extern "AppKit" fn NSAccessibilityPostNotification(element: Id, notification: Id) void;
+extern "AppKit" const NSAccessibilityAnnouncementRequestedNotification: Id;
+extern "AppKit" const NSAccessibilityAnnouncementKey: Id;
+extern "AppKit" const NSAccessibilityPriorityKey: Id;
+extern "AppKit" fn NSAccessibilityPostNotificationWithUserInfo(element: Id, notification: Id, info: Id) void;
 
 /// What a view needs for its elements: its window, the hook of the core,
 /// and the allocator of the backend.
@@ -190,6 +194,22 @@ pub fn focus(view: Id, id: u64) void {
     if (!voiceOver()) return;
     const e = cache.get(shared.keyOf(view, id)) orelse return;
     NSAccessibilityPostNotification(e, NSAccessibilityFocusedUIElementChangedNotification);
+}
+
+/// Says `text` with an announcement of NSAccessibility on the app
+/// (ztk#2466): NSAccessibilityPriorityMedium (50) when polite, High (90)
+/// when assertive, which stops what VoiceOver says.
+pub fn announce(text: []const u8, politeness: plat.Politeness) void {
+    if (!voiceOver()) return;
+    const app = objc.call(fn (Class, Sel) callconv(.c) Id, objc.class("NSApplication").?, "sharedApplication", .{});
+    const s = objc.nsString(text);
+    defer objc.release(s);
+    const prio: isize = if (politeness == .assertive) 90 else 50;
+    const num = objc.call(fn (Class, Sel, isize) callconv(.c) Id, objc.class("NSNumber").?, "numberWithInteger:", .{prio});
+    const keys = [_]Id{ NSAccessibilityAnnouncementKey, NSAccessibilityPriorityKey };
+    const values = [_]Id{ s, num };
+    const info = objc.call(fn (Class, Sel, [*]const Id, [*]const Id, usize) callconv(.c) Id, objc.class("NSDictionary").?, "dictionaryWithObjects:forKeys:count:", .{ &values, &keys, 2 });
+    NSAccessibilityPostNotificationWithUserInfo(app, NSAccessibilityAnnouncementRequestedNotification, info);
 }
 
 var last_hash: u64 = 0;

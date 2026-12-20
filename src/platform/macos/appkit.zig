@@ -299,6 +299,7 @@ pub const AppKit = struct {
         .name = "macos",
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .announce = vAnnounce,
         .deinit = vDeinit,
         .textSystem = vTextSystem,
         .nativeLook = vNativeLook,
@@ -825,6 +826,10 @@ pub const AppKit = struct {
 
     fn vAccessFocus(_: *anyopaque, win: *Window, id: u64) void {
         access.focus(winOf(win).view, id);
+    }
+
+    fn vAnnounce(_: *anyopaque, _: *Window, text: []const u8, politeness: plat.Politeness) void {
+        access.announce(text, politeness);
     }
 
     /// The backend for the elements of VoiceOver.

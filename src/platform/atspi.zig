@@ -72,6 +72,8 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
         .{ "terminal", 60 },
         .{ "canvas", 6 },
         .{ "separator", 50 },
+        .{ "status", 54 }, // status bar
+        .{ "alert", 2 },
     };
     if (password and std.mem.eql(u8, role, "text field")) return 40;
     for (map) |m| if (std.mem.eql(u8, m[0], role)) return m[1];
@@ -82,6 +84,8 @@ pub fn roleNumber(role: []const u8, password: bool) u32 {
 fn roleName(n: u32) []const u8 {
     return switch (n) {
         23 => "frame",
+        54 => "status bar",
+        2 => "alert",
         43 => "push button",
         7 => "check box",
         11 => "combo box",
@@ -271,6 +275,23 @@ pub const Bridge = struct {
         const path = writePath(&buf, k, id);
         b.event(path, "org.a11y.atspi.Event.Object", "StateChanged", "focused", 1);
         b.event(path, "org.a11y.atspi.Event.Focus", "Focus", "", 0);
+    }
+
+    /// Says `text` with the `Announcement` event of AT-SPI 2.46 on the
+    /// frame of `win` (ztk#2466): the first number is the politeness, 1
+    /// polite or 2 assertive, and the variant is the text.
+    pub fn announce(b: *Bridge, win: *Window, text: []const u8, politeness: plat.Politeness) void {
+        const k = b.indexOfWindow(win) orelse return;
+        var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
+        defer nodes.deinit(b.gpa);
+        b.nodesOf(win, &nodes);
+        if (nodes.items.len == 0) return;
+        var buf: [96]u8 = undefined;
+        const path = writePath(&buf, k, nodes.items[0].id);
+        var w: dbus.Writer = .{ .gpa = b.gpa };
+        defer w.deinit();
+        writeAnnouncement(&w, text, politeness);
+        _ = b.conn.send(.{ .type = .signal, .path = path, .interface = "org.a11y.atspi.Event.Object", .member = "Announcement", .signature = "siiva{sv}", .body = w.bytes() catch return }) catch {};
     }
 
     /// A window got or lost the keyboard.
@@ -599,6 +620,16 @@ pub const Bridge = struct {
             w.beginStruct();
             w.string("toolkit");
             w.string("ztk");
+            // A live region (ztk#2466), with the attributes of a live
+            // region of the web that Orca reads.
+            if (node.live != .off) {
+                w.beginStruct();
+                w.string("live");
+                w.string(@tagName(node.live));
+                w.beginStruct();
+                w.string("container-live");
+                w.string(@tagName(node.live));
+            }
             w.endArray(a);
             return reply(c, msg, w, "a{ss}");
         }
@@ -818,6 +849,18 @@ pub fn writeEvent(w: *dbus.Writer, detail: []const u8, d1: i32) void {
     w.endArray(a);
 }
 
+/// The body `siiva{sv}` of an announcement: no detail, the politeness,
+/// 0, the text, and no properties.
+pub fn writeAnnouncement(w: *dbus.Writer, text: []const u8, politeness: plat.Politeness) void {
+    w.string("");
+    w.int(@backingInt(politeness));
+    w.int(0);
+    w.variant("s");
+    w.string(text);
+    const a = w.beginArray(8);
+    w.endArray(a);
+}
+
 /// The bytes of the code points from `s` to `e` of a UTF-8 text.
 fn codepointSlice(text: []const u8, s: i32, e: i32) []const u8 {
     if (e <= s or s < 0) return "";
@@ -944,6 +987,7 @@ const FakeCore = struct {
         out.append(gpa, .{ .id = 1, .role = "window", .name = "", .rect = .{ .w = 200, .h = 100 }, .parent = null }) catch {};
         out.append(gpa, .{ .id = 2, .role = "button", .name = "Save", .rect = .{ .x = 10, .y = 10, .w = 60, .h = 24 }, .parent = 0 }) catch {};
         out.append(gpa, .{ .id = 3, .role = "text field", .name = "", .rect = .{ .x = 10, .y = 40, .w = 120, .h = 24 }, .parent = 0, .focused = true }) catch {};
+        out.append(gpa, .{ .id = 4, .role = "status", .name = "Saved", .rect = .{ .x = 10, .y = 70, .w = 120, .h = 20 }, .parent = 0, .live = .polite }) catch {};
     }
     fn act(ctx: *anyopaque, _: *Window, id: u64) bool {
         const f: *FakeCore = @ptrCast(@alignCast(ctx));
@@ -1040,4 +1084,50 @@ test "atspi: the bridge answers the calls of a screen reader" {
     var rg = gone.reader();
     _ = try rg.beginArray(4);
     try t.expectEqual(@as(u32, 1) << State.defunct, try rg.uint());
+}
+
+test "atspi: a live region has its role and its attributes, and an announcement is a signal (ztk#2466)" {
+    const linux = std.os.linux;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) < 0) return error.SkipZigTest;
+    defer _ = linux.close(fds[0]);
+    defer _ = linux.close(fds[1]);
+    var server: dbus.Conn = .{ .gpa = t.allocator, .fd = fds[0], .unique = @constCast(":1.1") };
+    var client: dbus.Conn = .{ .gpa = t.allocator, .fd = fds[1] };
+    var core: FakeCore = .{};
+    var win: Window = .{ .size = .{ .w = 200, .h = 100 } };
+    var b: Bridge = .{ .gpa = t.allocator, .conn = &server, .hook = .{ .ctx = &core, .call = FakeCore.nodes, .act = FakeCore.act, .value = FakeCore.value }, .windows = .{ .ctx = &win, .list = FakeCore.list, .title = FakeCore.title, .active = FakeCore.none } };
+    server.objects = .{ .ctx = &b, .call = Bridge.handle };
+    defer server.pending.deinit(t.allocator);
+    defer client.pending.deinit(t.allocator);
+
+    // The status is a status bar.
+    const role = try ask(&client, &server, "/org/a11y/atspi/accessible/0_4", "org.a11y.atspi.Accessible", "GetRole", "", "");
+    defer role.deinit(t.allocator);
+    var rr = role.reader();
+    try t.expectEqual(@as(u32, 54), try rr.uint());
+
+    // Its attributes say that it is a polite live region.
+    const attrs = try ask(&client, &server, "/org/a11y/atspi/accessible/0_4", "org.a11y.atspi.Accessible", "GetAttributes", "", "");
+    defer attrs.deinit(t.allocator);
+    var ra = attrs.reader();
+    const end = try ra.beginArray(8);
+    var live: []const u8 = "";
+    while (ra.pos < end) {
+        try ra.alignTo(8);
+        const k = try ra.string();
+        const v = try ra.string();
+        if (std.mem.eql(u8, k, "container-live")) live = v;
+    }
+    try t.expectEqualStrings("polite", live);
+
+    // An announcement goes to the frame of the window, assertive is 2.
+    b.announce(&win, "Disk full", .assertive);
+    const sig = try client.read(1000);
+    defer sig.deinit(t.allocator);
+    try t.expectEqualStrings("Announcement", sig.member);
+    try t.expectEqualStrings("/org/a11y/atspi/accessible/0_1", sig.path);
+    var rs = sig.reader();
+    try t.expectEqualStrings("", try rs.string());
+    try t.expectEqual(@as(u32, 2), try rs.uint());
 }

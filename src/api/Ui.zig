@@ -214,6 +214,12 @@ pub fn deletePicture(ui: *Ui, name: []const u8) bool {
     return ui.app.deletePicture(name);
 }
 
+/// Gives a text to the screen readers, with the focus where it is
+/// (`ztk::announce`).
+pub fn announce(ui: *Ui, opts: types.Announce) Error!void {
+    return ui.runCall(calls.announce, opts);
+}
+
 /// Shows a short message at the bottom of the window (`ztk::toast`), and
 /// gives the path of its label.
 pub fn toast(ui: *Ui, opts: types.Toast) Error![]const u8 {

@@ -102,6 +102,7 @@ pub const prop = struct {
     pub const is_password: i32 = 30019;
     pub const value: i32 = 30045;
     pub const value_is_read_only: i32 = 30046;
+    pub const live_setting: i32 = 30135;
 };
 
 const VT_EMPTY: u16 = 0;
@@ -121,6 +122,9 @@ pub const UiaRect = extern struct { left: f64 = 0, top: f64 = 0, width: f64 = 0,
 extern "uiautomationcore" fn UiaReturnRawElementProvider(hwnd: ?w32.HWND, wp: w32.WPARAM, lp: w32.LPARAM, provider: ?*anyopaque) callconv(.winapi) w32.LRESULT;
 extern "uiautomationcore" fn UiaHostProviderFromHwnd(hwnd: w32.HWND, out: *?*anyopaque) callconv(.winapi) HRESULT;
 extern "oleaut32" fn SysAllocStringLen(text: ?[*]const u16, len: u32) callconv(.winapi) ?[*:0]u16;
+extern "oleaut32" fn SysFreeString(text: ?[*:0]u16) callconv(.winapi) void;
+extern "kernel32" fn GetModuleHandleW(name: [*:0]const u16) callconv(.winapi) ?*anyopaque;
+extern "kernel32" fn GetProcAddress(module: *anyopaque, name: [*:0]const u8) callconv(.winapi) ?*const anyopaque;
 extern "oleaut32" fn SafeArrayCreateVector(vt: u16, low: i32, count: u32) callconv(.winapi) ?*anyopaque;
 extern "oleaut32" fn SafeArrayPutElement(array: *anyopaque, index: *const i32, value: *const anyopaque) callconv(.winapi) HRESULT;
 
@@ -451,6 +455,10 @@ fn propertyValue(s: *Simple, id: i32, out: *VARIANT) callconv(.winapi) HRESULT {
     const n = snap.node();
     switch (id) {
         prop.control_type => out.* = .{ .vt = VT_I4, .val = .{ .int = controlType(n.role) } },
+        // A live region (ztk#2466): Polite is 1 and Assertive is 2.
+        prop.live_setting => if (n.live != .off) {
+            out.* = .{ .vt = VT_I4, .val = .{ .int = @backingInt(n.live) } };
+        },
         // The host provider of the window has its title.
         prop.name => if (!p.is_root) {
             out.* = .{ .vt = VT_BSTR, .val = .{ .bstr = bstr(p.gpa, n.name) orelse return E_OUTOFMEMORY } };
@@ -715,4 +723,44 @@ pub fn focusChanged(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, t
     const p = Provider.create(gpa, hwnd, win, tree, id, false) orelse return;
     defer _ = p.release();
     _ = UiaRaiseAutomationEvent(&p.simple, focus_changed_event);
+}
+
+/// `UiaRaiseNotificationEvent` of Windows 10 1709 and later, looked up
+/// once, so an older Windows starts and says nothing.
+const RaiseNotification = *const fn (provider: *anyopaque, kind: i32, processing: i32, display: ?[*:0]u16, activity: ?[*:0]u16) callconv(.winapi) HRESULT;
+var raise_notification: ?RaiseNotification = null;
+var raise_looked = false;
+
+fn notificationFn() ?RaiseNotification {
+    if (!raise_looked) {
+        raise_looked = true;
+        const lib = GetModuleHandleW(std.unicode.utf8ToUtf16LeStringLiteral("uiautomationcore.dll")) orelse return null;
+        if (GetProcAddress(lib, "UiaRaiseNotificationEvent")) |f| raise_notification = @ptrCast(f);
+    }
+    return raise_notification;
+}
+
+/// NotificationKind_Other, and NotificationProcessing_All (polite: each
+/// text in its turn) or NotificationProcessing_ImportantAll (assertive:
+/// before the other texts).
+const notification_kind_other: i32 = 4;
+const processing_important_all: i32 = 0;
+const processing_all: i32 = 2;
+
+/// Says `text` with a notification event of UI Automation on the window
+/// (ztk#2466), while a client listens.
+pub fn announce(gpa: std.mem.Allocator, hwnd: w32.HWND, win: *plat.Window, tree: plat.AccessTree, text: []const u8, politeness: plat.Politeness) void {
+    if (UiaClientsAreListening() == 0) return;
+    const f = notificationFn() orelse return;
+    var nodes: std.ArrayListUnmanaged(plat.AccessNode) = .empty;
+    defer nodes.deinit(gpa);
+    tree.call(tree.ctx, win, gpa, &nodes);
+    if (nodes.items.len == 0) return;
+    const p = Provider.create(gpa, hwnd, win, tree, nodes.items[0].id, true) orelse return;
+    defer _ = p.release();
+    const display = bstr(gpa, text) orelse return;
+    defer SysFreeString(display);
+    const activity = bstr(gpa, "ztk.announce") orelse return;
+    defer SysFreeString(activity);
+    _ = f(&p.simple, notification_kind_other, if (politeness == .assertive) processing_important_all else processing_all, display, activity);
 }

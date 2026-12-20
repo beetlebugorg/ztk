@@ -2349,7 +2349,7 @@ pub fn destroyWidget(w: Widget) Error!void {
     return w.run(calls.destroy_widget, .{});
 }
 
-/// Sets the accessible name and the description of the widget (ztk::accessible).
+/// Sets the accessible name, the description, the role, and the live region of the widget (ztk::accessible).
 pub fn accessibleName(w: Widget, o: types.Accessible) Error!void {
     return w.run(calls.accessible_name, o);
 }

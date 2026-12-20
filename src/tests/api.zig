@@ -71,9 +71,14 @@ test "api: the accessible name, from Zig and from Tcl" {
     const l = try api.Label.create(&ui, ui.root(), .{ .text = "★", .a11y = .{ .name = "Favorite", .description = "Marks the item" } });
     var buf: [64]u8 = undefined;
     const script = try std.fmt.bufPrint(&buf, "ztk::accessible {s}", .{l.widget.path});
-    try t.expectEqualStrings("-name Favorite -description {Marks the item}", try ui.it.str(try ui.it.eval(script)));
+    try t.expectEqualStrings("-name Favorite -description {Marks the item} -role label -live off", try ui.it.str(try ui.it.eval(script)));
     _ = try ui.it.eval("label .x -text Plain; ztk::accessible .x -name {Plain label}");
     try t.expectEqualStrings("Plain label", try ui.it.str(try ui.it.eval("lindex [ztk::accessible .x] 1")));
+    // A live region and an announcement (ztk#2466).
+    try l.widget.accessibleName(.{ .role = "status" });
+    try t.expectEqualStrings("polite", try ui.it.str(try ui.it.eval(try std.fmt.bufPrint(&buf, "dict get [ztk::accessible {s}] -live", .{l.widget.path}))));
+    try ui.announce(.{ .text = "Saved", .politeness = "assertive" });
+    try t.expectEqualStrings("assertive Saved", try ui.it.str(try ui.it.eval("ztk::announce")));
 }
 
 test "api: a button runs its command on invoke, and not when disabled" {

@@ -332,3 +332,75 @@ test "a11y: a widget with no name takes the text of the label next to it (ztk#23
     try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".f").?));
     try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".tf").?));
 }
+
+test "a11y: a label with the role status says each new text once, politely, and keeps the focus (ztk#2466)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\label .status -text ""
+        \\entry .e
+        \\pack .status .e
+        \\update
+        \\focus -force .e
+        \\ztk::accessible .status -role status
+        \\update
+        \\.status configure -text "Milk is already on the list."
+        \\update
+        \\update
+    );
+    try t.expectEqualStrings("polite {Milk is already on the list.}", try h.eval("ztk::announce"));
+    try t.expectEqualStrings(".e", try h.eval("focus"));
+    try t.expectEqualStrings("-name {} -description {} -role status -live polite", try h.eval("ztk::accessible .status"));
+    // The node of the tree is a live region.
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    const id = a11y.idOf(".status");
+    const n = for (nodes.items) |n| {
+        if (n.id == id) break n;
+    } else return error.NoNode;
+    try t.expectEqual(a11y.Politeness.polite, n.live);
+    try t.expectEqualStrings("status", n.role);
+    // An empty text says nothing; the same text again says nothing.
+    _ = try h.eval(".status configure -text {}; update; .status configure -text Saved; update; update");
+    try t.expectEqualStrings("polite {Milk is already on the list.} polite Saved", try h.eval("ztk::announce"));
+}
+
+test "a11y: -live, the role alert, and the role of Tk 9.1 make a live region (ztk#2466)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\label .a -text Ready
+        \\label .b -text 0
+        \\label .c -text Idle
+        \\pack .a .b .c
+        \\ztk::accessible .a -role alert
+        \\ztk::accessible .b -live polite
+        \\tk accessible set_acc_role .c status
+        \\update
+        \\.a configure -text "Disk full"
+        \\.b configure -text 1
+        \\.c configure -text Busy
+        \\update
+    );
+    try t.expectEqualStrings("assertive {Disk full} polite 1 polite Busy", try h.eval("ztk::announce"));
+    try t.expectEqualStrings("-name {} -description {} -role status -live polite", try h.eval("ztk::accessible .c"));
+    try t.expectEqualStrings("-name {} -description {} -role label -live off", try h.eval("label .d; ztk::accessible .d"));
+    // -live off silences a role.
+    _ = try h.eval("ztk::accessible .a -live off; .a configure -text Fine; update");
+    try t.expectEqualStrings("6", try h.eval("llength [ztk::announce]"));
+}
+
+test "a11y: ztk::announce says a text with no widget, and checks its words (ztk#2466)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::announce Saved; ztk::announce {Connection lost} -politeness assertive");
+    try t.expectEqualStrings("polite Saved assertive {Connection lost}", try h.eval("ztk::announce"));
+    try t.expectEqualStrings("bad politeness \"off\": must be polite or assertive", try h.eval("catch {ztk::announce x -politeness off} m; set m"));
+    try t.expectEqualStrings("bad option \"-loud\": must be -name, -description, -role, or -live", try h.eval("label .l; catch {ztk::accessible .l -loud 1} m; set m"));
+    // A bad -live sets nothing.
+    try t.expectEqualStrings("1 {}", try h.eval("list [catch {ztk::accessible .l -name Status -live loud}] [tk accessible get_acc_name .l]"));
+}

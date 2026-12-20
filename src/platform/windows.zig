@@ -373,6 +373,7 @@ pub const Win32 = struct {
         .setAccessTree = vSetAccessTree,
         .setLiveResize = vSetLiveResize,
         .accessFocus = vAccessFocus,
+        .announce = vAnnounce,
         .reducedMotion = vReducedMotion,
         .wheelLines = vWheelLines,
         .winBackdrop = vWinBackdrop,
@@ -1155,6 +1156,13 @@ pub const Win32 = struct {
         const tree = b.access orelse return;
         const r = b.recOf(w) orelse return;
         winuia.focusChanged(b.gpa, r.hwnd, w, tree, id);
+    }
+
+    fn vAnnounce(ptr: *anyopaque, w: *Window, text: []const u8, politeness: plat.Politeness) void {
+        const b = self(ptr);
+        const tree = b.access orelse return;
+        const r = b.recOf(w) orelse return;
+        winuia.announce(b.gpa, r.hwnd, w, tree, text, politeness);
     }
 
     fn vSetWindowState(ptr: *anyopaque, w: *Window, s: plat.WindowState) void {

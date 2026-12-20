@@ -620,6 +620,7 @@ pub const Wayland = struct {
         .attention = vAttention,
         .setAccessTree = vSetAccessTree,
         .accessFocus = vAccessFocus,
+        .announce = vAnnounce,
         .hotkeyAdd = vHotkeyAdd,
         .hotkeyRemove = vHotkeyRemove,
     };
@@ -2641,6 +2642,11 @@ pub const Wayland = struct {
     fn vAccessFocus(ptr: *anyopaque, win: *Window, id: u64) void {
         const w = self(ptr);
         if (w.a11y) |b| b.focus(win, id);
+    }
+
+    fn vAnnounce(ptr: *anyopaque, win: *Window, text: []const u8, politeness: plat.Politeness) void {
+        const w = self(ptr);
+        if (w.a11y) |b| b.announce(win, text, politeness);
     }
 
     /// Starts the AT-SPI bridge when `org.a11y.Status` asks for it, or with
