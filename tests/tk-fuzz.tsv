@@ -4281,7 +4281,7 @@
 8.6	scrollbar	.w fraction -3	crc:2614069040	same
 8.6	scrollbar	.w fraction .w	crc:2614069040	same
 8.6	scrollbar	.w fraction .	crc:2614069040	same
-8.6	scrollbar	.w get	0 {0.0 1.0} {}	differs
+8.6	scrollbar	.w get	crc:1630679755	same
 8.6	scrollbar	.w get {}	crc:1421787108	same
 8.6	scrollbar	.w get x	crc:1421787108	same
 8.6	scrollbar	.w get 99999999999999999999	crc:1421787108	same
@@ -15572,7 +15572,7 @@
 9.1	scrollbar	.w fraction -3	crc:2614069040	same
 9.1	scrollbar	.w fraction .w	crc:2614069040	same
 9.1	scrollbar	.w fraction .	crc:2614069040	same
-9.1	scrollbar	.w get	0 {0.0 1.0} {}	differs
+9.1	scrollbar	.w get	crc:1173447432	same
 9.1	scrollbar	.w get {}	crc:1421787108	same
 9.1	scrollbar	.w get x	crc:1421787108	same
 9.1	scrollbar	.w get 99999999999999999999	crc:1421787108	same
