@@ -58,6 +58,7 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
     // gets the focus, or the platform gives a window of the child the focus.
     app.focus.window_focused = false;
     child.on_deinit = childGone;
+    parent.hub.collect_due = true;
     // `-use ID` in the argv of the child: its `.` goes in that container.
     if (use) |id| if (app.root) |root| {
         if (!try @import("widgets/frame.zig").useRoot(root, id)) return parent.it.fail("couldn't create child of window \"{d}\"", .{id});
@@ -73,7 +74,9 @@ pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl
 /// `interp delete` of the child: its app ends, with its windows.
 fn childGone(it: *ztcl.Interp) void {
     const p = it.user orelse return;
-    end(@ptrCast(@alignCast(p)));
+    const app: *App = @ptrCast(@alignCast(p));
+    app.hub.collect_due = true;
+    end(app);
 }
 
 /// Ends the app of a child and its place on the shared display.

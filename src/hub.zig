@@ -23,6 +23,10 @@ pub const Hub = struct {
     /// all the apps, which share one screen: a window of a child app
     /// (`load {} Tk child`) can cover a window of its parent.
     stack_count: i64 = 0,
+    /// A child app came or went: the main loop runs a collection at its
+    /// next safe point, so the garbage of `load` and of the deleted
+    /// interpreter goes back to the heap (ztk#2449).
+    collect_due: bool = false,
 
     pub fn create(gpa: std.mem.Allocator) !*Hub {
         const h = try gpa.create(Hub);

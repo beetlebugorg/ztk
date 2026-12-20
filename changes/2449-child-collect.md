@@ -1,0 +1,1 @@
+- **Memory of a deleted child app goes back** (#2449): after `load {} Tk` in a child interpreter and after `interp delete` of a child with Tk, the event loop runs a collection before its next wait.

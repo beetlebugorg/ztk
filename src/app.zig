@@ -2216,6 +2216,17 @@ pub const App = struct {
         return loop.system_clock.now(null);
     }
 
+    /// Runs the collection that a child app asked for, before a wait for
+    /// an event, out of each callback of a widget. The collector itself
+    /// refuses when a frame of the interpreter is not safe. Only the
+    /// owner app collects: the children share its heap.
+    pub fn collectIfDue(app: *App) void {
+        if (!app.hub.collect_due or app.callback_depth != 0) return;
+        if (app.hub.apps.items.len == 0 or app.hub.apps.items[0] != app) return;
+        app.hub.collect_due = false;
+        app.it.collect();
+    }
+
     /// See `compact.zig`. A compact makes each compiled script invalid, so
     /// `script_gen` counts up.
     pub fn maybeCompact(app: *App) bool {
@@ -2657,6 +2668,7 @@ pub const App = struct {
     /// Gives false when it did no work.
     pub fn doOneEvent(app: *App, wait: bool) ztcl.Error!bool {
         if (wait) app.loop.waits_done +%= 1;
+        if (wait) app.collectIfDue();
         if (wait) if (app.wait_step) |step| if (try step(app)) return true;
         const frames = app.frames;
         if (!wait) if (app.platform.vtable.framesNow) |f| f(app.platform.ptr);
