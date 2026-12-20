@@ -70,6 +70,7 @@ pub const specs = [_]Spec{
     .{ .name = "-invcmd", .type = .synonym, .target = "-invalidcommand" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
     .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
+} ++ addition_specs ++ [_]Spec{
     .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-selectbackground", .db_name = "selectBackground", .db_class = "Foreground", .type = .color, .default = "#c3c3c3" },
@@ -84,7 +85,7 @@ pub const specs = [_]Spec{
     .{ .name = "-vcmd", .type = .synonym, .target = "-validatecommand" },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .int, .default = "20" },
     .{ .name = "-xscrollcommand", .db_name = "xScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
-} ++ addition_specs ++ spell_specs;
+} ++ spell_specs;
 
 /// The options of ztk after the options of Tk, with the names of Tk 8.7.
 pub const addition_specs = [_]Spec{

@@ -19,11 +19,13 @@ const Spec = options.Spec;
 /// The options of `wish`, in the order of `wish`. `-colormap`,
 /// `-container`, `-visual`, and the highlight options are stored and have
 /// no effect.
-pub const specs = [_]Spec{
+pub const specs = bgimage_specs[0..1].* ++ [_]Spec{
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
+} ++ bgimage_specs[1..2].* ++ [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-class", .db_name = "class", .db_class = "Class", .type = .string, .default = "Frame", .create_only = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
+} ++ bgimage_specs[2..3].* ++ [_]Spec{
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background, .allow_empty = true },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-colormap", .db_name = "colormap", .db_class = "Colormap", .type = .string, .allow_empty = true, .create_only = true },
@@ -38,7 +40,7 @@ pub const specs = [_]Spec{
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
     .{ .name = "-visual", .db_name = "visual", .db_class = "Visual", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
-} ++ bgimage_specs;
+};
 
 /// The background image of a frame and a toplevel of Tk 9 (TIP 262):
 /// the photo in the area inside the border, at the center or tiled.

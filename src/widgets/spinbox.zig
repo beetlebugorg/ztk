@@ -65,6 +65,7 @@ pub const specs = [_]Spec{
     .{ .name = "-invcmd", .type = .synonym, .target = "-invalidcommand" },
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left" },
     .{ .name = "-locale", .db_name = "locale", .db_class = "Locale", .type = .locale, .default = "C", .tk9 = true },
+} ++ entry.addition_specs ++ [_]Spec{
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "sunken", .from_style = true },
     .{ .name = "-readonlybackground", .db_name = "readonlyBackground", .db_class = "ReadonlyBackground", .type = .color, .default = "#d9d9d9", .allow_empty = true },
     .{ .name = "-repeatdelay", .db_name = "repeatDelay", .db_class = "RepeatDelay", .type = .int, .default = "400" },
@@ -83,7 +84,7 @@ pub const specs = [_]Spec{
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .int, .default = "20" },
     .{ .name = "-wrap", .db_name = "wrap", .db_class = "Wrap", .type = .boolean, .default = "0" },
     .{ .name = "-xscrollcommand", .db_name = "xScrollCommand", .db_class = "ScrollCommand", .type = .script, .allow_empty = true },
-} ++ entry.addition_specs;
+};
 
 pub const class: widget.Class = .{
     .command = "spinbox",
