@@ -298,3 +298,29 @@ test "png: a header past the pixel limit is refused before any allocation" {
     std.mem.writeInt(u32, b[29..33], crc.final(), .big);
     try std.testing.expectError(error.BadHeader, decode(std.testing.failing_allocator, &b));
 }
+
+test "png: encode then decode gives the same pixels for edge and random images" {
+    const gpa = std.testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(5);
+    const r = prng.random();
+    const sizes = [_][2]u32{ .{ 1, 1 }, .{ 1, 37 }, .{ 37, 1 }, .{ 2, 2 }, .{ 129, 77 }, .{ 300, 200 } };
+    for (sizes) |s| for (0..3) |kind| {
+        const px = try gpa.alloc(u8, @as(usize, s[0]) * s[1] * 4);
+        defer gpa.free(px);
+        switch (kind) {
+            0 => @memset(px, 0x5a),
+            1 => r.bytes(px),
+            else => for (px, 0..) |*p, i| {
+                p.* = @truncate((i / 4) % s[0] + (i / 4) / s[0] + i % 4);
+            },
+        }
+        const img: Image = .{ .width = s[0], .height = s[1], .pixels = px };
+        const file = try encode(gpa, img);
+        defer gpa.free(file);
+        const back = try decode(gpa, file);
+        defer gpa.free(back.pixels);
+        try std.testing.expectEqual(s[0], back.width);
+        try std.testing.expectEqual(s[1], back.height);
+        try std.testing.expectEqualSlices(u8, px, back.pixels);
+    };
+}

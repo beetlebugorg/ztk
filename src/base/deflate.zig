@@ -409,3 +409,33 @@ test "deflate: flat, gradient, random, and empty data come back the same" {
     _ = try roundTrip(data[0..0], row, 4);
     _ = try roundTrip(data[0..2], row, 4);
 }
+
+test "deflate: matches at the largest distance, long runs, and block edges come back the same" {
+    const gpa = testing.allocator;
+    var prng: std.Random.DefaultPrng = .init(11);
+    const r = prng.random();
+    // A random piece of 300 bytes, repeated at exactly 32768 bytes back,
+    // then at 32769 (too far: it must not match there).
+    const data = try gpa.alloc(u8, 32768 * 3 + 600);
+    defer gpa.free(data);
+    r.bytes(data);
+    @memcpy(data[32768..][0..300], data[0..300]);
+    @memcpy(data[2 * 32768 + 1 ..][0..300], data[32768..][0..300]);
+    _ = try roundTrip(data, 4097, 4);
+    // Runs of each length near the limits of a match: 3, 257, 258, 259.
+    var k: usize = 0;
+    for ([_]usize{ 3, 257, 258, 259, 516, 1000 }) |n| {
+        @memset(data[k..][0..n], @truncate(n));
+        k += n;
+        data[k] = 0xEE;
+        k += 1;
+    }
+    _ = try roundTrip(data[0..k], 7, 1);
+    // More tokens than a block holds: noise of literals over many blocks.
+    const big = try gpa.alloc(u8, 3 * (1 << 16) + 5);
+    defer gpa.free(big);
+    r.bytes(big);
+    _ = try roundTrip(big, 1001, 4);
+    // Rows of one pixel and of one byte.
+    for ([_]usize{ 1, 5 }) |row| _ = try roundTrip(data[0..1000], row, 1);
+}
