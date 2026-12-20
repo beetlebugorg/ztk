@@ -365,6 +365,15 @@ pub fn formatDouble(a: std.mem.Allocator, v: f64) ![]const u8 {
 /// `button.test` covers. The rules are general in Tk (Tk_SetOptions and
 /// Tk_InitOptions, generic/tkConfig.c), so the other classic widgets are a
 /// follow-up.
+/// True for the canvas and the scrollbar: Tk configures them with the
+/// older table of Tk_ConfigureWidget. A bad screen distance has the code
+/// TK VALUE FRACTIONAL_PIXELS at the level 8.6, and the widget checks the
+/// sign of a distance itself at the level 9.1, with no error code.
+fn oldConfig(w: *const Widget) bool {
+    if (w.class.ttk) return false;
+    return std.mem.eql(u8, w.class.tk_class, "Canvas") or std.mem.eql(u8, w.class.tk_class, "Scrollbar");
+}
+
 pub fn optionTable(w: *const Widget) bool {
     if (w.class.ttk) return false;
     for ([_][]const u8{ "Button", "Label", "Checkbutton", "Radiobutton" }) |c| {
@@ -492,12 +501,21 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .int = v };
         },
         .pixels => {
-            const v = parsePixels(text, w.app.scaling) orelse return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
+            const old = oldConfig(w);
+            const v = parsePixels(text, w.app.scaling) orelse
+                return failPixels(it, if (old) "TK VALUE FRACTIONAL_PIXELS" else "TK VALUE PIXELS", text, spec.allow_empty);
             // Tk 9.1 keeps the text of a screen distance of a classic
             // widget, and a negative distance is an error
             // (TK_OPTION_PIXELS of generic/tkConfig.c at core-9-1-0).
             if (it.tcl9() and !w.class.ttk) {
-                if (v < 0 and !spec.neg_ok) return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
+                if (v < 0 and !spec.neg_ok) {
+                    if (!old) return failPixels(it, "TK VALUE PIXELS", text, spec.allow_empty);
+                    // The canvas and the scrollbar check the sign
+                    // themselves, with no error code. The text of the
+                    // scrollbar for -elementborderwidth is as Tk 9.1 has it.
+                    if (spec.allow_empty) return it.fail("expected screen distance  or \"\"but got \"{s}\"", .{text});
+                    return it.fail("expected screen distance but got \"{s}\"", .{text});
+                }
                 return .{ .pixels = v };
             }
             // A classic widget has no negative highlight ring, as in Tk.
