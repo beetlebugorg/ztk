@@ -1393,14 +1393,19 @@ pub const Painter = struct {
                 const ph = w.app.images.find(name) orelse return;
                 if (c.len < 2) return;
                 if (ph.tst != null) testDisplay(w, it, ph, c);
-                // The item has the logical size of the photo. A photo of
-                // a density above 1 draws each pixel as a part of a
-                // logical pixel, so it reaches a screen of that scale 1:1.
-                const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt(ph.logicalWidth()), @floatFromInt(ph.logicalHeight()));
-                if (it.style.attr.transform) |t| return p.mappedPixels(t, PixSrc{ .photo = ph }, ph.width, ph.height, ph.density, o);
-                const key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
-                if (try p.pixImage(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph }, o)) return;
-                const qs = try p.pixQuads(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph });
+                // The item has the logical size of the photo, or of the
+                // part of it that `-crop` names (ztk#1264). A photo of a
+                // density above 1 draws each pixel as a part of a logical
+                // pixel, so it reaches a screen of that scale 1:1.
+                const cb = items.cropBox(it.style.attr.crop, ph.width, ph.height);
+                const den = @max(ph.density, 1);
+                const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den));
+                const src: PixSrc = if (it.style.attr.crop == null) .{ .photo = ph } else .{ .part = .{ .ph = ph, .x = cb[0], .y = cb[1] } };
+                if (it.style.attr.transform) |t| return p.mappedPixels(t, src, cb[2], cb[3], ph.density, o);
+                var key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
+                if (it.style.attr.crop != null) key = std.hash.Wyhash.hash(key, std.mem.asBytes(&cb));
+                if (try p.pixImage(key, cb[2], cb[3], ph.density, src, o)) return;
+                const qs = try p.pixQuads(key, cb[2], cb[3], ph.density, src);
                 try p.blit(qs, o);
             },
             .bitmap => {
@@ -1435,6 +1440,8 @@ pub const Painter = struct {
 
     const PixSrc = union(enum) {
         photo: *const image_mod.Photo,
+        /// The part of a photo from (x, y) of `-crop` (ztk#1264).
+        part: struct { ph: *const image_mod.Photo, x: u32, y: u32 },
         bits: struct { bm: *const bitmaps.Bitmap, fg: geom.Color, bg: ?geom.Color },
 
         fn at(src: PixSrc, x: u32, y: u32) [4]u8 {
@@ -1442,6 +1449,10 @@ pub const Painter = struct {
                 .photo => |ph| {
                     const o = (@as(usize, y) * ph.width + x) * 4;
                     return ph.pixels[o..][0..4].*;
+                },
+                .part => |k| {
+                    const o = (@as(usize, y + k.y) * k.ph.width + x + k.x) * 4;
+                    return k.ph.pixels[o..][0..4].*;
                 },
                 .bits => |b| {
                     const stride = (b.bm.w + 7) / 8;
@@ -1882,8 +1893,10 @@ const Turn = struct {
 /// The origin and the size of an image item in the coordinates of the
 /// canvas.
 fn imageRect(it: *const ItemT, ph: *const image_mod.Photo, c: []const f64) [4]f64 {
-    const wd: f64 = @floatFromInt(ph.logicalWidth());
-    const ht: f64 = @floatFromInt(ph.logicalHeight());
+    const cb = items.cropBox(it.style.attr.crop, ph.width, ph.height);
+    const den = @max(ph.density, 1);
+    const wd: f64 = @floatFromInt((cb[2] + den - 1) / den);
+    const ht: f64 = @floatFromInt((cb[3] + den - 1) / den);
     const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], wd, ht);
     return .{ o[0], o[1], wd, ht };
 }

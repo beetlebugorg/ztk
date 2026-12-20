@@ -94,6 +94,7 @@ pub const Field = enum {
     offset,
     outline_offset,
     transform,
+    crop,
     d,
     fill_rule,
     miter_limit,
@@ -274,7 +275,7 @@ const image_opts = [_]Opt{
     o("-activeimage", "", .active_image),     o("-anchor", "center", .anchor),
     o("-disabledimage", "", .disabled_image), o("-image", "", .image),
     o("-state", "", .state),                  o("-tags", "", .tags),
-} ++ ext_common;
+} ++ ext_common ++ [_]Opt{xo("-crop", "", .crop)};
 
 const bitmap_opts = [_]Opt{
     o("-activebackground", "", .active_background),     o("-activebitmap", "", .active_bitmap),
@@ -378,6 +379,9 @@ pub const Attr = struct {
     win_height: f64 = 0,
     /// The matrix of `-transform` (`xform.zig`), or null for none.
     transform: ?[6]f64 = null,
+    /// The part of the photo of an image item that `-crop {X Y W H}` names,
+    /// in pixels of the photo (ztk#1264), or null for all of it.
+    crop: ?[4]u32 = null,
     fill_rule: FillRule = .nonzero,
     miter_limit: f64 = 4,
     /// The texts of `-fills` and `-strokes` (`paintlist.zig`): empty for none.
@@ -565,6 +569,8 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                 else => a.stroke_opacity = c,
             }
         },
+        .crop => a.crop = parseCrop(text) orelse
+            return std.fmt.bufPrint(buf, "bad crop \"{s}\": must be a list of x, y, width, and height", .{text}) catch "bad crop",
         .transform => a.transform = @import("xform.zig").parse(text) catch
             return std.fmt.bufPrint(buf, "bad transform \"{s}\": must be a list of 6 numbers", .{text}) catch "bad transform",
         .dash, .active_dash, .disabled_dash => {
@@ -1169,4 +1175,40 @@ test "canvas arc: the steps have a limit for a huge and for a non-finite radius"
         try arcPoints(t.allocator, &out, c.c, 0, c.extent, c.sx, c.sx, 0, 0);
         try t.expectEqual(c.n + 1, out.items.len);
     }
+}
+
+/// The value of `-crop`: empty for none, else four whole numbers, x and y
+/// at least 0 and width and height above 0. Null for a bad value.
+fn parseCrop(text: []const u8) ??[4]u32 {
+    var it = std.mem.tokenizeAny(u8, text, " \t\n");
+    var out: [4]u32 = undefined;
+    var n: usize = 0;
+    while (it.next()) |w| : (n += 1) {
+        if (n == 4) return null;
+        const v = std.fmt.parseInt(i64, w, 10) catch return null;
+        if (v < 0 or v > std.math.maxInt(u32) or (n >= 2 and v == 0)) return null;
+        out[n] = @intCast(v);
+    }
+    if (n == 0) return @as(?[4]u32, null);
+    if (n != 4) return null;
+    return out;
+}
+
+/// The part of a photo of WIDTH by HEIGHT that CROP names, inside the
+/// photo: x, y, width, and height. All of it with no crop.
+pub fn cropBox(crop: ?[4]u32, width: u32, height: u32) [4]u32 {
+    const k = crop orelse return .{ 0, 0, width, height };
+    const x = @min(k[0], width);
+    const y = @min(k[1], height);
+    return .{ x, y, @min(k[2], width - x), @min(k[3], height - y) };
+}
+
+test "canvas -crop: parse and box" {
+    try std.testing.expectEqual(@as(??[4]u32, @as(?[4]u32, null)), parseCrop(""));
+    try std.testing.expectEqual(@as(?[4]u32, .{ 1, 2, 3, 4 }), parseCrop("1 2 3 4").?);
+    try std.testing.expect(parseCrop("1 2 3") == null);
+    try std.testing.expect(parseCrop("1 2 0 4") == null);
+    try std.testing.expect(parseCrop("-1 2 3 4") == null);
+    try std.testing.expectEqual([4]u32{ 8, 8, 2, 2 }, cropBox(.{ 8, 8, 5, 5 }, 10, 10));
+    try std.testing.expectEqual([4]u32{ 0, 0, 10, 10 }, cropBox(null, 10, 10));
 }
