@@ -113,6 +113,10 @@ namespace eval land {
             {src/themes/*.css tools/theme-contrast.tcl}
             {theme-contrast}
         }
+        package-paths {
+            {build.zig build.zig.zon tools/package-paths.tcl}
+            {package-paths}
+        }
         speed {
             {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
              src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
@@ -136,6 +140,7 @@ namespace eval land {
         web        {{node} {zig build wasm && sh tests/web-bundle.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
         theme-contrast {{} {tclsh tools/theme-contrast.tcl}}
+        package-paths {{} {tclsh tools/package-paths.tcl}}
         speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
