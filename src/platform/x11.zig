@@ -1,9 +1,10 @@
 //! The X11 backend: a client of the X Window System protocol (version 11)
 //! over the Unix socket of the server, with no C library, for a desktop
 //! with no Wayland compositor. Each toplevel has its own X window
-//! (`XWin`), with its own atlas and its own last frame. The CPU renderer
-//! draws each frame, and `PutImage` sends the rows to the window in parts
-//! that fit the largest request of the server. An event goes to the
+//! (`XWin`), with its own atlas and its own last frame. The CPU frame
+//! (`render/cpuframe.zig`) draws only the damage of each frame, and
+//! `PutImage` sends the rows of the damage to the window in parts that fit
+//! the largest request of the server. An event goes to the
 //! window of its window field. The server sends the keys to the window
 //! with the input focus, and FocusIn and FocusOut tell the core which
 //! toplevel has the keyboard. A popup has no X window: the core draws the
@@ -75,8 +76,7 @@ const Platform = plat.Platform;
 const Frame = @import("../scene.zig").Frame;
 const Target = @import("../render/thread.zig").Target;
 const Atlas = @import("../text/atlas.zig").Atlas;
-const cpu = @import("../render/cpu.zig");
-const Image = @import("../render/renderer.zig").Image;
+const cpuframe = @import("../render/cpuframe.zig");
 
 pub const Options = struct {
     /// The value of DISPLAY, such as `:0`.
@@ -202,9 +202,13 @@ const XWin = struct {
     shown_w: u32 = 0,
     shown_h: u32 = 0,
     shown_buf: std.ArrayListUnmanaged(u8) = .empty,
-    /// The image of the CPU renderer and the next `shown`, kept between
-    /// frames, so a frame allocates nothing when the size stays.
-    img: std.ArrayListUnmanaged(u8) = .empty,
+    /// The frames of the back image (`cpuframe.Back.seq`) that `shown`
+    /// and `spare` have, so a frame copies only the pixels that each lacks.
+    shown_seq: u64 = 0,
+    spare_seq: u64 = 0,
+    /// The CPU frame: the last image and the damage of each frame, so a
+    /// frame draws only what changed (`render/cpuframe.zig`).
+    back: cpuframe.Back = .{},
     spare: std.ArrayListUnmanaged(u8) = .empty,
 };
 
@@ -782,8 +786,8 @@ pub const X11 = struct {
     fn freeWin(x: *X11, xw: *XWin) void {
         xw.atlas.deinit();
         xw.shown_buf.deinit(x.gpa);
-        xw.img.deinit(x.gpa);
         xw.spare.deinit(x.gpa);
+        xw.back.deinit(x.gpa);
         x.gpa.destroy(xw.win);
         x.gpa.destroy(xw);
     }
@@ -1295,42 +1299,50 @@ pub const X11 = struct {
         for (frame.patches.items) |p| try xw.atlas.applyPatch(p);
         const scene = &frame.scene;
         const need = @as(usize, scene.width) * scene.height * 4;
-        try xw.img.resize(x.gpa, need);
-        const img = xw.img.items;
-        var cur: Image = .{ .width = scene.width, .height = scene.height, .pixels = img };
-        cpu.render(scene, &xw.atlas, &cur);
-        try xw.spare.resize(x.gpa, need);
-        const out = xw.spare.items;
-        // RGBA to the bytes B, G, R, X of a little-endian TrueColor visual.
-        var i: usize = 0;
-        while (i < need) : (i += 4) {
-            out[i] = img[i + 2];
-            out[i + 1] = img[i + 1];
-            out[i + 2] = img[i];
-            out[i + 3] = 255;
+        const drawn = try xw.back.draw(x.gpa, scene, &xw.atlas, frame.patches.items);
+        if (drawn.damage.n == 0 and xw.shown_w == scene.width and xw.shown_h == scene.height) return;
+        if (xw.spare.items.len != need) {
+            try xw.spare.resize(x.gpa, need);
+            xw.spare_seq = 0;
         }
+        // The bytes B, G, R, X of a little-endian TrueColor visual: only
+        // the pixels that the spare lacks.
+        _ = xw.back.copy(xw.spare.items, &xw.spare_seq, false);
         // The old image of `shown` is the next spare.
         x.lock.lock();
         std.mem.swap(std.ArrayListUnmanaged(u8), &xw.spare, &xw.shown_buf);
+        std.mem.swap(u64, &xw.spare_seq, &xw.shown_seq);
         xw.shown = xw.shown_buf.items;
+        const same = xw.shown_w == scene.width and xw.shown_h == scene.height;
         xw.shown_w = scene.width;
         xw.shown_h = scene.height;
         x.lock.unlock();
-        x.putFrame(xw);
+        // Only the rows of the damage go to the server.
+        var rows: [2]u32 = .{ scene.height, 0 };
+        for (drawn.damage.items()) |d| {
+            rows[0] = @min(rows[0], @as(u32, @intCast(@max(d[1], 0))));
+            rows[1] = @max(rows[1], @as(u32, @intCast(@max(d[3], 0))));
+        }
+        x.putRows(xw, if (same) rows else .{ 0, scene.height });
     }
 
-    /// Sends the last frame with PutImage (format ZPixmap, 2), in rows
-    /// that fit the largest request.
+    /// Sends the last frame with PutImage: all of it, for an expose.
     fn putFrame(x: *X11, xw: *XWin) void {
+        x.putRows(xw, .{ 0, std.math.maxInt(u32) });
+    }
+
+    /// Sends the rows ROWS (first, end) of the last frame with PutImage
+    /// (format ZPixmap, 2), in parts that fit the largest request.
+    fn putRows(x: *X11, xw: *XWin, rows: [2]u32) void {
         x.lock.lock();
         const w = xw.shown_w;
-        const h = xw.shown_h;
+        const h: usize = @min(xw.shown_h, rows[1]);
         const data = xw.shown;
         x.lock.unlock();
         if (w == 0 or h == 0) return;
         const row = @as(usize, w) * 4;
         const rows_per = @max(1, (@as(usize, x.max_request) * 4 - 24) / row);
-        var y: usize = 0;
+        var y: usize = rows[0];
         while (y < h) {
             const n = @min(rows_per, h - y);
             _ = x.send(Op.put_image, 2, &.{

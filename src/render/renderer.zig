@@ -245,11 +245,10 @@ pub fn patchDamage(cur: []const scene.Quad, patches: []const scene.AtlasPatch, w
     for (cur) |*q| {
         const kind: raster.Kind = @fromBackingInt(@intCast(q.kind));
         if (kind == .ext) {
-            // An external image: the quad shows its whole image.
-            for (patches) |p| if (p.ext == q.mesh[0]) {
-                out.add(raster.quadBounds(q, width, height));
-                break;
-            };
+            // An external image: the quad shows its whole image, so a
+            // patch damages its own part of the quad, one pixel more on
+            // each side for the filter.
+            for (patches) |p| if (p.ext == q.mesh[0]) out.add(extPart(q, p, width, height));
             continue;
         }
         if (kind != .glyph and kind != .image and kind != .ramp) continue;
@@ -270,6 +269,41 @@ pub fn patchDamage(cur: []const scene.Quad, patches: []const scene.AtlasPatch, w
             }
         }
     }
+}
+
+/// The pixels of the quad Q of an external image that show the patch P.
+fn extPart(q: *const scene.Quad, p: scene.AtlasPatch, width: u32, height: u32) Rect {
+    const all = raster.quadBounds(q, width, height);
+    if (p.ext_w == 0 or p.ext_h == 0) return all;
+    const sx = q.rect[2] / @as(f32, @floatFromInt(p.ext_w));
+    const sy = q.rect[3] / @as(f32, @floatFromInt(p.ext_h));
+    const x0 = @floor(q.rect[0] + @as(f32, @floatFromInt(p.x)) * sx) - 1;
+    const y0 = @floor(q.rect[1] + @as(f32, @floatFromInt(p.y)) * sy) - 1;
+    const x1 = @ceil(q.rect[0] + @as(f32, @floatFromInt(p.x + p.w)) * sx) + 1;
+    const y1 = @ceil(q.rect[1] + @as(f32, @floatFromInt(p.y + p.h)) * sy) + 1;
+    const r: Rect = .{
+        @max(all[0], @as(i32, @intFromFloat(std.math.clamp(x0, -1e9, 1e9)))),
+        @max(all[1], @as(i32, @intFromFloat(std.math.clamp(y0, -1e9, 1e9)))),
+        @min(all[2], @as(i32, @intFromFloat(std.math.clamp(x1, -1e9, 1e9)))),
+        @min(all[3], @as(i32, @intFromFloat(std.math.clamp(y1, -1e9, 1e9)))),
+    };
+    return if (r[2] > r[0] and r[3] > r[1]) r else .{ 0, 0, 0, 0 };
+}
+
+test "renderer: a patch of an external image damages its part of the quad" {
+    var q: Quad = .{ .rect = .{ 10, 20, 400, 300 }, .clip = .{ 0, 0, 1000, 1000 }, .radii = @splat(0), .border = @splat(0), .fill = @splat(1), .fill2 = @splat(1), .border_color = @splat(0), .uv = @splat(0), .params = .{ 0, 0, 0, 1 }, .kind = @backingInt(raster.Kind.ext), .mesh = @splat(0) };
+    q.mesh[0] = 7;
+    // An image of 800 by 600 on a quad of 400 by 300: half the size.
+    const p: scene.AtlasPatch = .{ .x = 100, .y = 60, .w = 80, .h = 80, .bytes = &.{}, .ext = 7, .ext_w = 800, .ext_h = 600 };
+    var d: Damage = .{};
+    patchDamage(&.{q}, &.{p}, 1000, 1000, &d);
+    try std.testing.expectEqualSlices(Rect, &.{.{ 59, 49, 101, 91 }}, d.items());
+    // A patch of another image damages nothing.
+    var e: Damage = .{};
+    var o = p;
+    o.ext = 8;
+    patchDamage(&.{q}, &.{o}, 1000, 1000, &e);
+    try std.testing.expectEqual(@as(usize, 0), e.n);
 }
 
 test "renderer: the damage of a changed quad is its bounds" {

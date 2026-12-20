@@ -78,6 +78,7 @@ systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 | `tests/x11-scale.sh [ztk]` | Runs `ztk` on a private Xvfb with `Xft.dpi: 192` in the X resources, and checks the size of the X window and the place of a click at the scale 2. It needs `xdotool` and `xprop`. |
 | `tests/x11-clipboard.sh [ztk]` | Copies text between two `ztk` on a private Xvfb through the `CLIPBOARD` selection: a short text, and 1,000,000 characters with `INCR`. |
 | `tests/x11-icon.sh [ztk]` | Runs `wm iconphoto` on a private Xvfb and compares `_NET_WM_ICON` with the photos. It needs `xprop`. |
+| `tests/x11-damage.sh [ztk]` | Changes small parts of a window many times on a private Xvfb, and checks that the X window equals `ztk::snapshot` of the last scene, when each frame sends only its damage. It needs ImageMagick. |
 | `ZTK_WAYLAND_DEBUG=1 zig-out/bin/ztk script.tcl` | Prints each Wayland event to stderr: the interface number, the object, and the opcode. |
 | `tclsh tools/gen-keysyms.tcl /usr/include/X11/keysymdef.h > src/base/x11keysyms.zig` | Makes the key symbol table of the Wayland backend again. |
 | `node tools/web-bench.mjs [--cpu] A.wasm [B.wasm ...]` | Times one frame of the web build in five scenes (hover, scroll, typing, canvas, resize), with the median, the 95th percentile, and the mean. Two files give the ratio of each to the first. |
