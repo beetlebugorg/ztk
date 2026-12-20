@@ -1,6 +1,6 @@
 //! `PHOTO data ?-option value ...?` and `PHOTO write fileName ?-option
 //! value ...?`: the pixels of a photo as a list of rows of colors, or in
-//! the PPM, PNG, or GIF format. The options, the region of `-from`, the gray of
+//! the PPM, PNG, or GIF format, or a lossless WebP (an addition of ztk). The options, the region of `-from`, the gray of
 //! `-grayscale`, and the messages follow the manual page of photo and
 //! runs of wish 8.6.
 //! Copyright (c) 2026 Jeremy Collins
@@ -11,6 +11,7 @@ const ztcl = @import("ztcl");
 const Value = ztcl.Value;
 const geom = @import("base/geom.zig");
 const png = @import("base/png.zig");
+const webp = @import("base/webp.zig");
 const gif = @import("base/gif.zig");
 const Photo = @import("image.zig").Photo;
 const list = @import("photo_list.zig");
@@ -170,7 +171,7 @@ fn grayOf(c: [4]u8) [4]u8 {
     return .{ l, l, l, c[3] };
 }
 
-const Format = enum { ppm, png, gif };
+const Format = enum { ppm, png, gif, webp };
 
 /// The format whose name starts `-format`, with any case: wish 8.6
 /// accepts `gif89a`, `ppmx`, and `png -alpha 1`, and ignores the rest of the
@@ -184,7 +185,7 @@ fn extension(path: []const u8) []const u8 {
 
 fn formatOf(text: []const u8) ?Format {
     if (text.len == 0) return null;
-    inline for (.{ .{ "ppm", Format.ppm }, .{ "png", Format.png }, .{ "gif", Format.gif } }) |f| {
+    inline for (.{ .{ "ppm", Format.ppm }, .{ "png", Format.png }, .{ "gif", Format.gif }, .{ "webp", Format.webp } }) |f| {
         if (std.ascii.startsWithIgnoreCase(text, f[0])) return f[1];
     }
     return null;
@@ -209,12 +210,17 @@ fn encode(it: *ztcl.Interp, p: *const Photo, o: Opts, r: [4]u32, f: Format) ztcl
             };
             return out;
         },
-        .png => {
+        .png, .webp => {
             const px = try a.alloc(u8, @as(usize, w) * h * 4);
             var n: usize = 0;
             for (r[1]..r[3]) |y| for (r[0]..r[2]) |x| {
                 px[n..][0..4].* = pixel(p, @intCast(x), @intCast(y), o, pl);
                 n += 4;
+            };
+            // WebP, an addition of ztk: a lossless VP8L (base/webp.zig).
+            if (f == .webp) return webp.encode(a, .{ .width = w, .height = h, .pixels = px }) catch |e| {
+                if (e == error.OutOfMemory) return error.OutOfMemory;
+                return it.fail("couldn't write the WebP: {s}", .{@errorName(e)});
             };
             const phys = if (it.tcl9()) try metaPhys(it, p, o) else null;
             const bytes = png.encodePhys(a, .{ .width = w, .height = h, .pixels = px }, phys) catch |e| {
