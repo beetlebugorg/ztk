@@ -3011,20 +3011,20 @@
 8.6	menu	.w activate .w	crc:1120707710	same
 8.6	menu	.w activate .	crc:2678143210	same
 8.6	menu	.w add	crc:560267487	same
-8.6	menu	.w add {}	1 crc:88:1130362118 NONE	differs
-8.6	menu	.w add x	1 crc:89:2414040876 NONE	differs
-8.6	menu	.w add 99999999999999999999	1 crc:108:882099320 NONE	differs
-8.6	menu	.w add 1.5	1 crc:91:83893025 NONE	differs
-8.6	menu	.w add -1	1 crc:90:1942983570 NONE	differs
-8.6	menu	.w add end-1	1 crc:93:2596092825 NONE	differs
-8.6	menu	.w add hé中	1 crc:91:59082979 NONE	differs
-8.6	menu	.w add -no_such_option	1 crc:103:700851630 NONE	differs
-8.6	menu	.w add red	1 crc:91:922610586 NONE	differs
-8.6	menu	.w add 10	1 crc:90:3618042669 NONE	differs
-8.6	menu	.w add 1c	1 crc:90:3202137912 NONE	differs
-8.6	menu	.w add -3	1 crc:90:3115623382 NONE	differs
-8.6	menu	.w add .w	1 crc:90:1897742028 NONE	differs
-8.6	menu	.w add .	1 crc:89:3424904658 NONE	differs
+8.6	menu	.w add {}	1 crc:88:1130362118 {TCL LOOKUP INDEX {menu entry type} {}}	differs
+8.6	menu	.w add x	crc:3004004173	same
+8.6	menu	.w add 99999999999999999999	crc:3324814782	same
+8.6	menu	.w add 1.5	crc:1596632029	same
+8.6	menu	.w add -1	crc:1033878179	same
+8.6	menu	.w add end-1	crc:3729661535	same
+8.6	menu	.w add hé中	crc:976740941	same
+8.6	menu	.w add -no_such_option	crc:825708076	same
+8.6	menu	.w add red	crc:2587738973	same
+8.6	menu	.w add 10	crc:1400643483	same
+8.6	menu	.w add 1c	crc:2253462474	same
+8.6	menu	.w add -3	crc:1579170972	same
+8.6	menu	.w add .w	crc:1477121807	same
+8.6	menu	.w add .	crc:2303260201	same
 8.6	menu	.w clone	crc:3016652517	same
 8.6	menu	.w clone {}	crc:1187040276	same
 8.6	menu	.w clone x	crc:2809249032	same
@@ -10305,14 +10305,14 @@
 8.6	text	.w search x	crc:2794469559	same
 8.6	text	.w search 99999999999999999999	crc:2794469559	same
 8.6	text	.w search 1.5	crc:2794469559	same
-8.6	text	.w search -1	1 crc:139:2732146834 NONE	differs
+8.6	text	.w search -1	crc:2621552994	same
 8.6	text	.w search end-1	crc:2794469559	same
 8.6	text	.w search hé中	crc:2794469559	same
-8.6	text	.w search -no_such_option	1 crc:152:4168343644 NONE	differs
+8.6	text	.w search -no_such_option	crc:253787100	same
 8.6	text	.w search red	crc:2794469559	same
 8.6	text	.w search 10	crc:2794469559	same
 8.6	text	.w search 1c	crc:2794469559	same
-8.6	text	.w search -3	1 crc:139:6644260 NONE	differs
+8.6	text	.w search -3	crc:2496415592	same
 8.6	text	.w search .w	crc:2794469559	same
 8.6	text	.w search .	crc:2794469559	same
 8.6	text	.w see	crc:3197156888	same
@@ -14302,20 +14302,20 @@
 9.1	menu	.w activate .w	crc:1120707710	same
 9.1	menu	.w activate .	crc:2678143210	same
 9.1	menu	.w add	crc:560267487	same
-9.1	menu	.w add {}	1 crc:88:1130362118 NONE	differs
-9.1	menu	.w add x	1 crc:89:2414040876 NONE	differs
-9.1	menu	.w add 99999999999999999999	1 crc:108:882099320 NONE	differs
-9.1	menu	.w add 1.5	1 crc:91:83893025 NONE	differs
-9.1	menu	.w add -1	1 crc:90:1942983570 NONE	differs
-9.1	menu	.w add end-1	1 crc:93:2596092825 NONE	differs
-9.1	menu	.w add hé中	1 crc:91:59082979 NONE	differs
-9.1	menu	.w add -no_such_option	1 crc:103:700851630 NONE	differs
-9.1	menu	.w add red	1 crc:91:922610586 NONE	differs
-9.1	menu	.w add 10	1 crc:90:3618042669 NONE	differs
-9.1	menu	.w add 1c	1 crc:90:3202137912 NONE	differs
-9.1	menu	.w add -3	1 crc:90:3115623382 NONE	differs
-9.1	menu	.w add .w	1 crc:90:1897742028 NONE	differs
-9.1	menu	.w add .	1 crc:89:3424904658 NONE	differs
+9.1	menu	.w add {}	1 crc:88:1130362118 {TCL LOOKUP INDEX {menu entry type} {}}	differs
+9.1	menu	.w add x	crc:3004004173	same
+9.1	menu	.w add 99999999999999999999	crc:3324814782	same
+9.1	menu	.w add 1.5	crc:1596632029	same
+9.1	menu	.w add -1	crc:1033878179	same
+9.1	menu	.w add end-1	crc:3729661535	same
+9.1	menu	.w add hé中	crc:976740941	same
+9.1	menu	.w add -no_such_option	crc:825708076	same
+9.1	menu	.w add red	crc:2587738973	same
+9.1	menu	.w add 10	crc:1400643483	same
+9.1	menu	.w add 1c	crc:2253462474	same
+9.1	menu	.w add -3	crc:1579170972	same
+9.1	menu	.w add .w	crc:1477121807	same
+9.1	menu	.w add .	crc:2303260201	same
 9.1	menu	.w clone	crc:3016652517	same
 9.1	menu	.w clone {}	crc:1187040276	same
 9.1	menu	.w clone x	crc:2809249032	same
@@ -19494,20 +19494,20 @@
 9.1	ttk::treeview	.w heading .w	crc:123402455	same
 9.1	ttk::treeview	.w heading .	crc:2961420002	same
 9.1	ttk::treeview	.w tag	crc:64235357	same
-9.1	ttk::treeview	.w tag {}	1 crc:87:3168039453 NONE	differs
-9.1	ttk::treeview	.w tag x	1 crc:82:1251565174 NONE	differs
-9.1	ttk::treeview	.w tag 99999999999999999999	1 crc:101:1687592481 NONE	differs
-9.1	ttk::treeview	.w tag 1.5	1 crc:84:2917126590 NONE	differs
-9.1	ttk::treeview	.w tag -1	1 crc:83:2621247780 NONE	differs
-9.1	ttk::treeview	.w tag end-1	1 crc:86:2076791683 NONE	differs
-9.1	ttk::treeview	.w tag hé中	1 crc:84:2870947547 NONE	differs
-9.1	ttk::treeview	.w tag -no_such_option	1 crc:96:3365957267 NONE	differs
-9.1	ttk::treeview	.w tag red	1 crc:84:4049552970 NONE	differs
-9.1	ttk::treeview	.w tag 10	1 crc:83:3343373913 NONE	differs
-9.1	ttk::treeview	.w tag 1c	1 crc:83:2868070654 NONE	differs
-9.1	ttk::treeview	.w tag -3	1 crc:83:3980849053 NONE	differs
-9.1	ttk::treeview	.w tag .w	1 crc:83:283950970 NONE	differs
-9.1	ttk::treeview	.w tag .	1 crc:82:283066847 NONE	differs
+9.1	ttk::treeview	.w tag {}	crc:2779925177	same
+9.1	ttk::treeview	.w tag x	crc:2044198390	same
+9.1	ttk::treeview	.w tag 99999999999999999999	crc:3778228929	same
+9.1	ttk::treeview	.w tag 1.5	crc:513318705	same
+9.1	ttk::treeview	.w tag -1	crc:972678069	same
+9.1	ttk::treeview	.w tag end-1	crc:469772377	same
+9.1	ttk::treeview	.w tag hé中	crc:1051028422	same
+9.1	ttk::treeview	.w tag -no_such_option	crc:824521604	same
+9.1	ttk::treeview	.w tag red	crc:1630051771	same
+9.1	ttk::treeview	.w tag 10	crc:973618817	same
+9.1	ttk::treeview	.w tag 1c	crc:3521628213	same
+9.1	ttk::treeview	.w tag -3	crc:3773828109	same
+9.1	ttk::treeview	.w tag .w	crc:3814748464	same
+9.1	ttk::treeview	.w tag .	crc:277317351	same
 9.1	ttk::treeview	.w drag	crc:262707587	same
 9.1	ttk::treeview	.w drag {}	crc:262707587	same
 9.1	ttk::treeview	.w drag x	crc:262707587	same
@@ -21596,14 +21596,14 @@
 9.1	text	.w search x	crc:2794469559	same
 9.1	text	.w search 99999999999999999999	crc:2794469559	same
 9.1	text	.w search 1.5	crc:2794469559	same
-9.1	text	.w search -1	1 crc:139:2732146834 NONE	differs
+9.1	text	.w search -1	crc:2621552994	same
 9.1	text	.w search end-1	crc:2794469559	same
 9.1	text	.w search hé中	crc:2794469559	same
-9.1	text	.w search -no_such_option	1 crc:152:4168343644 NONE	differs
+9.1	text	.w search -no_such_option	crc:253787100	same
 9.1	text	.w search red	crc:2794469559	same
 9.1	text	.w search 10	crc:2794469559	same
 9.1	text	.w search 1c	crc:2794469559	same
-9.1	text	.w search -3	1 crc:139:6644260 NONE	differs
+9.1	text	.w search -3	crc:2496415592	same
 9.1	text	.w search .w	crc:2794469559	same
 9.1	text	.w search .	crc:2794469559	same
 9.1	text	.w see	crc:3197156888	same
