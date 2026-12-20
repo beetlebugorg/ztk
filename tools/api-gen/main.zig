@@ -23,6 +23,8 @@
 //!   functions of the headers at comptime (src/abi_export.zig).
 //! - godefault.zig: bindings/go/default_gen.go, the functions of the
 //!   package over the default app, from the Go files of the step above.
+//! - gocgo.zig: fewer C names and smaller cgo preambles in the Go files,
+//!   and bindings/go/getters_gen.c (ztk#1826).
 //!
 //! - The headers of the C ABI also go to bindings/go/include/: the Go
 //!   module has only the files of its folder, so `go get` gives cgo the
@@ -71,9 +73,18 @@ pub fn main(init: std.process.Init) !void {
     const root = if (args.len == 5) try cwd.createDirPathOpen(io, args[4], .{}) else bindings;
     try @import("godefault.zig").write(&g, io, bindings);
     var written: std.StringHashMapUnmanaged(void) = .empty;
+    const gocgo = @import("gocgo.zig");
+    var files: std.ArrayList(gocgo.File) = .empty;
+    var headers: std.ArrayList([]const u8) = .empty;
     for (g.files.items) |f| {
+        try files.append(arena, .{ .path = f.path, .data = f.out.written() });
+        if (std.mem.startsWith(u8, f.path, "c/ztk/") and std.mem.endsWith(u8, f.path, ".h"))
+            try headers.append(arena, f.path["c/ztk/".len .. f.path.len - 2]);
+    }
+    try gocgo.slim(arena, &files, headers.items);
+    for (files.items) |f| {
         if (std.fs.path.dirname(f.path)) |d| try root.createDirPath(io, d);
-        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, try moveCWraps(arena, f.out.written())))) else f.out.written();
+        const data = if (std.mem.endsWith(u8, f.path, ".go")) try alignGo(arena, try tabs(arena, try dropUnusedUnsafe(arena, try moveCWraps(arena, f.data)))) else f.data;
         try root.writeFile(io, .{ .sub_path = f.path, .data = data });
         try written.put(arena, f.path, {});
         // A copy of each header of the C ABI in the Go module.
@@ -204,10 +215,11 @@ fn dropUnusedUnsafe(a: std.mem.Allocator, text: []const u8) ![]const u8 {
 /// The Go file `text` with each line `//cwrap C` of its body moved into
 /// its cgo preamble, before the line `*/` above `import "C"`, after an
 /// include of ztkgo.h: the C wrappers of the methods, which a generator
-/// writes beside the method that calls it.
+/// writes beside the method that calls it. A file that calls a getter
+/// of getters_gen.c (gocgo.zig) gets the include too.
 fn moveCWraps(a: std.mem.Allocator, text: []const u8) ![]const u8 {
     const tag = "//cwrap ";
-    if (std.mem.indexOf(u8, text, "\n" ++ tag) == null) return text;
+    if (std.mem.indexOf(u8, text, "\n" ++ tag) == null and std.mem.indexOf(u8, text, "C.ztk_go_get_") == null) return text;
     const end = "*/\nimport \"C\"";
     const at = std.mem.indexOf(u8, text, end) orelse return text;
     var wraps: std.ArrayList(u8) = .empty;
@@ -230,4 +242,5 @@ fn moveCWraps(a: std.mem.Allocator, text: []const u8) ![]const u8 {
 
 test {
     _ = @import("style.zig");
+    _ = @import("gocgo.zig");
 }
