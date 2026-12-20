@@ -47,6 +47,7 @@ docs/tkapi/selection.md tkapi/selection/ "The Tk C API: selection, clipboard, at
 docs/tkapi/geometry.md tkapi/geometry/ "The Tk C API: geometry managers and window maps"
 docs/tkapi/attributes.md tkapi/attributes/ "The Tk C API: window attributes"
 docs/tkapi/borders.md tkapi/borders/ "The Tk C API: 3D borders and drawing"
+docs/tkapi/colors.md tkapi/colors/ "The Tk C API: colors, GCs, and pixmaps"
 docs/web.md web/ "On the web"
 docs/web-port.md web-port/ "Put an app on the web"
 docs/embedding.md embedding/ "Embed in Zig"
