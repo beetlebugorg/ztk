@@ -1,0 +1,1 @@
+- **Child apps share one glyph atlas** (#2449): each app of `load {} Tk` in a child interpreter used a page of 1 MB of its own. The apps now share the page of the owner, so a safe child with Tk uses about 1.2 MB in place of 2.2 MB.

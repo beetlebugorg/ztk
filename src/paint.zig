@@ -494,7 +494,7 @@ pub fn textAtFrac(app: *App, b: *scene.Builder, x: i32, dx: f32, baseline: i32, 
     if (text.len == 0) return;
     const pfont = try app.fonts.get(desc, b.scale);
     const run = try shape.cached(&app.fonts, pfont, text);
-    try b.textPlaced(&app.atlas, &run, x, baseline, dx, 0, color);
+    try b.textPlaced(app.atlas, &run, x, baseline, dx, 0, color);
 }
 
 /// The distance between two tab stops: eight times the width of "0",
@@ -728,7 +728,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
         try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
         if (std.mem.indexOfScalar(u8, line, '\t') == null) {
             var run = try shape.cached(&app.fonts, pfont, line);
-            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
+            try b.textLifted(app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
             continue;
         }
         // The parts between tabs start at the tab stops.
@@ -741,7 +741,7 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             first = false;
             if (seg.len == 0) continue;
             var run = try shape.cached(&app.fonts, pfont, seg);
-            try b.textLifted(&app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, ink(style));
+            try b.textLifted(app.atlas, &run, lx + x, by + i * m.line_height + m.ascent, lift, ink(style));
             x += shape.measure(&app.fonts, mfont, seg);
         }
     }
@@ -834,8 +834,8 @@ pub fn labelTurned(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []co
         const px = cx + x * cs + y * sn;
         const py = cy - x * sn + y * cs;
         var run = try shape.cached(&app.fonts, pfont, line);
-        if (!try b.textTurned(&app.atlas, &run, px * sc, py * sc, turn, ink(style))) {
-            try b.text(&app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, ink(style));
+        if (!try b.textTurned(app.atlas, &run, px * sc, py * sc, turn, ink(style))) {
+            try b.text(app.atlas, &run, @as(i32, @intFromFloat(@round(px))) - b.off.x, @as(i32, @intFromFloat(@round(py))) - b.off.y, ink(style));
         }
     }
 }

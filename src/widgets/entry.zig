@@ -752,7 +752,7 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
             // The hint starts after the caret, so the caret of an empty
             // field does not cover its first letter.
             const gap = insw + 1;
-            try b.textLifted(&app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
+            try b.textLifted(app.atlas, &prun, content.x + gap, base_y, lift, withAlpha(color, ps.style.opacity));
         }
     };
     var run = try shape.shape(a, pfont, shown);
@@ -777,12 +777,12 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         const x0p = x0 + shift;
         const cx = x0p + caret_x;
         b.pushClip(.{ .x = content.x, .y = content.y, .w = @max(cx - content.x, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0p, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0p, base_y, lift, st.color);
         b.popClip();
         b.pushClip(.{ .x = cx + pw, .y = content.y, .w = @max(content.x + content.w - cx - pw, 0), .h = content.h });
-        try b.textLifted(&app.atlas, &run, x0p + pw, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0p + pw, base_y, lift, st.color);
         b.popClip();
-        try b.textLifted(&app.atlas, &prun, cx, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &prun, cx, base_y, lift, st.color);
         try b.box(.{ .x = cx, .y = base_y + @max(@divTrunc(m.descent, 2), 1), .w = pw, .h = 1 }, .{ .fill = st.color });
         const cc = setColor(w, "-insertbackground") orelse st.caret_color;
         const at = prun1.caretX(ti.preedit.items, @min(ti.preedit_caret, ti.preedit.items.len));
@@ -809,17 +809,17 @@ fn paintEntry(w: *Widget, b: *scene.Builder) anyerror!void {
         for (0..ns + 1) |k| {
             const end = if (k < ns) x0 + spans[k][0] else content.x + content.w;
             b.pushClip(.{ .x = prev, .y = content.y, .w = @max(end - prev, 0), .h = content.h });
-            try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+            try b.textLifted(app.atlas, &run, x0, base_y, lift, st.color);
             b.popClip();
             if (k < ns) prev = @max(prev, x0 + spans[k][1]);
         }
         for (spans[0..ns]) |sp| {
             b.pushClip(.{ .x = x0 + sp[0], .y = content.y, .w = sp[1] - sp[0], .h = content.h });
-            try b.textLifted(&app.atlas, &run, x0, base_y, lift, fg);
+            try b.textLifted(app.atlas, &run, x0, base_y, lift, fg);
             b.popClip();
         }
     } else {
-        try b.textLifted(&app.atlas, &run, x0, base_y, lift, st.color);
+        try b.textLifted(app.atlas, &run, x0, base_y, lift, st.color);
     }
     try paintSpelling(w, b, st, shown, &run1, x0, base_y, m.descent);
     if (w.state.focus and isNormal(w) and d.caret_on) {

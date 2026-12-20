@@ -735,7 +735,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
                 },
                 else => {},
             }
-            try label.drawImage(b, &app.atlas, ph, ix, iy, ts.opacity, ts.color);
+            try label.drawImage(b, app.atlas, ph, ix, iy, ts.opacity, ts.color);
         }
         if (!show.text) {} else if (deg != 0)
             try paint.labelTurned(w, b, text_r, t.text, ts, .center, .center, deg)

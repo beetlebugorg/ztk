@@ -235,7 +235,8 @@ pub const App = struct {
     events: std.ArrayListUnmanaged(event.Event) = .empty,
     event_head: usize = 0,
     fonts: font_mod.Fonts,
-    atlas: atlas_mod.Atlas,
+    /// The atlas of the hub, shared by its apps.
+    atlas: *atlas_mod.Atlas,
     /// The pixels of the layer images of `transform` (layers.zig).
     layer_cache: @import("layers.zig").Cache = .{},
     /// The render thread, or the inline draw. It owns the renderer and the present step.
@@ -581,7 +582,7 @@ pub const App = struct {
         errdefer hub.remove(app);
         // The last step that can fail, so this copy needs no cleanup.
         const root_dir: ?[]const u8 = if (opts.style_root) |r| try gpa.dupe(u8, r) else null;
-        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
+        app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = &hub.atlas, .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
         app.env.dark = opts.dark;
         app.host_mac = opts.host_mac;
         app.env.coarse = opts.platform.touch;
@@ -929,7 +930,6 @@ pub const App = struct {
         app.file_bitmaps.deinit(app.gpa);
         app.fonts.deinit();
         app.layer_cache.deinit(app.gpa);
-        app.atlas.deinit();
         app.wm.deinit(app.gpa);
         var menus = app.menu_wm.valueIterator();
         while (menus.next()) |st| {
@@ -1641,7 +1641,7 @@ pub const App = struct {
         if (pic.key) |k| if (k.eql(key)) {
             app.record_replays += 1;
             if (app.record == .check) return app.checkReplay(w, b, f, pic, key);
-            return pic.rec.replay(b, &app.atlas, &app.record_scratch);
+            return pic.rec.replay(b, app.atlas, &app.record_scratch);
         };
         return app.recordPaint(w, b, f, pic, key);
     }
@@ -1672,7 +1672,7 @@ pub const App = struct {
         const p0 = s.mesh_pts.items.len;
         const n0 = s.mesh_idx.items.len;
         const d0 = s.backdrops.items.len;
-        try pic.rec.replay(b, &app.atlas, &app.record_scratch);
+        try pic.rec.replay(b, app.atlas, &app.record_scratch);
         const quads = try app.gpa.dupe(scene_mod.Quad, s.quads.items[q0..]);
         defer app.gpa.free(quads);
         const pts = try app.gpa.dupe([6]f32, s.mesh_pts.items[p0..]);
@@ -2131,7 +2131,7 @@ pub const App = struct {
         }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
-        if (!app.platform.target(win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
+        if (!app.platform.target(win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, app.atlas, &app.layer_cache, @intFromPtr(top));
         if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
@@ -2208,7 +2208,7 @@ pub const App = struct {
             app.splash_art = .none;
             return;
         }
-        try s.paint(b, &app.atlas, t, alpha);
+        try s.paint(b, app.atlas, t, alpha);
         app.anim_more = true;
     }
 
