@@ -30,6 +30,8 @@
 
 set root [file dirname [file dirname [file normalize [info script]]]]
 set ztk [expr {[llength $argv] ? [file normalize [lindex $argv 0]] : ""}]
+# On Windows the program is ztk.exe: the lander names it with no .exe.
+if {$ztk ne "" && ![file exists $ztk] && [file exists $ztk.exe]} { set ztk $ztk.exe }
 
 proc slurp {path} {
     set f [open $path r]
