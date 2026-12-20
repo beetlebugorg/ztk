@@ -410,14 +410,20 @@ fn importText(w: *Widget, it: *ztcl.Interp, t: svgread.Text, tags: ?Value) ztcl.
     return @import("create.zig").createItem(w, it, words.items);
 }
 
-/// An image item of a new photo of the bytes of an SVG `image`, scaled to
-/// the box of the element.
+/// An image item of a new photo of the bytes or of the file of an SVG
+/// `image`, scaled to the box of the element.
 fn importImage(w: *Widget, it: *ztcl.Interp, im: svgread.Image, tags: ?Value) ztcl.Error!Value {
     const a = it.alloc();
-    const enc = std.base64.standard.Encoder;
-    const b64 = try a.alloc(u8, enc.calcSize(im.data.len));
-    _ = enc.encode(b64, im.data);
-    const photo = it.evalWords(&.{ .{ .str = "image" }, .{ .str = "create" }, .{ .str = "photo" }, .{ .str = "-data" }, .{ .str = b64 } }) catch return it.fail("the data of an image of the SVG document is not a picture", .{});
+    const photo = if (im.file.len > 0)
+        // A file goes through `image create photo -file`, with the file
+        // capability and the paths of the interpreter.
+        try it.evalWords(&.{ .{ .str = "image" }, .{ .str = "create" }, .{ .str = "photo" }, .{ .str = "-file" }, .{ .str = im.file } })
+    else blk: {
+        const enc = std.base64.standard.Encoder;
+        const b64 = try a.alloc(u8, enc.calcSize(im.data.len));
+        _ = enc.encode(b64, im.data);
+        break :blk it.evalWords(&.{ .{ .str = "image" }, .{ .str = "create" }, .{ .str = "photo" }, .{ .str = "-data" }, .{ .str = b64 } }) catch return it.fail("the data of an image of the SVG document is not a picture", .{});
+    };
     const pw = try it.int(try it.evalWords(&.{ .{ .str = "image" }, .{ .str = "width" }, photo }));
     const ph = try it.int(try it.evalWords(&.{ .{ .str = "image" }, .{ .str = "height" }, photo }));
     const sx = if (im.width > 0 and pw > 0) im.width / @as(f64, @floatFromInt(pw)) else 1;
