@@ -2423,6 +2423,16 @@ test "canvas: svg import makes a paint of each gradient that a shape uses" {
     try t.expectEqualStrings("{{paint svg2 opacity 0.5}} {{paint svg3 width 3.0 opacity 1.0 cap butt join miter}} {{paint svg2 opacity 1.0}}", try h.eval("list [.c itemcget 1 -fills] [.c itemcget 1 -strokes] [.c itemcget 2 -fills]"));
 }
 
+test "canvas: svg import puts the items of a layer of Inkscape in a canvas layer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c layer create top");
+    const doc = "<svg width='10' height='10'><rect width='1' height='1'/><g inkscape:groupmode='layer' inkscape:label='Sky'><rect width='1' height='1'/></g><g inkscape:groupmode='layer' inkscape:label='top'><circle r='1'/></g></svg>";
+    try t.expectEqualStrings("1 2 3", try h.eval(".c svg import {" ++ doc ++ "}"));
+    try t.expectEqualStrings("{default top Sky} top {top Sky top}", try h.eval("list [.c layer names] [.c layer current] [lmap i {1 2 3} {.c layer of $i}]"));
+}
+
 test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, and the fill rule" {
     var h: Harness = undefined;
     try h.init();
