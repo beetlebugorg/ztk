@@ -30,3 +30,4 @@ The pages:
 - [Window attributes](attributes.md): the class, the X attributes, the visual, and the colormap of a window, and `Tk_SetAppName`.
 - [3D borders and drawing](borders.md): `Tk_Get3DBorder`, its colors and GCs, and the rectangles, polygons, and bevels of a relief.
 - [Colors, GCs, and pixmaps](colors.md): the colors of a value, `Tk_GetGC`, and `Tk_GetPixmap`.
+- [Bitmaps and cursors](cursors.md): `Tk_DefineBitmap`, `Tk_GetBitmap`, `Tk_GetCursor`, and `Tk_DefineCursor`.
