@@ -1531,7 +1531,13 @@ fn mainHost(init: std.process.Init) !void {
     // with no clock, such as the empty grant of an app from a URL, turns
     // it off: only a flag of this program gives a capability.
     const clock_bit = @backingInt(ztcl.interp.Capability.clock);
-    if (granted & clock_bit == 0 and it.capabilities & clock_bit != 0) try it.deny(clock_bit);
+    if (granted & clock_bit == 0 and it.capabilities & clock_bit != 0) {
+        try it.deny(clock_bit);
+        // The script of ztcl that removes `clock` runs at the global level
+        // and leaves its loop variables `c` and `n` there. The script of
+        // the app starts with no global of its own.
+        _ = it.eval("unset -nocomplain ::c ::n") catch {};
+    }
     if (net_text) |n| it.hosts.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.

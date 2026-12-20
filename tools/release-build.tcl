@@ -115,12 +115,22 @@ if {[catch {exec git rev-parse --short=7 HEAD} commit]} {set commit ""}
 
 # The web build, the same in each archive: web/ next to the program has
 # what `ztk bundle --target wasm` and `--target web` need with no
-# --runner (ztk#1329): ztk.wasm, ztk.js, webgpu.js, and fonts/.
+# --runner (ztk#1329): ztk.wasm, ztk.js, webgpu.js, the modules of ztcl,
+# and fonts/.
 run zig build wasm --prefix $work/wasm
 set web $work/web
 file mkdir $web/fonts
-foreach f {ztk.wasm ztk.js webgpu.js ztcl-thread-worker.mjs ztcl-async.wasm} {file copy -force $work/wasm/web/$f $web/}
+# The modules of ztcl that ztk.js imports (ztk#2465): ztcl.mjs for a
+# grant `dom`, ztcl-web.mjs and its table webidl-table.mjs for `web:`.
+foreach f {ztk.wasm ztk.js webgpu.js ztcl-thread-worker.mjs ztcl-async.wasm ztcl.mjs ztcl-web.mjs webidl-table.mjs} {file copy -force $work/wasm/web/$f $web/}
 foreach f [glob $work/wasm/web/fonts/*] {file copy -force $f $web/fonts/}
+# Each module that a script of web/ imports from "./NAME" must be in web/.
+foreach js [glob -directory $web *.js *.mjs] {
+    set fd [open $js]; set text [read $fd]; close $fd
+    foreach {- f} [regexp -all -inline {(?:from |import\(new URL\()["']\./([A-Za-z0-9_.-]+\.m?js)["']} $text] {
+        if {![file isfile $web/$f]} {die "web/[file tail $js] imports $f, which is not in web/"}
+    }
+}
 
 foreach t $targets {
     run zig build -Dtarget=$t -Doptimize=ReleaseFast -Dcommit=$commit --prefix $work/out/$t {*}[flags $t]

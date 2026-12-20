@@ -2330,9 +2330,10 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
         };
         try entries.append(a, .{ .name = try at(a, name, js), .data = bytes });
     }
-    // The threads of an app with `allow thread` (ztk#2262). A runner of an
-    // older build has none.
-    for ([_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wasm" }) |file| {
+    // The threads of an app with `allow thread` (ztk#2262), and the
+    // modules of ztcl that ztk.js imports for a grant `dom` or `web:`
+    // (ztk#2465). A runner of an older build has none.
+    for (web_optional) |file| {
         const from = try std.fs.path.join(a, &.{ dir, file });
         const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| switch (e) {
             error.FileNotFound => continue,
@@ -2376,6 +2377,12 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     }
     return 0;
 }
+
+/// The files of the web build that a zip of `--target web` takes when
+/// the runner has them: the threads of ztcl, `ztcl.mjs` (the DomHost of
+/// a grant `dom`), and `ztcl-web.mjs` with its table `webidl-table.mjs`
+/// (a grant `web:`). `ztk.js` imports them from its own folder.
+pub const web_optional = [_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wasm", "ztcl.mjs", "ztcl-web.mjs", "webidl-table.mjs" };
 
 /// `ztk bundle --target wasm -o app.wasm main.tcl [files]`: a copy of the
 /// ztk web build (`ztk.wasm`) with the app in its bundle slot. The

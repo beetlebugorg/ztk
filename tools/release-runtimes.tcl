@@ -7,7 +7,8 @@
 #       targets of Linux, macOS, and Windows with `zig build runtimes`,
 #       of iOS too (on macOS, with Xcode), of Android with
 #       `zig build android` (with ANDROID_NDK_HOME), and web: the folder
-#       of the web build (ztk.wasm, ztk.js, webgpu.js, fonts/).
+#       of the web build (ztk.wasm, ztk.js, webgpu.js, the modules of
+#       ztcl, fonts/).
 #   tclsh tools/release-runtimes.tcl pack VERSION RUNTIMES DIST
 #       writes DIST/ztk-runtime-VERSION-TARGET.gz for each runtime of
 #       RUNTIMES (for web, of OUT/web/web.zip, a zip of the folder; for
@@ -74,7 +75,7 @@ switch -- $cmd {
                 file delete -force $d/web.zip
                 set old [pwd]
                 cd $d
-                run zip -qr ../.web.zip ztk.wasm ztk.js webgpu.js fonts
+                run zip -qr ../.web.zip ztk.wasm ztk.js webgpu.js {*}[lmap f {ztcl-thread-worker.mjs ztcl-async.wasm ztcl.mjs ztcl-web.mjs webidl-table.mjs} {expr {[file isfile $f] ? $f : [continue]}}] fonts
                 cd $old
                 file rename -force $rt/.web.zip $d/web.zip
             }
