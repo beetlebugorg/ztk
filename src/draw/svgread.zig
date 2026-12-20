@@ -25,6 +25,12 @@
 //! `data:` URI in `href` becomes an image: the decoded bytes, its box,
 //! and its opacity. An image of a file is skipped.
 //!
+//! A first pass over the tags reads each `linearGradient` and
+//! `radialGradient`: its ends or its circle, its units, `spreadMethod`,
+//! `gradientTransform`, and its stops, or the stops of the gradient of
+//! its `href` when it has none. A fill or a stroke of `url(#id)` names
+//! the gradient by its index in `Doc.gradients`.
+//!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -42,6 +48,9 @@ pub const Shape = struct {
     /// RGBA from 0 to 1, or null for none.
     fill: ?[4]f32,
     stroke: ?[4]f32,
+    /// The index of the gradient of the fill and of the stroke, or null.
+    fill_grad: ?usize = null,
+    stroke_grad: ?usize = null,
     width: f64,
     cap: svg.Cap,
     join: svg.Join,
@@ -49,6 +58,19 @@ pub const Shape = struct {
     fill_opacity: f32,
     stroke_opacity: f32,
     opacity: f32,
+};
+
+pub const Stop = struct { offset: f32, color: [4]f32 };
+
+pub const Gradient = struct {
+    radial: bool,
+    /// x1 y1 x2 y2 of a linear gradient, or cx cy r fx fy of a radial one.
+    v: [5]f64,
+    /// True for objectBoundingBox, the default.
+    box_units: bool,
+    spread: enum { pad, reflect, repeat },
+    m: draw.Mat,
+    stops: []Stop,
 };
 
 pub const Text = struct {
@@ -99,10 +121,13 @@ pub const Doc = struct {
     width: f64,
     height: f64,
     items: []Item,
+    gradients: []Gradient,
 
     pub fn deinit(d: Doc, gpa: std.mem.Allocator) void {
         for (d.items) |i| i.deinit(gpa);
         gpa.free(d.items);
+        for (d.gradients) |g| gpa.free(g.stops);
+        gpa.free(d.gradients);
     }
 };
 
@@ -111,7 +136,108 @@ pub const Error = error{ OutOfMemory, BadImage };
 const Ctx = struct {
     gpa: std.mem.Allocator,
     out: std.ArrayListUnmanaged(Item) = .empty,
+    grads: std.ArrayListUnmanaged(Gradient) = .empty,
+    /// The id and the `href` of each gradient, in the document.
+    ids: std.ArrayListUnmanaged([]const u8) = .empty,
+    hrefs: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// The gradient that takes the stops, or null.
+    open: ?usize = null,
+    stops: std.ArrayListUnmanaged(Stop) = .empty,
+
+    fn gradient(c: *const Ctx, id: []const u8) ?usize {
+        if (id.len == 0) return null;
+        for (c.ids.items, 0..) |x, i| if (eql(u8, x, id)) return i;
+        return null;
+    }
+
+    fn deinit(c: *Ctx) void {
+        for (c.grads.items) |g| c.gpa.free(g.stops);
+        c.grads.deinit(c.gpa);
+        c.ids.deinit(c.gpa);
+        c.hrefs.deinit(c.gpa);
+        c.stops.deinit(c.gpa);
+    }
 };
+
+/// The last value of `name`: a property of `style` comes after the
+/// attributes in a scan, and wins.
+fn last(attrs: *const svg.Attrs, name: []const u8) ?[]const u8 {
+    var i = attrs.n;
+    while (i > 0) {
+        i -= 1;
+        if (eql(u8, attrs.names[i], name)) return attrs.values[i];
+    }
+    return null;
+}
+
+/// A coordinate of a gradient: a number, or a percent as a fraction.
+fn coord(attrs: *const svg.Attrs, name: []const u8, default: f64) f64 {
+    const v = std.mem.trim(u8, last(attrs, name) orelse return default, " \t");
+    if (std.mem.endsWith(u8, v, "%")) return (std.fmt.parseFloat(f64, v[0 .. v.len - 1]) catch return default) / 100;
+    return std.fmt.parseFloat(f64, v) catch default;
+}
+
+fn onTag(c: *Ctx, name: []const u8, close: bool, empty: bool, attrs: *const svg.Attrs) anyerror!void {
+    const lin = eql(u8, name, "linearGradient");
+    if (lin or eql(u8, name, "radialGradient")) {
+        if (close) return closeGradient(c);
+        var g: Gradient = .{
+            .radial = !lin,
+            .v = undefined,
+            .box_units = !eql(u8, last(attrs, "gradientUnits") orelse "", "userSpaceOnUse"),
+            .spread = std.meta.stringToEnum(@FieldType(Gradient, "spread"), last(attrs, "spreadMethod") orelse "pad") orelse .pad,
+            .m = if (last(attrs, "gradientTransform")) |t| matOf(svg.transformAttr(t)) else .{},
+            .stops = &.{},
+        };
+        if (lin) {
+            g.v = .{ coord(attrs, "x1", 0), coord(attrs, "y1", 0), coord(attrs, "x2", 1), coord(attrs, "y2", 0), 0 };
+        } else {
+            const cx = coord(attrs, "cx", 0.5);
+            const cy = coord(attrs, "cy", 0.5);
+            g.v = .{ cx, cy, coord(attrs, "r", 0.5), coord(attrs, "fx", cx), coord(attrs, "fy", cy) };
+        }
+        try c.grads.append(c.gpa, g);
+        try c.ids.append(c.gpa, last(attrs, "id") orelse "");
+        var href = last(attrs, "href") orelse last(attrs, "xlink:href") orelse "";
+        if (href.len > 0 and href[0] == '#') href = href[1..];
+        try c.hrefs.append(c.gpa, href);
+        c.open = c.grads.items.len - 1;
+        c.stops.clearRetainingCapacity();
+        if (empty) try closeGradient(c);
+        return;
+    }
+    if (close or c.open == null or !eql(u8, name, "stop")) return;
+    var color = svg.colorOf(last(attrs, "stop-color") orelse "black") orelse [4]f32{ 0, 0, 0, 1 };
+    if (last(attrs, "stop-opacity")) |o| color[3] = std.math.clamp(std.fmt.parseFloat(f32, std.mem.trim(u8, o, " \t")) catch 1, 0, 1);
+    var off: f32 = @floatCast(coord(attrs, "offset", 0));
+    off = std.math.clamp(off, 0, 1);
+    // An offset is at least the one before it.
+    if (c.stops.items.len > 0) off = @max(off, c.stops.items[c.stops.items.len - 1].offset);
+    try c.stops.append(c.gpa, .{ .offset = off, .color = color });
+}
+
+fn closeGradient(c: *Ctx) !void {
+    const i = c.open orelse return;
+    c.grads.items[i].stops = try c.gpa.dupe(Stop, c.stops.items);
+    c.open = null;
+}
+
+/// Gives a gradient with no stops the stops of the gradient of its
+/// `href`, over a chain of up to 8 links.
+fn linkStops(c: *Ctx) !void {
+    for (c.grads.items, 0..) |*g, i| {
+        if (g.stops.len > 0) continue;
+        var j = i;
+        var n: usize = 0;
+        while (n < 8) : (n += 1) {
+            j = c.gradient(c.hrefs.items[j]) orelse break;
+            if (c.grads.items[j].stops.len > 0) {
+                g.stops = try c.gpa.dupe(Stop, c.grads.items[j].stops);
+                break;
+            }
+        }
+    }
+}
 
 fn paint(p: svg.Paint) ?[4]f32 {
     return switch (p) {
@@ -306,6 +432,8 @@ fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyer
         .m = matOf(st.m),
         .fill = paint(st.fill),
         .stroke = paint(st.stroke),
+        .fill_grad = c.gradient(st.fill_url),
+        .stroke_grad = c.gradient(st.stroke_url),
         .width = st.stroke_width,
         .cap = st.cap,
         .join = st.join,
@@ -320,12 +448,19 @@ fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyer
 /// The shapes of the document `bytes`, from the bottom to the top.
 pub fn read(gpa: std.mem.Allocator, bytes: []const u8) Error!Doc {
     var c: Ctx = .{ .gpa = gpa };
+    defer c.deinit();
     errdefer {
         for (c.out.items) |i| i.deinit(gpa);
         c.out.deinit(gpa);
     }
+    svg.scan(gpa, bytes, &c, onTag) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.BadImage;
+    try closeGradient(&c);
+    try linkStops(&c);
     const root = svg.walk(gpa, bytes, 96, &c, take) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else error.BadImage;
-    return .{ .width = root.width, .height = root.height, .items = try c.out.toOwnedSlice(gpa) };
+    const items = try c.out.toOwnedSlice(gpa);
+    errdefer gpa.free(items);
+    const grads = try c.grads.toOwnedSlice(gpa);
+    return .{ .width = root.width, .height = root.height, .items = items, .gradients = grads };
 }
 
 test "svgread: shapes keep their curves, styles, and transforms" {
@@ -379,4 +514,32 @@ test "svgread: text with its tspans, and an image of a data URI" {
     const im = doc.items[1].image;
     try std.testing.expectEqualSlices(u8, &.{ 0x89, 0x50, 0x4e, 0x47 }, im.data);
     try std.testing.expectEqual(@as(f64, 4), im.height);
+}
+
+test "svgread: gradients with their stops, units, and links" {
+    const gpa = std.testing.allocator;
+    const doc = try read(gpa,
+        \\<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100">
+        \\ <defs>
+        \\  <linearGradient id="base"><stop offset="0" stop-color="red"/><stop offset="50%" style="stop-color:#00f;stop-opacity:.5"/></linearGradient>
+        \\  <linearGradient id="a" xlink:href="#base" x1="10" y2="20" gradientUnits="userSpaceOnUse" spreadMethod="reflect"/>
+        \\  <radialGradient id="r" fx="0.25" gradientTransform="scale(2)"><stop offset="1" stop-color="white"/></radialGradient>
+        \\ </defs>
+        \\ <rect width="10" height="10" fill="url(#a)" stroke="url('#r')"/>
+        \\ <rect width="10" height="10" fill="url(#nope)"/>
+        \\</svg>
+    );
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 3), doc.gradients.len);
+    const sh = doc.items[0].shape;
+    const a = doc.gradients[sh.fill_grad.?];
+    try std.testing.expect(!a.radial and !a.box_units and a.spread == .reflect);
+    try std.testing.expectEqual([5]f64{ 10, 0, 1, 20, 0 }, a.v);
+    try std.testing.expectEqual(@as(usize, 2), a.stops.len);
+    try std.testing.expectEqual(Stop{ .offset = 0.5, .color = .{ 0, 0, 1, 0.5 } }, a.stops[1]);
+    const r = doc.gradients[sh.stroke_grad.?];
+    try std.testing.expect(r.radial and r.box_units);
+    try std.testing.expectEqual([5]f64{ 0.5, 0.5, 0.5, 0.25, 0.5 }, r.v);
+    try std.testing.expectEqual(@as(f64, 2), r.m.a);
+    try std.testing.expect(doc.items[1].shape.fill_grad == null);
 }
