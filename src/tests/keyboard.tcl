@@ -71,6 +71,22 @@ foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "dead"} { tap {*}[center $
 foreach k [ztk::keyboard keys] { if {[lindex $k 1] eq "e"} { tap {*}[center $k]; break } }
 ok dead-key {[.e get] eq "ê"}
 
+proc tapText {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "text" && [lindex $k 1] eq $t} { tap {*}[center $k]; return } } }
+
+# The jamo of ko join into syllables, and backspace removes one jamo.
+ztk::keyboard language ko
+ztk::keyboard level base
+.e delete 0 end
+foreach j {ㅎ ㅏ ㄴ ㄱ ㅜ ㄱ ㅇ ㅓ} { tapText $j }
+ok hangul {[.e get] eq "한국어"}
+.e delete 0 end
+foreach j {ㄷ ㅏ ㄹ ㄱ} { tapText $j }
+ok hangul-final-pair {[.e get] eq "닭"}
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "backspace"} { tap {*}[center $k] } }
+ok hangul-backspace {[.e get] eq "달"}
+tapText ㅏ
+ok hangul-final-moves {[.e get] eq "다라"}
+
 # A long press on e of en-US, and a release on its first variant.
 ztk::keyboard language en-US
 ztk::keyboard level base
@@ -127,7 +143,6 @@ ztk::keyboard configure -split 0
 wm geometry . 390x844
 update
 proc tapKind {kind} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq $kind} { tap {*}[center $k]; return } } }
-proc tapText {t} { foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "text" && [lindex $k 1] eq $t} { tap {*}[center $k]; return } } }
 .e delete 0 end
 tapKind symbols
 ok page-123 {[ztk::keyboard page] eq "123"}

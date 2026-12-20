@@ -60,6 +60,7 @@ const keysym = @import("../base/keysym.zig");
 const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
+const hangul_mod = @import("hangul.zig");
 const emoji = @import("emoji.zig");
 const Style = @import("../style.zig").Style;
 const Value = ztcl.Value;
@@ -195,6 +196,8 @@ pub const State = struct {
     win: ?*const anyopaque = null,
     /// The dead key that waits for the next character.
     dead: ?[]const u8 = null,
+    /// The hangul syllable that composes, shown before the cursor.
+    hangul: hangul_mod.State = .{},
     press: ?Press = null,
     /// The emoji picker, in the place of the keys while it is open.
     emoji: emoji.State = .{},
@@ -579,6 +582,7 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.shifted = false;
     s.caps = false;
     s.dead = null;
+    s.hangul = .{};
     s.recent_n = 0;
     s.emoji.close();
     sendInsets(app, win, true);
@@ -676,8 +680,23 @@ fn commitTyped(app: *App, win: *plat.Window, text: []const u8) void {
 }
 
 /// Sends `n` presses of BackSpace, and removes the last texts of the strip.
+/// One BackSpace in a hangul syllable that composes takes back its last
+/// jamo.
 fn deleteBack(app: *App, win: *plat.Window, n: usize) void {
     const s = &app.osk;
+    checkHangul(app);
+    if (!s.hangul.empty()) {
+        const before = s.hangul;
+        s.hangul = .{};
+        if (s.recent_n > 0) s.recent_n -= 1;
+        sendKey(app, win, "BackSpace");
+        if (n == 1) {
+            s.hangul = hangul_mod.back(before);
+            if (!s.hangul.empty()) commitCode(app, win, s.hangul.shown());
+            return;
+        }
+        return deleteBack(app, win, n - 1);
+    }
     var i: usize = 0;
     while (i < n) : (i += 1) {
         if (s.recent_n > 0) s.recent_n -= 1;
@@ -725,9 +744,50 @@ fn keyName(k: layouts.Key) []const u8 {
     };
 }
 
+/// Commits one character.
+fn commitCode(app: *App, win: *plat.Window, c: u21) void {
+    var buf: [4]u8 = undefined;
+    const n = std.unicode.utf8Encode(c, &buf) catch return;
+    commitTyped(app, win, buf[0..n]);
+}
+
+/// Ends the hangul syllable that composes when the text before the
+/// cursor no longer ends with it: the script or a click changed it.
+fn checkHangul(app: *App) void {
+    const s = &app.osk;
+    if (s.hangul.empty()) return;
+    var buf: [4]u8 = undefined;
+    const n = std.unicode.utf8Encode(s.hangul.shown(), &buf) catch return;
+    if (!std.mem.endsWith(u8, beforeCursor(app), buf[0..n])) s.hangul = .{};
+}
+
+/// Types a jamo of the Korean layout: it joins the syllable before the
+/// cursor, which BackSpace and a commit replace.
+fn typeHangul(app: *App, win: *plat.Window, c: u21) void {
+    const s = &app.osk;
+    checkHangul(app);
+    const step = hangul_mod.add(s.hangul, c);
+    if (!s.hangul.empty()) {
+        if (s.recent_n > 0) s.recent_n -= 1;
+        sendKey(app, win, "BackSpace");
+    }
+    for (step.done) |d| if (d != 0) commitCode(app, win, d);
+    s.hangul = step.next;
+    if (!s.hangul.empty()) commitCode(app, win, s.hangul.shown());
+    if (!s.caps) s.shifted = false;
+}
+
 /// Types a character of a key: a waiting dead key joins it.
 fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     const s = &app.osk;
+    if (current(app).compose == .hangul) {
+        const v = std.unicode.Utf8View.init(text) catch return;
+        var cps = v.iterator();
+        const c = cps.nextCodepoint();
+        if (c != null and cps.nextCodepoint() == null and hangul_mod.isJamo(c.?)) return typeHangul(app, win, c.?);
+    }
+    // Another key ends the syllable that composes.
+    s.hangul = .{};
     if (s.dead) |d| {
         s.dead = null;
         if (layouts.compose(current(app), d, text)) |out| {
@@ -745,6 +805,7 @@ fn nextLanguage(app: *App) void {
     const s = &app.osk;
     s.shifted = false;
     s.dead = null;
+    s.hangul = .{};
     if (s.langs.items.len < 2) return;
     const cur = current(app);
     var i: usize = 0;
@@ -769,7 +830,10 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .dead => |d| s.dead = d,
         .shift => tapShift(app),
         .backspace => deleteBack(app, win, 1),
-        .@"return" => sendKey(app, win, "Return"),
+        .@"return" => {
+            s.hangul = .{};
+            sendKey(app, win, "Return");
+        },
         .space => typeText(app, win, " "),
         .globe => nextLanguage(app),
         .emoji => s.emoji.show(),
@@ -917,6 +981,7 @@ fn released(app: *App, r: geom.Rect, text: []const u8, w: i32) void {
 /// Sends the arrow keys of the slide of the finger on the space bar
 /// since the last call.
 fn moveCursor(app: *App, win: *plat.Window, p: *Press, kh: i32) void {
+    app.osk.hangul = .{};
     const fx: i32 = @intFromFloat(std.math.clamp((p.x - p.cx) / cursor_px, -1e6, 1e6));
     const fy: i32 = @intFromFloat(std.math.clamp((p.y - p.cy) / @as(f32, @floatFromInt(@max(kh, 1))), -1e6, 1e6));
     while (p.sx < fx) : (p.sx += 1) sendKey(app, win, "Right");

@@ -280,6 +280,7 @@ test {
         _ = @import("tests/text.zig");
         _ = @import("tests/keyboard.zig");
         _ = @import("osk/layouts.zig");
+        _ = @import("osk/hangul.zig");
         _ = @import("osk/emoji.zig");
         _ = @import("text/vary.zig");
         _ = @import("text/morx.zig");
