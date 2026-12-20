@@ -59,6 +59,13 @@ const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
 
+/// An integer option of Tk 9.1 that takes no empty value.
+fn noEmpty(comptime sp: options.Spec) options.Spec {
+    var x = sp;
+    x.allow_empty = false;
+    return x;
+}
+
 /// The options of `ttk::treeview`, in the order of `wish`, then the
 /// options of Tk 9 (ttk_treeview.n of Tk 9.1, with the names of the
 /// database of its tests), then `-emptytext`.
@@ -76,12 +83,12 @@ const specs = [_]Spec{
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
     // Integers in Tk 9.1.
-    s("-headingheight", "headingHeight", "Height", .int, "0"),
-    s("-rowheight", "rowHeight", "Height", .int, "0"),
+    noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0")),
+    noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0")),
     .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false },
     s("-striped", "striped", "Striped", .boolean, "0"),
-    s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"),
-    s("-titleitems", "titleitems", "Titleitems", .int, "0"),
+    noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0")),
+    noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0")),
     s("-emptytext", "emptyText", "EmptyText", .string, ""),
 };
 
@@ -425,8 +432,8 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             const v = w.opts[i].value;
             const n: i64 = if (v == .int) v.int else 0;
             if (n < 0) {
-                if (name[6] == 'c') return it.fail("\"#{d}\" is out of range", .{n});
-                return it.fail("\"{d}\" is out of range", .{n});
+                if (name[6] == 'c') return it.failCode("TTK TREE TITLECOLUMNS", "\"#{d}\" is out of range", .{n});
+                return it.failCode("TTK TREE TITLEITEMS", "\"{d}\" is out of range", .{n});
             }
         } else if (std.mem.eql(u8, name, "-show")) {
             const words = try it.list(.{ .str = optText(w, "-show") });

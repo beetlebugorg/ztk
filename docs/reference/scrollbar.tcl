@@ -170,7 +170,7 @@ command scrollbar {
             .elementborderwidth cget -elementborderwidth
         } 4
         error {scrollbar .elementborderwidth2 -elementborderwidth x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
-        error {scrollbar .elementborderwidth2 -elementborderwidth x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {scrollbar .elementborderwidth2 -elementborderwidth x} {expected screen distance or "" but got "x"} {NONE} -tcl 9.1
     }
     option -highlightbackground {
         value COLOR
