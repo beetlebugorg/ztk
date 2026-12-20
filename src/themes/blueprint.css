@@ -10,10 +10,10 @@
   --surface: #fbfcfd;
   --control: #fbfcfd;
   --fg: #173f86;
-  --muted: #5674a8;
+  --muted: #5471a3;
   --line: #173f86;
   --bright: #0b2a63;
-  --rule: #c5d2e6;
+  --rule: #6f8fc1;
   --field: #ffffff;
   --accent: #173f86;
   --accent-fg: #ffffff;
@@ -22,8 +22,8 @@
   --danger: #b91c1c;
   --track: #e2e8f2;
   --thumb: #5674a8;
-  --off-fg: #9aaccb;
-  --off-line: #b8c6de;
+  --off-fg: #5471a3;
+  --off-line: #6785b8;
   --border: #173f86;
   --field-bg: #ffffff;
   --accent-hover: #173f86;
@@ -42,7 +42,7 @@
   --muted: #a9c0e8;
   --line: #d6e3fb;
   --bright: #ffffff;
-  --rule: #2e5aa0;
+  --rule: #648fd3;
   --field: #0f3270;
   --accent: #eaf1ff;
   --accent-fg: #12397a;
@@ -51,8 +51,8 @@
   --danger: #ff9b8a;
   --track: #1b4a94;
   --thumb: #a9c0e8;
-  --off-fg: #6f8fc4;
-  --off-line: #3d68ae;
+  --off-fg: #9ab1d6;
+  --off-line: #7a9bd0;
   --border: #d6e3fb;
   --field-bg: #0f3270;
   --accent-hover: #eaf1ff;
@@ -112,13 +112,13 @@ Radiobutton.segmented:checked { background-color: var(--accent); color: var(--ac
 Radiobutton.segmented:disabled { color: var(--off-fg); border-color: var(--off-line); }
 
 /* Ranges. */
-Scale::trough, TScale::trough { background-color: var(--track); border-radius: 0; }
+Scale::trough, TScale::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--bright); border: 0; border-radius: 0; box-shadow: none; }
 Scale:focus { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--field); border: 1px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
-Scrollbar::trough { background-color: var(--track); border-radius: 0; }
+Scrollbar::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
 Scrollbar:hover::trough { background-color: var(--track); }
 Scrollbar::thumb { background-color: var(--thumb); border-radius: 0; opacity: 1; transition: none; }
 Scrollbar:hover::thumb, Scrollbar:active::thumb { background-color: var(--fg); opacity: 1; }

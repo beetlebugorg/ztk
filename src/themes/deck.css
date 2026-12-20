@@ -15,34 +15,37 @@
   --control-press: #d6d4cf;
   --print: #dad8d4;
   --shine: #fbfaf7;
-  --edge: #a9a59c;
+  --edge: #797469;
   --fg: #171717;
   --muted: #4a4742;
   --line: #a9a59c;
-  --rule: #bfbbb2;
+  --rule: #7a7466;
   --field: #1b1c1a;
   --field-fg: #ff7a30;
   --field-muted: #c27a48;
   --field-shade: #080808;
   --cell: #2a211a;
   --accent: #ff5a1f;
+  --accent-text: #ac2d00;
   --accent-fg: #121212;
-  --focus: #ff5a1f;
+  --focus: #d93900;
   --warn: #ffb02e;
   --danger: #d12b1d;
+  --danger-text: #ac2318;
   --danger-cap: #c0291b;
   --danger-fg: #fbfaf7;
   --led-off: #8f8a80;
-  --off-fg: #8f8a80;
-  --off-line: #bfbbb2;
+  --off-fg: #6a655d;
+  --off-line: #f2f1ef;
   --track: #c4c0b7;
-  --thumb: #8f8a80;
+  --switch: #928b7a;
+  --thumb: #6d6960;
   --border: #a9a59c;
   --field-bg: #1b1c1a;
   --accent-hover: #ff5a1f;
-  --focus-ring: #ff5a1f;
+  --focus-ring: #d93900;
   --warning: #ffb02e;
-  --knob: #f3f1ec;
+  --knob: #ffffff;
   --scrim: rgba(0,0,0,0.45);
   --radius: 4px;
 }
@@ -54,28 +57,31 @@
   --control-press: #24231f;
   --print: #252421;
   --shine: #34332f;
-  --edge: #060606;
+  --edge: #676767;
   --fg: #eee9df;
   --muted: #c2bcb0;
   --line: #3a3834;
-  --rule: #2b2a27;
+  --rule: #69675f;
   --field: #080808;
   --field-fg: #ff8c4a;
   --field-muted: #d98a55;
   --field-shade: #000000;
-  --cell: #1a120c;
+  --cell: #885e3f;
   --accent: #ff7a3a;
+  --accent-text: #ff7a3a;
   --accent-fg: #0e0e0d;
   --focus: #ff7a3a;
   --warn: #ffb02e;
-  --danger: #ff7a6a;
+  --danger: #d81700;
+  --danger-text: #ff7a6a;
   --danger-cap: #9c2216;
   --danger-fg: #f3efe8;
   --led-off: #3a3834;
-  --off-fg: #6b675f;
-  --off-line: #2b2a27;
+  --off-fg: #928e84;
+  --off-line: #292826;
   --track: #0f0f0e;
-  --thumb: #4a4742;
+  --switch: #72726a;
+  --thumb: #635f58;
   --border: #060606;
   --field-bg: #080808;
   --accent-hover: #ff7a3a;
@@ -125,23 +131,23 @@ Radiobutton::indicator { border-radius: 50%; }
 Checkbutton:hover::indicator, Radiobutton:hover::indicator { border-color: var(--muted); }
 Checkbutton:checked::indicator, Checkbutton:indeterminate::indicator, Radiobutton:checked::indicator { background-color: var(--accent); border-color: var(--edge); }
 Checkbutton:disabled::indicator, Radiobutton:disabled::indicator { background-color: var(--surface); border-color: var(--off-line); opacity: 1; }
-Checkbutton.switch::indicator { background-color: var(--track); color: var(--control); border: 1px solid var(--edge); border-radius: 4px; }
-Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--control); }
+Checkbutton.switch::indicator { background-color: var(--switch); color: var(--control); border: 1px solid var(--edge); border-radius: 4px; }
+Checkbutton.switch:checked::indicator { background-color: var(--accent); color: var(--knob); }
 Checkbutton.switch:disabled::indicator { color: var(--off-line); border-color: var(--off-line); }
 Checkbutton, TCheckbutton, Radiobutton, TRadiobutton { background-color: transparent; }
 Radiobutton.segmented, Frame Radiobutton.segmented { padding: 4px 12px; border: 1px solid var(--edge); border-radius: 4px; background-color: var(--control); color: var(--fg); box-shadow: inset 0 1px 0 0 var(--shine); font-weight: 700; }
 Radiobutton.segmented:hover { border-color: var(--muted); }
-Radiobutton.segmented:checked { background-color: var(--control-press); color: var(--accent); box-shadow: inset 0 2px 0 0 var(--edge); }
+Radiobutton.segmented:checked { background-color: var(--control-press); color: var(--accent-text); box-shadow: inset 0 2px 0 0 var(--edge); }
 Radiobutton.segmented:disabled { color: var(--off-fg); border-color: var(--off-line); box-shadow: none; }
 
 /* Faders and meters: a sunk slot, an orange fill, and a raised cap. */
-Scale::trough, TScale::trough { background-color: var(--field); border-radius: 2px; }
+Scale::trough, TScale::trough { background-color: var(--field); border: 1px solid var(--edge); border-radius: 2px; }
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 2px; }
 Scale::slider, TScale::slider { background-color: var(--control); border: 1px solid var(--edge); border-radius: 3px; box-shadow: inset 0 1px 0 0 var(--shine); }
 Scale:focus { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--field); border: 1px solid var(--edge); border-radius: 3px; }
 TProgressbar::bar { background-color: var(--field-fg); border-radius: 2px; }
-Scrollbar::trough { background-color: var(--track); border-radius: 0; }
+Scrollbar::trough { background-color: var(--track); border: 1px solid var(--edge); border-radius: 0; }
 Scrollbar:hover::trough { background-color: var(--track); }
 Scrollbar::thumb { background-color: var(--thumb); border-radius: 3px; opacity: 1; transition: none; }
 Scrollbar:hover::thumb, Scrollbar:active::thumb { background-color: var(--muted); opacity: 1; }
@@ -178,7 +184,7 @@ TNotebook { background-color: transparent; padding: 0; }
 TNotebook::tabs { padding: 0; }
 TNotebook::tab, TNotebook::tab-hover, TNotebook::tab-disabled { padding: 4px 12px; color: var(--muted); border: 1px solid var(--edge); border-bottom-width: 0; border-radius: 4px 4px 0 0; margin-bottom: 0; font-weight: 700; background-color: var(--control); }
 TNotebook::tab-hover { color: var(--fg); }
-TNotebook::tab-selected { background-color: var(--surface); color: var(--accent); border: 1px solid var(--edge); border-bottom-width: 0; border-radius: 4px 4px 0 0; padding: 4px 12px; margin-bottom: 0; font-weight: 700; box-shadow: none; }
+TNotebook::tab-selected { background-color: var(--surface); color: var(--accent-text); border: 1px solid var(--edge); border-bottom-width: 0; border-radius: 4px 4px 0 0; padding: 4px 12px; margin-bottom: 0; font-weight: 700; box-shadow: none; }
 TNotebook::indicator { background-color: var(--accent); }
 TNotebook::client { background-color: var(--surface); border: 1px solid var(--edge); border-radius: 0 4px 4px 4px; }
 TNotebook TFrame { background-color: var(--surface); }

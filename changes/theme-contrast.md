@@ -1,0 +1,2 @@
+<!-- area: Themes -->
+- **The themes meet the contrast of WCAG 2.2 AA.** Text has 4.5 to 1 on its background, and the focus ring, the tracks, the separators, and the edges of a control have 3 to 1, in light, dark, and more contrast. A color keeps its hue and changes only its lightness. The colors of `classic` and `tk-*` in light and dark stay those of Tk 8.6. The check `theme-contrast` of the lander keeps them so (ztk#2463).

@@ -27,7 +27,7 @@
   --radius: 4px;                                    /* ControlCornerRadius */
   --focus-ring: rgba(0, 0, 0, 0.894);               /* FocusStrokeColorOuter #E4000000 */
   --knob: #ffffff;                                  /* ControlSolidFillColorDefault */
-  --tip-bg: #f9f9f9;                                /* AcrylicInAppFillColorDefault, solid */
+  --tip-bg: #8c8c8c;                                /* AcrylicInAppFillColorDefault, solid */
   --tip-fg: rgba(0, 0, 0, 0.894);
   --shadow: rgba(0, 0, 0, 0.14);
   --ring-soft: rgba(0, 0, 0, 0);
@@ -62,7 +62,7 @@
     --check-bg: rgba(0, 0, 0, 0.1);                 /* ControlAltFillColorSecondary #19000000 */
     --focus-ring: #ffffff;                          /* FocusStrokeColorOuter */
     --knob: #454545;                                /* ControlSolidFillColorDefault */
-    --tip-bg: #2c2c2c;
+    --tip-bg: #6a6a6a;
     --tip-fg: #ffffff;
     --thumb: rgba(255, 255, 255, 0.545);            /* ControlStrongFillColorDefault #8BFFFFFF */
     --thumb-hover: rgba(255, 255, 255, 0.7);

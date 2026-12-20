@@ -6,15 +6,19 @@
   --accent: #2563eb;
   --warning: #f59e0b;
   --danger: #ef4444;
+  --danger-text: #e01313;
   /* The fill and the text of a danger badge: 4.5:1 or more. */
   --badge-danger: #b91c1c;
   --badge-danger-fg: #ffffff;
   --badge-warning-fg: #1d1d1f;
   --accent-fg: #ffffff;
-  --border: #c7c7cc;
+  --border: #94949e;
+  --knob-edge: #6d6d78;
+  --slider-track: #c7c7cc;
+  --separator: #8d8d97;
   --field-bg: #ffffff;
   --radius: 6px;
-  --focus-ring: #7aa2f7;
+  --focus-ring: #588af5;
   --accent-hover: #1d4ed8;
   --knob: #ffffff;
   --tip-bg: #1d1d1f;
@@ -27,7 +31,7 @@
   --track: rgba(0, 0, 0, 0.05);
   --chrome: #e8e8ea;
   --chrome-hover: rgba(0, 0, 0, 0.1);
-  --close-fg: #ffffff;
+  --close-fg: #1c1c1c;
   /* The spacing scale: the places where a theme of Tk puts space take
      their size from it (ztk issue 1070). */
   --space-1: 2px;
@@ -45,15 +49,19 @@
     --accent: #4c8dff;
     --warning: #fbbf24;
     --danger: #f87171;
+    --danger-text: #f87171;
     --badge-danger: #f87171;
     --badge-danger-fg: #1d1d1f;
     --badge-warning-fg: #0b1220;
     --accent-fg: #0b1220;
     --border: #48484a;
+    --knob-edge: #8f8f92;
+    --slider-track: #444446;
+    --separator: #68686b;
     --field-bg: #2a2a2c;
     --focus-ring: #7aa2f7;
     --accent-hover: #6aa0ff;
-    --knob: #f2f2f2;
+    --knob: #f8f8f8;
     --tip-bg: #f2f2f2;
     --tip-fg: #1d1d1f;
     --shadow: rgba(0, 0, 0, 0.5);
@@ -64,6 +72,7 @@
     --track: rgba(255, 255, 255, 0.07);
     --chrome: #2c2c2e;
     --chrome-hover: rgba(255, 255, 255, 0.14);
+    --close-fg: #343434;
   }
 }
 
@@ -160,7 +169,7 @@ Entry::selection, Spinbox::selection {
 
 /* The wavy underline of a misspelled word, with -spellcheck 1. */
 Entry::spelling-error, TEntry::spelling-error, Text::spelling-error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 /* The placeholder fades in while the field is empty and out when the
@@ -441,7 +450,8 @@ Scale:focus {
 }
 
 Scale::trough {
-  background-color: var(--border);
+  background-color: var(--slider-track);
+  border: 1px solid var(--separator);
   border-radius: 50%;
 }
 
@@ -452,7 +462,7 @@ Scale::fill {
 
 Scale::slider {
   background-color: var(--knob);
-  border: 1px solid var(--border);
+  border: 1px solid var(--knob-edge);
   border-radius: 50%;
   box-shadow: 0px 1px 3px var(--shadow);
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -657,7 +667,7 @@ Treeview::heading {
 }
 
 Treeview::separator {
-  background-color: var(--border);
+  background-color: var(--separator);
 }
 
 Treeview::selection {
@@ -870,7 +880,7 @@ Menu::item-active {
 }
 
 Menu::separator {
-  background-color: var(--border);
+  background-color: var(--separator);
 }
 
 Menu::accelerator {

@@ -16,21 +16,22 @@
   --muted: #5d5a6e;
   --line: #1d2238;
   --edge: #f7f1de;
-  --rule: #c9bd9c;
+  --rule: #8f7e4e;
+  --badge: #c9bd9c;
   --field: #ffffff;
   --accent: #2f5fb8;
   --accent-fg: #ffffff;
-  --focus: #e0702c;
-  --ring: #e0702c;
+  --focus: #cc601e;
+  --ring: #cc601e;
   --warn: #f1c232;
   --warn-fg: #1d2238;
-  --danger: #c83a3a;
+  --danger: #b63333;
   --danger-fg: #ffffff;
-  --safe: #2f8a46;
+  --safe: #267139;
   --safe-fg: #ffffff;
-  --off-fg: #9b947f;
+  --off-fg: #645e4e;
   --off-bg: #e2d8bd;
-  --off-line: #b3a888;
+  --off-line: #867955;
   --shade: #b7a77e;
   --track: #d8cca9;
   --thumb: #1d2238;
@@ -38,7 +39,7 @@
   --border: #1d2238;
   --field-bg: #ffffff;
   --accent-hover: #2f5fb8;
-  --focus-ring: #e0702c;
+  --focus-ring: #cc601e;
   --warning: #f1c232;
   --knob: #f7f1de;
   --scrim: rgba(29,34,56,0.6);
@@ -53,7 +54,8 @@
   --muted: #a9b3cf;
   --line: #f4f1e6;
   --edge: #070a14;
-  --rule: #33467a;
+  --rule: #5671b9;
+  --badge: #33467a;
   --field: #0a0f1d;
   --accent: #f3bd2c;
   --accent-fg: #0f1424;
@@ -61,13 +63,13 @@
   --ring: #f3bd2c;
   --warn: #f3bd2c;
   --warn-fg: #0f1424;
-  --danger: #ef5a4f;
+  --danger: #f06459;
   --danger-fg: #0f1424;
   --safe: #5cc86e;
   --safe-fg: #0f1424;
-  --off-fg: #5c6688;
+  --off-fg: #7b85a6;
   --off-bg: #151d36;
-  --off-line: #3a4670;
+  --off-line: #5466a3;
   --shade: #070a14;
   --track: #13203f;
   --thumb: #f4f1e6;
@@ -131,14 +133,14 @@ Radiobutton.segmented:checked { background-color: var(--accent); color: var(--ac
 Radiobutton.segmented:disabled { background-color: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); }
 
 /* Ranges: a well of pixels with a block in it. */
-Scale::trough, TScale::trough { background-color: var(--track); border-radius: 0; }
+Scale::trough, TScale::trough { background-color: var(--track); border: 2px solid var(--line); border-radius: 0; }
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--control); border: 2px solid var(--line); border-radius: 2px; box-shadow: none; }
 Scale:hover::slider, Scale:active::slider { border-color: var(--accent); }
 Scale:focus { outline-color: var(--focus); }
-TProgressbar::trough { background-color: var(--track); border: 0; border-radius: 0; }
+TProgressbar::trough { background-color: var(--track); border: 2px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
-Scrollbar::trough { background-color: var(--track); border-radius: 0; }
+Scrollbar::trough { background-color: var(--track); border: 2px solid var(--line); border-radius: 0; }
 Scrollbar:hover::trough { background-color: var(--track); }
 Scrollbar::thumb { background-color: var(--thumb); border-radius: 0; opacity: 1; transition: none; }
 Scrollbar:hover::thumb, Scrollbar:active::thumb { background-color: var(--thumb-press); opacity: 1; }
@@ -164,7 +166,7 @@ Frame.dialog-swatch { border: 2px solid var(--line); border-radius: 0; }
 Label.toast { background-color: var(--surface); color: var(--fg); border: 2px solid var(--line); border-radius: 6px; padding: 8px 12px; box-shadow: 0 0 0 2px var(--edge); }
 Frame.banner { background-color: var(--warn); border: 2px solid var(--line); border-radius: 4px; padding: 8px 12px; box-shadow: none; }
 Frame.banner > Label { color: var(--warn-fg); }
-Badge { padding: 4px 8px; border: 0; border-radius: 2px; font-size: 8px; font-weight: 400; background-color: var(--rule); color: var(--fg); box-shadow: none; }
+Badge { padding: 4px 8px; border: 0; border-radius: 2px; font-size: 8px; font-weight: 400; background-color: var(--badge); color: var(--fg); box-shadow: none; }
 Badge.accent { background-color: var(--accent); color: var(--accent-fg); }
 Badge.warning { background-color: var(--warn); color: var(--warn-fg); }
 Badge.danger { background-color: var(--danger); color: var(--danger-fg); }

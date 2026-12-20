@@ -14,7 +14,7 @@
   --muted: #3a9e5a;
   --line: #3a9e5a;
   --bright: #b6ffcb;
-  --rule: #1d4a2b;
+  --rule: #2b6d3f;
   --field: #020603;
   --accent: #5cf08a;
   --accent-fg: #050b07;
@@ -23,8 +23,8 @@
   --danger: #ff6b5a;
   --track: #0f2616;
   --thumb: #3a9e5a;
-  --off-fg: #2a5e3a;
-  --off-line: #1d4a2b;
+  --off-fg: #3e8b56;
+  --off-line: #2f7946;
   --border: #3a9e5a;
   --field-bg: #020603;
   --accent-hover: #5cf08a;
@@ -84,13 +84,13 @@ Radiobutton.segmented:checked { background-color: var(--accent); color: var(--ac
 Radiobutton.segmented:disabled { color: var(--off-fg); border-color: var(--off-line); }
 
 /* Ranges: bars of text cells. */
-Scale::trough, TScale::trough { background-color: var(--track); border-radius: 0; }
+Scale::trough, TScale::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
 Scale::fill, TScale::fill { background-color: var(--accent); border-radius: 0; }
 Scale::slider, TScale::slider { background-color: var(--bright); border: 0; border-radius: 0; box-shadow: none; }
 Scale:focus { outline-color: var(--focus); }
 TProgressbar::trough { background-color: var(--field); border: 1px solid var(--line); border-radius: 0; }
 TProgressbar::bar { background-color: var(--accent); border-radius: 0; }
-Scrollbar::trough { background-color: var(--track); border-radius: 0; }
+Scrollbar::trough { background-color: var(--track); border: 1px solid var(--line); border-radius: 0; }
 Scrollbar:hover::trough { background-color: var(--track); }
 Scrollbar::thumb { background-color: var(--thumb); border-radius: 0; opacity: 1; transition: none; }
 Scrollbar:hover::thumb, Scrollbar:active::thumb { background-color: var(--fg); opacity: 1; }

@@ -17,10 +17,10 @@
   --accent: #000000;
   --accent-fg: #ffffff;
   --focus: #000000;
-  --track: #dddddd;
+  --track: #949494;
   --thumb: #000000;
-  --off-fg: #999999;
-  --off-line: #999999;
+  --off-fg: #767676;
+  --off-line: #949494;
   --border: #000000;
   --field-bg: #ffffff;
   --accent-hover: #000000;
@@ -44,9 +44,9 @@
   --accent: #ffffff;
   --accent-fg: #000000;
   --focus: #ffffff;
-  --track: #333333;
+  --track: #5a5a5a;
   --thumb: #ffffff;
-  --off-fg: #666666;
+  --off-fg: #757575;
   --off-line: #666666;
   --border: #ffffff;
   --field-bg: #000000;
