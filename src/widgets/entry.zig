@@ -1010,12 +1010,13 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         return indexAtX(w, num.px(x));
     }
     const n = std.fmt.parseInt(i64, text, 0) catch {
-        // A ttk entry of Tk 9.1 reads an integer past 64 bits as the end.
-        if (w.class.ttk and it.tcl9() and text.len > 0) {
-            var digits = true;
-            for (text) |c| digits = digits and std.ascii.isDigit(c);
-            if (digits) return d.edit.len();
-        }
+        // Tk 9.1 reads the index with TkGetIntForIndex, end being the
+        // place after the last character: end-1 and an integer past 64
+        // bits are indexes too.
+        if (it.tcl9()) if (options.managedIndex9(text, @intCast(d.edit.len()))) |i| {
+            if (i < 0) return 0;
+            return @min(@as(usize, @intCast(i)), d.edit.len());
+        };
         return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
     };
     if (n < 0) return 0;
