@@ -32,7 +32,10 @@
 # setup, the call, the result of ztk, and "same" or "differs" from the
 # wish of that level ("-" with no wish). The result of a line that is the
 # same as wish is its CRC-32; a result longer than 40 characters is its
-# length and its CRC-32. Any change of a line is a failure;
+# length and its CRC-32. A call of an extension of ztk that wish lacks has
+# the state "extension" in place of "differs": it is not in the count of
+# the calls that differ, and it keeps the state while it differs. Any
+# change of a line is a failure;
 # -accept writes the new file. A random call that differs from wish is a
 # failure when its command has no "differs" line in the record. Each
 # failure prints a line FAIL; the last line has the counts. -diff FILE
@@ -437,10 +440,16 @@ proc tkfuzz::main {argv} {
             } else {
                 set same -
             }
+            # A call of an extension of ztk, which wish lacks, keeps the
+            # state "extension" of the record while it differs.
+            if {$same eq "differs" && [dict exists $old $key] && [lindex [split [dict get $old $key] \t] end] eq "extension"} {
+                set same extension
+            }
             set cmd [expr {$setup ne "" ? $setup : [lindex $call 0]}]
             if {[lindex $b 0] in {timeout crash}} { puts "note: $v wish [lindex $b 0]: [esc $setup] [esc $call]" }
             if {$k < $nfixed} {
                 set r [expr {$same eq "same" ? [crc $a] : [show $a]}]
+                if {$same eq "extension"} { dict set diffcmd $v,$cmd 1 }
                 set l [join [list $key $r $same] \t]
                 lappend lines $l
                 if {$same eq "differs"} {
@@ -487,7 +496,8 @@ proc tkfuzz::main {argv} {
         close $f
     }
     set nd [llength [lsearch -all $lines *\tdiffers]]
-    puts "tk-fuzz: [llength $calls] fixed calls, [llength $extra] random calls (seed $seed), $nd fixed calls differ from wish, $bad failures"
+    set ne [llength [lsearch -all $lines *\textension]]
+    puts "tk-fuzz: [llength $calls] fixed calls, [llength $extra] random calls (seed $seed), $nd fixed calls differ from wish, $ne calls of extensions of ztk, $bad failures"
     return [expr {$bad > 0}]
 }
 
