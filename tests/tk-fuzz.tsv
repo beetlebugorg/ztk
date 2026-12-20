@@ -6561,9 +6561,9 @@
 8.6		ttk::progressbar .w -phase 1.5	crc:2075006425	same
 8.6		ttk::progressbar .w -phase x	crc:1741025496	same
 8.6	ttk::progressbar	.w cget -phase	crc:1583389431	same
-8.6		ttk::progressbar .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-8.6		ttk::progressbar .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-8.6		ttk::progressbar .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+8.6		ttk::progressbar .w -style x	crc:3941874972	same
+8.6		ttk::progressbar .w -style 1	crc:2467118467	same
+8.6		ttk::progressbar .w -style -1	crc:316874904	same
 8.6		ttk::progressbar .w -style {}	crc:1619565830	same
 8.6	ttk::progressbar	.w cget -style	crc:4291182041	same
 8.6		ttk::progressbar .w -takefocus x	crc:1619565830	same
@@ -6856,9 +6856,9 @@
 8.6		ttk::scale .w -state -1	crc:1619565830	same
 8.6		ttk::scale .w -state {}	crc:1619565830	same
 8.6	ttk::scale	.w cget -state	crc:1373057437	same
-8.6		ttk::scale .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-8.6		ttk::scale .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-8.6		ttk::scale .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+8.6		ttk::scale .w -style x	crc:3941874972	same
+8.6		ttk::scale .w -style 1	crc:2467118467	same
+8.6		ttk::scale .w -style -1	crc:316874904	same
 8.6		ttk::scale .w -style {}	crc:1619565830	same
 8.6	ttk::scale	.w cget -style	crc:4291182041	same
 8.6		ttk::scale .w -takefocus x	crc:1619565830	same
@@ -6990,9 +6990,9 @@
 8.6		ttk::scrollbar .w -orient vertical	crc:1619565830	same
 8.6		ttk::scrollbar .w -orient bad	crc:1790357161	same
 8.6	ttk::scrollbar	.w cget -orient	crc:1492441648	same
-8.6		ttk::scrollbar .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-8.6		ttk::scrollbar .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-8.6		ttk::scrollbar .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+8.6		ttk::scrollbar .w -style x	crc:2161476665	same
+8.6		ttk::scrollbar .w -style 1	crc:1988614542	same
+8.6		ttk::scrollbar .w -style -1	crc:3902585328	same
 8.6		ttk::scrollbar .w -style {}	crc:1619565830	same
 8.6	ttk::scrollbar	.w cget -style	crc:4291182041	same
 8.6		ttk::scrollbar .w -takefocus x	crc:1619565830	same
@@ -7123,9 +7123,9 @@
 8.6		ttk::separator .w -orient vertical	crc:1619565830	same
 8.6		ttk::separator .w -orient bad	crc:1790357161	same
 8.6	ttk::separator	.w cget -orient	crc:2071370245	same
-8.6		ttk::separator .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-8.6		ttk::separator .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-8.6		ttk::separator .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+8.6		ttk::separator .w -style x	crc:3941874972	same
+8.6		ttk::separator .w -style 1	crc:2467118467	same
+8.6		ttk::separator .w -style -1	crc:316874904	same
 8.6		ttk::separator .w -style {}	crc:1619565830	same
 8.6	ttk::separator	.w cget -style	crc:4291182041	same
 8.6		ttk::separator .w -takefocus x	crc:1619565830	same
@@ -17852,9 +17852,9 @@
 9.1		ttk::progressbar .w -phase 1.5	crc:3776146348	same
 9.1		ttk::progressbar .w -phase x	crc:3868657917	same
 9.1	ttk::progressbar	.w cget -phase	crc:1583389431	same
-9.1		ttk::progressbar .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-9.1		ttk::progressbar .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-9.1		ttk::progressbar .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+9.1		ttk::progressbar .w -style x	crc:3941874972	same
+9.1		ttk::progressbar .w -style 1	crc:2467118467	same
+9.1		ttk::progressbar .w -style -1	crc:316874904	same
 9.1		ttk::progressbar .w -style {}	crc:1619565830	same
 9.1	ttk::progressbar	.w cget -style	crc:4291182041	same
 9.1		ttk::progressbar .w -takefocus x	crc:1619565830	same
@@ -18147,9 +18147,9 @@
 9.1		ttk::scale .w -state -1	crc:1619565830	same
 9.1		ttk::scale .w -state {}	crc:1619565830	same
 9.1	ttk::scale	.w cget -state	crc:1373057437	same
-9.1		ttk::scale .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-9.1		ttk::scale .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-9.1		ttk::scale .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+9.1		ttk::scale .w -style x	crc:3941874972	same
+9.1		ttk::scale .w -style 1	crc:2467118467	same
+9.1		ttk::scale .w -style -1	crc:316874904	same
 9.1		ttk::scale .w -style {}	crc:1619565830	same
 9.1	ttk::scale	.w cget -style	crc:4291182041	same
 9.1		ttk::scale .w -takefocus x	crc:1619565830	same
@@ -18281,9 +18281,9 @@
 9.1		ttk::scrollbar .w -orient vertical	crc:1619565830	same
 9.1		ttk::scrollbar .w -orient bad	crc:1790357161	same
 9.1	ttk::scrollbar	.w cget -orient	crc:1492441648	same
-9.1		ttk::scrollbar .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-9.1		ttk::scrollbar .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-9.1		ttk::scrollbar .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+9.1		ttk::scrollbar .w -style x	crc:2161476665	same
+9.1		ttk::scrollbar .w -style 1	crc:1988614542	same
+9.1		ttk::scrollbar .w -style -1	crc:3902585328	same
 9.1		ttk::scrollbar .w -style {}	crc:1619565830	same
 9.1	ttk::scrollbar	.w cget -style	crc:4291182041	same
 9.1		ttk::scrollbar .w -takefocus x	crc:1619565830	same
@@ -18414,9 +18414,9 @@
 9.1		ttk::separator .w -orient vertical	crc:1619565830	same
 9.1		ttk::separator .w -orient bad	crc:1790357161	same
 9.1	ttk::separator	.w cget -orient	crc:2071370245	same
-9.1		ttk::separator .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-9.1		ttk::separator .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-9.1		ttk::separator .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
+9.1		ttk::separator .w -style x	crc:3941874972	same
+9.1		ttk::separator .w -style 1	crc:2467118467	same
+9.1		ttk::separator .w -style -1	crc:316874904	same
 9.1		ttk::separator .w -style {}	crc:1619565830	same
 9.1	ttk::separator	.w cget -style	crc:4291182041	same
 9.1		ttk::separator .w -takefocus x	crc:1619565830	same
