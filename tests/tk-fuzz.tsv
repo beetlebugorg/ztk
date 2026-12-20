@@ -17494,10 +17494,10 @@
 9.1	ttk::notebook	.w forget	crc:1707197960	same
 9.1	ttk::notebook	.w forget {}	crc:2581905273	same
 9.1	ttk::notebook	.w forget x	crc:1666619519	same
-9.1	ttk::notebook	.w forget 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w forget 99999999999999999999	crc:1950640739	same
 9.1	ttk::notebook	.w forget 1.5	crc:4154055807	same
 9.1	ttk::notebook	.w forget -1	crc:1644715309	same
-9.1	ttk::notebook	.w forget end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w forget end-1	crc:1269721487	same
 9.1	ttk::notebook	.w forget hé中	crc:1953433058	same
 9.1	ttk::notebook	.w forget -no_such_option	crc:1212834620	same
 9.1	ttk::notebook	.w forget red	crc:3994847350	same
@@ -17509,10 +17509,10 @@
 9.1	ttk::notebook	.w hide	crc:587081533	same
 9.1	ttk::notebook	.w hide {}	crc:2581905273	same
 9.1	ttk::notebook	.w hide x	crc:1666619519	same
-9.1	ttk::notebook	.w hide 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w hide 99999999999999999999	crc:1950640739	same
 9.1	ttk::notebook	.w hide 1.5	crc:4154055807	same
 9.1	ttk::notebook	.w hide -1	crc:1644715309	same
-9.1	ttk::notebook	.w hide end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w hide end-1	crc:1269721487	same
 9.1	ttk::notebook	.w hide hé中	crc:1953433058	same
 9.1	ttk::notebook	.w hide -no_such_option	crc:1212834620	same
 9.1	ttk::notebook	.w hide red	crc:3994847350	same
@@ -17524,10 +17524,10 @@
 9.1	ttk::notebook	.w index	crc:3285667542	same
 9.1	ttk::notebook	.w index {}	crc:2581905273	same
 9.1	ttk::notebook	.w index x	crc:1666619519	same
-9.1	ttk::notebook	.w index 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w index 99999999999999999999	crc:1950640739	same
 9.1	ttk::notebook	.w index 1.5	crc:4154055807	same
 9.1	ttk::notebook	.w index -1	crc:1644715309	same
-9.1	ttk::notebook	.w index end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w index end-1	crc:1269721487	same
 9.1	ttk::notebook	.w index hé中	crc:1953433058	same
 9.1	ttk::notebook	.w index -no_such_option	crc:1212834620	same
 9.1	ttk::notebook	.w index red	crc:3994847350	same
@@ -17539,10 +17539,10 @@
 9.1	ttk::notebook	.w select	crc:4291182041	same
 9.1	ttk::notebook	.w select {}	crc:2581905273	same
 9.1	ttk::notebook	.w select x	crc:1666619519	same
-9.1	ttk::notebook	.w select 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w select 99999999999999999999	crc:1950640739	same
 9.1	ttk::notebook	.w select 1.5	crc:4154055807	same
 9.1	ttk::notebook	.w select -1	crc:1644715309	same
-9.1	ttk::notebook	.w select end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w select end-1	crc:1269721487	same
 9.1	ttk::notebook	.w select hé中	crc:1953433058	same
 9.1	ttk::notebook	.w select -no_such_option	crc:1212834620	same
 9.1	ttk::notebook	.w select red	crc:3994847350	same
@@ -17554,10 +17554,10 @@
 9.1	ttk::notebook	.w tab	crc:721533145	same
 9.1	ttk::notebook	.w tab {}	crc:2581905273	same
 9.1	ttk::notebook	.w tab x	crc:1666619519	same
-9.1	ttk::notebook	.w tab 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w tab 99999999999999999999	crc:1950640739	same
 9.1	ttk::notebook	.w tab 1.5	crc:4154055807	same
 9.1	ttk::notebook	.w tab -1	crc:1644715309	same
-9.1	ttk::notebook	.w tab end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::notebook	.w tab end-1	crc:1269721487	same
 9.1	ttk::notebook	.w tab hé中	crc:1953433058	same
 9.1	ttk::notebook	.w tab -no_such_option	crc:1212834620	same
 9.1	ttk::notebook	.w tab red	crc:3994847350	same
@@ -17681,28 +17681,28 @@
 9.1	ttk::panedwindow	.w add -3	crc:1086127588	same
 9.1	ttk::panedwindow	.w add .w	crc:3618333491	same
 9.1	ttk::panedwindow	.w add .	crc:2465806753	same
-9.1	ttk::panedwindow	.w insert	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert {}	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert x	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert 99999999999999999999	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert 1.5	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert -1	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert end-1	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert hé中	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert -no_such_option	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert red	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert 10	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert 1c	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert -3	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert .w	1 crc:67:1837485731 {TCL WRONGARGS}	differs
-9.1	ttk::panedwindow	.w insert .	1 crc:67:1837485731 {TCL WRONGARGS}	differs
+9.1	ttk::panedwindow	.w insert	crc:806990052	same
+9.1	ttk::panedwindow	.w insert {}	crc:806990052	same
+9.1	ttk::panedwindow	.w insert x	crc:806990052	same
+9.1	ttk::panedwindow	.w insert 99999999999999999999	crc:806990052	same
+9.1	ttk::panedwindow	.w insert 1.5	crc:806990052	same
+9.1	ttk::panedwindow	.w insert -1	crc:806990052	same
+9.1	ttk::panedwindow	.w insert end-1	crc:806990052	same
+9.1	ttk::panedwindow	.w insert hé中	crc:806990052	same
+9.1	ttk::panedwindow	.w insert -no_such_option	crc:806990052	same
+9.1	ttk::panedwindow	.w insert red	crc:806990052	same
+9.1	ttk::panedwindow	.w insert 10	crc:806990052	same
+9.1	ttk::panedwindow	.w insert 1c	crc:806990052	same
+9.1	ttk::panedwindow	.w insert -3	crc:806990052	same
+9.1	ttk::panedwindow	.w insert .w	crc:806990052	same
+9.1	ttk::panedwindow	.w insert .	crc:806990052	same
 9.1	ttk::panedwindow	.w forget	crc:3031567884	same
-9.1	ttk::panedwindow	.w forget {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w forget {}	crc:2581905273	same
 9.1	ttk::panedwindow	.w forget x	crc:1666619519	same
-9.1	ttk::panedwindow	.w forget 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w forget 99999999999999999999	crc:1950640739	same
 9.1	ttk::panedwindow	.w forget 1.5	crc:4154055807	same
 9.1	ttk::panedwindow	.w forget -1	crc:1644715309	same
-9.1	ttk::panedwindow	.w forget end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w forget end-1	crc:1269721487	same
 9.1	ttk::panedwindow	.w forget hé中	crc:1953433058	same
 9.1	ttk::panedwindow	.w forget -no_such_option	crc:1212834620	same
 9.1	ttk::panedwindow	.w forget red	crc:3994847350	same
@@ -17712,12 +17712,12 @@
 9.1	ttk::panedwindow	.w forget .w	crc:1059324335	same
 9.1	ttk::panedwindow	.w forget .	crc:1378294756	same
 9.1	ttk::panedwindow	.w pane	crc:2168198813	same
-9.1	ttk::panedwindow	.w pane {}	1 {Invalid managed window specification } {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w pane {}	crc:2581905273	same
 9.1	ttk::panedwindow	.w pane x	crc:1666619519	same
-9.1	ttk::panedwindow	.w pane 99999999999999999999	1 crc:57:392469808 {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w pane 99999999999999999999	crc:1950640739	same
 9.1	ttk::panedwindow	.w pane 1.5	crc:4154055807	same
 9.1	ttk::panedwindow	.w pane -1	crc:1644715309	same
-9.1	ttk::panedwindow	.w pane end-1	1 crc:42:1802212314 {TTK MANAGED SPEC}	differs
+9.1	ttk::panedwindow	.w pane end-1	crc:1269721487	same
 9.1	ttk::panedwindow	.w pane hé中	crc:1953433058	same
 9.1	ttk::panedwindow	.w pane -no_such_option	crc:1212834620	same
 9.1	ttk::panedwindow	.w pane red	crc:3994847350	same

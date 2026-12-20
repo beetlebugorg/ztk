@@ -1351,7 +1351,9 @@ fn paneArg(w: *Widget, it: *ztcl.Interp, v: Value, insert: bool) ztcl.Error!usiz
     const i: i64 = if (std.mem.eql(u8, t, "end")) @intCast(n) else if (t.len > 0 and t[0] == '.') {
         const c = w.app.find(t) orelse return options.badManagedSpec(it, t);
         return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
-    } else std.fmt.parseInt(i64, t, 10) catch return options.badManagedSpec(it, t);
+    } else std.fmt.parseInt(i64, t, 10) catch
+        // Tk 9.1 reads "", end-1, and a large integer as an index too.
+        (if (it.tcl9()) options.managedIndex9(t, @as(i64, @intCast(n)) - 1 + @intFromBool(insert)) orelse return options.badManagedSpec(it, t) else return options.badManagedSpec(it, t));
     if (i < 0 or i > n or (!insert and i == n)) {
         if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
         return it.failCode("TTK SLAVE INDEX", "Slave index {s} out of bounds", .{t});
@@ -1386,7 +1388,7 @@ fn ttkSub(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Value {
         const ins = name[0] == 'i';
         const first: usize = if (ins) 3 else 2;
         if (argv.len < first + 1 or (argv.len - first - 1) % 2 != 0) {
-            if (ins) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index slave ?-option value ...?\"", .{w.path});
+            if (ins) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index {s} ?-option value ...?\"", .{ w.path, if (it.tcl9()) "window" else "slave" });
             return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} add window\"", .{w.path});
         }
         const path = try it.str(argv[first]);

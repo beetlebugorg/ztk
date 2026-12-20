@@ -735,6 +735,18 @@ pub fn index9(t: []const u8, last: i64) ?i64 {
     return if (v < 0) -1 else v;
 }
 
+/// An index of a managed window at the level 9.1, as TkGetIntForIndex
+/// reads it for Ttk_GetContentIndexFromObj: the forms of `index9`, and an
+/// integer too large for 64 bits is past the end. Null for another word.
+pub fn managedIndex9(t: []const u8, last: i64) ?i64 {
+    if (index9(t, last)) |v| return v;
+    const s = std.mem.trim(u8, t, " \t\n");
+    const digits = if (s.len > 0 and (s[0] == '+' or s[0] == '-')) s[1..] else s;
+    if (digits.len == 0) return null;
+    for (digits) |c| if (!std.ascii.isDigit(c)) return null;
+    return if (s[0] == '-') -1 else std.math.maxInt(i64);
+}
+
 /// The index of an option of a class, with the abbreviation rule of Tk.
 /// An unknown name and an ambiguous prefix give the same message.
 pub fn find(it: *ztcl.Interp, specs: []const Spec, name: []const u8) ztcl.Error!usize {
