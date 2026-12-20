@@ -61,14 +61,14 @@ pub const text_specs = [_]Spec{
     underline,
     s("-width", "width", "Width", .string, ""),
     s("-image", "image", "Image", .image, ""),
-    .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .allow_empty = true, .words = &compound_words },
+    .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .allow_empty = true, .allow_empty9 = true, .words = &compound_words },
     s("-padding", "padding", "Pad", .string, ""),
     s("-state", "state", "State", .string, "normal"),
 };
 
 const button_specs = options.withHidden(&([_]Spec{
     s("-command", "command", "Command", .script, ""),
-    .{ .name = "-default", .db_name = "default", .db_class = "Default", .type = .word, .default = "normal", .words = &default_words },
+    .{ .name = "-default", .db_name = "default", .db_class = "Default", .type = .word, .default = "normal", .words = &default_words, .words9 = &.{ "active", "disabled", "normal" } },
     // `-justify` of Tk 9.1; in Tcl 8.6 it stays hidden, with the place of
     // the classic button.
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "center", .default9 = "", .allow_empty9 = true, .tk9 = true },

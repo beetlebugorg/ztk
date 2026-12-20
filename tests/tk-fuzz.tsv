@@ -6026,10 +6026,10 @@
 8.6		ttk::menubutton .w -cursor {}	crc:1619565830	same
 8.6		ttk::menubutton .w -cursor bad	crc:1378436803	same
 8.6	ttk::menubutton	.w cget -cursor	crc:4291182041	same
-8.6		ttk::menubutton .w -direction x	1 crc:62:1952939866 {TCL LOOKUP INDEX direction x}	differs
-8.6		ttk::menubutton .w -direction 1	1 crc:62:1688373185 {TCL LOOKUP INDEX direction 1}	differs
-8.6		ttk::menubutton .w -direction -1	1 crc:63:3045904650 {TCL LOOKUP INDEX direction -1}	differs
-8.6		ttk::menubutton .w -direction {}	1 crc:67:3456470957 {TCL LOOKUP INDEX direction {}}	differs
+8.6		ttk::menubutton .w -direction x	crc:3751831968	same
+8.6		ttk::menubutton .w -direction 1	crc:3457081071	same
+8.6		ttk::menubutton .w -direction -1	crc:3704816091	same
+8.6		ttk::menubutton .w -direction {}	crc:2228794238	same
 8.6	ttk::menubutton	.w cget -direction	crc:172421293	same
 8.6		ttk::menubutton .w -image x	crc:135283169	same
 8.6		ttk::menubutton .w -image 1	crc:645757817	same
@@ -9088,7 +9088,7 @@
 8.6	canvas	.w cget -selectforeground	crc:3252116804	same
 8.6		canvas .w -state normal	crc:1619565830	same
 8.6		canvas .w -state disabled	crc:1619565830	same
-8.6		canvas .w -state bad	1 crc:49:407844950 {TCL LOOKUP INDEX state value bad}	differs
+8.6		canvas .w -state bad	crc:215447750	same
 8.6	canvas	.w cget -state	crc:1373057437	same
 8.6		canvas .w -takefocus x	crc:1619565830	same
 8.6		canvas .w -takefocus 1	crc:1619565830	same
@@ -15492,7 +15492,7 @@
 9.1	scrollbar	.w cget -jump	crc:1583389431	same
 9.1		scrollbar .w -orient horizontal	crc:1619565830	same
 9.1		scrollbar .w -orient vertical	crc:1619565830	same
-9.1		scrollbar .w -orient bad	1 crc:53:982158885 {TCL LOOKUP INDEX orientation bad}	differs
+9.1		scrollbar .w -orient bad	crc:1477126562	same
 9.1	scrollbar	.w cget -orient	crc:1492441648	same
 9.1		scrollbar .w -relief sunken	crc:1619565830	same
 9.1		scrollbar .w -relief flat	crc:1619565830	same
@@ -16057,9 +16057,9 @@
 9.1		ttk::button .w -command -1	crc:1619565830	same
 9.1		ttk::button .w -command {}	crc:1619565830	same
 9.1	ttk::button	.w cget -command	crc:4291182041	same
-9.1		ttk::button .w -compound x	1 crc:80:4179456374 {TCL LOOKUP INDEX compound x}	differs
-9.1		ttk::button .w -compound 1	1 crc:80:1604889035 {TCL LOOKUP INDEX compound 1}	differs
-9.1		ttk::button .w -compound -1	1 crc:81:3978488205 {TCL LOOKUP INDEX compound -1}	differs
+9.1		ttk::button .w -compound x	crc:3702984077	same
+9.1		ttk::button .w -compound 1	crc:3036786103	same
+9.1		ttk::button .w -compound -1	crc:2829328439	same
 9.1		ttk::button .w -compound {}	crc:1619565830	same
 9.1	ttk::button	.w cget -compound	crc:4291182041	same
 9.1		ttk::button .w -cursor watch	crc:1619565830	same
@@ -16068,7 +16068,7 @@
 9.1	ttk::button	.w cget -cursor	crc:4291182041	same
 9.1		ttk::button .w -default normal	crc:1619565830	same
 9.1		ttk::button .w -default disabled	crc:1619565830	same
-9.1		ttk::button .w -default bad	1 crc:54:776575913 {TCL LOOKUP INDEX default bad}	differs
+9.1		ttk::button .w -default bad	crc:50473970	same
 9.1	ttk::button	.w cget -default	crc:1373057437	same
 9.1		ttk::button .w -justify left	crc:1619565830	same
 9.1		ttk::button .w -justify right	crc:1619565830	same
@@ -16194,9 +16194,9 @@
 9.1		ttk::checkbutton .w -command -1	crc:1619565830	same
 9.1		ttk::checkbutton .w -command {}	crc:1619565830	same
 9.1	ttk::checkbutton	.w cget -command	crc:4291182041	same
-9.1		ttk::checkbutton .w -compound x	1 crc:80:4179456374 {TCL LOOKUP INDEX compound x}	differs
-9.1		ttk::checkbutton .w -compound 1	1 crc:80:1604889035 {TCL LOOKUP INDEX compound 1}	differs
-9.1		ttk::checkbutton .w -compound -1	1 crc:81:3978488205 {TCL LOOKUP INDEX compound -1}	differs
+9.1		ttk::checkbutton .w -compound x	crc:3702984077	same
+9.1		ttk::checkbutton .w -compound 1	crc:3036786103	same
+9.1		ttk::checkbutton .w -compound -1	crc:2829328439	same
 9.1		ttk::checkbutton .w -compound {}	crc:1619565830	same
 9.1	ttk::checkbutton	.w cget -compound	crc:4291182041	same
 9.1		ttk::checkbutton .w -cursor watch	crc:1619565830	same
@@ -17056,9 +17056,9 @@
 9.1		ttk::label .w -class -1	crc:1619565830	same
 9.1		ttk::label .w -class {}	crc:1619565830	same
 9.1	ttk::label	.w cget -class	crc:4291182041	same
-9.1		ttk::label .w -compound x	1 crc:80:4179456374 {TCL LOOKUP INDEX compound x}	differs
-9.1		ttk::label .w -compound 1	1 crc:80:1604889035 {TCL LOOKUP INDEX compound 1}	differs
-9.1		ttk::label .w -compound -1	1 crc:81:3978488205 {TCL LOOKUP INDEX compound -1}	differs
+9.1		ttk::label .w -compound x	crc:3702984077	same
+9.1		ttk::label .w -compound 1	crc:3036786103	same
+9.1		ttk::label .w -compound -1	crc:2829328439	same
 9.1		ttk::label .w -compound {}	crc:1619565830	same
 9.1	ttk::label	.w cget -compound	crc:4291182041	same
 9.1		ttk::label .w -cursor watch	crc:1619565830	same
@@ -17308,9 +17308,9 @@
 9.1		ttk::menubutton .w -class -1	crc:1619565830	same
 9.1		ttk::menubutton .w -class {}	crc:1619565830	same
 9.1	ttk::menubutton	.w cget -class	crc:4291182041	same
-9.1		ttk::menubutton .w -compound x	1 crc:80:4179456374 {TCL LOOKUP INDEX compound x}	differs
-9.1		ttk::menubutton .w -compound 1	1 crc:80:1604889035 {TCL LOOKUP INDEX compound 1}	differs
-9.1		ttk::menubutton .w -compound -1	1 crc:81:3978488205 {TCL LOOKUP INDEX compound -1}	differs
+9.1		ttk::menubutton .w -compound x	crc:3702984077	same
+9.1		ttk::menubutton .w -compound 1	crc:3036786103	same
+9.1		ttk::menubutton .w -compound -1	crc:2829328439	same
 9.1		ttk::menubutton .w -compound {}	crc:1619565830	same
 9.1	ttk::menubutton	.w cget -compound	crc:4291182041	same
 9.1		ttk::menubutton .w -cursor watch	crc:1619565830	same
@@ -17986,9 +17986,9 @@
 9.1		ttk::radiobutton .w -command -1	crc:1619565830	same
 9.1		ttk::radiobutton .w -command {}	crc:1619565830	same
 9.1	ttk::radiobutton	.w cget -command	crc:4291182041	same
-9.1		ttk::radiobutton .w -compound x	1 crc:80:4179456374 {TCL LOOKUP INDEX compound x}	differs
-9.1		ttk::radiobutton .w -compound 1	1 crc:80:1604889035 {TCL LOOKUP INDEX compound 1}	differs
-9.1		ttk::radiobutton .w -compound -1	1 crc:81:3978488205 {TCL LOOKUP INDEX compound -1}	differs
+9.1		ttk::radiobutton .w -compound x	crc:3702984077	same
+9.1		ttk::radiobutton .w -compound 1	crc:3036786103	same
+9.1		ttk::radiobutton .w -compound -1	crc:2829328439	same
 9.1		ttk::radiobutton .w -compound {}	crc:1619565830	same
 9.1	ttk::radiobutton	.w cget -compound	crc:4291182041	same
 9.1		ttk::radiobutton .w -cursor watch	crc:1619565830	same
