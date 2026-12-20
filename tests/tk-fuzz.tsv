@@ -3571,16 +3571,16 @@
 8.6	panedwindow	.w add x	crc:2485008957	same
 8.6	panedwindow	.w add 99999999999999999999	crc:3412867866	same
 8.6	panedwindow	.w add 1.5	crc:1096432152	same
-8.6	panedwindow	.w add -1	1 {unknown option "-1"} NONE	differs
+8.6	panedwindow	.w add -1	crc:4167978775	same
 8.6	panedwindow	.w add end-1	crc:3318136597	same
 8.6	panedwindow	.w add hé中	crc:566371838	same
-8.6	panedwindow	.w add -no_such_option	1 {unknown option "-no_such_option"} NONE	differs
+8.6	panedwindow	.w add -no_such_option	crc:2754376312	same
 8.6	panedwindow	.w add red	crc:571820296	same
 8.6	panedwindow	.w add 10	crc:2662310522	same
 8.6	panedwindow	.w add 1c	crc:3656295977	same
-8.6	panedwindow	.w add -3	1 {unknown option "-3"} NONE	differs
-8.6	panedwindow	.w add .w	1 {can't add .w to itself} NONE	differs
-8.6	panedwindow	.w add .	1 {can't add toplevel . to .w} NONE	differs
+8.6	panedwindow	.w add -3	crc:1514015688	same
+8.6	panedwindow	.w add .w	crc:1217007132	same
+8.6	panedwindow	.w add .	crc:272750234	same
 8.6	panedwindow	.w forget	crc:4249706571	same
 8.6	panedwindow	.w forget {}	crc:3843025903	same
 8.6	panedwindow	.w forget x	crc:3563376685	same
@@ -14862,16 +14862,16 @@
 9.1	panedwindow	.w add x	crc:2485008957	same
 9.1	panedwindow	.w add 99999999999999999999	crc:3412867866	same
 9.1	panedwindow	.w add 1.5	crc:1096432152	same
-9.1	panedwindow	.w add -1	1 {unknown option "-1"} NONE	differs
+9.1	panedwindow	.w add -1	crc:4167978775	same
 9.1	panedwindow	.w add end-1	crc:3318136597	same
 9.1	panedwindow	.w add hé中	crc:566371838	same
-9.1	panedwindow	.w add -no_such_option	1 {unknown option "-no_such_option"} NONE	differs
+9.1	panedwindow	.w add -no_such_option	crc:2754376312	same
 9.1	panedwindow	.w add red	crc:571820296	same
 9.1	panedwindow	.w add 10	crc:2662310522	same
 9.1	panedwindow	.w add 1c	crc:3656295977	same
-9.1	panedwindow	.w add -3	1 {unknown option "-3"} NONE	differs
-9.1	panedwindow	.w add .w	1 {cannot add .w to itself} NONE	differs
-9.1	panedwindow	.w add .	1 {cannot add toplevel . to .w} NONE	differs
+9.1	panedwindow	.w add -3	crc:1514015688	same
+9.1	panedwindow	.w add .w	crc:3625066254	same
+9.1	panedwindow	.w add .	crc:3477456008	same
 9.1	panedwindow	.w forget	crc:4249706571	same
 9.1	panedwindow	.w forget {}	crc:3843025903	same
 9.1	panedwindow	.w forget x	crc:3563376685	same
