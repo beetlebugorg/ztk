@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const ztcl = @import("ztcl");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 
@@ -15,7 +16,6 @@ test "wasm app: the hello module makes its widgets and answers a click" {
     try h.init();
     defer h.deinit();
     // The module is a file: the test reads it from the folder of the repository.
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     try t.expectEqualStrings("wrong # args: should be \"ztk::wasm::run ?-in frame? ?-compute units? file\"", try h.evalError("ztk::wasm::run"));
@@ -35,7 +35,6 @@ test "wasm app: two apps in one window, each in its frame (ztk#759)" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     _ = try h.eval("frame .a; frame .b; pack .a .b; ztk::wasm::run -in .a tests/wasm/hello.wasm; ztk::wasm::run -in .b -compute 100000000 tests/wasm/hello.wasm; update");
@@ -72,6 +71,9 @@ test "wasm app: a module of a URL runs with no capability and without the host c
     defer t.allocator.free(bytes);
     wasmapp.remote = bytes;
     defer wasmapp.remote = null;
+    // ztcl turns clock on in a new interpreter (ztcl#2556); the runner
+    // turns it off for a URL, as here.
+    try h.it.deny(@backingInt(ztcl.interp.Capability.clock));
     try t.expectEqual(@as(u64, 0), h.it.capabilities);
     _ = try h.eval("ztk::wasm::run -remote; update");
     // The app works: the click reads the entry and writes the label.
@@ -124,7 +126,6 @@ test "wasm app: the native module of a desktop gives none, and each view is an e
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     // The module asks the platform and makes no view on a desktop.
@@ -144,7 +145,6 @@ test "wasm app: the native module drives the fake views of iOS" {
     var h: Harness = undefined;
     try h.initNative("ios");
     defer h.deinit();
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     const log = &h.head.native.?.log;
@@ -226,7 +226,6 @@ test "wasm app: a question of a list while the module runs gets the default, and
     var h: Harness = undefined;
     try h.initNative("ios");
     defer h.deinit();
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
@@ -243,7 +242,6 @@ test "wasm app: the native module on Android has the photo picker and no Tk scre
     var h: Harness = undefined;
     try h.initNative("android");
     defer h.deinit();
-    const ztcl = @import("ztcl");
     try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
     try ztcl.fsroot.setRoot(&h.it, ".");
     _ = try h.eval("ztk::wasm::run tests/wasm/native.wasm; update");
@@ -261,7 +259,6 @@ test "wasm app: a module gets the device APIs of the app, and their events" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    const ztcl = @import("ztcl");
     const Cap = ztcl.interp.Capability;
     try h.it.allow(@backingInt(Cap.file) | @backingInt(Cap.channels) | @backingInt(Cap.device) | @backingInt(Cap.location));
     try ztcl.fsroot.setRoot(&h.it, ".");

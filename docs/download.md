@@ -51,7 +51,7 @@ Open a new terminal, then run `ztk --version`.
 
 `uname -m` tells which one you have: `x86_64` or `aarch64`. Take the `glibc` file on most distributions: it uses the C library and the GPU driver of the system with the dynamic linker. The `musl` file is static: it needs no package of the system, so it runs on Alpine and on a distribution older than glibc 2.28. It loads the GPU driver with a loader of its own, and it uses the CPU renderer when that fails.
 
-The `musl` file has no sound input yet: `ztcl::audio listen` and `ztcl::audio inputs` need libasound, which only the `glibc` file can load (ztcl#2563). Take the `glibc` file for an app that records sound.
+The `musl` file loads libasound of the system with its own loader, for the sound output and the sound input of `ztcl::audio` (ztcl#2563). A system with no libasound has no sound in either file.
 
 ```sh
 tar -xzf ztk-1.0.0-beta.25-x86_64-linux-gnu.tar.gz

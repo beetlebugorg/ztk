@@ -253,6 +253,19 @@ pub fn sym(h: Handle, name: [*:0]const u8) ?*anyopaque {
     return null;
 }
 
+/// `dlopen`, `dlsym`, and `dlclose` for a library loader that takes
+/// functions, such as ztcl.dynlib for libasound (ztcl#2563). A library
+/// stays loaded: the loader unloads nothing.
+pub fn dlOpen(name: [*:0]const u8) ?*anyopaque {
+    return open(std.mem.span(name)) catch null;
+}
+
+pub fn dlSym(lib: *anyopaque, name: [*:0]const u8) ?*anyopaque {
+    return sym(@ptrCast(@alignCast(lib)), name);
+}
+
+pub fn dlClose(_: *anyopaque) void {}
+
 // ---- Finding a file ----
 
 fn isGlibc(name: []const u8) bool {
@@ -1313,6 +1326,16 @@ test "elf: a missing library gives its name in the reason" {
     if (!supported) return error.SkipZigTest;
     try t.expectError(error.NotFound, open("libno-such-library.so.9"));
     try t.expect(std.mem.indexOf(u8, lastError(), "libno-such-library.so.9") != null);
+}
+
+test "elf: dlOpen loads libasound for ztcl.dynlib" {
+    if (!supported) return error.SkipZigTest;
+    // The library of the sound devices, when the system has it.
+    const lib = dlOpen("libasound.so.2") orelse return error.SkipZigTest;
+    try t.expect(dlSym(lib, "snd_pcm_open") != null);
+    try t.expect(dlSym(lib, "no_such_function_here") == null);
+    try t.expect(dlOpen("libasound.so.2") == lib);
+    dlClose(lib);
 }
 
 test "elf: dlopen(NULL) and dlsym find the functions of the table" {

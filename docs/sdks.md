@@ -29,7 +29,7 @@ The program runs a Tcl/Tk script in a window, and has the tools of ztk: `ztk bun
 
 | File | Platform |
 |---|---|
-| `ztk-VERSION-x86_64-linux-musl.tar.gz`, `ztk-VERSION-aarch64-linux-musl.tar.gz` | Linux, with no dependency on the C library of the system, and no sound input yet (ztcl#2563) |
+| `ztk-VERSION-x86_64-linux-musl.tar.gz`, `ztk-VERSION-aarch64-linux-musl.tar.gz` | Linux, with no dependency on the C library of the system |
 | `ztk-VERSION-x86_64-linux-gnu.tar.gz`, `ztk-VERSION-aarch64-linux-gnu.tar.gz` | Linux with glibc 2.28 or newer |
 | `ztk-VERSION-x86_64-macos.tar.gz`, `ztk-VERSION-aarch64-macos.tar.gz` | macOS |
 | `ztk-VERSION-x86_64-windows.zip` | Windows |

@@ -76,6 +76,9 @@ test "locale: an interpreter with no msgcat keeps no locale" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // ztcl turns clock on in a new interpreter, and msgcat with it
+    // (ztcl#2556): with no clock there is no msgcat.
+    try h.it.deny(@backingInt(ztcl.interp.Capability.clock));
     locale.apply(&h.it, "en_US");
     try t.expectEqualStrings("0", try h.eval("llength [info commands ::msgcat::mclocale]"));
 }

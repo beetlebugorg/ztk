@@ -127,6 +127,12 @@ fn appleSound(table: *ztcl.device.Host, gpa: std.mem.Allocator) void {
 }
 
 fn linuxSound(it: *ztcl.Interp, gpa: std.mem.Allocator) void {
+    // A static program has no dlopen: ztcl loads libasound.so.2, for the
+    // sound output and the microphone, with the ELF loader of ztk
+    // (ztcl#2563, docs/dev/elf-loader.md).
+    if (comptime ztk.elfload.supported and @hasDecl(ztcl, "dynlib") and @hasDecl(ztcl.dynlib, "setLoader")) {
+        ztcl.dynlib.setLoader(.{ .open = ztk.elfload.dlOpen, .sym = ztk.elfload.dlSym, .close = ztk.elfload.dlClose });
+    }
     if (comptime @hasDecl(ztcl, "alsa") and ztcl.alsa.supported) {
         alsa_out = .{ .gpa = gpa };
         var table: ztcl.device.Host = .{};
@@ -1519,7 +1525,13 @@ fn mainHost(init: std.process.Init) !void {
     it.hosts.env = try envPairs(arena, init.environ_map);
     // `ztk run`: the capabilities of the project turn on after the
     // consent below; before it, only those of --allow.
-    try it.allow(if (run_payload != null) allow_bits & run_given_allow else allow_bits);
+    const granted = if (run_payload != null) allow_bits & run_given_allow else allow_bits;
+    try it.allow(granted);
+    // ztcl turns `clock` on in each new interpreter (ztcl#2556). A grant
+    // with no clock, such as the empty grant of an app from a URL, turns
+    // it off: only a flag of this program gives a capability.
+    const clock_bit = @backingInt(ztcl.interp.Capability.clock);
+    if (granted & clock_bit == 0 and it.capabilities & clock_bit != 0) try it.deny(clock_bit);
     if (net_text) |n| it.hosts.net = (try ztcl.sock.parsePolicy(arena, n)).?;
     if (web_check_ms != null) {
         // The commands of the files are the ones of the web build.

@@ -2,6 +2,8 @@
 
 Issue #241. A static Linux ztk (x86_64-linux-musl or aarch64-linux-musl) has no dynamic linker, so `dlopen` of the C library cannot open the Vulkan loader of the system. `src/sys/elf/loader.zig` loads `libvulkan.so.1`, the GPU driver that it opens, and their libraries. `src/render/vulkan.zig` uses it in a static program and `std.DynLib` in the other builds.
 
+The sound devices of ztcl load `libasound.so.2` through `ztcl.dynlib` (ztcl#2563). In a static program, `main.zig` gives it `dlOpen`, `dlSym`, and `dlClose` of the loader with `ztcl.dynlib.setLoader`, so the sound output and the microphone of `ztcl::audio` work in the musl files too.
+
 ## How a load works
 
 1. The loader finds the file in the folders of `LD_LIBRARY_PATH`, `DT_RPATH` or `DT_RUNPATH` (with `$ORIGIN`), `/etc/ld.so.conf` with its `include` lines, and the default folders.
