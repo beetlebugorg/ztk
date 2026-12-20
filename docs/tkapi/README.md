@@ -28,3 +28,4 @@ The pages:
 - [Selection, clipboard, atoms, and grab](selection.md): `Tk_OwnSelection`, `Tk_GetSelection`, the clipboard, `Tk_InternAtom`, and `Tk_Grab`.
 - [Geometry managers and window maps](geometry.md): `Tk_ManageGeometry`, the map, the move, and the resize of a window, and `Tk_MaintainGeometry`.
 - [Window attributes](attributes.md): the class, the X attributes, the visual, and the colormap of a window, and `Tk_SetAppName`.
+- [3D borders and drawing](borders.md): `Tk_Get3DBorder`, its colors and GCs, and the rectangles, polygons, and bevels of a relief.
