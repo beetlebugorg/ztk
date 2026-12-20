@@ -36,6 +36,7 @@
         "build.zig.zon",
         "src",
         "assets",
+        "packaging/libztk/include",
         "LICENSE",
         "README.md",
     },

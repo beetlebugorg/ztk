@@ -1,0 +1,1 @@
+- **Package:** ztk builds again as a dependency of another Zig project: the package now has the header `tk.h` that its build reads.
