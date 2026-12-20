@@ -155,6 +155,18 @@ fn inset(w: *const Widget) i32 {
     return @max(pixels(w, "-highlightthickness"), 0) + @max(pixels(w, "-borderwidth"), 0);
 }
 
+/// The inset of the arrows and the trough. A classic scrollbar of
+/// Windows is the native control, which fills its window: the border
+/// and the highlight take no room, and each arrow is a square of the
+/// width (scrollbar-3.26 and scrollbar-6.14 to 6.46 of Tk 9.1).
+fn edge(w: *const Widget) i32 {
+    return if (winClassic(w)) 0 else inset(w);
+}
+
+fn winClassic(w: *const Widget) bool {
+    return hasArrows(w) and std.mem.eql(u8, @import("../wm.zig").windowingOf(w.app), "win32");
+}
+
 fn measure(w: *Widget) geom.Size {
     const i = inset(w);
     const across = num.add(@max(pixels(w, "-width"), 0), 2 * i);
@@ -201,7 +213,7 @@ fn hasArrows(w: *const Widget) bool {
 }
 
 fn geo(w: *const Widget) Geo {
-    const i = inset(w);
+    const i = edge(w);
     const along = if (horizontal(w)) w.geom.w else w.geom.h;
     const across = @max((if (horizontal(w)) w.geom.h else w.geom.w) - 2 * i, 0);
     const inner = @max(along - 2 * i, 0);
@@ -209,7 +221,7 @@ fn geo(w: *const Widget) Geo {
     // short scrollbar has shorter arrows and no trough.
     // A sheet gives other scrollbars arrows with the `width` of the part
     // `arrow`, such as the arrows of WinUI on the hover (ztk#1079).
-    const arrow: i32 = if (hasArrows(w)) @min(across + 1, @divTrunc(inner, 2)) else sheetArrow(w, inner);
+    const arrow: i32 = if (hasArrows(w)) @min(across + @as(i32, if (winClassic(w)) 0 else 1), @divTrunc(inner, 2)) else sheetArrow(w, inner);
     return .{ .start = i + arrow, .len = inner - 2 * arrow, .across = across, .arrow = arrow };
 }
 
@@ -218,6 +230,12 @@ fn geo(w: *const Widget) Geo {
 fn sheetArrow(w: *const Widget, inner: i32) i32 {
     const a = paint.partTarget(@constCast(w), "arrow", &data(w).arrow).flex.width;
     return if (a > 0) @min(a, @divTrunc(inner, 2)) else 0;
+}
+
+/// The thumb of the native scrollbar of Windows, for `identify`.
+fn winThumb(g: Geo, first: f64, last: f64) [2]f64 {
+    const n: f64 = @floatFromInt(@max(g.len - 1, 1));
+    return .{ @round(std.math.clamp(first, 0, 1) * n), @floor(std.math.clamp(last, 0, 1) * n) };
 }
 
 /// The thumb from the fractions, in pixels from the start of the trough.
@@ -245,14 +263,17 @@ fn identify(w: *const Widget, x: i32, y: i32) Element {
     const g = geo(w);
     const d = data(w);
     // The border and the highlight around the scrollbar are no element.
-    const q = (if (horizontal(w)) y else x) - inset(w);
+    const q = (if (horizontal(w)) y else x) - edge(w);
     if (q < 0 or q >= g.across) return .none;
     const a = alongOf(w, x, y);
     if (a < g.start - g.arrow or a >= g.start + g.len + g.arrow) return .none;
     if (a < g.start) return .arrow1;
     if (a >= g.start + g.len) return .arrow2;
     const p: f64 = @floatFromInt(a - g.start);
-    const t = thumb(g, d.first, d.last);
+    // The native scrollbar of Windows places the thumb on the span of
+    // its fractions (the trough less 1): from the pixel nearest the first
+    // fraction to the pixel of the last (scrollbar-6.22 and 6.27).
+    const t = if (winClassic(w)) winThumb(g, d.first, d.last) else thumb(g, d.first, d.last);
     if (p < t[0]) return .trough1;
     if (p < t[1]) return .slider;
     return .trough2;
@@ -304,7 +325,7 @@ fn paintScrollbar(w: *Widget, b: *scene.Builder) anyerror!void {
     const g = geo(w);
     if (g.len <= 0 or g.across <= 0) return;
     const hz = horizontal(w);
-    const i = inset(w);
+    const i = edge(w);
     const trough = paint.partStyle(w, "trough", &d.trough).style;
     var th = paint.partStyle(w, "thumb", &d.thumb).style;
     th.background = thumbColor(w, &trough, th.background);

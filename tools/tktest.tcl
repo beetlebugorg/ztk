@@ -59,6 +59,17 @@ namespace eval tcltest {
             unixCrash 1 winCrash 0 pcCrash 0 macCrash 1
         }
     }
+    # testmetrics of the test library of Tk on Windows: the size of the
+    # arrows of a classic scrollbar, a square of its width.
+    if {[tk windowingsystem] eq "win32"} {
+        proc ::testmetrics {what w} {
+            switch -- $what {
+                cyvscroll { winfo width $w }
+                cxhscroll { winfo height $w }
+                default { error "bad option \"$what\": must be cxhscroll or cyvscroll" }
+            }
+        }
+    }
     variable match
     array set match {exact {string equal} glob {string match} regexp {regexp --}}
 }
