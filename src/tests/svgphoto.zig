@@ -87,3 +87,19 @@ test "svg photo: a part of a pixel at a -scale takes a whole pixel, as in Tk 9.1
     try t.expectEqualStrings("24 12", try h.eval("list [image width a] [image height a]"));
     try t.expectEqualStrings("18 9", try h.eval("list [image width b] [image height b]"));
 }
+
+test "photo: Tk_PhotoExpand grows only a side with no set size, as in Tk (ztk#2375)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const image = @import("../image.zig");
+    _ = try h.eval("image create photo a; image create photo b -width 4");
+    const a = h.app.images.find("a").?;
+    const b = h.app.images.find("b").?;
+    try image.expand(h.app, a, 5, 6);
+    try image.expand(h.app, b, 5, 6);
+    try t.expectEqualStrings("5 6 4 6", try h.eval("list [image width a] [image height a] [image width b] [image height b]"));
+    try image.setSize(h.app, a, 8, 2);
+    try image.expand(h.app, a, 9, 9);
+    try t.expectEqualStrings("8 2", try h.eval("list [image width a] [image height a]"));
+}

@@ -1915,9 +1915,11 @@ pub fn replacePixels(app: *App, p: *Photo, w: u32, h: u32, px: []u8, density: u8
     changed(app, p);
 }
 
-/// Grows `p` to at least `w` by `h` pixels (`Tk_PhotoExpand`).
+/// Grows `p` to at least `w` by `h` pixels (`Tk_PhotoExpand`). A side
+/// with a size that the script or `Tk_PhotoSetSize` set does not grow,
+/// as in Tk 8.6.
 pub fn expand(app: *App, p: *Photo, w: u32, h: u32) !void {
-    try p.resize(pixelGpa(app), @max(w, p.width), @max(h, p.height));
+    try p.resize(pixelGpa(app), if (p.set_w > 0) p.set_w else @max(w, p.width), if (p.set_h > 0) p.set_h else @max(h, p.height));
     changed(app, p);
 }
 

@@ -1,0 +1,21 @@
+# The Tk C API
+
+These pages are a reference of the C API of Tk, the functions of `tk.h`, for a program that embeds Tk and for an extension. Each function has its signature, what it does, the owner of the memory, its errors, the releases of Tk that have it, and an example. A user of Tk and a user of [libztk](../python-tkinter.md) read the same pages. The C API of ztk itself, `ztk.h`, is on [its own page](../zig-api.md).
+
+Each example is a whole program. `tools/tkapi-check.tcl` builds it with the headers of Tcl and Tk 8.6, runs it on Tk in a private Xvfb and on libztk with the headless backend, and checks that each output is the output on the page:
+
+```sh
+zig build libztk -Dtcl-api=8.6 --prefix /tmp/libztk
+LIBZTK=/tmp/libztk/lib tclsh tools/tkapi-check.tcl
+```
+
+A function has one of these tags when libztk is not the same as Tk:
+
+- **ztk extension**: a function or a flag that only libztk has.
+- **differs**: the same function with a different behavior in libztk, with the difference.
+- **not in libztk yet**: a function of Tk that libztk does not have. Its example runs only on Tk.
+
+The pages:
+
+- [Start Tk](start.md): `Tk_Init`, `Tk_MainWindow`, `Tk_GetNumMainWindows`, `Tk_CreateWindow`, and `Tk_MainLoop`.
+- [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
