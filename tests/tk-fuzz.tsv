@@ -16943,7 +16943,7 @@
 9.1		ttk::frame .w -borderwidth 10	crc:1619565830	same
 9.1		ttk::frame .w -borderwidth 1c	crc:1619565830	same
 9.1		ttk::frame .w -borderwidth 2.5p	crc:1619565830	same
-9.1		ttk::frame .w -borderwidth -3	0 .w {}	differs
+9.1		ttk::frame .w -borderwidth -3	crc:3913900701	same
 9.1		ttk::frame .w -borderwidth x	crc:844564684	same
 9.1	ttk::frame	.w cget -borderwidth	crc:4291182041	same
 9.1		ttk::frame .w -class x	crc:1619565830	same
@@ -16958,8 +16958,8 @@
 9.1		ttk::frame .w -height 10	crc:1619565830	same
 9.1		ttk::frame .w -height 1c	crc:1619565830	same
 9.1		ttk::frame .w -height 2.5p	crc:1619565830	same
-9.1		ttk::frame .w -height -3	0 .w {}	differs
-9.1		ttk::frame .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::frame .w -height -3	crc:1686791363	same
+9.1		ttk::frame .w -height x	crc:4183598035	same
 9.1	ttk::frame	.w cget -height	crc:1583389431	same
 9.1		ttk::frame .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
 9.1		ttk::frame .w -padding 1	crc:1619565830	same
@@ -16983,8 +16983,8 @@
 9.1		ttk::frame .w -width 10	crc:1619565830	same
 9.1		ttk::frame .w -width 1c	crc:1619565830	same
 9.1		ttk::frame .w -width 2.5p	crc:1619565830	same
-9.1		ttk::frame .w -width -3	0 .w {}	differs
-9.1		ttk::frame .w -width x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::frame .w -width -3	crc:1686791363	same
+9.1		ttk::frame .w -width x	crc:4183598035	same
 9.1	ttk::frame	.w cget -width	crc:1583389431	same
 9.1	ttk::frame	.w	crc:1515532442	same
 9.1	ttk::frame	.w configure	crc:2946541163	same
@@ -17048,7 +17048,7 @@
 9.1		ttk::label .w -borderwidth 10	crc:1619565830	same
 9.1		ttk::label .w -borderwidth 1c	crc:1619565830	same
 9.1		ttk::label .w -borderwidth 2.5p	crc:1619565830	same
-9.1		ttk::label .w -borderwidth -3	0 .w {}	differs
+9.1		ttk::label .w -borderwidth -3	crc:3913900701	same
 9.1		ttk::label .w -borderwidth x	crc:844564684	same
 9.1	ttk::label	.w cget -borderwidth	crc:4291182041	same
 9.1		ttk::label .w -class x	crc:1619565830	same
@@ -17134,7 +17134,7 @@
 9.1		ttk::label .w -wraplength 10	crc:1619565830	same
 9.1		ttk::label .w -wraplength 1c	crc:1619565830	same
 9.1		ttk::label .w -wraplength 2.5p	crc:1619565830	same
-9.1		ttk::label .w -wraplength -3	0 .w {}	differs
+9.1		ttk::label .w -wraplength -3	crc:3913900701	same
 9.1		ttk::label .w -wraplength x	crc:844564684	same
 9.1	ttk::label	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::label	.w	crc:1515532442	same
@@ -17190,7 +17190,7 @@
 9.1		ttk::labelframe .w -borderwidth 10	crc:1619565830	same
 9.1		ttk::labelframe .w -borderwidth 1c	crc:1619565830	same
 9.1		ttk::labelframe .w -borderwidth 2.5p	crc:1619565830	same
-9.1		ttk::labelframe .w -borderwidth -3	0 .w {}	differs
+9.1		ttk::labelframe .w -borderwidth -3	crc:3913900701	same
 9.1		ttk::labelframe .w -borderwidth x	crc:844564684	same
 9.1	ttk::labelframe	.w cget -borderwidth	crc:4291182041	same
 9.1		ttk::labelframe .w -class x	crc:1619565830	same
@@ -17205,8 +17205,8 @@
 9.1		ttk::labelframe .w -height 10	crc:1619565830	same
 9.1		ttk::labelframe .w -height 1c	crc:1619565830	same
 9.1		ttk::labelframe .w -height 2.5p	crc:1619565830	same
-9.1		ttk::labelframe .w -height -3	0 .w {}	differs
-9.1		ttk::labelframe .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::labelframe .w -height -3	crc:1686791363	same
+9.1		ttk::labelframe .w -height x	crc:4183598035	same
 9.1	ttk::labelframe	.w cget -height	crc:1583389431	same
 9.1		ttk::labelframe .w -labelanchor x	1 crc:74:1631477427 {TCL LOOKUP INDEX labelanchor x}	differs
 9.1		ttk::labelframe .w -labelanchor 1	1 crc:74:549689778 {TCL LOOKUP INDEX labelanchor 1}	differs
@@ -17250,8 +17250,8 @@
 9.1		ttk::labelframe .w -width 10	crc:1619565830	same
 9.1		ttk::labelframe .w -width 1c	crc:1619565830	same
 9.1		ttk::labelframe .w -width 2.5p	crc:1619565830	same
-9.1		ttk::labelframe .w -width -3	0 .w {}	differs
-9.1		ttk::labelframe .w -width x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::labelframe .w -width -3	crc:1686791363	same
+9.1		ttk::labelframe .w -width x	crc:4183598035	same
 9.1	ttk::labelframe	.w cget -width	crc:1583389431	same
 9.1	ttk::labelframe	.w	crc:1515532442	same
 9.1	ttk::labelframe	.w configure	crc:3475292365	same
@@ -17434,8 +17434,8 @@
 9.1		ttk::notebook .w -height 10	crc:1619565830	same
 9.1		ttk::notebook .w -height 1c	crc:1619565830	same
 9.1		ttk::notebook .w -height 2.5p	crc:1619565830	same
-9.1		ttk::notebook .w -height -3	0 .w {}	differs
-9.1		ttk::notebook .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::notebook .w -height -3	crc:1686791363	same
+9.1		ttk::notebook .w -height x	crc:4183598035	same
 9.1	ttk::notebook	.w cget -height	crc:1583389431	same
 9.1		ttk::notebook .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
 9.1		ttk::notebook .w -padding 1	crc:1619565830	same
@@ -17455,8 +17455,8 @@
 9.1		ttk::notebook .w -width 10	crc:1619565830	same
 9.1		ttk::notebook .w -width 1c	crc:1619565830	same
 9.1		ttk::notebook .w -width 2.5p	crc:1619565830	same
-9.1		ttk::notebook .w -width -3	0 .w {}	differs
-9.1		ttk::notebook .w -width x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::notebook .w -width -3	crc:1686791363	same
+9.1		ttk::notebook .w -width x	crc:4183598035	same
 9.1	ttk::notebook	.w cget -width	crc:1583389431	same
 9.1	ttk::notebook	.w	crc:1515532442	same
 9.1	ttk::notebook	.w configure	crc:824434817	same
@@ -17641,7 +17641,7 @@
 9.1		ttk::panedwindow .w -height 1c	0 .w {}	differs
 9.1		ttk::panedwindow .w -height 2.5p	0 .w {}	differs
 9.1		ttk::panedwindow .w -height -3	crc:1619565830	same
-9.1		ttk::panedwindow .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::panedwindow .w -height x	1 {expected screen distance but got "x"} {TK VALUE PIXELS}	differs
 9.1	ttk::panedwindow	.w cget -height	crc:1583389431	same
 9.1		ttk::panedwindow .w -orient horizontal	crc:1619565830	same
 9.1		ttk::panedwindow .w -orient vertical	crc:1619565830	same
@@ -17661,7 +17661,7 @@
 9.1		ttk::panedwindow .w -width 1c	0 .w {}	differs
 9.1		ttk::panedwindow .w -width 2.5p	0 .w {}	differs
 9.1		ttk::panedwindow .w -width -3	crc:1619565830	same
-9.1		ttk::panedwindow .w -width x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::panedwindow .w -width x	1 {expected screen distance but got "x"} {TK VALUE PIXELS}	differs
 9.1	ttk::panedwindow	.w cget -width	crc:1583389431	same
 9.1	ttk::panedwindow	.w	crc:1515532442	same
 9.1	ttk::panedwindow	.w configure	crc:1871227965	same
@@ -17832,7 +17832,7 @@
 9.1		ttk::progressbar .w -length 10	crc:1619565830	same
 9.1		ttk::progressbar .w -length 1c	crc:1619565830	same
 9.1		ttk::progressbar .w -length 2.5p	crc:1619565830	same
-9.1		ttk::progressbar .w -length -3	0 .w {}	differs
+9.1		ttk::progressbar .w -length -3	crc:1686791363	same
 9.1		ttk::progressbar .w -length x	crc:4183598035	same
 9.1	ttk::progressbar	.w cget -length	crc:4007788203	same
 9.1		ttk::progressbar .w -maximum 2.5	crc:1619565830	same
@@ -17878,7 +17878,7 @@
 9.1		ttk::progressbar .w -wraplength 10	crc:1619565830	same
 9.1		ttk::progressbar .w -wraplength 1c	crc:1619565830	same
 9.1		ttk::progressbar .w -wraplength 2.5p	crc:1619565830	same
-9.1		ttk::progressbar .w -wraplength -3	0 .w {}	differs
+9.1		ttk::progressbar .w -wraplength -3	crc:3913900701	same
 9.1		ttk::progressbar .w -wraplength x	crc:844564684	same
 9.1	ttk::progressbar	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::progressbar	.w	crc:1515532442	same
@@ -18135,7 +18135,7 @@
 9.1		ttk::scale .w -length 10	crc:1619565830	same
 9.1		ttk::scale .w -length 1c	crc:1619565830	same
 9.1		ttk::scale .w -length 2.5p	crc:1619565830	same
-9.1		ttk::scale .w -length -3	0 .w {}	differs
+9.1		ttk::scale .w -length -3	crc:1686791363	same
 9.1		ttk::scale .w -length x	crc:4183598035	same
 9.1	ttk::scale	.w cget -length	0 100 {}	differs
 9.1		ttk::scale .w -orient horizontal	crc:1619565830	same
@@ -19082,9 +19082,9 @@
 9.1		ttk::treeview .w -headingheight {}	0 .w {}	differs
 9.1	ttk::treeview	.w cget -headingheight	0 25 {}	differs
 9.1		ttk::treeview .w -height 3	crc:1619565830	same
-9.1		ttk::treeview .w -height -1	0 .w {}	differs
+9.1		ttk::treeview .w -height -1	crc:2152621502	same
 9.1		ttk::treeview .w -height 1.5	crc:1619565830	same
-9.1		ttk::treeview .w -height x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		ttk::treeview .w -height x	crc:4183598035	same
 9.1	ttk::treeview	.w cget -height	crc:2231107025	same
 9.1		ttk::treeview .w -padding x	0 .w {}	differs
 9.1		ttk::treeview .w -padding 1	crc:1619565830	same

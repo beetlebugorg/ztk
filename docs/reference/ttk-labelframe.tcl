@@ -109,7 +109,7 @@ command ttk::labelframe {
             expr {[winfo reqheight .tlfhe] > 50}
         } 1
         error {ttk::labelframe .tlfhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::labelframe .tlfhe2 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::labelframe .tlfhe2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -labelanchor {
         look {nw n ne sw s se} -with {-text Name -width 120 -height 50}
@@ -270,7 +270,7 @@ command ttk::labelframe {
             list [winfo reqwidth .tlfwi] [winfo reqheight .tlfwi]
         } {100 50}
         error {ttk::labelframe .tlfwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::labelframe .tlfwi2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::labelframe .tlfwi2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}
