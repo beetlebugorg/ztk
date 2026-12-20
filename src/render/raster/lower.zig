@@ -199,6 +199,20 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
         });
         return true;
     }
+    // A part of a gradient (a window of its line) that no pixel of the
+    // bounds reaches: the box has no pixel. The line is straight, so the
+    // corners give the range of t.
+    if (!flat and q.uv[3] > 0 and q.border[0] == 0 and q.border[1] == 0 and q.border[2] == 0 and q.border[3] == 0) {
+        var lo: f32 = 2;
+        var hi: f32 = -1;
+        for ([2]i32{ b[0], b[2] - 1 }) |x| for ([2]i32{ b[1], b[3] - 1 }) |y| {
+            const t = raster.gradientT(q, @as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5);
+            lo = @min(lo, t);
+            hi = @max(hi, t);
+        };
+        // A margin for the rounding of the float steps.
+        if (hi < q.uv[0] - 0.01 or lo > q.uv[1] + 0.01) return true;
+    }
     // A box of one color with one radius and one border width: one rbox,
     // whose shader gives each pixel its coverage from the shape.
     // The fill covers its solid core; the rbox runs only on the strips
@@ -1035,4 +1049,26 @@ test "a sharp flat box on whole pixels lowers to one fill, as the rbox gives" {
             return error.TestUnexpectedResult;
         };
     }
+}
+
+test "a part of a gradient lowers to nothing over pixels outside its window" {
+    var a: [64 * 64 * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    @memset(&a, 7);
+    var q = quadOf(.box);
+    q.rect = .{ 0, 0, 640, 640 };
+    q.clip = .{ 0, 0, 64, 64 };
+    q.fill = .{ 1, 0, 0, 1 };
+    q.fill2 = .{ 0, 0, 1, 1 };
+    q.params[0] = 1;
+    q.params[1] = 0;
+    // The first tenth of the line: x 0 to 64. The pixels cover t 0 to 0.1.
+    q.uv = .{ 0.5, 1, 1, 1 };
+    const img: raster.Image = .{ .width = 64, .height = 64, .pixels = &a };
+    var o: Out = .{ .mem = &scratch };
+    try std.testing.expect(lower(&q, .{}, img, &o));
+    try std.testing.expectEqual(@as(usize, 0), o.n);
+    q.uv = .{ 0, 0.5, 0, 1 };
+    try std.testing.expect(lower(&q, .{}, img, &o));
+    try std.testing.expect(o.n > 0);
 }

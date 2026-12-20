@@ -1,0 +1,1 @@
+- A gradient of 3 stops costs the same as one of 2 stops again: the CPU raster skips the tiles that a part of a gradient does not reach (#2458).
