@@ -282,6 +282,7 @@ test {
         _ = @import("osk/layouts.zig");
         _ = @import("osk/hangul.zig");
         _ = @import("osk/pinyin.zig");
+        _ = @import("osk/kana.zig");
         _ = @import("osk/emoji.zig");
         _ = @import("text/vary.zig");
         _ = @import("text/morx.zig");

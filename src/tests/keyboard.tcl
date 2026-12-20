@@ -44,7 +44,10 @@ foreach name [ztk::keyboard layouts] {
             .e delete 0 end
             lassign [center $k] cx cy
             tap $cx $cy
-            ok "$name $level [lindex $k 1]" {[.e get] eq [lindex $k 1]}
+            # A vowel of ja types its hiragana.
+            set want [lindex $k 1]
+            if {$name eq "ja"} { set want [string map {a あ i い u う e え o お} $want] }
+            ok "$name $level [lindex $k 1]" {[.e get] eq $want}
         }
     }
 }
@@ -109,6 +112,27 @@ foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "space"} { tap {*}[center 
 ok pinyin-space {[.e get] eq "${first}hao"}
 foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "backspace"} { tap {*}[center $k] } }
 ok pinyin-backspace {[.e get] eq "${first}ha" && [llength [cands]] > 0}
+
+# The romaji of ja gives hiragana as it is typed, and its words, its
+# katakana, and its hiragana are the candidates.
+ztk::keyboard language ja
+.e delete 0 end
+foreach c {n i h o n g o} { tapText $c }
+ok kana-reading {[.e get] eq "にほんご"}
+set jc {}
+foreach c [cands] { if {[lindex $c 0] eq "日本語"} { set jc $c } }
+ok kana-candidate {$jc ne "" && [lindex [cands] end 0] eq "にほんご" && [lindex [cands] end-1 0] eq "ニホンゴ"}
+lassign $jc t cx cy cw ch
+tap [expr {$cx + $cw/2}] [expr {$cy + $ch/2}]
+ok kana-pick {[.e get] eq "日本語"}
+.e delete 0 end
+foreach c {k y o u} { tapText $c }
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "space"} { tap {*}[center $k] } }
+ok kana-space {[.e get] eq "今日"}
+.e delete 0 end
+foreach c {k y o u} { tapText $c }
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "backspace"} { tap {*}[center $k] } }
+ok kana-backspace {[.e get] eq "きょ"}
 ztk::keyboard language en-US
 
 # A long press on e of en-US, and a release on its first variant.

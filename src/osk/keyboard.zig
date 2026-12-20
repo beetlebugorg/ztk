@@ -62,6 +62,7 @@ const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
 const hangul_mod = @import("hangul.zig");
 const pinyin = @import("pinyin.zig");
+const kana = @import("kana.zig");
 const emoji = @import("emoji.zig");
 const Style = @import("../style.zig").Style;
 const Value = ztcl.Value;
@@ -329,7 +330,37 @@ pub fn layerHeight(app: *App, w: i32, h: i32) i32 {
 /// The height of the row over the keys: the strip, or the candidates of
 /// a layout with an input method.
 fn barHeight(app: *App) i32 {
-    return if (app.osk.strip or current(app).compose == .pinyin) strip_h else 0;
+    return if (app.osk.strip or hasReading(current(app))) strip_h else 0;
+}
+
+/// A layout whose letters make a reading with candidates.
+fn hasReading(l: *const layouts.Layout) bool {
+    return l.compose == .pinyin or l.compose == .kana;
+}
+
+/// The text of the reading as it shows before the cursor: its letters
+/// for pinyin, its kana for Japanese.
+fn shownReading(app: *App, buf: []u8) []const u8 {
+    const s = &app.osk;
+    const r = s.reading[0..s.reading_n];
+    return if (current(app).compose == .kana) kana.toKana(r, buf) else r;
+}
+
+fn charCount(t: []const u8) usize {
+    return std.unicode.utf8CountCodepoints(t) catch t.len;
+}
+
+/// Puts the reading of `n` letters in the place of the one that shows.
+fn setReading(app: *App, win: *plat.Window, n: usize) void {
+    const s = &app.osk;
+    var ob: [128]u8 = undefined;
+    const old = charCount(shownReading(app, &ob));
+    var i: usize = 0;
+    while (i < old) : (i += 1) sendKey(app, win, "BackSpace");
+    s.reading_n = @intCast(n);
+    var nb: [128]u8 = undefined;
+    const shown = shownReading(app, &nb);
+    if (shown.len > 0) commitText(app, win, shown);
 }
 
 // ---- Candidates ----
@@ -342,18 +373,47 @@ const cand_w: i32 = 44;
 /// keys of a window of width `w` and height `h`.
 fn cands(app: *App, w: i32, h: i32, buf: []u8, out: *[max_cands]Cand) []Cand {
     const s = &app.osk;
-    if (s.reading_n == 0 or current(app).compose != .pinyin) return out[0..0];
-    const list = pinyin.candidates(s.reading[0..s.reading_n], buf);
+    const l = current(app);
+    if (s.reading_n == 0 or !hasReading(l)) return out[0..0];
     const sp = kbSpan(app, w);
     const y = h - layerHeight(app, w, h);
-    var it = (std.unicode.Utf8View.init(list) catch return out[0..0]).iterator();
     var n: usize = 0;
     var x = sp.x0 + 8;
-    while (it.nextCodepointSlice()) |c| {
-        if (n == max_cands or x + cand_w > sp.x0 + sp.w) break;
-        out[n] = .{ .text = c, .r = .{ .x = x, .y = y + 2, .w = cand_w, .h = strip_h - 4 } };
+    if (l.compose == .pinyin) {
+        const list = pinyin.candidates(s.reading[0..s.reading_n], buf);
+        var it = (std.unicode.Utf8View.init(list) catch return out[0..0]).iterator();
+        while (it.nextCodepointSlice()) |c| {
+            if (n == max_cands or x + cand_w > sp.x0 + sp.w) break;
+            out[n] = .{ .text = c, .r = .{ .x = x, .y = y + 2, .w = cand_w, .h = strip_h - 4 } };
+            n += 1;
+            x += cand_w + 4;
+        }
+        return out[0..n];
+    }
+    // Japanese: the words of the reading, then its katakana and its
+    // hiragana, each as wide as its text.
+    var hb: [128]u8 = undefined;
+    const hira = kana.toKana(s.reading[0..s.reading_n], &hb);
+    const kata = kana.toKatakana(hira, buf[buf.len / 2 ..]);
+    const hira_c = buf[buf.len / 2 + kata.len ..][0..@min(hira.len, buf.len / 2 - kata.len)];
+    @memcpy(hira_c, hira[0..hira_c.len]);
+    var texts: [max_cands][]const u8 = undefined;
+    var nt: usize = 0;
+    var ws = std.mem.tokenizeScalar(u8, kana.words(hira), ' ');
+    while (ws.next()) |t| {
+        if (nt == max_cands - 2) break;
+        texts[nt] = t;
+        nt += 1;
+    }
+    texts[nt] = kata;
+    texts[nt + 1] = hira_c;
+    nt += 2;
+    for (texts[0..nt]) |t| {
+        const cw: i32 = @max(cand_w, @as(i32, @intCast(charCount(t))) * 22 + 16);
+        if (x + cw > sp.x0 + sp.w) break;
+        out[n] = .{ .text = t, .r = .{ .x = x, .y = y + 2, .w = cw, .h = strip_h - 4 } };
         n += 1;
-        x += cand_w + 4;
+        x += cw + 4;
     }
     return out[0..n];
 }
@@ -363,7 +423,8 @@ fn cands(app: *App, w: i32, h: i32, buf: []u8, out: *[max_cands]Cand) []Cand {
 fn checkReading(app: *App) void {
     const s = &app.osk;
     if (s.reading_n == 0) return;
-    if (!std.mem.endsWith(u8, beforeCursor(app), s.reading[0..s.reading_n])) s.reading_n = 0;
+    var b: [128]u8 = undefined;
+    if (!std.mem.endsWith(u8, beforeCursor(app), shownReading(app, &b))) s.reading_n = 0;
 }
 
 /// Types a letter of a reading of pinyin.
@@ -372,8 +433,12 @@ fn typeReading(app: *App, win: *plat.Window, c: u8) void {
     checkReading(app);
     if (s.reading_n == s.reading.len) return;
     s.reading[s.reading_n] = c;
+    // The new letter can change the kana that show: the whole reading
+    // takes the place of the one before.
     s.reading_n += 1;
-    commitText(app, win, s.reading[s.reading_n - 1 .. s.reading_n]);
+    const n = s.reading_n;
+    s.reading_n -= 1;
+    setReading(app, win, n);
 }
 
 /// Puts the candidate `text` in the place of the first syllable of the
@@ -381,11 +446,11 @@ fn typeReading(app: *App, win: *plat.Window, c: u8) void {
 fn pick(app: *App, win: *plat.Window, text: []const u8) void {
     const s = &app.osk;
     const r = s.reading[0..s.reading_n];
-    const syl = pinyin.syllable(r);
-    // A reading short of a syllable gives way to the whole candidate.
+    // A candidate of Japanese is for the whole reading; one of pinyin for
+    // its first syllable, or the whole of a reading short of a syllable.
+    const syl = if (current(app).compose == .kana) 0 else pinyin.syllable(r);
     const used = if (syl > 0) syl else r.len;
-    var i: usize = 0;
-    while (i < r.len) : (i += 1) sendKey(app, win, "BackSpace");
+    setReading(app, win, 0);
     var rest: [32]u8 = undefined;
     const rest_n = r.len - used;
     @memcpy(rest[0..rest_n], r[used..]);
@@ -759,7 +824,11 @@ fn commitTyped(app: *App, win: *plat.Window, text: []const u8) void {
 fn deleteBack(app: *App, win: *plat.Window, n: usize) void {
     const s = &app.osk;
     checkReading(app);
-    if (s.reading_n > 0) s.reading_n -= 1;
+    if (s.reading_n > 0) {
+        setReading(app, win, s.reading_n - 1);
+        if (n == 1) return;
+        return deleteBack(app, win, n - 1);
+    }
     checkHangul(app);
     if (!s.hangul.empty()) {
         const before = s.hangul;
@@ -864,16 +933,18 @@ fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     }
     // Another key ends the syllable that composes.
     s.hangul = .{};
-    if (current(app).compose == .pinyin) {
+    if (hasReading(current(app))) {
         // A small letter joins the reading; a capital types itself.
         if (text.len == 1 and std.ascii.isLower(text[0])) return typeReading(app, win, text[0]);
         checkReading(app);
         // Space puts the first candidate.
         if (s.reading_n > 0 and std.mem.eql(u8, text, " ")) {
-            var buf: [256]u8 = undefined;
-            const list = pinyin.candidates(s.reading[0..s.reading_n], &buf);
-            var it = (std.unicode.Utf8View.init(list) catch return).iterator();
-            if (it.nextCodepointSlice()) |c| return pick(app, win, c);
+            if (s.win) |wp| if (app.topOfWindow(@ptrCast(@alignCast(@constCast(wp))))) |top| {
+                var cb: [256]u8 = undefined;
+                var cl: [max_cands]Cand = undefined;
+                const list = cands(app, top.geom.w, top.geom.h, &cb, &cl);
+                if (list.len > 0) return pick(app, win, list[0].text);
+            };
         }
         s.reading_n = 0;
     }
@@ -1242,7 +1313,7 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
     try paint.styledBox(b, bar, &bar_st);
-    if (s.reading_n > 0 and current(app).compose == .pinyin) {
+    if (s.reading_n > 0 and hasReading(current(app))) {
         var cb: [256]u8 = undefined;
         var cl: [max_cands]Cand = undefined;
         var cst = st;
