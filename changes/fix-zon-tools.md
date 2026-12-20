@@ -1,0 +1,1 @@
+- **Package:** ztk builds as a dependency of another Zig project again: the package has the generators that its build runs, and a check of the lander builds ztk from the files of the package alone.
