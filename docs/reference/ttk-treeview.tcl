@@ -925,7 +925,7 @@ command ttk::treeview {
             .ttvtg3 tag bind row
         } <Button-1>
         error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, configure, has, names, or remove} {TCL LOOKUP INDEX command bogus} -tcl 8.6
-        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, cell, configure, delete, has, names, or remove} NONE -tcl 9.1
+        error {ttk::treeview .ttvtg4; .ttvtg4 tag bogus} {bad command "bogus": must be add, bind, cell, configure, delete, has, names, or remove} {TCL LOOKUP INDEX command bogus} -tcl 9.1
         error {ttk::treeview .ttvtg7; .ttvtg7 tag add t {{}}} {cannot tag root item} NONE -tcl 9.1
         error {ttk::treeview .ttvtg5; .ttvtg5 tag configure t -bogus 1} {unknown option "-bogus"} NONE
     }
