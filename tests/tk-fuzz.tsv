@@ -1993,29 +1993,29 @@
 8.6		entry .w -xscrollcommand -1	crc:1619565830	same
 8.6		entry .w -xscrollcommand {}	crc:1619565830	same
 8.6	entry	.w cget -xscrollcommand	crc:4291182041	same
-8.6		entry .w -placeholder x	0 .w {}	differs
-8.6		entry .w -placeholder 1	0 .w {}	differs
-8.6		entry .w -placeholder -1	0 .w {}	differs
-8.6		entry .w -placeholder {}	0 .w {}	differs
-8.6	entry	.w cget -placeholder	0 {} {}	differs
-8.6		entry .w -placeholderforeground red	0 .w {}	differs
-8.6		entry .w -placeholderforeground #123456	0 .w {}	differs
-8.6		entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
-8.6		entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-8.6	entry	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
-8.6		entry .w -autocorrect 1	0 .w {}	differs
-8.6		entry .w -autocorrect no	0 .w {}	differs
-8.6		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	entry	.w cget -autocorrect	0 0 {}	differs
-8.6		entry .w -spellcheck 1	0 .w {}	differs
-8.6		entry .w -spellcheck no	0 .w {}	differs
-8.6		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	entry	.w cget -spellcheck	0 0 {}	differs
-8.6		entry .w -spelllanguage x	0 .w {}	differs
-8.6		entry .w -spelllanguage 1	0 .w {}	differs
-8.6		entry .w -spelllanguage -1	0 .w {}	differs
-8.6		entry .w -spelllanguage {}	0 .w {}	differs
-8.6	entry	.w cget -spelllanguage	0 {} {}	differs
+8.6		entry .w -placeholder x	0 .w {}	extension
+8.6		entry .w -placeholder 1	0 .w {}	extension
+8.6		entry .w -placeholder -1	0 .w {}	extension
+8.6		entry .w -placeholder {}	0 .w {}	extension
+8.6	entry	.w cget -placeholder	0 {} {}	extension
+8.6		entry .w -placeholderforeground red	0 .w {}	extension
+8.6		entry .w -placeholderforeground #123456	0 .w {}	extension
+8.6		entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
+8.6		entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
+8.6	entry	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
+8.6		entry .w -autocorrect 1	0 .w {}	extension
+8.6		entry .w -autocorrect no	0 .w {}	extension
+8.6		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	entry	.w cget -autocorrect	0 0 {}	extension
+8.6		entry .w -spellcheck 1	0 .w {}	extension
+8.6		entry .w -spellcheck no	0 .w {}	extension
+8.6		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	entry	.w cget -spellcheck	0 0 {}	extension
+8.6		entry .w -spelllanguage x	0 .w {}	extension
+8.6		entry .w -spelllanguage 1	0 .w {}	extension
+8.6		entry .w -spelllanguage -1	0 .w {}	extension
+8.6		entry .w -spelllanguage {}	0 .w {}	extension
+8.6	entry	.w cget -spelllanguage	0 {} {}	extension
 8.6	entry	.w	crc:1515532442	same
 8.6	entry	.w configure	crc:777571921	same
 8.6	entry	.w no_such_subcommand	crc:4117201932	same
@@ -2382,9 +2382,9 @@
 8.6		label .w -text -1	crc:1619565830	same
 8.6		label .w -text {}	crc:1619565830	same
 8.6	label	.w cget -text	crc:4291182041	same
-8.6		label .w -textangle 2.5	0 .w {}	differs
-8.6		label .w -textangle x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-8.6	label	.w cget -textangle	0 0.0 {}	differs
+8.6		label .w -textangle 2.5	0 .w {}	extension
+8.6		label .w -textangle x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
+8.6	label	.w cget -textangle	0 0.0 {}	extension
 8.6		label .w -textvariable x	crc:1619565830	same
 8.6		label .w -textvariable 1	crc:1619565830	same
 8.6		label .w -textvariable -1	crc:1619565830	same
@@ -2655,11 +2655,11 @@
 8.6		listbox .w -listvariable -1	crc:1619565830	same
 8.6		listbox .w -listvariable {}	crc:1619565830	same
 8.6	listbox	.w cget -listvariable	crc:4291182041	same
-8.6		listbox .w -emptytext x	0 .w {}	differs
-8.6		listbox .w -emptytext 1	0 .w {}	differs
-8.6		listbox .w -emptytext -1	0 .w {}	differs
-8.6		listbox .w -emptytext {}	0 .w {}	differs
-8.6	listbox	.w cget -emptytext	0 {} {}	differs
+8.6		listbox .w -emptytext x	0 .w {}	extension
+8.6		listbox .w -emptytext 1	0 .w {}	extension
+8.6		listbox .w -emptytext -1	0 .w {}	extension
+8.6		listbox .w -emptytext {}	0 .w {}	extension
+8.6	listbox	.w cget -emptytext	0 {} {}	extension
 8.6	listbox	.w	crc:1515532442	same
 8.6	listbox	.w configure	crc:2809811178	same
 8.6	listbox	.w no_such_subcommand	crc:518357503	same
@@ -4546,16 +4546,16 @@
 8.6		spinbox .w -xscrollcommand -1	crc:1619565830	same
 8.6		spinbox .w -xscrollcommand {}	crc:1619565830	same
 8.6	spinbox	.w cget -xscrollcommand	crc:4291182041	same
-8.6		spinbox .w -placeholder x	0 .w {}	differs
-8.6		spinbox .w -placeholder 1	0 .w {}	differs
-8.6		spinbox .w -placeholder -1	0 .w {}	differs
-8.6		spinbox .w -placeholder {}	0 .w {}	differs
-8.6	spinbox	.w cget -placeholder	0 {} {}	differs
-8.6		spinbox .w -placeholderforeground red	0 .w {}	differs
-8.6		spinbox .w -placeholderforeground #123456	0 .w {}	differs
-8.6		spinbox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
-8.6		spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-8.6	spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+8.6		spinbox .w -placeholder x	0 .w {}	extension
+8.6		spinbox .w -placeholder 1	0 .w {}	extension
+8.6		spinbox .w -placeholder -1	0 .w {}	extension
+8.6		spinbox .w -placeholder {}	0 .w {}	extension
+8.6	spinbox	.w cget -placeholder	0 {} {}	extension
+8.6		spinbox .w -placeholderforeground red	0 .w {}	extension
+8.6		spinbox .w -placeholderforeground #123456	0 .w {}	extension
+8.6		spinbox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
+8.6		spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
+8.6	spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
 8.6	spinbox	.w	crc:1515532442	same
 8.6	spinbox	.w configure	crc:3412939421	same
 8.6	spinbox	.w no_such_subcommand	crc:102517839	same
@@ -5079,16 +5079,16 @@
 8.6		ttk::combobox .w -justify -1	crc:1085320480	same
 8.6		ttk::combobox .w -justify {}	crc:287881229	same
 8.6	ttk::combobox	.w cget -justify	crc:226250792	same
-8.6		ttk::combobox .w -placeholder x	0 .w {}	differs
-8.6		ttk::combobox .w -placeholder 1	0 .w {}	differs
-8.6		ttk::combobox .w -placeholder -1	0 .w {}	differs
-8.6		ttk::combobox .w -placeholder {}	0 .w {}	differs
-8.6	ttk::combobox	.w cget -placeholder	0 {} {}	differs
-8.6		ttk::combobox .w -placeholderforeground red	0 .w {}	differs
-8.6		ttk::combobox .w -placeholderforeground #123456	0 .w {}	differs
-8.6		ttk::combobox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
-8.6		ttk::combobox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-8.6	ttk::combobox	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+8.6		ttk::combobox .w -placeholder x	0 .w {}	extension
+8.6		ttk::combobox .w -placeholder 1	0 .w {}	extension
+8.6		ttk::combobox .w -placeholder -1	0 .w {}	extension
+8.6		ttk::combobox .w -placeholder {}	0 .w {}	extension
+8.6	ttk::combobox	.w cget -placeholder	0 {} {}	extension
+8.6		ttk::combobox .w -placeholderforeground red	0 .w {}	extension
+8.6		ttk::combobox .w -placeholderforeground #123456	0 .w {}	extension
+8.6		ttk::combobox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
+8.6		ttk::combobox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
+8.6	ttk::combobox	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
 8.6		ttk::combobox .w -postcommand x	crc:1619565830	same
 8.6		ttk::combobox .w -postcommand 1	crc:1619565830	same
 8.6		ttk::combobox .w -postcommand -1	crc:1619565830	same
@@ -5396,34 +5396,34 @@
 8.6		ttk::entry .w -justify -1	crc:1085320480	same
 8.6		ttk::entry .w -justify {}	crc:287881229	same
 8.6	ttk::entry	.w cget -justify	crc:226250792	same
-8.6		ttk::entry .w -placeholder x	0 .w {}	differs
-8.6		ttk::entry .w -placeholder 1	0 .w {}	differs
-8.6		ttk::entry .w -placeholder -1	0 .w {}	differs
-8.6		ttk::entry .w -placeholder {}	0 .w {}	differs
-8.6	ttk::entry	.w cget -placeholder	0 {} {}	differs
-8.6		ttk::entry .w -placeholderforeground red	0 .w {}	differs
-8.6		ttk::entry .w -placeholderforeground #123456	0 .w {}	differs
-8.6		ttk::entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
-8.6		ttk::entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-8.6	ttk::entry	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+8.6		ttk::entry .w -placeholder x	0 .w {}	extension
+8.6		ttk::entry .w -placeholder 1	0 .w {}	extension
+8.6		ttk::entry .w -placeholder -1	0 .w {}	extension
+8.6		ttk::entry .w -placeholder {}	0 .w {}	extension
+8.6	ttk::entry	.w cget -placeholder	0 {} {}	extension
+8.6		ttk::entry .w -placeholderforeground red	0 .w {}	extension
+8.6		ttk::entry .w -placeholderforeground #123456	0 .w {}	extension
+8.6		ttk::entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
+8.6		ttk::entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
+8.6	ttk::entry	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
 8.6		ttk::entry .w -show x	crc:1619565830	same
 8.6		ttk::entry .w -show 1	crc:1619565830	same
 8.6		ttk::entry .w -show -1	crc:1619565830	same
 8.6		ttk::entry .w -show {}	crc:1619565830	same
 8.6	ttk::entry	.w cget -show	crc:4291182041	same
-8.6		ttk::entry .w -autocorrect 1	0 .w {}	differs
-8.6		ttk::entry .w -autocorrect no	0 .w {}	differs
-8.6		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	ttk::entry	.w cget -autocorrect	0 0 {}	differs
-8.6		ttk::entry .w -spellcheck 1	0 .w {}	differs
-8.6		ttk::entry .w -spellcheck no	0 .w {}	differs
-8.6		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	ttk::entry	.w cget -spellcheck	0 0 {}	differs
-8.6		ttk::entry .w -spelllanguage x	0 .w {}	differs
-8.6		ttk::entry .w -spelllanguage 1	0 .w {}	differs
-8.6		ttk::entry .w -spelllanguage -1	0 .w {}	differs
-8.6		ttk::entry .w -spelllanguage {}	0 .w {}	differs
-8.6	ttk::entry	.w cget -spelllanguage	0 {} {}	differs
+8.6		ttk::entry .w -autocorrect 1	0 .w {}	extension
+8.6		ttk::entry .w -autocorrect no	0 .w {}	extension
+8.6		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	ttk::entry	.w cget -autocorrect	0 0 {}	extension
+8.6		ttk::entry .w -spellcheck 1	0 .w {}	extension
+8.6		ttk::entry .w -spellcheck no	0 .w {}	extension
+8.6		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	ttk::entry	.w cget -spellcheck	0 0 {}	extension
+8.6		ttk::entry .w -spelllanguage x	0 .w {}	extension
+8.6		ttk::entry .w -spelllanguage 1	0 .w {}	extension
+8.6		ttk::entry .w -spelllanguage -1	0 .w {}	extension
+8.6		ttk::entry .w -spelllanguage {}	0 .w {}	extension
+8.6	ttk::entry	.w cget -spelllanguage	0 {} {}	extension
 8.6		ttk::entry .w -state x	crc:1619565830	same
 8.6		ttk::entry .w -state 1	crc:1619565830	same
 8.6		ttk::entry .w -state -1	crc:1619565830	same
@@ -5822,9 +5822,9 @@
 8.6		ttk::label .w -text -1	crc:1619565830	same
 8.6		ttk::label .w -text {}	crc:1619565830	same
 8.6	ttk::label	.w cget -text	crc:4291182041	same
-8.6		ttk::label .w -textangle 2.5	0 .w {}	differs
-8.6		ttk::label .w -textangle x	1 crc:48:2894890276 NONE	differs
-8.6	ttk::label	.w cget -textangle	0 {} {}	differs
+8.6		ttk::label .w -textangle 2.5	0 .w {}	extension
+8.6		ttk::label .w -textangle x	1 crc:48:2894890276 NONE	extension
+8.6	ttk::label	.w cget -textangle	0 {} {}	extension
 8.6		ttk::label .w -textvariable x	crc:1619565830	same
 8.6		ttk::label .w -textvariable 1	crc:1619565830	same
 8.6		ttk::label .w -textvariable -1	crc:1619565830	same
@@ -7305,16 +7305,16 @@
 8.6		ttk::spinbox .w -justify -1	crc:1085320480	same
 8.6		ttk::spinbox .w -justify {}	crc:287881229	same
 8.6	ttk::spinbox	.w cget -justify	crc:226250792	same
-8.6		ttk::spinbox .w -placeholder x	0 .w {}	differs
-8.6		ttk::spinbox .w -placeholder 1	0 .w {}	differs
-8.6		ttk::spinbox .w -placeholder -1	0 .w {}	differs
-8.6		ttk::spinbox .w -placeholder {}	0 .w {}	differs
-8.6	ttk::spinbox	.w cget -placeholder	0 {} {}	differs
-8.6		ttk::spinbox .w -placeholderforeground red	0 .w {}	differs
-8.6		ttk::spinbox .w -placeholderforeground #123456	0 .w {}	differs
-8.6		ttk::spinbox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	differs
-8.6		ttk::spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-8.6	ttk::spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+8.6		ttk::spinbox .w -placeholder x	0 .w {}	extension
+8.6		ttk::spinbox .w -placeholder 1	0 .w {}	extension
+8.6		ttk::spinbox .w -placeholder -1	0 .w {}	extension
+8.6		ttk::spinbox .w -placeholder {}	0 .w {}	extension
+8.6	ttk::spinbox	.w cget -placeholder	0 {} {}	extension
+8.6		ttk::spinbox .w -placeholderforeground red	0 .w {}	extension
+8.6		ttk::spinbox .w -placeholderforeground #123456	0 .w {}	extension
+8.6		ttk::spinbox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
+8.6		ttk::spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
+8.6	ttk::spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
 8.6		ttk::spinbox .w -show x	crc:1619565830	same
 8.6		ttk::spinbox .w -show 1	crc:1619565830	same
 8.6		ttk::spinbox .w -show -1	crc:1619565830	same
@@ -7570,195 +7570,195 @@
 8.6	ttk::spinbox	.w identify -3	crc:2522946780	same
 8.6	ttk::spinbox	.w identify .w	crc:2522946780	same
 8.6	ttk::spinbox	.w identify .	crc:2522946780	same
-8.6		ttk::toggleswitch .w	0 .w {}	differs
+8.6		ttk::toggleswitch .w	0 .w {}	extension
 8.6		ttk::toggleswitch .w -no_such_option 1	1 {unknown option "-no_such_option"} {TK LOOKUP OPTION -no_such_option}	differs
-8.6		ttk::toggleswitch .w -class x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -class 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -class -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -class {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -class	0 {} {}	differs
-8.6		ttk::toggleswitch .w -command x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -command 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -command -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -command {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -command	0 {} {}	differs
-8.6		ttk::toggleswitch .w -cursor watch	0 .w {}	differs
-8.6		ttk::toggleswitch .w -cursor {}	0 .w {}	differs
-8.6		ttk::toggleswitch .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	differs
-8.6	ttk::toggleswitch	.w cget -cursor	0 {} {}	differs
-8.6		ttk::toggleswitch .w -offvalue x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -offvalue 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -offvalue -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -offvalue {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -offvalue	0 0 {}	differs
-8.6		ttk::toggleswitch .w -onvalue x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -onvalue 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -onvalue -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -onvalue {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -onvalue	0 1 {}	differs
-8.6		ttk::toggleswitch .w -size x	1 {bad size "x": must be 1, 2, or 3} {TCL LOOKUP INDEX size x}	differs
-8.6		ttk::toggleswitch .w -size 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -size -1	1 {bad size "-1": must be 1, 2, or 3} {TCL LOOKUP INDEX size -1}	differs
-8.6		ttk::toggleswitch .w -size {}	1 {ambiguous size "": must be 1, 2, or 3} {TCL LOOKUP INDEX size {}}	differs
-8.6	ttk::toggleswitch	.w cget -size	0 2 {}	differs
-8.6		ttk::toggleswitch .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
-8.6		ttk::toggleswitch .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
-8.6		ttk::toggleswitch .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	differs
-8.6		ttk::toggleswitch .w -style {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -style	0 Toggleswitch2 {}	differs
-8.6		ttk::toggleswitch .w -takefocus x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -takefocus 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -takefocus -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -takefocus {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -takefocus	0 ttk::takefocus {}	differs
-8.6		ttk::toggleswitch .w -text x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -text 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -text -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -text {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -text	0 {} {}	differs
-8.6		ttk::toggleswitch .w -textvariable x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -textvariable 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -textvariable -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -textvariable {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -textvariable	0 {} {}	differs
-8.6		ttk::toggleswitch .w -underline 3	0 .w {}	differs
-8.6		ttk::toggleswitch .w -underline -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-8.6		ttk::toggleswitch .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
-8.6	ttk::toggleswitch	.w cget -underline	0 -1 {}	differs
-8.6		ttk::toggleswitch .w -variable x	0 .w {}	differs
-8.6		ttk::toggleswitch .w -variable 1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -variable -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -variable {}	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -variable	0 .w {}	differs
-8.6		ttk::toggleswitch .w -width 3	0 .w {}	differs
-8.6		ttk::toggleswitch .w -width -1	0 .w {}	differs
-8.6		ttk::toggleswitch .w -width 1.5	0 .w {}	differs
-8.6		ttk::toggleswitch .w -width x	0 .w {}	differs
-8.6	ttk::toggleswitch	.w cget -width	0 0 {}	differs
-8.6	ttk::toggleswitch	.w	1 crc:45:3668480311 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w configure	0 crc:439:1772672157 {}	differs
-8.6	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	differs
-8.6	ttk::toggleswitch	.w switchstate	0 1 {}	differs
-8.6	ttk::toggleswitch	.w switchstate {}	1 {expected boolean value but got ""} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate x	1 {expected boolean value but got "x"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate 99999999999999999999	0 {} {}	differs
-8.6	ttk::toggleswitch	.w switchstate 1.5	0 {} {}	differs
-8.6	ttk::toggleswitch	.w switchstate -1	0 {} {}	differs
-8.6	ttk::toggleswitch	.w switchstate end-1	1 {expected boolean value but got "end-1"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate hé中	1 {expected boolean value but got "hé中"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate -no_such_option	1 crc:48:2740792746 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate red	1 {expected boolean value but got "red"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate 10	0 {} {}	differs
-8.6	ttk::toggleswitch	.w switchstate 1c	1 {expected boolean value but got "1c"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate -3	0 {} {}	differs
-8.6	ttk::toggleswitch	.w switchstate .w	1 {expected boolean value but got ".w"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w switchstate .	1 {expected boolean value but got "."} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w toggle	0 {} {}	differs
-8.6	ttk::toggleswitch	.w toggle {}	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle x	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle 99999999999999999999	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle 1.5	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle -1	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle end-1	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle hé中	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle -no_such_option	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle red	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle 10	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle 1c	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle -3	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle .w	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w toggle .	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w get	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get 99999999999999999999	1 {integer value too large to represent} {ARITH IOVERFLOW {integer value too large to represent}}	differs
-8.6	ttk::toggleswitch	.w get 1.5	1 {expected integer but got "1.5"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get -1	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get end-1	1 {expected integer but got "end-1"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get 10	0 2.0 {}	differs
-8.6	ttk::toggleswitch	.w get 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get -3	0 0.0 {}	differs
-8.6	ttk::toggleswitch	.w get .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w get .	1 {expected integer but got "."} {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set	1 {wrong # args: should be ".w set value"} {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w set {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set 99999999999999999999	0 {} {}	differs
-8.6	ttk::toggleswitch	.w set 1.5	0 {} {}	differs
-8.6	ttk::toggleswitch	.w set -1	0 {} {}	differs
-8.6	ttk::toggleswitch	.w set end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set red	1 crc:44:149784131 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set 10	0 {} {}	differs
-8.6	ttk::toggleswitch	.w set 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set -3	0 {} {}	differs
-8.6	ttk::toggleswitch	.w set .w	1 crc:43:222060011 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w set .	1 crc:42:1163657461 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord	0 8 {}	differs
-8.6	ttk::toggleswitch	.w xcoord {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord 99999999999999999999	0 21 {}	differs
-8.6	ttk::toggleswitch	.w xcoord 1.5	0 10 {}	differs
-8.6	ttk::toggleswitch	.w xcoord -1	0 8 {}	differs
-8.6	ttk::toggleswitch	.w xcoord end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord red	1 crc:44:149784131 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord 10	0 18 {}	differs
-8.6	ttk::toggleswitch	.w xcoord 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord -3	0 8 {}	differs
-8.6	ttk::toggleswitch	.w xcoord .w	1 crc:43:222060011 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w xcoord .	1 crc:42:1163657461 {TCL VALUE NUMBER}	differs
-8.6	ttk::toggleswitch	.w state	0 {} {}	differs
-8.6	ttk::toggleswitch	.w state {}	0 {} {}	differs
-8.6	ttk::toggleswitch	.w state x	1 {Invalid state name x} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state 99999999999999999999	1 {Invalid state name 99999999999999999999} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state 1.5	1 {Invalid state name 1.5} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state -1	1 {Invalid state name -1} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state end-1	1 {Invalid state name end-1} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state hé中	1 {Invalid state name hé中} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state -no_such_option	1 {Invalid state name -no_such_option} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state red	1 {Invalid state name red} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state 10	1 {Invalid state name 10} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state 1c	1 {Invalid state name 1c} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state -3	1 {Invalid state name -3} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state .w	1 {Invalid state name .w} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w state .	1 {Invalid state name .} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate	1 crc:56:1895065039 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w instate {}	0 1 {}	differs
-8.6	ttk::toggleswitch	.w instate x	1 {Invalid state name x} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate 99999999999999999999	1 {Invalid state name 99999999999999999999} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate 1.5	1 {Invalid state name 1.5} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate -1	1 {Invalid state name -1} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate end-1	1 {Invalid state name end-1} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate hé中	1 {Invalid state name hé中} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate -no_such_option	1 {Invalid state name -no_such_option} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate red	1 {Invalid state name red} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate 10	1 {Invalid state name 10} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate 1c	1 {Invalid state name 1c} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate -3	1 {Invalid state name -3} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate .w	1 {Invalid state name .w} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w instate .	1 {Invalid state name .} {TTK VALUE STATE}	differs
-8.6	ttk::toggleswitch	.w identify	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify {}	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify x	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify 99999999999999999999	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify 1.5	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify -1	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify end-1	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify hé中	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify -no_such_option	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify red	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify 10	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify 1c	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify -3	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify .w	1 crc:48:1812626931 {TCL WRONGARGS}	differs
-8.6	ttk::toggleswitch	.w identify .	1 crc:48:1812626931 {TCL WRONGARGS}	differs
+8.6		ttk::toggleswitch .w -class x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -class 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -class -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -class {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -class	0 {} {}	extension
+8.6		ttk::toggleswitch .w -command x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -command 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -command -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -command {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -command	0 {} {}	extension
+8.6		ttk::toggleswitch .w -cursor watch	0 .w {}	extension
+8.6		ttk::toggleswitch .w -cursor {}	0 .w {}	extension
+8.6		ttk::toggleswitch .w -cursor bad	1 {bad cursor spec "bad"} {TK VALUE CURSOR}	extension
+8.6	ttk::toggleswitch	.w cget -cursor	0 {} {}	extension
+8.6		ttk::toggleswitch .w -offvalue x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -offvalue 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -offvalue -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -offvalue {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -offvalue	0 0 {}	extension
+8.6		ttk::toggleswitch .w -onvalue x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -onvalue 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -onvalue -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -onvalue {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -onvalue	0 1 {}	extension
+8.6		ttk::toggleswitch .w -size x	1 {bad size "x": must be 1, 2, or 3} {TCL LOOKUP INDEX size x}	extension
+8.6		ttk::toggleswitch .w -size 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -size -1	1 {bad size "-1": must be 1, 2, or 3} {TCL LOOKUP INDEX size -1}	extension
+8.6		ttk::toggleswitch .w -size {}	1 {ambiguous size "": must be 1, 2, or 3} {TCL LOOKUP INDEX size {}}	extension
+8.6	ttk::toggleswitch	.w cget -size	0 2 {}	extension
+8.6		ttk::toggleswitch .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	extension
+8.6		ttk::toggleswitch .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	extension
+8.6		ttk::toggleswitch .w -style -1	1 {Layout -1 not found} {TTK LOOKUP LAYOUT -1}	extension
+8.6		ttk::toggleswitch .w -style {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -style	0 Toggleswitch2 {}	extension
+8.6		ttk::toggleswitch .w -takefocus x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -takefocus 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -takefocus -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -takefocus {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -takefocus	0 ttk::takefocus {}	extension
+8.6		ttk::toggleswitch .w -text x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -text 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -text -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -text {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -text	0 {} {}	extension
+8.6		ttk::toggleswitch .w -textvariable x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -textvariable 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -textvariable -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -textvariable {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -textvariable	0 {} {}	extension
+8.6		ttk::toggleswitch .w -underline 3	0 .w {}	extension
+8.6		ttk::toggleswitch .w -underline -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -underline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	extension
+8.6		ttk::toggleswitch .w -underline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
+8.6	ttk::toggleswitch	.w cget -underline	0 -1 {}	extension
+8.6		ttk::toggleswitch .w -variable x	0 .w {}	extension
+8.6		ttk::toggleswitch .w -variable 1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -variable -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -variable {}	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -variable	0 .w {}	extension
+8.6		ttk::toggleswitch .w -width 3	0 .w {}	extension
+8.6		ttk::toggleswitch .w -width -1	0 .w {}	extension
+8.6		ttk::toggleswitch .w -width 1.5	0 .w {}	extension
+8.6		ttk::toggleswitch .w -width x	0 .w {}	extension
+8.6	ttk::toggleswitch	.w cget -width	0 0 {}	extension
+8.6	ttk::toggleswitch	.w	1 crc:45:3668480311 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w configure	0 crc:439:1772672157 {}	extension
+8.6	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	extension
+8.6	ttk::toggleswitch	.w switchstate	0 1 {}	extension
+8.6	ttk::toggleswitch	.w switchstate {}	1 {expected boolean value but got ""} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate x	1 {expected boolean value but got "x"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate 99999999999999999999	0 {} {}	extension
+8.6	ttk::toggleswitch	.w switchstate 1.5	0 {} {}	extension
+8.6	ttk::toggleswitch	.w switchstate -1	0 {} {}	extension
+8.6	ttk::toggleswitch	.w switchstate end-1	1 {expected boolean value but got "end-1"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate hé中	1 {expected boolean value but got "hé中"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate -no_such_option	1 crc:48:2740792746 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate red	1 {expected boolean value but got "red"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate 10	0 {} {}	extension
+8.6	ttk::toggleswitch	.w switchstate 1c	1 {expected boolean value but got "1c"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate -3	0 {} {}	extension
+8.6	ttk::toggleswitch	.w switchstate .w	1 {expected boolean value but got ".w"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w switchstate .	1 {expected boolean value but got "."} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w toggle	0 {} {}	extension
+8.6	ttk::toggleswitch	.w toggle {}	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle x	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle 99999999999999999999	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle 1.5	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle -1	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle end-1	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle hé中	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle -no_such_option	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle red	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle 10	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle 1c	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle -3	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle .w	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w toggle .	1 {wrong # args: should be ".w toggle"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w get	0 0.0 {}	extension
+8.6	ttk::toggleswitch	.w get {}	1 {expected integer but got ""} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get x	1 {expected integer but got "x"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get 99999999999999999999	1 {integer value too large to represent} {ARITH IOVERFLOW {integer value too large to represent}}	extension
+8.6	ttk::toggleswitch	.w get 1.5	1 {expected integer but got "1.5"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get -1	0 0.0 {}	extension
+8.6	ttk::toggleswitch	.w get end-1	1 {expected integer but got "end-1"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get 10	0 2.0 {}	extension
+8.6	ttk::toggleswitch	.w get 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get -3	0 0.0 {}	extension
+8.6	ttk::toggleswitch	.w get .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w get .	1 {expected integer but got "."} {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set	1 {wrong # args: should be ".w set value"} {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w set {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set 99999999999999999999	0 {} {}	extension
+8.6	ttk::toggleswitch	.w set 1.5	0 {} {}	extension
+8.6	ttk::toggleswitch	.w set -1	0 {} {}	extension
+8.6	ttk::toggleswitch	.w set end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set red	1 crc:44:149784131 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set 10	0 {} {}	extension
+8.6	ttk::toggleswitch	.w set 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set -3	0 {} {}	extension
+8.6	ttk::toggleswitch	.w set .w	1 crc:43:222060011 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w set .	1 crc:42:1163657461 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord 99999999999999999999	0 21 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 1.5	0 10 {}	extension
+8.6	ttk::toggleswitch	.w xcoord -1	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord red	1 crc:44:149784131 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord 10	0 18 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord -3	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord .w	1 crc:43:222060011 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w xcoord .	1 crc:42:1163657461 {TCL VALUE NUMBER}	extension
+8.6	ttk::toggleswitch	.w state	0 {} {}	extension
+8.6	ttk::toggleswitch	.w state {}	0 {} {}	extension
+8.6	ttk::toggleswitch	.w state x	1 {Invalid state name x} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state 99999999999999999999	1 {Invalid state name 99999999999999999999} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state 1.5	1 {Invalid state name 1.5} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state -1	1 {Invalid state name -1} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state end-1	1 {Invalid state name end-1} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state hé中	1 {Invalid state name hé中} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state -no_such_option	1 {Invalid state name -no_such_option} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state red	1 {Invalid state name red} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state 10	1 {Invalid state name 10} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state 1c	1 {Invalid state name 1c} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state -3	1 {Invalid state name -3} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state .w	1 {Invalid state name .w} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w state .	1 {Invalid state name .} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate	1 crc:56:1895065039 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w instate {}	0 1 {}	extension
+8.6	ttk::toggleswitch	.w instate x	1 {Invalid state name x} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate 99999999999999999999	1 {Invalid state name 99999999999999999999} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate 1.5	1 {Invalid state name 1.5} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate -1	1 {Invalid state name -1} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate end-1	1 {Invalid state name end-1} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate hé中	1 {Invalid state name hé中} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate -no_such_option	1 {Invalid state name -no_such_option} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate red	1 {Invalid state name red} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate 10	1 {Invalid state name 10} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate 1c	1 {Invalid state name 1c} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate -3	1 {Invalid state name -3} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate .w	1 {Invalid state name .w} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w instate .	1 {Invalid state name .} {TTK VALUE STATE}	extension
+8.6	ttk::toggleswitch	.w identify	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify {}	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify x	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify 99999999999999999999	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify 1.5	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify -1	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify end-1	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify hé中	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify -no_such_option	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify red	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify 10	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify 1c	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify -3	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify .w	1 crc:48:1812626931 {TCL WRONGARGS}	extension
+8.6	ttk::toggleswitch	.w identify .	1 crc:48:1812626931 {TCL WRONGARGS}	extension
 8.6		ttk::treeview .w	crc:1619565830	same
 8.6		ttk::treeview .w -no_such_option 1	crc:2754376312	same
 8.6		ttk::treeview .w -class x	crc:1619565830	same
@@ -7780,16 +7780,16 @@
 8.6		ttk::treeview .w -displaycolumns -1	crc:930037429	same
 8.6		ttk::treeview .w -displaycolumns {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -displaycolumns	crc:4222840959	same
-8.6		ttk::treeview .w -emptytext x	0 .w {}	differs
-8.6		ttk::treeview .w -emptytext 1	0 .w {}	differs
-8.6		ttk::treeview .w -emptytext -1	0 .w {}	differs
-8.6		ttk::treeview .w -emptytext {}	0 .w {}	differs
-8.6	ttk::treeview	.w cget -emptytext	0 {} {}	differs
-8.6		ttk::treeview .w -headingheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
-8.6		ttk::treeview .w -headingheight 1	0 .w {}	differs
-8.6		ttk::treeview .w -headingheight -1	0 .w {}	differs
-8.6		ttk::treeview .w -headingheight {}	0 .w {}	differs
-8.6	ttk::treeview	.w cget -headingheight	0 0 {}	differs
+8.6		ttk::treeview .w -emptytext x	0 .w {}	extension
+8.6		ttk::treeview .w -emptytext 1	0 .w {}	extension
+8.6		ttk::treeview .w -emptytext -1	0 .w {}	extension
+8.6		ttk::treeview .w -emptytext {}	0 .w {}	extension
+8.6	ttk::treeview	.w cget -emptytext	0 {} {}	extension
+8.6		ttk::treeview .w -headingheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	extension
+8.6		ttk::treeview .w -headingheight 1	0 .w {}	extension
+8.6		ttk::treeview .w -headingheight -1	0 .w {}	extension
+8.6		ttk::treeview .w -headingheight {}	0 .w {}	extension
+8.6	ttk::treeview	.w cget -headingheight	0 0 {}	extension
 8.6		ttk::treeview .w -height 3	crc:1619565830	same
 8.6		ttk::treeview .w -height -1	crc:1619565830	same
 8.6		ttk::treeview .w -height 1.5	crc:1619565830	same
@@ -7800,25 +7800,25 @@
 8.6		ttk::treeview .w -padding -1	crc:1619565830	same
 8.6		ttk::treeview .w -padding {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -padding	crc:4291182041	same
-8.6		ttk::treeview .w -rowheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
-8.6		ttk::treeview .w -rowheight 1	0 .w {}	differs
-8.6		ttk::treeview .w -rowheight -1	0 .w {}	differs
-8.6		ttk::treeview .w -rowheight {}	0 .w {}	differs
-8.6	ttk::treeview	.w cget -rowheight	0 0 {}	differs
+8.6		ttk::treeview .w -rowheight x	1 {bad screen distance "x"} {TK VALUE PIXELS}	extension
+8.6		ttk::treeview .w -rowheight 1	0 .w {}	extension
+8.6		ttk::treeview .w -rowheight -1	0 .w {}	extension
+8.6		ttk::treeview .w -rowheight {}	0 .w {}	extension
+8.6	ttk::treeview	.w cget -rowheight	0 0 {}	extension
 8.6		ttk::treeview .w -selectmode x	crc:4077433711	same
 8.6		ttk::treeview .w -selectmode 1	crc:406251980	same
 8.6		ttk::treeview .w -selectmode -1	crc:3092455089	same
 8.6		ttk::treeview .w -selectmode {}	crc:2721714087	same
 8.6	ttk::treeview	.w cget -selectmode	crc:2519579268	same
-8.6		ttk::treeview .w -selecttype x	1 {bad selecttype "x": must be item or cell} {TCL LOOKUP INDEX selecttype x}	differs
-8.6		ttk::treeview .w -selecttype 1	1 {bad selecttype "1": must be item or cell} {TCL LOOKUP INDEX selecttype 1}	differs
-8.6		ttk::treeview .w -selecttype -1	1 crc:41:4261864271 {TCL LOOKUP INDEX selecttype -1}	differs
-8.6		ttk::treeview .w -selecttype {}	1 crc:45:2981962724 {TCL LOOKUP INDEX selecttype {}}	differs
-8.6	ttk::treeview	.w cget -selecttype	0 item {}	differs
-8.6		ttk::treeview .w -striped 1	0 .w {}	differs
-8.6		ttk::treeview .w -striped no	0 .w {}	differs
-8.6		ttk::treeview .w -striped maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	ttk::treeview	.w cget -striped	0 0 {}	differs
+8.6		ttk::treeview .w -selecttype x	1 {bad selecttype "x": must be item or cell} {TCL LOOKUP INDEX selecttype x}	extension
+8.6		ttk::treeview .w -selecttype 1	1 {bad selecttype "1": must be item or cell} {TCL LOOKUP INDEX selecttype 1}	extension
+8.6		ttk::treeview .w -selecttype -1	1 crc:41:4261864271 {TCL LOOKUP INDEX selecttype -1}	extension
+8.6		ttk::treeview .w -selecttype {}	1 crc:45:2981962724 {TCL LOOKUP INDEX selecttype {}}	extension
+8.6	ttk::treeview	.w cget -selecttype	0 item {}	extension
+8.6		ttk::treeview .w -striped 1	0 .w {}	extension
+8.6		ttk::treeview .w -striped no	0 .w {}	extension
+8.6		ttk::treeview .w -striped maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	ttk::treeview	.w cget -striped	0 0 {}	extension
 8.6		ttk::treeview .w -show x	crc:689928982	same
 8.6		ttk::treeview .w -show 1	crc:4045008625	same
 8.6		ttk::treeview .w -show -1	crc:2037452717	same
@@ -7834,16 +7834,16 @@
 8.6		ttk::treeview .w -takefocus -1	crc:1619565830	same
 8.6		ttk::treeview .w -takefocus {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -takefocus	crc:2283501330	same
-8.6		ttk::treeview .w -titlecolumns x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
-8.6		ttk::treeview .w -titlecolumns 1	0 .w {}	differs
-8.6		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} NONE	differs
-8.6		ttk::treeview .w -titlecolumns {}	0 .w {}	differs
-8.6	ttk::treeview	.w cget -titlecolumns	0 0 {}	differs
-8.6		ttk::treeview .w -titleitems x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
-8.6		ttk::treeview .w -titleitems 1	0 .w {}	differs
-8.6		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} NONE	differs
-8.6		ttk::treeview .w -titleitems {}	0 .w {}	differs
-8.6	ttk::treeview	.w cget -titleitems	0 0 {}	differs
+8.6		ttk::treeview .w -titlecolumns x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
+8.6		ttk::treeview .w -titlecolumns 1	0 .w {}	extension
+8.6		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} NONE	extension
+8.6		ttk::treeview .w -titlecolumns {}	0 .w {}	extension
+8.6	ttk::treeview	.w cget -titlecolumns	0 0 {}	extension
+8.6		ttk::treeview .w -titleitems x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
+8.6		ttk::treeview .w -titleitems 1	0 .w {}	extension
+8.6		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} NONE	extension
+8.6		ttk::treeview .w -titleitems {}	0 .w {}	extension
+8.6	ttk::treeview	.w cget -titleitems	0 0 {}	extension
 8.6		ttk::treeview .w -xscrollcommand x	crc:1619565830	same
 8.6		ttk::treeview .w -xscrollcommand 1	crc:1619565830	same
 8.6		ttk::treeview .w -xscrollcommand -1	crc:1619565830	same
@@ -9123,15 +9123,15 @@
 8.6		canvas .w -yscrollincrement -3	crc:1619565830	same
 8.6		canvas .w -yscrollincrement x	crc:1505143156	same
 8.6	canvas	.w cget -yscrollincrement	crc:1583389431	same
-8.6		canvas .w -zoom 2.5	0 .w {}	differs
-8.6		canvas .w -zoom -1	1 crc:44:2832621232 NONE	differs
-8.6		canvas .w -zoom x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-8.6	canvas	.w cget -zoom	0 1.0 {}	differs
-8.6		canvas .w -grid x	1 crc:56:1201221666 NONE	differs
-8.6		canvas .w -grid 1	0 .w {}	differs
-8.6		canvas .w -grid -1	1 crc:57:587570961 NONE	differs
-8.6		canvas .w -grid {}	0 .w {}	differs
-8.6	canvas	.w cget -grid	0 {} {}	differs
+8.6		canvas .w -zoom 2.5	0 .w {}	extension
+8.6		canvas .w -zoom -1	1 crc:44:2832621232 NONE	extension
+8.6		canvas .w -zoom x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
+8.6	canvas	.w cget -zoom	0 1.0 {}	extension
+8.6		canvas .w -grid x	1 crc:56:1201221666 NONE	extension
+8.6		canvas .w -grid 1	0 .w {}	extension
+8.6		canvas .w -grid -1	1 crc:57:587570961 NONE	extension
+8.6		canvas .w -grid {}	0 .w {}	extension
+8.6	canvas	.w cget -grid	0 {} {}	extension
 8.6	canvas	.w	crc:1515532442	same
 8.6	canvas	.w configure	0 crc:1345:2149595565 {}	differs
 8.6	canvas	.w no_such_subcommand	crc:3347900431	same
@@ -9165,21 +9165,21 @@
 8.6	canvas	.w bbox -3	crc:4291182041	same
 8.6	canvas	.w bbox .w	crc:4291182041	same
 8.6	canvas	.w bbox .	crc:4291182041	same
-8.6	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	differs
-8.6	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	differs
-8.6	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	differs
-8.6	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-8.6	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	differs
-8.6	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	differs
-8.6	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	differs
-8.6	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	differs
-8.6	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	differs
-8.6	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	differs
-8.6	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	differs
-8.6	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	differs
-8.6	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	differs
-8.6	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	differs
-8.6	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	differs
+8.6	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	extension
+8.6	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	extension
+8.6	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	extension
+8.6	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+8.6	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	extension
+8.6	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	extension
+8.6	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	extension
+8.6	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	extension
+8.6	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	extension
+8.6	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	extension
+8.6	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	extension
+8.6	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	extension
+8.6	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	extension
+8.6	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	extension
+8.6	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	extension
 8.6	canvas	.w bind	crc:904504466	same
 8.6	canvas	.w bind {}	crc:4291182041	same
 8.6	canvas	.w bind x	crc:4291182041	same
@@ -9360,111 +9360,111 @@
 8.6	canvas	.w icursor -3	crc:3034238521	same
 8.6	canvas	.w icursor .w	crc:3034238521	same
 8.6	canvas	.w icursor .	crc:3034238521	same
-8.6	canvas	.w image	1 crc:63:276284892 {TCL WRONGARGS}	differs
-8.6	canvas	.w image {}	1 {image "" doesn't exist} {TK LOOKUP IMAGE {}}	differs
-8.6	canvas	.w image x	1 {image "x" doesn't exist} {TK LOOKUP IMAGE x}	differs
-8.6	canvas	.w image 99999999999999999999	1 crc:42:3202361882 {TK LOOKUP IMAGE 99999999999999999999}	differs
-8.6	canvas	.w image 1.5	1 {image "1.5" doesn't exist} {TK LOOKUP IMAGE 1.5}	differs
-8.6	canvas	.w image -1	1 {image "-1" doesn't exist} {TK LOOKUP IMAGE -1}	differs
-8.6	canvas	.w image end-1	1 {image "end-1" doesn't exist} {TK LOOKUP IMAGE end-1}	differs
-8.6	canvas	.w image hé中	1 {image "hé中" doesn't exist} {TK LOOKUP IMAGE hé中}	differs
-8.6	canvas	.w image -no_such_option	1 {image "-no_such_option" doesn't exist} {TK LOOKUP IMAGE -no_such_option}	differs
-8.6	canvas	.w image red	1 {image "red" doesn't exist} {TK LOOKUP IMAGE red}	differs
-8.6	canvas	.w image 10	1 {image "10" doesn't exist} {TK LOOKUP IMAGE 10}	differs
-8.6	canvas	.w image 1c	1 {image "1c" doesn't exist} {TK LOOKUP IMAGE 1c}	differs
-8.6	canvas	.w image -3	1 {image "-3" doesn't exist} {TK LOOKUP IMAGE -3}	differs
-8.6	canvas	.w image .w	1 {image ".w" doesn't exist} {TK LOOKUP IMAGE .w}	differs
-8.6	canvas	.w image .	1 {image "." doesn't exist} {TK LOOKUP IMAGE .}	differs
-8.6	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint 99999999999999999999	1 crc:70:4076003035 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint 1.5	1 crc:53:482191431 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint -1	1 crc:52:3719600749 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint end-1	1 crc:55:1935123716 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint hé中	1 crc:53:15534628 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint -no_such_option	1 crc:65:3639825272 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint red	1 crc:53:2013853186 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint 10	1 crc:52:1749578812 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint 1c	1 crc:52:1908790065 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint -3	1 crc:52:159910570 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint .w	1 crc:52:3443561971 {TCL WRONGARGS}	differs
-8.6	canvas	.w paint .	1 crc:51:3518596074 {TCL WRONGARGS}	differs
-8.6	canvas	.w svg	1 {the area is empty} NONE	differs
-8.6	canvas	.w svg {}	1 {value for "" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg x	1 {value for "x" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg -1	1 {value for "-1" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg red	1 {value for "red" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg 10	1 {value for "10" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg -3	1 {value for "-3" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg .w	1 {value for ".w" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w svg .	1 {value for "." missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w transform	1 crc:172:2081562235 {TCL WRONGARGS}	differs
-8.6	canvas	.w transform {}	0 {} {}	differs
-8.6	canvas	.w transform x	0 {} {}	differs
-8.6	canvas	.w transform 99999999999999999999	0 {} {}	differs
-8.6	canvas	.w transform 1.5	0 {} {}	differs
-8.6	canvas	.w transform -1	0 {} {}	differs
-8.6	canvas	.w transform end-1	0 {} {}	differs
-8.6	canvas	.w transform hé中	0 {} {}	differs
-8.6	canvas	.w transform -no_such_option	0 {} {}	differs
-8.6	canvas	.w transform red	0 {} {}	differs
-8.6	canvas	.w transform 10	0 {} {}	differs
-8.6	canvas	.w transform 1c	0 {} {}	differs
-8.6	canvas	.w transform -3	0 {} {}	differs
-8.6	canvas	.w transform .w	0 {} {}	differs
-8.6	canvas	.w transform .	0 {} {}	differs
-8.6	canvas	.w history	0 0 {}	differs
-8.6	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	differs
-8.6	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	differs
-8.6	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-8.6	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	differs
-8.6	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	differs
-8.6	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	differs
-8.6	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	differs
-8.6	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	differs
-8.6	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	differs
-8.6	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	differs
-8.6	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	differs
-8.6	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	differs
-8.6	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	differs
-8.6	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	differs
-8.6	canvas	.w changes	0 0 {}	differs
-8.6	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	differs
-8.6	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	differs
-8.6	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-8.6	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	differs
-8.6	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	differs
-8.6	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	differs
-8.6	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	differs
-8.6	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	differs
-8.6	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	differs
-8.6	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	differs
-8.6	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	differs
-8.6	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	differs
-8.6	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	differs
-8.6	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	differs
+8.6	canvas	.w image	1 crc:63:276284892 {TCL WRONGARGS}	extension
+8.6	canvas	.w image {}	1 {image "" doesn't exist} {TK LOOKUP IMAGE {}}	extension
+8.6	canvas	.w image x	1 {image "x" doesn't exist} {TK LOOKUP IMAGE x}	extension
+8.6	canvas	.w image 99999999999999999999	1 crc:42:3202361882 {TK LOOKUP IMAGE 99999999999999999999}	extension
+8.6	canvas	.w image 1.5	1 {image "1.5" doesn't exist} {TK LOOKUP IMAGE 1.5}	extension
+8.6	canvas	.w image -1	1 {image "-1" doesn't exist} {TK LOOKUP IMAGE -1}	extension
+8.6	canvas	.w image end-1	1 {image "end-1" doesn't exist} {TK LOOKUP IMAGE end-1}	extension
+8.6	canvas	.w image hé中	1 {image "hé中" doesn't exist} {TK LOOKUP IMAGE hé中}	extension
+8.6	canvas	.w image -no_such_option	1 {image "-no_such_option" doesn't exist} {TK LOOKUP IMAGE -no_such_option}	extension
+8.6	canvas	.w image red	1 {image "red" doesn't exist} {TK LOOKUP IMAGE red}	extension
+8.6	canvas	.w image 10	1 {image "10" doesn't exist} {TK LOOKUP IMAGE 10}	extension
+8.6	canvas	.w image 1c	1 {image "1c" doesn't exist} {TK LOOKUP IMAGE 1c}	extension
+8.6	canvas	.w image -3	1 {image "-3" doesn't exist} {TK LOOKUP IMAGE -3}	extension
+8.6	canvas	.w image .w	1 {image ".w" doesn't exist} {TK LOOKUP IMAGE .w}	extension
+8.6	canvas	.w image .	1 {image "." doesn't exist} {TK LOOKUP IMAGE .}	extension
+8.6	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint 99999999999999999999	1 crc:70:4076003035 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint 1.5	1 crc:53:482191431 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint -1	1 crc:52:3719600749 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint end-1	1 crc:55:1935123716 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint hé中	1 crc:53:15534628 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint -no_such_option	1 crc:65:3639825272 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint red	1 crc:53:2013853186 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint 10	1 crc:52:1749578812 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint 1c	1 crc:52:1908790065 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint -3	1 crc:52:159910570 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint .w	1 crc:52:3443561971 {TCL WRONGARGS}	extension
+8.6	canvas	.w paint .	1 crc:51:3518596074 {TCL WRONGARGS}	extension
+8.6	canvas	.w svg	1 {the area is empty} NONE	extension
+8.6	canvas	.w svg {}	1 {value for "" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg x	1 {value for "x" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg -1	1 {value for "-1" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg red	1 {value for "red" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg 10	1 {value for "10" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg -3	1 {value for "-3" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg .w	1 {value for ".w" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w svg .	1 {value for "." missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w transform	1 crc:172:2081562235 {TCL WRONGARGS}	extension
+8.6	canvas	.w transform {}	0 {} {}	extension
+8.6	canvas	.w transform x	0 {} {}	extension
+8.6	canvas	.w transform 99999999999999999999	0 {} {}	extension
+8.6	canvas	.w transform 1.5	0 {} {}	extension
+8.6	canvas	.w transform -1	0 {} {}	extension
+8.6	canvas	.w transform end-1	0 {} {}	extension
+8.6	canvas	.w transform hé中	0 {} {}	extension
+8.6	canvas	.w transform -no_such_option	0 {} {}	extension
+8.6	canvas	.w transform red	0 {} {}	extension
+8.6	canvas	.w transform 10	0 {} {}	extension
+8.6	canvas	.w transform 1c	0 {} {}	extension
+8.6	canvas	.w transform -3	0 {} {}	extension
+8.6	canvas	.w transform .w	0 {} {}	extension
+8.6	canvas	.w transform .	0 {} {}	extension
+8.6	canvas	.w history	0 0 {}	extension
+8.6	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	extension
+8.6	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	extension
+8.6	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+8.6	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	extension
+8.6	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	extension
+8.6	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	extension
+8.6	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	extension
+8.6	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	extension
+8.6	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	extension
+8.6	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	extension
+8.6	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	extension
+8.6	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	extension
+8.6	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	extension
+8.6	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	extension
+8.6	canvas	.w changes	0 0 {}	extension
+8.6	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	extension
+8.6	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	extension
+8.6	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+8.6	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	extension
+8.6	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	extension
+8.6	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	extension
+8.6	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	extension
+8.6	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	extension
+8.6	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	extension
+8.6	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	extension
+8.6	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	extension
+8.6	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	extension
+8.6	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	extension
+8.6	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	extension
 8.6	canvas	.w imove	crc:1106117973	same
 8.6	canvas	.w imove {}	crc:1106117973	same
 8.6	canvas	.w imove x	crc:1106117973	same
@@ -9585,66 +9585,66 @@
 8.6	canvas	.w moveto -3	crc:2472140028	same
 8.6	canvas	.w moveto .w	crc:2472140028	same
 8.6	canvas	.w moveto .	crc:2472140028	same
-8.6	canvas	.w pdf	1 {the area is empty} NONE	differs
-8.6	canvas	.w pdf {}	1 {value for "" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf x	1 {value for "x" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf -1	1 {value for "-1" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf red	1 {value for "red" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf 10	1 {value for "10" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf -3	1 {value for "-3" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf .w	1 {value for ".w" missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pdf .	1 {value for "." missing} {TK VALUE_MISSING}	differs
-8.6	canvas	.w pick	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick {}	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick x	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick 99999999999999999999	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick 1.5	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick -1	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick end-1	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick hé中	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick -no_such_option	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick red	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick 10	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick 1c	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick -3	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick .w	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w pick .	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap {}	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap x	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap 99999999999999999999	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap 1.5	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap -1	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap end-1	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap hé中	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap -no_such_option	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap red	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap 10	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap 1c	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap -3	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap .w	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w snap .	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-8.6	canvas	.w layer	1 crc:55:4213884917 {TCL WRONGARGS}	differs
-8.6	canvas	.w layer {}	1 crc:113:910228272 NONE	differs
-8.6	canvas	.w layer x	1 crc:114:956803885 NONE	differs
-8.6	canvas	.w layer 99999999999999999999	1 crc:133:194268861 NONE	differs
-8.6	canvas	.w layer 1.5	1 crc:116:51996466 NONE	differs
-8.6	canvas	.w layer -1	1 crc:115:3028315372 NONE	differs
-8.6	canvas	.w layer end-1	1 crc:118:912094380 NONE	differs
-8.6	canvas	.w layer hé中	1 crc:116:2036066046 NONE	differs
-8.6	canvas	.w layer -no_such_option	1 crc:128:1143503507 NONE	differs
-8.6	canvas	.w layer red	1 crc:116:3119839632 NONE	differs
-8.6	canvas	.w layer 10	1 crc:115:3347466660 NONE	differs
-8.6	canvas	.w layer 1c	1 crc:115:4040540256 NONE	differs
-8.6	canvas	.w layer -3	1 crc:115:2494835342 NONE	differs
-8.6	canvas	.w layer .w	1 crc:115:4213199271 NONE	differs
-8.6	canvas	.w layer .	1 crc:114:1579584796 NONE	differs
+8.6	canvas	.w pdf	1 {the area is empty} NONE	extension
+8.6	canvas	.w pdf {}	1 {value for "" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf x	1 {value for "x" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf -1	1 {value for "-1" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf red	1 {value for "red" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf 10	1 {value for "10" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf -3	1 {value for "-3" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf .w	1 {value for ".w" missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pdf .	1 {value for "." missing} {TK VALUE_MISSING}	extension
+8.6	canvas	.w pick	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick {}	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick x	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick 99999999999999999999	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick 1.5	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick -1	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick end-1	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick hé中	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick -no_such_option	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick red	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick 10	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick 1c	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick -3	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick .w	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w pick .	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap {}	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap x	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap 99999999999999999999	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap 1.5	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap -1	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap end-1	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap hé中	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap -no_such_option	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap red	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap 10	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap 1c	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap -3	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap .w	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w snap .	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+8.6	canvas	.w layer	1 crc:55:4213884917 {TCL WRONGARGS}	extension
+8.6	canvas	.w layer {}	1 crc:113:910228272 NONE	extension
+8.6	canvas	.w layer x	1 crc:114:956803885 NONE	extension
+8.6	canvas	.w layer 99999999999999999999	1 crc:133:194268861 NONE	extension
+8.6	canvas	.w layer 1.5	1 crc:116:51996466 NONE	extension
+8.6	canvas	.w layer -1	1 crc:115:3028315372 NONE	extension
+8.6	canvas	.w layer end-1	1 crc:118:912094380 NONE	extension
+8.6	canvas	.w layer hé中	1 crc:116:2036066046 NONE	extension
+8.6	canvas	.w layer -no_such_option	1 crc:128:1143503507 NONE	extension
+8.6	canvas	.w layer red	1 crc:116:3119839632 NONE	extension
+8.6	canvas	.w layer 10	1 crc:115:3347466660 NONE	extension
+8.6	canvas	.w layer 1c	1 crc:115:4040540256 NONE	extension
+8.6	canvas	.w layer -3	1 crc:115:2494835342 NONE	extension
+8.6	canvas	.w layer .w	1 crc:115:4213199271 NONE	extension
+8.6	canvas	.w layer .	1 crc:114:1579584796 NONE	extension
 8.6	canvas	.w raise	crc:3534149821	same
 8.6	canvas	.w raise {}	crc:4291182041	same
 8.6	canvas	.w raise x	crc:4291182041	same
@@ -9690,21 +9690,21 @@
 8.6	canvas	.w scale -3	crc:3001713406	same
 8.6	canvas	.w scale .w	crc:3001713406	same
 8.6	canvas	.w scale .	crc:3001713406	same
-8.6	canvas	.w rotate	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate {}	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate x	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate 99999999999999999999	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate 1.5	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate -1	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate end-1	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate hé中	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate -no_such_option	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate red	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate 10	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate 1c	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate -3	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate .w	1 crc:53:4245894730 {TCL WRONGARGS}	differs
-8.6	canvas	.w rotate .	1 crc:53:4245894730 {TCL WRONGARGS}	differs
+8.6	canvas	.w rotate	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate {}	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate x	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate 99999999999999999999	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate 1.5	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate -1	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate end-1	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate hé中	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate -no_such_option	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate red	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate 10	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate 1c	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate -3	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate .w	1 crc:53:4245894730 {TCL WRONGARGS}	extension
+8.6	canvas	.w rotate .	1 crc:53:4245894730 {TCL WRONGARGS}	extension
 8.6	canvas	.w scan	crc:2534721283	same
 8.6	canvas	.w scan {}	crc:2534721283	same
 8.6	canvas	.w scan x	crc:2534721283	same
@@ -9750,21 +9750,21 @@
 8.6	canvas	.w type -3	crc:4291182041	same
 8.6	canvas	.w type .w	crc:4291182041	same
 8.6	canvas	.w type .	crc:4291182041	same
-8.6	canvas	.w view	1 crc:69:3003928141 {TCL WRONGARGS}	differs
-8.6	canvas	.w view {}	1 crc:60:4038722625 NONE	differs
-8.6	canvas	.w view x	1 crc:61:773252513 NONE	differs
-8.6	canvas	.w view 99999999999999999999	1 crc:80:1404027082 NONE	differs
-8.6	canvas	.w view 1.5	1 crc:63:994272741 NONE	differs
-8.6	canvas	.w view -1	1 crc:62:987350220 NONE	differs
-8.6	canvas	.w view end-1	1 crc:65:2136556429 NONE	differs
-8.6	canvas	.w view hé中	1 crc:63:1817901183 NONE	differs
-8.6	canvas	.w view -no_such_option	1 crc:75:2090173540 NONE	differs
-8.6	canvas	.w view red	1 crc:63:947612358 NONE	differs
-8.6	canvas	.w view 10	1 crc:62:3591415220 NONE	differs
-8.6	canvas	.w view 1c	1 crc:62:3990380287 NONE	differs
-8.6	canvas	.w view -3	1 crc:62:1854518280 NONE	differs
-8.6	canvas	.w view .w	1 crc:62:1933710363 NONE	differs
-8.6	canvas	.w view .	1 crc:61:2539046656 NONE	differs
+8.6	canvas	.w view	1 crc:69:3003928141 {TCL WRONGARGS}	extension
+8.6	canvas	.w view {}	1 crc:60:4038722625 NONE	extension
+8.6	canvas	.w view x	1 crc:61:773252513 NONE	extension
+8.6	canvas	.w view 99999999999999999999	1 crc:80:1404027082 NONE	extension
+8.6	canvas	.w view 1.5	1 crc:63:994272741 NONE	extension
+8.6	canvas	.w view -1	1 crc:62:987350220 NONE	extension
+8.6	canvas	.w view end-1	1 crc:65:2136556429 NONE	extension
+8.6	canvas	.w view hé中	1 crc:63:1817901183 NONE	extension
+8.6	canvas	.w view -no_such_option	1 crc:75:2090173540 NONE	extension
+8.6	canvas	.w view red	1 crc:63:947612358 NONE	extension
+8.6	canvas	.w view 10	1 crc:62:3591415220 NONE	extension
+8.6	canvas	.w view 1c	1 crc:62:3990380287 NONE	extension
+8.6	canvas	.w view -3	1 crc:62:1854518280 NONE	extension
+8.6	canvas	.w view .w	1 crc:62:1933710363 NONE	extension
+8.6	canvas	.w view .	1 crc:61:2539046656 NONE	extension
 8.6	canvas	.w xview	crc:3817236668	same
 8.6	canvas	.w xview {}	crc:2666809809	same
 8.6	canvas	.w xview x	crc:2268971299	same
@@ -9820,11 +9820,11 @@
 8.6		text .w -cursor {}	crc:1619565830	same
 8.6		text .w -cursor bad	crc:1378436803	same
 8.6	text	.w cget -cursor	crc:2790260532	same
-8.6		text .w -direction x	1 crc:44:1838819292 {TCL LOOKUP INDEX direction x}	differs
-8.6		text .w -direction 1	1 crc:44:3606054285 {TCL LOOKUP INDEX direction 1}	differs
-8.6		text .w -direction -1	1 crc:45:1344975582 {TCL LOOKUP INDEX direction -1}	differs
-8.6		text .w -direction {}	1 crc:49:2465758225 {TCL LOOKUP INDEX direction {}}	differs
-8.6	text	.w cget -direction	0 auto {}	differs
+8.6		text .w -direction x	1 crc:44:1838819292 {TCL LOOKUP INDEX direction x}	extension
+8.6		text .w -direction 1	1 crc:44:3606054285 {TCL LOOKUP INDEX direction 1}	extension
+8.6		text .w -direction -1	1 crc:45:1344975582 {TCL LOOKUP INDEX direction -1}	extension
+8.6		text .w -direction {}	1 crc:49:2465758225 {TCL LOOKUP INDEX direction {}}	extension
+8.6	text	.w cget -direction	0 auto {}	extension
 8.6		text .w -endline 3	crc:1619565830	same
 8.6		text .w -endline -1	crc:1619565830	same
 8.6		text .w -endline 1.5	crc:2075006425	same
@@ -10014,19 +10014,19 @@
 8.6		text .w -yscrollcommand -1	crc:1619565830	same
 8.6		text .w -yscrollcommand {}	crc:1619565830	same
 8.6	text	.w cget -yscrollcommand	crc:4291182041	same
-8.6		text .w -autocorrect 1	0 .w {}	differs
-8.6		text .w -autocorrect no	0 .w {}	differs
-8.6		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	text	.w cget -autocorrect	0 0 {}	differs
-8.6		text .w -spellcheck 1	0 .w {}	differs
-8.6		text .w -spellcheck no	0 .w {}	differs
-8.6		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-8.6	text	.w cget -spellcheck	0 0 {}	differs
-8.6		text .w -spelllanguage x	0 .w {}	differs
-8.6		text .w -spelllanguage 1	0 .w {}	differs
-8.6		text .w -spelllanguage -1	0 .w {}	differs
-8.6		text .w -spelllanguage {}	0 .w {}	differs
-8.6	text	.w cget -spelllanguage	0 {} {}	differs
+8.6		text .w -autocorrect 1	0 .w {}	extension
+8.6		text .w -autocorrect no	0 .w {}	extension
+8.6		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	text	.w cget -autocorrect	0 0 {}	extension
+8.6		text .w -spellcheck 1	0 .w {}	extension
+8.6		text .w -spellcheck no	0 .w {}	extension
+8.6		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+8.6	text	.w cget -spellcheck	0 0 {}	extension
+8.6		text .w -spelllanguage x	0 .w {}	extension
+8.6		text .w -spelllanguage 1	0 .w {}	extension
+8.6		text .w -spelllanguage -1	0 .w {}	extension
+8.6		text .w -spelllanguage {}	0 .w {}	extension
+8.6	text	.w cget -spelllanguage	0 {} {}	extension
 8.6	text	.w	crc:1515532442	same
 8.6	text	.w configure	crc:2783275573	same
 8.6	text	.w no_such_subcommand	crc:3265362257	same
@@ -10796,16 +10796,16 @@
 8.6		event info .w	crc:753226364	same
 8.6		event info .	crc:1923151640	same
 8.6		focus	crc:4291182041	same
-8.6		focus x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	differs
-8.6		focus 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	differs
-8.6		focus 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	differs
+8.6		focus x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	extension
+8.6		focus 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	extension
+8.6		focus 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	extension
 8.6		focus -1	crc:1638827351	same
-8.6		focus end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	differs
-8.6		focus hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	differs
+8.6		focus end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	extension
+8.6		focus hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	extension
 8.6		focus -no_such_option	crc:1623540373	same
-8.6		focus red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	differs
-8.6		focus 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	differs
-8.6		focus 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	differs
+8.6		focus red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	extension
+8.6		focus 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	extension
+8.6		focus 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	extension
 8.6		focus -3	crc:1735481736	same
 8.6		focus .w	crc:1680405830	same
 8.6		focus .	crc:4291182041	same
@@ -10885,21 +10885,21 @@
 8.6		font delete -3	crc:4222176050	same
 8.6		font delete .w	crc:4291182041	same
 8.6		font delete .	crc:4291182041	same
-8.6		font load	1 crc:59:3766401887 {TCL WRONGARGS}	differs
-8.6		font load {}	1 {file "" is outside the app folder} NONE	differs
-8.6		font load x	1 {cannot read "x": FileNotFound} NONE	differs
-8.6		font load 99999999999999999999	1 crc:48:599712099 NONE	differs
-8.6		font load 1.5	1 {cannot read "1.5": FileNotFound} NONE	differs
-8.6		font load -1	1 {cannot read "-1": FileNotFound} NONE	differs
-8.6		font load end-1	1 {cannot read "end-1": FileNotFound} NONE	differs
-8.6		font load hé中	1 {cannot read "hé中": FileNotFound} NONE	differs
-8.6		font load -no_such_option	1 crc:43:2003233595 NONE	differs
-8.6		font load red	1 {cannot read "red": FileNotFound} NONE	differs
-8.6		font load 10	1 {cannot read "10": FileNotFound} NONE	differs
-8.6		font load 1c	1 {cannot read "1c": FileNotFound} NONE	differs
-8.6		font load -3	1 {cannot read "-3": FileNotFound} NONE	differs
-8.6		font load .w	1 {cannot read ".w": FileNotFound} NONE	differs
-8.6		font load .	1 {file "." is outside the app folder} NONE	differs
+8.6		font load	1 crc:59:3766401887 {TCL WRONGARGS}	extension
+8.6		font load {}	1 {file "" is outside the app folder} NONE	extension
+8.6		font load x	1 {cannot read "x": FileNotFound} NONE	extension
+8.6		font load 99999999999999999999	1 crc:48:599712099 NONE	extension
+8.6		font load 1.5	1 {cannot read "1.5": FileNotFound} NONE	extension
+8.6		font load -1	1 {cannot read "-1": FileNotFound} NONE	extension
+8.6		font load end-1	1 {cannot read "end-1": FileNotFound} NONE	extension
+8.6		font load hé中	1 {cannot read "hé中": FileNotFound} NONE	extension
+8.6		font load -no_such_option	1 crc:43:2003233595 NONE	extension
+8.6		font load red	1 {cannot read "red": FileNotFound} NONE	extension
+8.6		font load 10	1 {cannot read "10": FileNotFound} NONE	extension
+8.6		font load 1c	1 {cannot read "1c": FileNotFound} NONE	extension
+8.6		font load -3	1 {cannot read "-3": FileNotFound} NONE	extension
+8.6		font load .w	1 {cannot read ".w": FileNotFound} NONE	extension
+8.6		font load .	1 {file "." is outside the app folder} NONE	extension
 8.6		font measure	crc:1357954866	same
 8.6		font measure {}	crc:1357954866	same
 8.6		font measure x	crc:1357954866	same
@@ -11170,66 +11170,66 @@
 8.6		tk windowingsystem -3	crc:917519568	same
 8.6		tk windowingsystem .w	crc:917519568	same
 8.6		tk windowingsystem .	crc:917519568	same
-8.6		tk appdata	0 /root/.local/share/tk-fuzz {}	differs
-8.6		tk appdata {}	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata x	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata 99999999999999999999	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata 1.5	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata -1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata end-1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata hé中	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata -no_such_option	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata red	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata 10	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata 1c	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata -3	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata .w	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk appdata .	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-8.6		tk documents	0 /root/Documents {}	differs
-8.6		tk documents {}	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents x	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents 99999999999999999999	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents 1.5	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents -1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents end-1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents hé中	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents -no_such_option	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents red	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents 10	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents 1c	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents -3	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents .w	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk documents .	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-8.6		tk insets	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	differs
-8.6		tk insets {}	1 {bad window path name ""} {TK LOOKUP WINDOW {}}	differs
-8.6		tk insets x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	differs
-8.6		tk insets 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	differs
-8.6		tk insets 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	differs
-8.6		tk insets -1	1 {bad window path name "-1"} {TK LOOKUP WINDOW -1}	differs
-8.6		tk insets end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	differs
-8.6		tk insets hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	differs
-8.6		tk insets -no_such_option	1 {bad window path name "-no_such_option"} {TK LOOKUP WINDOW -no_such_option}	differs
-8.6		tk insets red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	differs
-8.6		tk insets 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	differs
-8.6		tk insets 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	differs
-8.6		tk insets -3	1 {bad window path name "-3"} {TK LOOKUP WINDOW -3}	differs
-8.6		tk insets .w	1 {bad window path name ".w"} {TK LOOKUP WINDOW .w}	differs
-8.6		tk insets .	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	differs
-8.6		tk touchscreen	0 0 {}	differs
-8.6		tk touchscreen {}	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen x	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen 99999999999999999999	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen 1.5	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen -1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen end-1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen hé中	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen -no_such_option	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen red	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen 10	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen 1c	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-8.6		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
+8.6		tk appdata	0 /root/.local/share/tk-fuzz {}	extension
+8.6		tk appdata {}	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata x	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata 99999999999999999999	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata 1.5	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata -1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata end-1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata hé中	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata -no_such_option	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata red	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata 10	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata 1c	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata -3	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata .w	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk appdata .	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+8.6		tk documents	0 /root/Documents {}	extension
+8.6		tk documents {}	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents x	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents 99999999999999999999	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents 1.5	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents -1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents end-1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents hé中	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents -no_such_option	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents red	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents 10	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents 1c	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents -3	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents .w	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk documents .	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+8.6		tk insets	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	extension
+8.6		tk insets {}	1 {bad window path name ""} {TK LOOKUP WINDOW {}}	extension
+8.6		tk insets x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	extension
+8.6		tk insets 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	extension
+8.6		tk insets 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	extension
+8.6		tk insets -1	1 {bad window path name "-1"} {TK LOOKUP WINDOW -1}	extension
+8.6		tk insets end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	extension
+8.6		tk insets hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	extension
+8.6		tk insets -no_such_option	1 {bad window path name "-no_such_option"} {TK LOOKUP WINDOW -no_such_option}	extension
+8.6		tk insets red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	extension
+8.6		tk insets 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	extension
+8.6		tk insets 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	extension
+8.6		tk insets -3	1 {bad window path name "-3"} {TK LOOKUP WINDOW -3}	extension
+8.6		tk insets .w	1 {bad window path name ".w"} {TK LOOKUP WINDOW .w}	extension
+8.6		tk insets .	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	extension
+8.6		tk touchscreen	0 0 {}	extension
+8.6		tk touchscreen {}	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen x	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen 99999999999999999999	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen 1.5	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen -1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen end-1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen hé中	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen -no_such_option	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen red	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen 10	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen 1c	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+8.6		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
 8.6		tk busy	crc:3661293195	same
 8.6		tk busy {}	crc:3687383935	same
 8.6		tk busy x	crc:3192608058	same
@@ -13294,19 +13294,19 @@
 9.1		entry .w -placeholderforeground #zz	crc:2656754763	same
 9.1		entry .w -placeholderforeground {}	crc:1522237578	same
 9.1	entry	.w cget -placeholderforeground	crc:1900317218	same
-9.1		entry .w -autocorrect 1	0 .w {}	differs
-9.1		entry .w -autocorrect no	0 .w {}	differs
-9.1		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	entry	.w cget -autocorrect	0 0 {}	differs
-9.1		entry .w -spellcheck 1	0 .w {}	differs
-9.1		entry .w -spellcheck no	0 .w {}	differs
-9.1		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	entry	.w cget -spellcheck	0 0 {}	differs
-9.1		entry .w -spelllanguage x	0 .w {}	differs
-9.1		entry .w -spelllanguage 1	0 .w {}	differs
-9.1		entry .w -spelllanguage -1	0 .w {}	differs
-9.1		entry .w -spelllanguage {}	0 .w {}	differs
-9.1	entry	.w cget -spelllanguage	0 {} {}	differs
+9.1		entry .w -autocorrect 1	0 .w {}	extension
+9.1		entry .w -autocorrect no	0 .w {}	extension
+9.1		entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	entry	.w cget -autocorrect	0 0 {}	extension
+9.1		entry .w -spellcheck 1	0 .w {}	extension
+9.1		entry .w -spellcheck no	0 .w {}	extension
+9.1		entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	entry	.w cget -spellcheck	0 0 {}	extension
+9.1		entry .w -spelllanguage x	0 .w {}	extension
+9.1		entry .w -spelllanguage 1	0 .w {}	extension
+9.1		entry .w -spelllanguage -1	0 .w {}	extension
+9.1		entry .w -spelllanguage {}	0 .w {}	extension
+9.1	entry	.w cget -spelllanguage	0 {} {}	extension
 9.1	entry	.w	crc:1515532442	same
 9.1	entry	.w configure	0 crc:1860:753794078 {}	differs
 9.1	entry	.w no_such_subcommand	crc:4117201932	same
@@ -13946,11 +13946,11 @@
 9.1		listbox .w -listvariable -1	crc:1619565830	same
 9.1		listbox .w -listvariable {}	crc:1619565830	same
 9.1	listbox	.w cget -listvariable	crc:4291182041	same
-9.1		listbox .w -emptytext x	0 .w {}	differs
-9.1		listbox .w -emptytext 1	0 .w {}	differs
-9.1		listbox .w -emptytext -1	0 .w {}	differs
-9.1		listbox .w -emptytext {}	0 .w {}	differs
-9.1	listbox	.w cget -emptytext	0 {} {}	differs
+9.1		listbox .w -emptytext x	0 .w {}	extension
+9.1		listbox .w -emptytext 1	0 .w {}	extension
+9.1		listbox .w -emptytext -1	0 .w {}	extension
+9.1		listbox .w -emptytext {}	0 .w {}	extension
+9.1	listbox	.w cget -emptytext	0 {} {}	extension
 9.1	listbox	.w	crc:1515532442	same
 9.1	listbox	.w configure	0 crc:1428:2930880278 {}	differs
 9.1	listbox	.w no_such_subcommand	crc:518357503	same
@@ -16121,7 +16121,7 @@
 9.1	ttk::button	.w cget -width	crc:4291182041	same
 9.1	ttk::button	.w	crc:1515532442	same
 9.1	ttk::button	.w configure	0 crc:508:3385666348 {}	differs
-9.1	ttk::button	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::button	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::button	.w invoke	crc:4291182041	same
 9.1	ttk::button	.w invoke {}	crc:179623740	same
 9.1	ttk::button	.w invoke x	crc:179623740	same
@@ -16265,7 +16265,7 @@
 9.1	ttk::checkbutton	.w cget -width	crc:4291182041	same
 9.1	ttk::checkbutton	.w	crc:1515532442	same
 9.1	ttk::checkbutton	.w configure	0 crc:535:1508674133 {}	differs
-9.1	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::checkbutton	.w invoke	crc:4291182041	same
 9.1	ttk::checkbutton	.w invoke {}	crc:179623740	same
 9.1	ttk::checkbutton	.w invoke x	crc:179623740	same
@@ -16437,7 +16437,7 @@
 9.1	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::combobox	.w	crc:1515532442	same
 9.1	ttk::combobox	.w configure	0 crc:921:1196655854 {}	differs
-9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::combobox	.w bbox	crc:408851298	same
 9.1	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::combobox	.w bbox x	crc:206079831	same
@@ -16702,19 +16702,19 @@
 9.1		ttk::entry .w -show -1	crc:1619565830	same
 9.1		ttk::entry .w -show {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -show	crc:4291182041	same
-9.1		ttk::entry .w -autocorrect 1	0 .w {}	differs
-9.1		ttk::entry .w -autocorrect no	0 .w {}	differs
-9.1		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	ttk::entry	.w cget -autocorrect	0 0 {}	differs
-9.1		ttk::entry .w -spellcheck 1	0 .w {}	differs
-9.1		ttk::entry .w -spellcheck no	0 .w {}	differs
-9.1		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	ttk::entry	.w cget -spellcheck	0 0 {}	differs
-9.1		ttk::entry .w -spelllanguage x	0 .w {}	differs
-9.1		ttk::entry .w -spelllanguage 1	0 .w {}	differs
-9.1		ttk::entry .w -spelllanguage -1	0 .w {}	differs
-9.1		ttk::entry .w -spelllanguage {}	0 .w {}	differs
-9.1	ttk::entry	.w cget -spelllanguage	0 {} {}	differs
+9.1		ttk::entry .w -autocorrect 1	0 .w {}	extension
+9.1		ttk::entry .w -autocorrect no	0 .w {}	extension
+9.1		ttk::entry .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	ttk::entry	.w cget -autocorrect	0 0 {}	extension
+9.1		ttk::entry .w -spellcheck 1	0 .w {}	extension
+9.1		ttk::entry .w -spellcheck no	0 .w {}	extension
+9.1		ttk::entry .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	ttk::entry	.w cget -spellcheck	0 0 {}	extension
+9.1		ttk::entry .w -spelllanguage x	0 .w {}	extension
+9.1		ttk::entry .w -spelllanguage 1	0 .w {}	extension
+9.1		ttk::entry .w -spelllanguage -1	0 .w {}	extension
+9.1		ttk::entry .w -spelllanguage {}	0 .w {}	extension
+9.1	ttk::entry	.w cget -spelllanguage	0 {} {}	extension
 9.1		ttk::entry .w -state x	crc:1619565830	same
 9.1		ttk::entry .w -state 1	crc:1619565830	same
 9.1		ttk::entry .w -state -1	crc:1619565830	same
@@ -16757,7 +16757,7 @@
 9.1	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::entry	.w	crc:1515532442	same
 9.1	ttk::entry	.w configure	0 crc:953:1083017440 {}	differs
-9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::entry	.w bbox	crc:408851298	same
 9.1	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::entry	.w bbox x	crc:206079831	same
@@ -16988,7 +16988,7 @@
 9.1	ttk::frame	.w cget -width	crc:1583389431	same
 9.1	ttk::frame	.w	crc:1515532442	same
 9.1	ttk::frame	.w configure	crc:2946541163	same
-9.1	ttk::frame	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::frame	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::frame	.w state	crc:4291182041	same
 9.1	ttk::frame	.w state {}	crc:4291182041	same
 9.1	ttk::frame	.w state x	crc:3729890988	same
@@ -17139,7 +17139,7 @@
 9.1	ttk::label	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::label	.w	crc:1515532442	same
 9.1	ttk::label	.w configure	0 crc:698:3480312607 {}	differs
-9.1	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::label	.w state	crc:4291182041	same
 9.1	ttk::label	.w state {}	crc:4291182041	same
 9.1	ttk::label	.w state x	crc:3729890988	same
@@ -17255,7 +17255,7 @@
 9.1	ttk::labelframe	.w cget -width	crc:1583389431	same
 9.1	ttk::labelframe	.w	crc:1515532442	same
 9.1	ttk::labelframe	.w configure	0 crc:426:507261211 {}	differs
-9.1	ttk::labelframe	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::labelframe	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::labelframe	.w state	crc:4291182041	same
 9.1	ttk::labelframe	.w state {}	crc:4291182041	same
 9.1	ttk::labelframe	.w state x	crc:3729890988	same
@@ -17374,7 +17374,7 @@
 9.1	ttk::menubutton	.w cget -width	crc:4291182041	same
 9.1	ttk::menubutton	.w	crc:1515532442	same
 9.1	ttk::menubutton	.w configure	0 crc:470:4009062774 {}	differs
-9.1	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::menubutton	.w state	crc:4291182041	same
 9.1	ttk::menubutton	.w state {}	crc:4291182041	same
 9.1	ttk::menubutton	.w state x	crc:3729890988	same
@@ -17460,7 +17460,7 @@
 9.1	ttk::notebook	.w cget -width	crc:1583389431	same
 9.1	ttk::notebook	.w	crc:1515532442	same
 9.1	ttk::notebook	.w configure	crc:824434817	same
-9.1	ttk::notebook	.w no_such_subcommand	1 crc:139:3588307069 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::notebook	.w no_such_subcommand	1 crc:139:3588307069 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::notebook	.w add	crc:3003415056	same
 9.1	ttk::notebook	.w add {}	crc:434440757	same
 9.1	ttk::notebook	.w add x	crc:2485008957	same
@@ -17665,7 +17665,7 @@
 9.1	ttk::panedwindow	.w cget -width	crc:1583389431	same
 9.1	ttk::panedwindow	.w	crc:1515532442	same
 9.1	ttk::panedwindow	.w configure	crc:1871227965	same
-9.1	ttk::panedwindow	.w no_such_subcommand	1 crc:129:192608164 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::panedwindow	.w no_such_subcommand	1 crc:129:192608164 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::panedwindow	.w add	crc:2998117097	same
 9.1	ttk::panedwindow	.w add {}	crc:434440757	same
 9.1	ttk::panedwindow	.w add x	crc:2485008957	same
@@ -17883,7 +17883,7 @@
 9.1	ttk::progressbar	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::progressbar	.w	crc:1515532442	same
 9.1	ttk::progressbar	.w configure	0 crc:566:3699218685 {}	differs
-9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::progressbar	.w step	crc:4291182041	same
 9.1	ttk::progressbar	.w step {}	crc:4052014778	same
 9.1	ttk::progressbar	.w step x	crc:2820171735	same
@@ -18052,7 +18052,7 @@
 9.1	ttk::radiobutton	.w cget -width	crc:4291182041	same
 9.1	ttk::radiobutton	.w	crc:1515532442	same
 9.1	ttk::radiobutton	.w configure	0 crc:523:2537298554 {}	differs
-9.1	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::radiobutton	.w invoke	crc:4291182041	same
 9.1	ttk::radiobutton	.w invoke {}	crc:179623740	same
 9.1	ttk::radiobutton	.w invoke x	crc:179623740	same
@@ -18170,7 +18170,7 @@
 9.1	ttk::scale	.w cget -variable	crc:4291182041	same
 9.1	ttk::scale	.w	crc:1515532442	same
 9.1	ttk::scale	.w configure	0 crc:397:890469182 {}	differs
-9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::scale	.w get	crc:2143301821	same
 9.1	ttk::scale	.w get {}	crc:2626915400	same
 9.1	ttk::scale	.w get x	crc:2626915400	same
@@ -18293,7 +18293,7 @@
 9.1	ttk::scrollbar	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::scrollbar	.w	crc:1515532442	same
 9.1	ttk::scrollbar	.w configure	crc:1436574129	same
-9.1	ttk::scrollbar	.w no_such_subcommand	1 crc:113:4056823560 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::scrollbar	.w no_such_subcommand	1 crc:113:4056823560 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::scrollbar	.w set	crc:4250872957	same
 9.1	ttk::scrollbar	.w set {}	crc:4250872957	same
 9.1	ttk::scrollbar	.w set x	crc:4250872957	same
@@ -18426,7 +18426,7 @@
 9.1	ttk::separator	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::separator	.w	crc:1515532442	same
 9.1	ttk::separator	.w configure	crc:3353388516	same
-9.1	ttk::separator	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::separator	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::separator	.w state	crc:4291182041	same
 9.1	ttk::separator	.w state {}	crc:4291182041	same
 9.1	ttk::separator	.w state x	crc:3729890988	same
@@ -18495,7 +18495,7 @@
 9.1	ttk::sizegrip	.w cget -takefocus	crc:4291182041	same
 9.1	ttk::sizegrip	.w	crc:1515532442	same
 9.1	ttk::sizegrip	.w configure	crc:3154146111	same
-9.1	ttk::sizegrip	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::sizegrip	.w no_such_subcommand	1 crc:86:1225035040 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::sizegrip	.w state	crc:4291182041	same
 9.1	ttk::sizegrip	.w state {}	crc:4291182041	same
 9.1	ttk::sizegrip	.w state x	crc:3729890988	same
@@ -18665,7 +18665,7 @@
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
 9.1	ttk::spinbox	.w configure	0 crc:1018:1370267803 {}	differs
-9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
 9.1	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox x	crc:206079831	same
@@ -18929,7 +18929,7 @@
 9.1	ttk::toggleswitch	.w cget -width	0 0 {}	differs
 9.1	ttk::toggleswitch	.w	crc:1515532442	same
 9.1	ttk::toggleswitch	.w configure	0 crc:439:2887698655 {}	differs
-9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::toggleswitch	.w switchstate	crc:3873242514	same
 9.1	ttk::toggleswitch	.w switchstate {}	crc:3971986550	same
 9.1	ttk::toggleswitch	.w switchstate x	crc:987222574	same
@@ -19071,11 +19071,11 @@
 9.1		ttk::treeview .w -displaycolumns -1	crc:19586156	same
 9.1		ttk::treeview .w -displaycolumns {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -displaycolumns	crc:4222840959	same
-9.1		ttk::treeview .w -emptytext x	0 .w {}	differs
-9.1		ttk::treeview .w -emptytext 1	0 .w {}	differs
-9.1		ttk::treeview .w -emptytext -1	0 .w {}	differs
-9.1		ttk::treeview .w -emptytext {}	0 .w {}	differs
-9.1	ttk::treeview	.w cget -emptytext	0 {} {}	differs
+9.1		ttk::treeview .w -emptytext x	0 .w {}	extension
+9.1		ttk::treeview .w -emptytext 1	0 .w {}	extension
+9.1		ttk::treeview .w -emptytext -1	0 .w {}	extension
+9.1		ttk::treeview .w -emptytext {}	0 .w {}	extension
+9.1	ttk::treeview	.w cget -emptytext	0 {} {}	extension
 9.1		ttk::treeview .w -headingheight x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
 9.1		ttk::treeview .w -headingheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight -1	crc:1619565830	same
@@ -19147,7 +19147,7 @@
 9.1	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 9.1	ttk::treeview	.w	crc:1515532442	same
 9.1	ttk::treeview	.w configure	0 crc:778:1824495656 {}	differs
-9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 {TCL LOOKUP INDEX command no_such_subcommand}	differs
+9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::treeview	.w insert	crc:2627073521	same
 9.1	ttk::treeview	.w insert {}	crc:2627073521	same
 9.1	ttk::treeview	.w insert x	crc:2627073521	same
@@ -19569,20 +19569,20 @@
 9.1	ttk::treeview	.w before .w	crc:414106372	same
 9.1	ttk::treeview	.w before .	crc:3405275795	same
 9.1	ttk::treeview	.w range	crc:3214774199	same
-9.1	ttk::treeview	.w range {}	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range x	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range 99999999999999999999	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range 1.5	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range -1	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range end-1	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range hé中	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range -no_such_option	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range red	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range 10	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range 1c	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range -3	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range .w	1 crc:68:682913730 {TCL WRONGARGS}	differs
-9.1	ttk::treeview	.w range .	1 crc:68:682913730 {TCL WRONGARGS}	differs
+9.1	ttk::treeview	.w range {}	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range x	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range 99999999999999999999	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range 1.5	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range -1	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range end-1	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range hé中	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range -no_such_option	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range red	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range 10	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range 1c	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range -3	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range .w	1 crc:68:682913730 {TCL WRONGARGS}	extension
+9.1	ttk::treeview	.w range .	1 crc:68:682913730 {TCL WRONGARGS}	extension
 9.1	ttk::treeview	.w size	crc:3804622404	same
 9.1	ttk::treeview	.w size {}	crc:1583389431	same
 9.1	ttk::treeview	.w size x	crc:3110402637	same
@@ -20414,18 +20414,18 @@
 9.1		canvas .w -yscrollincrement -3	crc:1815991094	same
 9.1		canvas .w -yscrollincrement x	crc:4183598035	same
 9.1	canvas	.w cget -yscrollincrement	crc:1583389431	same
-9.1		canvas .w -zoom 2.5	0 .w {}	differs
-9.1		canvas .w -zoom -1	1 crc:44:2832621232 NONE	differs
-9.1		canvas .w -zoom x	1 crc:42:2847799847 {TCL VALUE NUMBER}	differs
-9.1	canvas	.w cget -zoom	0 1.0 {}	differs
-9.1		canvas .w -grid x	1 crc:56:1201221666 NONE	differs
-9.1		canvas .w -grid 1	0 .w {}	differs
-9.1		canvas .w -grid -1	1 crc:57:587570961 NONE	differs
-9.1		canvas .w -grid {}	0 .w {}	differs
-9.1	canvas	.w cget -grid	0 {} {}	differs
+9.1		canvas .w -zoom 2.5	0 .w {}	extension
+9.1		canvas .w -zoom -1	1 crc:44:2832621232 NONE	extension
+9.1		canvas .w -zoom x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
+9.1	canvas	.w cget -zoom	0 1.0 {}	extension
+9.1		canvas .w -grid x	1 crc:56:1201221666 NONE	extension
+9.1		canvas .w -grid 1	0 .w {}	extension
+9.1		canvas .w -grid -1	1 crc:57:587570961 NONE	extension
+9.1		canvas .w -grid {}	0 .w {}	extension
+9.1	canvas	.w cget -grid	0 {} {}	extension
 9.1	canvas	.w	crc:1515532442	same
 9.1	canvas	.w configure	crc:1424606300	same
-9.1	canvas	.w no_such_subcommand	1 crc:302:1303949577 {TCL LOOKUP INDEX option no_such_subcommand}	differs
+9.1	canvas	.w no_such_subcommand	1 crc:302:1303949577 {TCL LOOKUP INDEX option no_such_subcommand}	extension
 9.1	canvas	.w addtag	crc:2253256779	same
 9.1	canvas	.w addtag {}	crc:2253256779	same
 9.1	canvas	.w addtag x	crc:2253256779	same
@@ -20456,21 +20456,21 @@
 9.1	canvas	.w bbox -3	crc:4291182041	same
 9.1	canvas	.w bbox .w	crc:4291182041	same
 9.1	canvas	.w bbox .	crc:4291182041	same
-9.1	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	differs
-9.1	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	differs
-9.1	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	differs
-9.1	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-9.1	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	differs
-9.1	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	differs
-9.1	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	differs
-9.1	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	differs
-9.1	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	differs
-9.1	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	differs
-9.1	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	differs
-9.1	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	differs
-9.1	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	differs
-9.1	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	differs
-9.1	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	differs
+9.1	canvas	.w bulk	1 crc:60:1253856027 {TCL WRONGARGS}	extension
+9.1	canvas	.w bulk {}	1 crc:42:3048482676 {TCL LOOKUP INDEX option {}}	extension
+9.1	canvas	.w bulk x	1 crc:43:3984296907 {TCL LOOKUP INDEX option x}	extension
+9.1	canvas	.w bulk 99999999999999999999	1 crc:62:1270377676 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+9.1	canvas	.w bulk 1.5	1 crc:45:3979676620 {TCL LOOKUP INDEX option 1.5}	extension
+9.1	canvas	.w bulk -1	1 crc:44:676443692 {TCL LOOKUP INDEX option -1}	extension
+9.1	canvas	.w bulk end-1	1 crc:47:3175240189 {TCL LOOKUP INDEX option end-1}	extension
+9.1	canvas	.w bulk hé中	1 crc:45:1284362621 {TCL LOOKUP INDEX option hé中}	extension
+9.1	canvas	.w bulk -no_such_option	1 crc:57:2594851206 {TCL LOOKUP INDEX option -no_such_option}	extension
+9.1	canvas	.w bulk red	1 crc:45:3607323359 {TCL LOOKUP INDEX option red}	extension
+9.1	canvas	.w bulk 10	1 crc:44:2842762858 {TCL LOOKUP INDEX option 10}	extension
+9.1	canvas	.w bulk 1c	1 crc:44:1530893003 {TCL LOOKUP INDEX option 1c}	extension
+9.1	canvas	.w bulk -3	1 crc:44:899573646 {TCL LOOKUP INDEX option -3}	extension
+9.1	canvas	.w bulk .w	1 crc:44:3355899063 {TCL LOOKUP INDEX option .w}	extension
+9.1	canvas	.w bulk .	1 crc:43:709709055 {TCL LOOKUP INDEX option .}	extension
 9.1	canvas	.w bind	crc:904504466	same
 9.1	canvas	.w bind {}	crc:4291182041	same
 9.1	canvas	.w bind x	crc:4291182041	same
@@ -20666,96 +20666,96 @@
 9.1	canvas	.w image -3	1 {image "-3" does not exist} {TK LOOKUP IMAGE -3}	differs
 9.1	canvas	.w image .w	1 {image ".w" does not exist} {TK LOOKUP IMAGE .w}	differs
 9.1	canvas	.w image .	1 {image "." does not exist} {TK LOOKUP IMAGE .}	differs
-9.1	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint 99999999999999999999	1 crc:70:4076003035 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint 1.5	1 crc:53:482191431 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint -1	1 crc:52:3719600749 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint end-1	1 crc:55:1935123716 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint hé中	1 crc:53:15534628 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint -no_such_option	1 crc:65:3639825272 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint red	1 crc:53:2013853186 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint 10	1 crc:52:1749578812 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint 1c	1 crc:52:1908790065 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint -3	1 crc:52:159910570 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint .w	1 crc:52:3443561971 {TCL WRONGARGS}	differs
-9.1	canvas	.w paint .	1 crc:51:3518596074 {TCL WRONGARGS}	differs
-9.1	canvas	.w svg	1 {the area is empty} NONE	differs
-9.1	canvas	.w svg {}	1 {value for "" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg x	1 {value for "x" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg -1	1 {value for "-1" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg red	1 {value for "red" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg 10	1 {value for "10" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg -3	1 {value for "-3" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg .w	1 {value for ".w" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w svg .	1 {value for "." missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w transform	1 crc:172:2081562235 {TCL WRONGARGS}	differs
-9.1	canvas	.w transform {}	0 {} {}	differs
-9.1	canvas	.w transform x	0 {} {}	differs
-9.1	canvas	.w transform 99999999999999999999	0 {} {}	differs
-9.1	canvas	.w transform 1.5	0 {} {}	differs
-9.1	canvas	.w transform -1	0 {} {}	differs
-9.1	canvas	.w transform end-1	0 {} {}	differs
-9.1	canvas	.w transform hé中	0 {} {}	differs
-9.1	canvas	.w transform -no_such_option	0 {} {}	differs
-9.1	canvas	.w transform red	0 {} {}	differs
-9.1	canvas	.w transform 10	0 {} {}	differs
-9.1	canvas	.w transform 1c	0 {} {}	differs
-9.1	canvas	.w transform -3	0 {} {}	differs
-9.1	canvas	.w transform .w	0 {} {}	differs
-9.1	canvas	.w transform .	0 {} {}	differs
-9.1	canvas	.w history	0 0 {}	differs
-9.1	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	differs
-9.1	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	differs
-9.1	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-9.1	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	differs
-9.1	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	differs
-9.1	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	differs
-9.1	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	differs
-9.1	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	differs
-9.1	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	differs
-9.1	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	differs
-9.1	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	differs
-9.1	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	differs
-9.1	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	differs
-9.1	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	differs
-9.1	canvas	.w changes	0 0 {}	differs
-9.1	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	differs
-9.1	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	differs
-9.1	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	differs
-9.1	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	differs
-9.1	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	differs
-9.1	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	differs
-9.1	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	differs
-9.1	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	differs
-9.1	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	differs
-9.1	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	differs
-9.1	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	differs
-9.1	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	differs
-9.1	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	differs
-9.1	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	differs
+9.1	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 99999999999999999999	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 1.5	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path end-1	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path hé中	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -no_such_option	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path red	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 10	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path 1c	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path -3	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path .w	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w path .	1 crc:95:3955832938 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint	1 crc:79:2951747495 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint {}	1 crc:50:1374436865 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint x	1 crc:51:1016776811 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint 99999999999999999999	1 crc:70:4076003035 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint 1.5	1 crc:53:482191431 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint -1	1 crc:52:3719600749 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint end-1	1 crc:55:1935123716 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint hé中	1 crc:53:15534628 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint -no_such_option	1 crc:65:3639825272 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint red	1 crc:53:2013853186 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint 10	1 crc:52:1749578812 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint 1c	1 crc:52:1908790065 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint -3	1 crc:52:159910570 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint .w	1 crc:52:3443561971 {TCL WRONGARGS}	extension
+9.1	canvas	.w paint .	1 crc:51:3518596074 {TCL WRONGARGS}	extension
+9.1	canvas	.w svg	1 {the area is empty} NONE	extension
+9.1	canvas	.w svg {}	1 {value for "" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg x	1 {value for "x" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg -1	1 {value for "-1" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg red	1 {value for "red" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg 10	1 {value for "10" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg -3	1 {value for "-3" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg .w	1 {value for ".w" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w svg .	1 {value for "." missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w transform	1 crc:172:2081562235 {TCL WRONGARGS}	extension
+9.1	canvas	.w transform {}	0 {} {}	extension
+9.1	canvas	.w transform x	0 {} {}	extension
+9.1	canvas	.w transform 99999999999999999999	0 {} {}	extension
+9.1	canvas	.w transform 1.5	0 {} {}	extension
+9.1	canvas	.w transform -1	0 {} {}	extension
+9.1	canvas	.w transform end-1	0 {} {}	extension
+9.1	canvas	.w transform hé中	0 {} {}	extension
+9.1	canvas	.w transform -no_such_option	0 {} {}	extension
+9.1	canvas	.w transform red	0 {} {}	extension
+9.1	canvas	.w transform 10	0 {} {}	extension
+9.1	canvas	.w transform 1c	0 {} {}	extension
+9.1	canvas	.w transform -3	0 {} {}	extension
+9.1	canvas	.w transform .w	0 {} {}	extension
+9.1	canvas	.w transform .	0 {} {}	extension
+9.1	canvas	.w history	0 0 {}	extension
+9.1	canvas	.w history {}	1 crc:77:2332461635 {TCL LOOKUP INDEX option {}}	extension
+9.1	canvas	.w history x	1 crc:78:2662400779 {TCL LOOKUP INDEX option x}	extension
+9.1	canvas	.w history 99999999999999999999	1 crc:97:570444686 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+9.1	canvas	.w history 1.5	1 crc:80:1614627920 {TCL LOOKUP INDEX option 1.5}	extension
+9.1	canvas	.w history -1	1 crc:79:2784893788 {TCL LOOKUP INDEX option -1}	extension
+9.1	canvas	.w history end-1	1 crc:82:4071090878 {TCL LOOKUP INDEX option end-1}	extension
+9.1	canvas	.w history hé中	1 crc:80:446890142 {TCL LOOKUP INDEX option hé中}	extension
+9.1	canvas	.w history -no_such_option	1 crc:92:1920235364 {TCL LOOKUP INDEX option -no_such_option}	extension
+9.1	canvas	.w history red	1 crc:80:1501061064 {TCL LOOKUP INDEX option red}	extension
+9.1	canvas	.w history 10	1 crc:79:3163124331 {TCL LOOKUP INDEX option 10}	extension
+9.1	canvas	.w history 1c	1 crc:79:4002240165 {TCL LOOKUP INDEX option 1c}	extension
+9.1	canvas	.w history -3	1 crc:79:908935522 {TCL LOOKUP INDEX option -3}	extension
+9.1	canvas	.w history .w	1 crc:79:1271647855 {TCL LOOKUP INDEX option .w}	extension
+9.1	canvas	.w history .	1 crc:78:2039167207 {TCL LOOKUP INDEX option .}	extension
+9.1	canvas	.w changes	0 0 {}	extension
+9.1	canvas	.w changes {}	1 {bad option "": must be get, off, or on} {TCL LOOKUP INDEX option {}}	extension
+9.1	canvas	.w changes x	1 {bad option "x": must be get, off, or on} {TCL LOOKUP INDEX option x}	extension
+9.1	canvas	.w changes 99999999999999999999	1 crc:58:3451037644 {TCL LOOKUP INDEX option 99999999999999999999}	extension
+9.1	canvas	.w changes 1.5	1 crc:41:2787716903 {TCL LOOKUP INDEX option 1.5}	extension
+9.1	canvas	.w changes -1	1 {bad option "-1": must be get, off, or on} {TCL LOOKUP INDEX option -1}	extension
+9.1	canvas	.w changes end-1	1 crc:43:2870919135 {TCL LOOKUP INDEX option end-1}	extension
+9.1	canvas	.w changes hé中	1 crc:41:107835649 {TCL LOOKUP INDEX option hé中}	extension
+9.1	canvas	.w changes -no_such_option	1 crc:53:1077253362 {TCL LOOKUP INDEX option -no_such_option}	extension
+9.1	canvas	.w changes red	1 crc:41:2244331794 {TCL LOOKUP INDEX option red}	extension
+9.1	canvas	.w changes 10	1 {bad option "10": must be get, off, or on} {TCL LOOKUP INDEX option 10}	extension
+9.1	canvas	.w changes 1c	1 {bad option "1c": must be get, off, or on} {TCL LOOKUP INDEX option 1c}	extension
+9.1	canvas	.w changes -3	1 {bad option "-3": must be get, off, or on} {TCL LOOKUP INDEX option -3}	extension
+9.1	canvas	.w changes .w	1 {bad option ".w": must be get, off, or on} {TCL LOOKUP INDEX option .w}	extension
+9.1	canvas	.w changes .	1 {bad option ".": must be get, off, or on} {TCL LOOKUP INDEX option .}	extension
 9.1	canvas	.w imove	crc:1106117973	same
 9.1	canvas	.w imove {}	crc:1106117973	same
 9.1	canvas	.w imove x	crc:1106117973	same
@@ -20876,66 +20876,66 @@
 9.1	canvas	.w moveto -3	crc:2472140028	same
 9.1	canvas	.w moveto .w	crc:2472140028	same
 9.1	canvas	.w moveto .	crc:2472140028	same
-9.1	canvas	.w pdf	1 {the area is empty} NONE	differs
-9.1	canvas	.w pdf {}	1 {value for "" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf x	1 {value for "x" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf -1	1 {value for "-1" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf red	1 {value for "red" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf 10	1 {value for "10" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf -3	1 {value for "-3" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf .w	1 {value for ".w" missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pdf .	1 {value for "." missing} {TK VALUE_MISSING}	differs
-9.1	canvas	.w pick	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick {}	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick x	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick 99999999999999999999	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick 1.5	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick -1	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick end-1	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick hé中	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick -no_such_option	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick red	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick 10	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick 1c	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick -3	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick .w	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w pick .	1 crc:75:2897840663 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap {}	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap x	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap 99999999999999999999	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap 1.5	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap -1	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap end-1	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap hé中	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap -no_such_option	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap red	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap 10	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap 1c	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap -3	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap .w	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w snap .	1 crc:56:4127869406 {TCL WRONGARGS}	differs
-9.1	canvas	.w layer	1 crc:55:4213884917 {TCL WRONGARGS}	differs
-9.1	canvas	.w layer {}	1 crc:113:910228272 NONE	differs
-9.1	canvas	.w layer x	1 crc:114:956803885 NONE	differs
-9.1	canvas	.w layer 99999999999999999999	1 crc:133:194268861 NONE	differs
-9.1	canvas	.w layer 1.5	1 crc:116:51996466 NONE	differs
-9.1	canvas	.w layer -1	1 crc:115:3028315372 NONE	differs
-9.1	canvas	.w layer end-1	1 crc:118:912094380 NONE	differs
-9.1	canvas	.w layer hé中	1 crc:116:2036066046 NONE	differs
-9.1	canvas	.w layer -no_such_option	1 crc:128:1143503507 NONE	differs
-9.1	canvas	.w layer red	1 crc:116:3119839632 NONE	differs
-9.1	canvas	.w layer 10	1 crc:115:3347466660 NONE	differs
-9.1	canvas	.w layer 1c	1 crc:115:4040540256 NONE	differs
-9.1	canvas	.w layer -3	1 crc:115:2494835342 NONE	differs
-9.1	canvas	.w layer .w	1 crc:115:4213199271 NONE	differs
-9.1	canvas	.w layer .	1 crc:114:1579584796 NONE	differs
+9.1	canvas	.w pdf	1 {the area is empty} NONE	extension
+9.1	canvas	.w pdf {}	1 {value for "" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf x	1 {value for "x" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf 99999999999999999999	1 {value for "99999999999999999999" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf 1.5	1 {value for "1.5" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf -1	1 {value for "-1" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf end-1	1 {value for "end-1" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf hé中	1 {value for "hé中" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf -no_such_option	1 {value for "-no_such_option" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf red	1 {value for "red" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf 10	1 {value for "10" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf 1c	1 {value for "1c" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf -3	1 {value for "-3" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf .w	1 {value for ".w" missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pdf .	1 {value for "." missing} {TK VALUE_MISSING}	extension
+9.1	canvas	.w pick	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick {}	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick x	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick 99999999999999999999	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick 1.5	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick -1	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick end-1	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick hé中	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick -no_such_option	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick red	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick 10	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick 1c	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick -3	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick .w	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w pick .	1 crc:75:2897840663 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap {}	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap x	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap 99999999999999999999	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap 1.5	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap -1	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap end-1	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap hé中	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap -no_such_option	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap red	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap 10	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap 1c	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap -3	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap .w	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w snap .	1 crc:56:4127869406 {TCL WRONGARGS}	extension
+9.1	canvas	.w layer	1 crc:55:4213884917 {TCL WRONGARGS}	extension
+9.1	canvas	.w layer {}	1 crc:113:910228272 NONE	extension
+9.1	canvas	.w layer x	1 crc:114:956803885 NONE	extension
+9.1	canvas	.w layer 99999999999999999999	1 crc:133:194268861 NONE	extension
+9.1	canvas	.w layer 1.5	1 crc:116:51996466 NONE	extension
+9.1	canvas	.w layer -1	1 crc:115:3028315372 NONE	extension
+9.1	canvas	.w layer end-1	1 crc:118:912094380 NONE	extension
+9.1	canvas	.w layer hé中	1 crc:116:2036066046 NONE	extension
+9.1	canvas	.w layer -no_such_option	1 crc:128:1143503507 NONE	extension
+9.1	canvas	.w layer red	1 crc:116:3119839632 NONE	extension
+9.1	canvas	.w layer 10	1 crc:115:3347466660 NONE	extension
+9.1	canvas	.w layer 1c	1 crc:115:4040540256 NONE	extension
+9.1	canvas	.w layer -3	1 crc:115:2494835342 NONE	extension
+9.1	canvas	.w layer .w	1 crc:115:4213199271 NONE	extension
+9.1	canvas	.w layer .	1 crc:114:1579584796 NONE	extension
 9.1	canvas	.w raise	crc:3534149821	same
 9.1	canvas	.w raise {}	crc:4291182041	same
 9.1	canvas	.w raise x	crc:4291182041	same
@@ -21041,21 +21041,21 @@
 9.1	canvas	.w type -3	crc:4291182041	same
 9.1	canvas	.w type .w	crc:4291182041	same
 9.1	canvas	.w type .	crc:4291182041	same
-9.1	canvas	.w view	1 crc:69:3003928141 {TCL WRONGARGS}	differs
-9.1	canvas	.w view {}	1 crc:60:4038722625 NONE	differs
-9.1	canvas	.w view x	1 crc:61:773252513 NONE	differs
-9.1	canvas	.w view 99999999999999999999	1 crc:80:1404027082 NONE	differs
-9.1	canvas	.w view 1.5	1 crc:63:994272741 NONE	differs
-9.1	canvas	.w view -1	1 crc:62:987350220 NONE	differs
-9.1	canvas	.w view end-1	1 crc:65:2136556429 NONE	differs
-9.1	canvas	.w view hé中	1 crc:63:1817901183 NONE	differs
-9.1	canvas	.w view -no_such_option	1 crc:75:2090173540 NONE	differs
-9.1	canvas	.w view red	1 crc:63:947612358 NONE	differs
-9.1	canvas	.w view 10	1 crc:62:3591415220 NONE	differs
-9.1	canvas	.w view 1c	1 crc:62:3990380287 NONE	differs
-9.1	canvas	.w view -3	1 crc:62:1854518280 NONE	differs
-9.1	canvas	.w view .w	1 crc:62:1933710363 NONE	differs
-9.1	canvas	.w view .	1 crc:61:2539046656 NONE	differs
+9.1	canvas	.w view	1 crc:69:3003928141 {TCL WRONGARGS}	extension
+9.1	canvas	.w view {}	1 crc:60:4038722625 NONE	extension
+9.1	canvas	.w view x	1 crc:61:773252513 NONE	extension
+9.1	canvas	.w view 99999999999999999999	1 crc:80:1404027082 NONE	extension
+9.1	canvas	.w view 1.5	1 crc:63:994272741 NONE	extension
+9.1	canvas	.w view -1	1 crc:62:987350220 NONE	extension
+9.1	canvas	.w view end-1	1 crc:65:2136556429 NONE	extension
+9.1	canvas	.w view hé中	1 crc:63:1817901183 NONE	extension
+9.1	canvas	.w view -no_such_option	1 crc:75:2090173540 NONE	extension
+9.1	canvas	.w view red	1 crc:63:947612358 NONE	extension
+9.1	canvas	.w view 10	1 crc:62:3591415220 NONE	extension
+9.1	canvas	.w view 1c	1 crc:62:3990380287 NONE	extension
+9.1	canvas	.w view -3	1 crc:62:1854518280 NONE	extension
+9.1	canvas	.w view .w	1 crc:62:1933710363 NONE	extension
+9.1	canvas	.w view .	1 crc:61:2539046656 NONE	extension
 9.1	canvas	.w xview	crc:3817236668	same
 9.1	canvas	.w xview {}	crc:925341240	same
 9.1	canvas	.w xview x	crc:925341240	same
@@ -21111,11 +21111,11 @@
 9.1		text .w -cursor {}	crc:1619565830	same
 9.1		text .w -cursor bad	crc:1378436803	same
 9.1	text	.w cget -cursor	crc:2790260532	same
-9.1		text .w -direction x	1 crc:44:1838819292 {TCL LOOKUP INDEX direction x}	differs
-9.1		text .w -direction 1	1 crc:44:3606054285 {TCL LOOKUP INDEX direction 1}	differs
-9.1		text .w -direction -1	1 crc:45:1344975582 {TCL LOOKUP INDEX direction -1}	differs
-9.1		text .w -direction {}	1 crc:49:2465758225 {TCL LOOKUP INDEX direction {}}	differs
-9.1	text	.w cget -direction	0 auto {}	differs
+9.1		text .w -direction x	1 crc:44:1838819292 {TCL LOOKUP INDEX direction x}	extension
+9.1		text .w -direction 1	1 crc:44:3606054285 {TCL LOOKUP INDEX direction 1}	extension
+9.1		text .w -direction -1	1 crc:45:1344975582 {TCL LOOKUP INDEX direction -1}	extension
+9.1		text .w -direction {}	1 crc:49:2465758225 {TCL LOOKUP INDEX direction {}}	extension
+9.1	text	.w cget -direction	0 auto {}	extension
 9.1		text .w -endline 3	crc:1619565830	same
 9.1		text .w -endline -1	crc:1619565830	same
 9.1		text .w -endline 1.5	crc:3776146348	same
@@ -21305,19 +21305,19 @@
 9.1		text .w -yscrollcommand -1	crc:1619565830	same
 9.1		text .w -yscrollcommand {}	crc:1619565830	same
 9.1	text	.w cget -yscrollcommand	crc:4291182041	same
-9.1		text .w -autocorrect 1	0 .w {}	differs
-9.1		text .w -autocorrect no	0 .w {}	differs
-9.1		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	text	.w cget -autocorrect	0 0 {}	differs
-9.1		text .w -spellcheck 1	0 .w {}	differs
-9.1		text .w -spellcheck no	0 .w {}	differs
-9.1		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
-9.1	text	.w cget -spellcheck	0 0 {}	differs
-9.1		text .w -spelllanguage x	0 .w {}	differs
-9.1		text .w -spelllanguage 1	0 .w {}	differs
-9.1		text .w -spelllanguage -1	0 .w {}	differs
-9.1		text .w -spelllanguage {}	0 .w {}	differs
-9.1	text	.w cget -spelllanguage	0 {} {}	differs
+9.1		text .w -autocorrect 1	0 .w {}	extension
+9.1		text .w -autocorrect no	0 .w {}	extension
+9.1		text .w -autocorrect maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	text	.w cget -autocorrect	0 0 {}	extension
+9.1		text .w -spellcheck 1	0 .w {}	extension
+9.1		text .w -spellcheck no	0 .w {}	extension
+9.1		text .w -spellcheck maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	extension
+9.1	text	.w cget -spellcheck	0 0 {}	extension
+9.1		text .w -spelllanguage x	0 .w {}	extension
+9.1		text .w -spelllanguage 1	0 .w {}	extension
+9.1		text .w -spelllanguage -1	0 .w {}	extension
+9.1		text .w -spelllanguage {}	0 .w {}	extension
+9.1	text	.w cget -spelllanguage	0 {} {}	extension
 9.1	text	.w	crc:1515532442	same
 9.1	text	.w configure	crc:778329691	same
 9.1	text	.w no_such_subcommand	crc:1108619098	same
@@ -22087,16 +22087,16 @@
 9.1		event info .w	crc:753226364	same
 9.1		event info .	crc:1923151640	same
 9.1		focus	crc:4291182041	same
-9.1		focus x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	differs
-9.1		focus 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	differs
-9.1		focus 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	differs
+9.1		focus x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	extension
+9.1		focus 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	extension
+9.1		focus 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	extension
 9.1		focus -1	crc:1638827351	same
-9.1		focus end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	differs
-9.1		focus hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	differs
+9.1		focus end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	extension
+9.1		focus hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	extension
 9.1		focus -no_such_option	crc:1623540373	same
-9.1		focus red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	differs
-9.1		focus 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	differs
-9.1		focus 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	differs
+9.1		focus red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	extension
+9.1		focus 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	extension
+9.1		focus 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	extension
 9.1		focus -3	crc:1735481736	same
 9.1		focus .w	crc:1680405830	same
 9.1		focus .	crc:4291182041	same
@@ -22176,21 +22176,21 @@
 9.1		font delete -3	crc:1367919446	same
 9.1		font delete .w	crc:4291182041	same
 9.1		font delete .	crc:4291182041	same
-9.1		font load	1 crc:59:3766401887 {TCL WRONGARGS}	differs
-9.1		font load {}	1 {file "" is outside the app folder} NONE	differs
-9.1		font load x	1 {cannot read "x": FileNotFound} NONE	differs
-9.1		font load 99999999999999999999	1 crc:48:599712099 NONE	differs
-9.1		font load 1.5	1 {cannot read "1.5": FileNotFound} NONE	differs
-9.1		font load -1	1 {cannot read "-1": FileNotFound} NONE	differs
-9.1		font load end-1	1 {cannot read "end-1": FileNotFound} NONE	differs
-9.1		font load hé中	1 {cannot read "hé中": FileNotFound} NONE	differs
-9.1		font load -no_such_option	1 crc:43:2003233595 NONE	differs
-9.1		font load red	1 {cannot read "red": FileNotFound} NONE	differs
-9.1		font load 10	1 {cannot read "10": FileNotFound} NONE	differs
-9.1		font load 1c	1 {cannot read "1c": FileNotFound} NONE	differs
-9.1		font load -3	1 {cannot read "-3": FileNotFound} NONE	differs
-9.1		font load .w	1 {cannot read ".w": FileNotFound} NONE	differs
-9.1		font load .	1 {file "." is outside the app folder} NONE	differs
+9.1		font load	1 crc:59:3766401887 {TCL WRONGARGS}	extension
+9.1		font load {}	1 {file "" is outside the app folder} NONE	extension
+9.1		font load x	1 {cannot read "x": FileNotFound} NONE	extension
+9.1		font load 99999999999999999999	1 crc:48:599712099 NONE	extension
+9.1		font load 1.5	1 {cannot read "1.5": FileNotFound} NONE	extension
+9.1		font load -1	1 {cannot read "-1": FileNotFound} NONE	extension
+9.1		font load end-1	1 {cannot read "end-1": FileNotFound} NONE	extension
+9.1		font load hé中	1 {cannot read "hé中": FileNotFound} NONE	extension
+9.1		font load -no_such_option	1 crc:43:2003233595 NONE	extension
+9.1		font load red	1 {cannot read "red": FileNotFound} NONE	extension
+9.1		font load 10	1 {cannot read "10": FileNotFound} NONE	extension
+9.1		font load 1c	1 {cannot read "1c": FileNotFound} NONE	extension
+9.1		font load -3	1 {cannot read "-3": FileNotFound} NONE	extension
+9.1		font load .w	1 {cannot read ".w": FileNotFound} NONE	extension
+9.1		font load .	1 {file "." is outside the app folder} NONE	extension
 9.1		font measure	crc:1357954866	same
 9.1		font measure {}	crc:1357954866	same
 9.1		font measure x	crc:1357954866	same
@@ -22417,20 +22417,20 @@
 9.1		ttk::style element .w	crc:3034493562	same
 9.1		ttk::style element .	crc:2850876257	same
 9.1		tk	crc:1039273412	same
-9.1		tk x	1 crc:167:3283564086 {TCL LOOKUP SUBCOMMAND x}	differs
-9.1		tk 99999999999999999999	1 crc:186:4208533440 {TCL LOOKUP SUBCOMMAND 99999999999999999999}	differs
-9.1		tk 1.5	1 crc:169:35993994 {TCL LOOKUP SUBCOMMAND 1.5}	differs
-9.1		tk -1	1 crc:168:3433879680 {TCL LOOKUP SUBCOMMAND -1}	differs
-9.1		tk end-1	1 crc:171:3918266693 {TCL LOOKUP SUBCOMMAND end-1}	differs
-9.1		tk hé中	1 crc:169:1662736300 {TCL LOOKUP SUBCOMMAND hé中}	differs
-9.1		tk -no_such_option	1 crc:181:3539462373 {TCL LOOKUP SUBCOMMAND -no_such_option}	differs
-9.1		tk red	1 crc:169:4208210927 {TCL LOOKUP SUBCOMMAND red}	differs
-9.1		tk 10	1 crc:168:3729053585 {TCL LOOKUP SUBCOMMAND 10}	differs
-9.1		tk 1c	1 crc:168:1075745700 {TCL LOOKUP SUBCOMMAND 1c}	differs
-9.1		tk -3	1 crc:168:3824693485 {TCL LOOKUP SUBCOMMAND -3}	differs
-9.1		tk .w	1 crc:168:2425950459 {TCL LOOKUP SUBCOMMAND .w}	differs
-9.1		tk .	1 crc:167:4183184847 {TCL LOOKUP SUBCOMMAND .}	differs
-9.1		tk a b c d e f g h	1 crc:167:622863805 {TCL LOOKUP SUBCOMMAND a}	differs
+9.1		tk x	1 crc:167:3283564086 {TCL LOOKUP SUBCOMMAND x}	extension
+9.1		tk 99999999999999999999	1 crc:186:4208533440 {TCL LOOKUP SUBCOMMAND 99999999999999999999}	extension
+9.1		tk 1.5	1 crc:169:35993994 {TCL LOOKUP SUBCOMMAND 1.5}	extension
+9.1		tk -1	1 crc:168:3433879680 {TCL LOOKUP SUBCOMMAND -1}	extension
+9.1		tk end-1	1 crc:171:3918266693 {TCL LOOKUP SUBCOMMAND end-1}	extension
+9.1		tk hé中	1 crc:169:1662736300 {TCL LOOKUP SUBCOMMAND hé中}	extension
+9.1		tk -no_such_option	1 crc:181:3539462373 {TCL LOOKUP SUBCOMMAND -no_such_option}	extension
+9.1		tk red	1 crc:169:4208210927 {TCL LOOKUP SUBCOMMAND red}	extension
+9.1		tk 10	1 crc:168:3729053585 {TCL LOOKUP SUBCOMMAND 10}	extension
+9.1		tk 1c	1 crc:168:1075745700 {TCL LOOKUP SUBCOMMAND 1c}	extension
+9.1		tk -3	1 crc:168:3824693485 {TCL LOOKUP SUBCOMMAND -3}	extension
+9.1		tk .w	1 crc:168:2425950459 {TCL LOOKUP SUBCOMMAND .w}	extension
+9.1		tk .	1 crc:167:4183184847 {TCL LOOKUP SUBCOMMAND .}	extension
+9.1		tk a b c d e f g h	1 crc:167:622863805 {TCL LOOKUP SUBCOMMAND a}	extension
 9.1		tk appname	crc:2205992517	same
 9.1		tk appname {}	crc:4291182041	same
 9.1		tk appname x	crc:12642853	same
@@ -22461,66 +22461,66 @@
 9.1		tk windowingsystem -3	crc:917519568	same
 9.1		tk windowingsystem .w	crc:917519568	same
 9.1		tk windowingsystem .	crc:917519568	same
-9.1		tk appdata	0 /root/.local/share/tk-fuzz {}	differs
-9.1		tk appdata {}	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata x	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata 99999999999999999999	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata 1.5	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata -1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata end-1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata hé中	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata -no_such_option	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata red	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata 10	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata 1c	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata -3	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata .w	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk appdata .	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	differs
-9.1		tk documents	0 /root/Documents {}	differs
-9.1		tk documents {}	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents x	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents 99999999999999999999	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents 1.5	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents -1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents end-1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents hé中	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents -no_such_option	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents red	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents 10	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents 1c	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents -3	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents .w	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk documents .	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	differs
-9.1		tk insets	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	differs
-9.1		tk insets {}	1 {bad window path name ""} {TK LOOKUP WINDOW {}}	differs
-9.1		tk insets x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	differs
-9.1		tk insets 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	differs
-9.1		tk insets 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	differs
-9.1		tk insets -1	1 {bad window path name "-1"} {TK LOOKUP WINDOW -1}	differs
-9.1		tk insets end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	differs
-9.1		tk insets hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	differs
-9.1		tk insets -no_such_option	1 {bad window path name "-no_such_option"} {TK LOOKUP WINDOW -no_such_option}	differs
-9.1		tk insets red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	differs
-9.1		tk insets 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	differs
-9.1		tk insets 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	differs
-9.1		tk insets -3	1 {bad window path name "-3"} {TK LOOKUP WINDOW -3}	differs
-9.1		tk insets .w	1 {bad window path name ".w"} {TK LOOKUP WINDOW .w}	differs
-9.1		tk insets .	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	differs
-9.1		tk touchscreen	0 0 {}	differs
-9.1		tk touchscreen {}	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen x	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen 99999999999999999999	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen 1.5	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen -1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen end-1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen hé中	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen -no_such_option	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen red	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen 10	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen 1c	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
-9.1		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	differs
+9.1		tk appdata	0 /root/.local/share/tk-fuzz {}	extension
+9.1		tk appdata {}	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata x	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata 99999999999999999999	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata 1.5	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata -1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata end-1	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata hé中	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata -no_such_option	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata red	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata 10	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata 1c	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata -3	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata .w	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk appdata .	1 {wrong # args: should be "tk appdata"} {TCL WRONGARGS}	extension
+9.1		tk documents	0 /root/Documents {}	extension
+9.1		tk documents {}	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents x	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents 99999999999999999999	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents 1.5	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents -1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents end-1	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents hé中	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents -no_such_option	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents red	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents 10	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents 1c	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents -3	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents .w	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk documents .	1 {wrong # args: should be "tk documents"} {TCL WRONGARGS}	extension
+9.1		tk insets	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	extension
+9.1		tk insets {}	1 {bad window path name ""} {TK LOOKUP WINDOW {}}	extension
+9.1		tk insets x	1 {bad window path name "x"} {TK LOOKUP WINDOW x}	extension
+9.1		tk insets 99999999999999999999	1 crc:43:2626694657 {TK LOOKUP WINDOW 99999999999999999999}	extension
+9.1		tk insets 1.5	1 {bad window path name "1.5"} {TK LOOKUP WINDOW 1.5}	extension
+9.1		tk insets -1	1 {bad window path name "-1"} {TK LOOKUP WINDOW -1}	extension
+9.1		tk insets end-1	1 {bad window path name "end-1"} {TK LOOKUP WINDOW end-1}	extension
+9.1		tk insets hé中	1 {bad window path name "hé中"} {TK LOOKUP WINDOW hé中}	extension
+9.1		tk insets -no_such_option	1 {bad window path name "-no_such_option"} {TK LOOKUP WINDOW -no_such_option}	extension
+9.1		tk insets red	1 {bad window path name "red"} {TK LOOKUP WINDOW red}	extension
+9.1		tk insets 10	1 {bad window path name "10"} {TK LOOKUP WINDOW 10}	extension
+9.1		tk insets 1c	1 {bad window path name "1c"} {TK LOOKUP WINDOW 1c}	extension
+9.1		tk insets -3	1 {bad window path name "-3"} {TK LOOKUP WINDOW -3}	extension
+9.1		tk insets .w	1 {bad window path name ".w"} {TK LOOKUP WINDOW .w}	extension
+9.1		tk insets .	0 {top 0 left 0 bottom 0 right 0 keyboard 0} {}	extension
+9.1		tk touchscreen	0 0 {}	extension
+9.1		tk touchscreen {}	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen x	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen 99999999999999999999	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen 1.5	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen -1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen end-1	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen hé中	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen -no_such_option	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen red	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen 10	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen 1c	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen -3	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen .w	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
+9.1		tk touchscreen .	1 {wrong # args: should be "tk touchscreen"} {TCL WRONGARGS}	extension
 9.1		tk busy	crc:3104709067	same
 9.1		tk busy {}	crc:2488341273	same
 9.1		tk busy x	crc:525133415	same
