@@ -56,16 +56,10 @@ const Value = ztcl.Value;
 
 const s = ttk_widgets.s;
 
-fn int8(comptime sp: Spec) Spec {
-    var x = sp;
-    x.int8 = true;
-    return x;
-}
-
 /// The options of `ttk::notebook`, in the order of `wish`.
 const specs = [_]Spec{
-    int8(s("-width", "width", "Width", .pixels, "0")),
-    int8(s("-height", "height", "Height", .pixels, "0")),
+    s("-width", "width", "Width", .pixels, "0"),
+    s("-height", "height", "Height", .pixels, "0"),
     s("-padding", "padding", "Padding", .string, ""),
     ttk_widgets.takefocus,
     s("-cursor", "cursor", "Cursor", .cursor, ""),
