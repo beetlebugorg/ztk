@@ -48,6 +48,17 @@ run "tklib widgets" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" widgets "$shots"
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do
     run "tklib plotdemos$n" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" "plotchart/plotdemos$n.tcl" "$shots"
 done
+# The canvas examples. The edit demos need snit and cache::async of
+# tcllib. puzzle and osm need the Img package, and the other diagrams
+# need a package Diagrams that tklib 0.9 does not ship: wish fails on
+# them too.
+for ex in crosshairs_for_axes crosshairs_for_multixyplot crosshairs_scaled \
+    demo_draghigh demo_editcircle demo_editpoints demo_editpoly \
+    demo_editpolyclosed demo_editpolyclosedconvex demo_editquad \
+    demo_editquadconvex demo_editrect city; do
+    run "tklib $ex" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" "canvas/$ex.tcl" "$shots" "$src/tcllib/tcllib-2.0"
+done
+run "tklib draw_circle" "$apps/tklib.tcl" "$src/tklib/tklib-0.9" diagrams/draw_circle.tcl "$shots"
 rm -rf "$work/repo" && mkdir "$work/repo"
 run "gitk" "$apps/gitk.tcl" "$src/git/git-2.56.0" "$work/repo" "$shots"
 # TkDiff 5.7 asks for Tk 8.5 or later before 9, so it runs on Tcl and Tk 8.6.

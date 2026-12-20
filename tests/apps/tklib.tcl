@@ -2,19 +2,26 @@
 # widgets check: a tooltip that shows on a hover, a ctext widget that
 # colors a keyword as a person types it, and a datefield that takes a
 # typed date. An example must draw on its canvases with no error.
-# Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env tests/apps/tklib.tcl SRC NAME|widgets ?SHOTS?
-# SRC is the folder of the tklib release (tklib-0.9).
+# Use: ztk --headless --windowingsystem x11 --allow package,clock,event,env tests/apps/tklib.tcl SRC NAME|widgets ?SHOTS? ?TCLLIB?
+# SRC is the folder of the tklib release (tklib-0.9). TCLLIB is the folder
+# of the tcllib release (tcllib-2.0), for the examples that need snit or
+# cache::async. An example that ends with `vwait __forever__` waits for no
+# event in the headless backend: that error is its normal end.
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
 source [file join [file dirname [info script]] lib.tcl]
-lassign $argv src name app::shots
+lassign $argv src name app::shots tcllib
 set argv {}
 lappend auto_path [file join $src modules]
+if {$tcllib ne ""} {lappend auto_path [file join $tcllib modules]}
 
 if {$name ne "widgets"} {
     app::try "the example $name starts" {
-        uplevel #0 [list source [file join $src examples $name]]
+        if {[catch {uplevel #0 [list source [file join $src examples $name]]} m opts]
+                && ![string match {*"__forever__": would wait forever} $m]} {
+            return -options $opts $m
+        }
     }
     app::settle 200
     set items 0
@@ -22,6 +29,20 @@ if {$name ne "widgets"} {
         foreach row [ztk::tree $top] {
             lassign $row path class
             if {$class eq "Canvas"} {incr items [llength [$path find all]]}
+        }
+    }
+    # The edit demos of canvas::edit start empty: a click adds a point.
+    if {$items == 0} {
+        foreach top [concat . [app::toplevels]] {
+            foreach row [ztk::tree $top] {
+                lassign $row path class
+                if {$class ne "Canvas"} continue
+                foreach {dx dy} {-40 -30 40 -30 40 30 -40 30} {
+                    app::click $path [expr {[winfo width $path]/2 + $dx}] \
+                        [expr {[winfo height $path]/2 + $dy}]
+                }
+                incr items [llength [$path find all]]
+            }
         }
     }
     app::check [expr {$items > 0}] "the canvases of $name have $items items"
