@@ -6,3 +6,4 @@ The build of the docs draws each sheet from the list of values in the code of zt
 
 - [Cursors](cursors.md): each shape of `-cursor`, and the names of Tk that give it.
 - [Reliefs](reliefs.md): each `-relief` at the border widths 1, 2, and 4.
+- [Canvas lines](canvas.md): each cap style, join style, arrow, arc style, dash pattern, and smooth method of the canvas.

@@ -7,7 +7,7 @@
 # with ztk::snapshot in OUT/SHEET/CELL-SCHEME.png. OUT/cells.txt has one
 # line for each cell, with these fields apart by tabs:
 #
-#   sheet  the name of the sheet: cursors or reliefs
+#   sheet  the name of the sheet: canvas, cursors, or reliefs
 #   cell   the name of the picture
 #   group  the cells of one group must differ, pixel for pixel
 #   note   a line under the names, or empty
@@ -55,6 +55,66 @@ foreach bw {1 2 4} {
         lappend cells [dict create sheet reliefs cell $r-$bw names [list "-relief $r"] note "-borderwidth $bw" group "width $bw"]
     }
 }
+
+# ---- The canvas ----
+# The styles of the lines of the canvas: the cap styles, the join
+# styles, the arrows, and the arc styles come from the message of a bad
+# value, so a new value of the code gets its cell. The dash patterns are
+# the forms of the manual page of Tk.
+proc choices {script} {
+    catch {uplevel #0 $script} msg
+    if {![regexp {must be (.*)$} $msg -> list]} { error "no list of values in: $msg" }
+    lmap v [split [string map {", or " ", " " or " ", "} $list] ,] { string trim $v }
+}
+proc cvs {} {
+    destroy .f
+    ttk::frame .f -padding 8
+    pack .f
+    canvas .f.c -width 90 -height 40 -highlightthickness 0 -borderwidth 0 -background [expr {$::scheme eq "dark" ? "#2b2b2b" : "white"}]
+    pack .f.c
+    return .f.c
+}
+set ink [expr {$scheme eq "dark" ? "#e6e6e6" : "black"}]
+canvas .probe
+foreach v [choices {.probe create line 0 0 1 1 -capstyle ?}] {
+    set c [cvs]
+    $c create line 20 20 70 20 -width 12 -capstyle $v -fill $ink
+    $c create line 20 20 70 20 -width 1 -fill red
+    shot canvas cap-$v
+    lappend cells [dict create sheet canvas cell cap-$v names [list "-capstyle $v"] note "-width 12" group cap]
+}
+foreach v [choices {.probe create line 0 0 1 1 -joinstyle ?}] {
+    set c [cvs]
+    $c create line 15 34 45 8 75 34 -width 10 -joinstyle $v -fill $ink
+    shot canvas join-$v
+    lappend cells [dict create sheet canvas cell join-$v names [list "-joinstyle $v"] note "-width 10" group join]
+}
+foreach v [choices {.probe create line 0 0 1 1 -arrow ?}] {
+    set c [cvs]
+    $c create line 15 20 75 20 -width 2 -arrow $v -fill $ink
+    shot canvas arrow-$v
+    lappend cells [dict create sheet canvas cell arrow-$v names [list "-arrow $v"] note "" group arrow]
+}
+foreach v [choices {.probe create arc 0 0 1 1 -style ?}] {
+    set c [cvs]
+    $c create arc 30 5 60 35 -start 30 -extent 240 -style $v -outline $ink -fill [expr {$v eq "arc" ? "" : "#4a90d9"}] -width 2
+    shot canvas style-$v
+    lappend cells [dict create sheet canvas cell style-$v names [list "-style $v"] note "-start 30 -extent 240" group style]
+}
+set n 0
+foreach v {. - -. -.. , _ {6 4} {2 4 8 4}} {
+    set c [cvs]
+    $c create line 8 20 82 20 -width 2 -dash $v -fill $ink
+    shot canvas dash-[incr n]
+    lappend cells [dict create sheet canvas cell dash-$n names [list "-dash {$v}"] note "-width 2" group dash]
+}
+foreach v {false true raw} {
+    set c [cvs]
+    $c create line 10 34 30 6 60 34 80 6 -width 2 -smooth $v -fill $ink
+    shot canvas smooth-$v
+    lappend cells [dict create sheet canvas cell smooth-$v names [list "-smooth $v"] note "" group smooth]
+}
+destroy .probe
 
 # ---- Cursors ----
 # A picture of each shape: ztk draws no cursor of its own, so the

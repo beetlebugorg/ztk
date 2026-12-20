@@ -30,73 +30,73 @@ for the parts that Tk 8.6 and Tk 9 share. The parts of Tk 9 only
 
 ## Widget options
 
-| Part | ztk | Check |
-|---|---|---|
-| The standard options (`-background` to `-yscrollcommand`) | yes | probe `options` |
-| `-closeenough`, `-confine`, `-height`, `-scrollregion`, `-state`, `-width`, `-xscrollincrement`, `-yscrollincrement` | yes | probe `options` |
-| The form of a synonym in `configure`: `{-bd borderWidth}` | repaired here (it gave `{-bd -borderwidth}`) | probe `options` |
+| Part | ztk | Check | Page |
+|---|---|---|---|
+| The standard options (`-background` to `-yscrollcommand`) | yes | probe `options` | [Options](../reference/canvas.tcl#options) |
+| `-closeenough`, `-confine`, `-height`, `-scrollregion`, `-state`, `-width`, `-xscrollincrement`, `-yscrollincrement` | yes | probe `options` | [Options](../reference/canvas.tcl#-scrollregion) |
+| The form of a synonym in `configure`: `{-bd borderWidth}` | repaired here (it gave `{-bd -borderwidth}`) | probe `options` | [Options](../reference/canvas.tcl#options) |
 
 ## Subcommands
 
-| Subcommand | ztk | Check |
-|---|---|---|
-| `addtag` (above, all, below, closest, enclosed, overlapping, withtag) | yes | probe `commands` |
-| `bbox` | yes | probe `commands` |
-| `bind` | yes | probe `commands` |
-| `canvasx`, `canvasy` | repaired here: the screen coordinate is a whole pixel, rounded away from zero, and the grid is the same on each side of zero | probe `commands`, `values` |
-| `cget`, `configure` | yes | probe `commands` |
-| `coords` | yes | probe `commands` |
-| `create` | repaired here: a create that fails on its coordinates or options uses an id, as in Tk | probe `values` |
-| `dchars`, `insert`, `rchars`, `index`, `icursor` | yes (text, line, polygon) | probe `commands` |
-| `delete`, `dtag`, `gettags`, `type` | yes | probe `commands` |
-| `find` (the same searches as `addtag`) | yes | probe `commands` |
-| `focus` | yes | probe `commands` |
-| `image` **9** | yes: as wish 9.1.0, with any subsample and zoom: the size is the whole part of the size times the zoom over the subsample; the message for an image that does not exist differs (docs/differences.md) | unit, probe `tk9` |
-| `imove` | yes | probe `commands` |
-| `itemcget`, `itemconfigure` | yes | probe `commands`, `values` |
-| `lower`, `raise` | yes | probe `commands` |
-| `move`, `moveto` | yes | probe `commands` |
-| `postscript` | yes: the options and the box from the manual page and runs of wish 8.6.16; the prolog and the drawing are ztk's own | unit |
-| `rotate` **9** | yes: as wish 9.1.0 | unit, probe `tk9` |
-| `scale` | yes | probe `commands` |
-| `scan` | yes | unit |
-| `select` (adjust, clear, from, item, to) | yes | probe `commands` |
-| `xview`, `yview` | yes | probe `commands` |
+| Subcommand | ztk | Check | Page |
+|---|---|---|---|
+| `addtag` (above, all, below, closest, enclosed, overlapping, withtag) | yes | probe `commands` | [`addtag`](../reference/canvas.tcl#subcommands) |
+| `bbox` | yes | probe `commands` | [`bbox`](../reference/canvas.tcl#subcommands) |
+| `bind` | yes | probe `commands` | [Bindings](../reference/canvas.tcl#bindings) |
+| `canvasx`, `canvasy` | repaired here: the screen coordinate is a whole pixel, rounded away from zero, and the grid is the same on each side of zero | probe `commands`, `values` | [`canvasx`](../reference/canvas.tcl#subcommands) |
+| `cget`, `configure` | yes | probe `commands` | [`configure`](../reference/canvas.tcl#subcommands) |
+| `coords` | yes | probe `commands` | [`coords`](../reference/canvas.tcl#subcommands) |
+| `create` | repaired here: a create that fails on its coordinates or options uses an id, as in Tk | probe `values` | [`create`](../reference/canvas.tcl#subcommands) |
+| `dchars`, `insert`, `rchars`, `index`, `icursor` | yes (text, line, polygon) | probe `commands` | [`index`](../reference/canvas.tcl#subcommands) |
+| `delete`, `dtag`, `gettags`, `type` | yes | probe `commands` | [`delete`](../reference/canvas.tcl#subcommands) |
+| `find` (the same searches as `addtag`) | yes | probe `commands` | [`find`](../reference/canvas.tcl#subcommands) |
+| `focus` | yes | probe `commands` | [`focus`](../reference/canvas.tcl#subcommands) |
+| `image` **9** | yes: as wish 9.1.0, with any subsample and zoom: the size is the whole part of the size times the zoom over the subsample; the message for an image that does not exist differs (docs/differences.md) | unit, probe `tk9` | [`image`](../reference/canvas.tcl#subcommands) |
+| `imove` | yes | probe `commands` | [`imove`](../reference/canvas.tcl#subcommands) |
+| `itemcget`, `itemconfigure` | yes | probe `commands`, `values` | [`itemconfigure`](../reference/canvas.tcl#subcommands) |
+| `lower`, `raise` | yes | probe `commands` | [`raise`](../reference/canvas.tcl#subcommands) |
+| `move`, `moveto` | yes | probe `commands` | [`move`](../reference/canvas.tcl#subcommands) |
+| `postscript` | yes: the options and the box from the manual page and runs of wish 8.6.16; the prolog and the drawing are ztk's own | unit | [`postscript`](../reference/canvas.tcl#subcommands) |
+| `rotate` **9** | yes: as wish 9.1.0 | unit, probe `tk9` | [`rotate`](../reference/canvas.tcl#subcommands) |
+| `scale` | yes | probe `commands` | [`scale`](../reference/canvas.tcl#subcommands) |
+| `scan` | yes | unit | [`scan`](../reference/canvas.tcl#subcommands) |
+| `select` (adjust, clear, from, item, to) | yes | probe `commands` | [`select`](../reference/canvas.tcl#subcommands) |
+| `xview`, `yview` | yes | probe `commands` | [`xview`](../reference/canvas.tcl#subcommands) |
 
 ## Tags, indices, and coordinates
 
-| Part | ztk | Check |
-|---|---|---|
-| Tag expressions: `&&`, `\|\|`, `^`, `!`, parentheses | yes | probe `commands` |
-| Indices: a number, `end`, `insert`, `sel.first`, `sel.last` | yes | probe `commands` |
-| Index `@x,y` of a line or a polygon: the first nearest point | repaired here (it gave an error) | probe `commands` |
-| Index `@x,y` of a text | yes | none (depends on the font) |
-| Dash patterns (`-dash` as a list or as `.,-_`) | yes | probe `values` |
-| The error of a bad dash list names the bad number | repaired here (it gave the whole list) | probe `values` |
+| Part | ztk | Check | Page |
+|---|---|---|---|
+| Tag expressions: `&&`, `\|\|`, `^`, `!`, parentheses | yes | probe `commands` | [Tag expressions](../reference/canvas.tcl#tag-expressions) |
+| Indices: a number, `end`, `insert`, `sel.first`, `sel.last` | yes | probe `commands` | [Indices](../reference/canvas.tcl#indices) |
+| Index `@x,y` of a line or a polygon: the first nearest point | repaired here (it gave an error) | probe `commands` | [Indices](../reference/canvas.tcl#indices) |
+| Index `@x,y` of a text | yes | none (depends on the font) | [Indices](../reference/canvas.tcl#indices) |
+| Dash patterns (`-dash` as a list or as `.,-_`) | yes | probe `values` | [Dash patterns](../reference/canvas.tcl#dash-patterns) |
+| The error of a bad dash list names the bad number | repaired here (it gave the whole list) | probe `values` | [Dash patterns](../reference/canvas.tcl#dash-patterns) |
 
 ## Item types and their options
 
 The list of options of each type and their defaults are the same as in
 Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
-| Item, option | ztk | Check |
-|---|---|---|
-| The default color of an item: `black` | repaired here (it gave `#000000`) | probe `options` |
-| `-width`, `-activewidth`, `-disabledwidth`: a double, and an error for a negative width | repaired here (it gave the text as given, and 0 for a negative width) | probe `values` |
-| arc `-start`, text `-angle`: in [0, 360) | repaired here | probe `values` |
-| arc `-extent`: the turns cut toward zero, so 360 is 0 | repaired here (it kept the value in [-360, 360]) | probe `values` |
-| line `-smooth`: `true`, `raw`, or `0` | repaired here | probe `values` |
-| line, polygon `-splinesteps`: in [1, 100] | repaired here | probe `values` |
-| arc `-height` **9** | yes: the chord is the points of the create or of the last `coords`, at create and at each later configure; a move or a scale does not change it, as in wish 9.1.0 | unit, probe `tk9` |
-| text `-angle`: the drawing, the box, the hit test, and `index @x,y` | yes: anticlockwise around the anchor, as in Tk 8.6.16; each glyph image is read under the turn, and the selection, the underline, and the cursor are turned boxes | unit |
-| `-stipple`, `-outlinestipple` and their active and disabled forms: the check of the name | yes: a bitmap of Tk or an @file, as in Tk | probe `values` |
-| The stipple of the fill and the outline of a rectangle, an oval, an arc, a polygon, and a line, after the state | yes: the pattern repeats from the origin of the canvas | unit |
-| The stipple of a text item | yes: each run of kept pixels of a glyph is a quad with its part of the atlas, and the underline keeps the stipple | unit |
-| `-offset`, `-outlineoffset`: the forms and the messages, and the text that `itemcget` gives | yes | probe `values` |
-| `-offset x,y` and a side (`n`, `se`, ...) move the pattern | yes | none |
-| `-offset #x,y` from the toplevel | yes: the origin is the point of the window | unit |
-| bitmap items: the bitmaps of Tk (`error`, `gray50`, ...) | yes | unit |
-| image, window items | yes | unit |
+| Item, option | ztk | Check | Page |
+|---|---|---|---|
+| The default color of an item: `black` | repaired here (it gave `#000000`) | probe `options` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| `-width`, `-activewidth`, `-disabledwidth`: a double, and an error for a negative width | repaired here (it gave the text as given, and 0 for a negative width) | probe `values` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| arc `-start`, text `-angle`: in [0, 360) | repaired here | probe `values` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| arc `-extent`: the turns cut toward zero, so 360 is 0 | repaired here (it kept the value in [-360, 360]) | probe `values` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| line `-smooth`: `true`, `raw`, or `0` | repaired here | probe `values` | [Smooth methods](../reference/canvas.tcl#smooth-methods) |
+| line, polygon `-splinesteps`: in [1, 100] | repaired here | probe `values` | [Smooth methods](../reference/canvas.tcl#smooth-methods) |
+| arc `-height` **9** | yes: the chord is the points of the create or of the last `coords`, at create and at each later configure; a move or a scale does not change it, as in wish 9.1.0 | unit, probe `tk9` | [`create`](../reference/canvas.tcl#subcommands) |
+| text `-angle`: the drawing, the box, the hit test, and `index @x,y` | yes: anticlockwise around the anchor, as in Tk 8.6.16; each glyph image is read under the turn, and the selection, the underline, and the cursor are turned boxes | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| `-stipple`, `-outlinestipple` and their active and disabled forms: the check of the name | yes: a bitmap of Tk or an @file, as in Tk | probe `values` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| The stipple of the fill and the outline of a rectangle, an oval, an arc, a polygon, and a line, after the state | yes: the pattern repeats from the origin of the canvas | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| The stipple of a text item | yes: each run of kept pixels of a glyph is a quad with its part of the atlas, and the underline keeps the stipple | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| `-offset`, `-outlineoffset`: the forms and the messages, and the text that `itemcget` gives | yes | probe `values` | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| `-offset x,y` and a side (`n`, `se`, ...) move the pattern | yes | none | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| `-offset #x,y` from the toplevel | yes: the origin is the point of the window | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| bitmap items: the bitmaps of Tk (`error`, `gray50`, ...) | yes | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
+| image, window items | yes | unit | [The options of each type](../reference/canvas.tcl#the-options-of-each-type) |
 
 ## Next
 
@@ -111,9 +111,14 @@ The reference page (`docs/reference/canvas.tcl`) has the sections of
 the manual page of Tk: the distances, the tag expressions, the display
 list, the indices, the dash patterns, the arrows, the cap and join
 styles, the smooth methods, the states, the bindings, and a table of
-the options of each item type. ztk#1453 has the parts that are still
-open: a link from each row of this audit to its place on the page, the
-contact sheet, and a picture compare with wish.
+the options of each item type, and each row of this audit links to
+its place on the page. The contact sheet of the lines of the canvas is
+`docs/sheets/canvas.md`. `tests/canvas-pixels.sh` compares the pixels
+of a scene of the item types and the line styles with wish 9.1.0: on
+2026-12-20, on a Linux x86_64 cloud host with Xvfb, 1.62% of the
+pixels differ by more than 64 in a channel, all on the edges, which
+ztk smooths and Tk built with no Xft does not. The check fails above
+2%.
 
 ## The reference
 
