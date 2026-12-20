@@ -157,6 +157,16 @@ test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#
     // A PNG keeps the colors and the alpha.
     _ = try h.eval("image create photo r -data [a data -format png]; image create photo r2 -data [p data -format png -from 1 0]");
     try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[r data] eq [a data]}] [expr {[r data -background #0000ff] eq [a data -background #0000ff]}] [expr {[r2 data] eq [p data -from 1 0]}]"));
+    // An empty photo gives a PNG with no panic, as in wish, which
+    // cannot read it back (#2464).
+    try t.expectEqualStrings("1 1 1", try h.eval(
+        \\lmap {w h} {0 0 0 5 5 0} {
+        \\    image create photo e -width $w -height $h
+        \\    set d [e data -format png]
+        \\    image delete e
+        \\    catch {image create photo e2 -data $d}
+        \\}
+    ));
     // A WebP, an addition of ztk, keeps the colors and the alpha too.
     _ = try h.eval("image create photo w -data [a data -format webp]; image create photo w2 -data [p data -format webp -from 1 0]");
     try t.expectEqualStrings("1 1 1 WEBP", try h.eval("list [expr {[w data] eq [a data]}] [expr {[w data -background #0000ff] eq [a data -background #0000ff]}] [expr {[w2 data] eq [p data -from 1 0]}] [string range [a data -format webp] 8 11]"));

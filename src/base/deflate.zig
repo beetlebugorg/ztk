@@ -337,7 +337,8 @@ pub fn zlib(gpa: std.mem.Allocator, data: []const u8, row: usize, pixel: usize) 
     var tokens = try gpa.alloc(Token, block_tokens);
     defer gpa.free(tokens);
     var nt: usize = 0;
-    const cands = [_]usize{ pixel, row, row - pixel, row + pixel };
+    // An empty row gives no distance of a row: `best` skips 0.
+    const cands = [_]usize{ pixel, row, row -| pixel, row + pixel };
     var i: usize = 0;
     var wrote = false;
     while (i < data.len) {
@@ -408,6 +409,14 @@ test "deflate: flat, gradient, random, and empty data come back the same" {
     _ = try roundTrip(data, row, 4);
     _ = try roundTrip(data[0..0], row, 4);
     _ = try roundTrip(data[0..2], row, 4);
+}
+
+test "deflate: the rows of an empty photo, shorter than a pixel (#2464)" {
+    // Width 0: each row is its filter byte.
+    const rows: [5]u8 = @splat(0);
+    _ = try roundTrip(&rows, 1, 4);
+    _ = try roundTrip(rows[0..0], 1, 4);
+    _ = try roundTrip(rows[0..0], 21, 4);
 }
 
 test "deflate: matches at the largest distance, long runs, and block edges come back the same" {
