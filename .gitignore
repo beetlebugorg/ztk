@@ -30,6 +30,7 @@ __pycache__/
 /bindings/c/ztk/
 /bindings/c/ztk.h
 /bindings/go/*_gen.go
+/bindings/go/*_gen.c
 /bindings/go/tk/*_gen.go
 /bindings/go/tk/tk.go
 /bindings/go/include/
