@@ -330,7 +330,7 @@ pub fn cmdDump(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Val
         }
     }
     const rest = argv[i..];
-    if (rest.len != 1 and rest.len != 2) return it.fail("Usage: {s} dump ?-all -image -text -mark -tag -window? ?-command script? index ?index2?", .{w.path});
+    if (rest.len != 1 and rest.len != 2) return it.failCode("TCL WRONGARGS", "Usage: {s} dump ?-all -image -text -mark -tag -window? ?-command script? index ?index2?", .{w.path});
     if (!want_text and !want_mark and !want_tag and !want_image and !want_window) {
         want_text = true;
         want_mark = true;
