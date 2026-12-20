@@ -453,7 +453,8 @@ command ttk::combobox {
             ttk::combobox .tcbwi30 -width 30
             expr {[winfo reqwidth .tcbwi30] > [winfo reqwidth .tcbwi]}
         } 1
-        error {ttk::combobox .tcbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {ttk::combobox .tcbwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::combobox .tcbwi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -xscrollcommand {
         value PREFIX

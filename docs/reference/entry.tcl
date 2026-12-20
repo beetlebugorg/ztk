@@ -313,7 +313,8 @@ command entry {
             entry .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {entry .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {entry .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {entry .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertontime {
         value N
@@ -329,7 +330,8 @@ command entry {
             entry .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {entry .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {entry .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {entry .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertwidth {
         value DISTANCE
@@ -608,7 +610,8 @@ command entry {
             entry .width -width 5
             .width cget -width
         } 5
-        error {entry .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {entry .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {entry .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -xscrollcommand {
         value SCRIPT

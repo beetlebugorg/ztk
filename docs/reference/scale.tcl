@@ -159,7 +159,8 @@ command scale {
             scale .digits -digits 5
             .digits cget -digits
         } 5
-        error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {scale .digits2 -digits x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -font {
         look {TkDefaultFont {Helvetica 16 bold}} -with {-variable ::ref::level -to 100}
@@ -345,7 +346,8 @@ command scale {
             scale .repeatdelay -repeatdelay 5
             .repeatdelay cget -repeatdelay
         } 5
-        error {scale .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {scale .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {scale .repeatdelay2 -repeatdelay x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -repeatinterval {
         value N
@@ -361,7 +363,8 @@ command scale {
             scale .repeatinterval -repeatinterval 5
             .repeatinterval cget -repeatinterval
         } 5
-        error {scale .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {scale .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {scale .repeatinterval2 -repeatinterval x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -resolution {
         value NUMBER

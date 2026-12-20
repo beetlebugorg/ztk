@@ -62,7 +62,8 @@ command message {
             message .aspectwide -text "one two three four five six seven eight" -aspect 400
             expr {[winfo reqwidth .aspectwide] > [winfo reqwidth .aspect]}
         } 1 -note {A larger aspect gives a wider message.}
-        error {message .aspect2 -aspect x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {message .aspect2 -aspect x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {message .aspect2 -aspect x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -background {
         look {#fde68a #bfdbfe} -with {-text Note}

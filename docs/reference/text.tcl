@@ -167,7 +167,8 @@ command text {
             text .endline3 -endline 5
             .endline3 cget -endline
         } {}
-        error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .endline2 -endline x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -exportselection {
         value BOOLEAN
@@ -350,7 +351,8 @@ command text {
             text .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {text .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertontime {
         value N
@@ -366,7 +368,8 @@ command text {
             text .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {text .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertunfocussed {
         value WORD
@@ -433,7 +436,8 @@ command text {
             text .maxundo -maxundo 5
             .maxundo cget -maxundo
         } 5
-        error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .maxundo2 -maxundo x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -padx {
         look {1 8 16} -with {-width 24 -height 3}
@@ -622,7 +626,8 @@ command text {
             text .startline -startline 2
             .startline cget -startline
         } 2
-        error {text .startline2 -startline x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .startline2 -startline x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .startline2 -startline x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -state {
         value STATE
@@ -724,7 +729,8 @@ command text {
             text .width -width 5
             .width cget -width
         } 5
-        error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {text .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -wrap {
         look {none char word} -with {-width 14 -height 4}

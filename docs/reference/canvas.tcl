@@ -301,7 +301,8 @@ command canvas {
             canvas .insertofftime -insertofftime 5
             .insertofftime cget -insertofftime
         } 5
-        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {canvas .insertofftime2 -insertofftime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertontime {
         value N
@@ -317,7 +318,8 @@ command canvas {
             canvas .insertontime -insertontime 5
             .insertontime cget -insertontime
         } 5
-        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER}
+        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {canvas .insertontime2 -insertontime x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -insertwidth {
         value DISTANCE
