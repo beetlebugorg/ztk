@@ -65,7 +65,7 @@ lappend internal ztk::canvas
 set aliases {ztk::flex flex}
 # The commands whose page is an entry of docs/reference (the widget
 # reference), not a page of docs/commands.
-lappend internal ztk::badge ztk::toast ztk::webview
+lappend internal ztk::badge ztk::toast ztk::webview ztk::chart
 set internalNs {ztk::priv:: ztk::dialog:: ztk::claude:: ztk::wasm::glue:: ztk::wasm::tk:: ztk::wasm::native::}
 
 # The files below DIR whose names match PATTERN.

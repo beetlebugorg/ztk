@@ -1071,7 +1071,7 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     var n: u32 = 0;
     const h = try c.create("button", 0, &.{});
     const v = try c.callbackValueOf(api.Press, Count.press, &n, h);
-    try c.configure(h, &.{ .{ .str = "-command" }, v });
+    try c.setSeries(h, &.{ .{ .str = "-command" }, v });
     const path = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
     var buf: [128]u8 = undefined;
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} invoke; {s} invoke", .{ path, path }));
@@ -1258,4 +1258,38 @@ test "api: a call of a native command of the C ABI looks up no command" {
     defer _ = ui.it.eval("rename bindtags {}; rename tk_bindtags bindtags") catch {};
     const exp = @import("../abi_export.zig");
     try t.expectEqualStrings(".f Frame . all", try exp.CallOf(api.call_decls.bindtags_get).run(&c, .{f}));
+}
+
+test "api: the series of a chart from Zig and from Tcl" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const c = try api.Chart.create(&ui, ui.root(), .{});
+    try c.addSeries(.{ .name = "open", .values = "3 5 {} 6" });
+    try c.addSeries(.{ .name = "avg", .kind = .line, .values = "2 3.5", .label = "Average", .dash = 1 });
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectEqualStrings("avg", try c.seriesName(1));
+    var buf: [128]u8 = undefined;
+    const ev = struct {
+        fn f(u: *api.Ui, b: []u8, comptime fmt: []const u8, path: []const u8) ![]const u8 {
+            return u.it.str(try u.it.eval(try std.fmt.bufPrint(b, fmt, .{path})));
+        }
+    }.f;
+    const p = c.widget.path;
+    try t.expectEqualStrings("3 5 {} 6", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("line", try ev(&ui, &buf, "{s} series cget avg -kind", p));
+    try t.expectEqualStrings("1", try ev(&ui, &buf, "{s} series cget avg -dash", p));
+    try c.setSeries(.{ .name = "open", .values = "1 2", .color = "#102030" });
+    try t.expectEqualStrings("1 2", try ev(&ui, &buf, "{s} series cget open -values", p));
+    try t.expectEqualStrings("#102030", try ev(&ui, &buf, "{s} series cget open -color", p));
+    // Tcl adds a series, and Zig sees it.
+    _ = try ev(&ui, &buf, "{s} series add done -values {{4 4}}", p);
+    try t.expectEqualStrings("open avg done", try ev(&ui, &buf, "{s} series names", p));
+    try c.deleteSeries("avg");
+    try t.expectEqual(@as(usize, 2), try c.seriesCount());
+    try t.expectError(error.NoSeries, c.deleteSeries("avg"));
+    try t.expectError(error.SeriesExists, c.addSeries(.{ .name = "open" }));
+    try t.expectError(error.BadValue, c.addSeries(.{ .name = "bad", .values = "1 x" }));
+    try t.expectError(error.NoSeries, c.seriesName(5));
+    try ui.update();
 }

@@ -117,6 +117,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 ztk adds these commands and options. [The ztk:: commands](commands/README.md) lists the reference page of each.
 
 - `ztk::badge`, a short label in a pill with a tone ([`ztk::badge`](reference/ztk-badge.tcl)).
+- `ztk::chart`, bars and lines with axes, a title, and a legend ([`ztk::chart`](reference/ztk-chart.tcl)).
 - `ztk::terminal`, a terminal widget on libghostty-vt, with `-shell` for the shell of ztcl ([Terminal](widgets/terminal.md)).
 - `ztk::webview`, the web view of the system in a widget, with calls and events between Tcl and the page ([Web view](widgets/webview.md)).
 - `ztk::pdfview`, a viewer of the pages of a PDF document of `ztcl::pdf`, with a zoom and the keys of a viewer. It builds a page only when the page comes into view ([`ztk::pdfview`](commands/pdfview.md)).
