@@ -1,0 +1,1 @@
+- **Canvas text, image, and bitmap items follow `-transform`** (#1242): they turn, scale, and skew with the matrix of the item, as the shapes did.
