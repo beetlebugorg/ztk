@@ -14,7 +14,65 @@ command canvas {
 
         Many widget commands take a TAGORID: an item ID, a tag, or an expression of tags. A tag is a name that a script gives to items with `-tags` or `addtag`. Each item has the tag `all`, and the item under the pointer has the tag `current`. An expression joins tags with `&&`, `||`, `^`, `!`, and parentheses, such as `{box && !round}`.
 
-        The item types are `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`. The `create` command lists the options of each type.
+        The item types of Tk are `arc`, `bitmap`, `image`, `line`, `oval`, `polygon`, `rectangle`, `text`, and `window`. ztk adds `path` and `picture` (see `create`). The sections below give the rules that the types share, then the options of each type of Tk.
+
+        ### Coordinates and distances
+
+        A coordinate or a distance is a number of pixels, or a number with a unit: `c` for centimeters, `i` for inches, `m` for millimeters, and `p` for points (1/72 inch), such as `2c`. The unit uses the `tk scaling` of the window. `coords` gives the coordinates in pixels, as numbers with a fraction.
+
+        ### Tag expressions
+
+        A TAGORID is an ID, a tag, or an expression of tags. In an expression, `&&` is and, `||` is or, `^` is exclusive or, `!` is not, and parentheses group the parts. A word in double quotes is a tag even when it looks like an operator. An item matches the expression when its tags make the expression true. A command that acts on one item takes the lowest matching item of the display list.
+
+        ### The display list
+
+        The items are in one list, the display list, from the bottom to the top. An item draws over the items below it. A new item goes to the top. `raise` and `lower` move items in the list, and `find all` gives the IDs in its order. A window item draws over each other item, as a child widget does in Tk.
+
+        ### Indices
+
+        A text item has an index for each character, and a line or a polygon has one for each coordinate. An index is a number from 0, `end` (after the last), `insert` (the insertion cursor of a text), `sel.first` and `sel.last` (the selection of a text), or `@X,Y` (the character or the coordinate nearest to that point of the canvas). With Tcl 9.1 an index of a text can also be an expression such as `end-1` or `2+3`. `index`, `insert`, `dchars`, `rchars`, `icursor`, and `select` take an index.
+
+        ### Dash patterns
+
+        `-dash` and its active and disabled forms take a list of numbers of pixels, the lengths of the dashes and the gaps in turn, such as `{6 4}`, or a text of the characters `.` `,` `-` `_` and space, such as `-.`, where each character is a dash and a gap of a length that follows the width of the line. `-dashoffset` starts the pattern that many pixels in. An empty value draws a solid line.
+
+        ### Arrows
+
+        `-arrow` of a line puts an arrowhead at the `first` point, the `last` point, `both`, or `none`. `-arrowshape {A B C}` gives its size: A is the length along the line from the tip to where the head meets the line, B the length from the tip to the back corners, and C the distance of the corners from the line.
+
+        ### Cap and join styles
+
+        `-capstyle` gives the ends of a line: `butt` stops at the point, `projecting` goes on half the width past it, and `round` puts a half circle there. `-joinstyle` gives the corners of a line or a polygon: `bevel` cuts the corner, `miter` makes a sharp point, and `round` makes a rounded corner.
+
+        ### Smooth methods
+
+        `-smooth` of a line or a polygon takes a boolean or a method. `true` or `bezier` draws a curve through the middle points of the segments, with a quadratic curve for each corner; `raw` takes the points as the control points of cubic curves, three for each curve. `-splinesteps` gives the count of straight segments for each curve, from 1 to 100.
+
+        ### States
+
+        `-state` of an item is `normal`, `disabled`, `hidden`, or empty, which takes the `-state` of the canvas. A hidden item does not draw and matches no point. A disabled item draws with its `-disabled` options and gets no event. An item under the pointer in the normal state is active, and draws with its `-active` options, such as `-activefill`. An empty `-active` or `-disabled` option takes the normal option.
+
+        ### Bindings
+
+        `bind` puts a binding of the mouse or of the keys on the items of a tag or an ID. A mouse event goes to the `current` item, the item under the pointer; a key event goes to the item of `focus`. `<Enter>` and `<Leave>` come when `current` changes. When an item has bindings for the same event on more than one of its tags, each of them runs: first the binding of `all`, then those of its other tags in the order of `-tags`, then the binding of its ID.
+
+        ### The options of each type
+
+        Each type has `-tags`, a list of tags, and `-state`. The options with an `-active` and a `-disabled` form are marked: such an option `-X` also has `-activeX` and `-disabledX`.
+
+        | Type | Coordinates | Options |
+        |---|---|---|
+        | `arc` | The two corners of the box of its oval | `-start` and `-extent` in degrees; `-style` `pieslice`, `chord`, or `arc`; `-height` with Tcl 9.1; the options of a `rectangle` |
+        | `bitmap` | One point | `-bitmap`*, `-foreground`*, `-background`*, `-anchor` |
+        | `image` | One point | `-image`*, `-anchor` |
+        | `line` | Two or more points | `-fill`*, `-width`*, `-dash`*, `-stipple`*, `-dashoffset`, `-offset`, `-arrow`, `-arrowshape`, `-capstyle`, `-joinstyle`, `-smooth`, `-splinesteps` |
+        | `oval` | The two corners of its box | The options of a `rectangle` |
+        | `polygon` | Three or more points | The options of a `rectangle`, with a `-fill` of black, and `-joinstyle`, `-smooth`, `-splinesteps` |
+        | `rectangle` | Two corners | `-fill`*, `-outline`*, `-width`*, `-dash`*, `-stipple`*, `-outlinestipple`*, `-dashoffset`, `-offset`, `-outlineoffset` |
+        | `text` | One point | `-text`, `-font`, `-fill`*, `-stipple`*, `-anchor`, `-justify`, `-width` (the wrap length, 0 for none), `-underline`, `-angle`, `-offset` |
+        | `window` | One point | `-window`, `-width`, `-height`, `-anchor` |
+
+        An option with * has an `-active` and a `-disabled` form. `-anchor` is `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, or `center`: the part of the item that is at its point. `-stipple` names a bitmap that masks the fill, and `-offset` moves the start of its pattern (see the widget option `-offset`).
 
         The parent of PATHNAME must exist, and PATHNAME must not. A canvas is a `Canvas` in CSS and for the option database.
     }

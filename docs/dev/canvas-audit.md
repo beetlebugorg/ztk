@@ -107,8 +107,13 @@ open: the codes of the widget options `-confine`, `-width`, and
 (Tk 8.6); `bind` of an unknown event, which Tk takes with no error; and
 the message of `addtag` with no tag.
 
-ztk#1453 has the parts that are still open: the sections of the reference page for each item type, the contact sheet,
-and a picture compare with wish.
+The reference page (`docs/reference/canvas.tcl`) has the sections of
+the manual page of Tk: the distances, the tag expressions, the display
+list, the indices, the dash patterns, the arrows, the cap and join
+styles, the smooth methods, the states, the bindings, and a table of
+the options of each item type. ztk#1453 has the parts that are still
+open: a link from each row of this audit to its place on the page, the
+contact sheet, and a picture compare with wish.
 
 ## The reference
 
