@@ -410,7 +410,7 @@ fn checkButtonSize(w: *Widget, it: *ztcl.Interp, pending: []const Pending) ztcl.
         const r = if (pic)
             failPixels(it, "TK VALUE PIXELS", t, false)
         else
-            failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{t});
+            notInt(it, t);
         // Tk 9.1 quotes the name (ConfigureButton of tkButton.c and
         // ConfigureMenuButton of tkMenubutton.c).
         if (it.tcl9()) it.startContext("\n    (processing \"{s}\" option)", .{n}) else it.startContext("\n    (processing {s} option)", .{n});
@@ -488,7 +488,7 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 return .{ .int = v };
             }
             const v = std.fmt.parseInt(i64, std.mem.trim(u8, text, " "), 0) catch
-                return failCode(it, "TCL VALUE INTEGER", null, "expected integer but got \"{s}\"", .{text});
+                return notInt(it, text);
             return .{ .int = v };
         },
         .pixels => {

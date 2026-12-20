@@ -12728,8 +12728,8 @@
 9.1	button	.w cget -foreground	crc:3252116804	same
 9.1		button .w -height 3	crc:1619565830	same
 9.1		button .w -height -1	crc:1619565830	same
-9.1		button .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		button .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		button .w -height 1.5	crc:3776146348	same
+9.1		button .w -height x	crc:3868657917	same
 9.1	button	.w cget -height	crc:1583389431	same
 9.1		button .w -highlightbackground red	crc:1619565830	same
 9.1		button .w -highlightbackground #123456	crc:1619565830	same
@@ -12779,13 +12779,13 @@
 9.1	button	.w cget -relief	0 flat {}	differs
 9.1		button .w -repeatdelay 3	crc:1619565830	same
 9.1		button .w -repeatdelay -1	crc:1619565830	same
-9.1		button .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		button .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		button .w -repeatdelay 1.5	crc:3776146348	same
+9.1		button .w -repeatdelay x	crc:3868657917	same
 9.1	button	.w cget -repeatdelay	crc:1583389431	same
 9.1		button .w -repeatinterval 3	crc:1619565830	same
 9.1		button .w -repeatinterval -1	crc:1619565830	same
-9.1		button .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		button .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		button .w -repeatinterval 1.5	crc:3776146348	same
+9.1		button .w -repeatinterval x	crc:3868657917	same
 9.1	button	.w cget -repeatinterval	crc:1583389431	same
 9.1		button .w -state normal	crc:1619565830	same
 9.1		button .w -state disabled	crc:1619565830	same
@@ -12813,8 +12813,8 @@
 9.1	button	.w cget -underline	0 -1 {}	differs
 9.1		button .w -width 3	crc:1619565830	same
 9.1		button .w -width -1	crc:1619565830	same
-9.1		button .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		button .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		button .w -width 1.5	crc:3776146348	same
+9.1		button .w -width x	crc:3868657917	same
 9.1	button	.w cget -width	crc:1583389431	same
 9.1		button .w -wraplength 10	crc:1619565830	same
 9.1		button .w -wraplength 1c	crc:1619565830	same
@@ -12917,8 +12917,8 @@
 9.1	checkbutton	.w cget -foreground	crc:3252116804	same
 9.1		checkbutton .w -height 3	crc:1619565830	same
 9.1		checkbutton .w -height -1	crc:1619565830	same
-9.1		checkbutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		checkbutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		checkbutton .w -height 1.5	crc:3776146348	same
+9.1		checkbutton .w -height x	crc:3868657917	same
 9.1	checkbutton	.w cget -height	crc:1583389431	same
 9.1		checkbutton .w -highlightbackground red	crc:1619565830	same
 9.1		checkbutton .w -highlightbackground #123456	crc:1619565830	same
@@ -13035,8 +13035,8 @@
 9.1	checkbutton	.w cget -variable	crc:1487141491	same
 9.1		checkbutton .w -width 3	crc:1619565830	same
 9.1		checkbutton .w -width -1	crc:1619565830	same
-9.1		checkbutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		checkbutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		checkbutton .w -width 1.5	crc:3776146348	same
+9.1		checkbutton .w -width x	crc:3868657917	same
 9.1	checkbutton	.w cget -width	crc:1583389431	same
 9.1		checkbutton .w -wraplength 10	crc:1619565830	same
 9.1		checkbutton .w -wraplength 1c	crc:1619565830	same
@@ -13191,13 +13191,13 @@
 9.1	entry	.w cget -insertborderwidth	crc:1583389431	same
 9.1		entry .w -insertofftime 3	crc:1619565830	same
 9.1		entry .w -insertofftime -1	crc:1619565830	same
-9.1		entry .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		entry .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		entry .w -insertofftime 1.5	crc:3776146348	same
+9.1		entry .w -insertofftime x	crc:3868657917	same
 9.1	entry	.w cget -insertofftime	crc:646212592	same
 9.1		entry .w -insertontime 3	crc:1619565830	same
 9.1		entry .w -insertontime -1	crc:1619565830	same
-9.1		entry .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		entry .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		entry .w -insertontime 1.5	crc:3776146348	same
+9.1		entry .w -insertontime x	crc:3868657917	same
 9.1	entry	.w cget -insertontime	crc:1984559683	same
 9.1		entry .w -insertwidth 10	crc:1619565830	same
 9.1		entry .w -insertwidth 1c	crc:1619565830	same
@@ -13276,8 +13276,8 @@
 9.1	entry	.w cget -validatecommand	crc:4291182041	same
 9.1		entry .w -width 3	crc:1619565830	same
 9.1		entry .w -width -1	crc:1619565830	same
-9.1		entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		entry .w -width 1.5	crc:3776146348	same
+9.1		entry .w -width x	crc:3868657917	same
 9.1	entry	.w cget -width	crc:3277555457	same
 9.1		entry .w -xscrollcommand x	crc:1619565830	same
 9.1		entry .w -xscrollcommand 1	crc:1619565830	same
@@ -13614,8 +13614,8 @@
 9.1	label	.w cget -foreground	crc:3252116804	same
 9.1		label .w -height 3	crc:1619565830	same
 9.1		label .w -height -1	crc:1619565830	same
-9.1		label .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		label .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		label .w -height 1.5	crc:3776146348	same
+9.1		label .w -height x	crc:3868657917	same
 9.1	label	.w cget -height	crc:1583389431	same
 9.1		label .w -highlightbackground red	crc:1619565830	same
 9.1		label .w -highlightbackground #123456	crc:1619565830	same
@@ -13688,8 +13688,8 @@
 9.1	label	.w cget -underline	0 -1 {}	differs
 9.1		label .w -width 3	crc:1619565830	same
 9.1		label .w -width -1	crc:1619565830	same
-9.1		label .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		label .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		label .w -width 1.5	crc:3776146348	same
+9.1		label .w -width x	crc:3868657917	same
 9.1	label	.w cget -width	crc:1583389431	same
 9.1		label .w -wraplength 10	crc:1619565830	same
 9.1		label .w -wraplength 1c	crc:1619565830	same
@@ -13854,8 +13854,8 @@
 9.1	listbox	.w cget -foreground	crc:3252116804	same
 9.1		listbox .w -height 3	crc:1619565830	same
 9.1		listbox .w -height -1	crc:1619565830	same
-9.1		listbox .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		listbox .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		listbox .w -height 1.5	crc:3776146348	same
+9.1		listbox .w -height x	crc:3868657917	same
 9.1	listbox	.w cget -height	crc:2231107025	same
 9.1		listbox .w -highlightbackground red	crc:1619565830	same
 9.1		listbox .w -highlightbackground #123456	crc:1619565830	same
@@ -13928,8 +13928,8 @@
 9.1	listbox	.w cget -takefocus	crc:4291182041	same
 9.1		listbox .w -width 3	crc:1619565830	same
 9.1		listbox .w -width -1	crc:1619565830	same
-9.1		listbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		listbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		listbox .w -width 1.5	crc:3776146348	same
+9.1		listbox .w -width x	crc:3868657917	same
 9.1	listbox	.w cget -width	crc:3277555457	same
 9.1		listbox .w -xscrollcommand x	crc:1619565830	same
 9.1		listbox .w -xscrollcommand 1	crc:1619565830	same
@@ -14568,8 +14568,8 @@
 9.1	menubutton	.w cget -foreground	crc:3252116804	same
 9.1		menubutton .w -height 3	crc:1619565830	same
 9.1		menubutton .w -height -1	crc:1619565830	same
-9.1		menubutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		menubutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		menubutton .w -height 1.5	crc:3776146348	same
+9.1		menubutton .w -height x	crc:3868657917	same
 9.1	menubutton	.w cget -height	crc:1583389431	same
 9.1		menubutton .w -highlightbackground red	crc:1619565830	same
 9.1		menubutton .w -highlightbackground #123456	crc:1619565830	same
@@ -14653,8 +14653,8 @@
 9.1	menubutton	.w cget -underline	0 -1 {}	differs
 9.1		menubutton .w -width 3	crc:1619565830	same
 9.1		menubutton .w -width -1	crc:1619565830	same
-9.1		menubutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		menubutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		menubutton .w -width 1.5	crc:3776146348	same
+9.1		menubutton .w -width x	crc:3868657917	same
 9.1	menubutton	.w cget -width	crc:1583389431	same
 9.1		menubutton .w -wraplength 10	crc:1619565830	same
 9.1		menubutton .w -wraplength 1c	crc:1619565830	same
@@ -14673,8 +14673,8 @@
 9.1	message	.w cget -anchor	crc:4038715783	same
 9.1		message .w -aspect 3	crc:1619565830	same
 9.1		message .w -aspect -1	crc:1619565830	same
-9.1		message .w -aspect 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		message .w -aspect x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		message .w -aspect 1.5	crc:3776146348	same
+9.1		message .w -aspect x	crc:3868657917	same
 9.1	message	.w cget -aspect	crc:2745976203	same
 9.1		message .w -background red	crc:1619565830	same
 9.1		message .w -background #123456	crc:1619565830	same
@@ -15039,8 +15039,8 @@
 9.1	radiobutton	.w cget -foreground	crc:3252116804	same
 9.1		radiobutton .w -height 3	crc:1619565830	same
 9.1		radiobutton .w -height -1	crc:1619565830	same
-9.1		radiobutton .w -height 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		radiobutton .w -height x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		radiobutton .w -height 1.5	crc:3776146348	same
+9.1		radiobutton .w -height x	crc:3868657917	same
 9.1	radiobutton	.w cget -height	crc:1583389431	same
 9.1		radiobutton .w -highlightbackground red	crc:1619565830	same
 9.1		radiobutton .w -highlightbackground #123456	crc:1619565830	same
@@ -15152,8 +15152,8 @@
 9.1	radiobutton	.w cget -variable	crc:572056165	same
 9.1		radiobutton .w -width 3	crc:1619565830	same
 9.1		radiobutton .w -width -1	crc:1619565830	same
-9.1		radiobutton .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		radiobutton .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		radiobutton .w -width 1.5	crc:3776146348	same
+9.1		radiobutton .w -width x	crc:3868657917	same
 9.1	radiobutton	.w cget -width	crc:1583389431	same
 9.1		radiobutton .w -wraplength 10	crc:1619565830	same
 9.1		radiobutton .w -wraplength 1c	crc:1619565830	same
@@ -15257,8 +15257,8 @@
 9.1	scale	.w cget -cursor	crc:4291182041	same
 9.1		scale .w -digits 3	crc:1619565830	same
 9.1		scale .w -digits -1	crc:1619565830	same
-9.1		scale .w -digits 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		scale .w -digits x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		scale .w -digits 1.5	crc:3776146348	same
+9.1		scale .w -digits x	crc:3868657917	same
 9.1	scale	.w cget -digits	crc:1583389431	same
 9.1		scale .w -font {Helvetica 12}	crc:1619565830	same
 9.1		scale .w -font {}	crc:3652728750	same
@@ -15311,13 +15311,13 @@
 9.1	scale	.w cget -relief	crc:1008960190	same
 9.1		scale .w -repeatdelay 3	crc:1619565830	same
 9.1		scale .w -repeatdelay -1	crc:1619565830	same
-9.1		scale .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		scale .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		scale .w -repeatdelay 1.5	crc:3776146348	same
+9.1		scale .w -repeatdelay x	crc:3868657917	same
 9.1	scale	.w cget -repeatdelay	crc:646212592	same
 9.1		scale .w -repeatinterval 3	crc:1619565830	same
 9.1		scale .w -repeatinterval -1	crc:1619565830	same
-9.1		scale .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		scale .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		scale .w -repeatinterval 1.5	crc:3776146348	same
+9.1		scale .w -repeatinterval x	crc:3868657917	same
 9.1	scale	.w cget -repeatinterval	crc:1800194811	same
 9.1		scale .w -resolution 2.5	crc:1619565830	same
 9.1		scale .w -resolution -1	crc:1619565830	same
@@ -15500,13 +15500,13 @@
 9.1	scrollbar	.w cget -relief	crc:3364733620	same
 9.1		scrollbar .w -repeatdelay 3	crc:1619565830	same
 9.1		scrollbar .w -repeatdelay -1	crc:1619565830	same
-9.1		scrollbar .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		scrollbar .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		scrollbar .w -repeatdelay 1.5	crc:3776146348	same
+9.1		scrollbar .w -repeatdelay x	crc:3868657917	same
 9.1	scrollbar	.w cget -repeatdelay	crc:646212592	same
 9.1		scrollbar .w -repeatinterval 3	crc:1619565830	same
 9.1		scrollbar .w -repeatinterval -1	crc:1619565830	same
-9.1		scrollbar .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		scrollbar .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		scrollbar .w -repeatinterval 1.5	crc:3776146348	same
+9.1		scrollbar .w -repeatinterval x	crc:3868657917	same
 9.1	scrollbar	.w cget -repeatinterval	crc:1800194811	same
 9.1		scrollbar .w -takefocus x	crc:1619565830	same
 9.1		scrollbar .w -takefocus 1	crc:1619565830	same
@@ -15726,13 +15726,13 @@
 9.1	spinbox	.w cget -insertborderwidth	crc:1583389431	same
 9.1		spinbox .w -insertofftime 3	crc:1619565830	same
 9.1		spinbox .w -insertofftime -1	crc:1619565830	same
-9.1		spinbox .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		spinbox .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		spinbox .w -insertofftime 1.5	crc:3776146348	same
+9.1		spinbox .w -insertofftime x	crc:3868657917	same
 9.1	spinbox	.w cget -insertofftime	crc:646212592	same
 9.1		spinbox .w -insertontime 3	crc:1619565830	same
 9.1		spinbox .w -insertontime -1	crc:1619565830	same
-9.1		spinbox .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		spinbox .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		spinbox .w -insertontime 1.5	crc:3776146348	same
+9.1		spinbox .w -insertontime x	crc:3868657917	same
 9.1	spinbox	.w cget -insertontime	crc:1984559683	same
 9.1		spinbox .w -insertwidth 10	crc:1619565830	same
 9.1		spinbox .w -insertwidth 1c	crc:1619565830	same
@@ -15766,13 +15766,13 @@
 9.1	spinbox	.w cget -readonlybackground	crc:2972249336	same
 9.1		spinbox .w -repeatdelay 3	crc:1619565830	same
 9.1		spinbox .w -repeatdelay -1	crc:1619565830	same
-9.1		spinbox .w -repeatdelay 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		spinbox .w -repeatdelay x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		spinbox .w -repeatdelay 1.5	crc:3776146348	same
+9.1		spinbox .w -repeatdelay x	crc:3868657917	same
 9.1	spinbox	.w cget -repeatdelay	crc:998333256	same
 9.1		spinbox .w -repeatinterval 3	crc:1619565830	same
 9.1		spinbox .w -repeatinterval -1	crc:1619565830	same
-9.1		spinbox .w -repeatinterval 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		spinbox .w -repeatinterval x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		spinbox .w -repeatinterval 1.5	crc:3776146348	same
+9.1		spinbox .w -repeatinterval x	crc:3868657917	same
 9.1	spinbox	.w cget -repeatinterval	crc:1800194811	same
 9.1		spinbox .w -selectbackground red	crc:1619565830	same
 9.1		spinbox .w -selectbackground #123456	crc:1619565830	same
@@ -15825,8 +15825,8 @@
 9.1	spinbox	.w cget -values	crc:4291182041	same
 9.1		spinbox .w -width 3	crc:1619565830	same
 9.1		spinbox .w -width -1	crc:1619565830	same
-9.1		spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		spinbox .w -width 1.5	crc:3776146348	same
+9.1		spinbox .w -width x	crc:3868657917	same
 9.1	spinbox	.w cget -width	crc:3277555457	same
 9.1		spinbox .w -wrap 1	crc:1619565830	same
 9.1		spinbox .w -wrap no	crc:1619565830	same
@@ -16427,8 +16427,8 @@
 9.1	ttk::combobox	.w cget -values	crc:4291182041	same
 9.1		ttk::combobox .w -width 3	crc:1619565830	same
 9.1		ttk::combobox .w -width -1	crc:1619565830	same
-9.1		ttk::combobox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		ttk::combobox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::combobox .w -width 1.5	crc:3776146348	same
+9.1		ttk::combobox .w -width x	crc:3868657917	same
 9.1	ttk::combobox	.w cget -width	crc:3277555457	same
 9.1		ttk::combobox .w -xscrollcommand x	crc:1619565830	same
 9.1		ttk::combobox .w -xscrollcommand 1	crc:1619565830	same
@@ -16747,8 +16747,8 @@
 9.1	ttk::entry	.w cget -validatecommand	crc:4291182041	same
 9.1		ttk::entry .w -width 3	crc:1619565830	same
 9.1		ttk::entry .w -width -1	crc:1619565830	same
-9.1		ttk::entry .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		ttk::entry .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::entry .w -width 1.5	crc:3776146348	same
+9.1		ttk::entry .w -width x	crc:3868657917	same
 9.1	ttk::entry	.w cget -width	crc:3277555457	same
 9.1		ttk::entry .w -xscrollcommand x	crc:1619565830	same
 9.1		ttk::entry .w -xscrollcommand 1	crc:1619565830	same
@@ -17849,8 +17849,8 @@
 9.1	ttk::progressbar	.w cget -orient	crc:2071370245	same
 9.1		ttk::progressbar .w -phase 3	crc:1619565830	same
 9.1		ttk::progressbar .w -phase -1	crc:1619565830	same
-9.1		ttk::progressbar .w -phase 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		ttk::progressbar .w -phase x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::progressbar .w -phase 1.5	crc:3776146348	same
+9.1		ttk::progressbar .w -phase x	crc:3868657917	same
 9.1	ttk::progressbar	.w cget -phase	crc:1583389431	same
 9.1		ttk::progressbar .w -style x	1 {Layout x not found} {TTK LOOKUP LAYOUT x}	differs
 9.1		ttk::progressbar .w -style 1	1 {Layout 1 not found} {TTK LOOKUP LAYOUT 1}	differs
@@ -18651,8 +18651,8 @@
 9.1	ttk::spinbox	.w cget -values	crc:4291182041	same
 9.1		ttk::spinbox .w -width 3	crc:1619565830	same
 9.1		ttk::spinbox .w -width -1	crc:1619565830	same
-9.1		ttk::spinbox .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		ttk::spinbox .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::spinbox .w -width 1.5	crc:3776146348	same
+9.1		ttk::spinbox .w -width x	crc:3868657917	same
 9.1	ttk::spinbox	.w cget -width	crc:3277555457	same
 9.1		ttk::spinbox .w -wrap 1	crc:1619565830	same
 9.1		ttk::spinbox .w -wrap no	crc:1619565830	same
@@ -19125,12 +19125,12 @@
 9.1		ttk::treeview .w -takefocus -1	crc:1619565830	same
 9.1		ttk::treeview .w -takefocus {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -takefocus	crc:2283501330	same
-9.1		ttk::treeview .w -titlecolumns x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::treeview .w -titlecolumns x	crc:3868657917	same
 9.1		ttk::treeview .w -titlecolumns 1	crc:1619565830	same
 9.1		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} NONE	differs
 9.1		ttk::treeview .w -titlecolumns {}	0 .w {}	differs
 9.1	ttk::treeview	.w cget -titlecolumns	crc:1583389431	same
-9.1		ttk::treeview .w -titleitems x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		ttk::treeview .w -titleitems x	crc:3868657917	same
 9.1		ttk::treeview .w -titleitems 1	crc:1619565830	same
 9.1		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} NONE	differs
 9.1		ttk::treeview .w -titleitems {}	0 .w {}	differs
@@ -20333,13 +20333,13 @@
 9.1	canvas	.w cget -insertborderwidth	crc:1583389431	same
 9.1		canvas .w -insertofftime 3	crc:1619565830	same
 9.1		canvas .w -insertofftime -1	crc:1619565830	same
-9.1		canvas .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		canvas .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		canvas .w -insertofftime 1.5	crc:3776146348	same
+9.1		canvas .w -insertofftime x	crc:3868657917	same
 9.1	canvas	.w cget -insertofftime	crc:646212592	same
 9.1		canvas .w -insertontime 3	crc:1619565830	same
 9.1		canvas .w -insertontime -1	crc:1619565830	same
-9.1		canvas .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		canvas .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		canvas .w -insertontime 1.5	crc:3776146348	same
+9.1		canvas .w -insertontime x	crc:3868657917	same
 9.1	canvas	.w cget -insertontime	crc:1984559683	same
 9.1		canvas .w -insertwidth 10	crc:1619565830	same
 9.1		canvas .w -insertwidth 1c	crc:1619565830	same
@@ -21118,8 +21118,8 @@
 9.1	text	.w cget -direction	0 auto {}	differs
 9.1		text .w -endline 3	crc:1619565830	same
 9.1		text .w -endline -1	crc:1619565830	same
-9.1		text .w -endline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -endline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -endline 1.5	crc:3776146348	same
+9.1		text .w -endline x	crc:3868657917	same
 9.1	text	.w cget -endline	crc:4291182041	same
 9.1		text .w -exportselection 1	crc:1619565830	same
 9.1		text .w -exportselection no	crc:1619565830	same
@@ -21174,13 +21174,13 @@
 9.1	text	.w cget -insertborderwidth	crc:1583389431	same
 9.1		text .w -insertofftime 3	crc:1619565830	same
 9.1		text .w -insertofftime -1	crc:1619565830	same
-9.1		text .w -insertofftime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -insertofftime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -insertofftime 1.5	crc:3776146348	same
+9.1		text .w -insertofftime x	crc:3868657917	same
 9.1	text	.w cget -insertofftime	crc:646212592	same
 9.1		text .w -insertontime 3	crc:1619565830	same
 9.1		text .w -insertontime -1	crc:1619565830	same
-9.1		text .w -insertontime 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -insertontime x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -insertontime 1.5	crc:3776146348	same
+9.1		text .w -insertontime x	crc:3868657917	same
 9.1	text	.w cget -insertontime	crc:1984559683	same
 9.1		text .w -insertunfocussed x	crc:1337616043	same
 9.1		text .w -insertunfocussed 1	crc:1642718072	same
@@ -21200,8 +21200,8 @@
 9.1	text	.w cget -locale	crc:669685125	same
 9.1		text .w -maxundo 3	crc:1619565830	same
 9.1		text .w -maxundo -1	crc:1619565830	same
-9.1		text .w -maxundo 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -maxundo x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -maxundo 1.5	crc:3776146348	same
+9.1		text .w -maxundo x	crc:3868657917	same
 9.1	text	.w cget -maxundo	crc:1583389431	same
 9.1		text .w -padx 10	crc:1619565830	same
 9.1		text .w -padx 1c	crc:1619565830	same
@@ -21259,8 +21259,8 @@
 9.1	text	.w cget -spacing3	crc:1583389431	same
 9.1		text .w -startline 3	crc:1619565830	same
 9.1		text .w -startline -1	crc:1619565830	same
-9.1		text .w -startline 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -startline x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -startline 1.5	crc:3776146348	same
+9.1		text .w -startline x	crc:3868657917	same
 9.1	text	.w cget -startline	crc:4291182041	same
 9.1		text .w -state normal	crc:1619565830	same
 9.1		text .w -state disabled	crc:1619565830	same
@@ -21287,8 +21287,8 @@
 9.1	text	.w cget -undo	crc:1583389431	same
 9.1		text .w -width 3	crc:1619565830	same
 9.1		text .w -width -1	crc:1619565830	same
-9.1		text .w -width 1.5	1 {expected integer but got "1.5"} {TCL VALUE INTEGER}	differs
-9.1		text .w -width x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	differs
+9.1		text .w -width 1.5	crc:3776146348	same
+9.1		text .w -width x	crc:3868657917	same
 9.1	text	.w cget -width	crc:2313920416	same
 9.1		text .w -wrap x	crc:2633539584	same
 9.1		text .w -wrap 1	crc:3389364509	same
