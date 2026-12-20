@@ -3000,3 +3000,40 @@ test "canvas: a path keeps its own segments when a command reads it after coords
     }
     _ = try h.eval(".c delete 1");
 }
+
+test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 60 -height 40 -highlightthickness 0 -borderwidth 0 -background gray");
+    // Each paper size in each orientation, in points, at -origin.
+    const cases = [_][3][]const u8{
+        .{ "A3", "portrait", "10 20 852 1211" },     .{ "A3", "landscape", "10 20 1201 862" },
+        .{ "A4", "portrait", "10 20 605 862" },      .{ "A4", "landscape", "10 20 852 615" },
+        .{ "A5", "portrait", "10 20 430 615" },      .{ "A5", "landscape", "10 20 605 440" },
+        .{ "Letter", "portrait", "10 20 622 812" },  .{ "Letter", "landscape", "10 20 802 632" },
+        .{ "Legal", "portrait", "10 20 622 1028" },  .{ "Legal", "landscape", "10 20 1018 632" },
+        .{ "{100 50}", "portrait", "10 20 60 120" }, .{ "{100 50}", "landscape", "10 20 110 70" },
+    };
+    for (cases, 0..) |c, i| {
+        var buf: [200]u8 = undefined;
+        const script = try std.fmt.bufPrint(&buf, ".c artboard create s{d} -size {s} -orientation {s} -origin {{10 20}}; .c artboard cget s{d} -box", .{ i, c[0], c[1], i });
+        try t.expectEqualStrings(c[2], try h.eval(script));
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c artboard delete s{d}", .{i}));
+    }
+    try t.expectEqualStrings("", try h.eval(".c artboard names"));
+    // -box orders its corners; `at` gives the top visible artboard.
+    _ = try h.eval(".c artboard create p -box {40 30 0 0} -fill red; .c artboard create q -box {20 10 30 20} -fill blue");
+    try t.expectEqualStrings("0 0 40 30", try h.eval(".c artboard cget p -box"));
+    try t.expectEqualStrings("q p {}", try h.eval("list [.c artboard at 25 15] [.c artboard at 5 5] [.c artboard at 50 35]"));
+    _ = try h.eval(".c artboard configure q -visible 0");
+    try t.expectEqualStrings("p", try h.eval(".c artboard at 25 15"));
+    // An artboard is no item, and draws under the items.
+    try t.expectEqualStrings("", try h.eval(".c find all"));
+    _ = try h.eval(".c create rectangle 30 0 60 40 -fill green -outline {}; image create photo ab; .c image ab");
+    try t.expectEqualStrings("255 0 0|0 128 0|128 128 128", try h.eval("join [list [ab get 5 5] [ab get 35 5] [ab get 10 35]] |"));
+    try t.expectEqualStrings("bad size \"B5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", try h.evalError(".c artboard create r -size B5"));
+    try t.expectEqualStrings("artboard \"p\" already exists", try h.evalError(".c artboard create p"));
+    try t.expectEqualStrings("artboard \"r\" does not exist", try h.evalError(".c artboard cget r -box"));
+    try t.expectEqualStrings("", try h.eval(".c artboard names; .c artboard delete p q; .c artboard names"));
+}
