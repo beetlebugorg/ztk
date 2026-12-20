@@ -2382,13 +2382,32 @@ test "canvas: svg import makes path items with the styles and the transforms" {
     defer h.deinit();
     _ = try h.eval("canvas .c");
     const doc = "<svg width='40' height='20' viewBox='0 0 20 10'><g transform='translate(1 1)' stroke='blue'><circle cx='3' cy='3' r='2' fill='red' opacity='.5'/></g><polygon points='10,0 14,0 12,4' fill-rule='evenodd'/><text>x</text></svg>";
-    try t.expectEqualStrings("1 2", try h.eval(".c svg import {" ++ doc ++ "} -tags art"));
+    try t.expectEqualStrings("1 2 3", try h.eval(".c svg import {" ++ doc ++ "} -tags art"));
     try t.expectEqualStrings("#ff0000", try h.eval(".c itemcget 1 -fill"));
     try t.expectEqualStrings("0.5 {2.0 0.0 0.0 2.0 2.0 2.0} art", try h.eval("list [.c itemcget 1 -opacity] [.c itemcget 1 -transform] [.c gettags 1]"));
     try t.expectEqualStrings("#0000ff", try h.eval(".c itemcget 1 -outline"));
     try t.expectEqualStrings("evenodd {M 10 0 L 14 0 L 12 4 Z}", try h.eval("list [.c itemcget 2 -fillrule] [.c itemcget 2 -d]"));
     try t.expectEqualStrings("the data is not an SVG document", try h.evalError(".c svg import {<p/>}"));
     try t.expectEqualStrings("bad option \"-at\": must be -tags", try h.evalError(".c svg import {<svg/>} -at 1"));
+}
+
+test "canvas: svg import makes text items and image items" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; image create photo dot -width 2 -height 4; dot put red -to 0 0 2 4");
+    _ = try h.eval(
+        \\set png [binary encode base64 [dot data -format png]]
+        \\set doc "<svg width='100' height='50'>
+        \\ <text x='10' y='40' font-family='Helvetica' font-size='20' font-weight='bold' fill='#00ff00' text-anchor='end'>a &lt;
+        \\  <tspan>b</tspan></text>
+        \\ <image x='5' y='6' width='8' height='8' href='data:image/png;base64,$png'/></svg>"
+    );
+    try t.expectEqualStrings("1 2", try h.eval(".c svg import $doc"));
+    try t.expectEqualStrings("{a < b} se #00ff00 {Helvetica -20 bold}", try h.eval("list [.c itemcget 1 -text] [.c itemcget 1 -anchor] [.c itemcget 1 -fill] [.c itemcget 1 -font]"));
+    try t.expectEqualStrings("1", try h.eval("expr {[lindex [.c itemcget 1 -transform] 5] == 40 + [font metrics {Helvetica -20 bold} -descent]}"));
+    try t.expectEqualStrings("2 4 {4.0 0.0 0.0 2.0 5.0 6.0}", try h.eval("set p [.c itemcget 2 -image]; list [image width $p] [image height $p] [.c itemcget 2 -transform]"));
+    try t.expectEqualStrings("the data of an image of the SVG document is not a picture", try h.evalError(".c svg import {<svg><image width='1' height='1' href='data:image/png;base64,AAAA'/></svg>}"));
 }
 
 test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, and the fill rule" {
