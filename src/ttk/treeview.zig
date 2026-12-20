@@ -75,8 +75,9 @@ const specs = [_]Spec{
     s("-cursor", "cursor", "Cursor", .cursor, ""),
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
-    s("-headingheight", "headingHeight", "Height", .pixels, "0"),
-    s("-rowheight", "rowHeight", "Height", .pixels, "0"),
+    // Integers in Tk 9.1.
+    s("-headingheight", "headingHeight", "Height", .int, "0"),
+    s("-rowheight", "rowHeight", "Height", .int, "0"),
     .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false },
     s("-striped", "striped", "Striped", .boolean, "0"),
     s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"),

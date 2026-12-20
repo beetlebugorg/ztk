@@ -88,8 +88,8 @@ command ttk::panedwindow {
             ttk::panedwindow .tpwhe -height 100
             winfo reqheight .tpwhe
         } 100
-        error {ttk::panedwindow .tpwhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::panedwindow .tpwhe2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::panedwindow .tpwhe2 -height x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::panedwindow .tpwhe2 -height x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -orient {
         look {horizontal vertical} -with {-width 160 -height 60}
@@ -153,8 +153,8 @@ command ttk::panedwindow {
             ttk::panedwindow .tpwwi -width 200
             winfo reqwidth .tpwwi
         } 200
-        error {ttk::panedwindow .tpwwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::panedwindow .tpwwi2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::panedwindow .tpwwi2 -width x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::panedwindow .tpwwi2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
 
     subcommand add {
