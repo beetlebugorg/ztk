@@ -46,10 +46,12 @@ The event loop of ztcl (`after`, `vwait`, `update`, `fileevent`) is not on the `
 ## Rules for each task
 
 1. Use Zig 0.16.0. Check with `zig version`.
-2. Run each build, test, and benchmark under the memory cap:
+2. Run each build, test, and benchmark under the memory cap: 10G for `zig build` and `zig build test`, 4G for each other command (ztk#927):
    ```sh
+   systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- zig build test
    systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
    ```
+   `tclsh tools/zig-capped.tcl <command>` picks the cap. "process terminated with signal KILL" on a compile step means the memory cap, not a failed test.
    The commands in the task files do not show the cap. Add it to each one.
 3. Stop only your own processes, by PID. Do not use `pkill -f`.
 4. Work only in the ztk repository. Read ztcl through the pinned package. Do not change the local ztcl folder, and do not read the zslice source or the Printdeck source.

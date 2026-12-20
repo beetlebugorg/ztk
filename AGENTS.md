@@ -19,11 +19,14 @@ The CPU limit of ztcl is the compute limit, and it counts compute units. Use the
 
 ## Commands
 
-Use Zig 0.17.0. Run each build, test, benchmark, and suite command under a memory cap:
+Use Zig 0.17.0. Run each build, test, benchmark, and suite command under a memory cap: 10G for `zig build` and `zig build test`, whose compile of the test binary needs about 7.7 GB (ztk#927), and 4G for each other command:
 
 ```sh
+systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=0 -- zig build test
 systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 -- <command>
 ```
+
+`tclsh tools/zig-capped.tcl <command>` picks the cap. "process terminated with signal KILL" on a compile step means the memory cap, not a failed test.
 
 | Command | What it does |
 |---|---|
