@@ -44,12 +44,13 @@ printf 'entry .e; pack .e; focus .e\n' >"$work/focus.tcl"
 out="$($cap timeout 20 "$ztk" --headless "$work/focus.tcl" 2>&1)"; code=$?
 check "a focused entry ends the headless run: status" "$code" "0"
 check "a focused entry ends the headless run: frames" "$out" "frames: 2"
-# Only Linux and the BSDs need a Wayland or X display. On macOS ztk
-# opens a window, and the run waits for it to close.
-if [ "$(uname)" != Darwin ]; then
-    out="$(env -u WAYLAND_DISPLAY -u DISPLAY $cap "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
+# Only Linux and the BSDs need a Wayland or X display. On macOS and
+# Windows ztk opens a window, and the run waits for it to close. The
+# timeout ends a run that opens a window all the same.
+case "$(uname)" in Darwin|MINGW*|MSYS*|CYGWIN*) ;; *)
+    out="$(env -u WAYLAND_DISPLAY -u DISPLAY $cap timeout 20 "$ztk" "$root/tests/scripts/smoke.tcl" 2>&1)"
     check "no display" "$out" "ztk: no Wayland or X display. Use --headless or ZTK_HEADLESS=1, or run in a desktop session."
-fi
+;; esac
 out="$($cap "$ztk" --headless nosuch.tcl 2>&1)"; code=$?
 check "missing file status" "$code" "1"
 case "$out" in *nosuch.tcl*) echo "ok: the message names the file" ;; *) echo "FAIL: the message does not name the file: $out"; fail=1 ;; esac
