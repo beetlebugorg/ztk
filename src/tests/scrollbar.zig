@@ -23,7 +23,8 @@ test "scrollbar: options and the messages of wish" {
     try t.expectEqualStrings("-jump jump Jump 0 0", try h.eval(".s configure -jump"));
     try t.expectEqualStrings("-elementborderwidth elementBorderWidth BorderWidth -1 -1", try h.eval(".s configure -elementborderwidth"));
     try t.expectEqualStrings("-highlightthickness highlightThickness HighlightThickness 0 0", try h.eval(".s configure -highlightthickness"));
-    try t.expectEqualStrings("0.0 1.0", try h.eval(".s get"));
+    // Before a set, wish 8.6 gives the four values of the old protocol.
+    try t.expectEqualStrings("0 0 0 0", try h.eval(".s get"));
     // Three times the width along -orient, as Tk requests (#775).
     try t.expectEqualStrings("13 39", try h.eval("update; list [winfo reqwidth .s] [winfo reqheight .s]"));
     try t.expectEqualStrings("39 13", try h.eval("scrollbar .sh -orient horizontal; update; list [winfo reqwidth .sh] [winfo reqheight .sh]"));

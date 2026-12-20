@@ -86,6 +86,8 @@ const Element = enum { none, arrow1, trough1, slider, trough2, arrow2 };
 const Data = struct {
     first: f64 = 0,
     last: f64 = 1,
+    /// True once `set` gave the fractions or the old values.
+    was_set: bool = false,
     /// The four values of the old protocol, when `set` got four.
     old: ?[4]i64 = null,
     active: Element = .none,
@@ -533,6 +535,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "get")) {
         if (argv.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get{s}\"", .{ w.path, if (w.class.ttk) " " else "" });
         if (d.old) |o| return .{ .str = try std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ o[0], o[1], o[2], o[3] }) };
+        // Before a set, Tk holds 0 and 0: Tk 8.6 gives them as the four
+        // values of the old protocol (ScrollbarWidgetObjCmd of tkScrollbar.c).
+        if (!d.was_set and !w.class.ttk) return .{ .str = if (it.tcl9()) "0.0 0.0" else "0 0 0 0" };
         return try scroll.fractionsValue(a, .{ d.first, d.last });
     }
     if (std.mem.eql(u8, sub, "set")) {
@@ -543,6 +548,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
                 f[k] = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{t});
             }
             d.old = null;
+            d.was_set = true;
             setFractions(w, f[0], f[1], true);
             return Value.empty;
         }
