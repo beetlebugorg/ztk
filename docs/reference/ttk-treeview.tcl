@@ -138,8 +138,8 @@ command ttk::treeview {
         dbclass Height
         summary {The height of the row of headings, or 0 for the height of the theme.}
         description {A value above 0 sets the height of the row of headings in pixels. With Tcl 9.1, a `-headingheight` above 0 of the style comes next, and `cget` gives the height of the last layout, also when the font and the padding of the style set it.}
-        error {ttk::treeview .ttvhh2 -headingheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::treeview .ttvhh2 -headingheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::treeview .ttvhh2 -headingheight x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::treeview .ttvhh2 -headingheight x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
         example {
             ttk::treeview .ttvhh -headingheight 30
             .ttvhh cget -headingheight
@@ -188,8 +188,8 @@ command ttk::treeview {
         dbclass Height
         summary {The height of each row, or 0 for the height of the style.}
         description {A value above 0 sets the height of each row in pixels, in place of the `-rowheight` of the style. With Tcl 9.1, a `-rowheight` of 0 in the style gives the height of the font and the padding, the `-padding` of the style Cell can make a row higher, and `cget` gives the height of the last layout.}
-        error {ttk::treeview .ttvrh2 -rowheight x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::treeview .ttvrh2 -rowheight x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::treeview .ttvrh2 -rowheight x} {expected integer but got "x"} {TCL VALUE INTEGER} -tcl 8.6
+        error {ttk::treeview .ttvrh2 -rowheight x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
         example {
             ttk::treeview .ttvrh -rowheight 40
             .ttvrh cget -rowheight
