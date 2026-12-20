@@ -35,13 +35,16 @@ test "fuzz: the errors of tk, font, and winfo match wish 8.6 (#2400)" {
     }
 }
 
-test "fuzz: ttk::notebook -width and -height are integers in Tcl 8.6 mode (ztk#2445)" {
+// Tk 8.6.16 reads -width and -height of a ttk::notebook as screen
+// distances (TK_OPTION_PIXELS). Tk 8.6.18 reads them as integers, so a
+// record made with wish 8.6.18 differs here (ztk#2445, ztk#2400).
+test "fuzz: ttk::notebook -width and -height are screen distances in Tcl 8.6 mode" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
     const cases = [_][2][]const u8{
-        .{ "destroy .n; ttk::notebook .n -height 1c", "1 {expected integer but got \"1c\"} {TCL VALUE INTEGER}" },
-        .{ "destroy .n; ttk::notebook .n -width x", "1 {expected integer but got \"x\"} {TCL VALUE INTEGER}" },
+        .{ "destroy .n; ttk::notebook .n -height 1c", "0 .n" },
+        .{ "destroy .n; ttk::notebook .n -width x", "1 {bad screen distance \"x\"} {TK VALUE PIXELS}" },
         .{ "destroy .n; ttk::notebook .n -width 40; .n cget -width", "0 40" },
     };
     for (cases) |c| {
