@@ -3,6 +3,7 @@
 # changes, when each frame sends only its damage (src/platform/x11.zig).
 # It runs on a private Xvfb, and needs ImageMagick (import, convert,
 # compare).
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 set -e
 ZTK=${1:-zig-out/bin/ztk}

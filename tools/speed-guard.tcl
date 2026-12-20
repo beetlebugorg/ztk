@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 # The speed guard of the CPU renderer (ztk#2457, ztk#2458): it times one
 # ztk::snapshot of a window of 800 by 1280 in each case below, and gives
