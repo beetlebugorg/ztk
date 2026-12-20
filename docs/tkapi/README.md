@@ -26,3 +26,4 @@ The pages:
 - [Images in a widget](images.md): `Tk_GetImage`, the change proc of an image, and `Tk_RedrawImage`.
 - [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
 - [Selection, clipboard, atoms, and grab](selection.md): `Tk_OwnSelection`, `Tk_GetSelection`, the clipboard, `Tk_InternAtom`, and `Tk_Grab`.
+- [Geometry managers and window maps](geometry.md): `Tk_ManageGeometry`, the map, the move, and the resize of a window, and `Tk_MaintainGeometry`.
