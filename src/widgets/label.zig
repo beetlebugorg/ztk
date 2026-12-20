@@ -62,7 +62,7 @@ pub const specs = [_]Spec{
     // Tk 9.1: the turn of the text in degrees, anticlockwise.
     .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .double, .default = "0.0" },
     .{ .name = "-textvariable", .db_name = "textVariable", .db_class = "Variable", .type = .variable, .allow_empty = true },
-    .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1" },
+    .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "" },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .int, .default = "0" },
     .{ .name = "-wraplength", .db_name = "wrapLength", .db_class = "WrapLength", .type = .pixels, .default = "0" },
 };
