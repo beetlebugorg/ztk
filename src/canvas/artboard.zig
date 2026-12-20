@@ -6,8 +6,8 @@
 //! The Zig API is `Set`: `create`, `configure`, `get`, `remove`, `names`,
 //! and `at`. The box of an artboard is `-box {X0 Y0 X1 Y1}`, or a paper
 //! size of `-size` at `-origin` and in `-orientation`. A paper size is in
-//! points, one canvas unit to a point: A3 842 by 1191, A4 595 by 842, A5
-//! 420 by 595, Letter 612 by 792, Legal 612 by 1008, or a list {W H}.
+//! canvas units, 96 to the inch: A3, A4, and A5 from their millimeters,
+//! Letter 816 by 1056, Legal 816 by 1344, or a list {W H}.
 //! Portrait puts the short side across, and landscape the long side.
 //! `command` is the subcommand `CANVAS artboard` on top of it.
 //! Copyright (c) 2026 Jeremy Collins
@@ -21,15 +21,19 @@ const widget = @import("../widget.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
-/// A paper size in points, portrait.
+/// A paper size in canvas units, portrait.
 pub const Paper = struct { name: []const u8, w: f64, h: f64 };
 
+/// A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of
+/// `pdf` and `postscript`, so the export of an artboard of a paper size
+/// is a page of that size.
+const mm: f64 = 96.0 / 25.4;
 pub const papers = [_]Paper{
-    .{ .name = "A3", .w = 842, .h = 1191 },
-    .{ .name = "A4", .w = 595, .h = 842 },
-    .{ .name = "A5", .w = 420, .h = 595 },
-    .{ .name = "Letter", .w = 612, .h = 792 },
-    .{ .name = "Legal", .w = 612, .h = 1008 },
+    .{ .name = "A3", .w = 297 * mm, .h = 420 * mm },
+    .{ .name = "A4", .w = 210 * mm, .h = 297 * mm },
+    .{ .name = "A5", .w = 148 * mm, .h = 210 * mm },
+    .{ .name = "Letter", .w = 8.5 * 96, .h = 11 * 96 },
+    .{ .name = "Legal", .w = 8.5 * 96, .h = 14 * 96 },
 };
 
 pub const Orientation = enum { portrait, landscape };
@@ -44,7 +48,6 @@ pub const Artboard = struct {
     /// The fill, or null for none; `fill_text` is the text as given.
     fill: ?geom.Color = geom.Color.parseTkAlpha("white"),
     fill_text: []const u8 = "white",
-    clip: bool = false,
     visible: bool = true,
 
     fn free(a: *Artboard, gpa: std.mem.Allocator) void {
@@ -53,7 +56,7 @@ pub const Artboard = struct {
     }
 };
 
-pub const option_names = [_][]const u8{ "-box", "-clip", "-fill", "-orientation", "-origin", "-size", "-visible" };
+pub const option_names = [_][]const u8{ "-box", "-fill", "-orientation", "-origin", "-size", "-visible" };
 
 /// The size of a paper name or of a list {W H}, portrait or as given.
 pub fn paperSize(text: []const u8) ?[2]f64 {
@@ -135,7 +138,6 @@ pub const Set = struct {
 /// One option of an artboard as text, in the arena `a`.
 pub fn optionText(a: std.mem.Allocator, ab: *const Artboard, name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "-box")) return std.fmt.allocPrint(a, "{d} {d} {d} {d}", .{ ab.box[0], ab.box[1], ab.box[2], ab.box[3] });
-    if (std.mem.eql(u8, name, "-clip")) return if (ab.clip) "1" else "0";
     if (std.mem.eql(u8, name, "-fill")) return ab.fill_text;
     if (std.mem.eql(u8, name, "-orientation")) return @tagName(ab.orientation);
     if (std.mem.eql(u8, name, "-origin")) return std.fmt.allocPrint(a, "{d} {d}", .{ ab.origin[0], ab.origin[1] });
@@ -201,7 +203,7 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
             fill_text = t;
         } else {
             const b = options.parseBool(t) orelse return it.failCode("TCL VALUE BOOLEAN", "expected boolean value but got \"{s}\"", .{t});
-            if (std.mem.eql(u8, name, "-clip")) next.clip = b else next.visible = b;
+            next.visible = b;
         }
     }
     // The texts that the artboard keeps, after each check.

@@ -2380,7 +2380,7 @@ test "canvas: pdf writes a page of vectors in the area" {
     try t.expect(std.mem.startsWith(u8, out, "%PDF-"));
     // The page is 0.75 point for each unit.
     try t.expect(std.mem.indexOf(u8, out, "/MediaBox [0 0 60 30]") != null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -file, -height, -width, -x, or -y", try h.evalError(".c pdf -dpi 2"));
     try t.expectEqualStrings("the area is empty", try h.evalError("canvas .e; .e pdf"));
 }
 
@@ -2515,7 +2515,7 @@ test "canvas: svg writes the items as vectors in the area" {
     try t.expect(std.mem.indexOf(u8, out, "stroke-dasharray=\"4 2\"") != null);
     // A hidden item is left out.
     try t.expect(std.mem.indexOf(u8, out, "<text") == null);
-    try t.expectEqualStrings("bad option \"-dpi\": must be -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
+    try t.expectEqualStrings("bad option \"-dpi\": must be -artboard, -height, -width, -x, or -y", try h.evalError(".c svg -dpi 2"));
 }
 
 test "canvas: the text indices and messages of Tk 9.1 in Tcl 9.1 mode (ztk#1851)" {
@@ -2955,13 +2955,14 @@ test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
     try h.init();
     defer h.deinit();
     _ = try h.eval("canvas .c -width 60 -height 40 -highlightthickness 0 -borderwidth 0 -background gray");
-    // Each paper size in each orientation, in points, at -origin.
+    // Each paper size in each orientation, in canvas units of 96 to the
+    // inch, at -origin.
     const cases = [_][3][]const u8{
-        .{ "A3", "portrait", "10 20 852 1211" },     .{ "A3", "landscape", "10 20 1201 862" },
-        .{ "A4", "portrait", "10 20 605 862" },      .{ "A4", "landscape", "10 20 852 615" },
-        .{ "A5", "portrait", "10 20 430 615" },      .{ "A5", "landscape", "10 20 605 440" },
-        .{ "Letter", "portrait", "10 20 622 812" },  .{ "Letter", "landscape", "10 20 802 632" },
-        .{ "Legal", "portrait", "10 20 622 1028" },  .{ "Legal", "landscape", "10 20 1018 632" },
+        .{ "A3", "portrait", "10 20 1132.51968503937 1607.4015748031495" },     .{ "A3", "landscape", "10 20 1597.4015748031495 1142.51968503937" },
+        .{ "A4", "portrait", "10 20 803.7007874015748 1142.51968503937" },      .{ "A4", "landscape", "10 20 1132.51968503937 813.7007874015748" },
+        .{ "A5", "portrait", "10 20 569.3700787401575 813.7007874015748" },      .{ "A5", "landscape", "10 20 803.7007874015748 579.3700787401575" },
+        .{ "Letter", "portrait", "10 20 826 1076" },  .{ "Letter", "landscape", "10 20 1066 836" },
+        .{ "Legal", "portrait", "10 20 826 1364" },  .{ "Legal", "landscape", "10 20 1354 836" },
         .{ "{100 50}", "portrait", "10 20 60 120" }, .{ "{100 50}", "landscape", "10 20 110 70" },
     };
     for (cases, 0..) |c, i| {
@@ -2984,5 +2985,10 @@ test "canvas: artboard sizes, at, and the paint under the items (#1267)" {
     try t.expectEqualStrings("bad size \"B5\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", try h.evalError(".c artboard create r -size B5"));
     try t.expectEqualStrings("artboard \"p\" already exists", try h.evalError(".c artboard create p"));
     try t.expectEqualStrings("artboard \"r\" does not exist", try h.evalError(".c artboard cget r -box"));
+    // The export of an artboard: its box is the area, and its fill
+    // is under the items.
+    _ = try h.eval(".c artboard configure p -box {10 20 110 70} -fill #ff0000");
+    try t.expectEqualStrings("1 1", try h.eval("set s [.c svg -artboard p]; list [regexp {viewBox=\"0 0 100 50\"} $s] [regexp -nocase {ff0000|255,0,0} $s]"));
+    try t.expectEqualStrings("artboard \"none\" does not exist", try h.evalError(".c svg -artboard none"));
     try t.expectEqualStrings("", try h.eval(".c artboard names; .c artboard delete p q; .c artboard names"));
 }
