@@ -121,6 +121,9 @@ pub const Style = struct {
     /// paint stays the one of the parent, as the photo reader draws it.
     fill_url: []const u8 = "",
     stroke_url: []const u8 = "",
+    /// The name of the nearest group of Inkscape that is a layer
+    /// (`inkscape:groupmode="layer"`): its `inkscape:label`, else its id.
+    layer: []const u8 = "",
 };
 
 /// The id of a paint `url(#id)`, or null.
@@ -608,6 +611,9 @@ fn styleOf(parent: Style, attrs: *const Attrs) Style {
         }
     }
     if (attrs.get("transform")) |t| st.m = transformOf(t).then(st.m);
+    if (std.mem.eql(u8, attrs.get("inkscape:groupmode") orelse "", "layer")) {
+        st.layer = attrs.get("inkscape:label") orelse attrs.get("id") orelse "layer";
+    }
     return st;
 }
 
