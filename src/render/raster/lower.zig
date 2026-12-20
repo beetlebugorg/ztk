@@ -183,6 +183,22 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
     const flat = raster.sameColor(q);
     const fa = if (flat) byte(q.fill[3] * op * 255) else byte(op * 255);
     const ba = byte(q.border_color[3] * op * 255);
+    // A sharp box of one color with no border, on whole pixels: a pixel
+    // is in it or not, so the box is one fill of its pixels. This is the
+    // run of a photo that the page cannot hold.
+    if (flat and q.shape == 0 and wholeBox(q)) {
+        const f = raster.bounds(q, 0, img);
+        if (f[2] > f[0] and f[3] > f[1] and fa > 0) out.add(.{
+            .x0 = @intCast(f[0]),
+            .y0 = @intCast(f[1]),
+            .x1 = @intCast(f[2]),
+            .y1 = @intCast(f[3]),
+            .kind = .fill,
+            .a = fa,
+            .color = rgb(q.fill),
+        });
+        return true;
+    }
     // A box of one color with one radius and one border width: one rbox,
     // whose shader gives each pixel its coverage from the shape.
     // The fill covers its solid core; the rbox runs only on the strips
@@ -279,6 +295,44 @@ fn box(q: *const Quad, img: raster.Image, out: *Out) bool {
             }
         }
     }
+    return true;
+}
+
+/// Draws Q over IMG, cut to the region R, when it is a sharp flat box on
+/// whole pixels (`wholeBox`): the pixels of the one fill that `box` makes.
+/// False, with no pixel drawn, for any other quad.
+pub fn fillWhole(comptime alpha: bool, q: *const Quad, img: raster.Image, r: [4]i32) bool {
+    if (@as(raster.Kind, @fromBackingInt(@intCast(q.kind))) != .box) return false;
+    if (q.shape != 0 or !raster.sameColor(q) or !wholeBox(q)) return false;
+    const fa = byte(q.fill[3] * q.params[3] * 255);
+    if (fa == 0) return true;
+    const b = raster.bounds(q, 0, img);
+    const x0 = @max(b[0], r[0]);
+    const y0 = @max(b[1], r[1]);
+    const x1 = @min(b[2], r[2]);
+    const y1 = @min(b[3], r[3]);
+    if (x1 <= x0 or y1 <= y0) return true;
+    const c = rgb(q.fill);
+    const stride = @as(usize, img.width) * 4;
+    var y: usize = @intCast(y0);
+    while (y < y1) : (y += 1) {
+        const row = img.pixels[y * stride ..];
+        var x: usize = @intCast(x0);
+        while (x < x1) : (x += 1) {
+            const dst: *[4]u8 = row[x * 4 ..][0..4];
+            prim.blend(alpha, dst, .{ c[0], c[1], c[2] }, fa);
+            if (!alpha) dst[3] = 255;
+        }
+    }
+    return true;
+}
+
+/// True when Q has square corners, no border, and an edge of each side at
+/// a whole pixel.
+fn wholeBox(q: *const Quad) bool {
+    for (q.radii) |v| if (v != 0) return false;
+    for (q.border) |v| if (v != 0) return false;
+    for (q.rect) |v| if (v != @floor(v)) return false;
     return true;
 }
 
@@ -934,5 +988,51 @@ test "the lowered ramps are within 2 levels of the float raster" {
             std.debug.print("case {d} shape {d} spread {d}: diff {d}, prims {d}\n", .{ n, q.fill2[2], q.fill2[3], d, o.n });
             return error.TestUnexpectedResult;
         }
+    }
+}
+
+test "a sharp flat box on whole pixels lowers to one fill, as the rbox gives" {
+    const W = 64;
+    const H = 48;
+    var a: [W * H * 4]u8 = undefined;
+    var b: [W * H * 4]u8 = undefined;
+    var scratch: [1 << 16]u8 = undefined;
+    var prng = std.Random.DefaultPrng.init(2457);
+    const rnd = prng.random();
+    for (0..400) |n| {
+        rnd.bytes(&a);
+        b = a;
+        var q = quadOf(.box);
+        q.rect = .{ @floor(rnd.float(f32) * 50 - 4), @floor(rnd.float(f32) * 40 - 4), @ceil(rnd.float(f32) * 40 + 1), @ceil(rnd.float(f32) * 6 + 1) };
+        q.clip = .{ @floor(rnd.float(f32) * 8), @floor(rnd.float(f32) * 8), 40 + @floor(rnd.float(f32) * 20), 30 + @floor(rnd.float(f32) * 16) };
+        q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), if (n % 3 == 0) 1 else rnd.float(f32) };
+        q.fill2 = q.fill;
+        q.params[3] = if (n % 2 == 0) 1 else rnd.float(f32);
+        const img_a: raster.Image = .{ .width = W, .height = H, .pixels = &a };
+        const img_b: raster.Image = .{ .width = W, .height = H, .pixels = &b };
+        var c = a;
+        const img_c: raster.Image = .{ .width = W, .height = H, .pixels = &c };
+        try std.testing.expect(fillWhole(true, &q, img_c, .{ 0, 0, W, H }));
+        var o: Out = .{ .mem = &scratch };
+        try std.testing.expect(lower(&q, .{}, img_b, &o));
+        try std.testing.expect(o.n <= 1);
+        if (o.n == 1) try std.testing.expect(o.slice()[0].kind == .fill);
+        prim.runAll(true, o.slice(), .{ .pixels = &b, .width = W, .height = H }, .{ 0, 0, W, H });
+        // The route of the rbox, over the pixels of the box and one more.
+        const b1 = raster.bounds(&q, 1, img_a);
+        const fa = byte(q.fill[3] * q.params[3] * 255);
+        if (b1[2] > b1[0] and b1[3] > b1[1] and fa > 0) {
+            var p = rboxOf(&q, b1, fa, 0).?;
+            p.x0 = @intCast(b1[0]);
+            p.y0 = @intCast(b1[1]);
+            p.x1 = @intCast(b1[2]);
+            p.y1 = @intCast(b1[3]);
+            prim.run(true, &p, .{ .pixels = &a, .width = W, .height = H }, .{ 0, 0, W, H });
+        }
+        try std.testing.expectEqualSlices(u8, &b, &c);
+        for (0..W * H * 4) |i| if (a[i] != b[i]) {
+            std.debug.print("case {d}: byte {d} (x {d} y {d}) rbox {d} fill {d}; rect {any} clip {any} fa {d} n {d}\n", .{ n, i, i / 4 % W, i / 4 / W, a[i], b[i], q.rect, q.clip, fa, o.n });
+            return error.TestUnexpectedResult;
+        };
     }
 }

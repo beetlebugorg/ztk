@@ -1692,21 +1692,30 @@ fn renderWith(comptime alpha: bool, quads: []const Quad, boxes: []const Box, cle
     // the scene, and the pixels are the same as with a loop over tiles.
     var scratch: [tile_scratch]u8 align(4) = undefined;
     const t: prim.Target = .{ .pixels = out.pixels, .width = out.width, .height = out.height };
-    var ty = r[1];
-    while (ty < r[3]) : (ty += tile_side) {
-        const band: Rect = .{ r[0], ty, r[2], @min(ty + tile_side, r[3]) };
-        const fy0: f32 = @floatFromInt(band[1]);
-        const fy1: f32 = @floatFromInt(band[3]);
-        for (quads, 0..) |*q0, i| {
-            if (boxes.len > 0 and misses(boxes[i], band)) continue;
-            // The columns of the quad in the band: its clip, and its box
-            // when the boxes are known.
-            var cx0 = q0.clip[0];
-            var cx1 = q0.clip[0] + q0.clip[2];
-            if (boxes.len > 0) {
-                cx0 = @max(cx0, @as(f32, @floatFromInt(boxes[i][0])));
-                cx1 = @min(cx1, @as(f32, @floatFromInt(boxes[i][2])));
-            }
+    for (quads, 0..) |*q0, i| {
+        if (boxes.len > 0 and misses(boxes[i], r)) continue;
+        // A sharp box of one color on whole pixels is one fill of its
+        // pixels: no lowering, no tiles.
+        if (lowering.fillWhole(alpha, q0, out, r)) continue;
+        // The columns and the rows of the quad in the region: its clip,
+        // and its box when the boxes are known.
+        var cx0 = q0.clip[0];
+        var cx1 = q0.clip[0] + q0.clip[2];
+        var cy0 = q0.clip[1];
+        var cy1 = q0.clip[1] + q0.clip[3];
+        if (boxes.len > 0) {
+            cx0 = @max(cx0, @as(f32, @floatFromInt(boxes[i][0])));
+            cx1 = @min(cx1, @as(f32, @floatFromInt(boxes[i][2])));
+        }
+        cy0 = @max(cy0, @as(f32, @floatFromInt(r[1])));
+        cy1 = @min(cy1, @as(f32, @floatFromInt(r[3])));
+        if (!(cy1 > cy0)) continue;
+        // Each band of one row of tiles that the quad covers.
+        var ty = r[1] + @divFloor(@as(i32, @intFromFloat(@floor(cy0))) - r[1], tile_side) * tile_side;
+        while (ty < r[3] and @as(f32, @floatFromInt(ty)) < cy1) : (ty += tile_side) {
+            const band: Rect = .{ r[0], ty, r[2], @min(ty + tile_side, r[3]) };
+            const fy0: f32 = @floatFromInt(band[1]);
+            const fy1: f32 = @floatFromInt(band[3]);
             const lo = @max(cx0, @as(f32, @floatFromInt(band[0])));
             const hi = @min(cx1, @as(f32, @floatFromInt(band[2])));
             if (!(hi > lo) or !(@min(q0.clip[1] + q0.clip[3], fy1) > @max(q0.clip[1], fy0))) continue;

@@ -1,0 +1,1 @@
+- **Raster:** A photo that draws as boxes of runs, and an image of a gradient, draw about 15 times faster on the CPU again (#2457, #2458). A sharp flat box on whole pixels is one direct fill, with the same pixels as before.
