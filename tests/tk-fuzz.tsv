@@ -432,14 +432,14 @@
 8.6		winfo pathname x	crc:3868657917	same
 8.6		winfo pathname 99999999999999999999	crc:1532354802	same
 8.6		winfo pathname 1.5	crc:3776146348	same
-8.6		winfo pathname -1	1 crc:48:630011181 NONE	differs
+8.6		winfo pathname -1	crc:1849399108	same
 8.6		winfo pathname end-1	crc:3994806301	same
 8.6		winfo pathname hé中	crc:3284073530	same
 8.6		winfo pathname -no_such_option	crc:1703653485	same
 8.6		winfo pathname red	crc:2564183644	same
-8.6		winfo pathname 10	1 crc:48:1614038724 NONE	differs
+8.6		winfo pathname 10	crc:1844868184	same
 8.6		winfo pathname 1c	crc:4152087033	same
-8.6		winfo pathname -3	1 crc:48:3558709830 NONE	differs
+8.6		winfo pathname -3	crc:2392194596	same
 8.6		winfo pathname .w	crc:1969182076	same
 8.6		winfo pathname .	crc:4158602235	same
 8.6		winfo pixels	crc:4011848335	same
@@ -3011,7 +3011,7 @@
 8.6	menu	.w activate .w	crc:1120707710	same
 8.6	menu	.w activate .	crc:2678143210	same
 8.6	menu	.w add	crc:560267487	same
-8.6	menu	.w add {}	1 crc:88:1130362118 {TCL LOOKUP INDEX {menu entry type} {}}	differs
+8.6	menu	.w add {}	crc:3896455743	same
 8.6	menu	.w add x	crc:3004004173	same
 8.6	menu	.w add 99999999999999999999	crc:3324814782	same
 8.6	menu	.w add 1.5	crc:1596632029	same
@@ -3563,7 +3563,7 @@
 8.6		panedwindow .w -width -3	crc:1619565830	same
 8.6		panedwindow .w -width x	crc:1286612544	same
 8.6	panedwindow	.w cget -width	crc:4291182041	same
-8.6	panedwindow	.w	1 crc:45:3668480311 {TCL WRONGARGS}	differs
+8.6	panedwindow	.w	crc:673697685	same
 8.6	panedwindow	.w configure	0 crc:764:3940361837 {}	differs
 8.6	panedwindow	.w no_such_subcommand	crc:1890143406	same
 8.6	panedwindow	.w add	crc:2836509752	same
@@ -10120,7 +10120,7 @@
 8.6	text	.w dlineinfo -3	crc:3020204083	same
 8.6	text	.w dlineinfo .w	crc:3918313912	same
 8.6	text	.w dlineinfo .	crc:112004021	same
-8.6	text	.w dump	1 crc:86:3806922550 NONE	differs
+8.6	text	.w dump	crc:4155350626	same
 8.6	text	.w dump {}	crc:1071450032	same
 8.6	text	.w dump x	crc:4024428211	same
 8.6	text	.w dump 99999999999999999999	crc:1427154907	same
@@ -10376,7 +10376,7 @@
 8.6	text	.w window .w	crc:1984101355	same
 8.6	text	.w window .	crc:1664096670	same
 8.6	text	.w xview	crc:3817236668	same
-8.6	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
+8.6	text	.w xview {}	crc:1245650672	same
 8.6	text	.w xview x	crc:3562800077	same
 8.6	text	.w xview 99999999999999999999	crc:1288591777	same
 8.6	text	.w xview 1.5	crc:418139136	same
@@ -11723,14 +11723,14 @@
 9.1		winfo pathname x	crc:3868657917	same
 9.1		winfo pathname 99999999999999999999	crc:1532354802	same
 9.1		winfo pathname 1.5	crc:3776146348	same
-9.1		winfo pathname -1	1 crc:49:2190702843 NONE	differs
+9.1		winfo pathname -1	crc:4206085631	same
 9.1		winfo pathname end-1	crc:3994806301	same
 9.1		winfo pathname hé中	crc:3284073530	same
 9.1		winfo pathname -no_such_option	crc:1703653485	same
 9.1		winfo pathname red	crc:2564183644	same
-9.1		winfo pathname 10	1 crc:49:1526766420 NONE	differs
+9.1		winfo pathname 10	crc:4187733270	same
 9.1		winfo pathname 1c	crc:4152087033	same
-9.1		winfo pathname -3	1 crc:49:1476546692 NONE	differs
+9.1		winfo pathname -3	crc:2253634594	same
 9.1		winfo pathname .w	crc:1969182076	same
 9.1		winfo pathname .	crc:4158602235	same
 9.1		winfo pixels	crc:4011848335	same
@@ -14302,7 +14302,7 @@
 9.1	menu	.w activate .w	crc:1120707710	same
 9.1	menu	.w activate .	crc:2678143210	same
 9.1	menu	.w add	crc:560267487	same
-9.1	menu	.w add {}	1 crc:88:1130362118 {TCL LOOKUP INDEX {menu entry type} {}}	differs
+9.1	menu	.w add {}	crc:3896455743	same
 9.1	menu	.w add x	crc:3004004173	same
 9.1	menu	.w add 99999999999999999999	crc:3324814782	same
 9.1	menu	.w add 1.5	crc:1596632029	same
@@ -14917,7 +14917,7 @@
 9.1	panedwindow	.w panecget -3	crc:2272881639	same
 9.1	panedwindow	.w panecget .w	crc:2272881639	same
 9.1	panedwindow	.w panecget .	crc:2272881639	same
-9.1	panedwindow	.w paneconfigure	1 crc:81:754786430 {TCL WRONGARGS}	differs
+9.1	panedwindow	.w paneconfigure	crc:1672147915	same
 9.1	panedwindow	.w paneconfigure {}	crc:434440757	same
 9.1	panedwindow	.w paneconfigure x	crc:2485008957	same
 9.1	panedwindow	.w paneconfigure 99999999999999999999	crc:3412867866	same
@@ -21411,7 +21411,7 @@
 9.1	text	.w dlineinfo -3	crc:3020204083	same
 9.1	text	.w dlineinfo .w	crc:3918313912	same
 9.1	text	.w dlineinfo .	crc:112004021	same
-9.1	text	.w dump	1 crc:86:3806922550 NONE	differs
+9.1	text	.w dump	crc:4155350626	same
 9.1	text	.w dump {}	crc:1071450032	same
 9.1	text	.w dump x	crc:4024428211	same
 9.1	text	.w dump 99999999999999999999	crc:1427154907	same
@@ -21667,7 +21667,7 @@
 9.1	text	.w window .w	crc:1984101355	same
 9.1	text	.w window .	crc:1664096670	same
 9.1	text	.w xview	crc:3817236668	same
-9.1	text	.w xview {}	1 {bad option "": must be moveto or scroll} {TCL LOOKUP INDEX option {}}	differs
+9.1	text	.w xview {}	crc:1245650672	same
 9.1	text	.w xview x	crc:3562800077	same
 9.1	text	.w xview 99999999999999999999	crc:1288591777	same
 9.1	text	.w xview 1.5	crc:418139136	same

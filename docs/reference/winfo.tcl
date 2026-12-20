@@ -298,8 +298,8 @@ command winfo {
             frame .pn
             winfo pathname [winfo id .pn]
         } {.pn}
-        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} NONE -tcl 8.6
-        error {winfo pathname 0x1} {window id "0x1" does not exist in this application} NONE -tcl 9.1
+        error {winfo pathname 0x1} {window id "0x1" doesn't exist in this application} {TK LOOKUP WINDOW 0x1} -tcl 8.6
+        error {winfo pathname 0x1} {window id "0x1" does not exist in this application} {TK LOOKUP WINDOW 0x1} -tcl 9.1
         option -displayof {
             type {window}
             summary {Names the window of the display.}

@@ -683,7 +683,7 @@ fn kindOf(it: *ztcl.Interp, text: []const u8) ztcl.Error!Kind {
         }
     }
     if (count == 1) return pick.?;
-    if (count > 1) return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "ambiguous menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
+    if (count > 1 or text.len == 0) return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "ambiguous menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
     return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "bad menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
 }
 

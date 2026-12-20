@@ -433,7 +433,7 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
                 }
                 // An id is a number, as a window id of X11.
                 if (parseId(id) == null) return idError(it, id);
-                return it.fail("window id \"{s}\" {s} in this application", .{ id, options.notExist(it) });
+                return options.failCode(it, "TK LOOKUP WINDOW", id, "window id \"{s}\" {s} in this application", .{ id, options.notExist(it) });
             }
             const n = parseId(id) orelse return idError(it, id);
             const nm = app.atoms.name(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ATOM", id }, "no atom exists with id \"{s}\"", .{id});
