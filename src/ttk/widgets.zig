@@ -45,6 +45,9 @@ pub fn s(comptime name: []const u8, comptime db: []const u8, comptime cls: []con
     return .{ .name = name, .db_name = db, .db_class = cls, .type = ty, .default = def, .allow_empty = true };
 }
 
+/// The default of -underline is -1, and "" in Tk 9.1 (TK_OPTION_INDEX).
+pub const underline: Spec = .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "", .allow_empty = true };
+
 pub const takefocus = s("-takefocus", "takeFocus", "TakeFocus", .string, "ttk::takefocus");
 pub const takefocus_none = s("-takefocus", "takeFocus", "TakeFocus", .string, "");
 pub const tail = [_]Spec{
@@ -55,7 +58,7 @@ pub const tail = [_]Spec{
 pub const text_specs = [_]Spec{
     s("-text", "text", "Text", .string, ""),
     s("-textvariable", "textVariable", "Variable", .variable, ""),
-    s("-underline", "underline", "Underline", .int, "-1"),
+    underline,
     s("-width", "width", "Width", .string, ""),
     s("-image", "image", "Image", .image, ""),
     .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .allow_empty = true, .words = &compound_words },
@@ -134,7 +137,7 @@ const labelframe_specs = options.withHidden(&([_]Spec{
         break :blk x;
     },
     s("-text", "text", "Text", .string, ""),
-    s("-underline", "underline", "Underline", .int, "-1"),
+    underline,
     blk: {
         var x = s("-labelwidget", "labelWidget", "LabelWidget", .string, "");
         x.check = options.checkTtkLabelWidget;

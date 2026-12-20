@@ -83,7 +83,7 @@ fn specList(comptime radio: bool) []const Spec {
         .{ .name = "-textvariable", .db_name = "textVariable", .db_class = "Variable", .type = .variable, .allow_empty = true },
         .{ .name = "-tristateimage", .db_name = "tristateImage", .db_class = "TristateImage", .type = .image, .allow_empty = true },
         .{ .name = "-tristatevalue", .db_name = "tristateValue", .db_class = "TristateValue", .type = .string, .allow_empty = true },
-        .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1" },
+        .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "" },
     };
     const radio_value = [_]Spec{
         .{ .name = "-value", .db_name = "value", .db_class = "Value", .type = .string, .allow_empty = true },
