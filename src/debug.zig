@@ -245,14 +245,29 @@ fn noteOrFail(w: *Widget, it: *ztcl.Interp, i: usize, kind: Kind, pairs: []const
     slot.src = s;
 }
 
-/// The short answers and the MCP tools, as Tcl procs.
+/// The short answers and the MCP tools, as Tcl procs. The script loads
+/// at the first short answer or MCP call, so an app that asks none does
+/// not keep its procs (ztk#2449).
 const library = @embedFile("library/debug.tcl");
 
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::debug", cmdDebug);
-    // A memory limit of a child can stop the script: the error goes to
-    // the caller, as an error of any other part of the load.
+    _ = try it.eval("namespace eval ::ztk::priv::dbg {}");
+    try it.register("ztk::priv::dbg::mcp", cmdMcpStub);
+}
+
+/// Evaluates `library` if it is not loaded. A memory limit of a child
+/// can stop the script: the error goes to the caller.
+pub fn ensure(it: *ztcl.Interp) ztcl.Error!void {
+    if (it.findCommand("::ztk::priv::dbg::tree") != null) return;
     _ = try it.eval(library);
+}
+
+/// `::ztk::priv::dbg::mcp` before the load: loads the script, which
+/// makes the proc, and calls it.
+fn cmdMcpStub(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    try ensure(it);
+    return it.evalWords(argv);
 }
 
 /// The subcommands that the procs of `library` answer, with their usage.
@@ -283,6 +298,7 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     inline for (short_cmds) |c| if (std.mem.eql(u8, sub, c.name)) {
         const n = argv.len - 2;
         if (n < c.min or n > c.max) return it.wrongArgs(c.usage);
+        try ensure(it);
         const a = it.alloc();
         const words = try a.alloc(Value, argv.len - 1);
         words[0] = .{ .str = try std.mem.concat(a, u8, &.{ "::ztk::priv::dbg::", c.name }) };
@@ -970,4 +986,13 @@ fn cmdDiff(it: *ztcl.Interp, app: *App, args: []const Value) ztcl.Error!Value {
     const now = try diff_mod.capture(it, app, w, top_path);
     defer now.free(app.gpa);
     return diff_mod.compare(it, app.gpa, mark, now, tolerance, want_image);
+}
+
+test "debug: the script loads at the first short answer" {
+    var h: @import("testing.zig").Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try std.testing.expectEqualStrings("0", try h.eval("llength [info procs ::ztk::priv::dbg::tree]"));
+    _ = try h.eval("ztk::debug tree .");
+    try std.testing.expectEqualStrings("1", try h.eval("llength [info procs ::ztk::priv::dbg::tree]"));
 }
