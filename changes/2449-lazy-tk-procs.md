@@ -1,0 +1,1 @@
+- **The procs of the Tk library load at their first call** (#2449): each interp with Tk defined all 115 procs of `tk.tcl`. Now each is a stub until its first call, as Tk loads its library on demand. A child with Tk that calls few of them uses less memory.

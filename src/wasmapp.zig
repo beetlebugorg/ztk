@@ -144,7 +144,7 @@ const sandbox_script =
     \\        attribtable button check checkvar combo entry entry_var focus_follow
     \\        focus_move focus_ok imageerror listbox listboxvar menu menubutton
     \\        notebook paned photostringmatch progress progressvar scale scalevar
-    \\        scroll_retry scrollbar spin text textvar tk_core treeview vwait
+    \\        define scroll_retry scrollbar spin text textvar tk_core treeview vwait
     \\    }} { catch {rename $ztk_c {}} }
     \\}
     \\foreach ztk_c [namespace children ::ztk] {

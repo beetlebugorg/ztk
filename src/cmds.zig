@@ -177,7 +177,8 @@ pub fn register(app: *App) !void {
     try @import("dialogs.zig").register(app);
     try @import("native/command.zig").register(app);
     try mountTkLibrary(it);
-    _ = try it.eval(@embedFile("library/tk.tcl"));
+    try it.register("ztk::priv::define", cmdDefine);
+    _ = try it.eval(lazy_tk.script);
     _ = try it.eval(@import("ttk/combobox.zig").library);
     // `package require tcltest` loads the tcltest of `ztcl test`, the
     // commands that a test file uses (ztk#757).
@@ -683,4 +684,93 @@ fn idError(it: *ztcl.Interp, id: []const u8) ztcl.Error {
     for (digits) |ch| all = all and std.ascii.isDigit(ch);
     if (all) return it.failWords(&.{ "ARITH", "IOVERFLOW", "integer value too large to represent" }, "integer value too large to represent", .{});
     return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{id});
+}
+
+// ---- the procs of tk.tcl, defined at their first call (ztk#2449) ----
+//
+// Each interp with Tk evaluated all of tk.tcl, and its 115 procs at the
+// top level cost a child about 0.3 MB, though a small program calls few
+// of them. At compile time each such `proc` statement becomes a stub in
+// its place: `proc NAME args {::ztk::priv::define NAME; tailcall NAME
+// {*}$args}`. The first call evaluates the statement of tk.tcl, which
+// replaces the stub, and the tail call runs the real proc in the frame
+// of the stub, so `uplevel 1` and `upvar 1` reach the caller. Tk loads
+// its library on demand in the same way, through tclIndex. The rest of
+// tk.tcl (the namespaces, the variables, the bindings) stays as it was.
+// A proc whose body a later line reads with `info body` stays as it was.
+
+const LazyTk = struct {
+    script: []const u8,
+    names: []const []const u8,
+    texts: []const []const u8,
+};
+
+const lazy_tk: LazyTk = blk: {
+    @setEvalBranchQuota(50_000_000);
+    const src = @embedFile("library/tk.tcl");
+    var out: []const u8 = "";
+    var names: []const []const u8 = &.{};
+    var texts: []const []const u8 = &.{};
+    var i: usize = 0;
+    var copied: usize = 0;
+    while (i < src.len) {
+        const at_line = i == 0 or src[i - 1] == '\n';
+        if (at_line and std.mem.startsWith(u8, src[i..], "proc ")) {
+            const end = procEnd(src, i);
+            const name_end = std.mem.indexOfScalarPos(u8, src, i + 5, ' ').?;
+            const name = src[i + 5 .. name_end];
+            const eager = std.mem.indexOf(u8, src, "info body " ++ name) != null;
+            if (!eager) {
+                out = out ++ src[copied..i] ++ "proc " ++ name ++ " args {::ztk::priv::define " ++ name ++ "; tailcall " ++ name ++ " {*}$args}";
+                names = names ++ .{name};
+                texts = texts ++ .{src[i..end]};
+                copied = end;
+            }
+            i = end;
+            continue;
+        }
+        i += 1;
+    }
+    out = out ++ src[copied..];
+    break :blk .{ .script = out, .names = names, .texts = texts };
+};
+
+/// The end of the `proc` statement at START of SRC: the newline after
+/// it, where the braces are balanced. A backslash quotes the next byte.
+fn procEnd(src: []const u8, start: usize) usize {
+    var depth: usize = 0;
+    var i = start;
+    while (i < src.len) : (i += 1) {
+        switch (src[i]) {
+            '\\' => i += 1,
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            '\n' => if (depth == 0) return i,
+            else => {},
+        }
+    }
+    return src.len;
+}
+
+/// `::ztk::priv::define NAME`: evaluates the `proc` statement of tk.tcl
+/// for NAME, in place of its stub.
+fn cmdDefine(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return it.wrongArgs("::ztk::priv::define name");
+    const name = try it.str(argv[1]);
+    for (lazy_tk.names, lazy_tk.texts) |n, text| {
+        if (std.mem.eql(u8, n, name)) {
+            _ = try it.eval(text);
+            return .{ .str = "" };
+        }
+    }
+    return it.fail("no proc \"{s}\" in tk.tcl", .{name});
+}
+
+test "lazy tk.tcl: each top-level proc but sendImpl has a stub" {
+    try std.testing.expect(lazy_tk.names.len > 100);
+    for (lazy_tk.names, lazy_tk.texts) |n, text| {
+        try std.testing.expect(std.mem.startsWith(u8, text, "proc " ++ ""));
+        try std.testing.expect(std.mem.indexOf(u8, text, n) != null);
+        try std.testing.expect(!std.mem.eql(u8, n, "::ztk::priv::sendImpl"));
+    }
 }
