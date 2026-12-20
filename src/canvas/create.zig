@@ -253,14 +253,7 @@ pub fn unchanged(w: *const Widget, it: *ztcl.Interp, item: *const ItemT, pairs: 
 
 /// Sets the options of an item from name and value pairs. On an error no option changes.
 pub fn configureItem(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
-    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs, false);
-    return configureOpts(w, it, item, pairs);
-}
-
-/// The options of a new item: the points of an arc with -height are the
-/// ends of its chord.
-fn configureNew(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
-    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs, true);
+    if (item.type == .arc and it.tcl9()) return configureArc9(w, it, item, pairs);
     return configureOpts(w, it, item, pairs);
 }
 
@@ -277,10 +270,9 @@ pub fn isArcHeight(name: []const u8) bool {
 /// of a chord, and the arc is the part of a circle at DISTANCE from the
 /// middle of the chord, clockwise when DISTANCE is positive. The points
 /// become the box of the circle and the arc gets its -start and -extent;
-/// the option itself keeps no value, as in Tk. For a new arc the chord
-/// is the two points; for an arc that exists it is the two ends of the
-/// arc, at -start and at -start plus -extent, as in Tk 9.1.
-fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value, new: bool) ztcl.Error!void {
+/// the option itself keeps no value, as in Tk. Tk 9.1 takes the two
+/// points as the chord at create and at each later configure.
+fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Value) ztcl.Error!void {
     var rest: std.ArrayListUnmanaged(Value) = .empty;
     var height: ?f64 = null;
     var k: usize = 0;
@@ -299,22 +291,11 @@ fn configureArc9(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     try configureOpts(w, it, item, rest.items);
     const h = height orelse return;
     if (h == 0 or item.coords().len < 4) return;
-    var x1 = item.coords()[0];
-    var y1 = item.coords()[1];
-    var x2 = item.coords()[2];
-    var y2 = item.coords()[3];
-    if (!new) {
-        const at = item.style.attr;
-        const ox = (x1 + x2) / 2;
-        const oy = (y1 + y2) / 2;
-        const rx = @abs(x2 - x1) / 2;
-        const ry = @abs(y2 - y1) / 2;
-        const rad: f64 = std.math.pi / 180.0;
-        x1 = ox + rx * @cos(at.start * rad);
-        y1 = oy - ry * @sin(at.start * rad);
-        x2 = ox + rx * @cos((at.start + at.extent) * rad);
-        y2 = oy - ry * @sin((at.start + at.extent) * rad);
-    }
+    const cs = dataOf(w).arc_chords.get(item.id) orelse item.coords()[0..4].*;
+    const x1 = cs[0];
+    const y1 = cs[1];
+    const x2 = cs[2];
+    const y2 = cs[3];
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = @sqrt(dx * dx + dy * dy);
@@ -646,10 +627,12 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     item.setCoordSlice(try d.coords.alloc(gpa, cs.items.len));
     @memcpy(item.coords(), cs.items);
+    try keepChord(w, it, item);
+    errdefer _ = d.arc_chords.remove(item.id);
     // The style stays private until `configureItem` sets the options, and
     // its `reparse` then shares it.
     parseStyle(w, item.style);
-    try configureNew(w, it, item, argv[end..]);
+    try configureItem(w, it, item, argv[end..]);
     try d.order.append(gpa, item);
     errdefer d.order.remove(gpa, item);
     try @import("layers.zig").placeNew(w, item);
@@ -660,8 +643,15 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     return .{ .int = item.id };
 }
 
+/// Keeps the points of an arc of Tk 9.1 as the chord of a later -height.
+pub fn keepChord(w: *Widget, it: *ztcl.Interp, item: *ItemT) !void {
+    if (item.type != .arc or !it.tcl9() or item.coords().len < 4) return;
+    try dataOf(w).arc_chords.put(w.app.gpa, item.id, item.coords()[0..4].*);
+}
+
 pub fn deleteItem(w: *Widget, item: *ItemT) void {
     const d = dataOf(w);
+    _ = d.arc_chords.remove(item.id);
     if (item.type == .image) image_mod.testUse(w.app, item.style.attr.image, "free");
     canvas.testDamage(w, item);
     const gpa = w.app.gpa;

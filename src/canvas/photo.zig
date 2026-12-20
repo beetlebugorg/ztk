@@ -62,8 +62,9 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const name = try it.str(args[0]);
     @import("../tkicons.zig").ensure(app, name);
     const photo = app.images.find(name) orelse return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
-    const sub: u32 = if (npos >= 2) try factor(it, args[1]) else 1;
-    const zoom: u32 = if (npos >= 3) try factor(it, args[2]) else 1;
+    const sub: i64 = if (npos >= 2) try factor(it, args[1]) else 1;
+    const zoom: i64 = if (npos >= 3) try factor(it, args[2]) else 1;
+    if (sub == 0) return it.fail("subsample cannot be zero", .{});
     const d = dataOf(w);
     var x0: f64 = 0;
     var y0: f64 = 0;
@@ -112,27 +113,31 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     defer gpa.free(full.pixels);
     @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
     // The subsample and the zoom.
-    const ow = (wd + sub - 1) / sub * zoom;
-    const oh = (ht + sub - 1) / sub * zoom;
+    // As in Tk 9.1, the size is the whole part of the size times the
+    // zoom over the subsample, and an empty size leaves the photo as is.
+    const image = @import("../image.zig");
+    const qw = if (sub > 0 and zoom > 0) @divTrunc(@as(i64, wd) * zoom, sub) else 0;
+    const qh = if (sub > 0 and zoom > 0) @divTrunc(@as(i64, ht) * zoom, sub) else 0;
+    if (qw == 0 or qh == 0) return Value.empty;
+    if (qw > 8192 or qh > 8192) return it.fail("the image is more than 8192 pixels on a side", .{});
+    const ow: usize = @intCast(qw);
+    const oh: usize = @intCast(qh);
     const out = try gpa.alloc(u8, @as(usize, ow) * oh * 4);
     defer gpa.free(out);
     for (0..oh) |oy| {
-        const sy = oy / zoom * sub;
+        const sy = @min(oy * @as(usize, @intCast(sub)) / @as(usize, @intCast(zoom)), ht - 1);
         for (0..ow) |ox| {
-            const sx = ox / zoom * sub;
+            const sx = @min(ox * @as(usize, @intCast(sub)) / @as(usize, @intCast(zoom)), wd - 1);
             @memcpy(out[(oy * ow + ox) * 4 ..][0..4], full.pixels[(sy * wd + sx) * 4 ..][0..4]);
         }
     }
-    const image = @import("../image.zig");
-    try image.setSize(app, photo, ow, oh);
+    try image.setSize(app, photo, @intCast(ow), @intCast(oh));
     try image.putBlock(app, photo, .{ .pixels = out.ptr, .width = @intCast(ow), .height = @intCast(oh), .pitch = @intCast(ow * 4), .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } }, 0, 0, @intCast(ow), @intCast(oh), false);
     return Value.empty;
 }
 
-/// A subsample or a zoom: a whole number of 1 or more.
-fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!u32 {
+/// A subsample or a zoom: a whole number.
+fn factor(it: *ztcl.Interp, v: Value) ztcl.Error!i64 {
     const text = try it.str(v);
-    const n = std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t"), 10) catch return options.notInt(it, text);
-    if (n < 1 or n > 64) return it.fail("bad factor \"{s}\": must be 1 to 64", .{text});
-    return @intCast(n);
+    return std.fmt.parseInt(i32, std.mem.trim(u8, text, " \t"), 10) catch return options.notInt(it, text);
 }

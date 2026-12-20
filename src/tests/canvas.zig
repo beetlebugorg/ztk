@@ -1038,6 +1038,12 @@ test "canvas: image draws the scroll region into a photo, as the canvas-23 tests
     try t.expectEqualStrings("bad box \"1 2 3\": must be x0 y0 x1 y1", try h.evalError(".c image bz -box {1 2 3}"));
     try t.expectEqualStrings("image \"absent\" doesn't exist", try h.evalError(".c image absent"));
     try t.expectEqualStrings("expected integer but got \"x\"", try h.evalError(".c image p x"));
+    // The factors of wish 9.1: the size is the whole part of the size
+    // times the zoom over the subsample; an empty size leaves the photo.
+    try t.expectEqualStrings("subsample cannot be zero", try h.evalError(".c image p 0"));
+    try t.expectEqualStrings("26 13", try h.eval(".c image p 3 2; list [image width p] [image height p]"));
+    try t.expectEqualStrings("26 13 26 13 26 13", try h.eval("set l {}; foreach f {{-2 1} {1 0} {80 1}} {.c image p {*}$f; lappend l [image width p] [image height p]}; set l"));
+    try t.expectEqualStrings("2600 1300", try h.eval(".c image p 1 65; list [image width p] [image height p]"));
 }
 
 test "canvas: postscript puts the area on the page as wish 8.6 does (#181)" {
@@ -2662,9 +2668,19 @@ test "canvas: the -height of an arc of Tcl 9.1" {
     _ = try h.eval("canvas .c; .c create arc 100 200 300 200 -height -50 -tags b");
     try t.expectEqualStrings("75.0 0.0 325.0 250.0", try h.eval(".c coords b"));
     try t.expectEqualStrings("217 106", try h.eval("lmap o {-start -extent} {expr {round([.c itemcget b $o])}}"));
-    // An arc that exists takes its own ends as the chord.
+    // The chord is the points of the create, as in wish 9.1: a move, a
+    // scale, or an earlier -height does not change it, and `coords` sets it.
+    _ = try h.eval("proc r t {lmap v [concat [.c coords $t] [.c itemcget $t -start] [.c itemcget $t -extent]] {expr {round($v)}}}");
     _ = try h.eval(".c itemconfigure b -height 100");
-    try t.expectEqualStrings("100 100 300 300 180 -180", try h.eval("lmap v [concat [.c coords b] [.c itemcget b -start] [.c itemcget b -extent]] {expr {round($v)}}"));
+    try t.expectEqualStrings("100 100 300 300 180 -180", try h.eval("r b"));
+    _ = try h.eval(".c itemconfigure b -height 40");
+    try t.expectEqualStrings("55 160 345 450 134 -87", try h.eval("r b"));
+    _ = try h.eval(".c coords b 0 0 100 100; .c itemconfigure b -height 10");
+    try t.expectEqualStrings("-378 -32 132 478 61 -32", try h.eval("r b"));
+    _ = try h.eval(".c create arc 100 200 300 200 -height -50 -tags m; .c move m 10 10; .c scale m 0 0 2 2; .c itemconfigure m -height 100");
+    try t.expectEqualStrings("100 100 300 300 180 -180", try h.eval("r m"));
+    _ = try h.eval(".c create arc 0 0 100 100 -tags n; .c itemconfigure n -height 10; .c itemconfigure n -height 20");
+    try t.expectEqualStrings("-166 -4 104 266 77 -63", try h.eval("r n"));
     try t.expectEqualStrings("0.0", try h.eval(".c itemcget b -height"));
     try t.expectEqualStrings("-height {} {} {} 0.0", try h.eval(".c itemconfigure b -height"));
     try t.expectEqualStrings("-height", try h.eval("lindex [lsearch -inline -index 0 [.c itemconfigure b] -height] 0"));

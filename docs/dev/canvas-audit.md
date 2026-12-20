@@ -10,6 +10,10 @@ part with its state in ztk, and the check of it.
   `tests/canvas-diff.sh` runs it in `ztk --headless` and compares the
   output with `NAME.out`, the output of Tk 8.6.18 for the same script
   (`tests/canvas-diff.sh --oracle TCLSH` writes the `.out` files again).
+  The probe `tk9` runs with `--tcl 9.1` against Tk 9.1.0:
+  `tools/build-tk9.sh PREFIX` builds it, and
+  `xvfb-run -a tests/canvas-diff.sh --oracle9 PREFIX/bin/wish9.1` writes
+  `tk9.out` again.
   CI runs it on Linux.
 - **unit**: a test in `src/tests/canvas.zig`.
 - **none**: no check yet.
@@ -22,8 +26,7 @@ as the default color of an item, and Tk on X11 gives `black`: the probe
 
 Tk 9.1 is the reference of the manual. The probes run against Tk 8.6.18
 for the parts that Tk 8.6 and Tk 9 share. The parts of Tk 9 only
-(marked **9**) need a build of Tk 9.1 as the oracle; until then they
-have no probe.
+(marked **9**) run in the probe `tk9` against Tk 9.1.0.
 
 ## Widget options
 
@@ -48,13 +51,13 @@ have no probe.
 | `delete`, `dtag`, `gettags`, `type` | yes | probe `commands` |
 | `find` (the same searches as `addtag`) | yes | probe `commands` |
 | `focus` | yes | probe `commands` |
-| `image` **9** | yes: from the manual page of Tk 9.1 and the results of its tests canvas-23.1 to 23.3; no run of wish 9.1 yet | unit |
+| `image` **9** | yes: as wish 9.1.0, with any subsample and zoom: the size is the whole part of the size times the zoom over the subsample; the message for an image that does not exist differs (docs/differences.md) | unit, probe `tk9` |
 | `imove` | yes | probe `commands` |
 | `itemcget`, `itemconfigure` | yes | probe `commands`, `values` |
 | `lower`, `raise` | yes | probe `commands` |
 | `move`, `moveto` | yes | probe `commands` |
 | `postscript` | yes: the options and the box from the manual page and runs of wish 8.6.16; the prolog and the drawing are ztk's own | unit |
-| `rotate` **9** | yes: from the manual page of Tk 9.1 and the results of its tests canvas-21 and canvas-22; no run of wish 9.1 yet | unit |
+| `rotate` **9** | yes: as wish 9.1.0 | unit, probe `tk9` |
 | `scale` | yes | probe `commands` |
 | `scan` | yes | unit |
 | `select` (adjust, clear, from, item, to) | yes | probe `commands` |
@@ -84,7 +87,7 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 | arc `-extent`: the turns cut toward zero, so 360 is 0 | repaired here (it kept the value in [-360, 360]) | probe `values` |
 | line `-smooth`: `true`, `raw`, or `0` | repaired here | probe `values` |
 | line, polygon `-splinesteps`: in [1, 100] | repaired here | probe `values` |
-| arc `-height` **9** | no | none |
+| arc `-height` **9** | yes: the chord is the points of the create or of the last `coords`, at create and at each later configure; a move or a scale does not change it, as in wish 9.1.0 | unit, probe `tk9` |
 | text `-angle`: the drawing, the box, the hit test, and `index @x,y` | yes: anticlockwise around the anchor, as in Tk 8.6.16; each glyph image is read under the turn, and the selection, the underline, and the cursor are turned boxes | unit |
 | `-stipple`, `-outlinestipple` and their active and disabled forms: the check of the name | yes: a bitmap of Tk or an @file, as in Tk | probe `values` |
 | The stipple of the fill and the outline of a rectangle, an oval, an arc, a polygon, and a line, after the state | yes: the pattern repeats from the origin of the canvas | unit |
@@ -97,9 +100,8 @@ Tk 8.6.18 (probe `options`). The table lists what ztk does with each.
 
 ## Next
 
-ztk#1453 has the parts that are still open: arc `-height` (Tk 9), a
-build of Tk 9.1 as the second oracle for the parts marked **9**, the
-sections of the reference page for each item type, the contact sheet,
+ztk#1453 has the parts that are still open: the error codes against
+Tk 9.1 and Tk 8.6, the sections of the reference page for each item type, the contact sheet,
 and a picture compare with wish.
 
 ## The reference

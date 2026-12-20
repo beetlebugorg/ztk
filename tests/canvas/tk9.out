@@ -1,0 +1,23 @@
+rotate-line: 10.00 10.00 10.00 -30.00
+rotate-back: 10.00 10.00 50.00 10.00
+rotate-tri: 40.00 80.00 10.00 80.00 25.00 50.00
+rotate-text: 50.00 -100.00
+rotate-rect: 10.00 10.00 50.00 30.00
+rotate-few: error: wrong # args: should be ".c rotate tagOrId x y angle"
+rotate-bad: error: expected floating-point number but got "x"
+rotate-badx: error: expected screen distance but got "x"
+rotate-none: 
+image-few: error: wrong # args: should be ".c image imagename ?subsample? ?zoom?"
+image-bad: 1
+image-wh: 200 100
+image-sub: error: subsample cannot be zero
+arc-height: 98 171 302 202
+arc-height-coords: 0.00 173.21 400.00 573.21
+arc-height-start: 120.000000 -60.000000 0.0
+arc-height-neg: {-60.00 -300.00 460.00 220.00} 247.38 45.24
+arc-height-major: {-5.62 -80.00 105.62 31.25} 205.99 -231.98
+arc-height-small: {-1 99 1 101} {0.0 100.0 0.0 100.0} 0.0 0.0 0.0
+arc-height-config: {-378.24 -31.76 131.76 478.24} 61.10 -32.20
+arc-height-bad: error: expected floating-point number but got "x"
+arc-height-cfg: -height {} {} {} 0.0
+arc-height-prefix: 0.0

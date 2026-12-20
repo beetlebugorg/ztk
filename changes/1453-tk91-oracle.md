@@ -1,0 +1,2 @@
+<!-- area: canvas -->
+- **The arc `-height` of Tk 9.1 on a later configure** takes the points of the create or of the last `coords` as the chord, as wish 9.1 does; it took the ends of the arc. `PATHNAME image` takes any subsample and zoom as wish 9.1 does: 0 as a subsample is an error, a size is the whole part of the size times the zoom over the subsample, and an empty size leaves the photo as it is. `tools/build-tk9.sh` builds Tk 9.1.0, and `tests/canvas-diff.sh` compares the probe `tk9` with it.

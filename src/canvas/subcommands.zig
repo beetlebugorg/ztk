@@ -438,6 +438,7 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
     try readCoords(w, it, words, &cs);
     try expectCoords(it, item.type, cs.items.len);
     try setCoords(w, item, cs.items);
+    try @import("create.zig").keepChord(w, it, item);
     touch(w, item);
 }
 

@@ -406,6 +406,10 @@ pub const Data = struct {
     store: store_mod.Store(ItemT) = .{},
     /// The coordinates of the items (`coords.zig`).
     coords: coords_mod.Pool = .{},
+    /// The points of an arc of Tk 9.1 at create or at its last `coords`,
+    /// by item id: `-height` takes them as the chord. A move or a scale
+    /// does not change them, as in Tk 9.1.
+    arc_chords: std.AutoHashMapUnmanaged(u32, [4]f64) = .empty,
     /// The shared styles of the items (`styles.zig`).
     styles: styles_mod.Table = .{},
     /// The shared tag lists of the items (`tagsets.zig`).
@@ -599,6 +603,7 @@ pub fn deinit(w: *Widget) void {
     d.order.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
+    d.arc_chords.deinit(gpa);
     d.styles.deinit(gpa);
     d.tagsets.deinit(gpa);
     d.tag_index.deinit(gpa);
