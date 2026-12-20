@@ -85,7 +85,8 @@ command scrollbar {
             scrollbar .activerelief -activerelief groove
             .activerelief cget -activerelief
         } groove
-        error {scrollbar .activerelief2 -activerelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {scrollbar .activerelief2 -activerelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TK VALUE RELIEF} -tcl 8.6
+        error {scrollbar .activerelief2 -activerelief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -background {
         look {#fde68a #bfdbfe} -with {-orient horizontal}
@@ -234,7 +235,8 @@ command scrollbar {
             scrollbar .jump -jump 1
             .jump cget -jump
         } 1
-        error {scrollbar .jump2 -jump maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+        error {scrollbar .jump2 -jump maybe} {expected boolean value but got "maybe"} {TCL VALUE BOOLEAN} -tcl 8.6
+        error {scrollbar .jump2 -jump maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -orient {
         look {vertical horizontal}
@@ -252,7 +254,8 @@ command scrollbar {
             scrollbar .orient -orient horizontal
             .orient cget -orient
         } horizontal
-        error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TCL LOOKUP INDEX orientation bogus}
+        error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TK VALUE ORIENTATION} -tcl 8.6
+        error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TCL LOOKUP INDEX orientation bogus} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken solid} -with {-orient horizontal -borderwidth 2}
@@ -270,7 +273,8 @@ command scrollbar {
             scrollbar .relief -relief groove
             .relief cget -relief
         } groove
-        error {scrollbar .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {scrollbar .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TK VALUE RELIEF} -tcl 8.6
+        error {scrollbar .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -repeatdelay {
         value N

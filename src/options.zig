@@ -535,7 +535,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
         .boolean => {
             // Tk 9 adds or "" when the option takes an empty value
             // (TK_OPTION_NULL_OK in generic/tkConfig.c at core-9-1-0).
-            const b = parseBool(text) orelse return failCode(it, "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
+            // The older table of the canvas and the scrollbar gives TCL
+            // VALUE BOOLEAN at the level 8.6.
+            const b = parseBool(text) orelse return failCode(it, if (!it.tcl9() and oldConfig(w)) "TCL VALUE BOOLEAN" else "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
             if (!w.class.ttk) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },
@@ -546,9 +548,13 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             return .{ .anchor = @fromBackingInt(@intCast(i)) };
         },
         .relief => {
-            const i = matchWord(text, &relief_words) orelse
+            const i = matchWord(text, &relief_words) orelse {
+                // Tk_GetRelief of the older table of the canvas and the
+                // scrollbar, at 8.6.
+                if (!it.tcl9() and oldConfig(w)) return it.failCode("TK VALUE RELIEF", "bad relief \"{s}\": must be flat, groove, raised, ridge, solid, or sunken", .{text});
                 // Tk 9 names the empty value of an option that takes it.
                 return failCode(it, "TCL LOOKUP INDEX relief", text, "{s} relief \"{s}\": must be flat, groove, raised, ridge, solid, {s}sunken{s}", .{ if (spec.bad_relief_only and !it.tcl9()) "bad" else badWord(text, &relief_words), text, if (it.tcl9() and spec.allow_empty) "" else "or ", if (it.tcl9() and spec.allow_empty) ", or \"\"" else "" });
+            };
             if (!w.class.ttk) norm.* = relief_words[i];
             return .{ .relief = @fromBackingInt(@intCast(i)) };
         },
@@ -561,6 +567,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
         .word => {
             const i = matchWord(text, spec.words) orelse {
                 const what = if (spec.word_name.len > 0) spec.word_name else spec.name[1..];
+                // Tk_GetOrient of the older table of the scrollbar, at 8.6.
+                if (!it.tcl9() and oldConfig(w) and std.mem.eql(u8, what, "orientation"))
+                    return it.failCode("TK VALUE ORIENTATION", "bad orientation \"{s}\": must be vertical or horizontal", .{text});
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
                 const listed = if (it.tcl9()) spec.words9 orelse spec.words else spec.words;
                 return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, try joinWords(it, listed) });

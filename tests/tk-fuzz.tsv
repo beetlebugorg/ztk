@@ -4151,7 +4151,7 @@
 8.6	scrollbar	.w cget -activebackground	crc:4027052518	same
 8.6		scrollbar .w -activerelief sunken	crc:1619565830	same
 8.6		scrollbar .w -activerelief flat	crc:1619565830	same
-8.6		scrollbar .w -activerelief bad	1 crc:71:4017300521 {TCL LOOKUP INDEX relief bad}	differs
+8.6		scrollbar .w -activerelief bad	crc:939575537	same
 8.6	scrollbar	.w cget -activerelief	crc:1654175546	same
 8.6		scrollbar .w -background red	crc:1619565830	same
 8.6		scrollbar .w -background #123456	crc:1619565830	same
@@ -4197,15 +4197,15 @@
 8.6	scrollbar	.w cget -highlightthickness	crc:1583389431	same
 8.6		scrollbar .w -jump 1	crc:1619565830	same
 8.6		scrollbar .w -jump no	crc:1619565830	same
-8.6		scrollbar .w -jump maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+8.6		scrollbar .w -jump maybe	crc:1835556489	same
 8.6	scrollbar	.w cget -jump	crc:1583389431	same
 8.6		scrollbar .w -orient horizontal	crc:1619565830	same
 8.6		scrollbar .w -orient vertical	crc:1619565830	same
-8.6		scrollbar .w -orient bad	1 crc:53:982158885 {TCL LOOKUP INDEX orientation bad}	differs
+8.6		scrollbar .w -orient bad	crc:1477126562	same
 8.6	scrollbar	.w cget -orient	crc:1492441648	same
 8.6		scrollbar .w -relief sunken	crc:1619565830	same
 8.6		scrollbar .w -relief flat	crc:1619565830	same
-8.6		scrollbar .w -relief bad	1 crc:71:4017300521 {TCL LOOKUP INDEX relief bad}	differs
+8.6		scrollbar .w -relief bad	crc:939575537	same
 8.6	scrollbar	.w cget -relief	crc:3364733620	same
 8.6		scrollbar .w -repeatdelay 3	crc:1619565830	same
 8.6		scrollbar .w -repeatdelay -1	crc:1619565830	same
@@ -9001,7 +9001,7 @@
 8.6	canvas	.w cget -closeenough	crc:3030180632	same
 8.6		canvas .w -confine 1	crc:1619565830	same
 8.6		canvas .w -confine no	crc:1619565830	same
-8.6		canvas .w -confine maybe	1 {expected boolean value but got "maybe"} {TCL VALUE NUMBER}	differs
+8.6		canvas .w -confine maybe	crc:1835556489	same
 8.6	canvas	.w cget -confine	crc:3873242514	same
 8.6		canvas .w -cursor watch	crc:1619565830	same
 8.6		canvas .w -cursor {}	crc:1619565830	same
@@ -9063,7 +9063,7 @@
 8.6	canvas	.w cget -offset	crc:83911645	same
 8.6		canvas .w -relief sunken	crc:1619565830	same
 8.6		canvas .w -relief flat	crc:1619565830	same
-8.6		canvas .w -relief bad	1 crc:71:4017300521 {TCL LOOKUP INDEX relief bad}	differs
+8.6		canvas .w -relief bad	crc:939575537	same
 8.6	canvas	.w cget -relief	crc:1008960190	same
 8.6		canvas .w -scrollregion x	1 {bad scrollRegion "x"} NONE	differs
 8.6		canvas .w -scrollregion 1	1 {bad scrollRegion "1"} NONE	differs

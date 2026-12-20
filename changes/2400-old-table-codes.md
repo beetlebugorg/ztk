@@ -1,0 +1,1 @@
+At the level 8.6, a bad relief, orientation, or boolean value of an option of a canvas or a scrollbar fails with the error code of Tk: `TK VALUE RELIEF`, `TK VALUE ORIENTATION`, or `TCL VALUE BOOLEAN`. (#2400)
