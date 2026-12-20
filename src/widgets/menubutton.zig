@@ -92,7 +92,7 @@ pub const class: widget.Class = .{
 
 const ttk_specs = options.withHidden(&([_]Spec{
     ttk.s("-menu", "menu", "Menu", .string, ""),
-    .{ .name = "-direction", .db_name = "direction", .db_class = "Direction", .type = .word, .default = "below", .words = &direction_words },
+    .{ .name = "-direction", .db_name = "direction", .db_class = "Direction", .type = .word, .default = "below", .words = &direction_words, .words8 = &.{ "above", "below", "left", "right", "flush" } },
     ttk.takefocus,
 } ++ ttk.text_specs ++ ttk.tail), &specs);
 
