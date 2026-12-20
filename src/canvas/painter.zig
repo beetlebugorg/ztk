@@ -82,6 +82,39 @@ fn sample(bm: raster.Bitmap, x: f64, y: f64) u8 {
     return @intFromFloat(std.math.clamp(@round(v), 0, 255));
 }
 
+/// The color of the pixels of SRC (W by H) at (x, y), bilinear, with the
+/// color premultiplied by alpha, then straight again. Outside is clear.
+fn samplePix(src: Painter.PixSrc, w: u32, h: u32, x: f64, y: f64) [4]u8 {
+    if (!(x > -1 and y > -1 and x < @as(f64, @floatFromInt(w)) and y < @as(f64, @floatFromInt(h)))) return .{ 0, 0, 0, 0 };
+    const fx = @floor(x);
+    const fy = @floor(y);
+    const tx = x - fx;
+    const ty = y - fy;
+    const ix: i64 = @intFromFloat(fx);
+    const iy: i64 = @intFromFloat(fy);
+    var acc: [4]f64 = .{ 0, 0, 0, 0 };
+    const taps = [_]struct { i: i64, j: i64, wt: f64 }{
+        .{ .i = ix, .j = iy, .wt = (1 - tx) * (1 - ty) },
+        .{ .i = ix + 1, .j = iy, .wt = tx * (1 - ty) },
+        .{ .i = ix, .j = iy + 1, .wt = (1 - tx) * ty },
+        .{ .i = ix + 1, .j = iy + 1, .wt = tx * ty },
+    };
+    for (taps) |k| {
+        if (k.i < 0 or k.j < 0 or k.i >= w or k.j >= h or k.wt == 0) continue;
+        const c = src.at(@intCast(k.i), @intCast(k.j));
+        const a = @as(f64, @floatFromInt(c[3])) * k.wt;
+        acc[0] += @as(f64, @floatFromInt(c[0])) * a;
+        acc[1] += @as(f64, @floatFromInt(c[1])) * a;
+        acc[2] += @as(f64, @floatFromInt(c[2])) * a;
+        acc[3] += a;
+    }
+    if (acc[3] <= 0) return .{ 0, 0, 0, 0 };
+    var out: [4]u8 = undefined;
+    for (0..3) |i| out[i] = @intFromFloat(std.math.clamp(@round(acc[i] / acc[3]), 0, 255));
+    out[3] = @intFromFloat(std.math.clamp(@round(acc[3]), 0, 255));
+    return out;
+}
+
 pub fn colorF(c: geom.Color) [4]f32 {
     return .{ @as(f32, @floatFromInt(c.r)) / 255, @as(f32, @floatFromInt(c.g)) / 255, @as(f32, @floatFromInt(c.b)) / 255, @as(f32, @floatFromInt(c.a)) / 255 };
 }
@@ -1364,6 +1397,7 @@ pub const Painter = struct {
                 // a density above 1 draws each pixel as a part of a
                 // logical pixel, so it reaches a screen of that scale 1:1.
                 const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt(ph.logicalWidth()), @floatFromInt(ph.logicalHeight()));
+                if (it.style.attr.transform) |t| return p.mappedPixels(t, PixSrc{ .photo = ph }, ph.width, ph.height, ph.density, o);
                 const key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
                 if (try p.pixImage(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph }, o)) return;
                 const qs = try p.pixQuads(key, ph.width, ph.height, ph.density, PixSrc{ .photo = ph });
@@ -1390,6 +1424,7 @@ pub const Painter = struct {
                 const seed = @as(u64, fgc.r) | @as(u64, fgc.g) << 8 | @as(u64, fgc.b) << 16 | @as(u64, fgc.a) << 24 | @as(u64, bgk.r) << 32 | @as(u64, bgk.g) << 40 | @as(u64, bgk.b) << 48 | @as(u64, bgk.a) << 56;
                 const key = std.hash.Wyhash.hash(seed, bm.name);
                 const bsrc = PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } };
+                if (a.transform) |t| return p.mappedPixels(t, bsrc, bm.w, bm.h, 1, o);
                 if (try p.pixImage(key, bm.w, bm.h, 1, bsrc, o)) return;
                 const qs = try p.pixQuads(key, bm.w, bm.h, 1, bsrc);
                 try p.blit(qs, o);
@@ -1515,7 +1550,7 @@ pub const Painter = struct {
         const e = it.ex().extent;
         const color = col.fill orelse return;
         const d = dataOf(w);
-        const t = Turn.of(p, it);
+        const t = Turn.of(p, it) orelse return;
         const lh: f64 = @floatFromInt(tc.line_h);
         const mask = if (col.fill_mask) |m| p.deviceMask(m) else null;
         for (tc.runs, 0..) |*run, li| {
@@ -1548,7 +1583,7 @@ pub const Painter = struct {
             // Glyph quads of glyphs turned in the atlas, at the turned
             // pens. A stipple, a font of the system, or a color glyph
             // keeps the pixels of the level glyphs, turned one by one.
-            const turned = mask == null and blk: {
+            const turned = mask == null and t.rigid and blk: {
                 const o = t.to(ox, oy);
                 const saved = p.b.clip;
                 defer p.b.clip = saved;
@@ -1586,6 +1621,68 @@ pub const Painter = struct {
                     const ib_c = options.get(w, "-insertbackground");
                     const icol = if (ib_c.set and ib_c.value == .color) ib_c.value.color else p.fg;
                     try p.turnedBox(t, lx + x0 - iw / 2, top, iw, lh, icol, null);
+                }
+            }
+        }
+    }
+
+    /// The transform T of canvas points as a map of device pixels: to the
+    /// canvas, then T, then back to the device.
+    fn deviceOf(p: *const Painter, t: xform.Mat) xform.Mat {
+        const sc = p.xf.s;
+        const dev: xform.Mat = .{ sc, 0, 0, sc, p.xf.ox * sc, p.xf.oy * sc };
+        const undev: xform.Mat = .{ 1 / sc, 0, 0, 1 / sc, -p.xf.ox, -p.xf.oy };
+        return xform.mul(dev, xform.mul(t, undev));
+    }
+
+    /// The pixels of an image or a bitmap under the transform of its item
+    /// (ztk#1242): each device pixel of the mapped box samples the pixels
+    /// at its center, bilinear with the color premultiplied, and a run of
+    /// pixels of one color in a row is one quad. ORIGIN is the top-left
+    /// canvas point of the level image, and DENSITY its pixels for each
+    /// logical pixel.
+    fn mappedPixels(p: *Painter, t: xform.Mat, src: PixSrc, pw: u32, ph: u32, density: u32, origin: [2]f64) !void {
+        const den: f64 = @floatFromInt(@max(density, 1));
+        const img: xform.Mat = .{ 1 / den, 0, 0, 1 / den, origin[0], origin[1] };
+        const m = xform.mul(p.deviceOf(t), img);
+        const inv = xform.invert(m) orelse return;
+        const fw: f64 = @floatFromInt(pw);
+        const fh: f64 = @floatFromInt(ph);
+        var x0: f64 = std.math.inf(f64);
+        var y0: f64 = std.math.inf(f64);
+        var x1: f64 = -std.math.inf(f64);
+        var y1: f64 = -std.math.inf(f64);
+        for ([_][2]f64{ .{ 0, 0 }, .{ fw, 0 }, .{ fw, fh }, .{ 0, fh } }) |k| {
+            const q = xform.apply(m, k[0], k[1]);
+            x0 = @min(x0, q[0]);
+            y0 = @min(y0, q[1]);
+            x1 = @max(x1, q[0]);
+            y1 = @max(y1, q[1]);
+        }
+        const clip = p.xf.clip;
+        const cx0 = @max(@floor(x0), clip[0]);
+        const cy0 = @max(@floor(y0), clip[1]);
+        const cx1 = @min(@ceil(x1), clip[0] + clip[2]);
+        const cy1 = @min(@ceil(y1), clip[1] + clip[3]);
+        if (!(cx1 > cx0 and cy1 > cy0)) return;
+        var py = cy0;
+        while (py < cy1) : (py += 1) {
+            var run_x: f64 = cx0;
+            var run_c: [4]u8 = .{ 0, 0, 0, 0 };
+            var px = cx0;
+            while (px <= cx1) : (px += 1) {
+                var c: [4]u8 = .{ 0, 0, 0, 0 };
+                if (px < cx1) {
+                    const q = xform.apply(inv, px + 0.5, py + 0.5);
+                    c = samplePix(src, pw, ph, q[0] - 0.5, q[1] - 0.5);
+                }
+                if (!std.mem.eql(u8, &c, &run_c) or px >= cx1) {
+                    if (run_c[3] != 0 and px > run_x) {
+                        const f: [4]f32 = .{ @as(f32, @floatFromInt(run_c[0])) / 255, @as(f32, @floatFromInt(run_c[1])) / 255, @as(f32, @floatFromInt(run_c[2])) / 255, @as(f32, @floatFromInt(run_c[3])) / 255 };
+                        try p.add(quad(.{ @floatCast(run_x), @floatCast(py), @floatCast(px - run_x), 1 }, clip, f));
+                    }
+                    run_x = px;
+                    run_c = c;
                 }
             }
         }
@@ -1662,7 +1759,7 @@ pub const Painter = struct {
         const app = w.app;
         const c = it.coords();
         if (c.len < 2) return;
-        if (it.style.attr.angle != 0) return p.turnedText(it, col);
+        if (it.style.attr.angle != 0 or it.style.attr.transform != null) return p.turnedText(it, col);
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
@@ -1745,29 +1842,40 @@ pub const Painter = struct {
 /// The state of a text item at an angle while it paints: the anchor in
 /// device pixels and the turn.
 const Turn = struct {
-    px: f64,
-    py: f64,
+    /// Device points of the level text to device points of the screen,
+    /// and back.
+    m: xform.Mat,
+    inv: xform.Mat,
+    /// The turn of `-angle` alone, for the glyphs that the atlas turns.
     cs: f64,
     sn: f64,
+    /// True with no `-transform`: a turn of the glyphs is then all of it.
+    rigid: bool,
 
-    fn of(p: *const Painter, it: *const ItemT) Turn {
+    /// The turn of `-angle` about the point of the item, then the
+    /// `-transform` of the item (ztk#1242), in device pixels. Null for a
+    /// transform with no inverse: the item then draws nothing.
+    fn of(p: *const Painter, it: *const ItemT) ?Turn {
         const c = it.coords();
         const r = std.math.degreesToRadians(it.style.attr.angle);
-        return .{ .px = p.xf.x(c[0]), .py = p.xf.y(c[1]), .cs = @cos(r), .sn = @sin(r) };
+        const cs = @cos(r);
+        const sn = @sin(r);
+        const px: f64 = p.xf.x(c[0]);
+        const py: f64 = p.xf.y(c[1]);
+        var m: xform.Mat = .{ cs, -sn, sn, cs, px - px * cs - py * sn, py + px * sn - py * cs };
+        if (it.style.attr.transform) |t| m = xform.mul(p.deviceOf(t), m);
+        return .{ .m = m, .inv = xform.invert(m) orelse return null, .cs = cs, .sn = sn, .rigid = it.style.attr.transform == null };
     }
 
     /// A device point of the level text, turned.
     fn to(t: Turn, x: f64, y: f64) path.Pt {
-        const dx = x - t.px;
-        const dy = y - t.py;
-        return .{ .x = @floatCast(t.px + dx * t.cs + dy * t.sn), .y = @floatCast(t.py - dx * t.sn + dy * t.cs) };
+        const q = xform.apply(t.m, x, y);
+        return .{ .x = @floatCast(q[0]), .y = @floatCast(q[1]) };
     }
 
     /// A device point of the screen, turned back to the level text.
     fn back(t: Turn, x: f64, y: f64) [2]f64 {
-        const dx = x - t.px;
-        const dy = y - t.py;
-        return .{ t.px + dx * t.cs - dy * t.sn, t.py + dx * t.sn + dy * t.cs };
+        return xform.apply(t.inv, x, y);
     }
 };
 
