@@ -938,9 +938,6 @@ pub const App = struct {
         }
         app.pictures.deinit(app.gpa);
         app.file_bitmaps.deinit(app.gpa);
-        // The atlas of the hub outlives the app of a child, and its keys
-        // hold the addresses of the fonts of this app.
-        if (!app.hub_owned) app.atlas.forget();
         app.fonts.deinit();
         app.layer_cache.deinit(app.gpa);
         app.wm.deinit(app.gpa);

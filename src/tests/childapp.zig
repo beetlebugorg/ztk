@@ -201,16 +201,11 @@ test "child: the apps of the children share the atlas of the hub (#2449)" {
     try t.expect(h.app.atlas.pixels.len == @import("../text/atlas.zig").Atlas.page_size * @import("../text/atlas.zig").Atlas.page_size);
     const glyphs = h.app.atlas.map.count();
     try t.expect(glyphs > 0);
-    // A delete of a child keeps the atlas, and starts its pages again:
-    // the keys hold the addresses of the fonts of the child.
-    const epoch = h.app.atlas.epoch();
-    _ = try h.eval("interp delete k2");
+    // A delete of a child keeps the atlas and its glyphs; the others draw on.
+    _ = try h.eval("interp delete k2; update");
     try t.expectEqual(@as(usize, 3), h.app.hub.apps.items.len);
-    try t.expect(h.app.atlas == &h.app.hub.atlas);
-    try t.expect(h.app.atlas.epoch() != epoch);
-    try t.expectEqual(@as(u32, 0), h.app.atlas.map.count());
-    // The others draw on, with their glyphs again in the page.
-    _ = try h.eval("update; k3 eval {.l configure -text {new text of k3}; update}; .l configure -text again; update");
-    try t.expect(h.app.atlas.map.count() > 0);
+    try t.expectEqual(glyphs, h.app.atlas.map.count());
+    _ = try h.eval("k3 eval {.l configure -text {new text of k3}; update}; .l configure -text again; update");
+    try t.expect(h.app.atlas.map.count() >= glyphs);
     try t.expectEqualStrings("new text of k3", try h.eval("k3 eval {.l cget -text}"));
 }

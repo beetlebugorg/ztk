@@ -469,16 +469,6 @@ pub const Atlas = struct {
         if (!a.touch_all) a.restarted = true;
     }
 
-    /// Starts both pages again, as a full page does. The keys of glyphs
-    /// and of images hold the addresses of fonts, faces, and photos, so an
-    /// app that ends calls this: a font of a new app at the same address
-    /// would find the glyphs of the old one (ztk#2449). The epoch changes,
-    /// so each app looks its glyphs up again at its next paint.
-    pub fn forget(a: *Atlas) void {
-        a.empty();
-        a.images.empty();
-    }
-
     /// Starts the page again with no glyph. The bytes stay; no glyph
     /// points to them.
     fn empty(a: *Atlas) void {
