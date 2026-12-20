@@ -529,7 +529,7 @@ fn paintView(w: *Widget, b: *scene.Builder) anyerror!void {
     defer if (!exact) b.popClip();
     if (d.ext != 0 and externalImages(w)) return b.external(fr, d.ext, d.pw, d.ph, st.opacity);
     const key = std.hash.Wyhash.hash(0x77656276, std.mem.asBytes(&[2]u32{ d.id, d.version }));
-    _ = try b.imageTiles(w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
+    _ = try b.imageTiles(&w.app.atlas, .{ .key = key, .width = d.pw, .height = d.ph, .rgba = d.pixels.items }, b.deviceRect(fr), st.opacity, false);
 }
 
 /// The most common color of 64 samples, a grid of 8 by 8 over an RGBA
