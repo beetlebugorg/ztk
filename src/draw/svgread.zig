@@ -23,7 +23,8 @@
 //! XML collapsed to one space, at its `x` and `y` (the baseline), with
 //! the font, the fill, and `text-anchor` of its style. An `image` with a
 //! `data:` URI in `href` becomes an image: the decoded bytes, its box,
-//! and its opacity. An image of a file is skipped.
+//! and its opacity. An image of another `href` keeps its path, which
+//! the importer reads as a file.
 //!
 //! A first pass over the tags reads each `linearGradient` and
 //! `radialGradient`: its ends or its circle, its units, `spreadMethod`,
@@ -102,6 +103,8 @@ pub const Text = struct {
 };
 
 pub const Image = struct {
+    /// The path of an image of a file, owned, or empty.
+    file: []u8 = &.{},
     /// The layer of Inkscape, owned, or empty.
     layer: []u8 = &.{},
     /// The bytes of the picture, owned.
@@ -132,6 +135,7 @@ pub const Item = union(enum) {
             },
             .image => |im| {
                 gpa.free(im.data);
+                gpa.free(im.file);
                 gpa.free(im.layer);
             },
         }
@@ -486,9 +490,14 @@ fn takeItem(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) a
     }
     if (eql(u8, name, "image")) {
         const href = attrs.get("href") orelse attrs.get("xlink:href") orelse return false;
-        const data = (try dataUri(c.gpa, href)) orelse return false;
+        const uri = std.mem.trim(u8, href, " \t\r\n");
+        const data: []u8 = (try dataUri(c.gpa, uri)) orelse &.{};
         errdefer c.gpa.free(data);
+        if (data.len == 0 and (uri.len == 0 or std.mem.startsWith(u8, uri, "data:"))) return false;
+        const path: []u8 = if (data.len > 0) &.{} else try c.gpa.dupe(u8, if (std.mem.startsWith(u8, uri, "file://")) uri[7..] else uri);
+        errdefer c.gpa.free(path);
         try c.out.append(c.gpa, .{ .image = .{
+            .file = path,
             .data = data,
             .x = svg.attrNum(attrs, "x"),
             .y = svg.attrNum(attrs, "y"),
@@ -581,7 +590,8 @@ test "svgread: text with its tspans, and an image of a data URI" {
         \\</svg>
     );
     defer doc.deinit(gpa);
-    try std.testing.expectEqual(@as(usize, 2), doc.items.len);
+    try std.testing.expectEqual(@as(usize, 3), doc.items.len);
+    try std.testing.expectEqualStrings("pic.png", doc.items[2].image.file);
     const t = doc.items[0].text;
     try std.testing.expectEqualStrings("A & bA", t.text);
     try std.testing.expectEqualStrings("DejaVu Sans", t.family);
