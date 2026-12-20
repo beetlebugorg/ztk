@@ -11430,7 +11430,7 @@
 9.1		toplevel .w -width x	crc:4183598035	same
 9.1	toplevel	.w cget -width	crc:1583389431	same
 9.1	toplevel	.w	crc:1515532442	same
-9.1	toplevel	.w configure	0 crc:856:3217429433 {}	differs
+9.1	toplevel	.w configure	crc:2241543227	same
 9.1	toplevel	.w no_such_subcommand	crc:2158946156	same
 9.1		winfo	crc:3998177116	same
 9.1		winfo x	crc:270607654	same
@@ -13308,7 +13308,7 @@
 9.1		entry .w -spelllanguage {}	0 .w {}	extension
 9.1	entry	.w cget -spelllanguage	0 {} {}	extension
 9.1	entry	.w	crc:1515532442	same
-9.1	entry	.w configure	0 crc:1860:753794078 {}	differs
+9.1	entry	.w configure	crc:1725483896	same
 9.1	entry	.w no_such_subcommand	crc:4117201932	same
 9.1	entry	.w bbox	crc:408851298	same
 9.1	entry	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -13555,7 +13555,7 @@
 9.1		frame .w -width x	crc:4183598035	same
 9.1	frame	.w cget -width	crc:1583389431	same
 9.1	frame	.w	crc:1515532442	same
-9.1	frame	.w configure	0 crc:775:1455418600 {}	differs
+9.1	frame	.w configure	crc:1346943442	same
 9.1	frame	.w no_such_subcommand	crc:2158946156	same
 9.1		label .w	crc:1619565830	same
 9.1		label .w -no_such_option 1	crc:2754376312	same
@@ -13952,7 +13952,7 @@
 9.1		listbox .w -emptytext {}	0 .w {}	extension
 9.1	listbox	.w cget -emptytext	0 {} {}	extension
 9.1	listbox	.w	crc:1515532442	same
-9.1	listbox	.w configure	0 crc:1428:2930880278 {}	differs
+9.1	listbox	.w configure	crc:4273951775	same
 9.1	listbox	.w no_such_subcommand	crc:518357503	same
 9.1	listbox	.w activate	crc:433605938	same
 9.1	listbox	.w activate {}	crc:4291182041	same
@@ -15848,7 +15848,7 @@
 9.1		spinbox .w -placeholderforeground {}	crc:1522237578	same
 9.1	spinbox	.w cget -placeholderforeground	crc:1900317218	same
 9.1	spinbox	.w	crc:1515532442	same
-9.1	spinbox	.w configure	0 crc:2417:2403511742 {}	differs
+9.1	spinbox	.w configure	0 crc:2417:1758342616 {}	differs
 9.1	spinbox	.w no_such_subcommand	crc:102517839	same
 9.1	spinbox	.w bbox	crc:408851298	same
 9.1	spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs

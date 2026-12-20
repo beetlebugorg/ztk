@@ -24,14 +24,18 @@ const app_mod = @import("../app.zig");
 const Window = @import("../platform/platform.zig").Window;
 const Spec = options.Spec;
 
+const bgimage_specs = @import("frame.zig").bgimage_specs;
+
 /// The options of `wish` 8.6.16 for `toplevel`, in its order.
-pub const specs = [_]Spec{
+pub const specs = bgimage_specs[0..1].* ++ [_]Spec{
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
+} ++ bgimage_specs[1..2].* ++ [_]Spec{
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
     .{ .name = "-class", .db_name = "class", .db_class = "Class", .type = .string, .default = "Toplevel", .create_only = true },
     .{ .name = "-menu", .db_name = "menu", .db_class = "Menu", .type = .string, .allow_empty = true },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
     .{ .name = "-screen", .db_name = "screen", .db_class = "Screen", .type = .string, .allow_empty = true, .create_only = true },
+} ++ bgimage_specs[2..3].* ++ [_]Spec{
     .{ .name = "-use", .db_name = "use", .db_class = "Use", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background, .allow_empty = true },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
@@ -47,7 +51,7 @@ pub const specs = [_]Spec{
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .default = "0" },
     .{ .name = "-visual", .db_name = "visual", .db_class = "Visual", .type = .string, .allow_empty = true, .create_only = true },
     .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "0" },
-} ++ @import("frame.zig").bgimage_specs;
+};
 
 /// The class of a toplevel other than ".".
 pub const class: widget.Class = .{ .command = "toplevel", .tk_class = "Toplevel", .role = "window", .is_toplevel = true, .specs = &specs, .init = init, .teardown = teardown, .deinit = freeTop, .configured = configured, .measure = measure, .paint = paintBox, .extra_insets = barInsets };
