@@ -127,7 +127,8 @@ command ttk::label {
             ttk::label .tlcpl -image tlpic -text Save -compound left
             expr {[winfo reqwidth .tlcpl] > [winfo reqwidth .tlcpi]}
         } 1
-        error {ttk::label .tlco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways}
+        error {ttk::label .tlco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways} -tcl 8.6
+        error {ttk::label .tlco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, right, or ""} {TCL LOOKUP INDEX compound sideways} -tcl 9.1
     }
     option -cursor {
         value CURSOR

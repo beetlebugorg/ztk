@@ -105,7 +105,8 @@ command ttk::button {
             ttk::button .tbcpl -image tbpic -text Save -compound left
             expr {[winfo reqwidth .tbcpl] > [winfo reqwidth .tbcpi]}
         } 1
-        error {ttk::button .tbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways}
+        error {ttk::button .tbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways} -tcl 8.6
+        error {ttk::button .tbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, right, or ""} {TCL LOOKUP INDEX compound sideways} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -139,7 +140,8 @@ command ttk::button {
             ttk::button .tbde2 -text OK -default active
             expr {[winfo reqwidth .tbde] == [winfo reqwidth .tbde2]}
         } 1
-        error {ttk::button .tbde3 -default maybe} {bad default "maybe": must be normal, active, or disabled} {TCL LOOKUP INDEX default maybe}
+        error {ttk::button .tbde3 -default maybe} {bad default "maybe": must be normal, active, or disabled} {TCL LOOKUP INDEX default maybe} -tcl 8.6
+        error {ttk::button .tbde3 -default maybe} {bad default "maybe": must be active, disabled, or normal} {TCL LOOKUP INDEX default maybe} -tcl 9.1
     }
     option -justify {
         value JUSTIFY

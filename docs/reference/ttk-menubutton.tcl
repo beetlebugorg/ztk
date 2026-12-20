@@ -84,7 +84,8 @@ command ttk::menubutton {
             ttk::menubutton .tmbcpl -image tmbpic -text Save -compound left
             expr {[winfo reqwidth .tmbcpl] > [winfo reqwidth .tmbcpi]}
         } 1
-        error {ttk::menubutton .tmbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways}
+        error {ttk::menubutton .tmbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways} -tcl 8.6
+        error {ttk::menubutton .tmbco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, right, or ""} {TCL LOOKUP INDEX compound sideways} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -119,7 +120,8 @@ command ttk::menubutton {
             ttk::menubutton .tmbdi -direction above
             .tmbdi cget -direction
         } above
-        error {ttk::menubutton .tmbdi2 -direction bogus} {bad direction "bogus": must be above, below, flush, left, or right} {TCL LOOKUP INDEX direction bogus}
+        error {ttk::menubutton .tmbdi2 -direction bogus} {bad direction "bogus": must be above, below, left, right, or flush} {TCL LOOKUP INDEX direction bogus} -tcl 8.6
+        error {ttk::menubutton .tmbdi2 -direction bogus} {bad direction "bogus": must be above, below, flush, left, or right} {TCL LOOKUP INDEX direction bogus} -tcl 9.1
     }
     option -image {
         look {{} ::ref::icon} -with {-text File -compound left}
