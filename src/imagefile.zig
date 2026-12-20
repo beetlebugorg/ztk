@@ -32,6 +32,7 @@
 const std = @import("std");
 const build_options = @import("build_options");
 const png = @import("base/png.zig");
+const webp_enc = @import("base/webp.zig");
 pub const gif = @import("base/gif.zig");
 const heif = @import("base/codecs/heif.zig");
 pub const svg = @import("base/svg.zig");
@@ -167,6 +168,45 @@ test "imagefile: JPEG and WebP decode to RGBA" {
     try std.testing.expectEqual(@as(u32, 128), webp.width);
     try std.testing.expectEqual(@as(u32, 128), webp.height);
     try std.testing.expect(near(pixel(webp, 0, 0), .{ 202, 225, 251 }));
+}
+
+test "imagefile: the WebP encoder gives the same pixels to libwebp" {
+    if (!codecs_on) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(1448);
+    const r = prng.random();
+    const sizes = [_][2]u32{ .{ 1, 1 }, .{ 1, 37 }, .{ 37, 1 }, .{ 2, 2 }, .{ 17, 16 }, .{ 129, 77 }, .{ 300, 200 } };
+    for (sizes) |sz| {
+        for (0..5) |kind| {
+            const n = @as(usize, sz[0]) * sz[1];
+            const px = try gpa.alloc(u8, n * 4);
+            defer gpa.free(px);
+            for (0..n) |i| {
+                const x = i % sz[0];
+                const y = i / sz[0];
+                const v: [4]u8 = switch (kind) {
+                    0 => .{ 40, 90, 200, 255 }, // flat
+                    1 => .{ r.int(u8), r.int(u8), r.int(u8), r.int(u8) }, // noise with alpha
+                    2 => .{ @truncate(x * 3), @truncate(y * 5), @truncate(x + y), 255 }, // gradient
+                    3 => .{ @truncate((x / 7) * 40), @truncate((y / 3) * 30), 9, if ((x + y) % 5 == 0) 0 else 255 }, // blocks
+                    else => if (r.int(u8) < 8) .{ r.int(u8), 0, 0, 255 } else .{ 250, 250, 250, 255 }, // text-like
+                };
+                px[i * 4 ..][0..4].* = v;
+            }
+            const bytes = try webp_enc.encode(gpa, .{ .width = sz[0], .height = sz[1], .pixels = px });
+            defer gpa.free(bytes);
+            try std.testing.expect(isWebp(bytes));
+            const img = try decode(gpa, bytes);
+            defer gpa.free(img.pixels);
+            try std.testing.expectEqual(sz[0], img.width);
+            try std.testing.expectEqual(sz[1], img.height);
+            try std.testing.expectEqualSlices(u8, px, img.pixels);
+            // The same bytes on a second run.
+            const again = try webp_enc.encode(gpa, .{ .width = sz[0], .height = sz[1], .pixels = px });
+            defer gpa.free(again);
+            try std.testing.expectEqualSlices(u8, bytes, again);
+        }
+    }
 }
 
 test "imagefile: HEIC decodes to RGBA with the decoder of the system" {

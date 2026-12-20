@@ -3,7 +3,8 @@
 //! dockyard).
 //!
 //! `ztk::snapshot pathName` gives a PNG image of the widget as base64
-//! text. It runs the pending frames (as `update` does), then draws the
+//! text, or a lossless WebP image with `-format webp` (base/webp.zig). It
+//! runs the pending frames (as `update` does), then draws the
 //! last scene of the toplevel of the widget with the CPU renderer and the
 //! atlas of the App, and crops the image to the rectangle of the widget
 //! in device pixels. So the image is the same on each backend, and no
@@ -36,6 +37,7 @@ const app_mod = @import("app.zig");
 const widget = @import("widget.zig");
 const cpu = @import("render/cpu.zig");
 const png = @import("base/png.zig");
+const webp = @import("base/webp.zig");
 const Image = @import("render/renderer.zig").Image;
 const menupop = @import("widgets/menupop.zig");
 const embed = @import("embed.zig");
@@ -60,9 +62,36 @@ pub fn posInTop(w: *const widget.Widget) [2]i32 {
     return p;
 }
 
+pub const Format = enum { png, webp };
+
 pub fn cmdSnapshot(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (argv.len != 2) return it.wrongArgs("ztk::snapshot pathName");
-    return .{ .str = try snapshotBase64(it, try it.str(argv[1])) };
+    const usage = "ztk::snapshot pathName ?-format png|webp?";
+    if (argv.len != 2 and argv.len != 4) return it.wrongArgs(usage);
+    var format: Format = .png;
+    if (argv.len == 4) {
+        const opt = try it.str(argv[2]);
+        if (!std.mem.eql(u8, opt, "-format")) return it.fail("bad option \"{s}\": must be -format", .{opt});
+        const name = try it.str(argv[3]);
+        format = std.meta.stringToEnum(Format, name) orelse return it.fail("bad format \"{s}\": must be png or webp", .{name});
+    }
+    return .{ .str = try snapshotBase64(it, try it.str(argv[1]), format) };
+}
+
+/// The base64 WebP of the base64 PNG `text`.
+fn toWebp(it: *ztcl.Interp, text: []const u8) ztcl.Error![]const u8 {
+    const gpa = App.of(it).gpa;
+    const dec = std.base64.standard.Decoder;
+    const n = dec.calcSizeForSlice(text) catch return it.fail("bad PNG of the snapshot", .{});
+    const bytes = try gpa.alloc(u8, n);
+    defer gpa.free(bytes);
+    dec.decode(bytes, text) catch return it.fail("bad PNG of the snapshot", .{});
+    const img = png.decode(gpa, bytes) catch return it.fail("bad PNG of the snapshot", .{});
+    defer gpa.free(img.pixels);
+    const out = webp.encode(gpa, img) catch return error.OutOfMemory;
+    defer gpa.free(out);
+    const enc = std.base64.standard.Encoder;
+    const b64 = try it.alloc().alloc(u8, enc.calcSize(out.len));
+    return enc.encode(b64, out);
 }
 
 /// The interpreter of the app, for `screenshot`. main.zig sets it on iOS.
@@ -88,7 +117,7 @@ pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
     // The snapshot can set the result of the interpreter: keep it.
     const saved = it.result;
     defer it.result = saved;
-    const text = snapshotBase64(it, ".") catch {
+    const text = snapshotBase64(it, ".", .png) catch {
         job.failed(.unsupported, it.str(it.result) catch "the app has no picture");
         return true;
     };
@@ -100,9 +129,9 @@ pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
     return true;
 }
 
-/// The PNG of the widget `path` as base64 text, in the memory of the
+/// The PNG or WebP of the widget `path` as base64 text, in the memory of the
 /// interpreter.
-fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
+fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error![]const u8 {
     const app = App.of(it);
     if (app.lookup(path) == null) return @import("options.zig").badWindow(it, path);
     try app.flush();
@@ -118,7 +147,7 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
         var out: std.ArrayListUnmanaged(u8) = .empty;
         defer out.deinit(gpa);
         if (!f(app.platform.ptr, gpa, &.{"snapshot"}, &out)) return it.fail("{s}", .{out.items});
-        if (out.items.len > 0) return try it.alloc().dupe(u8, out.items);
+        if (out.items.len > 0) return if (format == .webp) toWebp(it, out.items) else try it.alloc().dupe(u8, out.items);
     };
     // A posted menu is a box over the picture of its toplevel.
     const pop_top = menupop.topOf(app, w);
@@ -152,7 +181,10 @@ fn snapshotBase64(it: *ztcl.Interp, path: []const u8) ztcl.Error![]const u8 {
         const from = (@as(usize, y0 + row) * full.width + x0) * 4;
         @memcpy(crop.pixels[@as(usize, row) * cw * 4 ..][0 .. cw * 4], full.pixels[from..][0 .. cw * 4]);
     }
-    const bytes = png.encode(gpa, crop) catch return error.OutOfMemory;
+    const bytes = (switch (format) {
+        .png => png.encode(gpa, crop),
+        .webp => webp.encode(gpa, crop),
+    }) catch return error.OutOfMemory;
     defer gpa.free(bytes);
     const enc = std.base64.standard.Encoder;
     const out = try it.alloc().alloc(u8, enc.calcSize(bytes.len));

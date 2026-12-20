@@ -96,6 +96,7 @@ pub const render_thread = @import("render/thread.zig");
 pub const draw = @import("draw/draw.zig");
 pub const record = @import("record.zig");
 pub const png = @import("base/png.zig");
+pub const webp = @import("base/webp.zig");
 pub const image = @import("image.zig");
 pub const cpu = @import("render/cpu.zig");
 pub const gpu = @import("render/gpu/device.zig");
@@ -263,6 +264,7 @@ test {
         _ = @import("cmds.zig");
         _ = @import("base/gif.zig");
         _ = @import("base/deflate.zig");
+        _ = @import("base/webp.zig");
         _ = @import("base/atoms.zig");
         _ = @import("base/svg.zig");
         _ = @import("platform/cursor_art.zig");
