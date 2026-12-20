@@ -2264,6 +2264,10 @@ pub const App = struct {
         app.it.collect();
         if (app.hub.trim_due) {
             app.hub.trim_due = false;
+            // A sweep keeps the free pages that the heap fills before its
+            // next collection. A child that went leaves no such growth to
+            // come, so the pool keeps only the pages that the host asked for.
+            if (app.it.heap.pool) |*p| _ = p.trim(app.it.heap.keep_min);
             @import("hub.zig").giveBack();
         }
     }
