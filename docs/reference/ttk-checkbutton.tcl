@@ -106,7 +106,8 @@ command ttk::checkbutton {
             ttk::checkbutton .tccpl -image tcpic -text Save -compound left
             expr {[winfo reqwidth .tccpl] > [winfo reqwidth .tccpi]}
         } 1
-        error {ttk::checkbutton .tcco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways}
+        error {ttk::checkbutton .tcco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, or right} {TCL LOOKUP INDEX compound sideways} -tcl 8.6
+        error {ttk::checkbutton .tcco -compound sideways} {bad compound "sideways": must be none, text, image, center, top, bottom, left, right, or ""} {TCL LOOKUP INDEX compound sideways} -tcl 9.1
     }
     option -cursor {
         value CURSOR

@@ -255,7 +255,7 @@ command scrollbar {
             .orient cget -orient
         } horizontal
         error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TK VALUE ORIENTATION} -tcl 8.6
-        error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TCL LOOKUP INDEX orientation bogus} -tcl 9.1
+        error {scrollbar .orient2 -orient bogus} {bad orientation "bogus": must be vertical or horizontal} {TK VALUE ORIENTATION} -tcl 9.1
     }
     option -relief {
         look {flat raised sunken solid} -with {-orient horizontal -borderwidth 2}

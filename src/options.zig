@@ -80,6 +80,8 @@ pub const Spec = struct {
     /// The words of the message of a bad `word` value in Tcl 9 mode,
     /// when Tk 9 lists them in another order. The values stay `words`.
     words9: ?[]const []const u8 = null,
+    /// The words of the message at the level 8.6, when they differ.
+    words8: ?[]const []const u8 = null,
     /// The name in the message of a bad `word`, when it is not the option name.
     word_name: []const u8 = "",
     /// An empty string is a valid value.
@@ -572,12 +574,16 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
         .word => {
             const i = matchWord(text, spec.words) orelse {
                 const what = if (spec.word_name.len > 0) spec.word_name else spec.name[1..];
-                // Tk_GetOrient of the older table of the scrollbar, at 8.6.
-                if (!it.tcl9() and oldConfig(w) and std.mem.eql(u8, what, "orientation"))
+                // Tk_GetOrient of the older table of the scrollbar.
+                if (oldConfig(w) and std.mem.eql(u8, what, "orientation"))
                     return it.failCode("TK VALUE ORIENTATION", "bad orientation \"{s}\": must be vertical or horizontal", .{text});
+                const listed = if (it.tcl9()) spec.words9 orelse spec.words else spec.words8 orelse spec.words;
+                const words = if (emptyNote(it, w, spec).len > 0) try joinEmpty(it, listed) else try joinWords(it, listed);
+                // The state of the older table of the canvas, at 8.6.
+                if (!it.tcl9() and oldConfig(w) and std.mem.eql(u8, what, "state value"))
+                    return it.failCode("TK VALUE STATE", "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, words });
                 const code = try std.fmt.allocPrint(it.alloc(), "TCL LOOKUP INDEX {s}", .{what});
-                const listed = if (it.tcl9()) spec.words9 orelse spec.words else spec.words;
-                return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, try joinWords(it, listed) });
+                return failCode(it, code, text, "{s} {s} \"{s}\": must be {s}", .{ badWord(text, listed), what, text, words });
             };
             if (!w.class.ttk) norm.* = spec.words[i];
             return .{ .word = @intCast(i) };
@@ -936,6 +942,17 @@ fn textClass(class: []const u8) bool {
 /// "ambiguous" when `text` is the start of two or more of `words`, as
 /// the empty text is, else "bad": the first word of the error of a value
 /// that is not one of `words`, as in wish.
+/// The words, then `or ""`: the list of an option that takes "".
+fn joinEmpty(it: *ztcl.Interp, words: []const []const u8) ![]const u8 {
+    var out: std.ArrayList(u8) = .empty;
+    for (words) |wd| {
+        try out.appendSlice(it.alloc(), wd);
+        try out.appendSlice(it.alloc(), ", ");
+    }
+    try out.appendSlice(it.alloc(), "or \"\"");
+    return out.items;
+}
+
 fn badWord(text: []const u8, words: []const []const u8) []const u8 {
     var n: usize = 0;
     for (words) |wd| {
