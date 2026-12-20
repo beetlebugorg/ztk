@@ -12,7 +12,7 @@ const enc = new TextEncoder();
 const env = { ztk_now_ms: () => 0, ztk_wait: () => 0, ztk_print: () => {} };
 const mod = await WebAssembly.compile(fs.readFileSync(process.argv[2]));
 for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function" && !(i.name in env)) env[i.name] = () => 0;
-const ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1 }, ztcl: { thread_create() {}, thread_send() {}, thread_end() {} } })).exports;
+const ex = (await WebAssembly.instantiate(mod, { env, ztcl_host: { dom: () => -1, web: () => -1 }, ztcl: { thread_create() {}, thread_send() {}, thread_end() {} } })).exports;
 giveFonts(ex);
 ex.ztk_init(800, 600, 2, true, false, false);
 const big = enc.encode("set ::x " + "A".repeat(1500000) + "; string length $::x");
