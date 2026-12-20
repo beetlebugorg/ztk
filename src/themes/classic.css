@@ -572,3 +572,14 @@ TNotebook::tab-disabled {
 TNotebook::indicator {
   background-color: var(--fg);
 }
+
+/* Tk on Windows: the borders and the focus rings of the classic widgets. */
+@media (-ztk-platform: windows) {
+  Button {
+    border-width: 2px;
+  }
+
+  Entry:focus {
+    outline-width: 0px;
+  }
+}

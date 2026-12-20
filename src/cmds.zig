@@ -410,6 +410,8 @@ pub fn cmdWinfo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         .interps => {
             const rest = try afterDisplayof(it, argv[2..]);
             if (rest.len != 0) return it.wrongArgs("winfo interps ?-displayof window?");
+            // Tk on Windows has no `send`, and gives no names.
+            if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) return .{ .str = "" };
             // On a shared display, the names of each app on it.
             if (app.shared_display != null) return it.eval("::ztk::priv::display names");
             // The name of `tk appname`, which a script can change.
@@ -486,8 +488,9 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         .rgb, .fpixels, .pixels, .containing, .interps, .atom, .atomname, .pathname, .visualsavailable => unreachable,
         .cells, .screencells => return .{ .int = 256 },
         .colormapfull => return .{ .int = 0 },
-        .depth => return .{ .int = if (frame.visualOf(w) == .true_color_32) 32 else 24 },
-        .screendepth => return .{ .int = 24 },
+        // Tk on Windows gives 32 bits and the visual 0x0 (ztk#2400).
+        .depth => return .{ .int = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32") or frame.visualOf(w) == .true_color_32) 32 else 24 },
+        .screendepth => return .{ .int = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) 32 else 24 },
         .id => {
             // `winfo id` makes the window, as in generic/tkCmds.c of Tk
             // 8.6.16 (#1105).
@@ -508,7 +511,7 @@ pub fn winfoOf(w: *widget.Widget, which: Winfo) ztcl.Error!Value {
         .server => return .{ .str = "ztk" },
         .screenvisual => return .{ .str = "truecolor" },
         .visual => return .{ .str = if (frame.directColor(w)) "directcolor" else "truecolor" },
-        .visualid => return .{ .str = switch (frame.visualOf(w)) {
+        .visualid => return .{ .str = if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) "0x0" else switch (frame.visualOf(w)) {
             .direct_color => "0x22",
             .true_color_32 => "0x23",
             else => "0x21",
