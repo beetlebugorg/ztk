@@ -326,6 +326,7 @@ fn hexColor(a: std.mem.Allocator, c: [4]f32) ![]u8 {
 }
 
 const Mat = @import("../draw/draw.zig").Mat;
+const svgread = @import("../draw/svgread.zig");
 
 /// `-transform M` for a matrix that is not the identity.
 fn addTransform(a: std.mem.Allocator, words: *std.ArrayListUnmanaged(Value), m: Mat) !void {
@@ -340,9 +341,41 @@ fn placed(m: Mat, sx: f64, sy: f64, x: f64, y: f64) Mat {
     return .{ .a = m.a * sx, .b = m.b * sx, .c = m.c * sy, .d = m.d * sy, .e = m.a * x + m.c * y + m.e, .f = m.b * x + m.d * y + m.f };
 }
 
+/// The name of the paint of gradient `g`, made with `CANVAS paint create`
+/// at its first use with the first free name `svgN`.
+fn paintOf(w: *Widget, it: *ztcl.Interp, grads: []const svgread.Gradient, names: []?Value, g: usize) ztcl.Error!Value {
+    if (names[g]) |n| return n;
+    const a = it.alloc();
+    const gr = grads[g];
+    var k: usize = 1;
+    const name: Value = while (true) : (k += 1) {
+        const n: Value = .{ .str = try std.fmt.allocPrint(a, "svg{d}", .{k}) };
+        if (it.evalWords(&.{ .{ .str = w.path }, .{ .str = "paint" }, .{ .str = "cget" }, n, .{ .str = "-type" } })) |_| continue else |_| break n;
+    };
+    const num = struct {
+        fn f(al: std.mem.Allocator, x: f64) !Value {
+            return .{ .str = try options.formatDouble(al, x) };
+        }
+    }.f;
+    var stops: std.ArrayListUnmanaged(Value) = .empty;
+    for (gr.stops) |st| try stops.appendSlice(a, &.{ try num(a, st.offset), .{ .str = try hexColor(a, st.color) } });
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "paint" }, .{ .str = "create" }, name });
+    if (gr.radial) {
+        try words.appendSlice(a, &.{ .{ .str = "-type" }, .{ .str = "radial" }, .{ .str = "-center" }, try ztcl.value.newList(a, &.{ try num(a, gr.v[0]), try num(a, gr.v[1]) }), .{ .str = "-radius" }, try num(a, gr.v[2]), .{ .str = "-focus" }, try ztcl.value.newList(a, &.{ try num(a, gr.v[3]), try num(a, gr.v[4]) }) });
+    } else {
+        try words.appendSlice(a, &.{ .{ .str = "-type" }, .{ .str = "linear" }, .{ .str = "-from" }, try ztcl.value.newList(a, &.{ try num(a, gr.v[0]), try num(a, gr.v[1]) }), .{ .str = "-to" }, try ztcl.value.newList(a, &.{ try num(a, gr.v[2]), try num(a, gr.v[3]) }) });
+    }
+    try words.appendSlice(a, &.{ .{ .str = "-stops" }, try ztcl.value.newList(a, stops.items), .{ .str = "-units" }, .{ .str = if (gr.box_units) "item" else "canvas" }, .{ .str = "-spread" }, .{ .str = @tagName(gr.spread) } });
+    try addTransform(a, &words, gr.m);
+    _ = try it.evalWords(words.items);
+    names[g] = name;
+    return name;
+}
+
 /// A text item at the baseline of an SVG `text`: the anchor is the
 /// bottom of the font, so the item moves down by the descent.
-fn importText(w: *Widget, it: *ztcl.Interp, t: @import("../draw/svgread.zig").Text, tags: ?Value) ztcl.Error!Value {
+fn importText(w: *Widget, it: *ztcl.Interp, t: svgread.Text, tags: ?Value) ztcl.Error!Value {
     const a = it.alloc();
     var fw: std.ArrayListUnmanaged(Value) = .empty;
     try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(@max(1, @round(t.size)))) } });
@@ -365,7 +398,7 @@ fn importText(w: *Widget, it: *ztcl.Interp, t: @import("../draw/svgread.zig").Te
 
 /// An image item of a new photo of the bytes of an SVG `image`, scaled to
 /// the box of the element.
-fn importImage(w: *Widget, it: *ztcl.Interp, im: @import("../draw/svgread.zig").Image, tags: ?Value) ztcl.Error!Value {
+fn importImage(w: *Widget, it: *ztcl.Interp, im: svgread.Image, tags: ?Value) ztcl.Error!Value {
     const a = it.alloc();
     const enc = std.base64.standard.Encoder;
     const b64 = try a.alloc(u8, enc.calcSize(im.data.len));
@@ -394,7 +427,6 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         if (!std.mem.eql(u8, opt, "-tags")) return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -tags", .{opt});
         tags = args[2];
     }
-    const svgread = @import("../draw/svgread.zig");
     const pathdata = @import("../draw/pathdata.zig");
     const gpa = w.app.gpa;
     const doc = svgread.read(gpa, try it.str(args[0])) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else it.fail("the data is not an SVG document", .{});
@@ -402,6 +434,9 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     const a = it.alloc();
     const create = @import("create.zig");
     var ids: std.ArrayListUnmanaged(Value) = .empty;
+    // The paint name of each gradient, made at its first use.
+    const names = try a.alloc(?Value, doc.gradients.len);
+    @memset(names, null);
     for (doc.items) |item| {
         const sh = switch (item) {
             .shape => |sh| sh,
@@ -430,6 +465,21 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         if (sh.cap != .butt) try words.appendSlice(a, &.{ .{ .str = "-capstyle" }, .{ .str = if (sh.cap == .round) "round" else "projecting" } });
         if (sh.join != .miter) try words.appendSlice(a, &.{ .{ .str = "-joinstyle" }, .{ .str = @tagName(sh.join) } });
         try addTransform(a, &words, sh.m);
+        if (sh.fill_grad) |g| {
+            const name = try paintOf(w, it, doc.gradients, names, g);
+            const layer = try ztcl.value.newList(a, &.{ .{ .str = "paint" }, name, .{ .str = "opacity" }, .{ .str = try options.formatDouble(a, sh.fill_opacity) } });
+            try words.appendSlice(a, &.{ .{ .str = "-fills" }, try ztcl.value.newList(a, &.{layer}) });
+        }
+        if (sh.stroke_grad) |g| {
+            const name = try paintOf(w, it, doc.gradients, names, g);
+            const cap: []const u8 = switch (sh.cap) {
+                .butt => "butt",
+                .round => "round",
+                .square => "projecting",
+            };
+            const layer = try ztcl.value.newList(a, &.{ .{ .str = "paint" }, name, .{ .str = "width" }, .{ .str = try options.formatDouble(a, sh.width) }, .{ .str = "opacity" }, .{ .str = try options.formatDouble(a, sh.stroke_opacity) }, .{ .str = "cap" }, .{ .str = cap }, .{ .str = "join" }, .{ .str = @tagName(sh.join) } });
+            try words.appendSlice(a, &.{ .{ .str = "-strokes" }, try ztcl.value.newList(a, &.{layer}) });
+        }
         if (tags) |t| try words.appendSlice(a, &.{ .{ .str = "-tags" }, t });
         try ids.append(a, try create.createItem(w, it, words.items));
     }
