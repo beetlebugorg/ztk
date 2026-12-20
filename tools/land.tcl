@@ -437,6 +437,10 @@ proc land::prune {cache limit} {
         if {![catch {exec du -sm $d} m]} {incr total -[lindex $m 0]}
         file delete -force $d
     }
+    # A manifest of h/ names its output in o/, and a step whose output is
+    # gone fails with "checking cache failed" in place of a new run. So the
+    # manifests go too: each step checks its inputs again, once.
+    file delete -force [file join $cache h]
 }
 
 # The issues that the commits base..head name: number -> 1 when a commit
