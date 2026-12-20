@@ -216,7 +216,7 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
             for (switch_names) |name| {
                 if (std.mem.startsWith(u8, name, s)) n += 1;
             }
-            return it.fail("{s} switch \"{s}\": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits", .{ if (n > 1) "ambiguous" else "bad", s });
+            return options.failCode(it, "TCL LOOKUP INDEX switch", s, "{s} switch \"{s}\": must be --, -all, -backwards, -count, -elide, -exact, -forwards, -nocase, -nolinestop, -overlap, -regexp, or -strictlimits", .{ if (n > 1) "ambiguous" else "bad", s });
         };
         i += 1;
         switch (k) {

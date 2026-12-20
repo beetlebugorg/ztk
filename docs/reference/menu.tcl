@@ -400,7 +400,7 @@ command menu {
             .ad add separator
             list [.ad index end] [.ad type 1]
         } {2 checkbutton}
-        error {menu .ad2; .ad2 add bogus} {bad menu entry type "bogus": must be cascade, checkbutton, command, radiobutton, or separator} {NONE}
+        error {menu .ad2; .ad2 add bogus} {bad menu entry type "bogus": must be cascade, checkbutton, command, radiobutton, or separator} {TCL LOOKUP INDEX {menu entry type} bogus}
         error {menu .ad3; .ad3 add command -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
         error {menu .ad4; .ad4 add} {wrong # args: should be ".ad4 add type ?-option value ...?"} {TCL WRONGARGS}
     }

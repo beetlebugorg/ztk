@@ -1178,7 +1178,7 @@ pub fn pickCommand(it: *ztcl.Interp, word: []const u8, list: []const []const u8)
     };
     if (n == 1) return found.?;
     const words = try ttk_style.joinOr(it.alloc(), list);
-    return it.fail("{s} command \"{s}\": must be {s}", .{ if (n > 1) "ambiguous" else "bad", word, words });
+    return options.failCode(it, "TCL LOOKUP INDEX command", word, "{s} command \"{s}\": must be {s}", .{ if (n > 1) "ambiguous" else "bad", word, words });
 }
 
 fn tagSlot(t: *Tag, k: usize) *[]u8 {
