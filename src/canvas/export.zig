@@ -52,6 +52,12 @@ fn rgba(c: geom.Color) [4]f32 {
 /// Puts each shown item of the canvas into `pic`, in canvas units.
 pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
     const d = dataOf(w);
+    // The artboards first, under the items.
+    for (d.artboards.map.values()) |ab| {
+        if (!ab.visible) continue;
+        const c = ab.fill orelse continue;
+        try pic.rect(gpa, .{ ab.box[0], ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
+    }
     var iter = d.order.iterator();
     while (iter.next()) |item| {
         if (effState(w, item) == .hidden) continue;
@@ -240,6 +246,7 @@ const max_area = 1e9;
 fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) ztcl.Error!Area {
     var area: [4]?f64 = .{ null, null, null, null };
     var file: ?Value = null;
+    var board: ?[4]f64 = null;
     const names = [_][]const u8{ "-x", "-y", "-width", "-height" };
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
@@ -249,19 +256,27 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
             file = args[k + 1];
             continue;
         }
+        if (std.mem.eql(u8, opt, "-artboard")) {
+            const n = try it.str(args[k + 1]);
+            const ab = dataOf(w).artboards.get(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ARTBOARD", n }, "artboard \"{s}\" does not exist", .{n});
+            board = ab.box;
+            continue;
+        }
         const i = for (names, 0..) |n, i| {
             if (std.mem.eql(u8, n, opt)) break i;
         } else return if (with_file)
-            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -file, -height, -width, -x, or -y", .{opt})
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -artboard, -file, -height, -width, -x, or -y", .{opt})
         else
-            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -height, -width, -x, or -y", .{opt});
+            options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -artboard, -height, -width, -x, or -y", .{opt});
         const v = try it.real(args[k + 1]);
         if (!(@abs(v) <= max_area)) return it.fail("bad area: {s} \"{s}\" must be from -1000000000 to 1000000000", .{ opt, try it.str(args[k + 1]) });
         area[i] = v;
     }
     const d = dataOf(w);
     var base: [4]f64 = .{ 0, 0, 0, 0 };
-    if (d.region) |r| {
+    if (board) |b| {
+        base = .{ b[0], b[1], b[2] - b[0], b[3] - b[1] };
+    } else if (d.region) |r| {
         base = .{ r[0], r[1], r[2] - r[0], r[3] - r[1] };
     } else {
         var b: ?items.Box = null;
