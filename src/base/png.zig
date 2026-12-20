@@ -1,5 +1,6 @@
 //! PNG encode and decode for 8-bit RGBA images. The encoder writes filter
-//! type 0 for each row and a zlib stream from `std.compress.flate`. The
+//! type 0 for each row and a zlib stream from `deflate.zig`, a fast
+//! encoder for pictures of the screen (ztk#2457). The
 //! decoder reads each color type and bit depth with no interlace and the
 //! five filter types, and gives 8-bit RGBA.
 //! A chunk has a length, a type, the data, and a CRC-32 of the type and
@@ -15,6 +16,7 @@ const std = @import("std");
 pub const max_pixels: u64 = 8192 * 8192;
 const Io = std.Io;
 const flate = std.compress.flate;
+const deflate = @import("deflate.zig");
 const Image = @import("../render/renderer.zig").Image;
 
 const signature = [8]u8{ 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a };
@@ -85,19 +87,16 @@ pub fn encodePhys(gpa: std.mem.Allocator, img: Image, phys: ?Phys) ![]u8 {
     }
 
     // The zlib stream of the filtered rows.
-    var z: Io.Writer.Allocating = try .initCapacity(gpa, 4096);
-    defer z.deinit();
-    const window = try gpa.alloc(u8, flate.max_window_len);
-    defer gpa.free(window);
-    var comp = try flate.Compress.init(&z.writer, window, .zlib, .level_6);
     const stride = @as(usize, img.width) * 4;
-    var y: usize = 0;
-    while (y < img.height) : (y += 1) {
-        try comp.writer.writeByte(0);
-        try comp.writer.writeAll(img.pixels[y * stride ..][0..stride]);
+    const rows = try gpa.alloc(u8, (stride + 1) * img.height);
+    defer gpa.free(rows);
+    for (0..img.height) |y| {
+        rows[y * (stride + 1)] = 0;
+        @memcpy(rows[y * (stride + 1) + 1 ..][0..stride], img.pixels[y * stride ..][0..stride]);
     }
-    try comp.finish();
-    try chunk(w, "IDAT", z.written());
+    const z = try deflate.zlib(gpa, rows, stride + 1, 4);
+    defer gpa.free(z);
+    try chunk(w, "IDAT", z);
     try chunk(w, "IEND", "");
     return out.toOwnedSlice();
 }

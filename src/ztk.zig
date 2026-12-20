@@ -262,6 +262,7 @@ test {
         _ = widget;
         _ = @import("cmds.zig");
         _ = @import("base/gif.zig");
+        _ = @import("base/deflate.zig");
         _ = @import("base/atoms.zig");
         _ = @import("base/svg.zig");
         _ = @import("platform/cursor_art.zig");
