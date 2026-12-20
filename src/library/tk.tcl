@@ -815,6 +815,8 @@ proc ::ztk::priv::tk_useinputmethods {args} {
         if {![string is boolean -strict $b] && ![string is double -strict $b]} { return -code error -errorcode {TCL VALUE NUMBER} "expected boolean value but got \"$b\"" }
         set tkstate(useinputmethods) [expr {!!$b}]
     }
+    # Windows and macOS have no X input methods: Tk gives 0 there (tk-4.7).
+    if {[tk windowingsystem] ne "x11"} { return 0 }
     return $tkstate(useinputmethods)
 }
 
