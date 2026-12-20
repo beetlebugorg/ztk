@@ -37,6 +37,8 @@
 //! `symbol`, the children of the symbol. A chain of `use` is followed
 //! to a depth of 8, so a loop ends.
 //!
+//! Each item keeps the name of its layer of Inkscape, or an empty name.
+//!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -49,6 +51,8 @@ const Seg = pathdata.Seg;
 const eql = std.mem.eql;
 
 pub const Shape = struct {
+    /// The layer of Inkscape, owned, or empty.
+    layer: []u8 = &.{},
     segs: []Seg,
     m: draw.Mat,
     /// RGBA from 0 to 1, or null for none.
@@ -80,6 +84,8 @@ pub const Gradient = struct {
 };
 
 pub const Text = struct {
+    /// The layer of Inkscape, owned, or empty.
+    layer: []u8 = &.{},
     /// UTF-8, owned.
     text: []u8,
     /// Owned; empty for the default family.
@@ -96,6 +102,8 @@ pub const Text = struct {
 };
 
 pub const Image = struct {
+    /// The layer of Inkscape, owned, or empty.
+    layer: []u8 = &.{},
     /// The bytes of the picture, owned.
     data: []u8,
     x: f64,
@@ -113,12 +121,19 @@ pub const Item = union(enum) {
 
     fn deinit(i: Item, gpa: std.mem.Allocator) void {
         switch (i) {
-            .shape => |sh| gpa.free(sh.segs),
+            .shape => |sh| {
+                gpa.free(sh.segs);
+                gpa.free(sh.layer);
+            },
             .text => |t| {
                 gpa.free(t.text);
                 gpa.free(t.family);
+                gpa.free(t.layer);
             },
-            .image => |im| gpa.free(im.data),
+            .image => |im| {
+                gpa.free(im.data);
+                gpa.free(im.layer);
+            },
         }
     }
 };
@@ -416,6 +431,18 @@ fn dataUri(gpa: std.mem.Allocator, uri: []const u8) !?[]u8 {
 }
 
 fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyerror!bool {
+    const n = c.out.items.len;
+    const used = try takeItem(c, name, attrs, st);
+    if (c.out.items.len > n and st.layer.len > 0) {
+        const l = try c.gpa.dupe(u8, st.layer);
+        switch (c.out.items[n]) {
+            inline else => |*x| x.layer = l,
+        }
+    }
+    return used;
+}
+
+fn takeItem(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyerror!bool {
     if (eql(u8, name, "use")) {
         var href = attrs.get("href") orelse attrs.get("xlink:href") orelse return false;
         if (href.len < 2 or href[0] != '#' or c.depth >= 8) return false;
@@ -624,4 +651,21 @@ test "svgread: use draws the element of its href, a symbol, and stops a loop" {
     const sym = doc.items[2].shape;
     try std.testing.expectEqual(@as(f64, 5), sym.m.f);
     try std.testing.expectEqual([4]f32{ 0, 0, 0, 1 }, sym.fill.?);
+}
+
+test "svgread: the layers of Inkscape" {
+    const gpa = std.testing.allocator;
+    const doc = try read(gpa,
+        \\<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="10" height="10">
+        \\ <rect width="1" height="1"/>
+        \\ <g inkscape:groupmode="layer" inkscape:label="Sky"><rect width="1" height="1"/><g><circle r="1"/></g></g>
+        \\ <g inkscape:groupmode="layer" id="layer2"><text y="5">hi</text></g>
+        \\</svg>
+    );
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 4), doc.items.len);
+    try std.testing.expectEqualStrings("", doc.items[0].shape.layer);
+    try std.testing.expectEqualStrings("Sky", doc.items[1].shape.layer);
+    try std.testing.expectEqualStrings("Sky", doc.items[2].shape.layer);
+    try std.testing.expectEqualStrings("layer2", doc.items[3].text.layer);
 }
