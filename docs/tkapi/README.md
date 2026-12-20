@@ -27,3 +27,4 @@ The pages:
 - [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
 - [Selection, clipboard, atoms, and grab](selection.md): `Tk_OwnSelection`, `Tk_GetSelection`, the clipboard, `Tk_InternAtom`, and `Tk_Grab`.
 - [Geometry managers and window maps](geometry.md): `Tk_ManageGeometry`, the map, the move, and the resize of a window, and `Tk_MaintainGeometry`.
+- [Window attributes](attributes.md): the class, the X attributes, the visual, and the colormap of a window, and `Tk_SetAppName`.
