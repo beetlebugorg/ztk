@@ -136,7 +136,7 @@ command canvas {
             canvas .borderwidth -borderwidth 4
             .borderwidth cget -borderwidth
         } 4
-        error {canvas .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .borderwidth2 -borderwidth x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .borderwidth2 -borderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -closeenough {
@@ -202,7 +202,7 @@ command canvas {
             canvas .height -height 4
             .height cget -height
         } 4
-        error {canvas .height2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .height2 -height x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .height2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -highlightbackground {
@@ -251,7 +251,7 @@ command canvas {
             canvas .highlightthickness -highlightthickness 4
             .highlightthickness cget -highlightthickness
         } 4
-        error {canvas .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .highlightthickness2 -highlightthickness x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .highlightthickness2 -highlightthickness x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -insertbackground {
@@ -284,7 +284,7 @@ command canvas {
             canvas .insertborderwidth -insertborderwidth 4
             .insertborderwidth cget -insertborderwidth
         } 4
-        error {canvas .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .insertborderwidth2 -insertborderwidth x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .insertborderwidth2 -insertborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -insertofftime {
@@ -335,7 +335,7 @@ command canvas {
             canvas .insertwidth -insertwidth 4
             .insertwidth cget -insertwidth
         } 4
-        error {canvas .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .insertwidth2 -insertwidth x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .insertwidth2 -insertwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -offset {
@@ -418,7 +418,7 @@ command canvas {
             canvas .selectborderwidth -selectborderwidth 4
             .selectborderwidth cget -selectborderwidth
         } 4
-        error {canvas .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .selectborderwidth2 -selectborderwidth x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .selectborderwidth2 -selectborderwidth x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -selectforeground {
@@ -485,7 +485,7 @@ command canvas {
             canvas .width -width 4
             .width cget -width
         } 4
-        error {canvas .width2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .width2 -width x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .width2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -xscrollcommand {
@@ -518,7 +518,7 @@ command canvas {
             canvas .xscrollincrement -xscrollincrement 4
             .xscrollincrement cget -xscrollincrement
         } 4
-        error {canvas .xscrollincrement2 -xscrollincrement x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .xscrollincrement2 -xscrollincrement x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .xscrollincrement2 -xscrollincrement x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -yscrollcommand {
@@ -551,7 +551,7 @@ command canvas {
             canvas .yscrollincrement -yscrollincrement 4
             .yscrollincrement cget -yscrollincrement
         } 4
-        error {canvas .yscrollincrement2 -yscrollincrement x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
+        error {canvas .yscrollincrement2 -yscrollincrement x} {bad screen distance "x"} {TK VALUE FRACTIONAL_PIXELS} -tcl 8.6
         error {canvas .yscrollincrement2 -yscrollincrement x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -zoom {
