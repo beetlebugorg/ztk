@@ -225,18 +225,18 @@ test "anim2: the layers of two windows keep their own images" {
     const gpa = h.app.gpa;
     var cache: layers.Cache = .{};
     defer cache.deinit(gpa);
-    defer layers.release(gpa, h.app.atlas, &cache, 2);
+    defer layers.release(gpa, &h.app.atlas, &cache, 2);
     for ([_]usize{ 1, 2 }) |owner| {
         var s: @import("../scene.zig").Scene = .{};
         defer s.deinit(gpa);
         try scene_tests.buildTurned(gpa, &s, 10, 1);
-        try layers.bake(gpa, &s, h.app.atlas, &cache, owner);
+        try layers.bake(gpa, &s, &h.app.atlas, &cache, owner);
     }
     var n: [3]usize = .{ 0, 0, 0 };
     for (cache.owner) |o| n[o] += 1;
     try t.expectEqual(@as(usize, 1), n[1]);
     try t.expectEqual(@as(usize, 1), n[2]);
-    layers.release(gpa, h.app.atlas, &cache, 1);
+    layers.release(gpa, &h.app.atlas, &cache, 1);
     n = .{ 0, 0, 0 };
     for (cache.owner) |o| n[o] += 1;
     try t.expectEqual(@as(usize, 0), n[1]);

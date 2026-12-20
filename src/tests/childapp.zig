@@ -178,34 +178,3 @@ test "child: focus -force in one app takes the keyboard from the other apps of t
     _ = try h.eval("focus -force .t.b; update");
     try t.expectEqualStrings(".t.b {}", try h.eval("list [focus] [kid eval focus]"));
 }
-
-test "child: the apps of the children share the atlas of the hub (#2449)" {
-    var h: Harness = undefined;
-    try h.init();
-    defer h.deinit();
-    try allowInterp(&h);
-    _ = try h.eval(
-        \\label .l -text root; pack .l; update
-        \\foreach k {k1 k2 k3} {
-        \\    interp create $k
-        \\    load {} Tk $k
-        \\    $k eval [list label .l -text "text of $k"]
-        \\    $k eval {pack .l; update}
-        \\}
-        \\update
-    );
-    const apps = h.app.hub.apps.items;
-    try t.expectEqual(@as(usize, 4), apps.len);
-    for (apps) |a| try t.expect(a.atlas == &h.app.hub.atlas);
-    // The glyphs of each app went to the one page.
-    try t.expect(h.app.atlas.pixels.len == @import("../text/atlas.zig").Atlas.page_size * @import("../text/atlas.zig").Atlas.page_size);
-    const glyphs = h.app.atlas.map.count();
-    try t.expect(glyphs > 0);
-    // A delete of a child keeps the atlas and its glyphs; the others draw on.
-    _ = try h.eval("interp delete k2; update");
-    try t.expectEqual(@as(usize, 3), h.app.hub.apps.items.len);
-    try t.expectEqual(glyphs, h.app.atlas.map.count());
-    _ = try h.eval("k3 eval {.l configure -text {new text of k3}; update}; .l configure -text again; update");
-    try t.expect(h.app.atlas.map.count() >= glyphs);
-    try t.expectEqualStrings("new text of k3", try h.eval("k3 eval {.l cget -text}"));
-}

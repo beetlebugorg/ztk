@@ -110,7 +110,7 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     var full: @import("../render/renderer.zig").Image = .{ .width = wd, .height = ht, .pixels = try gpa.alloc(u8, @as(usize, wd) * ht * 4) };
     defer gpa.free(full.pixels);
-    @import("../render/cpu.zig").render(&sc, app.atlas, &full);
+    @import("../render/cpu.zig").render(&sc, &app.atlas, &full);
     // The subsample and the zoom.
     const ow = (wd + sub - 1) / sub * zoom;
     const oh = (ht + sub - 1) / sub * zoom;

@@ -467,7 +467,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
         else => {},
     }
     if (photo) |ph| {
-        try drawImage(b, w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
+        try drawImage(b, &w.app.atlas, ph, img_at.x, img_at.y, st.opacity, st.color);
     } else if (bitmapOf(w)) |bm| try drawBitmap(b, bm, img_at.x, img_at.y, st.color, st.opacity);
     if (cs.show_text) try paint.labelUnderline(w, b, txt_at, shown_text.text, st, .center, justify, paint.underlineOf(w));
 }

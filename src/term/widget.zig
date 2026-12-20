@@ -818,7 +818,7 @@ fn drawRun(app: *App, b: *scene.Builder, base: font_mod.FontDesc, attrs: screen_
         }
         g.x = @as(f32, @floatFromInt(@as(u32, col0) + starts[k])) * cell_dw + (g.x - first_x);
     }
-    try b.text(app.atlas, &run, origin_x, baseline, color);
+    try b.text(&app.atlas, &run, origin_x, baseline, color);
 }
 
 // Events.

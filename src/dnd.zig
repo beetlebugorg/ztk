@@ -227,7 +227,7 @@ fn paintPicture(app: *App, top: *Widget, b: *scene.Builder, s: Session, px: f32,
         const x = ox - @as(i32, @intCast(ph.logicalWidth() / 2));
         const y = oy - @as(i32, @intCast(ph.logicalHeight() / 2));
         try shadowOf(b, .{ .x = x, .y = y, .w = @intCast(ph.logicalWidth()), .h = @intCast(ph.logicalHeight()) }, lift);
-        try @import("widgets/label.zig").drawImage(b, app.atlas, ph, x, y, 1, .{ .r = 0, .g = 0, .b = 0, .a = 255 });
+        try @import("widgets/label.zig").drawImage(b, &app.atlas, ph, x, y, 1, .{ .r = 0, .g = 0, .b = 0, .a = 255 });
     } else if (s.items.n == 0) {
         const r: geom.Rect = .{ .x = 0, .y = 0, .w = w.geom.w, .h = w.geom.h };
         try paintPiece(app, b, w, &.{r}, r, ox - s.grab_x, oy - s.grab_y, lift);
@@ -311,7 +311,7 @@ pub fn systemPicture(app: *App, w: *Widget, items: dragimage.Items, gx: i32, gy:
     const full = try app.gpa.alloc(u8, @as(usize, wpx) * hpx * 4);
     defer app.gpa.free(full);
     var img: @import("render/renderer.zig").Image = .{ .width = wpx, .height = hpx, .pixels = full };
-    @import("render/cpu.zig").render(&sc, app.atlas, &img);
+    @import("render/cpu.zig").render(&sc, &app.atlas, &img);
     // The box of the pixels that are not clear.
     var x0: u32 = wpx;
     var y0: u32 = hpx;

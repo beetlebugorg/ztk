@@ -30,7 +30,7 @@ const shape = @import("text/shape.zig");
 /// the images, and the pictures by name of a picture
 /// (`scene.Builder.pictureWith`).
 pub fn res(app: *App) scene.PictureRes {
-    return .{ .ctx = app, .atlas = app.atlas, .text = resText, .image = resImage, .picture = resPicture };
+    return .{ .ctx = app, .atlas = &app.atlas, .text = resText, .image = resImage, .picture = resPicture };
 }
 
 fn resText(ctx: *anyopaque, font: []const u8, str: []const u8, scale: f32) ?shape.Run {
@@ -384,7 +384,7 @@ pub fn renderPixels(app: *App, pic: *draw.Picture, w: u32, h: u32, scale: f32) !
     try b.pictureWith(pic, draw.Mat.scale(scale, scale), &r);
     const px = try @import("image.zig").pixelGpa(app).alloc(u8, @as(usize, wpx) * hpx * 4);
     var img: @import("render/renderer.zig").Image = .{ .width = wpx, .height = hpx, .pixels = px };
-    @import("render/cpu.zig").render(&sc, app.atlas, &img);
+    @import("render/cpu.zig").render(&sc, &app.atlas, &img);
     // The renderer gives premultiplied alpha on a clear target; a photo
     // keeps straight alpha.
     var i: usize = 0;
