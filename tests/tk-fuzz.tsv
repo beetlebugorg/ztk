@@ -4162,7 +4162,7 @@
 8.6		scrollbar .w -borderwidth 1c	crc:1619565830	same
 8.6		scrollbar .w -borderwidth 2.5p	crc:1619565830	same
 8.6		scrollbar .w -borderwidth -3	crc:1619565830	same
-8.6		scrollbar .w -borderwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		scrollbar .w -borderwidth x	crc:1505143156	same
 8.6	scrollbar	.w cget -borderwidth	crc:3873242514	same
 8.6		scrollbar .w -command x	crc:1619565830	same
 8.6		scrollbar .w -command 1	crc:1619565830	same
@@ -4177,7 +4177,7 @@
 8.6		scrollbar .w -elementborderwidth 1c	crc:1619565830	same
 8.6		scrollbar .w -elementborderwidth 2.5p	crc:1619565830	same
 8.6		scrollbar .w -elementborderwidth -3	crc:1619565830	same
-8.6		scrollbar .w -elementborderwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		scrollbar .w -elementborderwidth x	crc:1505143156	same
 8.6	scrollbar	.w cget -elementborderwidth	crc:2572673079	same
 8.6		scrollbar .w -highlightbackground red	crc:1619565830	same
 8.6		scrollbar .w -highlightbackground #123456	crc:1619565830	same
@@ -4193,7 +4193,7 @@
 8.6		scrollbar .w -highlightthickness 1c	crc:1619565830	same
 8.6		scrollbar .w -highlightthickness 2.5p	crc:1619565830	same
 8.6		scrollbar .w -highlightthickness -3	crc:1619565830	same
-8.6		scrollbar .w -highlightthickness x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		scrollbar .w -highlightthickness x	crc:1505143156	same
 8.6	scrollbar	.w cget -highlightthickness	crc:1583389431	same
 8.6		scrollbar .w -jump 1	crc:1619565830	same
 8.6		scrollbar .w -jump no	crc:1619565830	same
@@ -4231,7 +4231,7 @@
 8.6		scrollbar .w -width 1c	crc:1619565830	same
 8.6		scrollbar .w -width 2.5p	crc:1619565830	same
 8.6		scrollbar .w -width -3	crc:1619565830	same
-8.6		scrollbar .w -width x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		scrollbar .w -width x	crc:1505143156	same
 8.6	scrollbar	.w cget -width	crc:1011325620	same
 8.6	scrollbar	.w	crc:1515532442	same
 8.6	scrollbar	.w configure	0 crc:899:1323857682 {}	differs
@@ -8993,7 +8993,7 @@
 8.6		canvas .w -borderwidth 1c	crc:1619565830	same
 8.6		canvas .w -borderwidth 2.5p	crc:1619565830	same
 8.6		canvas .w -borderwidth -3	crc:1619565830	same
-8.6		canvas .w -borderwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -borderwidth x	crc:1505143156	same
 8.6	canvas	.w cget -borderwidth	crc:1583389431	same
 8.6		canvas .w -closeenough 2.5	crc:1619565830	same
 8.6		canvas .w -closeenough -1	crc:1619565830	same
@@ -9011,7 +9011,7 @@
 8.6		canvas .w -height 1c	crc:1619565830	same
 8.6		canvas .w -height 2.5p	crc:1619565830	same
 8.6		canvas .w -height -3	crc:1619565830	same
-8.6		canvas .w -height x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -height x	crc:1505143156	same
 8.6	canvas	.w cget -height	0 7c {}	differs
 8.6		canvas .w -highlightbackground red	crc:1619565830	same
 8.6		canvas .w -highlightbackground #123456	crc:1619565830	same
@@ -9027,7 +9027,7 @@
 8.6		canvas .w -highlightthickness 1c	crc:1619565830	same
 8.6		canvas .w -highlightthickness 2.5p	crc:1619565830	same
 8.6		canvas .w -highlightthickness -3	crc:1619565830	same
-8.6		canvas .w -highlightthickness x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -highlightthickness x	crc:1505143156	same
 8.6	canvas	.w cget -highlightthickness	crc:3873242514	same
 8.6		canvas .w -insertbackground red	crc:1619565830	same
 8.6		canvas .w -insertbackground #123456	crc:1619565830	same
@@ -9038,7 +9038,7 @@
 8.6		canvas .w -insertborderwidth 1c	crc:1619565830	same
 8.6		canvas .w -insertborderwidth 2.5p	crc:1619565830	same
 8.6		canvas .w -insertborderwidth -3	crc:1619565830	same
-8.6		canvas .w -insertborderwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -insertborderwidth x	crc:1505143156	same
 8.6	canvas	.w cget -insertborderwidth	crc:1583389431	same
 8.6		canvas .w -insertofftime 3	crc:1619565830	same
 8.6		canvas .w -insertofftime -1	crc:1619565830	same
@@ -9054,7 +9054,7 @@
 8.6		canvas .w -insertwidth 1c	crc:1619565830	same
 8.6		canvas .w -insertwidth 2.5p	crc:1619565830	same
 8.6		canvas .w -insertwidth -3	crc:1619565830	same
-8.6		canvas .w -insertwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -insertwidth x	crc:1505143156	same
 8.6	canvas	.w cget -insertwidth	crc:4100543100	same
 8.6		canvas .w -offset x	crc:1010425022	same
 8.6		canvas .w -offset 1	crc:932382421	same
@@ -9079,7 +9079,7 @@
 8.6		canvas .w -selectborderwidth 1c	crc:1619565830	same
 8.6		canvas .w -selectborderwidth 2.5p	crc:1619565830	same
 8.6		canvas .w -selectborderwidth -3	crc:1619565830	same
-8.6		canvas .w -selectborderwidth x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -selectborderwidth x	crc:1505143156	same
 8.6	canvas	.w cget -selectborderwidth	crc:3873242514	same
 8.6		canvas .w -selectforeground red	crc:1619565830	same
 8.6		canvas .w -selectforeground #123456	crc:1619565830	same
@@ -9099,7 +9099,7 @@
 8.6		canvas .w -width 1c	crc:1619565830	same
 8.6		canvas .w -width 2.5p	crc:1619565830	same
 8.6		canvas .w -width -3	crc:1619565830	same
-8.6		canvas .w -width x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -width x	crc:1505143156	same
 8.6	canvas	.w cget -width	0 10c {}	differs
 8.6		canvas .w -xscrollcommand x	crc:1619565830	same
 8.6		canvas .w -xscrollcommand 1	crc:1619565830	same
@@ -9110,7 +9110,7 @@
 8.6		canvas .w -xscrollincrement 1c	crc:1619565830	same
 8.6		canvas .w -xscrollincrement 2.5p	crc:1619565830	same
 8.6		canvas .w -xscrollincrement -3	crc:1619565830	same
-8.6		canvas .w -xscrollincrement x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -xscrollincrement x	crc:1505143156	same
 8.6	canvas	.w cget -xscrollincrement	crc:1583389431	same
 8.6		canvas .w -yscrollcommand x	crc:1619565830	same
 8.6		canvas .w -yscrollcommand 1	crc:1619565830	same
@@ -9121,7 +9121,7 @@
 8.6		canvas .w -yscrollincrement 1c	crc:1619565830	same
 8.6		canvas .w -yscrollincrement 2.5p	crc:1619565830	same
 8.6		canvas .w -yscrollincrement -3	crc:1619565830	same
-8.6		canvas .w -yscrollincrement x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+8.6		canvas .w -yscrollincrement x	crc:1505143156	same
 8.6	canvas	.w cget -yscrollincrement	crc:1583389431	same
 8.6		canvas .w -zoom 2.5	0 .w {}	differs
 8.6		canvas .w -zoom -1	1 crc:44:2832621232 NONE	differs
@@ -15452,7 +15452,7 @@
 9.1		scrollbar .w -borderwidth 10	crc:1619565830	same
 9.1		scrollbar .w -borderwidth 1c	crc:1619565830	same
 9.1		scrollbar .w -borderwidth 2.5p	crc:1619565830	same
-9.1		scrollbar .w -borderwidth -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		scrollbar .w -borderwidth -3	crc:1815991094	same
 9.1		scrollbar .w -borderwidth x	crc:4183598035	same
 9.1	scrollbar	.w cget -borderwidth	crc:3873242514	same
 9.1		scrollbar .w -command x	crc:1619565830	same
@@ -15467,7 +15467,7 @@
 9.1		scrollbar .w -elementborderwidth 10	crc:1619565830	same
 9.1		scrollbar .w -elementborderwidth 1c	crc:1619565830	same
 9.1		scrollbar .w -elementborderwidth 2.5p	crc:1619565830	same
-9.1		scrollbar .w -elementborderwidth -3	1 crc:43:809895273 {TK VALUE PIXELS}	differs
+9.1		scrollbar .w -elementborderwidth -3	crc:2501587033	same
 9.1		scrollbar .w -elementborderwidth x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
 9.1	scrollbar	.w cget -elementborderwidth	crc:4291182041	same
 9.1		scrollbar .w -highlightbackground red	crc:1619565830	same
@@ -15483,7 +15483,7 @@
 9.1		scrollbar .w -highlightthickness 10	crc:1619565830	same
 9.1		scrollbar .w -highlightthickness 1c	crc:1619565830	same
 9.1		scrollbar .w -highlightthickness 2.5p	crc:1619565830	same
-9.1		scrollbar .w -highlightthickness -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		scrollbar .w -highlightthickness -3	crc:1815991094	same
 9.1		scrollbar .w -highlightthickness x	crc:4183598035	same
 9.1	scrollbar	.w cget -highlightthickness	crc:1583389431	same
 9.1		scrollbar .w -jump 1	crc:1619565830	same
@@ -15521,7 +15521,7 @@
 9.1		scrollbar .w -width 10	crc:1619565830	same
 9.1		scrollbar .w -width 1c	crc:1619565830	same
 9.1		scrollbar .w -width 2.5p	crc:1619565830	same
-9.1		scrollbar .w -width -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		scrollbar .w -width -3	crc:1815991094	same
 9.1		scrollbar .w -width x	crc:4183598035	same
 9.1	scrollbar	.w cget -width	0 11 {}	differs
 9.1	scrollbar	.w	crc:1515532442	same
@@ -20283,7 +20283,7 @@
 9.1		canvas .w -borderwidth 10	crc:1619565830	same
 9.1		canvas .w -borderwidth 1c	crc:1619565830	same
 9.1		canvas .w -borderwidth 2.5p	crc:1619565830	same
-9.1		canvas .w -borderwidth -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -borderwidth -3	crc:1815991094	same
 9.1		canvas .w -borderwidth x	crc:4183598035	same
 9.1	canvas	.w cget -borderwidth	crc:1583389431	same
 9.1		canvas .w -closeenough 2.5	crc:1619565830	same
@@ -20301,7 +20301,7 @@
 9.1		canvas .w -height 10	crc:1619565830	same
 9.1		canvas .w -height 1c	crc:1619565830	same
 9.1		canvas .w -height 2.5p	crc:1619565830	same
-9.1		canvas .w -height -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -height -3	crc:1815991094	same
 9.1		canvas .w -height x	crc:4183598035	same
 9.1	canvas	.w cget -height	crc:3523455037	same
 9.1		canvas .w -highlightbackground red	crc:1619565830	same
@@ -20317,7 +20317,7 @@
 9.1		canvas .w -highlightthickness 10	crc:1619565830	same
 9.1		canvas .w -highlightthickness 1c	crc:1619565830	same
 9.1		canvas .w -highlightthickness 2.5p	crc:1619565830	same
-9.1		canvas .w -highlightthickness -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -highlightthickness -3	crc:1815991094	same
 9.1		canvas .w -highlightthickness x	crc:4183598035	same
 9.1	canvas	.w cget -highlightthickness	crc:3873242514	same
 9.1		canvas .w -insertbackground red	crc:1619565830	same
@@ -20328,7 +20328,7 @@
 9.1		canvas .w -insertborderwidth 10	crc:1619565830	same
 9.1		canvas .w -insertborderwidth 1c	crc:1619565830	same
 9.1		canvas .w -insertborderwidth 2.5p	crc:1619565830	same
-9.1		canvas .w -insertborderwidth -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -insertborderwidth -3	crc:1815991094	same
 9.1		canvas .w -insertborderwidth x	crc:4183598035	same
 9.1	canvas	.w cget -insertborderwidth	crc:1583389431	same
 9.1		canvas .w -insertofftime 3	crc:1619565830	same
@@ -20344,7 +20344,7 @@
 9.1		canvas .w -insertwidth 10	crc:1619565830	same
 9.1		canvas .w -insertwidth 1c	crc:1619565830	same
 9.1		canvas .w -insertwidth 2.5p	crc:1619565830	same
-9.1		canvas .w -insertwidth -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -insertwidth -3	crc:1815991094	same
 9.1		canvas .w -insertwidth x	crc:4183598035	same
 9.1	canvas	.w cget -insertwidth	crc:4100543100	same
 9.1		canvas .w -offset x	crc:1010425022	same
@@ -20369,7 +20369,7 @@
 9.1		canvas .w -selectborderwidth 10	crc:1619565830	same
 9.1		canvas .w -selectborderwidth 1c	crc:1619565830	same
 9.1		canvas .w -selectborderwidth 2.5p	crc:1619565830	same
-9.1		canvas .w -selectborderwidth -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -selectborderwidth -3	crc:1815991094	same
 9.1		canvas .w -selectborderwidth x	crc:4183598035	same
 9.1	canvas	.w cget -selectborderwidth	crc:3873242514	same
 9.1		canvas .w -selectforeground red	crc:1619565830	same
@@ -20389,7 +20389,7 @@
 9.1		canvas .w -width 10	crc:1619565830	same
 9.1		canvas .w -width 1c	crc:1619565830	same
 9.1		canvas .w -width 2.5p	crc:1619565830	same
-9.1		canvas .w -width -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -width -3	crc:1815991094	same
 9.1		canvas .w -width x	crc:4183598035	same
 9.1	canvas	.w cget -width	crc:3002362551	same
 9.1		canvas .w -xscrollcommand x	crc:1619565830	same
@@ -20400,7 +20400,7 @@
 9.1		canvas .w -xscrollincrement 10	crc:1619565830	same
 9.1		canvas .w -xscrollincrement 1c	crc:1619565830	same
 9.1		canvas .w -xscrollincrement 2.5p	crc:1619565830	same
-9.1		canvas .w -xscrollincrement -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -xscrollincrement -3	crc:1815991094	same
 9.1		canvas .w -xscrollincrement x	crc:4183598035	same
 9.1	canvas	.w cget -xscrollincrement	crc:1583389431	same
 9.1		canvas .w -yscrollcommand x	crc:1619565830	same
@@ -20411,7 +20411,7 @@
 9.1		canvas .w -yscrollincrement 10	crc:1619565830	same
 9.1		canvas .w -yscrollincrement 1c	crc:1619565830	same
 9.1		canvas .w -yscrollincrement 2.5p	crc:1619565830	same
-9.1		canvas .w -yscrollincrement -3	1 {expected screen distance but got "-3"} {TK VALUE PIXELS}	differs
+9.1		canvas .w -yscrollincrement -3	crc:1815991094	same
 9.1		canvas .w -yscrollincrement x	crc:4183598035	same
 9.1	canvas	.w cget -yscrollincrement	crc:1583389431	same
 9.1		canvas .w -zoom 2.5	0 .w {}	differs
