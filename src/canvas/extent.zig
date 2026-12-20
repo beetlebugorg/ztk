@@ -112,7 +112,9 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
     switch (item.type) {
         .image => {
             const p = w.app.images.find(imageName(w, item)) orelse return .{ 0, 0 };
-            return .{ @floatFromInt(p.logicalWidth()), @floatFromInt(p.logicalHeight()) };
+            const cb = items.cropBox(a.crop, p.width, p.height);
+            const den = @max(p.density, 1);
+            return .{ @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den) };
         },
         .bitmap => {
             const bm = findBitmap(w.app, bitmapName(w, item)) orelse return .{ 0, 0 };
