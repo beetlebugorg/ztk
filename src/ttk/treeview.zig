@@ -543,7 +543,7 @@ fn usage(it: *ztcl.Interp, w: *Widget, comptime t8: []const u8, comptime t9: []c
 fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     // Tk 9 quotes the index, and an empty index is out of bounds.
     if (it.tcl9()) {
-        if (t.len == 0 or allDigits(t) or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false))
+        if (t.len == 0 or allDigits(t) or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false) or options.index9(t, 0) != null)
             return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
         return it.failCode("TTK TREE COLUMN", "Invalid column index \"{s}\"", .{t});
     }

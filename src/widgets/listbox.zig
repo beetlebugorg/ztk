@@ -896,7 +896,7 @@ fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!V
         if (!y) {
             // Tcl_GetIntFromObj in ListboxXviewSubCmd (listbox.c).
             const t = try it.str(argv[2]);
-            xi = if (!it.tcl9()) try options.intArg(it, argv[2]) else std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
+            xi = if (!it.tcl9() or options.bigInt(t)) try options.intArg(it, argv[2]) else std.fmt.parseInt(i64, std.mem.trim(u8, t, " \t\n"), 0) catch
                 return options.notInt(it, t);
         }
         const i = if (y) try getIndex(w, it, argv[2], false) else xi;
