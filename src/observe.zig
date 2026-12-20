@@ -123,7 +123,8 @@ fn pair(w: *std.Io.Writer, samples: []const i64) std.Io.Writer.Error!void {
 const testing = std.testing;
 
 test "observe: the section of ztk is one JSON object with each stage" {
-    var st: stats.Stats = .{};
+    var g: stats.Rings = .{};
+    var st: stats.Stats = .{ .rings = &g };
     var now: i64 = 0;
     for (0..3) |k| {
         inline for (@typeInfo(stats.Stage).@"enum".field_values) |v| {

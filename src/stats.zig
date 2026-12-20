@@ -1,4 +1,7 @@
 //! Frame statistics. Each stage keeps its last 4 096 samples in a ring.
+//! The rings (197 KB) are a block of their own that only the app of the
+//! main interpreter has: a child app counts and sums its stages, but
+//! keeps no samples (ztk#2449).
 //! `report` prints the counts and the 50th and 99th percentile of each
 //! stage in microseconds. A frame whose stages need more than 100 ms
 //! gives one line at once, and at most one line in each second. The
@@ -16,14 +19,20 @@ const ring_size = 4096;
 pub const slow_us: i64 = 100_000;
 pub const late_us: i64 = 16_666;
 
-pub const Stats = struct {
+/// The samples of each stage and the frame times.
+pub const Rings = struct {
     samples: [stage_count][ring_size]i64 = @splat(@splat(0)),
+    /// The sum of the stage times of each frame.
+    totals: [ring_size]i64 = @splat(0),
+};
+
+pub const Stats = struct {
+    /// Null: no samples, so no percentiles.
+    rings: ?*Rings = null,
     counts: [stage_count]u64 = @splat(0),
     /// The sum of the time of each stage since the start, in us.
     stage_total: [stage_count]i64 = @splat(0),
     started: [stage_count]i64 = @splat(0),
-    /// The sum of the stage times of each frame, in a ring.
-    totals: [ring_size]i64 = @splat(0),
     /// The sum of the stage times of the frame in progress.
     frame_total: i64 = 0,
     frame_stage: [stage_count]i64 = @splat(0),
@@ -61,7 +70,7 @@ pub const Stats = struct {
             d = @max(d - s.nested_us, 0);
             s.nested_us = 0;
         }
-        s.samples[i][@intCast(s.counts[i] % ring_size)] = d;
+        if (s.rings) |g| g.samples[i][@intCast(s.counts[i] % ring_size)] = d;
         s.counts[i] += 1;
         s.frame_stage[i] += d;
         s.stage_total[i] += d;
@@ -75,7 +84,7 @@ pub const Stats = struct {
 
     pub fn frameDone(s: *Stats, now_us: i64) void {
         s.nested_us += s.frame_total;
-        s.totals[@intCast(s.frames % ring_size)] = s.frame_total;
+        if (s.rings) |g| g.totals[@intCast(s.frames % ring_size)] = s.frame_total;
         s.frames += 1;
         if (s.frame_total > late_us) s.late += 1;
         if (s.frame_total > slow_us) s.slow += 1;
@@ -93,16 +102,19 @@ pub const Stats = struct {
 
     /// The last `out.len` or fewer samples of `stage`, oldest first.
     pub fn recent(s: *const Stats, stage: usize, out: []i64) []i64 {
-        return lastOf(&s.samples[stage], s.counts[stage], out);
+        const g = s.rings orelse return out[0..0];
+        return lastOf(&g.samples[stage], s.counts[stage], out);
     }
 
     /// The last `out.len` or fewer frame times, oldest first.
     pub fn recentTotals(s: *const Stats, out: []i64) []i64 {
-        return lastOf(&s.totals, s.frames, out);
+        const g = s.rings orelse return out[0..0];
+        return lastOf(&g.totals, s.frames, out);
     }
 
     fn percentile(s: *const Stats, stage: usize, p: u32) i64 {
-        return percentileOf(s.samples[stage][0..@intCast(@min(s.counts[stage], ring_size))], p);
+        const g = s.rings orelse return 0;
+        return percentileOf(g.samples[stage][0..@intCast(@min(s.counts[stage], ring_size))], p);
     }
 
     /// Prints the counts and the 50th and 99th percentile of each stage.
@@ -111,7 +123,7 @@ pub const Stats = struct {
         inline for (@typeInfo(Stage).@"enum".field_names, 0..) |f_name, i| {
             try w.print("{s}: count {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ f_name, s.counts[i], s.percentile(i, 50), s.percentile(i, 99), s.percentile(i, 100) });
         }
-        const t = s.totals[0..@intCast(@min(s.frames, ring_size))];
+        const t: []const i64 = if (s.rings) |g| g.totals[0..@intCast(@min(s.frames, ring_size))] else &.{};
         try w.print("frame: p50 {d} us, p99 {d} us, max {d} us\n", .{ percentileOf(t, 50), percentileOf(t, 99), percentileOf(t, 100) });
         if (s.rows_frames > 0) try w.print("rows written: mean {d}\n", .{s.rows_sum / s.rows_frames});
     }
@@ -137,7 +149,8 @@ pub fn percentileOf(samples: []const i64, p: u32) i64 {
 const testing = std.testing;
 
 test "stats: report of three frames" {
-    var s: Stats = .{};
+    var g: Rings = .{};
+    var s: Stats = .{ .rings = &g };
     var now: i64 = 0;
     for (0..3) |_| {
         inline for (@typeInfo(Stage).@"enum".field_values) |f_value| {
@@ -158,7 +171,8 @@ test "stats: report of three frames" {
 }
 
 test "stats: a slow frame prints one line in a second" {
-    var s: Stats = .{};
+    var g: Rings = .{};
+    var s: Stats = .{ .rings = &g };
     var out_buf: [512]u8 = undefined;
     var out: std.Io.Writer = .fixed(&out_buf);
     s.slow_out = &out;
@@ -175,7 +189,8 @@ test "stats: a slow frame prints one line in a second" {
 }
 
 test "stats: a frame drawn inside the events stage does not count twice" {
-    var s: Stats = .{};
+    var g: Rings = .{};
+    var s: Stats = .{ .rings = &g };
     s.begin(.events, 0);
     // A frame event: its handler draws a frame of 500 ms.
     s.begin(.render, 1_000);
@@ -183,6 +198,21 @@ test "stats: a frame drawn inside the events stage does not count twice" {
     s.frameDone(501_000);
     s.end(.events, 502_000);
     s.frameDone(502_000);
-    try testing.expectEqual(@as(i64, 2_000), s.samples[@backingInt(Stage.events)][0]);
-    try testing.expectEqual(@as(i64, 2_000), s.totals[1]);
+    try testing.expectEqual(@as(i64, 2_000), g.samples[@backingInt(Stage.events)][0]);
+    try testing.expectEqual(@as(i64, 2_000), g.totals[1]);
+}
+
+test "stats: with no rings the counts still add up" {
+    var s: Stats = .{};
+    s.begin(.paint, 0);
+    s.end(.paint, 300);
+    s.frameDone(300);
+    var out: [4]i64 = undefined;
+    try testing.expectEqual(@as(usize, 0), s.recent(@backingInt(Stage.paint), &out).len);
+    try testing.expectEqual(@as(u64, 1), s.frames);
+    try testing.expectEqual(@as(i64, 300), s.stage_total[@backingInt(Stage.paint)]);
+    var buf: [1024]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try s.report(&w);
+    try testing.expect(std.mem.indexOf(u8, w.buffered(), "paint: count 1, p50 0 us") != null);
 }

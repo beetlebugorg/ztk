@@ -1156,7 +1156,7 @@ proc ::ztk::priv::tk_fontchooser {{sub ""} args} {
                 return
             }
             # The dialog that ztk draws (dialogs.tcl).
-            if {[info commands ::ztk::dialog::FontShow] ne ""} {
+            if {[info commands ::ztk::priv::nativefont] eq "" && [info commands ::ztk::priv::fontpanel] eq ""} {
                 if {$sub eq "show"} {return [::ztk::dialog::FontShow]}
                 return [::ztk::dialog::FontHide]
             }

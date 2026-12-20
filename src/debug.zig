@@ -250,10 +250,9 @@ const library = @embedFile("library/debug.tcl");
 
 pub fn register(it: *ztcl.Interp) !void {
     try it.register("ztk::debug", cmdDebug);
-    _ = it.eval(library) catch |e| switch (e) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => @panic("src/library/debug.tcl failed"),
-    };
+    // A memory limit of a child can stop the script: the error goes to
+    // the caller, as an error of any other part of the load.
+    _ = try it.eval(library);
 }
 
 /// The subcommands that the procs of `library` answer, with their usage.

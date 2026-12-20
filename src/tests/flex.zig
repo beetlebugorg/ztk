@@ -253,7 +253,7 @@ test "flex: a resize of 1,000 items stays under a bound" {
         try t.expect(st.counts[li] > c0);
         var k = c0;
         var frame: i64 = 0;
-        while (k < st.counts[li]) : (k += 1) frame = @max(frame, st.samples[li][@intCast(k % 4096)]);
+        while (k < st.counts[li]) : (k += 1) frame = @max(frame, st.rings.?.samples[li][@intCast(k % 4096)]);
         best = @min(best, frame);
     }
     // The bound is for a Debug build. ReleaseFast needs about 0.4 ms

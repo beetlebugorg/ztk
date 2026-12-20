@@ -29,6 +29,109 @@ const event = @import("base/event.zig");
 const script = @embedFile("library/dialogs.tcl");
 const motif = @embedFile("library/xmfbox.tcl");
 
+/// The procs of `script` and `motif`. Each one is first a native stub
+/// that loads the two scripts and calls the proc again, as the tclIndex
+/// of Tk loads a proc at its first call: an app that opens no dialog
+/// does not keep their 75 KB of procs (ztk#2449). The test "dialogs: the index names each proc of the
+/// scripts" checks the list.
+pub const procs = [_][]const u8{
+    "tk::MessageBox",
+    "tk::MotifFDialog",
+    "tk::MotifFDialog_Absolute",
+    "tk::MotifFDialog_ActivateDList",
+    "tk::MotifFDialog_ActivateFEnt",
+    "tk::MotifFDialog_ActivateFList",
+    "tk::MotifFDialog_ActivateSEnt",
+    "tk::MotifFDialog_Bare",
+    "tk::MotifFDialog_BrowseDList",
+    "tk::MotifFDialog_BrowseFList",
+    "tk::MotifFDialog_Build",
+    "tk::MotifFDialog_Create",
+    "tk::MotifFDialog_Data",
+    "tk::MotifFDialog_FilterCmd",
+    "tk::MotifFDialog_Gone",
+    "tk::MotifFDialog_InterpFilter",
+    "tk::MotifFDialog_Join",
+    "tk::MotifFDialog_LoadFiles",
+    "tk::MotifFDialog_OkCmd",
+    "tk::MotifFDialog_Split",
+    "tk::MotifFDialog_Sub",
+    "tk::MotifFDialog_Update",
+    "tk::dialog::color::",
+    "tk::dialog::color::HandleRGBEntry",
+    "tk::dialog::file::",
+    "tk::fontchooser::Configure",
+    "tk::fontchooser::Hide",
+    "tk::fontchooser::Show",
+    "tk_chooseColor",
+    "tk_chooseDirectory",
+    "tk_dialog",
+    "tk_getOpenFile",
+    "tk_getSaveFile",
+    "tk_messageBox",
+    "ztk::dialog::Buttons",
+    "ztk::dialog::ColorBox",
+    "ztk::dialog::ColorDone",
+    "ztk::dialog::ColorHex",
+    "ztk::dialog::ColorScale",
+    "ztk::dialog::ColorSet",
+    "ztk::dialog::Count",
+    "ztk::dialog::Cycle",
+    "ztk::dialog::DevicePick",
+    "ztk::dialog::DialogReturn",
+    "ztk::dialog::DropScrim",
+    "ztk::dialog::FileBox",
+    "ztk::dialog::FileComplete",
+    "ztk::dialog::FileCrumbs",
+    "ztk::dialog::FileDevice",
+    "ztk::dialog::FileDialog",
+    "ztk::dialog::FileFilter",
+    "ztk::dialog::FileGo",
+    "ztk::dialog::FileIcons",
+    "ztk::dialog::FileList",
+    "ztk::dialog::FileOk",
+    "ztk::dialog::FileOpen",
+    "ztk::dialog::FileOrder",
+    "ztk::dialog::FilePick",
+    "ztk::dialog::FilePlace",
+    "ztk::dialog::FilePlaces",
+    "ztk::dialog::FileRow",
+    "ztk::dialog::FileSize",
+    "ztk::dialog::FileSort",
+    "ztk::dialog::FileTime",
+    "ztk::dialog::FileUp",
+    "ztk::dialog::Filters",
+    "ztk::dialog::FontApply",
+    "ztk::dialog::FontEnd",
+    "ztk::dialog::FontGone",
+    "ztk::dialog::FontHide",
+    "ztk::dialog::FontPath",
+    "ztk::dialog::FontPick",
+    "ztk::dialog::FontReturn",
+    "ztk::dialog::FontSample",
+    "ztk::dialog::FontShow",
+    "ztk::dialog::FontSync",
+    "ztk::dialog::FontTyped",
+    "ztk::dialog::FontValue",
+    "ztk::dialog::Fs",
+    "ztk::dialog::Gone",
+    "ztk::dialog::InWindow",
+    "ztk::dialog::Layered",
+    "ztk::dialog::Mc",
+    "ztk::dialog::MessageBox",
+    "ztk::dialog::MessageOptions",
+    "ztk::dialog::MessageRun",
+    "ztk::dialog::Name",
+    "ztk::dialog::NeedFiles",
+    "ztk::dialog::Options",
+    "ztk::dialog::SaveExt",
+    "ztk::dialog::Scroll",
+    "ztk::dialog::StartDir",
+    "ztk::dialog::Toplevel",
+    "ztk::dialog::Trap",
+    "ztk::dialog::Wait",
+};
+
 pub fn register(app: *App) !void {
     const it = app.it;
     if (app.platform.hasMessageBox()) try it.register("ztk::priv::nativemessagebox", cmdNative);
@@ -36,8 +139,51 @@ pub fn register(app: *App) !void {
     if (app.platform.hasFontPanel()) {
         try it.register("ztk::priv::fontpanel", cmdPanel);
     } else if (app.platform.hasFontDialog()) try it.register("ztk::priv::nativefont", cmdFont);
-    // The file dialogs of a backend stay: the script defines only the
-    // commands that do not exist.
+    try @import("toast.zig").register(it);
+    try it.register("ztk::priv::loaddialogs", cmdLoad);
+    // A command of the backend with the same name stays.
+    for (procs) |n| if (it.findCommand(n) == null) try it.register(n, cmdStub);
+    _ = try it.eval("namespace eval ::ztk::dialog {}");
+    // With the font dialog of ztk, Configure is a proc from the start, as
+    // in wish on X11, where the tests of Tk look for it.
+    if (it.findCommand("ztk::priv::nativefont") == null and it.findCommand("ztk::priv::fontpanel") == null) _ = try it.eval(
+        \\namespace eval ::tk::fontchooser {}
+        \\proc ::tk::fontchooser::Configure {args} {
+        \\    ::ztk::priv::loaddialogs
+        \\    tailcall ::tk::fontchooser::Configure {*}$args
+        \\}
+    );
+}
+
+fn isStub(it: *ztcl.Interp, name: []const u8) bool {
+    const c = it.findCommand(name) orelse return false;
+    return c.impl == .native and c.impl.native == &cmdStub;
+}
+
+/// A proc of the dialogs before the scripts are loaded: loads them, then
+/// calls the command again with the same words.
+fn cmdStub(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    _ = try load(it);
+    return it.evalWords(argv);
+}
+
+/// `::ztk::priv::loaddialogs`: evaluates the scripts of the dialogs one
+/// time. The file dialogs of a backend stay: the script defines only
+/// the commands that do not exist.
+fn cmdLoad(it: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
+    return load(it);
+}
+
+fn load(it: *ztcl.Interp) ztcl.Error!Value {
+    const app = App.of(it);
+    if (app.dialogs_loaded) return Value.empty;
+    app.dialogs_loaded = true;
+    // A proc that the scripts do not make on this platform is no command.
+    for (procs) |n| {
+        var buf: [128]u8 = undefined;
+        const cmd = std.fmt.bufPrint(&buf, "rename ::{s} {{}}", .{n}) catch unreachable;
+        if (isStub(it, cmd[7 .. cmd.len - 3])) _ = try it.eval(cmd);
+    }
     var keep: [3]bool = undefined;
     const names = [_][]const u8{ "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory" };
     for (names, &keep) |n, *k| k.* = it.findCommand(n) != null;
@@ -50,11 +196,11 @@ pub fn register(app: *App) !void {
     }
     _ = try it.eval(script);
     _ = try it.eval(motif);
-    try @import("toast.zig").register(it);
     for (names, keep) |n, k| if (k) {
         const s = try std.fmt.allocPrint(it.alloc(), "rename {s} {{}}; rename ::ztk::priv::native_{s} {s}", .{ n, n, n });
         _ = try it.eval(s);
     };
+    return Value.empty;
 }
 
 /// `::ztk::priv::nativemessagebox type icon title message detail default parent`

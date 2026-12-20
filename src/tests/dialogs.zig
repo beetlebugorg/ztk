@@ -342,3 +342,46 @@ test "dialogs: with aqua, Tk 9 gives the options of the file dialogs in the orde
     try t.expectEqualStrings("bad option \"-foo\": must be -command, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -multiple, -parent, -title, or -typevariable", try h.evalError("::ztk::dialog::FileDialog open -foo 1"));
     try t.expectEqualStrings("bad option \"-foo\": must be -command, -confirmoverwrite, -defaultextension, -filetypes, -initialdir, -initialfile, -message, -parent, -title, or -typevariable", try h.evalError("::ztk::dialog::FileDialog save -foo 1"));
 }
+
+test "dialogs: a stub names each proc of the scripts, and loads them at the first call" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var names: std.ArrayListUnmanaged(u8) = .empty;
+    defer names.deinit(t.allocator);
+    for (@import("../dialogs.zig").procs) |n| {
+        try names.appendSlice(t.allocator, " ::");
+        try names.appendSlice(t.allocator, n);
+    }
+    const set = try std.fmt.allocPrint(t.allocator, "set indexed [list {s}]", .{names.items});
+    defer t.allocator.free(set);
+    _ = try h.eval(set);
+    _ = try h.eval(
+        \\proc AllProcs {ns} {
+        \\    set r [info procs ${ns}::*]
+        \\    foreach c [namespace children $ns] {lappend r {*}[AllProcs $c]}
+        \\    return $r
+        \\}
+        \\# Configure is a small proc that loads the scripts.
+        \\set before [lsearch -all -inline -not -exact [AllProcs ::] ::tk::fontchooser::Configure]
+    );
+    try t.expectEqualStrings("1 0", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
+    // The first call of any of them loads all.
+    try t.expectEqualStrings("1", try h.eval("llength [list [::ztk::dialog::InWindow]]"));
+    try t.expectEqualStrings("", try h.eval(
+        \\set made {}
+        \\foreach p [AllProcs ::] {if {$p ni $before} {lappend made $p}}
+        \\set d {}
+        \\foreach p $made {if {$p ni $indexed} {lappend d "missing $p"}}
+        \\# A proc that this platform does not make is no command after the
+        \\# load, but a file dialog of the backend stays.
+        \\set native {::tk_getOpenFile ::tk_getSaveFile ::tk_chooseDirectory}
+        \\foreach p $indexed {
+        \\    if {$p ni $made && $p ni $native && [info commands $p] ne ""} {lappend d "stub $p"}
+        \\}
+        \\join $d "\n"
+    ));
+    try t.expectEqualStrings("1", try h.eval("llength [info procs tk_messageBox]"));
+    // A second load changes nothing.
+    try t.expectEqualStrings("", try h.eval("::ztk::priv::loaddialogs"));
+}

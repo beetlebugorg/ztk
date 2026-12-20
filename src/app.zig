@@ -488,6 +488,8 @@ pub const App = struct {
     slides_painted: bool = false,
     anim_requested_us: i64 = -1,
     stats: stats_mod.Stats = .{},
+    /// `dialogs.tcl` is loaded (dialogs.zig).
+    dialogs_loaded: bool = false,
     start_us: i64 = 0,
     compact_threshold: usize = 8 << 20,
     /// The arena size after the last compact, or at the start.
@@ -709,6 +711,12 @@ pub const App = struct {
             if (c.impl == .native) app.trace_native = c.impl.native;
         }
         app.skin = if (opts.ember) themes.ember else null;
+        // Only the main app keeps the samples of its frames.
+        if (app.it.parent == null) {
+            const g = try gpa.create(stats_mod.Rings);
+            g.* = .{};
+            app.stats.rings = g;
+        }
         try cmds.register(app);
         {
             const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
@@ -860,6 +868,8 @@ pub const App = struct {
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;
+        if (app.stats.rings) |g| app.gpa.destroy(g);
+        app.stats.rings = null;
         if (app.chan_wake) |cw| cw.deinit(app.gpa);
         app.atoms.deinit(app.gpa);
         app.record_scratch.deinit(app.gpa);
