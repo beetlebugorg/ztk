@@ -11,7 +11,10 @@
 //! option such as `-command`, but not of `-text`). The braces of the
 //! value of `set`, `variable`, `list`, `lappend`, `dict`, `array`, and
 //! `string`, and of an option that is no script, hold text, also in the
-//! braces and brackets inside them. A word in a comment is no finding.
+//! braces and brackets inside them. `foreach`, `lmap`, `proc`, and
+//! `dict for`, `map`, `update`, and `with` have one script, their last
+//! word: their other braces hold data (`scriptByPlace`, ztk#2467). A
+//! word in a comment is no finding.
 //! The braces of an expression (`if`, `elseif`, `while`, `expr`) hold
 //! text in their inner braces, and a script in their brackets.
 //! `$env(` and `::env` are findings at any place. For `file`, the second
@@ -161,6 +164,42 @@ fn isExprBrace(text: []const u8, i: usize) bool {
     return false;
 }
 
+/// The commands whose only script is their last word: the body of
+/// `foreach`, `lmap`, `proc`, and `dict for`, `dict map`, `dict update`,
+/// and `dict with`. Their other braces hold data, such as the list of
+/// `foreach w {{do you know} {tell me}} {...}` (ztk#2467). True when the
+/// brace at `i` is the last word of such a command, false for another
+/// word of it, and null for each other command.
+fn scriptByPlace(text: []const u8, cmd_start: usize, cmd_word: []const u8, i: usize) ?bool {
+    if (i <= cmd_start or cmd_word.len == 0) return null;
+    const w = if (std.mem.startsWith(u8, cmd_word, "::")) cmd_word[2..] else cmd_word;
+    const last_only = for ([_][]const u8{ "foreach", "lmap", "proc" }) |x| {
+        if (std.mem.eql(u8, w, x)) break true;
+    } else if (std.mem.eql(u8, w, "dict")) blk: {
+        var j = cmd_start + cmd_word.len;
+        while (j < text.len and (text[j] == ' ' or text[j] == '\t')) j += 1;
+        const s = wordAt(text, j);
+        for ([_][]const u8{ "for", "map", "update", "with" }) |x| if (std.mem.eql(u8, s, x)) break :blk true;
+        break :blk false;
+    } else false;
+    if (!last_only) return null;
+    return isLastWord(text, i);
+}
+
+/// True when the word at `i` ends its command: after it come only
+/// spaces and then the end of a line, `;`, `]`, `}`, or the end.
+fn isLastWord(text: []const u8, i: usize) bool {
+    var j = wordEnd(text, i);
+    while (j < text.len) {
+        if (text[j] == ' ' or text[j] == '\t' or text[j] == '\r') {
+            j += 1;
+        } else if (text[j] == '\\' and j + 1 < text.len and text[j + 1] == '\n') {
+            j += 2;
+        } else break;
+    }
+    return j >= text.len or text[j] == '\n' or text[j] == ';' or text[j] == ']' or text[j] == '}';
+}
+
 /// The commands whose braces hold a value, such as `set NAME {...}`.
 const data_commands = [_][]const u8{ "set", "variable", "list", "lappend", "dict", "array", "string" };
 
@@ -293,7 +332,12 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
         if (c == '{' or c == '[') {
             try levels.append(a, .{ .guarded = guarded, .data = data, .expr = expr, .cmd_start = cmd_start, .cmd_word = cmd_word });
             guarded = guarded or guards(text, cmd_start, i, cmd_word);
-            if (!data) data = c == '{' and (expr or !braceStartsScript(text, i) or isDataCommand(cmd_word));
+            if (!data) {
+                data = c == '{' and (expr or !braceStartsScript(text, i) or isDataCommand(cmd_word));
+                if (c == '{' and !expr) {
+                    if (scriptByPlace(text, cmd_start, cmd_word, i)) |script| data = !script;
+                }
+            }
             expr = !data and c == '{' and isExprBrace(text, i);
             at_command = !data and !expr;
             cmd_word = "";
@@ -688,4 +732,17 @@ test "webcheck: each rule is a row of the table of docs/web-port.md" {
             return error.TestUnexpectedResult;
         }
     }
+}
+
+test "webcheck: the list of foreach and lmap is data, and their body is a script (ztk#2467)" {
+    try expectScan("foreach phrase {{do you know} {tell me}} {\n    puts $phrase\n}", "");
+    try expectScan("set r [lmap {a b} {seek 1 tell 2} {list $a $b}]", "");
+    try expectScan("foreach w {tell seek} {\n    tell $f\n}", "2:tell");
+    try expectScan("foreach a {x} b {y} {seek $f 0}", "1:seek");
+    try expectScan("proc p {tell seek} {\n    flush stdout\n}", "2:flush");
+    try expectScan("dict for {tell v} $d {\n    tell $f\n}", "2:tell");
+    try expectScan("dict set d tell {seek}", "");
+    try expectScan("foreach x {a b} \\\n    {tell $f}", "2:tell");
+    // A real call still is a finding.
+    try expectScan("set f [open x.txt]\nputs [tell $f]", "2:tell");
 }
