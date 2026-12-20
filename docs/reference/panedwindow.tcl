@@ -464,7 +464,7 @@ command panedwindow {
         } 10
         error {panedwindow .pf3; label .pf3.a; .pf3 add .pf3.a; .pf3 paneconfigure .pf3.a -stretch bogus} {bad stretch "bogus": must be always, first, last, middle, or never} {NONE}
         error {panedwindow .pf4; label .pf4.a; .pf4 add .pf4.a; .pf4 paneconfigure .pf4.a -sticky q} {bad stickyness value "q": must be a string containing zero or more of n, e, s, and w} {NONE}
-        error {panedwindow .pf5; label .pf5.a; .pf5 add .pf5.a; .pf5 paneconfigure .pf5.a -foo 1} {unknown option "-foo"} {NONE}
+        error {panedwindow .pf5; label .pf5.a; .pf5 add .pf5.a; .pf5 paneconfigure .pf5.a -foo 1} {unknown option "-foo"} {TK LOOKUP OPTION -foo}
     }
 
     subcommand panes {

@@ -619,8 +619,8 @@ fn checkPane(it: *ztcl.Interp, w: *Widget, c: *Widget) ztcl.Error!void {
     }
     // Tk 9 says "cannot" in place of "can't".
     const cant = if (it.tcl9()) "cannot" else "can't";
-    if (c == w) return it.fail("{s} add {s} to itself", .{ cant, c.path });
-    if (c.isToplevel()) return it.fail("{s} add toplevel {s} to {s}", .{ cant, c.path, w.path });
+    if (c == w) return it.failCode("TK GEOMETRY SELF", "{s} add {s} to itself", .{ cant, c.path });
+    if (c.isToplevel()) return it.failCode("TK GEOMETRY TOPLEVEL", "{s} add toplevel {s} to {s}", .{ cant, c.path, w.path });
     if (!grid.isDescendant(w, c.parent.?)) return it.fail("{s} add {s} to {s}", .{ cant, c.path, w.path });
 }
 
@@ -973,10 +973,10 @@ fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     for (pane_opts, 0..) |o, i| if (std.mem.eql(u8, o, name)) return i;
     var found: ?usize = null;
     for (pane_opts, 0..) |o, i| if (name.len > 1 and std.mem.startsWith(u8, o, name)) {
-        if (found != null) return it.fail("unknown option \"{s}\"", .{name});
+        if (found != null) return options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
         found = i;
     };
-    return found orelse it.fail("unknown option \"{s}\"", .{name});
+    return found orelse options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
 /// The stretch word for a text: a full word or a unique prefix.
