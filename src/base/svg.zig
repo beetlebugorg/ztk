@@ -117,7 +117,19 @@ pub const Style = struct {
     bold: bool = false,
     italic: bool = false,
     text_anchor: TextAnchor = .start,
+    /// The id of `url(#id)` of the fill and of the stroke, or empty. The
+    /// paint stays the one of the parent, as the photo reader draws it.
+    fill_url: []const u8 = "",
+    stroke_url: []const u8 = "",
 };
+
+/// The id of a paint `url(#id)`, or null.
+fn urlOf(v: []const u8) ?[]const u8 {
+    if (!std.mem.startsWith(u8, v, "url(")) return null;
+    const end = std.mem.indexOfScalar(u8, v, ')') orelse return null;
+    const id = std.mem.trim(u8, v[4..end], " \t'\"");
+    return if (id.len > 1 and id[0] == '#') id[1..] else null;
+}
 
 pub const TextAnchor = enum { start, middle, end };
 
@@ -458,6 +470,14 @@ fn hexDigit(c: u8) ?u8 {
 }
 
 /// A paint: none, a color of #rgb, #rrggbb, rgb(r, g, b), or a name.
+/// The color of a paint, for a stop of a gradient.
+pub fn colorOf(s: []const u8) ?[4]f32 {
+    return switch (paintOf(s) orelse return null) {
+        .color => |c| c,
+        .none => null,
+    };
+}
+
 fn paintOf(s: []const u8) ?Paint {
     const t = std.mem.trim(u8, s, " \t\r\n");
     if (std.mem.eql(u8, t, "none") or std.mem.eql(u8, t, "transparent")) return .none;
@@ -535,9 +555,15 @@ fn setProp(st: *Style, name: []const u8, value: []const u8) void {
     const v = std.mem.trim(u8, value, " \t\r\n");
     const eql = std.mem.eql;
     if (eql(u8, name, "fill")) {
-        if (paintOf(v)) |p| st.fill = p;
+        if (urlOf(v)) |id| st.fill_url = id else if (paintOf(v)) |p| {
+            st.fill = p;
+            st.fill_url = "";
+        }
     } else if (eql(u8, name, "stroke")) {
-        if (paintOf(v)) |p| st.stroke = p;
+        if (urlOf(v)) |id| st.stroke_url = id else if (paintOf(v)) |p| {
+            st.stroke = p;
+            st.stroke_url = "";
+        }
     } else if (eql(u8, name, "stroke-width")) {
         if (length(v, 96)) |w| st.stroke_width = w;
     } else if (eql(u8, name, "stroke-linecap")) {
@@ -885,6 +911,33 @@ pub const Root = struct { width: f32, height: f32, m: Mat };
 /// each element that is not `svg` or `g`, and gives true when it used
 /// it; an element with children that it did not use is skipped with
 /// them, as `decode` skips them.
+/// Calls `each` for each tag of the document, open or close, with its
+/// name with no prefix and its attributes, and the properties of its
+/// `style` attribute as attributes too.
+pub fn scan(gpa: std.mem.Allocator, bytes: []const u8, ctx: anytype, comptime each: fn (@TypeOf(ctx), []const u8, bool, bool, *const Attrs) anyerror!void) !void {
+    var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = 96 };
+    defer p.deinit();
+    var attrs: Attrs = .{};
+    while (try nextTag(&p, &attrs)) |tag| {
+        if (attrs.get("style")) |css| {
+            var it = std.mem.splitScalar(u8, css, ';');
+            while (it.next()) |decl| {
+                if (attrs.n == attrs.names.len) break;
+                const colon = std.mem.indexOfScalar(u8, decl, ':') orelse continue;
+                attrs.names[attrs.n] = std.mem.trim(u8, decl[0..colon], " \t\r\n");
+                attrs.values[attrs.n] = std.mem.trim(u8, decl[colon + 1 ..], " \t\r\n");
+                attrs.n += 1;
+            }
+        }
+        try each(ctx, tag.name, tag.close, tag.empty, &attrs);
+    }
+}
+
+/// The matrix of a `transform` attribute.
+pub fn transformAttr(s: []const u8) Mat {
+    return transformOf(s);
+}
+
 pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, comptime take: fn (@TypeOf(ctx), []const u8, *const Attrs, Style) anyerror!bool) !Root {
     var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = dpi };
     defer p.deinit();
