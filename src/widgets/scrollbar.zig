@@ -45,7 +45,7 @@ const orient_words = [_][]const u8{ "vertical", "horizontal" };
 pub const specs = [_]Spec{
     .{ .name = "-activebackground", .db_name = "activeBackground", .db_class = "Foreground", .type = .color, .default = "#ececec" },
     .{ .name = "-activerelief", .db_name = "activeRelief", .db_class = "Relief", .type = .relief, .default = "raised" },
-    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background },
+    .{ .name = "-background", .db_name = "background", .db_class = "Background", .type = .color, .default = "#d9d9d9", .from_style = true, .style_prop = .background, .classic = "#d9d9d9" },
     .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
     .{ .name = "-bg", .type = .synonym, .target = "-background" },
     .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "1" },

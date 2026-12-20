@@ -109,6 +109,12 @@ pub const Spec = struct {
     bad_relief_only: bool = false,
     /// The style property that gives the value when the script did not set the option.
     style_prop: StyleProp = .none,
+    /// The default of Tk under the classic look, for both columns of
+    /// `configure` and for `cget`, as `3m` for `-padx` of a button.
+    classic: ?[]const u8 = null,
+    /// The value of `cget` of Tk 8.6 under the classic look, where it
+    /// differs from the default column (`-padx` of a menubutton).
+    classic_now8: ?[]const u8 = null,
     /// The option is not in `configure` and a script cannot name it. A
     /// `ttk` class has the options of its classic class this way, so the
     /// shared code reads them with their defaults.
@@ -850,6 +856,10 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const s = w.opts[i];
     if (s.set) return s.text;
     const sp = w.class.specs[i];
+    if (classicOf(w, sp)) |d| {
+        if (!it.tcl9()) if (sp.classic_now8) |n| return n;
+        return d;
+    }
     if (sp.type == .double and s.value == .double and !w.class.ttk) return formatDouble(it.alloc(), s.value.double);
     if (sp.from_style and sp.style_prop != .none) {
         w.app.ensureStyle(w);
@@ -874,6 +884,12 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     return defaultOf(sp, it);
 }
 
+/// The default of Tk for a classic widget under the classic look.
+fn classicOf(w: *const Widget, sp: Spec) ?[]const u8 {
+    if (w.class.ttk or !w.app.classic_look) return null;
+    return sp.classic;
+}
+
 /// The default of an option in the Tcl release of `it`.
 pub fn defaultOf(sp: Spec, it: *const ztcl.Interp) []const u8 {
     if (sp.default9) |d| if (it.tcl9()) return d;
@@ -891,7 +907,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        .{ .str = defaultOf(sp, it) },
+        .{ .str = classicOf(w, sp) orelse defaultOf(sp, it) },
         .{ .str = try a.dupe(u8, try textOf(w, it, i)) },
     });
 }

@@ -49,7 +49,7 @@ fn specList(comptime radio: bool) []const Spec {
         .{ .name = "-bd", .type = .synonym, .target = "-borderwidth" },
         .{ .name = "-bg", .type = .synonym, .target = "-background" },
         .{ .name = "-bitmap", .db_name = "bitmap", .db_class = "Bitmap", .type = .bitmap, .allow_empty = true },
-        .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width },
+        .{ .name = "-borderwidth", .db_name = "borderWidth", .db_class = "BorderWidth", .type = .pixels, .default = "0", .from_style = true, .style_prop = .border_width, .classic = "1" },
         .{ .name = "-command", .db_name = "command", .db_class = "Command", .type = .script, .allow_empty = true },
         .{ .name = "-compound", .db_name = "compound", .db_class = "Compound", .type = .word, .default = "none", .words = &compound_words },
         .{ .name = "-cursor", .db_name = "cursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
@@ -72,8 +72,8 @@ fn specList(comptime radio: bool) []const Spec {
     };
     const mid = [_]Spec{
         .{ .name = "-overrelief", .db_name = "overRelief", .db_class = "OverRelief", .type = .relief, .allow_empty = true },
-        .{ .name = "-padx", .db_name = "padX", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .padx },
-        .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .pady },
+        .{ .name = "-padx", .db_name = "padX", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .padx, .classic = "1" },
+        .{ .name = "-pady", .db_name = "padY", .db_class = "Pad", .type = .pixels, .default = "0", .from_style = true, .style_prop = .pady, .classic = "1" },
         .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat", .from_style = true },
         .{ .name = "-selectcolor", .db_name = "selectColor", .db_class = "Background", .type = .color, .default = "#ffffff", .allow_empty = true },
         .{ .name = "-selectimage", .db_name = "selectImage", .db_class = "SelectImage", .type = .image, .allow_empty = true },
