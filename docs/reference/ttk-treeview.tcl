@@ -301,7 +301,7 @@ command ttk::treeview {
         dbclass Titlecolumns
         summary {The count of columns, from the tree column, that do not scroll in x.}
         description {A count below 0 is an error.}
-        error {ttk::treeview .ttvtc2 -titlecolumns -1} {"#-1" is out of range} NONE
+        error {ttk::treeview .ttvtc2 -titlecolumns -1} {"#-1" is out of range} {TTK TREE TITLECOLUMNS}
         example {
             ttk::treeview .ttvtc -titlecolumns 1
             .ttvtc cget -titlecolumns
@@ -315,7 +315,7 @@ command ttk::treeview {
         dbclass Titleitems
         summary {The count of top items that do not scroll in y.}
         description {A count below 0 is an error.}
-        error {ttk::treeview .ttvti2 -titleitems -1} {"-1" is out of range} NONE
+        error {ttk::treeview .ttvti2 -titleitems -1} {"-1" is out of range} {TTK TREE TITLEITEMS}
         example {
             ttk::treeview .ttvti -titleitems 2
             .ttvti cget -titleitems

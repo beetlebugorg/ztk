@@ -115,8 +115,8 @@ const label_specs = options.withHidden(&([_]Spec{
 /// value passes before the check.
 fn checkAngle(w: *const Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
     _ = w;
-    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " \t")) catch return it.fail("expected floating-point number or \"\" but got \"{s}\"", .{text});
-    if (std.math.isNan(v)) return it.fail("expected floating-point number or \"\" but got \"{s}\"", .{text});
+    const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " \t")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number or \"\" but got \"{s}\"", .{text});
+    if (std.math.isNan(v)) return it.failCode("TCL VALUE NUMBER", "expected floating-point number or \"\" but got \"{s}\"", .{text});
 }
 
 const frame_common = [_]Spec{
@@ -284,7 +284,7 @@ fn Wrap(comptime base: ?*const fn (w: *Widget, changed: []const usize) ztcl.Erro
                     // distance of -padding; a label keeps any text, as wish.
                     var words = std.mem.tokenizeAny(u8, slot.text, " \t\n");
                     while (words.next()) |word| {
-                        if (options.parsePixels(word, w.app.scaling) == null) return w.app.it.failCode("TK VALUE PIXELS", "bad screen distance \"{s}\"", .{word});
+                        if (options.parsePixels(word, w.app.scaling) == null) return options.failPixels(w.app.it, "TK VALUE PIXELS", word, false);
                     }
                 } else if (std.mem.eql(u8, name, "-state") and w.class.specs[i].type == .string) {
                     // The compatibility option of `ttk`: disabled and readonly set the flag, other words clear it.

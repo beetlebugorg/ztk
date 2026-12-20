@@ -343,7 +343,7 @@ command ttk::label {
             ttk::label .tlta -text "Up the side" -textangle 90
             expr {[winfo reqheight .tlta] > [winfo reqwidth .tlta]}
         } 1
-        error {ttk::label .tlta2 -textangle x} {expected floating-point number or "" but got "x"} NONE
+        error {ttk::label .tlta2 -textangle x} {expected floating-point number or "" but got "x"} {TCL VALUE NUMBER}
     }
     option -textvariable {
         value VAR

@@ -5823,7 +5823,7 @@
 8.6		ttk::label .w -text {}	crc:1619565830	same
 8.6	ttk::label	.w cget -text	crc:4291182041	same
 8.6		ttk::label .w -textangle 2.5	0 .w {}	extension
-8.6		ttk::label .w -textangle x	1 crc:48:2894890276 NONE	extension
+8.6		ttk::label .w -textangle x	1 crc:48:2894890276 {TCL VALUE NUMBER}	extension
 8.6	ttk::label	.w cget -textangle	0 {} {}	extension
 8.6		ttk::label .w -textvariable x	crc:1619565830	same
 8.6		ttk::label .w -textvariable 1	crc:1619565830	same
@@ -7788,7 +7788,7 @@
 8.6		ttk::treeview .w -headingheight x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -headingheight 1	0 .w {}	extension
 8.6		ttk::treeview .w -headingheight -1	0 .w {}	extension
-8.6		ttk::treeview .w -headingheight {}	0 .w {}	extension
+8.6		ttk::treeview .w -headingheight {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	extension
 8.6	ttk::treeview	.w cget -headingheight	0 0 {}	extension
 8.6		ttk::treeview .w -height 3	crc:1619565830	same
 8.6		ttk::treeview .w -height -1	crc:1619565830	same
@@ -7803,7 +7803,7 @@
 8.6		ttk::treeview .w -rowheight x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -rowheight 1	0 .w {}	extension
 8.6		ttk::treeview .w -rowheight -1	0 .w {}	extension
-8.6		ttk::treeview .w -rowheight {}	0 .w {}	extension
+8.6		ttk::treeview .w -rowheight {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	extension
 8.6	ttk::treeview	.w cget -rowheight	0 0 {}	extension
 8.6		ttk::treeview .w -selectmode x	crc:4077433711	same
 8.6		ttk::treeview .w -selectmode 1	crc:406251980	same
@@ -7836,13 +7836,13 @@
 8.6	ttk::treeview	.w cget -takefocus	crc:2283501330	same
 8.6		ttk::treeview .w -titlecolumns x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -titlecolumns 1	0 .w {}	extension
-8.6		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} NONE	extension
-8.6		ttk::treeview .w -titlecolumns {}	0 .w {}	extension
+8.6		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} {TTK TREE TITLECOLUMNS}	extension
+8.6		ttk::treeview .w -titlecolumns {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	extension
 8.6	ttk::treeview	.w cget -titlecolumns	0 0 {}	extension
 8.6		ttk::treeview .w -titleitems x	1 {expected integer but got "x"} {TCL VALUE INTEGER}	extension
 8.6		ttk::treeview .w -titleitems 1	0 .w {}	extension
-8.6		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} NONE	extension
-8.6		ttk::treeview .w -titleitems {}	0 .w {}	extension
+8.6		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} {TTK TREE TITLEITEMS}	extension
+8.6		ttk::treeview .w -titleitems {}	1 {expected integer but got ""} {TCL VALUE INTEGER}	extension
 8.6	ttk::treeview	.w cget -titleitems	0 0 {}	extension
 8.6		ttk::treeview .w -xscrollcommand x	crc:1619565830	same
 8.6		ttk::treeview .w -xscrollcommand 1	crc:1619565830	same
@@ -15468,7 +15468,7 @@
 9.1		scrollbar .w -elementborderwidth 1c	crc:1619565830	same
 9.1		scrollbar .w -elementborderwidth 2.5p	crc:1619565830	same
 9.1		scrollbar .w -elementborderwidth -3	crc:2501587033	same
-9.1		scrollbar .w -elementborderwidth x	1 crc:42:1374451976 {TK VALUE PIXELS}	differs
+9.1		scrollbar .w -elementborderwidth x	crc:2734319795	same
 9.1	scrollbar	.w cget -elementborderwidth	crc:4291182041	same
 9.1		scrollbar .w -highlightbackground red	crc:1619565830	same
 9.1		scrollbar .w -highlightbackground #123456	crc:1619565830	same
@@ -16961,7 +16961,7 @@
 9.1		ttk::frame .w -height -3	crc:1686791363	same
 9.1		ttk::frame .w -height x	crc:4183598035	same
 9.1	ttk::frame	.w cget -height	crc:1583389431	same
-9.1		ttk::frame .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+9.1		ttk::frame .w -padding x	crc:4183598035	same
 9.1		ttk::frame .w -padding 1	crc:1619565830	same
 9.1		ttk::frame .w -padding -1	crc:1619565830	same
 9.1		ttk::frame .w -padding {}	crc:1619565830	same
@@ -17114,7 +17114,7 @@
 9.1		ttk::label .w -text {}	crc:1619565830	same
 9.1	ttk::label	.w cget -text	crc:4291182041	same
 9.1		ttk::label .w -textangle 2.5	crc:1619565830	same
-9.1		ttk::label .w -textangle x	1 crc:48:2894890276 NONE	differs
+9.1		ttk::label .w -textangle x	crc:3483631426	same
 9.1	ttk::label	.w cget -textangle	crc:4291182041	same
 9.1		ttk::label .w -textvariable x	crc:1619565830	same
 9.1		ttk::label .w -textvariable 1	crc:1619565830	same
@@ -17208,17 +17208,17 @@
 9.1		ttk::labelframe .w -height -3	crc:1686791363	same
 9.1		ttk::labelframe .w -height x	crc:4183598035	same
 9.1	ttk::labelframe	.w cget -height	crc:1583389431	same
-9.1		ttk::labelframe .w -labelanchor x	1 crc:74:1631477427 {TCL LOOKUP INDEX labelanchor x}	differs
-9.1		ttk::labelframe .w -labelanchor 1	1 crc:74:549689778 {TCL LOOKUP INDEX labelanchor 1}	differs
-9.1		ttk::labelframe .w -labelanchor -1	1 crc:75:3960308713 {TCL LOOKUP INDEX labelanchor -1}	differs
-9.1		ttk::labelframe .w -labelanchor {}	1 crc:79:2947183859 {TCL LOOKUP INDEX labelanchor {}}	differs
+9.1		ttk::labelframe .w -labelanchor x	crc:3750552517	same
+9.1		ttk::labelframe .w -labelanchor 1	crc:2437227740	same
+9.1		ttk::labelframe .w -labelanchor -1	crc:2009088860	same
+9.1		ttk::labelframe .w -labelanchor {}	crc:194099890	same
 9.1	ttk::labelframe	.w cget -labelanchor	crc:947635535	same
 9.1		ttk::labelframe .w -labelwidget x	crc:2485008957	same
 9.1		ttk::labelframe .w -labelwidget 1	crc:3226561885	same
 9.1		ttk::labelframe .w -labelwidget -1	crc:3807164731	same
 9.1		ttk::labelframe .w -labelwidget {}	crc:1619565830	same
 9.1	ttk::labelframe	.w cget -labelwidget	crc:4291182041	same
-9.1		ttk::labelframe .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+9.1		ttk::labelframe .w -padding x	crc:4183598035	same
 9.1		ttk::labelframe .w -padding 1	crc:1619565830	same
 9.1		ttk::labelframe .w -padding -1	crc:1619565830	same
 9.1		ttk::labelframe .w -padding {}	crc:1619565830	same
@@ -17437,7 +17437,7 @@
 9.1		ttk::notebook .w -height -3	crc:1686791363	same
 9.1		ttk::notebook .w -height x	crc:4183598035	same
 9.1	ttk::notebook	.w cget -height	crc:1583389431	same
-9.1		ttk::notebook .w -padding x	1 {bad screen distance "x"} {TK VALUE PIXELS}	differs
+9.1		ttk::notebook .w -padding x	crc:4183598035	same
 9.1		ttk::notebook .w -padding 1	crc:1619565830	same
 9.1		ttk::notebook .w -padding -1	crc:1619565830	same
 9.1		ttk::notebook .w -padding {}	crc:1619565830	same
@@ -19079,7 +19079,7 @@
 9.1		ttk::treeview .w -headingheight x	crc:3868657917	same
 9.1		ttk::treeview .w -headingheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight -1	crc:1619565830	same
-9.1		ttk::treeview .w -headingheight {}	0 .w {}	differs
+9.1		ttk::treeview .w -headingheight {}	crc:2053679192	same
 9.1	ttk::treeview	.w cget -headingheight	0 25 {}	differs
 9.1		ttk::treeview .w -height 3	crc:1619565830	same
 9.1		ttk::treeview .w -height -1	crc:2152621502	same
@@ -19094,7 +19094,7 @@
 9.1		ttk::treeview .w -rowheight x	crc:3868657917	same
 9.1		ttk::treeview .w -rowheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -rowheight -1	crc:1619565830	same
-9.1		ttk::treeview .w -rowheight {}	0 .w {}	differs
+9.1		ttk::treeview .w -rowheight {}	crc:2053679192	same
 9.1	ttk::treeview	.w cget -rowheight	0 17 {}	differs
 9.1		ttk::treeview .w -selectmode x	crc:473787440	same
 9.1		ttk::treeview .w -selectmode 1	crc:2458244467	same
@@ -19127,13 +19127,13 @@
 9.1	ttk::treeview	.w cget -takefocus	crc:2283501330	same
 9.1		ttk::treeview .w -titlecolumns x	crc:3868657917	same
 9.1		ttk::treeview .w -titlecolumns 1	crc:1619565830	same
-9.1		ttk::treeview .w -titlecolumns -1	1 {"#-1" is out of range} NONE	differs
-9.1		ttk::treeview .w -titlecolumns {}	0 .w {}	differs
+9.1		ttk::treeview .w -titlecolumns -1	crc:2695742235	same
+9.1		ttk::treeview .w -titlecolumns {}	crc:2053679192	same
 9.1	ttk::treeview	.w cget -titlecolumns	crc:1583389431	same
 9.1		ttk::treeview .w -titleitems x	crc:3868657917	same
 9.1		ttk::treeview .w -titleitems 1	crc:1619565830	same
-9.1		ttk::treeview .w -titleitems -1	1 {"-1" is out of range} NONE	differs
-9.1		ttk::treeview .w -titleitems {}	0 .w {}	differs
+9.1		ttk::treeview .w -titleitems -1	crc:3438029220	same
+9.1		ttk::treeview .w -titleitems {}	crc:2053679192	same
 9.1	ttk::treeview	.w cget -titleitems	crc:1583389431	same
 9.1		ttk::treeview .w -xscrollcommand x	crc:1619565830	same
 9.1		ttk::treeview .w -xscrollcommand 1	crc:1619565830	same
@@ -20379,7 +20379,7 @@
 9.1	canvas	.w cget -selectforeground	crc:3252116804	same
 9.1		canvas .w -state normal	crc:1619565830	same
 9.1		canvas .w -state disabled	crc:1619565830	same
-9.1		canvas .w -state bad	1 crc:49:407844950 {TCL LOOKUP INDEX state value bad}	differs
+9.1		canvas .w -state bad	crc:215447750	same
 9.1	canvas	.w cget -state	crc:1373057437	same
 9.1		canvas .w -takefocus x	crc:1619565830	same
 9.1		canvas .w -takefocus 1	crc:1619565830	same
