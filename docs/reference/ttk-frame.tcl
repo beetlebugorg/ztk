@@ -105,7 +105,7 @@ command ttk::frame {
             expr {[winfo reqheight .tfhe] > 50}
         } 1
         error {ttk::frame .tfhe2 -height x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::frame .tfhe2 -height x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::frame .tfhe2 -height x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     option -padding {
         value PADDING
@@ -194,7 +194,7 @@ command ttk::frame {
             list [winfo reqwidth .tfwi] [winfo reqheight .tfwi]
         } {100 50}
         error {ttk::frame .tfwi2 -width x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
-        error {ttk::frame .tfwi2 -width x} {expected screen distance or "" but got "x"} {TK VALUE PIXELS} -tcl 9.1
+        error {ttk::frame .tfwi2 -width x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }
     subcommand state {
         synopsis {PATHNAME state ?STATESPEC?}
