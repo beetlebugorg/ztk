@@ -2410,6 +2410,19 @@ test "canvas: svg import makes text items and image items" {
     try t.expectEqualStrings("the data of an image of the SVG document is not a picture", try h.evalError(".c svg import {<svg><image width='1' height='1' href='data:image/png;base64,AAAA'/></svg>}"));
 }
 
+test "canvas: svg import makes a paint of each gradient that a shape uses" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c paint create svg1");
+    const doc = "<svg width='100' height='50'><defs><linearGradient id='a' x2='0' y2='1'><stop offset='0' stop-color='red'/><stop offset='1' stop-color='blue'/></linearGradient><radialGradient id='r' gradientUnits='userSpaceOnUse' cx='5' cy='5' r='5' spreadMethod='repeat'><stop offset='.5' stop-color='#0f0'/></radialGradient><linearGradient id='unused'/></defs><rect width='10' height='10' fill='url(#a)' stroke='url(#r)' stroke-width='3' fill-opacity='.5'/><circle r='4' fill='url(#a)'/></svg>";
+    try t.expectEqualStrings("1 2", try h.eval(".c svg import {" ++ doc ++ "}"));
+    try t.expectEqualStrings("svg1 svg2 svg3", try h.eval(".c paint names"));
+    try t.expectEqualStrings("linear {0.0 0.0} {0.0 1.0} {0.0 #ff0000 1.0 #0000ff} item pad", try h.eval("lmap o {-type -from -to -stops -units -spread} {.c paint cget svg2 $o}"));
+    try t.expectEqualStrings("radial {5.0 5.0} 5.0 {5.0 5.0} {0.5 #00ff00} canvas repeat", try h.eval("lmap o {-type -center -radius -focus -stops -units -spread} {.c paint cget svg3 $o}"));
+    try t.expectEqualStrings("{{paint svg2 opacity 0.5}} {{paint svg3 width 3.0 opacity 1.0 cap butt join miter}} {{paint svg2 opacity 1.0}}", try h.eval("list [.c itemcget 1 -fills] [.c itemcget 1 -strokes] [.c itemcget 2 -fills]"));
+}
+
 test "canvas: svg and pdf write the layers of -fills and -strokes, gradients, and the fill rule" {
     var h: Harness = undefined;
     try h.init();
