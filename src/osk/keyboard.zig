@@ -61,6 +61,7 @@ const paint = @import("../paint.zig");
 const scene = @import("../scene.zig");
 const layouts = @import("layouts.zig");
 const hangul_mod = @import("hangul.zig");
+const pinyin = @import("pinyin.zig");
 const emoji = @import("emoji.zig");
 const Style = @import("../style.zig").Style;
 const Value = ztcl.Value;
@@ -198,6 +199,10 @@ pub const State = struct {
     dead: ?[]const u8 = null,
     /// The hangul syllable that composes, shown before the cursor.
     hangul: hangul_mod.State = .{},
+    /// The letters of a reading of pinyin, shown before the cursor, and
+    /// their count.
+    reading: [32]u8 = undefined,
+    reading_n: u8 = 0,
     press: ?Press = null,
     /// The emoji picker, in the place of the keys while it is open.
     emoji: emoji.State = .{},
@@ -318,7 +323,75 @@ pub fn formOf(app: *App, w: i32, h: i32) Form {
 
 /// The height of the layer in a window of width `w` and height `h`.
 pub fn layerHeight(app: *App, w: i32, h: i32) i32 {
-    return keysHeight(app, w, h) + if (app.osk.strip) strip_h else 0;
+    return keysHeight(app, w, h) + barHeight(app);
+}
+
+/// The height of the row over the keys: the strip, or the candidates of
+/// a layout with an input method.
+fn barHeight(app: *App) i32 {
+    return if (app.osk.strip or current(app).compose == .pinyin) strip_h else 0;
+}
+
+// ---- Candidates ----
+
+pub const Cand = struct { text: []const u8, r: geom.Rect };
+const max_cands = 16;
+const cand_w: i32 = 44;
+
+/// The candidates of the reading that composes, in the row over the
+/// keys of a window of width `w` and height `h`.
+fn cands(app: *App, w: i32, h: i32, buf: []u8, out: *[max_cands]Cand) []Cand {
+    const s = &app.osk;
+    if (s.reading_n == 0 or current(app).compose != .pinyin) return out[0..0];
+    const list = pinyin.candidates(s.reading[0..s.reading_n], buf);
+    const sp = kbSpan(app, w);
+    const y = h - layerHeight(app, w, h);
+    var it = (std.unicode.Utf8View.init(list) catch return out[0..0]).iterator();
+    var n: usize = 0;
+    var x = sp.x0 + 8;
+    while (it.nextCodepointSlice()) |c| {
+        if (n == max_cands or x + cand_w > sp.x0 + sp.w) break;
+        out[n] = .{ .text = c, .r = .{ .x = x, .y = y + 2, .w = cand_w, .h = strip_h - 4 } };
+        n += 1;
+        x += cand_w + 4;
+    }
+    return out[0..n];
+}
+
+/// Ends the reading when the text before the cursor no longer ends with
+/// it: the script or a click changed it.
+fn checkReading(app: *App) void {
+    const s = &app.osk;
+    if (s.reading_n == 0) return;
+    if (!std.mem.endsWith(u8, beforeCursor(app), s.reading[0..s.reading_n])) s.reading_n = 0;
+}
+
+/// Types a letter of a reading of pinyin.
+fn typeReading(app: *App, win: *plat.Window, c: u8) void {
+    const s = &app.osk;
+    checkReading(app);
+    if (s.reading_n == s.reading.len) return;
+    s.reading[s.reading_n] = c;
+    s.reading_n += 1;
+    commitText(app, win, s.reading[s.reading_n - 1 .. s.reading_n]);
+}
+
+/// Puts the candidate `text` in the place of the first syllable of the
+/// reading; the rest of the reading stays.
+fn pick(app: *App, win: *plat.Window, text: []const u8) void {
+    const s = &app.osk;
+    const r = s.reading[0..s.reading_n];
+    const syl = pinyin.syllable(r);
+    // A reading short of a syllable gives way to the whole candidate.
+    const used = if (syl > 0) syl else r.len;
+    var i: usize = 0;
+    while (i < r.len) : (i += 1) sendKey(app, win, "BackSpace");
+    var rest: [32]u8 = undefined;
+    const rest_n = r.len - used;
+    @memcpy(rest[0..rest_n], r[used..]);
+    s.reading_n = 0;
+    commitTyped(app, win, text);
+    for (rest[0..rest_n]) |c| typeReading(app, win, c);
 }
 
 /// The height of the keys of the layer, under the strip.
@@ -583,6 +656,7 @@ fn showIn(app: *App, win: *plat.Window) void {
     s.caps = false;
     s.dead = null;
     s.hangul = .{};
+    s.reading_n = 0;
     s.recent_n = 0;
     s.emoji.close();
     sendInsets(app, win, true);
@@ -684,6 +758,8 @@ fn commitTyped(app: *App, win: *plat.Window, text: []const u8) void {
 /// jamo.
 fn deleteBack(app: *App, win: *plat.Window, n: usize) void {
     const s = &app.osk;
+    checkReading(app);
+    if (s.reading_n > 0) s.reading_n -= 1;
     checkHangul(app);
     if (!s.hangul.empty()) {
         const before = s.hangul;
@@ -788,6 +864,19 @@ fn typeText(app: *App, win: *plat.Window, text: []const u8) void {
     }
     // Another key ends the syllable that composes.
     s.hangul = .{};
+    if (current(app).compose == .pinyin) {
+        // A small letter joins the reading; a capital types itself.
+        if (text.len == 1 and std.ascii.isLower(text[0])) return typeReading(app, win, text[0]);
+        checkReading(app);
+        // Space puts the first candidate.
+        if (s.reading_n > 0 and std.mem.eql(u8, text, " ")) {
+            var buf: [256]u8 = undefined;
+            const list = pinyin.candidates(s.reading[0..s.reading_n], &buf);
+            var it = (std.unicode.Utf8View.init(list) catch return).iterator();
+            if (it.nextCodepointSlice()) |c| return pick(app, win, c);
+        }
+        s.reading_n = 0;
+    }
     if (s.dead) |d| {
         s.dead = null;
         if (layouts.compose(current(app), d, text)) |out| {
@@ -806,6 +895,7 @@ fn nextLanguage(app: *App) void {
     s.shifted = false;
     s.dead = null;
     s.hangul = .{};
+    s.reading_n = 0;
     if (s.langs.items.len < 2) return;
     const cur = current(app);
     var i: usize = 0;
@@ -832,6 +922,11 @@ fn activate(app: *App, win: *plat.Window, k: layouts.Key) void {
         .backspace => deleteBack(app, win, 1),
         .@"return" => {
             s.hangul = .{};
+            // Return keeps the letters of a reading as they are.
+            if (s.reading_n > 0) {
+                s.reading_n = 0;
+                return;
+            }
             sendKey(app, win, "Return");
         },
         .space => typeText(app, win, " "),
@@ -889,6 +984,15 @@ pub fn touch(app: *App, top: *Widget, id: u32, phase: event.TouchPhase, x: f32, 
             const sp = kbSpan(app, w);
             if (x < @as(f32, @floatFromInt(sp.x0)) or x >= @as(f32, @floatFromInt(sp.x0 + sp.w))) return false;
             s.press = null;
+            if (s.reading_n > 0) {
+                var cb: [256]u8 = undefined;
+                var cl: [max_cands]Cand = undefined;
+                for (cands(app, w, h, &cb, &cl)) |c| if (inside(c.r, @intFromFloat(x), @intFromFloat(y))) {
+                    pick(app, win, c.text);
+                    invalidate(top);
+                    return true;
+                };
+            }
             const likely = likelyNow(app);
             if (keyAt(app, w, h, list, likely, x, y)) |i|
                 s.press = .{ .id = id, .key = i, .down_us = nowUs(app), .x = x, .y = y, .likely = likely };
@@ -982,6 +1086,7 @@ fn released(app: *App, r: geom.Rect, text: []const u8, w: i32) void {
 /// since the last call.
 fn moveCursor(app: *App, win: *plat.Window, p: *Press, kh: i32) void {
     app.osk.hangul = .{};
+    app.osk.reading_n = 0;
     const fx: i32 = @intFromFloat(std.math.clamp((p.x - p.cx) / cursor_px, -1e6, 1e6));
     const fy: i32 = @intFromFloat(std.math.clamp((p.y - p.cy) / @as(f32, @floatFromInt(@max(kh, 1))), -1e6, 1e6));
     while (p.sx < fx) : (p.sx += 1) sendKey(app, win, "Right");
@@ -1137,7 +1242,13 @@ pub fn paintLayer(app: *App, top: *Widget, b: *scene.Builder) !void {
     bar_st.background = mix(bg, fg, 40);
     bar_st.radius = .{ 0, 0, 0, 0 };
     try paint.styledBox(b, bar, &bar_st);
-    if (s.strip) try paintStrip(app, top, b, bar, &st);
+    if (s.reading_n > 0 and current(app).compose == .pinyin) {
+        var cb: [256]u8 = undefined;
+        var cl: [max_cands]Cand = undefined;
+        var cst = st;
+        cst.font.size = 22;
+        for (cands(app, top.geom.w, top.geom.h, &cb, &cl)) |c| try paint.label(top, b, c.r, c.text, &cst, .center, .center);
+    } else if (s.strip) try paintStrip(app, top, b, bar, &st);
     for (list, 0..) |k, i| {
         try paint.styledBox(b, k.r, &st);
         const lit = (s.shifted and k.key == .shift and !s.caps) or (s.dead != null and k.key == .dead and std.mem.eql(u8, s.dead.?, k.key.dead));
@@ -1345,7 +1456,12 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     }
     if (eq(u8, sub, "language")) {
         if (argv.len > 3) return it.wrongArgs("ztk::keyboard language ?name?");
-        if (argv.len == 3) try setLanguage(app, it, try it.str(argv[2]));
+        if (argv.len == 3) {
+            try setLanguage(app, it, try it.str(argv[2]));
+            // A new language ends the syllable or the reading that composes.
+            s.hangul = .{};
+            s.reading_n = 0;
+        }
         return str(it, current(app).name);
     }
     if (eq(u8, sub, "configure")) {
@@ -1453,6 +1569,14 @@ pub fn cmdKeyboard(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
         try out.append(a, try ztcl.value.newList(a, strip.items));
         try out.append(a, try str(it, "likely"));
         try out.append(a, try str(it, likelyNow(app)));
+        var cv: std.ArrayListUnmanaged(Value) = .empty;
+        if (s.win) |wp| if (app.topOfWindow(@ptrCast(@alignCast(@constCast(wp))))) |top| {
+            var cb: [256]u8 = undefined;
+            var cl: [max_cands]Cand = undefined;
+            for (cands(app, top.geom.w, top.geom.h, &cb, &cl)) |c| try cv.append(a, try ztcl.value.newList(a, &.{ try str(it, c.text), try num(it, c.r.x), try num(it, c.r.y), try num(it, c.r.w), try num(it, c.r.h) }));
+        };
+        try out.append(a, try str(it, "candidates"));
+        try out.append(a, try ztcl.value.newList(a, cv.items));
         return ztcl.value.newList(a, out.items);
     }
     if (eq(u8, sub, "hits")) {

@@ -36,11 +36,12 @@ pub const Layout = struct {
     /// area of a likely key grows (`keyboard.zig`). Null: no key grows.
     pairs: ?*const [27][]const u8 = null,
     /// The keys compose: `hangul` joins the jamo of Korean into syllables
-    /// (`hangul.zig`).
+    /// (`hangul.zig`), and `pinyin` gives the Chinese characters of a
+    /// reading as candidates over the keys (`pinyin.zig`).
     compose: Compose = .none,
 };
 
-pub const Compose = enum { none, hangul };
+pub const Compose = enum { none, hangul, pinyin };
 
 /// The letter pairs of English: for each letter, the letters that often
 /// follow it, and the common first letters of a word. The lists are a
@@ -185,6 +186,13 @@ pub const all = [_]Layout{
             .{ .key = "Е", .list = "Ё" },
             .{ .key = "Ь", .list = "Ъ" },
         },
+    },
+    .{
+        .name = "zh",
+        .label = "中",
+        .base = &.{ "q w e r t y u i o p", "a s d f g h j k l", "{shift} z x c v b n m {backspace}" },
+        .shift = &.{ "Q W E R T Y U I O P", "A S D F G H J K L", "{shift} Z X C V B N M {backspace}" },
+        .compose = .pinyin,
     },
     .{
         .name = "ko",

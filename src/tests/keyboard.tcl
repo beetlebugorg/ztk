@@ -87,6 +87,30 @@ ok hangul-backspace {[.e get] eq "달"}
 tapText ㅏ
 ok hangul-final-moves {[.e get] eq "다라"}
 
+# The letters of zh make a reading of pinyin; its candidates show over the
+# keys, and a tap on one, or space for the first, puts it.
+proc cands {} { dict get [ztk::keyboard feedback] candidates }
+ztk::keyboard language zh
+ztk::keyboard level base
+.e delete 0 end
+foreach c {z h o n g} { tapText $c }
+ok pinyin-reading {[.e get] eq "zhong"}
+set zc {}
+foreach c [cands] { if {[lindex $c 0] eq "中"} { set zc $c } }
+ok pinyin-candidate {$zc ne ""}
+lassign $zc t cx cy cw ch
+tap [expr {$cx + $cw/2}] [expr {$cy + $ch/2}]
+ok pinyin-pick {[.e get] eq "中"}
+ok pinyin-done {[llength [cands]] == 0}
+.e delete 0 end
+foreach c {n i h a o} { tapText $c }
+set first [lindex [cands] 0 0]
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "space"} { tap {*}[center $k] } }
+ok pinyin-space {[.e get] eq "${first}hao"}
+foreach k [ztk::keyboard keys] { if {[lindex $k 0] eq "backspace"} { tap {*}[center $k] } }
+ok pinyin-backspace {[.e get] eq "${first}ha" && [llength [cands]] > 0}
+ztk::keyboard language en-US
+
 # A long press on e of en-US, and a release on its first variant.
 ztk::keyboard language en-US
 ztk::keyboard level base
