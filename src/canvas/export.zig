@@ -341,6 +341,20 @@ fn placed(m: Mat, sx: f64, sy: f64, x: f64, y: f64) Mat {
     return .{ .a = m.a * sx, .b = m.b * sx, .c = m.c * sy, .d = m.d * sy, .e = m.a * x + m.c * y + m.e, .f = m.b * x + m.d * y + m.f };
 }
 
+/// Moves item `id` to the top of the layer `layer` of the canvas, made
+/// at the top when there is none of that name. An empty name keeps the
+/// item in the current layer.
+fn toLayer(w: *Widget, it: *ztcl.Interp, id: Value, layer: []const u8) ztcl.Error!Value {
+    if (layer.len == 0) return id;
+    const names = try it.list(try it.evalWords(&.{ .{ .str = w.path }, .{ .str = "layer" }, .{ .str = "names" } }));
+    const have = for (names) |n| {
+        if (std.mem.eql(u8, try it.str(n), layer)) break true;
+    } else false;
+    if (!have) _ = try it.evalWords(&.{ .{ .str = w.path }, .{ .str = "layer" }, .{ .str = "create" }, .{ .str = layer } });
+    _ = try it.evalWords(&.{ .{ .str = w.path }, .{ .str = "layer" }, .{ .str = "set" }, id, .{ .str = layer } });
+    return id;
+}
+
 /// The name of the paint of gradient `g`, made with `CANVAS paint create`
 /// at its first use with the first free name `svgN`.
 fn paintOf(w: *Widget, it: *ztcl.Interp, grads: []const svgread.Gradient, names: []?Value, g: usize) ztcl.Error!Value {
@@ -434,6 +448,10 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     const a = it.alloc();
     const create = @import("create.zig");
     var ids: std.ArrayListUnmanaged(Value) = .empty;
+    // A layer of Inkscape becomes the current layer when it is made; the
+    // current layer of the canvas comes back after the import.
+    const current = try it.evalWords(&.{ .{ .str = w.path }, .{ .str = "layer" }, .{ .str = "current" } });
+    defer _ = it.evalWords(&.{ .{ .str = w.path }, .{ .str = "layer" }, .{ .str = "current" }, current }) catch {};
     // The paint name of each gradient, made at its first use.
     const names = try a.alloc(?Value, doc.gradients.len);
     @memset(names, null);
@@ -441,11 +459,11 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         const sh = switch (item) {
             .shape => |sh| sh,
             .text => |t| {
-                try ids.append(a, try importText(w, it, t, tags));
+                try ids.append(a, try toLayer(w, it, try importText(w, it, t, tags), t.layer));
                 continue;
             },
             .image => |im| {
-                try ids.append(a, try importImage(w, it, im, tags));
+                try ids.append(a, try toLayer(w, it, try importImage(w, it, im, tags), im.layer));
                 continue;
             },
         };
@@ -481,7 +499,7 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
             try words.appendSlice(a, &.{ .{ .str = "-strokes" }, try ztcl.value.newList(a, &.{layer}) });
         }
         if (tags) |t| try words.appendSlice(a, &.{ .{ .str = "-tags" }, t });
-        try ids.append(a, try create.createItem(w, it, words.items));
+        try ids.append(a, try toLayer(w, it, try create.createItem(w, it, words.items), sh.layer));
     }
     return ztcl.value.wrapList(a, ids.items);
 }
