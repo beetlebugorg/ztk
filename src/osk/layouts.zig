@@ -736,7 +736,8 @@ test "a locale finds its layout" {
     try std.testing.expectEqualStrings("pt", find("pt_PT").?.name);
     try std.testing.expectEqualStrings("tr", find("tr").?.name);
     try std.testing.expectEqualStrings("el", find("el").?.name);
-    try std.testing.expect(find("ja") == null);
+    try std.testing.expectEqualStrings("ja", find("ja_JP.UTF-8").?.name);
+    try std.testing.expect(find("xx") == null);
 }
 
 test "the case of a script is in its shift level" {

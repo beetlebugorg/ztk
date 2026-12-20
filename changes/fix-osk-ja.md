@@ -1,0 +1,1 @@
+- The test of the keyboard layouts expects the Japanese layout for a `ja` locale.
