@@ -81,7 +81,7 @@ command canvas {
     difference {Items that keep the default black of Tk render with the text color of the theme, so they stay visible in the dark scheme. `itemcget` still gives `#000000`.}
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {A tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`.}
-    difference {The errors of the options `-confine`, `-width`, and `-state` of the canvas have the `-errorcode` of other widgets, not the one of Tk. With Tcl 8.6, `scan mark` and `postscript -rotate` with a bad value give `TCL VALUE NUMBER`, where Tk gives `TCL VALUE INTEGER` and `TCL VALUE BOOLEAN`.}
+    difference {The errors of the options `-width` and `-state` of the canvas have the `-errorcode` of other widgets, not the one of Tk. With Tcl 8.6, `scan mark` and `postscript -rotate` with a bad value give `TCL VALUE NUMBER`, where Tk gives `TCL VALUE INTEGER` and `TCL VALUE BOOLEAN`.}
     difference {`-confine`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     see {scrollbar frame {canvas create} {canvas itemconfigure} {canvas bind}}
     example {
@@ -169,7 +169,8 @@ command canvas {
             canvas .confine -confine 0
             .confine cget -confine
         } 0
-        error {canvas .confine2 -confine maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER}
+        error {canvas .confine2 -confine maybe} {expected boolean value but got "maybe"} {TCL VALUE BOOLEAN} -tcl 8.6
+        error {canvas .confine2 -confine maybe} {expected boolean value but got "maybe"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -cursor {
         value CURSOR
@@ -370,7 +371,8 @@ command canvas {
             canvas .relief -relief groove
             .relief cget -relief
         } groove
-        error {canvas .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy}
+        error {canvas .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TK VALUE RELIEF} -tcl 8.6
+        error {canvas .relief2 -relief bumpy} {bad relief "bumpy": must be flat, groove, raised, ridge, solid, or sunken} {TCL LOOKUP INDEX relief bumpy} -tcl 9.1
     }
     option -scrollregion {
         value LIST
