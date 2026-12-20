@@ -1062,11 +1062,11 @@ command canvas {
     }
 
     subcommand svg {
-        synopsis {PATHNAME svg ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME svg ?-artboard NAME? ?-x X? ?-y Y? ?-width W? ?-height H?}
         synopsis {PATHNAME svg import DATA ?-tags TAGS?}
         summary {Gives the items as an SVG document of vectors, or reads an SVG document into items.}
         description {
-            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
+            Gives an SVG document of the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw svg` writes it.
 
             A shape is a path with its fill and its outline: the width, the dashes, the caps, the joins, and the arrows of a line. A text is one `<text>` for each line, with its font and `-angle`. An image is its photo as PNG. A picture item is its picture. The `-transform` of an item is a group. Each layer of `-fills` and `-strokes` is a path of its own. A linear or radial paint of `canvas paint` is a `linearGradient` or a `radialGradient`; a conic paint and a pattern use a color. A path keeps its `-fillrule`. A hidden item, a window item, and a bitmap item are left out. An item with the default color is black, as `itemcget` gives it, and not the color of the theme.
 
@@ -1086,7 +1086,12 @@ command canvas {
         } {{1 2} #ff0000 #0000ff {4 4 16 16}}
         error {canvas .sv2; .sv2 svg} {the area is empty} {NONE}
         error {canvas .sv4; .sv4 svg import {<p>no</p>}} {the data is not an SVG document} {NONE}
-        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .sv3; .sv3 svg -dpi 2} {bad option "-dpi": must be -artboard, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        option -artboard {
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
+        }
         option -x {
             type {number}
             summary {Sets the left edge of the area in canvas units.}
@@ -1387,10 +1392,10 @@ command canvas {
 
     subcommand pdf {
         since 1.0.0-beta.17
-        synopsis {PATHNAME pdf ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
+        synopsis {PATHNAME pdf ?-artboard NAME? ?-file FILE? ?-x X? ?-y Y? ?-width W? ?-height H?}
         summary {Gives the items as a PDF file of one page of vectors.}
         description {
-            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the scroll region by default, or the box of all items when the canvas has no scroll region. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
+            Gives a PDF file of one page with the items in the area that starts at X Y, W by H canvas units. The area is the box of the artboard NAME with `-artboard` (see `artboard`), else the scroll region, or the box of all items when the canvas has no scroll region; `-x`, `-y`, `-width`, and `-height` replace a part of it. The artboards draw under the items. A canvas unit is 0.75 point on the page, as in `postscript`. The canvas puts its items into a picture of `ztk::draw`, and the writer of `ztk::draw pdf` writes it.
 
             The shapes are vectors with their fills and outlines, and with each layer of `-fills` and `-strokes`. A fill with a linear or radial paint of `canvas paint` is a shading of the PDF; a conic paint, a pattern, and a stroke with a paint use a color. A path keeps its `-fillrule`. A text is text with an embedded subset of its TrueType font, so a reader can copy and search it. A text in a variable font, such as the built-in font, uses the default instance of the font. An image is its photo. A hidden item, a window item, and a bitmap item are left out.
 
@@ -1404,10 +1409,15 @@ command canvas {
             string range [.pf pdf] 0 4
         } {%PDF-}
         error {canvas .pf2; .pf2 pdf} {the area is empty} {NONE}
-        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
+        error {canvas .pf3; .pf3 pdf -dpi 2} {bad option "-dpi": must be -artboard, -file, -height, -width, -x, or -y} {TCL LOOKUP INDEX option -dpi}
         option -file {
             type {string}
             summary {Writes the PDF to this file.}
+        }
+        option -artboard {
+            type {name}
+            value NAME
+            summary {Takes the box of the artboard NAME as the area, as the export of a page.}
         }
         option -x {
             type {number}
@@ -1569,8 +1579,8 @@ command canvas {
         description {
             An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
 
-            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size in points, one canvas unit to a point: `A3` (842 by 1191), `A4` (595 by 842), `A5` (420 by 595), `Letter` (612 by 792), `Legal` (612 by 1008), or a list of a width and a height. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again.
-            - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. `-clip` is kept for the export of an artboard.
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again.
+            - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. An item belongs to no artboard, so the screen never cuts the items at an artboard; `svg -artboard NAME` and `pdf -artboard NAME` export the box of the artboard, with the parts of the items in it.
             - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
             - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
         }
@@ -1580,7 +1590,7 @@ command canvas {
             canvas .ab
             .ab artboard create page -size A4 -orientation landscape -origin {10 10}
             .ab artboard cget page -box
-        } {10 10 852 605}
+        } {10 10 1132.51968503937 803.7007874015748}
         example {
             canvas .ab2
             .ab2 artboard create a -box {0 0 100 100}
