@@ -19,6 +19,7 @@ The pages:
 
 - [Start Tk](start.md): `Tk_Init`, `Tk_MainWindow`, `Tk_GetNumMainWindows`, `Tk_CreateWindow`, and `Tk_MainLoop`.
 - [Windows and events](windows.md): `Tk_NameToWindow`, the names and the size of a window, `Tk_GeometryRequest`, and the event handlers.
+- [Bindings and generic handlers](bind.md): a table of bindings, and the handlers of each X event.
 - [Option tables](options.md): `Tk_OptionSpec`, `Tk_InitOptions`, `Tk_SetOptions`, and the values of options.
 - [Values of options](values.md): distances, colors, reliefs, anchors, justifications, and uids.
 - [Fonts](fonts.md): `Tk_GetFont`, the metrics of a font, and the width of text.
