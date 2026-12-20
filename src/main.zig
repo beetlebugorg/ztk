@@ -56,7 +56,7 @@ const usage =
     \\  --cpu                    use the CPU renderer on Wayland
     \\  --net POLICY             the network policy of socket: loopback (the default), any, or allow=LIST of hosts, ranges, and ports
     \\  --exit-after-frames N    exit with status 0 after N frames; an idle window draws again after each second of the clock
-    \\  --screenshot FILE.png    with --headless: write the last frame at the exit, also at `exit`; with no --exit-after-frames, the run ends after 60 s of the clock with no change
+    \\  --screenshot FILE.png    with --headless: write the last frame at the exit (a WebP for FILE.webp), also at `exit`; with no --exit-after-frames, the run ends after 60 s of the clock with no change
     \\  --time MS               with --headless: draw the first frame, then move the clock to MS
     \\  --clock virtual|real    with --headless: the clock of the timers. real (the default) waits, as in a window; virtual (the default of --screenshot, --exit-after-frames, --time, and --mcp) fires each timer at once
     \\  --scale N                with --headless or --direct: the scale of the window (--direct: from the size of the display by default)
@@ -711,7 +711,8 @@ fn writeScreenshot() void {
     const win = app.window orelse return;
     const img = (h.composite(gpa, win) catch |e| return shotError(e)) orelse return;
     defer gpa.free(img.pixels);
-    const bytes = ztk.png.encode(gpa, img) catch |e| return shotError(e);
+    // A file name that ends with .webp gets a lossless WebP, else a PNG.
+    const bytes = (if (std.ascii.endsWithIgnoreCase(file, ".webp")) ztk.webp.encode(gpa, img) else ztk.png.encode(gpa, img)) catch |e| return shotError(e);
     defer gpa.free(bytes);
     Io.Dir.cwd().writeFile(io, .{ .sub_path = file, .data = bytes }) catch |e| return shotError(e);
 }

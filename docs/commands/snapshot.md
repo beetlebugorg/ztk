@@ -1,11 +1,11 @@
 # `ztk::snapshot`
 
-Renders a widget to a PNG image with the CPU renderer and gives the image as base64 text.
+Renders a widget to a PNG or WebP image with the CPU renderer and gives the image as base64 text.
 
 ## Synopsis
 
 ```tcl
-ztk::snapshot PATHNAME
+ztk::snapshot PATHNAME ?-format png|webp?
 ```
 
 ## Arguments
@@ -13,6 +13,7 @@ ztk::snapshot PATHNAME
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `PATHNAME` | widget path | | The widget. The image is the rectangle of the widget in the last frame of its toplevel, in device pixels. |
+| `-format` | `png` or `webp` | `png` | The format of the image. `webp` gives a lossless WebP (VP8L) with the same pixels, often smaller. The bytes are the same on each run. |
 
 The command first runs the pending frames, as `update` does. The image is the same on each backend.
 
@@ -22,7 +23,7 @@ On iOS and Android, the system draws the native views of `ztk::ios` and `ztk::an
 
 ## Return value
 
-The PNG image as base64 text. `image create photo -data` reads it.
+The PNG or WebP image as base64 text. `image create photo -data` reads it.
 
 ## Errors
 
@@ -30,7 +31,9 @@ The PNG image as base64 text. `image create photo -data` reads it.
 |---|---|
 | `bad window path name "W"` | No widget has the name, or a script of the frames deleted it. |
 | `window "W" has no visible area` | The widget has no width or no height in the image. |
-| `wrong # args: should be "ztk::snapshot pathName"` | No argument, or more than one. |
+| `wrong # args: should be "ztk::snapshot pathName ?-format png\|webp?"` | No argument, or a wrong count. |
+| `bad option "X": must be -format` | The second argument is not `-format`. |
+| `bad format "X": must be png or webp` | Another format. |
 
 ## Platforms
 

@@ -30,7 +30,22 @@ test "snapshot: a PNG of a widget and of the window" {
     try t.expectEqual(@as(u32, 200), all[0]);
     try t.expectEqual(@as(u32, 100), all[1]);
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::snapshot .nope"));
-    try t.expectEqualStrings("wrong # args: should be \"ztk::snapshot pathName\"", try h.evalError("ztk::snapshot"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::snapshot pathName ?-format png|webp?\"", try h.evalError("ztk::snapshot"));
+    // -format webp: a lossless WebP with the same pixels as the PNG.
+    try t.expectEqualStrings("255 0 0 1", try h.eval(
+        \\set w [binary decode base64 [ztk::snapshot .f -format webp]]
+        \\image create photo wshot -data [ztk::snapshot .f -format webp]
+        \\image create photo pshot -data [ztk::snapshot .f]
+        \\set same 1
+        \\for {set y 0} {$y < 40} {incr y} {
+        \\    for {set x 0} {$x < 60} {incr x} {
+        \\        if {[wshot get $x $y] ne [pshot get $x $y]} {set same 0}
+        \\    }
+        \\}
+        \\list {*}[wshot get 30 20] [expr {$same && [string range $w 8 11] eq "WEBP"}]
+    ));
+    try t.expectEqualStrings("bad format \"gif\": must be png or webp", try h.evalError("ztk::snapshot .f -format gif"));
+    try t.expectEqualStrings("bad option \"-x\": must be -format", try h.evalError("ztk::snapshot .f -x png"));
 }
 
 test "snapshot: the image shows the widgets after the last pass of the flush" {

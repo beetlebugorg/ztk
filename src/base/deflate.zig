@@ -54,13 +54,13 @@ fn distCode(d: u32) u8 {
 /// A token: a literal byte, or a match of `len` bytes at `dist` back.
 const Token = packed struct(u32) { dist: u16, len: u9, lit: u7 = 0 };
 
-const BitWriter = struct {
+pub const BitWriter = struct {
     out: *std.ArrayList(u8),
     gpa: std.mem.Allocator,
     acc: u64 = 0,
     n: u6 = 0,
 
-    fn put(b: *BitWriter, bits: u32, count: u6) !void {
+    pub fn put(b: *BitWriter, bits: u32, count: u6) !void {
         b.acc |= @as(u64, bits) << b.n;
         b.n += count;
         if (b.n >= 32) {
@@ -72,7 +72,7 @@ const BitWriter = struct {
         }
     }
 
-    fn flushByte(b: *BitWriter) !void {
+    pub fn flushByte(b: *BitWriter) !void {
         while (b.n > 0) {
             try b.out.append(b.gpa, @truncate(b.acc));
             b.acc >>= 8;
@@ -83,7 +83,7 @@ const BitWriter = struct {
 
 /// Huffman code lengths of at most `limit` bits for `freq`. A symbol
 /// with no count gets 0. One used symbol gets the length 1.
-fn buildLengths(freq: []const u32, lens: []u8, limit: u8) void {
+pub fn buildLengths(freq: []const u32, lens: []u8, limit: u8) void {
     var f: [288]u32 = undefined;
     @memcpy(f[0..freq.len], freq);
     while (true) {
@@ -158,7 +158,7 @@ fn tryLengths(f: []const u32, lens: []u8) u8 {
 }
 
 /// Canonical codes of `lens`, bit-reversed for the LSB-first stream.
-fn codes(lens: []const u8, out: []u16) void {
+pub fn codes(lens: []const u8, out: []u16) void {
     var count: [16]u16 = @splat(0);
     for (lens) |l| count[l] += 1;
     count[0] = 0;
