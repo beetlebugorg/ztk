@@ -8,6 +8,15 @@
 //! follows it (`::ztk::priv::lensTo`), and the lens follows the finger.
 //! The lift hides the lens; the cursor stays where it is.
 //!
+//! The lens is at least 120 by 48 logical pixels, and as high as the
+//! line under it at two times its size, with a margin of 8 pixels above
+//! and below: a large font fits (ztk#2461). It is 2.5 times as wide as
+//! it is high.
+//!
+//! While a finger drags a handle of the selection, the lens shows the
+//! line of the end that the handle moves, not the knob under the
+//! finger (ztk#2460).
+//!
 //! The lens shows above the finger, out of its way. Near the top of the
 //! window it shows below the finger, and it stays inside the window on
 //! the left and on the right.
@@ -29,9 +38,11 @@ const num = @import("base/num.zig");
 const App = @import("app.zig").App;
 const Widget = @import("widget.zig").Widget;
 
-/// The size of the lens in logical pixels.
+/// The least size of the lens in logical pixels.
 pub const width: f32 = 120;
 pub const height: f32 = 48;
+/// The margin above and below the line in the lens, in logical pixels.
+const margin: f32 = 8;
 /// The scale of the lens over the window.
 pub const zoom: f32 = 2;
 /// The gap between the finger and the near edge of the lens, in logical
@@ -54,6 +65,8 @@ pub const State = struct {
     ends: ?[6]f32 = null,
     /// The end that the finger drags: 0 the start, 1 the end.
     drag: ?u1 = null,
+    /// The height of the line under the lens in logical pixels, or 0.
+    line_h: f32 = 0,
 
     pub fn forget(s: *State, w: *const Widget) void {
         if (s.widget == w or s.top == w) {
@@ -97,6 +110,7 @@ pub fn start(app: *App, top: *Widget, w: *Widget, x: f32, y: f32) void {
     app.lens.y = y;
     app.lens.drag = null;
     moveCursor(app, w, x, y);
+    app.lens.line_h = lineHeight(app, w);
     app.requestFrame();
 }
 
@@ -106,6 +120,7 @@ pub fn move(app: *App, x: f32, y: f32) void {
     app.lens.x = x;
     app.lens.y = y;
     if (app.lens.drag) |which| moveEnd(app, w, which, x, y) else moveCursor(app, w, x, y);
+    app.lens.line_h = lineHeight(app, w);
     app.requestFrame();
 }
 
@@ -139,6 +154,7 @@ pub fn startHandle(app: *App, top: *Widget, which: u1, x: f32, y: f32) void {
     app.lens.x = x;
     app.lens.y = y;
     app.lens.drag = which;
+    app.lens.line_h = lineHeight(app, w);
     app.requestFrame();
 }
 
@@ -252,14 +268,45 @@ fn moveCursor(app: *App, w: *Widget, x: f32, y: f32) void {
     _ = app.it.evalWords(&.{ .{ .str = "::ztk::priv::lensTo" }, .{ .str = w.path }, .{ .str = sx }, .{ .str = sy } }) catch |e| app.backgroundError(e);
 }
 
+/// The height of the line of the insertion cursor of `w`, in logical
+/// pixels, or 0.
+fn lineHeight(app: *App, w: *Widget) f32 {
+    const v = app.it.evalWords(&.{ .{ .str = "::ztk::priv::lensLine" }, .{ .str = w.path } }) catch return 0;
+    const t = app.it.str(v) catch return 0;
+    return std.fmt.parseFloat(f32, std.mem.trim(u8, t, " ")) catch 0;
+}
+
+/// The size of the lens: at least `width` by `height`, and the line at
+/// `zoom` times with a margin.
+pub fn size(s: *const State) [2]f32 {
+    const h = @max(height, s.line_h * zoom + 2 * margin);
+    return .{ @max(width, h * 2.5), h };
+}
+
+/// The point of the toplevel at the center of the lens: the finger, or
+/// with a handle in the drag, the middle of the line of its end.
+fn center(s: *const State, w: *const Widget) [2]f32 {
+    if (s.drag) |which| if (s.ends) |e| {
+        const i = @as(usize, which) * 3;
+        if (e[i + 2] > 0) {
+            const o = origin(w);
+            return .{ s.x, @as(f32, @floatFromInt(o[1])) + e[i + 1] + e[i + 2] / 2 };
+        }
+    };
+    return .{ s.x, s.y };
+}
+
 /// The frame of the lens in the toplevel, in logical pixels: x, y, w, h.
 pub fn frame(s: *const State, top_w: f32, top_h: f32) [4]f32 {
-    var fx = s.x - width / 2;
-    fx = std.math.clamp(fx, 4, @max(top_w - width - 4, 4));
-    var fy = s.y - lift - height;
+    const sz = size(s);
+    const width_ = sz[0];
+    const height_ = sz[1];
+    var fx = s.x - width_ / 2;
+    fx = std.math.clamp(fx, 4, @max(top_w - width_ - 4, 4));
+    var fy = s.y - lift - height_;
     // Near the top the lens shows below the finger.
-    if (fy < 4) fy = @min(s.y + lift, @max(top_h - height - 4, 4));
-    return .{ fx, fy, width, height };
+    if (fy < 4) fy = @min(s.y + lift, @max(top_h - height_ - 4, 4));
+    return .{ fx, fy, width_, height_ };
 }
 
 /// Paints the lens over the widgets of `top`.
@@ -299,8 +346,9 @@ fn paintContent(app: *App, s: *const State, w: *Widget, fr: [4]f32, b: *scene.Bu
     const o = origin(w);
     const cx = fr[0] + fr[2] / 2;
     const cy = fr[1] + fr[3] / 2;
-    const dx = num.pxRound(cx / zoom - s.x) + (o[0] - w.geom.x);
-    const dy = num.pxRound(cy / zoom - s.y) + (o[1] - w.geom.y);
+    const at = center(s, w);
+    const dx = num.pxRound(cx / zoom - at[0]) + (o[0] - w.geom.x);
+    const dy = num.pxRound(cy / zoom - at[1]) + (o[1] - w.geom.y);
     b.pushOffset(dx, dy);
     defer b.popOffset();
     try app.paintNode(w, b);

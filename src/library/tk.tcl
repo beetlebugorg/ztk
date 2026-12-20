@@ -1197,6 +1197,14 @@ proc ::ztk::priv::lensTo {w x y} {
     focus $w
 }
 
+# The height of the line of the insertion cursor of an entry or a text,
+# in pixels, or 0 out of view.
+proc ::ztk::priv::lensLine {w} {
+    set b [$w bbox insert]
+    if {$b eq ""} {return 0}
+    return [lindex $b 3]
+}
+
 # The ends of the selection of an entry or a text in the widget: x, top
 # y, and height of the start, then of the end. Empty with no selection.
 # An end out of view gives -1 -1 0.

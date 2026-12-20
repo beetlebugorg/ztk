@@ -12,6 +12,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const lens_mod = @import("../lens.zig");
 const Harness = @import("../testing.zig").Harness;
 const t = std.testing;
 const gesture = @import("../gesture.zig");
@@ -669,4 +670,105 @@ test "gesture: a finger drags the handles of the selection of an entry and a tex
     _ = try h.eval("focus .e");
     try h.update();
     try t.expect(h.app.lens.handles == null);
+}
+
+/// The first and the last row of the frame `fr` of the lens (x y w h in
+/// the window) with a dark pixel of text, in the pixels of a snapshot, or
+/// null with none. The border and its rounded corners are left out.
+fn darkRows(h: *Harness, fr: [4]f32) !?[2]i32 {
+    var buf: [400]u8 = undefined;
+    const x0: i32 = @intFromFloat(@ceil(fr[0]) + 4);
+    const y0: i32 = @intFromFloat(@ceil(fr[1]) + 2);
+    const x1: i32 = @intFromFloat(@floor(fr[0] + fr[2]) - 4);
+    const y1: i32 = @intFromFloat(@floor(fr[1] + fr[3]) - 2);
+    const r = try h.eval(try std.fmt.bufPrint(&buf,
+        \\catch {{image delete lensShot}}
+        \\image create photo lensShot -data [ztk::snapshot .]
+        \\set rows {{}}
+        \\for {{set y {d}}} {{$y < {d}}} {{incr y}} {{
+        \\    for {{set x {d}}} {{$x < {d}}} {{incr x 2}} {{
+        \\        lassign [lensShot get $x $y] r g b
+        \\        if {{$r + $g + $b < 200}} {{lappend rows $y; break}}
+        \\    }}
+        \\}}
+        \\if {{$rows eq ""}} {{return ""}}
+        \\list [lindex $rows 0] [lindex $rows end]
+    , .{ y0, y1, x0, x1 }));
+    if (r.len == 0) return null;
+    var it = std.mem.tokenizeScalar(u8, r, ' ');
+    return .{ try std.fmt.parseInt(i32, it.next().?, 10), try std.fmt.parseInt(i32, it.next().?, 10) };
+}
+
+// ztk#2461: with a large font the lens is as high as the line at two
+// times, and no letter touches its top or its bottom.
+test "gesture: the magnifier fits a line of a large font" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 600x400
+        \\entry .e -font {TkDefaultFont -28}
+        \\pack .e -side top -fill x -padx 16 -pady 140
+        \\.e insert 0 "Rivera family home"
+        \\update
+    );
+    const p = try charAt(&h, ".e", "8");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, p[0], p[1]);
+    try h.update();
+    h.head.now_us += 650_000;
+    try h.update();
+    try t.expect(h.app.lens.widget != null);
+    const line: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("lindex [.e bbox 8] 3"), 10));
+    const fr = lens_mod.frame(&h.app.lens, 600, 400);
+    try t.expect(fr[3] >= line * 2);
+    const rows = (try darkRows(&h, fr)) orelse return error.NoText;
+    // The letters stay clear of the edges of the lens.
+    try t.expect(rows[0] > @as(i32, @intFromFloat(fr[1])) + 3);
+    try t.expect(rows[1] < @as(i32, @intFromFloat(fr[1] + fr[3])) - 3);
+    h.head.touch(h.win, 1, .ended, p[0], p[1]);
+    try h.update();
+}
+
+// ztk#2460: while a finger drags the handle of the end of a selection,
+// the lens shows the line of the text, not the knob below it.
+test "gesture: the magnifier of a handle drag shows the line of the text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\wm geometry . 600x300
+        \\entry .e -font {TkDefaultFont 24}
+        \\pack .e -side top -fill x -padx 16 -pady 120
+        \\.e insert 0 "Pack the tent and the stove"
+        \\update
+    );
+    // A tap gives the focus, then the selection shows its handles.
+    const p = try charAt(&h, ".e", "2");
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, p[0], p[1]);
+    h.head.now_us += 50_000;
+    h.head.touch(h.win, 1, .ended, p[0], p[1]);
+    try h.update();
+    _ = try h.eval(".e selection range 5 12");
+    try h.update();
+    const e = h.app.lens.ends orelse return error.NoEnds;
+    const ox: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("winfo x .e"), 10));
+    const oy: f32 = @floatFromInt(try std.fmt.parseInt(i32, try h.eval("winfo y .e"), 10));
+    const kx = ox + e[3];
+    const ky = oy + e[4] + e[5] + 6;
+    h.head.now_us += 1_000_000;
+    h.head.touch(h.win, 1, .began, kx, ky);
+    try h.update();
+    h.head.now_us += 16_000;
+    h.head.touch(h.win, 1, .moved, kx + 60, ky);
+    try h.update();
+    try t.expect(h.app.lens.widget != null);
+    const fr = lens_mod.frame(&h.app.lens, 600, 300);
+    const rows = (try darkRows(&h, fr)) orelse return error.NoText;
+    // The text is in the middle of the lens: its rows cover the center.
+    const mid: i32 = @intFromFloat(fr[1] + fr[3] / 2);
+    try t.expect(rows[0] < mid and rows[1] > mid);
+    h.head.touch(h.win, 1, .ended, kx + 60, ky);
+    try h.update();
 }
