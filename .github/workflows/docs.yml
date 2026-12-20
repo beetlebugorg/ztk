@@ -20,6 +20,7 @@ on:
       - "tools/guide/**"
       - "src/themes/ember.css"
       - "tools/site-check.tcl"
+      - "tools/site-webp.tcl"
       - "tools/samples.tcl"
       - "tools/refdoc.tcl"
       - "tools/pictures.py"
@@ -146,6 +147,10 @@ jobs:
           site: docs/site/fm
           out: site
           args: -root ${{ github.workspace }}
+      # A WebP beside each PNG, and a WebP source in each <picture>
+      # (ztk#1448). A ztk with no WebP encoder leaves the PNGs alone.
+      - name: Add the WebP pictures
+        run: zig-out/bin/ztk --headless --allow file,channels tools/site-webp.tcl site
       - name: Check the site
         run: zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl site
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

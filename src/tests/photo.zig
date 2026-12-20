@@ -157,6 +157,9 @@ test "photo: data and write give the colors, the PPM, and the PNG of wish 8.6 (#
     // A PNG keeps the colors and the alpha.
     _ = try h.eval("image create photo r -data [a data -format png]; image create photo r2 -data [p data -format png -from 1 0]");
     try t.expectEqualStrings("1 1 1", try h.eval("list [expr {[r data] eq [a data]}] [expr {[r data -background #0000ff] eq [a data -background #0000ff]}] [expr {[r2 data] eq [p data -from 1 0]}]"));
+    // A WebP, an addition of ztk, keeps the colors and the alpha too.
+    _ = try h.eval("image create photo w -data [a data -format webp]; image create photo w2 -data [p data -format webp -from 1 0]");
+    try t.expectEqualStrings("1 1 1 WEBP", try h.eval("list [expr {[w data] eq [a data]}] [expr {[w data -background #0000ff] eq [a data -background #0000ff]}] [expr {[w2 data] eq [p data -from 1 0]}] [string range [a data -format webp] 8 11]"));
     try expectErrors(&h, &.{
         .{ "p data -format bogus", "image string format \"bogus\" is unknown" },
         .{ "p data -format {bogus -x}", "image string format \"bogus -x\" is unknown" },

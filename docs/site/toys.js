@@ -409,9 +409,12 @@ class Picker {
     const same = this.fig.dataset.name === name;
     this.fig.dataset.name = name;
     const img = this.fig.querySelector(".ld-frame img");
-    const src = this.fig.querySelector(".ld-frame source");
     if (img) { img.src = `${game.dataset.shot}-light.png`; img.alt = `The title screen of ${game.dataset.title}`; }
-    if (src) src.srcset = `${game.dataset.shot}-dark.png`;
+    // The dark source, and the WebP sources of tools/site-webp.tcl.
+    for (const s of this.fig.querySelectorAll(".ld-frame source")) {
+      const look = s.media.includes("dark") ? "dark" : "light";
+      s.srcset = `${game.dataset.shot}-${look}.${s.type === "image/webp" ? "webp" : "png"}`;
+    }
     if (live) {
       const url = new URL(location.href);
       url.searchParams.set("game", game.dataset.slug);

@@ -20,6 +20,9 @@
 #    ztcl of the action setup-ztcl of Flight Manual at the pin, because
 #    the ztk program keeps the memory of a script until its end
 #    (ztk#1462).
+# 4. writes a WebP beside each PNG of OUT and adds it to the <picture>
+#    of each page, with tools/site-webp.tcl and the ztk program of step 3
+#    (ztk#1448).
 #
 #   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock \
 #       tools/site.tcl ?-fm DIR? ?-runner FILE? ?-fm-runner FILE? ?-keep? OUT
@@ -119,4 +122,5 @@ if {$fmRunner eq ""} { set fmRunner $runner }
 set mode [expr {[string match ztk* [file tail $fmRunner]] ? "--headless" : "--tclsh"}]
 puts [run $fmRunner --allow interp,file,channels,package,clock $mode [file join $fm main.tcl] \
     build -site [file join $root docs site fm site.fm] -root $root $out]
+puts [run $runner --headless --allow file,channels [file join $root tools site-webp.tcl] $out]
 exit
