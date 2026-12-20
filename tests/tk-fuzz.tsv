@@ -14092,7 +14092,7 @@
 9.1	listbox	.w nearest	crc:2402691894	same
 9.1	listbox	.w nearest {}	crc:2053679192	same
 9.1	listbox	.w nearest x	crc:3868657917	same
-9.1	listbox	.w nearest 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1	listbox	.w nearest 99999999999999999999	crc:1532354802	same
 9.1	listbox	.w nearest 1.5	crc:3776146348	same
 9.1	listbox	.w nearest -1	crc:2572673079	same
 9.1	listbox	.w nearest end-1	crc:3994806301	same
@@ -14167,7 +14167,7 @@
 9.1	listbox	.w xview	crc:3817236668	same
 9.1	listbox	.w xview {}	crc:2053679192	same
 9.1	listbox	.w xview x	crc:3868657917	same
-9.1	listbox	.w xview 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1	listbox	.w xview 99999999999999999999	crc:1532354802	same
 9.1	listbox	.w xview 1.5	crc:3776146348	same
 9.1	listbox	.w xview -1	crc:4291182041	same
 9.1	listbox	.w xview end-1	crc:3994806301	same
@@ -17744,7 +17744,7 @@
 9.1	ttk::panedwindow	.w sashpos	crc:362781090	same
 9.1	ttk::panedwindow	.w sashpos {}	crc:2053679192	same
 9.1	ttk::panedwindow	.w sashpos x	crc:3868657917	same
-9.1	ttk::panedwindow	.w sashpos 99999999999999999999	1 crc:47:1636366640 {TCL VALUE NUMBER}	differs
+9.1	ttk::panedwindow	.w sashpos 99999999999999999999	crc:1532354802	same
 9.1	ttk::panedwindow	.w sashpos 1.5	crc:3776146348	same
 9.1	ttk::panedwindow	.w sashpos -1	1 {sash index -1 out of range} {TTK PANE SASH_INDEX}	differs
 9.1	ttk::panedwindow	.w sashpos end-1	crc:3994806301	same
@@ -19469,7 +19469,7 @@
 9.1	ttk::treeview	.w column 99999999999999999999	crc:1492286581	same
 9.1	ttk::treeview	.w column 1.5	crc:4225490860	same
 9.1	ttk::treeview	.w column -1	crc:19586156	same
-9.1	ttk::treeview	.w column end-1	1 {Invalid column index "end-1"} {TTK TREE COLUMN}	differs
+9.1	ttk::treeview	.w column end-1	crc:2206701628	same
 9.1	ttk::treeview	.w column hé中	crc:2956745218	same
 9.1	ttk::treeview	.w column -no_such_option	crc:4156155009	same
 9.1	ttk::treeview	.w column red	crc:3797846949	same
@@ -19484,7 +19484,7 @@
 9.1	ttk::treeview	.w heading 99999999999999999999	crc:1492286581	same
 9.1	ttk::treeview	.w heading 1.5	crc:4225490860	same
 9.1	ttk::treeview	.w heading -1	crc:19586156	same
-9.1	ttk::treeview	.w heading end-1	1 {Invalid column index "end-1"} {TTK TREE COLUMN}	differs
+9.1	ttk::treeview	.w heading end-1	crc:2206701628	same
 9.1	ttk::treeview	.w heading hé中	crc:2956745218	same
 9.1	ttk::treeview	.w heading -no_such_option	crc:4156155009	same
 9.1	ttk::treeview	.w heading red	crc:3797846949	same
