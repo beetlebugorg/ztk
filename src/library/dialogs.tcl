@@ -845,6 +845,7 @@ proc ::ztk::dialog::Fs {op args} {
             home { return [file home] }
             volumes { return [file volumes] }
             pwd { return [pwd] }
+            normalize { return [file normalize [lindex $args 0]] }
             size { return [file size [lindex $args 0]] }
             mtime { return [file mtime [lindex $args 0]] }
             glob {
@@ -862,6 +863,18 @@ proc ::ztk::dialog::Fs {op args} {
         readable { return [Fs isdir $p] }
         home - pwd { return [dict get $fakefs home] }
         volumes { return / }
+        normalize {
+            # The paths of fakefs are not on the disk: . and .. go by text.
+            set out {}
+            foreach part [file split $p] {
+                switch -- $part {
+                    / - . {}
+                    .. { set out [lrange $out 0 end-1] }
+                    default { lappend out $part }
+                }
+            }
+            return /[join $out /]
+        }
         size { return [expr {[lindex [dict get $items $p] 0] eq "f" ? [lindex [dict get $items $p] 1] : 0}] }
         mtime { return [lindex [dict get $items $p] end] }
         glob {
@@ -923,7 +936,7 @@ proc ::ztk::dialog::FileDialog {kind args} {
     set fd(filters) $filters
     set dir [dict get $opts -initialdir]
     if {$dir eq "" || ![Fs isdir $dir]} { set dir [StartDir] }
-    set fd(dir) [file normalize $dir]
+    set fd(dir) [Fs normalize $dir]
     set fd(name) [expr {[dict exists $opts -initialfile] ? [dict get $opts -initialfile] : ""}]
     # The name of a folder dialog is the folder that OK gives: at first
     # the open folder, as in Tk.
@@ -1199,7 +1212,7 @@ proc ::ztk::dialog::FileIcons {} {
 proc ::ztk::dialog::FilePlaces {} {
     set out {}
     if {![info exists ::ztk::dialog::fakefs] && ![catch {tk documents} d] && $d ne "" && [Fs isdir $d]
-            && ([catch {Fs home} home] || [string first [file normalize $home]/ [file normalize $d]] != 0)} {
+            && ([catch {Fs home} home] || [string first [Fs normalize $home]/ [Fs normalize $d]] != 0)} {
         lappend out [Mc Documents] $d
         if {[llength [info commands ::ztk::priv::filedevice]]} {
             foreach {text p} {"From device" /picked Downloads /downloads} {
@@ -1375,7 +1388,7 @@ proc ::ztk::dialog::FileGo {w dir} {
             -message [format [Mc "Cannot read the folder \"%s\"."] $dir]
         return
     }
-    set fd(dir) [file normalize $dir]
+    set fd(dir) [Fs normalize $dir]
     set fd(name) [expr {$fd(kind) eq "dir" ? $fd(dir) : ""}]
     $w.main.list.t focus {}
     FileList $w
@@ -1477,13 +1490,13 @@ proc ::ztk::dialog::FileOk {w} {
         if {$fd(name) eq ""} { return }
         set path [file join $fd(dir) $fd(name)]
         if {[dict get $opts -mustexist] && ![Fs isdir $path]} { return }
-        set ::ztk::dialog::answer [file normalize $path]
+        set ::ztk::dialog::answer [Fs normalize $path]
         return
     }
     if {$fd(name) eq ""} { return }
     if {$fd(kind) eq "open" && [dict get $opts -multiple]} {
         set out {}
-        foreach n $fd(name) { lappend out [file normalize [file join $fd(dir) $n]] }
+        foreach n $fd(name) { lappend out [Fs normalize [file join $fd(dir) $n]] }
         set ::ztk::dialog::answer $out
         return
     }
@@ -1508,6 +1521,6 @@ proc ::ztk::dialog::FileOk {w} {
             if {$r ne "yes"} { return }
         }
     }
-    set ::ztk::dialog::answer [file normalize $path]
+    set ::ztk::dialog::answer [Fs normalize $path]
 }
 
