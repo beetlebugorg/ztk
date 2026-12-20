@@ -19,7 +19,7 @@ runs:
           libxshmfence1 python3-venv xz-utils unzip > /dev/null
         sudo mkdir -p $KX && sudo chown "$(id -u):$(id -g)" $KX
     - name: Tool cache
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: /opt/kx
         key: kx-1-zig0.17.0-node26.12.0-chrome158.0.8127.107

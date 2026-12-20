@@ -1,0 +1,1 @@
+- The workflows pin each action to a full commit, as the repo now requires.
