@@ -76,6 +76,22 @@ The layout `uk` in a web page.
 
 The layout `he` in a web page. A right-to-left layout lists the keys of each row from the right, and its bottom row keeps return at the right.
 
+![A field with the text नम above the keyboard of hi, with the vowel signs at the left of the first two rows and the consonants at the right](../site/shots/keyboard-hi-light.png)
+
+The layout `hi` in a window on Windows: the vowel signs and the common consonants of InScript on the base level.
+
+![A field with the text 한국 above the keyboard of ko, with the consonants of hangul at the left and the vowels at the right](../site/shots/keyboard-ko-light.png)
+
+The layout `ko` after the keys ㅎ ㅏ ㄴ ㄱ ㅜ ㄱ: 한 is done, and 국 composes until the next key.
+
+![A field with the reading zhong above the keyboard of zh, with the candidates 中 种 重 众 in a row over the letters](../site/shots/keyboard-zh-light.png)
+
+The layout `zh` with the reading `zhong` and its candidates. A tap on one puts it in the place of the reading.
+
+![A field with the reading にほんご above the keyboard of ja, with the candidates 日本語, ニホンゴ, and にほんご in a row over the letters](../site/shots/keyboard-ja-light.png)
+
+The layout `ja` after the keys n i h o n g o: the reading shows in hiragana, and the row has its word, its katakana, and its hiragana.
+
 A key of a character types it in the field with the focus, as a key of a real keyboard does: the bindings and the validation of the field see it. The globe key goes to the next language of `-languages`. A press of 500 ms on a key shows its variants, such as `é è ê ë` on `e`, and a release on a variant types it. The layouts `fr` and `es` have dead keys: `^` then `e` types `ê`. The window moves its content up, so the field with the focus stays above the keyboard.
 
 The emoji key, next to the space bar, opens the emoji picker in the place of the keys. The picker has the emoji of Unicode 17.0 in the groups of Unicode (smileys and emotion, people and body, animals and nature, food and drink, travel and places, activities, objects, symbols, and flags), after a section of the 32 emoji used most recently. The grid scrolls by a drag of the finger and by the wheel, and a tab of the bar under it scrolls to its group. A tap types the emoji in the field as one commit. A press of 500 ms on an emoji with skin tones shows the emoji and its five tones above it, and a release on one types it. The search key gives a field and letters: an emoji matches when each word of the field starts a word of its CLDR short name, such as `red heart` for ❤️. The key ABC goes back to the letters. The emoji table comes from the Unicode file `emoji-test.txt` at build time, in the program, with no download. The recent list stays in the memory of the app and goes when the app ends: the default build keeps no data on the host. An app that wants the list saved can give its own store through a hook later.
