@@ -13,7 +13,9 @@
 //! `string`, and of an option that is no script, hold text, also in the
 //! braces and brackets inside them. `foreach`, `lmap`, `proc`, and
 //! `dict for`, `map`, `update`, and `with` have one script, their last
-//! word: their other braces hold data (`scriptByPlace`, ztk#2467). A
+//! word: their other braces hold data (`scriptByPlace`, ztk#2467). In
+//! `switch`, only the bodies are scripts, in the braced list and in the
+//! form with no braces (`switchPlace`); the patterns are data. A
 //! word in a comment is no finding.
 //! The braces of an expression (`if`, `elseif`, `while`, `expr`) hold
 //! text in their inner braces, and a script in their brackets.
@@ -291,7 +293,47 @@ fn lineAt(text: []const u8, i: usize) struct { n: u32, text: []const u8 } {
 
 /// A level of braces or brackets: the command around it, and whether a
 /// guard is around it.
-const Level = struct { guarded: bool, data: bool, expr: bool, cmd_start: usize, cmd_word: []const u8 };
+const Level = struct { guarded: bool, data: bool, expr: bool, cmd_start: usize, cmd_word: []const u8, sw: bool, sw_n: usize };
+
+/// The place of a brace in a command `switch ?options? value ...`:
+/// the list of patterns and bodies of the braced form (the only word
+/// after the value), a pattern, which is data, or a body, which is a
+/// script (ztk#2467).
+const SwitchPlace = enum { list, pattern, body };
+
+fn switchPlace(text: []const u8, cmd_start: usize, cmd_word: []const u8, i: usize) ?SwitchPlace {
+    const w = if (std.mem.startsWith(u8, cmd_word, "::")) cmd_word[2..] else cmd_word;
+    if (!std.mem.eql(u8, w, "switch") or i <= cmd_start) return null;
+    // The words between the command word and the brace.
+    var j = cmd_start + cmd_word.len;
+    var options = true;
+    var value = false;
+    var k: usize = 0;
+    while (true) {
+        while (j < i and (text[j] == ' ' or text[j] == '\t' or (text[j] == '\\' and j + 1 < text.len and text[j + 1] == '\n'))) j += if (text[j] == '\\') 2 else 1;
+        if (j >= i) break;
+        const e = wordEnd(text, j);
+        const word = text[j..e];
+        if (options and word.len > 1 and word[0] == '-') {
+            if (std.mem.eql(u8, word, "--")) options = false;
+            // These options take a variable name.
+            if (std.mem.eql(u8, word, "-matchvar") or std.mem.eql(u8, word, "-indexvar")) {
+                j = e;
+                while (j < i and (text[j] == ' ' or text[j] == '\t')) j += 1;
+                j = wordEnd(text, j);
+                continue;
+            }
+        } else if (!value) {
+            options = false;
+            value = true;
+        } else k += 1;
+        j = e;
+    }
+    // The brace is the value itself.
+    if (!value) return .pattern;
+    if (k == 0 and isLastWord(text, i)) return .list;
+    return if (k % 2 == 0) .pattern else .body;
+}
 
 /// True when the command `word`, from `cmd_start` to `i`, guards the
 /// script of the brace or bracket at `i`: `catch` and `try`, and `if`
@@ -318,6 +360,10 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
     var expr = false;
     var cmd_start: usize = 0;
     var cmd_word: []const u8 = "";
+    // In the braced list of `switch`: the words alternate, a pattern
+    // (data) and a body (a script, or `-`). `sw_n` counts them.
+    var sw = false;
+    var sw_n: usize = 0;
     var i: usize = 0;
     var at_command = true;
     var last_line: u32 = 0;
@@ -329,17 +375,46 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
             at_command = false;
             continue;
         }
+        if (sw) {
+            // A word of the list of switch, at its top.
+            if (c == ' ' or c == '\t' or c == '\r' or c == '\n') {
+                i += 1;
+                continue;
+            }
+            if (c == '}') {} else if (c == '{') {
+                const body = sw_n % 2 == 1;
+                sw_n += 1;
+                try levels.append(a, .{ .guarded = guarded, .data = data, .expr = expr, .cmd_start = cmd_start, .cmd_word = cmd_word, .sw = true, .sw_n = sw_n });
+                sw = false;
+                data = !body;
+                expr = false;
+                at_command = body;
+                cmd_word = "";
+                cmd_start = i + 1;
+                i += 1;
+                continue;
+            } else {
+                // A bare pattern, or `-` as a body: no script.
+                sw_n += 1;
+                i = @max(wordEnd(text, i), i + 1);
+                continue;
+            }
+        }
         if (c == '{' or c == '[') {
-            try levels.append(a, .{ .guarded = guarded, .data = data, .expr = expr, .cmd_start = cmd_start, .cmd_word = cmd_word });
+            try levels.append(a, .{ .guarded = guarded, .data = data, .expr = expr, .cmd_start = cmd_start, .cmd_word = cmd_word, .sw = sw, .sw_n = sw_n });
+            const place: ?SwitchPlace = if (!data and c == '{') switchPlace(text, cmd_start, cmd_word, i) else null;
             guarded = guarded or guards(text, cmd_start, i, cmd_word);
             if (!data) {
                 data = c == '{' and (expr or !braceStartsScript(text, i) or isDataCommand(cmd_word));
                 if (c == '{' and !expr) {
                     if (scriptByPlace(text, cmd_start, cmd_word, i)) |script| data = !script;
                 }
+                if (place) |p| data = p == .pattern;
             }
             expr = !data and c == '{' and isExprBrace(text, i);
-            at_command = !data and !expr;
+            sw = place == .list;
+            sw_n = 0;
+            at_command = !data and !expr and !sw;
             cmd_word = "";
             cmd_start = i + 1;
             i += 1;
@@ -352,6 +427,8 @@ pub fn scan(a: std.mem.Allocator, file: []const u8, text: []const u8, out: *std.
                 expr = l.expr;
                 cmd_start = l.cmd_start;
                 cmd_word = l.cmd_word;
+                sw = l.sw;
+                sw_n = l.sw_n;
             }
             at_command = false;
             i += 1;
@@ -745,4 +822,12 @@ test "webcheck: the list of foreach and lmap is data, and their body is a script
     try expectScan("foreach x {a b} \\\n    {tell $f}", "2:tell");
     // A real call still is a finding.
     try expectScan("set f [open x.txt]\nputs [tell $f]", "2:tell");
+}
+
+test "webcheck: the patterns of switch are data, and its bodies are scripts (ztk#2467)" {
+    try expectScan("switch $x {\n    {tell me} {puts hi}\n    seek -\n    default {}\n}", "");
+    try expectScan("switch -exact -- $x {\n    {tell me} {\n        tell $f\n    }\n}", "3:tell");
+    try expectScan("switch $x {tell} {puts a} {seek x} {seek $f 0}", "1:seek");
+    try expectScan("switch -matchvar m -regexp $x {\n    {tell (.*)} {flush $f}\n}", "2:flush");
+    try expectScan("switch {tell} {a {puts a}}", "");
 }
