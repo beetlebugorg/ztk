@@ -411,9 +411,12 @@ fn importText(w: *Widget, it: *ztcl.Interp, t: svgread.Text, tags: ?Value) ztcl.
 }
 
 /// An image item of a new photo of the bytes or of the file of an SVG
-/// `image`, scaled to the box of the element.
-fn importImage(w: *Widget, it: *ztcl.Interp, im: svgread.Image, tags: ?Value) ztcl.Error!Value {
+/// `image`, scaled to the box of the element, or null for a file with no
+/// file capability.
+fn importImage(w: *Widget, it: *ztcl.Interp, im: svgread.Image, tags: ?Value) ztcl.Error!?Value {
     const a = it.alloc();
+    // With no file capability, an image of a file is left out.
+    if (im.file.len > 0 and it.capabilities & @backingInt(ztcl.interp.Capability.file) == 0) return null;
     const photo = if (im.file.len > 0)
         // A file goes through `image create photo -file`, with the file
         // capability and the paths of the interpreter.
@@ -469,7 +472,8 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
                 continue;
             },
             .image => |im| {
-                try ids.append(a, try toLayer(w, it, try importImage(w, it, im, tags), im.layer));
+                const id = (try importImage(w, it, im, tags)) orelse continue;
+                try ids.append(a, try toLayer(w, it, id, im.layer));
                 continue;
             },
         };
