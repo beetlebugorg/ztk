@@ -380,6 +380,10 @@ pub const Attrs = struct {
     /// The bytes inside a `text` element, with its `tspan` tags, for the
     /// callback of `walk`.
     body: []const u8 = "",
+    /// In `scan`: the offset of the `<` of the tag and the offset after
+    /// its `>`.
+    start: usize = 0,
+    end: usize = 0,
 
     pub fn get(a: *const Attrs, name: []const u8) ?[]const u8 {
         for (a.names[0..a.n], a.values[0..a.n]) |k, v| if (std.mem.eql(u8, k, name)) return v;
@@ -918,7 +922,11 @@ pub fn scan(gpa: std.mem.Allocator, bytes: []const u8, ctx: anytype, comptime ea
     var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = 96 };
     defer p.deinit();
     var attrs: Attrs = .{};
-    while (try nextTag(&p, &attrs)) |tag| {
+    while (true) {
+        const before = p.i;
+        const tag = (try nextTag(&p, &attrs)) orelse break;
+        attrs.start = std.mem.lastIndexOfScalar(u8, p.text[before..p.i], '<').? + before;
+        attrs.end = p.i;
         if (attrs.get("style")) |css| {
             var it = std.mem.splitScalar(u8, css, ';');
             while (it.next()) |decl| {
@@ -968,8 +976,23 @@ pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, c
     }
     var top = styleOf(.{}, &attrs);
     top.m = top.m.then(root);
+    try walkBody(&p, top, ctx, take);
+    return .{ .width = bw, .height = bh, .m = root };
+}
+
+/// The walk of `walk` over a part of a document, such as the element of
+/// a `use`, under the style `top`.
+pub fn walkFragment(gpa: std.mem.Allocator, bytes: []const u8, top: Style, ctx: anytype, comptime take: fn (@TypeOf(ctx), []const u8, *const Attrs, Style) anyerror!bool) !void {
+    var p: Parser = .{ .gpa = gpa, .text = bytes, .dpi = 96 };
+    defer p.deinit();
+    try walkBody(&p, top, ctx, take);
+}
+
+fn walkBody(p: *Parser, top: Style, ctx: anytype, comptime take: fn (@TypeOf(ctx), []const u8, *const Attrs, Style) anyerror!bool) !void {
+    const gpa = p.gpa;
+    var attrs: Attrs = .{};
     try p.stack.append(gpa, top);
-    while (try nextTag(&p, &attrs)) |tag| {
+    while (try nextTag(p, &attrs)) |tag| {
         if (tag.close) {
             if (p.skip > 0) {
                 p.skip -= 1;
@@ -992,10 +1015,13 @@ pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, c
         if (!tag.empty and std.mem.eql(u8, tag.name, "text")) {
             if (std.mem.indexOfPos(u8, p.text, p.i, "</text")) |end| attrs.body = p.text[p.i..end];
         }
-        const used = try take(ctx, tag.name, &attrs, styleOf(parent, &attrs));
-        if (!tag.empty and !used) p.skip = 1;
+        const st = styleOf(parent, &attrs);
+        const used = try take(ctx, tag.name, &attrs, st);
+        // The close tag of a used element takes its style off the stack.
+        if (!tag.empty) {
+            if (used) try p.stack.append(gpa, st) else p.skip = 1;
+        }
     }
-    return .{ .width = bw, .height = bh, .m = root };
 }
 
 pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Image {

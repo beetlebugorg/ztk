@@ -31,6 +31,12 @@
 //! its `href` when it has none. A fill or a stroke of `url(#id)` names
 //! the gradient by its index in `Doc.gradients`.
 //!
+//! The first pass also keeps the bytes of each element with an `id`. A
+//! `use` walks the bytes of the element of its `href` again, under its
+//! own style, its transform, and a move by its `x` and `y`; for a
+//! `symbol`, the children of the symbol. A chain of `use` is followed
+//! to a depth of 8, so a loop ends.
+//!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -143,6 +149,19 @@ const Ctx = struct {
     /// The gradient that takes the stops, or null.
     open: ?usize = null,
     stops: std.ArrayListUnmanaged(Stop) = .empty,
+    /// The open elements of the first pass: the id, the start, and the
+    /// end of the open tag.
+    path: std.ArrayListUnmanaged(Open) = .empty,
+    /// The elements with an id, for `use`.
+    elems: std.StringHashMapUnmanaged(Elem) = .empty,
+    /// The depth of `use` in the walk.
+    depth: usize = 0,
+
+    /// The document.
+    text: []const u8 = "",
+
+    const Open = struct { id: []const u8, start: usize, end: usize, symbol: bool };
+    const Elem = struct { whole: []const u8, inner: []const u8, symbol: bool };
 
     fn gradient(c: *const Ctx, id: []const u8) ?usize {
         if (id.len == 0) return null;
@@ -156,6 +175,8 @@ const Ctx = struct {
         c.ids.deinit(c.gpa);
         c.hrefs.deinit(c.gpa);
         c.stops.deinit(c.gpa);
+        c.path.deinit(c.gpa);
+        c.elems.deinit(c.gpa);
     }
 };
 
@@ -178,6 +199,7 @@ fn coord(attrs: *const svg.Attrs, name: []const u8, default: f64) f64 {
 }
 
 fn onTag(c: *Ctx, name: []const u8, close: bool, empty: bool, attrs: *const svg.Attrs) anyerror!void {
+    try keepElem(c, name, close, empty, attrs);
     const lin = eql(u8, name, "linearGradient");
     if (lin or eql(u8, name, "radialGradient")) {
         if (close) return closeGradient(c);
@@ -214,6 +236,21 @@ fn onTag(c: *Ctx, name: []const u8, close: bool, empty: bool, attrs: *const svg.
     // An offset is at least the one before it.
     if (c.stops.items.len > 0) off = @max(off, c.stops.items[c.stops.items.len - 1].offset);
     try c.stops.append(c.gpa, .{ .offset = off, .color = color });
+}
+
+/// Keeps the bytes of each element with an id.
+fn keepElem(c: *Ctx, name: []const u8, close: bool, empty: bool, attrs: *const svg.Attrs) !void {
+    if (close) {
+        const o = c.path.pop() orelse return;
+        if (o.id.len > 0) try c.elems.put(c.gpa, o.id, .{ .whole = c.text[o.start..attrs.end], .inner = c.text[o.end..attrs.start], .symbol = o.symbol });
+        return;
+    }
+    const id = attrs.get("id") orelse "";
+    if (empty) {
+        if (id.len > 0) try c.elems.put(c.gpa, id, .{ .whole = c.text[attrs.start..attrs.end], .inner = "", .symbol = eql(u8, name, "symbol") });
+        return;
+    }
+    try c.path.append(c.gpa, .{ .id = id, .start = attrs.start, .end = attrs.end, .symbol = eql(u8, name, "symbol") });
 }
 
 fn closeGradient(c: *Ctx) !void {
@@ -379,6 +416,20 @@ fn dataUri(gpa: std.mem.Allocator, uri: []const u8) !?[]u8 {
 }
 
 fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyerror!bool {
+    if (eql(u8, name, "use")) {
+        var href = attrs.get("href") orelse attrs.get("xlink:href") orelse return false;
+        if (href.len < 2 or href[0] != '#' or c.depth >= 8) return false;
+        href = href[1..];
+        const e = c.elems.get(href) orelse return false;
+        var top = st;
+        const x = svg.attrNum(attrs, "x");
+        const y = svg.attrNum(attrs, "y");
+        top.m = (svg.Mat{ .e = x, .f = y }).then(st.m);
+        c.depth += 1;
+        defer c.depth -= 1;
+        try svg.walkFragment(c.gpa, if (e.symbol) e.inner else e.whole, top, c, take);
+        return false;
+    }
     if (eql(u8, name, "text")) {
         const text = try textOf(c.gpa, attrs.body);
         errdefer c.gpa.free(text);
@@ -447,7 +498,7 @@ fn take(c: *Ctx, name: []const u8, attrs: *const svg.Attrs, st: svg.Style) anyer
 
 /// The shapes of the document `bytes`, from the bottom to the top.
 pub fn read(gpa: std.mem.Allocator, bytes: []const u8) Error!Doc {
-    var c: Ctx = .{ .gpa = gpa };
+    var c: Ctx = .{ .gpa = gpa, .text = bytes };
     defer c.deinit();
     errdefer {
         for (c.out.items) |i| i.deinit(gpa);
@@ -542,4 +593,35 @@ test "svgread: gradients with their stops, units, and links" {
     try std.testing.expectEqual([5]f64{ 0.5, 0.5, 0.5, 0.25, 0.5 }, r.v);
     try std.testing.expectEqual(@as(f64, 2), r.m.a);
     try std.testing.expect(doc.items[1].shape.fill_grad == null);
+}
+
+test "svgread: use draws the element of its href, a symbol, and stops a loop" {
+    const gpa = std.testing.allocator;
+    const doc = try read(gpa,
+        \\<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100">
+        \\ <defs>
+        \\  <rect id="box" width="4" height="4"/>
+        \\  <g id="pair" fill="blue"><circle r="1"/><use xlink:href="#box" x="10"/></g>
+        \\  <symbol id="sym"><rect width="2" height="2"/></symbol>
+        \\  <g id="loop"><use href="#loop"/></g>
+        \\ </defs>
+        \\ <use href="#pair" x="1" y="2" fill="red" transform="scale(2)"/>
+        \\ <use href="#sym" y="5"/>
+        \\ <use href="#loop"/>
+        \\ <use href="#none"/>
+        \\</svg>
+    );
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 3), doc.items.len);
+    const circ = doc.items[0].shape;
+    // The fill of the group wins over the fill of the use.
+    try std.testing.expectEqual([4]f32{ 0, 0, 1, 1 }, circ.fill.?);
+    try std.testing.expectEqual(@as(f64, 2), circ.m.a);
+    try std.testing.expectEqual(@as(f64, 2), circ.m.e);
+    try std.testing.expectEqual(@as(f64, 4), circ.m.f);
+    const box = doc.items[1].shape;
+    try std.testing.expectEqual(@as(f64, 22), box.m.e);
+    const sym = doc.items[2].shape;
+    try std.testing.expectEqual(@as(f64, 5), sym.m.f);
+    try std.testing.expectEqual([4]f32{ 0, 0, 0, 1 }, sym.fill.?);
 }
