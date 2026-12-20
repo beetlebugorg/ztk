@@ -22,4 +22,5 @@ The pages:
 - [Option tables](options.md): `Tk_OptionSpec`, `Tk_InitOptions`, `Tk_SetOptions`, and the values of options.
 - [Values of options](values.md): distances, colors, reliefs, anchors, justifications, and uids.
 - [Fonts](fonts.md): `Tk_GetFont`, the metrics of a font, and the width of text.
+- [Images in a widget](images.md): `Tk_GetImage`, the change proc of an image, and `Tk_RedrawImage`.
 - [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
