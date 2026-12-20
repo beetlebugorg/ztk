@@ -105,6 +105,11 @@ namespace eval land {
             {build.zig build.zig.zon tools/ztcl-package.tcl}
             {ztcl-package}
         }
+        speed {
+            {src/render/** src/scene.zig src/text/** src/image*.zig src/css/** src/widgets/label.zig
+             src/platform/headless.zig tools/speed-guard.tcl tools/speed-floor.txt build.zig build.zig.zon}
+            {speed}
+        }
     }
     # name -> {needs command}, in the order of a run. A command is a line
     # of sh in the root of the worktree. A check whose needs are not on
@@ -122,6 +127,7 @@ namespace eval land {
         bindings   {{go cargo} {zig build bindings && zig build libztk && tclsh tests/kitpaths.tcl zig-out/lib && L=$PWD/zig-out/lib && (cd bindings/go && PKG_CONFIG_PATH=$L/pkgconfig go test ./...) && (cd bindings/rust && ZTK_LIB_DIR=$L cargo test -q) && zig build widget-examples && zig-out/bin/ztk --headless --allow file,channels,exec,env tools/widget-langs.tcl -strict}}
         web        {{node} {zig build wasm && sh tests/web-bundle.sh && node tests/web-dom.mjs zig-out/web/ztk.js && node tests/web-platform.mjs zig-out/web/ztk.wasm && node tests/web-next.mjs zig-out/web/ztk.wasm && node tests/web-quiet.mjs}}
         ztcl-package {{} {zig build --fetch && tclsh tools/ztcl-package.tcl}}
+        speed      {{} {zig build -Doptimize=ReleaseFast -p .land-fast && .land-fast/bin/ztk --headless --allow file,channels tools/speed-guard.tcl check tools/speed-floor.txt; r=$?; rm -rf .land-fast; exit $r}}
         buckets    {{} {tclsh tools/tksuite-bucket.tcl --self-test && tclsh tools/tksuite-bucket.tcl -o .land-open.tsv > /dev/null && diff docs/dev/tksuite-open.tsv .land-open.tsv; r=$?; rm -f .land-open.tsv; exit $r}}
         site       {{} {zig build wasm && rm -rf .land-site && SITE_GUIDE=optional zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,package,clock tools/site.tcl .land-site && zig-out/bin/ztk --headless --allow file,channels,exec tools/site-check.tcl .land-site; r=$?; rm -rf .land-site; exit $r}}
         tksuite    {{} {[ -d .tk-src/core-8-6-16 ] || tclsh tools/fetch-tk.tcl; tclsh tools/tksuite.tcl -j 8 -o .land-files.tsv > /dev/null && tclsh tools/land.tcl -counts docs/dev/tksuite-files.tsv .land-files.tsv; r=$?; rm -f .land-files.tsv; exit $r}}

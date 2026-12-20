@@ -1,0 +1,6 @@
+# The ratios of tools/speed-guard.tcl: the time of a snapshot of each case
+# to the time of a flat frame. tools/speed-guard.tcl record writes them.
+grad2 1.43
+grad3 1.67
+photo 29.32
+fill 4.77
