@@ -39,7 +39,10 @@ source [lindex $argv 0]
 foreach k {snap snapf tree geometry pixel diff} { puts "$k\t[dict get $::out $k]" }
 exit
 TCL
-"$root/zig-out/bin/ztk" --headless --clock virtual "$work/native.tcl" "$root/tests/websnapshot/app.tcl" > "$work/native.txt" 2>/dev/null
+# The app of the page has the name ztk, so "." has the class Ztk; the
+# desktop names it after the script (as wish does), so -name gives it the
+# same name.
+"$root/zig-out/bin/ztk" --headless --clock virtual -name ztk "$work/native.tcl" "$root/tests/websnapshot/app.tcl" > "$work/native.txt" 2>/dev/null
 
 port=$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 "$root/zig-out/bin/ztk" --headless --allow socket,event "$root/tools/serve.tcl" "$port" "$site" >/dev/null 2>&1 &
