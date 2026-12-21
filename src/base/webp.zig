@@ -27,6 +27,9 @@ const Image = @import("../render/renderer.zig").Image;
 
 const tile_bits = 4;
 const max_len = 4096;
+/// The largest distance code: the 40 prefix codes of a distance reach a
+/// value of 1 << 20 (dist + 120 for a long copy).
+const max_dist_code = 1 << 20;
 const min_match = 3;
 const hash_bits = 16;
 const ways = 4;
@@ -259,6 +262,7 @@ fn tokenize(gpa: std.mem.Allocator, px: []const u32, w: usize) ![]Token {
             for (cands[0..nc]) |j| {
                 const l = matchLen(px, i, j);
                 const d: u32 = @intCast(i - j);
+                if (distCode(d, w) > max_dist_code) continue;
                 // At the same length, the shorter code wins.
                 if (l > best_len or (l == best_len and l > 0 and distCode(d, w) < distCode(best_dist, w))) {
                     best_len = l;
@@ -465,4 +469,28 @@ test "the prefix codes of the lengths and distances" {
         try std.testing.expectEqual(v, got);
     }
     try std.testing.expectEqual(@as(u32, 39), prefix(1 << 20).code + 0 * 1);
+}
+
+test "a copy from more than the reach of a distance code is not made" {
+    // A run of 64 pixels, then rising values whose pairs never fall in the
+    // hash slot of the run, then the run again 1,100,000 pixels later: the
+    // slot keeps the far copy, whose distance has no prefix code.
+    const gpa = std.testing.allocator;
+    const w = 1100;
+    const h = 1001;
+    const px = try gpa.alloc(u32, w * h);
+    defer gpa.free(px);
+    for (px[0..64], 0..) |*p, k| p.* = 0x10000000 + @as(u32, @intCast(k)) * 7919;
+    const target = hash(px[0], px[1]);
+    var v: u32 = 0xff000000;
+    for (px[64..1_100_000], 64..) |*p, k| {
+        v += 1;
+        while (hash(px[k - 1], v) == target) v += 1;
+        p.* = v;
+    }
+    @memcpy(px[1_100_000..][0..64], px[0..64]);
+    for (px[1_100_064..], 0..) |*p, k| p.* = 0x20000000 + @as(u32, @intCast(k));
+    const toks = try tokenize(gpa, px, w);
+    defer gpa.free(toks);
+    for (toks) |t| if (t.len > 0) try std.testing.expect(prefix(distCode(t.v, w)).code < 40);
 }
