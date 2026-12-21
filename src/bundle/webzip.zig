@@ -2,14 +2,19 @@
 //! (ztk#1025): a folder `Name/` that a web server serves as it is.
 //!
 //!     Name/Name.wasm     ztk.wasm with the app inside (--target wasm)
-//!     Name/index.html    a page with one element that fills the window
-//!     Name/main.js       the start: mounts Name.wasm on that element
+//!     Name/index.html    the launch page (`launch.html`), and the element
+//!                        #app that fills the window
+//!     Name/main.js       the start: downloads Name.wasm with the progress
+//!                        of the page and mounts it on #app
+//!     Name/manifest.webmanifest  the name, the colors, and the icon
 //!     Name/ztk.js        the page module of the web build, and webgpu.js
 //!     Name/fonts/        the fonts of the web build, with their licenses
 //!     Name/icon.png      the icon of --icon, when there is one
 //!     Name/README.txt    how to serve the folder
 //!
-//! This file makes the text of `index.html`, `main.js`, and `README.txt`.
+//! This file makes the text of `index.html`, `main.js`, the manifest, and
+//! `README.txt`. The name and the description go into the page as HTML
+//! text, with `&`, `<`, `>`, and the quotes escaped.
 //! `bundle.zig` reads the other files and writes the zip. The name of the
 //! app is a file name, so it has only letters, digits, `.`, `_`, and `-`
 //! (`validName`), and goes into the page and the script with no escape.
@@ -25,56 +30,130 @@ pub fn validName(name: []const u8) bool {
     return true;
 }
 
-/// The page: the title and the icon of the app, and one element that
-/// fills the window.
-pub fn indexHtml(a: std.mem.Allocator, name: []const u8, icon: ?[]const u8) ![]u8 {
-    var link_buf: [64]u8 = undefined;
-    const link = if (icon) |file| try std.fmt.bufPrint(&link_buf, "\n<link rel=\"icon\" href=\"{s}\">", .{file}) else "";
-    return std.fmt.allocPrint(a,
-        \\<!DOCTYPE html>
-        \\<html lang="en">
-        \\<head>
-        \\<meta charset="utf-8">
-        \\<meta name="viewport" content="width=device-width, initial-scale=1">
-        \\<title>{s}</title>{s}
-        \\<style>
-        \\html, body, #app {{ margin: 0; width: 100%; height: 100%; overflow: hidden; }}
-        \\#error {{ position: fixed; inset: 1rem; margin: 0; font: 14px/1.4 monospace; white-space: pre-wrap; }}
-        \\</style>
-        \\</head>
-        \\<body>
-        \\<div id="app"></div>
-        \\<noscript>This app needs JavaScript and WebAssembly.</noscript>
-        \\<script type="module" src="main.js"></script>
-        \\</body>
-        \\</html>
-        \\
-    , .{ name, link });
+/// The text of the launch page: `launch.html` with the name, the
+/// description, and the icon of the app.
+const launch_page = @embedFile("launch.html");
+
+/// The fields of the page.
+pub const Page = struct {
+    name: []const u8,
+    /// The text of `--description`, or null for one from the name.
+    description: ?[]const u8 = null,
+    /// The file of the icon in the folder, such as `icon.png`, or null.
+    icon: ?[]const u8 = null,
+};
+
+/// Appends TEXT with `&`, `<`, `>`, `"`, and `'` as HTML entities.
+fn escape(a: std.mem.Allocator, out: *std.ArrayList(u8), text: []const u8) !void {
+    for (text) |c| switch (c) {
+        '&' => try out.appendSlice(a, "&amp;"),
+        '<' => try out.appendSlice(a, "&lt;"),
+        '>' => try out.appendSlice(a, "&gt;"),
+        '"' => try out.appendSlice(a, "&quot;"),
+        '\'' => try out.appendSlice(a, "&#39;"),
+        else => try out.append(a, c),
+    };
 }
 
-/// The start of the app: `mount` of ztk.js with the module of the app.
+/// The page (ztk#1185): a launch screen with the icon, the name, and the
+/// progress of the download of the module, a fade to the app at its
+/// first frame, and an error with a short cause, the details, and Try
+/// again. Light and dark come from `prefers-color-scheme`, with the
+/// colors of the modern theme. The CSS and the script are inline, and
+/// `main.js` calls the object `ztkLaunch` of the page.
+pub fn indexHtml(a: std.mem.Allocator, p: Page) ![]u8 {
+    var desc_buf: [160]u8 = undefined;
+    const desc = p.description orelse try std.fmt.bufPrint(&desc_buf, "{s}, an app made with ztk", .{p.name});
+    var head: std.ArrayList(u8) = .empty;
+    defer head.deinit(a);
+    if (p.icon) |file| try head.print(a,
+        \\
+        \\<link rel="icon" href="{0s}">
+        \\<link rel="apple-touch-icon" href="{0s}">
+        \\<meta property="og:image" content="{0s}">
+    , .{file});
+    try head.appendSlice(a, "\n<link rel=\"manifest\" href=\"manifest.webmanifest\">");
+    var icon: std.ArrayList(u8) = .empty;
+    defer icon.deinit(a);
+    if (p.icon) |file| try icon.print(a, "\n<img src=\"{s}\" alt=\"\">", .{file});
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(a);
+    var rest: []const u8 = launch_page;
+    while (std.mem.indexOfScalar(u8, rest, '@')) |i| {
+        try out.appendSlice(a, rest[0..i]);
+        rest = rest[i..];
+        const fields = [_]struct { []const u8, []const u8, bool }{
+            .{ "@NAME@", p.name, true },
+            .{ "@DESC@", desc, true },
+            .{ "@HEAD@", head.items, false },
+            .{ "@ICON@", icon.items, false },
+        };
+        var hit = false;
+        for (fields) |f| {
+            if (!std.mem.startsWith(u8, rest, f[0])) continue;
+            if (f[2]) try escape(a, &out, f[1]) else try out.appendSlice(a, f[1]);
+            rest = rest[f[0].len..];
+            hit = true;
+            break;
+        }
+        if (!hit) {
+            try out.append(a, '@');
+            rest = rest[1..];
+        }
+    }
+    try out.appendSlice(a, rest);
+    return out.toOwnedSlice(a);
+}
+
+/// The web manifest: the name, the colors of the launch screen, and the
+/// icon, so a phone can add the app to its home screen.
+pub fn manifest(a: std.mem.Allocator, p: Page) ![]u8 {
+    var icons: std.ArrayList(u8) = .empty;
+    defer icons.deinit(a);
+    if (p.icon) |file| {
+        const kind = if (std.mem.endsWith(u8, file, ".svg")) "image/svg+xml" else "image/png";
+        try icons.print(a, ",\n  \"icons\": [{{ \"src\": \"{s}\", \"type\": \"{s}\", \"sizes\": \"any\" }}]", .{ file, kind });
+    }
+    return std.fmt.allocPrint(a,
+        \\{{
+        \\  "name": "{0s}",
+        \\  "short_name": "{0s}",
+        \\  "start_url": ".",
+        \\  "display": "standalone",
+        \\  "background_color": "#f5f5f7",
+        \\  "theme_color": "#f5f5f7"{1s}
+        \\}}
+        \\
+    , .{ p.name, icons.items });
+}
+
+/// The start of the app: the download of the module with the progress of
+/// the page, then `mount` of ztk.js.
 pub fn mainJs(a: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(a,
-        \\// The start of the app {0s}: ztk.js runs {0s}.wasm on the element #app.
-        \\// To give the app data, such as the text of a file or a setting, add
-        \\// the option `script` with Tcl that sets a variable before the app
-        \\// starts (docs/web-port.md of ztk, step 5).
+        \\// The start of the app {0s}: the page downloads {0s}.wasm with its
+        \\// progress bar, and ztk.js runs it on the element #app. To give the
+        \\// app data, such as the text of a file or a setting, add the option
+        \\// `script` with Tcl that sets a variable before the app starts
+        \\// (docs/web-port.md of ztk, step 5). A page of your own (--page)
+        \\// needs #app and the object ztkLaunch, or a start of its own.
         \\import {{ mount }} from "./ztk.js";
         \\
+        \\const launch = window.ztkLaunch;
         \\const el = document.getElementById("app");
         \\try {{
+        \\  const module = launch ? await launch.load("{0s}.wasm") : undefined;
         \\  await mount(el, {{
+        \\    module,
         \\    wasm: "{0s}.wasm",
         \\    size: "fill",
         \\    log: (text) => console.log(text),
         \\  }});
+        \\  launch?.done();
         \\}} catch (e) {{
-        \\  // An error of the script ends the app: show it in the page.
-        \\  const pre = document.createElement("pre");
-        \\  pre.id = "error";
-        \\  pre.textContent = String(e && e.message ? e.message : e);
-        \\  el.replaceWith(pre);
         \\  console.error(e);
+        \\  if (launch) launch.fail(e);
+        \\  else document.body.textContent = String(e && e.message ? e.message : e);
         \\}}
         \\
     , .{name});
@@ -127,17 +206,38 @@ test "webzip: a name is a file name" {
 }
 
 test "webzip: the page and the start name the app" {
-    const page = try indexHtml(t.allocator, "Observe", "icon.png");
+    const page = try indexHtml(t.allocator, .{ .name = "Observe", .icon = "icon.png" });
     defer t.allocator.free(page);
-    try t.expect(std.mem.indexOf(u8, page, "<title>Observe</title>\n<link rel=\"icon\" href=\"icon.png\">") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<title>Observe</title>") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<link rel=\"icon\" href=\"icon.png\">") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<link rel=\"apple-touch-icon\" href=\"icon.png\">") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<img src=\"icon.png\" alt=\"\">") != null);
+    try t.expect(std.mem.indexOf(u8, page, "content=\"Observe, an app made with ztk\"") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<progress id=\"bar\"") != null);
+    try t.expect(std.mem.indexOf(u8, page, "aria-live=\"polite\"") != null);
     try t.expect(std.mem.indexOf(u8, page, "<script type=\"module\" src=\"main.js\"></script>") != null);
-    const plain = try indexHtml(t.allocator, "Observe", null);
+    try t.expect(std.mem.indexOf(u8, page, "@NAME@") == null and std.mem.indexOf(u8, page, "@HEAD@") == null);
+    // One file under 8 KB, with no request outside the folder.
+    try t.expect(page.len < 8 * 1024);
+    try t.expect(std.mem.indexOf(u8, page, "http") == null);
+    const plain = try indexHtml(t.allocator, .{ .name = "Observe" });
     defer t.allocator.free(plain);
     try t.expect(std.mem.indexOf(u8, plain, "rel=\"icon\"") == null);
+    try t.expect(std.mem.indexOf(u8, plain, "<img") == null);
     const js = try mainJs(t.allocator, "Observe");
     defer t.allocator.free(js);
-    try t.expect(std.mem.indexOf(u8, js, "wasm: \"Observe.wasm\",") != null);
+    try t.expect(std.mem.indexOf(u8, js, "launch.load(\"Observe.wasm\")") != null);
+    const m = try manifest(t.allocator, .{ .name = "Observe", .icon = "icon.svg" });
+    defer t.allocator.free(m);
+    try t.expect(std.mem.indexOf(u8, m, "\"type\": \"image/svg+xml\"") != null);
     const text = try readme(t.allocator, "Observe");
     defer t.allocator.free(text);
     try t.expect(std.mem.startsWith(u8, text, "Observe: a ztk app for the web\n"));
+}
+
+test "webzip: the page escapes the description" {
+    const page = try indexHtml(t.allocator, .{ .name = "A.b", .description = "Tom & Jerry <say> \"hi\" 'x'" });
+    defer t.allocator.free(page);
+    try t.expect(std.mem.indexOf(u8, page, "content=\"Tom &amp; Jerry &lt;say&gt; &quot;hi&quot; &#39;x&#39;\"") != null);
+    try t.expect(std.mem.indexOf(u8, page, "<say>") == null);
 }

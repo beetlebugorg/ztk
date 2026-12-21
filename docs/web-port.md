@@ -85,6 +85,8 @@ observe/
   README.txt
 ```
 
+`index.html` is the launch page: the name and the icon of the app, a bar of the download of the `.wasm` file, and a page with the error and a button Try again when the load fails, in light and dark. `--description TEXT` gives the page its description, and the zip also has `manifest.webmanifest`. `--page FILE` puts your own page in place of `index.html`: it needs an element with the id `app`, and it loads `main.js`, which calls `window.ztkLaunch.load`, `done`, and `fail` when the page defines them.
+
 `main.js` starts the app on the page. To give the app data, edit the call of `mount` in it, as in step 4. Add `--serve` to try the zip at once: ztk serves its folder on `127.0.0.1`, opens it in the browser, and prints the console of the page in the terminal, with the output of `puts` and each error of the script, until Ctrl-C.
 
 The module of the observe mock-up is 4.7 MB, or 1.7 MB with `gzip -9`. A server that compresses `.wasm` files sends the smaller size.

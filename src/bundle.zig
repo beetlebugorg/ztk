@@ -113,7 +113,11 @@ pub const usage =
     \\                    drawn at each size (a Windows program: also a .ico, and a
     \\                    .png of 256 pixels or less; an iOS app: 1024
     \\                    pixels, put on white, compiled with actool of Xcode; an
-    \\                    Android app: a legacy icon and an adaptive one)
+    \\                    Android app: a legacy icon and an adaptive one; a web
+    \\                    app: the launch page and the web manifest)
+    \\  --description TEXT with --target web: the description of the page
+    \\  --page FILE        with --target web: your index.html in place of the
+    \\                    launch page; it needs the element #app (main.js)
     \\  --allow CAPS       the capabilities of the app, as for ztk --allow
     \\                    (mic adds the permission of the microphone:
     \\                    NSMicrophoneUsageDescription, RECORD_AUDIO)
@@ -970,6 +974,8 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var id: ?[]const u8 = null;
     var version_flag: ?[]const u8 = null;
     var icon: ?[]const u8 = null;
+    var description: ?[]const u8 = null;
+    var page: ?[]const u8 = null;
     var allow_flag: ?[]const u8 = null;
     var tcl_flag: ?TclVersion = null;
     var limits: []const u8 = "";
@@ -1008,7 +1014,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         const arg: []const u8 = args[i];
         const value: ?[]const u8 = if (i + 1 < args.len) args[i + 1] else null;
         if (try strip.parse(a, args, &i)) continue;
-        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else if (std.mem.eql(u8, arg, "--ios-identity")) &sign_identity else if (std.mem.eql(u8, arg, "--ios-profile")) &profile else if (std.mem.eql(u8, arg, "--ios-plist")) &ios_plist else if (std.mem.eql(u8, arg, "--ios-privacy")) &ios_privacy else if (std.mem.eql(u8, arg, "--mac-identity")) &mac_identity else if (std.mem.eql(u8, arg, "--notarize")) &notary else null;
+        const slot: ?*?[]const u8 = if (std.mem.eql(u8, arg, "-o")) &output else if (std.mem.eql(u8, arg, "--target")) &target else if (std.mem.eql(u8, arg, "--name")) &name else if (std.mem.eql(u8, arg, "--id")) &id else if (std.mem.eql(u8, arg, "--icon")) &icon else if (std.mem.eql(u8, arg, "--description")) &description else if (std.mem.eql(u8, arg, "--page")) &page else if (std.mem.eql(u8, arg, "--runner")) &runner else if (std.mem.eql(u8, arg, "--sign-cert")) &sign_cert else if (std.mem.eql(u8, arg, "--sign-key")) &sign_key else if (std.mem.eql(u8, arg, "--ios-identity")) &sign_identity else if (std.mem.eql(u8, arg, "--ios-profile")) &profile else if (std.mem.eql(u8, arg, "--ios-plist")) &ios_plist else if (std.mem.eql(u8, arg, "--ios-privacy")) &ios_privacy else if (std.mem.eql(u8, arg, "--mac-identity")) &mac_identity else if (std.mem.eql(u8, arg, "--notarize")) &notary else null;
         if (slot) |s| {
             s.* = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             i += 1;
@@ -1175,7 +1181,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
-        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
+        if (output) |o| return webZip(io, a, env, err, .{ .out_path = o, .runner = runner, .name = name, .icon = icon, .description = description, .page = page, .force = force, .allow = allow, .tcl = tcl, .limits = limits, .paths = files.items, .serve = if (serve) .{ .port = port orelse 8000, .open = if (open_browser) webserve.openCommand(@import("builtin").os.tag) else null } else null });
         if (serve) return usageError(err, "ztk bundle: --serve needs -o Name.zip\n", .{});
         if (!strip.check) return usageError(err, "ztk bundle: --target web needs -o Name.zip, or --check\n", .{});
         return webCheck(io, a, env, err, tcl, limits, files.items);
@@ -2308,6 +2314,10 @@ const WebZip = struct {
     runner: ?[]const u8,
     name: ?[]const u8,
     icon: ?[]const u8,
+    /// The text of the description of the page (--description).
+    description: ?[]const u8 = null,
+    /// A page of the user in place of the launch page (--page).
+    page: ?[]const u8 = null,
     force: bool,
     allow: []const u8,
     tcl: TclVersion,
@@ -2429,8 +2439,14 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     }.f;
     try entries.append(a, .{ .name = try at(a, name, try std.fmt.allocPrint(a, "{s}.wasm", .{name})), .data = m.bytes });
     const icon_file: ?[]const u8 = if (icon_ext) |ext| try std.fmt.allocPrint(a, "icon.{s}", .{ext}) else null;
-    try entries.append(a, .{ .name = try at(a, name, "index.html"), .data = try webzip.indexHtml(a, name, icon_file) });
+    const page_info: webzip.Page = .{ .name = name, .description = o.description, .icon = icon_file };
+    const index = if (o.page) |pp| Io.Dir.cwd().readFileAlloc(io, pp, a, .limited(4 << 20)) catch |e| {
+        try err.print("ztk bundle: --page {s}: {s}\n", .{ pp, @errorName(e) });
+        return 1;
+    } else try webzip.indexHtml(a, page_info);
+    try entries.append(a, .{ .name = try at(a, name, "index.html"), .data = index });
     try entries.append(a, .{ .name = try at(a, name, "main.js"), .data = try webzip.mainJs(a, name) });
+    try entries.append(a, .{ .name = try at(a, name, "manifest.webmanifest"), .data = try webzip.manifest(a, page_info) });
     try entries.append(a, .{ .name = try at(a, name, "README.txt"), .data = try webzip.readme(a, name) });
     for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
         const from = try std.fs.path.join(a, &.{ dir, js });
