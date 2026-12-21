@@ -1074,10 +1074,10 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     var y0 = b[1];
     while (y0 < b[3]) {
         var y1 = b[3];
-        var n: ?usize = listTris(&tris, idx, pts, y0, y1);
+        var n: ?usize = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         while (n == null and y1 - y0 > 1) {
             y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
-            n = listTris(&tris, idx, pts, y0, y1);
+            n = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         }
         if (n) |k| {
             drawMeshRows(alpha, q, pages, img, .{ b[0], y0, b[2], y1 }, tris[0..k]);
@@ -1089,7 +1089,7 @@ fn drawMesh(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image) void
     }
 }
 
-const Tri = struct { p: [3][2]f32, top: f32, bot: f32 };
+const Tri = struct { p: [3][2]f32, top: f32, bot: f32, left: f32, right: f32 };
 const mesh_tris = 192;
 
 fn triOf(idx: []const u32, pts: []const [6]f32, t: usize) ?Tri {
@@ -1099,19 +1099,23 @@ fn triOf(idx: []const u32, pts: []const [6]f32, t: usize) ?Tri {
     const p2 = meshPos(pts[idx[t + 2]]);
     const cross = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
     if (cross == 0) return null;
-    return .{ .p = if (cross < 0) .{ p1, p0, p2 } else .{ p0, p1, p2 }, .top = @min(p0[1], p1[1], p2[1]), .bot = @max(p0[1], p1[1], p2[1]) };
+    return .{ .p = if (cross < 0) .{ p1, p0, p2 } else .{ p0, p1, p2 }, .top = @min(p0[1], p1[1], p2[1]), .bot = @max(p0[1], p1[1], p2[1]), .left = @min(p0[0], p1[0], p2[0]), .right = @max(p0[0], p1[0], p2[0]) };
 }
 
 /// Puts the triangles that cross the rows Y0 to Y1 into TRIS, in the order
-/// of the mesh. Null when they do not fit.
-fn listTris(tris: *[mesh_tris]Tri, idx: []const u32, pts: []const [6]f32, y0: i32, y1: i32) ?usize {
+/// of the mesh, and only those that cross the columns X0 to X1: the edges
+/// of a closed triangle left of X0 add a sum of 0 to the first cell, so a
+/// tile of a mesh of many triangles lists the few at its pixels.
+fn listTris(tris: *[mesh_tris]Tri, idx: []const u32, pts: []const [6]f32, y0: i32, y1: i32, x0: i32, x1: i32) ?usize {
     const fy0: f32 = @floatFromInt(y0);
     const fy1: f32 = @floatFromInt(y1);
+    const fx0: f32 = @floatFromInt(x0);
+    const fx1: f32 = @floatFromInt(x1);
     var n: usize = 0;
     var t: usize = 0;
     while (t + 2 < idx.len) : (t += 3) {
         const tri = triOf(idx, pts, t) orelse continue;
-        if (tri.top >= fy1 or tri.bot <= fy0) continue;
+        if (tri.top >= fy1 or tri.bot <= fy0 or tri.left >= fx1 or tri.right <= fx0) continue;
         if (n == tris.len) return null;
         tris[n] = tri;
         n += 1;
@@ -1143,7 +1147,7 @@ fn drawMeshRows(comptime alpha: bool, q: *const Quad, pages: Pages, img: Image, 
             var any = false;
             for (0..count) |k| {
                 const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
-                if (tri.top >= fy + 1 or tri.bot <= fy) continue;
+                if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
                 any = true;
                 meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
                 meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
@@ -1195,10 +1199,10 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
     var y0 = b[1];
     while (y0 < b[3]) {
         var y1 = b[3];
-        var n: ?usize = listTris(&tris, idx, pts, y0, y1);
+        var n: ?usize = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         while (n == null and y1 - y0 > 1) {
             y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
-            n = listTris(&tris, idx, pts, y0, y1);
+            n = listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
         }
         const list: ?[]const Tri = if (n) |k| tris[0..k] else null;
         const tcount = if (list) |l| l.len else idx.len / 3;
@@ -1213,7 +1217,7 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) void {
                 @memset(cells[0 .. w + 2], 0);
                 for (0..tcount) |k| {
                     const tri = if (list) |l| l[k] else triOf(idx, pts, k * 3) orelse continue;
-                    if (tri.top >= fy + 1 or tri.bot <= fy) continue;
+                    if (tri.top >= fy + 1 or tri.bot <= fy or tri.right <= fx0 or tri.left >= fx0 + @as(f32, @floatFromInt(w))) continue;
                     meshEdge(&cells, w, fx0, fy, tri.p[0], tri.p[1]);
                     meshEdge(&cells, w, fx0, fy, tri.p[1], tri.p[2]);
                     meshEdge(&cells, w, fx0, fy, tri.p[2], tri.p[0]);
@@ -2021,4 +2025,35 @@ fn texelAt(q: *const Quad, tex: Tex, px: f32, py: f32) [4]f32 {
         inline for (0..4) |k| c[k] += @as(f32, @floatFromInt(t[k])) / 255 * tap[2];
     }
     return c;
+}
+
+test "raster: a tile of a mesh of many triangles has the coverage of the same columns of the whole mesh" {
+    // 600 thin triangles across 128 columns: each row has more than a
+    // list holds, so the whole mesh takes the rows one by one, and a
+    // tile lists only the triangles at its columns.
+    const n = 600;
+    var pts: [n * 3][6]f32 = undefined;
+    var idx: [n * 3]u32 = undefined;
+    for (0..n) |t| {
+        const x: f32 = @as(f32, @floatFromInt(t)) * 128.0 / n;
+        const y: f32 = @floatFromInt(t % 7);
+        pts[t * 3] = .{ x, y, 0, 0, 0, 0 };
+        pts[t * 3 + 1] = .{ x + 0.9, y + 0.3, 0, 0, 0, 0 };
+        pts[t * 3 + 2] = .{ x + 0.4, y + 9.5, 0, 0, 0, 0 };
+        for (0..3) |k| idx[t * 3 + k] = @intCast(t * 3 + k);
+    }
+    const pages: Pages = .{ .mesh_pts = &pts, .mesh_idx = &idx };
+    var q = std.mem.zeroes(Quad);
+    q.kind = @backingInt(Kind.mesh);
+    q.mesh = .{ 0, n * 3 };
+    var whole: [128 * 16]u8 = undefined;
+    meshCoverage(&q, pages, .{ 0, 0, 128, 16 }, &whole);
+    var tile: [64 * 16]u8 = undefined;
+    meshCoverage(&q, pages, .{ 64, 0, 128, 16 }, &tile);
+    var some = false;
+    for (0..16) |y| for (0..64) |x| {
+        try std.testing.expectEqual(whole[y * 128 + 64 + x], tile[y * 64 + x]);
+        some = some or tile[y * 64 + x] != 0;
+    };
+    try std.testing.expect(some);
 }
