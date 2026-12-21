@@ -115,31 +115,47 @@ const card_max = 48 << 20;
 /// The zip of the app: `APP.ZIP` of the card, or the one of the build.
 var app_zip: []const u8 = built_app;
 
-const CardRead = struct {
-    name: []const u8,
-    data: ?[]u8 = null,
+/// The files of the card that the kernel keeps in memory: one attach of
+/// the card at the start reads each of them, so no later step needs the
+/// card again for them. The card and the Wi-Fi chip share the SD host,
+/// and each attach after a detach costs a start of the card (in QEMU
+/// raspi3b only the first one works).
+const CardFiles = struct {
+    app: ?[]u8 = null,
+    wifi_fw: ?[]u8 = null,
+    wifi_nvram: ?[]u8 = null,
+    wifi_clm: ?[]u8 = null,
+    net: ?pi.wifiset.Net = null,
+    /// The card answered and its partition mounted.
+    read: bool = false,
+
     fn run(ctx: ?*anyopaque) void {
-        const job: *CardRead = @ptrCast(@alignCast(ctx.?));
+        const job: *CardFiles = @ptrCast(@alignCast(ctx.?));
         const dev = pi.bootfile.sdDev();
         const v = pi.bootfile.mount(dev) catch return;
-        const f = pi.bootfile.find(v, job.name) catch return;
-        if (f.size == 0 or f.size > card_max) return;
-        const buf = gpa.alloc(u8, f.size) catch return;
-        const n = pi.bootfile.readFile(dev, job.name, buf) catch {
+        job.read = true;
+        job.app = readOne(dev, v, card_app);
+        job.wifi_fw = readOne(dev, v, card_wifi_fw);
+        job.wifi_nvram = readOne(dev, v, card_wifi_nvram);
+        job.wifi_clm = readOne(dev, v, card_wifi_clm);
+        var text: [pi.wifiset.file_size]u8 = undefined;
+        pi.bootfile.readPart(dev, pi.wifiset.file_name, &text) catch return;
+        job.net = pi.wifiset.parse(&text);
+    }
+
+    fn readOne(dev: pi.bootfile.Dev, v: pi.bootfile.Volume, comptime name: []const u8) ?[]u8 {
+        const f = pi.bootfile.find(v, name) catch return null;
+        if (f.size == 0 or f.size > card_max) return null;
+        const buf = gpa.alloc(u8, f.size) catch return null;
+        const n = pi.bootfile.readFile(dev, name, buf) catch {
             gpa.free(buf);
-            return;
+            return null;
         };
-        job.data = buf[0..n];
+        return buf[0..n];
     }
 };
 
-/// The bytes of the file NAME of the boot partition, or null when the
-/// card has no such file. NAME is one of the `card_` names above.
-fn cardFile(comptime name: []const u8) ?[]const u8 {
-    var job: CardRead = .{ .name = name };
-    pi.wifi.withCard(CardRead.run, &job);
-    return job.data;
-}
+var card_files: CardFiles = .{};
 
 /// The slot of the script: a tool of the build host writes a new script
 /// into the image file, after the magic, with no build (tools in the
@@ -1105,16 +1121,6 @@ fn saveNet(net: ?pi.wifiset.Net) void {
     pi.bootfile.writeInPlace(dev, pi.wifiset.file_name, &text) catch {};
 }
 
-const ReadJob = struct {
-    net: ?pi.wifiset.Net = null,
-    fn run(ctx: ?*anyopaque) void {
-        const job: *ReadJob = @ptrCast(@alignCast(ctx.?));
-        var text: [pi.wifiset.file_size]u8 = undefined;
-        pi.bootfile.readPart(pi.bootfile.sdDev(), pi.wifiset.file_name, &text) catch return;
-        job.net = pi.wifiset.parse(&text);
-    }
-};
-
 const SaveJob = struct {
     net: ?pi.wifiset.Net,
     fn run(ctx: ?*anyopaque) void {
@@ -1274,14 +1280,17 @@ fn sourceApp(path: []const u8) void {
 }
 
 fn run() u32 {
-    // The A/B boot, before the Wi-Fi takes the SDIO host: the fallback
-    // may start the next kernel of the card here, and not return.
+    // The files of the card, in the first attach of the card, before the
+    // Wi-Fi takes the SDIO host.
+    pi.wifi.withCard(CardFiles.run, &card_files);
+    pi.printf("tclos: card: {s}, app {s}\n", .{ if (card_files.read) "read" else "not read", if (card_files.app != null) "from the card" else "of the build" });
+    // The A/B boot, also before the Wi-Fi: the fallback may start the
+    // next kernel of the card here, and not return.
     pi.abboot.atStart();
     // The store of TclOS (`TCLOS.DAT`), also before the Wi-Fi: the first
     // boot makes the file.
     pi.osstore.openAtBoot(gpa);
-    // The app of the card, also before the Wi-Fi.
-    if (cardFile(card_app)) |z| app_zip = z;
+    if (card_files.app) |z| app_zip = z;
     const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
@@ -1633,11 +1642,9 @@ fn wifiTask() void {
     // The network of the card (`WIFI.TXT`) wins. The files of the build
     // are only for a board with no network on its card yet: the first
     // join writes them to the card, and a later build leaves them out.
-    // The card and the chip share one SD host: `withCard` attaches the
-    // card for the read, and gives the host back.
-    var read: ReadJob = .{};
-    pi.wifi.withCard(ReadJob.run, &read);
-    const card = read.net;
+    // The start read the file with the other files of the card
+    // (`CardFiles`), so the chip keeps the SD host here.
+    const card = card_files.net;
     const built: ?pi.wifiset.Net = pi.wifiset.Net.init(
         std.mem.trim(u8, @embedFile("wifi_ssid"), " \r\n"),
         std.mem.trim(u8, @embedFile("wifi_pass"), " \r\n"),
@@ -1669,9 +1676,9 @@ fn wifiTask() void {
     var fw: []const u8 = @embedFile("wifi_fw");
     var nvram: []const u8 = @embedFile("wifi_nvram");
     var clm: []const u8 = @embedFile("wifi_clm");
-    if (cardFile(card_wifi_fw)) |d| fw = d;
-    if (cardFile(card_wifi_nvram)) |d| nvram = d;
-    if (cardFile(card_wifi_clm)) |d| clm = d;
+    if (card_files.wifi_fw) |d| fw = d;
+    if (card_files.wifi_nvram) |d| nvram = d;
+    if (card_files.wifi_clm) |d| clm = d;
     pi.wifi.initJoin(fw, nvram, clm, ssid, pass);
 }
 
