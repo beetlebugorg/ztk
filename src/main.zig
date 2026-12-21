@@ -978,6 +978,17 @@ fn mainHost(init: std.process.Init) !void {
         try out.flush();
         std.process.exit(0);
     }
+    // `ztk direct perf` exists only where the direct backend is built
+    // (Linux). Elsewhere --help still gives the usage, and a run says why
+    // it cannot start, so "direct" is never taken for a script file.
+    if (plain and !ztk.direct_enabled and args.len >= 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "perf")) {
+        for (args[3..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll("usage: ztk direct perf [options]\n\nMeasures the scroll and drag scenes on the direct backend of Linux.\nThis build has no direct backend.\n");
+            try out.flush();
+            std.process.exit(0);
+        };
+        fail(err, "ztk direct perf: this build has no direct backend (Linux only)\n", .{});
+    }
     if (plain and ztk.direct_enabled and args.len >= 3 and std.mem.eql(u8, args[1], "direct") and std.mem.eql(u8, args[2], "perf")) {
         const code = ztk.direct_perf.run(gpa, arena, io, init.environ_map, args[0], args[3..], out, err) catch |e| fail(err, "ztk direct perf: {s}\n", .{@errorName(e)});
         out.flush() catch {};
