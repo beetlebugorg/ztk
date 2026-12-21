@@ -31,3 +31,5 @@ The pages:
 - [3D borders and drawing](borders.md): `Tk_Get3DBorder`, its colors and GCs, and the rectangles, polygons, and bevels of a relief.
 - [Colors, GCs, and pixmaps](colors.md): the colors of a value, `Tk_GetGC`, and `Tk_GetPixmap`.
 - [Bitmaps and cursors](cursors.md): `Tk_DefineBitmap`, `Tk_GetBitmap`, `Tk_GetCursor`, and `Tk_DefineCursor`.
+- [Canvas item types](canvas-items.md): `Tk_CreateItemType`, the coordinates of a canvas, the redraw, the tags, and the outline of an item.
+- [Canvas PostScript](canvas-postscript.md): a path, a font, a stipple, and a bitmap in PostScript, and `Tk_CreateSmoothMethod`.
