@@ -2,6 +2,92 @@
 
 ## Unreleased
 
+## v1.0.0-beta.26 (2026-12-21)
+
+An SD card image for the Raspberry Pi Zero 2 W from `ztk bundle --target pi-zero2`; canvas text, images, and bitmaps that follow `-transform`, and `-crop` of an image item; the error codes of Tk 8.6 and 9.1 in more places; Japanese, Korean, and Chinese on the on-screen keyboard; less memory for each child interpreter with Tk; `ztk::announce` for screen readers; lossless WebP; themes with the contrast of WCAG 2.2 AA; and X11 frames that send only the part of the window that changed.
+
+- **Canvas text, image, and bitmap items follow `-transform`** (#1242): they turn, scale, and skew with the matrix of the item, as the shapes did.
+- **Canvas image items take `-crop {X Y W H}`** (ztk#1264): the item shows only that part of its photo, at the size of the part. The part is clipped to the photo. An empty value shows the whole photo.
+- **The error codes of the canvas** are as wish 8.6 and wish 9.1 for the item options, the coordinates, the item types, the indices, `scale`, `xview` and `yview`, `scan`, `postscript`, `find`, `raise`, `lower`, and `-scrollregion`. They were `NONE`. The message of a bad `-arrowshape` names the value, as in Tk.
+- **The reference page of the canvas** has the sections of the manual page of Tk: distances, tag expressions, the display list, indices, dash patterns, arrows, cap and join styles, smooth methods, states, bindings, and a table of the options of each item type.
+- **A contact sheet of the canvas lines**: each cap style, join style, arrow, arc style, dash pattern, and smooth method. The reference pages now show a `###` heading and a Markdown table of a description, and `tests/canvas-pixels.sh` compares the pixels of the canvas with wish 9.1.
+- **The reference pages show a `###` heading and a Markdown table** of a description: the heading gets an anchor of the GitHub form. They showed them as text, on the pages of the canvas, `ztk::webview`, and `ttk::progressbar`.
+- **The arc `-height` of Tk 9.1 on a later configure** takes the points of the create or of the last `coords` as the chord, as wish 9.1 does; it took the ends of the arc. `PATHNAME image` takes any subsample and zoom as wish 9.1 does: 0 as a subsample is an error, a size is the whole part of the size times the zoom over the subsample, and an empty size leaves the photo as it is. `tools/build-tk9.sh` builds Tk 9.1.0, and `tests/canvas-diff.sh` compares the probe `tk9` with it.
+- **FocusIn and FocusOut carry the detail of X (`%d`) and reach each parent between the old and the new focus window, as in Tk (ztk#1851).** A move to a child, a parent, a cousin, or another toplevel gives NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, or NotifyNonlinearVirtual in the order of Tk, and the destroy of the focus window gives the events of the move to its toplevel.
+- **`ztk::inject TOP focus in|out` makes the window of a toplevel gain or lose the keyboard, and `focus -force` in an app with no keyboard gives the FocusIn events straight to the widget, as in Tk (ztk#1851).**
+- **`tk useinputmethods` on Windows and macOS**: it gives 0, as in Tk,
+  since those systems have no X input methods (#1851).
+- **`Tk_PhotoExpand` of libztk keeps a set size**: a side of a photo with a size from `-width`, `-height`, or `Tk_PhotoSetSize` does not grow, as in Tk (#2375).
+- **The Tk C API pages**: a reference of the functions of `tk.h` that start Tk and that read and write a photo, each with an example that runs on Tk 8.6, Tk 9.1, and libztk (#2375).
+- **A bad screen distance of an option of a canvas or a scrollbar fails as in Tk** (ztk#2400): with the error code `TK VALUE FRACTIONAL_PIXELS` at the level 8.6, and a negative distance with no error code at the level 9.1.
+- **Errors of `winfo pathname`, `text dump`, `text xview`, `menu add`, and the panedwindow command give the error codes and the messages of Tk** (ztk#2400).
+- **At the level 9.1, the indexes of an entry, a spinbox, their ttk forms, and a menu take `end-1` and an integer too large for 64 bits, as Tk 9.1 does** (ztk#2400).
+- **At the level 9.1, a widget option that takes an integer and gets another word fails with the error code `TCL VALUE NUMBER`, as in Tk 9.1** (ztk#2400).
+- **A bad entry type of `menu add`, a bad switch of `text search`, and a bad subcommand of `ttk::treeview tag` fail with the error code `TCL LOOKUP INDEX` and the word, as in Tk** (ztk#2400).
+- **At the level 9.1, `ttk::notebook` and `ttk::panedwindow` read `end-1`, an empty word, and an integer too large for 64 bits as an index, as Tk 9.1 does, and the wrong-args message of `insert` of a panedwindow says `window`** (ztk#2400).
+- **At the level 8.6, a bad relief, orientation, or boolean value of an option of a canvas or a scrollbar fails with the error code of Tk** (ztk#2400): `TK VALUE RELIEF`, `TK VALUE ORIENTATION`, or `TCL VALUE BOOLEAN`.
+- **A bad `-style` of a ttk progressbar, scale, scrollbar, or separator names the layout of its orientation in the error, as Tk does** (ztk#2400): `Layout Horizontal.x not found`.
+- **`panedwindow add` and `paneconfigure` give the error codes of Tk** (ztk#2400): `TK LOOKUP OPTION` for an unknown option, `TK GEOMETRY SELF` and `TK GEOMETRY TOPLEVEL` for a window that cannot be a pane.
+- **At the level 9.1, a screen distance of a ttk widget fails as in Tk 9.1** (ztk#2400): a negative distance is an error, and `-width` and `-height` take no empty value, so their message has no `or ""`.
+- **`-width` and `-height` of a `ttk::panedwindow` are integers, and at the level 9.1 `-rowheight` and `-headingheight` of a `ttk::treeview` are integers, as in Tk** (ztk#2400).
+- **At the level 9.1, `-underline` of the buttons, labels, and menubuttons, classic and ttk, has the default "" of Tk 9.1** (ztk#2400).
+- **The on-screen keyboard has Japanese:** the layout `ja` types
+  romaji, which gives hiragana as it is typed. The words of the reading,
+  its katakana, and its hiragana show in a row over the keys, and a tap
+  on one, or space for the first, puts it in the text (#2431).
+- **The on-screen keyboard has Korean:** the layout `ko` is the
+  two-set layout, and its jamo join into hangul syllables as they are
+  typed. Backspace removes the last jamo of a syllable (#2431).
+- **Pictures of the keyboard layouts with a script of their own:** the
+  page of `ztk::keyboard` shows `hi`, `ko`, `zh`, and `ja`, the last
+  two with a reading and its candidates (#2431).
+- **The on-screen keyboard has Chinese:** the layout `zh` types pinyin,
+  and the Chinese characters of the reading show in a row over the keys.
+  A tap on one, or space for the first, puts it in the text. The table
+  has the 3500 common characters, from Unihan (#2431).
+- **`ztk bundle --target pi-zero2 -o app.img main.tcl` writes an SD card image for the Raspberry Pi Zero 2 W** (ztk#2446): one FAT32 partition of 64 MiB with the kernel, the app, the A/B boot files of TclOS, and the boot files of the Pi firmware, which download once into the cache with consent and are checked by their SHA-256.
+- **Memory of a deleted child app goes back** (#2449): after `load {} Tk` in a child interpreter and after `interp delete` of a child with Tk, the event loop runs a collection before its next wait.
+- **A round cap or a round join of a wide line is round** (ztk#2455): each straight side of its edge stays within a quarter pixel of the circle. Before, a cap had 8 sides at any width.
+- **Raster:** A photo that draws as boxes of runs, and an image of a gradient, draw about 15 times faster on the CPU again (#2457, #2458). A sharp flat box on whole pixels is one direct fill, with the same pixels as before.
+- **A gradient of 3 stops costs the same as one of 2 stops again** (ztk#2458): the CPU raster skips the tiles that a part of a gradient does not reach.
+- **The workflows pin each action to a full commit, as the repo now requires**.
+- **`ztk::announce TEXT ?-politeness polite|assertive?` gives a text to the screen reader with the focus where it is, and `ztk::accessible W -role status|alert` or `-live polite|assertive` makes a live region, whose new text the screen reader says** (ztk#2466): `tk accessible set_acc_role W status` of Tk 9.1 does the same. They go to AT-SPI on Wayland, UI Automation on Windows, VoiceOver on macOS and iOS, and `aria-live` on the web; `ztk::announce` with no argument gives the texts said.
+- **A glyph or image page of the atlas zeroes its rows as they come into use, not all 1 MB at once** (ztk#2449): a child interpreter with a label takes about 1 MB less memory.
+- **The download page says that the static `musl` programs of Linux have no sound input yet, and that an app that records sound takes the `glibc` file** (ztcl#2563).
+- The heap work of the app of a child interpreter (its library at `load`, its events, its timers, and its frames) counts against that child and its memory limit, not against its parent: 10 safe children with Tk charged 449 KB each to the parent, and now 14 KB (ztk#2449).
+- **A child interpreter with Tk takes about 0.4 MB less memory** (ztk#2449): the scripts of the dialogs load at the first call of one of their commands, and only the main app keeps the samples of its frame times.
+- The app of a child interpreter keeps no rings of draw times and starts no spare render thread: one thread and about 40 KB less for each child (ztk#2449).
+- **After `interp delete` of a child with Tk, the collection that follows gives the free memory of glibc malloc back to the system** (ztk#2449): 10 children that come and go leave 3 MB in place of 10 MB.
+- **The procs of `ztk::debug` load at its first short answer or MCP call, not with Tk** (ztk#2449).
+- **The error of a bad canvas `-zoom` has no Tk error code, in place of the code of a bad scroll region**.
+- **The test of the keyboard layouts expects the Japanese layout for a `ja` locale**.
+- **Package:** ztk builds again as a dependency of another Zig project: the package now has the header `tk.h` that its build reads.
+- **The kana and hangul tables of the on-screen keyboard pass zig fmt**.
+- **The first `go build` of the Go binding takes 27.6 s in place of 48.6 s (a new cache, Go 1.24.7, Linux x86_64 with 4 cores, 2026-12-20)** (ztk#1826): the getters of the options go through one C switch of each result type, and each widget file includes only its own C header.
+- **The magnifier of a finger grows with the line under it, so a large font fits, and while a finger drags a handle of the selection it shows the text of that end, not the knob** (ztk#2460).
+- **The static `musl` files of Linux load libasound with the ELF loader of ztk, so `ztcl::audio listen`, `ztcl::audio inputs`, and the sound output work as in the `glibc` files** (ztcl#2563).
+- **The on-screen keyboard shows on a TclOS board when a text field gets the focus**: `auto` turns it on there, as on the direct backend. The Wi-Fi password of the Workshop could not be typed before.
+- **In the playground, `?example=none` selects no example, and a `?colorspace=` other than `srgb` or `display-p3` is left out**: a test runs each example in the compute and memory limits of the playground.
+- **`ztk::snapshot` and a PNG photo encode about 2 times faster, in files of the same size or smaller for most windows** (ztk#2457).
+- **The rail of the command reference groups each namespace**: `ztk::ios`, `ztk::android`, `ttk`, and the others are one group that opens and closes, and each command in it shows only its last name.
+- **The release archives have every module that `ztk.js` imports** (ztk#2465): `ztcl.mjs` for the grant `dom`, and `ztcl-web.mjs` with `webidl-table.mjs` for a grant `web:`. The zip of `ztk bundle --target web` takes them, and the run of the check of `ztk bundle` no longer leaves the globals `c` and `n` in the app.
+- **The search of the site also searches the ztcl site**: its results come in a group "In ztcl" after the results of ztk.
+- **The apps of child interpreters share the class bindings of the library with the first app, read only, and a `bind` of a class in one app copies that class into the app first, so the change stays in that app** (ztk#2449).
+- **The floor of the speed guard comes from the build with the fix of ztk#2457** (ztk#2457): a snapshot of a photo now takes 2.7 times a flat frame, not 29 times.
+- **`tools/speed-guard.tcl` times a snapshot of gradients and photos against a flat frame, and the lander fails a change to the renderer when a ratio is more than 1.5 times its floor in `tools/speed-floor.txt`**.
+- **The themes meet the contrast of WCAG 2.2 AA.** Text has 4.5 to 1 on its background, and the focus ring, the tracks, the separators, and the edges of a control have 3 to 1, in light, dark, and more contrast. A color keeps its hue and changes only its lightness. The colors of `classic` and `tk-*` in light and dark stay those of Tk 8.6. The check `theme-contrast` of the lander keeps them so (ztk#2463).
+- **The app suite runs the canvas examples of tklib 0.9 with no change** (ztk#1285): the crosshairs, the edit demos of `canvas::edit` with clicks, the drag highlight, the city, and `draw_circle`.
+- **`examples/touch-panel/`** (ztk#2437): an app for a touch screen of 800 by 480, as on a Raspberry Pi with a small HDMI panel, with a list that a finger scrolls, a long press, a swipe between pages, the keyboard of the screen, a live chart, and a canvas for two fingers. `tests/touch-panel.sh` runs it headless.
+- **The check of `ztk bundle --target web` reads only the last word of `foreach`, `lmap`, `proc`, and `dict for`, `map`, `update`, and `with` as a script, so a word such as `tell` in the list of `foreach w {{do you know} {tell me}} {...}` is no finding** (ztk#2467).
+- **The check of `ztk bundle --target web` reads only the bodies of `switch` as scripts, in the braced list and in the form with no braces, so a pattern such as `{tell me}` is no finding** (ztk#2467).
+- **The docs site serves a lossless WebP of each picture of a `<picture>`, with the PNG as the fallback (`tools/site-webp.tcl`), and `photo data` and `photo write` take `-format webp`** (ztk#1448): the Docs workflow makes the WebP files once it builds with a ztk release that has the encoder.
+- **`ztk::snapshot PATH -format webp` gives a lossless WebP, and `--screenshot FILE.webp` writes one, with an encoder of ztk (`src/base/webp.zig`) and the same bytes on each run** (ztk#1448): a window of 800 by 1280 pixels is 7 to 54 percent of the size of its PNG, and takes 15 to 22 ms to encode (ReleaseFast, Linux x86_64, 2026-12-20).
+- **The Workshop prints the error of `ztk::keyboard field` to stderr, so a board where the on-screen keyboard cannot show is seen**.
+- **Each `web::` event of a web app, such as a WebSocket message, starts with its own compute and memory limits**: an error of an event goes to the log, and a failed allocation of the bytes of an event stops with an error.
+- **On X11 a frame draws and sends only the part of the window that changed, as on Wayland** (ztk#2402): a web view with an animation on its page took 5.8 ms of the main thread for each frame, for the whole window.
+- **`zig build` and `zig build test` run under a memory cap of 10G in place of 4G, since the compile of the test binary needs about 7.7 GB, and `tools/zig-capped.tcl` runs a command under its cap and says when a step died at the memory cap, in place of a bare "failed command"** (ztk#927).
+- **The lander checks that the ztcl package of the pin has each file of ztcl that `build.zig` reads (`tools/ztcl-package.tcl`), the cause of the skipped 1.0.0-beta.24**.
+
 ## v1.0.0-beta.25 (2026-12-19)
 
 `ztcl::websocket` in a web app with the grant `web:websocket`; CSS `translate`, `scale`, `rotate`, and `transform`, on Vulkan and in the CPU raster; a check in each release that each Linux program reaches a Vulkan driver, and a fix of the static program for it; a playground that waits for Run on a shared link; a safer run of a project and of an app from a URL; images that cannot crash the program; touch in under 10 ms, a smoke cursor, and the setup with a phone on TclOS.
