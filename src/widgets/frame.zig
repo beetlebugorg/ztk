@@ -191,7 +191,10 @@ pub fn checkCreate(w: *widget.Widget, changed: []const usize) ztcl.Error!void {
             if (std.mem.eql(u8, v, "new")) continue;
             if (w.app.find(v) == null) return options.failCode(it, "TK LOOKUP WINDOW", v, "bad window path name \"{s}\"", .{v});
         } else if (std.mem.eql(u8, name, "-container")) {
-            if (isContainer(w)) @import("../xembed.zig").container(w);
+            if (isContainer(w)) {
+                @import("../xembed.zig").container(w);
+                @import("../testcmds.zig").container(w);
+            }
         } else if (std.mem.eql(u8, name, "-screen")) {
             // There is one display with one screen. Its names are `:0`,
             // the name that `winfo screen` gives, and the display of

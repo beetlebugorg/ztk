@@ -292,6 +292,8 @@ pub const App = struct {
     /// command (`focus.set`): the next pass gives them, as the X server
     /// gives them to Tk after the command returns. The paths are owned.
     focus_queue: std.ArrayListUnmanaged(focus_mod.Queued) = .empty,
+    /// The embedded windows that `testembed` lists (testcmds.zig).
+    embed_records: std.ArrayListUnmanaged(@import("testcmds.zig").Record) = .empty,
     /// The count of frames that were drawn.
     frames: u64 = 0,
     /// `run` returns after this count of frames.
@@ -958,6 +960,7 @@ pub const App = struct {
         app.gen_queue.deinit(app.gpa);
         for (app.focus_queue.items) |e| app.gpa.free(e.path);
         app.focus_queue.deinit(app.gpa);
+        app.embed_records.deinit(app.gpa);
         app.tops.deinit(app.gpa);
         @import("grab.zig").deinit(app);
         app.gpa.free(app.root_class);
@@ -1838,6 +1841,7 @@ pub const App = struct {
         // The toplevel is on the screen after this idle update, also while
         // its Map event waits (`winfo ismapped`).
         if (w.isToplevel() and mapped) app.wmOf(w).map_seen = true;
+        if (w.isToplevel() and mapped) @import("testcmds.zig").mapped(w);
         if (w.isToplevel()) app.wmOf(w).geom_seen = true;
         if (w.isToplevel() and mapped and !hold) app.wmOf(w).mapped_once = true;
         if (hold and mapped and !w.cfg_mapped) {

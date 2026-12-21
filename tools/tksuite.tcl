@@ -170,7 +170,7 @@ proc runFile {f} {
     # The tests of a second app (setupbg of constraints.tcl) start the
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
-    set flags [list --headless --clock real --windowingsystem $ws --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
+    set flags [list --headless --test-commands --clock real --windowingsystem $ws --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
     set disp [file join $::dispdir [incr ::dispn]]
     file mkdir $disp
     set bgenv {}

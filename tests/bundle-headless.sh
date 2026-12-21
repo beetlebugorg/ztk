@@ -9,6 +9,8 @@
 # makes the folder (ztk#1024). The words run and test go to the script of
 # a bundled app, in one program file and in the layout of a macOS app,
 # and the app reads no ztcl.project of the current folder (ztk#1921).
+# The flag --test-commands is a word of the script of a bundled app, so
+# the app has no test command of Tk (ztk#1851).
 # Use: tests/bundle-headless.sh [ztk]
 set -eu
 ztk="${1:-zig-out/bin/ztk}"
@@ -28,6 +30,16 @@ want="args=--headless x
 w=1"
 if [ "$out" != "$want" ]; then
     printf 'bundle-headless: got:\n%s\nwant:\n%s\n' "$out" "$want" >&2
+    exit 1
+fi
+cat > "$dir/tc.tcl" <<'TCL'
+puts "args=$argv testembed=[llength [info commands testembed]]"
+exit
+TCL
+"$ztk" bundle -o "$dir/tc" "$dir/tc.tcl" 2>/dev/null
+out="$(env -u WAYLAND_DISPLAY -u DISPLAY ZTK_HEADLESS=1 timeout 60 "$dir/tc" --test-commands | tr -d '\r')"
+if [ "$out" != "args=--test-commands testembed=0" ]; then
+    printf 'bundle-headless: --test-commands in a bundled app: got:\n%s\n' "$out" >&2
     exit 1
 fi
 # run and test are words of the script, in a folder with a project.

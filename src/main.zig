@@ -78,6 +78,7 @@ const usage =
     \\  --splash ART             with --direct: the splash at the start: lamplighter (the default), none, or a PNG or SVG file
     \\  --frame-clock NAME       with --direct and kms: vblank (start each frame just before the blank that shows it) or timer
     \\  --dark                   the dark color scheme
+    \\  --test-commands          for the test files of Tk only: the test commands of the Tk test binary that need ztk, such as testembed (never in a bundled app)
     \\  --theme NAME             the look: ember (the default), modern, classic, or another name of ztk::style themes
     \\  --windowingsystem NAME   the result of tk windowingsystem: x11, win32, aqua, or ztk
     \\  --allow a,b              more capabilities of ztcl, with the names of the ztcl runner (file, channels, and clock are on), and the grants hotkey, webview, and chromium of ztk
@@ -1160,6 +1161,10 @@ fn mainHost(init: std.process.Init) !void {
             ztcl.limitflags.parse(&thread_limits, a, args[i]) catch fail(err, "ztk: {s} needs a number: \"{s}\"\n", .{ a, args[i] });
         } else if (std.mem.eql(u8, a, "--dark")) {
             dark = true;
+        } else if (std.mem.eql(u8, a, "--test-commands")) {
+            // The test commands of the Tk test binary, for the test files
+            // of Tk only. A bundled app reads no flag, so it never has them.
+            ztk.testcmds.on = true;
         } else if (script == null and (std.mem.eql(u8, a, "-name") or std.mem.eql(u8, a, "-geometry"))) {
             i += 1;
             if (i >= args.len) fail(err, "ztk: {s} needs a value\n", .{a});

@@ -245,6 +245,7 @@ pub const bind = @import("bind.zig");
 pub const num = @import("base/num.zig");
 pub const dispatch = @import("dispatch.zig");
 pub const focus = @import("focus.zig");
+pub const testcmds = @import("testcmds.zig");
 pub const testing = @import("testing.zig");
 pub const App = app.App;
 
@@ -524,6 +525,7 @@ test {
         _ = @import("tests/hub.zig");
         _ = @import("tests/childapp.zig");
         _ = @import("tests/xembed.zig");
+        _ = @import("tests/testcmds.zig");
         _ = @import("tests/scale.zig");
         _ = @import("tests/paned.zig");
         _ = @import("tests/notebook.zig");

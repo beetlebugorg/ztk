@@ -75,6 +75,7 @@ pub fn attach(top: *Widget, c: *Widget) !void {
     try layout.claim(c, &manager);
     layout.setData(c, &manager, top);
     top.app.wmOf(top).embed = c;
+    @import("testcmds.zig").attach(top, widget.windowId(c));
     c.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 

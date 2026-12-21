@@ -119,6 +119,7 @@ pub fn attach(top: *Widget, cid: i64) error{OutOfMemory}!bool {
     }
     const st = app.wmOf(top);
     st.embed_remote = cid;
+    @import("testcmds.zig").attach(top, cid);
     st.last_req = .{};
     // The app gets the keyboard from the container, through `focus`.
     app.focus.window_focused = false;
@@ -271,6 +272,7 @@ fn handle(app: *App, w: *Widget, f: []const []const u8) void {
         const r = app.gpa.create(Remote) catch return;
         r.* = .{ .tid = tid };
         layout.setData(w, &manager, r);
+        @import("testcmds.zig").remoteMapped(w, tid);
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         app.requestFrame();
     } else if (eq(u8, verb, "req") and f.len == 4) {
