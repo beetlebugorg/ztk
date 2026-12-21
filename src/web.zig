@@ -425,8 +425,13 @@ export fn ztk_clock(time_ms: f64) void {
 
 /// Runs the waiting events, the timers, and one frame at the time of the
 /// clock. Returns the count of quads of the scene, or -1 when no new scene was drawn.
+// The count of frames that step last gave to the page. A frame that a
+// script makes with `update` in ztk_eval is one the page has not drawn,
+// so the next step gives it.
+var reported: u64 = 0;
+
 fn step() i32 {
-    const before = app.frames;
+    const before = reported;
     _ = app.doOneEvent(false) catch {};
     app.flush() catch {};
     @import("widgets/menupop.zig").advance(app);
@@ -439,6 +444,7 @@ fn step() i32 {
         // No new frame: the animations and the drags of the last frame move for the new time.
         if (!app.render.advance(head.now_us)) return -1;
     }
+    reported = app.frames;
     return @intCast(webScene().quads.items.len);
 }
 
@@ -474,6 +480,44 @@ export fn ztk_next_ms() f64 {
     for (ps.ghosts[0..ps.ng]) |p| if (p.render.held_running) return 0;
     const us = app.loop.nextTimeoutUs() orelse return -1;
     return @as(f64, @floatFromInt(us)) / 1000;
+}
+
+// The damage of the frame for the WebGL 2 renderer (ztk#689): the boxes
+// of the canvas where the scene differs from the one of the last call,
+// with renderer.History as the native renderers have it. The canvas keeps
+// its pixels (preserveDrawingBuffer), so the page draws only in them.
+const renderer_mod = @import("render/renderer.zig");
+var web_history: renderer_mod.History = .{};
+var web_damage: [renderer_mod.Damage.capacity][4]i32 = undefined;
+
+/// The boxes of the damage since the last call, as x0, y0, x1, y1 in
+/// pixels at ztk_damage_rects: their count, 0 when nothing changed, or -1
+/// when the page must draw all (the first frame, a new size, a new clear
+/// color, a new atlas version VERSION, or damage over half the canvas).
+/// The call records the scene as drawn.
+export fn ztk_damage(version: u32) i32 {
+    if (!ready) return -1;
+    const flat = webScene();
+    var d: renderer_mod.Damage = .{};
+    const key = renderer_mod.History.atlasKey(version, 0);
+    const whole = web_history.damage(&flat, key, &d) or renderer_mod.History.mostly(&d, flat.width, flat.height);
+    web_history.remember(gpa, &flat, key) catch {
+        web_history.forget();
+        return -1;
+    };
+    if (whole) return -1;
+    for (d.items(), 0..) |r, i| web_damage[i] = r;
+    return @intCast(d.items().len);
+}
+
+export fn ztk_damage_rects() [*]const i32 {
+    return @ptrCast(&web_damage);
+}
+
+/// The page drew a frame by other means (a snapshot, a new renderer): the
+/// next ztk_damage gives -1.
+export fn ztk_damage_forget() void {
+    web_history.forget();
 }
 
 export fn ztk_quads() [*]const scene.Quad {

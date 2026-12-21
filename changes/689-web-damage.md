@@ -1,0 +1,2 @@
+<!-- area: Web -->
+- **The WebGL 2 renderer draws only what changed** (ztk#689): a frame draws in the boxes of the damage of the scene, on the pixels that the canvas keeps, and a frame with no change draws nothing. One item that moves on a canvas of 1,365 items cost 389 ms of CPU in a second in place of 910 (headless Chromium with WebGL in software, 2026-12-21). A frame that a script makes with `update` in `ztk.eval` now shows at the next frame of the page.

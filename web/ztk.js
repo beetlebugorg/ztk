@@ -695,6 +695,72 @@ function webgl2(canvas, ex, alpha = false) {
   gl.uniform1i(gl.getUniformLocation(prog, "u_images"), 1);
   const uTarget = gl.getUniformLocation(prog, "u_target");
   let atlasVersion = -1;
+  // True when the next draw draws all.
+  let full = true;
+  // The quads of the scene, after the clear, in the scissor if set.
+  const paint = (n, w, h, c) => {
+    // A transparent canvas takes premultiplied alpha.
+    if (alpha) gl.clearColor(c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]);
+    else gl.clearColor(c[0], c[1], c[2], c[3]);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (n > 0) {
+      gl.useProgram(prog);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
+      gl.uniform2f(uTarget, w, h);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
+      if (runs === 0) {
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      } else {
+        // The quads in runs between the mesh quads, in paint order.
+        const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
+        gl.bindVertexArray(meshVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
+        gl.useProgram(meshProg);
+        gl.uniform2f(meshTarget, w, h);
+        let start = 0;
+        const quadRun = (end) => {
+          if (end <= start) return;
+          gl.useProgram(prog);
+          gl.bindVertexArray(vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          quadAttrs(start);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
+        };
+        for (let i = 0; i < runs; i++) {
+          quadRun(r[i * 3]);
+          if (r[i * 3 + 2] > 0) {
+            gl.useProgram(meshProg);
+            gl.bindVertexArray(meshVao);
+            // The paint of the quad: the floats of Quad (QUAD_BYTES each)
+            // and its shape, the u32 at float 37.
+            const at = ex.ztk_quads() + r[i * 3] * QUAD_BYTES;
+            const qf = new Float32Array(ex.memory.buffer, at, QUAD_BYTES / 4);
+            const paint = new Uint32Array(ex.memory.buffer, at, QUAD_BYTES / 4)[37] & 0xffff;
+            gl.uniform1i(meshU.u_paint, paint);
+            if (paint !== 0) {
+              gl.uniform4fv(meshU.u_qradii, qf.subarray(8, 12));
+              gl.uniform4fv(meshU.u_qborder, qf.subarray(12, 16));
+              gl.uniform4fv(meshU.u_qfill, qf.subarray(16, 20));
+              gl.uniform4fv(meshU.u_qgeo, qf.subarray(24, 28));
+              gl.uniform4fv(meshU.u_quv, qf.subarray(28, 32));
+              gl.uniform4fv(meshU.u_qparams, qf.subarray(32, 36));
+            }
+            gl.drawArrays(gl.TRIANGLES, r[i * 3 + 1], r[i * 3 + 2]);
+          }
+          start = r[i * 3] + 1;
+        }
+        quadRun(n);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        quadAttrs(0);
+      }
+    }
+    };
   return {
     name: "webgl2",
     draw(n, w, h) {
@@ -715,67 +781,33 @@ function webgl2(canvas, ex, alpha = false) {
       const c = new Float32Array(ex.memory.buffer, ex.ztk_clear_color(), 4);
       gl.viewport(0, 0, w, h);
       gl.disable(gl.SCISSOR_TEST);
-      // A transparent canvas takes premultiplied alpha.
-      if (alpha) gl.clearColor(c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]);
-      else gl.clearColor(c[0], c[1], c[2], c[3]);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      if (n > 0) {
-        gl.useProgram(prog);
-        gl.bindVertexArray(vao);
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_quads(), n * QUAD_BYTES), gl.STREAM_DRAW);
-        gl.uniform2f(uTarget, w, h);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const runs = ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
-        if (runs === 0) {
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-        } else {
-          // The quads in runs between the mesh quads, in paint order.
-          const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
-          gl.bindVertexArray(meshVao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
-          gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(ex.memory.buffer, ex.ztk_mesh_verts(), ex.ztk_mesh_vert_count() * MESH_BYTES), gl.STREAM_DRAW);
-          gl.useProgram(meshProg);
-          gl.uniform2f(meshTarget, w, h);
-          let start = 0;
-          const quadRun = (end) => {
-            if (end <= start) return;
-            gl.useProgram(prog);
-            gl.bindVertexArray(vao);
-            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-            quadAttrs(start);
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - start);
-          };
-          for (let i = 0; i < runs; i++) {
-            quadRun(r[i * 3]);
-            if (r[i * 3 + 2] > 0) {
-              gl.useProgram(meshProg);
-              gl.bindVertexArray(meshVao);
-              // The paint of the quad: the floats of Quad (QUAD_BYTES each)
-              // and its shape, the u32 at float 37.
-              const at = ex.ztk_quads() + r[i * 3] * QUAD_BYTES;
-              const qf = new Float32Array(ex.memory.buffer, at, QUAD_BYTES / 4);
-              const paint = new Uint32Array(ex.memory.buffer, at, QUAD_BYTES / 4)[37] & 0xffff;
-              gl.uniform1i(meshU.u_paint, paint);
-              if (paint !== 0) {
-                gl.uniform4fv(meshU.u_qradii, qf.subarray(8, 12));
-                gl.uniform4fv(meshU.u_qborder, qf.subarray(12, 16));
-                gl.uniform4fv(meshU.u_qfill, qf.subarray(16, 20));
-                gl.uniform4fv(meshU.u_qgeo, qf.subarray(24, 28));
-                gl.uniform4fv(meshU.u_quv, qf.subarray(28, 32));
-                gl.uniform4fv(meshU.u_qparams, qf.subarray(32, 36));
-              }
-              gl.drawArrays(gl.TRIANGLES, r[i * 3 + 1], r[i * 3 + 2]);
-            }
-            start = r[i * 3] + 1;
-          }
-          quadRun(n);
-          gl.bindVertexArray(vao);
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-          quadAttrs(0);
+      // The damage of the frame (ztk#689): the canvas keeps its pixels, so
+      // a frame where a part changed draws only in its boxes, each with a
+      // scissor; one where nothing changed draws nothing. A full draw
+      // comes with -1.
+      // The call records each frame, also a full one.
+      const d = ex.ztk_damage ? ex.ztk_damage(atlasVersion) : -1;
+      const nd = full ? -1 : d;
+      full = false;
+      if (nd === 0) return;
+      if (nd > 0) {
+        const r = new Int32Array(ex.memory.buffer, ex.ztk_damage_rects(), nd * 4).slice();
+        gl.enable(gl.SCISSOR_TEST);
+        for (let i = 0; i < nd; i++) {
+          const [x0, y0, x1, y1] = r.subarray(i * 4, i * 4 + 4);
+          // GL counts y from the bottom.
+          gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
+          paint(n, w, h, c);
         }
+        gl.disable(gl.SCISSOR_TEST);
+        return;
       }
+      paint(n, w, h, c);
+    },
+    // The next draw draws all: a snapshot or a lost context.
+    forget() {
+      full = true;
+      ex.ztk_damage_forget?.();
     },
     destroy() {
       gl.deleteBuffer(buf);
