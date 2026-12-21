@@ -1,6 +1,6 @@
 zig-out/
-.zig-cache/
-zig-cache/
+.zig-cache
+zig-cache
 dist/
 # The Tk source that tools/fetch-tk.tcl downloads.
 /.tk-src
