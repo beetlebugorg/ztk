@@ -2024,14 +2024,14 @@
 8.6	entry	.w bbox x	crc:1554036849	same
 8.6	entry	.w bbox 99999999999999999999	crc:2168340436	same
 8.6	entry	.w bbox 1.5	crc:1579695309	same
-8.6	entry	.w bbox -1	0 {3 -4 0 14} {}	differs
+8.6	entry	.w bbox -1	0 {3 -6 0 14} {}	differs
 8.6	entry	.w bbox end-1	crc:2370375665	same
 8.6	entry	.w bbox hé中	crc:4229543761	same
 8.6	entry	.w bbox -no_such_option	crc:609026093	same
 8.6	entry	.w bbox red	crc:318564516	same
-8.6	entry	.w bbox 10	0 {3 -4 0 14} {}	differs
+8.6	entry	.w bbox 10	0 {3 -6 0 14} {}	differs
 8.6	entry	.w bbox 1c	crc:2817187252	same
-8.6	entry	.w bbox -3	0 {3 -4 0 14} {}	differs
+8.6	entry	.w bbox -3	0 {3 -6 0 14} {}	differs
 8.6	entry	.w bbox .w	crc:197883047	same
 8.6	entry	.w bbox .	crc:3039457193	same
 8.6	entry	.w delete	crc:1738193483	same
@@ -3029,7 +3029,7 @@
 8.6	menu	.w clone {}	crc:1187040276	same
 8.6	menu	.w clone x	crc:2809249032	same
 8.6	menu	.w clone 99999999999999999999	crc:602565006	same
-8.6	menu	.w clone 1.5	1 {bad window path name "1.5"} {TK VALUE WINDOW_PATH}	differs
+8.6	menu	.w clone 1.5	crc:3226561885	same
 8.6	menu	.w clone -1	crc:912641146	same
 8.6	menu	.w clone end-1	crc:2411125448	same
 8.6	menu	.w clone hé中	crc:911541741	same
@@ -4082,19 +4082,19 @@
 8.6	scale	.w	crc:1515532442	same
 8.6	scale	.w configure	crc:2734631629	same
 8.6	scale	.w no_such_subcommand	crc:3757097408	same
-8.6	scale	.w coords	0 {35 18} {}	differs
+8.6	scale	.w coords	0 {35 -17} {}	differs
 8.6	scale	.w coords {}	crc:4052014778	same
 8.6	scale	.w coords x	crc:2820171735	same
 8.6	scale	.w coords 99999999999999999999	crc:4025822483	same
 8.6	scale	.w coords 1.5	crc:4025822483	same
-8.6	scale	.w coords -1	0 {35 18} {}	differs
+8.6	scale	.w coords -1	0 {35 -17} {}	differs
 8.6	scale	.w coords end-1	crc:1331741513	same
 8.6	scale	.w coords hé中	crc:2937656060	same
 8.6	scale	.w coords -no_such_option	crc:3308707645	same
 8.6	scale	.w coords red	crc:716220466	same
 8.6	scale	.w coords 10	crc:4025822483	same
 8.6	scale	.w coords 1c	crc:747542336	same
-8.6	scale	.w coords -3	0 {35 18} {}	differs
+8.6	scale	.w coords -3	0 {35 -17} {}	differs
 8.6	scale	.w coords .w	crc:2930381765	same
 8.6	scale	.w coords .	crc:3109049553	same
 8.6	scale	.w get	crc:1583389431	same
@@ -4564,14 +4564,14 @@
 8.6	spinbox	.w bbox x	crc:1131442617	same
 8.6	spinbox	.w bbox 99999999999999999999	crc:1984346924	same
 8.6	spinbox	.w bbox 1.5	crc:3485728468	same
-8.6	spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
+8.6	spinbox	.w bbox -1	0 {3 -6 0 14} {}	differs
 8.6	spinbox	.w bbox end-1	crc:41419685	same
 8.6	spinbox	.w bbox hé中	crc:134980850	same
 8.6	spinbox	.w bbox -no_such_option	crc:3388030394	same
 8.6	spinbox	.w bbox red	crc:4198659107	same
-8.6	spinbox	.w bbox 10	0 {3 -4 0 14} {}	differs
+8.6	spinbox	.w bbox 10	0 {3 -6 0 14} {}	differs
 8.6	spinbox	.w bbox 1c	crc:21126433	same
-8.6	spinbox	.w bbox -3	0 {3 -4 0 14} {}	differs
+8.6	spinbox	.w bbox -3	0 {3 -6 0 14} {}	differs
 8.6	spinbox	.w bbox .w	crc:3483872222	same
 8.6	spinbox	.w bbox .	crc:304517203	same
 8.6	spinbox	.w delete	crc:1738193483	same
@@ -5148,18 +5148,18 @@
 8.6	ttk::combobox	.w configure	0 crc:915:2247950382 {}	differs
 8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
-8.6	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
+8.6	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	differs
 8.6	ttk::combobox	.w bbox x	crc:206079831	same
 8.6	ttk::combobox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::combobox	.w bbox -1	0 {3 -4 0 14} {}	differs
+8.6	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	differs
 8.6	ttk::combobox	.w bbox end-1	crc:578763616	same
 8.6	ttk::combobox	.w bbox hé中	crc:2420020493	same
 8.6	ttk::combobox	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::combobox	.w bbox red	crc:3405560290	same
-8.6	ttk::combobox	.w bbox 10	0 {3 -4 0 14} {}	differs
+8.6	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	differs
 8.6	ttk::combobox	.w bbox 1c	crc:2346047543	same
-8.6	ttk::combobox	.w bbox -3	0 {3 -4 0 14} {}	differs
+8.6	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	differs
 8.6	ttk::combobox	.w bbox .w	crc:2812648545	same
 8.6	ttk::combobox	.w bbox .	crc:1165024652	same
 8.6	ttk::combobox	.w current	crc:2572673079	same
@@ -5468,18 +5468,18 @@
 8.6	ttk::entry	.w configure	0 crc:947:1332940387 {}	differs
 8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
-8.6	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
+8.6	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	differs
 8.6	ttk::entry	.w bbox x	crc:206079831	same
 8.6	ttk::entry	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::entry	.w bbox -1	0 {3 -4 0 14} {}	differs
+8.6	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	differs
 8.6	ttk::entry	.w bbox end-1	crc:578763616	same
 8.6	ttk::entry	.w bbox hé中	crc:2420020493	same
 8.6	ttk::entry	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::entry	.w bbox red	crc:3405560290	same
-8.6	ttk::entry	.w bbox 10	0 {3 -4 0 14} {}	differs
+8.6	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	differs
 8.6	ttk::entry	.w bbox 1c	crc:2346047543	same
-8.6	ttk::entry	.w bbox -3	0 {3 -4 0 14} {}	differs
+8.6	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	differs
 8.6	ttk::entry	.w bbox .w	crc:2812648545	same
 8.6	ttk::entry	.w bbox .	crc:1165024652	same
 8.6	ttk::entry	.w delete	crc:1738193483	same
@@ -7376,18 +7376,18 @@
 8.6	ttk::spinbox	.w configure	0 crc:1000:4235627124 {}	differs
 8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
-8.6	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	differs
 8.6	ttk::spinbox	.w bbox x	crc:206079831	same
 8.6	ttk::spinbox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	differs
 8.6	ttk::spinbox	.w bbox end-1	crc:578763616	same
 8.6	ttk::spinbox	.w bbox hé中	crc:2420020493	same
 8.6	ttk::spinbox	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::spinbox	.w bbox red	crc:3405560290	same
-8.6	ttk::spinbox	.w bbox 10	0 {3 -4 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	differs
 8.6	ttk::spinbox	.w bbox 1c	crc:2346047543	same
-8.6	ttk::spinbox	.w bbox -3	0 {3 -4 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	differs
 8.6	ttk::spinbox	.w bbox .w	crc:2812648545	same
 8.6	ttk::spinbox	.w bbox .	crc:1165024652	same
 8.6	ttk::spinbox	.w delete	crc:1738193483	same
@@ -7679,7 +7679,7 @@
 8.6	ttk::toggleswitch	.w get hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w get 10	0 2.0 {}	extension
+8.6	ttk::toggleswitch	.w get 10	0 13.0 {}	extension
 8.6	ttk::toggleswitch	.w get 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get -3	0 0.0 {}	extension
 8.6	ttk::toggleswitch	.w get .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	extension
@@ -7699,19 +7699,19 @@
 8.6	ttk::toggleswitch	.w set -3	0 {} {}	extension
 8.6	ttk::toggleswitch	.w set .w	1 crc:43:222060011 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w set .	1 crc:42:1163657461 {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w xcoord	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord	0 0 {}	extension
 8.6	ttk::toggleswitch	.w xcoord {}	1 crc:41:2239806466 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord x	1 crc:42:2847799847 {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w xcoord 99999999999999999999	0 21 {}	extension
-8.6	ttk::toggleswitch	.w xcoord 1.5	0 10 {}	extension
-8.6	ttk::toggleswitch	.w xcoord -1	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 99999999999999999999	0 1 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 1.5	0 0 {}	extension
+8.6	ttk::toggleswitch	.w xcoord -1	0 0 {}	extension
 8.6	ttk::toggleswitch	.w xcoord end-1	1 crc:46:4013171352 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord red	1 crc:44:149784131 {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w xcoord 10	0 18 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 10	0 1 {}	extension
 8.6	ttk::toggleswitch	.w xcoord 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w xcoord -3	0 8 {}	extension
+8.6	ttk::toggleswitch	.w xcoord -3	0 0 {}	extension
 8.6	ttk::toggleswitch	.w xcoord .w	1 crc:43:222060011 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord .	1 crc:42:1163657461 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w state	0 {} {}	extension
@@ -10495,7 +10495,7 @@
 8.6		image type -3	crc:523852216	same
 8.6		image type .w	crc:3122219815	same
 8.6		image type .	crc:1636822523	same
-8.6		image types	0 {bitmap icon photo} {}	differs
+8.6		image types	0 {photo bitmap icon} {}	differs
 8.6		image types {}	crc:2776406867	same
 8.6		image types x	crc:2776406867	same
 8.6		image types 99999999999999999999	crc:2776406867	same
@@ -13311,18 +13311,18 @@
 9.1	entry	.w configure	crc:1725483896	same
 9.1	entry	.w no_such_subcommand	crc:4117201932	same
 9.1	entry	.w bbox	crc:408851298	same
-9.1	entry	.w bbox {}	0 {3 -4 0 14} {}	differs
+9.1	entry	.w bbox {}	0 {3 -6 0 14} {}	differs
 9.1	entry	.w bbox x	crc:1554036849	same
-9.1	entry	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
+9.1	entry	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	differs
 9.1	entry	.w bbox 1.5	crc:1579695309	same
-9.1	entry	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	entry	.w bbox end-1	0 {3 -4 0 14} {}	differs
+9.1	entry	.w bbox -1	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox end-1	0 {3 -6 0 14} {}	differs
 9.1	entry	.w bbox hé中	crc:4229543761	same
 9.1	entry	.w bbox -no_such_option	crc:609026093	same
 9.1	entry	.w bbox red	crc:318564516	same
-9.1	entry	.w bbox 10	0 {3 -4 0 14} {}	differs
+9.1	entry	.w bbox 10	0 {3 -6 0 14} {}	differs
 9.1	entry	.w bbox 1c	crc:2817187252	same
-9.1	entry	.w bbox -3	0 {3 -4 0 14} {}	differs
+9.1	entry	.w bbox -3	0 {3 -6 0 14} {}	differs
 9.1	entry	.w bbox .w	crc:197883047	same
 9.1	entry	.w bbox .	crc:3039457193	same
 9.1	entry	.w delete	crc:1738193483	same
@@ -14320,7 +14320,7 @@
 9.1	menu	.w clone {}	crc:1187040276	same
 9.1	menu	.w clone x	crc:2809249032	same
 9.1	menu	.w clone 99999999999999999999	crc:602565006	same
-9.1	menu	.w clone 1.5	1 {bad window path name "1.5"} {TK VALUE WINDOW_PATH}	differs
+9.1	menu	.w clone 1.5	crc:3226561885	same
 9.1	menu	.w clone -1	crc:912641146	same
 9.1	menu	.w clone end-1	crc:2411125448	same
 9.1	menu	.w clone hé中	crc:911541741	same
@@ -15373,19 +15373,19 @@
 9.1	scale	.w	crc:1515532442	same
 9.1	scale	.w configure	crc:3926796010	same
 9.1	scale	.w no_such_subcommand	crc:3757097408	same
-9.1	scale	.w coords	0 {35 18} {}	differs
+9.1	scale	.w coords	0 {35 -17} {}	differs
 9.1	scale	.w coords {}	crc:4052014778	same
 9.1	scale	.w coords x	crc:2820171735	same
 9.1	scale	.w coords 99999999999999999999	0 {35 18} {}	differs
 9.1	scale	.w coords 1.5	0 {35 18} {}	differs
-9.1	scale	.w coords -1	0 {35 18} {}	differs
+9.1	scale	.w coords -1	0 {35 -17} {}	differs
 9.1	scale	.w coords end-1	crc:1331741513	same
 9.1	scale	.w coords hé中	crc:2937656060	same
 9.1	scale	.w coords -no_such_option	crc:3308707645	same
 9.1	scale	.w coords red	crc:716220466	same
 9.1	scale	.w coords 10	0 {35 18} {}	differs
 9.1	scale	.w coords 1c	crc:747542336	same
-9.1	scale	.w coords -3	0 {35 18} {}	differs
+9.1	scale	.w coords -3	0 {35 -17} {}	differs
 9.1	scale	.w coords .w	crc:2930381765	same
 9.1	scale	.w coords .	crc:3109049553	same
 9.1	scale	.w get	crc:1583389431	same
@@ -15851,18 +15851,18 @@
 9.1	spinbox	.w configure	crc:625046960	same
 9.1	spinbox	.w no_such_subcommand	crc:102517839	same
 9.1	spinbox	.w bbox	crc:408851298	same
-9.1	spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
+9.1	spinbox	.w bbox {}	0 {3 -6 0 14} {}	differs
 9.1	spinbox	.w bbox x	crc:1131442617	same
-9.1	spinbox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
+9.1	spinbox	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	differs
 9.1	spinbox	.w bbox 1.5	crc:3485728468	same
-9.1	spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	spinbox	.w bbox end-1	0 {3 -4 0 14} {}	differs
+9.1	spinbox	.w bbox -1	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox end-1	0 {3 -6 0 14} {}	differs
 9.1	spinbox	.w bbox hé中	crc:134980850	same
 9.1	spinbox	.w bbox -no_such_option	crc:3388030394	same
 9.1	spinbox	.w bbox red	crc:4198659107	same
-9.1	spinbox	.w bbox 10	0 {3 -4 0 14} {}	differs
+9.1	spinbox	.w bbox 10	0 {3 -6 0 14} {}	differs
 9.1	spinbox	.w bbox 1c	crc:21126433	same
-9.1	spinbox	.w bbox -3	0 {3 -4 0 14} {}	differs
+9.1	spinbox	.w bbox -3	0 {3 -6 0 14} {}	differs
 9.1	spinbox	.w bbox .w	crc:3483872222	same
 9.1	spinbox	.w bbox .	crc:304517203	same
 9.1	spinbox	.w delete	crc:1738193483	same
@@ -16439,18 +16439,18 @@
 9.1	ttk::combobox	.w configure	0 crc:911:3035672408 {}	differs
 9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::combobox	.w bbox	crc:408851298	same
-9.1	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
+9.1	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	differs
 9.1	ttk::combobox	.w bbox x	crc:206079831	same
-9.1	ttk::combobox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
+9.1	ttk::combobox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
 9.1	ttk::combobox	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::combobox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::combobox	.w bbox end-1	0 {3 -4 0 14} {}	differs
+9.1	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox end-1	0 {0 0 0 14} {}	differs
 9.1	ttk::combobox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::combobox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w bbox red	crc:3405560290	same
-9.1	ttk::combobox	.w bbox 10	0 {3 -4 0 14} {}	differs
+9.1	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	differs
 9.1	ttk::combobox	.w bbox 1c	crc:2346047543	same
-9.1	ttk::combobox	.w bbox -3	0 {3 -4 0 14} {}	differs
+9.1	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	differs
 9.1	ttk::combobox	.w bbox .w	crc:2812648545	same
 9.1	ttk::combobox	.w bbox .	crc:1165024652	same
 9.1	ttk::combobox	.w current	crc:4291182041	same
@@ -16759,18 +16759,18 @@
 9.1	ttk::entry	.w configure	0 crc:943:983140399 {}	differs
 9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::entry	.w bbox	crc:408851298	same
-9.1	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
+9.1	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	differs
 9.1	ttk::entry	.w bbox x	crc:206079831	same
-9.1	ttk::entry	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
+9.1	ttk::entry	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
 9.1	ttk::entry	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::entry	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::entry	.w bbox end-1	0 {3 -4 0 14} {}	differs
+9.1	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox end-1	0 {0 0 0 14} {}	differs
 9.1	ttk::entry	.w bbox hé中	crc:2420020493	same
 9.1	ttk::entry	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w bbox red	crc:3405560290	same
-9.1	ttk::entry	.w bbox 10	0 {3 -4 0 14} {}	differs
+9.1	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	differs
 9.1	ttk::entry	.w bbox 1c	crc:2346047543	same
-9.1	ttk::entry	.w bbox -3	0 {3 -4 0 14} {}	differs
+9.1	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	differs
 9.1	ttk::entry	.w bbox .w	crc:2812648545	same
 9.1	ttk::entry	.w bbox .	crc:1165024652	same
 9.1	ttk::entry	.w delete	crc:1738193483	same
@@ -18667,18 +18667,18 @@
 9.1	ttk::spinbox	.w configure	0 crc:1008:1926936120 {}	differs
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
-9.1	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox x	crc:206079831	same
-9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {3 -4 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::spinbox	.w bbox -1	0 {3 -4 0 14} {}	differs
-9.1	ttk::spinbox	.w bbox end-1	0 {3 -4 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox end-1	0 {0 0 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w bbox red	crc:3405560290	same
-9.1	ttk::spinbox	.w bbox 10	0 {3 -4 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox 1c	crc:2346047543	same
-9.1	ttk::spinbox	.w bbox -3	0 {3 -4 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	differs
 9.1	ttk::spinbox	.w bbox .w	crc:2812648545	same
 9.1	ttk::spinbox	.w bbox .	crc:1165024652	same
 9.1	ttk::spinbox	.w delete	crc:1738193483	same
@@ -18926,9 +18926,9 @@
 9.1		ttk::toggleswitch .w -width -1	crc:1619565830	same
 9.1		ttk::toggleswitch .w -width 1.5	crc:1619565830	same
 9.1		ttk::toggleswitch .w -width x	crc:1619565830	same
-9.1	ttk::toggleswitch	.w cget -width	0 0 {}	differs
+9.1	ttk::toggleswitch	.w cget -width	crc:4291182041	same
 9.1	ttk::toggleswitch	.w	crc:1515532442	same
-9.1	ttk::toggleswitch	.w configure	0 crc:439:2887698655 {}	differs
+9.1	ttk::toggleswitch	.w configure	0 crc:441:594008929 {}	differs
 9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::toggleswitch	.w switchstate	crc:3873242514	same
 9.1	ttk::toggleswitch	.w switchstate {}	crc:3971986550	same
@@ -18970,7 +18970,7 @@
 9.1	ttk::toggleswitch	.w get hé中	crc:3284073530	same
 9.1	ttk::toggleswitch	.w get -no_such_option	crc:1703653485	same
 9.1	ttk::toggleswitch	.w get red	crc:2564183644	same
-9.1	ttk::toggleswitch	.w get 10	0 2.0 {}	differs
+9.1	ttk::toggleswitch	.w get 10	0 13.0 {}	differs
 9.1	ttk::toggleswitch	.w get 1c	crc:4152087033	same
 9.1	ttk::toggleswitch	.w get -3	crc:2143301821	same
 9.1	ttk::toggleswitch	.w get .w	crc:1969182076	same
@@ -18990,19 +18990,19 @@
 9.1	ttk::toggleswitch	.w set -3	crc:4291182041	same
 9.1	ttk::toggleswitch	.w set .w	crc:2930381765	same
 9.1	ttk::toggleswitch	.w set .	crc:3109049553	same
-9.1	ttk::toggleswitch	.w xcoord	0 8 {}	differs
+9.1	ttk::toggleswitch	.w xcoord	crc:1583389431	same
 9.1	ttk::toggleswitch	.w xcoord {}	crc:4052014778	same
 9.1	ttk::toggleswitch	.w xcoord x	crc:2820171735	same
-9.1	ttk::toggleswitch	.w xcoord 99999999999999999999	0 21 {}	differs
-9.1	ttk::toggleswitch	.w xcoord 1.5	0 10 {}	differs
-9.1	ttk::toggleswitch	.w xcoord -1	0 8 {}	differs
+9.1	ttk::toggleswitch	.w xcoord 99999999999999999999	crc:3873242514	same
+9.1	ttk::toggleswitch	.w xcoord 1.5	crc:1583389431	same
+9.1	ttk::toggleswitch	.w xcoord -1	crc:1583389431	same
 9.1	ttk::toggleswitch	.w xcoord end-1	crc:1331741513	same
 9.1	ttk::toggleswitch	.w xcoord hé中	crc:2937656060	same
 9.1	ttk::toggleswitch	.w xcoord -no_such_option	crc:3308707645	same
 9.1	ttk::toggleswitch	.w xcoord red	crc:716220466	same
-9.1	ttk::toggleswitch	.w xcoord 10	0 18 {}	differs
+9.1	ttk::toggleswitch	.w xcoord 10	0 1 {}	differs
 9.1	ttk::toggleswitch	.w xcoord 1c	crc:747542336	same
-9.1	ttk::toggleswitch	.w xcoord -3	0 8 {}	differs
+9.1	ttk::toggleswitch	.w xcoord -3	crc:1583389431	same
 9.1	ttk::toggleswitch	.w xcoord .w	crc:2930381765	same
 9.1	ttk::toggleswitch	.w xcoord .	crc:3109049553	same
 9.1	ttk::toggleswitch	.w state	crc:4291182041	same
@@ -21786,7 +21786,7 @@
 9.1		image type -3	crc:2979162179	same
 9.1		image type .w	crc:586315822	same
 9.1		image type .	crc:2308959019	same
-9.1		image types	0 {bitmap icon photo} {}	differs
+9.1		image types	0 {photo bitmap icon} {}	differs
 9.1		image types {}	crc:2776406867	same
 9.1		image types x	crc:2776406867	same
 9.1		image types 99999999999999999999	crc:2776406867	same

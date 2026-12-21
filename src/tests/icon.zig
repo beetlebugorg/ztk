@@ -47,7 +47,7 @@ test "icon: the options, the type, the size, and the errors" {
     const cases = [_][2][]const u8{
         .{ "image create icon back -data {M19 12H5M12 19l-7-7 7-7} -stroke 2", "back" },
         .{ "list [image type back] [image width back] [image height back]", "icon 16 16" },
-        .{ "image types", "bitmap icon photo" },
+        .{ "image types", "photo bitmap icon" },
         .{ "back cget -stroke", "2.0" },
         .{ "back cget -viewbox", "0.0 0.0 24.0 24.0" },
         .{ "back configure -size 24; image width back", "24" },

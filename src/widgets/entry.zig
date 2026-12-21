@@ -1541,11 +1541,16 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             x1 = b[1];
         }
         const lh = paint.lineHeight(w.app, w.style.font);
-        const y = content.y + @divTrunc(content.h - lh, 2);
+        // Before a map the widget is 1 by 1, as in Tk: a classic entry
+        // centers the line in that height, so y is below 0, and the text
+        // area of a ttk entry falls to the origin.
+        const unmapped = w.geom.h <= 1;
+        const ox = if (unmapped and w.class.ttk) 0 else content.x;
+        const y = if (!unmapped) content.y + @divTrunc(content.h - lh, 2) else if (w.class.ttk) 0 else @divTrunc(w.geom.h - lh, 2);
         const shift = justifyShift(w, indexX(w, d.edit.len()), content.w, insertWidth(w));
         // In a run from right to left the cursor place of the next
         // character is at the left edge of this one.
-        return try ztcl.value.newList(a, &.{ .{ .int = content.x + @min(x0, x1) - left + shift }, .{ .int = y }, .{ .int = @as(i32, @intCast(@abs(x1 - x0))) }, .{ .int = lh } });
+        return try ztcl.value.newList(a, &.{ .{ .int = ox + @min(x0, x1) - left + shift }, .{ .int = y }, .{ .int = @as(i32, @intCast(@abs(x1 - x0))) }, .{ .int = lh } });
     }
     if (std.mem.eql(u8, sub, "scan")) {
         if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} scan mark|dragto x\"", .{w.path});

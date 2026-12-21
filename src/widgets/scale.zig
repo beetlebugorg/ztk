@@ -460,6 +460,10 @@ fn created(w: *Widget) ztcl.Error!void {
 // ---- Geometry ----
 
 const Geo = struct {
+    /// The pixel range of Tk before the clamp: the actual size less the
+    /// slider and the insets, below 0 for a widget that was never mapped
+    /// (1 by 1, as `winfo width` gives).
+    raw: i32 = 0,
     /// The track: the line from the first end to the last end, in widget coordinates.
     x0: i32,
     y0: i32,
@@ -539,7 +543,8 @@ fn classicGeo(w: *Widget) Geo {
         g.end = y;
         g.x0 = inset + bd + @divTrunc(sl, 2);
         g.y0 = g.trough + bd + @divTrunc(width, 2);
-        g.len = @max(w.geom.w - sl - 2 * inset - 2 * bd, 0);
+        g.raw = w.geom.w - sl - 2 * inset - 2 * bd;
+        g.len = @max(g.raw, 0);
         return g;
     }
     const vw = valueWidth(w);
@@ -556,7 +561,8 @@ fn classicGeo(w: *Widget) Geo {
     g.end = x;
     g.x0 = g.trough + bd + @divTrunc(width, 2);
     g.y0 = inset + bd + @divTrunc(sl, 2);
-    g.len = @max(w.geom.h - sl - 2 * inset - 2 * bd, 0);
+    g.raw = w.geom.h - sl - 2 * inset - 2 * bd;
+    g.len = @max(g.raw, 0);
     return g;
 }
 
@@ -593,6 +599,17 @@ fn posOf(w: *Widget, g: Geo, v: f64) i32 {
     if (to == from) return 0;
     const f = std.math.clamp((v - from) / (to - from), 0, 1);
     return @intFromFloat(@floor(f * @as(f64, @floatFromInt(g.len)) + 0.5));
+}
+
+/// The position of a value as `coords` of Tk gives it (tkScale.c,
+/// TkScaleValueToPixel): the share of the raw range, clamped first at 0
+/// and then at the range, so a range below 0 gives the range.
+fn tkPos(w: *Widget, g: Geo, v: f64) i32 {
+    const from = dbl(w, "-from");
+    const to = dbl(w, "-to");
+    var y: i32 = if (to == from) 0 else @intFromFloat(@round((v - from) * @as(f64, @floatFromInt(g.raw)) / (to - from)));
+    if (y < 0) y = 0 else if (y > g.raw) y = g.raw;
+    return y;
 }
 
 /// The value at a point of the widget.
@@ -814,7 +831,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             break :blk std.fmt.parseFloat(f64, t) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
         } else d.value;
         const g = geo(w);
-        const p = posOf(w, g, round(w, v));
+        const p = if (g.classic) tkPos(w, g, round(w, v)) else posOf(w, g, round(w, v));
         return .{ .str = if (horizontal(w)) try std.fmt.allocPrint(a, "{d} {d}", .{ g.x0 + p, g.y0 }) else try std.fmt.allocPrint(a, "{d} {d}", .{ g.x0, g.y0 + p }) };
     }
     if (std.mem.eql(u8, sub, "identify")) {
