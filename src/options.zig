@@ -115,6 +115,14 @@ pub const Spec = struct {
     /// The value of `cget` of Tk 8.6 under the classic look, where it
     /// differs from the default column (`-padx` of a menubutton).
     classic_now8: ?[]const u8 = null,
+    /// The value of `cget` of Tk 9.1 for a classic widget when the
+    /// script did not set the option, where it differs from the default
+    /// column: wish 9.1 gives some sizes in points, as `75p` for
+    /// `-length` of a scale (100 pixels at 96 dots per inch).
+    now9: ?[]const u8 = null,
+    /// The default column of `configure`, where it differs from the
+    /// default that ztk parses, as `{}` for `-proxyrelief`.
+    listed_default: ?[]const u8 = null,
     /// The option is not in `configure` and a script cannot name it. A
     /// `ttk` class has the options of its classic class this way, so the
     /// shared code reads them with their defaults.
@@ -856,6 +864,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const s = w.opts[i];
     if (s.set) return s.text;
     const sp = w.class.specs[i];
+    if (sp.now9) |n| if (it.tcl9() and !w.class.ttk) return n;
     if (classicOf(w, sp)) |d| {
         if (!it.tcl9()) if (sp.classic_now8) |n| return n;
         return d;
@@ -907,7 +916,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        .{ .str = classicOf(w, sp) orelse defaultOf(sp, it) },
+        .{ .str = sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it) },
         .{ .str = try a.dupe(u8, try textOf(w, it, i)) },
     });
 }
