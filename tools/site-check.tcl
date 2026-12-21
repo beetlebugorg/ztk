@@ -247,8 +247,10 @@ foreach cmd [lsort -unique [regexp -all -inline {"command": "[^"]+"} [readFile b
         set at [string first {<p class="ref-sg">Set and get</p><div class="tabs ref-langs">} $sec]
         if {$at < 0} { lappend bad "$page/#$o: no block Set and get"; continue }
         set tabs [regexp -all -inline {data-tab="([^"]+)"} [string range $sec $at end]]
-        set names [lmap {- n} [lrange $tabs 0 9] { set n }]
-        if {$names ne {Tcl C Zig Go Rust}} { lappend bad "$page/#$o: the block has the tabs $names"; continue }
+        # The tab C of the binding of ztk is "C (ztk)", and each block has
+        # a tab "Tk C API" (ztk#2468).
+        set names [lmap {- n} [lrange $tabs 0 11] { set n }]
+        if {$names ne {Tcl {C (ztk)} Zig Go Rust {Tk C API}}} { lappend bad "$page/#$o: the block has the tabs $names"; continue }
         incr blocks
     }
 }
