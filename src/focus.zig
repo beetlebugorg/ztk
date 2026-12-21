@@ -7,7 +7,14 @@
 //! gets the `background` bit on the toplevel. When the keyboard moves to
 //! the window of another toplevel, the focus goes to the last widget with
 //! the focus in that toplevel (`State.focus_last` of `wm.zig`), or to the
-//! toplevel, as in Tk. Traversal follows the
+//! toplevel, as in Tk. A move of the focus sends the events of the X
+//! server for a move between two windows of a tree, with the detail of
+//! each (`transition`): FocusOut from the old window up to the common
+//! parent, then FocusIn from there down to the new one, as in the Xlib
+//! manual, "Focus Events". The toplevels sit under one root, so a move
+//! between two toplevels goes up and down each whole chain, and the
+//! window that gains or loses the keyboard moves from or to that root.
+//! Traversal follows the
 //! depth-first order of the tree and stops at the widgets that accept
 //! the focus. `Tab` and `Shift-Tab` call `::ztk::priv::focus_move`
 //! through bindings on the tag `all`.
@@ -52,22 +59,93 @@ fn markStyle(w: *Widget) void {
     w.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
 }
 
-fn send(app: *App, t: bind.EventType, w: *Widget) void {
-    var ev: bind.WidgetEvent = .{ .type = t, .widget = w, .serial = 0 };
+fn send(app: *App, t: bind.EventType, w: *Widget, detail: []const u8) void {
+    var ev: bind.WidgetEvent = .{ .type = t, .widget = w, .serial = 0, .detail = detail };
     bind.deliver(app, &ev);
 }
 
 /// A FocusOut or FocusIn for the next pass of the loop (`App.focus_queue`).
-pub const Queued = struct { type: bind.EventType, path: []u8 };
+/// The detail is one of the static names of `Detail`.
+pub const Queued = struct { type: bind.EventType, path: []u8, detail: []const u8 = "" };
 
 /// Puts the event on the queue of the next pass. With no memory, it
 /// goes now.
-fn post(app: *App, t: bind.EventType, w: *Widget) void {
-    const path = app.gpa.dupe(u8, w.path) catch return send(app, t, w);
-    app.focus_queue.append(app.gpa, .{ .type = t, .path = path }) catch {
+fn post(app: *App, t: bind.EventType, w: *Widget, detail: []const u8) void {
+    const path = app.gpa.dupe(u8, w.path) catch return send(app, t, w, detail);
+    app.focus_queue.append(app.gpa, .{ .type = t, .path = path, .detail = detail }) catch {
         app.gpa.free(path);
-        send(app, t, w);
+        send(app, t, w, detail);
     };
+}
+
+/// The details of focus events (XFocusChangeEvent).
+const Detail = struct {
+    const ancestor = "NotifyAncestor";
+    const virtual = "NotifyVirtual";
+    const inferior = "NotifyInferior";
+    const nonlinear = "NotifyNonlinear";
+    const nonlinear_virtual = "NotifyNonlinearVirtual";
+};
+
+/// A window and its parents, up to its toplevel.
+fn chain(w: ?*Widget, buf: []*Widget) []*Widget {
+    var n: usize = 0;
+    var p = w;
+    while (p) |x| : (p = x.parent) {
+        if (n == buf.len) break;
+        buf[n] = x;
+        n += 1;
+        if (x.class.is_toplevel) break;
+    }
+    return buf[0..n];
+}
+
+/// Sends the FocusOut and FocusIn events of a move from `old` to `new`,
+/// on the queue of the next pass with `queued`, else now. A null window
+/// is the root above the toplevels. With `gone`, the old window is
+/// deleted and `old` is its parent: the chain of the old window is that
+/// of `old` shifted by one, and the deleted window gets no event.
+fn transition(app: *App, old: ?*Widget, gone: bool, new: ?*Widget, queued: bool) void {
+    var abuf: [64]*Widget = undefined;
+    var bbuf: [64]*Widget = undefined;
+    const ca = chain(old, &abuf);
+    const cb = chain(new, &bbuf);
+    var ci: ?usize = null;
+    var cj: ?usize = null;
+    outer: for (ca, 0..) |a, i| for (cb, 0..) |b, j| if (a == b) {
+        ci = i;
+        cj = j;
+        break :outer;
+    };
+    const off: usize = @intFromBool(gone);
+    const from_root = old == null;
+    // The old window is a parent of the new one, or the reverse.
+    const down = from_root or (ci != null and ci.? + off == 0);
+    const up = new == null or (cj != null and cj.? == 0);
+    const emit = struct {
+        fn f(a: *App, t: bind.EventType, w: *Widget, d: []const u8, q: bool) void {
+            if (!w.alive()) return;
+            if (q) post(a, t, w, d) else send(a, t, w, d);
+        }
+    }.f;
+    if (!down) {
+        const stop = ci orelse ca.len;
+        for (ca[0..stop], 0..) |w, i| {
+            const d = if (up) (if (i + off == 0) Detail.ancestor else Detail.virtual) else if (i + off == 0) Detail.nonlinear else Detail.nonlinear_virtual;
+            emit(app, .focus_out, w, d, queued);
+        }
+    } else if (!from_root) {
+        emit(app, .focus_out, ca[0], Detail.inferior, queued);
+    }
+    const nw = new orelse return;
+    if (up) return emit(app, .focus_in, nw, Detail.inferior, queued);
+    const stop = if (from_root) cb.len else cj orelse cb.len;
+    var j = stop;
+    while (j > 0) {
+        j -= 1;
+        const d = if (down) (if (j == 0) Detail.ancestor else Detail.virtual) else if (j == 0) Detail.nonlinear else Detail.nonlinear_virtual;
+        emit(app, .focus_in, cb[j], d, queued);
+    }
 }
 
 /// Gives the events of the queue, in order. An event of a widget that is
@@ -81,7 +159,7 @@ pub fn runQueued(app: *App) void {
     app.focus_queue.replaceRangeAssumeCapacity(0, n, &.{});
     for (items) |e| {
         defer app.gpa.free(e.path);
-        if (app.find(e.path)) |w| send(app, e.type, w);
+        if (app.find(e.path)) |w| send(app, e.type, w, e.detail);
     }
 }
 
@@ -116,18 +194,19 @@ pub fn set(app: *App, w: ?*Widget) void {
         if (old) |o| if (o.alive()) embedded(o, false);
         if (w) |n| if (n.alive() and f.current == n) embedded(n, true);
     }
-    if (old) |o| {
-        if (o.alive()) {
-            o.state.focus = false;
-            markStyle(o);
-            post(app, .focus_out, o);
-        }
+    const o_live: ?*Widget = if (old) |o| (if (o.alive()) o else null) else null;
+    const n_live: ?*Widget = if (w) |n| (if (n.alive() and f.current == n) n else null) else null;
+    if (o_live) |o| {
+        o.state.focus = false;
+        markStyle(o);
     }
+    if (n_live) |n| {
+        n.state.focus = true;
+        markStyle(n);
+    }
+    if (o_live != null or n_live != null) transition(app, o_live, false, n_live, true);
     if (w) |n| {
         if (n.alive() and f.current == n) {
-            n.state.focus = true;
-            markStyle(n);
-            post(app, .focus_in, n);
             // The screen readers of the system follow the focus.
             if (n.alive()) if (app.winOf(n.toplevel())) |win| app.platform.accessFocus(win, @import("a11y.zig").idOf(n.path));
         }
@@ -168,10 +247,10 @@ pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
         app.wmOf(old_top).focus_last = c;
         const last = app.wmOf(top).focus_last;
         const target = if (last) |l| (if (l.alive() and l.toplevel() == top) l else top) else top;
-        if (f.window_focused) {
+        const was = f.window_focused;
+        if (was) {
             c.state.focus = false;
             markStyle(c);
-            send(app, .focus_out, c);
         }
         f.current = target;
         f.window_focused = true;
@@ -181,7 +260,7 @@ pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
         markStyle(top);
         target.state.focus = true;
         markStyle(target);
-        send(app, .focus_in, target);
+        transition(app, if (was) c else null, false, target, false);
         return;
     };
     // The loss of a window after the gain of another one changes nothing.
@@ -197,13 +276,13 @@ pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
             c.state.focus = true;
             markStyle(c);
         }
-        send(app, .focus_in, target);
+        transition(app, null, false, target, false);
     } else {
         if (f.current) |c| {
             c.state.focus = false;
             markStyle(c);
         }
-        send(app, .focus_out, target);
+        transition(app, target, false, null, false);
     }
 }
 
@@ -275,13 +354,22 @@ pub fn prev(app: *App, w: *Widget) *Widget {
     return w;
 }
 
-/// Clears the focus of a widget that is deleted. No event runs.
+/// Clears the focus of a widget that is deleted. The events of the move
+/// to its toplevel wait for the next pass.
 pub fn forget(app: *App, w: *Widget) void {
     // As in wish, the focus goes to the toplevel of a destroyed focus
     // widget, while that toplevel lives (#699).
     if (app.focus.current == w) {
         const top = w.toplevel();
         app.focus.current = if (top != w and top.alive()) top else null;
+        // The events of a move from the deleted window to its toplevel
+        // come at the next pass: FocusOut up the parents, then FocusIn of
+        // the toplevel, as Tk gives them.
+        if (app.focus.current) |t| if (app.focus.window_focused) if (w.parent) |p| if (p.alive()) {
+            t.state.focus = true;
+            markStyle(t);
+            transition(app, p, true, t, true);
+        };
     }
     if (app.root) |r| if (app.wmOf(r).focus_last == w) {
         app.wmOf(r).focus_last = null;

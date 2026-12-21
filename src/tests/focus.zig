@@ -45,6 +45,27 @@ test "focus: events and the state bit" {
     try t.expect(!h.app.find(".a").?.state.focus);
 }
 
+test "focus: the events of a move carry the detail of X, up and down the tree (ztk#1851)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // The sequences of the Tk 8.6.16 test binary for the same moves.
+    _ = try h.eval("frame .f; frame .f.g; frame .g -takefocus 1; grid .f .g; pack .f.g; toplevel .t; frame .t.e; pack .t.e; bind all <FocusIn> {lappend log [list in %W %d]}; bind all <FocusOut> {lappend log [list out %W %d]}; focus .a; update; set log {}");
+    _ = try h.eval("focus .f.g; update");
+    try t.expectEqualStrings("{out .a NotifyNonlinear} {in .f NotifyNonlinearVirtual} {in .f.g NotifyNonlinear}", try log(&h));
+    _ = try h.eval("set log {}; focus .f; update");
+    try t.expectEqualStrings("{out .f.g NotifyAncestor} {in .f NotifyInferior}", try log(&h));
+    _ = try h.eval("set log {}; focus .f.g; update");
+    try t.expectEqualStrings("{out .f NotifyInferior} {in .f.g NotifyAncestor}", try log(&h));
+    _ = try h.eval("set log {}; focus .; update");
+    try t.expectEqualStrings("{out .f.g NotifyAncestor} {out .f NotifyVirtual} {in . NotifyInferior}", try log(&h));
+    _ = try h.eval("focus .f.g; update; set log {}; focus -force .t.e; update");
+    try t.expectEqualStrings("{out .f.g NotifyNonlinear} {out .f NotifyNonlinearVirtual} {out . NotifyNonlinearVirtual} {in .t NotifyNonlinearVirtual} {in .t.e NotifyNonlinear}", try log(&h));
+    // A deleted focus window gives the focus to its toplevel.
+    _ = try h.eval("focus -force .f.g; update; set log {}; destroy .f.g; update");
+    try t.expectEqualStrings("{out .f NotifyVirtual} {in . NotifyInferior}", try log(&h));
+}
+
 test "focus: key events go to the focus widget, or to the toplevel" {
     var h: Harness = undefined;
     try setup(&h);
