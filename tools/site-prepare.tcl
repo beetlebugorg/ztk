@@ -365,7 +365,12 @@ if {$ztclProg ne "" && $chromeProg ne ""} {
         fail "the Ember guide needs a ztcl program (ZTCL) and a Chromium (CHROME)"
     }
 }
-if {![info exists noGuide]} {
+# The mark of a site with no guide, which tools/site.tcl reads.
+set mark [file join $out no-guide.txt]
+file delete $mark
+if {[info exists noGuide]} {
+    close [open $mark w]
+} else {
     file delete -force $guide
     file mkdir $guide
     foreach f {guide-letter.html guide-poster.html ember-guide-letter.pdf ember-guide-poster.pdf ember.tokens.json ember.light.tokens.json ember.dark.tokens.json ember.sets.tokens.json ember.spec.json hero-light.png hero-dark.png fonts shots} {

@@ -15,15 +15,21 @@
 #   <source media=M srcset=D.png><source type="image/webp" srcset=L.webp>
 #   <img src=L.png></picture>
 #
+# With -no-guide it skips the empty PNGs of a folder guide/, which
+# tools/site-prepare.tcl writes on a host with no Chromium. Each other
+# empty PNG is an error.
+#
 # A browser with no WebP takes the PNG. An img outside a <picture> keeps
 # its PNG, as a script or a style can work on it.
 #
-#   ztk --headless --allow file,channels tools/site-webp.tcl OUT
+#   ztk --headless --allow file,channels tools/site-webp.tcl ?-no-guide? OUT
 #
 # It prints the count of pictures and the bytes of the PNG and the WebP.
 
+set noGuide [expr {[lindex $argv 0] eq "-no-guide"}]
+if {$noGuide} { set argv [lrange $argv 1 end] }
 if {[llength $argv] != 1} {
-    puts stderr "usage: site-webp.tcl OUT"
+    puts stderr "usage: site-webp.tcl ?-no-guide? OUT"
     exit 2
 }
 set out [file normalize [lindex $argv 0]]
@@ -45,9 +51,14 @@ proc walk {dir pattern} {
 }
 
 set npng 0
+set nskip 0
 set pngBytes 0
 set webpBytes 0
 foreach png [walk $out *.png] {
+    if {$noGuide && [file size $png] == 0 && [file tail [file dirname $png]] eq "guide"} {
+        incr nskip
+        continue
+    }
     set webp [file rootname $png].webp
     image create photo pic -file $png
     pic write $webp -format webp
@@ -56,6 +67,8 @@ foreach png [walk $out *.png] {
     incr pngBytes [file size $png]
     incr webpBytes [file size $webp]
 }
+
+if {$nskip} { puts "site-webp: skip: no Chromium: $nskip empty pictures of the guide" }
 
 # The file of the URL `url` in the page `page`, or "" for a URL that is
 # not a local PNG.
