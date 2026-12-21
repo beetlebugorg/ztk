@@ -36,3 +36,4 @@ The pages:
 - [Canvas item types](canvas-items.md): `Tk_CreateItemType`, the coordinates of a canvas, the redraw, the tags, and the outline of an item.
 - [Canvas PostScript](canvas-postscript.md): a path, a font, a stipple, and a bitmap in PostScript, and `Tk_CreateSmoothMethod`.
 - [PostScript of images](postscript.md): the `Tk_Postscript` functions of the postscript proc of an image type.
+- [Configuration specs](configspec.md): `Tk_ConfigureWidget`, `Tk_ConfigureInfo`, `Tk_ConfigureValue`, and `Tk_FreeOptions` of the old `Tk_ConfigSpec` tables.
