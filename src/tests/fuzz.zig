@@ -17,7 +17,9 @@ test "fuzz: the errors of tk, font, and winfo match wish 8.6 (#2400)" {
         .{ "tk inactive x", "1 {bad option \"x\": must be reset} {TCL LOOKUP INDEX option x}" },
         .{ "tk busy {}", "1 {ambiguous option \"\": must be cget, configure, current, forget, hold, or status} {TCL LOOKUP INDEX option {}}" },
         .{ "tk busy", "1 {wrong # args: should be \"tk busy options ?arg arg ...?\"} {TCL WRONGARGS}" },
-        .{ "tk useinputmethods 1.5", "0 1" },
+        // 1.5 is true, but only X11 has input methods: Tk gives 0 on
+        // Windows and macOS (tk-4.7).
+        .{ "expr {[tk useinputmethods 1.5] == ([tk windowingsystem] eq {x11})}", "0 1" },
         .{ "font delete nofont", "1 {named font \"nofont\" doesn't exist} {TK LOOKUP FONT nofont}" },
         .{ "font metrics {}", "1 {font \"\" doesn't exist} {TK LOOKUP FONT {}}" },
         .{ "font metrics -1", "1 {bad option \"-1\": must be -family, -size, -weight, -slant, -underline, or -overstrike} {TCL LOOKUP INDEX option -1}" },
