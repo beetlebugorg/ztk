@@ -1,6 +1,6 @@
 # The Tk C API: more values
 
-The functions that parse and name more of the small values of widget options, after [Values of options](values.md): the object forms of an anchor and a justification, a cap style, a join style, a dash pattern, a screen distance, and the words of a scroll command. libztk does not have them yet, so the example runs only on Tk, as [the index](README.md) tells.
+The functions that parse and name more of the small values of widget options, after [Values of options](values.md): the object forms of an anchor, a justification, and a relief, a cap style, a join style, a dash pattern, a screen distance, and the words of a scroll command. libztk does not have them yet, so the example runs only on Tk, as [the index](README.md) tells.
 
 One example shows each function of the page:
 
@@ -99,6 +99,22 @@ Parses the justification of OBJPTR as `Tk_GetJustify` does, and keeps it in OBJP
 **Memory.** The caller owns OBJPTR.
 
 **Errors.** TCL_ERROR as `Tk_GetJustify`.
+
+**Versions.** Tk 8.6, 9.0, and 9.1.
+
+## `Tk_GetReliefFromObj`
+
+**Not in libztk yet.**
+
+```c
+int Tk_GetReliefFromObj(Tcl_Interp *interp, Tcl_Obj *objPtr, int *reliefPtr);
+```
+
+Parses the relief of OBJPTR, as `Tk_GetRelief` of [Values of options](values.md) does, and keeps it in the internal form of OBJPTR for the next call.
+
+**Memory.** The caller owns OBJPTR.
+
+**Errors.** TCL_ERROR as `Tk_GetRelief`.
 
 **Versions.** Tk 8.6, 9.0, and 9.1.
 

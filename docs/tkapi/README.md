@@ -42,3 +42,4 @@ The pages:
 - [More window functions](windows-more.md): make, find, stack, and move windows, the grid, the X error handlers, and the inactive time.
 - [Font objects](fonts-obj.md): `Tk_AllocFontFromObj`, `Tk_GetFontFromObj`, `Tk_FreeFontFromObj`, and `Tk_FontId`.
 - [Styles and elements](styles.md): the style engines, their elements, and the styles of `Tk_GetStyle`.
+- [Main program and console](main.md): `Tk_MainEx`, `Tk_ParseArgv`, `Tk_SafeInit`, the console window, and the old forms of the photo functions.
