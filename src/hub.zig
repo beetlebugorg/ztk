@@ -30,6 +30,10 @@ pub const Hub = struct {
     /// A child app went: after the collection, the free memory of malloc
     /// goes back to the system (`giveBack`).
     trim_due: bool = false,
+    /// The class bindings that the apps share, from the first app, read
+    /// only (`bind.Table.share`). Null until the first app has its
+    /// commands.
+    binds: ?*@import("bind.zig").Table = null,
 
     pub fn create(gpa: std.mem.Allocator) !*Hub {
         const h = try gpa.create(Hub);
@@ -38,6 +42,10 @@ pub const Hub = struct {
     }
 
     pub fn destroy(h: *Hub) void {
+        if (h.binds) |b| {
+            b.deinit();
+            h.gpa.destroy(b);
+        }
         h.apps.deinit(h.gpa);
         h.gpa.destroy(h);
     }

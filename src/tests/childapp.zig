@@ -193,3 +193,33 @@ test "child: the end of a child app gives free memory back after the collection 
     try t.expect(!h.app.hub.trim_due);
     try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
 }
+
+test "child: the apps share the class bindings, and a change stays in its app (ztk#2449)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    const shared = h.app.hub.binds orelse return error.TestUnexpectedResult;
+    try t.expect(shared.tags.contains("Button"));
+    try t.expect(!h.app.bindings.tags.contains("Button"));
+    _ = try h.eval("interp create a; load {} Tk a; interp create b; load {} Tk b");
+    const kid = @import("../app.zig").App.of(h.it.children.get("a").?.it);
+    try t.expect(!kid.bindings.tags.contains("Button"));
+    const before = try h.it.alloc().dupe(u8, try h.eval("bind Button <Enter>"));
+    try t.expectEqualStrings(before, try h.eval("a eval {bind Button <Enter>}"));
+    // A change in a copies the tag into a, and only a sees it.
+    _ = try h.eval("a eval {bind Button <Enter> {set ::hit 1}; bind Button <Leave> {}}");
+    try t.expectEqualStrings("set ::hit 1", try h.eval("a eval {bind Button <Enter>}"));
+    try t.expectEqualStrings("", try h.eval("a eval {bind Button <Leave>}"));
+    try t.expectEqualStrings(before, try h.eval("b eval {bind Button <Enter>}"));
+    try t.expectEqualStrings(before, try h.eval("bind Button <Enter>"));
+    try t.expect((try h.eval("b eval {bind Button <Leave>}")).len > 0);
+    // The binding of a runs on an event in a.
+    _ = try h.eval("a eval {button .x; pack .x; update; event generate .x <Enter>; update}");
+    try t.expectEqualStrings("1", try h.eval("a eval {set ::hit}"));
+    try t.expectEqualStrings("0", try h.eval("b eval {info exists ::hit}"));
+    // A change in the first app stays there too.
+    _ = try h.eval("bind Button <Enter> {set ::own 1}");
+    try t.expectEqualStrings(before, try h.eval("b eval {bind Button <Enter>}"));
+    _ = try h.eval("interp delete a; interp delete b");
+}

@@ -720,6 +720,7 @@ pub const App = struct {
             app.stats.rings = g;
         }
         try cmds.register(app);
+        try app.shareBindings();
         {
             const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
             app.render = try render_thread.RenderThread.init(gpa, opts.io orelse undefined, mode, app.platform.target(app.window.?));
@@ -965,6 +966,19 @@ pub const App = struct {
         // The owner goes last: the apps of child interpreters end first.
         if (app.hub_owned) app.hub.destroy();
         app.gpa.destroy(app);
+    }
+
+    /// The class bindings of the library go to the hub: the first app
+    /// gives its own, and each later app frees the tags that are the same
+    /// and reads them from the hub. A change of a tag in one app copies
+    /// the tag into that app first (`bind.Table`, ztk#2449).
+    fn shareBindings(app: *App) !void {
+        if (app.hub.binds) |b| return app.bindings.dedupe(b);
+        if (!app.hub_owned) return;
+        const b = try app.hub.gpa.create(bind.Table);
+        b.* = bind.Table.init(app.hub.gpa);
+        app.hub.binds = b;
+        try app.bindings.share(b);
     }
 
     /// The App of an interpreter. It reads the `user` field of the

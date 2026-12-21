@@ -694,6 +694,12 @@ pub const Table = struct {
     /// The interpreter of the held parts, from the first `setValue`.
     it: ?*ztcl.Interp = null,
     tags: std.StringHashMapUnmanaged(std.ArrayListUnmanaged(Entry)) = .empty,
+    /// The class bindings that the apps of a hub share (`share`), read
+    /// only. A tag of `tags` hides the same tag of the base, and the first
+    /// change of a tag of the base copies it into `tags` (`ownTag`).
+    base: ?*const Table = null,
+
+    const List = std.ArrayListUnmanaged(Entry);
 
     pub fn init(gpa: std.mem.Allocator) Table {
         return .{ .gpa = gpa };
@@ -722,8 +728,88 @@ pub const Table = struct {
         e.parts = null;
     }
 
+    /// The entries of a tag: its own, or else those of the base.
+    fn listOf(t: *const Table, tag: []const u8) ?*List {
+        if (t.tags.getPtr(tag)) |l| return l;
+        // The base is read only: a caller of a base entry reads it.
+        if (t.base) |b| return b.tags.getPtr(tag);
+        return null;
+    }
+
+    /// Copies a tag of the base into the table, before its first change.
+    fn ownTag(t: *Table, tag: []const u8) !void {
+        if (t.tags.contains(tag)) return;
+        const b = t.base orelse return;
+        const src = b.tags.get(tag) orelse return;
+        var l: List = .empty;
+        errdefer {
+            for (l.items) |*e| t.freeEntry(e);
+            l.deinit(t.gpa);
+        }
+        try l.ensureTotalCapacity(t.gpa, src.items.len);
+        for (src.items) |e| {
+            const script = try t.gpa.dupe(u8, e.script);
+            errdefer t.gpa.free(script);
+            l.appendAssumeCapacity(.{ .pattern = try e.pattern.dupe(t.gpa), .script = script, .has_percent = e.has_percent });
+        }
+        const key = try t.gpa.dupe(u8, tag);
+        errdefer t.gpa.free(key);
+        try t.tags.put(t.gpa, key, l);
+    }
+
+    /// Moves each class tag of `t` with no held part into `shared`, the
+    /// base of the hub: the first app gives its class bindings (ztk#2449).
+    pub fn share(t: *Table, shared: *Table) !void {
+        var names: std.ArrayListUnmanaged([]const u8) = .empty;
+        defer names.deinit(t.gpa);
+        var iter = t.tags.iterator();
+        while (iter.next()) |e| if (shareable(e.key_ptr.*, e.value_ptr.items)) try names.append(t.gpa, e.key_ptr.*);
+        try shared.tags.ensureUnusedCapacity(shared.gpa, @intCast(names.items.len));
+        for (names.items) |n| {
+            const kv = t.tags.fetchRemove(n).?;
+            shared.tags.putAssumeCapacity(kv.key, kv.value);
+        }
+        t.base = shared;
+    }
+
+    /// Frees each tag of `t` that is the same as the tag of `shared`, so
+    /// the app of a child reads it from the base of the hub.
+    pub fn dedupe(t: *Table, shared: *const Table) !void {
+        t.base = shared;
+        var names: std.ArrayListUnmanaged([]const u8) = .empty;
+        defer names.deinit(t.gpa);
+        var iter = t.tags.iterator();
+        while (iter.next()) |e| {
+            const b = shared.tags.get(e.key_ptr.*) orelse continue;
+            if (shareable(e.key_ptr.*, e.value_ptr.items) and sameList(e.value_ptr.items, b.items)) try names.append(t.gpa, e.key_ptr.*);
+        }
+        for (names.items) |n| {
+            const kv = t.tags.fetchRemove(n).?;
+            var l = kv.value;
+            for (l.items) |*e| t.freeEntry(e);
+            l.deinit(t.gpa);
+            t.gpa.free(kv.key);
+        }
+    }
+
+    /// A tag of a class or of `all`, not of a widget path, with no held
+    /// command value.
+    fn shareable(tag: []const u8, items: []const Entry) bool {
+        if (tag.len == 0 or tag[0] == '.') return false;
+        for (items) |e| if (e.parts != null) return false;
+        return true;
+    }
+
+    fn sameList(a: []const Entry, b: []const Entry) bool {
+        if (a.len != b.len) return false;
+        for (a, b) |x, y| {
+            if (!x.pattern.eql(y.pattern) or !std.mem.eql(u8, x.script, y.script)) return false;
+        }
+        return true;
+    }
+
     fn entryOf(t: *Table, tag: []const u8, p: Pattern) ?*Entry {
-        const l = t.tags.getPtr(tag) orelse return null;
+        const l = t.listOf(tag) orelse return null;
         for (l.items) |*e| if (e.pattern.eql(p)) return e;
         return null;
     }
@@ -732,6 +818,7 @@ pub const Table = struct {
     /// item is one, keeps its command: the binding holds it as a part,
     /// and an append ("+script") to such a binding adds a part.
     pub fn setValue(t: *Table, it: *ztcl.Interp, tag: []const u8, p: Pattern, v: Value) !void {
+        try t.ownTag(tag);
         const text = it.str(v) catch return error.OutOfMemory;
         const append = text.len > 0 and text[0] == '+';
         const held = !append and it.holdsCommandValue(v);
@@ -767,6 +854,7 @@ pub const Table = struct {
     /// Sets, appends to ("+script"), or deletes ("") a binding.
     pub fn set(t: *Table, tag: []const u8, p: Pattern, script: []const u8) !void {
         const gpa = t.gpa;
+        try t.ownTag(tag);
         const append = script.len > 0 and script[0] == '+';
         const body = if (append) script[1..] else script;
         var entries: *std.ArrayListUnmanaged(Entry) = undefined;
@@ -801,14 +889,14 @@ pub const Table = struct {
     }
 
     pub fn get(t: *const Table, tag: []const u8, p: Pattern) ?[]const u8 {
-        const entries = t.tags.get(tag) orelse return null;
+        const entries = t.listOf(tag) orelse return null;
         for (entries.items) |e| if (e.pattern.eql(p)) return e.script;
         return null;
     }
 
     /// The patterns of a tag, newest first. The caller frees the slice.
     pub fn list(t: *const Table, tag: []const u8, gpa: std.mem.Allocator) ![]Pattern {
-        const l = t.tags.get(tag) orelse return try gpa.alloc(Pattern, 0);
+        const l = t.listOf(tag) orelse return try gpa.alloc(Pattern, 0);
         const out = try gpa.alloc(Pattern, l.items.len);
         for (l.items, 0..) |e, i| out[l.items.len - 1 - i] = e.pattern;
         return out;
@@ -878,7 +966,7 @@ pub const Table = struct {
     }
 
     fn matchEntry(t: *Table, tag: []const u8, ev: *const WidgetEvent) ?*Entry {
-        const l = t.tags.getPtr(tag) orelse return null;
+        const l = t.listOf(tag) orelse return null;
         var best: ?*Entry = null;
         var best_rank: u64 = 0;
         for (l.items) |*e| {
@@ -902,7 +990,7 @@ pub const Table = struct {
 
     /// True when the tag has a binding for a key press or a key release.
     pub fn hasKeyBinding(t: *const Table, tag: []const u8) bool {
-        const l = t.tags.get(tag) orelse return false;
+        const l = t.listOf(tag) orelse return false;
         for (l.items) |e| if (isKeyType(e.pattern.type)) return true;
         return false;
     }
@@ -914,6 +1002,11 @@ pub const Table = struct {
             l.deinit(t.gpa);
             t.gpa.free(kv.key);
         }
+        // A tag of the base stays hidden: an empty list of its own.
+        if (t.base) |b| if (b.tags.contains(tag)) {
+            const key = t.gpa.dupe(u8, tag) catch return;
+            t.tags.put(t.gpa, key, .empty) catch t.gpa.free(key);
+        };
     }
 };
 
