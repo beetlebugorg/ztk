@@ -43,7 +43,11 @@
 # 4. A check that fails runs on main too, at the same commit. When each
 #    failed check fails on main too, the land goes on, and the comment
 #    names those checks. GITDIR/ztk-land/main-SHA.tsv keeps the states of
-#    main, so a check runs at most once for each commit of main.
+#    main, so a check runs at most once for each commit of main, and
+#    main-SHA.CHECK.fail keeps the failure lines of each check that fails.
+#    A branch whose log of the check has a failure line that main has not
+#    fails the land: a break inside a check that is already broken does
+#    not hide.
 # 5. Fetch main again. When main moved during the checks, go back to
 #    step 2 (at most -tries times). Then push to main with a fast-forward.
 # 6. For each #N in the messages of the commits, comment on issue N:
@@ -121,7 +125,7 @@ namespace eval land {
     variable checks {
         build      {{} {zig build}}
         unit       {{} {zig build test}}
-        repo       {{} {tclsh tools/check-repo.tcl}}
+        repo       {{} {tclsh tools/check-repo.tcl && tclsh tests/land-fails.tcl}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}
@@ -336,8 +340,8 @@ proc land::runChecks {wt names wrap logs} {
 # most once for each commit of main.
 proc land::onMain {dir base names wrap} {
     set f [file join $dir main-$base.tsv]
-    foreach old [glob -nocomplain -directory $dir main-*.tsv] {
-        if {$old ne $f} {file delete $old}
+    foreach old [glob -nocomplain -directory $dir main-*.tsv main-*.fail] {
+        if {![string match main-$base.* [file tail $old]]} {file delete $old}
     }
     set known [dict create]
     if {[file exists $f]} {
@@ -372,6 +376,11 @@ proc land::onMain {dir base names wrap} {
                 set st [expr {[dict exists $got $n] ? [dict get $got $n] : "unknown"}]
                 dict set known $n $st
                 if {$st ne "unknown"} {puts $ch "$n $st"}
+                if {$st eq "fail"} {
+                    set fc [open [file join $dir main-$base.$n.fail] w]
+                    puts -nonewline $fc [join [failLines [file join $logs $n.log] $wt] \n]
+                    close $fc
+                }
             }
             close $ch
         } finally {
@@ -381,6 +390,52 @@ proc land::onMain {dir base names wrap} {
         }
     }
     dict filter $known script {n -} {expr {$n in $names}}
+}
+
+# The failure lines of the log `log` of a check run in the worktree
+# `wt`: each line that names an error, a failure, a panic, or an abort,
+# with the path of the worktree as WT and the parts that change from run
+# to run made steady. A check that fails on main too stops a branch that
+# adds a line (the lander of ztcl does the same).
+proc land::failLines {log wt} {
+    if {![file exists $log]} {return {}}
+    set f [open $log]
+    set text [read $f]
+    close $f
+    set out {}
+    foreach line [split $text \n] {
+        set line [string trim $line]
+        if {![regexp -nocase {error|fail|panic|abort|differ} $line]} continue
+        lappend out [steady [string map [list $wt WT] $line]]
+    }
+    lsort -unique $out
+}
+
+# LINE with the parts that change from run to run made fixed: a hash, a
+# time, a temp file or folder, a size in bytes, an address, and a
+# folder named by numbers.
+proc land::steady {line} {
+    regsub -all {0x[0-9a-f]+} $line A line
+    regsub -all {[0-9a-f]{16,}} $line H line
+    regsub -all {\m[0-9]+(\.[0-9]+)? ?(ns|us|ms|s|m)\M} $line T line
+    regsub -all {/tmp/[^/\s:']+} $line /tmp/X line
+    regsub -all {\m[0-9]+ (bytes|B|KB|MB|GB)\M} $line {S \1} line
+    regsub -all {/[0-9]+(-[0-9]+)*(?=/)} $line /N line
+    regsub -all {(-[a-z]+)-[0-9]+(?=/|$|\s)} $line {\1-N} line
+    regsub -all {(thread|pid) [0-9]+} $line {\1 N} line
+    return $line
+}
+
+# The failure lines of the check `name` of the log `log` that main has
+# not at the commit `base`: empty when main has each one, or when the
+# lander kept no lines of main for the check.
+proc land::newFails {dir base log wt name} {
+    set f [file join $dir main-$base.$name.fail]
+    if {![file exists $f]} {return {}}
+    set ch [open $f]
+    set main [split [read $ch] \n]
+    close $ch
+    lmap l [failLines $log $wt] {if {$l in $main} continue; set l}
 }
 
 # Links the shared Zig cache into a worktree: a link where the
@@ -659,7 +714,16 @@ proc land::attemptRuns {items o mode} {
         # A failed build fails the land: main has no say on it.
         if {$code && $mode eq "full" && "build" ni $failed} {
             set states [onMain $dir $base $failed $wrap]
-            set onMain [dict keys [dict filter $states value fail]]
+            set onMain {}
+            foreach n [dict keys [dict filter $states value fail]] {
+                set new [newFails $dir $base [file join $logs $n.log] $wt $n]
+                if {[llength $new]} {
+                    puts "land: $n fails on main too, and the branch adds these lines:"
+                    foreach l [lrange $new 0 9] {puts "    $l"}
+                    continue
+                }
+                lappend onMain $n
+            }
             # A check with no result on main does not stop the land when
             # the branch changes no tool that the check names. The check
             # of main after the land finds a real break.
@@ -1005,4 +1069,4 @@ proc land::main {argv} {
     }
 }
 
-land::main $argv
+if {[info exists ::argv0] && [file normalize $::argv0] eq [file normalize [info script]]} {land::main $argv}
