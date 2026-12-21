@@ -41,3 +41,4 @@ The pages:
 - [Option database](optiondb.md): `Tk_AddOption`, `Tk_GetOption`, `Tk_DeleteOptionTable`, and the restore and free of saved options.
 - [Events](events.md): `Tk_BindEvent`, `Tk_HandleEvent`, `Tk_QueueWindowEvent`, `Tk_RestrictEvents`, and the rest of the bindings and handlers.
 - [More window functions](windows-more.md): make, find, stack, and move windows, the grid, the X error handlers, and the inactive time.
+- [Font objects](fonts-obj.md): `Tk_AllocFontFromObj`, `Tk_GetFontFromObj`, `Tk_FreeFontFromObj`, and `Tk_FontId`.
