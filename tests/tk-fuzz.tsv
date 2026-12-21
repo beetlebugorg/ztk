@@ -158,20 +158,20 @@
 8.6		winfo .	crc:2740241315	same
 8.6		winfo a b c d e f g h	crc:1733208197	same
 8.6		winfo atom	crc:1012948232	same
-8.6		winfo atom {}	0 69 {}	differs
-8.6		winfo atom x	0 70 {}	differs
-8.6		winfo atom 99999999999999999999	0 71 {}	differs
-8.6		winfo atom 1.5	0 72 {}	differs
-8.6		winfo atom -1	0 73 {}	differs
-8.6		winfo atom end-1	0 74 {}	differs
-8.6		winfo atom hé中	0 75 {}	differs
-8.6		winfo atom -no_such_option	0 76 {}	differs
-8.6		winfo atom red	0 77 {}	differs
-8.6		winfo atom 10	0 78 {}	differs
-8.6		winfo atom 1c	0 79 {}	differs
-8.6		winfo atom -3	0 80 {}	differs
-8.6		winfo atom .w	0 81 {}	differs
-8.6		winfo atom .	0 82 {}	differs
+8.6		winfo atom {}	0 69 {}	environment
+8.6		winfo atom x	0 70 {}	environment
+8.6		winfo atom 99999999999999999999	0 71 {}	environment
+8.6		winfo atom 1.5	0 72 {}	environment
+8.6		winfo atom -1	0 73 {}	environment
+8.6		winfo atom end-1	0 74 {}	environment
+8.6		winfo atom hé中	0 75 {}	environment
+8.6		winfo atom -no_such_option	0 76 {}	environment
+8.6		winfo atom red	0 77 {}	environment
+8.6		winfo atom 10	0 78 {}	environment
+8.6		winfo atom 1c	0 79 {}	environment
+8.6		winfo atom -3	0 80 {}	environment
+8.6		winfo atom .w	0 81 {}	environment
+8.6		winfo atom .	0 82 {}	environment
 8.6		winfo atomname	crc:1142111618	same
 8.6		winfo atomname {}	crc:2053679192	same
 8.6		winfo atomname x	crc:3868657917	same
@@ -351,7 +351,7 @@
 8.6		winfo id 1c	crc:3656295977	same
 8.6		winfo id -3	crc:1086127588	same
 8.6		winfo id .w	crc:1680405830	same
-8.6		winfo id .	0 0x100000 {}	differs
+8.6		winfo id .	0 0x100000 {}	environment
 8.6		winfo interps	crc:2205992517	same
 8.6		winfo interps {}	crc:4186633751	same
 8.6		winfo interps x	crc:4186633751	same
@@ -471,7 +471,7 @@
 8.6		winfo pointerx 1c	crc:3656295977	same
 8.6		winfo pointerx -3	crc:1086127588	same
 8.6		winfo pointerx .w	crc:1680405830	same
-8.6		winfo pointerx .	0 0 {}	differs
+8.6		winfo pointerx .	0 0 {}	environment
 8.6		winfo pointerxy	crc:1455315892	same
 8.6		winfo pointerxy {}	crc:434440757	same
 8.6		winfo pointerxy x	crc:2485008957	same
@@ -486,7 +486,7 @@
 8.6		winfo pointerxy 1c	crc:3656295977	same
 8.6		winfo pointerxy -3	crc:1086127588	same
 8.6		winfo pointerxy .w	crc:1680405830	same
-8.6		winfo pointerxy .	0 {0 0} {}	differs
+8.6		winfo pointerxy .	0 {0 0} {}	environment
 8.6		winfo pointery	crc:2380193388	same
 8.6		winfo pointery {}	crc:434440757	same
 8.6		winfo pointery x	crc:2485008957	same
@@ -501,7 +501,7 @@
 8.6		winfo pointery 1c	crc:3656295977	same
 8.6		winfo pointery -3	crc:1086127588	same
 8.6		winfo pointery .w	crc:1680405830	same
-8.6		winfo pointery .	0 0 {}	differs
+8.6		winfo pointery .	0 0 {}	environment
 8.6		winfo reqheight	crc:2842716124	same
 8.6		winfo reqheight {}	crc:434440757	same
 8.6		winfo reqheight x	crc:2485008957	same
@@ -516,7 +516,7 @@
 8.6		winfo reqheight 1c	crc:3656295977	same
 8.6		winfo reqheight -3	crc:1086127588	same
 8.6		winfo reqheight .w	crc:1680405830	same
-8.6		winfo reqheight .	0 1 {}	differs
+8.6		winfo reqheight .	0 1 {}	environment
 8.6		winfo reqwidth	crc:982475327	same
 8.6		winfo reqwidth {}	crc:434440757	same
 8.6		winfo reqwidth x	crc:2485008957	same
@@ -531,7 +531,7 @@
 8.6		winfo reqwidth 1c	crc:3656295977	same
 8.6		winfo reqwidth -3	crc:1086127588	same
 8.6		winfo reqwidth .w	crc:1680405830	same
-8.6		winfo reqwidth .	0 1 {}	differs
+8.6		winfo reqwidth .	0 1 {}	environment
 8.6		winfo rgb	crc:2837372576	same
 8.6		winfo rgb {}	crc:2837372576	same
 8.6		winfo rgb x	crc:2837372576	same
@@ -591,7 +591,7 @@
 8.6		winfo screen 1c	crc:3656295977	same
 8.6		winfo screen -3	crc:1086127588	same
 8.6		winfo screen .w	crc:1680405830	same
-8.6		winfo screen .	0 :0.0 {}	differs
+8.6		winfo screen .	0 :0.0 {}	environment
 8.6		winfo screencells	crc:377218325	same
 8.6		winfo screencells {}	crc:434440757	same
 8.6		winfo screencells x	crc:2485008957	same
@@ -636,7 +636,7 @@
 8.6		winfo screenheight 1c	crc:3656295977	same
 8.6		winfo screenheight -3	crc:1086127588	same
 8.6		winfo screenheight .w	crc:1680405830	same
-8.6		winfo screenheight .	0 1080 {}	differs
+8.6		winfo screenheight .	0 1080 {}	environment
 8.6		winfo screenmmheight	crc:2484518910	same
 8.6		winfo screenmmheight {}	crc:434440757	same
 8.6		winfo screenmmheight x	crc:2485008957	same
@@ -651,7 +651,7 @@
 8.6		winfo screenmmheight 1c	crc:3656295977	same
 8.6		winfo screenmmheight -3	crc:1086127588	same
 8.6		winfo screenmmheight .w	crc:1680405830	same
-8.6		winfo screenmmheight .	0 286 {}	differs
+8.6		winfo screenmmheight .	0 286 {}	environment
 8.6		winfo screenmmwidth	crc:2227345242	same
 8.6		winfo screenmmwidth {}	crc:434440757	same
 8.6		winfo screenmmwidth x	crc:2485008957	same
@@ -666,7 +666,7 @@
 8.6		winfo screenmmwidth 1c	crc:3656295977	same
 8.6		winfo screenmmwidth -3	crc:1086127588	same
 8.6		winfo screenmmwidth .w	crc:1680405830	same
-8.6		winfo screenmmwidth .	0 508 {}	differs
+8.6		winfo screenmmwidth .	0 508 {}	environment
 8.6		winfo screenvisual	crc:704842539	same
 8.6		winfo screenvisual {}	crc:434440757	same
 8.6		winfo screenvisual x	crc:2485008957	same
@@ -696,7 +696,7 @@
 8.6		winfo screenwidth 1c	crc:3656295977	same
 8.6		winfo screenwidth -3	crc:1086127588	same
 8.6		winfo screenwidth .w	crc:1680405830	same
-8.6		winfo screenwidth .	0 1920 {}	differs
+8.6		winfo screenwidth .	0 1920 {}	environment
 8.6		winfo server	crc:1883198666	same
 8.6		winfo server {}	crc:434440757	same
 8.6		winfo server x	crc:2485008957	same
@@ -711,7 +711,7 @@
 8.6		winfo server 1c	crc:3656295977	same
 8.6		winfo server -3	crc:1086127588	same
 8.6		winfo server .w	crc:1680405830	same
-8.6		winfo server .	0 ztk {}	differs
+8.6		winfo server .	0 ztk {}	environment
 8.6		winfo toplevel	crc:2923920589	same
 8.6		winfo toplevel {}	crc:434440757	same
 8.6		winfo toplevel x	crc:2485008957	same
@@ -786,7 +786,7 @@
 8.6		winfo visualsavailable 1c	crc:3656295977	same
 8.6		winfo visualsavailable -3	crc:1086127588	same
 8.6		winfo visualsavailable .w	crc:1680405830	same
-8.6		winfo visualsavailable .	0 crc:46:2961324159 {}	differs
+8.6		winfo visualsavailable .	0 crc:46:2961324159 {}	environment
 8.6		winfo vrootheight	crc:1521554013	same
 8.6		winfo vrootheight {}	crc:434440757	same
 8.6		winfo vrootheight x	crc:2485008957	same
@@ -801,7 +801,7 @@
 8.6		winfo vrootheight 1c	crc:3656295977	same
 8.6		winfo vrootheight -3	crc:1086127588	same
 8.6		winfo vrootheight .w	crc:1680405830	same
-8.6		winfo vrootheight .	0 1080 {}	differs
+8.6		winfo vrootheight .	0 1080 {}	environment
 8.6		winfo vrootwidth	crc:1116449581	same
 8.6		winfo vrootwidth {}	crc:434440757	same
 8.6		winfo vrootwidth x	crc:2485008957	same
@@ -816,7 +816,7 @@
 8.6		winfo vrootwidth 1c	crc:3656295977	same
 8.6		winfo vrootwidth -3	crc:1086127588	same
 8.6		winfo vrootwidth .w	crc:1680405830	same
-8.6		winfo vrootwidth .	0 1920 {}	differs
+8.6		winfo vrootwidth .	0 1920 {}	environment
 8.6		winfo vrootx	crc:4213861333	same
 8.6		winfo vrootx {}	crc:434440757	same
 8.6		winfo vrootx x	crc:2485008957	same
@@ -1025,7 +1025,7 @@
 8.6		wm frame 1c	crc:3656295977	same
 8.6		wm frame -3	crc:1086127588	same
 8.6		wm frame .w	crc:1680405830	same
-8.6		wm frame .	0 0x100000 {}	differs
+8.6		wm frame .	0 0x100000 {}	environment
 8.6		wm geometry	crc:2141927528	same
 8.6		wm geometry {}	crc:434440757	same
 8.6		wm geometry x	crc:2485008957	same
@@ -1205,7 +1205,7 @@
 8.6		wm maxsize 1c	crc:3656295977	same
 8.6		wm maxsize -3	crc:1086127588	same
 8.6		wm maxsize .w	crc:1680405830	same
-8.6		wm maxsize .	0 {1920 1080} {}	differs
+8.6		wm maxsize .	0 {1920 1080} {}	environment
 8.6		wm minsize	crc:2141927528	same
 8.6		wm minsize {}	crc:434440757	same
 8.6		wm minsize x	crc:2485008957	same
@@ -1250,7 +1250,7 @@
 8.6		wm positionfrom 1c	crc:3656295977	same
 8.6		wm positionfrom -3	crc:1086127588	same
 8.6		wm positionfrom .w	crc:1680405830	same
-8.6		wm positionfrom .	0 {} {}	differs
+8.6		wm positionfrom .	0 {} {}	environment
 8.6		wm protocol	crc:2141927528	same
 8.6		wm protocol {}	crc:434440757	same
 8.6		wm protocol x	crc:2485008957	same
@@ -1310,7 +1310,7 @@
 8.6		wm stackorder 1c	crc:3656295977	same
 8.6		wm stackorder -3	crc:1086127588	same
 8.6		wm stackorder .w	crc:1680405830	same
-8.6		wm stackorder .	0 {} {}	differs
+8.6		wm stackorder .	0 {} {}	environment
 8.6		wm state	crc:2141927528	same
 8.6		wm state {}	crc:434440757	same
 8.6		wm state x	crc:2485008957	same
@@ -1325,7 +1325,7 @@
 8.6		wm state 1c	crc:3656295977	same
 8.6		wm state -3	crc:1086127588	same
 8.6		wm state .w	crc:1680405830	same
-8.6		wm state .	0 iconic {}	differs
+8.6		wm state .	0 iconic {}	environment
 8.6		wm title	crc:2141927528	same
 8.6		wm title {}	crc:434440757	same
 8.6		wm title x	crc:2485008957	same
@@ -2024,14 +2024,14 @@
 8.6	entry	.w bbox x	crc:1554036849	same
 8.6	entry	.w bbox 99999999999999999999	crc:2168340436	same
 8.6	entry	.w bbox 1.5	crc:1579695309	same
-8.6	entry	.w bbox -1	0 {3 -6 0 14} {}	differs
+8.6	entry	.w bbox -1	0 {3 -6 0 14} {}	environment
 8.6	entry	.w bbox end-1	crc:2370375665	same
 8.6	entry	.w bbox hé中	crc:4229543761	same
 8.6	entry	.w bbox -no_such_option	crc:609026093	same
 8.6	entry	.w bbox red	crc:318564516	same
-8.6	entry	.w bbox 10	0 {3 -6 0 14} {}	differs
+8.6	entry	.w bbox 10	0 {3 -6 0 14} {}	environment
 8.6	entry	.w bbox 1c	crc:2817187252	same
-8.6	entry	.w bbox -3	0 {3 -6 0 14} {}	differs
+8.6	entry	.w bbox -3	0 {3 -6 0 14} {}	environment
 8.6	entry	.w bbox .w	crc:197883047	same
 8.6	entry	.w bbox .	crc:3039457193	same
 8.6	entry	.w delete	crc:1738193483	same
@@ -3125,7 +3125,7 @@
 8.6	menu	.w invoke hé中	crc:1138359295	same
 8.6	menu	.w invoke -no_such_option	crc:3943671954	same
 8.6	menu	.w invoke red	crc:2808196197	same
-8.6	menu	.w invoke 10	0 {} {}	differs
+8.6	menu	.w invoke 10	0 {} {}	environment
 8.6	menu	.w invoke 1c	crc:616515986	same
 8.6	menu	.w invoke -3	crc:1225066622	same
 8.6	menu	.w invoke .w	crc:1120707710	same
@@ -4082,19 +4082,19 @@
 8.6	scale	.w	crc:1515532442	same
 8.6	scale	.w configure	crc:2734631629	same
 8.6	scale	.w no_such_subcommand	crc:3757097408	same
-8.6	scale	.w coords	0 {35 -17} {}	differs
+8.6	scale	.w coords	0 {35 -17} {}	environment
 8.6	scale	.w coords {}	crc:4052014778	same
 8.6	scale	.w coords x	crc:2820171735	same
 8.6	scale	.w coords 99999999999999999999	crc:4025822483	same
 8.6	scale	.w coords 1.5	crc:4025822483	same
-8.6	scale	.w coords -1	0 {35 -17} {}	differs
+8.6	scale	.w coords -1	0 {35 -17} {}	environment
 8.6	scale	.w coords end-1	crc:1331741513	same
 8.6	scale	.w coords hé中	crc:2937656060	same
 8.6	scale	.w coords -no_such_option	crc:3308707645	same
 8.6	scale	.w coords red	crc:716220466	same
 8.6	scale	.w coords 10	crc:4025822483	same
 8.6	scale	.w coords 1c	crc:747542336	same
-8.6	scale	.w coords -3	0 {35 -17} {}	differs
+8.6	scale	.w coords -3	0 {35 -17} {}	environment
 8.6	scale	.w coords .w	crc:2930381765	same
 8.6	scale	.w coords .	crc:3109049553	same
 8.6	scale	.w get	crc:1583389431	same
@@ -4564,14 +4564,14 @@
 8.6	spinbox	.w bbox x	crc:1131442617	same
 8.6	spinbox	.w bbox 99999999999999999999	crc:1984346924	same
 8.6	spinbox	.w bbox 1.5	crc:3485728468	same
-8.6	spinbox	.w bbox -1	0 {3 -6 0 14} {}	differs
+8.6	spinbox	.w bbox -1	0 {3 -6 0 14} {}	environment
 8.6	spinbox	.w bbox end-1	crc:41419685	same
 8.6	spinbox	.w bbox hé中	crc:134980850	same
 8.6	spinbox	.w bbox -no_such_option	crc:3388030394	same
 8.6	spinbox	.w bbox red	crc:4198659107	same
-8.6	spinbox	.w bbox 10	0 {3 -6 0 14} {}	differs
+8.6	spinbox	.w bbox 10	0 {3 -6 0 14} {}	environment
 8.6	spinbox	.w bbox 1c	crc:21126433	same
-8.6	spinbox	.w bbox -3	0 {3 -6 0 14} {}	differs
+8.6	spinbox	.w bbox -3	0 {3 -6 0 14} {}	environment
 8.6	spinbox	.w bbox .w	crc:3483872222	same
 8.6	spinbox	.w bbox .	crc:304517203	same
 8.6	spinbox	.w delete	crc:1738193483	same
@@ -5148,18 +5148,18 @@
 8.6	ttk::combobox	.w configure	0 crc:915:2247950382 {}	differs
 8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
-8.6	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	differs
+8.6	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	environment
 8.6	ttk::combobox	.w bbox x	crc:206079831	same
 8.6	ttk::combobox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::combobox	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	differs
+8.6	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	environment
 8.6	ttk::combobox	.w bbox end-1	crc:578763616	same
 8.6	ttk::combobox	.w bbox hé中	crc:2420020493	same
 8.6	ttk::combobox	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::combobox	.w bbox red	crc:3405560290	same
-8.6	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	differs
+8.6	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	environment
 8.6	ttk::combobox	.w bbox 1c	crc:2346047543	same
-8.6	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	differs
+8.6	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	environment
 8.6	ttk::combobox	.w bbox .w	crc:2812648545	same
 8.6	ttk::combobox	.w bbox .	crc:1165024652	same
 8.6	ttk::combobox	.w current	crc:2572673079	same
@@ -5468,18 +5468,18 @@
 8.6	ttk::entry	.w configure	0 crc:947:1332940387 {}	differs
 8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
-8.6	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	differs
+8.6	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	environment
 8.6	ttk::entry	.w bbox x	crc:206079831	same
 8.6	ttk::entry	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::entry	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	differs
+8.6	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	environment
 8.6	ttk::entry	.w bbox end-1	crc:578763616	same
 8.6	ttk::entry	.w bbox hé中	crc:2420020493	same
 8.6	ttk::entry	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::entry	.w bbox red	crc:3405560290	same
-8.6	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	differs
+8.6	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	environment
 8.6	ttk::entry	.w bbox 1c	crc:2346047543	same
-8.6	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	differs
+8.6	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	environment
 8.6	ttk::entry	.w bbox .w	crc:2812648545	same
 8.6	ttk::entry	.w bbox .	crc:1165024652	same
 8.6	ttk::entry	.w delete	crc:1738193483	same
@@ -7376,18 +7376,18 @@
 8.6	ttk::spinbox	.w configure	0 crc:1000:4235627124 {}	differs
 8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
-8.6	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	environment
 8.6	ttk::spinbox	.w bbox x	crc:206079831	same
 8.6	ttk::spinbox	.w bbox 99999999999999999999	crc:4256842756	same
 8.6	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
-8.6	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	environment
 8.6	ttk::spinbox	.w bbox end-1	crc:578763616	same
 8.6	ttk::spinbox	.w bbox hé中	crc:2420020493	same
 8.6	ttk::spinbox	.w bbox -no_such_option	crc:1694330417	same
 8.6	ttk::spinbox	.w bbox red	crc:3405560290	same
-8.6	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	environment
 8.6	ttk::spinbox	.w bbox 1c	crc:2346047543	same
-8.6	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	differs
+8.6	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	environment
 8.6	ttk::spinbox	.w bbox .w	crc:2812648545	same
 8.6	ttk::spinbox	.w bbox .	crc:1165024652	same
 8.6	ttk::spinbox	.w delete	crc:1738193483	same
@@ -10109,7 +10109,7 @@
 8.6	text	.w dlineinfo {}	crc:1071450032	same
 8.6	text	.w dlineinfo x	crc:4024428211	same
 8.6	text	.w dlineinfo 99999999999999999999	crc:1427154907	same
-8.6	text	.w dlineinfo 1.5	0 {3 3 0 1 10} {}	differs
+8.6	text	.w dlineinfo 1.5	0 {3 3 0 1 10} {}	environment
 8.6	text	.w dlineinfo -1	crc:1502772186	same
 8.6	text	.w dlineinfo end-1	crc:2314856418	same
 8.6	text	.w dlineinfo hé中	crc:2499535567	same
@@ -10390,7 +10390,7 @@
 8.6	text	.w xview -3	crc:156682404	same
 8.6	text	.w xview .w	crc:3533078139	same
 8.6	text	.w xview .	crc:2795418115	same
-8.6	text	.w yview	0 {0.0 0.07142857142857142} {}	differs
+8.6	text	.w yview	0 {0.0 0.07142857142857142} {}	environment
 8.6	text	.w yview {}	crc:1071450032	same
 8.6	text	.w yview x	crc:4024428211	same
 8.6	text	.w yview 99999999999999999999	crc:1427154907	same
@@ -10856,20 +10856,20 @@
 8.6		font configure .w	crc:3137471757	same
 8.6		font configure .	crc:3137471757	same
 8.6		font actual	crc:2483771297	same
-8.6		font actual {}	0 crc:80:3592665417 {}	differs
-8.6		font actual x	0 crc:80:3592665417 {}	differs
-8.6		font actual 99999999999999999999	0 crc:80:3592665417 {}	differs
-8.6		font actual 1.5	0 crc:80:3592665417 {}	differs
+8.6		font actual {}	0 crc:80:3592665417 {}	environment
+8.6		font actual x	0 crc:80:3592665417 {}	environment
+8.6		font actual 99999999999999999999	0 crc:80:3592665417 {}	environment
+8.6		font actual 1.5	0 crc:80:3592665417 {}	environment
 8.6		font actual -1	crc:1350952925	same
-8.6		font actual end-1	0 crc:80:3592665417 {}	differs
-8.6		font actual hé中	0 crc:80:3592665417 {}	differs
+8.6		font actual end-1	0 crc:80:3592665417 {}	environment
+8.6		font actual hé中	0 crc:80:3592665417 {}	environment
 8.6		font actual -no_such_option	crc:2503285684	same
-8.6		font actual red	0 crc:80:3592665417 {}	differs
-8.6		font actual 10	0 crc:80:3592665417 {}	differs
-8.6		font actual 1c	0 crc:80:3592665417 {}	differs
+8.6		font actual red	0 crc:80:3592665417 {}	environment
+8.6		font actual 10	0 crc:80:3592665417 {}	environment
+8.6		font actual 1c	0 crc:80:3592665417 {}	environment
 8.6		font actual -3	crc:2756993888	same
-8.6		font actual .w	0 crc:80:3592665417 {}	differs
-8.6		font actual .	0 crc:80:3592665417 {}	differs
+8.6		font actual .w	0 crc:80:3592665417 {}	environment
+8.6		font actual .	0 crc:80:3592665417 {}	environment
 8.6		font delete	crc:1716884077	same
 8.6		font delete {}	crc:4291182041	same
 8.6		font delete x	crc:4291182041	same
@@ -10917,19 +10917,19 @@
 8.6		font measure .	crc:1357954866	same
 8.6		font metrics	crc:1383249593	same
 8.6		font metrics {}	crc:3091329830	same
-8.6		font metrics x	0 crc:44:1561728514 {}	differs
-8.6		font metrics 99999999999999999999	0 crc:44:1561728514 {}	differs
-8.6		font metrics 1.5	0 crc:44:1561728514 {}	differs
+8.6		font metrics x	0 crc:44:1561728514 {}	environment
+8.6		font metrics 99999999999999999999	0 crc:44:1561728514 {}	environment
+8.6		font metrics 1.5	0 crc:44:1561728514 {}	environment
 8.6		font metrics -1	crc:1350952925	same
-8.6		font metrics end-1	0 crc:44:1561728514 {}	differs
-8.6		font metrics hé中	0 crc:44:1561728514 {}	differs
+8.6		font metrics end-1	0 crc:44:1561728514 {}	environment
+8.6		font metrics hé中	0 crc:44:1561728514 {}	environment
 8.6		font metrics -no_such_option	crc:2503285684	same
-8.6		font metrics red	0 crc:44:1561728514 {}	differs
-8.6		font metrics 10	0 crc:44:1561728514 {}	differs
-8.6		font metrics 1c	0 crc:44:1561728514 {}	differs
+8.6		font metrics red	0 crc:44:1561728514 {}	environment
+8.6		font metrics 10	0 crc:44:1561728514 {}	environment
+8.6		font metrics 1c	0 crc:44:1561728514 {}	environment
 8.6		font metrics -3	crc:2756993888	same
-8.6		font metrics .w	0 crc:44:1561728514 {}	differs
-8.6		font metrics .	0 crc:44:1561728514 {}	differs
+8.6		font metrics .w	0 crc:44:1561728514 {}	environment
+8.6		font metrics .	0 crc:44:1561728514 {}	environment
 8.6		font names	0 crc:125:2153737983 {}	differs
 8.6		font names {}	crc:2498302552	same
 8.6		font names x	crc:2498302552	same
@@ -11049,7 +11049,7 @@
 8.6		ttk::style configure 1c	crc:4291182041	same
 8.6		ttk::style configure -3	crc:4291182041	same
 8.6		ttk::style configure .w	crc:4291182041	same
-8.6		ttk::style configure .	0 crc:244:2581379027 {}	differs
+8.6		ttk::style configure .	0 crc:244:2581379027 {}	environment
 8.6		ttk::style map	crc:719741100	same
 8.6		ttk::style map {}	crc:4291182041	same
 8.6		ttk::style map x	crc:4291182041	same
@@ -11064,7 +11064,7 @@
 8.6		ttk::style map 1c	crc:4291182041	same
 8.6		ttk::style map -3	crc:4291182041	same
 8.6		ttk::style map .w	crc:4291182041	same
-8.6		ttk::style map .	0 crc:106:1646751024 {}	differs
+8.6		ttk::style map .	0 crc:106:1646751024 {}	environment
 8.6		ttk::style lookup	crc:113073707	same
 8.6		ttk::style lookup {}	crc:113073707	same
 8.6		ttk::style lookup x	crc:113073707	same
@@ -11275,7 +11275,7 @@
 8.6		tk inactive -3	crc:1726199998	same
 8.6		tk inactive .w	crc:1281439235	same
 8.6		tk inactive .	crc:316088393	same
-8.6		tk useinputmethods	0 0 {}	differs
+8.6		tk useinputmethods	0 0 {}	environment
 8.6		tk useinputmethods {}	crc:3971986550	same
 8.6		tk useinputmethods x	crc:987222574	same
 8.6		tk useinputmethods 99999999999999999999	crc:3873242514	same
@@ -11449,20 +11449,20 @@
 9.1		winfo .	crc:3806649899	same
 9.1		winfo a b c d e f g h	crc:4072984036	same
 9.1		winfo atom	crc:1012948232	same
-9.1		winfo atom {}	0 69 {}	differs
-9.1		winfo atom x	0 70 {}	differs
-9.1		winfo atom 99999999999999999999	0 71 {}	differs
-9.1		winfo atom 1.5	0 72 {}	differs
-9.1		winfo atom -1	0 73 {}	differs
-9.1		winfo atom end-1	0 74 {}	differs
-9.1		winfo atom hé中	0 75 {}	differs
-9.1		winfo atom -no_such_option	0 76 {}	differs
-9.1		winfo atom red	0 77 {}	differs
-9.1		winfo atom 10	0 78 {}	differs
-9.1		winfo atom 1c	0 79 {}	differs
-9.1		winfo atom -3	0 80 {}	differs
-9.1		winfo atom .w	0 81 {}	differs
-9.1		winfo atom .	0 82 {}	differs
+9.1		winfo atom {}	0 69 {}	environment
+9.1		winfo atom x	0 70 {}	environment
+9.1		winfo atom 99999999999999999999	0 71 {}	environment
+9.1		winfo atom 1.5	0 72 {}	environment
+9.1		winfo atom -1	0 73 {}	environment
+9.1		winfo atom end-1	0 74 {}	environment
+9.1		winfo atom hé中	0 75 {}	environment
+9.1		winfo atom -no_such_option	0 76 {}	environment
+9.1		winfo atom red	0 77 {}	environment
+9.1		winfo atom 10	0 78 {}	environment
+9.1		winfo atom 1c	0 79 {}	environment
+9.1		winfo atom -3	0 80 {}	environment
+9.1		winfo atom .w	0 81 {}	environment
+9.1		winfo atom .	0 82 {}	environment
 9.1		winfo atomname	crc:1142111618	same
 9.1		winfo atomname {}	crc:2053679192	same
 9.1		winfo atomname x	crc:3868657917	same
@@ -11642,7 +11642,7 @@
 9.1		winfo id 1c	crc:3656295977	same
 9.1		winfo id -3	crc:1086127588	same
 9.1		winfo id .w	crc:1680405830	same
-9.1		winfo id .	0 0x100000 {}	differs
+9.1		winfo id .	0 0x100000 {}	environment
 9.1		winfo interps	crc:2205992517	same
 9.1		winfo interps {}	crc:4186633751	same
 9.1		winfo interps x	crc:4186633751	same
@@ -11762,7 +11762,7 @@
 9.1		winfo pointerx 1c	crc:3656295977	same
 9.1		winfo pointerx -3	crc:1086127588	same
 9.1		winfo pointerx .w	crc:1680405830	same
-9.1		winfo pointerx .	0 0 {}	differs
+9.1		winfo pointerx .	0 0 {}	environment
 9.1		winfo pointerxy	crc:1455315892	same
 9.1		winfo pointerxy {}	crc:434440757	same
 9.1		winfo pointerxy x	crc:2485008957	same
@@ -11777,7 +11777,7 @@
 9.1		winfo pointerxy 1c	crc:3656295977	same
 9.1		winfo pointerxy -3	crc:1086127588	same
 9.1		winfo pointerxy .w	crc:1680405830	same
-9.1		winfo pointerxy .	0 {0 0} {}	differs
+9.1		winfo pointerxy .	0 {0 0} {}	environment
 9.1		winfo pointery	crc:2380193388	same
 9.1		winfo pointery {}	crc:434440757	same
 9.1		winfo pointery x	crc:2485008957	same
@@ -11792,7 +11792,7 @@
 9.1		winfo pointery 1c	crc:3656295977	same
 9.1		winfo pointery -3	crc:1086127588	same
 9.1		winfo pointery .w	crc:1680405830	same
-9.1		winfo pointery .	0 0 {}	differs
+9.1		winfo pointery .	0 0 {}	environment
 9.1		winfo reqheight	crc:2842716124	same
 9.1		winfo reqheight {}	crc:434440757	same
 9.1		winfo reqheight x	crc:2485008957	same
@@ -11807,7 +11807,7 @@
 9.1		winfo reqheight 1c	crc:3656295977	same
 9.1		winfo reqheight -3	crc:1086127588	same
 9.1		winfo reqheight .w	crc:1680405830	same
-9.1		winfo reqheight .	0 1 {}	differs
+9.1		winfo reqheight .	0 1 {}	environment
 9.1		winfo reqwidth	crc:982475327	same
 9.1		winfo reqwidth {}	crc:434440757	same
 9.1		winfo reqwidth x	crc:2485008957	same
@@ -11822,7 +11822,7 @@
 9.1		winfo reqwidth 1c	crc:3656295977	same
 9.1		winfo reqwidth -3	crc:1086127588	same
 9.1		winfo reqwidth .w	crc:1680405830	same
-9.1		winfo reqwidth .	0 1 {}	differs
+9.1		winfo reqwidth .	0 1 {}	environment
 9.1		winfo rgb	crc:2837372576	same
 9.1		winfo rgb {}	crc:2837372576	same
 9.1		winfo rgb x	crc:2837372576	same
@@ -11882,7 +11882,7 @@
 9.1		winfo screen 1c	crc:3656295977	same
 9.1		winfo screen -3	crc:1086127588	same
 9.1		winfo screen .w	crc:1680405830	same
-9.1		winfo screen .	0 :0.0 {}	differs
+9.1		winfo screen .	0 :0.0 {}	environment
 9.1		winfo screencells	crc:377218325	same
 9.1		winfo screencells {}	crc:434440757	same
 9.1		winfo screencells x	crc:2485008957	same
@@ -11927,7 +11927,7 @@
 9.1		winfo screenheight 1c	crc:3656295977	same
 9.1		winfo screenheight -3	crc:1086127588	same
 9.1		winfo screenheight .w	crc:1680405830	same
-9.1		winfo screenheight .	0 1080 {}	differs
+9.1		winfo screenheight .	0 1080 {}	environment
 9.1		winfo screenmmheight	crc:2484518910	same
 9.1		winfo screenmmheight {}	crc:434440757	same
 9.1		winfo screenmmheight x	crc:2485008957	same
@@ -11942,7 +11942,7 @@
 9.1		winfo screenmmheight 1c	crc:3656295977	same
 9.1		winfo screenmmheight -3	crc:1086127588	same
 9.1		winfo screenmmheight .w	crc:1680405830	same
-9.1		winfo screenmmheight .	0 286 {}	differs
+9.1		winfo screenmmheight .	0 286 {}	environment
 9.1		winfo screenmmwidth	crc:2227345242	same
 9.1		winfo screenmmwidth {}	crc:434440757	same
 9.1		winfo screenmmwidth x	crc:2485008957	same
@@ -11957,7 +11957,7 @@
 9.1		winfo screenmmwidth 1c	crc:3656295977	same
 9.1		winfo screenmmwidth -3	crc:1086127588	same
 9.1		winfo screenmmwidth .w	crc:1680405830	same
-9.1		winfo screenmmwidth .	0 508 {}	differs
+9.1		winfo screenmmwidth .	0 508 {}	environment
 9.1		winfo screenvisual	crc:704842539	same
 9.1		winfo screenvisual {}	crc:434440757	same
 9.1		winfo screenvisual x	crc:2485008957	same
@@ -11987,7 +11987,7 @@
 9.1		winfo screenwidth 1c	crc:3656295977	same
 9.1		winfo screenwidth -3	crc:1086127588	same
 9.1		winfo screenwidth .w	crc:1680405830	same
-9.1		winfo screenwidth .	0 1920 {}	differs
+9.1		winfo screenwidth .	0 1920 {}	environment
 9.1		winfo server	crc:1883198666	same
 9.1		winfo server {}	crc:434440757	same
 9.1		winfo server x	crc:2485008957	same
@@ -12002,7 +12002,7 @@
 9.1		winfo server 1c	crc:3656295977	same
 9.1		winfo server -3	crc:1086127588	same
 9.1		winfo server .w	crc:1680405830	same
-9.1		winfo server .	0 ztk {}	differs
+9.1		winfo server .	0 ztk {}	environment
 9.1		winfo toplevel	crc:2923920589	same
 9.1		winfo toplevel {}	crc:434440757	same
 9.1		winfo toplevel x	crc:2485008957	same
@@ -12077,7 +12077,7 @@
 9.1		winfo visualsavailable 1c	crc:3656295977	same
 9.1		winfo visualsavailable -3	crc:1086127588	same
 9.1		winfo visualsavailable .w	crc:1680405830	same
-9.1		winfo visualsavailable .	0 crc:46:2961324159 {}	differs
+9.1		winfo visualsavailable .	0 crc:46:2961324159 {}	environment
 9.1		winfo vrootheight	crc:1521554013	same
 9.1		winfo vrootheight {}	crc:434440757	same
 9.1		winfo vrootheight x	crc:2485008957	same
@@ -12092,7 +12092,7 @@
 9.1		winfo vrootheight 1c	crc:3656295977	same
 9.1		winfo vrootheight -3	crc:1086127588	same
 9.1		winfo vrootheight .w	crc:1680405830	same
-9.1		winfo vrootheight .	0 1080 {}	differs
+9.1		winfo vrootheight .	0 1080 {}	environment
 9.1		winfo vrootwidth	crc:1116449581	same
 9.1		winfo vrootwidth {}	crc:434440757	same
 9.1		winfo vrootwidth x	crc:2485008957	same
@@ -12107,7 +12107,7 @@
 9.1		winfo vrootwidth 1c	crc:3656295977	same
 9.1		winfo vrootwidth -3	crc:1086127588	same
 9.1		winfo vrootwidth .w	crc:1680405830	same
-9.1		winfo vrootwidth .	0 1920 {}	differs
+9.1		winfo vrootwidth .	0 1920 {}	environment
 9.1		winfo vrootx	crc:4213861333	same
 9.1		winfo vrootx {}	crc:434440757	same
 9.1		winfo vrootx x	crc:2485008957	same
@@ -12316,7 +12316,7 @@
 9.1		wm frame 1c	crc:3656295977	same
 9.1		wm frame -3	crc:1086127588	same
 9.1		wm frame .w	crc:1680405830	same
-9.1		wm frame .	0 0x100000 {}	differs
+9.1		wm frame .	0 0x100000 {}	environment
 9.1		wm geometry	crc:2141927528	same
 9.1		wm geometry {}	crc:434440757	same
 9.1		wm geometry x	crc:2485008957	same
@@ -12496,7 +12496,7 @@
 9.1		wm maxsize 1c	crc:3656295977	same
 9.1		wm maxsize -3	crc:1086127588	same
 9.1		wm maxsize .w	crc:1680405830	same
-9.1		wm maxsize .	0 {1920 1080} {}	differs
+9.1		wm maxsize .	0 {1920 1080} {}	environment
 9.1		wm minsize	crc:2141927528	same
 9.1		wm minsize {}	crc:434440757	same
 9.1		wm minsize x	crc:2485008957	same
@@ -12541,7 +12541,7 @@
 9.1		wm positionfrom 1c	crc:3656295977	same
 9.1		wm positionfrom -3	crc:1086127588	same
 9.1		wm positionfrom .w	crc:1680405830	same
-9.1		wm positionfrom .	0 {} {}	differs
+9.1		wm positionfrom .	0 {} {}	environment
 9.1		wm protocol	crc:2141927528	same
 9.1		wm protocol {}	crc:434440757	same
 9.1		wm protocol x	crc:2485008957	same
@@ -12601,7 +12601,7 @@
 9.1		wm stackorder 1c	crc:3656295977	same
 9.1		wm stackorder -3	crc:1086127588	same
 9.1		wm stackorder .w	crc:1680405830	same
-9.1		wm stackorder .	0 {} {}	differs
+9.1		wm stackorder .	0 {} {}	environment
 9.1		wm state	crc:2141927528	same
 9.1		wm state {}	crc:434440757	same
 9.1		wm state x	crc:2485008957	same
@@ -12616,7 +12616,7 @@
 9.1		wm state 1c	crc:3656295977	same
 9.1		wm state -3	crc:1086127588	same
 9.1		wm state .w	crc:1680405830	same
-9.1		wm state .	0 iconic {}	differs
+9.1		wm state .	0 iconic {}	environment
 9.1		wm title	crc:2141927528	same
 9.1		wm title {}	crc:434440757	same
 9.1		wm title x	crc:2485008957	same
@@ -13311,18 +13311,18 @@
 9.1	entry	.w configure	crc:1725483896	same
 9.1	entry	.w no_such_subcommand	crc:4117201932	same
 9.1	entry	.w bbox	crc:408851298	same
-9.1	entry	.w bbox {}	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox {}	0 {3 -6 0 14} {}	environment
 9.1	entry	.w bbox x	crc:1554036849	same
-9.1	entry	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	environment
 9.1	entry	.w bbox 1.5	crc:1579695309	same
-9.1	entry	.w bbox -1	0 {3 -6 0 14} {}	differs
-9.1	entry	.w bbox end-1	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox -1	0 {3 -6 0 14} {}	environment
+9.1	entry	.w bbox end-1	0 {3 -6 0 14} {}	environment
 9.1	entry	.w bbox hé中	crc:4229543761	same
 9.1	entry	.w bbox -no_such_option	crc:609026093	same
 9.1	entry	.w bbox red	crc:318564516	same
-9.1	entry	.w bbox 10	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox 10	0 {3 -6 0 14} {}	environment
 9.1	entry	.w bbox 1c	crc:2817187252	same
-9.1	entry	.w bbox -3	0 {3 -6 0 14} {}	differs
+9.1	entry	.w bbox -3	0 {3 -6 0 14} {}	environment
 9.1	entry	.w bbox .w	crc:197883047	same
 9.1	entry	.w bbox .	crc:3039457193	same
 9.1	entry	.w delete	crc:1738193483	same
@@ -15373,19 +15373,19 @@
 9.1	scale	.w	crc:1515532442	same
 9.1	scale	.w configure	crc:3926796010	same
 9.1	scale	.w no_such_subcommand	crc:3757097408	same
-9.1	scale	.w coords	0 {35 -17} {}	differs
+9.1	scale	.w coords	0 {35 -17} {}	environment
 9.1	scale	.w coords {}	crc:4052014778	same
 9.1	scale	.w coords x	crc:2820171735	same
-9.1	scale	.w coords 99999999999999999999	0 {35 18} {}	differs
-9.1	scale	.w coords 1.5	0 {35 18} {}	differs
-9.1	scale	.w coords -1	0 {35 -17} {}	differs
+9.1	scale	.w coords 99999999999999999999	0 {35 18} {}	environment
+9.1	scale	.w coords 1.5	0 {35 18} {}	environment
+9.1	scale	.w coords -1	0 {35 -17} {}	environment
 9.1	scale	.w coords end-1	crc:1331741513	same
 9.1	scale	.w coords hé中	crc:2937656060	same
 9.1	scale	.w coords -no_such_option	crc:3308707645	same
 9.1	scale	.w coords red	crc:716220466	same
-9.1	scale	.w coords 10	0 {35 18} {}	differs
+9.1	scale	.w coords 10	0 {35 18} {}	environment
 9.1	scale	.w coords 1c	crc:747542336	same
-9.1	scale	.w coords -3	0 {35 -17} {}	differs
+9.1	scale	.w coords -3	0 {35 -17} {}	environment
 9.1	scale	.w coords .w	crc:2930381765	same
 9.1	scale	.w coords .	crc:3109049553	same
 9.1	scale	.w get	crc:1583389431	same
@@ -15851,18 +15851,18 @@
 9.1	spinbox	.w configure	crc:625046960	same
 9.1	spinbox	.w no_such_subcommand	crc:102517839	same
 9.1	spinbox	.w bbox	crc:408851298	same
-9.1	spinbox	.w bbox {}	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox {}	0 {3 -6 0 14} {}	environment
 9.1	spinbox	.w bbox x	crc:1131442617	same
-9.1	spinbox	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox 99999999999999999999	0 {3 -6 0 14} {}	environment
 9.1	spinbox	.w bbox 1.5	crc:3485728468	same
-9.1	spinbox	.w bbox -1	0 {3 -6 0 14} {}	differs
-9.1	spinbox	.w bbox end-1	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox -1	0 {3 -6 0 14} {}	environment
+9.1	spinbox	.w bbox end-1	0 {3 -6 0 14} {}	environment
 9.1	spinbox	.w bbox hé中	crc:134980850	same
 9.1	spinbox	.w bbox -no_such_option	crc:3388030394	same
 9.1	spinbox	.w bbox red	crc:4198659107	same
-9.1	spinbox	.w bbox 10	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox 10	0 {3 -6 0 14} {}	environment
 9.1	spinbox	.w bbox 1c	crc:21126433	same
-9.1	spinbox	.w bbox -3	0 {3 -6 0 14} {}	differs
+9.1	spinbox	.w bbox -3	0 {3 -6 0 14} {}	environment
 9.1	spinbox	.w bbox .w	crc:3483872222	same
 9.1	spinbox	.w bbox .	crc:304517203	same
 9.1	spinbox	.w delete	crc:1738193483	same
@@ -16439,18 +16439,18 @@
 9.1	ttk::combobox	.w configure	0 crc:911:3035672408 {}	differs
 9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::combobox	.w bbox	crc:408851298	same
-9.1	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	environment
 9.1	ttk::combobox	.w bbox x	crc:206079831	same
-9.1	ttk::combobox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	environment
 9.1	ttk::combobox	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	differs
-9.1	ttk::combobox	.w bbox end-1	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox -1	0 {0 0 0 14} {}	environment
+9.1	ttk::combobox	.w bbox end-1	0 {0 0 0 14} {}	environment
 9.1	ttk::combobox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::combobox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::combobox	.w bbox red	crc:3405560290	same
-9.1	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox 10	0 {0 0 0 14} {}	environment
 9.1	ttk::combobox	.w bbox 1c	crc:2346047543	same
-9.1	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	differs
+9.1	ttk::combobox	.w bbox -3	0 {0 0 0 14} {}	environment
 9.1	ttk::combobox	.w bbox .w	crc:2812648545	same
 9.1	ttk::combobox	.w bbox .	crc:1165024652	same
 9.1	ttk::combobox	.w current	crc:4291182041	same
@@ -16759,18 +16759,18 @@
 9.1	ttk::entry	.w configure	0 crc:943:983140399 {}	differs
 9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::entry	.w bbox	crc:408851298	same
-9.1	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	environment
 9.1	ttk::entry	.w bbox x	crc:206079831	same
-9.1	ttk::entry	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox 99999999999999999999	0 {0 0 0 14} {}	environment
 9.1	ttk::entry	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	differs
-9.1	ttk::entry	.w bbox end-1	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox -1	0 {0 0 0 14} {}	environment
+9.1	ttk::entry	.w bbox end-1	0 {0 0 0 14} {}	environment
 9.1	ttk::entry	.w bbox hé中	crc:2420020493	same
 9.1	ttk::entry	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::entry	.w bbox red	crc:3405560290	same
-9.1	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox 10	0 {0 0 0 14} {}	environment
 9.1	ttk::entry	.w bbox 1c	crc:2346047543	same
-9.1	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	differs
+9.1	ttk::entry	.w bbox -3	0 {0 0 0 14} {}	environment
 9.1	ttk::entry	.w bbox .w	crc:2812648545	same
 9.1	ttk::entry	.w bbox .	crc:1165024652	same
 9.1	ttk::entry	.w delete	crc:1738193483	same
@@ -18667,18 +18667,18 @@
 9.1	ttk::spinbox	.w configure	0 crc:1008:1926936120 {}	differs
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
-9.1	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	environment
 9.1	ttk::spinbox	.w bbox x	crc:206079831	same
-9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox 99999999999999999999	0 {0 0 0 14} {}	environment
 9.1	ttk::spinbox	.w bbox 1.5	crc:3547983339	same
-9.1	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	differs
-9.1	ttk::spinbox	.w bbox end-1	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox -1	0 {0 0 0 14} {}	environment
+9.1	ttk::spinbox	.w bbox end-1	0 {0 0 0 14} {}	environment
 9.1	ttk::spinbox	.w bbox hé中	crc:2420020493	same
 9.1	ttk::spinbox	.w bbox -no_such_option	crc:1694330417	same
 9.1	ttk::spinbox	.w bbox red	crc:3405560290	same
-9.1	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox 10	0 {0 0 0 14} {}	environment
 9.1	ttk::spinbox	.w bbox 1c	crc:2346047543	same
-9.1	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	differs
+9.1	ttk::spinbox	.w bbox -3	0 {0 0 0 14} {}	environment
 9.1	ttk::spinbox	.w bbox .w	crc:2812648545	same
 9.1	ttk::spinbox	.w bbox .	crc:1165024652	same
 9.1	ttk::spinbox	.w delete	crc:1738193483	same
@@ -19080,7 +19080,7 @@
 9.1		ttk::treeview .w -headingheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight -1	crc:1619565830	same
 9.1		ttk::treeview .w -headingheight {}	crc:2053679192	same
-9.1	ttk::treeview	.w cget -headingheight	0 25 {}	differs
+9.1	ttk::treeview	.w cget -headingheight	0 25 {}	environment
 9.1		ttk::treeview .w -height 3	crc:1619565830	same
 9.1		ttk::treeview .w -height -1	crc:2152621502	same
 9.1		ttk::treeview .w -height 1.5	crc:1619565830	same
@@ -19095,7 +19095,7 @@
 9.1		ttk::treeview .w -rowheight 1	crc:1619565830	same
 9.1		ttk::treeview .w -rowheight -1	crc:1619565830	same
 9.1		ttk::treeview .w -rowheight {}	crc:2053679192	same
-9.1	ttk::treeview	.w cget -rowheight	0 17 {}	differs
+9.1	ttk::treeview	.w cget -rowheight	0 17 {}	environment
 9.1		ttk::treeview .w -selectmode x	crc:473787440	same
 9.1		ttk::treeview .w -selectmode 1	crc:2458244467	same
 9.1		ttk::treeview .w -selectmode -1	crc:1360999184	same
@@ -21400,7 +21400,7 @@
 9.1	text	.w dlineinfo {}	crc:1071450032	same
 9.1	text	.w dlineinfo x	crc:4024428211	same
 9.1	text	.w dlineinfo 99999999999999999999	crc:1427154907	same
-9.1	text	.w dlineinfo 1.5	0 {3 3 0 1 10} {}	differs
+9.1	text	.w dlineinfo 1.5	0 {3 3 0 1 10} {}	environment
 9.1	text	.w dlineinfo -1	crc:1502772186	same
 9.1	text	.w dlineinfo end-1	crc:2314856418	same
 9.1	text	.w dlineinfo hé中	crc:2499535567	same
@@ -21681,7 +21681,7 @@
 9.1	text	.w xview -3	crc:156682404	same
 9.1	text	.w xview .w	crc:3533078139	same
 9.1	text	.w xview .	crc:2795418115	same
-9.1	text	.w yview	0 {0.0 0.07142857142857142} {}	differs
+9.1	text	.w yview	0 {0.0 0.07142857142857142} {}	environment
 9.1	text	.w yview {}	crc:1071450032	same
 9.1	text	.w yview x	crc:4024428211	same
 9.1	text	.w yview 99999999999999999999	crc:1427154907	same
@@ -22147,20 +22147,20 @@
 9.1		font configure .w	0 crc:73:3417119426 {}	differs
 9.1		font configure .	0 crc:73:3417119426 {}	differs
 9.1		font actual	crc:1395282954	same
-9.1		font actual {}	0 crc:80:3592665417 {}	differs
-9.1		font actual x	0 crc:80:3592665417 {}	differs
-9.1		font actual 99999999999999999999	0 crc:80:3592665417 {}	differs
-9.1		font actual 1.5	0 crc:80:3592665417 {}	differs
+9.1		font actual {}	0 crc:80:3592665417 {}	environment
+9.1		font actual x	0 crc:80:3592665417 {}	environment
+9.1		font actual 99999999999999999999	0 crc:80:3592665417 {}	environment
+9.1		font actual 1.5	0 crc:80:3592665417 {}	environment
 9.1		font actual -1	crc:1350952925	same
-9.1		font actual end-1	0 crc:80:3592665417 {}	differs
-9.1		font actual hé中	0 crc:80:3592665417 {}	differs
+9.1		font actual end-1	0 crc:80:3592665417 {}	environment
+9.1		font actual hé中	0 crc:80:3592665417 {}	environment
 9.1		font actual -no_such_option	crc:2503285684	same
-9.1		font actual red	0 crc:80:3592665417 {}	differs
-9.1		font actual 10	0 crc:80:3592665417 {}	differs
-9.1		font actual 1c	0 crc:80:3592665417 {}	differs
+9.1		font actual red	0 crc:80:3592665417 {}	environment
+9.1		font actual 10	0 crc:80:3592665417 {}	environment
+9.1		font actual 1c	0 crc:80:3592665417 {}	environment
 9.1		font actual -3	crc:2756993888	same
-9.1		font actual .w	0 crc:80:3592665417 {}	differs
-9.1		font actual .	0 crc:80:3592665417 {}	differs
+9.1		font actual .w	0 crc:80:3592665417 {}	environment
+9.1		font actual .	0 crc:80:3592665417 {}	environment
 9.1		font delete	crc:1716884077	same
 9.1		font delete {}	crc:4291182041	same
 9.1		font delete x	crc:4291182041	same
@@ -22207,20 +22207,20 @@
 9.1		font measure .w	crc:1357954866	same
 9.1		font measure .	crc:1357954866	same
 9.1		font metrics	crc:1634189823	same
-9.1		font metrics {}	1 {font "" does not exist} {TK LOOKUP FONT {}}	differs
-9.1		font metrics x	0 crc:44:1561728514 {}	differs
-9.1		font metrics 99999999999999999999	0 crc:44:1561728514 {}	differs
-9.1		font metrics 1.5	0 crc:44:1561728514 {}	differs
+9.1		font metrics {}	1 {font "" does not exist} {TK LOOKUP FONT {}}	environment
+9.1		font metrics x	0 crc:44:1561728514 {}	environment
+9.1		font metrics 99999999999999999999	0 crc:44:1561728514 {}	environment
+9.1		font metrics 1.5	0 crc:44:1561728514 {}	environment
 9.1		font metrics -1	crc:1350952925	same
-9.1		font metrics end-1	0 crc:44:1561728514 {}	differs
-9.1		font metrics hé中	0 crc:44:1561728514 {}	differs
+9.1		font metrics end-1	0 crc:44:1561728514 {}	environment
+9.1		font metrics hé中	0 crc:44:1561728514 {}	environment
 9.1		font metrics -no_such_option	crc:2503285684	same
-9.1		font metrics red	0 crc:44:1561728514 {}	differs
-9.1		font metrics 10	0 crc:44:1561728514 {}	differs
-9.1		font metrics 1c	0 crc:44:1561728514 {}	differs
+9.1		font metrics red	0 crc:44:1561728514 {}	environment
+9.1		font metrics 10	0 crc:44:1561728514 {}	environment
+9.1		font metrics 1c	0 crc:44:1561728514 {}	environment
 9.1		font metrics -3	crc:2756993888	same
-9.1		font metrics .w	0 crc:44:1561728514 {}	differs
-9.1		font metrics .	0 crc:44:1561728514 {}	differs
+9.1		font metrics .w	0 crc:44:1561728514 {}	environment
+9.1		font metrics .	0 crc:44:1561728514 {}	environment
 9.1		font names	0 crc:125:2153737983 {}	differs
 9.1		font names {}	crc:2498302552	same
 9.1		font names x	crc:2498302552	same
@@ -22340,7 +22340,7 @@
 9.1		ttk::style configure 1c	crc:4291182041	same
 9.1		ttk::style configure -3	crc:4291182041	same
 9.1		ttk::style configure .w	crc:4291182041	same
-9.1		ttk::style configure .	0 crc:244:2581379027 {}	differs
+9.1		ttk::style configure .	0 crc:244:2581379027 {}	environment
 9.1		ttk::style map	crc:719741100	same
 9.1		ttk::style map {}	crc:4291182041	same
 9.1		ttk::style map x	crc:4291182041	same
@@ -22355,7 +22355,7 @@
 9.1		ttk::style map 1c	crc:4291182041	same
 9.1		ttk::style map -3	crc:4291182041	same
 9.1		ttk::style map .w	crc:4291182041	same
-9.1		ttk::style map .	0 crc:106:1646751024 {}	differs
+9.1		ttk::style map .	0 crc:106:1646751024 {}	environment
 9.1		ttk::style lookup	crc:113073707	same
 9.1		ttk::style lookup {}	crc:113073707	same
 9.1		ttk::style lookup x	crc:113073707	same
@@ -22566,7 +22566,7 @@
 9.1		tk inactive -3	crc:1726199998	same
 9.1		tk inactive .w	crc:1281439235	same
 9.1		tk inactive .	crc:316088393	same
-9.1		tk useinputmethods	0 0 {}	differs
+9.1		tk useinputmethods	0 0 {}	environment
 9.1		tk useinputmethods {}	crc:3971986550	same
 9.1		tk useinputmethods x	crc:987222574	same
 9.1		tk useinputmethods 99999999999999999999	crc:3873242514	same

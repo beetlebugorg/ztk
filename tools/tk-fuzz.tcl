@@ -34,7 +34,11 @@
 # same as wish is its CRC-32; a result longer than 40 characters is its
 # length and its CRC-32. A call of an extension of ztk that wish lacks has
 # the state "extension" in place of "differs": it is not in the count of
-# the calls that differ, and it keeps the state while it differs. Any
+# the calls that differ, and it keeps the state while it differs. A call
+# whose result comes from the host (the display, the window manager, the
+# fonts and their metrics, the scaling) has the state "environment" in the
+# same way: a check showed that ztk agrees with its own host there, as
+# docs/dev/tk-fuzz-environment.md records. Any
 # change of a line is a failure;
 # -accept writes the new file. A random call that differs from wish is a
 # failure when its command has no "differs" line in the record. Each
@@ -441,15 +445,16 @@ proc tkfuzz::main {argv} {
                 set same -
             }
             # A call of an extension of ztk, which wish lacks, keeps the
-            # state "extension" of the record while it differs.
-            if {$same eq "differs" && [dict exists $old $key] && [lindex [split [dict get $old $key] \t] end] eq "extension"} {
-                set same extension
+            # state "extension" of the record while it differs, and a call
+            # of the host keeps the state "environment".
+            if {$same eq "differs" && [dict exists $old $key] && [lindex [split [dict get $old $key] \t] end] in {extension environment}} {
+                set same [lindex [split [dict get $old $key] \t] end]
             }
             set cmd [expr {$setup ne "" ? $setup : [lindex $call 0]}]
             if {[lindex $b 0] in {timeout crash}} { puts "note: $v wish [lindex $b 0]: [esc $setup] [esc $call]" }
             if {$k < $nfixed} {
                 set r [expr {$same eq "same" ? [crc $a] : [show $a]}]
-                if {$same eq "extension"} { dict set diffcmd $v,$cmd 1 }
+                if {$same in {extension environment}} { dict set diffcmd $v,$cmd 1 }
                 set l [join [list $key $r $same] \t]
                 lappend lines $l
                 if {$same eq "differs"} {
@@ -497,7 +502,8 @@ proc tkfuzz::main {argv} {
     }
     set nd [llength [lsearch -all $lines *\tdiffers]]
     set ne [llength [lsearch -all $lines *\textension]]
-    puts "tk-fuzz: [llength $calls] fixed calls, [llength $extra] random calls (seed $seed), $nd fixed calls differ from wish, $ne calls of extensions of ztk, $bad failures"
+    set nh [llength [lsearch -all $lines *\tenvironment]]
+    puts "tk-fuzz: [llength $calls] fixed calls, [llength $extra] random calls (seed $seed), $nd fixed calls differ from wish, $ne calls of extensions of ztk, $nh calls of the host, $bad failures"
     return [expr {$bad > 0}]
 }
 
