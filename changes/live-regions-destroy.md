@@ -1,0 +1,1 @@
+- **The live regions of a web app go away with it**: `destroy()` and a mount that fails remove the two live regions of `ztk::announce` from the page, so a page that mounts and destroys apps keeps no hidden elements. The npm package of 1.0.0-beta.26 was not published because its test found them.

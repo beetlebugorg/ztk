@@ -1919,6 +1919,9 @@ export async function start(firstCanvas, options = {}) {
     el.dataset.ztkLive = politeness;
     el.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;";
     tree.parentElement.appendChild(el);
+    // The region goes with the app: destroy() and a mount that fails
+    // leave the element as it was.
+    signal.addEventListener("abort", () => el.remove(), { once: true });
     return el;
   };
   const live = { polite: liveRegion("polite"), assertive: liveRegion("assertive") };
