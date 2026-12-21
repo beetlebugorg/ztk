@@ -3191,7 +3191,7 @@
 8.6	menu	.w unpost .w	crc:93886117	same
 8.6	menu	.w unpost .	crc:93886117	same
 8.6	menu	.w xposition	crc:2154677642	same
-8.6	menu	.w xposition {}	0 1 {}	differs
+8.6	menu	.w xposition {}	crc:1583389431	same
 8.6	menu	.w xposition x	crc:1547166939	same
 8.6	menu	.w xposition 99999999999999999999	crc:3090550837	same
 8.6	menu	.w xposition 1.5	crc:2797342563	same
@@ -5087,8 +5087,8 @@
 8.6		ttk::combobox .w -placeholderforeground red	0 .w {}	extension
 8.6		ttk::combobox .w -placeholderforeground #123456	0 .w {}	extension
 8.6		ttk::combobox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
-8.6		ttk::combobox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
-8.6	ttk::combobox	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
+8.6		ttk::combobox .w -placeholderforeground {}	0 .w {}	extension
+8.6	ttk::combobox	.w cget -placeholderforeground	0 {} {}	extension
 8.6		ttk::combobox .w -postcommand x	crc:1619565830	same
 8.6		ttk::combobox .w -postcommand 1	crc:1619565830	same
 8.6		ttk::combobox .w -postcommand -1	crc:1619565830	same
@@ -5145,7 +5145,7 @@
 8.6		ttk::combobox .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::combobox	.w	crc:1515532442	same
-8.6	ttk::combobox	.w configure	0 crc:925:302548795 {}	differs
+8.6	ttk::combobox	.w configure	0 crc:915:2247950382 {}	differs
 8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
 8.6	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -5404,8 +5404,8 @@
 8.6		ttk::entry .w -placeholderforeground red	0 .w {}	extension
 8.6		ttk::entry .w -placeholderforeground #123456	0 .w {}	extension
 8.6		ttk::entry .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
-8.6		ttk::entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
-8.6	ttk::entry	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
+8.6		ttk::entry .w -placeholderforeground {}	0 .w {}	extension
+8.6	ttk::entry	.w cget -placeholderforeground	0 {} {}	extension
 8.6		ttk::entry .w -show x	crc:1619565830	same
 8.6		ttk::entry .w -show 1	crc:1619565830	same
 8.6		ttk::entry .w -show -1	crc:1619565830	same
@@ -5465,7 +5465,7 @@
 8.6		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::entry	.w	crc:1515532442	same
-8.6	ttk::entry	.w configure	0 crc:957:2097467438 {}	differs
+8.6	ttk::entry	.w configure	0 crc:947:1332940387 {}	differs
 8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
 8.6	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -7313,8 +7313,8 @@
 8.6		ttk::spinbox .w -placeholderforeground red	0 .w {}	extension
 8.6		ttk::spinbox .w -placeholderforeground #123456	0 .w {}	extension
 8.6		ttk::spinbox .w -placeholderforeground #zz	1 {invalid color name "#zz"} {TK VALUE COLOR}	extension
-8.6		ttk::spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	extension
-8.6	ttk::spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	extension
+8.6		ttk::spinbox .w -placeholderforeground {}	0 .w {}	extension
+8.6	ttk::spinbox	.w cget -placeholderforeground	0 {} {}	extension
 8.6		ttk::spinbox .w -show x	crc:1619565830	same
 8.6		ttk::spinbox .w -show 1	crc:1619565830	same
 8.6		ttk::spinbox .w -show -1	crc:1619565830	same
@@ -7373,7 +7373,7 @@
 8.6		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::spinbox	.w	crc:1515532442	same
-8.6	ttk::spinbox	.w configure	0 crc:1010:954472223 {}	differs
+8.6	ttk::spinbox	.w configure	0 crc:1000:4235627124 {}	differs
 8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
 8.6	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -14482,16 +14482,16 @@
 9.1	menu	.w unpost .w	crc:93886117	same
 9.1	menu	.w unpost .	crc:93886117	same
 9.1	menu	.w xposition	crc:2154677642	same
-9.1	menu	.w xposition {}	0 1 {}	differs
+9.1	menu	.w xposition {}	crc:1583389431	same
 9.1	menu	.w xposition x	crc:1547166939	same
-9.1	menu	.w xposition 99999999999999999999	0 1 {}	differs
+9.1	menu	.w xposition 99999999999999999999	crc:1583389431	same
 9.1	menu	.w xposition 1.5	crc:2797342563	same
 9.1	menu	.w xposition -1	crc:1035013775	same
-9.1	menu	.w xposition end-1	0 1 {}	differs
+9.1	menu	.w xposition end-1	crc:1583389431	same
 9.1	menu	.w xposition hé中	crc:1138359295	same
 9.1	menu	.w xposition -no_such_option	crc:3943671954	same
 9.1	menu	.w xposition red	crc:2808196197	same
-9.1	menu	.w xposition 10	0 1 {}	differs
+9.1	menu	.w xposition 10	crc:1583389431	same
 9.1	menu	.w xposition 1c	crc:616515986	same
 9.1	menu	.w xposition -3	crc:1225066622	same
 9.1	menu	.w xposition .w	crc:1120707710	same
@@ -16378,8 +16378,8 @@
 9.1		ttk::combobox .w -placeholderforeground red	crc:1619565830	same
 9.1		ttk::combobox .w -placeholderforeground #123456	crc:1619565830	same
 9.1		ttk::combobox .w -placeholderforeground #zz	crc:2656754763	same
-9.1		ttk::combobox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-9.1	ttk::combobox	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+9.1		ttk::combobox .w -placeholderforeground {}	crc:1619565830	same
+9.1	ttk::combobox	.w cget -placeholderforeground	crc:4291182041	same
 9.1		ttk::combobox .w -postcommand x	crc:1619565830	same
 9.1		ttk::combobox .w -postcommand 1	crc:1619565830	same
 9.1		ttk::combobox .w -postcommand -1	crc:1619565830	same
@@ -16436,7 +16436,7 @@
 9.1		ttk::combobox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::combobox	.w	crc:1515532442	same
-9.1	ttk::combobox	.w configure	0 crc:921:1196655854 {}	differs
+9.1	ttk::combobox	.w configure	0 crc:911:3035672408 {}	differs
 9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::combobox	.w bbox	crc:408851298	same
 9.1	ttk::combobox	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -16456,10 +16456,10 @@
 9.1	ttk::combobox	.w current	crc:4291182041	same
 9.1	ttk::combobox	.w current {}	crc:2893306441	same
 9.1	ttk::combobox	.w current x	crc:608437576	same
-9.1	ttk::combobox	.w current 99999999999999999999	1 {bad index "99999999999999999999"} {TTK COMBOBOX IDX_VALUE}	differs
+9.1	ttk::combobox	.w current 99999999999999999999	crc:4273157043	same
 9.1	ttk::combobox	.w current 1.5	crc:798607137	same
 9.1	ttk::combobox	.w current -1	crc:4118113725	same
-9.1	ttk::combobox	.w current end-1	1 {bad index "end-1"} {TTK COMBOBOX IDX_VALUE}	differs
+9.1	ttk::combobox	.w current end-1	crc:2320618239	same
 9.1	ttk::combobox	.w current hé中	crc:297979958	same
 9.1	ttk::combobox	.w current -no_such_option	crc:1125304784	same
 9.1	ttk::combobox	.w current red	crc:2030694372	same
@@ -16695,8 +16695,8 @@
 9.1		ttk::entry .w -placeholderforeground red	crc:1619565830	same
 9.1		ttk::entry .w -placeholderforeground #123456	crc:1619565830	same
 9.1		ttk::entry .w -placeholderforeground #zz	crc:2656754763	same
-9.1		ttk::entry .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-9.1	ttk::entry	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+9.1		ttk::entry .w -placeholderforeground {}	crc:1619565830	same
+9.1	ttk::entry	.w cget -placeholderforeground	crc:4291182041	same
 9.1		ttk::entry .w -show x	crc:1619565830	same
 9.1		ttk::entry .w -show 1	crc:1619565830	same
 9.1		ttk::entry .w -show -1	crc:1619565830	same
@@ -16756,7 +16756,7 @@
 9.1		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::entry	.w	crc:1515532442	same
-9.1	ttk::entry	.w configure	0 crc:953:1083017440 {}	differs
+9.1	ttk::entry	.w configure	0 crc:943:983140399 {}	differs
 9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::entry	.w bbox	crc:408851298	same
 9.1	ttk::entry	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -18137,7 +18137,7 @@
 9.1		ttk::scale .w -length 2.5p	crc:1619565830	same
 9.1		ttk::scale .w -length -3	crc:1686791363	same
 9.1		ttk::scale .w -length x	crc:4183598035	same
-9.1	ttk::scale	.w cget -length	0 100 {}	differs
+9.1	ttk::scale	.w cget -length	crc:4007788203	same
 9.1		ttk::scale .w -orient horizontal	crc:1619565830	same
 9.1		ttk::scale .w -orient vertical	crc:1619565830	same
 9.1		ttk::scale .w -orient bad	crc:1790357161	same
@@ -18169,7 +18169,7 @@
 9.1		ttk::scale .w -variable {}	crc:1619565830	same
 9.1	ttk::scale	.w cget -variable	crc:4291182041	same
 9.1	ttk::scale	.w	crc:1515532442	same
-9.1	ttk::scale	.w configure	0 crc:397:890469182 {}	differs
+9.1	ttk::scale	.w configure	crc:3833468816	same
 9.1	ttk::scale	.w no_such_subcommand	1 crc:104:932905778 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::scale	.w get	crc:2143301821	same
 9.1	ttk::scale	.w get {}	crc:2626915400	same
@@ -18604,8 +18604,8 @@
 9.1		ttk::spinbox .w -placeholderforeground red	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholderforeground #123456	crc:1619565830	same
 9.1		ttk::spinbox .w -placeholderforeground #zz	crc:2656754763	same
-9.1		ttk::spinbox .w -placeholderforeground {}	1 {unknown color name ""} {TK LOOKUP COLOR {}}	differs
-9.1	ttk::spinbox	.w cget -placeholderforeground	0 #b3b3b3 {}	differs
+9.1		ttk::spinbox .w -placeholderforeground {}	crc:1619565830	same
+9.1	ttk::spinbox	.w cget -placeholderforeground	crc:4291182041	same
 9.1		ttk::spinbox .w -show x	crc:1619565830	same
 9.1		ttk::spinbox .w -show 1	crc:1619565830	same
 9.1		ttk::spinbox .w -show -1	crc:1619565830	same
@@ -18664,7 +18664,7 @@
 9.1		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
-9.1	ttk::spinbox	.w configure	0 crc:1018:1370267803 {}	differs
+9.1	ttk::spinbox	.w configure	0 crc:1008:1926936120 {}	differs
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
 9.1	ttk::spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
@@ -19164,7 +19164,7 @@
 9.1	ttk::treeview	.w insert .w	crc:2627073521	same
 9.1	ttk::treeview	.w insert .	crc:2627073521	same
 9.1	ttk::treeview	.w item	crc:4016745332	same
-9.1	ttk::treeview	.w item {}	0 crc:98:741077088 {}	differs
+9.1	ttk::treeview	.w item {}	crc:474462261	same
 9.1	ttk::treeview	.w item x	crc:3110402637	same
 9.1	ttk::treeview	.w item 99999999999999999999	crc:3324913875	same
 9.1	ttk::treeview	.w item 1.5	crc:3625519703	same
@@ -20474,14 +20474,14 @@
 9.1	canvas	.w bind	crc:904504466	same
 9.1	canvas	.w bind {}	crc:4291182041	same
 9.1	canvas	.w bind x	crc:4291182041	same
-9.1	canvas	.w bind 99999999999999999999	1 crc:42:2555329413 {TK LOOKUP CANVAS_ITEM 99999999999999999999}	differs
+9.1	canvas	.w bind 99999999999999999999	crc:1537910528	same
 9.1	canvas	.w bind 1.5	crc:4291182041	same
 9.1	canvas	.w bind -1	crc:4291182041	same
 9.1	canvas	.w bind end-1	crc:4291182041	same
 9.1	canvas	.w bind hé中	crc:4291182041	same
 9.1	canvas	.w bind -no_such_option	crc:4291182041	same
 9.1	canvas	.w bind red	crc:4291182041	same
-9.1	canvas	.w bind 10	1 {item "10" does not exist} {TK LOOKUP CANVAS_ITEM 10}	differs
+9.1	canvas	.w bind 10	crc:2513061898	same
 9.1	canvas	.w bind 1c	crc:4291182041	same
 9.1	canvas	.w bind -3	crc:4291182041	same
 9.1	canvas	.w bind .w	crc:4291182041	same
@@ -20652,20 +20652,20 @@
 9.1	canvas	.w icursor .w	crc:3034238521	same
 9.1	canvas	.w icursor .	crc:3034238521	same
 9.1	canvas	.w image	crc:3867823513	same
-9.1	canvas	.w image {}	1 {image "" does not exist} {TK LOOKUP IMAGE {}}	differs
-9.1	canvas	.w image x	1 {image "x" does not exist} {TK LOOKUP IMAGE x}	differs
-9.1	canvas	.w image 99999999999999999999	1 crc:43:219113753 {TK LOOKUP IMAGE 99999999999999999999}	differs
-9.1	canvas	.w image 1.5	1 {image "1.5" does not exist} {TK LOOKUP IMAGE 1.5}	differs
-9.1	canvas	.w image -1	1 {image "-1" does not exist} {TK LOOKUP IMAGE -1}	differs
-9.1	canvas	.w image end-1	1 {image "end-1" does not exist} {TK LOOKUP IMAGE end-1}	differs
-9.1	canvas	.w image hé中	1 {image "hé中" does not exist} {TK LOOKUP IMAGE hé中}	differs
-9.1	canvas	.w image -no_such_option	1 {image "-no_such_option" does not exist} {TK LOOKUP IMAGE -no_such_option}	differs
-9.1	canvas	.w image red	1 {image "red" does not exist} {TK LOOKUP IMAGE red}	differs
-9.1	canvas	.w image 10	1 {image "10" does not exist} {TK LOOKUP IMAGE 10}	differs
-9.1	canvas	.w image 1c	1 {image "1c" does not exist} {TK LOOKUP IMAGE 1c}	differs
-9.1	canvas	.w image -3	1 {image "-3" does not exist} {TK LOOKUP IMAGE -3}	differs
-9.1	canvas	.w image .w	1 {image ".w" does not exist} {TK LOOKUP IMAGE .w}	differs
-9.1	canvas	.w image .	1 {image "." does not exist} {TK LOOKUP IMAGE .}	differs
+9.1	canvas	.w image {}	crc:3597018564	same
+9.1	canvas	.w image x	crc:3597018564	same
+9.1	canvas	.w image 99999999999999999999	crc:3597018564	same
+9.1	canvas	.w image 1.5	crc:3597018564	same
+9.1	canvas	.w image -1	crc:3597018564	same
+9.1	canvas	.w image end-1	crc:3597018564	same
+9.1	canvas	.w image hé中	crc:3597018564	same
+9.1	canvas	.w image -no_such_option	crc:3597018564	same
+9.1	canvas	.w image red	crc:3597018564	same
+9.1	canvas	.w image 10	crc:3597018564	same
+9.1	canvas	.w image 1c	crc:3597018564	same
+9.1	canvas	.w image -3	crc:3597018564	same
+9.1	canvas	.w image .w	crc:3597018564	same
+9.1	canvas	.w image .	crc:3597018564	same
 9.1	canvas	.w path	1 crc:95:3955832938 {TCL WRONGARGS}	extension
 9.1	canvas	.w path {}	1 crc:95:3955832938 {TCL WRONGARGS}	extension
 9.1	canvas	.w path x	1 crc:95:3955832938 {TCL WRONGARGS}	extension

@@ -58,7 +58,7 @@ const scale_specs = options.withHidden(&([_]Spec{
     .{ .name = "-from", .db_name = "from", .db_class = "From", .type = .double, .default = "0", .default9 = "0.0" },
     .{ .name = "-to", .db_name = "to", .db_class = "To", .type = .double, .default = "1.0" },
     .{ .name = "-value", .db_name = "value", .db_class = "Value", .type = .double, .default = "0", .default9 = "0.0" },
-    .{ .name = "-length", .db_name = "length", .db_class = "Length", .type = .pixels, .default = "100" },
+    .{ .name = "-length", .db_name = "length", .db_class = "Length", .type = .pixels, .default = "100", .now9 = "75p" },
     s("-state", "state", "State", .string, "normal"),
     ttk.takefocus,
 } ++ ttk.tail ++ [_]Spec{
@@ -98,7 +98,7 @@ fn spinDouble(comptime name: []const u8, comptime d9: []const u8) Spec {
 const spinbox_specs = options.withHidden(&([_]Spec{
     spinPick("-values"), spinDouble("-from", "0.0"), spinDouble("-to", "0.0"), spinDouble("-increment", "1.0"),
     spinPick("-format"), spinPick("-command"),       spinPick("-wrap"),
-} ++ ttk.entry_common ++ entry.addition_specs), &spinbox.specs);
+} ++ ttk.entry_common ++ entry.ttk_addition_specs), &spinbox.specs);
 
 const spinbox_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
 pub const spinbox_class = ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", spinbox_specs, &spinbox_subs, "");

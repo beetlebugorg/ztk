@@ -551,7 +551,7 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
     } else true) {
         const id = std.fmt.parseInt(u32, tag, 10) catch 0;
         const live = if (id == 0) false else if (d.store.get(id)) |item| !item.deleted else false;
-        if (!live) return it.failWords(&.{ "TK", "LOOKUP", "CANVAS_ITEM", tag }, "item \"{s}\" {s}", .{ tag, if (it.tcl9()) "does not exist" else "doesn't exist" });
+        if (!live) return it.failWords(&.{ "TK", "LOOKUP", "CANVAS_ITEM", tag }, "item \"{s}\" doesn't exist", .{tag});
     }
     if (args.len == 1) {
         const pats = try d.bindings.list(tag, a);

@@ -115,7 +115,7 @@ pub const Spec = struct {
     /// The value of `cget` of Tk 8.6 under the classic look, where it
     /// differs from the default column (`-padx` of a menubutton).
     classic_now8: ?[]const u8 = null,
-    /// The value of `cget` of Tk 9.1 for a classic widget when the
+    /// The value of `cget` of Tk 9.1 when the
     /// script did not set the option, where it differs from the default
     /// column: wish 9.1 gives some sizes in points, as `75p` for
     /// `-length` of a scale (100 pixels at 96 dots per inch).
@@ -864,7 +864,7 @@ pub fn textOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error![]const u8 {
     const s = w.opts[i];
     if (s.set) return s.text;
     const sp = w.class.specs[i];
-    if (sp.now9) |n| if (it.tcl9() and !w.class.ttk) return n;
+    if (sp.now9) |n| if (it.tcl9()) return n;
     if (classicOf(w, sp)) |d| {
         if (!it.tcl9()) if (sp.classic_now8) |n| return n;
         return d;
