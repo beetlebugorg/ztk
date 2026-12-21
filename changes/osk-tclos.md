@@ -1,1 +1,1 @@
-- The on-screen keyboard shows on a TclOS board when a text field gets the focus: `auto` turns it on there, as on the direct backend. The Wi-Fi password of the Workshop could not be typed before.
+- **The on-screen keyboard shows on a TclOS board when a text field gets the focus**: `auto` turns it on there, as on the direct backend. The Wi-Fi password of the Workshop could not be typed before.

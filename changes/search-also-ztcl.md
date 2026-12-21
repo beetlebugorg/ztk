@@ -1,1 +1,1 @@
-- The search of the site also searches the ztcl site: its results come in a group "In ztcl" after the results of ztk.
+- **The search of the site also searches the ztcl site**: its results come in a group "In ztcl" after the results of ztk.

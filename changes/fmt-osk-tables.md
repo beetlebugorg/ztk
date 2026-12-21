@@ -1,1 +1,1 @@
-- The kana and hangul tables of the on-screen keyboard pass zig fmt.
+- **The kana and hangul tables of the on-screen keyboard pass zig fmt**.

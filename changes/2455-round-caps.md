@@ -1,1 +1,1 @@
-- A round cap or a round join of a wide line is round: each straight side of its edge stays within a quarter pixel of the circle. Before, a cap had 8 sides at any width (#2455).
+- **A round cap or a round join of a wide line is round** (ztk#2455): each straight side of its edge stays within a quarter pixel of the circle. Before, a cap had 8 sides at any width.

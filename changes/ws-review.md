@@ -1,1 +1,1 @@
-- A web app: each `web::` event, such as a WebSocket message, starts with its own compute and memory limits, an error of an event goes to the log, and a failed allocation of the bytes of an event stops with an error.
+- **Each `web::` event of a web app, such as a WebSocket message, starts with its own compute and memory limits**: an error of an event goes to the log, and a failed allocation of the bytes of an event stops with an error.
