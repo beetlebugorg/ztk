@@ -565,7 +565,17 @@ pub fn layout(w: *Widget, line: u32, avail: i32, a: std.mem.Allocator) !Para {
         }
         const d1 = brk orelse n;
         try lines.append(a, try buildLine(w, s, runs, chars, byte_of, o, d0, d1, margin, line, a));
-        if (brk == null) break;
+        if (brk == null) {
+            // The newline of the last line of the text goes to a display
+            // line of its own when the characters before it already pass
+            // the edge, as wish does in a window narrower than one
+            // character (a text before its map is 1 pixel wide). The
+            // newline of another line stays at the end of its line.
+            const last_line = line + @as(u32, @intCast(starts.len)) >= d.buf.lineCount();
+            if (o.wrap != .none and n > d0 and x > limit + 0.01 and last_line)
+                try lines.append(a, try buildLine(w, s, runs, chars, byte_of, o, n, n, margin, line, a));
+            break;
+        }
         d0 = d1;
         first = false;
     }

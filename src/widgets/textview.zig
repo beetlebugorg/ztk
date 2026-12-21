@@ -349,14 +349,17 @@ fn shownWidth(w: *Widget) i32 {
 }
 
 /// True when no line can be wider than the window: the text wraps, it has
-/// no embedded window or image, and no tag sets a margin, a wrap, or tab
-/// stops. `shownWidth` then needs no layout of the lines in the window,
+/// no embedded window or image, no tag sets a margin, a wrap, or tab
+/// stops, and the window is wider than any one character. `shownWidth` then needs no layout of the lines in the window,
 /// which shaped each of them again at each paint (ztk#2321).
 fn wrapsInside(w: *Widget) bool {
     const d = text.data(w);
     const wv = options.get(w, "-wrap").value;
     if (wv == .word and wv.word == 1) return false;
     if (d.embeds.items.len > 0) return false;
+    // In a window narrower than a few characters, as a text before its
+    // map (1 pixel), one character can be wider than the window.
+    if (text.content(w).w < 4 * @as(i32, @intFromFloat(@ceil(w.style.font.size)))) return false;
     for (d.buf.tags.order.items) |t| {
         for ([_]tags_mod.Opt{ .lmargin1, .lmargin2, .wrap, .tabs, .tabstyle }) |o| if (t.isSet(o)) return false;
     }
@@ -870,7 +873,9 @@ pub fn cmdBox(w: *Widget, it: *ztcl.Interp, p: Pos, line: bool) ztcl.Error!Value
         // wrap that goes past the edge does not count, as in Tk.
         const wv = options.get(w, "-wrap").value;
         const wraps = !(wv == .word and wv.word == 1);
-        const lw: i64 = if (wraps) @min(pl.dl.w, c.x + c.w - (c.x + pl.dl.x - xoff)) else pl.dl.w;
+        // The edge cuts only the spaces: a character wider than the window
+        // keeps its width (a text before its map is 1 pixel wide).
+        const lw: i64 = if (wraps) @max(@min(pl.dl.w, c.x + c.w - (c.x + pl.dl.x - xoff)), shownEnd(w, pl.dl, a) - pl.dl.x) else pl.dl.w;
         return try intsValue(it.alloc(), &.{ c.x + pl.dl.x - xoff, top, @max(lw, 0), @min(pl.dl.h, bottom - top), pl.dl.ascent });
     }
     // An elided character before the first character that shows on its

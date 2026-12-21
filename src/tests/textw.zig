@@ -1186,3 +1186,25 @@ test "textw: with aqua, a text keeps sel when another widget takes the selection
     _ = try h.eval("set ::ztk::priv::windowingsystem x11; .t2 tag add sel 1.2 3.3; .e select from 0; .e select to 2");
     try t.expectEqualStrings("", try h.eval(".t2 tag ranges sel"));
 }
+
+test "text: before a map the text wraps in 1 pixel, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style theme classic; text .tx; .tx insert end \"abc def\\nb\\nc\"");
+    try t.expectEqualStrings("1", try h.eval("winfo width .tx"));
+    // wish 9.1.0: each character is a display line; the newline of a
+    // line stays at its end, but the newline of the last line has a
+    // display line of its own.
+    try expectEvals(&h, &.{
+        .{ ".tx count -displaylines 1.0 1.7", "6" },
+        .{ ".tx count -displaylines 1.0 2.1", "7" },
+        .{ ".tx count -displaylines 1.0 3.1", "9" },
+        .{ ".tx count -displaylines 1.0 end", "10" },
+        .{ ".tx configure -wrap word; .tx count -displaylines 1.0 end", "9" },
+        .{ ".tx configure -wrap none; .tx count -displaylines 1.0 end", "3" },
+    });
+    // A character wider than the window keeps its width.
+    _ = try h.eval(".tx configure -wrap char");
+    try t.expectEqualStrings(try h.eval("font measure [.tx cget -font] a"), try h.eval("lindex [.tx dlineinfo 1.0] 2"));
+}

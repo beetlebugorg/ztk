@@ -7679,7 +7679,7 @@
 8.6	ttk::toggleswitch	.w get hé中	1 {expected integer but got "hé中"} {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get -no_such_option	1 crc:42:2887937173 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get red	1 {expected integer but got "red"} {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w get 10	0 13.0 {}	extension
+8.6	ttk::toggleswitch	.w get 10	0 20.0 {}	extension
 8.6	ttk::toggleswitch	.w get 1c	1 {expected integer but got "1c"} {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w get -3	0 0.0 {}	extension
 8.6	ttk::toggleswitch	.w get .w	1 {expected integer but got ".w"} {TCL VALUE NUMBER}	extension
@@ -7709,7 +7709,7 @@
 8.6	ttk::toggleswitch	.w xcoord hé中	1 crc:44:1966328736 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord -no_such_option	1 crc:56:753320534 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord red	1 crc:44:149784131 {TCL VALUE NUMBER}	extension
-8.6	ttk::toggleswitch	.w xcoord 10	0 1 {}	extension
+8.6	ttk::toggleswitch	.w xcoord 10	0 0 {}	extension
 8.6	ttk::toggleswitch	.w xcoord 1c	1 crc:43:887647987 {TCL VALUE NUMBER}	extension
 8.6	ttk::toggleswitch	.w xcoord -3	0 0 {}	extension
 8.6	ttk::toggleswitch	.w xcoord .w	1 crc:43:222060011 {TCL VALUE NUMBER}	extension
@@ -18970,7 +18970,7 @@
 9.1	ttk::toggleswitch	.w get hé中	crc:3284073530	same
 9.1	ttk::toggleswitch	.w get -no_such_option	crc:1703653485	same
 9.1	ttk::toggleswitch	.w get red	crc:2564183644	same
-9.1	ttk::toggleswitch	.w get 10	0 13.0 {}	differs
+9.1	ttk::toggleswitch	.w get 10	crc:1579190116	same
 9.1	ttk::toggleswitch	.w get 1c	crc:4152087033	same
 9.1	ttk::toggleswitch	.w get -3	crc:2143301821	same
 9.1	ttk::toggleswitch	.w get .w	crc:1969182076	same
@@ -19000,7 +19000,7 @@
 9.1	ttk::toggleswitch	.w xcoord hé中	crc:2937656060	same
 9.1	ttk::toggleswitch	.w xcoord -no_such_option	crc:3308707645	same
 9.1	ttk::toggleswitch	.w xcoord red	crc:716220466	same
-9.1	ttk::toggleswitch	.w xcoord 10	0 1 {}	differs
+9.1	ttk::toggleswitch	.w xcoord 10	crc:1583389431	same
 9.1	ttk::toggleswitch	.w xcoord 1c	crc:747542336	same
 9.1	ttk::toggleswitch	.w xcoord -3	crc:1583389431	same
 9.1	ttk::toggleswitch	.w xcoord .w	crc:2930381765	same

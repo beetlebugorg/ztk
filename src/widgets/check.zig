@@ -397,6 +397,12 @@ fn indicatorSize(w: *const Widget) geom.Size {
     if (isToggle(w)) {
         // `-size` 1, 2, and 3: a track of 0.8, 1, and 1.3 times the switch of a checkbutton.
         const sz = options.get(w, "-size").value;
+        // The themes of Tk: the track of wish, 16, 20, and 24 pixels high
+        // and twice as wide.
+        if (w.app.classic_look) {
+            const h: i32 = 16 + 4 * @as(i32, @intCast(if (sz == .word) @min(sz.word, 2) else 1));
+            return .{ .w = 2 * h, .h = h };
+        }
         const k: f64 = if (sz == .word) ([_]f64{ 0.8, 1, 1.3 })[@min(sz.word, 2)] else 1;
         const h = num.pxRound(@as(f64, @floatFromInt(side)) * k);
         return .{ .w = num.pxRound(@as(f64, @floatFromInt(h)) * 1.8), .h = h };

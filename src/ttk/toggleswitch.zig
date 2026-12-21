@@ -16,7 +16,8 @@
 //! `-size` wins.
 //!
 //! The internal value is the place of the knob along its travel, in
-//! pixels from the left end: `get min` is 0 and `get max` is the travel.
+//! pixels from the left end. `get`, `set`, and `xcoord` give it as a value
+//! of 0 to 20, as Tk does: `get min` is 0 and `get max` is 20.
 //! `set` holds the knob there until the switch state changes; the class
 //! bindings use it for a drag, and a release sets the state from the side
 //! of the middle where the knob is.
@@ -210,10 +211,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (std.mem.eql(u8, sub, "get")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} get ?min|max|x?\"", .{w.path});
-        if (argv.len == 2) return .{ .double = current(w, tr.travel) };
+        if (argv.len == 2) return .{ .double = toValue(current(w, tr.travel), tr.travel) };
         const t = try it.str(argv[2]);
         if (std.mem.eql(u8, t, "min")) return .{ .double = 0 };
-        if (std.mem.eql(u8, t, "max")) return .{ .double = tr.travel };
+        if (std.mem.eql(u8, t, "max")) return .{ .double = value_max };
         // Tk reads the x of `get` as an integer.
         const x: f64 = @floatFromInt(it.int(argv[2]) catch {
             var digits = t.len > 0;
@@ -223,24 +224,33 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         });
         // A switch that was never mapped is 1 pixel wide, as in Tk: the
         // knob travels 1 pixel from 0, and the values keep their range.
-        if (w.geom.w <= 1) return .{ .double = std.math.clamp(x, 0, 1) * tr.travel };
-        return .{ .double = std.math.clamp(x - tr.x0, 0, tr.travel) };
+        if (w.geom.w <= 1) return .{ .double = std.math.clamp(x, 0, 1) * value_max };
+        return .{ .double = toValue(std.math.clamp(x - tr.x0, 0, tr.travel), tr.travel) };
     }
     if (std.mem.eql(u8, sub, "set")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} set value\"", .{w.path});
         const v = try it.real(argv[2]);
-        check.knobOf(w).* = std.math.clamp(v, 0, tr.travel);
+        check.knobOf(w).* = std.math.clamp(v, 0, value_max) / value_max * tr.travel;
         w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "xcoord")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} xcoord ?value?\"", .{w.path});
-        const v = if (argv.len == 3) std.math.clamp(try it.real(argv[2]), 0, tr.travel) else current(w, tr.travel);
+        const v = if (argv.len == 3) std.math.clamp(try it.real(argv[2]), 0, value_max) / value_max * tr.travel else current(w, tr.travel);
         // Never mapped: the share of the travel on 1 pixel, rounded half to even.
         if (w.geom.w <= 1) return .{ .int = if (tr.travel > 0 and v / tr.travel > 0.5) 1 else 0 };
         return .{ .int = @intFromFloat(@round(tr.x0 + v)) };
     }
     return null;
+}
+
+/// The values of `get`, `set`, and `xcoord` run from 0 to 20, as in Tk,
+/// whatever the travel of the knob in pixels.
+const value_max: f64 = 20;
+
+/// A place of the knob in pixels as a value of 0 to 20.
+fn toValue(px: f64, travel: f64) f64 {
+    return if (travel > 0) px / travel * value_max else 0;
 }
 
 /// The internal value: the held knob, or the end of the switch state.
