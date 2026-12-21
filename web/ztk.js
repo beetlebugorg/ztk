@@ -1571,7 +1571,7 @@ export async function start(firstCanvas, options = {}) {
     return k;
   };
 
-  const draw = (n) => {
+  const draw = (n, show = false) => {
     lastN = n;
     // No renderer while a fallback waits for WebGL 2.
     if (!renderer) return;
@@ -1581,14 +1581,14 @@ export async function start(firstCanvas, options = {}) {
     drawnScale = sc;
     const cw = `${(w * k) / sc}px`, ch = `${(h * k) / sc}px`;
     if (canvas.style.width !== cw || canvas.style.height !== ch) { canvas.style.width = cw; canvas.style.height = ch; }
-    renderer.draw(n, w, h);
+    renderer.draw(n, w, h, show);
     if (firstFrame && renderer.name === "webgpu") {
       firstFrame = false;
       if (blank()) return fallback("rendered a blank frame");
       // The check reads the canvas in the task of the draw. Safari then
       // shows a black canvas in place of that frame until the next one
       // (issue 674), so the first frame draws once more.
-      renderer.draw(n, w, h);
+      renderer.draw(n, w, h, true);
     }
     updateA11y();
   };
@@ -2288,7 +2288,7 @@ export async function start(firstCanvas, options = {}) {
   };
   // A WebGPU canvas keeps its image only until the frame is shown, so a
   // snapshot draws the last scene again and reads the canvas at once.
-  const redraw = () => draw(lastN);
+  const redraw = () => draw(lastN, true);
   const snapshot = (type = "image/png") => { redraw(); return canvas.toDataURL(type); };
   // The picture and the widgets as ztk has them (ztk#798): `ztk::snapshot`
   // draws the scene with the CPU renderer, so the PNG is the same with

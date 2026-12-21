@@ -32,6 +32,16 @@ const QUAD_BYTES = 160;
 const MESH_BYTES = 72;
 const ATLAS = 1024;
 
+// Fills a box of the target with one color and no blend: a render pass
+// clears only a whole attachment, and damage clears a part (ztk#689).
+const CLEAR_WGSL = /* wgsl */ `
+@group(0) @binding(0) var<uniform> color: vec4f;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4f { return color; }
+`;
+
 const WGSL = /* wgsl */ `
 struct Quad {
   rect: vec4f, clip: vec4f, radii: vec4f, border: vec4f,
@@ -404,6 +414,9 @@ export async function createWebGPU(canvas, ex, options = {}) {
   let meshPipeline, meshBuf, meshCap = 0, meshBindGroup = null;
   let atlasVersion = -1, configured = "", ready = false, closed = false;
   let restoring = null;
+  // The frame, kept between draws: the texture of a WebGPU canvas is a new
+  // one in each frame. `full` is true when the next draw draws all.
+  let frameTex = null, clearPipeline, clearColor, clearGroup, full = true;
 
   const build = () => {
     const module = device.createShaderModule({ code: WGSL });
@@ -439,6 +452,15 @@ export async function createWebGPU(canvas, ex, options = {}) {
       fragment: { module, entryPoint: "mfs", targets: [{ format, blend }] },
       primitive: { topology: "triangle-list" },
     });
+    const clearModule = device.createShaderModule({ code: CLEAR_WGSL });
+    clearPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: clearModule, entryPoint: "vs" },
+      fragment: { module: clearModule, entryPoint: "fs", targets: [{ format }] },
+      primitive: { topology: "triangle-list" },
+    });
+    clearColor = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    clearGroup = device.createBindGroup({ layout: clearPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: clearColor } }] });
     meshCap = 0;
     meshBindGroup = null;
     uniforms = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -465,7 +487,10 @@ export async function createWebGPU(canvas, ex, options = {}) {
     const key = `${w}x${h}`;
     if (configured === key) return;
     configured = key;
-    ctx.configure({ device, format, alphaMode: options.transparent ? "premultiplied" : "opaque", colorSpace: p3 ? "display-p3" : "srgb" });
+    frameTex?.destroy();
+    frameTex = device.createTexture({ size: [w, h], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    full = true;
+    ctx.configure({ device, format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST, alphaMode: options.transparent ? "premultiplied" : "opaque", colorSpace: p3 ? "display-p3" : "srgb" });
   };
 
   const onLoss = (info) => {
@@ -488,7 +513,12 @@ export async function createWebGPU(canvas, ex, options = {}) {
   };
   lossListeners.add(onLoss);
 
-  const draw = (n) => {
+  // Copies the kept frame to the texture of the canvas.
+  const present = (enc) => enc.copyTextureToTexture({ texture: frameTex }, { texture: ctx.getCurrentTexture() }, [frameTex.width, frameTex.height]);
+
+  // `show` is true when the canvas must have the image after a draw with
+  // no change also: a snapshot reads it in the same task.
+  const draw = (n, _w, _h, show = false) => {
     if (!ready) return;
     const w = canvas.width, h = canvas.height;
     configure(w, h);
@@ -502,6 +532,21 @@ export async function createWebGPU(canvas, ex, options = {}) {
         atlasVersion = v;
       }
     }
+    // The damage of the frame (ztk#689), as in the WebGL 2 renderer: a
+    // frame draws only in its boxes, and one with no change draws nothing.
+    // The call records each frame, also a full one.
+    const d = ex.ztk_damage ? ex.ztk_damage(v) : -1;
+    const nd = full ? -1 : d;
+    full = false;
+    if (nd === 0) {
+      if (show) {
+        const enc = device.createCommandEncoder();
+        present(enc);
+        device.queue.submit([enc.finish()]);
+      }
+      return;
+    }
+    const boxes = nd > 0 ? new Int32Array(ex.memory.buffer, ex.ztk_damage_rects(), nd * 4).slice() : null;
     if (n > quadCap) {
       quadBuf?.destroy();
       quadCap = Math.max(256, 2 ** Math.ceil(Math.log2(n)));
@@ -534,7 +579,7 @@ export async function createWebGPU(canvas, ex, options = {}) {
     if (p3) c = srgbToP3(c);
     const enc = device.createCommandEncoder();
     const pass = enc.beginRenderPass({
-      colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: clearOf(c) }],
+      colorAttachments: [{ view: frameTex.createView(), loadOp: boxes ? "load" : "clear", storeOp: "store", clearValue: clearOf(c) }],
     });
     const runs = n > 0 && ex.ztk_mesh_runs ? ex.ztk_mesh_runs() : 0;
     if (runs > 0) {
@@ -552,33 +597,50 @@ export async function createWebGPU(canvas, ex, options = {}) {
         { binding: 3, resource: imageTex.createView() },
       ] });
     }
-    if (n > 0 && runs === 0) {
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.draw(4, n);
-    } else if (runs > 0) {
-      // The quads in runs between the mesh quads, in paint order.
-      const r = new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice();
-      let start = 0;
-      const quadRun = (end) => {
-        if (end <= start) return;
+    // The quads in runs between the mesh quads, in paint order.
+    const r = runs > 0 ? new Uint32Array(ex.memory.buffer, ex.ztk_mesh_run_ptr(), runs * 3).slice() : null;
+    const paint = () => {
+      if (n > 0 && runs === 0) {
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, bindGroup);
-        pass.draw(4, end - start, 0, start);
-      };
-      for (let i = 0; i < runs; i++) {
-        quadRun(r[i * 3]);
-        if (r[i * 3 + 2] > 0) {
-          pass.setPipeline(meshPipeline);
-          pass.setBindGroup(0, meshBindGroup);
-          pass.setVertexBuffer(0, meshBuf);
-          pass.draw(r[i * 3 + 2], 1, r[i * 3 + 1], 0);
+        pass.draw(4, n);
+      } else if (runs > 0) {
+        let start = 0;
+        const quadRun = (end) => {
+          if (end <= start) return;
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, bindGroup);
+          pass.draw(4, end - start, 0, start);
+        };
+        for (let i = 0; i < runs; i++) {
+          quadRun(r[i * 3]);
+          if (r[i * 3 + 2] > 0) {
+            pass.setPipeline(meshPipeline);
+            pass.setBindGroup(0, meshBindGroup);
+            pass.setVertexBuffer(0, meshBuf);
+            pass.draw(r[i * 3 + 2], 1, r[i * 3 + 1], 0);
+          }
+          start = r[i * 3] + 1;
         }
-        start = r[i * 3] + 1;
+        quadRun(n);
       }
-      quadRun(n);
+    };
+    if (boxes) {
+      const k = clearOf(c);
+      device.queue.writeBuffer(clearColor, 0, new Float32Array([k.r, k.g, k.b, k.a]));
+      for (let i = 0; i < nd; i++) {
+        const [x0, y0, x1, y1] = boxes.subarray(i * 4, i * 4 + 4);
+        pass.setScissorRect(x0, y0, x1 - x0, y1 - y0);
+        pass.setPipeline(clearPipeline);
+        pass.setBindGroup(0, clearGroup);
+        pass.draw(3);
+        paint();
+      }
+    } else {
+      paint();
     }
     pass.end();
+    present(enc);
     device.queue.submit([enc.finish()]);
   };
 
@@ -586,6 +648,11 @@ export async function createWebGPU(canvas, ex, options = {}) {
     name: "webgpu",
     colorSpace: p3 ? "display-p3" : "srgb",
     draw,
+    // The next draw draws all.
+    forget() {
+      full = true;
+      ex.ztk_damage_forget?.();
+    },
     /// Destroys the device, as a lost GPU does, and waits until the renderer draws again.
     async lose() {
       const lost = new Promise((res) => {
@@ -604,6 +671,8 @@ export async function createWebGPU(canvas, ex, options = {}) {
       quadBuf?.destroy();
       meshBuf?.destroy();
       uniforms?.destroy();
+      clearColor?.destroy();
+      frameTex?.destroy();
       atlasTex?.destroy();
       imageTex?.destroy();
     },

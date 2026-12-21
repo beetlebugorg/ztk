@@ -54,7 +54,8 @@ await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, devi
 await send("Page.navigate", { url });
 for (let i = 0; i < 300 && !(await value("Boolean(window.ztk && window.ztkResult)")); i++) await wait(200);
 expect("the example runs", await value("window.ztkResult?.ok"), await value("window.ztkResult"));
-expect("the renderer is WebGL 2", (await value("window.ztk.renderer")) === "webgl2", await value("window.ztk.renderer"));
+const want = new URL(url).searchParams.get("renderer");
+expect(`the renderer is ${want}`, (await value("window.ztk.renderer")) === want, await value("window.ztk.renderer"));
 for (let i = 0; i < 100 && Number(await value("window.ztk.exports.ztk_frames()")) < 3; i++) await wait(100);
 const tcl = (script) => value(`window.ztk.eval(${JSON.stringify(script)}).result`);
 // The pixels of the canvas as it is, and of a full draw of the same
@@ -70,6 +71,9 @@ const differ = () => value(`(async () => {
     g.drawImage(img, 0, 0);
     return g.getImageData(0, 0, img.width, img.height).data;
   };
+  // A WebGPU canvas keeps no image after the frame, so a draw with no
+  // change copies the kept frame to it. WebGL 2 draws nothing then.
+  z.redraw();
   const kept = z.canvas.toDataURL();
   z.exports.ztk_damage_forget();
   const full = z.snapshot();
@@ -109,6 +113,9 @@ for (let i = 0; i < 6; i++) {
 const parts = await value("window.dmg.filter((n) => n > 0).length");
 expect("a moved item draws only its boxes", parts > 0, await value("window.dmg"));
 for (const [what, script] of [
+  ["a place past the window", "pack forget .c; place .c -x -30 -y -20; .c moveto ball 10 5; update"],
+  ["an item half off the window", ".c moveto ball 20 6; update"],
+  ["the canvas back in its place", "place forget .c; pack .c -before .e -pady 2; update"],
   ["a typed entry", "focus .e; .e insert end {hello there}; update"],
   ["a new color of a label", ".l configure -background #ffcc66 -text {A longer label}; update"],
   ["a scroll of a listbox", ".lb yview 3; .lb selection set 4; update"],
@@ -119,13 +126,14 @@ for (const [what, script] of [
   const d = await differ();
   expect(`${what}: the canvas equals a full draw`, d === 0, d);
 }
-// No change: the frames draw nothing.
-await value("window.dmg.length = 0, 1");
+// No change: a draw has no box. The ring of the entry fades out first.
 await tcl("after cancel all; focus .c; update");
 await wait(600);
-await value("window.ztk.frame(performance.now()), 1");
+await value("window.dmg.length = 0, 1");
+await wait(600);
+await value("window.ztk.redraw(), 1");
 const still = await value("window.dmg");
-expect("a frame with no change draws nothing", still.length > 0 && still.every((n) => n === 0 || n === -1) && still.at(-1) === 0, still);
+expect("a frame with no change draws nothing", still.length > 0 && still.every((n) => n === 0), still);
 clearTimeout(timer);
 child.kill();
 process.exit(ok ? 0 : 1);
