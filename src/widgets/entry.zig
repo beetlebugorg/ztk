@@ -93,6 +93,13 @@ pub const addition_specs = [_]Spec{
     .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .default = "#b3b3b3", .extra = true, .listed9 = true },
 };
 
+/// The same options in a ttk entry, combobox, and spinbox: `-placeholderforeground`
+/// of ttk has no default and takes the empty string, and the style gives the color.
+pub const ttk_addition_specs = [_]Spec{
+    addition_specs[0],
+    .{ .name = "-placeholderforeground", .db_name = "placeholderForeground", .db_class = "PlaceholderForeground", .type = .color, .allow_empty = true, .extra = true, .listed9 = true },
+};
+
 /// The spell check of ztk (ztk#1080), for an entry and a ttk::entry: the
 /// wavy underline of the misspelled words, from the spell check of the
 /// platform. An empty language is the language of the user.

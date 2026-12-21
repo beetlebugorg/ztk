@@ -1236,7 +1236,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     }
     if (eq(u8, sub, "xposition")) {
         if (argv.len != 3) return wrong(it, w, "xposition index");
-        _ = try parseIndex(w, it, try it.str(argv[2]));
+        // As yposition: a menu with no entry, or the index `none`, gives 0.
+        const i = @min(try parseIndex(w, it, try it.str(argv[2])), @as(i64, @intCast(data(w).entries.items.len)) - 1);
+        if (i < 0) return .{ .int = 0 };
         return .{ .int = metrics(w).pad };
     }
     if (eq(u8, sub, "yposition")) {

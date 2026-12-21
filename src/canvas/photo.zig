@@ -61,7 +61,9 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const app = w.app;
     const name = try it.str(args[0]);
     @import("../tkicons.zig").ensure(app, name);
-    const photo = app.images.find(name) orelse return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
+    // Wish 9.1 fails with an empty message and the code NONE when no
+    // photo has the name; the level 8.6 has no `image` (a ztk extension).
+    const photo = app.images.find(name) orelse return if (it.tcl9()) it.fail("", .{}) else options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
     const sub: i64 = if (npos >= 2) try factor(it, args[1]) else 1;
     const zoom: i64 = if (npos >= 3) try factor(it, args[2]) else 1;
     if (sub == 0) return it.fail("subsample cannot be zero", .{});

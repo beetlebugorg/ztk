@@ -1031,11 +1031,12 @@ fn optIndex(it: *ztcl.Interp, names: []const []const u8, t: []const u8) ztcl.Err
 }
 
 fn itemValue(w: *Widget, it: *ztcl.Interp, item: *const Item, name: []const u8) ztcl.Error!Value {
+    _ = w;
     const eq = std.mem.eql;
     if (eq(u8, name, "-text")) return .{ .str = item.text };
     if (eq(u8, name, "-image")) return .{ .str = item.image };
     if (eq(u8, name, "-values")) return .{ .str = item.values };
-    if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open or (it.tcl9() and item == data(w).root)) };
+    if (eq(u8, name, "-open")) return .{ .int = @intFromBool(item.open) };
     if (eq(u8, name, "-tags")) return .{ .str = item.tags };
     if (eq(u8, name, "-height")) return .{ .int = item.height };
     if (eq(u8, name, "-hidden")) return .{ .int = @intFromBool(item.hidden) };

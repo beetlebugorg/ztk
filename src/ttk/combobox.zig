@@ -85,7 +85,7 @@ const specs = options.withHidden(&([_]Spec{
     s("-height", "height", "Height", .string, "10"),
     s("-postcommand", "postCommand", "PostCommand", .script, ""),
     .{ .name = "-values", .db_name = "values", .db_class = "Values", .type = .string, .default = "", .check = checkValues },
-} ++ ttk.entry_common ++ entry.addition_specs), &entry.specs);
+} ++ ttk.entry_common ++ entry.ttk_addition_specs), &entry.specs);
 
 const subs = [_][]const u8{ "bbox", "cget", "configure", "current", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
 
@@ -150,8 +150,12 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // list gives the message of INDEX_END and the code IDX_RANGE.
         const is_end = t.len > 0 and std.mem.startsWith(u8, "end", t);
         // Tk 9.1 reads the empty index as before the first value.
-        const i: i64 = if (is_end) @as(i64, @intCast(list.len)) - 1 else if (t.len == 0 and it.tcl9()) -1 else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
-            return if (it.tcl9()) it.failCode("TTK COMBOBOX IDX_VALUE", "bad index \"{s}\"", .{t}) else it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
+        // Tk 9.1 reads an index as TkGetIntForIndex does: `end-1` and an
+        // integer too big for 64 bits are out of range, not bad.
+        const last = @as(i64, @intCast(list.len)) - 1;
+        const i: i64 = if (is_end) last else if (it.tcl9()) options.managedIndex9(t, last) orelse
+            return it.failCode("TTK COMBOBOX IDX_VALUE", "bad index \"{s}\"", .{t}) else std.fmt.parseInt(i64, std.mem.trim(u8, t, " "), 0) catch
+            return it.failCode("TTK COMBOBOX IDX_VALUE", "Incorrect index {s}", .{t});
         if (i < 0 or i >= list.len) {
             if (is_end) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"end\" out of range", .{});
             // Tk 9 puts the index in quotes, as for `end`.
