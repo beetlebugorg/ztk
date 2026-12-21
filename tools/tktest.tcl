@@ -276,11 +276,61 @@ if {[package vsatisfies [info tclversion] 9-]} {
 }
 
 # testwrapper of the Tk test binary gives the X id of the window that
-# the window manager wraps around a toplevel. The tests only send events
-# to it, so the id of the toplevel stands in: ztk has no wrapper window.
-# Like each test command here, it lives in this harness, so no app of
-# ztk has it.
-proc testwrapper {w} { winfo id $w }
+# the window manager wraps around a toplevel. ztk has no wrapper window,
+# so the harness gives an id of its own, and `event generate` to that id
+# acts as the X server and the focus filter of Tk do for the events that
+# reach a wrapper (the results of the Tk 8.6.16 test binary for
+# focus-2.6 to focus-2.17):
+#
+# - FocusIn with the detail NotifyAncestor, NotifyVirtual,
+#   NotifyNonlinear, or NotifyNonlinearVirtual gives the toplevel the
+#   keyboard, and FocusOut with one of them takes it away. Another
+#   detail changes nothing.
+# - Enter with `-focus 1` and a detail other than NotifyInferior, while
+#   the app has no keyboard, gives the keyboard to the toplevel, as the
+#   implicit focus of X does. The next Leave of a wrapper with such a
+#   detail takes it away from that toplevel.
+#
+# `ztk::inject TOP focus in|out` makes the change, with the events of a
+# window that gains or loses the keyboard. Like each test command here,
+# it lives in this harness, so no app of ztk has it.
+array set tt_wrapper {}
+set tt_implicit {}
+proc testwrapper {w} {
+    set id [format 0x%x [expr {[winfo id $w] | 0x40000000}]]
+    set ::tt_wrapper($id) $w
+    return $id
+}
+rename event tt_event
+proc event {args} {
+    if {[string first [lindex $args 0] generate] != 0 || [string length [lindex $args 0]] < 1 || ![info exists ::tt_wrapper([lindex $args 1])]} {
+        return [uplevel 1 [list tt_event {*}$args]]
+    }
+    set top $::tt_wrapper([lindex $args 1])
+    set opts [dict merge {-detail NotifyAncestor -focus 0} [lrange $args 3 end]]
+    set moves [expr {[dict get $opts -detail] in {NotifyAncestor NotifyVirtual NotifyNonlinear NotifyNonlinearVirtual}}]
+    switch -glob -- [lindex $args 2] {
+        <FocusIn> { if {$moves} { ztk::inject $top focus in } }
+        <FocusOut> { if {$moves} { ztk::inject $top focus out } }
+        <Enter> {
+            # The loss of the keyboard to a second app (focusClear) comes
+            # as an event of the shared display.
+            update
+            if {[dict get $opts -focus] && [dict get $opts -detail] ne "NotifyInferior" && [focus] eq ""} {
+                set ::tt_implicit $top
+                ztk::inject $top focus in
+            }
+        }
+        <Leave> {
+            if {$::tt_implicit ne "" && [dict get $opts -detail] ne "NotifyInferior"} {
+                set top $::tt_implicit
+                set ::tt_implicit {}
+                ztk::inject $top focus out
+            }
+        }
+    }
+    return
+}
 
 # testobjconfig of tkTest.c: the option tables of config.test.
 interp alias {} testobjconfig {} ::ztk::priv::testobjconfig

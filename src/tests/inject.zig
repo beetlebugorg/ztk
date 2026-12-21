@@ -48,7 +48,7 @@ test "inject: bad arguments" {
     try h.init();
     defer h.deinit();
     try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::inject .nope motion 1 1"));
-    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, touch, key, text, url, file, or dialog", try h.evalError("ztk::inject . jump"));
+    try t.expectEqualStrings("bad form \"jump\": must be motion, press, release, wheel, pan, touch, key, text, url, file, dialog, or focus", try h.evalError("ztk::inject . jump"));
     try t.expectEqualStrings("bad keysym \"nosuch\"", try h.evalError("ztk::inject . key nosuch"));
     try t.expectEqualStrings("expected number but got \"a\"", try h.evalError("ztk::inject . motion a 1"));
 }
@@ -115,4 +115,16 @@ test "inject: a file out of the root folder is copied to /ztk-opened (#904)" {
     defer t.allocator.free(inside);
     _ = try h.eval(inside);
     try t.expectEqualStrings("/ztk-opened/deck.cards", try h.eval("set got"));
+}
+
+test "inject: the window loses and gains the keyboard, with FocusOut and FocusIn up the tree (ztk#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .f; entry .f.e; pack .f; pack .f.e; focus .f.e; update; set got {}; bind all <FocusIn> {lappend got [list in %W %d]}; bind all <FocusOut> {lappend got [list out %W %d]}");
+    _ = try h.eval("ztk::inject . focus out; update");
+    try t.expectEqualStrings("{out .f.e NotifyAncestor} {out .f NotifyVirtual} {out . NotifyVirtual}", try h.eval("set got"));
+    _ = try h.eval("set got {}; ztk::inject . focus in; update");
+    try t.expectEqualStrings("{in . NotifyVirtual} {in .f NotifyVirtual} {in .f.e NotifyAncestor}", try h.eval("set got"));
+    try t.expectEqualStrings("bad focus \"up\": must be in or out", try h.evalError("ztk::inject . focus up"));
 }

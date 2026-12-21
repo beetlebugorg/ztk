@@ -1,2 +1,3 @@
 <!-- area: Widgets -->
 - **FocusIn and FocusOut carry the detail of X (`%d`) and reach each parent between the old and the new focus window, as in Tk (ztk#1851).** A move to a child, a parent, a cousin, or another toplevel gives NotifyAncestor, NotifyVirtual, NotifyInferior, NotifyNonlinear, or NotifyNonlinearVirtual in the order of Tk, and the destroy of the focus window gives the events of the move to its toplevel.
+- **`ztk::inject TOP focus in|out` makes the window of a toplevel gain or lose the keyboard, and `focus -force` in an app with no keyboard gives the FocusIn events straight to the widget, as in Tk (ztk#1851).**

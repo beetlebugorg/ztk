@@ -447,6 +447,11 @@ pub fn focus(w: *Widget) ztcl.Error!void {
 pub fn focusForce(w: *Widget) ztcl.Error!void {
     if (!w.alive()) return;
     const app = w.app;
+    // An app with no keyboard stores the widget first, so the gain of the
+    // keyboard gives its events straight to the widget, as in Tk:
+    // FocusIn of the parents with NotifyVirtual, then of the widget with
+    // NotifyAncestor.
+    if (!app.focus.window_focused) set(app, w);
     // On a shared display the app gets the keyboard from the other apps,
     // as XSetInputFocus does.
     if (app.shared_display) |sh| {

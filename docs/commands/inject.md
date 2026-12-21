@@ -14,6 +14,7 @@ ztk::inject PATHNAME text STRING ?-state MODS?
 ztk::inject PATHNAME url URL
 ztk::inject PATHNAME file PATH
 ztk::inject PATHNAME dialog ?VALUE ...?
+ztk::inject PATHNAME focus in|out
 ```
 
 ## Arguments
@@ -30,6 +31,7 @@ ztk::inject PATHNAME dialog ?VALUE ...?
 | `url URL` | form | | Opens the URL in the app, as a link of a URL scheme of the app does: `<<OpenURL>>` on `.` ([Open a link or a file](../platforms/phones.md#open-a-link-or-a-file-in-the-app)). |
 | `file PATH` | form | | Opens the file of the host `PATH` in the app, as the system does: `<<OpenFile>>` on `.`. |
 | `dialog ?VALUE ...?` | form | the cancel | The answer of the next modal dialog, on the headless backend only: `tk_getOpenFile`, `tk_getSaveFile`, `tk_chooseDirectory`, `tk_messageBox`, `tk_chooseColor`, and `tk_dialog`. The dialog gives the first `VALUE` at once, or the list of the values for `tk_getOpenFile -multiple 1`. With no `VALUE`, it gives the answer of its cancel: an empty string, or the cancel button of a message box. |
+| `focus in\|out` | form | | The window of the toplevel gains or loses the keyboard, as when the user moves to another window: FocusIn or FocusOut from the focus widget up to the toplevel, with the detail of X. |
 | `-state` | integer | 0 | The modifier bits, as `-state` of `event generate`. It goes at the end of each form. |
 
 The dispatcher does the hit test, the hover state, `<Enter>` and `<Leave>`, the grab, the focus, and the click count, as for a real event. So a press and a release on a button invoke it.
@@ -44,7 +46,8 @@ An empty string.
 |---|---|
 | `bad window path name "W"` | No widget has the name. |
 | `window "W" is not shown` | The toplevel has no window. |
-| `bad form "X": must be motion, press, release, wheel, pan, touch, key, text, url, file, or dialog` | An unknown form. |
+| `bad form "X": must be motion, press, release, wheel, pan, touch, key, text, url, file, dialog, or focus` | An unknown form. |
+| `bad focus "X": must be in or out` | A bad word after `focus`. |
 | `ztk::inject dialog needs the headless backend` | `dialog` on another backend. |
 | `bad keysym "X"` | `key` with an unknown keysym. |
 | `bad key action "X": must be press or release` | `key` with a third word other than `press` or `release`. |
