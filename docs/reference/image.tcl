@@ -376,9 +376,9 @@ command image {
         description {
             Gives the types of `image create`.
         }
-        returns {The list `bitmap icon photo`.}
+        returns {The list `photo bitmap icon`, in the order of wish with `icon` of ztk last.}
         see {{image create}}
-        example {image types} {bitmap icon photo}
+        example {image types} {photo bitmap icon}
         error {image types x} {wrong # args: should be "image types"} {TCL WRONGARGS}
     }
 

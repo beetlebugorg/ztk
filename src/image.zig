@@ -2066,7 +2066,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     }
     if (std.mem.eql(u8, sub, "types")) {
         if (argv.len != 2) return it.wrongArgs("image types");
-        return .{ .str = if (test_types) "bitmap icon photo oldtest test" else "bitmap icon photo" };
+        // The order of wish: photo, then bitmap; `icon` is an addition of ztk.
+        return .{ .str = if (test_types) "bitmap icon photo oldtest test" else "photo bitmap icon" };
     }
     const one = [_][]const u8{ "width", "height", "type", "inuse" };
     for (one) |o| if (std.mem.eql(u8, sub, o)) {

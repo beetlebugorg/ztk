@@ -834,7 +834,12 @@ fn subNames(w: *const Widget, it: *ztcl.Interp) ztcl.Error![]const []const u8 {
 /// Makes a widget and its command. `path` must have an existing parent.
 pub fn create(app: *App, class: *const Class, path: []const u8) ztcl.Error!*Widget {
     const it = app.it;
-    if (path.len == 0 or path[0] != '.') return options.failCode(it, "TK VALUE WINDOW_PATH", null, "bad window path name \"{s}\"", .{path});
+    if (path.len == 0 or path[0] != '.') {
+        // A name with a dot that does not start with one names a parent
+        // that cannot exist, so Tk reports the parent: "1" for "1.5".
+        if (std.mem.lastIndexOfScalar(u8, path, '.')) |d| return options.failCode(it, "TK LOOKUP WINDOW", path[0..d], "bad window path name \"{s}\"", .{path[0..d]});
+        return options.failCode(it, "TK VALUE WINDOW_PATH", null, "bad window path name \"{s}\"", .{path});
+    }
     // Tk makes ".x" from "..x": the parent is "." and the name is "x".
     if (path.len > 2 and path[1] == '.' and std.mem.indexOfScalarPos(u8, path, 2, '.') == null) {
         return create(app, class, path[1..]);

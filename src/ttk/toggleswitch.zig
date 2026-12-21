@@ -50,7 +50,7 @@ const specs = options.withHidden(&([_]Spec{
     s("-textvariable", "textVariable", "Variable", .variable, ""),
     // The toggleswitch of Tk 9.1 gives the empty index as its default.
     .{ .name = "-underline", .db_name = "underline", .db_class = "Underline", .type = .int, .default = "-1", .default9 = "" },
-    s("-width", "width", "Width", .string, "0"),
+    .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .string, .default = "0", .default9 = "" },
     ttk.takefocus,
 } ++ ttk.tail ++ [_]Spec{
     .{ .name = "-anchor", .db_name = "anchor", .db_class = "Anchor", .type = .anchor, .default = "w", .hidden = true },
@@ -221,6 +221,9 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             if (digits) return it.failWords(&.{ "ARITH", "IOVERFLOW", "integer value too large to represent" }, "integer value too large to represent", .{});
             return it.failCode("TCL VALUE NUMBER", "expected integer but got \"{s}\"", .{t});
         });
+        // A switch that was never mapped is 1 pixel wide, as in Tk: the
+        // knob travels 1 pixel from 0, and the values keep their range.
+        if (w.geom.w <= 1) return .{ .double = std.math.clamp(x, 0, 1) * tr.travel };
         return .{ .double = std.math.clamp(x - tr.x0, 0, tr.travel) };
     }
     if (std.mem.eql(u8, sub, "set")) {
@@ -233,6 +236,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "xcoord")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} xcoord ?value?\"", .{w.path});
         const v = if (argv.len == 3) std.math.clamp(try it.real(argv[2]), 0, tr.travel) else current(w, tr.travel);
+        // Never mapped: the share of the travel on 1 pixel, rounded half to even.
+        if (w.geom.w <= 1) return .{ .int = if (tr.travel > 0 and v / tr.travel > 0.5) 1 else 0 };
         return .{ .int = @intFromFloat(@round(tr.x0 + v)) };
     }
     return null;
