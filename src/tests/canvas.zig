@@ -2920,3 +2920,32 @@ test "canvas: a text item under a transform paints its glyphs mapped" {
     const lw = level[2] - level[0];
     try t.expect(wide[2] - wide[0] > 1.8 * lw and wide[2] - wide[0] < 2.2 * lw);
 }
+
+test "canvas: -clip cuts an item to the shape of another, which does not draw" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 20 100 100 -fill black -outline {} -tags c1
+        \\.c create polygon 110 10 190 10 150 110 -fill black -tags c2
+        \\.c create rectangle 10 10 190 110 -fill red -outline {} -clip c1 -tags r
+        \\update
+    );
+    try t.expectEqualStrings("c1", try h.eval(".c itemcget r -clip"));
+    // Inside the circle: the red of the rectangle.
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 60, 60));
+    // A corner of the box of the circle, outside it: no red, and no black
+    // of the clip item.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 24, 24));
+    // Outside the clip: white. The polygon is no clip and draws.
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 105, 60));
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 150, 30));
+    // A clip by a polygon (a mesh), then no clip: the rectangle is whole.
+    _ = try h.eval(".c itemconfigure r -clip c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 150, 30));
+    // The circle is no clip now, and draws again.
+    try t.expectEqual([3]u8{ 0, 0, 0 }, canvasPixel(&h, 60, 60));
+    _ = try h.eval(".c delete c2; update");
+    try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
+}

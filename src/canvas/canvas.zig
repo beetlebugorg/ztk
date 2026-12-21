@@ -80,6 +80,8 @@ const shownOrigin = @import("view.zig").shownOrigin;
 const changes_mod = @import("changes.zig");
 /// The subcommands, with `CANVAS changes` recording what they change.
 fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const ztcl.Value) ztcl.Error!?ztcl.Value {
+    // A subcommand can change which item a -clip names (ztk#1257).
+    dataOf(w).clip_dirty = true;
     return changes_mod.around(w, it, argv, @import("subcommands.zig").subcommand);
 }
 const syncViews = @import("view.zig").syncViews;
@@ -425,6 +427,10 @@ pub const Data = struct {
     /// Counts up at each change of a paint, so the cached paint of a shape
     /// with paint layers is made again.
     paint_epoch: u32 = 0,
+    /// The items that a -clip of another item names (ztk#1257): they do
+    /// not draw. `clip_dirty` asks the next paint to find them again.
+    clip_targets: std.AutoHashMapUnmanaged(*ItemT, void) = .empty,
+    clip_dirty: bool = true,
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -601,6 +607,7 @@ pub fn deinit(w: *Widget) void {
         it.free(gpa);
     }
     d.order.deinit(gpa);
+    d.clip_targets.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.arc_chords.deinit(gpa);
