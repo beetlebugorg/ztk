@@ -1949,6 +1949,8 @@ proc z::langOptBlocks {slug w body} {
         foreach lang {C Zig Go Rust} {
             lappend tabs $lang [langOptBlock [string tolower $lang] $w $row $v]
         }
+        set tkc [ztk::langopt::tkcode $o $v]
+        if {$tkc ne ""} { lappend tabs "Tk C API" [langPre c $tkc] }
         append out [string range $body $at [expr {$end - 1}]] \
             "<p class=\"ref-sg\">Set and get</p>" [langTabs sg$slug$k $tabs]
         set at $end
@@ -2318,12 +2320,26 @@ proc z::langPre {lang code} {
     return "<pre class=\"ref-syn\"><code class=\"language-$lang\">[esc $code]</code></pre>"
 }
 
+# The tabs of a group of the languages of ztk (one with Zig): the tab C
+# of the C binding of ztk shows as "C (ztk)", so no reader takes it for
+# the Tk C API, and a group with no tab "Tk C API" gets one with the
+# note that no call matches (ztk#2468).
+proc z::tkcTabs {tabs} {
+    if {"Zig" ni [dict keys $tabs]} { return $tabs }
+    set out {}
+    foreach {name html} $tabs { lappend out [expr {$name eq "C" ? "C (ztk)" : $name}] $html }
+    if {"Tk C API" ni [dict keys $tabs]} {
+        lappend out "Tk C API" "<p class=\"ref-p lang-none\">No call of the Tk C API matches this example.</p>"
+    }
+    return $out
+}
+
 # A tab group with the name GROUP and the tabs of the list NAME HTML ...
 # The first tab is open with no script.
 proc z::langTabs {group tabs} {
     set g "<div class=\"tabs ref-langs\">"
     set k 0
-    foreach {name html} $tabs {
+    foreach {name html} [tkcTabs $tabs] {
         set key $group-$k
         append g "<input type=\"radio\" name=\"$group\" id=\"$key\" data-tab=\"$name\"[expr {$k == 0 ? " checked" : ""}]><label for=\"$key\">$name</label><div class=\"tab\">$html</div>"
         incr k
@@ -2426,10 +2442,12 @@ proc z::tabs {src body} {
         }
         set g "<div class=\"tabs\">"
         set k 0
+        set named {}
         foreach part [lrange $parts 1 end] {
             set i [string first \x01 $part]
-            set name [string range $part 0 [expr {$i - 1}]]
-            set content [string range $part [expr {$i + 1}] end]
+            lappend named [string range $part 0 [expr {$i - 1}]] [string range $part [expr {$i + 1}] end]
+        }
+        foreach {name content} [tkcTabs $named] {
             set key tabs$groups-$k
             set checked [expr {$k == 0 ? " checked" : ""}]
             append g "\n<input type=\"radio\" name=\"tabs$groups\" id=\"$key\" data-tab=\"$name\"$checked><label for=\"$key\">$name</label><div class=\"tab\">$content</div>"

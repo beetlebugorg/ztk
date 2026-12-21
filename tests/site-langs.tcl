@@ -46,13 +46,13 @@ namespace eval ::ztcl::browser::dsl {
     }
 }
 
-set langs {Tcl C Zig Go Rust}
+set langs {Tcl {C (ztk)} Zig Go Rust {Tk C API}}
 browser suite {
     foreach p {reference/checkbutton/ reference/button/ widgets/text/ widgets/basic/ animation/ commands/terminal/} {
         page $url$p -size 1280x900 {
             test "$p: the menu, and each group in each language" -timeout 60000 {
                 expect visible ".lang-switch select"
-                set have [eval {[...document.querySelectorAll(".lang-switch option")].map((o) => o.value).slice(0, 5).join(" ")}]
+                set have [eval {[...document.querySelectorAll(".lang-switch option")].map((o) => o.value).slice(0, 6).join(" ")}]
                 must {$have eq $langs} "the menu has $have"
                 set groups [eval {document.querySelectorAll(".tabs").length}]
                 foreach lang $langs {
