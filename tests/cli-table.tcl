@@ -118,8 +118,9 @@ lappend covered bundle
 write [file join $dir web.tcl] "set state open\nif {\$state in {open doing}} { label .l -text yes; pack .l }\n"
 row "bundle --check of a path with a space" 0 "no findings" last [run -dir $dir $ztk bundle --target web --check web.tcl]
 
-# runtime, get, sdk: the usage, with no network. direct needs a device.
-foreach s {runtime get sdk} {
+# runtime, get, sdk, image: the usage, with no network and no card.
+# direct needs a device.
+foreach s {runtime get sdk image} {
     lappend covered $s
     row "$s --help" 0 1 "^usage: ztk $s" [run $ztk $s --help]
 }
