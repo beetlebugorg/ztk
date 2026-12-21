@@ -248,3 +248,63 @@ proc ztk::langopt::unpack {o packed} {
     if {$go eq ""} { set go [string totitle [string trimright $field _]] }
     list $o $field $go $zigT [expr {$cSet ? "x, set_$field" : "x"}] [expr {$goPtr ? "*x" : "x"}] ""
 }
+
+# The tab "Tk C API" of the block of the option O with the value V (a list
+# of one value): the call of the Tk C API that parses the value of the
+# option, as a widget written in C does, with the name that Tk gives back
+# in a comment, or "" when no call of the Tk C API matches the option.
+# tools/tkapi-check.tcl -langopt runs each form on Tk.
+namespace eval ztk::langopt {
+    variable tkc {
+        color {-background -bg -foreground -fg -activebackground -activeforeground
+            -disabledforeground -highlightbackground -highlightcolor -insertbackground
+            -selectbackground -selectforeground -troughcolor -selectcolor
+            -readonlybackground -disabledbackground -buttonbackground}
+        relief {-relief -overrelief -sashrelief -offrelief -buttonuprelief -buttondownrelief}
+        anchor {-anchor -labelanchor}
+        justify {-justify}
+        cursor {-cursor}
+        font {-font}
+        bitmap {-bitmap}
+        pixels {-borderwidth -bd -highlightthickness -padx -pady -insertwidth
+            -insertborderwidth -selectborderwidth -activeborderwidth -sashwidth -sashpad
+            -handlesize -sliderlength -wraplength}
+    }
+    # A value of each kind for an option with no plain value.
+    variable tkcDefault {color red relief raised anchor center justify left cursor watch font {Helvetica 12} bitmap info pixels 2}
+}
+
+# The kind of the call of the Tk C API of the option O, or "".
+proc ztk::langopt::tkcKind {o} {
+    variable tkc
+    dict for {kind names} $tkc { if {$o in $names} { return $kind } }
+    return ""
+}
+
+proc ztk::langopt::tkcode {o v} {
+    variable tkcDefault
+    set kind [tkcKind $o]
+    if {$kind eq ""} { return "" }
+    set val [lindex $v 0]
+    if {$val eq "" || [regexp {[$\[\\"]} $val] || ($kind eq "pixels" && ![string is integer -strict $val])} {
+        set val [dict get $tkcDefault $kind]
+    }
+    set q "\"$val\""
+    return [tkcForm $kind $o $q $val]
+}
+
+# The C lines of the kind KIND for the option O and the C string Q of
+# the value VAL.
+proc ztk::langopt::tkcForm {kind o q val} {
+    switch -- $kind {
+        color { return "/* $o: a color, as a widget in C parses it. */\nXColor *color = Tk_GetColor(interp, tkwin, $q);\nprintf(\"%s\\n\", Tk_NameOfColor(color)); /* $val */\nTk_FreeColor(color);" }
+        relief { return "/* $o: a relief. */\nint relief;\nTk_GetRelief(interp, $q, &relief);\nprintf(\"%s\\n\", Tk_NameOfRelief(relief)); /* $val */" }
+        anchor { return "/* $o: an anchor. */\nTk_Anchor anchor;\nTk_GetAnchor(interp, $q, &anchor);\nprintf(\"%s\\n\", Tk_NameOfAnchor(anchor)); /* $val */" }
+        justify { return "/* $o: a justification. */\nTk_Justify justify;\nTk_GetJustify(interp, $q, &justify);\nprintf(\"%s\\n\", Tk_NameOfJustify(justify)); /* $val */" }
+        cursor { return "/* $o: a cursor. */\nTk_Cursor cursor = Tk_GetCursor(interp, tkwin, $q);\nprintf(\"%s\\n\", Tk_NameOfCursor(Tk_Display(tkwin), cursor)); /* $val */\nTk_FreeCursor(Tk_Display(tkwin), cursor);" }
+        font { return "/* $o: a font. */\nTk_Font font = Tk_GetFont(interp, tkwin, $q);\nprintf(\"%s\\n\", Tk_NameOfFont(font)); /* $val */\nTk_FreeFont(font);" }
+        bitmap { return "/* $o: a bitmap. */\nPixmap bitmap = Tk_GetBitmap(interp, tkwin, $q);\nprintf(\"%s\\n\", Tk_NameOfBitmap(Tk_Display(tkwin), bitmap)); /* $val */\nTk_FreeBitmap(Tk_Display(tkwin), bitmap);" }
+        pixels { return "/* $o: a screen distance, in pixels. */\nint pixels;\nTk_GetPixels(interp, tkwin, $q, &pixels);\nprintf(\"%d\\n\", pixels); /* $val */" }
+    }
+    return ""
+}

@@ -19,7 +19,7 @@
 // of the tab order.
 //
 const key = "ztk-docs-lang";
-const order = ["Tcl", "C", "Zig", "Go", "Rust"];
+const order = ["Tcl", "C (ztk)", "Zig", "Go", "Rust", "Tk C API"];
 const groups = [...document.querySelectorAll(".tabs")];
 const tabsOf = (g) => [...g.querySelectorAll(":scope > input[data-tab]")];
 const hasCode = groups.length > 0 || document.querySelector("pre code[class*='language-']") !== null;
