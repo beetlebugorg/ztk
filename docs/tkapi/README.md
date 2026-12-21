@@ -37,3 +37,5 @@ The pages:
 - [PostScript of images](postscript.md): the `Tk_Postscript` functions of the postscript proc of an image type.
 - [Configuration specs](configspec.md): `Tk_ConfigureWidget`, `Tk_ConfigureInfo`, `Tk_ConfigureValue`, and `Tk_FreeOptions` of the old `Tk_ConfigSpec` tables.
 - [More values](values-more.md): the object forms of anchors and justifications, cap and join styles, dashes, screen distances, and scroll words.
+- [Values](values.md): anchors, justifications, cap and join styles, dashes, screen distances, and scroll words.
+- [Option database](optiondb.md): `Tk_AddOption`, `Tk_GetOption`, `Tk_DeleteOptionTable`, and the restore and free of saved options.
