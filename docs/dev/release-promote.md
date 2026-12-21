@@ -1,0 +1,76 @@
+# Plan: a release promotes a tested build
+
+## The problem
+
+A test that runs in another place or at another time than the thing it
+tests finds a bug late, and someone else finds it:
+
+- The npm package of 1.0.0-beta.26 was not published. Its test runs only
+  in `npm.yml`, after the tag. A change of `web/ztk.js` (4419368c) left two
+  elements in the page after `destroy()`, and the tag had to move.
+- The golden pictures of the aqua look can only be drawn on macOS. A change
+  of the theme colors on Linux (f6529c26) broke them, and a Mac land found
+  it hours later.
+- A crash of the unit program on Windows hid 929 tests until a worker ran
+  them there.
+
+Each test existed. None of these needed a new check. Each needed the test
+to run at the time and in the place of the change.
+
+## The plan
+
+**A daily release run.** Once a day, and on demand, the release workflow
+runs in its dry-run form on the newest commit of `main`, on each platform:
+
+- It builds each file of a release: the archives, the runtimes, the web
+  files, and the npm package.
+- It runs the tests of the files: the checks of the archives, the
+  install of the runtimes with a key of the check, the npm tests in Node.js
+  and in Chromium, and the unit tests of the platform.
+- When each part passes, it keeps the files of the run, with their
+  `SHA256SUMS`, and records the commit as green.
+
+The Linux part runs on the runners of GitHub. The macOS and Windows parts
+run on the hosts of the platform workers, on the same commit, so a break of
+one platform shows within a day of its land. A run on demand
+(`gh workflow run release.yml --ref main -f tag=main -f dry_run=true`)
+gives a green commit at once, for example just before a release.
+
+**A release is a choice.** To release, pick the newest green commit:
+
+1. `tools/release-tag.tcl VERSION` tags that commit, as now, with the
+   generated files of the bindings.
+2. `release.yml` takes the files of the green run of that commit, checks
+   them against its `SHA256SUMS`, signs what a release signs, and publishes
+   them: the GitHub release, the tap, and `npm publish` of the same tarball.
+
+The release builds nothing and tests nothing, so nothing fails after the
+tag but an upload. A tag never moves.
+
+A run costs about 25 minutes of wall time and 300 minutes of runners. A
+release today runs the build twice (the dry run by hand, then the build of
+the tag); with this plan it runs once.
+
+## What changes
+
+- `release.yml`: a schedule (daily) runs the dry run on `main`, and keeps
+  the files of a green run as artifacts for 2 days. A tag takes the files of
+  its commit's green run in place of a new build.
+- `npm.yml`: its build and its tests move into the dry run; it keeps only
+  `npm publish` of the tarball of the green run. One test leaves the
+  publish step; no test is added.
+- The macOS and Windows hosts run the same dry run each day on the same
+  commit (`tools/release-build.tcl` of their platform, and the unit tests),
+  and report green or the failing lines.
+- `docs/dev/release.md`: the steps become "pick a green commit, tag it",
+  with a run on demand when the last green commit is too old.
+
+## Open points
+
+- The generated files of the bindings are on the commit of the tag, not on
+  `main`. The daily run generates them in the same way, so the files of the
+  run and of the tag are the same; the release checks the hash.
+- Signing keys stay out of the daily run. The release signs the files of
+  the green run.
+- ztcl has the same release workflow and the same plan
+  (`docs/dev/release-promote.md` of ztcl).
