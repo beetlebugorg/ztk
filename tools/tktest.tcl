@@ -332,6 +332,61 @@ proc event {args} {
     return
 }
 
+# testprop of the Tk test binary reads a property of an X window: a
+# string as its text, with each NUL as a newline, and a list of 32-bit
+# values as hex words. ztk keeps no X properties, so the command builds
+# the properties of the window manager that the tests read from the state
+# of `wm`, in the layout of the ICCCM (WM_HINTS, WM_NORMAL_HINTS).
+proc testprop {id prop} {
+    if {![info exists ::tt_wrapper($id)]} { return "" }
+    set w $::tt_wrapper($id)
+    set hex {apply {{args} { join [lmap v $args {format 0x%x $v}] " " }}}
+    switch -- $prop {
+        WM_NAME { return [wm title $w] }
+        WM_ICON_NAME { return [wm iconname $w] }
+        WM_CLIENT_MACHINE { return [wm client $w] }
+        WM_COMMAND {
+            set c [wm command $w]
+            return [expr {[llength $c] ? "[join $c \n]\n" : ""}]
+        }
+        WM_TRANSIENT_FOR {
+            set m [wm transient $w]
+            return [expr {$m eq "" ? "" : [testwrapper $m]}]
+        }
+        WM_PROTOCOLS {
+            return [{*}$hex {*}[lmap p [concat WM_DELETE_WINDOW [lsort [wm protocol $w]]] {winfo atom $p}]]
+        }
+        WM_HINTS {
+            set flags 0x3
+            set state [dict get {normal 1 zoomed 1 iconic 3 icon 3 withdrawn 0} [wm state $w]]
+            set pixmap 0; set iconw 0; set ix 0; set iy 0; set mask 0; set group 0
+            if {[wm iconbitmap $w] ne ""} { set flags [expr {$flags | 0x4}]; set pixmap 1 }
+            if {[wm iconwindow $w] ne ""} { set flags [expr {$flags | 0x8}]; catch {set iconw [testwrapper [wm iconwindow $w]]} }
+            if {[wm iconposition $w] ne ""} { set flags [expr {$flags | 0x10}]; lassign [wm iconposition $w] ix iy }
+            if {[wm iconmask $w] ne ""} { set flags [expr {$flags | 0x20}]; set mask 1 }
+            if {[wm group $w] ne ""} { set flags [expr {$flags | 0x40}]; catch {set group [testwrapper [wm group $w]]} }
+            return [{*}$hex $flags 1 $state $pixmap $iconw $ix $iy $mask $group]
+        }
+        WM_NORMAL_HINTS {
+            set flags 0x50
+            switch -- [wm positionfrom $w] { user { set flags [expr {$flags | 0x1}] } program { set flags [expr {$flags | 0x4}] } }
+            switch -- [wm sizefrom $w] { user { set flags [expr {$flags | 0x2}] } program { set flags [expr {$flags | 0x8}] } }
+            lassign [wm minsize $w] minw minh
+            lassign [wm maxsize $w] maxw maxh
+            lassign [wm resizable $w] rx ry
+            if {!$rx} { set minw [winfo width $w]; set maxw $minw }
+            if {!$ry} { set minh [winfo height $w]; set maxh $minh }
+            set maxw [expr {max($maxw, $minw)}]
+            set maxh [expr {max($maxh, $minh)}]
+            set flags [expr {$flags | 0x20}]
+            set aspect [wm aspect $w]
+            if {$aspect eq ""} { set aspect {0 0 0 0} } else { set flags [expr {$flags | 0x80}] }
+            return [{*}$hex $flags 0 0 0 0 $minw $minh $maxw $maxh 1 1 {*}$aspect 0 0 0]
+        }
+    }
+    return ""
+}
+
 # testmakeexist of the Tk test binary makes the X window of each widget
 # before its first map. A widget of ztk has no window of its own, so
 # there is nothing to make; the command checks each name, as
