@@ -132,7 +132,9 @@ pub fn cmdInject(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
         if (args.len != 1) return it.wrongArgs("ztk::inject toplevel focus in|out");
         const how = try it.str(args[0]);
         if (!eq(u8, how, "in") and !eq(u8, how, "out")) return it.fail("bad focus \"{s}\": must be in or out", .{how});
-        app.handleEvent(.{ .focus = .{ .window = win, .focused = eq(u8, how, "in") } });
+        // The events wait for the next pass, as the events of a change of
+        // the keyboard do in Tk.
+        @import("focus.zig").windowFocusAt(app, top, eq(u8, how, "in"), true);
     } else if (eq(u8, form, "text")) {
         if (args.len != 1) return it.wrongArgs("ztk::inject toplevel text string");
         const text = try it.str(args[0]);

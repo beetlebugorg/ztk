@@ -238,6 +238,13 @@ pub fn embeddedTop(top: *Widget, focused: bool) void {
 
 /// The window of a toplevel gains or loses the keyboard.
 pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
+    windowFocusAt(app, top, focused, false);
+}
+
+/// `windowFocus`, with the events on the queue of the next pass when
+/// `queued`, as Tk queues the focus events of an event that
+/// `event generate` gives to the wrapper of a toplevel.
+pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void {
     const f = &app.focus;
     if (focused) if (f.current) |c| if (c.alive() and c.toplevel() != top) {
         // The keyboard moved to another toplevel: its last focus widget
@@ -260,7 +267,7 @@ pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
         markStyle(top);
         target.state.focus = true;
         markStyle(target);
-        transition(app, if (was) c else null, false, target, false);
+        transition(app, if (was) c else null, false, target, queued);
         return;
     };
     // The loss of a window after the gain of another one changes nothing.
@@ -276,13 +283,13 @@ pub fn windowFocus(app: *App, top: *Widget, focused: bool) void {
             c.state.focus = true;
             markStyle(c);
         }
-        transition(app, null, false, target, false);
+        transition(app, null, false, target, queued);
     } else {
         if (f.current) |c| {
             c.state.focus = false;
             markStyle(c);
         }
-        transition(app, target, false, null, false);
+        transition(app, target, false, null, queued);
     }
 }
 
