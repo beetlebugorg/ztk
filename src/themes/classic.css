@@ -559,3 +559,9 @@ TNotebook::tab-disabled {
 TNotebook::indicator {
   background-color: var(--fg);
 }
+
+/* ttk::toggleswitch in the themes of Tk: 2 pixels around the track, as
+   wish 9.1 gives (a request of 44 by 24 with -size 2). */
+Toggleswitch.switch {
+  padding: 2px;
+}

@@ -46,3 +46,9 @@ theme of wish on its host. In the classic theme of wish 9.1 under Xvfb,
 The order of a hash table (`image names`, `font names`, `event info`)
 and the values in pixels of `-width` and `-height` of a canvas at 8.6 are
 results of Tk, not of the host. They keep the state `differs`.
+
+`coords` of a ttk::scale before a map keeps the state `differs`. Wish
+gives `1 1` for a value at or below `-from` and `2 1` above it at 8.6
+(`0 0` and `1 0` at 9.1 in the default theme), and with `-to 10` the
+value 5 still gives `1 1`. No rule from these outputs alone explains it,
+so ztk keeps its own result until a rule of Tk is known (ztk#2400).
