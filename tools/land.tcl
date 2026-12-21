@@ -417,8 +417,8 @@ proc land::failLines {log wt} {
 }
 
 # LINE with the parts that change from run to run made fixed: a hash, a
-# time, a temp file or folder, a size in bytes, an address, and a
-# folder named by numbers.
+# time, a temp file or folder, a size in bytes, an address, a folder
+# named by numbers, and the counts of the tests that pass.
 proc land::steady {line} {
     regsub -all {0x[0-9a-f]+} $line A line
     regsub -all {[0-9a-f]{16,}} $line H line
@@ -428,6 +428,10 @@ proc land::steady {line} {
     regsub -all {/[0-9]+(-[0-9]+)*(?=/)} $line /N line
     regsub -all {(-[a-z]+)-[0-9]+(?=/|$|\s)} $line {\1-N} line
     regsub -all {(thread|pid) [0-9]+} $line {\1 N} line
+    # The counts of the tests that pass or skip, and the totals: a branch
+    # that adds a test changes them. The count of the failures stays.
+    regsub -all {\m[0-9]+ (pass|skip|skipped|total)\M} $line {N \1} line
+    regsub -all {\m[0-9]+/[0-9]+ tests passed} $line {N/N tests passed} line
     return $line
 }
 
