@@ -2241,6 +2241,10 @@ pub const App = struct {
         if (app.hub.apps.items.len == 0 or app.hub.apps.items[0] != app) return;
         app.hub.collect_due = false;
         app.it.collect();
+        if (app.hub.trim_due) {
+            app.hub.trim_due = false;
+            @import("hub.zig").giveBack();
+        }
     }
 
     /// See `compact.zig`. A compact makes each compiled script invalid, so

@@ -76,6 +76,7 @@ fn childGone(it: *ztcl.Interp) void {
     const p = it.user orelse return;
     const app: *App = @ptrCast(@alignCast(p));
     app.hub.collect_due = true;
+    app.hub.trim_due = true;
     end(app);
 }
 

@@ -178,3 +178,18 @@ test "child: focus -force in one app takes the keyboard from the other apps of t
     _ = try h.eval("focus -force .t.b; update");
     try t.expectEqualStrings(".t.b {}", try h.eval("list [focus] [kid eval focus]"));
 }
+
+test "child: the end of a child app gives free memory back after the collection (ztk#2449)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid; load {} Tk kid; kid eval {label .l -text hi; pack .l}; update");
+    _ = try h.eval("interp delete kid");
+    try t.expect(h.app.hub.collect_due);
+    try t.expect(h.app.hub.trim_due);
+    h.app.collectIfDue();
+    try t.expect(!h.app.hub.collect_due);
+    try t.expect(!h.app.hub.trim_due);
+    try t.expectEqual(@as(usize, 1), h.app.hub.apps.items.len);
+}

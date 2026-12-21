@@ -27,6 +27,9 @@ pub const Hub = struct {
     /// next safe point, so the garbage of `load` and of the deleted
     /// interpreter goes back to the heap (ztk#2449).
     collect_due: bool = false,
+    /// A child app went: after the collection, the free memory of malloc
+    /// goes back to the system (`giveBack`).
+    trim_due: bool = false,
 
     pub fn create(gpa: std.mem.Allocator) !*Hub {
         const h = try gpa.create(Hub);
@@ -114,3 +117,15 @@ pub const Hub = struct {
         return App.accessSetValue(@ptrCast(appFor(ctx, w)), w, id, text);
     }
 };
+
+extern "c" fn malloc_trim(pad: usize) c_int;
+
+/// Gives the free memory of glibc malloc back to the system, after the
+/// end of a child app: glibc keeps the freed blocks of the child in its
+/// arenas, and only `malloc_trim` returns pages from the middle of an
+/// arena. On musl, mallocng gives an empty group back by itself, so the
+/// call is only for glibc (ztk#2449).
+pub fn giveBack() void {
+    const builtin = @import("builtin");
+    if (comptime builtin.link_libc and builtin.os.tag == .linux and builtin.abi.isGnu()) _ = malloc_trim(0);
+}
