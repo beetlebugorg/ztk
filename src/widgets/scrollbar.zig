@@ -62,7 +62,7 @@ pub const specs = [_]Spec{
     .{ .name = "-repeatinterval", .db_name = "repeatInterval", .db_class = "RepeatInterval", .type = .int, .default = "100" },
     .{ .name = "-takefocus", .db_name = "takeFocus", .db_class = "TakeFocus", .type = .string, .allow_empty = true },
     .{ .name = "-troughcolor", .db_name = "troughColor", .db_class = "Background", .type = .color, .default = "#b3b3b3" },
-    .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "11" },
+    .{ .name = "-width", .db_name = "width", .db_class = "Width", .type = .pixels, .default = "11", .now9 = "8.25p" },
 };
 
 pub const class: widget.Class = .{

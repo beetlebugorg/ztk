@@ -3564,7 +3564,7 @@
 8.6		panedwindow .w -width x	crc:1286612544	same
 8.6	panedwindow	.w cget -width	crc:4291182041	same
 8.6	panedwindow	.w	crc:673697685	same
-8.6	panedwindow	.w configure	0 crc:764:3940361837 {}	differs
+8.6	panedwindow	.w configure	crc:1129986026	same
 8.6	panedwindow	.w no_such_subcommand	crc:1890143406	same
 8.6	panedwindow	.w add	crc:2836509752	same
 8.6	panedwindow	.w add {}	crc:434440757	same
@@ -14783,13 +14783,13 @@
 9.1		panedwindow .w -handlepad 2.5p	crc:1619565830	same
 9.1		panedwindow .w -handlepad -3	crc:1686791363	same
 9.1		panedwindow .w -handlepad x	crc:4183598035	same
-9.1	panedwindow	.w cget -handlepad	0 8 {}	differs
+9.1	panedwindow	.w cget -handlepad	crc:2916055548	same
 9.1		panedwindow .w -handlesize 10	crc:1619565830	same
 9.1		panedwindow .w -handlesize 1c	crc:1619565830	same
 9.1		panedwindow .w -handlesize 2.5p	crc:1619565830	same
 9.1		panedwindow .w -handlesize -3	crc:1686791363	same
 9.1		panedwindow .w -handlesize x	crc:4183598035	same
-9.1	panedwindow	.w cget -handlesize	0 8 {}	differs
+9.1	panedwindow	.w cget -handlesize	crc:2916055548	same
 9.1		panedwindow .w -height 10	crc:1619565830	same
 9.1		panedwindow .w -height 1c	crc:1619565830	same
 9.1		panedwindow .w -height 2.5p	crc:1619565830	same
@@ -14843,7 +14843,7 @@
 9.1		panedwindow .w -sashwidth 2.5p	crc:1619565830	same
 9.1		panedwindow .w -sashwidth -3	crc:1686791363	same
 9.1		panedwindow .w -sashwidth x	crc:4183598035	same
-9.1	panedwindow	.w cget -sashwidth	0 3 {}	differs
+9.1	panedwindow	.w cget -sashwidth	crc:3231491260	same
 9.1		panedwindow .w -showhandle 1	crc:1619565830	same
 9.1		panedwindow .w -showhandle no	crc:1619565830	same
 9.1		panedwindow .w -showhandle maybe	crc:2602392848	same
@@ -14855,7 +14855,7 @@
 9.1		panedwindow .w -width x	crc:844564684	same
 9.1	panedwindow	.w cget -width	crc:4291182041	same
 9.1	panedwindow	.w	crc:1515532442	same
-9.1	panedwindow	.w configure	0 crc:764:3940361837 {}	differs
+9.1	panedwindow	.w configure	crc:4125403759	same
 9.1	panedwindow	.w no_such_subcommand	crc:1890143406	same
 9.1	panedwindow	.w add	crc:2836509752	same
 9.1	panedwindow	.w add {}	crc:434440757	same
@@ -15299,7 +15299,7 @@
 9.1		scale .w -length 2.5p	crc:1619565830	same
 9.1		scale .w -length -3	crc:1686791363	same
 9.1		scale .w -length x	crc:4183598035	same
-9.1	scale	.w cget -length	0 100 {}	differs
+9.1	scale	.w cget -length	crc:4007788203	same
 9.1		scale .w -orient x	crc:2385225057	same
 9.1		scale .w -orient 1	crc:984457166	same
 9.1		scale .w -orient -1	crc:3926727453	same
@@ -15332,7 +15332,7 @@
 9.1		scale .w -sliderlength 2.5p	crc:1619565830	same
 9.1		scale .w -sliderlength -3	crc:1686791363	same
 9.1		scale .w -sliderlength x	crc:4183598035	same
-9.1	scale	.w cget -sliderlength	0 30 {}	differs
+9.1	scale	.w cget -sliderlength	crc:351703270	same
 9.1		scale .w -sliderrelief sunken	crc:1619565830	same
 9.1		scale .w -sliderrelief flat	crc:1619565830	same
 9.1		scale .w -sliderrelief bad	crc:2039424473	same
@@ -15369,9 +15369,9 @@
 9.1		scale .w -width 2.5p	crc:1619565830	same
 9.1		scale .w -width -3	crc:1686791363	same
 9.1		scale .w -width x	crc:4183598035	same
-9.1	scale	.w cget -width	0 15 {}	differs
+9.1	scale	.w cget -width	crc:1919018499	same
 9.1	scale	.w	crc:1515532442	same
-9.1	scale	.w configure	0 crc:1363:3703448725 {}	differs
+9.1	scale	.w configure	crc:3926796010	same
 9.1	scale	.w no_such_subcommand	crc:3757097408	same
 9.1	scale	.w coords	0 {35 18} {}	differs
 9.1	scale	.w coords {}	crc:4052014778	same
@@ -15523,9 +15523,9 @@
 9.1		scrollbar .w -width 2.5p	crc:1619565830	same
 9.1		scrollbar .w -width -3	crc:1815991094	same
 9.1		scrollbar .w -width x	crc:4183598035	same
-9.1	scrollbar	.w cget -width	0 11 {}	differs
+9.1	scrollbar	.w cget -width	crc:1365031028	same
 9.1	scrollbar	.w	crc:1515532442	same
-9.1	scrollbar	.w configure	0 crc:899:3291265912 {}	differs
+9.1	scrollbar	.w configure	0 crc:902:3047797074 {}	differs
 9.1	scrollbar	.w no_such_subcommand	crc:3943938864	same
 9.1	scrollbar	.w activate	crc:4291182041	same
 9.1	scrollbar	.w activate {}	crc:4291182041	same
@@ -15848,7 +15848,7 @@
 9.1		spinbox .w -placeholderforeground {}	crc:1522237578	same
 9.1	spinbox	.w cget -placeholderforeground	crc:1900317218	same
 9.1	spinbox	.w	crc:1515532442	same
-9.1	spinbox	.w configure	0 crc:2417:1758342616 {}	differs
+9.1	spinbox	.w configure	crc:625046960	same
 9.1	spinbox	.w no_such_subcommand	crc:102517839	same
 9.1	spinbox	.w bbox	crc:408851298	same
 9.1	spinbox	.w bbox {}	0 {3 -4 0 14} {}	differs
