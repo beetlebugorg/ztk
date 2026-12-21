@@ -66,6 +66,14 @@ proc ::tclos::wifi {sub args} {
             return
         }
         forget { set ::wifi {state off}; return }
+        ap {
+            set args [lassign $args op]
+            switch -- $op {
+                start { set ::ap [list on 1 ssid [lindex $args 0]]; return 192.168.4.1 }
+                status { return [list clients 0] }
+                stop { dict set ::ap on 0; return }
+            }
+        }
     }
 }
 
@@ -110,8 +118,16 @@ proc ::ztcl::ai::stream {args} {
     return
 }
 
-# The first step is the Wi-Fi, with Bit and no model.
-check first-screen $::workshop::ui::screen wifi
+# The first step is the setup with a phone: the board starts its own
+# network. With no phone, the Wi-Fi on the screen comes next, with Bit
+# and no model.
+check first-screen $::workshop::ui::screen pair
+check pair-ap-on [dict get $::ap on] 1
+check pair-ap-ssid [string match setup-* [dict get $::ap ssid]] 1
+# No phone comes: the setup asks on the screen, as when the page closes.
+::workshop::ui::pairDone screen
+check pair-ap-off [dict get $::ap on] 0
+check wifi-screen $::workshop::ui::screen wifi
 check bit-on-wifi [winfo ismapped .face] 1
 check wifi-list [.wifi.list get 0 end] [list "home  ·  strong  🔒" "cafe  ·  weak"]
 check wifi-no-model [llength $::keys] 0
