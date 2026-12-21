@@ -97,6 +97,10 @@ pub const usage =
     \\                    folder with them)
     \\  --screen WxH      with --target pi-zero2: the mode of an HDMI panel,
     \\                    such as 800x480
+    \\  --wifi DIR        with --target pi-zero2: a folder with the Wi-Fi of
+    \\                    the card: ssid and pass (the network), and
+    \\                    43430b0.bin, 43430b0.txt, 43430b0.clm_blob (the
+    \\                    firmware of the chip); each file is optional
     \\  --target web --check  check the app for the web build: a scan of the
     \\                    scripts and a headless run of a few seconds with
     \\                    what a page has; it prints each finding with its
@@ -992,6 +996,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var open_browser = true;
     var port: ?u16 = null;
     var screen: ?piimage.Screen = null;
+    var wifi_dir: ?[]const u8 = null;
     var version_code: u32 = 1;
     var schemes: std.ArrayList([]const u8) = .empty;
     var file_types: std.ArrayList([]const u8) = .empty;
@@ -1058,6 +1063,9 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             serve = true;
         } else if (std.mem.eql(u8, arg, "--no-open")) {
             open_browser = false;
+        } else if (std.mem.eql(u8, arg, "--wifi")) {
+            wifi_dir = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            i += 1;
         } else if (std.mem.eql(u8, arg, "--screen")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             screen = parseScreen(v) orelse return usageError(err, "ztk bundle: --screen needs WIDTHxHEIGHT, such as 800x480\n", .{});
@@ -1162,7 +1170,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         const o = output orelse return usageError(err, "ztk bundle: --target pi-zero2 needs -o NAME.img\n", .{});
         if (parseGrants(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
-        return piCard(io, a, env, err, .{ .out_path = o, .runner = runner, .allow = allow, .screen = screen, .paths = files.items });
+        return piCard(io, a, env, err, .{ .out_path = o, .runner = runner, .allow = allow, .screen = screen, .wifi_dir = wifi_dir, .paths = files.items });
     }
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
@@ -2326,8 +2334,38 @@ const PiCard = struct {
     runner: ?[]const u8,
     allow: []const u8,
     screen: ?piimage.Screen,
+    wifi_dir: ?[]const u8 = null,
     paths: []const []const u8,
 };
+
+/// The files of `--wifi DIR` on the card: the network as `WIFI.TXT`, and
+/// the firmware of the chip under the names that `src/pi.zig` reads. The
+/// password goes only into `WIFI.TXT`: it is never in an error text.
+fn piWifi(io: Io, a: std.mem.Allocator, err: *Io.Writer, dir: []const u8) !?[]ztcl.image.fat.File {
+    var out: std.ArrayList(ztcl.image.fat.File) = .empty;
+    const read = struct {
+        fn f(io2: Io, a2: std.mem.Allocator, dir2: []const u8, name: []const u8, max: usize) ?[]u8 {
+            const path = std.fs.path.join(a2, &.{ dir2, name }) catch return null;
+            return Io.Dir.cwd().readFileAlloc(io2, path, a2, .limited(max)) catch null;
+        }
+    }.f;
+    for (piimage.wifi_chip_files) |c| {
+        if (read(io, a, dir, c.source, 8 << 20)) |data| try out.append(a, .{ .path = c.card, .data = data });
+    }
+    if (read(io, a, dir, "ssid", 256)) |ssid| {
+        const pass = read(io, a, dir, "pass", 256) orelse "";
+        const text = piimage.wifiText(std.mem.trim(u8, ssid, " \r\n"), std.mem.trim(u8, pass, " \r\n")) orelse {
+            try err.print("ztk bundle: {s}: the name of the network has 1 to {d} bytes and the password at most {d}\n", .{ dir, piimage.max_ssid, piimage.max_pass });
+            return null;
+        };
+        try out.append(a, .{ .path = piimage.wifi_file, .data = try a.dupe(u8, &text) });
+    }
+    if (out.items.len == 0) {
+        try err.print("ztk bundle: --wifi {s}: the folder has none of ssid, 43430b0.bin, 43430b0.txt, 43430b0.clm_blob\n", .{dir});
+        return null;
+    }
+    return try out.toOwnedSlice(a);
+}
 
 /// `ztk bundle --target pi-zero2 -o NAME.img main.tcl [files]`
 /// (ztk#2446): the SD card image of `bundle/piimage.zig` for the
@@ -2349,10 +2387,11 @@ fn piCard(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
     const caps = if (o.allow.len > 0) o.allow else "clock,event";
     try entries.append(a, .{ .name = ".ztcl/manifest", .data = try std.fmt.allocPrint(a, "script {s}\nallow {s}\nztk\n", .{ main_name, caps }) });
     const app = try ztcl.zipwrite.write(a, entries.items, true);
+    const wifi: []const ztcl.image.fat.File = if (o.wifi_dir) |w| (try piWifi(io, a, err, w)) orelse return 1 else &.{};
     const fw = pifirmware.obtain(io, a, env, rt.consent, err) orelse return 1;
     var fw_files: [pifirmware.files.len]ztcl.image.fat.File = undefined;
     for (pifirmware.files, fw, &fw_files) |f, data, *slot| slot.* = .{ .path = f.name, .data = data };
-    const img = try piimage.write(a, .{ .firmware = &fw_files, .kernel = kernel, .app = app, .screen = o.screen });
+    const img = try piimage.write(a, .{ .firmware = &fw_files, .kernel = kernel, .app = app, .screen = o.screen, .wifi = wifi });
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = o.out_path, .data = img });
     var d: [32]u8 = undefined;
     std.crypto.hash.sha2.Sha256.hash(img, &d, .{});

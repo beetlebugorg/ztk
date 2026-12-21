@@ -164,6 +164,8 @@ ztk bundle --target pi-zero2 --screen 800x480 -o app.img main.tcl
 
 This writes `app.img`, an image of an SD card for the Raspberry Pi Zero 2 W. Write it to a card with any card tool, such as Raspberry Pi Imager or `dd`, and the board boots into the app. The card has one FAT32 partition of 64 MiB with the kernel of ztk (the runtime `pi-zero2`, or `--runner FILE`), the app as `APP.ZIP`, and the boot files of the Raspberry Pi firmware. ztk does not ship those files: they download once into the cache, with the same consent as a runtime (`--yes` or `ZTK_RUNTIME_DOWNLOAD=1` with no terminal), and `ZTK_PI_FIRMWARE=DIR` names a folder that has them. `--screen` sets the mode of an HDMI panel. The same files give the same image, and the command prints its SHA-256.
 
+`--wifi DIR` puts the Wi-Fi of the board on the card. The folder can have `ssid` and `pass`, the name and the password of the network, and the firmware of the Wi-Fi chip: `43430b0.bin`, `43430b0.txt`, and `43430b0.clm_blob`. ztk does not ship that firmware. The password goes only into the file `WIFI.TXT` of the card, never into the app, an error, or the output of the command. The kernel reads the app and the Wi-Fi from the card at each start, so one kernel serves each card. The app reads none of these files: its files are those of its zip.
+
 ## See also
 
 - [The ztk program](cli.md): the options of `ztk runtime` and `ztk bundle`.

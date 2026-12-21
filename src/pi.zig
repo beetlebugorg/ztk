@@ -100,6 +100,47 @@ const built_script = @embedFile("pi_script");
 /// The zip payload of an app (`zig build pi -Dpi-app=ZIP`), or empty.
 const built_app = @embedFile("pi_app");
 
+/// The files that the kernel reads from the boot partition, by their 8.3
+/// names in its root folder (`ztk bundle --target pi-zero2`, ztk#2446).
+/// The names are fixed at compile time and no Tcl command takes a name
+/// of the card, so the app reaches none of them: its files are those of
+/// the zip, in the memory file system.
+const card_app = "APP.ZIP";
+const card_wifi_fw = "WIFIFW.BIN";
+const card_wifi_nvram = "WIFINV.TXT";
+const card_wifi_clm = "WIFICLM.BIN";
+/// The largest file that the kernel reads from the card.
+const card_max = 48 << 20;
+
+/// The zip of the app: `APP.ZIP` of the card, or the one of the build.
+var app_zip: []const u8 = built_app;
+
+const CardRead = struct {
+    name: []const u8,
+    data: ?[]u8 = null,
+    fn run(ctx: ?*anyopaque) void {
+        const job: *CardRead = @ptrCast(@alignCast(ctx.?));
+        const dev = pi.bootfile.sdDev();
+        const v = pi.bootfile.mount(dev) catch return;
+        const f = pi.bootfile.find(v, job.name) catch return;
+        if (f.size == 0 or f.size > card_max) return;
+        const buf = gpa.alloc(u8, f.size) catch return;
+        const n = pi.bootfile.readFile(dev, job.name, buf) catch {
+            gpa.free(buf);
+            return;
+        };
+        job.data = buf[0..n];
+    }
+};
+
+/// The bytes of the file NAME of the boot partition, or null when the
+/// card has no such file. NAME is one of the `card_` names above.
+fn cardFile(comptime name: []const u8) ?[]const u8 {
+    var job: CardRead = .{ .name = name };
+    pi.wifi.withCard(CardRead.run, &job);
+    return job.data;
+}
+
 /// The slot of the script: a tool of the build host writes a new script
 /// into the image file, after the magic, with no build (tools in the
 /// folder of the film: `patch-script`). Its layout: 16 bytes of magic,
@@ -1216,7 +1257,7 @@ fn fail(msg: []const u8) u32 {
 /// its manifest. The app keeps the capabilities of the shell: the
 /// `allow` line of the manifest gives it no more.
 fn runApp() void {
-    const m = ztk.appbin.mount(&it, gpa, built_app) catch |e| {
+    const m = ztk.appbin.mount(&it, gpa, app_zip) catch |e| {
         pi.printf("tclos: the app does not mount: {s}\n", .{@errorName(e)});
         return;
     };
@@ -1239,6 +1280,8 @@ fn run() u32 {
     // The store of TclOS (`TCLOS.DAT`), also before the Wi-Fi: the first
     // boot makes the file.
     pi.osstore.openAtBoot(gpa);
+    // The app of the card, also before the Wi-Fi.
+    if (cardFile(card_app)) |z| app_zip = z;
     const f = pi.fb.open(build_options.pi_width, build_options.pi_height) orelse return fail("no framebuffer");
     // The firmware does not clear the buffer: black at once, so the screen
     // shows no white before the first frame.
@@ -1351,7 +1394,7 @@ fn run() u32 {
     // The first frame of the splash before the script loads, so the screen
     // goes from black to the splash at once.
     step();
-    if (built_app.len > 0) runApp() else app.runScript(script()) catch {
+    if (app_zip.len > 0) runApp() else app.runScript(script()) catch {
         pi.printf("tclos: error: {s}\n", .{it.str(it.result) catch "out of memory"});
     };
     // The animation of the splash starts after the load of the script, so
@@ -1621,7 +1664,15 @@ fn wifiTask() void {
         a[k] = std.fmt.parseInt(u8, part, 10) catch 0;
     }
     if (k == 4) pi.wifi.net.host = a;
-    pi.wifi.initJoin(@embedFile("wifi_fw"), @embedFile("wifi_nvram"), @embedFile("wifi_clm"), ssid, pass);
+    // The firmware of the chip: the files of the card win over those of
+    // the build, so one kernel serves each card.
+    var fw: []const u8 = @embedFile("wifi_fw");
+    var nvram: []const u8 = @embedFile("wifi_nvram");
+    var clm: []const u8 = @embedFile("wifi_clm");
+    if (cardFile(card_wifi_fw)) |d| fw = d;
+    if (cardFile(card_wifi_nvram)) |d| nvram = d;
+    if (cardFile(card_wifi_clm)) |d| clm = d;
+    pi.wifi.initJoin(fw, nvram, clm, ssid, pass);
 }
 
 fn monoUs() i64 {

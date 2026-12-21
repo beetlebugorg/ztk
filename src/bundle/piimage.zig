@@ -7,8 +7,11 @@
 //! boot of TclOS: `NEXT.IMG` of 32 MiB, the kernel to try, and
 //! `BOOT.TXT`, one line of state padded to 64 bytes (`abboot.zig` of the
 //! ztcl kernel writes both in place, so they keep their size). With
-//! Wi-Fi, `WIFI/` holds the firmware of the chip and the name and the
-//! password of the network.
+//! Wi-Fi, `WIFI.TXT` holds the name and the password of the network (the
+//! form of `wifiset.zig` of the ztcl kernel: `wifi 1 SSIDHEX PASSHEX`
+//! padded with spaces to 256 bytes), and `WIFIFW.BIN`, `WIFINV.TXT`, and
+//! `WIFICLM.BIN` the firmware of the chip. The kernel reads each of them
+//! by a fixed name, and the app of the card reaches none.
 //!
 //! The writers of ztcl make the bytes (`ztcl.image.mbr`, `image.fat`).
 //! The same files give the same image: the volume ID and the disk ID
@@ -31,6 +34,45 @@ pub const boot_txt_size: usize = 64;
 
 /// The screen of `config.txt`: the size of an HDMI panel in pixels, or
 /// null for the mode that the screen asks for.
+/// The file of the network on the card, and its size.
+pub const wifi_file = "WIFI.TXT";
+pub const wifi_file_size = 256;
+pub const max_ssid = 32;
+pub const max_pass = 63;
+
+/// The firmware of the Wi-Fi chip: the name in the folder of `--wifi`
+/// and the name on the card that `src/pi.zig` reads.
+pub const wifi_chip_files = [_]struct { source: []const u8, card: []const u8 }{
+    .{ .source = "43430b0.bin", .card = "WIFIFW.BIN" },
+    .{ .source = "43430b0.txt", .card = "WIFINV.TXT" },
+    .{ .source = "43430b0.clm_blob", .card = "WIFICLM.BIN" },
+};
+
+/// The text of `WIFI.TXT`: `wifi 1 `, the name and the password in
+/// lowercase hex, padded with spaces, and a newline at the end. Null when
+/// the name is empty or a field is too long.
+pub fn wifiText(ssid: []const u8, pass: []const u8) ?[wifi_file_size]u8 {
+    if (ssid.len == 0 or ssid.len > max_ssid or pass.len > max_pass) return null;
+    var out: [wifi_file_size]u8 = @splat(' ');
+    const head = "wifi 1 ";
+    @memcpy(out[0..head.len], head);
+    var w: usize = head.len;
+    const hex = "0123456789abcdef";
+    for (ssid) |b| {
+        out[w] = hex[b >> 4];
+        out[w + 1] = hex[b & 15];
+        w += 2;
+    }
+    w += 1;
+    for (pass) |b| {
+        out[w] = hex[b >> 4];
+        out[w + 1] = hex[b & 15];
+        w += 2;
+    }
+    out[wifi_file_size - 1] = '\n';
+    return out;
+}
+
 pub const Screen = struct { w: u32, h: u32 };
 
 pub const Input = struct {
@@ -42,7 +84,7 @@ pub const Input = struct {
     /// The zip of the app (`tools/pi-app.tcl` form).
     app: []const u8,
     screen: ?Screen = null,
-    /// The files of `WIFI/`, or none.
+    /// The Wi-Fi files (`wifiText`, `wifi_chip_files`), or none.
     wifi: []const fat.File = &.{},
 };
 
@@ -199,4 +241,13 @@ test "piimage: one FAT32 partition of 64 MiB with the boot files, the app, and t
     const again = try write(a, .{ .firmware = &fw, .kernel = "kernel bytes", .app = "PK app", .screen = .{ .w = 800, .h = 480 } });
     defer a.free(again);
     try std.testing.expect(std.mem.eql(u8, img, again));
+}
+
+test "piimage: WIFI.TXT holds the network in hex in the form of the kernel" {
+    const t = wifiText("My Net", "pa ss").?;
+    try std.testing.expectEqualStrings("wifi 1 4d79204e6574 7061207373 ", t[0..29]);
+    try std.testing.expectEqual(@as(u8, '\n'), t[wifi_file_size - 1]);
+    try std.testing.expect(wifiText("", "x") == null);
+    try std.testing.expect(wifiText("n", &@as([64]u8, @splat('p'))) == null);
+    try std.testing.expect(wifiText(&@as([32]u8, @splat('n')), &@as([63]u8, @splat('p'))) != null);
 }

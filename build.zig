@@ -1064,6 +1064,13 @@ pub fn build(b: *std.Build) void {
         pi_step.dependOn(&b.addInstallFileWithDir(pi_img.getOutput(), .{ .custom = "pi" }, "kernel8.img").step);
         pi_step.dependOn(&b.addInstallFileWithDir(pi_exe.getEmittedBin(), .{ .custom = "pi" }, "kernel8.elf").step);
         pi_step.dependOn(&b.addInstallFileWithDir(pi_dep.path("src/uk/pi/config.txt"), .{ .custom = "pi" }, "config.txt").step);
+        // The runtime `pi-zero2` of `ztk bundle --target pi-zero2`
+        // (ztk#2446), only by name in -Druntime-targets: the kernel with
+        // no app, no network, and no firmware of the Wi-Fi chip, as
+        // lib/ztk/runtime/pi-zero2/ztk.img. The card brings each of them.
+        if (rt_only) |list| if (std.mem.indexOf(u8, b.fmt(",{s},", .{list}), ",pi-zero2,") != null) {
+            runtimes.dependOn(&b.addInstallFileWithDir(pi_img.getOutput(), .{ .custom = "lib/ztk/runtime/pi-zero2" }, "ztk.img").step);
+        };
     }
 
     // The WebAssembly build for the browser: the core, the headless backend, and src/web.zig.

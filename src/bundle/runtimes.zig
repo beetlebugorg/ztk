@@ -60,6 +60,7 @@ const target_list = [_]release.Target{
     .{ .name = "aarch64-linux-android", .file = "libztk.so", .kind = "Android" },
     .{ .name = "x86_64-linux-android", .file = "libztk.so", .kind = "Android" },
     .{ .name = "web", .file = "ztk.wasm", .kind = "Web" },
+    .{ .name = "pi-zero2", .file = "ztk.img", .kind = "Raspberry Pi" },
     // The kits of libztk for C, Go, and Rust (`ztk sdk`): a zip of the
     // folder of tools/libztk-kit.tcl, as web.
     .{ .name = "sdk-x86_64-linux", .file = "ztk.pc", .kind = "SDK Linux" },
