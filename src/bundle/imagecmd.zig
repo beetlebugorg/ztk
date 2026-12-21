@@ -48,8 +48,8 @@ pub const usage =
 
 pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, args: []const [:0]const u8, out: *Io.Writer, err: *Io.Writer) !u8 {
     if (args.len == 0) {
-        try err.writeAll(usage);
-        return 2;
+        try out.writeAll(usage);
+        return 0;
     }
     if (!is_linux) {
         try err.writeAll("ztk image: this system has no udisks2: the command is for Linux. Write the image with a card tool, such as Raspberry Pi Imager.\n");

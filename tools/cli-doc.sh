@@ -62,6 +62,9 @@ cat <<'T'
 T
 "$ztk" sdk --help
 echo '```'
+# A ztk older than the command, such as the release that the Docs run
+# downloads, has no page part for it.
+if image_help=$("$ztk" image --help 2>/dev/null); then
 cat <<'T'
 
 ## ztk image
@@ -70,5 +73,6 @@ cat <<'T'
 
 ```text
 T
-"$ztk" image --help
+printf '%s\n' "$image_help"
 echo '```'
+fi
