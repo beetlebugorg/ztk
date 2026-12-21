@@ -42,7 +42,7 @@ With no build step, import `https://cdn.jsdelivr.net/npm/@beetlebug/ztk@VERSION/
 |---|---|
 | `script` | Tcl text with Tk commands. |
 | `files` | Files by name for `ztk::style load`. |
-| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. `["web:websocket"]`: [`ztcl::websocket`](#websocket) on the WebSocket of the page. |
+| `allow` | `["file"]`: the script gets `open`, `file`, and `glob` on the files in memory of the page ([Files](#files)). With no `allow`, it has none of them. `["thread"]`: the [threads](#threads) of ztcl. `["web:websocket"]`: [`ztcl::websocket`](#websocket) on the WebSocket of the page. `["web:gamepad"]`: `web::gamepad::` of ztcl on the Gamepad API of the page, as the example `gamepad` of the playground uses. |
 | `storage` | The key of the saved files of `tk appdata` and `tk documents` in IndexedDB. The default is the path of the page. `false`: no save. When the read of the saved files takes more than 1 s on the clock of the page, the app starts with no saved files and saves no file. Chrome with `--virtual-time-budget`, as a screenshot tool runs it, does not wait for IndexedDB. |
 | `theme` | `"auto"` (the color scheme of the page), `"light"`, or `"dark"`. |
 | `size` | `"auto"`: the size of the element at the start, and then the size that the toplevel computes. `"fill"`: the window follows the size of the element through a `ResizeObserver`. `[width, height]`: a fixed logical size. |

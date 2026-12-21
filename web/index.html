@@ -142,7 +142,7 @@ document.addEventListener("keydown", (e) => {
 <script type="module">
 import { start } from "./ztk.js";
 import { panel } from "./download.js";
-const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd", "vector"];
+const examples = ["gallery", "themes", "themes-classic", "counter", "demo", "signin", "calculator", "settings", "dashboard", "spreadsheet", "dnd", "vector", "gamepad"];
 const params = new URLSearchParams(location.search);
 // The test hooks below run only on a loopback page. The deployed site
 // ignores them. A link cannot make the page run Tcl code through them.
@@ -375,6 +375,9 @@ async function run() {
   // link gets no saved files and no saved changes.
   ztk.allowFiles();
   if (!sharedActive) await ztk.loadFiles();
+  // The gamepad toy reads the pads of the page with web::gamepad:: of
+  // ztcl (ztk#310). Only that example gets the grant.
+  if (pick.value === "gamepad") await ztk.allowWeb(["web:gamepad"]);
   // The style sheets that the script names, such as demo.css.
   for (const name of examples) {
     if (!code.value.includes(name + ".css")) continue;
