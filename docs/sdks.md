@@ -40,7 +40,7 @@ Each archive also has a file of debug symbols, `ztk-VERSION-TARGET.symbols.tar.g
 
 `ztk bundle` makes one app from your scripts. It copies a runtime and adds the scripts to the copy. The `ztk` program is the runtime of its own platform, so an app for the computer that you work on needs nothing more. For another target, `ztk runtime install TARGET` downloads the runtime and checks its signature, and `ztk bundle` asks before it downloads one.
 
-The release has `ztk-runtime-VERSION-TARGET.gz` for each target: Linux, macOS, and Windows on each processor, iOS and the iOS Simulator, Android, and `web`. `ztk-runtimes-VERSION.json` lists them with their SHA-256, and `ztk-runtimes-VERSION.json.sig` signs the list. [Runtimes](runtimes.md) has the targets, the cache, and the checks.
+The release has `ztk-runtime-VERSION-TARGET.gz` for each target: Linux, macOS, and Windows on each processor, iOS and the iOS Simulator, Android, and `web`. `ztk-runtimes-VERSION.json` lists them with their SHA-256, and `ztk-runtimes-VERSION.json.sig` signs the list. `SHA256SUMS` names each file of the release, and `SHA256SUMS.sig` is the signature of the owner on it (`tools/release-verify.zig` checks both). [Runtimes](runtimes.md) has the targets, the cache, and the checks.
 
 ## The libztk SDK
 

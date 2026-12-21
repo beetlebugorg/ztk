@@ -13,8 +13,10 @@
 #       writes DIST/ztk-runtime-VERSION-TARGET.gz for each runtime of
 #       RUNTIMES (for web, of OUT/web/web.zip, a zip of the folder; for
 #       a kit of libztk, OUT/sdk-TARGET/sdk.zip), and
-#       the manifest and its signature with tools/runtime-sign.zig and the
-#       secret key of ZTK_RUNTIME_SIGNING_KEY.
+#       the manifest with tools/runtime-sign.zig. With the secret key of
+#       ZTK_RUNTIME_SIGNING_KEY (a dry run, with a key of the check) it
+#       signs the manifest too. Without it, the manifest has no signature:
+#       the owner signs it (tools/release-sign.tcl).
 #
 # It needs zig, cp, gzip, and zip. It runs in tclsh 8.5 and later, so the
 # job of iOS can use the tclsh of macOS.
@@ -105,7 +107,11 @@ switch -- $cmd {
             if {$f eq "ztk.exe"} {run $self tools/pe-imports.tcl $d/$f}
             exec gzip -9n -c $d/$f > $dist/ztk-runtime-$version-$t.gz
         }
-        run zig run tools/runtime-sign.zig -- sign $version $rt $dist
+        if {[info exists ::env(ZTK_RUNTIME_SIGNING_KEY)] && $::env(ZTK_RUNTIME_SIGNING_KEY) ne ""} {
+            run zig run tools/runtime-sign.zig -- sign $version $rt $dist
+        } else {
+            run zig run tools/runtime-sign.zig -- manifest $version $rt $dist
+        }
     }
     default {
         puts stderr "release-runtimes.tcl: bad command $cmd"

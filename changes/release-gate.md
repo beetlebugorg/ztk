@@ -1,0 +1,2 @@
+<!-- area: Docs -->
+- **A release needs the signature of the owner**: the tag makes a draft release with no signing key in the workflow. `tools/release-sign.tcl VERSION` checks the files of the draft, signs `SHA256SUMS` and the manifest of the runtimes with the key of the owner, and publishes the draft. `npm.yml` starts on the publish and stops when `tools/release-verify.zig` finds a bad signature or a changed file. The workflow no longer pushes to the Homebrew tap or the Scoop bucket.

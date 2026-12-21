@@ -18,6 +18,15 @@
 //!       (src/bundle/packages.zig): PACKAGES/TARGET/package.zip for each
 //!       desktop target, the zip of the folder of the package with its
 //!       file package.json.
+//!   zig run tools/runtime-sign.zig -- manifest VERSION RUNTIMES DIST
+//!   zig run tools/runtime-sign.zig -- manifest-package VERSION PACKAGES DIST
+//!       the same as `sign` and `sign-package`, with no key: they write
+//!       the manifest and no signature. The release workflow has no key.
+//!   zig run tools/runtime-sign.zig -- sign-file FILE
+//!       reads the secret key (64 hex digits) from the standard input,
+//!       writes FILE.sig, the Ed25519 signature of the bytes of FILE in
+//!       hex, and prints the public key. tools/release-sign.tcl uses it
+//!       for SHA256SUMS and the manifest on the machine of the owner.
 //!
 //! The list of the targets is the one of runtimes.zig; a target with no
 //! file in RUNTIMES is not in the manifest.
@@ -67,23 +76,34 @@ pub fn main(init: std.process.Init) !void {
         try out.print("secret key (ZTK_RUNTIME_SIGNING_KEY): {s}\npublic key (src/bundle/runtime-key.txt): {s}\n", .{ seed, public });
         return;
     }
-    const package = args.len == 5 and std.mem.eql(u8, args[1], "sign-package");
-    if (args.len != 5 or !(package or std.mem.eql(u8, args[1], "sign"))) {
-        try out.writeAll("usage: runtime-sign keygen\n       runtime-sign sign VERSION RUNTIMES DIST\n       runtime-sign sign-package VERSION PACKAGES DIST\n");
+    if (args.len == 3 and std.mem.eql(u8, args[1], "sign-file")) {
+        var in_buf: [256]u8 = undefined;
+        var in_r = Io.File.stdin().reader(io, &in_buf);
+        const line = (try in_r.interface.takeDelimiter('\n')) orelse "";
+        const kp = try keyOf(line);
+        const bytes = try Io.Dir.cwd().readFileAlloc(io, args[2], a, .limited(256 << 20));
+        const sig = try kp.sign(bytes, null);
+        const sig_hex = std.fmt.bytesToHex(sig.toBytes(), .lower);
+        const sig_path = try std.fmt.allocPrint(a, "{s}.sig", .{args[2]});
+        try Io.Dir.cwd().writeFile(io, .{ .sub_path = sig_path, .data = &sig_hex });
+        try out.print("runtime-sign: {s}, key {s}\n", .{ sig_path, std.fmt.bytesToHex(kp.public_key.toBytes(), .lower) });
+        return;
+    }
+    const verb: []const u8 = if (args.len == 5) args[1] else "";
+    const package = std.mem.eql(u8, verb, "sign-package") or std.mem.eql(u8, verb, "manifest-package");
+    const unsigned = std.mem.eql(u8, verb, "manifest") or std.mem.eql(u8, verb, "manifest-package");
+    if (args.len != 5 or !(package or unsigned or std.mem.eql(u8, verb, "sign"))) {
+        try out.writeAll("usage: runtime-sign keygen\n       runtime-sign sign VERSION RUNTIMES DIST\n       runtime-sign sign-package VERSION PACKAGES DIST\n       runtime-sign manifest VERSION RUNTIMES DIST\n       runtime-sign manifest-package VERSION PACKAGES DIST\n       runtime-sign sign-file FILE < KEY\n");
         try out.flush();
         std.process.exit(2);
     }
     const version = args[2];
     const rt_dir = args[3];
     const dist = args[4];
-    const secret_hex = std.mem.trim(u8, init.environ_map.get("ZTK_RUNTIME_SIGNING_KEY") orelse {
+    const kp: ?Ed25519.KeyPair = if (unsigned) null else try keyOf(init.environ_map.get("ZTK_RUNTIME_SIGNING_KEY") orelse {
         try out.writeAll("runtime-sign: no ZTK_RUNTIME_SIGNING_KEY\n");
         std.process.exit(1);
-    }, " \t\r\n");
-    var seed: [Ed25519.KeyPair.seed_length]u8 = undefined;
-    if (secret_hex.len != 2 * seed.len) return error.BadKey;
-    _ = try std.fmt.hexToBytes(&seed, secret_hex);
-    const kp = try Ed25519.KeyPair.generateDeterministic(seed);
+    });
 
     var json: Io.Writer.Allocating = .init(a);
     const w = &json.writer;
@@ -105,10 +125,23 @@ pub fn main(init: std.process.Init) !void {
     }
     try w.writeAll("\n]}\n");
     const text = json.written();
-    const sig = try kp.sign(text, null);
     const name = try std.fmt.allocPrint(a, "ztk-runtimes-{s}.json", .{version});
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ dist, name }), .data = text });
+    const key = kp orelse {
+        try out.print("runtime-sign: {s} with {d} runtimes, not signed\n", .{ name, n });
+        return;
+    };
+    const sig = try key.sign(text, null);
     const sig_hex = std.fmt.bytesToHex(sig.toBytes(), .lower);
     try Io.Dir.cwd().writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ dist, try std.fmt.allocPrint(a, "{s}.sig", .{name}) }), .data = &sig_hex });
-    try out.print("runtime-sign: {s} with {d} runtimes, key {s}\n", .{ name, n, std.fmt.bytesToHex(kp.public_key.toBytes(), .lower) });
+    try out.print("runtime-sign: {s} with {d} runtimes, key {s}\n", .{ name, n, std.fmt.bytesToHex(key.public_key.toBytes(), .lower) });
+}
+
+/// The key pair of a secret key: the seed in 64 hex digits.
+fn keyOf(text: []const u8) !Ed25519.KeyPair {
+    const secret_hex = std.mem.trim(u8, text, " \t\r\n");
+    var seed: [Ed25519.KeyPair.seed_length]u8 = undefined;
+    if (secret_hex.len != 2 * seed.len) return error.BadKey;
+    _ = try std.fmt.hexToBytes(&seed, secret_hex);
+    return Ed25519.KeyPair.generateDeterministic(seed);
 }

@@ -1,0 +1,102 @@
+#!/bin/sh
+# Tests the gate of a release: tools/runtime-sign.zig (manifest, sign-file)
+# and tools/release-verify.zig, with keys of the test. A good release, a
+# signature of another key, a changed file, a changed SHA256SUMS, a file that
+# SHA256SUMS does not name, and a release with no signature. The upload and
+# the publish of tools/release-sign.tcl need GitHub and are not tested here.
+# Usage: tests/release-gate.sh
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: BSD-2-Clause
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/ztk-gate.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+ok() { echo "ok $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+sums() { if command -v sha256sum > /dev/null; then sha256sum -- *; else shasum -a 256 -- * | sed 's/  / /'; fi; }
+zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign" -fno-emit-h 2> /dev/null || zig build-exe tools/runtime-sign.zig -femit-bin="$tmp/sign"
+zig build-exe tools/release-verify.zig -femit-bin="$tmp/verify"
+pair=$("$tmp/sign" keygen)
+secret=$(echo "$pair" | sed -n 's/^secret key.*: //p')
+public=$(echo "$pair" | sed -n 's/^public key.*: //p')
+other=$("$tmp/sign" keygen | sed -n 's/^secret key.*: //p')
+echo "$public" > "$tmp/pub.txt"
+verify() { "$tmp/verify" "$@" --key "$tmp/pub.txt" > "$tmp/out" 2>&1; }
+
+mkrel() {
+    rm -rf "$tmp/rel"; mkdir "$tmp/rel"
+    printf 'one\n' > "$tmp/rel/ztk-1.0.0-x.tar.gz"
+    printf 'two\n' > "$tmp/rel/ztk-1.0.0-y.zip"
+    (cd "$tmp/rel" && sums > ../sums.txt && mv ../sums.txt SHA256SUMS)
+}
+
+# The manifest of the runtimes with no key: no signature.
+mkdir -p "$tmp/rt/x86_64-linux" "$tmp/dist"
+printf 'rt\n' > "$tmp/rt/x86_64-linux/ztk"
+gzip -9n -c "$tmp/rt/x86_64-linux/ztk" > "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz"
+"$tmp/sign" manifest 1.0.0 "$tmp/rt" "$tmp/dist" > /dev/null
+if [ -f "$tmp/dist/ztk-runtimes-1.0.0.json" ] && [ ! -e "$tmp/dist/ztk-runtimes-1.0.0.json.sig" ]; then ok "manifest without a key"; else bad "manifest without a key"; fi
+printf '%s\n' "$secret" | "$tmp/sign" sign-file "$tmp/dist/ztk-runtimes-1.0.0.json" > /dev/null
+if [ -f "$tmp/dist/ztk-runtimes-1.0.0.json.sig" ]; then ok "sign-file writes the signature"; else bad "sign-file writes the signature"; fi
+
+mkrel
+verify "$tmp/rel" --unsigned && ok "hashes of a draft with no signature" || bad "hashes of a draft: $(cat "$tmp/out")"
+verify "$tmp/rel" && bad "a release with no signature passes" || { grep -q "not signed" "$tmp/out" && ok "no signature fails"; } || bad "no signature: $(cat "$tmp/out")"
+printf '%s\n' "$secret" | "$tmp/sign" sign-file "$tmp/rel/SHA256SUMS" > /dev/null
+verify "$tmp/rel" && ok "good signature" || bad "good signature: $(cat "$tmp/out")"
+# The manifest signature and the .sig file do not need to be in SHA256SUMS.
+printf '%s\n' "$other" | "$tmp/sign" sign-file "$tmp/rel/SHA256SUMS" > /dev/null
+verify "$tmp/rel" && bad "a signature of another key passes" || ok "bad signature (another key)"
+printf '%s\n' "$secret" | "$tmp/sign" sign-file "$tmp/rel/SHA256SUMS" > /dev/null
+printf 'changed\n' > "$tmp/rel/ztk-1.0.0-y.zip"
+verify "$tmp/rel" && bad "a changed file passes" || { grep -q "ztk-1.0.0-y.zip does not match" "$tmp/out" && ok "changed file"; } || bad "changed file: $(cat "$tmp/out")"
+mkrel; printf '%s\n' "$secret" | "$tmp/sign" sign-file "$tmp/rel/SHA256SUMS" > /dev/null
+printf 'three\n' > "$tmp/rel/extra.tar.gz"
+verify "$tmp/rel" && bad "an unnamed file passes" || { grep -q "extra.tar.gz is in" "$tmp/out" && ok "unnamed file"; } || bad "unnamed file: $(cat "$tmp/out")"
+rm "$tmp/rel/extra.tar.gz"
+printf '%064d  ztk-1.0.0-z.zip\n' 0 >> "$tmp/rel/SHA256SUMS"
+verify "$tmp/rel" && bad "a changed SHA256SUMS passes" || { grep -q "is not a signature" "$tmp/out" && ok "changed SHA256SUMS"; } || bad "changed SHA256SUMS: $(cat "$tmp/out")"
+rm "$tmp/rel/ztk-1.0.0-x.tar.gz"
+mkrel; printf '%s\n' "$secret" | "$tmp/sign" sign-file "$tmp/rel/SHA256SUMS" > /dev/null
+rm "$tmp/rel/ztk-1.0.0-x.tar.gz"
+verify "$tmp/rel" && bad "a missing file passes" || ok "missing file"
+
+# tools/release-sign.tcl with a fake gh: a folder is the draft release. The
+# public key of the repository is the key of src/bundle/runtime-key.txt, so
+# the run uses a copy of the tree with the key of the test.
+if command -v tclsh > /dev/null; then
+    bin=$tmp/fakebin; mkdir "$bin"
+    cat > "$bin/gh" <<'FAKE'
+#!/bin/sh
+echo "$*" >> "$FAKE_LOG"
+case "$1 $2" in
+"release view") echo "$FAKE_DRAFT" ;;
+"release download") while [ $# -gt 0 ]; do [ "$1" = -D ] && d=$2; shift; done; cp "$FAKE_REL"/* "$d"/ ;;
+"release upload") ;;
+"release edit") ;;
+*) exit 1 ;;
+esac
+FAKE
+    chmod +x "$bin/gh"
+    mkdir -p "$tmp/tree/tools" "$tmp/tree/src/bundle"
+    cp tools/release-sign.tcl tools/runtime-sign.zig tools/release-verify.zig "$tmp/tree/tools/"
+    echo "$public" > "$tmp/tree/src/bundle/runtime-key.txt"
+    rm -rf "$tmp/fake"; mkdir "$tmp/fake"
+    cp "$tmp/dist/ztk-runtime-1.0.0-x86_64-linux.gz" "$tmp/dist/ztk-runtimes-1.0.0.json" "$tmp/fake/"
+    (cd "$tmp/fake" && sums > ../sums.txt && mv ../sums.txt SHA256SUMS)
+    export FAKE_LOG=$tmp/gh.log FAKE_REL=$tmp/fake
+    sign() { draft=$1; shift; FAKE_DRAFT=$draft PATH="$bin:$PATH" TMPDIR=$tmp tclsh "$tmp/tree/tools/release-sign.tcl" 1.0.0 "$@" > "$tmp/sign.out" 2>&1; }
+    : > "$FAKE_LOG"
+    sign true --dry --key-cmd "echo $secret" && ok "release-sign --dry" || bad "release-sign --dry: $(tail -5 "$tmp/sign.out")"
+    grep -q "release upload\|release edit" "$FAKE_LOG" && bad "--dry uploads or publishes" || ok "--dry uploads nothing"
+    grep -q "$secret" "$tmp/sign.out" && bad "the key is printed" || ok "the key is not printed"
+    : > "$FAKE_LOG"
+    sign true --key-cmd "echo $secret" && grep -q "release upload .*SHA256SUMS.sig" "$FAKE_LOG" && grep -q "release edit .*--draft=false --latest" "$FAKE_LOG" && ok "release-sign uploads and publishes" || bad "release-sign: $(tail -5 "$tmp/sign.out")"
+    : > "$FAKE_LOG"
+    sign true --dry --key-cmd "echo $other" && bad "a wrong key passes" || ok "a wrong key stops"
+    sign false --dry --key-cmd "echo $secret" && bad "a published release passes" || ok "a release that is not a draft stops"
+    echo x >> "$tmp/fake/ztk-runtime-1.0.0-x86_64-linux.gz"
+    sign true --dry --key-cmd "echo $secret" && bad "a changed file passes" || ok "a changed file of the draft stops"
+fi
+exit $fail
