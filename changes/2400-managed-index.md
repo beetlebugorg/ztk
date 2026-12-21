@@ -1,1 +1,1 @@
-At the level 9.1, `ttk::notebook` and `ttk::panedwindow` read `end-1`, an empty word, and an integer too large for 64 bits as an index, as Tk 9.1 does, and the wrong-args message of `insert` of a panedwindow says `window`. (#2400)
+- At the level 9.1, `ttk::notebook` and `ttk::panedwindow` read `end-1`, an empty word, and an integer too large for 64 bits as an index, as Tk 9.1 does, and the wrong-args message of `insert` of a panedwindow says `window`. (#2400)
