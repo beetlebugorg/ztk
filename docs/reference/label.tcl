@@ -587,7 +587,11 @@ command label {
         example {
             label .cf3
             llength [.cf3 configure]
-        } 31
+        } 30 -tcl 8.6
+        example {
+            label .cf3
+            llength [.cf3 configure]
+        } 31 -tcl 9.1
         error {label .cf4; .cf4 configure -text a -width} {value for "-width" missing} {TK VALUE_MISSING}
         error {label .cf5; .cf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }
