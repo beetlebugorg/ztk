@@ -98,7 +98,7 @@ const base: widget.Class = blk: {
     break :blk c;
 };
 
-pub const class = ttk.derive(base, "ttk::combobox", "TCombobox", specs, &subs, "");
+pub const class = ttk.ordered9(ttk.derive(base, "ttk::combobox", "TCombobox", specs, &subs, ""), &.{ "-height", "-postcommand", "-values", "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
 
 fn init(w: *Widget) anyerror!void {
     try entry.init(w);

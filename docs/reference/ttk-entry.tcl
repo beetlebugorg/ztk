@@ -207,6 +207,24 @@ command ttk::entry {
         error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, or center} {TCL LOOKUP INDEX justification middle} -tcl 8.6
         error {ttk::entry .teju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
     }
+    option -locale {
+        value LOCALE
+        type locale
+        default C
+        dbname locale
+        dbclass Locale
+        tcl 9.1
+        summary {The locale of the text, in Tcl 9.1 mode.}
+        description {
+            A language of 2 or 3 letters, with an optional script, region, and variant, or `C`. The value keeps the canonical form of Tk 9.1: `AB_cd.utf8` is `ab_CD`, `ca_es_valencia` is `ca_ES@valencia`, and `POSIX` is `C`. ztk stores the locale and does not change the text with it. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        example {
+            entry .locale -locale ABC_de.utf8
+            .locale cget -locale
+        } abc_DE
+        error {entry .locale2 -locale x} {Invalid locale} NONE -tcl 9.1
+    }
+
     option -placeholder {
         look {{} {Your name}} -with {-textvariable ::ref::empty}
         value TEXT
@@ -715,7 +733,11 @@ command ttk::entry {
         example {
             ttk::entry .tecf3
             llength [.tecf3 configure]
-        } 22
+        } 17 -tcl 8.6
+        example {
+            ttk::entry .tecf3
+            llength [.tecf3 configure]
+        } 20 -tcl 9.1
         error {ttk::entry .tecf4; .tecf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::entry .tecf5; .tecf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

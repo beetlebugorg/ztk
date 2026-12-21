@@ -5145,7 +5145,7 @@
 8.6		ttk::combobox .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::combobox	.w	crc:1515532442	same
-8.6	ttk::combobox	.w configure	0 crc:915:2247950382 {}	differs
+8.6	ttk::combobox	.w configure	crc:2785224477	same
 8.6	ttk::combobox	.w no_such_subcommand	crc:2796386269	same
 8.6	ttk::combobox	.w bbox	crc:408851298	same
 8.6	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -5465,7 +5465,7 @@
 8.6		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::entry	.w	crc:1515532442	same
-8.6	ttk::entry	.w configure	0 crc:947:1332940387 {}	differs
+8.6	ttk::entry	.w configure	crc:3826889617	same
 8.6	ttk::entry	.w no_such_subcommand	crc:716987922	same
 8.6	ttk::entry	.w bbox	crc:408851298	same
 8.6	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -5847,7 +5847,7 @@
 8.6		ttk::label .w -wraplength x	crc:1286612544	same
 8.6	ttk::label	.w cget -wraplength	crc:4291182041	same
 8.6	ttk::label	.w	crc:1515532442	same
-8.6	ttk::label	.w configure	0 crc:700:3725001692 {}	differs
+8.6	ttk::label	.w configure	crc:288358288	same
 8.6	ttk::label	.w no_such_subcommand	crc:2316042146	same
 8.6	ttk::label	.w state	crc:4291182041	same
 8.6	ttk::label	.w state {}	crc:4291182041	same
@@ -7373,7 +7373,7 @@
 8.6		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 8.6	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 8.6	ttk::spinbox	.w	crc:1515532442	same
-8.6	ttk::spinbox	.w configure	0 crc:1000:4235627124 {}	differs
+8.6	ttk::spinbox	.w configure	crc:748551197	same
 8.6	ttk::spinbox	.w no_such_subcommand	crc:1144936419	same
 8.6	ttk::spinbox	.w bbox	crc:408851298	same
 8.6	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -7855,7 +7855,7 @@
 8.6		ttk::treeview .w -yscrollcommand {}	crc:1619565830	same
 8.6	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 8.6	ttk::treeview	.w	crc:1515532442	same
-8.6	ttk::treeview	.w configure	0 crc:778:1824495656 {}	differs
+8.6	ttk::treeview	.w configure	crc:48865285	same
 8.6	ttk::treeview	.w no_such_subcommand	crc:3602636575	same
 8.6	ttk::treeview	.w insert	crc:619214258	same
 8.6	ttk::treeview	.w insert {}	crc:619214258	same
@@ -16120,7 +16120,7 @@
 9.1		ttk::button .w -width x	crc:1619565830	same
 9.1	ttk::button	.w cget -width	crc:4291182041	same
 9.1	ttk::button	.w	crc:1515532442	same
-9.1	ttk::button	.w configure	0 crc:508:442769680 {}	differs
+9.1	ttk::button	.w configure	crc:740218128	same
 9.1	ttk::button	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::button	.w invoke	crc:4291182041	same
 9.1	ttk::button	.w invoke {}	crc:179623740	same
@@ -16264,7 +16264,7 @@
 9.1		ttk::checkbutton .w -width x	crc:1619565830	same
 9.1	ttk::checkbutton	.w cget -width	crc:4291182041	same
 9.1	ttk::checkbutton	.w	crc:1515532442	same
-9.1	ttk::checkbutton	.w configure	0 crc:535:2319810665 {}	differs
+9.1	ttk::checkbutton	.w configure	crc:227719623	same
 9.1	ttk::checkbutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::checkbutton	.w invoke	crc:4291182041	same
 9.1	ttk::checkbutton	.w invoke {}	crc:179623740	same
@@ -16436,7 +16436,7 @@
 9.1		ttk::combobox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::combobox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::combobox	.w	crc:1515532442	same
-9.1	ttk::combobox	.w configure	0 crc:911:3035672408 {}	differs
+9.1	ttk::combobox	.w configure	crc:2914962129	same
 9.1	ttk::combobox	.w no_such_subcommand	1 crc:171:4272063291 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::combobox	.w bbox	crc:408851298	same
 9.1	ttk::combobox	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -16756,7 +16756,7 @@
 9.1		ttk::entry .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::entry	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::entry	.w	crc:1515532442	same
-9.1	ttk::entry	.w configure	0 crc:943:983140399 {}	differs
+9.1	ttk::entry	.w configure	crc:2334122104	same
 9.1	ttk::entry	.w no_such_subcommand	1 crc:157:2329625 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::entry	.w bbox	crc:408851298	same
 9.1	ttk::entry	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -17138,7 +17138,7 @@
 9.1		ttk::label .w -wraplength x	crc:844564684	same
 9.1	ttk::label	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::label	.w	crc:1515532442	same
-9.1	ttk::label	.w configure	0 crc:698:483938595 {}	differs
+9.1	ttk::label	.w configure	0 crc:698:30088796 {}	differs
 9.1	ttk::label	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::label	.w state	crc:4291182041	same
 9.1	ttk::label	.w state {}	crc:4291182041	same
@@ -17373,7 +17373,7 @@
 9.1		ttk::menubutton .w -width x	crc:1619565830	same
 9.1	ttk::menubutton	.w cget -width	crc:4291182041	same
 9.1	ttk::menubutton	.w	crc:1515532442	same
-9.1	ttk::menubutton	.w configure	0 crc:470:1029471050 {}	differs
+9.1	ttk::menubutton	.w configure	crc:2945524986	same
 9.1	ttk::menubutton	.w no_such_subcommand	1 crc:86:2552767928 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::menubutton	.w state	crc:4291182041	same
 9.1	ttk::menubutton	.w state {}	crc:4291182041	same
@@ -17882,7 +17882,7 @@
 9.1		ttk::progressbar .w -wraplength x	crc:844564684	same
 9.1	ttk::progressbar	.w cget -wraplength	crc:4291182041	same
 9.1	ttk::progressbar	.w	crc:1515532442	same
-9.1	ttk::progressbar	.w configure	0 crc:566:3699218685 {}	differs
+9.1	ttk::progressbar	.w configure	0 crc:566:1510548536 {}	differs
 9.1	ttk::progressbar	.w no_such_subcommand	1 crc:105:1211467536 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::progressbar	.w step	crc:4291182041	same
 9.1	ttk::progressbar	.w step {}	crc:4052014778	same
@@ -18051,7 +18051,7 @@
 9.1		ttk::radiobutton .w -width x	crc:1619565830	same
 9.1	ttk::radiobutton	.w cget -width	crc:4291182041	same
 9.1	ttk::radiobutton	.w	crc:1515532442	same
-9.1	ttk::radiobutton	.w configure	0 crc:523:1150619718 {}	differs
+9.1	ttk::radiobutton	.w configure	crc:422099160	same
 9.1	ttk::radiobutton	.w no_such_subcommand	1 crc:94:88494476 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::radiobutton	.w invoke	crc:4291182041	same
 9.1	ttk::radiobutton	.w invoke {}	crc:179623740	same
@@ -18664,7 +18664,7 @@
 9.1		ttk::spinbox .w -xscrollcommand {}	crc:1619565830	same
 9.1	ttk::spinbox	.w cget -xscrollcommand	crc:4291182041	same
 9.1	ttk::spinbox	.w	crc:1515532442	same
-9.1	ttk::spinbox	.w configure	0 crc:1008:1926936120 {}	differs
+9.1	ttk::spinbox	.w configure	crc:537284778	same
 9.1	ttk::spinbox	.w no_such_subcommand	1 crc:162:357138338 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::spinbox	.w bbox	crc:408851298	same
 9.1	ttk::spinbox	.w bbox {}	0 {0 0 0 14} {}	environment
@@ -18928,7 +18928,7 @@
 9.1		ttk::toggleswitch .w -width x	crc:1619565830	same
 9.1	ttk::toggleswitch	.w cget -width	crc:4291182041	same
 9.1	ttk::toggleswitch	.w	crc:1515532442	same
-9.1	ttk::toggleswitch	.w configure	0 crc:441:594008929 {}	differs
+9.1	ttk::toggleswitch	.w configure	crc:1679014362	same
 9.1	ttk::toggleswitch	.w no_such_subcommand	1 crc:125:68856244 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::toggleswitch	.w switchstate	crc:3873242514	same
 9.1	ttk::toggleswitch	.w switchstate {}	crc:3971986550	same
@@ -19146,7 +19146,7 @@
 9.1		ttk::treeview .w -yscrollcommand {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 9.1	ttk::treeview	.w	crc:1515532442	same
-9.1	ttk::treeview	.w configure	0 crc:778:1824495656 {}	differs
+9.1	ttk::treeview	.w configure	0 crc:739:472386552 {}	differs
 9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::treeview	.w insert	crc:2627073521	same
 9.1	ttk::treeview	.w insert {}	crc:2627073521	same

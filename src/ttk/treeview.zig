@@ -83,14 +83,24 @@ const specs = [_]Spec{
     s("-style", "style", "Style", .string, ""),
     .{ .name = "-class", .type = .string, .allow_empty = true, .create_only = true },
     // Integers in Tk 9.1.
-    noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0")),
-    noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0")),
-    .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false },
-    s("-striped", "striped", "Striped", .boolean, "0"),
-    noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0")),
-    noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0")),
-    s("-emptytext", "emptyText", "EmptyText", .string, ""),
+    listed9(noEmpty(s("-headingheight", "headingHeight", "Height", .int, "0"))),
+    listed9(noEmpty(s("-rowheight", "rowHeight", "Height", .int, "0"))),
+    .{ .name = "-selecttype", .db_name = "selectType", .db_class = "SelectType", .type = .word, .default = "item", .words = &select_types, .allow_empty = false, .extra = true, .listed9 = true },
+    listed9(s("-striped", "striped", "Striped", .boolean, "0")),
+    listed9(noEmpty(s("-titlecolumns", "titlecolumns", "Titlecolumns", .int, "0"))),
+    listed9(noEmpty(s("-titleitems", "titleitems", "Titleitems", .int, "0"))),
+    // An addition of ztk: wish lacks it, so `configure` does not list it.
+    .{ .name = "-emptytext", .db_name = "emptyText", .db_class = "EmptyText", .type = .string, .extra = true },
 };
+
+/// An option of Tk 9.1 that ztk takes at the level 8.6 too, where wish
+/// lacks it: `configure` lists it only at 9.1.
+fn listed9(comptime sp: Spec) Spec {
+    var x = sp;
+    x.extra = true;
+    x.listed9 = true;
+    return x;
+}
 
 /// The values of `-selectmode`: Tk 8.6 has the first three, and Tk 9
 /// adds `single` and `multiple`.
@@ -129,7 +139,7 @@ const base: widget.Class = .{
 const subs = [_][]const u8{ "bbox", "children", "cget", "column", "configure", "delete", "detach", "drag", "drop", "exists", "focus", "heading", "identify", "index", "instate", "insert", "item", "move", "next", "parent", "prev", "see", "selection", "set", "state", "tag", "xview", "yview" };
 /// The subcommands of Tk 9.1, without `style`, which `widget.zig` runs.
 const subs9 = [_][]const u8{ "after", "bbox", "before", "cellfocus", "cellselection", "cget", "children", "collapse", "column", "configure", "current", "delete", "depth", "detach", "detached", "drag", "drop", "exists", "expand", "focus", "haschildren", "heading", "hide", "identifier", "identify", "index", "insert", "instate", "item", "move", "next", "parent", "prev", "range", "search", "see", "selection", "set", "size", "sort", "state", "tag", "unhide", "visible", "xview", "yview" };
-pub const class = ttk_widgets.derive9(base, "ttk::treeview", "Treeview", &specs, &subs, &subs9, "*");
+pub const class = ttk_widgets.ordered9(ttk_widgets.derive9(base, "ttk::treeview", "Treeview", &specs, &subs, &subs9, "*"), &.{ "-columns", "-displaycolumns", "-show", "-selectmode", "-selecttype", "-height", "-padding", "-titlecolumns", "-titleitems", "-striped", "-xscrollcommand", "-yscrollcommand", "-headingheight", "-rowheight", "-takefocus", "-cursor", "-style", "-class" });
 
 /// The indent of a level of the tree when the style has no `-indent`.
 const default_indent = 20;

@@ -69,7 +69,7 @@ const base: widget.Class = blk: {
     break :blk c;
 };
 
-pub const class = ttk.derive(base, "ttk::toggleswitch", "Toggleswitch", specs, &subs, "");
+pub const class = ttk.ordered9(ttk.derive(base, "ttk::toggleswitch", "Toggleswitch", specs, &subs, ""), &.{ "-command", "-offvalue", "-onvalue", "-size", "-text", "-textvariable", "-underline", "-variable", "-width", "-takefocus", "-cursor", "-style", "-class" });
 
 fn switchClass(w: *const Widget) []const u8 {
     _ = w;

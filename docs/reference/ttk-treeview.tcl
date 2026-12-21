@@ -1381,7 +1381,11 @@ command ttk::treeview {
         example {
             ttk::treeview .ttvcf3
             llength [.ttvcf3 configure]
-        } 19
+        } 12 -tcl 8.6
+        example {
+            ttk::treeview .ttvcf3
+            llength [.ttvcf3 configure]
+        } 18 -tcl 9.1
         error {ttk::treeview .ttvcf4; .ttvcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::treeview .ttvcf5; .ttvcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }
