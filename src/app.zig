@@ -725,11 +725,14 @@ pub const App = struct {
         try app.shareBindings();
         {
             const mode: render_thread.Mode = if (app.platform.thread_safe_draw and opts.io != null) opts.render_mode else .inline_draw;
-            app.render = try render_thread.RenderThread.init(gpa, opts.io orelse undefined, mode, app.platform.target(app.window.?));
+            // Only the main app reports its draw times (ztk#2449).
+            app.render = try render_thread.RenderThread.initWith(gpa, opts.io orelse undefined, mode, app.platform.target(app.window.?), app.it.parent == null);
             app.render_ready = true;
             app.window.?.render.store(app.render, .release);
-            if (app.render.mode == .threaded) {
-                const spare = try render_thread.RenderThread.init(gpa, app.render.io, .threaded, idle_target);
+            // The app of a child interpreter makes the thread of a new
+            // window when it needs one: a thread less for each child.
+            if (app.render.mode == .threaded and app.it.parent == null) {
+                const spare = try render_thread.RenderThread.initWith(gpa, app.render.io, .threaded, idle_target, false);
                 app.render_pool.append(gpa, spare) catch spare.deinit();
             }
         }
@@ -856,7 +859,7 @@ pub const App = struct {
             r.retarget(target);
             return r;
         };
-        return render_thread.RenderThread.init(app.gpa, app.render.io, mode, target);
+        return render_thread.RenderThread.initWith(app.gpa, app.render.io, mode, target, false);
     }
 
     /// Gives the render thread of a closed window back to the pool, or ends it.

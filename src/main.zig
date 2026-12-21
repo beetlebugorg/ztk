@@ -1993,7 +1993,7 @@ fn mainHost(init: std.process.Init) !void {
     if (want_stats) {
         app.stats.report(err) catch {};
         const rt = app.render;
-        const ds = rt.draw_us[0..@min(rt.draw_count, rt.draw_us.len)];
+        const ds = rt.drawTimes();
         const pc = ztk.stats.percentileOf;
         err.print("draw: count {d}, replaced {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.draw_count, rt.replaced.load(.monotonic), pc(ds, 50), pc(ds, 99), pc(ds, 100) }) catch {};
         err.print("glyphs: rasterized {d}, atlas restarts {d}, shelves dropped {d}, dropped {d}\n", .{ app.atlas.rasterized, app.atlas.restarts -% app.atlas.evictions, app.atlas.evictions, app.atlas.dropped }) catch {};
@@ -2002,7 +2002,7 @@ fn mainHost(init: std.process.Init) !void {
         if (cp.paints > 0) err.print("chromium: paints {d}, bytes {d}\n", .{ cp.paints, cp.bytes }) catch {};
         if (ztk.webview_cef.pumpStats()) |ps| if (ps.works > 0)
             err.print("chromium pump: works {d}, asks now {d}, asks dropped {d}, stale {d}, wakes {d}\n", .{ ps.works, ps.asks_now, ps.asks_dropped, ps.stale, ps.wakes }) catch {};
-        const is = rt.input_us[0..@min(rt.input_count, rt.input_us.len)];
+        const is = rt.inputTimes();
         err.print("input to draw: count {d}, p50 {d} us, p99 {d} us, max {d} us\n", .{ rt.input_count, pc(is, 50), pc(is, 99), pc(is, 100) }) catch {};
         if (direct_be) |dbe| if (dbe.kms) |k| {
             const sh = k.shown_us[0..@min(k.shown_count, k.shown_us.len)];

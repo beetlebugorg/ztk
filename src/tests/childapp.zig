@@ -223,3 +223,20 @@ test "child: the apps share the class bindings, and a change stays in its app (z
     try t.expectEqualStrings(before, try h.eval("b eval {bind Button <Enter>}"));
     _ = try h.eval("interp delete a; interp delete b");
 }
+
+test "child: the app of a child keeps no draw times and no spare render thread (ztk#2449)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    try t.expect(h.app.render.samples != null);
+    _ = try h.eval("interp create kid; load {} Tk kid; kid eval {label .l -text hi; pack .l; update}");
+    const kid = @import("../app.zig").App.of(h.it.children.get("kid").?.it);
+    try t.expect(kid.render.samples == null);
+    try t.expectEqual(@as(usize, 0), kid.render_pool.items.len);
+    try t.expect(kid.render.draw_count > 0);
+    // A new window of the child gets a render thread of its own.
+    _ = try h.eval("kid eval {toplevel .t; label .t.l -text two; pack .t.l; update}");
+    try t.expectEqualStrings("1", try h.eval("kid eval {winfo ismapped .t}"));
+    _ = try h.eval("interp delete kid");
+}

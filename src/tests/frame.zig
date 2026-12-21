@@ -360,7 +360,7 @@ test "frame stats: a frame that shows an input event gives one latency" {
     // Two events before one frame give one latency, from the first.
     _ = try h.eval("ztk::inject . motion 20 20; ztk::inject . motion 22 22; update");
     try t.expectEqual(n0 + 1, r.input_count);
-    try t.expect(r.input_us[n0 % r.input_us.len] >= 0);
+    try t.expect(r.samples.?.input_us[n0 % r.samples.?.input_us.len] >= 0);
 }
 
 test "label: text-overflow ellipsis shortens a line to the box" {

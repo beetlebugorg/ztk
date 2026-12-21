@@ -89,20 +89,49 @@ pub const RenderThread = struct {
     /// True while the thread draws the held frame again.
     held_drawing: bool = false,
     last_draw_us: i64 = 0,
-    /// The time of each draw in microseconds, in a ring that only the
-    /// render thread writes. Read it after `flush`.
-    draw_us: [4096]i64 = @splat(0),
+    /// The rings of the draw times and the input times, or null for a
+    /// thread that keeps only the counts: the app of a child interpreter,
+    /// whose times no report reads (ztk#2449).
+    samples: ?*Samples = null,
     draw_count: u32 = 0,
-    /// For each drawn frame that shows an input event: the time from the
-    /// arrival of its first input event to the end of its draw, the
-    /// latency of the app. The time from the device to the app and the
-    /// time from the draw to the light of the screen are not in it.
-    input_us: [4096]i64 = @splat(0),
     input_count: u32 = 0,
 
+    pub const Samples = struct {
+        /// The time of each draw in microseconds, in a ring that only the
+        /// render thread writes. Read it after `flush`.
+        draw_us: [4096]i64 = @splat(0),
+        /// For each drawn frame that shows an input event: the time from
+        /// the arrival of its first input event to the end of its draw,
+        /// the latency of the app. The time from the device to the app
+        /// and the time from the draw to the light of the screen are not
+        /// in it.
+        input_us: [4096]i64 = @splat(0),
+    };
+
+    /// The draw times so far, oldest place first; empty with no samples.
+    pub fn drawTimes(r: *const RenderThread) []const i64 {
+        const s = r.samples orelse return &.{};
+        return s.draw_us[0..@min(r.draw_count, s.draw_us.len)];
+    }
+
+    /// The input times so far; empty with no samples.
+    pub fn inputTimes(r: *const RenderThread) []const i64 {
+        const s = r.samples orelse return &.{};
+        return s.input_us[0..@min(r.input_count, s.input_us.len)];
+    }
+
     pub fn init(gpa: std.mem.Allocator, io: std.Io, mode: Mode, target: Target) !*RenderThread {
+        return initWith(gpa, io, mode, target, true);
+    }
+
+    /// `init`, with the rings of the times only when `samples` is true.
+    pub fn initWith(gpa: std.mem.Allocator, io: std.Io, mode: Mode, target: Target, samples: bool) !*RenderThread {
         const r = try gpa.create(RenderThread);
-        r.* = .{ .gpa = gpa, .mode = mode, .target = target, .back_frame = undefined, .io = io };
+        errdefer gpa.destroy(r);
+        const rings: ?*Samples = if (samples) try gpa.create(Samples) else null;
+        errdefer if (rings) |g| gpa.destroy(g);
+        if (rings) |g| g.* = .{};
+        r.* = .{ .gpa = gpa, .mode = mode, .target = target, .back_frame = undefined, .io = io, .samples = rings };
         r.back_frame = &r.frames[0];
         r.free[0] = &r.frames[1];
         r.free[1] = &r.frames[2];
@@ -129,6 +158,7 @@ pub const RenderThread = struct {
         }
         for (&r.frames) |*f| f.deinit(r.gpa);
         const gpa = r.gpa;
+        if (r.samples) |g| gpa.destroy(g);
         gpa.destroy(r);
     }
 
@@ -371,9 +401,9 @@ pub const RenderThread = struct {
             _ = r.errors.fetchAdd(1, .monotonic);
         };
         const t1 = host.nowUs();
-        r.draw_us[r.draw_count % r.draw_us.len] = t1 - t0;
+        if (r.samples) |g| g.draw_us[r.draw_count % g.draw_us.len] = t1 - t0;
         if (f.input_us != 0) {
-            r.input_us[r.input_count % r.input_us.len] = t1 - f.input_us;
+            if (r.samples) |g| g.input_us[r.input_count % g.input_us.len] = t1 - f.input_us;
             r.input_count += 1;
             // A draw of the held frame again shows no new input.
             f.input_us = 0;
