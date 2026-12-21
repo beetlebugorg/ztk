@@ -235,6 +235,18 @@ pub fn near(w: *Widget, a: std.mem.Allocator, r: [4]f64, kind: Kind) ?[]*ItemT {
     };
 }
 
+/// The first item that matches the tag or id `text`, bottom first, with no
+/// interpreter: for a paint, as `-clip` names its item (ztk#1257). Null
+/// for no match or a bad search.
+pub fn firstOf(w: *Widget, a: std.mem.Allocator, text: []const u8) ?*ItemT {
+    const q = tags_mod.parse(a, text) catch return null;
+    const s: Search = .{ .q = q, .d = dataOf(w) };
+    if (q == .id) return s.d.store.get(q.id);
+    var oi = s.d.order.iterator();
+    while (oi.next()) |item| if (s.matches(item)) return item;
+    return null;
+}
+
 /// The first item that matches, bottom first.
 pub fn first(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!?*ItemT {
     const m = try matching(w, it, v);

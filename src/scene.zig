@@ -914,7 +914,7 @@ pub const Builder = struct {
     /// The hash of the device points and the indices of a mesh quad, for
     /// the damage. One pass over all bytes: a hash of each byte cost more
     /// than the rest of the mesh.
-    fn meshHash(pts: []const [6]f32, idx: []const u32) u32 {
+    pub fn meshHash(pts: []const [6]f32, idx: []const u32) u32 {
         const h = std.hash.Wyhash.hash(std.hash.Wyhash.hash(0, std.mem.sliceAsBytes(pts)), std.mem.sliceAsBytes(idx));
         return @truncate(h ^ (h >> 32));
     }
