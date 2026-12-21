@@ -278,9 +278,11 @@ function fitNow() {
     const left = `${Math.max(0, Math.floor((pw - w * s) / 2))}px`;
     const top = `${Math.max(0, Math.floor((stage.clientHeight - h * s) / 2))}px`;
     // A zoom moves the size of the window a little (the fonts round), so
-    // a change under 1 % waits, and the window does not jump between two sizes.
+    // a change under 1 % waits, and the window does not jump between two
+    // sizes. A window that fits goes back to a zoom of 1, also from 0.997
+    // (ztk#2472): else its picture has one pixel less than its size.
     if (ztk.zoom && !cssscale) {
-      if (Math.abs(s - z) / z > 0.01) ztk.zoom(s);
+      if (Math.abs(s - z) / z > 0.01 || (s === 1 && z !== 1)) ztk.zoom(s);
     } else {
       const tf = s < 1 ? `scale(${s})` : "";
       if (c.style.transform !== tf) c.style.transform = tf;

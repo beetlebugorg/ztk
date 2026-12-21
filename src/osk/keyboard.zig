@@ -240,9 +240,10 @@ pub fn enabled(app: *App) bool {
         .off => false,
         // The direct backend, and a TclOS board, whose only input is a
         // touch screen until a USB keyboard comes (its backend has the
-        // name headless).
+        // name headless). The web build is freestanding too, but its page
+        // has the keyboard of the browser (ztk#2472).
         .auto => std.mem.eql(u8, app.platform.vtable.name, "direct") or
-            @import("builtin").os.tag == .freestanding,
+            (@import("builtin").os.tag == .freestanding and !@import("builtin").cpu.arch.isWasm()),
     };
 }
 
