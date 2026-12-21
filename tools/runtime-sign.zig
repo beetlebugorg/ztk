@@ -37,6 +37,8 @@ const targets = [_][2][]const u8{
     .{ "aarch64-linux-android", "libztk.so" }, .{ "x86_64-linux-android", "libztk.so" },
     // The folder of the web build, in one zip (`tools/release-runtimes.tcl pack`).
     .{ "web", "web.zip" },
+    // The kernel of the Raspberry Pi Zero 2 W (`ztk bundle --target pi-zero2`).
+    .{ "pi-zero2", "ztk.img" },
     // The kits of libztk of `ztk sdk`, each one a zip of its folder.
                         .{ "sdk-x86_64-linux", "sdk.zip" },
     .{ "sdk-aarch64-linux", "sdk.zip" },       .{ "sdk-x86_64-macos", "sdk.zip" },

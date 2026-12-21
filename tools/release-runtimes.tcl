@@ -89,10 +89,11 @@ switch -- $cmd {
                 cd $old
                 file rename -force $rt/.sdk.zip $d/sdk.zip
             }
-            # The runtime of the folder: libztk.so, ztk.exe, ztk, or web.zip
+            # The runtime of the folder: libztk.so, ztk.exe, ztk, ztk.img (the
+            # kernel of pi-zero2), or web.zip
             # (a folder of Windows also has ztk.pdb).
             set f ""
-            foreach n {sdk.zip libztk.so ztk.exe ztk web.zip} {
+            foreach n {sdk.zip libztk.so ztk.exe ztk ztk.img web.zip} {
                 if {[file isfile $d/$n]} {set f $n; break}
             }
             if {$f eq ""} {

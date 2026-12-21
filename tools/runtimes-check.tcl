@@ -80,7 +80,7 @@ set count 0
 foreach d [lsort [glob -nocomplain -types d -directory $rt *]] {
     set t [file tail $d]
     set f ""
-    foreach n {ztk.pc libztk.so ztk.exe ztk ztk.wasm} {
+    foreach n {ztk.pc libztk.so ztk.exe ztk ztk.img ztk.wasm} {
         if {[file isfile $d/$n]} {set f $n; break}
     }
     if {$f eq ""} {
