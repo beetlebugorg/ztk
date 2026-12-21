@@ -41,8 +41,9 @@ gives a green commit at once, for example just before a release.
 1. `tools/release-tag.tcl VERSION` tags that commit, as now, with the
    generated files of the bindings.
 2. `release.yml` takes the files of the green run of that commit, checks
-   them against its `SHA256SUMS`, signs what a release signs, and publishes
-   them: the GitHub release, the tap, and `npm publish` of the same tarball.
+   them against its `SHA256SUMS`, and makes a draft release of them. The
+   owner signs and publishes it (below); npm, the tap, and the bucket
+   follow.
 
 The release builds nothing and tests nothing, so nothing fails after the
 tag but an upload. A tag never moves.
@@ -65,12 +66,37 @@ the tag); with this plan it runs once.
 - `docs/dev/release.md`: the steps become "pick a green commit, tag it",
   with a run on demand when the last green commit is too old.
 
+## Secrets: only the signing key, and only on the owner's machine
+
+The release stores no secret in CI.
+
+- **npm**: `npm.yml` publishes through the trusted publishing of npm, with
+  the OIDC token of the workflow and a provenance statement. The token
+  `NPM_TOKEN` goes away.
+- **Homebrew tap and Scoop bucket**: a workflow in the tap and in the bucket
+  reads the newest release of ztk and ztcl and its `SHA256SUMS`, and writes
+  the formula with the `GITHUB_TOKEN` of its own repository. The tap pulls;
+  the release pushes nothing. `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN`
+  go away.
+- **The manifest of the runtimes** of `ztk runtime` keeps its Ed25519
+  signature, which a device checks offline with the public key in ztk. The
+  key is never stored: the tag makes a draft release with the unsigned
+  manifest and stops. The owner runs `tools/release-sign.tcl VERSION` on
+  their own machine. It downloads the manifest of the draft, checks its
+  hashes against `SHA256SUMS`, asks for the key (from a password manager or
+  a hardware key), signs, uploads the signature, and publishes the draft.
+  The publish of the draft starts the npm job. `ZTK_RUNTIME_SIGNING_KEY`
+  goes away.
+
+An agent can make each file of a release and the draft, and never signs or
+publishes one. Sigstore attestations (keyless, through OIDC) would remove
+the key too, but `ztk runtime` would need a Sigstore verifier and its trust
+root on each device; the plan keeps the small offline check.
+
 ## Open points
 
 - The generated files of the bindings are on the commit of the tag, not on
   `main`. The daily run generates them in the same way, so the files of the
   run and of the tag are the same; the release checks the hash.
-- Signing keys stay out of the daily run. The release signs the files of
-  the green run.
 - ztcl has the same release workflow and the same plan
   (`docs/dev/release-promote.md` of ztcl).
