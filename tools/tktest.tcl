@@ -332,6 +332,15 @@ proc event {args} {
     return
 }
 
+# testmakeexist of the Tk test binary makes the X window of each widget
+# before its first map. A widget of ztk has no window of its own, so
+# there is nothing to make; the command checks each name, as
+# Tk_NameToWindow does, and gives an empty result.
+proc testmakeexist {args} {
+    foreach w $args { winfo id $w }
+    return
+}
+
 # testobjconfig of tkTest.c: the option tables of config.test.
 interp alias {} testobjconfig {} ::ztk::priv::testobjconfig
 
