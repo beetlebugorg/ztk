@@ -1895,8 +1895,16 @@ proc z::langOptExamples {slug w body} {
         set text [unesc [regsub -all {<[^>]+>} [string range $body {*}$code] ""]]
         set isErr [expr {[lindex $err 0] >= 0 && [lindex $err 1] >= [lindex $err 0]}]
         set tabs [list Tcl $html]
+        # The reference of ztcl puts the examples of a section in one
+        # block, with a blank line between two examples: each one gets its
+        # own form. An example with a line -errorcode is an error.
+        set parts [split [regsub -all {\n\s*\n} [string trim $text] \x00] \x00]
         foreach lang {C Zig Go Rust} {
-            set one [langOptOne [string tolower $lang] $w $opts $text $isErr]
+            set one ""
+            foreach part $parts {
+                set err [expr {$isErr || [regexp -line {^-errorcode } $part]}]
+                append one [langOptOne [string tolower $lang] $w $opts $part $err]
+            }
             lappend tabs $lang $one
             # The first example of the page in each language, for the pane
             # of the search panel (z::paneLangFile).
@@ -2708,7 +2716,7 @@ proc z::link {page href} {
 
 # The options of a page of the reference, for the search (build-docs.py
 # search_index), from the hook page, because the pages of the reference
-# come from the hook pages with their HTML and get no hook html: for each <h3 id="-NAME"> with a <p class="ref-lead">
+# come from the hook pages with their HTML and get no hook html: for each <h3 id="-NAME"> with a paragraph
 # after it, the anchor, the first word of the heading, and the plain text
 # of the lead. The hook search adds an entry of the kind option for each.
 namespace eval z { variable options {} }
@@ -2723,10 +2731,12 @@ proc z::options {p body} {
         if {$end < 0} { continue }
         set inner [string range $body $at [expr {$end - 1}]]
         set rest [string trimleft [string range $body [expr {$end + 5}] [expr {$end + 4000}]]]
-        if {![string match {<p class="ref-lead">*} $rest]} { continue }
+        # The lead: <p class="ref-lead">, or the first <p> of the section
+        # in the reference of ztcl a753f9a4 and later.
+        if {![regexp {^<p(?: class="ref-lead")?>} $rest open]} { continue }
         set close [string first </p> $rest]
         if {$close < 0} { continue }
-        set lead [string range $rest 20 [expr {$close - 1}]]
+        set lead [string range $rest [string length $open] [expr {$close - 1}]]
         set id [unesc [string range $body {*}$id]]
         set word [lindex [plain $inner] 0]
         lappend list $id [expr {$word eq "" ? $id : $word}] [plain $lead]
