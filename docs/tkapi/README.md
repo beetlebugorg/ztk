@@ -26,6 +26,7 @@ The pages:
 - [Text layout](layout.md): `Tk_ComputeTextLayout`, the box and the index of a character, and the draw of a layout.
 - [Images in a widget](images.md): `Tk_GetImage`, the change proc of an image, and `Tk_RedrawImage`.
 - [Photo images](photo.md): `Tk_FindPhoto`, the size of a photo, and the put and the get of its pixels.
+- [Image types and photo formats](imagetypes.md): `Tk_CreateImageType`, `Tk_ImageChanged`, and `Tk_CreatePhotoImageFormat`.
 - [Selection, clipboard, atoms, and grab](selection.md): `Tk_OwnSelection`, `Tk_GetSelection`, the clipboard, `Tk_InternAtom`, and `Tk_Grab`.
 - [Geometry managers and window maps](geometry.md): `Tk_ManageGeometry`, the map, the move, and the resize of a window, and `Tk_MaintainGeometry`.
 - [Window attributes](attributes.md): the class, the X attributes, the visual, and the colormap of a window, and `Tk_SetAppName`.
