@@ -2767,11 +2767,22 @@ pub const App = struct {
     /// event loop for each thread, so an update in a child interp also
     /// lays out and draws the windows of its parent.
     fn passAll(app: *App) ztcl.Error!bool {
-        var ran = try app.pass();
+        var ran = try app.passCharged();
         if (app.hub.apps.items.len > 1) for (app.hub.apps.items) |a| if (a != app) {
-            if (try a.pass()) ran = true;
+            if (try a.passCharged()) ran = true;
         };
         return ran;
+    }
+
+    /// `pass`, with the heap work charged to the interpreter of the app:
+    /// an `update` in a child also runs the pass of its parent, and the
+    /// loop of the parent runs the pass of each child (ztk#2449).
+    fn passCharged(app: *App) ztcl.Error!bool {
+        if (app.hub.apps.items.len <= 1) return app.pass();
+        const childapp = @import("childapp.zig");
+        const prev = childapp.chargeTo(app.it);
+        defer childapp.restore(app.it, prev);
+        return app.pass();
     }
 
     /// Sets the message hook of the main thread of ztcl to the wake of

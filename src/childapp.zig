@@ -33,7 +33,27 @@ fn className(buf: []u8, name: []const u8) []const u8 {
 }
 
 /// Makes the Tk app of the child interpreter `child`, named `name`.
+/// The heap owner before `chargeTo`.
+pub const Charge = @FieldType(@typeInfo(@FieldType(ztcl.Interp, "heap")).pointer.child, "own");
+
+/// Makes the interpreter of `app` the owner of the values that the heap
+/// gives from here: the children share the heap of the first app, so
+/// without this the work of a child app (its library, its events, its
+/// frames) counts against its parent and not against the memory limit
+/// of the child (ztk#2449). `restore` puts the owner back.
+pub fn chargeTo(it: *ztcl.Interp) Charge {
+    const prev = it.heap.own;
+    it.heap.setOwner(it.mem_own);
+    return prev;
+}
+
+pub fn restore(it: *ztcl.Interp, prev: Charge) void {
+    it.heap.setOwner(prev);
+}
+
 pub fn load(parent: *App, child: *ztcl.Interp, name: []const u8, use: ?i64) ztcl.Error!void {
+    const prev = chargeTo(child);
+    defer restore(child, prev);
     var cbuf: [64]u8 = undefined;
     const app = App.init(child.counter.allocator(), child, .{
         .platform = parent.platform,

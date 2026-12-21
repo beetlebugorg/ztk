@@ -240,3 +240,27 @@ test "child: the app of a child keeps no draw times and no spare render thread (
     try t.expectEqualStrings("1", try h.eval("kid eval {winfo ismapped .t}"));
     _ = try h.eval("interp delete kid");
 }
+
+test "child: the event work of a child app counts against the memory limit of the child (ztk#2449)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try allowInterp(&h);
+    _ = try h.eval("interp create kid; load {} Tk kid; kid eval {label .l -text hi; pack .l}; update");
+    const kid = h.it.children.get("kid").?.it;
+    // The child gets 2 MB more than it has, and its timer, which the loop
+    // of the first app runs, asks for 4 MB.
+    var buf: [128]u8 = undefined;
+    _ = try h.eval(try std.fmt.bufPrint(&buf, "interp limit kid memory -value {d}", .{kid.mem_own.?.bytes + (2 << 20)}));
+    _ = try h.eval("kid eval {set ::done 0; after 0 {set ::s [string repeat x 4000000]; set ::done 1}}");
+    h.it.collect();
+    const parent0 = h.it.heap.bytes -| kid.mem_own.?.bytes;
+    _ = try h.eval("update");
+    const parent1 = h.it.heap.bytes -| kid.mem_own.?.bytes;
+    h.it.collect();
+    _ = try h.eval("interp limit kid memory -value 1000000000");
+    try t.expectEqualStrings("0", try h.eval("kid eval {set ::done}"));
+    // The parent pays for none of the 4 MB.
+    try t.expect(parent1 < parent0 + (1 << 20));
+    _ = try h.eval("interp delete kid");
+}
