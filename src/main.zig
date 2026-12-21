@@ -37,6 +37,7 @@ const usage =
     \\       ztk runtime list|install|update|remove|prune|path   the runtimes of ztk bundle (ztk runtime --help)
     \\       ztk get NAME[@VERSION]|list|update|remove|path      the packages of ztk, such as chromium (ztk get --help)
     \\       ztk sdk install|path|env                            the SDK of libztk for C, Go, and Rust (ztk sdk --help)
+    \\       ztk image list|write IMAGE [DEVICE]                 write a disk image to an SD card (ztk image --help)
     \\       ztk --android [--device SERIAL] [--yes] main.tcl [files]   run as an app on an Android emulator or device, with its log here
     \\       ztk --ios [--device NAME] [--yes] main.tcl [files]         on macOS: run as an app in the iOS Simulator, with its output here
     \\       ztk --ios [--device NAME] [--yes] run [ARG...]             the same with the project of this folder; ztk run --ios [ARG...] too
@@ -907,7 +908,7 @@ fn mainHost(init: std.process.Init) !void {
     // before.
     if (plain and args.len > 1 and args.len < 4 and std.mem.eql(u8, args[1], "help") and if (Io.Dir.cwd().access(io, "help", .{})) |_| false else |_| true) {
         const name = if (args.len == 3) args[2] else "";
-        const text: []const u8 = if (name.len == 0) usage else if (std.mem.eql(u8, name, "run")) ztk.runproject.usage else if (std.mem.eql(u8, name, "test")) ztk.testproject.usage else if (std.mem.eql(u8, name, "bundle")) ztk.bundle.usage else if (std.mem.eql(u8, name, "runtime")) ztk.runtimecmd.usage else if (std.mem.eql(u8, name, "get")) ztk.getcmd.usage else if (std.mem.eql(u8, name, "sdk")) ztk.sdkcmd.usage else {
+        const text: []const u8 = if (name.len == 0) usage else if (std.mem.eql(u8, name, "run")) ztk.runproject.usage else if (std.mem.eql(u8, name, "test")) ztk.testproject.usage else if (std.mem.eql(u8, name, "bundle")) ztk.bundle.usage else if (std.mem.eql(u8, name, "runtime")) ztk.runtimecmd.usage else if (std.mem.eql(u8, name, "get")) ztk.getcmd.usage else if (std.mem.eql(u8, name, "sdk")) ztk.sdkcmd.usage else if (std.mem.eql(u8, name, "image")) ztk.imagecmd.usage else {
             err.print("ztk help: no command {s}: run, test, bundle, runtime, get, or sdk\n", .{name}) catch {};
             err.flush() catch {};
             std.process.exit(2);
@@ -1024,6 +1025,18 @@ fn mainHost(init: std.process.Init) !void {
             std.process.exit(0);
         };
         const code = ztk.getcmd.run(io, arena, init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk get: {s}\n", .{@errorName(e)});
+        out.flush() catch {};
+        err.flush() catch {};
+        std.process.exit(code);
+    }
+    // `ztk image`: a disk image to a removable disk (bundle/imagecmd.zig).
+    if (plain and args.len > 1 and std.mem.eql(u8, args[1], "image")) {
+        for (args[2..]) |a| if (std.mem.eql(u8, a, "--help") or std.mem.eql(u8, a, "-h")) {
+            try out.writeAll(ztk.imagecmd.usage);
+            try out.flush();
+            std.process.exit(0);
+        };
+        const code = ztk.imagecmd.run(io, arena, init.environ_map, args[2..], out, err) catch |e| fail(err, "ztk image: {s}\n", .{@errorName(e)});
         out.flush() catch {};
         err.flush() catch {};
         std.process.exit(code);

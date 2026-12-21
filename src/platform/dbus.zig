@@ -5,6 +5,10 @@
 //! reply. The signals that arrive in the meantime go to a list, and
 //! `waitSignal` reads that list and then the socket. Each message is little
 //! endian, and a big-endian message from the bus gives `error.BadMessage`.
+//! A connection of `fromFdWith(.{ .unix_fds = true })` asks for file
+//! descriptors with `NEGOTIATE_UNIX_FD` and reads with `recvmsg`, so the
+//! descriptors that come with a message (`SCM_RIGHTS`) wait in a list
+//! for `takeFd`, such as the device of udisks2 (`udisks.zig`).
 //! The code follows the D-Bus specification (docs/references/dbus.md):
 //! the marshaling of each type, the header fields, and the SASL lines.
 //! Copyright (c) 2026 Jeremy Collins
@@ -80,6 +84,13 @@ pub const Writer = struct {
 
     pub fn boolean(w: *Writer, v: bool) void {
         w.uint(@intFromBool(v));
+    }
+
+    pub fn uint64(w: *Writer, v: u64) void {
+        w.alignTo(8);
+        var b: [8]u8 = undefined;
+        std.mem.writeInt(u64, &b, v, .little);
+        w.raw(&b);
     }
 
     /// A string or an object path: the length, the bytes, and a 0.
@@ -173,6 +184,11 @@ pub const Reader = struct {
 
     pub fn boolean(r: *Reader) Error!bool {
         return try r.uint() != 0;
+    }
+
+    pub fn uint64(r: *Reader) Error!u64 {
+        try r.alignTo(8);
+        return std.mem.readInt(u64, (try r.take(8))[0..8], .little);
     }
 
     pub fn double(r: *Reader) Error!f64 {
@@ -434,6 +450,10 @@ pub const Conn = struct {
     /// The objects of this client: the handler answers the method calls
     /// to them. It gives false for a call that it does not know.
     objects: ?Objects = null,
+    /// The connection asked for file descriptors (`NEGOTIATE_UNIX_FD`).
+    unix_fds: bool = false,
+    /// The descriptors that came with the messages, oldest first.
+    fds: std.ArrayListUnmanaged(i32) = .empty,
 
     pub const Objects = struct {
         ctx: *anyopaque,
@@ -442,10 +462,14 @@ pub const Conn = struct {
 
     /// Connects to the first address of a bus address list that works.
     pub fn connect(gpa: std.mem.Allocator, address: []const u8) Error!*Conn {
+        return connectWith(gpa, address, .{});
+    }
+
+    pub fn connectWith(gpa: std.mem.Allocator, address: []const u8, o: Options) Error!*Conn {
         var it = std.mem.splitScalar(u8, address, ';');
         while (it.next()) |a| {
             const fd = connectOne(a) catch continue;
-            return fromFd(gpa, fd);
+            return fromFdWith(gpa, fd, o);
         }
         return error.ConnectFailed;
     }
@@ -477,10 +501,16 @@ pub const Conn = struct {
         return fd;
     }
 
+    pub const Options = struct { unix_fds: bool = false };
+
     /// Authenticates on a connected socket and sends `Hello`.
     pub fn fromFd(gpa: std.mem.Allocator, fd: i32) Error!*Conn {
+        return fromFdWith(gpa, fd, .{});
+    }
+
+    pub fn fromFdWith(gpa: std.mem.Allocator, fd: i32, o: Options) Error!*Conn {
         const c = try gpa.create(Conn);
-        c.* = .{ .gpa = gpa, .fd = fd };
+        c.* = .{ .gpa = gpa, .fd = fd, .unix_fds = o.unix_fds };
         errdefer {
             _ = linux.close(fd);
             gpa.destroy(c);
@@ -493,7 +523,16 @@ pub const Conn = struct {
         return c;
     }
 
+    /// The oldest descriptor that came with a message, or null. The
+    /// caller closes it.
+    pub fn takeFd(c: *Conn) ?i32 {
+        if (c.fds.items.len == 0) return null;
+        return c.fds.orderedRemove(0);
+    }
+
     pub fn deinit(c: *Conn) void {
+        for (c.fds.items) |f| _ = linux.close(f);
+        c.fds.deinit(c.gpa);
         _ = linux.close(c.fd);
         for (c.pending.items) |m| m.deinit(c.gpa);
         c.pending.deinit(c.gpa);
@@ -518,7 +557,7 @@ pub const Conn = struct {
         var off: usize = 0;
         while (off < out.len) {
             if (!try c.readable(timeout_ms)) return error.Timeout;
-            const rc = linux.read(c.fd, out[off..].ptr, out.len - off);
+            const rc = if (c.unix_fds) c.recvFds(out[off..]) else linux.read(c.fd, out[off..].ptr, out.len - off);
             if (isErr(rc)) {
                 if (linux.errno(rc) == .INTR) continue;
                 return error.Disconnected;
@@ -526,6 +565,37 @@ pub const Conn = struct {
             if (rc == 0) return error.Disconnected;
             off += rc;
         }
+    }
+
+    /// One `recvmsg`: the bytes into `out`, and each descriptor of an
+    /// `SCM_RIGHTS` message into `fds`.
+    fn recvFds(c: *Conn, out: []u8) usize {
+        var iov = [1]std.posix.iovec{.{ .base = out.ptr, .len = out.len }};
+        var ctl: [256]u8 align(8) = undefined;
+        var mh: linux.msghdr = .{ .name = null, .namelen = 0, .iov = &iov, .iovlen = 1, .control = &ctl, .controllen = ctl.len, .flags = 0 };
+        const rc = linux.recvmsg(c.fd, &mh, linux.MSG.CMSG_CLOEXEC);
+        if (isErr(rc)) return rc;
+        // Each control message: its length, level, and type (16 bytes on
+        // 64-bit Linux), then the data, aligned to the size of a usize.
+        var at: usize = 0;
+        const hsize = @sizeOf(usize) + 8;
+        while (at + hsize <= mh.controllen) {
+            const len = std.mem.readInt(usize, ctl[at..][0..@sizeOf(usize)], .little);
+            const level = std.mem.readInt(i32, ctl[at + @sizeOf(usize) ..][0..4], .little);
+            const kind = std.mem.readInt(i32, ctl[at + @sizeOf(usize) + 4 ..][0..4], .little);
+            if (len < hsize or at + len > mh.controllen) break;
+            if (level == linux.SOL.SOCKET and kind == 1) { // SCM_RIGHTS
+                var k = at + hsize;
+                while (k + 4 <= at + len) : (k += 4) {
+                    const f = std.mem.readInt(i32, ctl[k..][0..4], .little);
+                    c.fds.append(c.gpa, f) catch {
+                        _ = linux.close(f);
+                    };
+                }
+            }
+            at += std.mem.alignForward(usize, len, @sizeOf(usize));
+        }
+        return rc;
     }
 
     pub fn readable(c: *Conn, timeout_ms: i32) Error!bool {
@@ -564,6 +634,16 @@ pub const Conn = struct {
             got += 1;
         }
         if (!std.mem.startsWith(u8, resp[0..got], "OK ")) return error.AuthFailed;
+        if (c.unix_fds) {
+            try c.writeAll("NEGOTIATE_UNIX_FD\r\n");
+            got = 0;
+            while (got < 2 or !std.mem.eql(u8, resp[got - 2 .. got], "\r\n")) {
+                if (got == resp.len) return error.AuthFailed;
+                try c.readAll(resp[got..][0..1], 5000);
+                got += 1;
+            }
+            if (!std.mem.startsWith(u8, resp[0..got], "AGREE_UNIX_FD")) return error.AuthFailed;
+        }
         try c.writeAll("BEGIN\r\n");
     }
 

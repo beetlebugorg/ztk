@@ -12,7 +12,7 @@ ztk=${1:-zig-out/bin/ztk}
 cat <<'T'
 # The ztk program
 
-This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, `ztk get`, and `ztk sdk`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, `ztk get --help`, and `ztk sdk --help`), through `tools/cli-doc.sh`.
+This page has each form of the command line of `ztk`: the flags of a run, `ztk bundle`, `ztk runtime`, `ztk get`, `ztk sdk`, and `ztk image`. It comes from the help texts of the program (`ztk --help`, `ztk bundle --help`, `ztk runtime --help`, `ztk get --help`, `ztk sdk --help`, and `ztk image --help`), through `tools/cli-doc.sh`.
 
 `ztk script.tcl` runs a Tk script in a window. The flags of the interpreter, such as `--allow`, `--root`, and `--tcl`, are those of ztcl: see [the ztcl program](https://beetlebug.org/ztcl/cli/).
 
@@ -61,4 +61,14 @@ cat <<'T'
 ```text
 T
 "$ztk" sdk --help
+echo '```'
+cat <<'T'
+
+## ztk image
+
+`ztk image write` writes a disk image to an SD card or a USB stick, such as the card of a Raspberry Pi from `ztk bundle --target pi-zero2` ([The SD card of a Raspberry Pi](runtimes.md#the-sd-card-of-a-raspberry-pi)). Linux only, through udisks2.
+
+```text
+T
+"$ztk" image --help
 echo '```'
