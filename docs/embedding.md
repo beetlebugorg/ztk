@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
 }
 ```
 
-`app.run()` runs the event loop until the window closes or `max_frames` frames are drawn. Add native commands to the interpreter with `it.register` before the script runs, and set `it.output` to get the text of `puts`.
+`app.run()` runs the event loop until the window closes or `max_frames` frames are drawn. Add native commands to the interpreter with `it.register` before the script runs, and set `it.output` to get the text of `puts`. A package adds native commands to the web build too: see [Native commands of a Zig package](web.md#native-commands-of-a-zig-package).
 
 ## App options
 

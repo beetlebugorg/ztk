@@ -859,6 +859,132 @@ const runtime_targets = [_][]const u8{ "x86_64-linux", "aarch64-linux", "x86_64-
 /// The iOS targets of `ztk bundle -o Name.app --target T`.
 const ios_runtime_targets = [_][]const u8{ "aarch64-ios", "aarch64-ios-simulator", "x86_64-ios-simulator" };
 
+/// The base of a web build: the target, the optimize mode, and the ztcl
+/// module of the pin, for the browser. A package that depends on ztk
+/// makes the module of its native commands with this `ztcl`, so that
+/// the commands take the same `*ztcl.Interp` as ztk (docs/web.md,
+/// "Native commands of a Zig package").
+pub const Web = struct {
+    /// The builder of ztk: its own in this file, `dep.builder` in a
+    /// package that depends on ztk.
+    zb: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    lto: bool,
+    ztcl: *std.Build.Module,
+};
+
+pub const WebOptions = struct {
+    optimize: std.builtin.OptimizeMode = .small,
+    lto: bool = true,
+    /// The features of ztcl to leave out (`-Ddrop`).
+    ztcl_drop: []const u8 = "",
+};
+
+/// The base of a web build. `zb` is the builder of ztk.
+pub fn webBase(zb: *std.Build, opts: WebOptions) Web {
+    const target = zb.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+    // `memfs`: the files and channels of the root folder in memory
+    // (web.zig, ztcl `-Dmemfs`).
+    const ztcl = zb.dependency("ztcl", .{ .target = target, .optimize = opts.optimize, .drop = opts.ztcl_drop, .memfs = true }).module("ztcl");
+    return .{ .zb = zb, .target = target, .optimize = opts.optimize, .lto = opts.lto, .ztcl = ztcl };
+}
+
+pub const WasmOptions = struct {
+    /// The features of ztk to leave out (`-Ddrop`).
+    drop: []const u8 = "",
+    /// The module of the native commands of a package. Its root has
+    /// `pub fn register(it: *ztcl.Interp) !void`, which `ztk_init` calls
+    /// after the App starts and before the first script. Null: the
+    /// module of ztk alone, the same file as `zig build wasm`.
+    extensions: ?*std.Build.Module = null,
+};
+
+/// `ztk.wasm`: the core, the headless backend, and src/web.zig, with the
+/// native commands of `opts.extensions`.
+pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compile {
+    const zb = web.zb;
+    const wasm_opts = zb.addOptions();
+    wasm_opts.addOption([]const u8, "repo_root", ".");
+    wasm_opts.addOption(bool, "vulkan", false);
+    wasm_opts.addOption(bool, "wayland", false);
+    wasm_opts.addOption(bool, "image_codecs", false);
+    wasm_opts.addOption(bool, "heif", false);
+    wasm_opts.addOption([]const u8, "drop", opts.drop);
+    wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
+    wasm_opts.addOption([]const u8, "commit", "");
+    wasm_opts.addOption(bool, "raster_lib", true);
+    // The page fetches the fonts (zig-out/web/fonts/): ztk#845.
+    wasm_opts.addOption(bool, "fonts_external", true);
+    const wasm_mod = zb.createModule(.{
+        .root_source_file = zb.path("src/web.zig"),
+        .target = web.target,
+        .optimize = web.optimize,
+        .strip = true,
+        .imports = &.{
+            .{ .name = "ztcl", .module = web.ztcl },
+            .{ .name = "web_extensions", .module = opts.extensions orelse zb.createModule(.{ .root_source_file = zb.path("src/web_ext_none.zig") }) },
+        },
+    });
+    wasm_mod.addOptions("build_options", wasm_opts);
+    // The CPU renderer draws each frame of a page with no WebGPU and no
+    // WebGL 2. Its pixel loops stay ReleaseFast in a library of their
+    // own: ReleaseSmall made a frame up to 3.8 times slower. Zig
+    // optimizes one compilation at one level, so a module with
+    // another mode in the same compilation changes nothing.
+    wasm_mod.addImport("raster", rasterModule(zb, web.target, web.optimize));
+    const raster_lib = zb.addLibrary(.{ .name = "ztk-raster", .linkage = .static, .root_module = zb.createModule(.{
+        .root_source_file = zb.path("src/render/raster/export.zig"),
+        .target = web.target,
+        .optimize = .fast,
+        .strip = true,
+    }) });
+    raster_lib.root_module.addImport("prim_lanes", primLanesModule(zb, web.target, .fast));
+    wasm_mod.linkLibrary(raster_lib);
+    // The web build has no embedded font (fonts_external). The names
+    // stay for the files that name them in a test.
+    wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = zb.path("assets/fonts/Inter-Regular.ttf") });
+    wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = zb.path("assets/fonts/Inter-Bold.ttf") });
+    wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = zb.path("assets/fonts/InterVariable.ttf") });
+    wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = zb.path("assets/fonts/PressStart2P-Regular.ttf") });
+    wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = zb.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+    wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(zb) });
+    const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
+    wasm.entry = .disabled;
+    wasm.rdynamic = true;
+    if (web.lto) wasm.lto = .full;
+    return wasm;
+}
+
+/// `wasm` packed: the linker writes most numbers of the code in five
+/// bytes, and the tool of ztcl writes their shortest form, 4 % smaller
+/// (ztk#845). Each web build goes through it.
+pub fn webPack(b: *std.Build, web: Web, wasm: *std.Build.Step.Compile) std.Build.LazyPath {
+    const pack = b.addRunArtifact(b.addExecutable(.{ .name = "wasm-pack", .root_module = b.createModule(.{
+        .root_source_file = web.zb.dependency("ztcl", .{}).path("tools/wasm/wasm-pack.zig"),
+        .target = b.graph.host,
+        .optimize = .safe,
+    }) }));
+    pack.addArtifactArg(wasm);
+    return pack.addOutputFileArg("ztk.wasm");
+}
+
+/// Installs `wasm`, packed, with the page module (`ztk.js`, `webgpu.js`) and the
+/// fonts into the folder `dir` of the prefix of `b`: the files that a
+/// page needs to mount an app.
+pub fn installWeb(b: *std.Build, web: Web, wasm: *std.Build.Step.Compile, dir: []const u8) *std.Build.Step {
+    const step = b.step(b.fmt("install-web-{s}", .{dir}), "Install a web build");
+    const into: std.Build.InstallDir = .{ .custom = dir };
+    step.dependOn(&b.addInstallFileWithDir(webPack(b, web, wasm), into, "ztk.wasm").step);
+    for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
+        step.dependOn(&b.addInstallFileWithDir(web.zb.path(b.fmt("web/{s}", .{js})), into, js).step);
+    }
+    for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
+        step.dependOn(&b.addInstallFileWithDir(web.zb.path(b.fmt("assets/fonts/{s}", .{font})), into, b.fmt("fonts/{s}", .{font})).step);
+    }
+    return step;
+}
+
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
@@ -1075,72 +1201,16 @@ pub fn build(b: *std.Build) void {
 
     // The WebAssembly build for the browser: the core, the headless backend, and src/web.zig.
     {
-        const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
-        const wasm_opts = b.addOptions();
-        wasm_opts.addOption([]const u8, "repo_root", ".");
-        wasm_opts.addOption(bool, "vulkan", false);
-        wasm_opts.addOption(bool, "wayland", false);
-        wasm_opts.addOption(bool, "image_codecs", false);
-        wasm_opts.addOption(bool, "heif", false);
-        wasm_opts.addOption([]const u8, "drop", drop.ztk);
-        wasm_opts.addOption([]const u8, "version", @import("build.zig.zon").version);
-        wasm_opts.addOption([]const u8, "commit", "");
-        wasm_opts.addOption(bool, "raster_lib", true);
         // ReleaseSmall with LTO: 36 % smaller than ReleaseFast (ztk#845).
         // tools/web-bench.mjs: a frame of the scene is 1.4 to 2.1 times
         // slower, under 0.4 ms; the CPU renderer, the last renderer of a
         // page with no WebGPU and no WebGL 2, is 1.6 to 3.8 times slower.
         const wasm_optimize = b.option(@TypeOf(optimize), "wasm-optimize", "The optimize mode of the web build (default: small)") orelse .small;
         const wasm_lto = b.option(bool, "wasm-lto", "Link the web build with LTO (default: true)") orelse true;
-        // `memfs`: the files and channels of the root folder in memory
-        // (web.zig, ztcl `-Dmemfs`).
-        const wasm_ztcl = b.dependency("ztcl", .{ .target = wasm_target, .optimize = wasm_optimize, .drop = drop.ztcl, .memfs = true }).module("ztcl");
-        // The page fetches the fonts (zig-out/web/fonts/): ztk#845.
-        wasm_opts.addOption(bool, "fonts_external", true);
-        const wasm_mod = b.createModule(.{
-            .root_source_file = b.path("src/web.zig"),
-            .target = wasm_target,
-            .optimize = wasm_optimize,
-            .strip = true,
-            .imports = &.{.{ .name = "ztcl", .module = wasm_ztcl }},
-        });
-        wasm_mod.addOptions("build_options", wasm_opts);
-        // The CPU renderer draws each frame of a page with no WebGPU and no
-        // WebGL 2. Its pixel loops stay ReleaseFast in a library of their
-        // own: ReleaseSmall made a frame up to 3.8 times slower. Zig
-        // optimizes one compilation at one level, so a module with
-        // another mode in the same compilation changes nothing.
-        wasm_mod.addImport("raster", rasterModule(b, wasm_target, wasm_optimize));
-        const raster_lib = b.addLibrary(.{ .name = "ztk-raster", .linkage = .static, .root_module = b.createModule(.{
-            .root_source_file = b.path("src/render/raster/export.zig"),
-            .target = wasm_target,
-            .optimize = .fast,
-            .strip = true,
-        }) });
-        raster_lib.root_module.addImport("prim_lanes", primLanesModule(b, wasm_target, .fast));
-        wasm_mod.linkLibrary(raster_lib);
-        // The web build has no embedded font (fonts_external). The names
-        // stay for the files that name them in a test.
-        wasm_mod.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
-        wasm_mod.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
-        wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
-        wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
-        wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
-        wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });
-        const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
-        wasm.entry = .disabled;
-        wasm.rdynamic = true;
-        if (wasm_lto) wasm.lto = .full;
+        const web = webBase(b, .{ .optimize = wasm_optimize, .lto = wasm_lto, .ztcl_drop = drop.ztcl });
+        const wasm = webWasm(b, web, .{ .drop = drop.ztk });
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
-        // The linker writes most numbers of the code in five bytes. The
-        // tool of ztcl writes their shortest form: 4 % smaller (ztk#845).
-        const wasm_pack = b.addRunArtifact(b.addExecutable(.{ .name = "wasm-pack", .root_module = b.createModule(.{
-            .root_source_file = b.dependency("ztcl", .{}).path("tools/wasm/wasm-pack.zig"),
-            .target = b.graph.host,
-            .optimize = .safe,
-        }) }));
-        wasm_pack.addArtifactArg(wasm);
-        const wasm_file = wasm_pack.addOutputFileArg("ztk.wasm");
+        const wasm_file = webPack(b, web, wasm);
         wasm_step.dependOn(&b.addInstallFileWithDir(wasm_file, .{ .custom = "web" }, "ztk.wasm").step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
         for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {

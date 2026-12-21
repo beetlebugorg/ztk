@@ -1,0 +1,10 @@
+.{
+    .name = .ztk_web_extension,
+    .fingerprint = 0x371a395ebf944efc,
+    .version = "0.0.0",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ztk = .{ .path = "../.." },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

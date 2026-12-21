@@ -45,6 +45,7 @@ const std = @import("std");
 /// libghostty-vt logs, and WebAssembly has no stderr.
 pub const std_options: std.Options = .{ .logFn = @import("ztcl").vt.noLog };
 const ztcl = @import("ztcl");
+const web_extensions = @import("web_extensions");
 const ztk = @import("ztk.zig");
 const Headless = @import("platform/headless.zig").Headless;
 const scene = @import("scene.zig");
@@ -297,6 +298,10 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // The library has no clock in a browser; `time` measures with the
     // clock of the page, so a page can time its own code.
     if (it.findCommand("time") == null) it.register("time", cmdTime) catch return false;
+    // The native commands of a package that builds this module with
+    // ztk's `webWasm` (docs/web.md). The build with no package has the
+    // empty module src/web_ext_none.zig.
+    web_extensions.register(&it) catch return false;
     const win = app.window orelse return false;
     win.scale = scale;
     head.resize(win, .{ .w = w, .h = h });

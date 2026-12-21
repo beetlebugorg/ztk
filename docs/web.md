@@ -232,6 +232,46 @@ await mount(document.getElementById("status"), {
 ```
 
 `tests/web-bundle.sh` checks that an app of a bundle draws the same frame as the same script through `mount`.
+## Native commands of a Zig package
+
+A Zig package that depends on ztk builds its own `ztk.wasm` with its native commands inside. The commands use the same `*ztcl.Interp` API as the [native commands of a program](embedding.md#run-a-script), in the same module, and no Tcl text crosses to the page. The root of the module of the commands has one function, which `ztk_init` calls after the App starts and before the first script:
+
+```zig
+const std = @import("std");
+const ztcl = @import("ztcl");
+
+pub fn register(it: *ztcl.Interp) !void {
+    try it.register("demo::twice", cmdTwice);
+}
+
+fn cmdTwice(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
+    if (argv.len != 2) return it.wrongArgs("demo::twice n");
+    const n = try it.int(argv[1]);
+    return .{ .str = try std.fmt.allocPrint(it.alloc(), "{d}", .{n * 2}) };
+}
+```
+
+The `build.zig` of the package makes the module with the `ztcl` of the web build, and installs `ztk.wasm`, `ztk.js`, `webgpu.js`, and `fonts/` into `zig-out/web/`:
+
+```zig
+const ztk = @import("ztk");
+
+pub fn build(b: *std.Build) void {
+    const dep = b.dependency("ztk", .{});
+    const web = ztk.webBase(dep.builder, .{});
+    const ext = b.createModule(.{
+        .root_source_file = b.path("src/demo.zig"),
+        .target = web.target,
+        .optimize = web.optimize,
+        .imports = &.{.{ .name = "ztcl", .module = web.ztcl }},
+    });
+    const wasm = ztk.webWasm(b, web, .{ .extensions = ext });
+    b.getInstallStep().dependOn(ztk.installWeb(b, web, wasm, "web"));
+}
+```
+
+`ztk bundle --target wasm --runner zig-out/web/ztk.wasm` puts an app into that module. The commands get no capability: a command that reads a file needs the capability of the page, as `open` does. With no extensions module, `webWasm` gives the same file as `zig build wasm`. [`examples/web-extension/`](../examples/web-extension/) is the complete package, and `tests/web-extension.sh` checks it.
+
 ## The clock
 
 `clock` has the time of the page, with the precision of `performance.now()`, and `clock format` gives the local time in the time zone of the page. `-timezone` has each zone of the IANA data of the build, such as `:Europe/Berlin`. `mount` gives the module the time and the zone before the app starts. A page that runs the module with its own loader calls `ztk_time_origin(performance.timeOrigin)` and `ztk_zone` with the name of the zone before `ztk_init`; with no call, the app has no `clock`, as a script of the ztcl library.
