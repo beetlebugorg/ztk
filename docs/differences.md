@@ -58,6 +58,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - `tk windowingsystem` gives `ztk`, so a script that tests for `x11`, `win32`, or `aqua` gets none of them. The flag `--windowingsystem NAME` of the `ztk` program gives the name that such an app needs ([Install](install.md)). libztk, the library for Python's tkinter ([Python tkinter](python-tkinter.md)), gives `x11` on Linux.
 - `winfo rootx` and `rooty` of a widget in a second toplevel count from the corner of its own window on Wayland, because a Wayland program does not know the position of its windows.
 - `grab -global` acts as a local grab, and `grab status` reports `global`.
+- `focus W` without `-force`, for a widget in another toplevel of an app that has the keyboard, moves the focus of ztk and its FocusIn and FocusOut, but the keyboard of the system stays on the window that had it. Tk on X11 moves the keyboard to the other toplevel. `focus -force` moves it on each backend.
 - `package require tcltest` gives tcltest 2.5.9 with a part of its commands: `test`, `testConstraint`, `customMatch`, and `cleanupTests` ([Run a project](projects.md#test-a-project)). `configure` and `verbose` have no effect, and the test commands go into the global namespace.
 - `tk_setPalette` makes the other colors from the background with its own rule: the foreground is black or white, and the active, select, and trough colors are the background 10 or 20 percent lighter or darker. The colors of `wish` differ a little.
 
