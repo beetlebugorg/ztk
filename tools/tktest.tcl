@@ -296,10 +296,23 @@ if {[package vsatisfies [info tclversion] 9-]} {
 # it lives in this harness, so no app of ztk has it.
 array set tt_wrapper {}
 set tt_implicit {}
+array set tt_made {}
 proc testwrapper {w} {
+    # Tk makes the wrapper of a toplevel at its first map, or when wm
+    # group, wm transient, or wm iconwindow names it; before that, none.
+    if {[winfo toplevel $w] eq $w && ![winfo ismapped $w] && ![info exists ::tt_made([winfo id $w])]} { return "" }
+    set ::tt_made([winfo id $w]) 1
     set id [format 0x%x [expr {[winfo id $w] | 0x40000000}]]
     set ::tt_wrapper($id) $w
     return $id
+}
+rename wm tt_wm
+proc wm {args} {
+    set r [uplevel 1 [list tt_wm {*}$args]]
+    if {[lindex $args 0] in {group transient iconwindow} && [llength $args] == 3 && [lindex $args 2] ne ""} {
+        catch {set ::tt_made([winfo id [lindex $args 2]]) 1}
+    }
+    return $r
 }
 rename event tt_event
 proc event {args} {
@@ -379,9 +392,21 @@ proc testprop {id prop} {
             set maxw [expr {max($maxw, $minw)}]
             set maxh [expr {max($maxh, $minh)}]
             set flags [expr {$flags | 0x20}]
+            # With a grid, the sizes count in units of the grid from a
+            # base size: the requested size less the base grid.
+            set incw 1; set inch 1; set basew 0; set baseh 0
+            set grid [wm grid $w]
+            if {$grid ne ""} {
+                lassign $grid bw bh incw inch
+                set basew [expr {[winfo reqwidth $w] - $bw * $incw}]
+                set baseh [expr {[winfo reqheight $w] - $bh * $inch}]
+                foreach v {minw maxw} { set $v [expr {$basew + [set $v] * $incw}] }
+                foreach v {minh maxh} { set $v [expr {$baseh + [set $v] * $inch}] }
+                set flags [expr {$flags | 0x100}]
+            }
             set aspect [wm aspect $w]
             if {$aspect eq ""} { set aspect {0 0 0 0} } else { set flags [expr {$flags | 0x80}] }
-            return [{*}$hex $flags 0 0 0 0 $minw $minh $maxw $maxh 1 1 {*}$aspect 0 0 0]
+            return [{*}$hex $flags 0 0 0 0 $minw $minh $maxw $maxh $incw $inch {*}$aspect $basew $baseh 0]
         }
     }
     return ""

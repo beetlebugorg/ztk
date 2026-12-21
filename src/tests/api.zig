@@ -747,3 +747,26 @@ test "api: pdfview makes a viewer of a PDF document (ztk#1756)" {
     try t.expectEqualStrings("50 4 2", try ui.it.str(try ui.it.eval(script)));
     try t.expectError(error.Refused, ui.pdfview(root, .{ .path = "", .zoom = "5" }));
 }
+
+test "wm: a position of wm geometry is from the user, and a destroyed icon window ends" {
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    const got = try ui.it.str(try ui.it.eval(
+        \\toplevel .a
+        \\set r [list [wm positionfrom .a]]
+        \\wm geometry .a 100x50
+        \\lappend r [wm positionfrom .a]
+        \\wm geometry .a +0+0
+        \\lappend r [wm positionfrom .a]
+        \\wm positionfrom .a program
+        \\wm geometry .a +5+5
+        \\lappend r [wm positionfrom .a]
+        \\toplevel .i
+        \\wm iconwindow .a .i
+        \\lappend r [wm iconwindow .a]
+        \\destroy .i
+        \\lappend r [wm iconwindow .a]
+    ));
+    try t.expectEqualStrings("{} {} user program .i {}", got);
+}

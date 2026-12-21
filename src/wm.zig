@@ -387,6 +387,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             if (st.embed != null or st.embed_remote != null) return Value.empty;
             st.corner = cornerOf(t);
             st.pos = distance(p, st.corner);
+            try positionByUser(app, st);
             refitAfterBar(w, st);
             placeWindow(app, w);
             // The next frame reports the move with Configure.
@@ -396,6 +397,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         if (std.mem.indexOfAny(u8, t, "+-")) |k| if (parsePosition(t[k..])) |p| if (st.embed == null and st.embed_remote == null) {
             st.corner = cornerOf(t[k..]);
             st.pos = distance(p, st.corner);
+            try positionByUser(app, st);
             placeWindow(app, w);
         };
         var size = parseGeometry(t) orelse return it.fail("bad geometry specifier \"{s}\"", .{t0});
@@ -636,6 +638,8 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         return wmOn(w, name, args[1..]);
     }
     try checkValue(app, it, w, name, args);
+    // The icon window of Tk ends with the destroy of its toplevel.
+    if (args.len == 0 and eq(name, "iconwindow") and iconOf(app, st) == null) return Value.empty;
     if (args.len == 0 and eq(name, "grid")) return gridValue(app, it, w);
     if (args.len == 0 and eq(name, "colormapwindows")) {
         if (!st.colormaps_set) return colormapWindows(app, w);
@@ -735,6 +739,12 @@ fn addColormaps(app: *App, top: *Widget, w: *Widget, list: *std.ArrayListUnmanag
         };
         try addColormaps(app, top, c, list);
     }
+}
+
+/// A position of `wm geometry` comes from the user, as in Tk, when
+/// `wm positionfrom` names no source yet.
+fn positionByUser(app: *App, st: *State) !void {
+    if (st.prop("positionfrom").len == 0) try st.setProp(app.gpa, "positionfrom", "user");
 }
 
 /// The icon window of a state, or null.
