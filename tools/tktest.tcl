@@ -275,6 +275,13 @@ if {[package vsatisfies [info tclversion] 9-]} {
     interp alias {} testphotostringmatch {} ::ztk::priv::photostringmatch
 }
 
+# testwrapper of the Tk test binary gives the X id of the window that
+# the window manager wraps around a toplevel. The tests only send events
+# to it, so the id of the toplevel stands in: ztk has no wrapper window.
+# Like each test command here, it lives in this harness, so no app of
+# ztk has it.
+proc testwrapper {w} { winfo id $w }
+
 # testobjconfig of tkTest.c: the option tables of config.test.
 interp alias {} testobjconfig {} ::ztk::priv::testobjconfig
 
