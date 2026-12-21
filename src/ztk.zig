@@ -79,6 +79,8 @@ pub const elfload = @import("sys/elf/loader.zig");
 pub const appbin = @import("appbin.zig");
 pub const webapp = @import("bundle/webapp.zig");
 pub const webcheck = @import("bundle/webcheck.zig");
+pub const piimage = @import("bundle/piimage.zig");
+pub const pifirmware = @import("bundle/pifirmware.zig");
 
 /// The error report of the `ztk` program: the stack, and the fix of a
 /// capability that is off.

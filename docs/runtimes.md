@@ -156,6 +156,14 @@ zig build android -Dtarget=aarch64-linux-android                # Android: with 
 
 Each one goes into `zig-out/lib/ztk/runtime/TARGET/`, where `zig-out/bin/ztk` finds it. `ztk bundle --runner FILE` uses a runtime from any other place.
 
+## The SD card of a Raspberry Pi
+
+```sh
+ztk bundle --target pi-zero2 --screen 800x480 -o app.img main.tcl
+```
+
+This writes `app.img`, an image of an SD card for the Raspberry Pi Zero 2 W. Write it to a card with any card tool, such as Raspberry Pi Imager or `dd`, and the board boots into the app. The card has one FAT32 partition of 64 MiB with the kernel of ztk (the runtime `pi-zero2`, or `--runner FILE`), the app as `APP.ZIP`, and the boot files of the Raspberry Pi firmware. ztk does not ship those files: they download once into the cache, with the same consent as a runtime (`--yes` or `ZTK_RUNTIME_DOWNLOAD=1` with no terminal), and `ZTK_PI_FIRMWARE=DIR` names a folder that has them. `--screen` sets the mode of an HDMI panel. The same files give the same image, and the command prints its SHA-256.
+
 ## See also
 
 - [The ztk program](cli.md): the options of `ztk runtime` and `ztk bundle`.

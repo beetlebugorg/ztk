@@ -51,6 +51,10 @@ The license of Liberation was read in `LICENSE` of its release archive 2.1.5, an
 | `LiberationSerif-Regular.ttf` | `058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74` |
 | `LiberationSerif-Bold.ttf` | `d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce` |
 
+## The firmware of the Raspberry Pi (downloaded, not shipped)
+
+`ztk bundle --target pi-zero2` (ztk#2446) puts the boot files of the Raspberry Pi firmware on the card: `bootcode.bin`, `start.elf`, `fixup.dat`, and their licence `LICENCE.broadcom`. They are closed files of Broadcom, used as they are. They are not in git and not in a release of ztk: `src/bundle/pifirmware.zig` downloads them once into the cache of the user, with the consent of the user, from the tag `1.20250430` of github.com/raspberrypi/firmware, and checks the size and the SHA-256 of each. The licence goes on each card with them. ztk reads no code and no device tree source of that repository, and the card has no device tree.
+
 ## Build tools and headers
 
 | Tool | Use | License |

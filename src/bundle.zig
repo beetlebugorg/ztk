@@ -88,6 +88,15 @@ pub const usage =
     \\  --port N          the port of --serve (default 8000; a free one when
     \\                    8000 is in use, and with 0)
     \\  --no-open         with --serve: print the URL and open no browser
+    \\  --target pi-zero2  with -o NAME.img: an SD card image for the Raspberry
+    \\                    Pi Zero 2 W, which any card tool writes: one FAT32
+    \\                    partition of 64 MiB with the kernel (the runtime
+    \\                    pi-zero2, or --runner FILE), the app, and the boot
+    \\                    files of the Pi firmware, which download once into
+    \\                    the cache with consent (ZTK_PI_FIRMWARE=DIR: a
+    \\                    folder with them)
+    \\  --screen WxH      with --target pi-zero2: the mode of an HDMI panel,
+    \\                    such as 800x480
     \\  --target web --check  check the app for the web build: a scan of the
     \\                    scripts and a headless run of a few seconds with
     \\                    what a page has; it prints each finding with its
@@ -982,6 +991,7 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     var serve = false;
     var open_browser = true;
     var port: ?u16 = null;
+    var screen: ?piimage.Screen = null;
     var version_code: u32 = 1;
     var schemes: std.ArrayList([]const u8) = .empty;
     var file_types: std.ArrayList([]const u8) = .empty;
@@ -1048,6 +1058,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
             serve = true;
         } else if (std.mem.eql(u8, arg, "--no-open")) {
             open_browser = false;
+        } else if (std.mem.eql(u8, arg, "--screen")) {
+            const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
+            screen = parseScreen(v) orelse return usageError(err, "ztk bundle: --screen needs WIDTHxHEIGHT, such as 800x480\n", .{});
+            i += 1;
         } else if (std.mem.eql(u8, arg, "--port")) {
             const v = value orelse return usageError(err, "ztk bundle: {s} needs a value\n", .{arg});
             port = std.fmt.parseInt(u16, v, 10) catch return usageError(err, "ztk bundle: --port needs a number from 0 to 65535\n", .{});
@@ -1144,6 +1158,12 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
     }
     const version = version_flag orelse "1.0";
     const tcl = tcl_flag orelse TclVersion.host_default;
+    if (if (target) |tg| std.mem.eql(u8, tg, "pi-zero2") else false) {
+        if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
+        const o = output orelse return usageError(err, "ztk bundle: --target pi-zero2 needs -o NAME.img\n", .{});
+        if (parseGrants(allow) == null) return usageError(err, "ztk bundle: unknown capability in \"{s}\"\n", .{allow});
+        return piCard(io, a, env, err, .{ .out_path = o, .runner = runner, .allow = allow, .screen = screen, .paths = files.items });
+    }
     if (if (target) |tg| std.mem.eql(u8, tg, "web") else false) {
         if (files.items.len == 0) return usageError(err, "ztk bundle: needs a main script\n", .{});
         if (strip.on) return usageError(err, "ztk bundle: --strip has no web target yet\n", .{});
@@ -2288,6 +2308,57 @@ const WebZip = struct {
     /// After the zip: serve its folder (--serve).
     serve: ?webserve.Options = null,
 };
+
+const piimage = @import("bundle/piimage.zig");
+const pifirmware = @import("bundle/pifirmware.zig");
+
+/// `WIDTHxHEIGHT` of `--screen`.
+fn parseScreen(v: []const u8) ?piimage.Screen {
+    const x = std.mem.indexOfScalar(u8, v, 'x') orelse return null;
+    const w = std.fmt.parseInt(u32, v[0..x], 10) catch return null;
+    const h = std.fmt.parseInt(u32, v[x + 1 ..], 10) catch return null;
+    if (w < 64 or h < 64 or w > 4096 or h > 4096) return null;
+    return .{ .w = w, .h = h };
+}
+
+const PiCard = struct {
+    out_path: []const u8,
+    runner: ?[]const u8,
+    allow: []const u8,
+    screen: ?piimage.Screen,
+    paths: []const []const u8,
+};
+
+/// `ztk bundle --target pi-zero2 -o NAME.img main.tcl [files]`
+/// (ztk#2446): the SD card image of `bundle/piimage.zig` for the
+/// Raspberry Pi Zero 2 W. The kernel is `--runner`, or the runtime
+/// `pi-zero2` (`ztk.img`). The app is `APP.ZIP`: its files and the
+/// manifest `.ztcl/manifest` of `tools/pi-app.tcl`. The boot files of the
+/// firmware come from `bundle/pifirmware.zig`.
+fn piCard(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err: *Io.Writer, o: PiCard) !u8 {
+    if (!std.mem.endsWith(u8, o.out_path, ".img")) return usageError(err, "ztk bundle: --target pi-zero2 writes a card image: give -o NAME.img\n", .{});
+    const kernel_path = try runtimePath(io, a, "pi-zero2", "ztk.img", o.runner);
+    const kernel = Io.Dir.cwd().readFileAlloc(io, kernel_path, a, .limited(piimage.next_size)) catch |e| {
+        try err.print("ztk bundle: {s}: {s}: the kernel of the Pi is the runtime pi-zero2, or --runner FILE (the kernel8.img of zig build pi)\n", .{ kernel_path, @errorName(e) });
+        return 1;
+    };
+    const app_files = try collect(io, a, o.paths);
+    const main_name = app_files[0].name;
+    var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
+    for (app_files) |f| try entries.append(a, .{ .name = f.name, .data = f.data });
+    const caps = if (o.allow.len > 0) o.allow else "clock,event";
+    try entries.append(a, .{ .name = ".ztcl/manifest", .data = try std.fmt.allocPrint(a, "script {s}\nallow {s}\nztk\n", .{ main_name, caps }) });
+    const app = try ztcl.zipwrite.write(a, entries.items, true);
+    const fw = pifirmware.obtain(io, a, env, rt.consent, err) orelse return 1;
+    var fw_files: [pifirmware.files.len]ztcl.image.fat.File = undefined;
+    for (pifirmware.files, fw, &fw_files) |f, data, *slot| slot.* = .{ .path = f.name, .data = data };
+    const img = try piimage.write(a, .{ .firmware = &fw_files, .kernel = kernel, .app = app, .screen = o.screen });
+    try Io.Dir.cwd().writeFile(io, .{ .sub_path = o.out_path, .data = img });
+    var d: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(img, &d, .{});
+    try err.print("ztk bundle: {s}: {d} MiB, sha256 {s}\n", .{ o.out_path, img.len >> 20, std.fmt.bytesToHex(d, .lower) });
+    return 0;
+}
 
 /// `ztk bundle --target web -o Name.zip main.tcl [files]` (ztk#1025):
 /// the check, then a zip with the folder of `bundle/webzip.zig`. With a
