@@ -101,7 +101,7 @@ const spinbox_specs = options.withHidden(&([_]Spec{
 } ++ ttk.entry_common ++ entry.ttk_addition_specs), &spinbox.specs);
 
 const spinbox_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", "icursor", "identify", "index", "insert", "instate", "selection", "state", "set", "validate", "xview" };
-pub const spinbox_class = ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", spinbox_specs, &spinbox_subs, "");
+pub const spinbox_class = ttk.ordered9(ttk.derive(spinbox.class, "ttk::spinbox", "TSpinbox", spinbox_specs, &spinbox_subs, ""), &.{ "-values", "-from", "-to", "-increment", "-format", "-command", "-wrap", "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
 
 // ---- ttk::progressbar ----
 
@@ -142,7 +142,7 @@ const progress_base: widget.Class = .{
 };
 
 const progress_subs = [_][]const u8{ "configure", "cget", "identify", "instate", "start", "state", "step", "stop" };
-pub const progress_class = ttk.derive(progress_base, "ttk::progressbar", "TProgressbar", &progress_specs, &progress_subs, "");
+pub const progress_class = ttk.ordered9(ttk.derive(progress_base, "ttk::progressbar", "TProgressbar", &progress_specs, &progress_subs, ""), &.{ "-anchor", "-font", "-foreground", "-justify", "-length", "-maximum", "-mode", "-orient", "-phase", "-text", "-value", "-variable", "-wraplength", "-takefocus", "-cursor", "-style", "-class" });
 
 const Data = struct {
     var_name: []u8 = &.{},

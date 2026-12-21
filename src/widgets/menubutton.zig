@@ -94,11 +94,12 @@ const ttk_specs = options.withHidden(&([_]Spec{
     ttk.s("-menu", "menu", "Menu", .string, ""),
     .{ .name = "-direction", .db_name = "direction", .db_class = "Direction", .type = .word, .default = "below", .words = &direction_words, .words8 = &.{ "above", "below", "left", "right", "flush" } },
     ttk.takefocus,
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true, .tk9 = true },
 } ++ ttk.text_specs ++ ttk.tail), &specs);
 
 const ttk_subs = [_][]const u8{ "configure", "cget", "instate", "state", "identify" };
 
-pub const ttk_class = ttk.derive(class, "ttk::menubutton", "TMenubutton", ttk_specs, &ttk_subs, "label");
+pub const ttk_class = ttk.ordered9(ttk.derive(class, "ttk::menubutton", "TMenubutton", ttk_specs, &ttk_subs, "label"), &.{ "-menu", "-direction", "-takefocus", "-justify", "-text", "-textvariable", "-underline", "-width", "-image", "-compound", "-padding", "-state", "-cursor", "-style", "-class" });
 
 fn teardown(w: *Widget) void {
     if (w.app.menu_button == w) w.app.menu_button = null;

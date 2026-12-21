@@ -495,6 +495,10 @@ pub const Class = struct {
     bad_option_list: []const u8 = "",
     /// The list of Tcl 9 mode, when Tk 9 has other subcommands.
     bad_option_list9: []const u8 = "",
+    /// The options of `configure` in the order of wish 9.1, when it differs
+    /// from the order of the specs (the ttk widgets of Tk 9.1). The options
+    /// that it does not name follow in the order of the specs.
+    order9: []const []const u8 = &.{},
     /// Runs for each event of the widget before its bindings: the items of a canvas.
     event: ?*const fn (w: *Widget, ev: *const bind.WidgetEvent) void = null,
     /// The pointer shape of a part under the pointer, such as a sash, or

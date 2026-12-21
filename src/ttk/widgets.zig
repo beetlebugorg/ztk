@@ -87,6 +87,7 @@ const check_specs = options.withHidden(&([_]Spec{
     s("-offvalue", "offValue", "OffValue", .string, "0"),
     s("-command", "command", "Command", .script, ""),
     takefocus,
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true, .tk9 = true },
 } ++ text_specs ++ tail ++ [_]Spec{check_anchor}), check.check_specs);
 
 const radio_specs = options.withHidden(&([_]Spec{
@@ -94,6 +95,7 @@ const radio_specs = options.withHidden(&([_]Spec{
     s("-value", "Value", "Value", .string, "1"),
     s("-command", "command", "Command", .script, ""),
     takefocus,
+    .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true, .tk9 = true },
 } ++ text_specs ++ tail ++ [_]Spec{check_anchor}), check.radio_specs);
 
 const label_specs = options.withHidden(&([_]Spec{
@@ -108,7 +110,7 @@ const label_specs = options.withHidden(&([_]Spec{
     s("-wraplength", "wrapLength", "WrapLength", .pixels, ""),
     takefocus_none,
     // Tk 9.1: the turn of the text in degrees, or empty for none.
-    .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .string, .default = "", .allow_empty = true, .check = checkAngle },
+    .{ .name = "-textangle", .db_name = "textangle", .db_class = "Angle", .type = .string, .default = "", .allow_empty = true, .check = checkAngle, .extra = true, .listed9 = true },
 } ++ text_specs ++ tail), &label.specs);
 
 /// A `-textangle` of a ttk widget: a floating-point number; the empty
@@ -156,7 +158,9 @@ fn pick(comptime name: []const u8) Spec {
 
 /// The options of `ttk::entry` that `ttk::combobox` and `ttk::spinbox` have too.
 pub const entry_common = [_]Spec{
-    pick("-exportselection"),                                                                                                                        pick("-font"),           pick("-invalidcommand"),
+    pick("-exportselection"),
+    // `-locale` of Tk 9.1, in the place that `order9` gives.
+    pick("-locale"),                                                                                                                        pick("-font"),           pick("-invalidcommand"),
     .{ .name = "-justify", .db_name = "justify", .db_class = "Justify", .type = .justify, .default = "left", .default9 = "", .allow_empty9 = true }, pick("-show"),           s("-state", "state", "State", .string, "normal"),
     pick("-textvariable"),                                                                                                                           pick("-validate"),       pick("-validatecommand"),
     pick("-width"),                                                                                                                                  pick("-xscrollcommand"), s("-foreground", "textColor", "TextColor", .color, ""),
@@ -180,6 +184,13 @@ const entry_subs = [_][]const u8{ "bbox", "cget", "configure", "delete", "get", 
 /// A `ttk` class from a classic class. With an empty `elem`, `identify`
 /// goes to the subcommand of the classic class, with no `element` word.
 /// With `elem` "*", the subcommand of the classic class gets all the words.
+/// `c` with the order of the options of `configure` in wish 9.1.
+pub fn ordered9(comptime c: widget.Class, comptime names: []const []const u8) widget.Class {
+    var x = c;
+    x.order9 = names;
+    return x;
+}
+
 pub fn derive(comptime base: widget.Class, comptime cmd: []const u8, comptime tk: []const u8, comptime specs: []const Spec, comptime subs: []const []const u8, comptime elem: []const u8) widget.Class {
     return derive9(base, cmd, tk, specs, subs, &.{}, elem);
 }
@@ -241,13 +252,13 @@ fn Margin(comptime base_measure: *const fn (w: *Widget) geom.Size, comptime base
     };
 }
 
-pub const button_class = derive(button.class, "ttk::button", "TButton", button_specs, &button_subs, "label");
-pub const check_class = derive(check.check_class, "ttk::checkbutton", "TCheckbutton", check_specs, &button_subs, "label");
-pub const radio_class = derive(check.radio_class, "ttk::radiobutton", "TRadiobutton", radio_specs, &button_subs, "label");
-pub const label_class = derive(label.class, "ttk::label", "TLabel", label_specs, &label_subs, "label");
+pub const button_class = ordered9(derive(button.class, "ttk::button", "TButton", button_specs, &button_subs, "label"), &.{ "-command", "-default", "-takefocus", "-justify", "-text", "-textvariable", "-underline", "-width", "-image", "-compound", "-padding", "-state", "-cursor", "-style", "-class" });
+pub const check_class = ordered9(derive(check.check_class, "ttk::checkbutton", "TCheckbutton", check_specs, &button_subs, "label"), &.{ "-variable", "-onvalue", "-offvalue", "-command", "-takefocus", "-justify", "-text", "-textvariable", "-underline", "-width", "-image", "-compound", "-padding", "-state", "-cursor", "-style", "-class" });
+pub const radio_class = ordered9(derive(check.radio_class, "ttk::radiobutton", "TRadiobutton", radio_specs, &button_subs, "label"), &.{ "-variable", "-value", "-command", "-takefocus", "-justify", "-text", "-textvariable", "-underline", "-width", "-image", "-compound", "-padding", "-state", "-cursor", "-style", "-class" });
+pub const label_class = ordered9(derive(label.class, "ttk::label", "TLabel", label_specs, &label_subs, "label"), &.{ "-textangle", "-background", "-foreground", "-font", "-borderwidth", "-relief", "-anchor", "-wraplength", "-takefocus", "-justify", "-text", "-textvariable", "-underline", "-width", "-image", "-compound", "-padding", "-state", "-cursor", "-style", "-class" });
 pub const frame_class = derive(frame.class, "ttk::frame", "TFrame", frame_specs, &label_subs, "border");
 pub const labelframe_class = derive(labelframe.class, "ttk::labelframe", "TLabelframe", labelframe_specs, &label_subs, "border");
-pub const entry_class = derive(entry.class, "ttk::entry", "TEntry", entry_specs, &entry_subs, "textarea");
+pub const entry_class = ordered9(derive(entry.class, "ttk::entry", "TEntry", entry_specs, &entry_subs, "textarea"), &.{ "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
 pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
 pub const sizegrip_class = derive(.{ .command = "", .tk_class = "", .role = "", .measure = measureSizegrip, .paint = paintSizegrip }, "ttk::sizegrip", "TSizegrip", &sizegrip_specs, &plain_subs, "sizegrip");
 

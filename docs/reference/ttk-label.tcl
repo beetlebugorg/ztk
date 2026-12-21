@@ -515,7 +515,11 @@ command ttk::label {
         example {
             ttk::label .tlcf3
             llength [.tlcf3 configure]
-        } 21
+        } 20 -tcl 8.6
+        example {
+            ttk::label .tlcf3
+            llength [.tlcf3 configure]
+        } 21 -tcl 9.1
         error {ttk::label .tlcf4; .tlcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::label .tlcf5; .tlcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

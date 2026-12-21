@@ -143,6 +143,25 @@ command ttk::menubutton {
         error {ttk::menubutton .tmbim3 -image noimage} {image "noimage" doesn't exist} {TK LOOKUP IMAGE noimage} -tcl 8.6
         error {ttk::menubutton .tmbim3 -image noimage} {image "noimage" does not exist} {TK LOOKUP IMAGE noimage} -tcl 9.1
     }
+    option -justify {
+        value JUSTIFY
+        type justify
+        default {}
+        dbname justify
+        dbclass Justify
+        tcl 9.1
+        summary {How the lines of a text of several lines line up, in Tcl 9.1 mode.}
+        description {
+            `left`, `center`, or `right` lines up each line of the text in the space of the longest line. The empty value, the default, takes the place of the style. Tk 9 has this option, so it exists only in Tcl 9.1 mode.
+        }
+        values {left center right}
+        example {
+            ttk::button .tbju -text "One\nTwo lines" -justify right
+            .tbju cget -justify
+        } right
+        error {ttk::button .tbju2 -justify middle} {bad justification "middle": must be left, right, center, or ""} {TCL LOOKUP INDEX justification middle} -tcl 9.1
+    }
+
     option -menu {
         value MENU
         type {widget path}
@@ -402,7 +421,11 @@ command ttk::menubutton {
         example {
             ttk::menubutton .tmbcf3
             llength [.tmbcf3 configure]
-        } 14
+        } 14 -tcl 8.6
+        example {
+            ttk::menubutton .tmbcf3
+            llength [.tmbcf3 configure]
+        } 15 -tcl 9.1
         error {ttk::menubutton .tmbcf4; .tmbcf4 configure -cursor hand2 -style} {value for "-style" missing} {TK VALUE_MISSING}
         error {ttk::menubutton .tmbcf5; .tmbcf5 configure -bogus 1} {unknown option "-bogus"} {TK LOOKUP OPTION -bogus}
     }

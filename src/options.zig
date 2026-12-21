@@ -936,7 +936,21 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
         const all = args.len == 1;
         const a = it.alloc();
         var items: std.ArrayListUnmanaged(ztcl.Value) = .empty;
-        for (specs, 0..) |sp, i| if (!hiddenIn(sp, it) and (all or !sp.extra or w.class.ttk or (sp.listed9 and it.tcl9()))) try items.append(a, try item(it, w, i));
+        // An addition of ztk (`extra`) is not in the list, as wish lacks it,
+        // unless Tk 9.1 has it (`listed9`).
+        const listed = struct {
+            fn f(sp: Spec, ip: *ztcl.Interp, every: bool) bool {
+                return !hiddenIn(sp, ip) and (every or !sp.extra or (sp.listed9 and ip.tcl9()));
+            }
+        }.f;
+        var done: [256]bool = @splat(false);
+        if (it.tcl9()) for (w.class.order9) |name| for (specs, 0..) |sp, i| {
+            if (i < done.len and !done[i] and std.mem.eql(u8, sp.name, name) and listed(sp, it, all)) {
+                done[i] = true;
+                try items.append(a, try item(it, w, i));
+            }
+        };
+        for (specs, 0..) |sp, i| if ((i >= done.len or !done[i]) and listed(sp, it, all)) try items.append(a, try item(it, w, i));
         return ztcl.value.wrapList(a, items.items);
     }
     if (args.len == 1) {
