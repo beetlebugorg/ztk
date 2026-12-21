@@ -2407,7 +2407,7 @@
 8.6		label .w -wraplength x	crc:1286612544	same
 8.6	label	.w cget -wraplength	crc:1583389431	same
 8.6	label	.w	crc:1515532442	same
-8.6	label	.w configure	0 crc:1249:2822785067 {}	differs
+8.6	label	.w configure	crc:2117188933	same
 8.6	label	.w no_such_subcommand	crc:2158946156	same
 8.6		labelframe .w	crc:1619565830	same
 8.6		labelframe .w -no_such_option 1	crc:2754376312	same

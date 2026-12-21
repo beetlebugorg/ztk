@@ -948,6 +948,8 @@ command canvas {
             - `-zoom SCALE` draws the items at SCALE, from 0.01 to 64, so the shapes and the text stay sharp. A ZOOM word only repeats pixels.
 
             The photo is at most 8192 pixels on each side.
+
+            When no photo has the name IMAGENAME, Tk 9.1 fails with an empty message and the error code `NONE`, and ztk does the same at the level 9.1. At the level 8.6, where `image` is an addition of ztk, the message is `image "NAME" doesn't exist` with the code `TK LOOKUP IMAGE NAME`.
         }
         returns {An empty string.}
         see {{image create}}
@@ -972,6 +974,7 @@ command canvas {
             list [image width ci_box] [image height ci_box] [ci_box get 5 5]
         } {40 20 {255 0 0}}
         error {canvas .ci3; .ci3 image} {wrong # args: should be ".ci3 image imagename ?subsample? ?zoom?"} {TCL WRONGARGS}
+        error {canvas .ci6; .ci6 image no_such_photo} {} {NONE} -tcl 9.1
         error {canvas .ci5; image create photo ci_e; .ci5 image ci_e -zoom 0} {bad zoom "0": must be from 0.01 to 64} {NONE}
         option -box {
             type {list}
