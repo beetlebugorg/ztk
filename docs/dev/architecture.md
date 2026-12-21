@@ -71,7 +71,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | `src/text/` | text | `text/` with no change |
 | `src/sys/` | sys | `sys/` with no change |
 | `src/platform/` | iface, platform | `platform.zig` and `headless.zig` |
-| `src/platform/linux/` | platform | `wayland.zig`, `wl/`, `x11.zig`, `direct.zig`, `direct_off.zig`, `vkdisplay.zig`, `evdev.zig`, `fbdev.zig`, `touch.zig`, `keymap.zig`, `console.zig`, `console_off.zig`, `dbus.zig`, `portal.zig`, `shortcuts.zig`, `sni.zig`, `dbusmenu.zig`, `launcher.zig`, `atspi.zig` |
+| `src/platform/linux/` | platform | `wayland.zig`, `wl/`, `x11.zig`, `direct.zig`, `direct_off.zig`, `vkdisplay.zig`, `evdev.zig`, `fbdev.zig`, `touch.zig`, `keymap.zig`, `console.zig`, `console_off.zig`, `dbus.zig`, `portal.zig`, `udisks.zig`, `shortcuts.zig`, `sni.zig`, `dbusmenu.zig`, `launcher.zig`, `atspi.zig` |
 | `src/platform/macos/` | platform | `appkit.zig`, `coretext.zig`, `mac*.zig`, `nsmenu.zig`, `pasteboard.zig` |
 | `src/platform/ios/` | platform | `uikit.zig`, and the code of iOS only, such as `motion.zig` (CoreMotion) |
 | `src/platform/apple/` | platform | the code of iOS and macOS together, such as `location.zig` (CoreLocation) and `device.zig` (the host of `ztcl::device`) |
@@ -84,7 +84,7 @@ Each area is one folder. Phase 2 of #304 makes each move in a move-only PR.
 | `src/terminal/` | terminal | `term/` |
 | `src/cmds/` | cmds | `cmds.zig`, `wm.zig`, `fontcmd.zig`, `clipboard.zig`, `dnd.zig`, `filedialog.zig`, `dialogs.zig`, `wasmapp.zig`, `hotkey.zig`, `shortcut.zig`, `tray.zig`, `taskbar.zig`, `recent.zig`, `scriptpaths.zig`, `macapi.zig`, `winapi.zig` |
 | `src/debug/` | debug | `debug.zig`, `debugdiff.zig`, `debugtrace.zig`, `checks.zig`, `inject.zig`, `snapshot.zig` |
-| `src/bundle/` | bundle | `bundle.zig`, `appbin.zig`, `machosign.zig`, `peres.zig`, `android_run.zig`, `apk.zig`, `dex.zig`, `dexztk.zig`, `runtimes.zig`, `runtimecmd.zig` |
+| `src/bundle/` | bundle | `bundle.zig`, `appbin.zig`, `machosign.zig`, `peres.zig`, `android_run.zig`, `apk.zig`, `dex.zig`, `dexztk.zig`, `runtimes.zig`, `runtimecmd.zig`, `imagecmd.zig` |
 | `src/tests/` | tests | `testing.zig`, and the tests of two or more modules (`review*.zig`, `stress.zig`, `demo.zig`, `lifetime.zig`) |
 
 A test file of `src/tests/` with the tests of one module moves beside that module in the last batch of phase 2, for example `tests/grid.zig` to `core/layout/grid_tests.zig`.

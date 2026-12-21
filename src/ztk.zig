@@ -69,6 +69,7 @@ pub const wasmapp = @import("wasmapp.zig");
 pub const bundle = @import("bundle.zig");
 /// `ztk runtime`: the runtimes of `ztk bundle` in the cache of the user.
 pub const runtimecmd = @import("bundle/runtimecmd.zig");
+pub const imagecmd = @import("bundle/imagecmd.zig");
 pub const getcmd = @import("bundle/getcmd.zig");
 pub const webview_cef = @import("webview/cef.zig");
 pub const packages = @import("bundle/packages.zig");
@@ -482,6 +483,7 @@ test {
         if (@import("builtin").os.tag == .linux) {
             _ = @import("platform/dbus.zig");
             _ = @import("platform/portal.zig");
+            _ = @import("platform/udisks.zig");
             _ = @import("platform/hdisplay.zig");
             _ = @import("platform/sni.zig");
             _ = @import("platform/dbusmenu.zig");

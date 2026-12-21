@@ -45,7 +45,7 @@ check "the clock is on with no flag, and socket is off" "$("$ztk" --headless "$w
 out="$(cd "$work" && "$ztk" help 2>/dev/null)"; code=$?
 check "help status" "$code" "0"
 check "help first line" "$(printf '%s\n' "$out" | head -1)" "usage: ztk [flags] script.tcl [arguments]"
-for cmd in run test bundle runtime get sdk; do
+for cmd in run test bundle runtime get sdk image; do
     out="$(cd "$work" && "$ztk" help $cmd 2>/dev/null)"; code=$?
     check "help $cmd status" "$code" "0"
     case "$out" in "usage: ztk $cmd"*) echo "ok: help $cmd prints its usage" ;; *) echo "FAIL: help $cmd: $out"; fail=1 ;; esac
