@@ -35,3 +35,4 @@ The pages:
 - [Bitmaps and cursors](cursors.md): `Tk_DefineBitmap`, `Tk_GetBitmap`, `Tk_GetCursor`, and `Tk_DefineCursor`.
 - [Canvas item types](canvas-items.md): `Tk_CreateItemType`, the coordinates of a canvas, the redraw, the tags, and the outline of an item.
 - [Canvas PostScript](canvas-postscript.md): a path, a font, a stipple, and a bitmap in PostScript, and `Tk_CreateSmoothMethod`.
+- [PostScript of images](postscript.md): the `Tk_Postscript` functions of the postscript proc of an image type.
