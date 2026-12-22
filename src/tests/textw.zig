@@ -1444,3 +1444,18 @@ test "textw: search -overlap needs -all (ztk#2503)" {
     });
     try t.expectEqualStrings("1.0 1.1", try h.eval(".t search -overlap -all aa 1.0"));
 }
+
+test "textw: a bad index with an unknown tag or a disabled text (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abc");
+    try expectEvals(&h, &.{
+        .{ ".t tag nextrange no bad", "" },
+        .{ ".t tag prevrange no 1.0 bad", "" },
+        .{ ".t configure -state disabled; .t delete bad", "" },
+        .{ ".t delete 1.0 bad", "" },
+        .{ "catch {.t delete} m; set m", "wrong # args: should be \".t delete index1 ?index2 ...?\"" },
+        .{ "catch {.t tag nextrange sel bad} m; set m", "bad text index \"bad\"" },
+    });
+}
