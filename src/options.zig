@@ -1052,14 +1052,17 @@ pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error
 const Pending = struct { index: usize, text: []const u8, parsed: Parsed, held: ?Value = null };
 
 /// Gives the first `n` slots back, last first, and frees the new texts.
-fn rollback(w: *Widget, pend: []const Pending, olds: []const Slot, sames: []const bool, n: usize) void {
+/// The record of the source stays, because it frees the old record.
+fn rollback(w: *Widget, pend: []const Pending, olds: []const Slot, n: usize) void {
     var j = n;
     while (j > 0) {
         j -= 1;
         const slot = &w.opts[pend[j].index];
-        if (!sames[j]) w.app.gpa.free(slot.text);
+        w.app.gpa.free(slot.text);
         releaseHeld(w, slot);
+        const src = slot.src;
         slot.* = olds[j];
+        slot.src = src;
     }
 }
 
@@ -1117,24 +1120,26 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     // The old slots stay until `configured` succeeds. An error gives them back.
     var old_buf: [16]Slot = undefined;
     const olds = if (pending.items.len <= old_buf.len) old_buf[0..pending.items.len] else try a.alloc(Slot, pending.items.len);
-    var same_buf: [16]bool = undefined;
-    const sames = if (pending.items.len <= same_buf.len) same_buf[0..pending.items.len] else try a.alloc(bool, pending.items.len);
     var done: usize = 0;
     // An error of memory gives back the slots that this loop changed.
-    errdefer rollback(w, pending.items, olds, sames, done);
-    for (pending.items, changed, olds, sames) |p, *c, *old, *sm| {
+    errdefer rollback(w, pending.items, olds, done);
+    for (pending.items, changed, olds) |p, *c, *old| {
         const gpa = w.app.gpa;
         const slot = &w.opts[p.index];
-        // The same text keeps the copy that the slot owns.
+        // The slot always gets its own copy, also of the same text: a trace
+        // can configure the widget again and free the text of the slot,
+        // while `olds` still has the old one for the rollback (ztk#2501).
         const same = slot.set and std.mem.eql(u8, slot.text, p.text);
         const prev = if (rec) try a.dupe(u8, try textOf(w, it, p.index)) else "";
-        const owned = if (same) slot.text else try gpa.dupe(u8, p.text);
+        const owned = try gpa.dupe(u8, p.text);
         old.* = slot.*;
-        sm.* = same;
         // A text that changes once the widget shows gets tabular digits
         // (`style.autoNumeric`).
         if (!same and w.mapped and std.mem.eql(u8, w.class.specs[p.index].name, "-text")) w.text_changed = true;
-        if (p.held) |v| try it.hold(v);
+        if (p.held) |v| it.hold(v) catch |e| {
+            gpa.free(owned);
+            return e;
+        };
         slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src, .held = p.held };
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };
@@ -1147,18 +1152,18 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
     defer w.app.dbg.trace.reason = 0;
     w.afterConfigure(changed) catch |e| {
         if (w.life == .alive) {
-            rollback(w, pending.items, olds, sames, pending.items.len);
+            rollback(w, pending.items, olds, pending.items.len);
             // Tk_RestoreSavedOptions, then ConfigureListbox (listbox.c) runs
             // again with the old values, so that the state matches the options.
             w.afterConfigure(changed) catch {};
-        } else for (olds, sames) |old, same| {
-            if (old.set and !same) w.app.gpa.free(old.text);
+        } else for (olds) |old| {
+            if (old.set) w.app.gpa.free(old.text);
             releaseHeld(w, &old);
         }
         return e;
     };
-    for (olds, sames) |old, same| {
-        if (old.set and !same) w.app.gpa.free(old.text);
+    for (olds) |old| {
+        if (old.set) w.app.gpa.free(old.text);
         releaseHeld(w, &old);
     }
     // A trace of a variable can delete a `ttk` widget in its own configure.
