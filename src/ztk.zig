@@ -480,6 +480,7 @@ test {
         _ = @import("tests/external.zig");
         _ = @import("text/external.zig");
         _ = @import("tests/renderthread.zig");
+        _ = @import("tests/gradband.zig");
         _ = @import("text/edit.zig");
         _ = vulkan;
         if (@import("build_options").vulkan) _ = @import("tests/vulkan.zig");
