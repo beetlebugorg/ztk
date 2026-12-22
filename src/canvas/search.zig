@@ -198,8 +198,11 @@ fn placeItem(w: *Widget, item: *ItemT) !void {
     }
     const b = itemBox(w, item) orelse {
         sp.tree.remove(item);
+        // A bitmap item with no bitmap is a point (`hitBox`).
+        if (item.type == .bitmap) try sp.always.put(gpa, item, {});
         return;
     };
+    if (item.type == .bitmap) _ = sp.always.swapRemove(item);
     const at = &item.style.attr;
     const wmax = @max(at.width, at.active_width, at.disabled_width);
     const pad: i32 = @intFromFloat(@min(@ceil(wmax / 2), 1 << 20) + 1);
@@ -393,10 +396,15 @@ fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, sta
     return null;
 }
 
-/// The box of an item for the search.
+/// The box of an item for the search. An image or a bitmap item with no
+/// picture has no box in `bbox`, and the search finds it at its point, as
+/// in wish.
 pub fn hitBox(w: *Widget, item: *ItemT) ?[4]f64 {
-    const b = itemBox(w, item) orelse return null;
-    return .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+    if (itemBox(w, item)) |b| return .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+    const c = item.coords();
+    if ((item.type != .image and item.type != .bitmap) or c.len < 2) return null;
+    const p = items.anchorPixel(.nw, c[0], c[1], 0, 0);
+    return .{ p[0], p[1], p[0], p[1] };
 }
 
 /// True when the box `b` is in the area `r`.
@@ -407,9 +415,9 @@ fn boxIn(b: [4]f64, r: [4]f64) bool {
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     if ((item.type == .rectangle or item.type == .oval) and item.style.attr.transform == null) return rectOvalArea(w, item, r) >= 0;
     const b = hitBox(w, item) orelse return false;
-    // An image covers its box up to its edges alone: an area that only
-    // touches an edge misses it (canvImg-8.29, 8.33, 8.37).
-    if (item.type == .image) {
+    // An image, a bitmap, or a window covers its box up to its edges alone:
+    // an area that only touches an edge misses it (canvImg-8.29, 8.33, 8.37).
+    if (item.type == .image or item.type == .bitmap or item.type == .window) {
         return r[2] > b[0] and r[0] < b[2] and r[3] > b[1] and r[1] < b[3];
     }
     if (b[2] < r[0] or b[0] > r[2] or b[3] < r[1] or b[1] > r[3]) return false;
