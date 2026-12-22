@@ -300,10 +300,8 @@ pub fn cmdTag(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Valu
             for (args) |v| {
                 const name = try it.str(v);
                 const tag = d.buf.tags.find(name) orelse continue;
-                if (std.mem.eql(u8, name, "sel")) {
-                    tag.ranges.clearRetainingCapacity();
-                    continue;
-                }
+                // As in Tk, `sel` and its characters stay.
+                if (std.mem.eql(u8, name, "sel")) continue;
                 d.bindings.removeTag(name);
                 text.forgetTag(w, name);
                 text.tagRangesChanged(w, tag, false);
