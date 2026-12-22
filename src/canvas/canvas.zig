@@ -157,7 +157,7 @@ pub const class: widget.Class = .{
 pub const TextCache = struct {
     scale: f32 = 0,
     runs: []shape.Run = &.{},
-    lines: []const []const u8 = &.{},
+    lines: [][]const u8 = &.{},
     /// The byte offset of each line in the text.
     starts: []usize = &.{},
     width: f64 = 0,
@@ -170,6 +170,13 @@ pub const TextCache = struct {
         gpa.free(c.lines);
         gpa.free(c.starts);
         c.* = .{};
+    }
+
+    /// Points the lines at TEXT, a copy of the text that they were made
+    /// from.
+    pub fn retext(c: *TextCache, text: []const u8) void {
+        // A layout that failed can have starts and no lines.
+        for (c.lines, 0..) |*l, i| l.* = text[c.starts[i]..][0..l.len];
     }
 };
 
