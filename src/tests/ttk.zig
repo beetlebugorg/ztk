@@ -513,3 +513,14 @@ test "ttk: an image element create with a bad option registers nothing (ztk#885)
     try std.testing.expectEqualStrings("0", try h.eval("expr {\"x885\" in [ttk::style element names]}"));
     try std.testing.expectEqualStrings("0", try h.eval("catch {ttk::style element create x885 image p}"));
 }
+
+test "ttk::style layout: many elements, and many levels of -children" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "ttk::style layout Wide.TButton [string repeat {null } 60000]; ttk::button .b -style Wide.TButton; pack .b; update; winfo reqwidth .b", "1" },
+        .{ "proc nest n {return \"[string repeat \"null -children \\{\" $n]null[string repeat \\} $n]\"}; ttk::style layout Deep.TButton [nest 100]; .b configure -style Deep.TButton; update; winfo reqwidth .b", "1" },
+    });
+    try expectErrors(&h, &.{.{ "ttk::style layout Deep.TButton [nest 101]", "Invalid -children value" }});
+}
