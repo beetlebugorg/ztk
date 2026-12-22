@@ -454,6 +454,12 @@ test "cpuframe: frames of random changes equal a full draw of each scene" {
         try std.testing.expectEqualSlices(u8, want, back.image.?.pixels);
         _ = back.copy(buf, &seq, true);
         try std.testing.expectEqualSlices(u8, want, buf);
+        // A frame with no window draws in the same bands (#2385).
+        var out: cpu.Image = .{ .width = w, .height = h, .pixels = buf };
+        @memset(buf, 7);
+        cpu.render(&s, null, &out);
+        try std.testing.expectEqualSlices(u8, want, buf);
+        seq = 0;
     }
 }
 

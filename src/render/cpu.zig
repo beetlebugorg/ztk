@@ -57,7 +57,12 @@ fn renderBoxed(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) v
     const boxes = gpa.alloc(raster.Box, quads.len) catch return renderFull(scene, &.{}, atlas_ptr, out);
     defer gpa.free(boxes);
     for (quads, boxes) |*q, *b| b.* = raster.boxOf(q, out.width, out.height);
-    renderFull(scene, boxes, atlas_ptr, out);
+    // A large image draws in bands on several threads, as a window does
+    // (cpuframe.zig). A GPU device takes the whole image.
+    const frame = @import("cpuframe.zig");
+    const threads = if (gpu.device == null and @as(usize, out.width) * out.height >= frame.band_pixels) frame.cpuThreads() else 1;
+    if (threads <= 1) return renderFull(scene, boxes, atlas_ptr, out);
+    renderBands(scene, boxes, atlas_ptr, out, .{ 0, 0, @intCast(out.width), @intCast(out.height) }, threads);
 }
 
 fn layerOf(scene: *const Scene, q: *const raster.Quad) u16 {
