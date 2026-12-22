@@ -552,7 +552,11 @@ fn dropWait(l: *Loop, id: u64) void {
 fn waitTrace(it: *ztcl.Interp, verb: []const u8, name: []const u8, id: u64) ztcl.Error!void {
     const a = it.alloc();
     const script = try std.fmt.allocPrint(a, "::ztk::priv::vwait {d}", .{id});
-    const words = [_]Value{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = try a.dupe(u8, name) }, .{ .str = "write unset" }, .{ .str = script } };
+    // Tcl and Tk wait on the global variable of the name (TCL_GLOBAL_ONLY),
+    // also in a proc or a namespace: `trace add variable` runs in the frame
+    // of the caller, so the name gets the global namespace.
+    const global = if (std.mem.startsWith(u8, name, "::")) try a.dupe(u8, name) else try std.fmt.allocPrint(a, "::{s}", .{name});
+    const words = [_]Value{ .{ .str = "trace" }, .{ .str = verb }, .{ .str = "variable" }, .{ .str = global }, .{ .str = "write unset" }, .{ .str = script } };
     _ = try App.of(it).callTrace(&words);
 }
 
