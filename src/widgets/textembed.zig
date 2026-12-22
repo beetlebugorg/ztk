@@ -668,7 +668,8 @@ fn setWindow(w: *Widget, e: *Embed, name: []const u8) ztcl.Error!void {
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
-    if (child.manager) |m| if (m != &manager) m.forget(child);
+    // A window has one manager, so it leaves another text too.
+    if (child.manager) |m| if (m != &manager or child.manager_data != @as(?*anyopaque, w)) m.forget(child);
     // A window in another embed, or in another peer, leaves it.
     for (text.viewData(w).embeds.items) |x| for (x.clients.items) |*o| if (o.win == child) {
         o.win = null;

@@ -413,6 +413,51 @@ test "callback: a classic entry goes on with an edit after a write of the same t
     }
 }
 
+test "callback: a window in two managers of one kind leaves the first one" {
+    try expectScript(false,
+        \\ttk::notebook .a
+        \\ttk::notebook .b
+        \\frame .f
+        \\pack .a .b
+        \\.a add .f
+        \\.b add .f
+        \\update
+        \\set r [list [.a tabs] [.b tabs]]
+        \\destroy .f
+        \\update
+        \\foreach i {0 1 2 3} {frame .g$i}
+        \\lappend r [.a tabs] [.b tabs]
+    , "{} .f {} {}");
+    try expectScript(false,
+        \\text .a
+        \\text .b
+        \\frame .f -width 9 -height 9
+        \\pack .a .b
+        \\.a window create 1.0 -window .f
+        \\.b window create 1.0 -window .f
+        \\update
+        \\set r [list [.a window names] [.b window names]]
+        \\destroy .f
+        \\update
+        \\foreach i {0 1 2 3} {frame .g$i}
+        \\lappend r [.a window names] [.b window names]
+    , "{} .f {} {}");
+    try expectScript(false,
+        \\canvas .a
+        \\canvas .b
+        \\frame .f -width 9 -height 9
+        \\pack .a .b
+        \\.a create window 5 5 -window .f
+        \\.b create window 5 5 -window .f
+        \\update
+        \\set r [list [.a itemcget 1 -window] [.b itemcget 1 -window]]
+        \\destroy .f
+        \\update
+        \\foreach i {0 1 2 3} {frame .g$i}
+        \\lappend r [.a itemcget 1 -window] [.b itemcget 1 -window]
+    , "{} .f {} {}");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
