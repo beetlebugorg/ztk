@@ -7,8 +7,12 @@
 #   tclsh tools/changelog.tcl
 #       prints the entries
 #   tclsh tools/changelog.tcl --release VERSION
-#       copies them into the section "## Unreleased" of CHANGELOG.md, and
-#       moves their files into changes/VERSION/, the folder of the tag
+#       makes the section "## vVERSION (DATE)" of CHANGELOG.md from the
+#       section "## Unreleased" and the entries, and moves their files
+#       into changes/VERSION/, the folder of the tag. An empty section
+#       "## Unreleased" stays at the top: the docs site needs it.
+#   tclsh tools/changelog.tcl --self-test
+#       checks the text of a release with small changelogs
 #
 # The entries of a release stay in the folder of its tag, such as
 # changes/1.0.0-beta.13/, so the files of each release stay together.
@@ -69,6 +73,34 @@ proc with_entries {changelog texts} {
     return [string range $changelog 0 $i-1]$head$body[string range $changelog $end end]
 }
 
+# CHANGELOG.md after the release VERSION of DATE: an empty section
+# "## Unreleased", then the section of the release with its entries.
+proc released {changelog texts version date} {
+    set head "## Unreleased\n"
+    set new [with_entries $changelog $texts]
+    set i [string first $head $new]
+    return "[string range $new 0 $i-1]$head\n## v$version ($date)\n[string range $new [expr {$i + [string length $head]}] end]"
+}
+
+proc self_test {} {
+    set rest "## v1.0.0-beta.1 (2026-01-01)\n\n- old\n"
+    set want "# Changelog\n\n## Unreleased\n\n## v1.0.0-beta.2 (2026-02-02)\n\n%s\n$rest"
+    set failed 0
+    foreach {name log texts body} [list \
+        "an empty section" "# Changelog\n\n## Unreleased\n\n$rest" {{- a} {- b}} "- a\n- b\n" \
+        "a section with text" "# Changelog\n\n## Unreleased\n\n- first\n\n$rest" {{- a}} "- first\n- a\n" \
+        "no section" "# Changelog\n\n$rest" {{- a}} "- a\n"] {
+        set got [released $log $texts 1.0.0-beta.2 2026-02-02]
+        if {$got ne [format $want $body]} {
+            puts stderr "changelog: the self-test \"$name\" gives:\n$got"
+            set failed 1
+        }
+    }
+    if {!$failed} {puts "changelog: the self-test passes"}
+    return $failed
+}
+
+if {$argv eq "--self-test"} {exit [self_test]}
 set found [entries $root]
 if {[lindex $argv 0] eq "--release" && [llength $argv] == 2} {
     set version [lindex $argv 1]
@@ -84,7 +116,7 @@ if {[lindex $argv 0] eq "--release" && [llength $argv] == 2} {
     set path [file join $root CHANGELOG.md]
     set texts {}
     foreach e $found {lappend texts [lindex $e 1]}
-    set new [with_entries [readfile $path] $texts]
+    set new [released [readfile $path] $texts $version [clock format [clock seconds] -format %Y-%m-%d -gmt 1]]
     set f [open $path wb]
     fconfigure $f -encoding utf-8
     puts -nonewline $f $new
@@ -93,7 +125,7 @@ if {[lindex $argv 0] eq "--release" && [llength $argv] == 2} {
     foreach e $found {file rename [lindex $e 0] [file join $dir [file tail [lindex $e 0]]]}
     puts "changelog: [llength $found] entries in CHANGELOG.md and in changes/$version/"
 } elseif {[llength $argv]} {
-    puts stderr "usage: tools/changelog.tcl ?--release VERSION?"
+    puts stderr "usage: tools/changelog.tcl ?--release VERSION | --self-test?"
     exit 1
 } else {
     foreach e $found {puts [lindex $e 1]}

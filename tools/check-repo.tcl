@@ -7,7 +7,7 @@
 # its config folder, and its hosts. The allowed words are in lowercase,
 # and the lines go to lowercase before the check. The script also checks
 # that the version is the same in build.zig.zon, CHANGELOG.md, and the
-# home page.
+# home page, and that the first section of CHANGELOG.md is "Unreleased".
 # Use: tclsh tools/check-repo.tcl
 # Exit status: 0 when the repository passes, 1 when it does not.
 
@@ -88,6 +88,11 @@ set log [first CHANGELOG.md {^## v([0-9][^ ]*).*}]
 set home [first docs/site/index.html {.*<p class="facts">([0-9][^ ]*) .*}]
 if {$zon eq "" || $zon ne $log || $zon ne $home} {
     puts stderr "error: the versions differ: build.zig.zon \"$zon\", CHANGELOG.md \"$log\", the home page \"$home\""
+    set rc 1
+}
+# The docs site puts the entries of changes/ into the first section.
+if {[first CHANGELOG.md {^## (.*)$}] ne "Unreleased"} {
+    puts stderr "error: the first section of CHANGELOG.md is not \"## Unreleased\": put an empty one back above the last release"
     set rc 1
 }
 # docs/sdks.md names each file of a release: the list at the top of

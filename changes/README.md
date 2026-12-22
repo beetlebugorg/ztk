@@ -11,9 +11,10 @@ file, so their entries never conflict.
 - A pull request with no change for users has no file.
 
 `tclsh tools/changelog.tcl` shows the entries in order. At a release,
-`tclsh tools/changelog.tcl --release VERSION` copies them into the section
-"Unreleased" of `CHANGELOG.md`, and moves the files into the folder of the
-tag, such as `changes/1.0.0-beta.13/`. The commit of the version has this
+`tclsh tools/changelog.tcl --release VERSION` copies them into a new
+section of `CHANGELOG.md` with the version and the date, below an empty
+section "Unreleased", and moves the files into the folder of the tag, such
+as `changes/1.0.0-beta.13/`. The commit of the version has this
 move, so the entries of each release stay together. The page Changelog
 of the website shows them under "Unreleased" before that.
 

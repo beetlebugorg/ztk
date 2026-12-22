@@ -1220,6 +1220,7 @@ proc z::changelogPage {p text} {
     lappend links [apply $tab changelog/all/ "All releases" [expr {$here eq "all"}]]
     set nav "<nav class=\"cl-releases\" aria-label=\"Releases\">[join $links {}]</nav>"
     if {$here eq ""} {
+        if {[string first "## Unreleased\n" $text] < 0} { error "CHANGELOG.md has no section \"## Unreleased\"" }
         set end [expr {[llength $rels] > 1 ? [lindex $rels 1 2] - 1 : [string length $text] - 1}]
         return [list "# Changelog\n\nFMZCLNAV\n\n[string trim [string range $text [string first "## Unreleased" $text] $end]]\n" $nav]
     }
