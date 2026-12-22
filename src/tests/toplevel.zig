@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
+const geom = @import("../base/geom.zig");
 const t = std.testing;
 
 test "toplevel: a second window with its own layout, wm state, and events" {
@@ -368,4 +369,21 @@ test "toplevel: with aqua, the frame of a window has a title bar and no border f
     try t.expectEqualStrings("{} {} {}", try h.eval(probe));
     _ = try h.eval("set ::ztk::priv::windowingsystem aqua");
     try t.expectEqualStrings(".t {} .t", try h.eval(probe));
+}
+
+// ztk#1030: the compositor recommends a largest size for the window.
+test "toplevel: the content does not open the window past the bounds of the compositor" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.bounds = .{ .w = 300, .h = 200 };
+    _ = try h.eval("frame .f -width 500 -height 150; pack .f; update");
+    try t.expectEqualStrings("300 150", try h.eval("list [winfo width .] [winfo height .]"));
+    try t.expectEqual(geom.Size{ .w = 300, .h = 150 }, h.head.minSize(h.win));
+    // The bounds of the first layout stay, and a size of the script goes past them.
+    h.head.bounds = .{ .w = 100, .h = 100 };
+    _ = try h.eval(".f configure -height 180; update");
+    try t.expectEqualStrings("300 180", try h.eval("list [winfo width .] [winfo height .]"));
+    _ = try h.eval("wm geometry . 640x480; update");
+    try t.expectEqualStrings("640 480", try h.eval("list [winfo width .] [winfo height .]"));
 }

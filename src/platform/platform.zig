@@ -416,6 +416,19 @@ pub const Decorations = struct {
     active: bool = true,
     /// The window is on an edge of a tiled layout: no resize at the edges.
     tiled: bool = false,
+    /// The compositor does not show the window now, such as a minimized
+    /// window: the core paints no frame until this is false again.
+    suspended: bool = false,
+    /// What the compositor can do with the window.
+    caps: WindowCaps = .{},
+};
+/// The requests of a title bar that the compositor supports. A backend
+/// that does not hear of them gives each one as true.
+pub const WindowCaps = struct {
+    menu: bool = true,
+    maximize: bool = true,
+    fullscreen: bool = true,
+    minimize: bool = true,
 };
 /// The edges of a resize from the frame that the core draws. The bits
 /// are the values of `xdg_toplevel.resize_edge`.
@@ -899,6 +912,9 @@ pub const Platform = struct {
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
+        /// The largest size that the compositor recommends for a window,
+        /// with the drawn title bar, or 0x0 when it gave none.
+        windowBounds: ?*const fn (ptr: *anyopaque, w: *Window) geom.Size = null,
         /// Sends a request of the drawn title bar to the compositor.
         windowAction: ?*const fn (ptr: *anyopaque, w: *Window, a: WindowAction) void = null,
         reducedMotion: ?*const fn (ptr: *anyopaque) bool = null,
@@ -1310,6 +1326,12 @@ pub const Platform = struct {
     pub fn decorations(p: Platform, w: *Window) Decorations {
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);
+    }
+    /// The largest size that the compositor recommends for a window, or null.
+    pub fn windowBounds(p: Platform, w: *Window) ?geom.Size {
+        const f = p.vtable.windowBounds orelse return null;
+        const s = f(p.ptr, w);
+        return if (s.w > 0 and s.h > 0) s else null;
     }
     pub fn windowAction(p: Platform, w: *Window, a: WindowAction) void {
         if (p.vtable.windowAction) |f| f(p.ptr, w, a);

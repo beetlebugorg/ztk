@@ -43,6 +43,20 @@ finger, as a touchpad does, then moves to (150, 80) and scrolls down 30
 pixels again. The JSON is then an object with the key "scroll": the
 count of each pointer that the client got.
 
+With XDG set to a version, such as "6", the server has xdg_wm_base of
+that version. Before the first configure it sends the events that the
+version has: configure_bounds with BOUNDS ("300x200") from version 4, and
+wm_capabilities with CAPS ("2,4") from version 5. It answers each frame
+callback at the commit. When the client sets the title "suspend", the
+server sends a configure with the state suspended, and with the title
+"resume" one with only the state activated. The JSON is then an object
+with the key "xdg": the version that the client bound, the size of the
+first buffer, the count of the buffers and of the frame callbacks in each
+of the three phases ("before", "suspended", and "after"), and in
+"limits" the size limits of the toplevel at each commit that changed
+them. A limit that breaks a rule of xdg-shell gets the protocol error
+invalid_size.
+
 The source of the wire format is the Wayland protocol document and the
 protocol XML files (stable/xdg-shell, staging/xdg-toplevel-icon).
 
@@ -60,7 +74,7 @@ import sys
 GLOBALS = [
     ("wl_compositor", 4),
     ("wl_shm", 1),
-    ("xdg_wm_base", 2),
+    ("xdg_wm_base", int(os.environ.get("XDG", "2"))),
     ("xdg_toplevel_icon_manager_v1", 1),
 ]
 DMABUF_NODE = os.environ.get("DMABUF_NODE")
@@ -71,6 +85,7 @@ DMABUF_REJECT = {int(m, 16) for m in os.environ.get("DMABUF_REJECT", "").split("
 TOUCH = os.environ.get("TOUCH") == "1"
 RESIZE = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("RESIZE", "").split(",") if s]
 SCROLL = os.environ.get("SCROLL") == "1"
+XDG = int(os.environ.get("XDG", "0"))
 if TOUCH or SCROLL:
     GLOBALS.append(("wl_seat", 5))
 XBGR8888 = 0x34324258
@@ -107,6 +122,13 @@ class Server:
         self.next_size = 0
         self.callbacks = []
         self.shown = None
+        # XDG: the record, the phase, and the pending and applied limits.
+        self.phase = "before"
+        self.xdg = {"bound": None, "first": None, "limits": [], "geometry": None}
+        for k in ("before", "suspended", "after"):
+            self.xdg[k] = {"buffers": 0, "callbacks": 0}
+        self.limits = {"min": [0, 0], "max": [0, 0]}
+        self.fresh = False
 
     def send(self, obj, op, payload=b"", fd=None):
         msg = struct.pack("<II", obj, ((8 + len(payload)) << 16) | op) + payload
@@ -194,6 +216,40 @@ class Server:
         self.send(xdg, 0, struct.pack("<I", self.serial))
         self.resize.append({"serial": self.serial, "size": [w, h]})
 
+    def configure(self, states):
+        """Sends a configure of the toplevel with the states and no size."""
+        top, xdg = self.xdg_surface_of[self.toplevel_surface]
+        self.serial += 1
+        self.send(top, 0, struct.pack("<iiI", 0, 0, 4 * len(states)) + struct.pack("<%dI" % len(states), *states))
+        self.send(xdg, 0, struct.pack("<I", self.serial))
+
+    def xdg_commit(self):
+        """Records a commit of the toplevel, and answers its frame callbacks."""
+        now = {k: list(v) for k, v in self.limits.items()}
+        for i in range(2):
+            lo, hi = now["min"][i], now["max"][i]
+            if lo < 0 or hi < 0 or (hi != 0 and lo > hi):
+                self.xdg["error"] = now
+                return False
+        if not self.xdg["limits"] or self.xdg["limits"][-1] != now:
+            self.xdg["limits"].append(now)
+        self.xdg["geometry"] = self.geometry
+        if self.fresh:
+            self.fresh = False
+            self.xdg[self.phase]["buffers"] += 1
+            if self.shown is not None and self.shown != self.attached:
+                self.send(self.shown, 0)
+            self.shown = self.attached
+            buf = self.buffers.get(self.attached)
+            if buf and self.xdg["first"] is None:
+                self.xdg["first"] = [buf[2], buf[3]]
+        for cb in self.callbacks:
+            self.xdg[self.phase]["callbacks"] += 1
+            self.send(cb, 0, struct.pack("<I", 0))
+            self.send(1, 1, struct.pack("<I", cb))
+        self.callbacks = []
+        return True
+
     @staticmethod
     def string(s):
         b = s.encode() + b"\0"
@@ -242,6 +298,8 @@ class Server:
             _, new_id = struct.unpack_from("<II", body, at)
             name = GLOBALS[n - 1][0]
             self.objects[new_id] = name
+            if name == "xdg_wm_base":
+                self.xdg["bound"] = struct.unpack_from("<I", body, at)[0]
             if name == "wl_shm":
                 self.send(new_id, 0, struct.pack("<I", 0))
                 self.send(new_id, 0, struct.pack("<I", 1))
@@ -265,6 +323,14 @@ class Server:
                 self.touches()
             if body[4 : 4 + length - 1] == b"scroll" and self.toplevel_surface is not None:
                 self.scrolls()
+            if XDG and body[4 : 4 + length - 1] == b"suspend":
+                self.phase = "suspended"
+                self.configure([9])
+            if XDG and body[4 : 4 + length - 1] == b"resume":
+                self.phase = "after"
+                self.configure([4])
+        elif iface == "xdg_toplevel" and op in (7, 8):
+            self.limits["max" if op == 7 else "min"] = [i32(0), i32(1)]
         elif iface == "wl_compositor" and op == 0:
             self.objects[u(0)] = "wl_surface"
         elif iface == "wl_surface" and op == 3:
@@ -273,6 +339,7 @@ class Server:
                 self.callbacks.append(u(0))
         elif iface == "wl_surface" and op == 1 and obj == self.toplevel_surface:
             self.attached = u(0)
+            self.fresh = u(0) != 0
         elif iface == "xdg_surface" and op == 3:
             self.geometry = [i32(2), i32(3)]
         elif iface == "xdg_surface" and op == 4:
@@ -281,10 +348,20 @@ class Server:
             if obj == self.toplevel_surface and not self.configured:
                 self.configured = True
                 top, xdg = self.xdg_surface_of[obj]
+                if XDG >= 5:
+                    caps = [int(c) for c in os.environ.get("CAPS", "1,2,3,4").split(",") if c]
+                    self.send(top, 3, struct.pack("<I", 4 * len(caps)) + struct.pack("<%dI" % len(caps), *caps))
+                if XDG >= 4 and os.environ.get("BOUNDS"):
+                    self.send(top, 2, struct.pack("<ii", *(int(v) for v in os.environ["BOUNDS"].split("x"))))
                 self.send(top, 0, struct.pack("<iiI", 0, 0, 0))
                 self.send(xdg, 0, struct.pack("<I", self.serial))
             elif obj == self.toplevel_surface and RESIZE:
                 self.resized()
+            elif obj == self.toplevel_surface and XDG:
+                if not self.xdg_commit():
+                    # As a compositor does: the error invalid_size (2) of the toplevel.
+                    self.send(1, 0, struct.pack("<II", self.xdg_surface_of[obj][0], 2) + self.string("bad size limits"))
+                    return False
         elif iface == "xdg_wm_base" and op == 2:
             self.objects[u(0)] = "xdg_surface"
             self.xdg_surface_of[u(0)] = u(1)
@@ -358,7 +435,9 @@ def main():
     except (ConnectionResetError, BrokenPipeError):
         pass
     with open(out, "w") as f:
-        if RESIZE:
+        if XDG:
+            json.dump({"xdg": s.xdg}, f)
+        elif RESIZE:
             json.dump({"resize": s.resize}, f)
         elif TOUCH:
             json.dump({"touch": s.touch}, f)

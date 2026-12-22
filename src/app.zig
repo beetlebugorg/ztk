@@ -310,6 +310,9 @@ pub const App = struct {
     last_change_us: i64 = 0,
     /// True while the next frame comes from `capture` only.
     capture_frame: bool = false,
+    /// True while `ztk::snapshot` runs its frames: a window that the
+    /// compositor does not show paints too.
+    paint_hidden: bool = false,
     /// Set from a signal handler (SIGTERM, SIGINT) of the `ztk` program:
     /// the loop ends as at the close of the last window.
     stop_signal: std.atomic.Value(bool) = .init(false),
@@ -1953,11 +1956,26 @@ pub const App = struct {
             return;
         }
         wms.last_opt = optionSize(top);
-        const want = wm_mod.clampSize(top.req, lim);
+        const want = app.boundSize(top, wms, wm_mod.clampSize(top.req, lim), lim[0]);
         if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
         wms.last_req = want;
         app.setTopSize(top, want);
         _ = layout.run(top);
+    }
+
+    /// A size of the content within the size that the compositor
+    /// recommended for the window (`Platform.windowBounds`), but not under
+    /// `least`. The bounds of the first layout stay, so a later change of
+    /// the bounds does not take away the size that the user gave the window.
+    fn boundSize(app: *App, top: *widget.Widget, wms: anytype, size: geom.Size, least: geom.Size) geom.Size {
+        const b = wms.bounds orelse blk: {
+            const win = app.winOf(top) orelse return size;
+            const b: geom.Size = app.platform.windowBounds(win) orelse .{};
+            wms.bounds = b;
+            break :blk b;
+        };
+        if (b.w <= 0 or b.h <= 0) return size;
+        return .{ .w = @max(@min(size.w, b.w), least.w), .h = @max(@min(size.h, b.h), least.h) };
     }
 
     /// True when a toplevel has a `-width` or a `-height` above 0.
@@ -1993,10 +2011,10 @@ pub const App = struct {
     /// keeps the least size of Tk, 1x1. The backend gets the size when it
     /// changes, also a size of `wm minsize` from before the window.
     fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
-        const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
+        const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) app.boundSize(top, wms, .{
             .w = std.math.clamp(top.req.w, 1, wm_mod.sizeLimits(app, top)[1].w),
             .h = std.math.clamp(top.req.h, 1, wm_mod.sizeLimits(app, top)[1].h),
-        } else .{ .w = 1, .h = 1 };
+        }, .{ .w = 1, .h = 1 }) else .{ .w = 1, .h = 1 };
         if (wms.min_sent) |old| if (old.w == want.w and old.h == want.h) return;
         wms.min_sent = want;
         app.platform.vtable.setMinSize(app.platform.ptr, win, want);
@@ -2117,6 +2135,13 @@ pub const App = struct {
         if (wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
+            rend.dropInput();
+            return false;
+        }
+        // The compositor does not show the window: the paint waits, and its
+        // flag stays, until the backend gives a frame again. A picture of
+        // the window (`ztk::snapshot`) paints now.
+        if (!app.paint_hidden and app.platform.decorations(win).suspended) {
             rend.dropInput();
             return false;
         }

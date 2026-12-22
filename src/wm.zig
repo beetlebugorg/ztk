@@ -39,6 +39,10 @@ pub const State = struct {
     minsize_set: bool = false,
     /// The least size that the backend has, or null before the first.
     min_sent: ?geom.Size = null,
+    /// The size that the compositor recommended for the window at its first
+    /// layout, or 0x0 for none (`Platform.windowBounds`): the window does
+    /// not follow its content past it.
+    bounds: ?geom.Size = null,
     maxsize: geom.Size = .{ .w = 10000, .h = 10000 },
     /// True after `wm maxsize` with a size. Else the largest size is the
     /// size of the screen, as in Tk.

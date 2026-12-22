@@ -9,6 +9,7 @@ const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const titlebar = @import("../titlebar.zig");
 const plat = @import("../platform/platform.zig");
+const geom = @import("../base/geom.zig");
 const t = std.testing;
 
 fn start(h: *Harness) !void {
@@ -84,7 +85,7 @@ test "titlebar: a press on each part sends its request" {
     var h: Harness = undefined;
     try start(&h);
     defer h.deinit();
-    const l = titlebar.Layout.of(400, barH(&h), true);
+    const l = titlebar.Layout.of(400, barH(&h), .{});
     // A press on the title starts a move, and the widgets do not see it.
     _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
     h.head.pointerMove(h.win, 200, 15);
@@ -173,7 +174,7 @@ test "titlebar: the close button runs WM_DELETE_WINDOW" {
     try start(&h);
     defer h.deinit();
     _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
-    const l = titlebar.Layout.of(400, barH(&h), true);
+    const l = titlebar.Layout.of(400, barH(&h), .{});
     const close = l.buttons[@backingInt(titlebar.Button.close)].?;
     h.head.click(h.win, @floatFromInt(close.x + 12), @floatFromInt(close.y + 12));
     try h.update();
@@ -246,7 +247,7 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     try t.expect(bh >= bh0);
     var buf: [16]u8 = undefined;
     try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "{d}", .{bh}), try h.eval("winfo y .f"));
-    const l = titlebar.Layout.of(400, bh, true);
+    const l = titlebar.Layout.of(400, bh, .{});
     const right = try std.fmt.parseInt(i32, try h.eval("expr {[winfo x .titlebar] + [winfo width .titlebar]}"), 10);
     try t.expect(right <= l.buttons[@backingInt(titlebar.Button.minimize)].?.x);
     // A press on the widget reaches it, and the window does not move.
@@ -269,4 +270,58 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     // destroy gives the bar back: the title row is as before.
     _ = try h.eval("destroy .titlebar; update");
     try t.expectEqual(bh0, barH(&h));
+}
+
+// ztk#1030: the compositor tells its capabilities.
+test "titlebar: a button that the compositor does not support does not show" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const l = titlebar.Layout.of(400, barH(&h), .{});
+    const min = l.buttons[@backingInt(titlebar.Button.minimize)].?;
+    const max = l.buttons[@backingInt(titlebar.Button.maximize)].?;
+    h.head.decor.caps = .{ .menu = false, .maximize = false, .fullscreen = false, .minimize = false };
+    try h.update();
+    const n = h.head.actions.items.len;
+    // A press at the place of each button is on the title.
+    for ([_]geom.Rect{ min, max }) |r| {
+        h.head.advance(1000);
+        h.head.click(h.win, @floatFromInt(r.x + 4), @floatFromInt(r.y + 4));
+        try h.update();
+        for (h.head.actions.items[n..]) |a| try t.expectEqual(plat.WindowAction.move, a);
+    }
+    const n2 = h.head.actions.items.len;
+    // Button 3 sends no request, and a double click does not maximize.
+    h.head.pointerButton(h.win, 3, true);
+    h.head.pointerButton(h.win, 3, false);
+    try h.update();
+    try t.expectEqual(n2, h.head.actions.items.len);
+    h.head.advance(1000);
+    h.head.click(h.win, 100, 15);
+    h.head.click(h.win, 100, 15);
+    try h.update();
+    for (h.head.actions.items[n2..]) |a| try t.expectEqual(plat.WindowAction.move, a);
+}
+
+// ztk#1030: a suspended window lays out and does not paint.
+test "titlebar: a suspended window paints at its next frame" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const n = h.app.frames;
+    h.head.decor.suspended = true;
+    _ = try h.eval(".f configure -background red; place .f -x 30; update");
+    try t.expectEqual(n, h.app.frames);
+    try t.expectEqualStrings("30", try h.eval("winfo x .f"));
+    try t.expect(h.app.root.?.dirty.paint);
+    // A picture of the window paints it.
+    _ = try h.eval("ztk::snapshot .");
+    try t.expect(h.app.frames > n);
+    const n2 = h.app.frames;
+    _ = try h.eval(".f configure -background blue; update");
+    try t.expectEqual(n2, h.app.frames);
+    h.head.decor.suspended = false;
+    _ = try h.eval("update");
+    try t.expectEqual(n2 + 1, h.app.frames);
+    try t.expect(!h.app.root.?.dirty.paint);
 }

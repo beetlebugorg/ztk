@@ -134,7 +134,11 @@ pub fn screenshot(_: ?*anyopaque, job: ShotJob, req: ShotRequest) bool {
 fn snapshotBase64(it: *ztcl.Interp, path: []const u8, format: Format) ztcl.Error![]const u8 {
     const app = App.of(it);
     if (app.lookup(path) == null) return @import("options.zig").badWindow(it, path);
-    try app.flush();
+    {
+        app.paint_hidden = true;
+        defer app.paint_hidden = false;
+        try app.flush();
+    }
     // The render thread can still have the frame of the flush: wait for
     // it, so the last frame is complete.
     app.flushRender();

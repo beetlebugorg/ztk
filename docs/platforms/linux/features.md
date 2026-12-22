@@ -85,9 +85,17 @@ KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of
 - Click the bar with mouse button 3 to open the window menu of the compositor.
 - Drag an edge or a corner of the window to change its size. Over an edge, the pointer shows the arrows of a resize.
 
+The compositor tells ztk what it can do with a window (`xdg_wm_base` version 5 or later). The bar has no minimize or maximize button when the compositor cannot do it, and mouse button 3 does nothing when the compositor has no window menu.
+
 The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. A full screen window and a window with `wm overrideredirect . 1` have no bar.
 
 Set `ZTK_WAYLAND_CSD=1` to get the title bar of ztk on a compositor that draws frames.
+
+## A window that does not show
+
+A compositor with `xdg_wm_base` version 6 tells ztk when a window does not show, such as a minimized window. ztk then paints no frame of that window. The script, its timers, and `update` go on as before, and the window paints its current state when it shows again. `ztk::snapshot` gives the current state at any time.
+
+A window that takes its size from its content does not open larger than the size that the compositor recommends (version 4 or later), which is most often the screen without its panels. A size of `wm geometry` has no such limit.
 
 ## An icon in the tray
 

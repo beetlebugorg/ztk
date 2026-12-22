@@ -156,6 +156,8 @@ pub const Headless = struct {
     /// The frame that the core draws for each window (`decorations`), and
     /// the requests of that frame (`windowAction`), for the tests.
     decor: plat.Decorations = .{},
+    /// The size of `windowBounds`, for the tests.
+    bounds: geom.Size = .{},
     /// The last area of `titlebarArea`: the height asked for, or -1 when
     /// the system has the bar, the boxes of its widgets, and the count of
     /// the calls. The bar of the system is 28 high, with `tb_left` at the
@@ -425,6 +427,7 @@ pub const Headless = struct {
         .setOrientation = vSetOrientation,
         .setWindowDark = vSetWindowDark,
         .decorations = vDecorations,
+        .windowBounds = vWindowBounds,
         .windowAction = vWindowAction,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
@@ -870,6 +873,10 @@ pub const Headless = struct {
 
     fn vDecorations(ptr: *anyopaque, _: *Window) plat.Decorations {
         return self(ptr).decor;
+    }
+
+    fn vWindowBounds(ptr: *anyopaque, _: *Window) geom.Size {
+        return self(ptr).bounds;
     }
 
     fn vWindowAction(ptr: *anyopaque, _: *Window, a: plat.WindowAction) void {

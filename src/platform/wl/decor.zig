@@ -1,7 +1,8 @@
 //! The parts of xdg-shell and xdg-decoration for the title bar that the
 //! core draws (`titlebar.zig`). `states` reads the state array of
 //! `xdg_toplevel.configure`: an array of 32-bit values in the byte order
-//! of the host. `requestOf` gives the opcode and the argument form of the
+//! of the host. `caps` reads the array of `xdg_toplevel.wm_capabilities`
+//! in the same form. `requestOf` gives the opcode and the argument form of the
 //! `xdg_toplevel` request of each `WindowAction`. The bits of
 //! `plat.Edges` are the values of `xdg_toplevel.resize_edge`, so a
 //! resize sends them with no table.
@@ -16,7 +17,11 @@ const native = @import("builtin").cpu.arch.endian();
 pub const mode_client: u32 = 1;
 pub const mode_server: u32 = 2;
 
-/// The requests of `xdg_toplevel` (xdg-shell version 2).
+/// The version of `xdg_wm_base` that the backend binds at most: 4 has
+/// `configure_bounds`, 5 has `wm_capabilities`, and 6 has the state suspended.
+pub const wm_base_version: u32 = 6;
+
+/// The requests of `xdg_toplevel`.
 pub const op = struct {
     pub const show_window_menu: u16 = 4;
     pub const move: u16 = 5;
@@ -36,10 +41,28 @@ pub fn states(array: []const u8) plat.Decorations {
             2 => d.fullscreen = true,
             4 => d.active = true,
             5, 6, 7, 8 => d.tiled = true,
+            9 => d.suspended = true,
             else => {},
         }
     }
     return d;
+}
+
+/// The capabilities of `xdg_toplevel.wm_capabilities`: each one that the
+/// array does not have is off.
+pub fn caps(array: []const u8) plat.WindowCaps {
+    var c: plat.WindowCaps = .{ .menu = false, .maximize = false, .fullscreen = false, .minimize = false };
+    var i: usize = 0;
+    while (i + 4 <= array.len) : (i += 4) {
+        switch (std.mem.readInt(u32, array[i..][0..4], native)) {
+            1 => c.menu = true,
+            2 => c.maximize = true,
+            3 => c.fullscreen = true,
+            4 => c.minimize = true,
+            else => {},
+        }
+    }
+    return c;
 }
 
 /// The argument form of a request: no argument, the seat and the serial,
@@ -95,4 +118,19 @@ test "titlebar decor: the states of a configure" {
     const none = states(&.{});
     try t.expect(!none.maximized and !none.active);
     try t.expect(states(buf[0..3]).maximized == false);
+}
+
+test "titlebar decor: the state suspended and the capabilities of the compositor" {
+    const t = std.testing;
+    var buf: [16]u8 = undefined;
+    for ([_]u32{ 4, 9, 12, 2 }, 0..) |v, i| std.mem.writeInt(u32, buf[i * 4 ..][0..4], v, native);
+    const d = states(&buf);
+    try t.expect(d.suspended and d.active and d.fullscreen and !d.tiled);
+    try t.expect(!states(buf[0..4]).suspended);
+    // An unknown value gives no capability.
+    try t.expectEqual(plat.WindowCaps{ .menu = false, .maximize = true, .fullscreen = false, .minimize = true }, caps(&buf));
+    // An empty array: the compositor has none of them.
+    try t.expectEqual(plat.WindowCaps{ .menu = false, .maximize = false, .fullscreen = false, .minimize = false }, caps(&.{}));
+    std.mem.writeInt(u32, buf[0..4], 1, native);
+    try t.expect(caps(buf[0..4]).menu);
 }

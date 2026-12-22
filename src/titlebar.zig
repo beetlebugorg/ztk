@@ -14,7 +14,8 @@
 //! and `::titlebar-close-hover` of the class `Toplevel` (and `:root` for ".").
 //!
 //! `hit` is a pure function of the window size, the bar height, and the
-//! state. A band of `edge` logical pixels inside each side of the window
+//! state. A button that the compositor does not support
+//! (`Decorations.caps`) does not show. A band of `edge` logical pixels inside each side of the window
 //! starts a resize, and a corner zone of `corner` pixels along each edge
 //! starts a resize of two edges. A maximized, full screen, or tiled
 //! window, or a window with `wm resizable` off, has no band. The rest of
@@ -75,7 +76,10 @@ pub const Layout = struct {
     /// The box of the title text.
     title: geom.Rect,
 
-    pub fn of(width: i32, bar_h: i32, maximize: bool) Layout {
+    /// The buttons that the bar can show.
+    pub const Show = struct { minimize: bool = true, maximize: bool = true };
+
+    pub fn of(width: i32, bar_h: i32, show: Show) Layout {
         var l: Layout = .{ .width = width, .height = bar_h, .buttons = .{ null, null, null }, .title = .{} };
         const side = @min(button_side, @max(bar_h - 4, 1));
         const y = @divTrunc(bar_h - side, 2);
@@ -83,7 +87,8 @@ pub const Layout = struct {
         var left = width;
         const order = [_]Button{ .close, .maximize, .minimize };
         for (order) |b| {
-            if (b == .maximize and !maximize) continue;
+            if (b == .maximize and !show.maximize) continue;
+            if (b == .minimize and !show.minimize) continue;
             l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
             left = x;
             x -= side + button_gap;
@@ -228,7 +233,15 @@ fn onContent(top: *Widget, x: i32, y: i32) bool {
 fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     const app = top.app;
     const d = decorations(app, top) orelse return null;
-    return .{ .l = Layout.of(top.geom.w, height(top), resizable(app, top)), .d = d };
+    return .{ .l = Layout.of(top.geom.w, height(top), .{
+        .minimize = d.caps.minimize,
+        .maximize = canMaximize(app, top, d),
+    }), .d = d };
+}
+
+/// True when the bar can maximize the window: its size can change, and the compositor supports it.
+fn canMaximize(app: *App, top: *Widget, d: plat.Decorations) bool {
+    return d.caps.maximize and resizable(app, top);
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
@@ -239,7 +252,9 @@ fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
 /// and paints the toplevel again: the content moves below the bar.
 pub fn sync(app: *App, top: *Widget) void {
     const win = app.winOf(top) orelse return;
-    const d = app.platform.decorations(win);
+    var d = app.platform.decorations(win);
+    // The picture does not depend on this state.
+    d.suspended = false;
     const st = &app.wmOf(top).titlebar;
     if (std.meta.eql(st.last, d)) return;
     const bar_changed = (st.last.client and !st.last.fullscreen) != (d.client and !d.fullscreen);
@@ -318,14 +333,14 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                 },
                 .title => if (b.button == 1) {
                     const double = if (st.last_press_ms) |last| b.time_ms -% last <= double_ms else false;
-                    if (double and resizable(app, top)) {
+                    if (double and canMaximize(app, top, lo.d)) {
                         st.last_press_ms = null;
                         app.platform.windowAction(win, if (lo.d.maximized) .unmaximize else .maximize);
                     } else {
                         st.last_press_ms = b.time_ms;
                         app.platform.windowAction(win, .move);
                     }
-                } else if (b.button == 3) {
+                } else if (b.button == 3 and lo.d.caps.menu) {
                     app.platform.windowAction(win, .{ .menu = .{ .x = floor(b.x), .y = floor(b.y) } });
                 },
             }
@@ -415,7 +430,7 @@ fn glyph(app: *App, b: *scene.Builder, r: geom.Rect, which: Button, maximized: b
 
 test "titlebar: hit finds the bar, the buttons, and the edges" {
     const t = std.testing;
-    const l = Layout.of(400, 36, true);
+    const l = Layout.of(400, 36, .{});
     const close = l.buttons[@backingInt(Button.close)].?;
     const max = l.buttons[@backingInt(Button.maximize)].?;
     const min = l.buttons[@backingInt(Button.minimize)].?;
@@ -442,7 +457,7 @@ test "titlebar: hit finds the bar, the buttons, and the edges" {
     try t.expectEqual(Hit.title, hit(l, 300, false, 200, 0));
     try t.expectEqual(Hit.none, hit(l, 300, false, 0, 150));
     // A window that is not resizable has no maximize button.
-    const fixed = Layout.of(400, 36, false);
+    const fixed = Layout.of(400, 36, .{ .maximize = false });
     try t.expect(fixed.buttons[@backingInt(Button.maximize)] == null);
     try t.expect(fixed.buttons[@backingInt(Button.minimize)] != null);
 }
