@@ -255,13 +255,10 @@ pub fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
 }
 
 /// The photo of the option `name`, for a class that has the option.
-/// The first word is the name of the image, as in an image list of `ttk`.
 pub fn photoNamed(w: *const Widget, comptime name: []const u8) ?*const image_mod.Photo {
     const slot = options.maybe(w, name) orelse return null;
     if (!slot.set or slot.text.len == 0) return null;
-    const first = std.mem.trim(u8, slot.text, " ");
-    const end = std.mem.indexOfScalar(u8, first, ' ') orelse first.len;
-    return w.app.images.find(first[0..end]);
+    return w.app.images.find(options.imageName(w, slot.text));
 }
 
 /// The photo of `-image`.

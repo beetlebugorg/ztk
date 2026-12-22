@@ -306,12 +306,11 @@ fn tabAngle(w: *Widget) f64 {
     return @mod(deg, 360);
 }
 
-/// The photo of the `-image` of a tab: the first word of the image
+/// The photo of the `-image` of a tab: the first element of the image
 /// list, or null.
 fn tabPhoto(w: *Widget, t: *const Tab) ?*const @import("../image.zig").Photo {
-    var it = std.mem.tokenizeAny(u8, t.image, " \t\n");
-    const name = it.next() orelse return null;
-    return w.app.images.find(name);
+    if (t.image.len == 0) return null;
+    return w.app.images.find(options.firstElement(w.app.it, t.image));
 }
 
 const tab_gap = 4;
