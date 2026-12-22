@@ -121,7 +121,8 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
             return .{ @floatFromInt(bm.w), @floatFromInt(bm.h) };
         },
         .window => {
-            const c = item.ex().win orelse return .{ 0, 0 };
+            // An item with no window has one pixel, as in wish.
+            const c = item.ex().win orelse return .{ 1, 1 };
             // The size that the window asks for, also before the first
             // update, as Tk gives in the bbox of a new window item.
             if (a.win_width <= 0 or a.win_height <= 0) {
@@ -185,7 +186,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         },
         .image, .bitmap, .window => if (c.len >= 2) {
             const s = pixSize(w, item);
-            const o = items.anchorPixel(item.style.attr.anchor, c[0], c[1], s[0], s[1]);
+            // The pixel of a window item with no window is at its point.
+            const an = if (item.type == .window and item.ex().win == null) .nw else item.style.attr.anchor;
+            const o = items.anchorPixel(an, c[0], c[1], s[0], s[1]);
             extra = .{ o[0], o[1], o[0] + s[0], o[1] + s[1] };
         },
         else => {},

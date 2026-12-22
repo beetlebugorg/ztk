@@ -3806,6 +3806,41 @@ test "canvas: a rectangle or an oval with no outline and no fill has an inside (
     });
 }
 
+test "canvas: the search finds an image, a bitmap, and a window with no content (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create image 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create image 10 10 -anchor nw -image [image create photo]; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create bitmap 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create window 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{10 10 11 11} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create bitmap 10 10 -anchor nw -bitmap error; list [.c bbox all] [ov 27 10 40 20] [ov 26.5 10 40 20] [ov 0 0 10 20] [ov 0 27 40 40] [ov 0 0 40 10]
+            ,
+            "{10 10 27 27} 0 1 0 0 0",
+        },
+        .{
+            \\.c create window 10 10 -anchor nw -window .c.f; list [.c bbox all] [ov 27 10 40 20] [ov 26.5 10 40 20] [ov 0 0 10 20] [ov 0 27 40 40] [ov 0 0 40 10]
+            ,
+            "{10 10 27 27} 0 1 0 0 0",
+        },
+    });
+}
+
 test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
     var h: Harness = undefined;
     try h.init();
