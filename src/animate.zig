@@ -398,6 +398,19 @@ fn remove(app: *App, id: u32) void {
     };
 }
 
+/// Ends the option animations of a widget that goes away: the list has a
+/// pointer to it.
+pub fn forget(app: *App, w: *const Widget) void {
+    const l = &app.opt_anims.list;
+    var i = l.items.len;
+    while (i > 0) {
+        i -= 1;
+        if (l.items[i].widget != w) continue;
+        l.items[i].deinit(app.gpa);
+        _ = l.orderedRemove(i);
+    }
+}
+
 /// Writes the values of each option animation for a time. Returns true
 /// when one still runs. A write can run a script, such as a trace of the
 /// -variable of the widget, and the script can cancel or start
