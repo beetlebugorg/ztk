@@ -1332,6 +1332,40 @@ test "canvas: -dashoffset starts the dashes in the pattern, also with a negative
     });
 }
 
+test "canvas: -smooth raw completes the last curve with the first points" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(runs_proc);
+    // The points of each curve that the PostScript has, with y down.
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 100 -bd 0 -highlightthickness 0 -background white; pack .c; update
+        \\proc curves {type args} {
+        \\    .c delete all
+        \\    .c create $type $args -smooth raw -width 1 {*}[expr {$type eq {polygon} ? {-fill {} -outline black} : {-fill black}}]
+        \\    regsub {.*%%EndProlog} [.c postscript -dialect tk -x 0 -y 0 -width 200 -height 100] {} ps
+        \\    set out {}
+        \\    set pts {}
+        \\    foreach word [regexp -all -inline {[-\d.]+ [-\d.]+(?=\s)|moveto|curveto|setlinecap|setlinejoin} $ps] {
+        \\        if {$word eq {curveto}} {lappend out [join [lrange $pts end-2 end]]; set pts {}} elseif {[string match {* *} $word]} {lappend pts [list [lindex $word 0] [expr {100 - [lindex $word 1]}]]}
+        \\    }
+        \\    return $out
+        \\}
+    );
+    // The curves of wish 8.6.14.
+    try expectAll(&h, &.{
+        .{ "curves line 10 40 50 5 90 40", "{50 5 90 40 10 40}" },
+        .{ "curves line 10 40 50 5 90 40 130 75", "{50 5 90 40 130 75}" },
+        .{ "curves line 10 40 50 5 90 40 130 75 170 40", "{50 5 90 40 130 75} {170 40 10 40 50 5}" },
+        .{ "curves line 10 40 50 5 90 40 130 75 170 40 200 10", "{50 5 90 40 130 75} {170 40 200 10 10 40}" },
+        .{ "curves polygon 10 40 50 5 90 40", "{50 5 90 40 10 40}" },
+        .{ "curves polygon 10 40 50 5 90 40 130 75", "{50 5 90 40 130 75} {10 40 10 40 50 5}" },
+        .{ "curves polygon 10 40 50 5 90 40 130 75 170 40", "{50 5 90 40 130 75} {170 40 10 40 10 40}" },
+        // The window draws the last curve: back at the first point.
+        .{ ".c delete all; .c create line 10 90 100 5 190 90 -smooth raw -width 3 -fill black; expr {[llength [runs 70]] / 2}", "2" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
