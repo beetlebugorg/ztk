@@ -1410,6 +1410,41 @@ test "canvas: a scroll by units or pages moves the origin by whole units" {
     });
 }
 
+test "canvas: the origin keeps to the region and to the scroll increments at each configure, size, scroll, and scan" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc make {args} {destroy .c; canvas .c -width 100 -height 80 -bd 0 -highlightthickness 0 {*}$args; pack .c; update}
+        \\proc at {} {list [.c canvasx 0] [.c canvasy 0]}
+        \\proc drag {dx} {.c scan mark 0 0; .c scan dragto $dx 0}
+    );
+    // Each value is the output of wish 8.6.14.
+    try expectAll(&h, &.{
+        // A region smaller than the window.
+        .{ "make -width 200 -height 200 -scrollregion {20 30 100 100}; at", "20.0 30.0" },
+        .{ "make -width 200 -height 200 -scrollregion {20 30 1000 1000}; at", "20.0 30.0" },
+        .{ "make -width 200 -height 200 -scrollregion {-20 -30 100 100}; at", "-20.0 -30.0" },
+        .{ "make -bd 5 -scrollregion {0 0 1000 1000}; at", "0.0 0.0" },
+        // The increment, at a configure, a scan, and a new size.
+        .{ "make -scrollregion {0 0 1000 1000}; .c xview moveto 0.1; .c configure -xscrollincrement 30; at", "90.0 0.0" },
+        .{ ".c configure -xscrollincrement 70; at", "70.0 0.0" },
+        .{ "make -xscrollincrement 30; .c xview scroll 1 pages; at", "90.0 0.0" },
+        .{ "drag -4; at", "120.0 0.0" },
+        .{ "make -bd 5 -xscrollincrement 10; at", "-5.0 0.0" },
+        .{ "make -xscrollincrement 70 -scrollregion {0 0 1000 1000}; .c xview scroll 25 units; .c configure -width 300; update; list [at] [.c xview]", "{700.0 0.0} {0.7 1.0}" },
+        // -confine.
+        .{ "make -scrollregion {0 0 1000 1000} -confine 0; .c xview moveto -0.5; list [at] [.c xview]", "{-500.0 0.0} {0.0 0.0}" },
+        .{ ".c xview moveto 1.5; list [at] [.c xview]", "{1500.0 0.0} {1.5 1.5}" },
+        .{ "update; at", "1500.0 0.0" },
+        .{ ".c configure -confine 1; at", "900.0 0.0" },
+        .{ "drag -40; at", "900.0 0.0" },
+        .{ "drag 400; at", "0.0 0.0" },
+        // The origin stays when the region goes.
+        .{ ".c xview moveto 0.24; .c configure -scrollregion {}; at", "240.0 0.0" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,

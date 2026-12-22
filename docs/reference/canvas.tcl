@@ -82,7 +82,7 @@ command canvas {
     difference {A `create` that fails uses no ID. In Tk 8.6.16 the next item gets a higher ID.}
     difference {A tag expression has at most 256 levels of `!` and of parentheses. More give the error `too many nested levels in tag search expression`.}
     difference {The errors of the options `-width` and `-state` of the canvas have the `-errorcode` of other widgets, not the one of Tk. With Tcl 8.6, `scan mark` and `postscript -rotate` with a bad value give `TCL VALUE NUMBER`, where Tk gives `TCL VALUE INTEGER` and `TCL VALUE BOOLEAN`.}
-    difference {`-confine`, `-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
+    difference {`-insertborderwidth`, `-selectborderwidth`, `-highlightbackground`, and `-highlightcolor` are stored with no effect.}
     see {scrollbar frame {canvas create} {canvas itemconfigure} {canvas bind}}
     example {
         canvas .draw -width 200 -height 100
