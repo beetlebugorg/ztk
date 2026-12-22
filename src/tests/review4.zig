@@ -121,6 +121,15 @@ test "send: an unknown option is an error at Tk 9.1 (ztk#2387)" {
     try t.expectEqualStrings("0 3", try h.eval("list [catch {send -- sendtest expr 1 + 2} m] $m"));
 }
 
+test "send: send and winfo interps stay with win32, where wish has no send (ztk#2400)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; tk appname sendtest");
+    try t.expectEqualStrings("1", try h.eval("expr {\"sendtest\" in [winfo interps]}"));
+    try t.expectEqualStrings("3", try h.eval("send sendtest expr 1 + 2"));
+}
+
 test "send: a script runs in the application of the caller, with the results of wish" {
     var h: Harness = undefined;
     try h.init();
