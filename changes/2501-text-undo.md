@@ -1,0 +1,1 @@
+- **`text` `edit undo` with a wrapped widget command** (ztk#2501): a command that destroys the text, makes a peer, or fails during the undo no longer damages the memory of the other peers.
