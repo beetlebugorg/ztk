@@ -105,6 +105,7 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
         try d.tag_index.change(gpa, item, &.{}, item.tagNames());
         item.setCoordSlice(try d.coords.alloc(gpa, c.len));
         @memcpy(item.coords(), c);
+        create.orderCorners(item);
         @import("extent.zig").markStale(w, item);
         try d.order.append(gpa, item);
         try @import("layers.zig").placeNew(w, item);
