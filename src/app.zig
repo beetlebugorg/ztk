@@ -474,6 +474,9 @@ pub const App = struct {
     documents: @import("document.zig").State = .{},
     /// The tables of `tk attribtable` (Tk 9.1).
     attribs: @import("attribtable.zig").State = .{},
+    /// Runs at the end of the delete of each widget, after its <Destroy>
+    /// bindings (`jscall.zig`).
+    widget_gone: ?*const fn (app: *App, w: *Widget) void = null,
     /// The controller of the documents (`ztk::documents`).
     doc_controller: @import("documents.zig").Controller = .{},
     /// The drop targets of `tkdnd::drop_target`.

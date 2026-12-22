@@ -129,6 +129,29 @@ fn waitStep(_: *ztk.App) ztcl.Error!bool {
     return true;
 }
 
+/// Calls the JavaScript function `id` of the page with the records of its
+/// arguments (`jscall.zig`). The page gives the result or the message of
+/// an error with `ztk_js_reply` before the end. Gives 0, or 1 for an error.
+extern "env" fn ztk_js_call(id: u32, ptr: [*]const u8, len: usize) i32;
+/// Tells the page to drop the JavaScript function `id`.
+extern "env" fn ztk_js_drop(id: u32) void;
+
+const jscall = @import("jscall.zig");
+/// The commands of the JavaScript functions (`app.call` of `web/ztk.js`).
+var js: jscall = undefined;
+
+/// `ztk_js_call` for `jscall.zig`. No export that the function calls can
+/// suspend, because the frames of the page are on the stack.
+fn jsCall(id: u32, args: []const u8) i32 {
+    const s = Suspend.set(false);
+    defer s.end();
+    return ztk_js_call(id, args.ptr, args.len);
+}
+
+fn jsDrop(id: u32) void {
+    ztk_js_drop(id);
+}
+
 /// The text of the last result or error, for the page.
 var result_buf: std.ArrayListUnmanaged(u8) = .empty;
 
@@ -287,6 +310,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     var pl = head.platform();
     pl.file_dialogs = .{ .open = false, .save = false };
     app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
+    js.init(gpa, app, .{ .call = jsCall, .drop = jsDrop });
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
@@ -348,6 +372,51 @@ fn evalText(text: []const u8, main: bool) i32 {
         return 0;
     } else |_| {
         result_buf.appendSlice(gpa, it.str(it.result) catch "") catch {};
+        return 1;
+    }
+}
+
+/// Runs the command that the items `ptr[0..len]` give (`jscall.zig`), with
+/// no script text. Gives 0 with the result, 1 for an error, or 2 for a
+/// command that can wait: it did not run, and the page calls
+/// `ztk_call_async`. The result of an error has three records: the
+/// message, the `-errorcode`, and the `-errorinfo`.
+export fn ztk_call(ptr: [*]const u8, len: usize) i32 {
+    if (jscall.canWait(ptr[0..len])) return 2;
+    const s = Suspend.set(false);
+    defer s.end();
+    return callItems(ptr[0..len]);
+}
+
+/// `ztk_call` of each command for `WebAssembly.promising`: a wait of the
+/// command suspends the module.
+export fn ztk_call_async(ptr: [*]const u8, len: usize) i32 {
+    const s = Suspend.set(true);
+    defer s.end();
+    if (ready) loadMissingFonts();
+    return callItems(ptr[0..len]);
+}
+
+/// Keeps the item that a JavaScript function of the page gives. Gives
+/// false when the memory ends.
+export fn ztk_js_reply(ptr: [*]const u8, len: usize) bool {
+    return js.setReply(ptr[0..len]);
+}
+
+fn callItems(items: []const u8) i32 {
+    if (!ready) return 1;
+    defer collectAfterEval();
+    if (js.run(items)) |v| {
+        const text = it.str(v) catch "";
+        result_buf.clearRetainingCapacity();
+        result_buf.appendSlice(gpa, text) catch {};
+        return 0;
+    } else |e| {
+        const tcl = e == error.TclError;
+        result_buf.clearRetainingCapacity();
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.result) catch "" else "out of memory") catch {};
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.err.code) catch "NONE" else "NONE") catch {};
+        jscall.putRecord(gpa, &result_buf, if (tcl) it.str(it.last_info) catch "" else "") catch {};
         return 1;
     }
 }

@@ -1,0 +1,2 @@
+<!-- area: Web -->
+- **A page calls Tcl and Tk commands as JavaScript methods** (ztk#1138): `app.tcl.label(".foo", "-text", "Hello World")` and `app.call(...)` run one command with each argument as one word, and no script text. A function is a callback, and its command ends with its widget. A command that waits, such as `tkwait` or `tk_messageBox`, gives a promise, and `app.callAsync(...)` does this for any command. An error throws a `TclError`.

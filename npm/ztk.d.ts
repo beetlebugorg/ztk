@@ -67,6 +67,34 @@ export interface StartOptions {
   log?: (text: string) => void;
 }
 
+/**
+ * An argument of a call: a string, a number, a bigint, or a boolean is
+ * one word, an array is a Tcl list, and a function is a callback. A
+ * callback gets its arguments as strings.
+ */
+export type Word = string | number | bigint | boolean | ((...args: string[]) => unknown) | Word[];
+
+/** The commands that wait for an event or for an answer. A call of one gives a promise. */
+export type WaitCommand =
+  | "tkwait" | "vwait" | "tk_messageBox" | "tk_dialog" | "tk_chooseColor"
+  | "tk_getOpenFile" | "tk_getSaveFile" | "tk_chooseDirectory";
+
+/** Commands of Tcl as methods, and their subcommands as properties. */
+export interface Commands<R> {
+  (...args: Word[]): R;
+  readonly [name: string]: Commands<R>;
+}
+
+/** The type of {@link App.tcl}. */
+export type AppCommands = { readonly [name in WaitCommand]: Commands<Promise<string>> } & { readonly [name: string]: Commands<string> };
+
+/** The error of a call: the message, the `-errorcode`, and the `-errorinfo`. */
+export class TclError extends Error {
+  constructor(message: string, code?: string, info?: string);
+  readonly code: string;
+  readonly info: string;
+}
+
 /** A running ztk app on a canvas. */
 export interface App {
   /** Runs Tcl text in the interpreter of the app. The next frame shows the change. */
@@ -78,6 +106,26 @@ export interface App {
    * else it is `eval`.
    */
   evalAsync(script: string): Promise<EvalResult>;
+  /**
+   * Runs one command with each argument as one word, and gives its result.
+   * No argument is script text. An error throws a {@link TclError}. A
+   * command that waits ({@link WaitCommand}) gives a promise.
+   * @example app.call("label", ".foo", "-text", "Hello World");
+   */
+  call(name: WaitCommand, ...args: Word[]): Promise<string>;
+  call(name: string, ...args: Word[]): string;
+  /**
+   * `call` in a call that can suspend, for a command that waits, such as
+   * a proc that opens a dialog. It needs the JavaScript Promise
+   * Integration of the browser, and else it rejects.
+   */
+  callAsync(name: string, ...args: Word[]): Promise<string>;
+  /**
+   * The commands as methods: `tcl.NAME(...args)` calls `NAME`, and
+   * `tcl.NAME.SUB(...args)` calls `NAME SUB`.
+   * @example app.tcl.button(".b", "-text", "Close", "-command", () => app.destroy());
+   */
+  readonly tcl: AppCommands;
   /** Adds a file by name for `ztk::style load`. */
   addFile(name: string, text: string): boolean;
   /** Gives the window of the script a new logical size. */
