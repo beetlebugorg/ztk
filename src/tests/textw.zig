@@ -1381,3 +1381,13 @@ test "textw: a redo with no step ends the compound action (ztk#2503)" {
         .{ ".t edit undo; .t get 1.0 end-1c", "P" },
     });
 }
+
+test "textw: a new -maxundo drops the oldest steps (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; foreach c {a b c d} {.t insert end $c; .t edit separator}; .t configure -maxundo 2");
+    try expectEvals(&h, &.{
+        .{ "set n 0; while {![catch {.t edit undo}]} {incr n}; list $n [.t get 1.0 end-1c]", "2 ab" },
+    });
+}
