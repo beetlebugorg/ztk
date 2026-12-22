@@ -559,7 +559,9 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
     }
     if (eq(name, "iconify")) {
         if (args.len != 0) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"wm iconify window\"", .{});
-        if (embedded(st) and isWin32(app) and !it.tcl9()) return it.fail("can't iconify {s}: the container does not support the request", .{w.path});
+        // Tk on Windows asks the container, which does not support it.
+        // Tk 9 quotes the name.
+        if (embedded(st) and isWin32(app)) return if (it.tcl9()) it.fail("can't iconify \"{s}\": the container does not support the request", .{w.path}) else it.fail("can't iconify {s}: the container does not support the request", .{w.path});
         if (embedded(st)) return if (it.tcl9()) it.fail("can't iconify \"{s}\": it is an embedded window", .{w.path}) else it.fail("can't iconify {s}: it is an embedded window", .{w.path});
         try checkIconify(app, it, w, st);
         // A withdrawn window becomes iconic, as in Tk.

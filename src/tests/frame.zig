@@ -635,3 +635,16 @@ test "tk inactive: -1 in a safe interpreter, as Tk gives (ztk#2450)" {
     try h.it.allow(@backingInt(ztcl.interp.Capability.interp) | @backingInt(ztcl.interp.Capability.package));
     try std.testing.expectEqualStrings("-1", try h.eval("safe::interpCreate kid; safe::loadTk kid; set r [kid eval {tk inactive}]; safe::interpDelete kid; set r"));
 }
+
+test "wm: iconify of an embedded toplevel with win32 names the container, quoted in Tcl 9 (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; toplevel .t; frame .t.f -container 1; pack .t.f; update; toplevel .t2 -use [winfo id .t.f]");
+    try t.expectEqualStrings("can't iconify .t2: the container does not support the request", try h.evalError("wm iconify .t2"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("can't iconify \".t2\": the container does not support the request", try h.evalError("wm iconify .t2"));
+    // The other systems give the words of Tk on X11.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
+    try t.expectEqualStrings("can't iconify \".t2\": it is an embedded window", try h.evalError("wm iconify .t2"));
+}
