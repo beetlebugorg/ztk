@@ -732,13 +732,11 @@ pub fn arrangeAt(container: *Widget, shown: bool) void {
         // shows while each widget between the text and the parent shows.
         // A window inside the text keeps its map state when the text
         // goes away, as in Tk, where no redisplay runs then (textWind-16.4).
-        var shows = visible and (container.mapped or child.parent == container);
-        if (child.parent) |parent| {
-            var p = container.parent;
-            while (p) |q| : (p = q.parent) {
-                if (q == parent) break;
-                shows = shows and q.mapped;
-            }
+        var shows = visible;
+        var p: ?*Widget = container;
+        while (p) |q| : (p = q.parent) {
+            if (q == child.parent) break;
+            shows = shows and q.mapped;
         }
         if (layout.setGeomIn(container, child, rect, shows) and shown) container.app.paint_moved = true;
     }

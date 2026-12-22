@@ -1843,7 +1843,7 @@ pub const App = struct {
         if (!w.alive()) return;
         // A withdrawn or iconic toplevel is off the screen: it gets Unmap,
         // and Map when it comes back.
-        const mapped = if (!w.isToplevel()) w.mapped and !off else w.mapped and !(app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w));
+        const mapped = app.onScreen(w, off);
         // Only the first map of a toplevel waits: a window that comes back
         // from an icon maps in `update idletasks`.
         const hold = held or (app.hold_maps and w.isToplevel() and mapped and !w.cfg_mapped and !app.wmOf(w).mapped_once);
@@ -1867,6 +1867,15 @@ pub const App = struct {
             w.cfg_mapped = mapped;
             var ev: bind.WidgetEvent = .{ .type = if (mapped) .map else .unmap, .widget = w };
             bind.deliver(app, &ev);
+            if (!w.alive()) return;
+            // A binding of the content put `w` back on the screen: it gets
+            // its Map event too, and the content, which has its events
+            // already, gets no other.
+            if (!mapped and app.onScreen(w, off)) {
+                w.cfg_mapped = true;
+                var back: bind.WidgetEvent = .{ .type = .map, .widget = w };
+                return bind.deliver(app, &back);
+            }
             // A window that maps becomes visible, as X11 reports it.
             if (mapped and w.alive()) {
                 var vis: bind.WidgetEvent = .{ .type = .visibility, .widget = w };
@@ -1892,6 +1901,15 @@ pub const App = struct {
             bind.deliver(app, &ev);
         }
         app.reportContent(w, hold, !mapped);
+    }
+
+    /// True when `w` is mapped, with `off` as in `reportGeometryIn`. A
+    /// window embedded in a text stays mapped while the text is off the
+    /// screen, as in Tk.
+    fn onScreen(app: *App, w: *widget.Widget, off: bool) bool {
+        if (!w.mapped) return false;
+        if (w.isToplevel()) return !(app.wmOf(w).withdrawn or wm_mod.iconicNow(app, w));
+        return !off or (w.cfg_mapped and w.manager == &@import("widgets/textembed.zig").manager);
     }
 
     /// `reportGeometryIn` for each child of `w`.

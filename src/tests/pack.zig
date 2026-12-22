@@ -578,3 +578,38 @@ test "place: the content follows the container and the toplevel off the screen" 
         };
     }
 }
+
+test "pack: a window embedded in a text stays mapped when the text goes off the screen, as in wish (textWind-16.4)" {
+    var h: Harness = .unset;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .o; text .o.t -width 10 -height 3; pack .o.t; frame .o.t.f; button .o.t.f.b -text x; pack .o.t.f.b
+        \\.o.t window create end -window .o.t.f
+        \\foreach w {.o.t .o.t.f .o.t.f.b} {bind $w <Unmap> {lappend log U%W}; bind $w <Map> {lappend log M%W}}
+        \\proc run {script} {
+        \\    set ::log {}
+        \\    uplevel #0 $script
+        \\    set r [lmap w {.o.t .o.t.f .o.t.f.b} {winfo ismapped $w}]
+        \\    update
+        \\    list {*}$r {*}[lmap w {.o.t .o.t.f .o.t.f.b} {winfo ismapped $w}] $::log
+        \\}
+    );
+    for ([_][2][]const u8{ .{ "pack .o", "pack forget .o" }, .{ "grid .o", "grid forget .o" }, .{ "place .o -x 0 -y 0", "place forget .o" }, .{ "wm deiconify .; pack .o", "wm withdraw ." } }) |c| {
+        _ = try h.eval(c[0]);
+        _ = try h.eval("update");
+        try t.expectEqualStrings("0 1 1 0 1 1 U.o.t", try h.eval(try std.fmt.allocPrint(h.it.alloc(), "run {{{s}}}", .{c[1]})));
+        _ = try h.eval(c[0]);
+        try t.expectEqualStrings("1 1 1 M.o.t", try h.eval("lrange [run update] 3 end"));
+    }
+    // A window that scrolls out of the text is not mapped.
+    try t.expectEqualStrings("1 1 1 1 0 0 {U.o.t.f.b U.o.t.f}", try h.eval("run {.o.t insert 1.0 \"a\\nb\\nc\\nd\\ne\\nf\\n\"}"));
+}
+
+test "pack: a binding of <Unmap> that packs the container again gets each event one time, as in wish" {
+    var h: Harness = .unset;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("frame .h; button .h.b -text x; pack .h .h.b; update; set log {}; bind .h.b <Unmap> {lappend log Ub; pack .h; update}; bind .h.b <Map> {lappend log Mb}; bind .h <Unmap> {lappend log Uh}; bind .h <Map> {lappend log Mh}");
+    try t.expectEqualStrings("Ub Mb Uh Mh 1 1", try h.eval("pack forget .h; update; update; list {*}$log [winfo ismapped .h] [winfo ismapped .h.b]"));
+}
