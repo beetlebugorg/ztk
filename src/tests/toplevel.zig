@@ -421,3 +421,27 @@ test "tk_focusNext does not stop in a withdrawn toplevel" {
         };
     }
 }
+
+test "toplevel: one of -width and -height gives the size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "toplevel .t -width 20; update; wm geometry .t", "20x1+0+0" },
+        .{ "toplevel .t -height 30; update; wm geometry .t", "1x30+0+0" },
+        .{ "toplevel .t; update; wm geometry .t", "200x200+0+0" },
+        .{ "toplevel .t -width 20; frame .t.f -width 50 -height 50; pack .t.f; pack propagate .t 0; update; wm geometry .t", "20x1+0+0" },
+        .{ "toplevel .t; frame .t.f -width 50 -height 50; pack .t.f; pack propagate .t 0; update; wm geometry .t", "200x200+0+0" },
+        .{ "toplevel .t; update; .t configure -width 20; update; wm geometry .t", "20x1+0+0" },
+        .{ "toplevel .t; wm geometry .t 100x100; update; .t configure -width 20; update; wm geometry .t", "100x100+0+0" },
+        .{ "toplevel .t; wm minsize .t 40 40; .t configure -width 20; update; wm geometry .t", "40x40+0+0" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
