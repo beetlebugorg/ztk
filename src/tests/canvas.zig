@@ -1517,6 +1517,30 @@ test "canvas: itemcget gives the full word of an option and the pixels of a dist
     });
 }
 
+test "canvas: the errors of scan, -arrowshape, and postscript with -file and -channel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 100 -height 80 -bd 0 -highlightthickness 0; pack .c; update; .c create line 1 1 5 5");
+    try expectAll(&h, &.{
+        .{ ".c scan m 0 0; .c scan d 1 2; list [.c canvasx 0] [.c canvasy 0]", "-10.0 -20.0" },
+    });
+    // The messages of wish 8.6.14.
+    try expectErrors(&h, &.{
+        .{ ".c scan", "wrong # args: should be \".c scan mark|dragto x y ?dragGain?\"" },
+        .{ ".c scan mark 1", "wrong # args: should be \".c scan mark|dragto x y ?dragGain?\"" },
+        .{ ".c scan mark 1 2 3 4", "wrong # args: should be \".c scan mark x y\"" },
+        .{ ".c scan dragto 1 2 3 4", "wrong # args: should be \".c scan dragto x y ?gain?\"" },
+        .{ ".c scan dragto 1 2 x", "expected integer but got \"x\"" },
+        .{ ".c scan x a b c d", "bad scan option \"x\": must be mark or dragto" },
+        .{ ".c scan {} 1 2", "ambiguous scan option \"\": must be mark or dragto" },
+        .{ ".c itemconfigure 1 -arrowshape a", "bad arrow shape \"a\": must be list with three numbers" },
+        .{ ".c itemconfigure 1 -arrowshape {1 2 x}", "bad arrow shape \"1 2 x\": must be list with three numbers" },
+        .{ ".c postscript -file a -channel stdout", "can't specify both -file and -channel" },
+        .{ ".c postscript -channel nochan -file a", "can't specify both -file and -channel" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
