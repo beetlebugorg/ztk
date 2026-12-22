@@ -403,3 +403,21 @@ test "grab current gives the grab for a window of each toplevel" {
         };
     }
 }
+
+test "tk_focusNext does not stop in a withdrawn toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "toplevel .t; button .t.b; pack .t.b; wm withdraw .t; update; list [tk_focusNext .t] [tk_focusNext .t.b] [tk_focusPrev .t]", ".t .t.b .t" },
+        .{ "toplevel .t; button .t.b; pack .t.b; update; list [tk_focusNext .t] [tk_focusNext .t.b]", ".t.b .t.b" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
