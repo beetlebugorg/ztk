@@ -78,12 +78,105 @@ test "callback: the paint of a posted menu runs no read trace" {
     , "1");
 }
 
+test "callback: dump goes on with the tags that its -command leaves" {
+    try expectScript(false,
+        \\text .t
+        \\.t insert end "aaaa bbbb cccc dddd\n"
+        \\.t tag add firsttagname 1.2 1.8
+        \\.t tag add secondtagname 1.4 1.9
+        \\set log {}
+        \\proc cb {k v i} {lappend ::log $k $v $i; .t tag delete firsttagname secondtagname}
+        \\.t dump -tag -command cb 1.0 end
+        \\set log
+    , "tagon firsttagname 1.2");
+}
+
+test "callback: dump goes on with the text that its -command leaves" {
+    try expectScript(false,
+        \\text .t
+        \\.t insert end "aaaa bbbb\nline2\n"
+        \\.t mark unset current
+        \\.t tag add A 1.2 1.4
+        \\set log {}
+        \\proc cb {k v i} {lappend ::log $k $v $i; if {[llength $::log] == 3} {.t insert 1.3 QQ}}
+        \\.t dump -text -tag -command cb 1.0 end
+        \\set log
+    , "text aa 1.0 tagon A 1.2 text aQQa 1.2 tagoff A 1.6 text { bbbb\n} 1.6 text {line2\n} 2.0 text {\n} 3.0");
+}
+
+test "callback: the names of a dump live after the tag" {
+    try expectScript(false,
+        \\text .t
+        \\.t insert end abcdef
+        \\.t tag add firsttagname 1.2 1.4
+        \\set r [.t dump -tag 1.0 end]
+        \\.t tag delete firsttagname
+        \\for {set j 0} {$j < 20} {incr j} {.t tag add [string repeat Z 11]$j 1.0}
+        \\set r
+    , "tagon firsttagname 1.2 tagoff firsttagname 1.4");
+}
+
+test "callback: a dump ends when its -command destroys the text" {
+    try expectScript(false,
+        \\text .t
+        \\.t insert end "abc\ndef\n"
+        \\set log {}
+        \\proc cb {k v i} {lappend ::log $k; destroy .t}
+        \\list [catch {.t dump -text -command cb 1.0 end}] $log [winfo exists .t]
+    , "0 text 0");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
         \\trace add variable v write {.m delete 0 end;#}
         \\list [.m insert 0 checkbutton -label one -variable v] [.m index end]
     , "e001 {}");
+}
+
+test "callback: dump -command runs at the global level" {
+    try expectScript(false,
+        \\text .t
+        \\.t insert end abc
+        \\proc cb {args} {lappend ::r [info level] [uplevel 1 {info exists loc}]}
+        \\proc p {} {set loc 1; .t dump -command cb 1.0 1.1}
+        \\set r {}
+        \\p
+        \\set r
+    , "1 0");
+}
+
+test "callback: an error of dump -command is a background error" {
+    try expectScript(false,
+        \\proc bgerror m {lappend ::r $m}
+        \\text .t
+        \\.t insert end abc\ndef
+        \\set r {}
+        \\set n 0
+        \\lappend r [catch {.t dump -text -command {incr n; error boom;#} 1.0 2.1}] $n
+        \\update
+        \\set r
+    , "0 2 boom boom");
+}
+
+test "callback: dump -command that destroys the text or deletes its lines" {
+    try expectScript(false,
+        \\image create photo i -width 4 -height 4
+        \\set r {}
+        \\foreach {what change} {-text {destroy .t} -window {destroy .t} -image {destroy .t} -mark {.t delete 1.0 end}} {
+        \\    catch {destroy .t}
+        \\    text .t
+        \\    .t insert end one\ntwo\nthree
+        \\    frame .t.f
+        \\    .t window create 2.1 -window .t.f
+        \\    .t image create 2.2 -image i
+        \\    .t mark set m 3.2
+        \\    set n 0
+        \\    .t dump $what -command "incr n; $change;#" 2.0 end
+        \\    lappend r $n
+        \\}
+        \\set r
+    , "1 1 1 1");
 }
 
 test "callback: menu invoke runs no -command when its trace leaves no entry" {
@@ -116,4 +209,21 @@ test "callback: a trace that adds an entry during menu add keeps the clones equa
         \\}
         \\set r
     , "C X C X");
+}
+
+test "callback: dump -command gives the result of its last script" {
+    try expectScript(false,
+        \\proc bgerror m {}
+        \\text .t
+        \\.t insert end "abc\ndef\nghi"
+        \\proc cb args {if {[incr ::n] == 2} {error x}; return R$::n}
+        \\set n 0
+        \\set r [list [.t dump -text -command cb 1.0 end]]
+        \\set n 0
+        \\lappend r [.t dump -text -command cb 1.0 2.1] [.t dump -image -command cb 1.0 end]
+        \\proc cb args {destroy .t; return Z}
+        \\lappend r [.t dump -text -command cb 1.0 end]
+        \\update
+        \\set r
+    , "R4 {} {} Z");
 }

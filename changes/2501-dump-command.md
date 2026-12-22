@@ -1,0 +1,1 @@
+- **`text` `dump -command`** (ztk#2501): the dump goes on with the text, the tags, and the marks that the command leaves, as in Tk. A command that deleted a tag gave a crash or text of freed memory. The command runs at the global level, and its error is a background error. The result of the dump is the result of the last command.
