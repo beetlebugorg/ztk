@@ -341,7 +341,7 @@ test "entry2: a delete key in a readonly or disabled ttk entry moves the insert 
         \\proc keys {c st} {
         \\    $c .e; pack .e; .e insert 0 {ab cde}; focus .e; update
         \\    set r {}
-        \\    foreach k {BackSpace Delete Control-h Control-d} {
+        \\    foreach k $::keys {
         \\        .e configure -state normal; .e icursor 3; .e selection range 1 4; .e configure -state $st
         \\        event generate .e <$k>; update
         \\        lappend r [.e get] [.e index insert] [.e selection present]
@@ -350,12 +350,15 @@ test "entry2: a delete key in a readonly or disabled ttk entry moves the insert 
         \\    return $r
         \\}
     );
+    // Control-h and Control-d are bindings of X11, and only a ztk for Linux has them (`linux_bindings` of entry.zig).
+    const linux = @import("builtin").os.tag == .linux;
+    _ = try h.eval(if (linux) "set keys {BackSpace Delete Control-h Control-d}" else "set keys {BackSpace Delete}");
     for ([_][]const u8{ "readonly", "disabled" }) |st| {
         var buf: [64]u8 = undefined;
         for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c|
-            try t.expectEqualStrings("{ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+            try t.expectEqualStrings(if (linux) "{ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1 {ab cde} 1 1" else "{ab cde} 1 1 {ab cde} 1 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
         for ([_][]const u8{ "entry", "spinbox" }) |c|
-            try t.expectEqualStrings("{ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
+            try t.expectEqualStrings(if (linux) "{ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1 {ab cde} 3 1" else "{ab cde} 3 1 {ab cde} 3 1", try h.eval(try std.fmt.bufPrint(&buf, "keys {s} {s}", .{ c, st })));
     }
     // Tab into a combobox that does not take text keeps its cursor.
     try t.expectEqualStrings("0 1 0 1", try h.eval("ttk::combobox .c; button .b; pack .b .c; .c insert 0 abc; .c icursor 1; set r {}; foreach s {readonly disabled} {.c configure -state $s; event generate .c <<TraverseIn>>; lappend r [.c selection present] [.c index insert]}; set r"));

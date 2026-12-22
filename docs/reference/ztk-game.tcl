@@ -84,6 +84,7 @@ command ztk::game {
                 proc spin {dt} { while 1 {} }
                 ztk::game loop -update spin -budget 1000
                 ztk::game step
+                update
                 list $::err [dict get [ztk::game info] running]
             } {{ZTK GAME BUDGET} 0}
             error {ztk::game loop -budget -1} {expected a count of 0 or more but got "-1"} {ZTK GAME BUDGET}
