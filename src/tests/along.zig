@@ -8,6 +8,8 @@
 const std = @import("std");
 const Harness = @import("../testing.zig").Harness;
 const canvas = @import("../canvas/canvas.zig");
+const along = @import("../canvas/along.zig");
+const xform = @import("../canvas/xform.zig");
 const t = std.testing;
 
 const setup =
@@ -630,4 +632,76 @@ test "canvas along: the export of an artboard has the text on its path" {
         .{ ".c itemconfigure on -spans {{Te fill #ff0000} xt}; regexp -all {<textPath } [.c svg -artboard page]", "2" },
         .{ "string range [.c pdf -artboard page] 0 4", "%PDF-" },
     });
+}
+
+test "canvas along: index on the inner side of a curve takes the nearest character" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create oval 140 40 260 160 -tags base
+        \\.c create text 0 0 -along base -anchor w -justify left -text "mmmmmmmm\nmmmmmmmm" -tags on
+    );
+    const w = h.app.find(".c").?;
+    const item = canvas.dataOf(w).store.get(2).?;
+    var wk = (try along.Walk.init(w, item, 1)).?;
+    var seen: usize = 0;
+    while (wk.next()) |u| {
+        const b = u.box(&wk);
+        const at = wk.tc.starts[u.line] + u.cluster;
+        // Both points are nearer to this middle than to the next one, and
+        // in the second line they are in the box of a neighbor too.
+        for ([_]f64{ -0.7, 0, 0.7 }) |k| {
+            const q = xform.apply(u.m, k * u.half, (b[1] + b[3]) / 2);
+            try t.expectEqual(at, along.byteAt(w, item, q[0], q[1]));
+            seen += 1;
+        }
+    }
+    try t.expectEqual(@as(usize, 48), seen);
+}
+
+test "canvas along: the marks of a text with spans have the size and the place of a level text" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c configure -insertbackground red -insertwidth 2 -selectbackground red
+        \\set list {{ab} {CD font {Helvetica 40}} {ef baseline 5}}
+        \\.c create line 0 100 400 100 -tags base -fill {}
+        \\.c create text 0 0 -spans $list -along base -alongoffset 50 -anchor w -tags on
+        \\.c create text 50 200 -anchor w -spans $list -tags level
+        \\focus -force .c
+        \\proc caret {tag at} { .c select clear; .c focus $tag; .c icursor $tag $at; update }
+        \\proc sel {tag a b} { .c focus {}; .c select from $tag $a; .c select to $tag $b; update }
+        \\proc rule {tag} {
+        \\  .c select clear; .c focus {}; .c itemconfigure all -fill {}
+        \\  .c itemconfigure $tag -fill black -spans {{ab} {{   } fill #ff0000 underline 1 baseline 4} {CD font {Helvetica 40}}}; update
+        \\}
+    );
+    // Each script marks the text on the path, and then the level text.
+    for ([_][2][]const u8{
+        .{ "caret on 0", "caret level 0" },
+        .{ "caret on 2", "caret level 2" },
+        .{ "caret on 4", "caret level 4" },
+        .{ "caret on 6", "caret level 6" },
+        // The end of a span, and a part of two spans.
+        .{ "sel on 0 1", "sel level 0 1" },
+        .{ "sel on 1 4", "sel level 1 4" },
+        // Only the underline is red: the span has no other glyph.
+        .{ "rule on", "rule level" },
+    }) |c| {
+        _ = try h.eval(c[0]);
+        const a = red(&h) orelse return error.NoMark;
+        // The base line of the text on the path is at y = 100.
+        try t.expect(a[1] < 101 and a[3] < 150);
+        _ = try h.eval(c[1]);
+        const b = red(&h) orelse return error.NoMark;
+        try t.expect(b[1] > 140);
+        errdefer std.debug.print("{s}: {any} and {any}\n", .{ c[0], a, b });
+        try t.expectApproxEqAbs(b[0], a[0], 2);
+        try t.expectApproxEqAbs(b[2], a[2], 2);
+        try t.expectApproxEqAbs(b[3] - b[1], a[3] - a[1], 2);
+        // The rule is one pixel under its own base line, y = 96.
+        if (std.mem.startsWith(u8, c[0], "rule")) try t.expect(a[1] > 95.4 and a[3] < 99.6);
+    }
 }

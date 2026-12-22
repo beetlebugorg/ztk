@@ -826,22 +826,25 @@ pub fn dist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
 }
 
 /// The byte index of the character at the nearest unit to a point of the
-/// canvas. Past the end of the last unit of a line, the index is the end
-/// of the line.
+/// canvas. On the inner side of a curve the boxes of the units of the next
+/// lines lie over each other: at the same distance, the unit whose middle
+/// is nearest counts. Past the end of the last unit of a line, the index
+/// is the end of the line.
 pub fn byteAt(w: *Widget, item: *ItemT, x: f64, y: f64) usize {
     const inv = if (item.style.attr.transform) |m| xform.invert(m) orelse return 0 else xform.identity;
     const pt = xform.apply(inv, x, y);
     var wk = (Walk.init(w, item, 1) catch null) orelse return 0;
     var best: f64 = std.math.inf(f64);
-    var best_x: f64 = std.math.inf(f64);
+    var best_mid: f64 = std.math.inf(f64);
     var at: usize = 0;
     while (wk.next()) |u| {
         const q = local(u.m, pt[0], pt[1]);
-        const d = items.boxDist(u.box(&wk), q[0], q[1]);
-        const dx = @max(@abs(q[0]) - u.half, 0);
-        if (!(d < best or (d == best and dx < best_x))) continue;
+        const b = u.box(&wk);
+        const d = items.boxDist(b, q[0], q[1]);
+        const mid = std.math.hypot(q[0], q[1] - (b[1] + b[3]) / 2);
+        if (!(d < best or (d == best and mid < best_mid))) continue;
         best = d;
-        best_x = dx;
+        best_mid = mid;
         const start = wk.tc.starts[u.line];
         const run = &wk.tc.runs[u.line];
         const past = u.end == run.glyphs.len and !u.rtl and q[0] >= u.half;
