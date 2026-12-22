@@ -1,0 +1,1 @@
+- **`text` `wordstart` and `wordend`** (ztk#2503): an embedded window or image does not end a word, as in Tk.

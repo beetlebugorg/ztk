@@ -293,25 +293,43 @@ fn modifiers(c: Ctx, start: Pos, s: []const u8) Error!Pos {
     }
 }
 
+/// The character of an embedded window or image.
+const embed_char = 0xFFFC;
+
 /// The start of the word at `p`: the first character of the run of word
-/// characters in its line, or `p` at a character of no word.
+/// characters in its line, or the character itself when it is in no word.
+/// As in Tk, an embed does not end a word, and the search at an embed
+/// goes on with the character before it.
 pub fn wordStart(buf: *const Buffer, p: Pos) Pos {
     if (p.line >= buf.lineCount()) return p;
-    if (!isWordChar(buf.charAt(p))) return p;
     var q = p;
-    while (q.ch > 0 and isWordChar(buf.charAt(.{ .line = q.line, .ch = q.ch - 1 }))) q.ch -= 1;
-    return q;
+    var in_word = false;
+    while (true) {
+        const c = buf.charAt(q);
+        if (c != embed_char) {
+            if (!isWordChar(c)) {
+                if (in_word) q.ch += 1;
+                return q;
+            }
+            in_word = true;
+        }
+        if (q.ch == 0) return q;
+        q.ch -= 1;
+    }
 }
 
 /// The position after the word at `p`, or the next character at a
-/// character of no word.
+/// character of no word. As in Tk, an embed does not end a word.
 pub fn wordEnd(buf: *const Buffer, p: Pos) Pos {
     if (p.line >= buf.lineCount()) return p;
-    if (!isWordChar(buf.charAt(p))) return buf.forward(p, 1);
     var q = p;
-    const n = buf.lineChars(q.line);
-    while (q.ch < n and isWordChar(buf.charAt(q))) q.ch += 1;
-    return q;
+    var in_word = false;
+    while (true) : (q.ch += 1) {
+        const c = buf.charAt(q);
+        if (c == embed_char) continue;
+        if (!isWordChar(c)) return if (in_word) q else buf.forward(q, 1);
+        in_word = true;
+    }
 }
 
 /// The text of a position: `line.char` with the line from 1, in the view

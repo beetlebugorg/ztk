@@ -1354,3 +1354,20 @@ test "textw: replace keeps the insert cursor in the range (ztk#2503)" {
         .{ ".t delete 1.0 end; .t insert end 0123456789; .t window create 1.4 -window [frame .t.f]; .t mark set insert 1.5; .t replace 1.2 1.8 XYZ; .t index insert", "1.4" },
     });
 }
+
+test "textw: a word goes on over an embedded window (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 {ab cd ef}; foreach {i w} {1.1 .f 1.4 .g} {frame $w; .t window create $i -window $w}; proc W i {list [.t index \"$i wordstart\"] [.t index \"$i wordend\"]}");
+    try expectEvals(&h, &.{
+        .{ "W 1.0", "1.0 1.3" },
+        .{ "W 1.1", "1.0 1.3" },
+        .{ "W 1.2", "1.0 1.3" },
+        .{ "W 1.3", "1.3 1.4" },
+        .{ "W 1.4", "1.3 1.7" },
+        .{ "W 1.5", "1.4 1.7" },
+        .{ "W 1.9", "1.8 1.10" },
+        .{ ".t delete 1.0 end; .t insert 1.0 {a.- ef}; foreach {i w} {1.2 .h 1.0 .i} {frame $w; .t window create $i -window $w}; list [W 1.0] [W 1.1] [W 1.2] [W 1.3]", "{1.0 1.2} {1.0 1.2} {1.2 1.3} {1.2 1.5}" },
+    });
+}
