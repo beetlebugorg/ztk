@@ -560,7 +560,8 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
     const p = try bind.parsePattern(it, try it.str(args[1]));
     switch (p.type) {
         .key_press, .key_release, .button_press, .button_release, .motion, .enter, .leave, .virtual, .mouse_wheel => {},
-        else => return it.fail("requested illegal events; only key, button, motion, enter, leave, and virtual events may be used", .{}),
+        // A query of an event that no binding can have is empty.
+        else => if (args.len == 3) return it.failCode("TK CANVAS BAD_EVENTS", "requested illegal events; only key, button, motion, enter, leave, and virtual events may be used", .{}),
     }
     if (args.len == 2) {
         const v = d.bindings.getValue(tag, p) orelse return Value.empty;
