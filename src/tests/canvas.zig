@@ -186,6 +186,11 @@ test "canvas: coordinates, bbox, find, tags, and text editing as in wish" {
         .{ ".c find withtag {!foo}", "2 3 4 5 6 7 8" },
         .{ ".c find withtag {foo^bar}", "2 3 4 5 6 7 8" },
         .{ ".c find withtag {(foo||bar)&&!foo}", "2 3 4 5 6 7 8" },
+        .{ ".c addtag baz withtag 2; .c find withtag {foo&&baz||bar}", "1" },
+        .{ ".c dtag 2 baz; .c find withtag all", "1 2 3 4 5 6 7 8" },
+        // `all` in an expression is a plain tag, as in wish 8.6.16 and 9.1.0.
+        .{ ".c find withtag {!all}", "1 2 3 4 5 6 7 8" },
+        .{ ".c find withtag {all&&foo}", "" },
         .{ ".c dtag 1 bar; .c gettags 1", "foo" },
         .{ ".c type 7", "text" },
         .{ ".c insert 7 2 XX; .c itemcget 7 -text", "heXXllo" },

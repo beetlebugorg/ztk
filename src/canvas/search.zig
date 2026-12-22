@@ -31,7 +31,8 @@ const Search = struct {
 
     fn has(s: *const Search, item: *const ItemT, t: []const u8) bool {
         if (std.mem.eql(u8, t, "current")) return s.d.current == item;
-        if (std.mem.eql(u8, t, "all")) return true;
+        // `all` alone is `Query.all`. In an expression it is a plain tag,
+        // as in Tk: `!all` gives each item with no tag of that name.
         return item.hasTag(t);
     }
 
