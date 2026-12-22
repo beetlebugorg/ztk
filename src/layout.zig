@@ -270,15 +270,18 @@ fn measureNode(w: *Widget) void {
     if (w.class.ttk and !std.mem.eql(u8, w.class.tk_class, "TFrame") and !std.mem.eql(u8, w.class.tk_class, "TLabelframe")) {
         if (@import("ttk/style.zig").layoutSize(w.app, w)) |s| size = s;
     }
-    // As in Tk, a container with content, with propagation off, and with
-    // no size of its own makes no request. It keeps the requested size
-    // that it had when the propagation went off.
     // A container with `display: flex` in its style manages its children
     // with no manager before its measure.
     flex.sync(w);
     const content = hasContent(w);
     if (content) w.keep_req = false;
-    if (!w.keep_req and (size.w > 0 or size.h > 0 or !content or propagates(w))) setReq(w, size);
+    // As in Tk, the last content that went away does not change the
+    // request. A new own size does: a configure requests it at once in Tk.
+    const own_new = w.own_due or size.w != w.own.w or size.h != w.own.h;
+    if ((own_new or !w.keep_req) and (size.w > 0 or size.h > 0 or !content or propagates(w))) setReq(w, size);
+    if (own_new) w.keep_req = false;
+    w.own = size;
+    w.own_due = false;
     if (w.container_manager) |m| m.measure(w) else holdWidth(w, old.w, old_lw);
     if (w.shared_manager) |m| m.measure(w);
     if (w.class.req_floor) |f| {
