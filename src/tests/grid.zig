@@ -281,3 +281,42 @@ test "grid: the settings of a container work with the content of pack" {
         };
     }
 }
+
+test "grid: the words of a row with windows that the grid has already" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc cells {} { lmap w {.a .b .c .d} { set i [grid info $w]; if {$i eq ""} { set _ - } else { set _ [dict get $i -column],[dict get $i -row],[dict get $i -columnspan],[dict get $i -rowspan] } } }
+        \\proc rows args {
+        \\    destroy .a .b .c .d; frame .a; frame .b; frame .c; frame .d
+        \\    foreach r $args { if {[catch {grid {*}$r} e]} { return $e } }
+        \\    cells
+        \\}
+    );
+    const none = "can't find slave to extend with \"^\"";
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        // A window that has a place does not move the next new one.
+        .{ "rows {.a -column 2} {.a .b .c}", "2,0,1,1 0,1,1,1 1,1,1,1 -" },
+        .{ "rows {.a .b .c} {.a .d}", "0,0,1,1 1,0,1,1 2,0,1,1 0,1,1,1" },
+        .{ "rows {.a .b .c} {remove .b} {.b .d}", "0,0,1,1 1,0,1,1 2,0,1,1 1,1,1,1" },
+        // The words - after it do not change its span.
+        .{ "rows {.a -column 2} {.b .a - .c}", "2,0,1,1 0,1,1,1 1,1,1,1 -" },
+        // ^ goes after the place of the window before it.
+        .{ "rows {.a .b} {.c -row 1 -column 1} {.c .d ^}", "0,0,1,1 1,0,1,1 1,1,1,2 0,2,1,1" },
+        .{ "rows {.a .b .d} {.c -row 1 -column 1} {.c - ^}", "0,0,1,1 1,0,1,1 1,1,1,1 2,0,1,2" },
+        .{ "rows {.a .c .d} {^ .a ^}", "0,0,1,2 - 1,0,1,2 2,0,1,1" },
+        // A window extends when the run of ^ is as wide as it is.
+        .{ "rows {.a .b} {.c -columnspan 2} {^ ^ .d}", "0,0,1,1 1,0,1,1 0,1,2,2 2,2,1,1" },
+        .{ "rows {.a .b} {.c -columnspan 2} {^ .d}", none },
+        .{ "rows {.a .b} {.c -columnspan 2} {.d ^}", none },
+        .{ "rows {.c - x} {.c .c .b ^ -column 0}", none },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
