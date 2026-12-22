@@ -60,7 +60,9 @@ int main(int argc, char **argv) {
     printf("strict motif: %d\n", Tk_StrictMotif(top));
     printf("inactive time known: %d\n", Tk_GetUserInactiveTime(d) >= -1);
     Tk_ResetUserInactiveTime(d);
-    Tk_FreeXId(d, 0);
+#if TK_MAJOR_VERSION < 9
+    Tk_FreeXId(d, 0); /* Tk 9 removed it */
+#endif
     Tcl_DeleteInterp(it);
     return 0;
 }
@@ -408,4 +410,4 @@ Gives back an X resource id. Tk 8.6 and later keep no list, so it does nothing.
 
 **Errors.** None.
 
-**Versions.** Tk 8.6, 9.0, and 9.1.
+**Versions.** Tk 8.6 only. Tk 9.0 removed it.

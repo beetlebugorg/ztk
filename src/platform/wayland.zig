@@ -593,6 +593,7 @@ pub const Wayland = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .setMaxSize = vSetMaxSize,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -1398,6 +1399,14 @@ pub const Wayland = struct {
         const w = self(ptr);
         const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
         w.req(top, 8, .{ size.w, size.h });
+    }
+
+    /// `xdg_toplevel.set_max_size`: the size of the window geometry, 0 for no limit.
+    /// It applies at the next commit.
+    fn vSetMaxSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
+        const w = self(ptr);
+        const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
+        w.req(top, 7, .{ size.w, size.h });
     }
 
     fn vNowUs(_: *anyopaque) i64 {

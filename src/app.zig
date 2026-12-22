@@ -22,6 +22,7 @@ const grid = @import("grid.zig");
 const geom = @import("base/geom.zig");
 const paint = @import("paint.zig");
 const scene_mod = @import("scene.zig");
+const titlebar = @import("titlebar.zig");
 const wm_mod = @import("wm.zig");
 const render_thread = @import("render/thread.zig");
 const anim = @import("anim.zig");
@@ -1992,14 +1993,36 @@ pub const App = struct {
     /// toplevel whose geometry does not propagate (`pack propagate . 0`)
     /// keeps the least size of Tk, 1x1. The backend gets the size when it
     /// changes, also a size of `wm minsize` from before the window.
+    /// The largest size goes too: the size of `wm maxsize`, or none. The
+    /// sizes of the script get the height of the drawn title bar, and a
+    /// window that is not resizable keeps its size (`titlebar.frameLimits`)
+    /// on a backend with `setMaxSize`.
     fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
+        const lim = wm_mod.sizeLimits(app, top);
         const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) .{
-            .w = std.math.clamp(top.req.w, 1, wm_mod.sizeLimits(app, top)[1].w),
-            .h = std.math.clamp(top.req.h, 1, wm_mod.sizeLimits(app, top)[1].h),
+            .w = std.math.clamp(top.req.w, 1, lim[1].w),
+            .h = std.math.clamp(top.req.h, 1, lim[1].h),
         } else .{ .w = 1, .h = 1 };
-        if (wms.min_sent) |old| if (old.w == want.w and old.h == want.h) return;
-        wms.min_sent = want;
-        app.platform.vtable.setMinSize(app.platform.ptr, win, want);
+        const f = titlebar.frameLimits(.{
+            .min = want,
+            .min_from_script = wms.minsize_set,
+            .max = if (wms.maxsize_set) lim[1] else null,
+            // Win32 and X11 keep a least size that clamps a later shrink, so
+            // a fixed size goes only to a backend with a largest size.
+            .resizable = if (app.platform.vtable.setMaxSize != null) wms.resizable else .{ true, true },
+            .current = .{ .w = top.geom.w, .h = top.geom.h },
+            .bar = titlebar.height(top),
+        });
+        if (app.platform.vtable.setMaxSize) |set| {
+            const same = if (wms.max_sent) |old| old.w == f.max.w and old.h == f.max.h else false;
+            if (!same) {
+                wms.max_sent = f.max;
+                set(app.platform.ptr, win, f.max);
+            }
+        }
+        if (wms.min_sent) |old| if (old.w == f.min.w and old.h == f.min.h) return;
+        wms.min_sent = f.min;
+        app.platform.vtable.setMinSize(app.platform.ptr, win, f.min);
     }
 
     /// Restyles a toplevel when its width crossed a `min-width` or
