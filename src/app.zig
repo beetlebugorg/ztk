@@ -500,6 +500,8 @@ pub const App = struct {
     compact_base: usize = 0,
     /// Counts the arrange calls of the layout pass, for the tests.
     arrange_count: u64 = 0,
+    /// Counts the containers that `containerCheck` looked at, for the tests.
+    container_checks: u64 = 0,
     /// The count of widgets that the paint visited, for the tests.
     paint_count: u64 = 0,
     /// True when a widget has the style flag. `restyle` clears it.
@@ -1305,6 +1307,7 @@ pub const App = struct {
                 p.dirty.layout = true;
             };
             for (w.children.items) |c| c.dirty.style = true;
+            if (old.flex.container != new.flex.container or !std.meta.eql(old.flex.container_name, new.flex.container_name)) app.containerChanged(w);
             anim.keyframes(app, w, now);
         } else if (sheet and anim.transitionOf(app, w) != null) {
             // A transition runs to the new style: it ends at once.
@@ -2028,8 +2031,67 @@ pub const App = struct {
         const sig = app.styles.sizeSignature(.{ @floatFromInt(@max(top.geom.w, 0)), @floatFromInt(@max(top.geom.h, 0)) });
         if (wms.media_sig) |old| if (old == sig) return;
         wms.media_sig = sig;
+        app.styles.size_gen +%= 1;
         markStyleTree(top, true);
         app.restyle();
+    }
+
+    /// The most passes of `containerCheck`.
+    const max_container_passes = 8;
+
+    /// Restyles the widgets of each container of `top` whose size crossed
+    /// a limit of an `@container` rule, and lays the window out again.
+    /// With no such rule or no container it does nothing.
+    ///
+    /// The width that a query asks about does not depend on the content
+    /// of its container (`layout.contain`), so a query of a container
+    /// settles in one pass, and nested containers need one pass for each
+    /// level. A layout around the container can still make a loop, as a
+    /// column that wraps by the height of the container does. The count
+    /// of passes ends it at the layout of the last pass.
+    fn containerCheck(app: *App, top: *widget.Widget, wms: anytype) void {
+        if (app.styles.container_conds.items.len == 0 or app.styles.queries.count() == 0) return;
+        var n: u8 = 0;
+        while (n < max_container_passes) : (n += 1) {
+            var changed = false;
+            var it = app.styles.queries.iterator();
+            while (it.next()) |e| {
+                const w = e.key_ptr.*;
+                if (w.toplevel() != top) continue;
+                app.container_checks += 1;
+                const sig = app.styles.containerSignature(w);
+                if (e.value_ptr.*) |old| if (old == sig) continue;
+                // The first size of a container starts no transition.
+                if (e.value_ptr.* == null) cutStyleTree(w);
+                e.value_ptr.* = sig;
+                for (w.children.items) |c| if (!c.isToplevel()) markStyleTree(c, false);
+                changed = true;
+            }
+            if (!changed) return;
+            app.styles.size_gen +%= 1;
+            app.restyle();
+            _ = layout.run(top);
+            app.fitTop(top, wms);
+        }
+    }
+
+    /// The styles below a container change at once at the next restyle.
+    fn cutStyleTree(w: *widget.Widget) void {
+        for (w.children.items) |c| if (!c.isToplevel()) {
+            c.dirty.sheet = true;
+            cutStyleTree(c);
+        };
+    }
+
+    /// Follows a change of `container-type` or `container-name` of `w`:
+    /// the widgets below it can have another container.
+    fn containerChanged(app: *App, w: *widget.Widget) void {
+        if (w.style.flex.container == .normal) {
+            _ = app.styles.queries.remove(w);
+        } else app.styles.queries.put(app.gpa, w, null) catch {};
+        if (app.styles.container_conds.items.len > 0) {
+            for (w.children.items) |c| if (!c.isToplevel()) markStyleTree(c, false);
+        }
     }
 
     fn markStyleTree(w: *widget.Widget, root: bool) void {
@@ -2101,6 +2163,7 @@ pub const App = struct {
         app.stats.end(.layout, wall.*());
         app.fitTop(top, wms);
         app.mediaCheck(top, wms);
+        app.containerCheck(top, wms);
         // A live region whose text changed is spoken (ztk#2466).
         if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, win);
         app.syncMinSize(top, wms, win);
@@ -2121,6 +2184,7 @@ pub const App = struct {
             _ = layout.run(top);
             app.fitTop(top, wms);
             app.mediaCheck(top, wms);
+            app.containerCheck(top, wms);
             app.syncMinSize(top, wms, win);
             top.dirty.measure = false;
             top.dirty.layout = false;

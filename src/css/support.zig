@@ -98,6 +98,7 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         .grid_template_areas => if (value_mod.parseGridAreas(value) == null) return std.fmt.bufPrint(buf, "{s}: the areas must be rows of the same length, and each name a rectangle", .{name}) catch null,
         .grid_auto_flow => if (value_mod.parseGridFlow(value) == null) return std.fmt.bufPrint(buf, "{s}: must be row or column, and dense", .{name}) catch null,
         .grid_area => if (value_mod.parseGridArea(value) == null) return std.fmt.bufPrint(buf, "{s}: only the name of an area is supported", .{name}) catch null,
+        .container_type, .container_name, .container => return container(buf, name, prop, value),
         .aspect_ratio => if (value_mod.parseRatio(value) == null) {
             for (value) |t| if (t == .function or (t == .ident and value.len == 1 and (std.ascii.eqlIgnoreCase(t.ident, "inherit") or std.ascii.eqlIgnoreCase(t.ident, "initial")))) return null;
             return std.fmt.bufPrint(buf, "{s}: must be auto, or a ratio such as 16 / 9", .{name}) catch null;
@@ -142,6 +143,33 @@ pub fn check(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token
         },
         else => {},
     };
+    return null;
+}
+
+/// `container-type`, `container-name`, and `container: NAME / TYPE`.
+fn container(buf: []u8, name: []const u8, prop: parse.Prop, value: []const Token) ?[]const u8 {
+    var slash = value.len;
+    for (value, 0..) |t, i| switch (t) {
+        .function => return null,
+        .ident => |w| if (value.len == 1 and (std.ascii.eqlIgnoreCase(w, "inherit") or std.ascii.eqlIgnoreCase(w, "initial"))) return null,
+        .delim => |d| if (d == '/' and prop == .container and slash == value.len) {
+            slash = i;
+        },
+        else => {},
+    };
+    const kind: ?[]const Token = if (prop == .container_type) value else if (slash < value.len) value[slash + 1 ..] else null;
+    if (kind) |k| if (value_mod.parseContainerType(k) == null) return std.fmt.bufPrint(buf, "{s}: the type must be normal, size, or inline-size", .{name}) catch null;
+    if (prop == .container_type) return null;
+    var words: usize = 0;
+    for (value[0..slash]) |t| switch (t) {
+        .whitespace => {},
+        .ident => |w| {
+            words += 1;
+            if (!parse.nameOk(w) and !(std.ascii.eqlIgnoreCase(w, "none") and trim(value[0..slash]).len == 1)) return std.fmt.bufPrint(buf, "{s}: {s} is not the name of a container", .{ name, w }) catch null;
+        },
+        else => words = 0,
+    };
+    if (words == 0) return std.fmt.bufPrint(buf, "{s}: the value is not supported", .{name}) catch null;
     return null;
 }
 

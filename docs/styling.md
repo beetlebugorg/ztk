@@ -34,11 +34,38 @@ ztk::class .go add big
 | `@media (prefers-color-scheme: dark)` | The dark scheme. It is the scheme of the window of the widget ([`ztk::style scheme PATH`](commands/style.md#a-window-with-a-scheme-of-its-own)). |
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
 | `@media (max-height: 480px)`, `(min-height: 481px)` | The height of the toplevel of the widget, in the same way: a phone on its side, or a low window. |
+| `@container (min-width: 300px)`, `@container NAME (max-height: 200px)` | The size of a container around the widget ([Container queries](#container-queries)). |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
 | `@media (prefers-contrast: more)`, `(prefers-contrast: no-preference)` | The setting of more contrast of the system: Increase contrast on macOS, Increase contrast (Darker colors) on iOS, High contrast on Linux (the key `contrast` of the settings portal), and a contrast theme on Windows. The macOS theme gives the text full strength and makes the strokes and separators stronger. On Windows the variables `--system-canvas`, `--system-canvas-text`, `--system-highlight`, `--system-highlight-text`, `--system-link-text`, `--system-gray-text`, `--system-button-face`, and `--system-button-text` hold the colors of the contrast theme, and the Fluent theme draws with them: the text, the strokes, the dividers, the focus ring, and the thumbs in the color of the text. |
 | `@media (prefers-reduced-transparency: reduce)`, `(… no-preference)` | The setting Reduce transparency of macOS and iOS, and Transparency effects off on Windows. |
 | `@media (prefers-reduced-motion: reduce)`, `(… no-preference)` | The setting of less motion of the system. It follows the system after `ztk::animate reduce` too, which changes only the animations. |
 | `@media (-ztk-scrollbars: always)`, `(-ztk-scrollbars: overlay)` | The scroll bars of the system always show, or show only while a view scrolls. On macOS it follows the setting "Show scroll bars" (`NSScroller.preferredScrollerStyle`), and it changes at once when the setting changes or a mouse comes or goes. The other systems give `overlay`. |
+
+## Container queries
+
+`@media` asks about the window. `@container` asks about the nearest container around the widget, so one card or one panel can change its look at its own width in each place of the window.
+
+```tcl
+ztk::style add {
+    Frame.card { container-type: inline-size; }
+    Frame.card > Frame { display: flex; flex-direction: column; }
+    @container (min-width: 320px) {
+        Frame.card > Frame { flex-direction: row; }
+    }
+}
+```
+
+| Property | Values |
+|---|---|
+| `container-type` | `normal` (no container), `inline-size` (a query of the width), or `size` (a query of the width and of the height) |
+| `container-name` | `none`, or one or more names |
+| `container` | `NAME / TYPE`, such as `card / inline-size` |
+
+- The condition is `(min-width: N)`, `(max-width: N)`, `(min-height: N)`, `(max-height: N)`, or several of them with `and`. N is in `px`. `@container card (min-width: 320px)` asks the nearest container with the name `card`, and `@container card` alone asks if there is one. `not`, `or`, a list with commas, and `style()` give a diagnostic.
+- The size is the content box of the container: its size less its border and its padding. A rule never applies to the container itself, only to the widgets and the parts below it. The search ends at the toplevel.
+- The content of a container does not give it a width, and with `size` no height. Its requested size is `-width` and `-height`, or the size of an empty frame, so the container needs a size from its layout, such as `-fill x` or `flex: 1`. This rule of CSS keeps a query from a change of the size that it asks about.
+- A layout around the container can still make a loop, such as a column that wraps by the height of the container. ztk stops after 8 passes in one update and keeps the last layout.
+- A resize applies the rules again only when the size of a container crosses a limit. With no `@container` rule, the layout does no work for containers.
 
 ## Fonts of the app
 

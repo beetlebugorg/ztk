@@ -344,6 +344,23 @@ pub fn parseGridArea(v: []const Token) ?u64 {
     return out;
 }
 
+/// `container-type`: the axes that a container query can ask about.
+pub const ContainerType = enum { normal, size, inline_size };
+
+pub fn parseContainerType(v: []const Token) ?ContainerType {
+    var out: ?ContainerType = null;
+    for (v) |t| switch (t) {
+        .whitespace => {},
+        .ident => |w| {
+            if (out != null) return null;
+            const eq = std.ascii.eqlIgnoreCase;
+            out = if (eq(w, "normal")) .normal else if (eq(w, "size")) .size else if (eq(w, "inline-size")) .inline_size else return null;
+        },
+        else => return null,
+    };
+    return out;
+}
+
 /// The width and the height of `aspect-ratio`: `auto`, a ratio `W / H` or
 /// `W`, or both in any order (CSS Sizing Level 4, section 4.1). A widget
 /// has no ratio of its own, so `auto` beside a ratio changes nothing.

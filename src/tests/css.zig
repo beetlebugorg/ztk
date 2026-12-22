@@ -207,6 +207,34 @@ test "css: height media (#835)" {
     try t.expectEqual(@as(usize, 2), s.diagnostics.len);
 }
 
+test "css: container queries (#835)" {
+    var s = try parse.parse(t.allocator,
+        \\@container (min-width: 300px) { Label { color: red } }
+        \\@container side (max-width: 200px) and (min-height: 0) { Label { color: red } @container (max-height: 9px) { Label { color: blue } } }
+        \\Label { color: green }
+        \\@media (min-width: 5px) { @container side { Label { color: red } } }
+        \\@container (min-width: 3em) { Label { color: red } }
+        \\@container not (min-width: 3px) { Label { color: red } }
+        \\@container (min-width: 3px) or (min-height: 3px) { Label { color: red } }
+        \\@container style(--x: 1) { Label { color: red } }
+        \\@container { Label { color: red } }
+    );
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 5), s.rules.len);
+    try t.expectEqual(@as(?f32, 300), s.rules[0].containers[0].min_width);
+    try t.expect(s.rules[0].containers[0].name == null);
+    try t.expectEqualStrings("side", s.rules[1].containers[0].name.?);
+    try t.expectEqual(@as(?f32, 0), s.rules[1].containers[0].min_height);
+    // A rule in two blocks has the two conditions.
+    try t.expectEqual(@as(usize, 2), s.rules[2].containers.len);
+    try t.expectEqual(@as(?f32, 9), s.rules[2].containers[1].max_height);
+    try t.expectEqual(@as(usize, 0), s.rules[3].containers.len);
+    try t.expectEqual(@as(?f32, 5), s.rules[4].media.min_width);
+    try t.expectEqualStrings("side", s.rules[4].containers[0].name.?);
+    try t.expectEqual(@as(usize, 5), s.diagnostics.len);
+    for (s.diagnostics) |d| try t.expectEqualStrings("unsupported container condition", d.message);
+}
+
 test "css: an at-rule is dropped" {
     var s = try parse.parse(t.allocator, "@import \"x.css\"; Label { color: red }");
     defer s.deinit();
@@ -345,11 +373,12 @@ test "css: unsupported values give a diagnostic and keep the declaration" {
 
 test "css: supported values give no diagnostic" {
     const rows = [_][]const u8{
-        "display: flex",        "display: block",      "display: none",         "width: 50px",     "width: auto",             "width: 2em",       "max-width: none",
-        "font-size: 120%",      "border-radius: 50%",  "opacity: 50%",          "width: var(--w)", "width: inherit",          "margin: 0 auto",   "row-gap: normal",
-        "padding: calc(4px)",   "min-height: initial", "display: grid",         "width: 50%",      "height: 10%",             "max-width: 80%",   "min-width: 50%",
-        "margin-left: 5%",      "gap: 5%",             "flex-basis: 30%",       "overflow: auto",  "overflow: hidden scroll", "overflow-y: clip", "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
-        "aspect-ratio: 16 / 9", "aspect-ratio: auto",  "aspect-ratio: inherit",
+        "display: flex",                 "display: block",      "display: none",         "width: 50px",          "width: auto",                 "width: 2em",           "max-width: none",
+        "font-size: 120%",               "border-radius: 50%",  "opacity: 50%",          "width: var(--w)",      "width: inherit",              "margin: 0 auto",       "row-gap: normal",
+        "padding: calc(4px)",            "min-height: initial", "display: grid",         "width: 50%",           "height: 10%",                 "max-width: 80%",       "min-width: 50%",
+        "margin-left: 5%",               "gap: 5%",             "flex-basis: 30%",       "overflow: auto",       "overflow: hidden scroll",     "overflow-y: clip",     "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
+        "aspect-ratio: 16 / 9",          "aspect-ratio: auto",  "aspect-ratio: inherit", "container-type: size", "container-type: inline-size", "container-name: none", "container-name: a b",
+        "container: card / inline-size", "container: none",
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r});

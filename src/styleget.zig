@@ -328,6 +328,13 @@ const Text = struct {
             .flex_grow => try t.num(f.grow),
             .flex_shrink => try t.num(f.shrink),
             .flex_basis => try t.lengthOr(f.basis, f.pct.basis, "auto"),
+            .container_type => try t.word(f.container),
+            .container_name => try t.put(if (f.container_name.len > 0) f.container_name else "none"),
+            .container => {
+                try t.put(if (f.container_name.len > 0) f.container_name else "none");
+                try t.put(" / ");
+                try t.word(f.container);
+            },
             .aspect_ratio => if (f.ratio[1] == 0) try t.put("auto") else {
                 try t.num(f.ratio[0]);
                 try t.put(" / ");

@@ -1,0 +1,1 @@
+- **`@container` rules, with `container-type` and `container-name` (#835).** A rule can follow the size of a container around the widget, such as `@container (min-width: 320px)`, in place of the size of the window. The content of a container does not size it, as in CSS, so a query ends. A window with no `@container` rule does no work for it.

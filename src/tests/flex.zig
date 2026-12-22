@@ -917,3 +917,144 @@ test "flex: aspect-ratio gives a size from the other one (#835)" {
     try t.expectEqualStrings("{1 {aspect-ratio: must be auto, or a ratio such as 16 / 9}}", try h.eval("ztk::style diagnostics [ztk::style add {#q { aspect-ratio: 16px / 9px; }}]"));
     try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#q { aspect-ratio: var(--r); }}]"));
 }
+
+test "flex: @container follows the size of its container (#835)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #side, #wide { container-type: inline-size; padding: 10px; }
+        \\  #tall { container: tall / size; }
+        \\  Label { color: #000000; padding: 0; transition: color 1s; }
+        \\  @container (min-width: 200px) { Label { color: #0000ff; } }
+        \\  @container tall (max-height: 50px) { Label { color: #ff0000; } }
+        \\  @container tall (max-height: 50px) { Label { --low: yes; } }
+        \\  @container (max-height: 50px) { #q { color: #00ff00; } }
+        \\}
+        \\frame .side; frame .wide; frame .none; frame .tall
+        \\place .side -width 219 -height 40; place .wide -y 50 -width 220 -height 40
+        \\place .none -y 100 -width 400 -height 40; place .tall -y 150 -width 100 -height 50
+        \\foreach w {.side .wide .none .tall} { frame $w.f; pack $w.f; label $w.f.l -text x; pack $w.f.l }
+        \\label .side.q -text q
+        \\update
+        \\proc c w {ztk::style get $w color}
+    );
+    // The content box of `.side` is 199 wide, and that of `.wide` is 200.
+    // `.none` is no container. A height asks only a container of `size`.
+    try t.expectEqualStrings("#000000 #0000ff #000000 #ff0000", try h.eval("join [list [c .side.f.l] [c .wide.f.l] [c .none.f.l] [c .tall.f.l]]"));
+    try t.expectEqualStrings("#000000", try h.eval("c .side.q"));
+    try t.expectEqualStrings("yes", try h.eval("ztk::style get .tall.f.l --low"));
+    // A size that crosses the limit, one frame, and back.
+    try t.expectEqualStrings("#0000ff #000000", try h.eval("place .side -width 220; place .wide -width 219; update; join [list [c .side.f.l] [c .wide.f.l]]"));
+    try t.expectEqualStrings("#000000 ", try h.eval("place .tall -height 51; update; join [list [c .tall.f.l] [ztk::style get .tall.f.l --low]]"));
+    // A change of the type, and of the name.
+    try t.expectEqualStrings("#000000", try h.eval("ztk::style add {#side { container-type: normal; }}; update; c .side.f.l"));
+    try t.expectEqualStrings("#000000 #ff0000", try h.eval("place .tall -height 20; ztk::style add {#tall { container-name: other; }}; update; set a [c .tall.f.l]; ztk::style add {#tall { container-name: x tall; }}; update; join [list $a [c .tall.f.l]]"));
+    try t.expectEqualStrings("{x tall} size {x tall / size} none", try h.eval("list [ztk::style get .tall container-name] [ztk::style get .tall container-type] [ztk::style get .tall container] [ztk::style get .wide container-name]"));
+    // A container that goes away.
+    _ = try h.eval("destroy .wide .tall; update");
+    try t.expectEqual(@as(u32, 0), h.app.styles.queries.count());
+    try t.expectEqualStrings("{1 {container-type: the type must be normal, size, or inline-size}} {1 {container-name: and is not the name of a container}}", try h.eval("ztk::style diagnostics [ztk::style add {#z { container-type: block; container-name: a and; }}]"));
+}
+
+test "flex: a container query ends, and the content does not size its container (#835)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    // With no containment, the wide child makes the container wide, the
+    // rule makes the child narrow, and so on.
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #p { display: flex; align-items: flex-start; }
+        \\  #k { container-type: inline-size; display: flex; }
+        \\  #x { flex: none; width: 300px; height: 20px; }
+        \\  @container (min-width: 200px) { #x { width: 100px; } }
+        \\}
+        \\frame .p; place .p -width 500 -height 100
+        \\frame .p.k; frame .p.k.x -width 10 -height 10
+        \\update
+    );
+    // The container has no width of its content: 1 pixel, as an empty frame.
+    try t.expectEqualStrings("1 300", try h.eval("list [winfo width .p.k] [winfo width .p.k.x]"));
+    var n = h.app.container_checks;
+    _ = try h.eval("ztk::style add {#k { flex: 1; }}; update");
+    try t.expectEqualStrings("500 100", try h.eval("list [winfo width .p.k] [winfo width .p.k.x]"));
+    try t.expect(h.app.container_checks - n <= 8);
+    // A frame of `-width` keeps it, and the height still follows.
+    try t.expectEqualStrings("70 20", try h.eval("ztk::style add {#k { flex: none; }}; .p.k configure -width 70; update; list [winfo reqwidth .p.k] [winfo reqheight .p.k]"));
+    // Containers in containers settle in one `update`.
+    try t.expectEqualStrings("240 120 60", try h.eval(
+        \\ztk::style add {
+        \\  .n { container-type: inline-size; display: flex; }
+        \\  .n > Frame { flex: 1; }
+        \\  @container (max-width: 400px) { #n2 { flex: none; width: 240px; } }
+        \\  @container (max-width: 300px) { #n3 { flex: none; width: 120px; } }
+        \\  @container (max-width: 200px) { #n4 { flex: none; width: 60px; } }
+        \\}
+        \\frame .n1; frame .n1.n2; frame .n1.n2.n3; frame .n1.n2.n3.n4 -height 5
+        \\foreach w {.n1 .n1.n2 .n1.n2.n3} { ztk::class $w add n }
+        \\place .n1 -y 200 -width 400 -height 50; update
+        \\list [winfo width .n1.n2] [winfo width .n1.n2.n3] [winfo width .n1.n2.n3.n4]
+    ));
+    // Containment cannot stop this loop: the height of the content of the
+    // container wraps the column around it, and that changes its width.
+    n = h.app.container_checks;
+    const frames = h.app.arrange_count;
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #w { display: flex; flex-flow: column wrap; }
+        \\  #v { container-type: inline-size; }
+        \\  #s { width: 10px; height: 60px; }
+        \\  #u { height: 90px; }
+        \\  @container (min-width: 300px) { #t { padding: 40px 0; } }
+        \\}
+        \\frame .w; place .w -y 300 -width 400 -height 100
+        \\frame .w.v; frame .w.v.t; pack .w.v.t; label .w.v.t.l -text x; pack .w.v.t.l; frame .w.s
+        \\update
+    );
+    try t.expect(h.app.container_checks - n <= 200);
+    try t.expect(h.app.arrange_count - frames <= 1000);
+}
+
+test "flex: a window with no @container rule does no work for containers (#835)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    const Work = struct {
+        fn of(x: *Harness) [5]u64 {
+            const s = &x.app.styles;
+            return .{ x.app.container_checks, s.container_tests, s.compute_calls, x.app.arrange_count, solves(x, ".c") };
+        }
+        fn since(x: *Harness, a: [5]u64) [5]u64 {
+            var b = of(x);
+            for (&b, a) |*v, o| v.* -= o;
+            return b;
+        }
+    };
+    _ = try h.eval(
+        \\ztk::style add {#c { display: flex; } #c > Frame { flex: 1; }}
+        \\frame .c; pack .c -fill both -expand 1
+        \\foreach i {1 2 3 4 5 6 7 8} { frame .c.f$i; label .c.f$i.l -text x; pack .c.f$i.l }
+        \\wm geometry . 400x100; update
+    );
+    var at = Work.of(&h);
+    _ = try h.eval("wm geometry . 600x100; update");
+    const plain = Work.since(&h, at);
+    try t.expectEqual(@as(u64, 0), plain[0]);
+    try t.expectEqual(@as(u64, 0), plain[1]);
+    // A container with no rule adds no work to a resize.
+    _ = try h.eval("ztk::style add {#c { container-type: inline-size; }}; update; wm geometry . 400x100; update");
+    at = Work.of(&h);
+    _ = try h.eval("wm geometry . 600x100; update");
+    try t.expectEqual(plain, Work.since(&h, at));
+    // A rule whose limit the resize does not cross: one look at the one
+    // container, and no style and no layout more than before.
+    _ = try h.eval("ztk::style add {@container (min-width: 900px) { Label { color: red; } }}; update; wm geometry . 400x100; update");
+    at = Work.of(&h);
+    _ = try h.eval("wm geometry . 600x100; update");
+    var one = plain;
+    one[0] = Work.since(&h, at)[0];
+    try t.expect(one[0] >= 1 and one[0] <= 2);
+    try t.expectEqual(one, Work.since(&h, at));
+}
