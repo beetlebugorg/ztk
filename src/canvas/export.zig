@@ -128,9 +128,9 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
 }
 
 fn strokeWith(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, width: f64, dash_in: items.Dash, cap: items.Cap, join: items.Join, miter: f64, pt: draw.Paint) !void {
-    var dash: [16]f32 = undefined;
+    var dash: [dash_in.v.len]f32 = undefined;
     const n = dash_in.n;
-    for (dash_in.v[0..n], dash[0..n]) |v, *o| o.* = if (dash_in.chars) v * @as(f32, @floatCast(width)) else v;
+    for (dash[0..n], 0..) |*o, i| o.* = @floatCast(dash_in.len(i, width));
     const st: draw.Stroke = .{
         .width_px = @floatCast(width),
         .dash_width_px = 1,

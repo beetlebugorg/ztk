@@ -199,7 +199,7 @@ const State = struct {
             .stroke => {
                 const st = c.stroke;
                 const unit: f32 = if (st.dash_width_px > 0) st.dash_width_px else st.width_px;
-                var dash: [16]f32 = undefined;
+                var dash: [64]f32 = undefined;
                 const n = @min(st.dasharray.len, dash.len);
                 for (st.dasharray[0..n], dash[0..n]) |d, *o| o.* = @floatCast(d * unit / s.scale);
                 try s.doc.path(s.pg, ops.items, .{
