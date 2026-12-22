@@ -1659,7 +1659,7 @@ test "canvas: a path item and the path subcommands" {
         .{ "set l [.c create line 0 0 10 0 -transform {1 0 0 1 100 0}]; .c path data $l -canvas", "M 100 0 L 110 0" },
         .{ ".c path reverse $l; .c coords $l", "10.0 0.0 0.0 0.0" },
         // The outline of a line: a path filled with its color.
-        .{ "set o [.c path outline $l]; list [.c type $o] [.c itemcget $o -fill] [.c itemcget $o -outline]", "path black {}" },
+        .{ "set o [.c path outline $l]; list [.c type $o] [.c itemcget $o -fill] [.c itemcget $o -outline]", "path #000000 {}" },
         .{ "lassign [.c bbox $o] x0 y0 x1 y1; expr {$x0 <= 100 && $x1 >= 110 && $y0 < 0 && $y1 > 0}", "1" },
         // An abbreviation keeps the type of Tk.
         .{ ".c type [.c create p 0 0 1 1 2 0]", "polygon" },
@@ -2687,7 +2687,7 @@ test "canvas: with Tcl 9.1 a polygon has an outline by default, as Tk 9.1 (ztk#2
     defer h.deinit();
     try h.it.setTclVersion(.v9_1);
     _ = try h.eval("canvas .c; .c create polygon 0 0 10 0 5 10 -tags p");
-    try t.expectEqualStrings("black", try h.eval(".c itemcget p -outline"));
+    try t.expectEqualStrings("#000000", try h.eval(".c itemcget p -outline"));
     try h.it.setTclVersion(.v8_6);
     _ = try h.eval(".c create polygon 0 0 10 0 5 10 -tags q");
     try t.expectEqualStrings("", try h.eval(".c itemcget q -outline"));

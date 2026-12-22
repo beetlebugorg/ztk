@@ -305,3 +305,18 @@ test "canvas items: insert ignores a list of bad coordinates" {
         .{ ".c rchars p 2 2 {1 Q}; .c coords p", "1.0 1.0 9.0 9.0 5.0 1.0" },
     });
 }
+
+test "canvas items: a default color reads #000000" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    try expectBoth(&h, &.{
+        .{ ".c delete all; .c create line 1 1 9 9 -tags l; .c itemcget l -fill", "#000000" },
+        .{ ".c itemconfigure l -fill", "-fill {} {} #000000 #000000" },
+        .{ ".c create rectangle 1 1 9 9 -tags r; list [.c itemcget r -outline] [.c itemcget r -fill]", "#000000 {}" },
+        .{ ".c create text 1 1 -tags t; .c itemcget t -fill", "#000000" },
+        .{ ".c create bitmap 1 1 -tags b; .c itemcget b -foreground", "#000000" },
+        .{ ".c itemconfigure l -fill black; .c itemcget l -fill", "black" },
+    });
+}
