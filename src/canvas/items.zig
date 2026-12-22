@@ -282,7 +282,7 @@ const bitmap_opts = [_]Opt{
     o("-activeforeground", "", .active_foreground),     o("-anchor", "center", .anchor),
     o("-background", "", .background),                  o("-bitmap", "", .bitmap),
     o("-disabledbackground", "", .disabled_background), o("-disabledbitmap", "", .disabled_bitmap),
-    o("-disabledforeground", "", .disabled_foreground), o("-foreground", "black", .foreground),
+    o("-disabledforeground", "", .disabled_foreground), o("-foreground", "#000000", .foreground),
     o("-state", "", .state),                            o("-tags", "", .tags),
 } ++ ext_common;
 
@@ -432,6 +432,8 @@ pub fn canonical(gpa: std.mem.Allocator, field: Field, a: *const Attr) !?[]const
             .bezier => "true",
             .raw => "raw",
         }),
+        // `-anchor c` reads as center, as in Tk.
+        .anchor => return try gpa.dupe(u8, options.anchor_words[@backingInt(a.anchor)]),
         else => return null,
     };
     return try options.formatDouble(gpa, v);

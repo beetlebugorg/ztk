@@ -138,7 +138,7 @@ test "canvas: the defaults of each item type" {
     _ = try h.eval("canvas .c; image create photo p1 -width 4 -height 4");
     const cases = [_][2][]const u8{
         .{ "arc {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -extent 90 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -start 0 -state {} -stipple {} -style {} -tags {} -width 1.0" },
-        .{ "bitmap {5 5}", "-activebackground {} -activebitmap {} -activeforeground {} -anchor center -background {} -bitmap {} -disabledbackground {} -disabledbitmap {} -disabledforeground {} -foreground black -state {} -tags {}" },
+        .{ "bitmap {5 5}", "-activebackground {} -activebitmap {} -activeforeground {} -anchor center -background {} -bitmap {} -disabledbackground {} -disabledbitmap {} -disabledforeground {} -foreground #000000 -state {} -tags {}" },
         .{ "image {5 5}", "-activeimage {} -anchor center -disabledimage {} -image {} -state {} -tags {}" },
         .{ "line {0 0 10 10}", "-activedash {} -activefill {} -activestipple {} -activewidth 0.0 -arrow none -arrowshape {8 10 3} -capstyle butt -fill black -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledstipple {} -disabledwidth 0.0 -joinstyle round -offset 0,0 -smooth 0 -splinesteps 12 -state {} -stipple {} -tags {} -width 1.0" },
         .{ "oval {0 0 10 10}", "-activedash {} -activefill {} -activeoutline {} -activeoutlinestipple {} -activestipple {} -activewidth 0.0 -dash {} -dashoffset 0 -disableddash {} -disabledfill {} -disabledoutline {} -disabledoutlinestipple {} -disabledstipple {} -disabledwidth 0.0 -fill {} -offset 0,0 -outline black -outlineoffset 0,0 -outlinestipple {} -state {} -stipple {} -tags {} -width 1.0" },
@@ -3023,4 +3023,14 @@ test "canvas: the bbox of a bitmap item follows the -state of the canvas (#2502)
     try t.expectEqualStrings("42 39 58 55", try h.eval(".c bbox all"));
     try t.expectEqualStrings("40 36 60 58", try h.eval(".c configure -state disabled; .c bbox all"));
     try t.expectEqualStrings("42 39 58 55", try h.eval(".c configure -state normal; .c bbox all"));
+}
+
+test "canvas: -anchor of an item reads as the full word (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    _ = try h.eval("canvas .c; .c create image 5 5 -anchor c; .c create text 5 5 -anchor ce; .c create window 5 5 -anchor cent; .c create bitmap 5 5 -anchor sw");
+    try t.expectEqualStrings("center center center sw", try h.eval("lmap i {1 2 3 4} { .c itemcget $i -anchor }"));
+    try t.expectEqualStrings("-foreground {} {} #000000 #000000", try h.eval(".c itemconfigure 4 -foreground"));
 }
