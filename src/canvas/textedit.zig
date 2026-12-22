@@ -52,7 +52,7 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     if (std.mem.eql(u8, t, "end")) return n;
     if (std.mem.eql(u8, t, "insert")) return item.ex().insert;
     if (std.mem.eql(u8, t, "sel.first") or std.mem.eql(u8, t, "sel.last")) {
-        if (d.sel_item != item) return it.fail("selection isn't in item", .{});
+        if (d.sel_item != item) return it.failCode("TK CANVAS UNSELECTED", "selection isn't in item", .{});
         return @intCast(@max(if (t[4] == 'f') d.sel_first else d.sel_last, 0));
     }
     if (t.len > 1 and t[0] == '@') {
@@ -361,10 +361,10 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
 }
 
 /// Fails with a bad index of an item, with the code of Tk:
-/// TK CANVAS ITEM_INDEX and the item type in capitals.
+/// TK CANVAS ITEM_INDEX and the item type in capitals (POLY for a polygon).
 fn failIndex(it: *ztcl.Interp, item: *const ItemT, t: []const u8) ztcl.Error {
     var buf: [32]u8 = undefined;
-    const name = @tagName(item.type);
+    const name = if (item.type == .polygon) "poly" else @tagName(item.type);
     const up = std.ascii.upperString(&buf, name[0..@min(name.len, buf.len)]);
     return it.failWords(&.{ "TK", "CANVAS", "ITEM_INDEX", up }, "bad index \"{s}\"", .{t});
 }
