@@ -175,6 +175,13 @@ pub const Widget = struct {
     /// configure, as in Tk, where Unlink of tkPack.c and tkGrid.c makes
     /// no new request.
     keep_req: bool = false,
+    /// The size of the widget itself at its last measure, with no content
+    /// (`Class.measure`).
+    own: geom.Size = .{},
+    /// The widget is new, or a configure ran after its last measure: the
+    /// next measure requests its own size, as Tk requests it in the
+    /// configure.
+    own_due: bool = true,
     /// The script changed `-text` after the widget was shown: the style
     /// gives its digits one width (`style.autoNumeric`).
     text_changed: bool = false,
@@ -367,7 +374,7 @@ pub const Widget = struct {
     }
 
     pub fn afterConfigure(w: *Widget, changed: []const usize) ztcl.Error!void {
-        w.keep_req = false;
+        w.own_due = true;
         if (w.class.configured) |f| try f(w, changed);
     }
 

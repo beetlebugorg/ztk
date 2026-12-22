@@ -488,3 +488,19 @@ test "pack and grid: a frame shows its content inside a container made after it"
         .{ "foreach w {a b c d e} {frame .$w; box .$w.x 30 20; pack .$w.x}; pack .a -in .b; pack .b -in .c; pack .c -in .d; pack .d -in .e; pack .e; update; g .a.x .b.x .c.x .d.x .e.x .e", "30x20,1 30x20,1 30x20,1 30x20,1 30x20,1 30x100,1" },
     });
 }
+
+test "pack and grid: a forget before the first layout keeps the size of the container" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    try check(&h, &.{
+        .{ "box .f 100 50; box .f.a 9 9; pack .f.a; pack forget .f.a; pack .f; update; g .f", "100x50,1" },
+        .{ "ttk::frame .f -width 100 -height 50; box .f.a 9 9; grid .f.a; grid forget .f.a; pack .f; update; g .f", "100x50,1" },
+        .{ "toplevel .t -width 100 -height 50; box .t.a 9 9; pack .t.a; pack forget .t.a; update; g .t", "100x50,1" },
+        // A configure requests the size at once, so the forget after it keeps that size.
+        .{ "box .f 100 50; box .f.a 9 9; pack .f.a; pack .f; update; .f configure -width 80; pack forget .f.a; update; g .f", "80x50,1" },
+        // With no configure, the container keeps the size of its content.
+        .{ "box .f 100 50; box .f.a 9 9; box .f.b 20 20; pack .f.a; pack .f; update; pack .f.b; pack forget .f.a .f.b; update; g .f", "9x9,1" },
+        .{ "box .f 100 50; box .f.a 9 9; pack .f.a; pack .f; update; pack forget .f.a; update; .f configure -bg red; update; g .f", "100x50,1" },
+    });
+}
