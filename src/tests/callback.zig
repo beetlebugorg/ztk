@@ -193,6 +193,16 @@ test "callback: an undo whose wrapped command fails leaves no parked view" {
     , "one\ntwo\nthree\n\n");
 }
 
+test "callback: wm forget in the Map binding of the frame ends the frame" {
+    try expectScript(false,
+        \\frame .f -width 80 -height 60
+        \\wm manage .f
+        \\bind .f <Map> {bind .f <Map> {}; wm forget .f}
+        \\update
+        \\list [winfo exists .f] [winfo toplevel .f]
+    , "1 .");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
