@@ -701,6 +701,15 @@ test "wm: geometry of a new toplevel gives the position of the script (#1851)" {
     }
 }
 
+test "toplevel configure -use {} with win32 in Tcl 9 is no error, as in wish 9.1 (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; toplevel .t");
+    try t.expectEqualStrings("", try h.eval(".t configure -use {}"));
+}
+
 test "wm: -fullscreen with win32 gives the new size at once when mapped, and keeps it when not (#1851)" {
     var h: Harness = undefined;
     try h.init();
@@ -718,4 +727,19 @@ test "wm: -fullscreen with win32 gives the new size at once when mapped, and kee
     win.size = .{ .w = 300, .h = 200 };
     _ = try h.eval("wm attributes .t -topmost 1");
     try t.expectEqualStrings("640", try h.eval("winfo width .t"));
+}
+
+test "toplevel -use with win32 in Tcl 9 gives the messages of wish 9.1 on Windows (#1851)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32; frame .c");
+    try t.expectEqualStrings("{the window to use is not a Tk container} {TK EMBED CONTAINER}", try h.eval("catch {toplevel .e -use [winfo id .c]} m o; list $m [dict get $o -errorcode]"));
+    _ = try h.eval("toplevel .t");
+    try t.expectEqualStrings("{window \"0x44022\" does not exist} {TK EMBED EXIST}", try h.eval("catch {.t configure -use 0x44022} m o; list $m [dict get $o -errorcode]"));
+    try t.expectEqualStrings("the window to use is not a Tk container", try h.evalError(".t configure -use [winfo id .c]"));
+    // A container keeps the error of an option that only creation sets.
+    _ = try h.eval("frame .k -container 1");
+    try t.expectEqualStrings("can't modify -use option after widget is created", try h.evalError(".t configure -use [winfo id .k]"));
 }
