@@ -697,14 +697,18 @@ pub const X11 = struct {
     }
 
     /// Less motion: `Gtk/EnableAnimations` of XSETTINGS, which changes
-    /// live, else the settings portal, read once over the session bus.
+    /// live, else the settings portal, read once over the session bus
+    /// within 500 ms.
     fn vReducedMotion(ptr: *anyopaque) bool {
         const x = self(ptr);
         if (x.motion_xs) |v| return v;
         if (!x.motion_bus_read) {
             x.motion_bus_read = true;
-            if (x.opts.bus_address) |addr| if (dbus.Conn.connect(x.gpa, addr)) |bus| {
+            // At most 500 ms: a bus that never answers gives the default.
+            var budget: dbus.Budget = .{};
+            if (x.opts.bus_address) |addr| if (dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = budget.end() })) |bus| {
                 defer bus.deinit();
+                bus.deadline_us = budget.end();
                 x.motion_bus = portal.reducedMotion(x.gpa, bus);
             } else |_| {};
         }
