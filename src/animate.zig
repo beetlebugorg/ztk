@@ -384,60 +384,91 @@ fn animateCanvas(app: *App, it: *ztcl.Interp, w: *Widget, target: Value, args: [
     return canvas.animateItems(w, it, target, rest.items, timing, duration, delay, repeat, command);
 }
 
+/// The option animation with this id, or null.
+fn byId(app: *App, id: u32) ?*OptAnim {
+    for (app.opt_anims.list.items) |*a| if (a.id == id) return a;
+    return null;
+}
+
+fn remove(app: *App, id: u32) void {
+    for (app.opt_anims.list.items, 0..) |*a, i| if (a.id == id) {
+        a.deinit(app.gpa);
+        _ = app.opt_anims.list.orderedRemove(i);
+        return;
+    };
+}
+
 /// Writes the values of each option animation for a time. Returns true
-/// when one still runs.
+/// when one still runs. A write can run a script, such as a trace of the
+/// -variable of the widget, and the script can cancel or start
+/// animations. So the walk goes by the ids, which grow along the list,
+/// and it looks up the animation again after each write. An animation
+/// that a script starts here gets its first value in the next frame.
 pub fn tick(app: *App, now_us: i64) bool {
-    const it = app.it;
     var running = canvas.tickAnims(app, now_us);
-    var i: usize = 0;
-    while (i < app.opt_anims.list.items.len) {
-        const a = &app.opt_anims.list.items[i];
-        if (!a.widget.alive()) {
-            a.deinit(app.gpa);
-            _ = app.opt_anims.list.orderedRemove(i);
-            continue;
-        }
-        if (a.paused_at != null) {
-            i += 1;
-            continue;
-        }
-        const since = now_us - a.start_us - @as(i64, a.delay_ms) * 1000;
-        const len = lenUs(a);
-        var p: f32 = 0;
-        var done = false;
-        if (anim.reduced(app)) {
-            p = 1;
-            done = true;
-        } else if (since >= 0) {
-            const runs = @divFloor(since, len);
-            if (a.repeat != 0 and runs >= a.repeat) {
-                p = 1;
-                done = true;
-            } else {
-                p = a.timing.eval(@as(f32, @floatFromInt(since - runs * len)) / @as(f32, @floatFromInt(len)));
-            }
-        }
-        if (since >= 0 or done) {
-            for (a.tracks.items) |*tr| {
-                const text = textAt(it.alloc(), tr, p) catch continue;
-                // The same value at the same time changes nothing, so no frame follows.
-                const cur = options.textOf(a.widget, it, tr.spec) catch continue;
-                if (std.mem.eql(u8, cur, text)) continue;
-                const d: widget_mod.Dirty = if (tr.kind == .color) .{ .style = true, .measure = false, .layout = false, .paint = true } else .{};
-                options.setOne(a.widget, it, tr.spec, text, d) catch {};
-                if (!a.widget.alive()) break;
-            }
-        }
-        if (done) {
-            if (a.command.len > 0) _ = app.loop.addIdle(a.command) catch {};
-            a.deinit(app.gpa);
-            _ = app.opt_anims.list.orderedRemove(i);
-            continue;
-        }
-        running = true;
-        i += 1;
+    const end = app.opt_anims.next_id;
+    var id: u32 = 0;
+    while (true) : (id += 1) {
+        id = for (app.opt_anims.list.items) |a| {
+            if (a.id >= id) break a.id;
+        } else break;
+        if (id >= end) return true;
+        if (tickOne(app, id, now_us)) running = true;
     }
     return running;
+}
+
+/// Writes the values of one animation. Returns true when it still runs.
+fn tickOne(app: *App, id: u32, now_us: i64) bool {
+    const it = app.it;
+    const a = byId(app, id) orelse return false;
+    const w = a.widget;
+    if (!w.alive()) {
+        remove(app, id);
+        return false;
+    }
+    if (a.paused_at != null) return false;
+    const since = now_us - a.start_us - @as(i64, a.delay_ms) * 1000;
+    const len = lenUs(a);
+    var p: f32 = 0;
+    var done = false;
+    if (anim.reduced(app)) {
+        p = 1;
+        done = true;
+    } else if (since >= 0) {
+        const runs = @divFloor(since, len);
+        if (a.repeat != 0 and runs >= a.repeat) {
+            p = 1;
+            done = true;
+        } else {
+            p = a.timing.eval(@as(f32, @floatFromInt(since - runs * len)) / @as(f32, @floatFromInt(len)));
+        }
+    }
+    if (since >= 0 or done) {
+        // A script can take a track out of the animation, so the walk is
+        // over a copy.
+        const tracks = app.gpa.dupe(Track, a.tracks.items) catch return true;
+        defer app.gpa.free(tracks);
+        for (tracks) |*tr| {
+            const now = byId(app, id) orelse return false;
+            const kept = for (now.tracks.items) |x| {
+                if (x.spec == tr.spec) break true;
+            } else false;
+            if (!kept) continue;
+            const text = textAt(it.alloc(), tr, p) catch continue;
+            // The same value at the same time changes nothing, so no frame follows.
+            const cur = options.textOf(w, it, tr.spec) catch continue;
+            if (std.mem.eql(u8, cur, text)) continue;
+            const d: widget_mod.Dirty = if (tr.kind == .color) .{ .style = true, .measure = false, .layout = false, .paint = true } else .{};
+            options.setOne(w, it, tr.spec, text, d) catch {};
+            if (!w.alive()) break;
+        }
+    }
+    const left = byId(app, id) orelse return false;
+    if (!done) return true;
+    if (left.command.len > 0) _ = app.loop.addIdle(left.command) catch {};
+    remove(app, id);
+    return false;
 }
 
 pub const PaintMove = struct {
