@@ -1,0 +1,1 @@
+- **`validate` of a ttk entry** (ztk#2503): an error of `-validatecommand` or `-invalidcommand` sets `-validate` to `none`, as in Tk. The state `invalid` changes after `-invalidcommand`, and not after an error of it.
