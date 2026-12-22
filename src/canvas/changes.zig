@@ -9,7 +9,10 @@
 //! coords, move, moveto, scale, rotate, transform, path reverse, and the
 //! text subcommands on an item with no text), `config` (itemconfigure
 //! with a value, addtag, dtag, and the text subcommands on a text item),
-//! and `order` (raise, lower). `layer` and `group` come with those
+//! and `order` (raise, lower). `move` and `moveto` of a text along a path
+//! give `config`, as only `-alongoffset` changes; `coords` when the text
+//! has no base line and its point moves; and no record when the text
+//! moves with its base line and keeps both. `layer` and `group` come with those
 //! subcommands. A change of a paint (`CANVAS paint configure`) names no
 //! item.
 // Copyright (c) 2026 Jeremy Collins
@@ -22,6 +25,7 @@ const Value = ztcl.Value;
 const Widget = @import("../widget.zig").Widget;
 const canvas = @import("canvas.zig");
 const history = @import("history.zig");
+const along = @import("along.zig");
 const ItemT = canvas.ItemT;
 const search = @import("search.zig");
 
@@ -121,7 +125,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
 
 /// The items that the subcommand of ARGV changes and the kind of the
 /// change, found before it runs: a delete takes its items away.
-const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false };
+const Plan = struct { items: []*ItemT, kind: Kind, text: bool = false, move: bool = false };
 
 fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
     const sub = try it.str(argv[1]);
@@ -139,7 +143,12 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         }
     }.f;
     if (eql(u8, sub, "coords")) return if (args.len >= 2) try one(w, it, args[0], .coords) else null;
-    if (eql(u8, sub, "move") or eql(u8, sub, "moveto") or eql(u8, sub, "scale") or eql(u8, sub, "rotate")) return try one(w, it, args[0], .coords);
+    if (eql(u8, sub, "move") or eql(u8, sub, "moveto")) {
+        var p = try one(w, it, args[0], .coords);
+        p.move = true;
+        return p;
+    }
+    if (eql(u8, sub, "scale") or eql(u8, sub, "rotate")) return try one(w, it, args[0], .coords);
     if (eql(u8, sub, "itemconfigure")) return if (args.len >= 3) try one(w, it, args[0], .config) else null;
     if (eql(u8, sub, "dtag")) return try one(w, it, args[0], .config);
     if (eql(u8, sub, "addtag")) return if (args.len >= 2) .{ .items = try search.findItems(w, it, args[1..], "addtag"), .kind = .config } else null;
@@ -160,6 +169,12 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         return try one(w, it, args[1], .coords);
     }
     return null;
+}
+
+/// The point and the `-alongoffset` of a text.
+fn pointOf(item: *const ItemT) [3]f64 {
+    const c = item.coords();
+    return .{ if (c.len > 0) c[0] else 0, if (c.len > 1) c[1] else 0, item.style.attr.along_offset };
 }
 
 /// Runs INNER, the subcommands of a canvas, and records what it changed.
@@ -223,9 +238,20 @@ pub fn around(
             k.* = if (pl.text and item.type == .text) .config else pl.kind;
         }
     }
+    // The points of the texts along a path before a move.
+    var points: std.AutoHashMapUnmanaged(u32, [3]f64) = .empty;
+    if (p) |pl| if (pl.move and d.changes.on) for (pl.items) |item| {
+        if (along.on(item)) try points.put(it.alloc(), item.id, pointOf(item));
+    };
     const r = try recorded(w, it, argv, if (hist) ids else &.{}, inner);
     if (!w.alive()) return r;
-    for (ids, kinds) |id, k| record(w, id, k);
+    for (ids, kinds) |id, k| {
+        if (points.get(id)) |old| {
+            const new = pointOf(d.store.get(id) orelse continue);
+            if (new[2] != old[2]) record(w, id, .config);
+            if (new[0] != old[0] or new[1] != old[1]) record(w, id, .coords);
+        } else record(w, id, k);
+    }
     if (hist) for (ids) |id| try history.after(w, it, id, false);
     return r;
 }
