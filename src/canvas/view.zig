@@ -103,6 +103,11 @@ pub fn toWindow(w: *Widget, x: f64, y: f64) [2]f64 {
 /// still has its own place in an `f64`.
 const max_origin: f64 = std.math.maxInt(i32);
 
+/// The largest offset of a view in a region: a region has at most 1e9
+/// units of a screen distance, and the sums of `tkPos` stay far from the
+/// ends of an `i64`.
+const max_pos: f64 = 1e12;
+
 /// An origin in the range of `max_origin`, from a sum that a script can
 /// make as large as it likes. NaN, from an infinite gain, gives 0.
 fn inRange(v: f64) f64 {
@@ -145,7 +150,7 @@ fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
     const lo: i64 = @intFromFloat(@round(r[if (y) 1 else 0]));
     const hi: i64 = @intFromFloat(@round(r[if (y) 3 else 2]));
     const size: i64 = @intFromFloat(@round((if (y) winSize(w)[1] else winSize(w)[0]) / zoom(w)));
-    var o: i64 = lo - in + @as(i64, @intFromFloat(@round(pos)));
+    var o: i64 = lo - in + @as(i64, @intFromFloat(@round(std.math.clamp(pos, -max_pos, max_pos))));
     if (inc > 0) {
         if (o >= 0) {
             o += @divTrunc(inc, 2);
@@ -155,7 +160,7 @@ fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
             o = -(o - @rem(o - in, inc));
         }
     }
-    if (@import("../options.zig").get(w, "-confine").value.boolean) {
+    if (options.get(w, "-confine").value.boolean) {
         const left = o + in - lo;
         const right = hi - (o + size - in);
         if (w.app.it.tcl9() and hi - lo <= size - 2 * in) {
@@ -186,8 +191,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
         const op = try it.str(argv[2]);
         const o = if (y) &d.free_y else &d.free_x;
         if (std.mem.eql(u8, op, "scroll") and argv.len == 5) {
-            const t = try it.str(argv[3]);
-            const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return options.notInt(it, t);
+            const n = try scroll.scrollCount(it, try it.str(argv[3]));
             const what = try it.str(argv[4]);
             o.* = inRange(o.* + n * try scroll.scrollUnit(it, what, st));
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
@@ -248,9 +252,11 @@ pub fn reportViews(w: *Widget, force: bool) void {
     @import("rulers.zig").viewMoved(w);
 }
 
-/// Moves the origin at once, for `scan dragto`.
+/// Moves the origin at once, for `scan dragto`. NaN, from an infinite
+/// gain with no move, leaves the view as it is.
 pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     _ = clamp;
+    if (std.math.isNan(x) or std.math.isNan(y)) return;
     const d = dataOf(w);
     if (d.region) |r| {
         syncViews(w);
@@ -276,7 +282,7 @@ pub fn setZoom(w: *Widget, z_in: f64, at: ?[2]f64) !void {
     const z = std.math.clamp(z_in, canvas.min_zoom, canvas.max_zoom);
     const p = at orelse .{ 0, 0 };
     const c = toCanvas(w, p[0], p[1]);
-    try canvas.setZoomText(w, @import("../options.zig").index(w, "-zoom"), z);
+    try canvas.setZoomText(w, options.index(w, "-zoom"), z);
     // The new origin keeps C at P.
     if (z != d.zoom) canvas.zoomMoved(w);
     // The boxes of the items with `-strokescale 0` follow the zoom.
