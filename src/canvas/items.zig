@@ -423,10 +423,54 @@ fn turn(v: f64) f64 {
     return if (r < 0) r + 360 else r;
 }
 
+/// The text of a number as `%.<prec>g` of C gives it: `prec` significant
+/// digits, no zeros at the end, and an exponent only for a very large or
+/// small number. A negative zero is `-0`, as in wish.
+pub fn fmtG(buf: []u8, v: f64, comptime prec: u8) []const u8 {
+    if (!std.math.isFinite(v)) return "0";
+    if (v == 0) return if (std.math.signbit(v)) "-0" else "0";
+    var tmp: [64]u8 = undefined;
+    const sci = std.fmt.bufPrint(&tmp, std.fmt.comptimePrint("{{e:.{d}}}", .{prec - 1}), .{v}) catch return "0";
+    const e_at = std.mem.indexOfScalar(u8, sci, 'e') orelse return "0";
+    const exp = std.fmt.parseInt(i32, sci[e_at + 1 ..], 10) catch return "0";
+    const neg = sci[0] == '-';
+    var digits: [32]u8 = undefined;
+    var nd: usize = 0;
+    for (sci[0..e_at]) |ch| if (ch >= '0' and ch <= '9') {
+        digits[nd] = ch;
+        nd += 1;
+    };
+    // The digits that matter: no zeros at the end.
+    while (nd > 1 and digits[nd - 1] == '0') nd -= 1;
+    var w = std.Io.Writer.fixed(buf);
+    if (neg) w.writeByte('-') catch {};
+    if (exp < -4 or exp >= prec) {
+        w.writeByte(digits[0]) catch {};
+        if (nd > 1) {
+            w.writeByte('.') catch {};
+            w.writeAll(digits[1..nd]) catch {};
+        }
+        w.print("e{c}{d:0>2}", .{ @as(u8, if (exp < 0) '-' else '+'), @abs(exp) }) catch {};
+    } else if (exp < 0) {
+        w.writeAll("0.") catch {};
+        for (0..@intCast(-exp - 1)) |_| w.writeByte('0') catch {};
+        w.writeAll(digits[0..nd]) catch {};
+    } else {
+        const int_len: usize = @intCast(exp + 1);
+        for (0..int_len) |i| w.writeByte(if (i < nd) digits[i] else '0') catch {};
+        if (nd > int_len) {
+            w.writeByte('.') catch {};
+            w.writeAll(digits[int_len..nd]) catch {};
+        }
+    }
+    return w.buffered();
+}
+
 /// The text that `itemcget` gives for the value of `field` in `a`, as
 /// Tk gives it: a width or an angle as a double, the steps of a spline
-/// in [1, 100], and a smooth method by its name. Null for the other
-/// fields: the text as given.
+/// in [1, 100], a word that the script can shorten in full, an
+/// `-arrowshape` in pixels with 5 digits, and a `-dashoffset` in whole
+/// pixels. Null for the other fields: the text as given.
 pub fn canonical(gpa: std.mem.Allocator, field: Field, a: *const Attr) !?[]const u8 {
     const v: f64 = switch (field) {
         .width => a.width,
@@ -443,6 +487,19 @@ pub fn canonical(gpa: std.mem.Allocator, field: Field, a: *const Attr) !?[]const
             .bezier => "true",
             .raw => "raw",
         }),
+        .arrow => return try gpa.dupe(u8, @tagName(a.arrow)),
+        .cap => return try gpa.dupe(u8, @tagName(a.cap)),
+        .join => return try gpa.dupe(u8, @tagName(a.join)),
+        .arc_style => return try gpa.dupe(u8, @tagName(a.arc_style)),
+        .anchor => return try gpa.dupe(u8, @tagName(a.anchor)),
+        .justify => return try gpa.dupe(u8, @tagName(a.justify)),
+        .state => return try gpa.dupe(u8, if (a.state == .inherit) "" else @tagName(a.state)),
+        .arrow_shape => {
+            var b: [3][64]u8 = undefined;
+            const s = a.arrow_shape;
+            return try std.fmt.allocPrint(gpa, "{s} {s} {s}", .{ fmtG(&b[0], s[0], 5), fmtG(&b[1], s[1], 5), fmtG(&b[2], s[2], 5) });
+        },
+        .dash_offset => return try std.fmt.allocPrint(gpa, "{d}", .{a.dash_offset}),
         else => return null,
     };
     return try options.formatDouble(gpa, v);
@@ -592,7 +649,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             };
             if (!parseDash(text, d)) return std.fmt.bufPrint(buf, "expected integer in the range 1..255 but got \"{s}\"", .{badDash(text)}) catch "bad dash";
         },
-        .dash_offset => a.dash_offset = @floatCast(parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad"),
+        .dash_offset => a.dash_offset = @floatCast(@round(parseDist(text, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{text}) catch "bad") + 0),
         .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => {
             const r = parseColor(text, buf);
             const c = switch (r) {
@@ -635,7 +692,7 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             } else a.state = word(State, text, &.{ "", "normal", "disabled", "hidden" }) orelse
                 return std.fmt.bufPrint(buf, "bad state value \"{s}\": must be normal, hidden, or disabled", .{text}) catch "bad";
         },
-        .arrow => a.arrow = word(Arrow, text, &.{ "none", "first", "last", "both" }) orelse
+        .arrow => a.arrow = if (text.len == 0) .none else word(Arrow, text, &.{ "none", "first", "last", "both" }) orelse
             return std.fmt.bufPrint(buf, "bad arrow spec \"{s}\": must be none, first, last, or both", .{text}) catch "bad",
         .arrow_shape => {
             var it = std.mem.tokenizeAny(u8, text, " \t");
