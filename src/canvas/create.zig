@@ -445,7 +445,14 @@ pub fn setTags(w: *Widget, item: *ItemT, names: []const []const u8) !void {
 }
 
 pub fn findOpt(it: *ztcl.Interp, opts: []const items.Opt, name: []const u8) ztcl.Error!usize {
-    return optIndex(opts, name) orelse options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
+    return optIndex(opts, name) orelse options.failCode(it, "TK LOOKUP OPTION", name, "{s} option \"{s}\"", .{ if (isPrefix(opts, name)) "ambiguous" else "unknown", name });
+}
+
+/// True when `name` starts the name of an option.
+fn isPrefix(opts: []const items.Opt, name: []const u8) bool {
+    if (name.len < 2) return false;
+    for (opts) |o| if (std.mem.startsWith(u8, o.name, name)) return true;
+    return false;
 }
 
 /// The index of the option `name`: its full name, or else a prefix of
@@ -791,6 +798,15 @@ fn compactCoords(w: *Widget) void {
 /// (options.failPixels, options.notExist).
 fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u8) ztcl.Error {
     const t9 = it.tcl9();
+    switch (field) {
+        // Each bad word of the shape gives the message for the whole list.
+        .arrow_shape => return it.failCode("TK CANVAS ARROW_SHAPE", "bad arrow shape \"{s}\": must be list with three numbers", .{text}),
+        // A text that starts as a pattern of dots and dashes is no list
+        // of integers.
+        .dash, .active_dash, .disabled_dash => if (text.len > 0 and std.mem.indexOfScalar(u8, "-.,_", text[0]) != null)
+            return it.failCode("TK VALUE DASH", "bad dash list \"{s}\": must be a list of integers or a format like \"-..\"", .{text}),
+        else => {},
+    }
     const head = "bad screen distance \"";
     if (std.mem.startsWith(u8, m, head) and m.len > head.len and m[m.len - 1] == '"') {
         const bad = m[head.len .. m.len - 1];
