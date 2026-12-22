@@ -121,6 +121,38 @@ test "loop: vwait runs timers until the variable is written" {
     try t.expectEqualStrings("", try h.eval("trace info variable done"));
 }
 
+// Each result is the output of wish 9.1 on Windows for the same procs.
+test "loop: vwait and tkwait variable in a proc wait on the global variable, as in Tcl (ztk#2519)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // vwait -variable is Tcl 9.1; the other forms are the same in 8.6.
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(
+        \\proc a {} { after 50 {set ::d1 1}; vwait d1; return ok }
+        \\proc b {} { after 50 {set ::d2 1}; vwait -variable d2; return ok }
+        \\proc c {} { after 50 {set ::d3 1}; tkwait variable d3; return ok }
+        \\proc d {} { after 50 {set ::arr(x) 1}; vwait arr(x); return ok }
+        \\proc e {} { set ::d5 0; after 50 {set ::d5 1}; vwait d5; return [list ok [info exists d5]] }
+        \\namespace eval ns { proc f {} { after 50 {set ::d6 1}; vwait d6; return ok } }
+        \\proc p {} { set d 0; after 20 {set ::d 1}; vwait d; return $d }
+        \\proc g {} { global g; after 20 {set ::g 1}; vwait g; return ok }
+        \\namespace eval a { proc w {} { after 20 {set ::a::b 1}; vwait a::b; return ok } }
+        \\proc u {} { upvar #0 real L; after 20 {set ::L 1}; vwait L; return [info exists ::real] }
+        \\namespace eval n { proc v {} { variable v; after 20 {set ::v 1}; vwait v; return [info exists ::n::v] } }
+        \\proc c1 {} { after 20 {set :x 1}; vwait :x; return ok }
+    );
+    for ([_][2][]const u8{ .{ "a", "ok" }, .{ "b", "ok" }, .{ "c", "ok" }, .{ "d", "ok" }, .{ "e", "ok 0" }, .{ "ns::f", "ok" }, .{ "p", "0" }, .{ "g", "ok" }, .{ "a::w", "ok" }, .{ "u", "0" }, .{ "n::v", "0" }, .{ "c1", "ok" } }) |c| {
+        try t.expectEqualStrings(c[1], try h.eval(c[0]));
+    }
+    try t.expectEqualStrings("can't trace \"s(x)\": variable isn't array", try h.evalError("set s 1; vwait s(x)"));
+    _ = try h.eval("after 20 {set :x 2}");
+    try t.expectEqualStrings("2", try h.eval("vwait :x; set :x"));
+    // The traces are gone.
+    try t.expectEqualStrings("", try h.eval("trace info variable ::d1"));
+    try t.expectEqualStrings("", try h.eval("trace info variable ::d3"));
+}
+
 test "loop: vwait ends at an unset of the variable, as in Tcl" {
     var h: Harness = undefined;
     try h.init();
