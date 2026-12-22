@@ -3114,3 +3114,20 @@ test "canvas fault: a trace on open deletes the items that get a bitmap file" {
         }
     }
 }
+
+test "canvas fault: the rulers end at a view far from 0" {
+    var dog: @import("../testing.zig").Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 100 -highlightthickness 0; pack .c; update");
+    for ([_][]const u8{ "xview scroll 1e19 pixels", "xview scroll -1e300 units", "yview scroll 1e308 pages", "xview scroll 1e17 units", "scan dragto 10 10 1e308", "view center 1e300 -1e300", "configure -zoom 64", "configure -zoom 0.015625" }) |act| {
+        var buf: [200]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, ".c {s}; ztk::canvas rulers .c; update; update; .c {s}; update", .{ act, act }));
+        const n = try std.fmt.parseInt(usize, try h.eval("llength [.c find withtag ztk::ruler]"), 10);
+        try t.expect(n > 5 and n < 500);
+        for ([_][]const u8{ "expr {abs([.c canvasx 0]) < 1e10}", "expr {abs([.c canvasy 0]) < 1e10}" }) |q| try t.expectEqualStrings("1", try h.eval(q));
+    }
+}

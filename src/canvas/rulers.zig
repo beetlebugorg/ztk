@@ -137,8 +137,14 @@ fn draw(w: *Widget, it: *ztcl.Interp, r: *Rulers) ztcl.Error!void {
         const span = if (ax == 0) ww else wh;
         const c0 = o[ax] + size / z;
         const c1 = o[ax] + span / z;
-        var v = @floor(c0 / minor) * minor;
-        while (v <= c1) : (v += minor) {
+        // The marks by their number: a mark is at least 2 pixels wide, so
+        // the count has a limit also where a step changes no digit of a far
+        // origin.
+        const first = @floor(c0 / minor);
+        const count: usize = @intFromFloat(@min(@ceil(span / (minor * z)), 1e5) + 1);
+        for (0..count) |k| {
+            const v = (first + @as(f64, @floatFromInt(k))) * minor;
+            if (v > c1) break;
             const px = (v - o[ax]) * z;
             if (px < size) continue;
             const major = @abs(v / st - @round(v / st)) < 1e-6;

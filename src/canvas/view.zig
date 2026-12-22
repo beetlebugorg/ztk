@@ -98,6 +98,18 @@ pub fn toWindow(w: *Widget, x: f64, y: f64) [2]f64 {
     return .{ (x - o[0]) * z, (y - o[1]) * z };
 }
 
+/// The largest origin of a view with no scroll region, in canvas units:
+/// the range of the `int` that holds it in Tk. A mark or a pixel there
+/// still has its own place in an `f64`.
+const max_origin: f64 = std.math.maxInt(i32);
+
+/// An origin in the range of `max_origin`, from a sum that a script can
+/// make as large as it likes. NaN, from an infinite gain, gives 0.
+fn inRange(v: f64) f64 {
+    if (std.math.isNan(v)) return 0;
+    return std.math.clamp(v, -max_origin, max_origin);
+}
+
 // ---- Scrolling ----
 
 fn steps(w: *Widget, y: bool) scroll.Steps {
@@ -177,7 +189,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             const t = try it.str(argv[3]);
             const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return options.notInt(it, t);
             const what = try it.str(argv[4]);
-            o.* += n * try scroll.scrollUnit(it, what, st);
+            o.* = inRange(o.* + n * try scroll.scrollUnit(it, what, st));
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
             _ = try dbl(it, argv[3]);
             o.* = -@as(f64, @floatFromInt(inset(w))) * 0;
@@ -246,8 +258,8 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
         d.vx.jump(snap(w, false, x - r[0] + i));
         d.vy.jump(snap(w, true, y - r[1] + i));
     } else {
-        d.free_x = x;
-        d.free_y = y;
+        d.free_x = inRange(x);
+        d.free_y = inRange(y);
     }
     reportViews(w, true);
     scrolled(w);
