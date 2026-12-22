@@ -514,6 +514,29 @@ test "notebook: the wheel changes the tab at 9.1 and not at 8.6 (#2503)" {
     });
 }
 
+test "notebook: a binding of the script for the wheel keeps the flex container still at 9.1 (#2503)" {
+    for ([_][]const u8{ "bind . <MouseWheel>", "bind .f.n <MouseWheel>", "bind all <MouseWheel>" }) |b| {
+        var h: Harness = undefined;
+        try h.initTcl9();
+        defer h.deinit();
+        _ = try h.eval(
+            \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+            \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+            \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa
+            \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+            \\update; set n 0
+            \\proc s args {flex scroll .f 0 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] $::n}
+        );
+        try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "48 0" }});
+        var buf: [100]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "{s} {{incr n}}", .{b}));
+        try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "0 1" }});
+        _ = try h.eval("bind . <TouchpadScroll> {incr n 10}");
+        // A <MouseWheel> binding of the widget itself gets the touchpad.
+        try expectEvals(&h, &.{.{ "s pan 8 6 0 20", if (std.mem.startsWith(u8, b, "bind .f")) "0 2" else "0 11" }});
+    }
+}
+
 test "notebook: a tab option can be a prefix (#2503)" {
     for ([_]bool{ false, true }) |nine| {
         var h: Harness = undefined;

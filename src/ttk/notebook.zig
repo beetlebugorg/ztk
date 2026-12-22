@@ -1388,7 +1388,9 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const mods: event.Mods = @bitCast(@as(u16, @truncate(@as(u64, @bitCast(try it.int(argv[4]))))));
             if (mods.shift or !std.math.isFinite(delta) or !turns(w)) {
                 // A step with no effect here scrolls a flex container.
-                if (app.wheel_step) |to| _ = flex.wheel(w, to.axis, to.px, to.fine);
+                if (app.wheel_step) |to| {
+                    if (app.wheel_alone) _ = flex.wheel(w, to.axis, to.px, to.fine);
+                }
                 return Value.empty;
             }
             const tabs_ = std.math.clamp(-delta / @as(f64, if (mods.mod1) 12 else 120), -1 << 24, 1 << 24);
@@ -1404,7 +1406,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             // A gesture down whose fingers drift changes no tab.
             const across = dx != 0 and turns(w) and !(app.in_touchpad and app.touch_axis == 2);
             if (across) turnBy(w, @as(f64, @floatFromInt(dx)) / 100);
-            if (!app.in_touchpad) return Value.empty;
+            if (!app.in_touchpad or !app.wheel_alone) return Value.empty;
             if (!across) _ = flex.wheel(w, 0, -@as(f64, @floatFromInt(dx)), true);
             if (app.touch_axis != 1) _ = flex.wheel(w, 1, -@as(f64, @floatFromInt(dy)), true);
         },

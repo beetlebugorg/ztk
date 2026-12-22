@@ -419,6 +419,10 @@ pub const App = struct {
     /// a binding with no use for it gives it to a flex container
     /// (`ttk/notebook.zig`). Null in an event of `event generate`.
     wheel_step: ?@import("flex.zig").Step = null,
+    /// True while a scroll of the system runs its bindings and only the
+    /// class TNotebook binds it, so its binding can scroll a flex container.
+    /// Another binding does its own scroll.
+    wheel_alone: bool = false,
     /// True while the fingers are on the trackpad, from the phases of the
     /// system (`event.ScrollPhase`), and the time of the last event of the
     /// gesture: the elastic edge keeps its band until the fingers lift, as
