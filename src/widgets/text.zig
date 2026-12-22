@@ -821,8 +821,10 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
 /// Deletes a range with the rule of `text.n` for the last newline.
 fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     const d = data(w);
-    var a = a0;
-    var z = z0;
+    // The Destroy binding of a window that an earlier range deleted can
+    // make the text shorter.
+    var a = d.buf.clamp(a0);
+    var z = d.buf.clamp(z0);
     if (!a.lt(z)) return;
     if (z.line >= d.buf.lineCount()) {
         z = d.buf.last();
@@ -854,13 +856,27 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         }
     }
     _ = data(w);
-    textembed.deleteIn(w, a, z);
+    const app = w.app;
+    var gone: std.ArrayList(*Widget) = .empty;
+    defer gone.deinit(app.gpa);
+    textembed.deleteIn(w, a, z, &gone);
     d.buf.delete(a, z);
     textembed.shiftDelete(w, a, z);
     textview.noteTextEdit(w, a.line, z.line - a.line + 1, 1);
     for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
     _ = data(w);
     setModified(w, true);
+    // The windows go last: a Destroy binding can change the text, or
+    // destroy the next window, so each one is found by its path first.
+    const paths = app.gpa.alloc([]const u8, gone.items.len) catch return;
+    defer app.gpa.free(paths);
+    var n: usize = 0;
+    defer for (paths[0..n]) |x| app.gpa.free(x);
+    for (paths, gone.items) |*x, c| {
+        x.* = app.gpa.dupe(u8, c.path) catch return;
+        n += 1;
+    }
+    for (paths, gone.items) |x, c| if (app.find(x) == c) widget.destroy(c);
 }
 
 /// Inserts one text at a position before `end`, with the undo record
