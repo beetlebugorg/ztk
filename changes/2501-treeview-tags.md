@@ -1,0 +1,1 @@
+- **`ttk::treeview` tag bindings** (ztk#2501): a `<Leave>` binding can delete the item under the pointer, and a binding can delete its own item.
