@@ -3195,6 +3195,11 @@ pub const App = struct {
             for (list.items) |e| e.free(app.gpa);
             list.deinit(app.gpa);
         }
+        // A `break` of the handler drops the errors that wait now, and not
+        // a later one: a script can run only `update idletasks`, and no
+        // `doOneEvent` clears `bg_drop` then.
+        app.bg_drop = false;
+        defer app.bg_drop = false;
         for (list.items) |e| {
             if (app.bg_drop) return;
             const a = it.alloc();

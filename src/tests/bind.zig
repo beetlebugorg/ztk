@@ -762,4 +762,6 @@ test "bind: an error of a binding goes to bgerror in the idle time, as in wish" 
     try t.expectEqualStrings("three {MY CODE}", try h.eval("set log {}; interp bgerror {} [list apply {{m o} {set ::log [list $m [dict get $o -errorcode]]}}]; bind .f <<A>> {error three {} {MY CODE}}; event generate .f <<A>>; set errorCode x; update idletasks; set log"));
     // A break of the handler drops the errors that wait.
     try t.expectEqualStrings("one", try h.eval("set log {}; interp bgerror {} [list apply {{m o} {lappend ::log $m; return -code break}}]; bind .f <<A>> {error one}; event generate .f <<A>>; event generate .f <<B>>; update; set log"));
+    // A later error is reported, also with no `update` in between.
+    try t.expectEqualStrings("one two one", try h.eval("set log {}; foreach e {A B A} {event generate .f <<$e>>; update idletasks}; set log"));
 }
