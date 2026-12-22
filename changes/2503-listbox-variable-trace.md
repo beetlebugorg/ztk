@@ -1,0 +1,1 @@
+- **`listbox` `-listvariable`** (ztk#2503): the rows follow a write trace that changes the variable during `insert` or `delete`, as in Tk. `delete` of no row does not write the variable, and `insert` of no element writes it.
