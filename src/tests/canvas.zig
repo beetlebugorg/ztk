@@ -3621,6 +3621,51 @@ fn expectShapes(cases: []const [2][]const u8) !void {
     }
 }
 
+test "canvas: the search finds the shape of a line and a polygon: the curve, the joints, the caps, and the arrowhead (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 90 100 0 190 90 -smooth 1 -width 3; list [ov 99 44 101 46] [ov 99 0 101 4]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create polygon 10 90 100 0 190 90 -smooth 1; list [ov 99 30 101 34] [ov 99 0 101 10] [near 100 0 20] [near 100 0 28]
+            ,
+            "1 0 0 1",
+        },
+        .{
+            \\.c create line 0 0 200 200; list [ov 80 0 200 60] [ov 80 0 200 81]
+            ,
+            "0 1",
+        },
+        .{
+            \\.c create polygon 0 0 200 200 0 200; list [ov 80 0 200 60] [ov 80 0 200 90] [ov 20 150 30 160]
+            ,
+            "0 1 1",
+        },
+        .{
+            \\.c create arc 20 20 180 180 -start 0 -extent 90 -style arc; list [ov 60 90 110 140] [ov 90 60 130 140] [ov 170 60 175 95]
+            ,
+            "0 0 1",
+        },
+        .{
+            \\.c create line 10 100 100 100 -arrow last -arrowshape {40 50 30}; list [ov 54 120 56 122] [ov 54 134 56 136]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create line 50 50 150 50 -width 20 -capstyle projecting; .c create line 50 50 150 50 -width 20 -capstyle round;.c create line 50 50 150 50 -width 20; list [ov 151 57 158 59] [ov 155 45 156 46]
+            ,
+            "2 2",
+        },
+        .{
+            \\foreach j {miter round bevel} {.c create line 40 180 100 60 160 180 -width 20 -joinstyle $j}; list [ov 99 38 101 45] [ov 99 48 101 53] [ov 99 48 101 57]
+            ,
+            "1 2 3",
+        },
+    });
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{
@@ -3694,4 +3739,18 @@ test "canvas: the bbox of an arc has its ends and the sides that it passes (ztk#
             "75 -17 111 37",
         },
     });
+}
+
+test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update
+        \\.c create line 10 90 100 0 190 90 -smooth 1 -width 3 -tags l
+        \\.c bind l <Enter> {lappend e in}
+        \\.c bind l <Leave> {lappend e out}
+    );
+    // A corner of the control polygon, the curve, and the chord.
+    try t.expectEqualStrings("5 in 45 out 90", try h.eval("foreach y {5 45 90} {event generate .c <Motion> -x 100 -y $y; update; lappend e $y}; set e"));
 }

@@ -87,9 +87,9 @@ fn hitOne(w: *Widget, item: *ItemT, x: f64, y: f64, halo: f64, flags: HitFlags) 
     // A locked layer: no pick and no events, but it draws.
     if (!flags.disabled and @import("layers.zig").locked(w, item)) return false;
     if (item.type == .window) return false;
-    const b = itemBox(w, item) orelse return false;
+    const b = @import("search.zig").hitBox(w, item) orelse return false;
     // The box rounds to pixels, so the shape can reach past it by less than one.
-    if (items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y) > halo + 1) return false;
+    if (items.boxDist(b, x, y) > halo + 1) return false;
     return itemDist(w, item, x, y) <= halo;
 }
 
