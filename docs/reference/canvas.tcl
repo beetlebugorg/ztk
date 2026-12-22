@@ -1738,7 +1738,7 @@ command canvas {
 
             With `-file`, the page goes to a new file; with `-channel`, to an open channel. A bad distance on the page gives the message as the result, as in Tk 8.6.16.
 
-            `-dialect` gives the form of the page. With `tk`, the default in the themes of Tk, the page has the prolog of the canvas of Tk and, for each item, the procedures, the words, and the digits that wish writes, such as `/Courier-Oblique findfont 12 scalefont ISOEncode setfont` and `DrawText` for a text. With `ztk`, the default in the other themes, the page has ztk's own prolog and drawing.
+            `-dialect` gives the form of the page. With `tk`, the default in the themes of Tk, the page has the prolog of the canvas of Tk and, for each item, the procedures, the words, and the digits that wish writes, such as `/Courier-Oblique findfont 12 scalefont ISOEncode setfont` and `DrawText` for a text. With `ztk`, the default in the other themes, the page has ztk's own prolog and drawing. The underline and the overstrike of a font are only in the form `ztk`: `wish` writes none.
         }
         returns {The PostScript, or an empty string with `-file` or `-channel`.}
         see {{canvas create} {tk scaling}}

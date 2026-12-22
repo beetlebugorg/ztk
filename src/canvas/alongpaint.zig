@@ -1,7 +1,8 @@
 //! The paint of a text along a path (`along.zig`, ztk#1260): the
 //! selection, the glyphs, the underline, and the insert cursor, each in
 //! the space of its unit. A span has its own font, color, base line, and
-//! underline, and the underline of a span is one shape.
+//! underline, and the underline of a span is one shape. The underline and
+//! the overstrike of a font are in `fontlines.zig`.
 //!
 //! The matrix of a unit goes from its own space to the device: the space
 //! on the path, then the `-transform` of the item, then the view. With no
@@ -27,6 +28,7 @@ const xform = @import("xform.zig");
 const along = @import("along.zig");
 const canvas = @import("canvas.zig");
 const painter = @import("painter.zig");
+const fontlines = @import("fontlines.zig");
 const byteOf = @import("create.zig").byteOf;
 const Painter = painter.Painter;
 const Turn = painter.Turn;
@@ -124,6 +126,7 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
     }
 
     if (ruled) |q| try flush(p, it, col, wk0.tc, q, &rule);
+    if (wk0.tc.ruled) try fontlines.bands(p.gpa, wk0, Bands{ .p = p, .it = it, .col = col, .tc = wk0.tc, .dev = dev });
 
     if (under) |u| if (ink(p, it, col, wk0.tc, u.part)) |color| {
         // One line of the canvas, and of the device at a small zoom.
@@ -140,6 +143,34 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
         }
     }
 }
+
+/// Paints the lines of the fonts (`fontlines.bands`).
+const Bands = struct {
+    p: *Painter,
+    it: *const ItemT,
+    col: painter.Colors,
+    tc: *const canvas.TextCache,
+    dev: xform.Mat,
+
+    pub fn shows(b: Bands, u: along.Unit, r: [4]f64) bool {
+        return onScreen(b.p, xform.mul(b.dev, u.m), r) != null;
+    }
+
+    pub fn band(b: Bands, u: along.Unit, pts: []const [2]f64) !void {
+        const p = b.p;
+        const color = ink(p, b.it, b.col, b.tc, u.part) orelse return;
+        const out = try p.gpa.alloc(path.Pt, pts.len);
+        defer p.gpa.free(out);
+        for (pts, out) |q, *o| {
+            const d = xform.apply(b.dev, q[0], q[1]);
+            o.* = .{ .x = @floatCast(d[0]), .y = @floatCast(d[1]) };
+        }
+        var sh: path.Shape = .{ .rule = .nonzero };
+        defer sh.deinit(p.gpa);
+        try sh.contour(p.gpa, out);
+        try p.fillShape(&sh, color, b.col.fill_mask);
+    }
+};
 
 /// The color of the glyphs of a piece, or of a text with no spans. Null
 /// for a span that draws no glyph.

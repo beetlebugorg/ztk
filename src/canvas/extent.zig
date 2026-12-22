@@ -11,6 +11,7 @@ const widget = @import("../widget.zig");
 const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
+const fontlines = @import("fontlines.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
 const along = @import("along.zig");
@@ -82,6 +83,8 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     c.width = width;
     c.ascent = mm.ascent;
     c.line_h = mm.line_height;
+    c.font_lines = fontlines.of(w, item.style.attr.font, mm);
+    c.ruled = fontlines.any(c.font_lines);
     _ = m;
     c.scale = scale;
     return c;

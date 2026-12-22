@@ -34,6 +34,7 @@ const options = @import("../options.zig");
 const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
+const fontlines = @import("fontlines.zig");
 const items = @import("items.zig");
 const canvas = @import("canvas.zig");
 const extent = @import("extent.zig");
@@ -178,7 +179,11 @@ pub const Look = struct {
     /// The span has a `fill`: null is a span that draws no glyph.
     has_fill: bool = false,
     fill: ?geom.Color = null,
+    /// The `underline` of the span. It is false when the font has an
+    /// underline, so two lines never show.
     underline: bool = false,
+    /// The underline and the overstrike of the font (`fontlines.zig`).
+    font_lines: fontlines.Lines = .{ null, null },
 };
 
 /// The place of a line of a text with spans, in logical pixels from the
@@ -257,10 +262,13 @@ pub fn layout(w: *Widget, item: *ItemT, c: *TextCache, scale: f32) !void {
             .up = up,
         };
         pos = f.end;
+        const rules = fontlines.of(w, s.font orelse at.font, m);
+        if (fontlines.any(rules)) c.ruled = true;
         l.* = .{
             .has_fill = s.fill != null,
             .fill = if (s.fill) |t| geom.Color.parseTkAlpha(t) else null,
-            .underline = if (s.underline) |t| options.parseBool(t) orelse false else false,
+            .underline = rules[0] == null and if (s.underline) |t| options.parseBool(t) orelse false else false,
+            .font_lines = rules,
         };
     }
     const tab_font = try w.app.fonts.get(base, scale);

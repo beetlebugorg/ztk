@@ -173,6 +173,11 @@ pub const TextCache = struct {
     /// the color and the underline of each span.
     boxes: []spans_mod.LineBox = &.{},
     looks: []spans_mod.Look = &.{},
+    /// The underline and the overstrike of the font of a text with no
+    /// spans (`fontlines.zig`). A `Look` has those of its span.
+    font_lines: [2]?paint.FontLine = .{ null, null },
+    /// A font of the text has one of these lines.
+    ruled: bool = false,
 
     /// The top of the line `li`, from the top of the item.
     pub fn top(c: *const TextCache, li: usize) f64 {

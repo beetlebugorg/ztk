@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **The underline and the overstrike of a font** draw in a text item of a canvas, as in Tk and in a label: `-font {Helvetica 24 overstrike}`, a named font with `-underline 1`, and the font of a span. They follow each line of a wrapped text, an `-angle`, a `-transform`, and a path of `-along`, and they are in the exports to SVG and PDF and in `postscript -dialect ztk`. `postscript -dialect tk` has none, as in Tk.

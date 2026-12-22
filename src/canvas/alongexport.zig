@@ -18,7 +18,8 @@
 //! A text with spans (`spans.zig`) has the font and the color of its span
 //! in each cluster, and a text path for each piece of a line in SVG, as a
 //! level text has a text for each piece. The underline of a span is a box
-//! for each cluster.
+//! for each cluster. The underline and the overstrike of a font are one
+//! polygon for each piece (`fontlines.zig`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -34,6 +35,7 @@ const canvas = @import("canvas.zig");
 const exports = @import("export.zig");
 const painter = @import("painter.zig");
 const spans = @import("spans.zig");
+const fontlines = @import("fontlines.zig");
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
 
@@ -101,8 +103,58 @@ pub const Units = struct {
     }
 };
 
+/// A line of a font under or through a piece: a polygon with the nonzero
+/// rule in the space of the item.
+pub const Band = struct {
+    pts: []const [2]f64,
+    color: geom.Color,
+    /// The index of its piece in the list of `spans.pieces`.
+    piece: usize,
+};
+
+const Bands = struct {
+    w: *Widget,
+    item: *const ItemT,
+    col: painter.Colors,
+    tc: *const canvas.TextCache,
+    out: *std.ArrayList(Band),
+
+    pub fn shows(_: Bands, _: along.Unit, _: [4]f64) bool {
+        return true;
+    }
+
+    pub fn band(b: Bands, u: along.Unit, pts: []const [2]f64) !void {
+        const color = (if (u.part) |q| painter.spanColor(b.w, b.item, b.col, b.tc.looks[q.look]) else b.col.fill) orelse return;
+        var n = u.piece;
+        for (b.tc.runs[0..u.line]) |r| n += r.parts.len;
+        const a = b.w.app.it.alloc();
+        try b.out.append(a, .{ .pts = try a.dupe([2]f64, pts), .color = color, .piece = n });
+    }
+};
+
+/// The underlines and the overstrikes of the fonts of the text, in the
+/// arena of the interpreter.
+pub fn fontBands(w: *Widget, item: *ItemT, col: painter.Colors) ![]const Band {
+    if (item.style.attr.text.len == 0) return &.{};
+    const wk = (try along.Walk.init(w, item, 1)) orelse return &.{};
+    var out: std.ArrayList(Band) = .empty;
+    try fontlines.bands(w.app.gpa, wk, Bands{ .w = w, .item = item, .col = col, .tc = wk.tc, .out = &out });
+    return out.items;
+}
+
 /// Puts the text into `pic`, inside the push of its `-transform`.
 pub fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, col: painter.Colors, form: exports.Form) !void {
+    try glyphs(w, gpa, pic, item, col, form);
+    for (try fontBands(w, item, col)) |b| {
+        var p: draw.Path = .{};
+        defer p.deinit(gpa);
+        for (b.pts, 0..) |q, k| if (k == 0) try p.moveTo(gpa, q[0], q[1]) else try p.lineTo(gpa, q[0], q[1]);
+        try p.close(gpa);
+        try pic.fillRule(gpa, &p, .{ .color = exports.rgba(b.color) }, .nonzero);
+    }
+}
+
+fn glyphs(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, col: painter.Colors, form: exports.Form) !void {
     const a = &item.style.attr;
     if (a.text.len == 0 or (col.fill == null and a.spans.len == 0)) return;
     const paths = form == .svg and a.along_align == .tangent and try textPaths(w, gpa, pic, item, col);

@@ -19,6 +19,7 @@ const items = @import("items.zig");
 const alongexport = @import("alongexport.zig");
 const canvas = @import("canvas.zig");
 const spans = @import("spans.zig");
+const xform = @import("xform.zig");
 const painter = @import("painter.zig");
 const font_mod = @import("../text/font.zig");
 
@@ -707,6 +708,18 @@ const Pen = struct {
                 }
                 try p.out.put("grestore\n");
             }
+            const base = a.transform orelse xform.identity;
+            const rules = try alongexport.fontBands(w, item_, col);
+            const list: []const spans.Piece = if (styled and rules.len > 0) try spans.pieces(w, item_) else &.{};
+            for (rules) |b| {
+                if (styled) try p.color(b.color, list[b.piece].fill orelse p.optText(item_, "-fill"));
+                for (b.pts, 0..) |q, k| {
+                    const c1 = xform.apply(base, q[0], q[1]);
+                    try p.out.pt(c1[0], c1[1]);
+                    try p.out.put(if (k == 0) "moveto\n" else "lineto\n");
+                }
+                try p.out.put("closepath fill\n");
+            }
             return;
         }
         const turned = a.angle != 0;
@@ -746,6 +759,14 @@ const Pen = struct {
             try p.out.pt(ln.x + ln.width * part, ln.baseline);
             try p.out.n(part);
             try p.out.put(" ztkShow\n");
+        }
+        const rules = try @import("fontlines.zig").boxes(w, item_, col);
+        const list: []const spans.Piece = if (styled and rules.len > 0) try spans.pieces(w, item_) else &.{};
+        for (rules) |b| {
+            if (styled) try p.color(b.color, list[b.piece].fill orelse p.optText(item_, "-fill"));
+            try p.out.pt(b.rect[0], b.rect[1]);
+            try p.out.pt(b.rect[2], b.rect[3]);
+            try p.out.put("rectfill\n");
         }
         if (turned) try p.out.put("grestore\n");
     }

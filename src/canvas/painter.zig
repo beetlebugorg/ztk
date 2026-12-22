@@ -28,6 +28,7 @@ const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
 const spans_mod = @import("spans.zig");
+const fontlines = @import("fontlines.zig");
 const shape_mod = @import("../text/shape.zig");
 const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
@@ -1638,6 +1639,7 @@ pub const Painter = struct {
                 try p.turnedRun(t, &part.run, ox, oy, c, mask);
                 if (look.underline) try p.turnedBox(t, lx + part.x / scale, base + 1 - part.up, @max((part.run.end_x - part.x) / scale, 1), @max(1, 1 / p.xf.s), c, col.fill_mask);
             }
+            if (tc.ruled) try fontlines.turned(p, t, it, col, tc, li, lx, base);
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
@@ -1702,7 +1704,11 @@ pub const Painter = struct {
     /// logical pixel below the base line. It keeps the stipple of the
     /// text, as in Tk.
     fn underline(p: *Painter, x0: f64, x1: f64, base: f64, color: geom.Color, mask: ?path.Mask) !void {
-        const ur: [4]f32 = .{ p.xf.x(x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
+        try p.bar(.{ p.xf.x(x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) }, color, mask);
+    }
+
+    /// A line of a text at a box of the device.
+    pub fn bar(p: *Painter, ur: [4]f32, color: geom.Color, mask: ?path.Mask) !void {
         if (mask != null) {
             var sh: path.Shape = .{};
             defer sh.deinit(p.gpa);
@@ -1774,7 +1780,7 @@ pub const Painter = struct {
     }
 
     /// A box of the level text, in canvas points, turned.
-    fn turnedBox(p: *Painter, t: Turn, x: f64, y: f64, wd: f64, ht: f64, c: geom.Color, mask: ?path.Mask) !void {
+    pub fn turnedBox(p: *Painter, t: Turn, x: f64, y: f64, wd: f64, ht: f64, c: geom.Color, mask: ?path.Mask) !void {
         const x0: f64 = p.xf.x(x);
         const y0: f64 = p.xf.y(y);
         const x1 = x0 + wd * p.xf.s;
@@ -1904,6 +1910,14 @@ pub const Painter = struct {
                 if (!look.underline) continue;
                 const c1 = spanColor(w, it, col, look) orelse continue;
                 try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, c1, col.fill_mask);
+            }
+            if (tc.ruled) {
+                // From the pen of the glyphs above.
+                const at: [2]f64 = if (scale == p.b.scale) .{
+                    @as(f64, @floatFromInt(bx + p.b.off.x)) * scale,
+                    @round(@as(f64, @floatFromInt(by + p.b.off.y)) * scale),
+                } else .{ @round(p.xf.x(lx)), @round(p.xf.y(pen)) };
+                try fontlines.level(p, it, col, tc, li, at, base - pen);
             }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));

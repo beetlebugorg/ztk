@@ -570,6 +570,7 @@ test {
         _ = @import("tests/popover.zig");
         _ = @import("tests/canvas.zig");
         _ = @import("tests/along.zig");
+        _ = @import("tests/fontlines.zig");
         _ = @import("canvas/tags.zig");
         _ = @import("canvas/items.zig");
         _ = @import("canvas/along.zig");

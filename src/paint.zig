@@ -747,17 +747,32 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
     }
 }
 
+/// A line under or through a text, in logical pixels: the way down from
+/// the base line to its top, and its thickness.
+pub const FontLine = struct { y: i32, h: i32 };
+
+/// The underline and the overstrike of a font, each when `on` has it: one
+/// under the base line, and one through the middle of the lower case
+/// letters. Each is as thick as an underline of the font, one pixel or
+/// more (ztk#2411). Labels and the canvas use it.
+pub fn fontLines(m: font_mod.Metrics, on: [2]bool) [2]?FontLine {
+    if (!on[0] and !on[1]) return .{ null, null };
+    const t: i32 = @max(1, @divTrunc(m.line_height + 8, 16));
+    return .{
+        if (on[0]) .{ .y = 1, .h = t } else null,
+        if (on[1]) .{ .y = -@divTrunc(m.ascent * 3, 10) - @divTrunc(t, 2), .h = t } else null,
+    };
+}
+
 /// The lines of `text-decoration` across a line of text `w` wide, with
-/// its base line at `base`: one under the base line, and one through
-/// the middle of the lower case letters. Each is as thick as an
-/// underline of the font, one pixel or more (ztk#2411).
+/// its base line at `base`.
 fn decorate(b: *scene.Builder, style: *const Style, m: font_mod.Metrics, x: i32, base: i32, w: i32) !void {
     const d = style.text_decoration;
     if (!d.underline and !d.line_through) return;
-    const t: i32 = @max(1, @divTrunc(m.line_height + 8, 16));
     const ln: Style = .{ .background = style.color, .opacity = style.opacity };
-    if (d.underline) try styledBox(b, .{ .x = x, .y = base + 1, .w = @max(w, 1), .h = t }, &ln);
-    if (d.line_through) try styledBox(b, .{ .x = x, .y = base - @divTrunc(m.ascent * 3, 10) - @divTrunc(t, 2), .w = @max(w, 1), .h = t }, &ln);
+    for (fontLines(m, .{ d.underline, d.line_through })) |line| if (line) |l| {
+        try styledBox(b, .{ .x = x, .y = base + l.y, .w = @max(w, 1), .h = l.h }, &ln);
+    };
 }
 
 /// The bytes of the character at index `k` of `line`, or null past its end.

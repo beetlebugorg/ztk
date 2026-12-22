@@ -14,6 +14,7 @@
 //! - A text is one text command for each line, on the base line of the
 //!   line, with the shift of `-justify`. `-angle` turns it about its point.
 //!   A text with `-spans` is one text command for each span of each line.
+//!   The underline and the overstrike of a font are boxes (`fontlines.zig`).
 //!   A text along a path is a text path for each line in SVG, and a text
 //!   for each cluster in PDF (`alongexport.zig`).
 //! - An image is the photo, stretched to the box of the item.
@@ -252,6 +253,7 @@ fn text(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT, co
         const y = e[1] + tc.top(li) + tc.rise(li);
         try pic.text(gpa, x, y, line, .{ .font = a.font, .color = rgba(col.fill.?) });
     }
+    for (try @import("fontlines.zig").boxes(w, item, col)) |b| try pic.rect(gpa, b.rect, .{ .color = rgba(b.color) });
     if (turned) try pic.pop(gpa);
 }
 
