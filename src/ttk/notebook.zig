@@ -1437,18 +1437,14 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
 
 pub fn register(app: *App) !void {
     const it = app.it;
-    // Only at 9.1: a binding at 8.6 would keep the wheel from a flex
-    // container and from the bindings of the toplevel.
-    if (it.tcl9()) _ = try it.eval(
-        \\bind TNotebook <Enter> {::ztk::priv::notebook enter %W}
-        \\bind TNotebook <MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
-        \\bind TNotebook <Shift-MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
-        \\bind TNotebook <TouchpadScroll> {::ztk::priv::notebook touch %W %D}
-    );
     try it.register("ttk::notebook", widget.classCommand(&class));
     try app.classes.put(app.gpa, "ttk::notebook", &class);
     try it.register("ztk::priv::notebook", cmdNotebook);
     _ = try it.eval(
+        \\bind TNotebook <Enter> {::ztk::priv::notebook enter %W}
+        \\bind TNotebook <MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <Shift-MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <TouchpadScroll> {::ztk::priv::notebook touch %W %D}
         \\bind TNotebook <Button-1> {::ztk::priv::notebook press %W %x %y}
         \\bind TNotebook <Motion> {::ztk::priv::notebook motion %W %x %y}
         \\bind TNotebook <Leave> {::ztk::priv::notebook leave %W}
@@ -1510,6 +1506,9 @@ pub fn register(app: *App) !void {
         \\    }
         \\}
     );
+    // The level can change after the start, as on the web. A binding at 8.6
+    // would keep the wheel from a flex container and from the toplevel.
+    app.bindings.onlyNine("TNotebook", &.{ .enter, .mouse_wheel, .touchpad_scroll });
 }
 
 /// The error of a tab that does not exist: `Tab` in Tk 9.1.
