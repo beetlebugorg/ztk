@@ -27,11 +27,11 @@ const options = @import("options.zig");
 const WidgetEvent = bind.WidgetEvent;
 const Value = ztcl.Value;
 
-/// The click that the count follows.
-/// The last press: its window (the serial of the widget), button, place, time, and click count.
-const Click = struct { win: u64 = 0, button: u8 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0 };
-/// The last key press: its window, key symbol, time, and count.
-const KeyPress = struct { win: u64 = 0, sym: u32 = 0, time_ms: u32 = 0, count: u8 = 0 };
+/// The last event of one kind, a press or a release of a button or of a
+/// key: its window (the serial of the widget), its button or key symbol,
+/// its place on the screen, its time, its count, and the count of the
+/// events of its kind for any button.
+const Last = struct { win: u64 = 0, detail: u32 = 0, x: i32 = 0, y: i32 = 0, time_ms: u32 = 0, count: u8 = 0, any: u8 = 0 };
 
 pub const State = struct {
     /// The widget that has the hover bit.
@@ -41,12 +41,9 @@ pub const State = struct {
     /// The drag of the thumb of a flex or grid container that scrolls:
     /// it takes the motion and the release of the press (ztk#2281).
     thumb: ?flex.ThumbDrag = null,
-    click: Click = .{},
-    /// The last key press, for the count of Double and Triple of a key.
-    key: KeyPress = .{},
-    /// The last press and release of any button and of any key, for the
-    /// count of a pattern with no detail.
-    any: [4]KeyPress = @splat(.{}),
+    /// The last press and release of a button and of a key, for the count
+    /// of Double and Triple (`countEvent`).
+    last: [4]Last = @splat(.{}),
     serial: u32 = 0,
     /// The pointer shape that the backend shows. Null before the first motion.
     cursor: ?Cursor = null,
@@ -526,63 +523,43 @@ fn fireRehover(ctx: ?*anyopaque) void {
 /// still one double tap.
 const touch_click_slop: u32 = 24;
 
-fn clickCount(app: *App, win: *const Widget, button: u8, x: i32, y: i32, time_ms: u32) u8 {
-    app.dispatch.key.win = 0;
-    const c = &app.dispatch.click;
-    const dx = @abs(x - c.x);
-    const dy = @abs(y - c.y);
-    // Two taps of a finger land farther apart than two clicks of a mouse:
-    // 11 to 16 pixels in recorded double taps on two touch panels.
-    const r: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
-    // As in wish, a press in another window starts a new count.
-    const near = c.win == win.serial and c.button == button and dx <= r and dy <= r and time_ms -% c.time_ms <= 500;
-    const count: u8 = if (near and c.count < 4) c.count + 1 else if (near) 4 else 1;
-    c.* = .{ .win = win.serial, .button = button, .x = x, .y = y, .time_ms = time_ms, .count = count };
-    return count;
-}
-
-/// The count of a key event: a press of the key of the last press, in
-/// its window, in 500 ms, counts up to 4, as a click does. A press in a
-/// new window starts again, so a window with the name of a destroyed one
-/// starts at 1 (bind.test 32.10). A release has the count of its press.
-fn keyCount(app: *App, win: *const Widget, sym: u32, pressed: bool, time_ms: u32) u8 {
-    // A key press between two clicks ends their count, as in Tk. A
-    // modifier key, such as Shift, does not.
-    if (pressed and !bind.isModifierKey(sym)) app.dispatch.click.win = 0;
-    const k = &app.dispatch.key;
-    const same = k.win == win.serial and k.sym == sym;
-    if (!pressed) return if (same and k.count > 0) k.count else 1;
-    const near = same and time_ms -% k.time_ms <= 500;
-    const count: u8 = if (near) @min(k.count + 1, 4) else 1;
-    k.* = .{ .win = win.serial, .sym = sym, .time_ms = time_ms, .count = count };
-    return count;
-}
-
-/// The count of the presses, or the releases, of any button or any key in
-/// a window in 500 ms. A key press ends the counts of the buttons, unless
-/// its key is a modifier, and a button press ends the counts of the keys.
-/// The times wrap at 32 bits, as in Tk.
-fn anyCount(app: *App, win: *const Widget, t: bind.EventType, modifier: bool, time_ms: u32) u8 {
-    const kind: usize = switch (t) {
+/// Sets the count of a press or a release of a button or a key, for
+/// Double, Triple, and Quadruple, as in Tk. An event counts on from the
+/// last event of its kind in the same window at most 500 ms before it,
+/// up to 4: of the same key, or of the same button in the same place. So
+/// a release counts the releases before it, and not the presses. A pattern
+/// with no button counts the events of each button, and one with no key
+/// needs the same key. An event of a button ends the counts of the keys,
+/// and an event of a key that is no modifier ends the counts of the
+/// buttons. The times wrap at 32 bits.
+fn countEvent(app: *App, ev: *WidgetEvent) void {
+    const last = &app.dispatch.last;
+    const kind: usize = switch (ev.type) {
         .button_press => 0,
         .button_release => 1,
         .key_press => 2,
         .key_release => 3,
-        else => return 0,
+        else => return,
     };
-    const any = &app.dispatch.any;
-    if (kind == 0) {
-        any[2] = .{};
-        any[3] = .{};
-    } else if (kind == 2 and !modifier) {
-        any[0] = .{};
-        any[1] = .{};
+    const button = kind < 2;
+    if (button) {
+        last[2] = .{};
+        last[3] = .{};
+    } else if (!bind.isModifierKey(ev.keysym)) {
+        last[0] = .{};
+        last[1] = .{};
     }
-    const r = &any[kind];
-    const near = r.win == win.serial and time_ms -% r.time_ms <= 500;
-    const count: u8 = if (near) @min(r.count + 1, 4) else 1;
-    r.* = .{ .win = win.serial, .time_ms = time_ms, .count = count };
-    return count;
+    // Two taps of a finger land farther apart than two clicks of a mouse:
+    // 11 to 16 pixels in recorded double taps on two touch panels.
+    const slop: u32 = if (app.dispatch.gesture.mode != .none) touch_click_slop else 5;
+    const c = &last[kind];
+    const detail: u32 = if (button) ev.button else ev.keysym;
+    const near = c.win == ev.widget.serial and ev.time_ms -% c.time_ms <= 500 and
+        (!button or (@abs(ev.root_x -| c.x) <= slop and @abs(ev.root_y -| c.y) <= slop));
+    ev.count = if (near and c.detail == detail) @min(c.count + 1, 4) else 1;
+    const any: u8 = if (near) @min(c.any + 1, 4) else 1;
+    if (button) ev.count_any = any;
+    c.* = .{ .win = ev.widget.serial, .detail = detail, .x = ev.root_x, .y = ev.root_y, .time_ms = ev.time_ms, .count = ev.count, .any = any };
 }
 
 fn buttonsDown(m: event.Mods) bool {
@@ -784,8 +761,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 }
                 var e = pointerEvent(app, .button_press, target, b.x, b.y, b.mods, b.time_ms);
                 e.button = b.button;
-                e.count = clickCount(app, target, b.button, e.root_x, e.root_y, b.time_ms);
-                e.count_any = anyCount(app, target, .button_press, false, b.time_ms);
+                countEvent(app, &e);
                 bind.deliver(app, &e);
             } else {
                 if (d.thumb != null and b.button == 1) {
@@ -796,8 +772,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 if (target.alive()) {
                     var e = pointerEvent(app, .button_release, target, b.x, b.y, b.mods, b.time_ms);
                     e.button = b.button;
-                    e.count = d.click.count;
-                    e.count_any = anyCount(app, target, .button_release, false, b.time_ms);
+                    countEvent(app, &e);
                     if (b.button == 1 and target.state.pressed) {
                         target.state.pressed = false;
                         target.invalidate(.{ .style = true, .measure = false, .layout = false, .paint = true });
@@ -901,8 +876,7 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                 .time_ms = k.time_ms,
                 .serial = nextSerial(app),
             };
-            e.count = keyCount(app, target, k.keysym, k.pressed, k.time_ms);
-            e.count_any = anyCount(app, target, e.type, bind.isModifierKey(k.keysym), k.time_ms);
+            countEvent(app, &e);
             // Up, Down, Prior, and Next with no binding scroll the flex
             // container with `overflow` around the focus, or under the pointer.
             if (k.pressed and !bind.bound(app, &e)) {
@@ -1220,15 +1194,7 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         ch[0] = @intCast(ev.keysym);
         ev.text = ch;
     }
-    if (ev.type == .button_press or ev.type == .button_release or ev.type == .key_press or ev.type == .key_release) {
-        ev.count = switch (ev.type) {
-            .button_press => clickCount(app, ev.widget, ev.button, ev.x, ev.y, ev.time_ms),
-            .key_press, .key_release => keyCount(app, ev.widget, ev.keysym, ev.type == .key_press, ev.time_ms),
-            else => app.dispatch.click.count,
-        };
-        ev.count_any = anyCount(app, ev.widget, ev.type, bind.isModifierKey(ev.keysym), ev.time_ms);
-        if (ev.count == 0) ev.count = 1;
-    }
+    countEvent(app, &ev);
     // A key for a toplevel embedded in a container of another app, while
     // this app has no keyboard, goes to the focus of the app of the
     // container as a sent event: Tk redirects it the same way
