@@ -864,6 +864,27 @@ fn checkFormat(it: *ztcl.Interp, format: []const u8, src: Source) ztcl.Error!voi
     };
 }
 
+/// The name of the format of the image in `bytes`, or null for bytes of
+/// no format.
+fn formatName(bytes: []const u8) ?[]const u8 {
+    if (imagefile.gif.isGif(bytes)) return "gif";
+    if (imagefile.gif.isPpm(bytes)) return "ppm";
+    if (std.mem.startsWith(u8, bytes, "\x89PNG")) return "png";
+    if (imagefile.svg.isSvg(bytes)) return "svg";
+    if (imagefile.isJpeg(bytes)) return "jpeg";
+    if (imagefile.isWebp(bytes)) return "webp";
+    if (imagefile.isAvif(bytes)) return "avif";
+    return null;
+}
+
+/// The error for bytes that no format reads.
+fn unrecognized(it: *ztcl.Interp, src: Source) ztcl.Error {
+    return switch (src) {
+        .file => |name| it.fail("couldn't recognize data in image file \"{s}\"", .{name}),
+        .data => it.fail("couldn't recognize image data", .{}),
+    };
+}
+
 fn svgOptions(it: *ztcl.Interp, format: []const u8) ztcl.Error!imagefile.svg.Options {
     var o: imagefile.svg.Options = .{};
     const words = try it.list(.{ .str = format });
@@ -956,6 +977,8 @@ fn gifIndex(it: *ztcl.Interp, format: []const u8) ztcl.Error!u32 {
 fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u8, src: Source, meta: ?*imagefile.gif.Meta) ztcl.Error!@import("render/renderer.zig").Image {
     const gif = imagefile.gif;
     const svg_opts = try svgOptions(it, format);
+    // Only the format of -format reads the bytes, as in Tk.
+    if (format.len > 0) if (formatName(bytes)) |n| if (!std.ascii.startsWithIgnoreCase(format, n)) return unrecognized(it, src);
     if (meta) |m| m.phys = png.readPhys(bytes);
     if (bytes.len >= 10 and gif.isGif(bytes)) {
         const index = try gifIndex(it, format);
@@ -998,10 +1021,7 @@ fn decodeImage(app: *App, it: *ztcl.Interp, bytes: []const u8, format: []const u
     return imagefile.decodeWith(pixelGpa(app), bytes, svg_opts) catch |e| {
         if (e == error.OutOfMemory) return error.OutOfMemory;
         if (e == error.Unfinalized) return it.fail("unfinalized data stream in PNG data", .{});
-        return switch (src) {
-            .file => |name| it.fail("couldn't recognize data in image file \"{s}\"", .{name}),
-            .data => it.fail("couldn't recognize image data", .{}),
-        };
+        return unrecognized(it, src);
     };
 }
 
@@ -1092,7 +1112,6 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     const gpa = app.gpa;
     var k: usize = 0;
     var load: enum { none, file, data } = .none;
-    var format: []const u8 = "";
     var format_set = false;
     while (k < args.len) : (k += 2) {
         const name = try photoOption(it, try it.str(args[k]));
@@ -1118,7 +1137,6 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         } else if (std.mem.eql(u8, name, "-format")) {
             // The decoder finds the format from the data; the options of
             // svg set the size of an SVG image.
-            format = v;
             format_set = true;
             gpa.free(p.format);
             p.format = try gpa.dupe(u8, v);
@@ -1133,11 +1151,13 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             p.metadata = try gpa.dupe(u8, v);
         } else unreachable;
     }
+    // The -format of an earlier call applies too.
+    const format = p.format;
     // The options of an svg format are checked also with no data.
-    _ = try svgOptions(it, format);
+    if (format_set) _ = try svgOptions(it, format);
     const tcl9 = it.tcl9();
-    // Tk 9: a new -format reads the -file, else the -data, again.
-    if (tcl9 and load == .none and format_set) {
+    // A new -format reads the -file, else the -data, again.
+    if (load == .none and format_set) {
         if (p.file.len > 0) load = .file else if (p.data.len > 0) load = .data;
     }
     // The metadata of a GIF that Tk 9 adds to -metadata.

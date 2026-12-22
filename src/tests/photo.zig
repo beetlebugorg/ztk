@@ -649,3 +649,38 @@ test "photo: inuse sees canvas states, texts, menus, treeviews, image lists, and
         .{ "ttk::style element create E image {j active i}; use", "1 1" },
     });
 }
+
+test "photo: -format reads only the data of that format, also after the configure (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\image create photo src -data [binary format a*c12 "P6\n2 2\n255\n" {255 0 0  0 0 255  255 255 255  0 0 0}]
+            \\set ppm [src data -format ppm]
+            \\set png [src data -format png]
+            \\set gif [src data -format gif]
+            \\image create photo i
+        );
+        // The errors of wish 8.6.16 and 9.1.0.
+        try expectErrors(&h, &.{
+            .{ "i configure -data $gif -format ppm", "couldn't recognize image data" },
+            .{ "i configure -data $png -format gif", "couldn't recognize image data" },
+            .{ "i put $png -format ppm", "couldn't recognize image data" },
+            .{ "i configure -format gif -data $ppm", "couldn't recognize image data" },
+        });
+        try expectAll(&h, &.{
+            .{ "image create photo i -data $gif -format GIF; image width i", "2" },
+            .{ "image create photo i -format gif; image width i", "0" },
+        });
+        // The stored -format reads later data.
+        try expectErrors(&h, &.{.{ "i configure -data $ppm", "couldn't recognize image data" }});
+        try expectErrors(&h, &.{.{ "image create photo k -format xx; k configure -data $ppm", "image format \"xx\" is not supported" }});
+        // A new -format reads the data again.
+        try expectAll(&h, &.{
+            .{ "i configure -format ppm; i get 1 0", "0 0 255" },
+            .{ "i put green -to 3 3; i configure -format PPM; image width i", "2" },
+        });
+    }
+}
