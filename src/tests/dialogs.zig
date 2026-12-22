@@ -362,8 +362,7 @@ test "dialogs: a stub names each proc of the scripts, and loads them at the firs
         \\    foreach c [namespace children $ns] {lappend r {*}[AllProcs $c]}
         \\    return $r
         \\}
-        \\# Configure is a small proc that loads the scripts.
-        \\set before [lsearch -all -inline -not -exact [AllProcs ::] ::tk::fontchooser::Configure]
+        \\set before [AllProcs ::]
     );
     try t.expectEqualStrings("1 1", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
     // The first call of any of them loads all.
@@ -406,10 +405,19 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
         // A wrapper stays when another dialog loads the scripts.
         .{ "rename tk_messageBox orig; proc tk_messageBox args {lappend ::log wrap; orig {*}$args}; catch {tk_chooseColor -foo 1}; list [box tk_messageBox] $log", "ok wrap" },
         .{ "set r {}; foreach c {tk_messageBox tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk_dialog} {lappend r [info procs $c] [info args $c] [expr {[info body $c] ne {}}]}; set r", "tk_messageBox args 1 tk_chooseColor args 1 tk_getOpenFile args 1 tk_getSaveFile args 1 tk_chooseDirectory args 1 tk_dialog {w title text bitmap default args} 1" },
+        // The names of Tk on X11: a rename, and a wrapper that calls the
+        // other name of the same dialog.
+        .{ "rename ::tk::MessageBox orig; proc ::tk::MessageBox args {lappend ::log in; ::orig {*}$args}; list [box ::tk::MessageBox] $log", "ok in" },
+        .{ "proc tk_messageBox args {tailcall ::tk::MessageBox {*}$args}; box tk_messageBox", "ok" },
+        .{ "proc tk_chooseColor args {tailcall ::tk::dialog::color:: {*}$args}; string range [list [catch {tk_chooseColor -foo 1} e] $e] 0 18", "1 {bad option \"-foo" },
+        .{ "rename ::tk::dialog::file:: saved; string range [list [catch {saved open -foo 1} e] $e] 0 18", "1 {bad option \"-foo" },
+        // A part of a dialog under another name is an error, with no loop.
+        .{ "rename ::ztk::dialog::Wait w; list [catch {w} e] $e", "1 {the command \"w\" of the dialogs of ztk has another name}" },
         .{ "list [catch {tk_dialog .d} e] $e", "1 {wrong # args: should be \"tk_dialog w title text bitmap default ?arg ...?\"}" },
         .{ "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]", "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, or -type} tk_messageBox" },
     }) |c| {
         var h: Harness = undefined;
+        @import("../testing.zig").next_drawn_files = true;
         try h.init();
         defer h.deinit();
         _ = try h.eval(press);
@@ -421,4 +429,107 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
             return e;
         };
     }
+}
+
+test "dialogs: a proc of the script stays when another dialog loads the scripts (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    var names: std.ArrayListUnmanaged(u8) = .empty;
+    defer names.deinit(t.allocator);
+    try names.appendSlice(t.allocator, "set names {tk_messageBox tk_dialog tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk::fontchooser::Show tk::MessageBox tk::dialog::color:: tk::dialog::file::");
+    for (@import("../dialogs.zig").procs) |n| {
+        try names.append(t.allocator, ' ');
+        try names.appendSlice(t.allocator, n);
+    }
+    try names.append(t.allocator, '}');
+    _ = try h.eval(names.items);
+    // Each one is a proc that gives its own name. It runs in its
+    // namespace, and the load leaves no other command.
+    try t.expectEqualStrings("", try h.eval(
+        \\foreach n $names {proc ::$n args "list mine $n \[namespace current]"}
+        \\foreach n $names {set was($n) [::$n]}
+        \\::ztk::priv::loaddialogs
+        \\set bad {}
+        \\foreach n $names {if {[catch {::$n} r] || $r ne $was($n)} {lappend bad $n $r}}
+        \\foreach ns {:: ::tk ::tk::dialog::color ::tk::dialog::file ::ztk::dialog} {lappend bad {*}[info commands "${ns}::* kept"]}
+        \\set bad
+    ));
+}
+
+test "dialogs: a proc of the script stays after an error of another dialog (#2510)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("mine", try h.eval("proc tk_messageBox {args} {return mine}; catch {tk_chooseColor -title}; tk_messageBox"));
+    try t.expectEqualStrings("::ztk::dialog::ColorBox", try h.eval("info procs ::ztk::dialog::ColorBox"));
+}
+
+test "dialogs: a limit that ends the load loses no command, and the next call loads again (#2510)" {
+    var ended: usize = 0;
+    // Each limit ends the load at another place.
+    for ([_][]const u8{ "-compute 1", "-compute 5", "-compute 20", "-compute 60", "-compute 100", "-compute 150", "-compute 200", "-compute 250", "-compute 300", "-compute 400", "-memory 1000", "-memory 20000", "-memory 60000", "-memory 200000" }) |limit| {
+        var h: Harness = undefined;
+        @import("../testing.zig").next_drawn_files = true;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval("proc ::ztk::dialog::Wait args {return mine}");
+        var buf: [96]u8 = undefined;
+        const call = try std.fmt.bufPrint(&buf, "catch {{ztk::limit {s} {{tk_chooseColor -foo 1}}}}", .{limit});
+        // A second end in the same place loses nothing more.
+        for (0..2) |_| _ = try h.eval(call);
+        if (!h.app.dialogs_loaded) ended += 1;
+        try t.expectEqualStrings("mine", try h.eval("::ztk::dialog::Wait"));
+        try t.expectEqualStrings("1 {bad option \"-foo", try h.eval("string range [list [catch {tk_chooseColor -foo 1} e] $e] 0 18"));
+        try t.expectEqualStrings("mine {} 1", try h.eval("list [::ztk::dialog::Wait] [info commands {::ztk::dialog::* kept}] [llength [info procs ::ztk::dialog::ColorBox]]"));
+        try t.expect(h.app.dialogs_loaded);
+    }
+    try t.expect(ended >= 4);
+}
+
+test "dialogs: a command made after a load that failed takes the place of the old one (#2510)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The first limit that ends the load while the command waits.
+    try t.expectEqualStrings("1", try h.eval(
+        \\proc ::ztk::dialog::Wait args {return old}
+        \\for {set n 1} {$n < 500 && [info commands {::ztk::dialog::Wait kept}] eq ""} {incr n} {
+        \\    catch {ztk::limit -compute $n {::ztk::priv::loaddialogs}}
+        \\}
+        \\llength [info commands {::ztk::dialog::Wait kept}]
+    ));
+    try t.expect(!h.app.dialogs_loaded);
+    _ = try h.eval("proc ::ztk::dialog::Wait args {return new}; ::ztk::priv::loaddialogs");
+    try t.expectEqualStrings("new", try h.eval("::ztk::dialog::Wait"));
+}
+
+test "dialogs: the load of the dialogs keeps the compute limit of the caller (#2510)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The scripts call `variable` in ::ztk::dialog: a proc of the user
+    // there runs under the limit.
+    _ = try h.eval("namespace eval ::ztk::dialog {proc variable args {while 1 {}}}");
+    try t.expectEqualStrings("1", try h.eval("catch {ztk::limit -compute 20000 {::ztk::priv::loaddialogs}}"));
+}
+
+test "dialogs: the file dialog calls the tk_messageBox of the script (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    const root = try std.fmt.allocPrint(t.allocator, "{s}/examples", .{build_options.repo_root});
+    defer t.allocator.free(root);
+    try ztcl.fsroot.setRoot(&h.it, root);
+    // As in the test filebox-7.2 of Tk 9.1, before and after the first use.
+    for (0..2) |_| try t.expectEqualStrings("1 {}", try h.eval(
+        \\set got {}; rename tk_messageBox saved; proc tk_messageBox args {set ::got $args}
+        \\after 10 {set ::ztk::dialog::fd(name) RUBBISH; .__tk_filedialog.bot.ok invoke; .__tk_filedialog.bot.cancel invoke}
+        \\set r [tk_getOpenFile -initialdir /]
+        \\rename tk_messageBox {}; rename saved tk_messageBox
+        \\list [string match *RUBBISH* $got] $r
+    ));
 }

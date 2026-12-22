@@ -1,8 +1,8 @@
 # The dialogs of Tk, drawn by ztk with its own widgets: tk_messageBox,
 # tk_dialog, tk_chooseColor, tk_getOpenFile, tk_getSaveFile, and
-# tk_chooseDirectory. src/dialogs.zig evaluates this
-# file at the start. A backend with native dialogs registers its own
-# commands first, and this file keeps them.
+# tk_chooseDirectory. src/dialogs.zig evaluates this file at the first
+# use of a dialog, and has the commands of the global namespace, which
+# call the procs of ::ztk::dialog.
 #
 # Each dialog is a toplevel of the class Dialog with a grab. The script
 # waits in vwait until a button sets the answer, then deletes the dialog
@@ -276,16 +276,6 @@ proc ::ztk::dialog::tk_messageBox {args} {
     return $r
 }
 
-# Tk on X11 has its message box in Tcl as tk::MessageBox, which
-# tk_messageBox calls, and Tk on Windows and macOS has none. ztk has it
-# where it draws the message box itself.
-if {[info commands ::ztk::priv::nativemessagebox] eq ""} {
-    namespace eval ::tk {}
-    proc ::tk::MessageBox {args} {
-        return [::ztk::dialog::MessageRun [::ztk::dialog::MessageOptions $args]]
-    }
-}
-
 # The options of a message box, checked, with -default filled in and
 # `items`, the names and the labels of its buttons.
 proc ::ztk::dialog::MessageOptions {argv} {
@@ -432,16 +422,6 @@ proc ::ztk::dialog::tk_chooseColor {args} {
     return $r
 }
 
-# Where the backend has no color dialog, the dialog that ztk draws is
-# tk::dialog::color::, as on X11 in Tk, and the scripts and the tests of
-# Tk find it there.
-namespace eval ::tk::dialog::color {}
-if {[info commands ::ztk::priv::nativecolor] eq ""} {
-    proc ::tk::dialog::color:: {args} {
-        return [tk_chooseColor {*}$args]
-    }
-}
-
 # Sets the color from the fields of red, green, and blue: a number from 0
 # to 255 in each. A field with other text keeps its color.
 proc ::tk::dialog::color::HandleRGBEntry {w} {
@@ -559,14 +539,6 @@ proc ::ztk::dialog::ColorDone {w} {
 namespace eval ::ztk::dialog {
     variable fontsizes {8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72}
     variable fontstyles {Regular Italic Bold {Bold Italic}}
-}
-if {[info commands ::ztk::priv::nativefont] eq "" && [info commands ::ztk::priv::fontpanel] eq ""} {
-    namespace eval ::tk::fontchooser {}
-    proc ::tk::fontchooser::Configure {args} {
-        return [::ztk::priv::tk_fontchooser configure {*}$args]
-    }
-    proc ::tk::fontchooser::Show {} { return [::ztk::priv::tk_fontchooser show] }
-    proc ::tk::fontchooser::Hide {} { return [::ztk::priv::tk_fontchooser hide] }
 }
 
 proc ::ztk::dialog::FontPath {parent} {
@@ -1047,16 +1019,6 @@ proc ::ztk::dialog::tk_getOpenFile {args} { return [::ztk::dialog::FileDialog op
 proc ::ztk::dialog::tk_getSaveFile {args} { return [::ztk::dialog::FileDialog save {*}$args] }
 proc ::ztk::dialog::tk_chooseDirectory {args} { return [::ztk::dialog::FileDialog dir {*}$args] }
 
-# Where the backend has no file dialog, the dialog that ztk draws is
-# ::tk::dialog::file::, as on X11 in Tk, and the scripts and the tests of
-# Tk find it there.
-if {!$::ztk::dialog::nativefiles} {
-    namespace eval ::tk::dialog::file {}
-    proc ::tk::dialog::file:: {type args} {
-        return [::ztk::dialog::FileDialog $type {*}$args]
-    }
-}
-
 # The file box: a bar with the button of the parent folder and a button
 # for each folder of the path, the places at the left, and the list of
 # the folder, with an icon, the size, and the time of the last change of
@@ -1384,7 +1346,7 @@ proc ::ztk::dialog::FileGo {w dir} {
     if {![Fs isdir $dir]} { bell; return }
     # A folder that cannot be read stays closed, with a message, as in Tk.
     if {![Fs readable $dir]} {
-        tk_messageBox -parent $w -icon warning -type ok \
+        ::tk_messageBox -parent $w -icon warning -type ok \
             -message [format [Mc "Cannot read the folder \"%s\"."] $dir]
         return
     }
@@ -1506,7 +1468,7 @@ proc ::ztk::dialog::FileOk {w} {
         return
     }
     if {$fd(kind) eq "open" && ![Fs exists $path]} {
-        tk_messageBox -parent $w -icon warning -type ok \
+        ::tk_messageBox -parent $w -icon warning -type ok \
             -message [format [Mc "The file \"%s\" does not exist."] $path]
         return
     }
@@ -1515,7 +1477,7 @@ proc ::ztk::dialog::FileOk {w} {
         if {[Fs exists $path] && [dict get $opts -confirmoverwrite]} {
             # The question is a second dialog; it has its own answer.
             set keep $::ztk::dialog::answer
-            set r [tk_messageBox -parent $w -icon warning -type yesno -default no \
+            set r [::tk_messageBox -parent $w -icon warning -type yesno -default no \
                 -message "[file tail $path] already exists." -detail "Do you want to replace it?"]
             set ::ztk::dialog::answer $keep
             if {$r ne "yes"} { return }
