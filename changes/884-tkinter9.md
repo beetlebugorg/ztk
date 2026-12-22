@@ -1,0 +1,1 @@
+- **tkinter runs on the Tcl/Tk 9.0 and 9.1 levels of libztk** (ztk#884): `$tk_version` is now a string, as in Tk, so the check of `tkinter.Tk()` no longer fails with `tk.h version (9.0) doesn't match libtk.a version (9.0)`. `tools/libztk/tkinter9.sh LEVEL` builds the `_tkinter` of the local Python against the 9 libraries and runs the tkinter tests on them.

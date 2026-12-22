@@ -49,7 +49,16 @@ The step also installs `zig-out/include/tk.h`, a header with the part of the Tk 
 | Windows | `tcl86t.dll`, `tk86t.dll` | `tcl90.dll`, `tcl9tk90.dll` | `tcl91.dll`, `tcl9tk91.dll` |
 | `$tk_version`, `$tk_patchLevel` | `8.6`, `8.6.16` | `9.0`, `9.0.4` | `9.1`, `9.1.0` |
 
-The Tk library records the Tcl library of its level: the SONAME on Linux, the install name on macOS, and the import name on Windows. An interp of `Tcl_CreateInterp` follows the Tcl release of the level, and `package provide Tk` gives the patch level of Tk. `zig-out/include/tk.h` has the version macros of the level. The C ABI of Tcl 9 in libztcl is not complete (ztcl#1904), so a `_tkinter` for Tcl 9 does not run on the 9.0 and 9.1 libraries yet. `tests/libztk.sh` runs `tests/libztk/version.c` on each level in its folder.
+The Tk library records the Tcl library of its level: the SONAME on Linux, the install name on macOS, and the import name on Windows. An interp of `Tcl_CreateInterp` follows the Tcl release of the level, and `package provide Tk` gives the patch level of Tk. `zig-out/include/tk.h` has the version macros of the level. `tests/libztk.sh` runs `tests/libztk/version.c` on each level in its folder.
+
+No Linux Python links Tcl/Tk 9, so `tools/libztk/tkinter9.sh` tests tkinter on the 9.0 and 9.1 libraries (ztk#884):
+
+```sh
+tools/libztk/tkinter9.sh 9.1            # builds libztk -Dtcl-api=9.1 in a temporary folder
+tools/libztk/tkinter9.sh 9.0 PREFIX     # uses the build of zig build libztk -Dtcl-api=9.0 -p PREFIX
+```
+
+It downloads `_tkinter.c` and its files at the tag of the local `python3`, and the Tcl 9 headers of the level. It builds `_tkinter` two times: with no macro, as a Linux distribution does, and with `WITH_APPINIT` and `TCL_WITH_EXTERNAL_TOMMATH`, as Homebrew does. Each build must import only names that the libraries export (`nm -u`), and must pass `hello.py`, `photo.py`, and `version9.py` of `tests/libztk` with `ZTK_HEADLESS=1`. It needs `cc`, `curl`, the network, and the internal headers of Python (`include/python3.X/internal`). A `python3` with no `tkinter` package gets the package of the same tag.
 
 The backend comes from the environment:
 
