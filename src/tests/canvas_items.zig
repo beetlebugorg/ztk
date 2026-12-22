@@ -182,3 +182,19 @@ test "canvas items: the indices of a polygon wrap" {
         .{ "p dchars p -2", "1.0 1.0 9.0 9.0 9.0 1.0" },
     });
 }
+
+test "canvas items: imove at the end of a line appends the point" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval("proc l i {.c delete all; .c create line 1 1 9 9 5 5 -tags l; .c imove l $i 20 21; .c coords l}");
+    try expectBoth(&h, &.{
+        .{ "l end", "1.0 1.0 9.0 9.0 5.0 5.0 20.0 21.0" },
+        .{ "l 6", "1.0 1.0 9.0 9.0 5.0 5.0 20.0 21.0" },
+        .{ "l 99", "1.0 1.0 9.0 9.0 5.0 5.0 20.0 21.0" },
+        .{ "l 5", "1.0 1.0 9.0 9.0 20.0 21.0" },
+        .{ "l @8,8", "1.0 1.0 20.0 21.0 5.0 5.0" },
+        .{ "l -1", "20.0 21.0 9.0 9.0 5.0 5.0" },
+    });
+}

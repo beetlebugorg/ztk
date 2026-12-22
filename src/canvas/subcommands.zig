@@ -21,7 +21,6 @@ const Spin = @import("extent.zig").Spin;
 const changed = @import("canvas.zig").changed;
 const configureItem = @import("create.zig").configureItem;
 const unchanged = @import("create.zig").unchanged;
-const coordIndex = @import("textedit.zig").coordIndex;
 const createItem = @import("create.zig").createItem;
 const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
@@ -414,16 +413,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const y = try dist(w, it, args[3]);
         for (try matching(w, it, args[0])) |item| {
             if (item.type != .line and item.type != .polygon) continue;
-            if (item.type == .polygon) {
-                try movePoint(w, it, item, args[1], x, y);
-                continue;
-            }
-            const i: usize = @intCast(try coordIndex(it, item, args[1]));
-            if (i + 1 < item.coords().len) {
-                item.coords()[i] = x;
-                item.coords()[i + 1] = y;
-            }
-            touch(w, item);
+            try movePoint(w, it, item, args[1], x, y);
         }
         return Value.empty;
     }
