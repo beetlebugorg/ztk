@@ -887,3 +887,20 @@ test "flex: the diagnostics of grid values" {
     try t.expectEqualStrings("{1 {grid-row-start: this value is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-row-start: 0; }}]"));
     try t.expectEqualStrings("{1 {display: inline-grid is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: inline-grid; }}]"));
 }
+
+test "flex: a negative margin in percent" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {#f { display: flex; align-items: start } #a { margin-left: 10% } #b { margin-left: -5% } #c { margin: 0 0 0 -10% }}
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 50
+        \\foreach i {a b c} { frame .f.$i -width 40 -height 10 }
+    );
+    try t.expectEqualStrings("20 0 40 10", try geo(&h, ".f.a"));
+    try t.expectEqualStrings("50 0 40 10", try geo(&h, ".f.b"));
+    try t.expectEqualStrings("70 0 40 10", try geo(&h, ".f.c"));
+    // A length after the percent has effect again.
+    _ = try h.eval("ztk::style add {#b { margin-left: -5px }}");
+    try t.expectEqualStrings("55 0 40 10", try geo(&h, ".f.b"));
+}
