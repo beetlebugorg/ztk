@@ -3053,3 +3053,31 @@ test "canvas fault: a window that another window item takes leaves its old item"
         .{ ".b create window 5 5 -window .x; destroy .x; update; for {set k 0} {$k < 50} {incr k} {frame .f$k}; .a create window 9 9; .b create window 9 9; update; list [.a itemcget w -window] [.b find all]", "{} {3 4}" },
     });
 }
+
+test "canvas fault: the -command of the editor turns the editor off or destroys the canvas" {
+    for ([_][]const u8{ "ztk::canvas select .c off", "destroy .c", "ztk::canvas select .c -command {} -tag other" }) |body| {
+        for ([_][]const u8{
+            "ztk::canvas event .c press 20 20 0",
+            "ztk::canvas event .c press 20 20 0; ztk::canvas event .c release 20 20 0",
+            "ztk::canvas selection .c set 1",
+            ".c addtag selected all; ztk::canvas event .c press 200 200 0; ztk::canvas event .c release 200 200 0",
+            ".c addtag selected all; ztk::canvas event .c press 20 20 1",
+            "ztk::canvas event .c press 200 200 0; ztk::canvas event .c release 5 5 0",
+            ".c addtag selected all; ztk::canvas event .c press 20 20 0; ztk::canvas event .c motion 40 40 0; ztk::canvas event .c release 40 40 0",
+        }) |act| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            var buf: [400]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set n 0; canvas .c; pack .c; .c create rectangle 0 0 50 50 -fill red; proc cb w {{incr ::n; {s}}}; update; ztk::canvas select .c -command cb", .{body}));
+            _ = h.eval(act) catch |e| {
+                // A second event finds no canvas.
+                if (!std.mem.startsWith(u8, body, "destroy")) return e;
+                try t.expectEqualStrings("bad window path name \".c\"", try h.it.str(h.it.result));
+            };
+            try t.expectEqualStrings("1", try h.eval("set n"));
+            try t.expectEqualStrings("0", try h.eval("expr {[winfo exists .c] ? [llength [.c find withtag ztk::marquee]] : 0}"));
+            try h.update();
+        }
+    }
+}

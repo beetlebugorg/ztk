@@ -78,7 +78,29 @@ pub const Editor = struct {
     snap: dragsnap.Snap = .{},
     moved: [2]f64 = .{ 0, 0 },
 
+    /// The calls that use the editor now. A script of `-command` can turn
+    /// the editor off or destroy the canvas: `off` is then true, and the
+    /// memory stays until the last `letGo`.
+    uses: u32 = 0,
+    off: bool = false,
+
+    /// Keeps the memory of the editor over a script.
+    pub fn hold(e: *Editor) void {
+        e.uses += 1;
+    }
+
+    pub fn letGo(e: *Editor, gpa: std.mem.Allocator) void {
+        e.uses -= 1;
+        if (e.off and e.uses == 0) e.free(gpa);
+    }
+
+    /// Ends the editor. The caller takes it from the canvas.
     pub fn destroy(e: *Editor, gpa: std.mem.Allocator) void {
+        e.off = true;
+        if (e.uses == 0) e.free(gpa);
+    }
+
+    fn free(e: *Editor, gpa: std.mem.Allocator) void {
         gpa.free(e.tag);
         gpa.free(e.command);
         gpa.free(e.groups);
@@ -187,14 +209,18 @@ fn withGroups(w: *Widget, it: *ztcl.Interp, e: *const Editor, id: Value, remove:
     }
 }
 
-fn notify(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
+/// Draws the handles again and runs `-command`. False when the script
+/// turned the editor off or destroyed the canvas: the caller then stops.
+fn notify(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!bool {
     try refresh(w, it, e);
-    if (e.command.len == 0) return;
-    const parts = try it.list(s(e.command));
+    if (e.command.len == 0) return true;
+    // The script can set another `-command`.
+    const parts = try it.list(s(try it.alloc().dupe(u8, e.command)));
     const words = try it.alloc().alloc(Value, parts.len + 1);
     @memcpy(words[0..parts.len], parts);
     words[parts.len] = s(w.path);
     _ = try run(it, words);
+    return !e.off and w.alive();
 }
 
 fn tagsOf(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error![]const Value {
@@ -246,14 +272,14 @@ fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.
             // Shift on a selected item takes it away, with no drag.
             _ = try quiet(w, it, &.{ s(w.path), s("dtag"), .{ .int = id }, s(e.tag) });
             try withGroups(w, it, e, .{ .int = id }, true);
-            try notify(w, it, e);
+            _ = try notify(w, it, e);
             return;
         }
         if (!selected) {
             if (!shift) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
             _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), .{ .int = id } });
             try withGroups(w, it, e, .{ .int = id }, false);
-            try notify(w, it, e);
+            if (!try notify(w, it, e)) return;
         }
         e.drag = .move;
         e.moved = .{ 0, 0 };
@@ -263,7 +289,7 @@ fn press(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64, shift: bool) ztcl.
     if (!shift) {
         const had = (try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s(e.tag) }))).len > 0;
         _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(e.tag), s(e.tag) });
-        if (had) try notify(w, it, e);
+        if (had and !try notify(w, it, e)) return;
     }
     if (e.marquee == .none) return;
     e.drag = .marquee;
@@ -346,7 +372,7 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
                 else => "Rotate",
             };
             if (on == 1) _ = try run(it, &.{ s(w.path), s("history"), s("mark"), s(label) });
-            try notify(w, it, e);
+            _ = try notify(w, it, e);
         },
         .marquee => {
             _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(marquee_tag) });
@@ -365,7 +391,7 @@ fn release(w: *Widget, it: *ztcl.Interp, e: *Editor, p: [2]f64) ztcl.Error!void 
                 _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(e.tag), s("withtag"), id });
                 try withGroups(w, it, e, id, false);
             }
-            try notify(w, it, e);
+            _ = try notify(w, it, e);
         },
     }
 }
@@ -390,10 +416,16 @@ const usage = "wrong # args: should be \"ztk::canvas select|selection|rulers|dra
 pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 3) return it.failCode("TCL WRONGARGS", usage, .{});
     const app = App.of(it);
+    // The script of `-command` can destroy the canvas.
+    app.enter();
+    defer app.leave();
     const sub = try it.str(argv[1]);
     const w = try canvasArg(it, app, argv[2]);
     const d = canvas.dataOf(w);
     const gpa = app.gpa;
+    const held = d.editor;
+    if (held) |e| e.hold();
+    defer if (held) |e| e.letGo(gpa);
     const args = argv[3..];
     const eql = std.mem.eql;
     if (eql(u8, sub, "select")) {
@@ -466,7 +498,7 @@ pub fn cmdCanvas(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
                 } else _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(tag), s("withtag"), id });
             }
         } else return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::canvas selection pathName ?clear|set ids|add ids|remove ids?\"", .{});
-        if (d.editor) |e| try notify(w, it, e);
+        if (d.editor) |e| _ = try notify(w, it, e);
         return Value.empty;
     }
     if (eql(u8, sub, "rulers")) return rulers.command(w, it, args);
