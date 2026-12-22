@@ -27,9 +27,12 @@ const draw = @import("../draw/draw.zig");
 const pathitem = @import("pathitem.zig");
 const paintlist = @import("paintlist.zig");
 const paints_mod = @import("paints.zig");
+const spans_mod = @import("spans.zig");
+const shape_mod = @import("../text/shape.zig");
 const bitmaps = @import("bitmaps.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
+const TextCache = @import("canvas.zig").TextCache;
 const canvas = @import("canvas.zig");
 const bitmapName = @import("extent.zig").bitmapName;
 const byteOf = @import("create.zig").byteOf;
@@ -194,6 +197,28 @@ pub fn colorsOf(w: *Widget, item: *const ItemT, fg: geom.Color) Colors {
         .fill_mask = stippleMask(w, item, stipple, a.offset),
         .outline_mask = stippleMask(w, item, outline_stipple, a.outline_offset),
     };
+}
+
+/// The color of a span of a text item: the `fill` of the span, with the
+/// opacity of the item, else the color of the item `col`. An `-activefill`
+/// or a `-disabledfill` that shows has the place of each fill.
+pub fn spanColor(w: *Widget, item: *const ItemT, col: Colors, look: spans_mod.Look) ?geom.Color {
+    if (!ownFill(w, item, look)) return col.fill;
+    const a = &item.style.attr;
+    var c = look.fill orelse return null;
+    const fo = a.opacity * a.fill_opacity;
+    if (fo < 1) c.a = alphaTimes(c.a, fo);
+    return c;
+}
+
+/// True when the `fill` of a span shows: the span has one, and no
+/// `-activefill` or `-disabledfill` has its place.
+pub fn ownFill(w: *Widget, item: *const ItemT, look: spans_mod.Look) bool {
+    if (!look.has_fill) return false;
+    const a = &item.style.attr;
+    const st = effState(w, item);
+    if (st == .disabled) return a.disabled_fill == null;
+    return !(st == .normal and dataOf(w).current == item and a.active_fill != null);
 }
 
 /// The mask of the stipple `name` of an item, with its origin in canvas
@@ -1559,15 +1584,18 @@ pub const Painter = struct {
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
         const e = it.ex().extent;
-        const color = col.fill orelse return;
+        // Each span can have a color of its own.
+        const color = col.fill orelse if (tc.looks.len > 0) geom.Color{ .r = 0, .g = 0, .b = 0, .a = 0 } else return;
         const d = dataOf(w);
         const t = Turn.of(p, it) orelse return;
-        const lh: f64 = @floatFromInt(tc.line_h);
         const mask = if (col.fill_mask) |m| p.deviceMask(m) else null;
         for (tc.runs, 0..) |*run, li| {
+            const lh = tc.height(li);
             const lx = e[0] + lineShift(it, tc, li);
-            const top = e[1] + lh * @as(f64, @floatFromInt(li));
-            const base = top + @as(f64, @floatFromInt(tc.ascent));
+            const top = e[1] + tc.top(li);
+            const base = top + tc.rise(li);
+            // The glyphs count from here.
+            const pen = if (run.parts.len > 0) e[1] + tc.runBase(li) else base;
             const line = tc.lines[li];
             const start = tc.starts[li];
             if (d.sel_item == it) {
@@ -1590,38 +1618,25 @@ pub const Painter = struct {
                 }
             }
             const ox: f64 = p.xf.x(lx);
-            const oy: f64 = p.xf.y(base);
+            const oy: f64 = p.xf.y(pen);
             // Glyph quads of glyphs turned in the atlas, at the turned
             // pens. A stipple, a font of the system, or a color glyph
             // keeps the pixels of the level glyphs, turned one by one.
-            const turned = mask == null and t.rigid and blk: {
-                const o = t.to(ox, oy);
-                const saved = p.b.clip;
-                defer p.b.clip = saved;
-                p.b.clip = p.xf.clip;
-                break :blk try p.b.textTurned(&app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
-            };
-            if (!turned) for (run.glyphs) |g| {
-                var font = run.font;
-                var k = g.face;
-                while (k > 0) : (k -= 1) font = font.fallback orelse break;
-                const gx = ox + g.x;
-                const whole = @floor(gx);
-                const bm = atlas_mod.Atlas.glyphBitmap(p.gpa, font, g.id, @floatCast(gx - whole)) catch continue;
-                defer bm.deinit(p.gpa);
-                if (bm.width == 0 or bm.height == 0) continue;
-                // The level image: its top-left device point and its size.
-                const ix = whole + @as(f64, @floatFromInt(bm.left));
-                const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
-                try p.turnedImage(t, bm, ix, iy, color, mask);
-            };
+            if (run.parts.len == 0) try p.turnedRun(t, run, ox, oy, color, mask);
+            for (run.parts) |*part| {
+                const look = tc.looks[part.look];
+                const c = spanColor(w, it, col, look) orelse continue;
+                try p.turnedRun(t, &part.run, ox, oy, c, mask);
+                if (look.underline) try p.turnedBox(t, lx + part.x / scale, base + 1 - part.up, @max((part.run.end_x - part.x) / scale, 1), @max(1, 1 / p.xf.s), c, col.fill_mask);
+            }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
-                    try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
+                    const ink = p.inkAt(it, col, tc, li, ub - start, color);
+                    try p.turnedBox(t, lx + x0, base + 1 - ink.up, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), ink.color, col.fill_mask);
                 }
             }
             if (d.focus_item == it and w.state.focus) {
@@ -1635,6 +1650,56 @@ pub const Painter = struct {
                 }
             }
         }
+    }
+
+    /// The glyphs of a run of a text at an angle: glyph quads turned in
+    /// the atlas, or each level glyph image turned.
+    fn turnedRun(p: *Painter, t: Turn, run: *const shape_mod.Run, ox: f64, oy: f64, color: geom.Color, mask: ?path.Mask) !void {
+        const turned = mask == null and t.rigid and blk: {
+            const o = t.to(ox, oy);
+            const saved = p.b.clip;
+            defer p.b.clip = saved;
+            p.b.clip = p.xf.clip;
+            break :blk try p.b.textTurned(&p.w.app.atlas, run, o.x, o.y, scene.Builder.turnOf(t.cs, -t.sn), color);
+        };
+        if (!turned) for (run.glyphs) |g| {
+            var font = run.font;
+            var k = g.face;
+            while (k > 0) : (k -= 1) font = font.fallback orelse break;
+            const gx = ox + g.x;
+            const whole = @floor(gx);
+            const bm = atlas_mod.Atlas.glyphBitmap(p.gpa, font, g.id, @floatCast(gx - whole)) catch continue;
+            defer bm.deinit(p.gpa);
+            if (bm.width == 0 or bm.height == 0) continue;
+            // The level image: its top-left device point and its size.
+            const ix = whole + @as(f64, @floatFromInt(bm.left));
+            const iy = @round(oy) + g.y + @as(f64, @floatFromInt(bm.top));
+            try p.turnedImage(t, bm, ix, iy, color, mask);
+        };
+    }
+
+    /// The color and the move up of the base line of the character at the
+    /// byte `at` of a line: those of its span, or `color` and 0.
+    fn inkAt(p: *Painter, it: *const ItemT, col: Colors, tc: *const TextCache, li: usize, at: usize, color: geom.Color) struct { color: geom.Color, up: f64 } {
+        for (tc.runs[li].parts) |part| {
+            if (at < part.start or at >= part.start + part.len) continue;
+            const none: geom.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+            return .{ .color = spanColor(p.w, it, col, tc.looks[part.look]) orelse none, .up = part.up };
+        }
+        return .{ .color = color, .up = 0 };
+    }
+
+    /// The line under a level text, from x0 to x1 in canvas points, one
+    /// logical pixel below the base line. It keeps the stipple of the
+    /// text, as in Tk.
+    fn underline(p: *Painter, x0: f64, x1: f64, base: f64, color: geom.Color, mask: ?path.Mask) !void {
+        const ur: [4]f32 = .{ p.xf.x(x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
+        if (mask != null) {
+            var sh: path.Shape = .{};
+            defer sh.deinit(p.gpa);
+            try sh.contour(p.gpa, &.{ .{ .x = ur[0], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] + ur[3] }, .{ .x = ur[0], .y = ur[1] + ur[3] } });
+            try p.fillShape(&sh, color, mask);
+        } else try p.add(quad(ur, p.xf.clip, colorF(color)));
     }
 
     /// The transform T of canvas points as a map of device pixels: to the
@@ -1775,16 +1840,19 @@ pub const Painter = struct {
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
         const e = it.ex().extent;
-        const color = col.fill orelse return;
+        // Each span can have a color of its own.
+        const color = col.fill orelse if (tc.looks.len > 0) geom.Color{ .r = 0, .g = 0, .b = 0, .a = 0 } else return;
         const d = dataOf(w);
-        const lh: f64 = @floatFromInt(tc.line_h);
         for (tc.runs, 0..) |*run, li| {
+            const lh = tc.height(li);
             const lx = e[0] + lineShift(it, tc, li);
-            const top = e[1] + lh * @as(f64, @floatFromInt(li));
-            const base = top + @as(f64, @floatFromInt(tc.ascent));
+            const top = e[1] + tc.top(li);
+            const base = top + tc.rise(li);
+            // The glyphs count from here.
+            const pen = if (run.parts.len > 0) e[1] + tc.runBase(li) else base;
             // The builder adds its offset, so the position is in logical pixels of the widget.
             const bx = num.pxRound(lx + p.xf.ox - @as(f64, @floatFromInt(p.b.off.x)));
-            const by = num.pxRound(base + p.xf.oy - @as(f64, @floatFromInt(p.b.off.y)));
+            const by = num.pxRound(pen + p.xf.oy - @as(f64, @floatFromInt(p.b.off.y)));
             const line = tc.lines[li];
             const start = tc.starts[li];
             // The selection, behind the text.
@@ -1808,29 +1876,33 @@ pub const Painter = struct {
             p.b.pushClip(.{ .x = -100000, .y = -100000, .w = 200000, .h = 200000 });
             p.b.clip = p.xf.clip;
             const glyphs_at = p.b.scene.quads.items.len;
-            if (scale == p.b.scale) {
-                try p.b.text(&app.atlas, run, bx, by, color);
-            } else {
-                // At a zoom the run is laid out at the device size, and
-                // it goes on whole device pixels.
-                try p.b.textDevice(&app.atlas, run, @round(p.xf.x(lx)), @round(p.xf.y(base)), color);
+            for (0..@max(run.parts.len, 1)) |k| {
+                const one = if (run.parts.len > 0) &run.parts[k].run else run;
+                const c1 = if (run.parts.len > 0) spanColor(w, it, col, tc.looks[run.parts[k].look]) orelse continue else color;
+                if (scale == p.b.scale) {
+                    try p.b.text(&app.atlas, one, bx, by, c1);
+                } else {
+                    // At a zoom the run is laid out at the device size, and
+                    // it goes on whole device pixels.
+                    try p.b.textDevice(&app.atlas, one, @round(p.xf.x(lx)), @round(p.xf.y(pen)), c1);
+                }
             }
             if (col.fill_mask) |m| try p.stippleGlyphs(glyphs_at, p.deviceMask(m));
             p.b.popClip();
+            for (run.parts) |part| {
+                const look = tc.looks[part.look];
+                if (!look.underline) continue;
+                const c1 = spanColor(w, it, col, look) orelse continue;
+                try p.underline(lx + part.x / scale, lx + part.run.end_x / scale, base - part.up, c1, col.fill_mask);
+            }
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
                     const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
                     const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
-                    const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
-                    if (col.fill_mask != null) {
-                        // The underline keeps the stipple of the text, as in Tk.
-                        var sh: path.Shape = .{};
-                        defer sh.deinit(p.gpa);
-                        try sh.contour(p.gpa, &.{ .{ .x = ur[0], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] }, .{ .x = ur[0] + ur[2], .y = ur[1] + ur[3] }, .{ .x = ur[0], .y = ur[1] + ur[3] } });
-                        try p.fillShape(&sh, color, col.fill_mask);
-                    } else try p.add(quad(ur, p.xf.clip, colorF(color)));
+                    const ink = p.inkAt(it, col, tc, li, ub - start, color);
+                    try p.underline(lx + x0, lx + x1, base - ink.up, ink.color, col.fill_mask);
                 }
             }
             // The insert cursor of the focus item, while the canvas has the focus.
