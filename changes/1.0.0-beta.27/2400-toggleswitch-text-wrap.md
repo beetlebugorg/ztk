@@ -1,0 +1,2 @@
+<!-- area: Compatibility -->
+- **The switch and the wrap of wish** (ztk#2400): A ttk::toggleswitch in the themes of Tk has the size of wish (44 by 24 with `-size 2`), and `get`, `set`, and `xcoord` take a value of 0 to 20, as in Tk. Before its map, a text wraps in its width of 1 pixel as wish does: the newline of the last line takes a display line, a character wider than the window keeps its width in `dlineinfo`, and `xview` counts it.
