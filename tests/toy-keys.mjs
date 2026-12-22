@@ -55,6 +55,15 @@ const key = async (k, type) => {
   await send("Input.dispatchKeyEvent", { type: type === "keyDown" && !text ? "rawKeyDown" : type, key: name, code, windowsVirtualKeyCode: kc, ...(text ? { text } : {}) });
 };
 const press = async (k, hold = 60) => { await key(k, "keyDown"); await wait(hold); await key(k, "keyUp"); await wait(120); };
+// Waits for an expression of the page to be true, at most 15 s, and
+// gives its last value. A busy host shows the effect of an input later
+// than a fixed wait (ztk#733).
+const until = async (expression, ms = 15000) => {
+  const end = Date.now() + ms;
+  let v = await value(expression);
+  while (!v && Date.now() < end) { await wait(50); v = await value(expression); }
+  return v;
+};
 let fail = 0;
 const check = (ok, text) => {
   console.log(`${ok ? "ok" : "FAIL"}: ${text}`);
@@ -79,30 +88,33 @@ const viewBox = `(() => { const r = ${fig}.querySelector(".ld-view").getBounding
 // The same box in the coordinates of the page, for a screenshot.
 const pageBox = `(() => { const r = ${fig}.querySelector(".ld-view").getBoundingClientRect(); return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height}; })()`;
 await value(`${fig}.scrollIntoView({ block: "center", behavior: "instant" })`);
-for (let i = 0; i < 600 && !(await value(`Boolean(${fig}.ztkDemo?.h)`)); i++) await wait(200);
+// A game starts at its first click, so before the click the frame has only
+// its poster and its cover.
+await until(`Boolean(${fig}.querySelector(".toy-go"))`);
 await wait(1500);
 await shot("toys-page-1280");
 // Before a click: the wheel over the frame scrolls the page.
 let box = await value(viewBox);
 const y0 = await value("scrollY");
 await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: box.x + box.width / 2, y: box.y + box.height / 2, deltaX: 0, deltaY: 200 });
-await wait(400);
-check((await value("scrollY")) > y0, "the wheel over the frame scrolls the page before a click");
+check(await until(`scrollY > ${y0}`), "the wheel over the frame scrolls the page before a click");
 check(!(await value(`${fig}.classList.contains("toy-active")`)), "the game has no keys before a click");
 await value(`${fig}.scrollIntoView({ block: "center", behavior: "instant" })`);
 await wait(300);
 // A click on the cover gives the game the keys.
 const go = await value(`(() => { const r = ${fig}.querySelector(".toy-go").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: go[0], y: go[1], button: "left", clickCount: 1 });
-await wait(600);
-check(await value(`document.activeElement === ${fig}.querySelector(".ld-frame textarea")`), "a click on the cover gives the focus to the game");
-check(await value(`${fig}.classList.contains("toy-active")`), "the frame shows the ring of a game with the keys");
-check(await value(`${fig}.querySelector(".toy-cover").hidden`), "the cover goes away");
+// The click loads the module and starts the game, which takes seconds on a
+// busy host.
+check(await until(`document.activeElement === ${fig}.querySelector(".ld-frame textarea")`, 60000), "a click on the cover gives the focus to the game");
+check(await until(`${fig}.classList.contains("toy-active")`), "the frame shows the ring of a game with the keys");
+check(await until(`${fig}.querySelector(".toy-cover").hidden`), "the cover goes away");
 const state = () => value(`${fig}.ztkDemo.h.eval("set g(state)").result`);
+await until(`${fig}.ztkDemo.h?.eval("set g(state)").result === "title"`);
 check(await state() === "title", "the game starts on its title screen");
 const y1 = await value("scrollY");
 await press("Enter");
-await wait(600);
+await until(`${fig}.ztkDemo.h.eval("set g(state)").result === "play"`);
 check(await state() === "play", `Enter starts the first level (state ${await state()})`);
 // Play: hold Right and jump, and read the frame times.
 await value(`${fig}.ztkDemo.times.length = 0`);
@@ -177,7 +189,6 @@ check((await value("scrollY")) > y2, "after Escape the arrow keys scroll the pag
 for (const name of ["skatepond", "tinmoon"]) {
   await value(`document.querySelector('.toy-pick button[data-game="toy-${name}"]').click()`);
   // The waits read the game, so a slow host only makes the run longer.
-  const until = async (expr, ms = 15000) => { for (let t = 0; t < ms && !(await value(expr)); t += 100) await wait(100); };
   const tcl = (script) => `${fig}.ztkDemo.h.eval(${JSON.stringify(script)}).result`;
   // The new game is in the frame when the window runs its script (a proc
   // of its generator exists), the page reads that window (toyGame.handle),
