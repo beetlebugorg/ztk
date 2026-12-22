@@ -1577,3 +1577,16 @@ test "textw: search -all counts an empty match at the start of a line (ztk#2503)
         .{ "S -all b*", "{1.0 1.1 2.0 2.1} {0 1 0 0}" },
     });
 }
+
+test "textw: search -overlap drops an enclosed match before the last line of a match (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; proc S {s re} {.t delete 1.0 end; .t insert end $s; list [.t search -regexp -all -overlap -count ::c -- $re 1.0] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S a\\na\\nq {(?s)a.*q}", "1.0 5" },
+        .{ "S ab\\nab\\nab {(ab\\n)+}", "{1.0 3.0} {9 3}" },
+        .{ "S b\\nb {\\n?b}", "{1.0 1.1 2.0} {1 2 1}" },
+        .{ "S aa\\nb {(?s)a.*b}", "1.0 4" },
+    });
+}

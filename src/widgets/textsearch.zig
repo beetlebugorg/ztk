@@ -16,8 +16,8 @@
 //! another one encloses, and gives the last start; with `-all`, it then
 //! gives each earlier match that ends at or before the start of the one
 //! after it. With `-overlap`, the search finds the
-//! match at each start and drops a match that an earlier match on the
-//! same line encloses.
+//! match at each start and drops a match that an earlier match encloses,
+//! but not one on the last line of an earlier match from another line.
 //!
 //! `dump` walks the lines of the range. At each position it gives the
 //! tags that end there, the tags that start there, and the marks there,
@@ -236,14 +236,16 @@ const Finder = struct {
 };
 
 /// Keeps the matches, in the order of the text, that no earlier match
-/// encloses: with `same_line`, only an earlier match on the same line of
-/// the text.
-fn dropEnclosed(f: Flat, ms: *std.ArrayList(Match), same_line: bool) void {
+/// encloses. With `overlap`, a match on the last line of an earlier match
+/// from another line stays, as in Tk.
+fn dropEnclosed(f: Flat, ms: *std.ArrayList(Match), overlap: bool) void {
     var k: usize = 0;
     for (ms.items) |m| {
         if (k > 0) {
             const p = ms.items[k - 1];
-            if ((!same_line or f.pos[p.lo].line == f.pos[m.lo].line) and p.lo <= m.lo and m.hi <= p.hi) continue;
+            const line = f.pos[m.lo].line;
+            const stays = overlap and line != f.pos[p.lo].line and line == f.pos[@min(p.hi, f.s.len - 1)].line;
+            if (!stays and p.lo <= m.lo and m.hi <= p.hi) continue;
         }
         ms.items[k] = m;
         k += 1;
