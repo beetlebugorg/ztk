@@ -23,10 +23,14 @@ fn pseudoMatches(p: parse.Pseudo, w: *const Widget) bool {
         .invalid => w.state.invalid,
         .indeterminate => w.state.alternate,
         .window_inactive => w.state.background,
-        .root => w.parent == null,
+        // A window with a scheme of its own is a root too, so the
+        // variables of `:root` have the values of its scheme.
+        .root => w.parent == null or w.own_dark != null,
         .scrolling => w.state.scrolling,
         .placeholder_shown => w.state.placeholder,
         .default => w.state.default_button,
+        .scheme_dark => w.dark(),
+        .scheme_light => !w.dark(),
     };
 }
 

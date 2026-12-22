@@ -468,6 +468,12 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectEqualStrings("#123456", try b.widget.styleGet("--ink"));
     try t.expectEqualStrings("3 9 3 9", try b.widget.styleGet("padding"));
     try t.expectError(error.Refused, b.widget.styleGet("colour"));
+    try ui.root().styleSetWindowScheme("dark");
+    try t.expectEqualStrings("dark", try b.widget.styleGetWindowScheme());
+    try t.expectEqualStrings("light", try ui.styleGetScheme());
+    try ui.root().styleSetWindowScheme("inherit");
+    try t.expectEqualStrings("light", try b.widget.styleGetWindowScheme());
+    try t.expectError(error.Refused, b.widget.styleSetWindowScheme("dark"));
     try b.widget.classAdd("big");
     try b.widget.classAdd("wide");
     try t.expectEqualStrings("big wide", try b.widget.classNames());

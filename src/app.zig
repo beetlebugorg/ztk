@@ -1169,16 +1169,34 @@ pub const App = struct {
     pub fn setScheme(app: *App, dark: bool) void {
         if (dark == app.env.dark) return;
         app.env.dark = dark;
-        // The title bars of the system follow the scheme. On a phone the
-        // icons of the system bars follow the background (`barsFollow`).
-        if (!app.platform.touch) if (app.window) |w| app.platform.setWindowDark(w, dark);
-        if (!app.platform.touch) for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, dark);
-        app.styles.generation +%= 1;
-        if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
-        for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        app.schemeChanged();
         // A script follows the change with `<<SchemeChanged>>` on `.`;
         // `ztk::style scheme` gives the new scheme.
         if (app.root) |r| app.virtualEvent(r, "SchemeChanged");
+    }
+
+    /// Gives the window `top` a color scheme of its own, or the scheme of
+    /// its parent with null. The windows below it follow. Sends
+    /// `<<SchemeChanged>>` to `top` when the scheme that it shows changed.
+    pub fn setWindowScheme(app: *App, top: *Widget, own: ?bool) void {
+        if (std.meta.eql(top.own_dark, own)) return;
+        const before = top.dark();
+        top.own_dark = own;
+        app.schemeChanged();
+        if (top.dark() != before) app.virtualEvent(top, "SchemeChanged");
+    }
+
+    /// Gives each window its title bar and its styles after a change of a scheme.
+    fn schemeChanged(app: *App) void {
+        // The title bars of the system follow the scheme. On a phone the
+        // icons of the system bars follow the background (`barsFollow`).
+        if (!app.platform.touch) {
+            if (app.window) |w| app.platform.setWindowDark(w, if (app.root) |r| r.dark() else app.env.dark);
+            for (app.tops.items) |t| if (app.winOf(t)) |w| app.platform.setWindowDark(w, t.dark());
+        }
+        app.styles.generation +%= 1;
+        if (app.root) |r| r.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
+        for (app.tops.items) |t| t.invalidate(.{ .style = true, .measure = true, .layout = true, .paint = true });
     }
 
     /// Takes the setting of the system for less motion, unless the script

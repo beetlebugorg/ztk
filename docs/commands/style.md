@@ -14,6 +14,7 @@ ztk::style theme ?NAME?
 ztk::style themes
 ztk::style cursors ?web|tk?
 ztk::style scheme ?light|dark|system?
+ztk::style scheme PATH ?light|dark|inherit?
 ztk::style system
 ```
 
@@ -30,6 +31,7 @@ ztk::style system
 | `themes` | subcommand | | Gives the name of each theme, Ember first, then `modern` and `classic`. |
 | `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
 | `scheme ?NAME?` | subcommand | `system` | Sets the color scheme to `light` or `dark`, the same as a change of the system: the styles, the title bars, and `<<SchemeChanged>>` follow it. The scheme stays at a later change of the system. `system` follows the scheme of the system again; a backend that has not given a scheme keeps the scheme in use. With no name, gives the scheme in use: `light` or `dark`. |
+| `scheme PATH ?NAME?` | subcommand | `inherit` | Gives the window `PATH` a color scheme of its own, `light` or `dark`, over the scheme of the app. `inherit` follows the parent again. With no name, gives the scheme that the window of the widget `PATH` shows. See [A window with a scheme of its own](#a-window-with-a-scheme-of-its-own). |
 | `system` | subcommand | | Gives the settings of the system that the styles follow, as a dict: `scheme` (`light` or `dark`), `contrast` (`more` or `no-preference`), `transparency` and `motion` (`reduce` or `no-preference`), and `text-scale`, the size of text of the system as a factor. The words are the values of the media features of CSS. |
 
 ### The value of a property
@@ -48,9 +50,61 @@ ztk::style system
 
 A variable that has no value for the widget gives an empty string.
 
+### A window with a scheme of its own
+
+`ztk::style scheme .player dark` shows the toplevel `.player` in the dark scheme when the rest of the app is light. The rules of `@media (prefers-color-scheme: dark)` and the selector `:scheme(dark)` match the widgets of the window, and its title bar follows. The toplevels below it in the widget tree, such as its dialogs and its menus, follow too, until one has a scheme of its own. So a scheme of `.` applies to each window of the app.
+
+A window with a scheme of its own matches `:root`, so its variables have the values of its scheme. One set of rules then gives both schemes, and no block needs a copy.
+
+A change of the scheme that the window shows sends `<<SchemeChanged>>` to `PATH`. A change of the scheme of the app sends it to `.`. `ztk::style scheme` with no path gives the scheme of the app.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+ztk::style add {
+    :root { --stage: #ffffff; }
+    :root:scheme(dark) { --stage: #101418; }
+    Frame.stage { background-color: var(--stage); }
+}
+toplevel .player
+frame .player.stage -width 160 -height 90
+ztk::class .player.stage add stage
+pack .player.stage
+ztk::style scheme .player dark
+puts "[ztk::style scheme] [ztk::style scheme .player] [ztk::style get .player.stage --stage]"
+```
+
+<!-- tab: Zig -->
+
+```zig
+_ = try ui.styleAdd(":root { --stage: #ffffff; } :root:scheme(dark) { --stage: #101418; }");
+const player = try ztk.Toplevel.create(&ui, ui.root(), .{});
+try player.widget.styleSetWindowScheme("dark");
+```
+
+<!-- tab: Go -->
+
+```go
+ztk.StyleAdd(":root { --stage: #ffffff; } :root:scheme(dark) { --stage: #101418; }")
+player, _ := ztk.NewToplevel(ztk.Root(), ztk.ToplevelOptions{})
+player.StyleSetWindowScheme("dark")
+```
+
+<!-- tab: Rust -->
+
+```rust
+ztk.style_add(":root { --stage: #ffffff; } :root:scheme(dark) { --stage: #101418; }")?;
+let player = ztk.toplevel(&ztk.root(), ToplevelOptions::default())?;
+player.w.style_set_window_scheme("dark")?;
+```
+
+<!-- end tabs -->
+
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: table`. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. `get` gives a value. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: table`. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name, also after `PATH`, gives `light` or `dark`. `system` gives a dict. `get` gives a value. The other subcommands give an empty string.
 
 ## Errors
 
@@ -60,11 +114,13 @@ A variable that has no value for the widget gives an empty string.
 | `file "FILE" is outside the style folder` | `FILE` is empty, is an absolute path outside the folder, has `..`, or leaves the folder. |
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
-| `bad window path name "PATH"` | `get` of a widget that does not exist. |
+| `bad window path name "PATH"` | `get` or `scheme` of a widget that does not exist. |
 | `bad property "X": must be a CSS property or a variable --name` | `get` of a name that is no property of ztk. |
 | `bad theme "X": must be ember, modern, classic, pixel, mono, phosphor, blueprint, or deck` | An unknown theme. The message lists each name of `ztk::style themes`. |
 | `bad cursors "X": must be tk or web` | An unknown setting of `cursors`. |
 | `bad scheme "X": must be dark, light, or system` | An unknown setting of `scheme`. |
+| `bad scheme "X": must be dark, inherit, or light` | An unknown scheme of a window. |
+| `window "PATH" isn't a top-level window` | A scheme for a widget that is no toplevel. |
 | `wrong # args: should be "ztk::style scheme ?light\|dark\|system?"` | `scheme` with more than one word. |
 | `bad option "X": must be add, cursors, diagnostics, get, load, remove, scheme, system, theme, or themes` | An unknown subcommand. |
 

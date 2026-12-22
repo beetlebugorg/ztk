@@ -27,10 +27,11 @@ ztk::class .go add big
 | `A B`, `A > B` | A descendant and a child in the widget tree. |
 | `:hover`, `:active`, `:focus`, `:disabled`, `:checked`, `:read-only`, `:invalid`, `:indeterminate`, `:placeholder-shown`, `:scrolling` | The states of the widget. |
 | `:default` | A button with `-default active`, of Tk or of ttk: the default button of a dialog. The themes draw it as `Button.primary`. |
+| `:scheme(dark)`, `:scheme(light)` | The color scheme that the window of the widget shows. `:root:scheme(dark) { --bg: #101418; }` sets a variable for the dark scheme with no `@media` block. |
 | `:state(user1)`, `:state(!hover)` | Any state flag of Tk, and its negation. |
 | `::indicator`, `::thumb`, `::trough`, `::slider`, `::tooltip`, `::placeholder` | A part of a widget. Each widget page names its parts. |
 | `--name` and `var(--name)` | Variables. They inherit down the tree. |
-| `@media (prefers-color-scheme: dark)` | The dark scheme. |
+| `@media (prefers-color-scheme: dark)` | The dark scheme. It is the scheme of the window of the widget ([`ztk::style scheme PATH`](commands/style.md#a-window-with-a-scheme-of-its-own)). |
 | `@media (max-width: 600px)`, `(min-width: 601px)` | The width of the toplevel of the widget, in logical pixels. A resize of the window applies the rules again. Only `px` is a unit. |
 | `@media (pointer: coarse)`, `(pointer: fine)` | A touch screen (`tk touchscreen`), or a mouse. |
 | `@media (prefers-contrast: more)`, `(prefers-contrast: no-preference)` | The setting of more contrast of the system: Increase contrast on macOS, Increase contrast (Darker colors) on iOS, High contrast on Linux (the key `contrast` of the settings portal), and a contrast theme on Windows. The macOS theme gives the text full strength and makes the strokes and separators stronger. On Windows the variables `--system-canvas`, `--system-canvas-text`, `--system-highlight`, `--system-highlight-text`, `--system-link-text`, `--system-gray-text`, `--system-button-face`, and `--system-button-text` hold the colors of the contrast theme, and the Fluent theme draws with them: the text, the strokes, the dividers, the focus ring, and the thumbs in the color of the text. |
@@ -107,6 +108,7 @@ ttk::style theme use classic  ;# the same for the ttk names
 ztk::style themes             ;# ember modern classic pixel mono phosphor blueprint deck
 ztk::style scheme             ;# light or dark
 ztk::style scheme dark        ;# set it; system follows the system again
+ztk::style scheme . light     ;# the scheme of one window and the windows below it
 ztk::style system             ;# scheme light contrast more transparency no-preference ...
 ```
 

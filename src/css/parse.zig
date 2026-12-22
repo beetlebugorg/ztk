@@ -34,6 +34,10 @@ pub const Pseudo = enum {
     placeholder_shown,
     /// A button with `-default active`: the default button of a dialog.
     default,
+    /// ztk: `:scheme(dark)` and `:scheme(light)`, the color scheme that the
+    /// window of the widget shows.
+    scheme_dark,
+    scheme_light,
 };
 
 pub const Compound = struct {
@@ -794,6 +798,19 @@ const Parser = struct {
                             i += 2;
                         },
                         .function => |name| {
+                            if (std.ascii.eqlIgnoreCase(name, "scheme")) {
+                                const word: []const u8 = if (i + 3 < t.len and t[i + 2] == .ident and t[i + 3] == .rparen) t[i + 2].ident else "";
+                                const dark = std.ascii.eqlIgnoreCase(word, "dark");
+                                if (!dark and !std.ascii.eqlIgnoreCase(word, "light")) {
+                                    try p.diag(line, ":scheme() takes dark or light", .{});
+                                    return null;
+                                }
+                                try pseudos.append(p.a, if (dark) .scheme_dark else .scheme_light);
+                                cls += 1;
+                                have_any = true;
+                                i += 4;
+                                continue;
+                            }
                             // `:state(!name)` matches a widget without the state.
                             const neg = i + 3 < t.len and t[i + 2] == .delim and t[i + 2].delim == '!';
                             const k = i + 2 + @intFromBool(neg);
