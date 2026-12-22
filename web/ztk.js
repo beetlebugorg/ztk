@@ -9,8 +9,9 @@
 // "webgl2", or "cpu" forces a renderer, as the option does. The shaders have the formulas of the CPU renderer
 // (src/render/renderer.zig) and of src/render/shaders/quad.frag. A
 // hidden text area gets the keyboard, so that text input and input
-// methods work. A list of hidden elements with ARIA roles follows the
-// widgets, from ztk_a11y.
+// methods work. A tree of hidden elements with ARIA roles follows the
+// widgets, from ztk_a11y (`ariaTree`), and the focus of the page follows
+// the focus of ztk.
 
 import { createWebGPU } from "./webgpu.js";
 
@@ -335,6 +336,366 @@ const KEYS = {
   F1: "F1", F2: "F2", F3: "F3", F4: "F4", F5: "F5", F6: "F6", F7: "F7", F8: "F8", F9: "F9", F10: "F10", F11: "F11", F12: "F12",
 };
 
+// ---- The tree of the page for a screen reader (ztk#1224) ----
+//
+// A canvas has no content for a screen reader, so the page has one hidden
+// element for each accessible node of ztk (`a11y_json.zig`). The roles,
+// the states, and the properties are those of WAI-ARIA 1.2
+// (https://www.w3.org/TR/wai-aria-1.2/), and the elements that can have
+// them follow ARIA in HTML (https://www.w3.org/TR/html-aria/). An element
+// stays while its widget lives: a change sets only the attributes that
+// differ, so a screen reader keeps its place.
+
+// The ARIA role of each role of a widget class of ztk. An empty role
+// leaves the role of the element: `textbox` for a text field, and
+// `generic` for a div with text, which a screen reader reads as text.
+const ARIA_ROLES = {
+  "button": "button", "check box": "checkbox", "radio button": "radio", "switch": "switch",
+  "text field": "", "text area": "", "terminal": "", "spin button": "spinbutton", "combo box": "combobox",
+  "slider": "slider", "scroll bar": "scrollbar", "progress bar": "progressbar", "separator": "separator",
+  "listbox": "listbox", "tree": "tree", "tablist": "tablist", "menu": "menu", "menubar": "menubar",
+  "canvas": "img", "group": "group", "document": "group", "window": "dialog", "label": "",
+};
+// The roles of `tk accessible set_acc_role` of Tk 9.1, in lower case,
+// that have another name in ARIA.
+const TK_ROLES = {
+  "canvas": "img", "checkbutton": "checkbox", "entry": "textbox", "label": "", "notebook": "tablist",
+  "radiobutton": "radio", "scale": "slider", "spinbox": "spinbutton", "text": "textbox", "frame": "group",
+};
+// The roles of WAI-ARIA 1.2 that a script can set with -role, without the
+// abstract roles.
+const ARIA_NAMES = new Set(("alert alertdialog application article banner blockquote button caption cell checkbox code columnheader " +
+  "combobox complementary contentinfo definition deletion dialog directory document emphasis feed figure form generic grid gridcell " +
+  "group heading img insertion link list listbox listitem log main marquee math menu menubar menuitem menuitemcheckbox " +
+  "menuitemradio meter navigation none note option paragraph presentation progressbar radio radiogroup region row rowgroup " +
+  "rowheader scrollbar search searchbox separator slider spinbutton status strong subscript superscript switch tab table " +
+  "tablist tabpanel term textbox time timer toolbar tooltip tree treegrid treeitem").split(" "));
+// The nodes that are a real text field of the page.
+const FIELDS = { "text field": "input", "spin button": "input", "combo box": "input", "text area": "textarea", "terminal": "textarea" };
+// The nodes whose element has no element of another widget in it: the
+// children of these roles are presentational or are only items, or the
+// element of HTML has no content. A child widget goes next to them.
+const LEAVES = new Set(["button", "check box", "radio button", "switch", "text field", "text area", "terminal", "spin button",
+  "combo box", "slider", "scroll bar", "progress bar", "separator", "listbox", "tree", "tablist", "menu", "menubar", "canvas", "label", "document"]);
+// The nodes that leave the focus of the page on the hidden text area, so
+// an input method and a dead key still type in a canvas or a frame.
+const NO_FOCUS = new Set(["window", "canvas", "group", "label", "document", "separator", "progress bar"]);
+const RANGES = new Set(["slider", "scroll bar", "progress bar", "spin button"]);
+const ORIENTED = new Set(["slider", "scroll bar", "separator", "tablist", "menu", "menubar"]);
+const FIELD_CSS = "margin:0;border:0;padding:0;box-sizing:border-box;resize:none;font-size:16px;-webkit-user-select:text;user-select:text;";
+let ariaCount = 0;
+
+/// The offset in UTF-16 units of `text` of the character `n`, as Tcl counts them.
+const unitAt = (text, n) => {
+  let i = 0;
+  while (n > 0 && i < text.length) { i += text.codePointAt(i) > 0xffff ? 2 : 1; n--; }
+  return i;
+};
+const charsOf = (text) => { let n = 0; for (const _ of text) n++; return n; };
+
+/// The part that differs from `a` to `b`: `a` from `first` to `last`
+/// becomes `text`. The part has the range from `lo` to `hi` of `a` in it.
+export const textChange = (a, b, lo = a.length, hi = 0) => {
+  let first = 0;
+  while (first < lo && first < a.length && first < b.length && a[first] === b[first]) first++;
+  let tail = 0;
+  while (a.length - tail > Math.max(first, hi) && b.length - tail > first && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return { first, last: a.length - tail, text: b.slice(first, b.length - tail) };
+};
+
+/// The text that a field of the page holds for the text of a widget: a
+/// `<textarea>` has LF for each CR LF and CR, and an `<input>` has no line
+/// break (HTML, the value of a text control). `toField` and `toText` map
+/// an offset in UTF-16 units: `toText(n)` is the first offset in the text
+/// with the field offset `n`, and `toText(n, true)` the last one.
+export const fieldText = (text, multi) => {
+  if (!(multi ? /\r/ : /[\r\n]/).test(text)) return { value: text, toField: (n) => n, toText: (n) => n };
+  // The field offset of each offset in the text.
+  const at = new Uint32Array(text.length + 1);
+  let value = "", from = 0, n = 0;
+  for (let i = 0; i < text.length; i++) {
+    at[i] = n;
+    const c = text[i];
+    if (c !== "\r" && (multi || c !== "\n")) { n++; continue; }
+    value += text.slice(from, i);
+    from = i + 1;
+    if (!multi) continue;
+    // The LF of a CR LF is the line break.
+    if (text[i + 1] === "\n") from = i + 1;
+    else { value += "\n"; n++; }
+  }
+  value += text.slice(from);
+  at[text.length] = n;
+  // An offset between CR and LF is in no place of the field.
+  const inside = (i) => multi && i > 0 && text[i - 1] === "\r" && text[i] === "\n";
+  return {
+    value,
+    toField: (i) => (inside(i) ? at[i - 1] : at[Math.min(i, text.length)]),
+    toText(k, last = false) {
+      let lo = 0, hi = at.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (last ? at[m] <= k : at[m] < k) lo = m + 1; else hi = m; }
+      let i = Math.min(last ? lo - 1 : lo, text.length);
+      if (inside(i)) i -= 1;
+      return i;
+    },
+  };
+};
+
+/// The change `d` of a field (`textChange`) as a change of the text of its
+/// widget: the line breaks that the field does not show stay, unless they
+/// are inside of the change. An insert goes to `caret`, the offset of the
+/// widget, when that is its place in the field.
+export const changeInText = (map, d, caret = -1) => {
+  if (d.first === d.last) {
+    const at = caret >= 0 && map.toField(caret) === d.first ? caret : map.toText(d.first, true);
+    return { first: at, last: at, text: d.text };
+  }
+  const first = map.toText(d.first, true);
+  return { first, last: Math.max(first, map.toText(d.last)), text: d.text };
+};
+
+/// Makes the tree in `parent`. `sync(nodes)` follows the list of
+/// `ztk_a11y`. `focus` is the element for the focus of the page, or null
+/// when the hidden text area has it.
+function ariaTree(parent) {
+  const base = `ztk-${++ariaCount}`;
+  const root = document.createElement("div");
+  // `overflow: clip` keeps a row out of view from a scroll bar of the page.
+  root.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:clip;opacity:0;pointer-events:none;transform-origin:0 0;direction:ltr;user-select:none;-webkit-user-select:none;";
+  root.dataset.ztkAria = "";
+  // The texts that `aria-describedby` names.
+  const notes = document.createElement("div");
+  notes.hidden = true;
+  root.append(notes);
+  parent.appendChild(root);
+  const recs = new Map();
+  let count = 0;
+  const attr = (rec, name, v) => {
+    const text = v === undefined || v === null || v === "" ? null : String(v);
+    if ((rec.attrs[name] ?? null) === text) return;
+    rec.attrs[name] = text;
+    if (text === null) rec.el.removeAttribute(name);
+    else rec.el.setAttribute(name, text);
+  };
+  const make = (tag) => {
+    const rec = { el: document.createElement(tag), tag, id: `${base}-${++count}`, attrs: {}, css: "", items: null, note: null, node: null };
+    rec.el.id = rec.id;
+    return rec;
+  };
+  const box = (rec, x, y, w, h) => {
+    const css = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;${rec.tag === "div" ? "" : FIELD_CSS}`;
+    if (rec.css === css) return;
+    rec.css = css;
+    rec.el.style.cssText = css;
+  };
+  const words = (rec, text) => {
+    if (rec.words === text) return;
+    rec.words = text;
+    rec.el.textContent = text;
+  };
+  // Each step that a browser ends an edit for goes through here first: an
+  // element leaves its place or its parent, or a field changes its type.
+  // A browser sends no `compositionend` then, so the composition ends here,
+  // and `updateA11y` gives the focus again.
+  const cut = (el) => {
+    const c = self.composing;
+    if (!c || !el.contains(c)) return el;
+    self.composing = null;
+    self.lost();
+    c.blur();
+    return el;
+  };
+  const drop = (rec) => {
+    cut(rec.el).remove();
+    rec.note?.remove();
+  };
+  const roleOf = (n, host) => {
+    if (n.path === ".") return "group";
+    const own = n.role?.toLowerCase();
+    if (own) {
+      const table = [TK_ROLES, ARIA_ROLES].find((t) => Object.hasOwn(t, own));
+      const r = table ? table[own] : ARIA_NAMES.has(own) ? own : undefined;
+      if (r !== undefined) return r;
+    }
+    if (n.kind === "group") {
+      if (host?.node.kind === "tablist") return "tabpanel";
+      // A frame with no name is no element for a screen reader.
+      return n.name ? "group" : "";
+    }
+    if (n.kind === "canvas" && !n.name) return "";
+    return ARIA_ROLES[n.kind] ?? "group";
+  };
+  const describe = (rec, text) => {
+    if (!text) { rec.note?.remove(); rec.note = null; return attr(rec, "aria-describedby", null); }
+    if (!rec.note) {
+      rec.note = document.createElement("span");
+      rec.note.id = `${rec.id}-note`;
+      notes.append(rec.note);
+    }
+    if (rec.note.textContent !== text) rec.note.textContent = text;
+    attr(rec, "aria-describedby", rec.note.id);
+  };
+  // `Ctrl+Shift+S` of a menu in the form of aria-keyshortcuts.
+  const shortcut = (keys) => {
+    const names = new Map([["ctrl", "Control"], ["cmd", "Meta"], ["command", "Meta"], ["option", "Alt"]]);
+    const parts = (keys ?? "").split("+").map((k) => names.get(k.toLowerCase()) ?? k);
+    return parts.every((k) => /^\S+$/.test(k)) ? parts.join("+") : null;
+  };
+  // Puts `el` after the last placed child of `host`. A move takes the
+  // focus and a composition away, so the element with the focus stays, and
+  // its siblings move around it.
+  const place = (last, host, el) => {
+    const before = last.get(host);
+    const next = () => (before ? before.nextSibling : host.firstChild);
+    if (next() !== el) {
+      if (el.parentNode !== host || !el.contains(self.composing ?? self.active())) host.insertBefore(cut(el), next());
+      // `before` and the children up to it come after `el` now.
+      else if (before && el.compareDocumentPosition(before) & Node.DOCUMENT_POSITION_FOLLOWING) while (el.previousSibling !== before) host.insertBefore(el.nextSibling, el);
+      // The children between have their place after `el`.
+      else while (next() !== el) host.append(next());
+    }
+    last.set(host, el);
+  };
+  const syncItems = (rec, n) => {
+    const list = n.items ?? [];
+    if (!list.length && !rec.items) return;
+    rec.items ??= new Map();
+    const keys = new Set(list.map((i) => i.key));
+    for (const [key, item] of rec.items) if (!keys.has(key)) { drop(item); rec.items.delete(key); }
+    const last = new Map();
+    for (const i of list) {
+      let item = rec.items.get(i.key);
+      if (!item) rec.items.set(i.key, item = make("div"));
+      item.el.dataset.key = i.key;
+      attr(item, "role", i.role);
+      words(item, i.name ?? "");
+      attr(item, "aria-selected", i.selected);
+      attr(item, "aria-checked", i.checked);
+      attr(item, "aria-expanded", i.expanded);
+      attr(item, "aria-disabled", i.disabled);
+      attr(item, "aria-haspopup", i.popup ? "menu" : null);
+      attr(item, "aria-level", i.level);
+      attr(item, "aria-posinset", i.pos);
+      attr(item, "aria-setsize", i.size);
+      attr(item, "aria-keyshortcuts", i.keys ? shortcut(i.keys) : null);
+      box(item, i.x, i.y, i.w, i.h);
+      place(last, rec.el, item.el);
+    }
+  };
+  const self = {
+    root,
+    recs,
+    focus: null,
+    /// The field that has a composition of an input method: its text stays.
+    composing: null,
+    /// Runs when that field goes away in the composition.
+    lost: () => {},
+    /// The node of an element of the tree, or null.
+    nodeOf: (el) => recs.get(el?.closest?.("[data-path]")?.dataset.path)?.node ?? null,
+    /// Gives a field the text and the selection of its widget again.
+    restore(el) {
+      const n = self.nodeOf(el);
+      if (n && FIELDS[n.kind]) self.fill(el, n);
+    },
+    /// The text of the field `el` for its node.
+    mapOf(el, n) {
+      const rec = recs.get(n.path);
+      if (rec.map?.text !== n.text) rec.map = { text: n.text, ...fieldText(n.text ?? "", el.tagName === "TEXTAREA") };
+      return rec.map;
+    },
+    /// The selection of the widget, or its caret twice, in UTF-16 units.
+    selection(el, n) {
+      const caret = n.first === n.last;
+      return [unitAt(n.text ?? "", caret ? n.caret : n.first), unitAt(n.text ?? "", caret ? n.caret : n.last)];
+    },
+    fill(el, n) {
+      if (self.composing === el) return;
+      const map = self.mapOf(el, n);
+      if (el.value !== map.value) el.value = map.value;
+      // Safari gives the focus to a field that gets a selection.
+      if (el !== self.active()) return;
+      const [a, b] = self.selection(el, n).map(map.toField);
+      if (el.selectionStart !== a || el.selectionEnd !== b) el.setSelectionRange(a, b, n.first !== n.last && n.caret === n.first ? "backward" : "forward");
+    },
+    active: () => { const r = root.getRootNode(); return (r.activeElement !== undefined ? r : document).activeElement; },
+    sync(list) {
+      const paths = new Set(list.map((n) => n.path));
+      for (const [path, rec] of recs) if (!paths.has(path)) { drop(rec); recs.delete(path); }
+      const last = new Map([[root, notes]]);
+      let focus = null;
+      for (const n of list) {
+        const tag = FIELDS[n.kind] ?? "div";
+        let rec = recs.get(n.path);
+        if (rec && rec.tag !== tag) { drop(rec); rec = null; }
+        if (!rec) {
+          rec = make(tag);
+          rec.el.dataset.path = n.path;
+          rec.el.tabIndex = -1;
+          if (tag !== "div") { rec.el.autocomplete = "off"; rec.el.spellcheck = false; rec.el.setAttribute("autocapitalize", "off"); }
+          recs.set(n.path, rec);
+        }
+        rec.node = n;
+        const above = recs.get(n.parent);
+        let host = above;
+        while (host && LEAVES.has(host.node.kind)) host = recs.get(host.node.parent);
+        const o = host?.node ?? { x: 0, y: 0 };
+        const role = roleOf(n, above);
+        const field = tag !== "div";
+        attr(rec, "role", role);
+        // A div with no role has no name of its own: a label gives its text.
+        const text = n.kind === "label";
+        if (text) words(rec, n.name ?? "");
+        const tab = role === "tabpanel" ? above.items?.get(n.path) : null;
+        attr(rec, "aria-labelledby", tab?.id);
+        attr(rec, "aria-label", tab || text || (!role && !field) ? null : n.name);
+        describe(rec, [n.description, n.help, RANGES.has(n.kind) ? "" : n.valuetext].filter(Boolean).join(". "));
+        // The region of the page says the changes of a live widget.
+        attr(rec, "aria-live", n.live ? "off" : null);
+        attr(rec, "aria-disabled", n.disabled);
+        attr(rec, "aria-invalid", n.invalid);
+        attr(rec, "aria-checked", n.checked);
+        attr(rec, "aria-readonly", n.readonly);
+        attr(rec, "aria-placeholder", n.placeholder);
+        attr(rec, "aria-modal", n.modal);
+        attr(rec, "aria-multiselectable", n.multiselect);
+        attr(rec, "aria-orientation", ORIENTED.has(n.kind) && n.vertical !== undefined ? (n.vertical ? "vertical" : "horizontal") : null);
+        if (RANGES.has(n.kind)) {
+          attr(rec, "aria-valuenow", n.now);
+          attr(rec, "aria-valuemin", n.min);
+          attr(rec, "aria-valuemax", n.max);
+          attr(rec, "aria-valuetext", n.valuetext || (n.kind === "spin button" && n.now === undefined ? n.text : null));
+        }
+        attr(rec, "aria-haspopup", n.popup);
+        attr(rec, "aria-expanded", n.expanded);
+        syncItems(rec, n);
+        if (field) {
+          if (tag === "input" && rec.type !== !!n.password) {
+            rec.type = !!n.password;
+            // Browsers do not follow `off` for a password (HTML, autofill).
+            rec.el.autocomplete = n.password ? "new-password" : "off";
+            cut(rec.el).type = n.password ? "password" : "text";
+          }
+          const mode = n.readonly || n.disabled ? "none" : "text";
+          if (rec.el.inputMode !== mode) rec.el.inputMode = mode;
+          self.fill(rec.el, n);
+        }
+        if (self.composing !== rec.el) box(rec, n.x - o.x, n.y - o.y, n.w, n.h);
+        place(last, host?.el ?? root, rec.el);
+        if (n.focus && !NO_FOCUS.has(n.kind)) focus = rec.el;
+      }
+      // The elements that name another element, when all of them exist.
+      for (const rec of recs.values()) {
+        const n = rec.node;
+        const open = n.kind === "combo box" ? recs.get(`${n.path} list`) : null;
+        attr(rec, "aria-controls", (open ?? recs.get(n.controls))?.id);
+        const from = open ?? rec;
+        attr(rec, "aria-activedescendant", from.items?.get(from.node.active)?.id);
+      }
+      self.focus = focus;
+    },
+  };
+  return self;
+}
 
 // The built-in modules of Node.js, through process.getBuiltinModule
 // (Node.js 22.3 and later). The file has no `node:` import, so a
@@ -1593,13 +1954,15 @@ export async function start(firstCanvas, options = {}) {
     updateA11y();
   };
 
-  // Input. A hidden text area holds the keyboard focus.
+  // Input. The keyboard focus is on the element of the tree of the widget
+  // with the focus (ztk#1224), or on a hidden text area for a widget with
+  // no such element, such as a canvas. The two get the same events.
   const on = (target, type, f) => target.addEventListener(type, f, { signal });
   const input = document.createElement("textarea");
   input.setAttribute("aria-hidden", "true");
   // A font of 16 pixels keeps Safari on iOS from a zoom of the page at
   // the focus. The keyboard of a touch screen stays closed (inputmode
-  // none) until a widget for typed text has the focus (syncInputMode).
+  // none): a widget for typed text has a field of the tree.
   input.style.cssText = "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px;";
   input.inputMode = "none";
   input.setAttribute("autocapitalize", "off");
@@ -1607,6 +1970,44 @@ export async function start(firstCanvas, options = {}) {
   input.spellcheck = false;
   canvas.parentElement.style.position ||= "relative";
   canvas.parentElement.appendChild(input);
+  const aria = ariaTree(canvas.parentElement);
+  const tree = aria.root;
+  // An event of the keyboard comes to the text area or to the tree.
+  const onKeys = (type, f) => { on(input, type, f); on(tree, type, f); };
+  const isField = (el) => el === input || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+  const hasFocus = () => { const a = aria.active(); return a === input || (a !== null && tree.contains(a)); };
+  // Gives the focus of the page to the element of the ztk focus.
+  let moving = false;
+  const focusPage = () => {
+    const el = aria.focus ?? input;
+    if (aria.active() === el) return;
+    moving = true;
+    try { el.focus({ preventScroll: true }); } finally { moving = false; }
+    aria.restore(el);
+  };
+  // Tab of the page comes in at the first widget of the app, and
+  // Shift-Tab at the last one: 1 or -1 during such a key.
+  let tabbing = 0;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    tabbing = e.shiftKey ? -1 : 1;
+    setTimeout(() => { tabbing = 0; }, 0);
+  }, { capture: true, signal });
+  // The text area is the stop of the app for Tab of the page. It is none
+  // while the app has the focus, so Shift-Tab leaves the app too.
+  const tabStop = () => { const t = hasFocus() ? -1 : 0; if (input.tabIndex !== t) input.tabIndex = t; };
+  for (const el of [input, tree]) {
+    on(el, "focusin", tabStop);
+    on(el, "focusout", (e) => { input.tabIndex = e.relatedTarget && (e.relatedTarget === input || tree.contains(e.relatedTarget)) ? -1 : 0; });
+  }
+  // The text area is no element for a screen reader while it has no focus.
+  on(input, "focus", () => {
+    input.removeAttribute("aria-hidden");
+    if (moving) return;
+    if (tabbing && ex.ztk_tab_enter) { ex.ztk_tab_enter(tabbing < 0); updateA11y(); }
+    if (aria.focus) focusPage();
+  });
+  on(input, "blur", () => input.setAttribute("aria-hidden", "true"));
   // The place of an event in logical pixels. It uses the CSS box of the
   // canvas, because a page can stretch the canvas (a width of 100 % in a
   // frame that turns with a phone).
@@ -1635,13 +2036,12 @@ export async function start(firstCanvas, options = {}) {
       if (second(e)) return;
       mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, true);
       try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
-      syncInputMode();
-      input.focus({ preventScroll: true });
+      takeFocus();
     });
     on(canvas, "pointerup", (e) => {
       if (second(e)) return;
       mods(e); ex.ztk_pointer(...pos(e)); ex.ztk_button([1, 2, 3][e.button] || 1, false);
-      syncInputMode();
+      openKeyboard(e);
     });
     on(canvas, "pointerleave", () => ex.ztk_leave());
     // deltaMode 0 is pixels: a trackpad, or a wheel that the browser
@@ -1771,6 +2171,13 @@ export async function start(firstCanvas, options = {}) {
     if (on) caretBox.set(new Float32Array(ex.memory.buffer, p, 3));
     ex.ztk_free(p, 12);
     if (!on) return;
+    const field = aria.composing;
+    if (field) {
+      // A field of the tree has its place in logical pixels of its parent.
+      const o = aria.nodeOf(field.parentElement) ?? { x: 0, y: 0 };
+      Object.assign(field.style, { left: `${caretBox[0] - o.x}px`, top: `${caretBox[1] - o.y}px`, width: "1px", height: `${Math.max(1, caretBox[2])}px` });
+      return;
+    }
     const r = canvas.getBoundingClientRect();
     const [fx, fy] = perCss(r);
     const pr = canvas.parentElement.getBoundingClientRect();
@@ -1778,21 +2185,107 @@ export async function start(firstCanvas, options = {}) {
     input.style.top = `${r.top - pr.top + caretBox[1] / fy}px`;
     input.style.height = `${Math.max(1, caretBox[2] / fy)}px`;
   };
-  on(input, "compositionstart", () => { composing = true; placeInput(); });
-  on(input, "compositionupdate", (e) => { const t = e.data || ""; preedit(t, t.length); });
-  on(input, "compositionend", (e) => {
+  // A field of the tree has the text of its widget, so a change of the
+  // browser is the part that differs. A composition at the selection is a
+  // preedit of the widget. An input method that takes a word before the
+  // caret back into the composition (Android) changes the widget itself
+  // at each step: `comp.direct`.
+  let comp = null;
+  // `d` is a change of the text of the field, from `textChange`.
+  const replaceIn = (el, d) => {
+    const n = aria.nodeOf(el);
+    if (!n || (d.first === d.last && !d.text)) return false;
+    const text = comp?.text ?? n.text ?? "";
+    const c = changeInText(comp?.map ?? aria.mapOf(el, n), d, comp && comp.text !== comp.start ? -1 : aria.selection(el, n)[1]);
+    const old = text.slice(c.first, c.last);
+    const at = (comp ? comp.from : n.from ?? 0) + charsOf(text.slice(0, c.first));
+    const done = withBytes(n.path, (pp, pn) => withBytes(old, (op, on) => withBytes(c.text, (tp, tn) => ex.ztk_a11y_replace(pp, pn, at, at + charsOf(old), op, on, tp, tn))));
+    if (comp && done) {
+      comp.text = text.slice(0, c.first) + c.text + text.slice(c.last);
+      comp.map = fieldText(comp.text, el.tagName === "TEXTAREA");
+    } else if (comp) comp.refused = true;
+    return done;
+  };
+  const composeIn = (el, end) => {
+    // A script moved the focus away in the composition: its text stays in
+    // the widget where it started.
+    if (end && aria.focus !== el && !comp.direct) {
+      preedit("", 0);
+      replaceIn(el, textChange(comp.base, el.value, comp.first, comp.last));
+      return;
+    }
+    const d = comp.direct ? textChange(comp.base, el.value) : textChange(comp.base, el.value, comp.first, comp.last);
+    if (!comp.direct && d.first === comp.first && d.last === comp.last) {
+      if (!end) preedit(d.text, Math.max(0, (el.selectionEnd ?? el.value.length) - comp.first));
+      else if (d.text) withBytes(d.text, (p, n) => ex.ztk_commit(p, n));
+      else preedit("", 0);
+      return;
+    }
+    if (!comp.direct) preedit("", 0);
+    comp.direct = true;
+    if (!comp.refused) replaceIn(el, d);
+    comp.base = el.value;
+  };
+  onKeys("compositionstart", (e) => {
+    composing = true;
+    if (e.target !== input && isField(e.target)) {
+      const el = aria.composing = e.target;
+      // The selection of the widget: an input method can select a word of
+      // the field that it takes back.
+      const n = aria.nodeOf(el);
+      const map = aria.mapOf(el, n);
+      const [first, last] = aria.selection(el, n).map(map.toField);
+      comp = { base: el.value, first, last, from: n.from ?? 0, text: n.text ?? "", start: n.text ?? "", map, direct: false, refused: false };
+    }
+    placeInput();
+  });
+  onKeys("compositionupdate", (e) => { if (e.target === input) { const t = e.data || ""; preedit(t, t.length); } });
+  // The field went away with its widget: the next key types again.
+  aria.lost = () => { comp = null; composing = false; preedit("", 0); };
+  onKeys("compositionend", (e) => {
     composing = false;
+    if (e.target !== input && !comp) return;
+    if (comp) {
+      const el = aria.composing;
+      // The focus of ztk now, for a script that moved it since the frame.
+      updateA11y();
+      if (!comp) return;
+      composeIn(el, true);
+      comp = null;
+      aria.composing = null;
+      refreshA11y();
+      return;
+    }
     if (e.data) withBytes(e.data, (p, n) => ex.ztk_commit(p, n));
     else preedit("", 0);
     input.value = "";
   });
-  on(input, "input", (e) => {
+  const typeText = (text) => withBytes(text, (p, n) => ex.ztk_text(p, n));
+  // Typed text goes to the widget with the focus, which can change it or
+  // drop it, and the field then gets the text of the widget. A change of
+  // another kind, such as dictation or an autocorrect, goes on to `input`.
+  on(tree, "beforeinput", (e) => {
+    if (composing || e.isComposing || !e.cancelable) return;
+    if (e.inputType === "insertText" && e.data) { e.preventDefault(); typeText(e.data); }
+    else if (e.inputType === "insertLineBreak" || e.inputType === "insertParagraph" || e.inputType.startsWith("history")) e.preventDefault();
+  });
+  onKeys("input", (e) => {
+    const el = e.target;
+    if (comp) return composeIn(el, false);
+    // A composition that ended here (`aria.lost`) and not in the browser.
+    if (el !== input && e.isComposing) return;
     // The caret of a composition, once the text area has its text.
     if (composing || e.isComposing) {
-      if (input.value) preedit(input.value, input.selectionEnd ?? input.value.length);
+      if (el.value) preedit(el.value, el.selectionEnd ?? el.value.length);
       return;
     }
-    if (input.value) withBytes(input.value, (p, n) => ex.ztk_text(p, n));
+    if (el !== input) {
+      const n = aria.nodeOf(el);
+      if (n && !n.password) replaceIn(el, textChange(aria.mapOf(el, n).value, el.value));
+      refreshA11y();
+      return;
+    }
+    if (input.value) typeText(input.value);
     input.value = "";
   });
   // A printable key goes to Tk by its key symbol, not as text, in two
@@ -1813,6 +2306,8 @@ export async function start(firstCanvas, options = {}) {
     return CHARS[e.key] ?? e.key;
   };
   const key = (e, down) => {
+    // At the last widget, Tab goes on to the next element of the page.
+    if (down && e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && !composing && ex.ztk_tab_leaves?.(e.shiftKey)) return;
     mods(e);
     let name = KEYS[e.key];
     if (!name && down) {
@@ -1822,12 +2317,27 @@ export async function start(firstCanvas, options = {}) {
       name = held.get(e.code);
       held.delete(e.code);
     }
-    if (!name) return;
+    if (!name) {
+      // An element that is no text field gets no event `input`.
+      if (down && !isField(e.target) && e.key.length === 1 && (e.altKey || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); typeText(e.key); }
+      return;
+    }
     withBytes(name, (p, n) => ex.ztk_key(p, n, down));
     if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Backspace") e.preventDefault();
+    // In the tree these keys edit a field or scroll the page.
+    if (e.target !== input && EDIT_KEYS.has(e.key)) e.preventDefault();
   };
-  on(input, "keydown", (e) => { clipKey(e); key(e, true); });
-  on(input, "keyup", (e) => { key(e, false); clipDone(); });
+  const EDIT_KEYS = new Set(["Enter", "Delete", "Home", "End", "PageUp", "PageDown"]);
+  // A key with no composition of the browser: one that is still open here
+  // had no end, and it must not keep the field.
+  const settle = (e) => {
+    if (!composing || e.isComposing || e.keyCode === 229) return;
+    aria.composing = null;
+    aria.lost();
+    refreshA11y();
+  };
+  onKeys("keydown", (e) => { settle(e); clipKey(e); key(e, true); });
+  onKeys("keyup", (e) => { key(e, false); clipDone(); });
   // The clipboard of the system. Copy, Cut, and Paste of the browser
   // (the keys of the system or its menu) come to the hidden input as the
   // events copy, cut, and paste. They need no permission. A copy sends
@@ -1868,23 +2378,34 @@ export async function start(firstCanvas, options = {}) {
     const k = e.key.toLowerCase();
     if (k !== "c" && k !== "x") return;
     clipKeyText = clipTake(k === "c" ? "<<Copy>>" : "<<Cut>>") ?? "";
-    if (clipKeyText) { input.value = clipKeyText; input.select(); }
+    clipField = isField(e.target) ? e.target : null;
+    if (!clipKeyText) return;
+    if (clipField) { clipField.value = clipKeyText; clipField.select(); }
+    // With no selection, Safari and Firefox send no event copy.
+    else navigator.clipboard?.writeText(clipKeyText).catch(() => {});
+  };
+  let clipField = null;
+  // The field gets the text back that it had before the copy.
+  const clipBack = () => {
+    if (clipField === input) input.value = "";
+    else if (clipField) refreshA11y();
+    clipField = null;
   };
   const clipDone = () => {
     if (clipKeyText == null) return;
-    if (clipKeyText && input.value === clipKeyText) input.value = "";
+    if (clipKeyText) clipBack();
     clipKeyText = null;
   };
   for (const [type, ev] of [["copy", "<<Copy>>"], ["cut", "<<Cut>>"]]) {
-    on(input, type, (e) => {
+    onKeys(type, (e) => {
       const t = clipKeyText ?? clipTake(ev);
-      if (clipKeyText != null) { if (clipKeyText) input.value = ""; clipKeyText = null; }
+      clipDone();
       if (!t || !e.clipboardData) return;
       e.clipboardData.setData("text/plain", t);
       e.preventDefault();
     });
   }
-  on(input, "paste", (e) => {
+  onKeys("paste", (e) => {
     const t = e.clipboardData?.getData("text/plain");
     if (!t) return;
     e.preventDefault();
@@ -1901,16 +2422,11 @@ export async function start(firstCanvas, options = {}) {
   };
   watchScale();
 
-  // Accessibility: hidden elements with ARIA roles over the canvas.
-  const tree = document.createElement("div");
-  tree.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;";
-  canvas.parentElement.appendChild(tree);
-  const ARIA = { "button": "button", "check box": "checkbox", "radio button": "radio", "text field": "textbox", "label": "note", "slider": "slider", "group": "group", "window": "dialog", "status": "status", "alert": "alert" };
+  // The tree of the page for a screen reader (`ariaTree`).
   let lastA11y = "";
   // The live regions of the page (ztk#2466): one polite and one
   // assertive, made once, so a screen reader hears each change of their
-  // text. The tree above is made again at each change, and a new element
-  // is not heard. The texts of ztk::announce and of the live regions of
+  // text: a new element is not heard. The texts of ztk::announce and of the live regions of
   // the app go here.
   const liveRegion = (politeness) => {
     const el = document.createElement("div");
@@ -1939,42 +2455,72 @@ export async function start(firstCanvas, options = {}) {
     if (n <= 2) return;
     for (const [politeness, text] of JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_announced_ptr(), n)))) say(politeness, text);
   };
-  // True while a widget for typed text has the focus.
-  let textFocus = false;
-  const TEXT = new Set(["text field", "spin button", "combo box", "text area", "terminal"]);
+  // The tree has the place and the scale of the canvas in the page.
+  let treeCss = "";
+  const placeTree = () => {
+    const r = canvas.getBoundingClientRect();
+    const pr = canvas.parentElement.getBoundingClientRect();
+    const [fx, fy] = perCss(r);
+    // A CSS transform of the page scales the tree too, so its place is in
+    // the pixels of its parent.
+    const q = pr.width / canvas.parentElement.offsetWidth || 1;
+    const css = [(r.left - pr.left) / q, (r.top - pr.top) / q, r.width * fx, r.height * fy, 1 / fx / q, 1 / fy / q].map((v) => +v.toFixed(3));
+    if (treeCss === (treeCss = css.join())) return;
+    const [left, top, w, h, sx, sy] = css;
+    Object.assign(tree.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`, transform: sx === 1 && sy === 1 ? "" : `scale(${sx},${sy})` });
+  };
   const updateA11y = () => {
     updateAnnounced();
+    placeTree();
     const n = ex.ztk_a11y();
     const text = dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), n));
-    if (text === lastA11y) return;
+    if (!n || text === lastA11y) return;
     lastA11y = text;
-    const nodes = JSON.parse(text);
-    textFocus = nodes.some((node) => node.focus && TEXT.has(node.role));
-    if (document.activeElement !== input) input.inputMode = textFocus ? "text" : "none";
-    tree.replaceChildren(...nodes.map((node) => {
-      const el = document.createElement("div");
-      el.setAttribute("role", ARIA[node.role] || "generic");
-      el.setAttribute("aria-label", node.name);
-      // The node of a live region shows its text; the region of the page
-      // says its changes.
-      if (node.live && node.live !== "off") el.setAttribute("aria-live", "off");
-      el.dataset.path = node.path;
-      if (node.role === "check box" || node.role === "radio button") el.setAttribute("aria-checked", String(node.selected));
-      if (node.disabled) el.setAttribute("aria-disabled", "true");
-      el.style.cssText = `position:absolute;left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;opacity:0;`;
-      return el;
-    }));
+    const ours = hasFocus();
+    aria.sync(JSON.parse(text));
+    // The focus of ztk moves the focus of the page only inside the app.
+    if (ours) focusPage();
+    tabStop();
   };
-
-  // The keyboard of a touch screen opens only for a widget for typed
-  // text. A change while the input has the focus takes effect at a new
-  // focus, so this runs in the handler of a press or a release.
-  const syncInputMode = () => {
+  // The tree, also when the module gives the same text as before: a
+  // browser changed a field that the widget did not follow.
+  const refreshA11y = () => { lastA11y = ""; updateA11y(); };
+  // A screen reader sends a click to an element, and can give it the
+  // focus. The pointer of the user goes through the tree to the canvas.
+  on(tree, "click", (e) => {
+    const n = aria.nodeOf(e.target);
+    if (!n || !ex.ztk_a11y_press) return;
+    const key = e.target.closest("[data-key]")?.dataset.key;
+    withBytes(n.path, (p, l) => (key === undefined ? ex.ztk_a11y_press(p, l, p, -1) : withBytes(key, (kp, kl) => ex.ztk_a11y_press(p, l, kp, kl))));
+  });
+  on(tree, "focusin", (e) => {
+    const n = aria.nodeOf(e.target);
+    if (moving || !n || e.target === aria.focus) return;
+    if (!NO_FOCUS.has(n.kind) && n.kind !== "menu" && n.kind !== "menubar" && !n.path.includes(" ")) withBytes(n.path, (p, l) => ex.ztk_a11y_focus?.(p, l));
     updateA11y();
-    const mode = textFocus ? "text" : "none";
-    if (input.inputMode === mode) return;
-    input.inputMode = mode;
-    if (document.activeElement === input) { input.blur(); input.focus({ preventScroll: true }); }
+    // The grab of a dialog keeps the focus.
+    if (hasFocus()) focusPage();
+  });
+
+  // A press on the canvas gives the page focus to the app. The widget
+  // gets its focus at the next frame, and the focus of the page follows.
+  let before = null;
+  const takeFocus = () => {
+    before = aria.active();
+    if (!hasFocus()) focusPage();
+  };
+  // The keyboard of a touch screen opens only for a widget for typed text.
+  // Safari on iOS opens it only for a focus in the handler of a release,
+  // so a field that got the focus from this press gets it again.
+  const openKeyboard = (e) => {
+    updateA11y();
+    const el = aria.focus;
+    if (e.pointerType === "touch" && el && el !== before && el === aria.active() && el.inputMode === "text") {
+      moving = true;
+      el.blur();
+      moving = false;
+      focusPage();
+    }
   };
 
   // The layers: each toplevel other than "." (a dialog), a posted menu
@@ -2125,7 +2671,7 @@ export async function start(firstCanvas, options = {}) {
     on(c, "pointerdown", (e) => {
       mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, true);
       if (kind === "layer") try { c.setPointerCapture(e.pointerId); } catch (_) { /* a synthetic event has no capture */ }
-      input.focus({ preventScroll: true }); e.preventDefault();
+      takeFocus(); e.preventDefault();
     });
     on(c, "pointerup", (e) => { mods(e); f("pointer")(i, ...popPos(c, e)); f("button")(i, [1, 2, 3][e.button] || 1, false); });
     on(c, "pointerleave", () => f("leave")(i));
@@ -2266,7 +2812,7 @@ export async function start(firstCanvas, options = {}) {
     limits();
     const n = ex.ztk_frame(t);
     if (n >= 0) draw(n);
-    if (document.activeElement === input) placeInput();
+    if (aria.composing || aria.active() === input) placeInput();
     drawPops();
     saveFiles();
     return n;

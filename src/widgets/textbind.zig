@@ -547,7 +547,8 @@ const bindings =
     \\bind Text <Key-BackSpace> {::ztk::priv::text backspace %W}
     \\bind Text <Key-Delete> {::ztk::priv::text delete %W}
     \\bind Text <Key-Return> {::ztk::priv::text insert %W \n; ::ztk::priv::text separator %W}
-    \\bind Text <Key-Tab> {::ztk::priv::text insert %W \t; break}
+    \\bind Text <Key-Tab> {if {[%W cget -state] ne "disabled"} {::ztk::priv::text insert %W \t; break}}
+    \\bind Text <Shift-Key-Tab> {# The binding of all moves the focus back.}
     \\bind Text <Control-Key-Tab> {focus [tk_focusNext %W]}
     \\bind Text <Control-Shift-Key-Tab> {focus [tk_focusPrev %W]}
     \\bind Text <Control-Key-x> {event generate %W <<Cut>>}

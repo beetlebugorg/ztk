@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Checks the input method in the browser, in a headless Chromium with
 // tests/web-ime.html: CDP Input.imeSetComposition and Input.insertText
-// act as an input method on the hidden text area of ztk.js.
+// act as an input method on the field of the entry in the page.
 //
-// 1. The text area sits at the insert cursor of the entry with the
-//    focus, so the window of the candidates opens there.
+// 1. The field of the entry (ztk#1224) sits at the insert cursor during
+//    a composition, so the window of the candidates opens there.
 // 2. A composition shows in the entry before the commit (the entry
 //    draws more ink), and its text is not yet in the entry.
 // 3. The commit puts the text in the entry, at the insert cursor.
@@ -88,19 +88,20 @@ for (const renderer of ["webgl2", "cpu"]) {
   }
   await value(`document.querySelector("textarea").focus()`);
   await tick();
+  const before = await inkOf();
+  await send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
+  await tick();
+  const during = await inkOf();
+  // The candidates open at the start of the composition.
   const place = await value(`(() => {
-    const ta = document.querySelector("textarea").getBoundingClientRect();
+    const ta = document.activeElement.getBoundingClientRect();
     const ask = (s) => window.app.eval(s).result;
     const [ex, ey] = [Number(ask("winfo rootx .e")), Number(ask("winfo rooty .e"))];
     const [bx, by] = ask(".e bbox insert").split(" ").map(Number);
     const r = window.app.canvas.getBoundingClientRect();
     return { dx: ta.left - (r.left + ex + bx), dy: ta.top - (r.top + ey + by) };
   })()`);
-  expect(`${ready.renderer}: the text area is at the insert cursor`, Math.abs(place.dx) <= 2 && Math.abs(place.dy) <= 2, place);
-  const before = await inkOf();
-  await send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
-  await tick();
-  const during = await inkOf();
+  expect(`${ready.renderer}: the field is at the insert cursor`, Math.abs(place.dx) <= 2 && Math.abs(place.dy) <= 2, place);
   const text = await value(`window.app.eval(".e get").result`);
   expect(`${ready.renderer}: the composition shows in the entry`, during > before + 30 && text === "ab", { before, during, text });
   await send("Input.insertText", { text: "日本" });

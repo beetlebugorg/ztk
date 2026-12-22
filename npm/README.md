@@ -4,7 +4,7 @@ ztk is a replacement for Tk, written in Zig, on the Tcl interpreter ztcl. This p
 
 - `ztk.wasm` has the interpreter, the widgets, the layout, the style sheets, and the CPU renderer.
 - `fonts/` has the fonts, Inter and JetBrains Mono. `ztk.js` fetches the regular font before the script starts, and the others at their first use.
-- The page side handles the input, the input methods (IME), the HiDPI scale, the color scheme, and ARIA roles for the widgets.
+- The page side handles the input, the input methods (IME), the HiDPI scale, the color scheme, and a tree of elements with ARIA roles and the focus, for a screen reader.
 - It has types for TypeScript.
 
 The docs are at [beetlebug.org/ztk](https://beetlebug.org/ztk/web/). The source is at [github.com/beetlebugorg/ztk](https://github.com/beetlebugorg/ztk).

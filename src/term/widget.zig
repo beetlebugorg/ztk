@@ -106,6 +106,7 @@ pub const class: widget.Class = .{
     .command = "ztk::terminal",
     .tk_class = "Terminal",
     .role = "terminal",
+    .access = access,
     .focusable = true,
     .specs = &specs,
     .init = init,
@@ -174,6 +175,31 @@ const Data = struct {
     /// True when the shell needs the size of the screen.
     resize_shell: bool = false,
 };
+
+/// The rows of the screen that show, and the cursor.
+fn access(w: *Widget, a: std.mem.Allocator, out: *@import("../a11y.zig").Detail) anyerror!void {
+    const d = data(w);
+    const s = &d.screen;
+    const sb = s.scrollbackLen();
+    const top = sb - @min(d.view_off, sb);
+    var text: std.ArrayList(u8) = .empty;
+    var caret: usize = 0;
+    for (0..s.rows) |i| {
+        if (i > 0) try text.append(a, '\n');
+        const line = try s.lineText(a, top + i, 0, s.cols);
+        if (d.view_off == 0 and i == s.cursor.y) {
+            const n = std.unicode.utf8CountCodepoints(line) catch line.len;
+            caret = (std.unicode.utf8CountCodepoints(text.items) catch 0) + @min(n, s.cursor.x);
+        }
+        try text.appendSlice(a, line);
+    }
+    // The empty rows after the last text are not read.
+    const len = std.mem.trimEnd(u8, text.items, "\n").len;
+    const shown = std.unicode.utf8CountCodepoints(text.items[0..len]) catch len;
+    out.text = .{ .text = text.items[0..len], .caret = @min(caret, shown) };
+    out.text.?.first = out.text.?.caret;
+    out.text.?.last = out.text.?.caret;
+}
 
 const ShellBox = struct {
     sh: ztcl.shell.Shell,

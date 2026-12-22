@@ -224,6 +224,10 @@ pub fn derive9(comptime base: widget.Class, comptime cmd: []const u8, comptime t
     return c;
 }
 
+fn separatorAccess(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.vertical = @import("../a11y.zig").isVertical(w);
+}
+
 fn hasMargin(comptime tk: []const u8) bool {
     for ([_][]const u8{ "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton" }) |n| if (std.mem.eql(u8, n, tk)) return true;
     return false;
@@ -268,7 +272,7 @@ pub const label_class = ordered9(derive(label.class, "ttk::label", "TLabel", lab
 pub const frame_class = derive(frame.class, "ttk::frame", "TFrame", frame_specs, &label_subs, "border");
 pub const labelframe_class = derive(labelframe.class, "ttk::labelframe", "TLabelframe", labelframe_specs, &label_subs, "border");
 pub const entry_class = ordered9(derive(entry.class, "ttk::entry", "TEntry", entry_specs, &entry_subs, "textarea"), &.{ "-exportselection", "-font", "-invalidcommand", "-justify", "-locale", "-placeholder", "-show", "-state", "-textvariable", "-validate", "-validatecommand", "-width", "-xscrollcommand", "-background", "-foreground", "-placeholderforeground", "-takefocus", "-cursor", "-style", "-class" });
-pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
+pub const separator_class = derive(.{ .command = "", .tk_class = "", .role = "separator", .access = separatorAccess, .measure = measureSeparator, .paint = paintBox }, "ttk::separator", "TSeparator", &separator_specs, &plain_subs, "separator");
 pub const sizegrip_class = derive(.{ .command = "", .tk_class = "", .role = "", .measure = measureSizegrip, .paint = paintSizegrip }, "ttk::sizegrip", "TSizegrip", &sizegrip_specs, &plain_subs, "sizegrip");
 
 /// The -labelanchor of ttk::labelframe in Tcl 8.6 mode: ttk 8.6 reads it

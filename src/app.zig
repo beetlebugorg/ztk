@@ -644,7 +644,8 @@ pub const App = struct {
     }
 
     /// The function `act` of `setAccessTree`: runs `PATH invoke` for the
-    /// button, the check box, or the radio button with the id `id` in the
+    /// button, the check box, the radio button, or the switch with the id
+    /// `id`, or posts the menu of a menubutton, in the
     /// window `w`, as a click does. An error of the script is a
     /// background error.
     pub fn accessAct(ctx: *anyopaque, w: *platform_mod.Window, id: u64) bool {
@@ -653,9 +654,15 @@ pub const App = struct {
         const target = @import("a11y.zig").find(top, id) orelse return false;
         const role = target.class.role;
         const eql = std.mem.eql;
-        if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button")) return false;
+        if (!eql(u8, role, "button") and !eql(u8, role, "check box") and !eql(u8, role, "radio button") and !eql(u8, role, "switch")) return false;
         if (target.state.disabled) return false;
-        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = "invoke" } }) catch |e| app.backgroundError(e);
+        // A menubutton has no `invoke`: its key posts the menu.
+        if (std.mem.endsWith(u8, target.class.command, "menubutton")) {
+            _ = app.it.evalWords(&.{ .{ .str = "::ztk::priv::menubutton" }, .{ .str = "key" }, .{ .str = target.path } }) catch |e| app.backgroundError(e);
+            return true;
+        }
+        const verb = if (eql(u8, role, "switch")) "toggle" else "invoke";
+        _ = app.it.evalWords(&.{ .{ .str = target.path }, .{ .str = verb } }) catch |e| app.backgroundError(e);
         return true;
     }
 

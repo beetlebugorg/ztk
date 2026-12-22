@@ -463,6 +463,9 @@ pub const Class = struct {
     arrange_extra: ?*const fn (w: *Widget) void = null,
     /// The accessibility role of the class (section 4.9 of the plan).
     role: []const u8 = "",
+    /// Fills the value, the states, and the items that a screen reader
+    /// reads, in memory of the allocator (`a11y.zig`).
+    access: ?*const fn (w: *Widget, a: std.mem.Allocator, d: *@import("a11y.zig").Detail) anyerror!void = null,
     /// True for a `ttk` class: it has `-style`, `state`, and `instate`.
     ttk: bool = false,
     /// A second type that the selectors of the class match: the classic

@@ -88,7 +88,7 @@ for (let i = 0; i < px.length; i += 4) colors.add((px[i] << 16) | (px[i + 1] << 
 check(w > 0 && h > 0 && colors.size > 10, "the CPU renderer draws the window");
 const a11yLen = ex.ztk_a11y();
 const a11y = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.ztk_a11y_ptr(), a11yLen)));
-check(a11y.map((n) => n.role).join() === "button,label", "accessible roles");
+check(a11y.map((n) => n.kind).join() === "window,button,label", "accessible roles");
 
 // Interp in Node.js: with no grant the command dom does not exist. Node.js
 // has no DOM, so the grant dom with no domRoot gives a clear error.

@@ -27,13 +27,22 @@
 //! 32 too, which `ztk::announce` with no argument gives, so a script and
 //! a headless test see what was said.
 //!
-//! The web build has the same data as JSON (`web.zig`). The Win32
+//! A `Detail` has what a screen reader reads past the role and the name
+//! (ztk#1224): the value, the range, the states, and the items that a
+//! widget draws itself, such as the rows of a listbox, the tabs of a
+//! notebook, and the rows of a tree. An item is no widget, so `collect`
+//! gives no node for it. The hook `access` of the class fills the
+//! `Detail`. A widget with many items gives only the ones in view and the
+//! active one, each with its place in the full set.
+//!
+//! The web build has the same data as JSON (`a11y_json.zig`). The Win32
 //! backend gives the list to UI Automation (`platform/winuia.zig`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
 const options = @import("options.zig");
+const geom = @import("base/geom.zig");
 const plat = @import("platform/platform.zig");
 const Widget = @import("widget.zig").Widget;
 const ztcl = @import("ztcl");
@@ -114,6 +123,90 @@ fn checkTree(app: *App, w: *Widget, win: *plat.Window) !void {
         }
     }
     for (w.children.items) |c| if (!c.isToplevel()) try checkTree(app, c, win);
+}
+
+/// The value of a check box: on, off, or neither.
+pub const Checked = enum { false, true, mixed };
+
+/// The text of an entry or of a text widget. The offsets count
+/// characters from the start of `text`.
+pub const Text = struct {
+    text: []const u8,
+    caret: usize = 0,
+    /// The selection is [first, last), or equal for none.
+    first: usize = 0,
+    last: usize = 0,
+    /// The characters of the widget before `text`: a long text widget
+    /// gives a part of its text.
+    from: u64 = 0,
+};
+
+/// A part of a widget that a user reads and selects, such as a row.
+pub const Item = struct {
+    /// The key of the item in its widget: it stays the same while the
+    /// item lives, as far as the widget has such a key.
+    key: []const u8,
+    /// `option`, `tab`, `treeitem`, `menuitem`, `menuitemcheckbox`,
+    /// `menuitemradio`, or `separator`: the roles of WAI-ARIA.
+    role: []const u8,
+    name: []const u8 = "",
+    /// In the coordinates of the widget.
+    rect: geom.Rect = .{},
+    /// Null for an item that no user selects.
+    selected: ?bool = null,
+    checked: ?bool = null,
+    /// Null for an item with nothing to open.
+    expanded: ?bool = null,
+    disabled: bool = false,
+    /// The item opens a menu.
+    popup: bool = false,
+    /// The level in a tree, from 1, or 0.
+    level: u32 = 0,
+    /// The place among the items of the same parent, from 1, and the
+    /// count of them, or 0.
+    pos: usize = 0,
+    size: usize = 0,
+    /// The key of the shortcut, as the menu shows it.
+    keys: []const u8 = "",
+};
+
+pub const Detail = struct {
+    text: ?Text = null,
+    /// The number of a slider, a spin button, a scroll bar, or a progress
+    /// bar, and its range. A bar with no known end has no `now`.
+    now: ?f64 = null,
+    min: ?f64 = null,
+    max: ?f64 = null,
+    checked: ?Checked = null,
+    readonly: bool = false,
+    password: bool = false,
+    /// Null for a widget with nothing to open.
+    expanded: ?bool = null,
+    /// `menu` or `listbox`: what the widget opens.
+    popup: []const u8 = "",
+    multiselect: bool = false,
+    vertical: ?bool = null,
+    /// The path of the widget that a scroll bar scrolls.
+    controls: []const u8 = "",
+    placeholder: []const u8 = "",
+    items: std.ArrayList(Item) = .empty,
+    /// The index in `items` of the item that the keys move, or null.
+    active: ?usize = null,
+};
+
+/// The detail of `w`, in memory of `a`.
+pub fn detailOf(w: *Widget, a: std.mem.Allocator) !Detail {
+    var d: Detail = .{};
+    if (w.class.access) |f| try f(w, a, &d);
+    return d;
+}
+
+/// The option `-orient` of `w` is `vertical`, or null with no such option.
+pub fn isVertical(w: *const Widget) ?bool {
+    for (w.class.specs, w.opts) |sp, slot| {
+        if (std.mem.eql(u8, sp.name, "-orient")) return std.mem.startsWith(u8, if (slot.set) slot.text else sp.default, "v");
+    }
+    return null;
 }
 
 /// The id of a widget: a hash of its path.
@@ -367,7 +460,8 @@ pub fn cmdAnnounce(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.
 ///
 /// - `set_acc_KEY PATH VALUE` and `get_acc_KEY PATH`, with KEY one of
 ///   role, name, description, value, state, action, or help. The name
-///   and the role go to the screen reader; the others are kept for get.
+///   and the role go to the screen reader, and on the web the value, the
+///   description, and the help too; the others are kept for get.
 /// - `add_acc_object PATH`, `emit_selection_change PATH`, and
 ///   `emit_focus_change PATH`: the tree of ztk follows the widgets on each
 ///   frame, so these check the path and do nothing more.

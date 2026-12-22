@@ -822,6 +822,26 @@ fn choose(w: *Widget, index: i64) ztcl.Error!void {
     _ = try menu.invoke(w, index);
 }
 
+/// The press of a screen reader on an entry of a menu bar or of a posted
+/// menu: an entry of a bar opens its cascade, and `choose` does the rest.
+pub fn press(w: *Widget, index: i64) ztcl.Error!bool {
+    const d = menu.data(w);
+    if (index < 0 or index >= d.entries.items.len or !d.entries.items[@intCast(index)].usable()) return false;
+    if (d.is_bar) {
+        const top = topWithBar(w.app, w) orelse return false;
+        if (d.entries.items[@intCast(index)].kind != .cascade) {
+            unpostAll(w.app);
+            _ = try menu.invoke(w, index);
+            return true;
+        }
+        try startBar(w, top, index);
+        if (cascadeOf(w)) |sub| select(sub, firstUsable(sub, 0, 1));
+        return true;
+    }
+    try choose(w, index);
+    return true;
+}
+
 /// The next usable entry from `from` in the direction `step`, with a wrap, or -1.
 fn firstUsable(w: *Widget, from: i64, step: i64) i64 {
     const items = menu.data(w).entries.items;

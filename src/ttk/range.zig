@@ -129,6 +129,7 @@ const progress_base: widget.Class = .{
     .command = "",
     .tk_class = "",
     .role = "progress bar",
+    .access = access,
     .init = init,
     .deinit = deinit,
     .teardown = teardown,
@@ -216,6 +217,15 @@ fn horizontal(w: *const Widget) bool {
 fn indeterminate(w: *const Widget) bool {
     const v = options.get(w, "-mode").value;
     return v == .word and v.word == 1;
+}
+
+/// An indeterminate bar has no value.
+fn access(w: *Widget, _: std.mem.Allocator, d: *@import("../a11y.zig").Detail) anyerror!void {
+    d.vertical = !horizontal(w);
+    if (indeterminate(w)) return;
+    d.min = 0;
+    d.max = dbl(w, "-maximum");
+    d.now = std.math.clamp(dbl(w, "-value"), 0, @max(d.max.?, 0));
 }
 
 /// Starts the ease of the bar from the value that it shows now.

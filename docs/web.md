@@ -62,6 +62,28 @@ The app has `eval(script)`, `evalAsync(script)`, `addFile(name, text)`, `saved`,
 
 `computeLimit` and `memLimit` of `mount` and `start` set the compute units and the bytes of each eval and of each frame. Each call counts down from the limit again. A page that shows code that it did not write, such as a box where a reader types a script, sets them, so a loop with no end stops with an error.
 
+## Screen readers
+
+ztk keeps one hidden element of the page for each widget, over its place in the canvas, so a screen reader of a browser reads the app. The elements have the roles, the states, and the properties of [WAI-ARIA 1.2](https://www.w3.org/TR/wai-aria-1.2/). `app.tree` is the top element. An element stays while its widget lives, and `destroy` removes all of them.
+
+| Widget | Element |
+|---|---|
+| A button, a check button, a radio button, `ttk::toggleswitch` | The role `button`, `checkbox`, `radio`, or `switch`, with `aria-checked` |
+| An entry, a text, a terminal | An `<input>` or a `<textarea>` with the text, the caret, and the selection of the widget. An entry with `-show` is a password field with one dot for each character. |
+| A spinbox, a combobox | An `<input>` with the role `spinbutton` or `combobox`, and the open list of a combobox as a `listbox` |
+| A scale, a scrollbar, a progress bar | The role `slider`, `scrollbar`, or `progressbar`, with the value and the range. An indeterminate bar has no value. |
+| A listbox, a tree, a notebook | The role `listbox`, `tree`, or `tablist`, with the rows in view and the active row, or the tabs, as `option`, `treeitem`, or `tab`. The page of the current tab has the role `tabpanel`. |
+| A menu bar, a posted menu | The role `menubar` or `menu`, with its entries |
+| A toplevel | The role `dialog`, with its title |
+| A label | Its text |
+| A canvas | The role `img` when it has a name from [`ztk::accessible`](commands/accessible.md) |
+
+The focus of the page follows the focus of ztk: the element of the widget with the focus has the keyboard, and for a canvas or a frame a hidden text area has it. A change of the focus in ztk takes the focus from no other part of the page. A screen reader can press a button, choose a row, a tab, or a menu entry, and give a widget the focus.
+
+Tab goes through the app as through the rest of the page. It comes in at the first widget, and Shift-Tab at the last one. From the last widget of the main window, Tab goes to the next element of the page. Tab stays in a dialog with a grab, in another toplevel, and in a widget with a binding of its own for Tab, such as a text, which types a tab. Shift-Tab leaves a text.
+
+A long text gives at most 200 lines and 32,768 characters around the insert cursor.
+
 ## The playground and shared code
 
 The playground runs the selected example when the page opens. A link with `#code=` (the Copy link button of a live snippet) puts its code in the editor and does not run it. The reader presses Run to run it. A shared link runs in an instance with no saved files, with a compute limit of 100,000,000 units and a memory limit of 256 MiB. The query options for the tests act only on a loopback host (`127.0.0.1`, `localhost`, or `::1`).

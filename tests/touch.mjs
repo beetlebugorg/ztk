@@ -530,8 +530,10 @@ const playChecks = async (tag, dev, landscape) => {
   const got = String(await value(tcl0("set ::touchtest"))).split(" ");
   check(got[0] === ".card.email" && Math.abs(Number(got[1]) - ew * 0.25) <= 2 && Math.abs(Number(got[2]) - eh * 0.5) <= 2,
     `${tag}: a tap on the entry goes to the place under the finger (got ${got.join(" ") || "no press"}, expected .card.email ${(ew * 0.25).toFixed(0)} ${(eh * 0.5).toFixed(0)})`);
-  const ta = `${pg}.parentElement.querySelector("textarea")`;
-  check(await value(`document.activeElement === ${ta} && ${ta}.inputMode === "text"`) && (await value(tcl0("focus"))) === ".card.email",
+  // The entry has a field of the page (ztk#1224), and the frame has the
+  // hidden text area.
+  const ta = "document.activeElement";
+  check(await value(`${ta}.dataset.path === ".card.email" && ${ta}.inputMode === "text"`) && (await value(tcl0("focus"))) === ".card.email",
     `${tag}: a tap on the entry opens the keyboard of the screen (focus ${await value(tcl0("focus"))}, inputmode ${await value(`${ta}.inputMode`)})`);
   // The focus leaves the entry: the next tap closes the keyboard.
   await value(tcl0("focus ."));
@@ -577,8 +579,8 @@ if (!only || only.split(",").includes("playground")) {
     // The page has touch points, so the app has a touch screen (ztk#897).
     const touchscreen = await value(tcl0("tk touchscreen")), form = await value(tcl0("ztk::platform form"));
     check(touchscreen === "1" && form === "phone", `playground ${dev.name}: tk touchscreen is 1 and ztk::platform form is phone (${touchscreen}, ${form})`);
-    const ta = `${pg}.parentElement.querySelector("textarea")`;
-    check(await value(`${ta}.inputMode`) === "text", `playground ${dev.name}: the input has inputmode text while an entry has the focus (focus ${await value(tcl0("focus"))})`);
+    const ta = `[...${pg}.parentElement.querySelectorAll("[data-path]")].find((e) => e.dataset.path === ${JSON.stringify(await value(tcl0("focus")))})`;
+    check(await value(`${ta}?.inputMode`) === "text", `playground ${dev.name}: the field of an entry with the focus has inputmode text (focus ${await value(tcl0("focus"))})`);
     await playChecks(`playground ${dev.name} portrait`, dev, false);
     await shot(`playground-${dev.name}-portrait`);
     await view(dev, true);
