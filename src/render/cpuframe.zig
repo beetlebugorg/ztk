@@ -100,6 +100,7 @@ pub const Back = struct {
             if (!moved) {
                 renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
                 renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
+                damage.join();
                 strips = damage;
             }
             if (damage.n == 0) return .{ .damage = damage, .threads = 0 };

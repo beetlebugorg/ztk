@@ -102,6 +102,27 @@ pub const Damage = struct {
         d.rects[best] = unionRect(d.rects[best], r).?;
     }
 
+    /// Joins each two rectangles whose union has no more pixels than the
+    /// two have. `add` grows a rectangle and does not look at the others,
+    /// so after a change of most of a window the rectangles lie over each
+    /// other, and a renderer that draws each one draws a pixel many times.
+    pub fn join(d: *Damage) void {
+        var i: usize = 0;
+        next: while (i < d.n) {
+            for (d.rects[i + 1 .. d.n], i + 1..) |r, j| {
+                const u = unionRect(d.rects[i], r).?;
+                if (area(u) > area(d.rects[i]) + area(r)) continue;
+                d.rects[i] = u;
+                d.n -= 1;
+                d.rects[j] = d.rects[d.n];
+                // The larger rectangle can take one before it.
+                i = 0;
+                continue :next;
+            }
+            i += 1;
+        }
+    }
+
     pub fn items(d: *const Damage) []const Rect {
         return d.rects[0..d.n];
     }
@@ -619,4 +640,35 @@ test "damage: the parts cover each pixel of the rectangles one time" {
         };
         try std.testing.expectEqualDeep(want, sum);
     }
+}
+
+test "damage: rectangles that lie over each other join, and small ones far apart do not" {
+    // Many small boxes all over the image: `add` gives rectangles that
+    // cover it several times.
+    var prng = std.Random.DefaultPrng.init(7);
+    const rnd = prng.random();
+    var d: Damage = .{};
+    for (0..20_000) |_| {
+        const x = rnd.intRangeLessThan(i32, 0, 793);
+        const y = rnd.intRangeLessThan(i32, 0, 591);
+        d.add(.{ x, y, x + 7, y + 9 });
+    }
+    var sum: i64 = 0;
+    for (d.items()) |r| sum += Damage.area(r);
+    try std.testing.expect(sum > 2 * 800 * 600);
+    var old = d;
+    d.join();
+    try std.testing.expectEqual(@as(usize, 1), d.n);
+    // The join loses no pixel.
+    for (old.items()) |r| {
+        const j = d.rects[0];
+        try std.testing.expect(j[0] <= r[0] and j[1] <= r[1] and j[2] >= r[2] and j[3] >= r[3]);
+    }
+    var far: Damage = .{};
+    far.add(.{ 0, 0, 10, 10 });
+    far.add(.{ 500, 0, 510, 10 });
+    far.add(.{ 0, 400, 10, 410 });
+    old = far;
+    far.join();
+    try std.testing.expectEqualSlices(Rect, old.items(), far.items());
 }
