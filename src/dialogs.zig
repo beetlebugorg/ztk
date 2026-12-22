@@ -63,12 +63,6 @@ pub const procs = [_][]const u8{
     "tk::fontchooser::Configure",
     "tk::fontchooser::Hide",
     "tk::fontchooser::Show",
-    "tk_chooseColor",
-    "tk_chooseDirectory",
-    "tk_dialog",
-    "tk_getOpenFile",
-    "tk_getSaveFile",
-    "tk_messageBox",
     "ztk::dialog::Buttons",
     "ztk::dialog::ColorBox",
     "ztk::dialog::ColorDone",
@@ -130,6 +124,12 @@ pub const procs = [_][]const u8{
     "ztk::dialog::Toplevel",
     "ztk::dialog::Trap",
     "ztk::dialog::Wait",
+    "ztk::dialog::tk_chooseColor",
+    "ztk::dialog::tk_chooseDirectory",
+    "ztk::dialog::tk_dialog",
+    "ztk::dialog::tk_getOpenFile",
+    "ztk::dialog::tk_getSaveFile",
+    "ztk::dialog::tk_messageBox",
 };
 
 pub fn register(app: *App) !void {
@@ -143,7 +143,14 @@ pub fn register(app: *App) !void {
     try it.register("ztk::priv::loaddialogs", cmdLoad);
     // A command of the backend with the same name stays.
     for (procs) |n| if (it.findCommand(n) == null) try it.register(n, cmdStub);
-    _ = try it.eval("namespace eval ::ztk::dialog {}");
+    // A backend with file dialogs has registered the three commands.
+    _ = try it.eval(if (it.findCommand("tk_getOpenFile") != null)
+        "namespace eval ::ztk::dialog {variable nativefiles 1}"
+    else
+        "namespace eval ::ztk::dialog {variable nativefiles 0}");
+    for (commands) |c| if (it.findCommand(c[0]) == null) {
+        _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "proc ::{s} {{{s}}} {{tailcall ::ztk::dialog::{s} {s}}}", .{ c[0], c[1], c[0], c[2] }));
+    };
     // With the font dialog of ztk, Configure is a proc from the start, as
     // in wish on X11, where the tests of Tk look for it.
     if (it.findCommand("ztk::priv::nativefont") == null and it.findCommand("ztk::priv::fontpanel") == null) _ = try it.eval(
@@ -154,6 +161,20 @@ pub fn register(app: *App) !void {
         \\}
     );
 }
+
+/// The commands of the dialogs, with their arguments and the words of
+/// their call. Each one is a Tcl proc from the start, as in Tk: a script
+/// finds it with `info procs`, and can rename it and put a proc of its
+/// own there. The proc calls a proc of `script` by a name that does not
+/// change, so a renamed one still works (ztk#2510).
+const commands = [_][3][]const u8{
+    .{ "tk_chooseColor", "args", "{*}$args" },
+    .{ "tk_chooseDirectory", "args", "{*}$args" },
+    .{ "tk_dialog", "w title text bitmap default args", "$w $title $text $bitmap $default {*}$args" },
+    .{ "tk_getOpenFile", "args", "{*}$args" },
+    .{ "tk_getSaveFile", "args", "{*}$args" },
+    .{ "tk_messageBox", "args", "{*}$args" },
+};
 
 fn isStub(it: *ztcl.Interp, name: []const u8) bool {
     const c = it.findCommand(name) orelse return false;
@@ -168,8 +189,7 @@ fn cmdStub(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
 }
 
 /// `::ztk::priv::loaddialogs`: evaluates the scripts of the dialogs one
-/// time. The file dialogs of a backend stay: the script defines only
-/// the commands that do not exist.
+/// time.
 fn cmdLoad(it: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     return load(it);
 }
@@ -184,22 +204,8 @@ fn load(it: *ztcl.Interp) ztcl.Error!Value {
         const cmd = std.fmt.bufPrint(&buf, "rename ::{s} {{}}", .{n}) catch unreachable;
         if (isStub(it, cmd[7 .. cmd.len - 3])) _ = try it.eval(cmd);
     }
-    var keep: [3]bool = undefined;
-    const names = [_][]const u8{ "tk_getOpenFile", "tk_getSaveFile", "tk_chooseDirectory" };
-    for (names, &keep) |n, *k| k.* = it.findCommand(n) != null;
-    if (keep[0] or keep[1] or keep[2]) {
-        _ = try it.eval("namespace eval ::ztk::priv {}");
-        for (names, keep) |n, k| if (k) {
-            const s = try std.fmt.allocPrint(it.alloc(), "rename {s} ::ztk::priv::native_{s}", .{ n, n });
-            _ = try it.eval(s);
-        };
-    }
     _ = try it.eval(script);
     _ = try it.eval(motif);
-    for (names, keep) |n, k| if (k) {
-        const s = try std.fmt.allocPrint(it.alloc(), "rename {s} {{}}; rename ::ztk::priv::native_{s} {s}", .{ n, n, n });
-        _ = try it.eval(s);
-    };
     return Value.empty;
 }
 

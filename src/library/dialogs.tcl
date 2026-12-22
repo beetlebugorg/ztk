@@ -262,7 +262,7 @@ proc ::ztk::dialog::Buttons {w items default {prefix bot.}} {
 
 # ---- tk_messageBox ----
 
-proc tk_messageBox {args} {
+proc ::ztk::dialog::tk_messageBox {args} {
     set opts [::ztk::dialog::MessageOptions $args]
     dict with opts {}
     # A backend with native message boxes shows its own.
@@ -358,7 +358,7 @@ proc ::ztk::dialog::MessageBox {parent title icon message detail items default} 
 
 # ---- tk_dialog ----
 
-proc tk_dialog {w title text bitmap default args} {
+proc ::ztk::dialog::tk_dialog {w title text bitmap default args} {
     ::ztk::dialog::Toplevel $w . $title
     # The bitmap is $w.bitmap, as in Tk, which gives the error of an
     # unknown bitmap before the dialog shows.
@@ -406,7 +406,7 @@ proc ::ztk::dialog::DialogReturn {w default} {
 
 # ---- tk_chooseColor ----
 
-proc tk_chooseColor {args} {
+proc ::ztk::dialog::tk_chooseColor {args} {
     set opts [::ztk::dialog::Options [list -initialcolor "" -parent . -title [::ztk::dialog::Mc "Choose a color"]] $args]
     dict with opts {}
     # With no -initialcolor, the dialog starts with the last color that
@@ -1043,14 +1043,14 @@ proc ::ztk::dialog::DevicePick {} {
     return [expr {$multiple ? $r : [lindex $r 0]}]
 }
 
-proc tk_getOpenFile {args} { return [::ztk::dialog::FileDialog open {*}$args] }
-proc tk_getSaveFile {args} { return [::ztk::dialog::FileDialog save {*}$args] }
-proc tk_chooseDirectory {args} { return [::ztk::dialog::FileDialog dir {*}$args] }
+proc ::ztk::dialog::tk_getOpenFile {args} { return [::ztk::dialog::FileDialog open {*}$args] }
+proc ::ztk::dialog::tk_getSaveFile {args} { return [::ztk::dialog::FileDialog save {*}$args] }
+proc ::ztk::dialog::tk_chooseDirectory {args} { return [::ztk::dialog::FileDialog dir {*}$args] }
 
 # Where the backend has no file dialog, the dialog that ztk draws is
 # ::tk::dialog::file::, as on X11 in Tk, and the scripts and the tests of
 # Tk find it there.
-if {[info commands ::ztk::priv::native_tk_getOpenFile] eq ""} {
+if {!$::ztk::dialog::nativefiles} {
     namespace eval ::tk::dialog::file {}
     proc ::tk::dialog::file:: {type args} {
         return [::ztk::dialog::FileDialog $type {*}$args]
