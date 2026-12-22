@@ -50,6 +50,10 @@ set wt /w/ztk-land
 write same.log "ok: a\nFAIL: /tmp/tmp.Q9/smoke.png $wt/tests/golden/smoke.png differ: char 36\n90 rows\n"
 check "same failure" [land::newFails $dir B [file join $dir same.log] $wt cli] {}
 
+# Windows prints the path of the worktree with its own separators.
+write win.log "site: C:\\w\\ztk-land-main-77\\zig-out\\bin\\ztk.exe failed:\n"
+check "a path of Windows" [land::failLines [file join $dir win.log] C:/w/ztk-land-main-77] {{site: WT\zig-out\bin\ztk.exe failed:}}
+
 # The branch adds a failure: the new line.
 write more.log "FAIL: /tmp/tmp.Q9/smoke.png $wt/tests/golden/smoke.png differ: char 36\nthread 9 panic: index out of bounds: index 40, len 40\n"
 check "new failure" [land::newFails $dir B [file join $dir more.log] $wt cli] {{thread N panic: index out of bounds: index 40, len 40}}

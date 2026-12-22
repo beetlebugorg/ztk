@@ -399,19 +399,21 @@ proc land::onMain {dir base names wrap} {
 
 # The failure lines of the log `log` of a check run in the worktree
 # `wt`: each line that names an error, a failure, a panic, or an abort,
-# with the path of the worktree as WT and the parts that change from run
-# to run made steady. A check that fails on main too stops a branch that
-# adds a line (the lander of ztcl does the same).
+# with the path of the worktree as WT, also with the separators of
+# Windows, and the parts that change from run to run made steady. A
+# check that fails on main too stops a branch that adds a line (the
+# lander of ztcl does the same).
 proc land::failLines {log wt} {
     if {![file exists $log]} {return {}}
     set f [open $log]
     set text [read $f]
     close $f
     set out {}
+    set paths [list $wt WT [string map {/ \\} $wt] WT]
     foreach line [split $text \n] {
         set line [string trim $line]
         if {![regexp -nocase {error|fail|panic|abort|differ} $line]} continue
-        lappend out [steady [string map [list $wt WT] $line]]
+        lappend out [steady [string map $paths $line]]
     }
     lsort -unique $out
 }
