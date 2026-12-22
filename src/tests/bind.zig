@@ -624,3 +624,38 @@ test "bind: a warp of the screen and out of a window gives Enter and Leave (ztk#
     try t.expectEqualStrings("E . 150 150", try h.eval("event generate {} <Motion> -warp 1 -x 150 -y 150; update; concat $::cr [winfo pointerxy .]"));
     try t.expectEqualStrings("L . 50 250", try h.eval("set ::cr {}; event generate . <Motion> -warp 1 -x -50 -y 150; update; concat $::cr [winfo pointerxy .]"));
 }
+
+test "bind: event generate computes %X and %Y from -x and -y" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\toplevel .t; wm geometry .t 200x100+40+50
+        \\frame .t.a -width 50 -height 40; place .t.a -x 10 -y 5; update; focus -force .t.a; update
+        \\foreach e {<Button-1> <Motion> <Enter> <Key-a> <<Foo>> <Configure>} { bind .t.a $e {set r "%x,%y %X,%Y"} }
+        \\proc ev args { set ::r {}; event generate .t.a {*}$args; set ::r }
+    );
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "ev <Button-1> -x 3 -y 4", "3,4 53,59" },
+        .{ "ev <Motion> -x 3 -y 4", "3,4 53,59" },
+        .{ "ev <Enter> -x 3 -y 4", "3,4 53,59" },
+        .{ "ev <<Foo>> -x 3 -y 4", "3,4 53,59" },
+        // -rootx and -rooty win over -x and -y, for each axis.
+        .{ "ev <Button-1> -x 3 -y 4 -rootx 100", "3,4 100,59" },
+        .{ "ev <Button-1> -rootx 100 -rooty 70", "0,0 100,70" },
+        .{ "ev <Button-1>", "0,0 -1,-1" },
+        .{ "ev <Button-1> -x 3", "3,0 53,-1" },
+        // A key gets %x and %y from its place on the screen.
+        .{ "ev <Key-a> -x 3 -y 4", "3,4 53,59" },
+        .{ "ev <Key-a> -rootx 100 -rooty 70", "50,15 100,70" },
+        .{ "ev <Key-a>", "-51,-56 -1,-1" },
+        .{ "ev <Configure> -x 3 -y 4", "3,4 ??,??" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
