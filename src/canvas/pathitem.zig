@@ -74,6 +74,15 @@ pub fn dist(gpa: std.mem.Allocator, item: *ItemT, width: f64, x: f64, y: f64) f6
     return @max(best - h, 0);
 }
 
+/// True when `segsOf` gives segments for the item.
+pub fn hasSegs(item: *const ItemT) bool {
+    return switch (item.type) {
+        .path => true,
+        .arc, .line, .oval, .polygon, .rectangle => item.coord_len >= 4,
+        .bitmap, .image, .text, .window, .picture => false,
+    };
+}
+
 /// The path data of an item of another type, as segments in item space:
 /// a polygon, a line, a rectangle, an oval, or an arc. Null for a text,
 /// an image, a bitmap, or a window.

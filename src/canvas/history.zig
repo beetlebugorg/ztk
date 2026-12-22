@@ -129,6 +129,12 @@ pub const History = struct {
         h.done = 0;
     }
 
+    /// Takes the records of the open step after the first `count` away.
+    pub fn drop(h: *History, gpa: std.mem.Allocator, count: usize) void {
+        for (h.open.items[count..]) |r| r.deinit(gpa);
+        h.open.shrinkRetainingCapacity(count);
+    }
+
     fn dropRedo(h: *History, gpa: std.mem.Allocator) void {
         for (h.steps.items[h.done..]) |s| s.deinit(gpa);
         h.steps.shrinkRetainingCapacity(h.done);

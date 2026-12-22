@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **`CANVAS path unite`, `subtract`, `intersect`, and `exclude`** (ztk#1250, ztk#1251): boolean operations on paths, rectangles, ovals, arcs, polygons, and lines. Each one makes one new path item with the options of the bottom item, gives its ID, and deletes the items, or keeps them with `-keep`. The curves stay curves, and the fill rule and the `-transform` of each item count.
