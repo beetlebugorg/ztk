@@ -87,7 +87,9 @@ pub fn writeBody(w: *dbus.Writer, opts: *const plat.FileDialog, parent: []const 
     w.endArray(a);
 }
 
-/// The path of a `file://` URI, with each `%XX` decoded. Another scheme gives null.
+/// The path of a `file://` URI, with each `%XX` decoded. Another scheme,
+/// a bad escape, and an escape of NUL (the separator of the paths of a
+/// drop) give null.
 pub fn uriPath(gpa: std.mem.Allocator, uri: []const u8) !?[]u8 {
     const prefix = "file://";
     if (!std.mem.startsWith(u8, uri, prefix)) return null;
@@ -101,12 +103,19 @@ pub fn uriPath(gpa: std.mem.Allocator, uri: []const u8) !?[]u8 {
     errdefer out.deinit(gpa);
     var i: usize = 0;
     while (i < rest.len) : (i += 1) {
-        if (rest[i] == '%' and i + 2 < rest.len) {
-            if (std.fmt.parseInt(u8, rest[i + 1 .. i + 3], 16)) |b| {
-                try out.append(gpa, b);
-                i += 2;
-                continue;
-            } else |_| {}
+        if (rest[i] == '%') {
+            const b = if (i + 2 < rest.len) std.fmt.parseInt(u8, rest[i + 1 .. i + 3], 16) catch 0 else 0;
+            if (b == 0) {
+                out.deinit(gpa);
+                return null;
+            }
+            try out.append(gpa, b);
+            i += 2;
+            continue;
+        }
+        if (rest[i] == 0) {
+            out.deinit(gpa);
+            return null;
         }
         try out.append(gpa, rest[i]);
     }
@@ -134,8 +143,9 @@ pub fn uriListPaths(gpa: std.mem.Allocator, list: []const u8) ![]u8 {
     var out: std.ArrayListUnmanaged(u8) = .empty;
     errdefer out.deinit(gpa);
     var it = std.mem.tokenizeAny(u8, list, "\r\n");
-    while (it.next()) |line| {
-        if (line[0] == '#') continue;
+    while (it.next()) |raw| {
+        const line = std.mem.trim(u8, raw, " \t");
+        if (line.len == 0 or line[0] == '#') continue;
         const p = try uriPath(gpa, line) orelse continue;
         defer gpa.free(p);
         if (out.items.len > 0) try out.append(gpa, 0);
@@ -753,6 +763,12 @@ test "portal: a uri-list gives the paths of its files and its URIs as text" {
     const text = try uriListText(gpa, list);
     defer gpa.free(text);
     try std.testing.expectEqualStrings("file:///tmp/a%20b.txt\nhttps://example.org/x\nfile://localhost/srv/c\nfile://other/d", text);
+    const spaced = try uriListPaths(gpa, "  file:///a\t\r\n \r\n\tfile:///b \r\n");
+    defer gpa.free(spaced);
+    try std.testing.expectEqualStrings("/a\x00/b", spaced);
+    const bad = try uriListPaths(gpa, "file:///tmp/%00x%2\r\nfile:///tmp/%zz\r\nfile:///tmp/x%2\r\nfile:///ok%41\r\n");
+    defer gpa.free(bad);
+    try std.testing.expectEqualStrings("/okA", bad);
     const none = try uriListPaths(gpa, "https://example.org/\n");
     defer gpa.free(none);
     try std.testing.expectEqualStrings("", none);
