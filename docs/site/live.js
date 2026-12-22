@@ -1292,37 +1292,47 @@ class Demo {
     const loop = async (t) => {
       this.raf = 0;
       // A toy sets paused (assets/toys.js).
-      if (!this.visible || !this.h || this.paused) return;
-      const t0 = performance.now();
-      // frameAsync can suspend for a dialog of the snippet. Until it ends,
-      // raf is -1, so tick() starts no second loop.
-      let n;
-      if (this.h.frameAsync) {
-        const h = this.h;
-        this.raf = -1;
-        n = await h.frameAsync(t);
+      if (!this.visible || !this.h || this.paused || this.stopped) return;
+      // A call into the module wakes the loop (onwake), also a call of
+      // this turn, such as the records of a breakpoint or the boxes of
+      // Inspect. While raf is -1, tick() starts no second loop.
+      this.raf = -1;
+      let ms = -1;
+      try {
+        ms = await this.turn(t);
+      } finally {
         this.raf = 0;
-        if (h !== this.h || !this.visible || this.paused) return;
-      } else n = this.h.frame(t);
-      if (this.breaks.size && this.hitBreak()) return;
-      if (n >= 0) {
-        this.times.push(performance.now() - t0);
-        if (this.times.length > 120) this.times.shift();
       }
-      if (!this.shown || t - this.shown > 500) {
-        this.shown = t;
-        this.show();
-        if (this.xray || this.inspecting) this.overlay();
-      }
-      // The next frame: at the next display frame when one is due, after
-      // the time of the next timer, or none: the loop rests until a call
-      // into the module wakes it (onwake). An idle widget costs nothing.
-      const ms = this.h.exports.ztk_next_ms ? this.h.exports.ztk_next_ms() : 0;
-      // A ztk.js with no wakes (an older release) calls no onwake: draw each frame.
-      if (!this.h.wakes || ms === 0 || this.h.waiting || this.xray || this.inspecting) this.raf = requestAnimationFrame(loop);
+      if (ms === 0) this.raf = requestAnimationFrame(loop);
       else if (ms > 0) this.rest = setTimeout(() => { this.rest = 0; this.tick(); }, Math.max(1, ms - 8));
     };
     this.raf = requestAnimationFrame(loop);
+  }
+
+  // Draws one frame. Gives the time in ms to the next one: 0 for the next
+  // display frame, or a negative number for none, when the loop rests
+  // until a call into the module wakes it (onwake). An idle widget costs
+  // nothing.
+  async turn(t) {
+    const t0 = performance.now(), h = this.h;
+    // frameAsync can suspend for a dialog of the snippet.
+    const n = h.frameAsync ? await h.frameAsync(t) : h.frame(t);
+    // A new run replaced the window, which starts at the next frame.
+    if (h !== this.h) return 0;
+    if (!this.visible || this.paused) return -1;
+    if (this.breaks.size && this.hitBreak()) return -1;
+    if (n >= 0) {
+      this.times.push(performance.now() - t0);
+      if (this.times.length > 120) this.times.shift();
+    }
+    if (!this.shown || t - this.shown > 500) {
+      this.shown = t;
+      this.show();
+      if (this.xray || this.inspecting) this.overlay();
+    }
+    // A ztk.js with no wakes (an older release) calls no onwake: draw each frame.
+    if (!h.wakes || h.waiting || this.xray || this.inspecting) return 0;
+    return h.exports.ztk_next_ms ? h.exports.ztk_next_ms() : 0;
   }
 
   show() {

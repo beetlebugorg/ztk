@@ -4,8 +4,8 @@
 // live, and the console gives the answer of the page for bug 1. Then
 // the Probe tab of Inspect: a probe on line 3 of check records `ok`,
 // and a breakpoint on the same line stops the frames until Continue.
+// Last, Inspect must run one turn of the loop for each display frame.
 // Use: node tests/debug-form.mjs <browser> <profile dir> <url of the page> [flag ...]
-// Use: node tests/inspect.mjs <browser> <profile dir> <url of a widget page> [flag ...]
 import { spawn } from "node:child_process";
 
 const [browser, profile, url, ...flags] = process.argv.slice(2);
@@ -84,12 +84,24 @@ const p = await value(`(async () => {
   [...d.panel.querySelectorAll(".ld-istop button")].find((b) => b.textContent === "Continue")?.click();
   await sleep(300);
   out.going = !d.stopped && Boolean(d.raf);
+  // The boxes of Inspect call the module each 500 ms. Each call wakes the
+  // loop, which must stay one loop: one turn for each display frame.
+  await sleep(1600);
+  const h = d.h, name = h.frameAsync ? "frameAsync" : "frame", draw = h[name];
+  out.turns = out.display = 0;
+  h[name] = (t) => { out.turns++; return draw(t); };
+  await new Promise((res) => {
+    const count = () => { if (++out.display < 30) requestAnimationFrame(count); else res(); };
+    requestAnimationFrame(count);
+  });
+  h[name] = draw;
   return out;
 })()`);
 expect("the Probe tab has the procs of .f.save", p?.procs?.includes("proc save") && p.procs.includes("proc check"), p?.procs);
 expect("a probe on line 3 of check records ok", /line 3 of check .*ok=1/.test(p?.records ?? ""), p?.records);
 expect("a breakpoint stops the frames", p?.stopped && p.stop.startsWith("Breakpoint at line 3 of check"), p);
 expect("Continue starts the frames again", p?.going, p);
+expect("Inspect keeps one loop of frames", p?.turns > 0 && p.turns <= p.display + 1, p);
 clearTimeout(timer);
 child.kill();
 process.exit(ok ? 0 : 1);
