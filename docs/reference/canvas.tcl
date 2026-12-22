@@ -1589,10 +1589,10 @@ command canvas {
         description {
             An artboard is a named box in canvas units, such as a page. It is no item: it has no id and no tags, and `find` never gives it. The artboards draw under the items, in the order of their creation, with their `-fill`.
 
-            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size, and a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
+            - `create` makes an artboard. `-box` gives its corners. `-size` gives a paper size: `A3`, `A4`, `A5`, `Letter`, `Legal`, or a list of a width and a height in canvas units. A canvas unit is a pixel of 96 to the inch, 0.75 point on a page of `pdf`, so A4 is 793.7 by 1122.5 units and Letter 816 by 1056, and the export of the artboard is a page of the paper size. The box of a size starts at `-origin`, by default `{0 0}`; `-orientation portrait` (the default) puts the short side across, and `landscape` the long side. A later `-box` replaces the size and sets `-origin` to its top-left corner, so a size after it starts there; a later `-size`, `-origin`, or `-orientation` makes the box of the size again. A box needs a finite width and height above 0. An artboard with no `-box` and no `-size` has the box `0 0 0 0`: it draws nothing, `at` never gives it, and an export of it gives `the area is empty`.
             - `-fill` is the color of the box, white by default; an empty value draws nothing. `-visible 0` hides the artboard and keeps it from `at`. An item belongs to no artboard, so the screen never cuts the items at an artboard; `svg -artboard NAME` and `pdf -artboard NAME` export the box of the artboard, with the parts of the items in it.
             - `configure` gives the options as a list of pairs, gives one option, or sets options. `cget` gives one option; `-box` gives the box after a size.
-            - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string.
+            - `names` gives the artboards in the order of their creation. `delete` deletes each artboard of the names, and a name with no artboard is no error. `at` gives the name of the last visible artboard whose box holds the point, or an empty string. Each number is a finite number of Tcl. An option can be a prefix that starts only one option.
 
             `history` and `changes` do not record the changes of the artboards, and `postscript` does not draw them. `image` draws them.
         }
@@ -1611,6 +1611,8 @@ command canvas {
         } {b a {}}
         error {canvas .ab3; .ab3 artboard create p -size B5} {bad size "B5": must be A3, A4, A5, Letter, Legal, or a list of a width and a height} {NONE}
         error {canvas .ab6; .ab6 artboard create p -box {5 5 5 9}} {the box of an artboard needs a finite width and height above 0} {NONE}
+        error {canvas .ab7; .ab7 artboard at nan 0} {expected floating-point number but got "nan"} {TCL VALUE NUMBER}
+        error {canvas .ab8; .ab8 artboard create p -o {0 0}} {ambiguous option "-o"} {TK LOOKUP OPTION -o}
         error {canvas .ab4; .ab4 artboard cget p -box} {artboard "p" does not exist} {TK LOOKUP ARTBOARD p}
         error {canvas .ab5; .ab5 artboard create p -fill nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }

@@ -288,6 +288,8 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
     }
     const out: Area = .{ .x = area[0] orelse base[0], .y = area[1] orelse base[1], .w = area[2] orelse base[2], .h = area[3] orelse base[3], .file = file };
     if (!(out.w > 0 and out.h > 0)) return it.fail("the area is empty", .{});
+    // The box of an artboard, a scroll region, or an item has no limit.
+    for ([_]f64{ out.x, out.y, out.w, out.h }) |v| if (!(@abs(v) <= max_area)) return it.fail("bad area: {d} must be from -1000000000 to 1000000000", .{v});
     return out;
 }
 
