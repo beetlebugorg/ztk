@@ -3376,6 +3376,32 @@ test "canvas fault: a trace turns the editor off during an undo, a redo, or a dr
     }
 }
 
+test "canvas fault: a trace ends or replaces the drag of an item during the drag" {
+    for ([_][]const u8{
+        "ztk::canvas drag .c off",
+        "ztk::canvas drag .c box",
+        "ztk::canvas drag .c off; ztk::canvas drag .c box -snap {-radius 9}",
+        "ztk::canvas select .c -tag q$::n",
+    }) |body| for ([_][]const u8{ "", "ztk::canvas select .c -tag box;" }) |first| {
+        for ([_][]const u8{
+            "ztk::canvas event .c dragpress 20 20 0; ztk::canvas event .c dragmotion 40 40 0; ztk::canvas event .c dragrelease 40 40 0",
+            "ztk::canvas drag .c off",
+            "ztk::canvas drag .c other",
+        }) |act| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            var buf: [600]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "canvas .c -highlightthickness 0; pack .c; .c create rectangle 0 0 50 50 -fill red -tags box; .c create rectangle 90 90 99 99; {s} ztk::canvas drag .c box -snap {{-radius 5}}; update; event generate .c <Motion> -x 20 -y 20", .{first}));
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set in 0; set n 0; proc cb args {{if {{$::in}} return; set ::in 1; incr ::n; {s}; set ::in 0}}; trace add execution .c enter cb", .{body}));
+            _ = try h.eval(act);
+            _ = try h.eval("trace remove execution .c enter cb");
+            try t.expectEqualStrings("1", try h.eval("expr {$n > 0}"));
+            try h.update();
+        }
+    };
+}
+
 test "canvas fault: a Leave binding deletes the item that the pointer enters" {
     var h: Harness = undefined;
     try h.init();
