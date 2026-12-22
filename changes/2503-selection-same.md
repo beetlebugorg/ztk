@@ -1,0 +1,1 @@
+- **`text` `<<Selection>>`** (ztk#2503): `tag remove sel` of text with no selection sends no event, as in Tk.

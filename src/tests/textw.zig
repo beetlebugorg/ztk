@@ -1406,3 +1406,17 @@ test "textw: tag add and tag remove stop at an empty range (ztk#2503)" {
         .{ "D 1.0 1.1 1.4 1.2 1.6 1.7", "1.1 2.0" },
     });
 }
+
+test "textw: tag remove sel with no selected character sends no Selection (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 abcdef; set n 0; bind .t <<Selection>> {incr n}");
+    try expectEvals(&h, &.{
+        .{ ".t tag remove sel 1.0 end; update; set n", "0" },
+        .{ ".t tag add sel 1.1 1.3; update; .t tag remove sel 1.4 end; update; set n", "1" },
+        .{ ".t tag add sel 1.1 1.3; update; set n", "2" },
+        .{ ".t tag add sel 1.3 1.1; update; set n", "2" },
+        .{ ".t tag remove sel 1.0 end; update; set n", "3" },
+    });
+}

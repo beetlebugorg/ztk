@@ -207,11 +207,19 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
     var lo: u32 = std.math.maxInt(u32);
     var hi: u32 = 0;
     var i: usize = 0;
+    // `<<Selection>>` goes for an add of a range, and for a remove that
+    // clears a character.
+    var any = false;
+    defer if (any and std.mem.eql(u8, tag.name, "sel")) {
+        const tb = @import("textbind.zig");
+        if (add) tb.selectionChanged(w) else tb.selectionEvent(w);
+    };
     while (i < args.len) : (i += 2) {
         const a = try text.getIndex(w, it, args[i]);
         const z = if (i + 1 < args.len) try text.getIndex(w, it, args[i + 1]) else d.buf.forward(a, 1);
         // As in Tk, an empty range ends the command.
         if (!a.lt(z)) break;
+        if (add) any = true;
         // Only the characters that get or lose the tag change, as in Tk.
         const span = changedSpan(tag.ranges.items, a, z, add) orelse {
             // No character changes, but Tk redisplays, with nothing to
@@ -227,12 +235,9 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
             continue;
         };
         if (add) try tag.add(w.app.gpa, a, z) else try tag.remove(w.app.gpa, a, z);
+        any = true;
         lo = @min(lo, span[0].line);
         hi = @max(hi, span[1].line);
-    }
-    if (std.mem.eql(u8, tag.name, "sel")) {
-        const tb = @import("textbind.zig");
-        if (add) tb.selectionChanged(w) else tb.selectionEvent(w);
     }
     // Only the lines of the ranges can change their heights, and only
     // for a tag with an option of the layout.
