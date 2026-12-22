@@ -789,6 +789,7 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     en.key = d.last_key;
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
     if (d.active >= @as(i64, @intCast(at))) d.active += 1;
+    if (d.cascade >= @as(i64, @intCast(at))) d.cascade += 1;
     return .{ .menu = w, .key = en.key };
 }
 
@@ -1107,6 +1108,12 @@ fn wrong(it: *ztcl.Interp, w: *Widget, comptime rest: []const u8) ztcl.Error {
 /// each instance, as `DeleteMenuCloneEntries` does (tkMenu.c).
 fn deleteRange(w: *Widget, first: i64, last: i64) void {
     const d = data(w);
+    // The open submenu of a deleted entry closes, and the entry of another
+    // one can move.
+    if (d.cascade >= first and d.cascade <= last) {
+        drawn.postCascade(w, -1) catch {};
+        d.cascade = -1;
+    } else if (d.cascade > last) d.cascade -= last - first + 1;
     var k = last;
     while (k >= first) : (k -= 1) {
         var en = d.entries.orderedRemove(@intCast(k));

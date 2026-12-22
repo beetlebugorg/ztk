@@ -860,3 +860,25 @@ test "menu: insert past the end adds the entry last, and an index of no entry is
         try t.expectEqualStrings("a", try labels(&h, ".m"));
     }
 }
+
+test "menu: the open submenu follows its entry, and closes with it (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\menu .m -tearoff 0; menu .m.s -tearoff 0; .m.s add command -label s
+        \\foreach l {d c e} {.m add cascade -label $l}; .m entryconfigure 1 -menu .m.s
+        \\proc open i {.m post 20 20; update; .m postcascade $i; update; winfo ismapped .m.s}
+        \\proc ? {} {update; list [winfo ismapped .m.s] [winfo ismapped .m]}
+    );
+    // The steps of wish.
+    try expectEval(&h, "open 1", "1");
+    try expectEval(&h, ".m delete 0; ?", "1 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+    try expectEval(&h, "open 0", "1");
+    try expectEval(&h, ".m insert 0 command -label new; ?", "1 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+    try expectEval(&h, "open 1", "1");
+    try expectEval(&h, ".m delete 1; ?", "0 1");
+    try expectEval(&h, ".m unpost; ?", "0 0");
+}
