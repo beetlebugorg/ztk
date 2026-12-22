@@ -1309,7 +1309,8 @@ pub fn bigInt(text: []const u8) bool {
     return false;
 }
 
-fn overflow(it: *ztcl.Interp) ztcl.Error {
+/// The error of an integer that has too many digits, as Tcl gives it.
+pub fn overflow(it: *ztcl.Interp) ztcl.Error {
     return it.failCode("ARITH IOVERFLOW {integer value too large to represent}", "integer value too large to represent", .{});
 }
 
