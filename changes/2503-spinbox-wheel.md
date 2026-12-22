@@ -1,0 +1,1 @@
+- **The wheel on a `ttk::spinbox`** (ztk#2503): in the themes of Tk, such as `clam`, the wheel steps the value, as in Tk. The modern look keeps the value, so a scroll of a form changes no field.
