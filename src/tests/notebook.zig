@@ -398,6 +398,7 @@ test "notebook: a disabled tab is not the current tab (#2503)" {
             // wish selects the first tab here, and its state is normal: a
             // difference in docs/differences.md.
             .{ "destroy .n; ttk::notebook .n; .n add [frame .n.a] -state hidden; list [.n select] [.n tab 0 -state]", "{} hidden" },
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.b] -state disabled; .n add [frame .n.a] -state hidden; list [.n select] [.n tab 1 -state]", "{} hidden" },
         });
     }
 }
