@@ -374,3 +374,24 @@ test "css: gradient stops give a diagnostic" {
         try t.expectEqual(@as(usize, 1), s.rules[0].decls.len);
     }
 }
+
+test "css: @media blocks past the depth limit give a diagnostic" {
+    const open = "@media (pointer: fine) { ";
+    var src: std.ArrayListUnmanaged(u8) = .empty;
+    defer src.deinit(t.allocator);
+    for (0..40_032) |i| {
+        if (i == 32) try src.appendSlice(t.allocator, "A { color: red } ");
+        try src.appendSlice(t.allocator, open);
+    }
+    try src.appendSlice(t.allocator, "B { color: red } ");
+    for (0..40_032) |_| try src.appendSlice(t.allocator, "} ");
+    try src.appendSlice(t.allocator, "C { color: red }");
+    var s = try parse.parse(t.allocator, src.items);
+    defer s.deinit();
+    try t.expectEqual(@as(usize, 2), s.rules.len);
+    try t.expectEqualStrings("A", s.rules[0].selectors[0].compounds[0].type_name.?);
+    try t.expectEqualStrings("C", s.rules[1].selectors[0].compounds[0].type_name.?);
+    try t.expectEqual(@as(?bool, null), s.rules[1].media.coarse);
+    try t.expectEqual(@as(usize, 1), s.diagnostics.len);
+    try t.expectEqualStrings("@media blocks are nested more than 32 levels deep", s.diagnostics[0].message);
+}
