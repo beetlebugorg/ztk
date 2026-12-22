@@ -39,6 +39,8 @@ pub const State = struct {
     minsize_set: bool = false,
     /// The least size that the backend has, or null before the first.
     min_sent: ?geom.Size = null,
+    /// The largest size that the backend has, or null before the first.
+    max_sent: ?geom.Size = null,
     maxsize: geom.Size = .{ .w = 10000, .h = 10000 },
     /// True after `wm maxsize` with a size. Else the largest size is the
     /// size of the screen, as in Tk.
@@ -435,8 +437,9 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
             const t = try it.str(v);
             st.resizable[i] = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
         }
-        // A drawn title bar has the maximize button only for a resizable window.
-        w.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+        // A drawn title bar has the maximize button only for a resizable
+        // window. The layout sends the new limits (App.syncMinSize).
+        w.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
         return Value.empty;
     }
     if (eq(name, "protocol")) {

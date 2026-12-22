@@ -270,3 +270,20 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     _ = try h.eval("destroy .titlebar; update");
     try t.expectEqual(bh0, barH(&h));
 }
+
+test "titlebar: wm minsize, wm maxsize, and wm resizable go to the backend with the bar" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh = barH(&h);
+    _ = try h.eval("wm minsize . 300 200; wm maxsize . 800 600; update");
+    const win = h.app.winOf(h.app.root.?).?;
+    try t.expectEqual(@as(i32, 200 + bh), h.head.minSize(win).h);
+    try t.expectEqual(@as(i32, 600 + bh), h.head.maxSize(win).h);
+    try t.expectEqual(@as(i32, 800), h.head.maxSize(win).w);
+    _ = try h.eval("wm resizable . 0 0; update");
+    const g = h.app.root.?.geom;
+    try t.expectEqual(g.w, h.head.maxSize(win).w);
+    try t.expectEqual(g.h, h.head.maxSize(win).h);
+    try t.expectEqual(g.h, h.head.minSize(win).h);
+}
