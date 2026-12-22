@@ -251,6 +251,11 @@ pub fn listHas(app: *App, text: []const u8, name: []const u8) bool {
     return false;
 }
 
+/// The items of each canvas that show `p` keep its size.
+fn canvasGoes(app: *App, p: *const Photo) void {
+    if (comptime @import("features.zig").on("canvas")) @import("canvas/canvas.zig").imageGoes(app, p);
+}
+
 /// The count of the canvas items that show the image `name`.
 fn canvasUsers(app: *App, name: []const u8) usize {
     if (comptime !@import("features.zig").on("canvas")) return 0;
@@ -805,6 +810,7 @@ fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
     const app = App.of(it);
     const reg = &app.images;
     for (reg.list.items, 0..) |q, i| if (q == p) {
+        canvasGoes(app, p);
         _ = reg.list.orderedRemove(i);
         p.deinit(app.gpa, pixelGpa(app));
         app.gpa.destroy(p);
@@ -2057,6 +2063,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
             testLog(it, p, "delete");
             dropCommand(it, p);
+            canvasGoes(app, p);
             _ = reg.list.orderedRemove(i);
             p.deinit(app.gpa, pixelGpa(app));
             app.gpa.destroy(p);
