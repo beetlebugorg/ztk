@@ -109,7 +109,7 @@ switch -- $cmd {
             # file is in its budget.
             if {$f in {ztk libztk.so}} {run $self tools/bloat.tcl libs $d/$f}
             exec gzip -9n -c $d/$f > $dist/ztk-runtime-$version-$t.gz
-            run $self tools/bloat.tcl size $dist/ztk-runtime-$version-$t.gz
+            run $self tools/bloat.tcl size $version $dist/ztk-runtime-$version-$t.gz
         }
         if {[info exists ::env(ZTK_RUNTIME_SIGNING_KEY)] && $::env(ZTK_RUNTIME_SIGNING_KEY) ne ""} {
             run zig run tools/runtime-sign.zig -- sign $version $rt $dist
