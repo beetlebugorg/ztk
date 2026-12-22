@@ -19,7 +19,7 @@ wm title . "Polyglot: Tcl, Go, and Rust"
 # The badge of each language: the window says which part did what.
 array set app::color {Tcl #3f6fb0 Go #007d9c Rust #b7410e}
 proc app::badge {w lang} {
-    label $w -text $lang -foreground white -background $app::color($lang) -padx 6 -pady 1 -font TkSmallCaptionFont
+    label $w -text $lang -foreground white -background $::app::color($lang) -padx 6 -pady 1 -font TkSmallCaptionFont
 }
 
 ttk::frame .bar -padding 6
@@ -66,7 +66,7 @@ proc app::loaded {path text} {
 # Called by Go and by this script: the last file work or message, with
 # the badge of the language that did it.
 proc app::status {lang msg} {
-    .info.statusb configure -text $lang -background $app::color($lang)
+    .info.statusb configure -text $lang -background $::app::color($lang)
     .info.status configure -text $msg
 }
 
