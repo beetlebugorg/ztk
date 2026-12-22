@@ -1118,7 +1118,10 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
             // A wrapped command can make the text shorter and end its
             // own wrapping.
             const p = data(w).buf.clamp(act.pos);
-            if (ins) {
+            if (disabled(w)) {
+                // Tk moves the step to the other stack and keeps the text.
+                at = if (ins) act.end else p;
+            } else if (ins) {
                 _ = try insertText(w, p, act.text);
                 at = act.end;
             } else {

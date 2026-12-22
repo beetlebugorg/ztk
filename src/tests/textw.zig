@@ -1258,3 +1258,15 @@ test "textw: a WidgetViewSync binding that inserts text does not keep update bus
         .{ "set n 0; set in 0; set deep 0; bind .t <<WidgetViewSync>> {if {%d && $n < 30} {incr n; incr in; set deep [expr {max($deep, $in)}]; .t insert end x\\n; after 2; update; incr in -1}}; .t insert end x; update; W; list $n $deep", "30 1" },
     });
 }
+
+test "textw: undo and redo keep a disabled text (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; .t insert 1.0 abc; .t configure -state disabled");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; list [.t get 1.0 end-1c] [.t edit canundo] [.t edit canredo]", "abc 0 1" },
+        .{ ".t edit redo; list [.t get 1.0 end-1c] [.t edit canundo] [.t edit canredo]", "abc 1 0" },
+        .{ ".t configure -state normal; .t edit undo; .t get 1.0 end-1c", "" },
+    });
+}
