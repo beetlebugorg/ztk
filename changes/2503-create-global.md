@@ -1,0 +1,1 @@
+- **`text` `window create -create`** (ztk#2503): the script runs at the global level. In an `update` of a procedure it changed the variables of the procedure.
