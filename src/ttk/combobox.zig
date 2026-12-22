@@ -125,11 +125,23 @@ fn values(w: *Widget) ztcl.Error![]const Value {
     return w.app.it.list(.{ .str = t });
 }
 
-/// The index of the text in `-values`, or -1.
+/// `entry.Data.e_index` of a combobox whose text is not in `-values`.
+const no_index = std.math.maxInt(usize);
+
+/// The index of the text in `-values`, or -1. The last index stays while
+/// its value is the text, so two equal values keep their own index. Else
+/// the first equal value counts, and it is the new last index, as in wish.
 fn currentIndex(w: *Widget) ztcl.Error!i64 {
     const it = w.app.it;
-    const text = entry.dataOf(w).edit.text();
-    for (try values(w), 0..) |v, i| if (std.mem.eql(u8, try it.str(v), text)) return @intCast(i);
+    const d = entry.dataOf(w);
+    const text = d.edit.text();
+    const list = try values(w);
+    if (d.e_index < list.len and std.mem.eql(u8, try it.str(list[d.e_index]), text)) return @intCast(d.e_index);
+    d.e_index = no_index;
+    for (list, 0..) |v, i| if (std.mem.eql(u8, try it.str(v), text)) {
+        d.e_index = i;
+        return @intCast(i);
+    };
     return -1;
 }
 
@@ -162,6 +174,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             if (it.tcl9()) return it.failCode("TTK COMBOBOX IDX_RANGE", "index \"{s}\" out of range", .{t});
             return it.failCode("TTK COMBOBOX IDX_RANGE", "Index {s} out of range", .{t});
         }
+        entry.dataOf(w).e_index = @intCast(i);
         entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(i)])));
         return Value.empty;
     }
@@ -400,6 +413,7 @@ fn select(w: *Widget, row: i32) ztcl.Error!void {
     const it = w.app.it;
     const list = try values(w);
     if (row < 0 or row >= list.len) return;
+    entry.dataOf(w).e_index = @intCast(row);
     entry.valueChanged(w, try it.alloc().dupe(u8, try it.str(list[@intCast(row)])));
     if (!w.alive()) return;
     unpost(w.app);
