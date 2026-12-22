@@ -518,15 +518,25 @@ pub const Conn = struct {
             switch (linux.errno(cr)) {
                 .INTR => continue,
                 .AGAIN => {
-                    if (nowUs() >= end) return error.Timeout;
+                    const left = @divTrunc(end - nowUs() + 999, 1000);
+                    if (left <= 0) return error.Timeout;
                     var pfd = [1]linux.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
-                    _ = linux.poll(&pfd, 1, @intCast(@min(5, @divTrunc(end - nowUs() + 999, 1000))));
+                    _ = linux.poll(&pfd, 1, @intCast(@min(5, left)));
                 },
                 .INPROGRESS => {
                     // Wait for POLLOUT, then read the result of the connect.
                     var pfd = [1]linux.pollfd{.{ .fd = fd, .events = linux.POLL.OUT, .revents = 0 }};
-                    const left = @divTrunc(end - nowUs() + 999, 1000);
-                    if (left <= 0 or linux.poll(&pfd, 1, @intCast(left)) == 0) return error.Timeout;
+                    while (true) {
+                        const left = @divTrunc(end - nowUs() + 999, 1000);
+                        if (left <= 0) return error.Timeout;
+                        const pr = linux.poll(&pfd, 1, @intCast(left));
+                        if (isErr(pr)) {
+                            if (linux.errno(pr) == .INTR) continue;
+                            return error.ConnectFailed;
+                        }
+                        if (pr == 0) return error.Timeout;
+                        break;
+                    }
                     var err: i32 = 0;
                     var el: linux.socklen_t = @sizeOf(i32);
                     if (isErr(linux.getsockopt(fd, linux.SOL.SOCKET, linux.SO.ERROR, @ptrCast(&err), &el)) or err != 0) return error.ConnectFailed;
@@ -537,7 +547,7 @@ pub const Conn = struct {
         }
         // The waits of the connection poll, so the socket blocks again.
         const fl = linux.fcntl(fd, linux.F.GETFL, 0);
-        _ = linux.fcntl(fd, linux.F.SETFL, fl & ~@as(usize, linux.SOCK.NONBLOCK));
+        _ = linux.fcntl(fd, linux.F.SETFL, fl & ~@as(usize, @as(u32, @bitCast(linux.O{ .NONBLOCK = true }))));
         return fd;
     }
 
