@@ -995,3 +995,32 @@ test "treeview: a script that deletes the item at Shift with Right keeps the pro
     _ = try h.eval(".t insert d end -id d1; click d; bind .t <<TreeviewOpen>> {destroy .t}; event generate .t <Shift-Right>; update");
     try expectEvals(&h, &.{.{ "winfo exists .t", "0" }});
 }
+
+test "treeview: a column number has the forms of an integer of Tcl (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval("ttk::treeview .t -columns {a b c d e f g h i j}; proc c i {.t configure -displaycolumns [list $i]; list [.t column #1 -id] [.t column $i -id]}");
+        // The results of wish 8.6.16 and 9.1.0.
+        try expectEvals(&h, &.{
+            .{ "c 0x1", "b b" },
+            .{ "c { 2 }", "c c" },
+            .{ "c +0x3", "d d" },
+            .{ "c 0o7", "h h" },
+        });
+        try expectErrors(&h, &.{
+            .{ ".t configure -displaycolumns 0xff", if (nine) "Column index \"0xff\" out of bounds" else "Column index 0xff out of bounds" },
+            .{ ".t column -0x1", if (nine) "Column index \"-0x1\" out of bounds" else "Column index -0x1 out of bounds" },
+            .{ ".t configure -displaycolumns 0x", if (nine) "Invalid column index \"0x\"" else "Invalid column index 0x" },
+        });
+        if (nine) {
+            try expectEvals(&h, &.{ .{ "c end-1", "j j" }, .{ "c 1+1", "c c" }, .{ "c 08", "i i" } });
+            try expectErrors(&h, &.{.{ ".t column 010", "Column index \"010\" out of bounds" }});
+        } else {
+            // A zero first gives an octal number in Tcl 8.6.
+            try expectEvals(&h, &.{.{ "c 010", "i i" }});
+            try expectErrors(&h, &.{.{ ".t column 08", "Invalid column index 08" }});
+        }
+    }
+}

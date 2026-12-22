@@ -540,8 +540,8 @@ fn checkDisplay(w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
         for (cols) |c| {
             if (std.mem.eql(u8, try it.str(c), t)) break;
         } else {
-            const n = std.fmt.parseInt(usize, t, 10) catch return badColumn(it, t);
-            if (n >= cols.len) return badColumn(it, t);
+            const n = columnNumber(it, t, cols.len) orelse return badColumn(it, t);
+            if (n < 0 or n >= cols.len) return badColumn(it, t);
         }
     }
 }
@@ -558,18 +558,32 @@ fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
         for (1..d.cols.items.len) |k| try list.append(gpa, k);
     } else for (words) |v| {
         const t = try it.str(v);
-        try list.append(gpa, dataColumn(d, t) orelse return badColumn(it, t));
+        try list.append(gpa, dataColumn(it, d, t) orelse return badColumn(it, t));
     }
     d.display.deinit(gpa);
     d.display = list;
 }
 
 /// A data column by its id or its number in `-columns`.
-fn dataColumn(d: *const Data, t: []const u8) ?usize {
+fn dataColumn(it: *const ztcl.Interp, d: *const Data, t: []const u8) ?usize {
     for (d.cols.items[1..], 1..) |c, k| if (std.mem.eql(u8, c.id, t)) return k;
-    const n = std.fmt.parseInt(usize, t, 10) catch return null;
-    if (n + 1 < d.cols.items.len) return n + 1;
-    return null;
+    const count = d.cols.items.len - 1;
+    const n = columnNumber(it, t, count) orelse return null;
+    return if (n >= 0 and n < count) @as(usize, @intCast(n)) + 1 else null;
+}
+
+/// The number in a column word of a treeview with `count` data columns. At
+/// 9.1 it is an index of `options.index9`, where `end` is `count`. At 8.6
+/// it is an integer of Tcl 8.6 in 32 bits, where a zero first gives an
+/// octal number. Null for another word.
+fn columnNumber(it: *const ztcl.Interp, t: []const u8, count: usize) ?i64 {
+    if (it.tcl9()) return options.index9(t, @intCast(count));
+    const x = std.mem.trim(u8, t, " \t\n\r\x0b\x0c");
+    if (std.mem.indexOfScalar(u8, x, '_') != null) return null;
+    const digits = if (x.len > 0 and (x[0] == '-' or x[0] == '+')) x[1..] else x;
+    const octal = digits.len > 1 and digits[0] == '0' and std.ascii.isDigit(digits[1]);
+    const n = std.fmt.parseInt(i64, x, if (octal) 8 else 0) catch return null;
+    return if (@abs(n) <= std.math.maxInt(u32)) n else null;
 }
 
 /// The error for a column name that no column has. A number gives the
@@ -593,13 +607,11 @@ fn usage(it: *ztcl.Interp, w: *Widget, comptime t8: []const u8, comptime t9: []c
 fn badColumn(it: *ztcl.Interp, t: []const u8) ztcl.Error {
     // Tk 9 quotes the index, and an empty index is out of bounds.
     if (it.tcl9()) {
-        if (t.len == 0 or allDigits(t) or (if (std.fmt.parseInt(i64, t, 10)) |_| true else |_| false) or options.index9(t, 0) != null)
+        if (allDigits(t) or options.index9(t, 0) != null)
             return options.failCode(it, "TTK TREE COLBOUND", null, "Column index \"{s}\" out of bounds", .{t});
         return it.failCode("TTK TREE COLUMN", "Invalid column index \"{s}\"", .{t});
     }
-    if (std.fmt.parseInt(i64, t, 10)) |_| {
-        return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
-    } else |_| {}
+    if (columnNumber(it, t, 0) != null) return options.failCode(it, "TTK TREE COLBOUND", null, "Column index {s} out of bounds", .{t});
     return it.failCode("TTK TREE COLUMN", "Invalid column index {s}", .{t});
 }
 
@@ -1062,7 +1074,7 @@ pub fn columnArg(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         if (n > d.display.items.len) return it.fail("Column {s} out of range", .{t});
         return d.display.items[n - 1];
     }
-    return dataColumn(d, t) orelse badColumn(it, t);
+    return dataColumn(it, d, t) orelse badColumn(it, t);
 }
 
 // ---- The item options ----
