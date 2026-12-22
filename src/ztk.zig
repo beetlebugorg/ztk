@@ -216,6 +216,7 @@ pub const TtkLabel = api.TtkLabel;
 pub const TtkButton = api.TtkButton;
 pub const TtkCheckbutton = api.TtkCheckbutton;
 pub const Toggleswitch = api.Toggleswitch;
+pub const Chart = api.Chart;
 pub const TtkRadiobutton = api.TtkRadiobutton;
 pub const TtkEntry = api.TtkEntry;
 pub const Combobox = api.Combobox;

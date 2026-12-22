@@ -1071,7 +1071,7 @@ test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     var n: u32 = 0;
     const h = try c.create("button", 0, &.{});
     const v = try c.callbackValueOf(api.Press, Count.press, &n, h);
-    try c.setSeries(h, &.{ .{ .str = "-command" }, v });
+    try c.configure(h, &.{ .{ .str = "-command" }, v });
     const path = try ui.it.str(try ui.it.eval("lindex [winfo children .] end"));
     var buf: [128]u8 = undefined;
     _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "{s} invoke; {s} invoke", .{ path, path }));
