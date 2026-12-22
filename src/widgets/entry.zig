@@ -993,6 +993,11 @@ fn kind(w: *const Widget) []const u8 {
     return if (dataOf(w).spin and !w.class.ttk) "spinbox" else "entry";
 }
 
+/// True when `text` is a name or the start of it.
+fn startOf(text: []const u8, name: []const u8) bool {
+    return text.len > 0 and std.mem.startsWith(u8, name, text);
+}
+
 pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     const d = dataOf(w);
     const text = try it.str(v);
@@ -1000,9 +1005,11 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
     // (TkGetIntForIndex of generic/tkObj.c at core-9-1-0). A ttk entry
     // reads it as the first character at Tcl 8.6 too, as wish 8.6 does.
     if (text.len == 0 and (it.tcl9() or w.class.ttk)) return 0;
-    if (std.mem.eql(u8, text, "end")) return d.edit.len();
-    if (std.mem.eql(u8, text, "insert")) return d.edit.caret;
-    if (std.mem.eql(u8, text, "anchor")) return @min(d.edit.anchor, d.edit.len());
+    // As in wish, a name can be short: `ins`, and `e` at 8.6. A ttk entry
+    // has no index `anchor`.
+    if (std.mem.eql(u8, text, "end") or (!it.tcl9() and startOf(text, "end"))) return d.edit.len();
+    if (startOf(text, "insert")) return d.edit.caret;
+    if (!w.class.ttk and startOf(text, "anchor")) return @min(d.edit.anchor, d.edit.len());
     // As in Tk, an index that starts with s needs a selection, and then
     // is sel.first or sel.last, or a start of 5 characters or more of one.
     if (!w.class.ttk and text.len > 0 and text[0] == 's') {
@@ -1011,9 +1018,10 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!usize {
         if (text.len >= 5 and std.mem.startsWith(u8, "sel.last", text)) return d.edit.sel_last;
         return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
     }
-    if (std.mem.eql(u8, text, "sel.first") or std.mem.eql(u8, text, "sel.last")) {
+    // A ttk entry takes a start of 4 characters: `sel.` is sel.first.
+    if (text.len >= 4 and (startOf(text, "sel.first") or startOf(text, "sel.last"))) {
         if (!d.edit.hasSelection()) return failKind(it, w, "NO_SELECTION", null, "selection isn't in widget {s}", .{w.path});
-        return if (text[4] == 'f') d.edit.sel_first else d.edit.sel_last;
+        return if (startOf(text, "sel.first")) d.edit.sel_first else d.edit.sel_last;
     }
     if (text.len > 1 and text[0] == '@') {
         const x = std.fmt.parseInt(i64, text[1..], 10) catch return failKind(it, w, "BAD_INDEX", null, "bad {s} index \"{s}\"", .{ kind(w), text });
@@ -1655,6 +1663,9 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
         if (w.class.ttk) return options.failCode(it, "TCL LOOKUP INDEX command", opt, "{s} command \"{s}\": must be clear, present, or range", .{ prefix, opt });
         return options.failCode(it, "TCL LOOKUP INDEX {selection option}", opt, "{s} selection option \"{s}\": must be {s}", .{ prefix, opt, names });
     }
+    // A disabled classic entry does not read the words after the option,
+    // as in wish.
+    if (w.state.disabled and !w.class.ttk) return Value.empty;
     if (std.mem.eql(u8, opt, "clear")) {
         if (argv.len != 3) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection clear\"", .{w.path});
         if (w.state.disabled) return Value.empty;
@@ -1675,7 +1686,6 @@ fn selection(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value
     }
     if (argv.len != 4) return options.failCode(it, "TCL WRONGARGS", null, "wrong # args: should be \"{s} selection {s} index\"", .{ w.path, opt });
     const index = try parseIndex(w, it, argv[3]);
-    if (w.state.disabled) return Value.empty;
     if (std.mem.eql(u8, opt, "from")) {
         e.anchor = index;
         return Value.empty;
