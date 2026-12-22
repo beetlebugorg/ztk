@@ -394,6 +394,9 @@ pub const Painter = struct {
     w: *Widget,
     b: *scene.Builder,
     xf: Xf,
+    /// `-yorigin bottom`: `xf` maps points of the view, whose y is the
+    /// negated y of the canvas.
+    flip: bool = false,
     fg: geom.Color,
     gpa: std.mem.Allocator,
 
@@ -804,7 +807,7 @@ pub const Painter = struct {
         const c = it.coords();
         if (c.len < 2) return;
         const pic = p.w.app.pictures.get(it.style.attr.picture) orelse return;
-        const t = it.style.attr.transform orelse xform.identity;
+        const t = p.mapOf(it) orelse xform.identity;
         const item_m: draw.Mat = .{ .a = t[0], .b = t[1], .c = t[2], .d = t[3], .e = t[4], .f = t[5] };
         const m = draw.Mat.scale(p.xf.s, p.xf.s).mul(draw.Mat.translate(p.xf.ox, p.xf.oy)).mul(item_m).mul(draw.Mat.translate(c[0], c[1]));
         const b = p.b;
@@ -863,7 +866,65 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
+    /// The map from item space to points of the view: `-transform`, and
+    /// the change of the sign of y for `-yorigin bottom`. An upright item
+    /// (`extent.mirrors`) is turned over about its point first, so it
+    /// reads as in a canvas whose y goes down. Null for the identity.
+    fn mapOf(p: *const Painter, it: *const ItemT) ?xform.Mat {
+        const t = it.style.attr.transform;
+        if (!p.flip) return t;
+        const up: xform.Mat = .{ 1, 0, 0, -1, 0, 0 };
+        const m = xform.mul(up, t orelse xform.identity);
+        const c = it.coords();
+        return if (upright(it) and c.len >= 2) xform.mul(m, .{ 1, 0, 0, -1, 0, 2 * c[1] }) else m;
+    }
+
+    fn upright(it: *const ItemT) bool {
+        return switch (it.type) {
+            .text, .image, .bitmap, .window, .picture => true,
+            else => false,
+        };
+    }
+
+    /// Paints an item. With `-yorigin bottom`, a plain shape paints as
+    /// the shape with negated y, and an upright item with no transform at
+    /// its negated point, so their pixels are those of a canvas whose y
+    /// goes down. Another item goes through `mapOf`.
     pub fn item(p: *Painter, it: *ItemT) !void {
+        if (!p.flip) return p.itemOnce(it);
+        const a = &it.style.attr;
+        const c = it.coords();
+        if (a.transform == null and upright(it) and it.type != .picture and c.len >= 2) {
+            const oy = p.xf.oy;
+            p.flip = false;
+            p.xf.oy = oy - 2 * c[1];
+            defer {
+                p.flip = true;
+                p.xf.oy = oy;
+            }
+            return p.itemOnce(it);
+        }
+        const plain = a.transform == null and a.fills.len == 0 and a.strokes.len == 0 and a.stroke_align == .center;
+        if (plain and (it.type == .line or it.type == .polygon or it.type == .rectangle or it.type == .oval)) {
+            negate(c);
+            p.flip = false;
+            defer {
+                p.flip = true;
+                negate(c);
+            }
+            return p.itemOnce(it);
+        }
+        return p.itemOnce(it);
+    }
+
+    fn negate(c: []f64) void {
+        var i: usize = 1;
+        while (i < c.len) : (i += 2) c[i] = -c[i];
+    }
+
+    /// Paints an item through `xf` and `mapOf`, from its kept paint when it
+    /// has one.
+    fn itemOnce(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},
             else => return p.itemPaint(it),
@@ -991,6 +1052,7 @@ pub const Painter = struct {
             }
         }
         h.add(p.xf.s);
+        if (p.flip) h.add(true);
         for (p.xf.clip) |v| h.add(v);
         return if (h.v == 0) 1 else h.v;
     }
@@ -1079,7 +1141,7 @@ pub const Painter = struct {
         const c = it.coords();
         if (c.len < 2) return .{ 0, 0 };
         const s: f64 = p.b.scale;
-        return .{ (c[0] + p.xf.ox) * p.xf.s * s, (c[1] + p.xf.oy) * p.xf.s * s };
+        return .{ (c[0] + p.xf.ox) * p.xf.s * s, ((if (p.flip) -c[1] else c[1]) + p.xf.oy) * p.xf.s * s };
     }
 
     /// A hash of words: each step is one product of 128 bits, as in wyhash.
@@ -1304,18 +1366,18 @@ pub const Painter = struct {
         const c = it.coords();
         const col = colorsOf(w, it, p.fg);
         const layered = it.style.attr.fills.len > 0 or it.style.attr.strokes.len > 0;
-        if (layered and (it.type == .rectangle or it.type == .oval) and it.style.attr.transform == null and try p.boxFills(it, col, null)) return;
-        if (it.type == .path and it.style.attr.transform == null) if (try p.roundRectOf(it)) |sh| {
+        if (layered and (it.type == .rectangle or it.type == .oval) and p.mapOf(it) == null and try p.boxFills(it, col, null)) return;
+        if (it.type == .path and p.mapOf(it) == null) if (try p.roundRectOf(it)) |sh| {
             if (try p.boxFills(it, col, sh)) return;
         };
-        if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, it.style.attr.transform orelse xform.identity);
+        if (it.type == .path or (layered and it.type != .text)) return p.vector(it, col, p.mapOf(it) orelse xform.identity);
         // A stroke on one side of the outline: the fill and the stroke of
         // the shape as a path (ztk#1256).
-        if (it.style.attr.stroke_align != .center and it.style.attr.transform == null and col.outline != null and col.width > 0) switch (it.type) {
+        if (it.style.attr.stroke_align != .center and p.mapOf(it) == null and col.outline != null and col.width > 0) switch (it.type) {
             .rectangle, .oval, .arc, .polygon => if (!items.openShape(it.type, &it.style.attr)) return p.vector(it, col, xform.identity),
             else => {},
         };
-        if (it.style.attr.transform) |m| switch (it.type) {
+        if (p.mapOf(it)) |m| switch (it.type) {
             .rectangle, .oval, .arc, .line, .polygon => return p.vector(it, col, m),
             else => {},
         };
@@ -1478,7 +1540,7 @@ pub const Painter = struct {
                 const den = @max(ph.density, 1);
                 const o = items.anchorPixel(it.style.attr.anchor, c[0], c[1], @floatFromInt((cb[2] + den - 1) / den), @floatFromInt((cb[3] + den - 1) / den));
                 const src: PixSrc = if (it.style.attr.crop == null) .{ .photo = ph } else .{ .part = .{ .ph = ph, .x = cb[0], .y = cb[1] } };
-                if (it.style.attr.transform) |t| return p.mappedPixels(t, src, cb[2], cb[3], ph.density, o);
+                if (p.mapOf(it)) |t| return p.mappedPixels(t, src, cb[2], cb[3], ph.density, o);
                 var key = std.hash.Wyhash.hash(ph.version, ph.name) ^ (@as(u64, @intFromPtr(ph)) << 1) ^ (@as(u64, ph.density) << 56);
                 if (it.style.attr.crop != null) key = std.hash.Wyhash.hash(key, std.mem.asBytes(&cb));
                 if (try p.pixImage(key, cb[2], cb[3], ph.density, src, o)) return;
@@ -1506,7 +1568,7 @@ pub const Painter = struct {
                 const seed = @as(u64, fgc.r) | @as(u64, fgc.g) << 8 | @as(u64, fgc.b) << 16 | @as(u64, fgc.a) << 24 | @as(u64, bgk.r) << 32 | @as(u64, bgk.g) << 40 | @as(u64, bgk.b) << 48 | @as(u64, bgk.a) << 56;
                 const key = std.hash.Wyhash.hash(seed, bm.name);
                 const bsrc = PixSrc{ .bits = .{ .bm = bm, .fg = fgc, .bg = bgc } };
-                if (a.transform) |t| return p.mappedPixels(t, bsrc, bm.w, bm.h, 1, o);
+                if (p.mapOf(it)) |t| return p.mappedPixels(t, bsrc, bm.w, bm.h, 1, o);
                 if (try p.pixImage(key, bm.w, bm.h, 1, bsrc, o)) return;
                 const qs = try p.pixQuads(key, bm.w, bm.h, 1, bsrc);
                 try p.blit(qs, o);
@@ -1847,7 +1909,7 @@ pub const Painter = struct {
         const app = w.app;
         const c = it.coords();
         if (c.len < 2) return;
-        if (it.style.attr.angle != 0 or it.style.attr.transform != null) return p.turnedText(it, col);
+        if (it.style.attr.angle != 0 or p.mapOf(it) != null) return p.turnedText(it, col);
         const scale: f32 = @floatCast(p.xf.s);
         const tc = try textLayout(w, it, scale);
         _ = itemBox(w, it);
@@ -1951,8 +2013,8 @@ const Turn = struct {
         const px: f64 = p.xf.x(c[0]);
         const py: f64 = p.xf.y(c[1]);
         var m: xform.Mat = .{ cs, -sn, sn, cs, px - px * cs - py * sn, py + px * sn - py * cs };
-        if (it.style.attr.transform) |t| m = xform.mul(p.deviceOf(t), m);
-        return .{ .m = m, .inv = xform.invert(m) orelse return null, .cs = cs, .sn = sn, .rigid = it.style.attr.transform == null };
+        if (p.mapOf(it)) |t| m = xform.mul(p.deviceOf(t), m);
+        return .{ .m = m, .inv = xform.invert(m) orelse return null, .cs = cs, .sn = sn, .rigid = p.mapOf(it) == null };
     }
 
     /// A device point of the level text, turned.

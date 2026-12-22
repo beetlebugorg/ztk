@@ -22,6 +22,8 @@ const Painter = @import("painter.zig").Painter;
 const colorF = @import("painter.zig").colorF;
 const dataOf = @import("canvas.zig").dataOf;
 const effState = @import("search.zig").effState;
+const layers = @import("layers.zig");
+const view = @import("view.zig");
 const itemBox = @import("extent.zig").itemBox;
 
 // ---- The canvas into a photo ----
@@ -76,15 +78,19 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     var wd: u32 = @intCast(std.math.clamp(if (placed) w.geom.w else w.req.w, 1, 8192));
     var ht: u32 = @intCast(std.math.clamp(if (placed) w.geom.h else w.req.h, 1, 8192));
+    // With `-yorigin bottom`, `y0` is the negated y of the top row. The
+    // items of a layer with `-space screen` have y down from `top`.
+    const top = view.restTop(w);
+    if (d.flip) y0 = top;
     if (d.region) |r| {
         x0 = r[0];
-        y0 = r[1];
+        y0 = if (d.flip) -r[3] else r[1];
         wd = @intFromFloat(std.math.clamp(@floor(r[2] - r[0]) + 1, 1, 8192));
         ht = @intFromFloat(std.math.clamp(@floor(r[3] - r[1]) + 1, 1, 8192));
     }
     if (box) |r| {
         x0 = r[0];
-        y0 = r[1];
+        y0 = if (d.flip) -r[3] else r[1];
         wd = @intFromFloat(std.math.clamp(@ceil(r[2] - r[0]), 1, 8192));
         ht = @intFromFloat(std.math.clamp(@ceil(r[3] - r[1]), 1, 8192));
     }
@@ -99,11 +105,14 @@ pub fn toPhoto(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     const st = anim.shown(app, w);
     sc.clear = colorF(st.background);
     var b = scene.Builder.init(gpa, &sc, 1);
-    var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = scale, .clip = b.clip }, .fg = st.color, .gpa = gpa };
+    var pt: Painter = .{ .w = w, .b = &b, .xf = .{ .ox = -x0, .oy = -y0, .s = scale, .clip = b.clip }, .fg = st.color, .gpa = gpa, .flip = d.flip };
     var oi4 = d.order.iterator();
     while (oi4.next()) |item| {
         if (effState(w, item) == .hidden) continue;
         _ = itemBox(w, item) orelse continue;
+        const screen = d.flip and layers.onScreen(w, item);
+        pt.flip = d.flip and !screen;
+        pt.xf.oy = if (screen) top - y0 else -y0;
         pt.item(item) catch |e| {
             if (e == error.OutOfMemory) return error.OutOfMemory;
             return it.fail("cannot draw the canvas: {s}", .{@errorName(e)});

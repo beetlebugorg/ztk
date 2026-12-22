@@ -4,6 +4,11 @@
 //! axis. The view keeps to `-scrollregion` when `-confine` is on, steps by
 //! `-xscrollincrement` and `-yscrollincrement`, and reports each change to
 //! the `-xscrollcommand` and `-yscrollcommand` of the script.
+//!
+//! `-yorigin bottom` (ztk#1265): the view works in points of the view,
+//! which are canvas points with y negated, so y goes down in the view and
+//! up in the canvas. `region` and `origin` are in points of the view, and
+//! `toCanvas` and `toWindow` change the sign.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -54,7 +59,7 @@ fn insetUnits(w: *Widget) f64 {
 /// units: the window shows its size divided by the zoom.
 pub fn syncViews(w: *Widget) void {
     const d = dataOf(w);
-    const r = d.region orelse return;
+    const r = region(w) orelse return;
     const s = winSize(w);
     const i: f64 = @floatFromInt(inset(w));
     const z = zoom(w);
@@ -66,20 +71,79 @@ pub fn syncViews(w: *Widget) void {
     d.vy.setSize(r[3] - r[1], (s[1] - 2 * i) / z);
 }
 
-/// The canvas point at the top-left corner of the window: the target of
-/// the view. A window point x is the canvas point origin + x / zoom.
+/// The scroll region in points of the view.
+pub fn region(w: *Widget) ?[4]f64 {
+    return flipped(w, dataOf(w).region orelse return null);
+}
+
+/// A box of canvas points as a box of points of the view, and back.
+pub fn flipped(w: *Widget, r: [4]f64) [4]f64 {
+    return if (dataOf(w).flip) .{ r[0], -r[3], r[2], -r[1] } else r;
+}
+
+/// The y of a canvas point as the y of a point of the view, and back.
+pub fn flipY(w: *Widget, y: f64) f64 {
+    return if (dataOf(w).flip) -y + 0.0 else y;
+}
+
+/// Sets the way that y goes. The part of the canvas in the window stays,
+/// so a new canvas with `-yorigin bottom` shows y from 0 at its bottom
+/// edge to its height at the top.
+pub fn setFlip(w: *Widget, on: bool) void {
+    const d = dataOf(w);
+    if (d.flip == on) return;
+    const o = origin(w);
+    d.flip = on;
+    // A text, an image, a bitmap, and a window stay upright, so their
+    // boxes change.
+    var oi = d.order.iterator();
+    while (oi.next()) |item| @import("extent.zig").touch(w, item);
+    if (d.windows > 0) w.dirty.layout = true;
+    d.vy = .{ .fit_inside = d.vy.fit_inside };
+    setOrigin(w, o[0], -(o[1] + winSize(w)[1] / zoom(w)) + 0.0, true);
+}
+
+/// The canvas points in the window, with its border.
+pub fn windowBox(w: *Widget) [4]f64 {
+    const o = origin(w);
+    const s = winSize(w);
+    const z = zoom(w);
+    return flipped(w, .{ o[0], o[1], o[0] + s[0] / z, o[1] + s[1] / z });
+}
+
+/// The point of the view at the top-left corner of the window: the target of
+/// the view. A window point x is the point origin + x / zoom of the view.
 pub fn origin(w: *Widget) [2]f64 {
     const d = dataOf(w);
-    const r = d.region orelse return .{ d.free_x, d.free_y };
+    const r = region(w) orelse return freeOrigin(w);
     syncViews(w);
     const i = insetUnits(w);
     return .{ r[0] - i + d.vx.pos, r[1] - i + d.vy.pos };
 }
 
+/// The origin with no scroll region. With `-yorigin bottom`, a window that
+/// got another height keeps its bottom edge, as one of a canvas whose y
+/// goes down keeps its top edge.
+fn freeOrigin(w: *Widget) [2]f64 {
+    const d = dataOf(w);
+    if (!d.flip) return .{ d.free_x, d.free_y };
+    return .{ d.free_x, d.free_y + (d.free_h - winSize(w)[1]) / zoom(w) };
+}
+
+/// The y of the top row of the canvas in points of the view before any
+/// scroll: 0, or with `-yorigin bottom` the top of the scroll region or
+/// of the window. An export puts the items of a layer with `-space
+/// screen` there, as it has no window.
+pub fn restTop(w: *Widget) f64 {
+    const d = dataOf(w);
+    if (!d.flip) return 0;
+    return if (d.region) |r| -r[3] else -winSize(w)[1];
+}
+
 /// The origin that the paint shows, during a smooth scroll.
 pub fn shownOrigin(w: *Widget) [2]f64 {
     const d = dataOf(w);
-    const r = d.region orelse return .{ d.free_x, d.free_y };
+    const r = region(w) orelse return freeOrigin(w);
     const i = insetUnits(w);
     return .{ r[0] - i + d.vx.shown(w), r[1] - i + d.vy.shown(w) };
 }
@@ -88,14 +152,14 @@ pub fn shownOrigin(w: *Widget) [2]f64 {
 pub fn toCanvas(w: *Widget, x: f64, y: f64) [2]f64 {
     const o = origin(w);
     const z = zoom(w);
-    return .{ o[0] + x / z, o[1] + y / z };
+    return .{ o[0] + x / z, flipY(w, o[1] + y / z) };
 }
 
 /// The window point of a canvas point.
 pub fn toWindow(w: *Widget, x: f64, y: f64) [2]f64 {
     const o = origin(w);
     const z = zoom(w);
-    return .{ (x - o[0]) * z, (y - o[1]) * z };
+    return .{ (x - o[0]) * z, (flipY(w, y) - o[1]) * z };
 }
 
 // ---- Scrolling ----
@@ -113,8 +177,7 @@ fn steps(w: *Widget, y: bool) scroll.Steps {
 fn snap(w: *Widget, y: bool, pos: f64) f64 {
     const inc: f64 = @floatFromInt(if (y) optInt(w, "-yscrollincrement") else optInt(w, "-xscrollincrement"));
     if (inc <= 0) return pos;
-    const d = dataOf(w);
-    const r = d.region orelse return pos;
+    const r = region(w) orelse return pos;
     const lo = r[if (y) 1 else 0];
     return inc * @round((lo + pos) / inc) - lo;
 }
@@ -126,8 +189,7 @@ fn snap(w: *Widget, y: bool, pos: f64) f64 {
 /// region by whole increments, so that it can stay a part of an increment
 /// past the edge.
 fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
-    const d = dataOf(w);
-    const r = d.region orelse return pos;
+    const r = region(w) orelse return pos;
     const inc: i64 = @max(if (y) optInt(w, "-yscrollincrement") else optInt(w, "-xscrollincrement"), 0);
     const in: i64 = @intFromFloat(@round(insetUnits(w)));
     const lo: i64 = @intFromFloat(@round(r[if (y) 1 else 0]));
@@ -173,6 +235,8 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
         var tmp: scroll.View = .{};
         const op = try it.str(argv[2]);
         const o = if (y) &d.free_y else &d.free_x;
+        d.free_y = freeOrigin(w)[1];
+        d.free_h = winSize(w)[1];
         if (std.mem.eql(u8, op, "scroll") and argv.len == 5) {
             const t = try it.str(argv[3]);
             const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return options.notInt(it, t);
@@ -180,7 +244,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             o.* += n * try scroll.scrollUnit(it, what, st);
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
             _ = try dbl(it, argv[3]);
-            o.* = -@as(f64, @floatFromInt(inset(w))) * 0;
+            o.* = if (y and d.flip) -d.free_h / zoom(w) else 0;
         } else {
             _ = try scroll.command(w, it, argv, &tmp, st, false);
         }
@@ -236,11 +300,11 @@ pub fn reportViews(w: *Widget, force: bool) void {
     @import("rulers.zig").viewMoved(w);
 }
 
-/// Moves the origin at once, for `scan dragto`.
+/// Moves the origin at once, in points of the view.
 pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     _ = clamp;
     const d = dataOf(w);
-    if (d.region) |r| {
+    if (region(w)) |r| {
         syncViews(w);
         const i = insetUnits(w);
         d.vx.jump(snap(w, false, x - r[0] + i));
@@ -248,6 +312,7 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     } else {
         d.free_x = x;
         d.free_y = y;
+        d.free_h = winSize(w)[1];
     }
     reportViews(w, true);
     scrolled(w);
@@ -273,5 +338,5 @@ pub fn setZoom(w: *Widget, z_in: f64, at: ?[2]f64) !void {
         while (oi.next()) |item| if (!item.style.attr.stroke_scale) @import("extent.zig").markStale(w, item);
     }
     d.zoom = z;
-    setOrigin(w, c[0] - p[0] / z, c[1] - p[1] / z, true);
+    setOrigin(w, c[0] - p[0] / z, flipY(w, c[1]) - p[1] / z, true);
 }

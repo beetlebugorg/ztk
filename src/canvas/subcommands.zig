@@ -326,6 +326,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const s = try dist(w, it, args[0]);
         const o = origin(w)[if (sub[6] == 'y') 1 else 0];
         var v = @round(s) / d.zoom + o;
+        if (sub[6] == 'y') v = @import("view.zig").flipY(w, v);
         if (args.len == 2) {
             const g = try dist(w, it, args[1]);
             if (g > 0) v = std.math.sign(v) * g * @trunc(@abs(v) / g + 0.5);

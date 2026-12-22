@@ -611,7 +611,7 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
         },
         .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
         .text => {
-            const q = textFrame(item, x, y);
+            const q = textFrame(w, item, x, y);
             return @import("extent.zig").textDist(w, item, q[0], q[1]);
         },
         else => {

@@ -302,7 +302,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         .result => |text| return .{ .str = text },
     };
     const gpa = w.app.gpa;
-    const page = Page.of(o, canvas.viewOrigin(w), .{ @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) }, w.app.scaling);
+    // The page has the coordinates of the items, so the default corner of
+    // the area is a point of the canvas, also with `-yorigin bottom`.
+    const shown = @import("view.zig").windowBox(w);
+    const page = Page.of(o, .{ shown[0], shown[1] }, .{ @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) }, w.app.scaling);
     const tk_form = if (o.dialect) |d| d == .tk else w.app.tk_look != null;
     if (tk_form) {
         const text = @import("tkps.zig").write(w, it, o, page) catch |e| {
