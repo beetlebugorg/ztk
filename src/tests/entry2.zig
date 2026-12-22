@@ -422,3 +422,30 @@ test "entry2: an error of a validation goes to bgerror after the edit, as in wis
     // An error that waits at the end of the app leaks no memory.
     _ = try h.eval(".d configure -validate key; .d insert 0 x");
 }
+
+test "entry2: the names of an index, and selection of a disabled entry, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc run {c args} {$c .e; .e insert 0 hello; .e selection range 1 3; set r {}; foreach i $args {lappend r [catch {.e index $i} m] $m}; destroy .e; return $r}");
+    const names = " a anchor anchorx i ins sel.f sel.last e en";
+    try t.expectEqualStrings("0 0 0 0 1 {bad entry index \"anchorx\"} 0 5 0 5 0 1 0 3 0 5 0 5", try h.eval("run entry" ++ names));
+    try t.expectEqualStrings("0 0 0 0 1 {bad spinbox index \"anchorx\"} 0 5 0 5 0 1 0 3 0 5 0 5", try h.eval("run spinbox" ++ names));
+    const no_anchor = "1 {bad entry index \"a\"} 1 {bad entry index \"anchor\"} 1 {bad entry index \"anchorx\"} 0 5 0 5 0 1 0 3";
+    for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c| {
+        var buf: [96]u8 = undefined;
+        try t.expectEqualStrings(no_anchor ++ " 0 5 0 5", try h.eval(try std.fmt.bufPrint(&buf, "run {s}" ++ names, .{c})));
+    }
+    // A ttk entry takes `sel.` as sel.first, and a classic entry does not.
+    try t.expectEqualStrings("1 {bad entry index \"sel.\"}", try h.eval("run entry sel."));
+    try t.expectEqualStrings("0 1 1 {bad entry index \"sel\"} 1 {bad entry index \"sel.x\"}", try h.eval("run ttk::entry sel. sel sel.x"));
+    try t.expectEqualStrings("selection isn't in widget .z", try h.evalError("ttk::entry .z; .z index sel."));
+    // Tk 9.1 has no short `end`.
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("0 0 0 5 1 {bad entry index \"e\"} 0 5", try h.eval("run entry an in e end"));
+    try h.it.setTclVersion(.v8_6);
+    // A disabled classic entry does not read the index.
+    _ = try h.eval("proc dis {c} {$c .e; .e insert 0 abc; .e configure -state disabled; set r {}; foreach s {{from bogus} {to bogus} {adjust bogus} {range bogus end} {range 0 2} {to sel.first} present} {lappend r [catch [concat .e selection $s] m] $m}; destroy .e; return $r}");
+    for ([_][]const u8{ "dis entry", "dis spinbox" }) |c| try t.expectEqualStrings("0 {} 0 {} 0 {} 0 {} 0 {} 0 {} 0 0", try h.eval(c));
+    try t.expectEqualStrings("bad entry index \"bogus\"", try h.evalError("ttk::entry .t; .t state disabled; .t selection range bogus end"));
+}

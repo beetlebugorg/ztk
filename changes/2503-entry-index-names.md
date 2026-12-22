@@ -1,0 +1,1 @@
+- **Indexes of the entries** (ztk#2503): as in Tk, an index name can be short (`ins`, `anch`), and `ttk::entry`, `ttk::spinbox`, and `ttk::combobox` have no index `anchor`. `selection` of a disabled `entry` or `spinbox` does not read its indexes.
