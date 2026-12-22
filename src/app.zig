@@ -2044,6 +2044,18 @@ pub const App = struct {
         for (w.children.items) |c| markStyleTree(c, false);
     }
 
+    /// The window of a toplevel with its `wm` state and its renderer.
+    const Shown = struct { win: *platform_mod.Window, wms: *wm_mod.State, rend: *render_thread.RenderThread };
+
+    /// The window of `top`, or null when a script deleted the toplevel or
+    /// made it a frame again (`wm forget`). Both free the three parts, so
+    /// `frame` gets them again after each step that runs a binding.
+    fn shownTop(app: *App, top: *const widget.Widget) ?Shown {
+        if (!top.live()) return null;
+        const win = app.winOf(top) orelse return null;
+        return .{ .win = win, .wms = app.wmOf(top), .rend = app.renderOf(top) };
+    }
+
     /// The most layouts in one frame for the changes of Configure and Map
     /// bindings (`frame`).
     const max_relayouts = 4;
@@ -2051,9 +2063,7 @@ pub const App = struct {
     pub fn frame(app: *App, top: *widget.Widget) !bool {
         app.enter();
         defer app.leave();
-        const win = app.winOf(top) orelse return false;
-        const wms = app.wmOf(top);
-        const rend = app.renderOf(top);
+        var on = app.shownTop(top) orelse return false;
         const now = app.platform.nowUs();
         const opt_running = @import("animate.zig").tick(app, now);
         // The timed answers of the on-screen keyboard: key repeat and
@@ -2071,6 +2081,8 @@ pub const App = struct {
         @import("titlebar.zig").sync(app, top);
         @import("lens.zig").sync(app, top);
         if (app.segments_pending) @import("segments.zig").sync(app);
+        // The popup of a key release of the keyboard can run a binding.
+        on = app.shownTop(top) orelse return false;
         // `@media (pointer: coarse)` follows the backend.
         if (app.env.coarse != app.platform.touch) {
             app.env.coarse = app.platform.touch;
@@ -2079,7 +2091,7 @@ pub const App = struct {
         // An input that changes nothing, as the release of a key, makes no
         // frame, and its time does not count for a later frame (ztk#1344).
         if (!top.dirty.any() and !app.style_pending and app.styles.generation == app.style_gen) {
-            rend.dropInput();
+            on.rend.dropInput();
             // An animation in its delay draws nothing yet, but it still
             // asks for the next frame, so it starts when its delay ends
             // (ztk#2451).
@@ -2089,8 +2101,8 @@ pub const App = struct {
             }
             return false;
         }
-        if (wms.bar_pending) {
-            wms.bar_pending = false;
+        if (on.wms.bar_pending) {
+            on.wms.bar_pending = false;
             try @import("widgets/menu.zig").setBar(top, @import("options.zig").get(top, "-menu").text);
         }
         const wall = &app.wall;
@@ -2104,17 +2116,18 @@ pub const App = struct {
         app.stats.begin(.layout, wall.*());
         _ = layout.run(top);
         app.stats.end(.layout, wall.*());
-        app.fitTop(top, wms);
-        app.mediaCheck(top, wms);
+        app.fitTop(top, on.wms);
+        app.mediaCheck(top, on.wms);
         // A live region whose text changed is spoken (ztk#2466).
-        if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, win);
-        app.syncMinSize(top, wms, win);
+        if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, on.win);
+        app.syncMinSize(top, on.wms, on.win);
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
         // The widgets in the title bar: a new room lays out again below.
         @import("titlebar_content.zig").sync(app, top);
         app.reportGeometry(top);
+        on = app.shownTop(top) orelse return false;
         // A Configure or Map binding can change the geometry, as a game
         // that packs its panel beside or under its canvas by the shape of
         // the window. Its change gets a layout and its own Configure in
@@ -2122,35 +2135,34 @@ pub const App = struct {
         // left for later stays undone until another change. A binding that
         // changes the geometry at each layout stops after a few passes.
         var passes: u8 = 0;
-        while (top.alive() and (top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
+        while ((top.dirty.measure or top.dirty.layout) and passes < max_relayouts) : (passes += 1) {
             _ = layout.run(top);
-            app.fitTop(top, wms);
-            app.mediaCheck(top, wms);
-            app.syncMinSize(top, wms, win);
+            app.fitTop(top, on.wms);
+            app.mediaCheck(top, on.wms);
+            app.syncMinSize(top, on.wms, on.win);
             top.dirty.measure = false;
             top.dirty.layout = false;
             app.reportGeometry(top);
+            on = app.shownTop(top) orelse return false;
         }
-        // A Configure or Map binding can delete the toplevel.
-        if (!top.alive()) return false;
         // A window placed from the right or the bottom of the screen stays
         // there when its frame changes size.
-        if (wms.corner[0] or wms.corner[1]) wm_mod.placeWindow(app, top);
-        wms.geom_asked = false;
-        if (wms.withdrawn or !top.dirty.paint) {
+        if (on.wms.corner[0] or on.wms.corner[1]) wm_mod.placeWindow(app, top);
+        on.wms.geom_asked = false;
+        if (on.wms.withdrawn or !top.dirty.paint) {
             top.dirty.measure = false;
             top.dirty.layout = false;
-            rend.dropInput();
+            on.rend.dropInput();
             return false;
         }
-        const scale = win.scale;
+        const scale = on.win.scale;
         const dw0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.w)) * scale), 0));
         const dh0: u32 = @intCast(@max(num.pxRound(@as(f64, @floatFromInt(top.geom.h)) * scale), 0));
         const dw = @min(dw0, max_frame);
         const dh = @min(dh0, max_frame);
         app.stats.begin(.paint, wall.*());
-        const fr = rend.back();
-        if (app.platform.touch) app.barsFollow(top, win, wms);
+        const fr = on.rend.back();
+        if (app.platform.touch) app.barsFollow(top, on.win, on.wms);
         fr.time_us = now;
         fr.logical_w = top.geom.w;
         fr.logical_h = top.geom.h;
@@ -2168,7 +2180,7 @@ pub const App = struct {
             fr.scene.clear = colorF(top.style.background);
             var b = scene_mod.Builder.init(app.gpa, &fr.scene, scale);
             b.materials = app.platform.vtable.setMaterials != null and
-                if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, win) else true;
+                if (app.platform.vtable.hasMaterials) |f| f(app.platform.ptr, on.win) else true;
             app.anim_more = false;
             // The keyboard and the sheet of a combobox move the widgets up.
             @import("lift.zig").update(app, top, now);
@@ -2191,13 +2203,13 @@ pub const App = struct {
         }
         // A renderer that cannot map quads gets the layers of `transform`
         // as external images (layers.zig).
-        if (!app.platform.target(win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
-        if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, win, fr.scene.backdrops.items);
+        if (!app.platform.target(on.win).maps) try @import("layers.zig").bake(app.gpa, &fr.scene, &app.atlas, &app.layer_cache, @intFromPtr(top));
+        if (app.platform.vtable.setMaterials) |f| f(app.platform.ptr, on.win, fr.scene.backdrops.items);
         const seen = if (app.topOf(top)) |d| &d.atlas_seen else &app.atlas_seen;
         try app.atlas.takePatchesFor(app.gpa, &fr.patches, seen);
         app.stats.end(.paint, wall.*());
         app.stats.begin(.render, wall.*());
-        if (app.live_resizing) rend.submitHere() else rend.submit();
+        if (app.live_resizing) on.rend.submitHere() else on.rend.submit();
         @import("widgets/menupop.zig").paintAll(app, top);
         @import("popover.zig").paintAll(app, top);
         app.stats.end(.render, wall.*());
