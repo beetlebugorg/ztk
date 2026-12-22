@@ -782,14 +782,15 @@ jobs:
   tksuite:
     needs: changes
     if: needs.changes.outputs.test == 'true'
-    # The test suite of Tk 8.6.16 on ztk --headless (tools/tksuite.tcl,
-    # ztk#1178). It fails when a test that passes in
-    # docs/dev/tksuite-tests.tsv does not pass. The TSV files of the run
-    # are an artifact of the job. Only the nightly record
+    # The test suites of Tk 8.6.16 and Tk 9.1.0 on ztk --headless
+    # (tools/tksuite.tcl, ztk#1178). The job fails when a test that passes
+    # in docs/dev/tksuite-tests.tsv or docs/dev/tksuite9-tests.tsv does
+    # not pass. A loss in one suite does not stop the other. The TSV files
+    # of the run are an artifact of the job. Only the nightly record
     # (tools/tksuite-record.tcl) changes the records and the pages.
     name: Tk suite
     runs-on: ${{ vars.CLOUD_CI != 'off' && github.event.pull_request.head.repo.fork != true && 'ztcl-cloud' || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/setup-zig
@@ -800,16 +801,24 @@ jobs:
           grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f || true; sudo apt-get update
           sudo apt-get install -y glslc tcl8.6
       - name: Build
+        id: build
         run: zig build -Doptimize=ReleaseSafe
-      - name: Run the suite
+      - name: Run the suite of Tk 8.6
         run: tclsh tools/tksuite.tcl -j 4 -o "$RUNNER_TEMP/tksuite-files.tsv" -p "$RUNNER_TEMP/tksuite-tests.tsv"
       - name: Compare with docs/dev/tksuite-tests.tsv
         run: tclsh tools/tksuite-bucket.tcl --compare "$RUNNER_TEMP/tksuite-tests.tsv"
+      - name: Run the suite of Tk 9.1
+        id: suite9
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: tclsh tools/tksuite.tcl -tag core-9-1-0 -j 4 -o "$RUNNER_TEMP/tksuite9-files.tsv" -p "$RUNNER_TEMP/tksuite9-tests.tsv"
+      - name: Compare with docs/dev/tksuite9-tests.tsv
+        if: ${{ !cancelled() && steps.suite9.outcome == 'success' }}
+        run: tclsh tools/tksuite-bucket.tcl -tag core-9-1-0 --compare "$RUNNER_TEMP/tksuite9-tests.tsv"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: tksuite
-          path: ${{ runner.temp }}/tksuite-*.tsv
+          path: ${{ runner.temp }}/tksuite*.tsv
           if-no-files-found: ignore
 
   # A failure of the scheduled full run opens an issue, so it is fixed
