@@ -207,6 +207,9 @@ pub const Extra = struct {
     insert: usize = 0,
     /// The window of a window item.
     win: ?*Widget = null,
+    /// The size of the last image that a script deleted while the item
+    /// showed it.
+    gone_size: [2]f64 = .{ 0, 0 },
     /// The segments of a path item (`pathdata.zig`). Their points are
     /// the coordinates of the item: `pathSegs` gives them in step.
     segs: []pathdata.Seg = &.{},
@@ -826,6 +829,22 @@ pub fn imageUsers(app: *App, name: []const u8) usize {
         }
     }
     return n;
+}
+
+/// Before the delete of the image `p`: each item that shows it keeps its
+/// size for `bbox`, as in Tk.
+pub fn imageGoes(app: *App, p: *const @import("../image.zig").Photo) void {
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |wp| {
+        const w = wp.*;
+        if (w.class != &class or !w.alive() or w.data == null) continue;
+        var oi = dataOf(w).order.iterator();
+        while (oi.next()) |item| {
+            if (item.type != .image or item.extra == null) continue;
+            if (app.images.find(imageName(w, item)) != p) continue;
+            item.exm().gone_size = @import("extent.zig").pixSize(w, item);
+        }
+    }
 }
 
 /// True when an image item of the canvas `w` has the image `name` for one
