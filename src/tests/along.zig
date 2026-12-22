@@ -125,6 +125,88 @@ test "canvas along: glyphs off the path do not show, and a closed path goes on" 
     });
 }
 
+test "canvas along: a negative offset and an offset past the end of the path" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create line 100 100 300 100 -tags base
+        \\.c create rectangle 100 100 200 200 -tags box
+        \\.c create text 0 0 -text [string repeat M 20] -along base -anchor w -tags on
+        \\set w [font measure TkDefaultFont [string repeat M 20]]
+        \\proc at {a o} { .c itemconfigure on -anchor $a -alongoffset $o; .c bbox on }
+    );
+    try expectAll(&h, &.{
+        // On an open path the part of the text on the path shows.
+        .{ "lassign [at w -50%] a b c d; list [expr {$a >= 99 && $a < 112}] [near $c [expr {$w}] 14]", "1 1" },
+        .{ "lassign [at w -100] a b c d; near $c $w 14", "1" },
+        .{ "lassign [at e 150%] a b c d; list [near $a [expr {400-$w}] 14] [expr {$c > 288 && $c <= 301}]", "1 1" },
+        .{ "list [at e -1] [at w 150%] [at center 300%]", "{} {} {}" },
+        // On a closed path an offset wraps: 150% is 50%, and -50% too.
+        .{ ".c itemconfigure on -along box -text Text; foreach a {w center e} { set b [at $a 50%]; if {$b eq {} || [at $a 150%] ne $b || [at $a -50%] ne $b || [at $a -200] ne $b || [at $a 600] ne $b} {error $a} }", "" },
+    });
+}
+
+test "canvas along: one turn of a closed path for each anchor, in both directions of writing" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The square starts at 100 100 and goes to the right: the point
+    // `after` is just after the start of the path, and `before` is on the
+    // last side, just before its end.
+    _ = try h.eval(setup ++
+        \\.c create rectangle 100 100 140 140 -tags box
+        \\.c create text 0 0 -along box -tags on
+        \\set ltr [string repeat abcd 25]
+        \\set rtl [string repeat "\u05d0\u05d1\u05d2\u05d3" 25]
+        \\proc ends {text anchor} {
+        \\  .c itemconfigure on -text $text -anchor $anchor
+        \\  list [.c index on @103,97] [.c index on @97,103]
+        \\}
+        \\proc shown {} { regexp -all {gsave \[} [.c postscript -x 0 -y 0 -width 400 -height 300] }
+    );
+    try expectAll(&h, &.{
+        // Left to right. `w`: from the first character, for one turn.
+        .{ "lassign [ends $ltr w] a b; list [expr {$a < 3}] [expr {$b > 10 && $b < 50}]", "1 1" },
+        // `e`: up to the last character.
+        .{ "lassign [ends $ltr e] a b; list [expr {$a > 50 && $a < 90}] [expr {$b > 96}]", "1 1" },
+        // The middle: the two sides of the middle meet at the start.
+        .{ "lassign [ends $ltr center] a b; list [expr {$a >= 49 && $a < 53}] [expr {$b > 46 && $b <= 50}]", "1 1" },
+        // Right to left: the last character is at the left edge.
+        .{ "lassign [ends $rtl w] a b; list [expr {$a > 96}] [expr {$b > 50 && $b < 90}]", "1 1" },
+        .{ "lassign [ends $rtl e] a b; list [expr {$a > 10 && $a < 50}] [expr {$b < 3}]", "1 1" },
+        .{ "lassign [ends $rtl center] a b; list [expr {$a > 46 && $a <= 50}] [expr {$b >= 49 && $b < 53}]", "1 1" },
+        // One turn holds the length of the path, 160, for each of them.
+        .{
+            \\set r {}
+            \\foreach text [list $ltr $rtl] {
+            \\  set each [expr {[font measure TkDefaultFont $text] / 100.0}]
+            \\  foreach a {w center e} {
+            \\    .c itemconfigure on -text $text -anchor $a
+            \\    if {abs([shown] - 160 / $each) > 2.5} {lappend r "$a [shown] $each"}
+            \\  }
+            \\}
+            \\set r
+            ,
+            "",
+        },
+    });
+}
+
+test "canvas along: a combining mark stays with its letter" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create line 0 100 400 100 -tags base
+        \\.c create text 0 0 -text "x\u0301" -along base -alongoffset 50% -tags on
+    );
+    try expectAll(&h, &.{
+        .{ "regexp -all {gsave \\[} [.c postscript -x 0 -y 0 -width 400 -height 300]", "1" },
+        .{ "list [.c index on @190,95] [.c index on @200,95]", "0 0" },
+    });
+}
+
 test "canvas along: the text follows a change of its base item" {
     var h: Harness = undefined;
     try h.init();

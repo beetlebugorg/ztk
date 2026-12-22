@@ -16,8 +16,19 @@
 //! the direction of the path there. A unit whose middle is off the path
 //! does not show. A path of one closed subpath has no end: a unit past
 //! the end goes on at the start, for at most one turn of the path. The
-//! base line of the text is on the path. Tk has text of many lines, and
-//! each next line is one line height further on the normal.
+//! base line of the text is on the path.
+//!
+//! `-anchor` names the left or the right edge of the text on its base
+//! line. The `text-anchor` of SVG names the start or the end of the
+//! reading direction, so for text from right to left `w` is `end` and `e`
+//! is `start`. The part of a closed path that SVG gives to each pair of
+//! `text-anchor` and `direction` is then one rule: after the offset for
+//! `w`, before it for `e`, and a half on each side for the middle.
+//!
+//! These cases are choices of ztk. A path of the length 0 shows no text.
+//! Several subpaths join to one length, with no wrap. Each next line of a
+//! text is one line height further on the normal. A glyph at a corner
+//! has the direction of the segment after the corner.
 //!
 //! A text keeps the track of its base item in a `Cache`. `State` has the
 //! texts with a cache. A change of a base item (`moved`), and a change of
@@ -739,6 +750,21 @@ test "canvas along: a closed path goes on past its end for one turn" {
     try testing.expectEqual(@as(?f64, null), tr.place(0, -21, 0.5));
     try testing.expectEqual(@as(?f64, 30), tr.place(0, -10, 1));
     try testing.expectEqual(@as(?f64, null), tr.place(0, 1, 1));
+    // The ends of the turn, with a negative offset and one past the
+    // length: SVG tests the distance from the offset, then wraps.
+    for ([_]struct { part: f64, lo: f64, hi: f64 }{
+        // `w`: start from left to right, end from right to left.
+        .{ .part = 0, .lo = 0, .hi = 40 },
+        // The middle in both directions.
+        .{ .part = 0.5, .lo = -20, .hi = 20 },
+        // `e`: end from left to right, start from right to left.
+        .{ .part = 1, .lo = -40, .hi = 0 },
+    }) |c| for ([_]f64{ -50, -6, 0, 13, 60 }) |offset| {
+        try testing.expectEqual(@as(?f64, null), tr.place(offset, c.lo - 0.5, c.part));
+        try testing.expectEqual(@as(?f64, null), tr.place(offset, c.hi + 0.5, c.part));
+        try testing.expectEqual(@as(?f64, @mod(offset + c.lo, 40)), tr.place(offset, c.lo, c.part));
+        try testing.expectEqual(@as(?f64, @mod(offset + c.hi, 40)), tr.place(offset, c.hi, c.part));
+    };
     // A segment after the close: the path has an end.
     var open = try testTrack("M 0 0 H 10 V 10 Z L 5 5");
     defer open.deinit(gpa);
