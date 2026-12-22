@@ -1,0 +1,1 @@
+- **`listbox` `-listvariable`** (ztk#2501): a trace can set the option again, and the list then has the last variable, as in Tk.
