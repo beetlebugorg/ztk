@@ -349,6 +349,10 @@ const pseudo_names = [_]struct { []const u8, Pseudo }{
 
 const Err = std.mem.Allocator.Error;
 
+/// The most `@media` blocks inside each other. Each level is a call on
+/// the native stack and a scan of the block for its end.
+const max_media_depth = 32;
+
 const Parser = struct {
     a: std.mem.Allocator,
     toks: []const Token,
@@ -359,6 +363,8 @@ const Parser = struct {
     font_faces: std.ArrayListUnmanaged(FontFace) = .empty,
     diags: std.ArrayListUnmanaged(Diagnostic) = .empty,
     order: u32 = 0,
+    /// The count of `@media` blocks around `pos`.
+    media_depth: u32 = 0,
 
     fn diag(p: *Parser, line: u32, comptime fmt: []const u8, args: anytype) !void {
         const msg = try std.fmt.allocPrint(p.a, fmt, args);
@@ -434,6 +440,7 @@ const Parser = struct {
             return p.diag(line, "unsupported at-rule @{s}", .{name});
         }
         if (!has_block) return p.diag(line, "@media has no block", .{});
+        if (p.media_depth == max_media_depth) return p.diag(line, "@media blocks are nested more than {d} levels deep", .{max_media_depth});
         var m = media;
         if (!try p.mediaCondition(prelude, &m)) {
             return p.diag(line, "unsupported media condition", .{});
@@ -442,6 +449,8 @@ const Parser = struct {
         const inner_end = if (block_end > block_open + 1 and p.toks[block_end - 1] == .rbrace) block_end - 1 else block_end;
         const saved = p.pos;
         p.pos = block_open + 1;
+        p.media_depth += 1;
+        defer p.media_depth -= 1;
         try p.parseRules(m, inner_end);
         p.pos = saved;
     }
