@@ -185,6 +185,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i] = ox + (c[i] - ox) * sx;
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
+            @import("create.zig").orderCorners(item);
             // The radii of each arc of a path scale with it.
             if (item.type == .path) for (item.pathSegs()) |*sg| if (sg.* == .arc) {
                 sg.arc.rx *= @abs(sx);
@@ -439,6 +440,7 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
     try expectCoords(it, item.type, cs.items.len);
     try setCoords(w, item, cs.items);
     try @import("create.zig").keepChord(w, it, item);
+    @import("create.zig").orderCorners(item);
     touch(w, item);
 }
 

@@ -636,6 +636,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     item.setCoordSlice(try d.coords.alloc(gpa, cs.items.len));
     @memcpy(item.coords(), cs.items);
     try keepChord(w, it, item);
+    orderCorners(item);
     errdefer _ = d.arc_chords.remove(item.id);
     // The style stays private until `configureItem` sets the options, and
     // its `reparse` then shares it.
@@ -649,6 +650,17 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     canvas.testDamage(w, item);
     changed(w);
     return .{ .int = item.id };
+}
+
+/// Puts the corners of a rectangle, an oval, or an arc in order, as Tk
+/// keeps them: `coords` gives the left, top, right, and bottom.
+pub fn orderCorners(item: *ItemT) void {
+    switch (item.type) {
+        .rectangle, .oval, .arc => {},
+        else => return,
+    }
+    const c = item.coords();
+    if (c.len == 4) c[0..4].* = items.corners(c);
 }
 
 /// Keeps the points of an arc of Tk 9.1 as the chord of a later -height.

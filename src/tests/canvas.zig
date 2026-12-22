@@ -1366,6 +1366,32 @@ test "canvas: -smooth raw completes the last curve with the first points" {
     });
 }
 
+test "canvas: coords gives the corners of a rectangle, an oval, and an arc in order" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200; pack .c; update");
+    for ([_][]const u8{ "rectangle", "oval", "arc" }) |ty| {
+        const make = try std.fmt.allocPrint(t.allocator, ".c delete all; set i [.c create {s} 90 80 10 20]", .{ty});
+        defer t.allocator.free(make);
+        for ([_][2][]const u8{
+            .{ "", "10.0 20.0 90.0 80.0" },
+            .{ ".c coords $i 40 10 30 50", "30.0 10.0 40.0 50.0" },
+            .{ ".c scale $i 0 0 -1 1", "-90.0 20.0 -10.0 80.0" },
+            .{ ".c scale $i 0 0 -1 -1", "-90.0 -80.0 -10.0 -20.0" },
+            .{ ".c scale $i 50 50 1 -2", "10.0 -10.0 90.0 110.0" },
+        }) |c| {
+            _ = try h.eval(make);
+            _ = try h.eval(c[0]);
+            try t.expectEqualStrings(c[1], try h.eval(".c coords $i"));
+        }
+    }
+    // The items of `bulk create` after the first one take another path.
+    try t.expectEqualStrings("{1.0 2.0 5.0 6.0} {3.0 4.0 7.0 8.0}", try h.eval(".c delete all; .c bulk create rectangle {5 6 1 2 7 8 3 4} -stride 4; lmap i [.c find all] {.c coords $i}"));
+    // A line keeps the order of its points.
+    try t.expectEqualStrings("-9.0 8.0 -1.0 2.0", try h.eval(".c delete all; .c create line 9 8 1 2; .c scale all 0 0 -1 1; .c coords all"));
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
