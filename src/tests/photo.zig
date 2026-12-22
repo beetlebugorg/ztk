@@ -1014,3 +1014,22 @@ test "photo: a read that makes an image with the name of the new one leaves one 
     );
     try t.expectEqualStrings("zz 9 9", try h.eval("list [lsearch -all -inline [image names] zz] [image width zz] [image height zz]"));
 }
+
+test "photo: copy with the largest -zoom, -to, and -subsample stays inside the photo (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\image create photo s -width 4 -height 4
+        \\s put {{red green blue white} {red green blue white} {red green blue white} {red green blue white}}
+        \\image create photo d -width 3 -height 3
+    );
+    _ = try h.eval("d copy s -zoom 2147483647");
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval("list [d get 0 0] [d get 2 2]"));
+    // The copy starts past the photo: no pixel changes.
+    _ = try h.eval("d copy s -from 1 0 -to 2147483647 0; d copy s -from 1 0 -zoom 2 -to 0 2147483647");
+    try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval("list [d get 0 0] [d get 2 2]"));
+    // One pixel: the first one, and for a negative step the last one.
+    _ = try h.eval("image create photo a; a copy s -subsample 2147483647; image create photo b; b copy s -subsample -2147483648");
+    try t.expectEqualStrings("1 1 {255 0 0} 1 1 {255 255 255}", try h.eval("list [image width a] [image height a] [a get 0 0] [image width b] [image height b] [b get 0 0]"));
+}
