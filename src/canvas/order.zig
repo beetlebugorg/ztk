@@ -186,6 +186,41 @@ pub fn Order(comptime Item: type) type {
             return r * chunk_size + indexIn(o.chunkOf(item.pos.chunk), item);
         }
 
+        /// The items from `item` to the top.
+        pub fn iteratorFrom(o: *const Self, item: *const Item) Iterator {
+            return .{ .o = o, .r = o.rank.items[item.pos.chunk], .i = indexIn(o.chunkOf(item.pos.chunk), item) };
+        }
+
+        /// The last item of the run that starts at `item` and for which
+        /// `holds` is true: it is true for `item`, then for each item up
+        /// to the end of the run, and false for each item after it. Two
+        /// binary searches, over the chunks and in the chunk of the end.
+        pub fn lastWhere(o: *const Self, item: *Item, ctx: anytype, comptime holds: fn (@TypeOf(ctx), *const Item) bool) *Item {
+            const start: usize = o.rank.items[item.pos.chunk];
+            const n = o.list.items.len;
+            // The last chunk whose first item is in the run. The steps
+            // double, so a short run looks at few chunks.
+            var lo = start;
+            var step: usize = 1;
+            while (lo + step < n and holds(ctx, o.chunkOf(o.list.items[lo + step]).items[0])) {
+                lo += step;
+                step *= 2;
+            }
+            var hi = @min(lo + step, n);
+            while (hi - lo > 1) {
+                const mid = lo + (hi - lo) / 2;
+                if (holds(ctx, o.chunkOf(o.list.items[mid]).items[0])) lo = mid else hi = mid;
+            }
+            const c = o.chunkOf(o.list.items[lo]);
+            var a: usize = if (lo == start) indexIn(c, item) else 0;
+            var b: usize = c.len;
+            while (b - a > 1) {
+                const mid = a + (b - a) / 2;
+                if (holds(ctx, c.items[mid])) a = mid else b = mid;
+            }
+            return c.items[a];
+        }
+
         /// The items from the bottom to the top.
         pub fn iterator(o: *const Self) Iterator {
             return .{ .o = o };
@@ -334,6 +369,23 @@ test "order: append, insert, remove, neighbors, and rebuild keep one order" {
                 try std.testing.expectEqual(if (i + 1 < m.len) m[i + 1] else null, ord.above(x));
                 try std.testing.expectEqual(if (i > 0) m[i - 1] else null, ord.below(x));
                 if (i > 0) try std.testing.expect(ord.isBelow(m[i - 1], x));
+            }
+            // A run of any length from any item, and the items from it.
+            if (m.len == 0) return;
+            const In = struct {
+                ord: *const Order(T),
+                last: *const T,
+                fn holds(c: @This(), x: *const T) bool {
+                    return !c.ord.isBelow(c.last, x);
+                }
+            };
+            var rnd = std.Random.DefaultPrng.init(m.len);
+            for (0..200) |_| {
+                const from = rnd.random().uintLessThan(usize, m.len);
+                const end = from + rnd.random().uintLessThan(usize, m.len - from);
+                try std.testing.expectEqual(m[end], ord.lastWhere(m[from], In{ .ord = ord, .last = m[end] }, In.holds));
+                var up = ord.iteratorFrom(m[from]);
+                for (m[from..end]) |x| try std.testing.expectEqual(x, up.next().?);
             }
         }
     }.f;

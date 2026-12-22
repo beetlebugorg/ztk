@@ -1,0 +1,2 @@
+<!-- area: Canvas -->
+- **Canvas items can be in groups** (ztk#1243): `create group` makes a group, `create TYPE ... -parent GROUP` puts a new item in it, and the widget command `group` has `add`, `remove`, `ungroup`, `children`, `descendants`, and `parent`. `find`, `bbox`, `delete`, `raise`, `lower`, `history`, and `changes` follow the groups, and `pick -group` gives the top group at a point. A canvas with no group draws and runs as before. `move`, `scale`, `rotate`, `-state`, and the bindings do not follow a group yet.

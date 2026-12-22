@@ -531,7 +531,7 @@ const Pen = struct {
             .text => try p.text(item, col.fill orelse return),
             .bitmap => try p.bitmap(item),
             .image => try p.image(item),
-            .window, .path, .picture => {},
+            .window, .path, .picture, .group => {},
         }
     }
 

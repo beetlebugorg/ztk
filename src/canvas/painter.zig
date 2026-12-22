@@ -1388,6 +1388,8 @@ pub const Painter = struct {
             },
             .text => try p.text(it, col),
             .picture => try p.picture(it),
+            // The items of a group are in the display order: each one paints.
+            .group => {},
             .image => {
                 const name = imageName(w, it);
                 const ph = w.app.images.find(name) orelse return;

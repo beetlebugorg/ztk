@@ -20,6 +20,21 @@
 //! same changes. An item that comes back gets its old id: `create` takes
 //! the id of `Data.reuse_id` once.
 //!
+//! Groups (ztk#1243): a snapshot also has the id of the group of the item.
+//! A step then has items whose places depend on each other: the items of a
+//! deleted group, or the items that one `group add` moved. The order of the
+//! display is the depth-first order of the tree, so the group and the item
+//! below give the place of an item, when the item below is in its place.
+//! `applyTree` reads the records of a step command by command (`Rec.first`,
+//! `Rec.last`). For each command it makes the items and sets their options,
+//! then it puts each item into its group and just above the item below it,
+//! after that item, and then it deletes. The item below is the one just
+//! before or after a command, so on such a canvas two commands share a
+//! record of an item only when no other item has a record from the first
+//! of the two on, or when no command of the record changes a place. In
+//! each other case the item gets one more record in the step. A canvas that never had a group uses
+//! `apply` and has one record of an item in a step.
+//!
 //! The record pauses while the history reads a snapshot or applies a
 //! step. A new change after an undo drops the steps to redo. With
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
@@ -45,6 +60,8 @@ const options = @import("../options.zig");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const canvas = @import("canvas.zig");
+const changes = @import("changes.zig");
+const groups = @import("groups.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 
@@ -57,6 +74,8 @@ pub const Snap = struct {
     opts: []u8,
     /// The id of the item below, or 0 at the bottom.
     below: u32,
+    /// The id of the group of the item, or 0 for none.
+    parent: u32 = 0,
 
     fn deinit(s: Snap, gpa: std.mem.Allocator) void {
         gpa.free(s.type);
@@ -69,6 +88,11 @@ const Rec = struct {
     id: u32,
     before: ?Snap,
     after: ?Snap,
+    /// The commands that `before` and `after` are from (`History.batch`).
+    first: u32 = 0,
+    last: u32 = 0,
+    /// The command changed the place of the item in the display order.
+    placed: bool = false,
 
     fn deinit(r: Rec, gpa: std.mem.Allocator) void {
         if (r.before) |s| s.deinit(gpa);
@@ -93,6 +117,8 @@ pub const History = struct {
     /// True while the history reads or applies: no record.
     busy: bool = false,
     limit: usize = 0,
+    /// Counts the commands that the history records.
+    batch: u32 = 0,
     steps: std.ArrayListUnmanaged(Step) = .empty,
     /// The count of the steps that are done; the rest are to redo.
     done: usize = 0,
@@ -107,6 +133,16 @@ pub const History = struct {
         if (h.open.items.len > 0) return h.open_id;
         if (h.done > 0) return h.steps.items[h.done - 1].id;
         return h.base;
+    }
+
+    /// The index of the last record of the item `id` in the open step.
+    fn openRec(h: *const History, id: u32) ?usize {
+        var i = h.open.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (h.open.items[i].id == id) return i;
+        }
+        return null;
     }
 
     /// True when a subcommand must keep snapshots now.
@@ -197,17 +233,37 @@ pub fn snap(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!?Snap {
     errdefer gpa.free(t);
     const c = try gpa.dupe(u8, coords);
     errdefer gpa.free(c);
-    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below };
+    return .{ .type = t, .coords = c, .opts = try gpa.dupe(u8, opts), .below = below, .parent = groups.parentId(d, item) };
 }
 
 /// Puts the item ID in the open step with its state before a change:
 /// the first change of the item in the step keeps it.
-pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
+/// `placed`: the command changes the place of the item, or deletes it.
+/// `alone`: the command changes no other item.
+pub fn before(w: *Widget, it: *ztcl.Interp, id: u32, placed: bool, alone: bool) ztcl.Error!void {
     const h = &canvas.dataOf(w).history;
-    for (h.open.items) |r| if (r.id == id) return;
+    if (h.openRec(id)) |i| {
+        const r = &h.open.items[i];
+        if (!canvas.dataOf(w).grouped or !(placed or r.placed)) return;
+        const shared = alone and for (h.open.items, 0..) |x, k| {
+            if (k != i and x.last >= r.first) break false;
+        } else true;
+        if (shared) {
+            r.placed = true;
+            return;
+        }
+    }
     const s = try snap(w, it, id);
     errdefer if (s) |x| x.deinit(w.app.gpa);
-    try h.open.append(w.app.gpa, .{ .id = id, .before = s, .after = null });
+    try h.open.append(w.app.gpa, .{ .id = id, .before = s, .after = null, .first = h.batch, .last = h.batch, .placed = placed });
+}
+
+/// Drops the records of the open step from the index `from` on: the
+/// command that made them failed and changed no item.
+pub fn forget(w: *Widget, from: usize) void {
+    const h = &canvas.dataOf(w).history;
+    for (h.open.items[from..]) |r| r.deinit(w.app.gpa);
+    h.open.shrinkRetainingCapacity(from);
 }
 
 /// Keeps the state of the item ID after a change. A change after an
@@ -216,17 +272,16 @@ pub fn after(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     const gpa = w.app.gpa;
     const h = &canvas.dataOf(w).history;
     h.dropRedo(gpa);
-    const i = for (h.open.items, 0..) |r, i| {
-        if (r.id == id) break i;
-    } else blk: {
+    const i = h.openRec(id) orelse blk: {
         // A create: no item before.
-        try h.open.append(gpa, .{ .id = id, .before = null, .after = null });
+        try h.open.append(gpa, .{ .id = id, .before = null, .after = null, .first = h.batch, .last = h.batch, .placed = true });
         break :blk h.open.items.len - 1;
     };
     const s = try snap(w, it, id);
     const r = &h.open.items[i];
     if (r.after) |old| old.deinit(gpa);
     r.after = s;
+    r.last = h.batch;
     h.serial += 1;
     h.open_id = h.serial;
     w.app.historyChanged(w);
@@ -237,8 +292,24 @@ pub fn position(w: *Widget) u64 {
     return canvas.dataOf(w).history.position();
 }
 
-/// Puts the item ID in the state S, or deletes it for no state.
+/// Puts the item ID in the state S and at its place in the display order,
+/// or deletes it for no state.
 fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
+    const d = canvas.dataOf(w);
+    const p: Value = .{ .str = w.path };
+    const idv: Value = .{ .int = id };
+    try applyState(w, it, id, s);
+    const st = s orelse return;
+    if (st.below == 0) {
+        _ = try eval(it, &.{ p, .{ .str = "lower" }, idv });
+    } else if (d.store.get(st.below)) |b| if (!b.deleted) {
+        _ = try eval(it, &.{ p, .{ .str = "raise" }, idv, .{ .int = st.below } });
+    };
+}
+
+/// Puts the item ID in the state S, or deletes it for no state. A new
+/// item is at the top.
+fn applyState(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
     const d = canvas.dataOf(w);
     const p: Value = .{ .str = w.path };
     const idv: Value = .{ .int = id };
@@ -274,11 +345,99 @@ fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
         try words.appendSlice(a, opts);
         _ = try eval(it, words.items);
     }
-    if (st.below == 0) {
-        _ = try eval(it, &.{ p, .{ .str = "lower" }, idv });
-    } else if (d.store.get(st.below)) |b| if (!b.deleted) {
-        _ = try eval(it, &.{ p, .{ .str = "raise" }, idv, .{ .int = st.below } });
+}
+
+const Target = struct { id: u32, s: ?Snap, batch: u32, done: bool = false, waits: bool = false };
+
+/// Undoes or redoes the records of a step with groups. See the head of
+/// the file.
+fn applyTree(w: *Widget, it: *ztcl.Interp, recs: []const Rec, undo: bool) ztcl.Error!void {
+    const d = canvas.dataOf(w);
+    const a = it.alloc();
+    const all = try a.alloc(Target, recs.len);
+    for (recs, all) |r, *x| x.* = .{ .id = r.id, .s = if (undo) r.before else r.after, .batch = if (undo) r.first else r.last };
+    // An undo goes from the last command to the first.
+    std.mem.sort(Target, all, undo, struct {
+        fn lt(back: bool, x: Target, y: Target) bool {
+            return if (back) x.batch > y.batch else x.batch < y.batch;
+        }
+    }.lt);
+    var from: usize = 0;
+    while (from < all.len) {
+        var to = from + 1;
+        while (to < all.len and all[to].batch == all[from].batch) to += 1;
+        const part = all[from..to];
+        from = to;
+        for (part) |x| if (x.s != null) try applyState(w, it, x.id, x.s);
+        try placeAll(w, a, part);
+        for (part) |x| if (x.s == null) {
+            const item = d.store.get(x.id) orelse continue;
+            // An item that is still in a deleted group has a place of its
+            // own in another record.
+            if (item.type == .group) try groups.dissolve(d, a, item);
+            try applyState(w, it, x.id, null);
+        };
+    }
+    canvas.changed(w);
+}
+
+/// Puts each item of `part` that has a state into its group, just above
+/// the item below it. An item waits for the ones of `part` that hold the
+/// item below it, or are it: they come before it in the display order.
+fn placeAll(w: *Widget, a: std.mem.Allocator, part: []Target) ztcl.Error!void {
+    var at: std.AutoHashMapUnmanaged(u32, usize) = .empty;
+    for (part, 0..) |x, i| if (x.s != null) try at.put(a, x.id, i);
+    var stack: std.ArrayListUnmanaged(usize) = .empty;
+    for (part, 0..) |x, i| {
+        if (x.s == null) continue;
+        try stack.append(a, i);
+        while (stack.items.len > 0) {
+            const k = stack.items[stack.items.len - 1];
+            const t = &part[k];
+            if (!t.done) {
+                t.waits = true;
+                if (waitsFor(canvas.dataOf(w), part, &at, t.s.?)) |n| {
+                    try stack.append(a, n);
+                    continue;
+                }
+                try place(w, t.id, t.s.?);
+                t.done = true;
+            }
+            _ = stack.pop();
+        }
+    }
+}
+
+/// The next item of `part` to place before an item with the state `s`.
+fn waitsFor(d: *const canvas.Data, part: []const Target, at: *const std.AutoHashMapUnmanaged(u32, usize), s: Snap) ?usize {
+    var id = s.below;
+    while (id != 0 and id != s.parent) {
+        // An item that waits already is above this one in the stack.
+        if (at.get(id)) |i| if (!part[i].done and !part[i].waits) return i;
+        id = d.parents.get(id) orelse 0;
+    }
+    return null;
+}
+
+/// Puts the item ID into the group and at the place of the state `s`.
+fn place(w: *Widget, id: u32, s: Snap) ztcl.Error!void {
+    const d = canvas.dataOf(w);
+    const item = d.store.get(id) orelse return;
+    const parent: ?*canvas.ItemT = if (s.parent == 0) null else d.store.get(s.parent);
+    // The records of a step with more than one change of an item can
+    // name a group that is now under the item.
+    if (parent) |p| if (p == item or p.type != .group or groups.isUnder(d, p, item)) return;
+    const old = groups.parentId(d, item);
+    const under = d.order.below(item);
+    var to: groups.Dest = .{ .parent = parent };
+    if (s.below == s.parent) {
+        to.place = .bottom;
+    } else if (d.store.get(s.below)) |b| if (groups.childHolding(d, parent, b)) |c| {
+        if (c == item) return;
+        to.place = .{ .above = c };
     };
+    try groups.move(w, item, to);
+    if (groups.parentId(d, item) != old) changes.record(w, id, .group) else if (d.order.below(item) != under) changes.record(w, id, .order);
 }
 
 /// Puts the item ID back in the selection of the editor, or out of it,
@@ -306,6 +465,7 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec) ztcl.Error!Value {
             const s = (r.before orelse r.after) orelse continue;
             const kind = if (r.before == null) "create" else "delete";
             try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = kind }, idv, .{ .str = s.type }, .{ .str = s.coords }, .{ .str = s.opts } }));
+            if (s.parent != 0) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "group" }, idv, .{ .int = if (r.before == null) 0 else s.parent }, .{ .int = if (r.before == null) s.parent else 0 } }));
             continue;
         }
         const b = r.before.?;
@@ -319,6 +479,7 @@ fn recsValue(it: *ztcl.Interp, recs: []const Rec) ztcl.Error!Value {
             const nv = try it.str(fo[k + 1]);
             if (!std.mem.eql(u8, ov, nv)) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "config" }, idv, bo[k], bo[k + 1], fo[k + 1] }));
         }
+        if (b.parent != f.parent) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "group" }, idv, .{ .int = b.parent }, .{ .int = f.parent } }));
         if (b.below != f.below) try out.append(a, try ztcl.value.newList(a, &.{ .{ .str = "order" }, idv, .{ .int = b.below }, .{ .int = f.below } }));
     }
     return ztcl.value.wrapList(a, out.items);
@@ -384,7 +545,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const step = h.steps.items[if (undo) h.done - 1 else h.done];
         h.busy = true;
         defer h.busy = false;
-        if (undo) {
+        if (canvas.dataOf(w).grouped) {
+            try applyTree(w, it, step.recs, undo);
+            if (undo) h.done -= 1 else h.done += 1;
+        } else if (undo) {
             var i = step.recs.len;
             while (i > 0) {
                 i -= 1;

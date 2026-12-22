@@ -239,6 +239,17 @@ The old commands with a group:
 | `postscript` | `gsave`, the transform, the clip, the children, `grestore`. An opacity or a blend below 1 or other than `normal` gives an image of the group from the CPU renderer. |
 | `dchars`, `insert`, `index`, `icursor`, `select`, `focus` | No text: an error, as for a rectangle. |
 
+B3 (ztk#1243) has the tree and the commands in `src/canvas/groups.zig`. Its choices:
+
+- The parent of an item is in a side table of the canvas (id to id), because the record of an item is at its limit of 72 bytes. The table is empty for a canvas with no item in a group.
+- The display order of `order.zig` is the depth-first order, so an item and its subtree are one run of it. A binary search finds the end of a run. No code recurses over the tree.
+- A match of `group add`, `group remove`, `layer set`, or a `raise` with a reference that is under another match moves with that one and stays in its group. `raise` with no reference moves each match in its own group.
+- `group add` with a cycle is an error before any item moves. REF can be any item under GROUP: the child of GROUP that is REF or holds it counts.
+- A group and its subtree are in one layer. `layer set` moves an item out of its group.
+- `-parent` is an option of `create` and `bulk create`, and `itemconfigure` does not have it.
+- The items keep their coordinates in each `group` command, because a group has no transform before B4. Until then `transform` with a group is an error, `move`, `scale`, and `rotate` do not change a group, and `-state` is stored and not inherited.
+- The new kind of `changes` is `group`, and `history get` has `{group ID OLD NEW}`. A step of the history with groups restores the items of each command first and then puts them into the tree, each one after the item below it. BELOW is relative to one moment, so an item gets a second record in a step when a command changes its place and another item has a record since its first one.
+
 Renderer: the paint walks the drawing in key order with a stack of transforms. A group with an opacity, a blend mode, or a mask paints its subtree into an offscreen image (see compositing), and draws that image. A group with a clip only clips its children by coverage, with no offscreen image.
 
 Cost: a canvas with no group has 4 bytes for the parent in each core record, all 0. The paint has one test of that field.
@@ -514,7 +525,7 @@ The query reads the spatial index in the box of the radius divided by the zoom, 
 
 An undo runs the old values through the same code as the commands, so the bindings see the same events.
 
-**Change events.** `CANVAS changes on` makes the canvas send the virtual event `<<CanvasChanged>>` once when the event loop is idle after one or more changes. `CANVAS changes get` gives the changes since the last call as a list of `{ID KIND}` with the kinds `create`, `delete`, `coords`, `config`, `order`, `layer`, and `group`. `CANVAS changes off` stops it and empties the list, and `CANVAS changes` gives 1 or 0. Off by default. The kinds by subcommand (`src/canvas/changes.zig`): `coords` for coords, move, moveto, scale, rotate, the setters of transform, `path reverse`, and the text subcommands on an item with no text; `config` for itemconfigure with a value, addtag, dtag, and the text subcommands on a text item; `order` for raise and lower. A change of a paint names no item.
+**Change events.** `CANVAS changes on` makes the canvas send the virtual event `<<CanvasChanged>>` once when the event loop is idle after one or more changes. `CANVAS changes get` gives the changes since the last call as a list of `{ID KIND}` with the kinds `create`, `delete`, `coords`, `config`, `order`, `layer`, and `group`. `CANVAS changes off` stops it and empties the list, and `CANVAS changes` gives 1 or 0. Off by default. The kinds by subcommand (`src/canvas/changes.zig`): `coords` for coords, move, moveto, scale, rotate, the setters of transform, `path reverse`, and the text subcommands on an item with no text; `config` for itemconfigure with a value, addtag, dtag, and the text subcommands on a text item; `order` for raise and lower; `group` for `group add`, `remove`, and `ungroup`, and for a raise or a lower into another group. A change of a paint names no item.
 
 Cost: none while `history` and `changes` are off.
 
@@ -661,7 +672,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 |---|---|---|---|
 | B1 | `-transform` and `CANVAS transform`; `bbox`, `find`, `pick`, `move`, `scale`, and `rotate` with a transform. | A3 | 150 |
 | B2 | The paint of a transformed item: shapes through `path.zig`, text, images, and bitmaps by sampling. | B1 | 180 |
-| B3 | The spike of groups: `create group`, `CANVAS group`, `-parent`, the tree, and `find`, `bbox`, `delete`, `raise`, `lower` with a group. | B1 | 180 |
+| B3 | The spike of groups: `create group`, `CANVAS group`, `-parent`, the tree, and `find`, `bbox`, `delete`, `raise`, `lower` with a group. Done (ztk#1243), with `pick -group`. | B1 | 180 |
 | B4 | Groups with `move`, `scale`, `rotate`, `-state`, and the bindings of the groups above a leaf. | B3 | 120 |
 | B5 | Layers: `CANVAS layer`, the default layer, visible, locked, the order across layers. | A6, B3 | 150 |
 | B6 | Offscreen RGBA pages in each renderer (CPU, Vulkan, Metal, D3D12, WebGPU, WebGL 2), and the CPU raster of a list of quads into a page. | | 180 |
