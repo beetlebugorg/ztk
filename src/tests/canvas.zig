@@ -3241,3 +3241,19 @@ test "canvas fault: a failed create of a window item lets go of the window" {
         .{ ".c create window 9 9 -window .c.b; destroy .c.b; update; .c itemcget all -window", "" },
     });
 }
+
+test "canvas fault: -tag of the editor changes during a drag of the selection" {
+    for ([_][]const u8{ "ztk::canvas select .c -tag boxx", "ztk::canvas select .c off", "ztk::canvas select .c off; ztk::canvas select .c -tag other" }) |change| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        _ = try h.eval("canvas .c -highlightthickness 0; pack .c; .c create rectangle 0 0 50 50 -fill red -tags {box sel}; ztk::canvas select .c -tag sel; ztk::canvas drag .c box; update; event generate .c <Motion> -x 20 -y 20; ztk::canvas event .c dragpress 20 20 0");
+        _ = try h.eval(change);
+        // The items that the press took still move.
+        try t.expectEqualStrings("20.0 20.0 70.0 70.0", try h.eval("ztk::canvas event .c dragmotion 40 40 0; .c coords 1"));
+        _ = try h.eval("ztk::canvas event .c dragrelease 40 40 0");
+        try t.expectEqualStrings("box sel current", try h.eval(".c gettags 1"));
+        // A second press picks the tag again.
+        try t.expectEqualStrings("25.0 25.0 75.0 75.0", try h.eval("ztk::canvas event .c dragpress 40 40 0; ztk::canvas event .c dragmotion 45 45 0; ztk::canvas event .c dragrelease 45 45 0; .c coords 1"));
+    }
+}
