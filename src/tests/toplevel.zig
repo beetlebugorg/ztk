@@ -386,3 +386,20 @@ test "toplevel: winfo geometry and Configure give the place on the screen" {
     // A widget in it still counts from its parent.
     try t.expectEqualStrings("20x10+5+6", try h.eval("frame .t.f -width 20 -height 10; place .t.f -x 5 -y 6; update; winfo geometry .t.f"));
 }
+
+test "grab current gives the grab for a window of each toplevel" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Each expected value is the output of wish 8.6.16.
+    const cases = [_][2][]const u8{
+        .{ "toplevel .t; button .t.b; pack .t.b; update; grab .t; set r [list [grab current .] [grab current .t.b] [grab current]]; grab release .t; set r", ".t .t .t" },
+    };
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
