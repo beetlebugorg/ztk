@@ -17,12 +17,16 @@ pub const Part = enum(u32) { terminal = 0 };
 /// Loads a part, or returns at once when the module has it.
 pub const Loader = *const fn (Part) error{PartNotLoaded}!void;
 
-/// COMMAND, after its part is there.
+/// The error of a part that is not there.
+pub fn fail(it: *ztcl.Interp, part: Part) ztcl.Error {
+    return it.fail("the part \"{s}\" of ztk.wasm has not loaded: call it from evalAsync or from an event", .{@tagName(part)});
+}
+
+/// `inner`, after its part is there.
 pub fn command(comptime part: Part, comptime inner: ztcl.interp.NativeFn) ztcl.interp.NativeFn {
     return struct {
         fn call(it: *ztcl.Interp, argv: []const ztcl.Value, site: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
-            if (App.of(it).part_loader) |load| load(part) catch
-                return it.fail("the part \"" ++ @tagName(part) ++ "\" of ztk.wasm has not loaded: call it from evalAsync or from an event", .{});
+            if (App.of(it).part_loader) |load| load(part) catch return fail(it, part);
             return @call(.never_inline, inner, .{ it, argv, site });
         }
     }.call;

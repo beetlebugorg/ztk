@@ -24,4 +24,4 @@ export function giveFonts(ex) {
 /// first, the module never calls it.
 /// The import `ztk_webview` of ztk::webview (src/webview/web.zig) does
 /// no work: no test makes a webview.
-export const fontImports = { ztk_font_wait: () => {}, ztk_pick: () => 0, ztk_share: () => 1, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {}, ztk_webview: () => {} };
+export const fontImports = { ztk_font_wait: () => {}, ztk_part_wait: () => 0, ztk_pick: () => 0, ztk_share: () => 1, ztk_text_open: () => -1, ztk_text_metrics: () => {}, ztk_text_glyph: () => 0, ztk_text_advance: () => 0, ztk_text_shape: () => 0, ztk_text_glyphs: () => {}, ztk_text_raster: () => {}, ztk_text_color: () => 0, ztk_text_pixels: () => {}, ztk_webview: () => {} };

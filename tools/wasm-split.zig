@@ -27,10 +27,21 @@
 //! Strings can share bytes after a link: a byte that a symbol of the core
 //! covers stays in the core, and the part has it too.
 //!
-//! Use: wasm-split SPEC WAIT IN OUT-CORE OUT-FOLDER
+//! The page needs the names of the files: the core has them in the custom
+//! section `ztk.parts`, one line `NAME-HASH.wasm` for each part. The hash
+//! is of the core and of the part, so a page with an old file in its cache
+//! never gives a part to the core of another build.
+//!
+//! Use: wasm-split SPEC WAIT IN OUT-FOLDER
+//! It writes OUT-FOLDER/ztk.wasm and OUT-FOLDER/parts/NAME-HASH.wasm, each
+//! in its shortest form (`wasm-pack` of ztcl). A spec with no part gives
+//! the module in one file.
 //! SPEC is a text file. `part NAME` starts a part, `seed PREFIX` adds the
 //! functions with that prefix, `keep NAME` leaves one function in the core,
 //! and `#` starts a comment. The parts have the numbers 0, 1, ... in order.
+//! `guard NAME FUNCTION` is for an entry that can fail: when its slot is
+//! empty, its stub calls FUNCTION of the core, which has the same type,
+//! and gives the result of FUNCTION when the slot is still empty.
 //!
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -38,8 +49,9 @@
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
+const wasm_pack = @import("wasm-pack");
 
-const Error = error{ BadModule, UnknownOpcode, NoRelocations, NoWaitImport, CannotMove, OutOfMemory };
+const Error = error{ BadModule, UnknownOpcode, NoRelocations, NoWaitImport, NoGuard, CannotMove, OutOfMemory };
 
 /// The least gap that ends a data segment of the core: a new segment costs
 /// about 8 bytes.
@@ -175,6 +187,7 @@ pub const Part = struct {
     name: []const u8,
     seeds: std.ArrayList([]const u8) = .empty,
     keeps: std.ArrayList([]const u8) = .empty,
+    guards: std.ArrayList([2][]const u8) = .empty,
     // The result.
     wasm: []const u8 = "",
     functions: usize = 0,
@@ -190,6 +203,8 @@ const Module = struct {
     types: []const u8 = "",
     /// The parameters of each type.
     params: std.ArrayList(u32) = .empty,
+    /// The results of each type.
+    results: std.ArrayList(u32) = .empty,
     /// The type of each function, with the imports first.
     ftype: std.ArrayList(u32) = .empty,
     imports: u32 = 0,
@@ -258,8 +273,10 @@ fn read(a: Allocator, in: []const u8, wait: []const u8) Error!Module {
         if (try r.byte() != 0x60) return error.BadModule;
         const n = try r.int();
         _ = try r.take(n);
-        _ = try r.take(try r.int());
         try m.params.append(a, n);
+        const out = try r.int();
+        _ = try r.take(out);
+        try m.results.append(a, out);
     }
     if (find(list, 2, "")) |s| {
         r = .{ .b = s.content };
@@ -382,7 +399,10 @@ fn readSymbols(m: *Module, s: Section) Error!void {
     m.names = try a.alloc([]const u8, m.functionCount());
     @memset(m.names, "");
     for (m.symbols.items) |y| {
-        if (y.kind == .function and y.index < m.names.len and y.name.len > 0) m.names[y.index] = y.name;
+        if (y.kind == .function and y.index < m.names.len and y.name.len > 0) {
+            // LLVM puts .L before the name of a symbol of one file.
+            m.names[y.index] = if (std.mem.startsWith(u8, y.name, ".L")) y.name[2..] else y.name;
+        }
     }
 }
 
@@ -705,6 +725,16 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
         slots += 1;
     }
 
+    // The guard of each entry, or 0: function 0 is an import.
+    const guard = try a.alloc(u32, nf);
+    @memset(guard, 0);
+    for (parts) |p| for (p.guards.items) |g| {
+        const f = named(&m, g[0]) orelse return error.NoGuard;
+        const by = named(&m, g[1]) orelse return error.NoGuard;
+        if (entry[f] == 0 or where[by] != 0 or m.ftype.items[f] != m.ftype.items[by] or m.results.items[m.ftype.items[f]] != 1) return error.NoGuard;
+        guard[f] = by;
+    };
+
     var out_functions: std.DynamicBitSetUnmanaged = try .initEmpty(a, nf);
     var out_globals: std.DynamicBitSetUnmanaged = try .initEmpty(a, m.globals.items.len);
     for (parts, 1..) |*p, k| {
@@ -753,6 +783,7 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
                         try c.name(b.bytes);
                         continue;
                     }
+                    const params = m.params.items[m.ftype.items[f]];
                     var t: Out = .{ .a = a };
                     try t.byte(0);
                     if (entry[f] == 0) {
@@ -761,14 +792,31 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
                         // table.get SLOT; ref.is_null; if; WAIT(part); drop; end
                         try t.byte(0x41);
                         try t.sleb(entry[f]);
-                        try t.bytes(&.{ 0x25, 0, 0xd1, 0x04, 0x40, 0x41 });
-                        try t.sleb(where[f] - 1);
-                        try t.byte(0x10);
-                        try t.uleb(wait_index);
-                        // The result, false for a load that failed: the
-                        // call of the empty slot then stops the module.
-                        try t.bytes(&.{ 0x1a, 0x0b });
-                        for (0..m.params.items[m.ftype.items[f]]) |i| {
+                        try t.bytes(&.{ 0x25, 0, 0xd1, 0x04, 0x40 });
+                        if (guard[f] != 0) {
+                            // GUARD(params); table.get SLOT; ref.is_null;
+                            // if; return the result; end; drop. The
+                            // return takes the result from below the if,
+                            // so the test is a br_if to the function.
+                            for (0..params) |i| {
+                                try t.byte(0x20);
+                                try t.uleb(i);
+                            }
+                            try t.byte(0x10);
+                            try t.uleb(guard[f]);
+                            try t.byte(0x41);
+                            try t.sleb(entry[f]);
+                            try t.bytes(&.{ 0x25, 0, 0xd1, 0x0d, 1, 0x1a, 0x0b });
+                        } else {
+                            try t.byte(0x41);
+                            try t.sleb(where[f] - 1);
+                            try t.byte(0x10);
+                            try t.uleb(wait_index);
+                            // The result, false for a load that failed: the
+                            // call of the empty slot then stops the module.
+                            try t.bytes(&.{ 0x1a, 0x0b });
+                        }
+                        for (0..params) |i| {
                             try t.byte(0x20);
                             try t.uleb(i);
                         }
@@ -806,6 +854,11 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
         try o.section(s.id, c.l.items);
     }
     return o.l.items;
+}
+
+fn named(m: *const Module, name: []const u8) ?u32 {
+    for (m.names, 0..) |n, i| if (std.mem.eql(u8, n, name)) return @intCast(i);
+    return null;
 }
 
 fn part(m: *const Module, where: []const u8, entry: []const u32, p: *Part, k: u8, slots: u32, out_functions: *std.DynamicBitSetUnmanaged, out_globals: *std.DynamicBitSetUnmanaged) Error![]const u8 {
@@ -932,38 +985,65 @@ pub fn spec(a: Allocator, text: []const u8) Allocator.Error!?[]Part {
             try p.seeds.append(a, value);
         } else if (std.mem.eql(u8, word, "keep")) {
             try p.keeps.append(a, value);
+        } else if (std.mem.eql(u8, word, "guard")) {
+            const at = std.mem.indexOfScalar(u8, value, ' ') orelse return null;
+            try p.guards.append(a, .{ value[0..at], std.mem.trim(u8, value[at..], " \t") });
         } else return null;
     }
     return parts.items;
+}
+
+/// The packed files of a split: the core first, then each part.
+pub const File = struct { path: []const u8, data: []const u8 };
+
+/// Splits IN and packs each module. The core gets the section `ztk.parts`.
+pub fn files(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) ![]File {
+    var list: std.ArrayList(File) = .empty;
+    var core: Out = .{ .a = a };
+    try core.bytes(try wasm_pack.packChecked(a, try split(a, in, wait, parts)));
+    try list.append(a, .{ .path = "ztk.wasm", .data = "" });
+    var names: Out = .{ .a = a };
+    try names.name("ztk.parts");
+    for (parts) |p| {
+        const data = try wasm_pack.packChecked(a, p.wasm);
+        var h = std.crypto.hash.sha2.Sha256.init(.{});
+        h.update(core.l.items);
+        h.update(data);
+        const digest = h.finalResult();
+        const file = try std.fmt.allocPrint(a, "{s}-{x}.wasm", .{ p.name, digest[0..5] });
+        try names.bytes(file);
+        try names.byte('\n');
+        try list.append(a, .{ .path = try std.fmt.allocPrint(a, "parts/{s}", .{file}), .data = data });
+    }
+    if (parts.len > 0) try core.section(0, names.l.items);
+    list.items[0].data = core.l.items;
+    return list.items;
 }
 
 pub fn main(init: std.process.Init) !void {
     const a = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(a);
-    if (args.len != 6) {
-        std.debug.print("usage: wasm-split SPEC WAIT IN OUT-CORE OUT-FOLDER\n", .{});
+    if (args.len != 5) {
+        std.debug.print("usage: wasm-split SPEC WAIT IN OUT-FOLDER\n", .{});
         std.process.exit(2);
     }
     const cwd = Io.Dir.cwd();
     const parts = try spec(a, try cwd.readFileAlloc(io, args[1], a, .limited(1 << 20))) orelse {
-        std.debug.print("wasm-split: {s}: a line is not `part NAME`, `seed PREFIX`, or `keep NAME`\n", .{args[1]});
+        std.debug.print("wasm-split: {s}: a line is not `part NAME`, `seed PREFIX`, `keep NAME`, or `guard NAME FUNCTION`\n", .{args[1]});
         std.process.exit(1);
     };
     const in = try cwd.readFileAlloc(io, args[3], a, .limited(256 << 20));
-    const core = split(a, in, args[2], parts) catch |e| {
+    const out = files(a, in, args[2], parts) catch |e| {
         std.debug.print("wasm-split: {s}: {t}\n", .{ args[3], e });
         std.process.exit(1);
     };
-    try cwd.createDirPath(io, args[5]);
-    for (parts) |p| {
-        // A seed that finds nothing is a name that the source changed.
-        if (p.functions == 0) {
-            std.debug.print("wasm-split: the part {s} has no function\n", .{p.name});
-            std.process.exit(1);
-        }
-        try cwd.writeFile(io, .{ .sub_path = try std.fmt.allocPrint(a, "{s}/{s}.wasm", .{ args[5], p.name }), .data = p.wasm });
-        std.debug.print("{s}: {d} functions, {d} entries, {d} bytes of data, {d} bytes\n", .{ p.name, p.functions, p.entries, p.data, p.wasm.len });
-    }
-    try cwd.writeFile(io, .{ .sub_path = args[4], .data = core });
+    // A seed that finds nothing is a name that the source changed.
+    for (parts) |p| if (p.functions == 0) {
+        std.debug.print("wasm-split: the part {s} has no function\n", .{p.name});
+        std.process.exit(1);
+    };
+    try cwd.createDirPath(io, args[4]);
+    if (parts.len > 0) try cwd.createDirPath(io, try std.fs.path.join(a, &.{ args[4], "parts" }));
+    for (out) |f| try cwd.writeFile(io, .{ .sub_path = try std.fs.path.join(a, &.{ args[4], f.path }), .data = f.data });
 }

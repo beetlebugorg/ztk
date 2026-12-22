@@ -201,6 +201,17 @@ fn partLoader(part: @import("parts.zig").Part) error{PartNotLoaded}!void {
     if (!ok) return error.PartNotLoaded;
 }
 
+/// The guard of the entry `vt.install` (tools/wasm-parts.txt): it loads
+/// the part, or gives an error of Tcl to `package require ztcl::vt` in a
+/// call that cannot wait.
+fn guardInstall(in: *ztcl.Interp) ztcl.Error!void {
+    partLoader(.terminal) catch return @import("parts.zig").fail(in, .terminal);
+}
+
+/// Keeps the guard in the module with its own type: only the stub of
+/// tools/wasm-split.zig calls it.
+export var ztk_part_guard: *const anyopaque = @ptrCast(&guardInstall);
+
 /// True when the page can show a badge (`navigator.setAppBadge`): then
 /// `ztk::has taskbar` gives 1, and the page shows the count of
 /// `ztk::taskbar badge` (`ztk_badge`). A browser has no progress and

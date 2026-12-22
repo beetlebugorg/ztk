@@ -1,5 +1,7 @@
 # Side modules for the web build
 
+**2026-12-22: the split after the link replaces this design for `terminal` and `vt`.** `tools/wasm-split.zig` takes the code and the data of a part out of the linked module, so no C ABI and no second compilation is necessary, and ztcl does not change. The first comment of the tool has the method, `tools/wasm-parts.txt` has the parts, and `docs/web.md` has the sizes. The rest of this page is the first design.
+
 ztk#845, the size of `ztk.wasm`. The owner's rule for the size work: **no feature is removed**. The default `ztk.wasm` keeps each command. A large part that most pages never use loads at the first use of one of its commands, from a second file, and the script sees no difference.
 
 This note is the design. It has a proof that the toolchain can do it, the cost of each candidate, the interface, and the plan. No code of it is merged yet. PR #861 (a default drop list) is on hold for it.
