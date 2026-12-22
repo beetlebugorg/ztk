@@ -497,6 +497,15 @@ pub fn numbers(s: []const u8, out: []f32) usize {
     return n;
 }
 
+/// All the numbers of the list `s`. The caller frees them with `gpa`.
+pub fn numberList(gpa: std.mem.Allocator, s: []const u8) ![]f32 {
+    // Each number after the first has a separator, a sign, or a point
+    // before its digits, so it has at least 2 bytes.
+    const v = try gpa.alloc(f32, s.len / 2 + 1);
+    errdefer gpa.free(v);
+    return gpa.realloc(v, numbers(s, v));
+}
+
 const named = [_]struct { []const u8, u32 }{
     .{ "black", 0x000000 },  .{ "white", 0xffffff },  .{ "red", 0xff0000 },    .{ "green", 0x008000 },
     .{ "blue", 0x0000ff },   .{ "yellow", 0xffff00 }, .{ "gray", 0x808080 },   .{ "grey", 0x808080 },
@@ -755,6 +764,8 @@ fn pathData(gpa: std.mem.Allocator, out: *Path, d: []const u8, m: Mat) !void {
             args[k] = num.v;
             i += num.n;
         }
+        // A subpath with no moveto starts at the start of the closed one.
+        if ((last == 'z' or last == 'Z') and lower != 'm') try out.pts.append(gpa, m.apply(begin));
         const rel = std.ascii.isLower(cmd);
         const ox: f32 = if (rel) cur.x else 0;
         const oy: f32 = if (rel) cur.y else 0;
@@ -867,8 +878,9 @@ fn shape(gpa: std.mem.Allocator, out: *Path, name: []const u8, attrs: *const Att
         return true;
     }
     if (eql(u8, name, "polyline") or eql(u8, name, "polygon")) {
-        var v: [4096]f32 = undefined;
-        const n = numbers(attrs.get("points") orelse return false, &v) / 2;
+        const v = try numberList(gpa, attrs.get("points") orelse return false);
+        defer gpa.free(v);
+        const n = v.len / 2;
         if (n < 2) return false;
         for (0..n) |k| try out.pts.append(gpa, m.apply(.{ .x = v[2 * k], .y = v[2 * k + 1] }));
         try out.finish(gpa, name[4] == 'g');
@@ -1269,6 +1281,41 @@ test "svg: a shape with an end tag keeps the style of its group for the next sha
     try std.testing.expectEqual(@as(u8, 0), at(img, 7, 2)[3]);
     // The shape after the group has the default style.
     try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 255 }, &at(img, 2, 17));
+}
+
+test "svg: a polygon of 3,000 points, and a path that goes on after z" {
+    const gpa = std.testing.allocator;
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    try text.appendSlice(gpa, "<svg width='100' height='100'><polygon fill='red' points='");
+    for (0..3000) |k| {
+        const a = @as(f32, @floatFromInt(k)) * std.math.tau / 3000;
+        try text.print(gpa, "{d:.4},{d:.4} ", .{ 50 + 40 * @cos(a), 50 + 40 * @sin(a) });
+    }
+    try text.appendSlice(gpa, "'/></svg>");
+    const c = try decode(gpa, text.items, .{});
+    defer gpa.free(c.pixels);
+    // The points past 2048 are on the upper right of the circle.
+    try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(c, 75, 30));
+    for ([_][]const u8{ "h-5v-5h5z", "l-5 0 0-5 5 0z", "H5V5H10z", "M10 10h-5v-5h5z" }) |rest| {
+        const d = try std.fmt.allocPrint(gpa, "<svg width='20' height='20'><path fill='red' d='M10 10h5v5h-5z{s}'/></svg>", .{rest});
+        defer gpa.free(d);
+        const img = try decode(gpa, d, .{});
+        defer gpa.free(img.pixels);
+        try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(img, 9, 8));
+        try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(img, 6, 6));
+        try std.testing.expectEqualSlices(u8, &.{ 255, 0, 0, 255 }, &at(img, 12, 12));
+        try std.testing.expectEqual(@as(u8, 0), at(img, 12, 8)[3]);
+    }
+}
+
+test "svg: a list of numbers with the shortest numbers fits" {
+    const gpa = std.testing.allocator;
+    for ([_]struct { []const u8, usize }{ .{ "", 0 }, .{ "1", 1 }, .{ "1 2", 2 }, .{ "1-2-3", 3 }, .{ "1.5.5.5", 3 }, .{ ".1.2", 2 } }) |c| {
+        const v = try numberList(gpa, c[0]);
+        defer gpa.free(v);
+        try std.testing.expectEqual(c[1], v.len);
+    }
 }
 
 test "svg: transforms, opacity, arcs, and the errors" {

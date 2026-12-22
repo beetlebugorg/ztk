@@ -357,8 +357,9 @@ fn segsOf(gpa: std.mem.Allocator, name: []const u8, attrs: *const svg.Attrs) !?[
     } else if (eql(u8, name, "line")) {
         try out.appendSlice(gpa, &.{ .{ .move = .{ num(attrs, "x1"), num(attrs, "y1") } }, .{ .line = .{ num(attrs, "x2"), num(attrs, "y2") } } });
     } else if (eql(u8, name, "polyline") or eql(u8, name, "polygon")) {
-        var v: [4096]f32 = undefined;
-        const n = svg.numbers(attrs.get("points") orelse return null, &v) / 2;
+        const v = try svg.numberList(gpa, attrs.get("points") orelse return null);
+        defer gpa.free(v);
+        const n = v.len / 2;
         if (n < 2) return null;
         for (0..n) |k| {
             const p: pathdata.P = .{ v[2 * k], v[2 * k + 1] };
@@ -687,4 +688,16 @@ test "svgread: a shape with an end tag keeps the style of its group for the next
     try std.testing.expectEqual(@as(usize, 2), doc.shapes.len);
     try std.testing.expectEqual([4]f32{ 1, 0, 0, 1 }, doc.shapes[1].fill.?);
     try std.testing.expectEqual(@as(f64, 5), doc.shapes[1].m.e);
+}
+
+test "svgread: a polyline has all its points" {
+    const gpa = std.testing.allocator;
+    var text: std.ArrayList(u8) = .empty;
+    defer text.deinit(gpa);
+    try text.appendSlice(gpa, "<svg width='20' height='20'><polyline points='");
+    for (0..3000) |k| try text.print(gpa, "{d},{d} ", .{ k, k % 7 });
+    try text.appendSlice(gpa, "'/></svg>");
+    const doc = try read(gpa, text.items);
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 3000), doc.shapes[0].segs.len);
 }
