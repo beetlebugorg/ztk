@@ -200,8 +200,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
-    // The extent of an image or a window can change with no change of the item.
-    item.box_state = if (item.type == .image or item.type == .window or item.type == .picture) .stale else if (b != null) .some else .none;
+    // The extent of an image, a bitmap, or a window can change with no
+    // change of the item: the -state of the canvas selects the bitmap.
+    item.box_state = if (item.type == .image or item.type == .bitmap or item.type == .window or item.type == .picture) .stale else if (b != null) .some else .none;
     return b;
 }
 

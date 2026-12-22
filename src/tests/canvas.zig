@@ -3013,3 +3013,14 @@ test "canvas: an image item keeps its bbox after the delete of its image (#2502)
     try t.expectEqualStrings("53 49 57 52", try h.eval("rename i {}; .c bbox 1"));
     try t.expectEqualStrings("", try h.eval(".c itemconfigure 1 -image {}; .c bbox 1"));
 }
+
+test "canvas: the bbox of a bitmap item follows the -state of the canvas (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; .c create bitmap 50 47 -bitmap gray50 -disabledbitmap questhead; update");
+    // The boxes of wish 8.6.16 and 9.1.0.
+    try t.expectEqualStrings("42 39 58 55", try h.eval(".c bbox all"));
+    try t.expectEqualStrings("40 36 60 58", try h.eval(".c configure -state disabled; .c bbox all"));
+    try t.expectEqualStrings("42 39 58 55", try h.eval(".c configure -state normal; .c bbox all"));
+}
