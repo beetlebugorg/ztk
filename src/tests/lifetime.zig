@@ -324,6 +324,20 @@ test "compact: a command trace and an array search stop the compact" {
     try t.expect(h.app.maybeCompact());
 }
 
+// A compact copies the commands, and the widgets and the images kept the
+// addresses of the old ones (#2502).
+test "compact: a destroy and an image delete find their commands after a compact" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.app.compact_threshold = 0;
+    _ = try h.eval("frame .f; frame .g; rename .g gg; image create photo p; image create photo q; rename q qq");
+    try t.expect(h.app.maybeCompact());
+    _ = try h.eval("set log {}; foreach c {.f gg p qq} {trace add command $c delete {lappend log}}");
+    try t.expectEqualStrings("::.f {} delete ::gg {} delete ::p {} delete ::qq {} delete", try h.eval("destroy .f .g; image delete p q; set log"));
+    try t.expectEqualStrings("", try h.eval("concat [info commands .f] [info commands gg] [info commands p] [info commands qq]"));
+}
+
 test "compact: info script survives a compact" {
     var h: Harness = undefined;
     try h.init();
