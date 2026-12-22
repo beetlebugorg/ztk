@@ -762,3 +762,16 @@ test "treeview: see of an item under a detached item opens no item in 9.1 (#2503
         });
     }
 }
+
+test "treeview: the delete of a parent with a selected child sends <<TreeviewSelect>> (#2503)" {
+    // wish sends it only when a selected item is in the list of the delete:
+    // a difference in docs/differences.md.
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("ttk::treeview .t; pack .t; .t insert {} end -id b -open 1; .t insert b end -id c; .t selection set c; update; set n 0; bind .t <<TreeviewSelect>> {incr n}");
+        try expectEvals(&h, &.{.{ ".t delete b; update; list $n [.t selection]", "1 {}" }});
+    }
+}
