@@ -85,7 +85,8 @@
 //! `handle`, and `drain` runs a step of the drag after each poll. The
 //! core runs its event loop until the end (`DragPump`), so timers,
 //! redraws, and the drop events go on, and a script can destroy the
-//! window. The grab ends at the release. A target of the same app gets
+//! window. The grab ends at the release, or with the UnmapNotify of the
+//! window. A target of the same app gets
 //! its data through the server too, and it answers a move with a move.
 //! The cursor is a closed hand over a target that accepts the data, else
 //! `not-allowed`. Escape ends the drag with no action.
@@ -224,7 +225,7 @@ const Transfer = struct {
 };
 
 /// The SelectionNotify event (31) of the wire, which the owner sends to
-/// the requestor. A property of 0 (None) tells of a refusal.
+/// the requestor. A property of 0 (None) tells that there is no data.
 fn selectionNotify(time: u32, requestor: u32, selection: u32, target: u32, property: u32) [32]u8 {
     var e: [32]u8 = @splat(0);
     e[0] = 31;
@@ -333,8 +334,6 @@ const DragOut = struct {
     /// The last point that the source does not have yet.
     at: ?struct { x: i16, y: i16, state: u16 } = null,
     cursor: u32 = 0,
-    /// The release of the button, for the core at the end.
-    release: ?[32]u8 = null,
     /// The end of the wait for the target, after the release.
     deadline_us: i64 = 0,
     limit_us: i64 = 0,
@@ -1811,11 +1810,7 @@ pub const X11 = struct {
             if (e == error.Disconnected) x.lost();
             break :blk .none;
         };
-        const release = x.drag_out.?.release;
         x.drag_out = null;
-        // The core gets the release after the end, so its binding runs
-        // after `-command`.
-        if (release) |e| x.handle(&e);
         return action;
     }
 
@@ -1873,39 +1868,43 @@ pub const X11 = struct {
             // After Escape, the grab stays until then, so that the rest of
             // the motion starts no new drag.
             2, 3 => {
-                if (!d.down) return false;
+                // The core knows of a key from before the drag, so it gets
+                // the release.
+                if (!d.down or (code == 3 and x.held[e[1]])) return false;
                 x.last_time = rd32(e, 4);
-                if (code == 3) x.held[e[1]] = false;
                 if (code == 2 and x.keysym(e[1], 0) == 0xff1b) d.src.cancel();
             },
-            4 => {
-                if (d.down) return true;
-                // A new press while the target reads the data: the core
-                // gets the release before it.
-                if (d.release) |rel| {
-                    d.release = null;
-                    x.handle(&rel);
-                }
-                return false;
-            },
+            4, 7, 8 => return d.down,
             5 => {
                 if (!d.down) return false;
                 // The core knows of a button from before the drag.
                 if (e[1] != d.button) return e[1] > 3 or d.held & (@as(u16, 0x80) << @intCast(e[1])) == 0;
                 x.last_time = rd32(e, 4);
-                d.release = e.*;
                 x.dragStep();
                 d.down = false;
                 x.endGrab();
                 x.dragStep();
+                // The core gets the release now, and not at the end, so it
+                // has no held button while the target reads the data.
+                return false;
             },
             6 => {
                 if (!d.down) return false;
                 x.last_time = rd32(e, 4);
                 d.at = .{ .x = std.mem.readInt(i16, e[20..22], .little), .y = std.mem.readInt(i16, e[22..24], .little), .state = std.mem.readInt(u16, e[28..30], .little) };
             },
-            7 => return d.down,
             9, 10 => return grabFocus(e),
+            // UnmapNotify: the server ended the grab with no event, and the
+            // release goes to another window.
+            18 => {
+                const xw = d.xw orelse return false;
+                if (rd32(e, 8) != xw.xid or !d.down) return false;
+                x.dragWindowGone(d);
+                for (1..4) |b| if (d.held & (@as(u16, 0x80) << @intCast(b)) != 0) {
+                    x.push(.{ .button = .{ .window = xw.win, .button = @intCast(b), .pressed = false, .x = x.px, .y = x.py, .mods = .{}, .time_ms = timeMs() } });
+                };
+                return false;
+            },
             17 => {
                 d.src.gone(rd32(e, 8));
                 return false;
@@ -1969,11 +1968,10 @@ pub const X11 = struct {
         if (!d.down and src.phase == .done) d.over = true;
     }
 
-    /// The window of a drag goes away. A drag with the button down ends.
+    /// The window of a drag goes away, or it is hidden. A drag with the button down ends.
     /// After the release `sel_win` has the data, so the drop goes on.
     fn dragWindowGone(x: *X11, d: *DragOut) void {
         d.xw = null;
-        d.release = null;
         if (!d.down or d.button == 0) return;
         d.src.cancel();
         d.down = false;
@@ -2390,7 +2388,7 @@ test "x11: the ClientMessage of _NET_WM_STATE" {
     try std.testing.expectEqual(@as(u32, 1), std.mem.readInt(u32, e[24..28], .little));
 }
 
-test "x11: the SelectionNotify event of an answer and of a refusal" {
+test "x11: the SelectionNotify event with data and with no data" {
     const e = selectionNotify(7, 0x400001, 0x45, 0x46, 0x47);
     try std.testing.expectEqual(@as(u8, 31), e[0]);
     try std.testing.expectEqual(@as(u32, 7), std.mem.readInt(u32, e[4..8], .little));
@@ -3015,7 +3013,7 @@ const DragServer = struct {
     f: *FakeServer,
     seq: u16 = 0,
     child: u32 = 0x700,
-    mode: enum { finish, silent, refuse, no_status } = .finish,
+    mode: enum { finish, silent, no_drop, no_status } = .finish,
     owner: u32 = 0,
     value: [512]u8 = undefined,
     value_len: usize = 0,
@@ -3130,7 +3128,7 @@ const DragServer = struct {
                 if (e[0] == 33) s.note(typ);
                 if (dest == f.xw.xid or dest == x.sel_win) return s.pass(e);
                 if (typ == d.position and s.mode != .no_status) {
-                    try f.put(&xdnd.status(d, dest, x.sel_win, if (s.mode == .refuse) 0 else d.action_copy));
+                    try f.put(&xdnd.status(d, dest, x.sel_win, if (s.mode == .no_drop) 0 else d.action_copy));
                 } else if (typ == d.drop and s.mode == .finish) {
                     try f.put(&xdnd.finished(d, dest, x.sel_win, d.action_copy));
                 }
@@ -3243,16 +3241,20 @@ test "x11: a drag to another app ends with its action, and gives up the selectio
     const action = try r.drag(.{ .text = "t" }, struct {
         fn act(q: *DragRun, step: usize) !bool {
             // A key and another button do not reach the core.
-            if (step == 3) for ([_]u8{ 2, 3, 4, 5 }) |code| try q.input(code, if (code < 4) 40 else 3);
-            if (step == 6) try q.input(5, 1);
+            if (step == 3) for ([_]u8{ 2, 3, 4, 5, 8 }) |code| try q.input(code, if (code < 4) 40 else 3);
+            if (step == 8) {
+                for ([_]std.meta.Tag(Event){ .key, .button, .leave }) |tag| try t.expectEqual(@as(usize, 0), q.count(tag));
+                // The core gets the release of a key from before the drag.
+                q.f.x.held[41] = true;
+                try q.input(3, 41);
+            }
+            if (step == 10) try q.input(5, 1);
             return true;
         }
     }.act);
     try t.expectEqual(plat.DragAction.copy, action);
-    try t.expectEqual(@as(usize, 0), r.count(.key));
-    try t.expectEqual(@as(usize, 0), r.count(.button));
-    // The release comes after the end of the drag.
-    try X11.vPoll(r.f.x, t.allocator, &r.out);
+    try t.expectEqual(@as(usize, 1), r.count(.key));
+    try t.expect(!r.f.x.held[41]);
     try t.expectEqual(@as(usize, 1), r.count(.button));
     const at = try r.s.find(DragServer.kind(.ungrab_pointer), 0);
     _ = try r.s.find(r.f.x.dnd.drop, at);
@@ -3276,6 +3278,7 @@ test "x11: a target that never finishes blocks no input, and the drag ends at ea
                 if (step == 8) {
                     try t.expect(!d.down and !d.over);
                     try t.expectEqual(@as(usize, 1), q.count(.key));
+                    try t.expectEqual(@as(usize, 1), q.count(.button));
                     try t.expect(d.deadline_us > X11.nowUs() and d.deadline_us <= X11.nowUs() + finish_wait_us);
                     d.deadline_us = 0;
                 }
@@ -3327,6 +3330,28 @@ test "x11: Escape ends a drag, and the release after it drops nothing" {
     try t.expectEqual(plat.DragAction.none, action);
     _ = try r.s.find(x.dnd.leave, 0);
     try t.expectError(error.NoRequest, r.s.find(x.dnd.drop, 0));
+}
+
+test "x11: a drag ends when its window is hidden, and the core gets the release" {
+    const t = std.testing;
+    var r: DragRun = undefined;
+    try r.init();
+    defer r.deinit();
+    const action = try r.drag(.{ .text = "t" }, struct {
+        fn act(q: *DragRun, step: usize) !bool {
+            var e: [32]u8 = @splat(0);
+            e[0] = 18;
+            // Another window first.
+            std.mem.writeInt(u32, e[8..12], if (step == 3) 0x999 else q.f.xw.xid, .little);
+            if (step == 3 or step == 6) try q.f.put(&e);
+            if (step == 5) try t.expect(q.f.x.drag_out.?.down);
+            return true;
+        }
+    }.act);
+    try t.expectEqual(plat.DragAction.none, action);
+    try t.expect(r.step < 20);
+    try t.expectEqual(@as(usize, 1), r.count(.button));
+    _ = try r.s.find(r.f.x.dnd.leave, 0);
 }
 
 test "x11: a drag ends with the loop of the core, and sends its leave" {
