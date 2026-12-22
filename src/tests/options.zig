@@ -421,16 +421,21 @@ test "options: the default and the value in configure are those of Tk (ztk#885)"
 
 test "options: an option that Tk keeps as an object gives back a double or a list (ztk#885)" {
     try expectKinds(&.{
-        .{ "checkbutton", "-onvalue", "expr 1+2", "text 3", "text 3" },
+        .{ "checkbutton", "-onvalue", "expr 1+2", "int 3", "int 3" },
+        .{ "checkbutton", "-onvalue", "", "text 1", "text 1" },
+        .{ "checkbutton", "-tristatevalue", "expr 1+2", "int 3", "int 3" },
+        .{ "radiobutton", "-value", "expr 1+2", "int 3", "int 3" },
+        .{ "ttk::checkbutton", "-offvalue", "expr 1+2", "int 3", "int 3" },
+        .{ "ttk::combobox", "-height", "expr 1+2", "int 3", "int 3" },
         .{ "checkbutton", "-offvalue", "expr 1+1.5", "double 2.5", "double 2.5" },
         .{ "radiobutton", "-value", "list a b", "list a b", "list a b" },
-        .{ "ttk::radiobutton", "-value", "expr 1+2", "text 3", "text 3" },
+        .{ "ttk::radiobutton", "-value", "expr 1+2", "int 3", "int 3" },
         .{ "ttk::checkbutton", "-onvalue", "string cat 3", "text 3", "text 3" },
         // The text of a script that is an integer stays text, as in Tk
         // (`b["text"]` of tkinter). ztcl gives an int for the literal, so
         // the int of `expr`, where Tk gives an int, is text too.
         .{ "button", "-text", "set v 7", "text 7", "text 7" },
-        .{ "checkbutton", "-onvalue", "set v -1", "text -1", "text -1" },
+        .{ "checkbutton", "-onvalue", "string cat -1", "text -1", "text -1" },
         .{ "entry", "-show", "expr 1+1.5", "text 2.5", "double 2.5" },
         .{ "button", "-text", "expr 1+2", "text 3", "text 3" },
         .{ "button", "-command", "list a b", "list a b", "list a b" },
@@ -486,19 +491,208 @@ test "options: an option that Tk reads as a list is a list (ztk#885)" {
         .{ "ttk::label", "-padding", "string cat {1 2}", "list 1 2", "list 1 2" },
         .{ "ttk::label", "-padding", "", "text ", "text " },
         // The string form of the script stays.
-        .{ "ttk::label", "-padding", "string cat {1  2}", "text 1  2", "text 1  2" },
+        .{ "ttk::label", "-padding", "string cat {1  2}", "list 1  2", "list 1  2" },
         .{ "ttk::combobox", "-values", "string cat {a {b c}}", "list a {b c}", "list a {b c}" },
         .{ "ttk::combobox", "-values", "expr 1+2", "list 3", "list 3" },
         .{ "ttk::combobox", "-values", "", "text ", "text " },
         .{ "spinbox", "-values", "list a b", "text a b", "list a b" },
         .{ "text", "-tabs", "string cat {10 20}", "list 10 20", "list 10 20" },
+        .{ "text", "-tabs", "string cat {10.2 left 1c}", "list 10.2 left 1c", "list 10.2 left 1c" },
         .{ "ttk::treeview", "-columns", "string cat {a b}", "list a b", "list a b" },
         .{ "ttk::treeview", "-columns", "", "text ", "list " },
-        // Tk has a list with the text `#all` here. A list of ztcl has no
-        // text of its own and gives `{#all}`, so the value stays text.
-        .{ "ttk::treeview", "-displaycolumns", "", "text #all", "text #all" },
+        // The list has the text `#all`, where a plain list gives `{#all}`.
+        .{ "ttk::treeview", "-displaycolumns", "", "list #all", "list #all" },
+        .{ "ttk::treeview", "-displaycolumns", "list", "text ", "list " },
         .{ "ttk::treeview", "-show", "", "list tree headings", "list tree headings" },
         .{ "ttk::button", "-image", "image create photo im1", "list im1", "list im1" },
         .{ "button", "-image", "image create photo im1", "text im1", "text im1" },
     });
+}
+
+// Each expected type below is that of `wish` 9.1.0, and of 8.6.16 where a
+// row has two (ztk#2515).
+
+/// Runs `setup`, then checks the type and the text of each script.
+fn expectAll(version: anytype, setup_script: []const u8, rows: []const [2][]const u8) !void {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(version);
+    _ = try h.eval(setup_script);
+    for (rows) |r| {
+        errdefer std.debug.print("{s} at {s}\n", .{ r[0], @tagName(version) });
+        try t.expectEqualStrings(r[1], try kindOf(&h, r[0]));
+    }
+}
+
+test "options: the sizes of ttk are numbers with the text of the script (ztk#2515)" {
+    try expectKinds(&.{
+        .{ "ttk::button", "-width", "string cat 402", "int 402", "int 402" },
+        .{ "ttk::label", "-width", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::label", "-width", "string cat 1.5", "double 1.5", "text 1.5" },
+        .{ "ttk::label", "-width", "", "text ", "text " },
+        .{ "ttk::frame", "-width", "string cat 403.4", "double 403.4", "double 403.4" },
+        .{ "ttk::label", "-wraplength", "string cat 403.4", "double 403.4", "double 403.4" },
+        .{ "ttk::scale", "-length", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::notebook", "-width", "string cat 10c", "text 10c", "text 10c" },
+        .{ "ttk::treeview", "-height", "string cat 12", "int 12", "int 12" },
+        .{ "ttk::combobox", "-exportselection", "string cat false", "int 0", "int 0" },
+        .{ "ttk::spinbox", "-wrap", "string cat yes", "text yes", "text yes" },
+    });
+}
+
+test "options: the items of a list of distances are numbers (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v, "ttk::label .l -padding {1 2.5 3c}; text .t -tabs {10.2 left}; ttk::treeview .v -columns {a b} -displaycolumns {0 1}", &.{
+        .{ "lindex [.l cget -padding] 0", "int 1" },
+        .{ "lindex [.l cget -padding] 1", "double 2.5" },
+        .{ "lindex [.l cget -padding] 2", "text 3c" },
+        .{ "lindex [.t cget -tabs] 0", "double 10.2" },
+        .{ "lindex [.t cget -tabs] 1", "text left" },
+        .{ "lindex [.v cget -displaycolumns] 1", "int 1" },
+    });
+}
+
+test "options: check, radio, and scale write a number for a number (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\ttk::checkbutton .c -variable c -onvalue [expr {1+2}] -offvalue [string cat 4]
+        \\ttk::radiobutton .r -variable r -value [expr {1+4}]
+        \\checkbutton .k -variable k -onvalue [expr {1+2}]
+        \\ttk::scale .s -from 0 -to 10 -variable s
+        \\menu .m -tearoff 0
+        \\.m add checkbutton -variable m -onvalue [expr {5+0}] -offvalue [expr {6+0}]
+        \\.m add radiobutton -variable n -value [expr {7+0}]
+    , &.{
+        .{ ".c invoke; set c", "int 3" },
+        .{ ".c invoke; set c", "text 4" },
+        .{ ".r invoke; set r", "int 5" },
+        .{ ".k select; set k", "int 3" },
+        .{ ".s set 4; set s", "double 4.0" },
+        .{ ".s get", "double 4.0" },
+        .{ ".s configure -value [expr {2+2}]; .s get", "double 4.0" },
+        .{ "ttk::scale .z -to 10 -value [expr {2+2}]; .z get", "int 4" },
+        .{ ".m entrycget 0 -onvalue", "int 5" },
+        .{ "set m", "int 6" },
+        .{ ".m invoke 0; set m", "int 5" },
+        .{ ".m invoke 1; set n", "int 7" },
+    });
+}
+
+test "options: the values of the geometry managers and of wm have the types of Tk (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\frame .g; frame .g.a; grid .g.a -padx {10 5} -pady 3
+        \\frame .p; frame .p.a; pack .p.a -padx {10 5}
+        \\frame .h; frame .h.a; place .h.a -x 5 -relx 0.5
+        \\panedwindow .w; frame .w.a; .w add .w.a; .w paneconfigure .w.a -width 20 -padx 3
+    , &.{
+        .{ "dict get [grid info .g.a] -padx", "list 10 5" },
+        .{ "lindex [dict get [grid info .g.a] -padx] 1", "int 5" },
+        .{ "dict get [grid info .g.a] -pady", "int 3" },
+        .{ "grid size .g", "list 1 1" },
+        .{ "dict get [pack info .p.a] -padx", "list 10 5" },
+        .{ "place info .h.a", "text -in .h -x 5 -relx 0.5 -y 0 -rely 0 -width {} -relwidth {} -height {} -relheight {} -anchor nw -bordermode inside" },
+        .{ "lindex [place configure .h.a -x] 4", "int 5" },
+        .{ ".w panecget .w.a -width", "int 20" },
+        .{ ".w panecget .w.a -padx", "int 3" },
+        .{ ".w panecget .w.a -hide", "int 0" },
+        .{ ".w panecget .w.a -sticky", "text nesw" },
+        .{ "wm resizable .", "list 1 1" },
+        .{ "wm minsize .", "list 1 1" },
+        .{ "wm attributes . -alpha", "double 1.0" },
+        .{ "wm attributes . -topmost", "int 0" },
+    });
+}
+
+test "options: the state of a ttk widget is one text (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v, "ttk::button .b", &.{
+        .{ ".b state", "text " },
+        .{ ".b state {focus disabled}", "text !disabled !focus" },
+        .{ ".b state", "text disabled focus" },
+        .{ ".b instate disabled", "int 1" },
+    });
+}
+
+test "options: the values of a treeview keep their types (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }, .{ "text 7", "int 7" }) |v, id| try expectAll(v,
+        \\ttk::treeview .t -columns {a b}
+        \\set i [.t insert {} end -text [expr {1+2}] -values [list [expr {1+2}] {x y}] -tags {p q}]
+        \\.t heading a -text [expr {1+3}]
+    , &.{
+        .{ ".t item $i -text", "int 3" },
+        .{ ".t item $i -values", "list 3 {x y}" },
+        .{ "lindex [.t item $i -values] 0", "int 3" },
+        .{ ".t set $i a", "int 3" },
+        .{ ".t set $i b", "text x y" },
+        .{ ".t set $i b [expr {4+5}]; .t set $i b", "int 9" },
+        .{ ".t set $i a", "int 3" },
+        .{ ".t item $i -tags", "list p q" },
+        .{ ".t item $i -text {}; .t item $i -text", "text " },
+        .{ ".t item $i -values {1  2}; .t item $i -values", "list 1  2" },
+        .{ ".t heading a -text", "int 4" },
+        .{ ".t insert {} end -id [expr {3+4}]", id },
+        .{ ".t selection set 7; lindex [.t selection] 0", id },
+    });
+    // The bytes of an id come back as bytes in Tk 9.1.
+    try expectAll(.v9_1, "ttk::treeview .t; .t insert {} end -id [binary format H* 62ff]; .t selection set [list [binary format H* 62ff]]", &.{
+        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t selection] 0]]", "int 1" },
+        .{ "regexp bytearray [::tcl::unsupported::representation [lindex [.t children {}] 0]]", "int 1" },
+    });
+}
+
+test "options: a photo gives text, and its data and format keep their types (ztk#2515)" {
+    inline for (.{ .v8_6, .v9_1 }) |v| try expectAll(v,
+        \\image create photo ph -width 5 -height 6
+        \\image create bitmap bm
+        \\ph configure -format {gif -index 0}
+    , &.{
+        .{ "ph cget -width", "text 5" },
+        .{ "ph cget -gamma", "text 1.0" },
+        .{ "ph configure -width", "text -width {} {} 0 5" },
+        .{ "ph configure -format", "list -format {} {} {} {gif -index 0}" },
+        .{ "ph cget -format", "text gif -index 0" },
+        .{ "bm configure -data", "text -data {} {} {} {}" },
+        .{ "image create photo p2 -data [binary format a* \"P6\\n1 1\\n255\\nabc\"]; regexp bytearray [::tcl::unsupported::representation [p2 cget -data]]", "int 1" },
+    });
+}
+
+test "options: the kinds of the text widget (ztk#2515)" {
+    try expectAll(.v9_1,
+        \\text .t; frame .t.f; .t window create 1.0 -window .t.f -padx 7 -pady 1.5
+        \\.t tag configure q -lmargin1 5 -spacing1 1.5 -tabs {10 20}
+    , &.{
+        .{ ".t window cget 1.0 -padx", "int 7" },
+        .{ ".t window cget 1.0 -pady", "double 1.5" },
+        .{ "lindex [.t window configure 1.0 -stretch] 4", "int 0" },
+        .{ ".t tag cget q -lmargin1", "int 5" },
+        .{ ".t tag cget q -spacing1", "double 1.5" },
+        .{ ".t tag cget q -tabs", "list 10 20" },
+    });
+}
+
+test "options: a kept number and a kept list are released (ztk#2515)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    const n = h.it.held.list.items.len;
+    _ = try h.eval(
+        \\ttk::checkbutton .c -onvalue [expr {1+2}] -offvalue [list a b]
+        \\text .t
+        \\.t peer create .p
+    );
+    // A configure that fails half way leaves the value.
+    _ = try h.evalError(".c configure -onvalue [expr {4+5}] -offvalue [list c d] -image nosuch");
+    try t.expectEqualStrings("int 3", try kindOf(&h, ".c cget -onvalue"));
+    try t.expectEqualStrings("list a b", try kindOf(&h, ".c cget -offvalue"));
+    _ = try h.eval(
+        \\ttk::treeview .v -columns a
+        \\.v insert {} end -id [expr {1+0}] -text [expr {1+1}] -values [list [expr {1+2}]]
+        \\catch {.v insert {} end -id [expr {2+0}] -text [expr {1+1}] -open x}
+        \\catch {.v insert {} end -id [expr {1+0}]}
+        \\.v delete 1
+        \\image create photo ph -format [list gif -index 0]
+        \\catch {ph configure -format [list gif -index 1] -width x}
+        \\image delete ph
+        \\destroy .c .t .p .v
+    );
+    try t.expectEqual(n, h.it.held.list.items.len);
 }
