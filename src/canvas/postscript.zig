@@ -458,6 +458,42 @@ pub fn pathOps(pen: anytype, segs: []const pathdata.Seg) !void {
     }
 }
 
+/// The stroke of an item with `-strokealign` inside or outside
+/// (ztk#1256): the closed subpaths at twice the width in a clip of the
+/// shape, or of a box around it with the shape as a hole, and the open
+/// subpaths at the width. `pen.line` strokes the path at a width; the
+/// dashes count in the width of the item. False for a stroke on the
+/// center, which the caller draws.
+pub fn sideStroke(pen: anytype, item: *ItemT, width: f64) !bool {
+    const a = &item.style.attr;
+    if (a.stroke_align == .center or items.openShape(item.type, a)) return false;
+    const pathitem = @import("pathitem.zig");
+    const arena = pen.it.alloc();
+    const segs = (try pathitem.segsOf(arena, item)) orelse return false;
+    const parts = try @import("pathedit.zig").split(arena, segs);
+    if (parts.closed.len > 0) {
+        try pen.out.put("gsave newpath\n");
+        if (a.stroke_align == .outside) {
+            const f = try pathdata.flatten(arena, segs, pathitem.tolerance);
+            const b = pathitem.bounds(f) orelse return true;
+            const far = 2 * width * @max(a.miter_limit, 10);
+            try pathOps(pen, &.{ .{ .move = .{ b[0] - far, b[1] - far } }, .{ .line = .{ b[2] + far, b[1] - far } }, .{ .line = .{ b[2] + far, b[3] + far } }, .{ .line = .{ b[0] - far, b[3] + far } }, .close });
+        }
+        try pathOps(pen, segs);
+        const even = a.stroke_align == .outside or item.type != .path or a.fill_rule == .evenodd;
+        try pen.out.put(if (even) "eoclip newpath\n" else "clip newpath\n");
+        try pathOps(pen, parts.closed);
+        try pen.line(item, 2 * width);
+        try pen.out.put("grestore\n");
+    }
+    if (parts.open.len > 0) {
+        try pen.out.put("newpath\n");
+        try pathOps(pen, parts.open);
+        try pen.line(item, width);
+    }
+    return true;
+}
+
 fn curveOp(pen: anytype, c: [3]pathdata.P) !void {
     for (c) |q| try pen.pt(q[0], q[1]);
     try pen.out.put("curveto\n");
@@ -506,8 +542,22 @@ const Pen = struct {
         return canvas.optionText(item, opt);
     }
 
+    /// The path as a stroke of `width`, with the options of the item.
+    fn line(p: *Pen, item: *const ItemT, width: f64) !void {
+        const a = &item.style.attr;
+        const col = canvas.itemColors(p.w, item, p.fg);
+        const cap: items.Cap = if (item.type == .path) a.cap else .butt;
+        const join: items.Join = if (item.type == .path or item.type == .polygon) a.join else if (item.type == .rectangle) .miter else .round;
+        try p.strokeWide(item, width, col.width, col.dash, cap, join);
+    }
+
     /// Strokes the path with the width, the cap, the join, and the dash.
     fn stroke(p: *Pen, item: *const ItemT, width: f64, dash: items.Dash, cap: items.Cap, join: items.Join) !void {
+        return p.strokeWide(item, width, width, dash, cap, join);
+    }
+
+    /// `stroke` where a dash of characters counts in `dash_width`.
+    fn strokeWide(p: *Pen, item: *const ItemT, width: f64, dash_width: f64, dash: items.Dash, cap: items.Cap, join: items.Join) !void {
         try p.out.n(width);
         try p.out.print(" setlinewidth {d} setlinecap {d} setlinejoin\n", .{
             @as(u8, switch (cap) {
@@ -524,7 +574,7 @@ const Pen = struct {
         try p.out.put("[");
         if (dash.n >= 1) for (dash.v[0..dash.n], 0..) |d, i| {
             if (i > 0) try p.out.put(" ");
-            try p.out.n(if (dash.chars) d * @max(width, 1) else d);
+            try p.out.n(if (dash.chars) d * @max(dash_width, 1) else d);
         };
         try p.out.put("] ");
         try p.out.n(item.style.attr.dash_offset);
@@ -586,7 +636,7 @@ const Pen = struct {
                 };
                 if (col.outline) |ol| if (col.width > 0) {
                     try p.color(ol, p.optText(item_, "-outline"));
-                    try p.stroke(item_, col.width, col.dash, .butt, if (item_.type == .rectangle) .miter else .round);
+                    if (!try sideStroke(p, item_, col.width)) try p.stroke(item_, col.width, col.dash, .butt, if (item_.type == .rectangle) .miter else .round);
                 };
             },
             .line, .polygon => {
@@ -626,7 +676,7 @@ const Pen = struct {
                     }
                     if (col.outline) |ol| if (col.width > 0) {
                         try p.color(ol, p.optText(item_, "-outline"));
-                        try p.stroke(item_, col.width, col.dash, .butt, a.join);
+                        if (!try sideStroke(p, item_, col.width)) try p.stroke(item_, col.width, col.dash, .butt, a.join);
                     };
                     return;
                 }
@@ -674,7 +724,7 @@ const Pen = struct {
                     try p.color(ol, p.optText(item_, "-outline"));
                     try p.out.n(a.miter_limit);
                     try p.out.put(" setmiterlimit ");
-                    try p.stroke(item_, col.width, col.dash, a.cap, a.join);
+                    if (!try sideStroke(p, item_, col.width)) try p.stroke(item_, col.width, col.dash, a.cap, a.join);
                 };
             },
             .window, .picture => {},

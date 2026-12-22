@@ -202,7 +202,8 @@ fn placeItem(w: *Widget, item: *ItemT) !void {
     };
     const at = &item.style.attr;
     const wmax = @max(at.width, at.active_width, at.disabled_width);
-    const pad: i32 = @intFromFloat(@min(@ceil(wmax / 2), 1 << 20) + 1);
+    // An outside stroke has all of its width out of the shape (ztk#1256).
+    const pad: i32 = @intFromFloat(@min(@ceil(items.strokeSpan(item.type, at, wmax).out), 1 << 20) + 1);
     try sp.tree.put(gpa, item, .{ b[0] -| pad, b[1] -| pad, b[2] +| pad, b[3] +| pad });
 }
 
@@ -319,7 +320,7 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
                     // A polygon with no outline is its points alone, as
                     // PolygonToArea of Tk tests the shape.
                     if (item.type == .polygon and item.style.attr.transform == null) {
-                        const pad = if (item.style.attr.outline != null) shownWidth(w, item) / 2 else 0;
+                        const pad = if (item.style.attr.outline != null) items.strokeSpan(.polygon, &item.style.attr, shownWidth(w, item)).out else 0;
                         const rr = [4]f64{ r[0] + pad, r[1] + pad, r[2] - pad, r[3] - pad };
                         const at = item.style.attr;
                         if (at.smooth != .none and item.coords().len >= 6) {
@@ -448,11 +449,12 @@ fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
 fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
     const a = &item.style.attr;
     const k = items.corners(item.coords());
-    const h: f64 = if (a.outline != null) shownWidth(w, item) / 2 else 0;
+    const sp = if (a.outline != null) items.strokeSpan(item.type, a, shownWidth(w, item)) else items.Span{ .in = 0, .out = 0 };
+    const h = sp.out;
     const hollow = a.fill == null and a.outline != null;
     if (item.type == .rectangle) {
         if (r[2] <= k[0] - h or r[0] >= k[2] + h or r[3] <= k[1] - h or r[1] >= k[3] + h) return -1;
-        if (hollow and r[0] >= k[0] + h and r[1] >= k[1] + h and r[2] <= k[2] - h and r[3] <= k[3] - h) return -1;
+        if (hollow and r[0] >= k[0] + sp.in and r[1] >= k[1] + sp.in and r[2] <= k[2] - sp.in and r[3] <= k[3] - sp.in) return -1;
         if (r[0] <= k[0] - h and r[1] <= k[1] - h and r[2] >= k[2] + h and r[3] >= k[3] + h) return 1;
         return 0;
     }
@@ -460,8 +462,8 @@ fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
     if (res == 0 and hollow) {
         const cx = (k[0] + k[2]) / 2;
         const cy = (k[1] + k[3]) / 2;
-        const rw = (k[2] - k[0]) / 2 - h;
-        const rh = (k[3] - k[1]) / 2 - h;
+        const rw = (k[2] - k[0]) / 2 - sp.in;
+        const rh = (k[3] - k[1]) / 2 - sp.in;
         const sq = struct {
             fn f(v: f64) f64 {
                 return v * v;
@@ -533,15 +535,17 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const c = item.coords();
     const a = &item.style.attr;
     const wd = shownWidth(w, item);
+    // How far the stroke goes into the shape and out of it (ztk#1256).
+    const sp = if (a.outline != null) items.strokeSpan(item.type, a, wd) else items.Span{ .in = 0, .out = 0 };
     switch (item.type) {
         .rectangle, .oval => {
             const k = items.corners(c);
-            const h = if (a.outline != null) wd / 2 else 0;
+            const h = sp.out;
             if (item.type == .rectangle) {
                 const outer = items.boxDist(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, x, y);
                 if (outer > 0 or a.fill != null) return outer;
                 // An empty rectangle: the distance to the outline.
-                const inner = @min(x - (k[0] + h), (k[2] - h) - x, y - (k[1] + h), (k[3] - h) - y);
+                const inner = @min(x - (k[0] + sp.in), (k[2] - sp.in) - x, y - (k[1] + sp.in), (k[3] - sp.in) - y);
                 return @max(inner, 0);
             }
             const cx = (k[0] + k[2]) / 2;
@@ -554,8 +558,8 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             const scale_r = @min(rx, ry);
             const edge = (r - 1) * scale_r;
             if (edge <= h) {
-                if (a.fill != null or edge >= -h) return 0;
-                return -edge - h;
+                if (a.fill != null or edge >= -sp.in) return 0;
+                return -edge - sp.in;
             }
             return edge - h;
         },
@@ -571,7 +575,7 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
                 const m = @min(n, buf.len);
                 for (0..m) |k| buf[k] = .{ c[2 * k], c[2 * k + 1] };
                 if (a.fill != null and items.inPolygon(buf[0..m], x, y)) return 0;
-                const h = if (a.outline != null) wd / 2 else 0;
+                const h = if (sp.in != sp.out and items.inPolygon(buf[0..m], x, y)) sp.in else sp.out;
                 return @max(best - h, 0);
             }
             return @max(best - @max(wd, 1) / 2, 0);
@@ -593,13 +597,17 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
                 const p1 = pts.items[(i + 1) % n];
                 best = @min(best, items.segDist(x, y, p0.x, p0.y, p1.x, p1.y));
             }
-            if (closed and a.fill != null) {
+            var h = sp.out;
+            if (closed and (a.fill != null or sp.in != sp.out)) {
                 var poly: [1024][2]f64 = undefined;
                 const m = @min(n, poly.len);
                 for (0..m) |i| poly[i] = .{ pts.items[i].x, pts.items[i].y };
-                if (items.inPolygon(poly[0..m], x, y)) return 0;
+                if (items.inPolygon(poly[0..m], x, y)) {
+                    if (a.fill != null) return 0;
+                    h = sp.in;
+                }
             }
-            return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
+            return @max(best - h, 0);
         },
         .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
         .text => {

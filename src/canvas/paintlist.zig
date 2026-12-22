@@ -19,14 +19,15 @@ const items = @import("items.zig");
 /// the blend of the layers is ticket B7.
 pub const Blend = enum { normal, multiply, screen, overlay, darken, lighten, @"color-dodge", @"color-burn", @"hard-light", @"soft-light", difference, exclusion, hue, saturation, color, luminosity };
 
-pub const Align = enum { center, inside, outside };
+/// The place of a stroke; null in a layer is the `-strokealign` of the item.
+pub const Align = items.Align;
 
 pub const Layer = struct {
     paint: []const u8 = "",
     opacity: f64 = 1,
     blend: Blend = .normal,
     width: ?f64 = null,
-    @"align": Align = .center,
+    @"align": ?Align = null,
     cap: ?items.Cap = null,
     join: ?items.Join = null,
     miterlimit: ?f64 = null,

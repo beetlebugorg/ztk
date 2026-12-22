@@ -27,6 +27,8 @@ pub const Arrow = enum { none, first, last, both };
 pub const Cap = enum { butt, projecting, round };
 pub const Join = enum { bevel, miter, round };
 pub const Smooth = enum { none, bezier, raw };
+/// The place of a stroke on the outline of a closed shape (ztk#1256).
+pub const Align = enum { center, inside, outside };
 pub const ArcStyle = enum { pieslice, chord, arc };
 
 pub const Dash = struct {
@@ -104,6 +106,7 @@ pub const Field = enum {
     fill_opacity,
     stroke_opacity,
     stroke_scale,
+    stroke_align,
 };
 
 /// An option of an item type. An option of ztk that Tk does not have is
@@ -182,9 +185,10 @@ fn xo(name: []const u8, default: []const u8, field: Field) Opt {
 
 /// The paint options of a path (ztk#1255).
 const paint_ext = [_]Opt{
-    xo("-fillopacity", "1", .fill_opacity), xo("-fills", "", .fills),
-    xo("-opacity", "1", .opacity),          xo("-strokeopacity", "1", .stroke_opacity),
-    xo("-strokes", "", .strokes),           xo("-strokescale", "1", .stroke_scale),
+    xo("-fillopacity", "1", .fill_opacity),      xo("-fills", "", .fills),
+    xo("-opacity", "1", .opacity),               xo("-strokeopacity", "1", .stroke_opacity),
+    xo("-strokes", "", .strokes),                xo("-strokescale", "1", .stroke_scale),
+    xo("-strokealign", "center", .stroke_align),
 };
 
 /// The paint options of a shape of Tk: those of a path and `-miterlimit`.
@@ -393,7 +397,53 @@ pub const Attr = struct {
     /// `-strokescale`: false keeps the width of the outline in logical
     /// pixels at each zoom (ztk#1266).
     stroke_scale: bool = true,
+    /// `-strokealign`: the place of the stroke, also for a layer of
+    /// `-strokes` with no `align`.
+    stroke_align: Align = .center,
+    /// The layers of `-strokes` by their align, center, inside, outside,
+    /// and none given: the largest width, or null for no layer.
+    /// `own_width` is true for a layer with the width of the item.
+    layer_width: [4]?f64 = @splat(null),
+    own_width: [4]bool = @splat(false),
 };
+
+/// True for a shape with no inside: its stroke stays on the center.
+pub fn openShape(t: Type, a: *const Attr) bool {
+    return t == .line or (t == .arc and a.arc_style == .arc);
+}
+
+/// How far the stroke of a closed shape goes into it and out of it.
+pub const Span = struct {
+    in: f64,
+    out: f64,
+
+    pub fn of(al: Align, width: f64) Span {
+        return switch (al) {
+            .center => .{ .in = width / 2, .out = width / 2 },
+            .inside => .{ .in = width, .out = 0 },
+            .outside => .{ .in = 0, .out = width },
+        };
+    }
+};
+
+/// The span of the stroke of an item with the outline width `width`. With
+/// layers of `-strokes` that are not all on the center, it is the span
+/// of all of them.
+pub fn strokeSpan(t: Type, a: *const Attr, width: f64) Span {
+    if (openShape(t, a)) return .of(.center, width);
+    if (a.strokes.len == 0) return .of(a.stroke_align, width);
+    var s: Span = .{ .in = 0, .out = 0 };
+    var moved = false;
+    for (a.layer_width, a.own_width, 0..) |lw, own, i| {
+        const w = @max(lw orelse 0, if (own) width else 0);
+        if (lw == null and !own) continue;
+        const al: Align = if (i < 3) @fromBackingInt(@as(@typeInfo(Align).@"enum".tag_type, @intCast(i))) else a.stroke_align;
+        if (al != .center) moved = true;
+        const x: Span = .of(al, w);
+        s = .{ .in = @max(s.in, x.in), .out = @max(s.out, x.out) };
+    }
+    return if (moved) s else .of(.center, width);
+}
 
 /// True when `text` is good path data.
 fn checkPath(text: []const u8) ?void {
@@ -555,9 +605,21 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
             var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
             defer arena.deinit();
             var msg: []const u8 = "bad list";
-            _ = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
-            if (field == .fills) a.fills = text else a.strokes = text;
+            const layers = @import("paintlist.zig").parse(arena.allocator(), text, field == .strokes, scaling, &msg, buf) catch return msg;
+            if (field == .fills) {
+                a.fills = text;
+                return null;
+            }
+            a.strokes = text;
+            a.layer_width = @splat(null);
+            a.own_width = @splat(false);
+            for (layers) |l| {
+                const i: usize = if (l.@"align") |al| @backingInt(al) else 3;
+                if (l.width) |v| a.layer_width[i] = @max(a.layer_width[i] orelse 0, v) else a.own_width[i] = true;
+            }
         },
+        .stroke_align => a.stroke_align = std.meta.stringToEnum(Align, text) orelse
+            return std.fmt.bufPrint(buf, "bad stroke align \"{s}\": must be center, inside, or outside", .{text}) catch "bad stroke align",
         .stroke_scale => a.stroke_scale = options.parseBool(text) orelse return std.fmt.bufPrint(buf, "expected boolean value but got \"{s}\"", .{text}) catch "bad",
         .opacity, .fill_opacity, .stroke_opacity => {
             const v = std.fmt.parseFloat(f64, std.mem.trim(u8, text, " ")) catch return std.fmt.bufPrint(buf, "expected floating-point number but got \"{s}\"", .{text}) catch "bad";

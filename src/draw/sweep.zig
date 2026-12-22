@@ -27,8 +27,9 @@ const P = pathdata.P;
 
 pub const Rule = enum { nonzero, evenodd };
 
-/// Closed rings with their rule. `fillSets` keeps the inside of each set.
-pub const Set = struct { rings: []const []const P, rule: Rule };
+/// Closed rings with their rule. `fillSets` keeps the inside of each set,
+/// or the space around it with `outside`.
+pub const Set = struct { rings: []const []const P, rule: Rule, outside: bool = false };
 
 /// The most sets of one fill: a path and the clips around it.
 pub const max_sets = 32;
@@ -70,29 +71,42 @@ fn lessCut(_: void, a: Cut, b: Cut) bool {
 /// Fills the slab from ya to yb, with no crossing inside, for the
 /// edges of `act`. A span is inside when it is inside each set, by the
 /// winding of the edges of that set and its rule.
-fn slab(gpa: std.mem.Allocator, m: Mesh, edges: []const Edge, act: []const usize, cuts: *std.ArrayListUnmanaged(Cut), ya: f64, yb: f64, sets: []const Set) !void {
+fn slab(gpa: std.mem.Allocator, m: Mesh, edges: []const Edge, act: []const usize, cuts: *std.ArrayListUnmanaged(Cut), ya: f64, yb: f64, sets: []const Set, join: bool) !void {
     if (!(yb > ya)) return;
     const ym = (ya + yb) / 2;
     cuts.clearRetainingCapacity();
     for (act) |k| try cuts.append(gpa, .{ .x = edges[k].xAt(ym), .k = k });
     std.mem.sort(Cut, cuts.items, {}, lessCut);
     var wind: [max_sets]i32 = @splat(0);
+    // With `join`, the left edge of the open run of spans that are inside.
+    var from: ?Edge = null;
+    var open: Edge = undefined;
     for (cuts.items, 0..) |c, i| {
         wind[edges[c.k].set] += edges[c.k].dir;
-        if (i + 1 >= cuts.items.len) continue;
+        if (i + 1 >= cuts.items.len) break;
         const in = for (sets, 0..) |st, n| {
             const w = wind[n];
             const ok = switch (st.rule) {
                 .nonzero => w != 0,
                 .evenodd => @mod(w, 2) != 0,
             };
-            if (!ok) break false;
+            if (ok == st.outside) break false;
         } else true;
-        if (!in) continue;
-        const l = edges[c.k];
+        if (!in) {
+            if (from) |l| try trap(gpa, m, ya, yb, l.xAt(ya), l.xAt(yb), open.xAt(ya), open.xAt(yb));
+            from = null;
+            continue;
+        }
         const r = edges[cuts.items[i + 1].k];
+        if (join) {
+            if (from == null) from = edges[c.k];
+            open = r;
+            continue;
+        }
+        const l = edges[c.k];
         try trap(gpa, m, ya, yb, l.xAt(ya), l.xAt(yb), r.xAt(ya), r.xAt(yb));
     }
+    if (from) |l| try trap(gpa, m, ya, yb, l.xAt(ya), l.xAt(yb), open.xAt(ya), open.xAt(yb));
 }
 
 fn lessF(_: void, a: f64, b: f64) bool {
@@ -107,6 +121,16 @@ pub fn fill(gpa: std.mem.Allocator, rings: []const []const P, rule: Rule, verts:
 /// Appends the triangles of the part of the plane that is inside each
 /// set: a fill in its clips. More than `max_sets` sets is an error.
 pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList(Vertex), indices: *std.ArrayList(u32)) !void {
+    return run(gpa, sets, verts, indices, false);
+}
+
+/// `fillSets` with one trapezoid for each run of spans that meet: a
+/// stroke of many triangles gives fewer triangles.
+pub fn fillJoined(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList(Vertex), indices: *std.ArrayList(u32)) !void {
+    return run(gpa, sets, verts, indices, true);
+}
+
+fn run(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList(Vertex), indices: *std.ArrayList(u32), join: bool) !void {
     if (sets.len == 0) return;
     if (sets.len > max_sets) return error.TooManySets;
     var edges: std.ArrayListUnmanaged(Edge) = .empty;
@@ -189,7 +213,7 @@ pub fn fillSets(gpa: std.mem.Allocator, sets: []const Set, verts: *std.ArrayList
         }
         try sub.append(gpa, yb);
         std.mem.sort(f64, sub.items, {}, lessF);
-        for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, sets);
+        for (sub.items[0 .. sub.items.len - 1], sub.items[1..]) |s0, s1| try slab(gpa, m, edges.items, act.items, &cuts, s0, s1, sets, join);
     }
 }
 
