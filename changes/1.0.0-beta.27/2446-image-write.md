@@ -1,2 +1,2 @@
 <!-- area: Platforms -->
-- **`ztk image write app.img [DEVICE]` writes a disk image to an SD card** (ztk#2446): on Linux, through udisks2 and polkit, with no root. It shows the disk, its size, and its labels and asks before it erases it, refuses a disk that is not removable or that has a partition mounted on a path of the system, and syncs and powers the reader off at the end. `ztk image list` gives the removable disks.
+- **`ztk image list` gives the removable disks** (ztk#2446): on Linux, through udisks2. `ztk image write` is not in this release: it prints an error and writes nothing. Write a card with a card tool, such as Raspberry Pi Imager.

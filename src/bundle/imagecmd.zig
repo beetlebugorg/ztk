@@ -13,6 +13,10 @@
 //! and powers the drive off. `--yes` answers the question, but only with
 //! a DEVICE, so a script never writes a disk that it did not name.
 //!
+//! `write` is off in this release (`write_ready`): it could overwrite a
+//! disk that is in use (ztk#2446). It prints an error and exits with 1
+//! before it opens the image or the bus.
+//!
 //! Linux only: the other systems print a message and exit with 1.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -25,9 +29,15 @@ const linux = std.os.linux;
 const udisks = if (is_linux) @import("../platform/udisks.zig") else struct {};
 const dbus = if (is_linux) @import("../platform/dbus.zig") else struct {};
 
+/// False while `write` can overwrite a disk that is in use (ztk#2446).
+const write_ready = false;
+
 pub const usage =
     \\usage: ztk image list
     \\       ztk image write [--yes] IMAGE [DEVICE]
+    \\
+    \\`write` is not in this release: it prints an error and writes nothing.
+    \\Use a card tool, such as Raspberry Pi Imager. In a later release:
     \\
     \\`write` writes a disk image, such as the SD card of
     \\`ztk bundle --target pi-zero2 -o app.img`, to a removable disk: an SD
@@ -74,6 +84,10 @@ pub fn run(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, ar
         if (yes and dev == null) {
             try err.writeAll("ztk image: --yes needs a DEVICE, so a script names the disk that it erases\n");
             return 2;
+        }
+        if (!write_ready) {
+            try err.writeAll("ztk image: write is not in this release. Nothing was written. Write the image with a card tool, such as Raspberry Pi Imager.\n");
+            return 1;
         }
         return write(io, a, env, words.items[0], dev, yes, err);
     }
@@ -210,4 +224,22 @@ fn write(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, imag
         try err.print("ztk image: {s} is written and synced: eject it before you take the card out\n", .{plan.disk.device});
     }
     return 0;
+}
+
+test "image write is off and writes nothing (ztk#2446)" {
+    if (!is_linux) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    // An address with no bus: a connect gives another error text.
+    var env: std.process.Environ.Map = .init(gpa);
+    defer env.deinit();
+    try env.put("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/bus");
+    var out: Io.Writer.Allocating = .init(gpa);
+    defer out.deinit();
+    var err: Io.Writer.Allocating = .init(gpa);
+    defer err.deinit();
+    const code = try run(std.testing.io, arena.allocator(), &env, &.{ "write", "--yes", "/dev/null", "/dev/sdz" }, &out.writer, &err.writer);
+    try std.testing.expectEqual(1, code);
+    try std.testing.expect(std.mem.startsWith(u8, err.written(), "ztk image: write is not in this release."));
 }

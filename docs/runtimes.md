@@ -166,13 +166,7 @@ This writes `app.img`, an image of an SD card for the Raspberry Pi Zero 2 W. Wri
 
 `--wifi DIR` puts the Wi-Fi of the board on the card. The folder can have `ssid` and `pass`, the name and the password of the network, and the firmware of the Wi-Fi chip: `43430b0.bin`, `43430b0.txt`, and `43430b0.clm_blob`. ztk does not ship that firmware. The password goes only into the file `WIFI.TXT` of the card, never into the app, an error, or the output of the command. The kernel reads the app and the Wi-Fi from the card at each start, so one kernel serves each card. The app reads none of these files: its files are those of its zip.
 
-On Linux, `ztk image write app.img` writes the image to the card in a reader:
-
-```sh
-ztk image write app.img
-```
-
-It takes the one removable disk, or the DEVICE that you give (`ztk image list` gives them), shows the disk, its size, and the labels on it, and asks before it erases it. It never writes a disk that is not removable or that has a partition mounted on a path of the system. It uses udisks2, which asks for the password of an administrator when the system wants it, and it powers the reader off at the end, so the card can come out.
+`ztk image write` is not in this release: it prints an error and writes nothing. On Linux, `ztk image list` gives the removable disks.
 
 ## See also
 
