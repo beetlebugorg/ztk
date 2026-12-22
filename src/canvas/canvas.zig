@@ -1003,7 +1003,7 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
     b.clip = item_clip;
     var pt: Painter = .{ .w = w, .b = b, .xf = .{ .ox = ox, .oy = oy, .s = s, .clip = item_clip }, .fg = st.color, .gpa = app.gpa };
     for (d.artboards.map.values()) |ab| {
-        if (ab.visible) if (ab.fill) |c| try pt.solidBox(ab.box, c);
+        if (ab.visible and ab.hasBox()) if (ab.fill) |c| try pt.solidBox(ab.box, c);
     }
     const fr = app.anim_frame;
     const now = if (fr) |f| f.time_us else 0;
