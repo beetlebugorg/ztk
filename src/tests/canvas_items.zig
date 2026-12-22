@@ -210,3 +210,19 @@ test "canvas items: a scale factor of zero is an error" {
         .{ "err {.c scale l 0 0 0 x}", "{expected floating-point number but got \"x\"} {TCL VALUE NUMBER}" },
     });
 }
+
+test "canvas items: a canvas is no window item of itself" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval("toplevel .t; button .c.b; button .d");
+    try expectBoth(&h, &.{
+        .{ "err {.c create window 10 10 -window .c}", "{can't use .c in a window item of this canvas} {TK GEOMETRY HIERARCHY}" },
+        .{ ".c delete all; .c create window 1 1 -tags w; err {.c itemconfigure w -window .c}", "{can't use .c in a window item of this canvas} {TK GEOMETRY HIERARCHY}" },
+        .{ ".c itemcget w -window", "" },
+        .{ "err {.c itemconfigure w -window .t}", "{can't use .t in a window item of this canvas} {TK GEOMETRY HIERARCHY}" },
+        .{ "err {.c itemconfigure w -window .nosuch}", "{bad window path name \".nosuch\"} {TK LOOKUP WINDOW .nosuch}" },
+        .{ ".c itemconfigure w -window .c.b; .c itemconfigure w -window .d; .c itemcget w -window", ".d" },
+    });
+}
