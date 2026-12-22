@@ -241,6 +241,17 @@ pub const DragData = struct {
     /// The drag picture for the drag of the system, or null for the
     /// picture of the platform (ztk#736).
     image: ?DragImage = null,
+    /// Runs the event loop of the core during the drag. A backend with
+    /// its own modal loop does not use it.
+    pump: ?DragPump = null,
+};
+
+/// One pass of the event loop of the core, which can wait. False when the
+/// loop cannot go on: the drag ends with no action. A script can run in
+/// it, so the window of the drag can be gone after the call.
+pub const DragPump = struct {
+    ctx: *anyopaque,
+    call: *const fn (ctx: *anyopaque) bool,
 };
 
 /// The picture of a drag of the system: the dragged items as the core

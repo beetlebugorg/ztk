@@ -8,12 +8,13 @@
 //! A widget of the list accepts the types of its entry (`*` is both). The
 //! window of its toplevel accepts the union of the types of its widgets,
 //! through `dropTypes` of the platform. X11 and Wayland call the
-//! function of `setDropTest` during the drag, for the types of the widget
-//! under the pointer. Elsewhere in the window, the source gets the answer that no
-//! drop is possible. A `drop` event of the backend goes to the widget at
-//! its point, or to the nearest parent on the list, as virtual events
-//! with the data in `%D` and `%d`: `<<DropEnter>>` and `<<DropLeave>>`
-//! when the drag comes to a target and goes from it, `<<DropPosition>>` as it moves, and at the drop
+//! function of `setDropTest` during the drag, for the types of the
+//! widget under the pointer. Elsewhere in the window, the source gets
+//! the answer that no drop is possible. A `drop` event of the backend
+//! goes to the widget at its point, or to the nearest parent on the
+//! list, as virtual events with the data in `%D` and `%d`:
+//! `<<DropEnter>>` and `<<DropLeave>>` when the drag comes to a target
+//! and goes from it, `<<DropPosition>>` as it moves, and at the drop
 //! `<<Drop:DND_Files>>` or `<<Drop:DND_Text>>`, then `<<Drop>>`. The data
 //! of files is a list of the full host paths, with `/` between the
 //! parts, and the data of text is the text. `%x` and `%y` are in the
@@ -401,6 +402,8 @@ pub const State = struct {
     /// The path of the target under the drag, or empty.
     over: []u8 = &.{},
     session: ?Session = null,
+    /// A drag of the system (`dragStart`) runs.
+    system: bool = false,
     /// A refused or cancelled drag on its way back to the source, from
     /// the pointer at `back_x`, `back_y` since `back_us`.
     back: ?Session = null,
@@ -629,6 +632,22 @@ fn deliverDrops(app: *App) void {
     for (drops.items) |ev| app.handleEvent(ev);
 }
 
+/// The event loop of the app during a drag of the system.
+const Pump = struct {
+    app: *App,
+    err: ?ztcl.Error = null,
+
+    fn call(ctx: *anyopaque) bool {
+        const p: *Pump = @ptrCast(@alignCast(ctx));
+        const worked = p.app.doOneEvent(true) catch |e| {
+            p.err = e;
+            return false;
+        };
+        // After `destroy .`, the program ends with no wait for the target.
+        return p.app.lookup(".") != null and (worked or p.app.canWait());
+    }
+};
+
 /// Runs `-command` with the action appended.
 fn finish(app: *App, command: []const u8, action: plat.DragAction) void {
     if (command.len == 0) return;
@@ -687,9 +706,19 @@ pub fn cmdDnd(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.
     if (app.platform.vtable.dragStart) |f| if (app.dnd.injecting == 0) {
         d.image = systemPicture(app, w, items, gx, gy, image, @floatCast(win.scale)) catch null;
         defer if (d.image) |im| app.gpa.free(im.pixels);
+        // The timers of the app run during the drag, so another drag can
+        // start: the open one stays as it is.
+        if (app.dnd.system) return .{ .str = "" };
+        app.dnd.system = true;
+        defer app.dnd.system = false;
+        const own = try app.gpa.dupe(u8, command);
+        defer app.gpa.free(own);
+        var pump: Pump = .{ .app = app };
+        d.pump = .{ .ctx = &pump, .call = Pump.call };
         const action = f(app.platform.ptr, win, d);
+        if (pump.err) |e| return e;
         deliverDrops(app);
-        finish(app, command, action);
+        finish(app, own, action);
         return .{ .str = @tagName(action) };
     };
     // An in-app drag. Each motion of the source calls the command again,

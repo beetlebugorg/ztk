@@ -440,3 +440,49 @@ test "dnd: a list that is a drop target shows the insert line at the gap nearest
     try h.update();
     try t.expect(insertLineY(&h, 100) == null);
 }
+
+test "dnd: timers run during a drag of the system, and a script can destroy its window" {
+    const Drag = struct {
+        const plat = @import("../platform/platform.zig");
+        var app: *@import("../app.zig").App = undefined;
+
+        /// A drag that ends when the script sets `done`.
+        fn start(_: *anyopaque, _: *plat.Window, d: plat.DragData) plat.DragAction {
+            const p = d.pump.?;
+            for (0..1000) |_| {
+                if (!p.call(p.ctx)) return .none;
+                const v = app.it.eval("set ::done") catch return .none;
+                if ((v.asInt() orelse 0) == 1) return .move;
+            }
+            return .none;
+        }
+    };
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    Drag.app = h.app;
+    var vtable = h.app.platform.vtable.*;
+    vtable.dragStart = Drag.start;
+    const old = h.app.platform.vtable;
+    h.app.platform.vtable = &vtable;
+    defer h.app.platform.vtable = old;
+    _ = try h.eval(
+        \\toplevel .t
+        \\label .t.l -text x
+        \\pack .t.l
+        \\set ::log {}
+        \\set ::done 0
+        \\after 1 {lappend ::log [ztk::dnd drag .t.l -text again -command {lappend ::log no}]}
+        \\after 2 {destroy .t.l; lappend ::log gone}
+        \\after 3 {destroy .t; update; set ::done 1}
+    );
+    _ = try h.eval("update idletasks");
+    try t.expectEqualStrings("move", try h.eval("ztk::dnd drag .t.l -text data -move 1 -command {lappend ::log end}"));
+    // The second drag gives an empty string and runs no command.
+    try t.expectEqualStrings("{} gone end move", try h.eval("set ::log"));
+    _ = try h.eval("label .l -text x; pack .l; update; set ::done 0; after 1 {set ::done 1}");
+    try t.expectEqualStrings("move", try h.eval("ztk::dnd drag .l -text data"));
+    // The end of the app ends the drag.
+    _ = try h.eval("set ::done 0; after 1 {destroy .}; after 60000 {set ::done 1}");
+    try t.expectEqualStrings("none", try h.eval("ztk::dnd drag .l -text data"));
+}

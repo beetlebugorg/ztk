@@ -10,6 +10,8 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 - The desktop gets no notification from ztk. `ztk::toast` shows a short message at the bottom of the window.
 - `tk_messageBox`, `tk_chooseColor`, and `tk fontchooser` show the dialogs that ztk draws, with the same look on each desktop.
 - `wm attributes -topmost` keeps its value on Wayland and does not change the window.
+- `ztk::dnd drag` on Wayland stops the timers and the frames of the app until the drag ends. On X11 they go on.
+- A drop from another app on Wayland stops the app until its data is there, 10 seconds at most.
 - On GNOME and weston, the title bar that ztk draws has no shadow and no round corners.
 
 ## The look
@@ -21,6 +23,10 @@ These parts of Tk and ztk do not work on Linux, or work in a smaller form. Each 
 - The menus do not show the `-image` of an entry.
 
 ## X11
+
+A drop from another app, also from another ztk app, is always a copy, on X11 and on Wayland. After a move, the other app deletes its data, and a `<<Drop>>` script cannot say that it wants that. A drag between widgets of one app is a move with `-move 1`.
+
+After the release of the button, a drag out of a window waits 10 seconds for a target that gives no answer, and 60 seconds in all. The app runs in that time.
 
 The X11 client has no menus outside the window, no input method, no tray, and no file dialog of the desktop. Use a Wayland session for these parts.
 
