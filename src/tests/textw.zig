@@ -1517,3 +1517,40 @@ test "textw: a delete turns the order of the right-gravity marks around (ztk#250
         .{ ".t delete 1.1 1.3; M", "b d g c a f e h" },
     });
 }
+
+test "textw: search -regexp matches by lines as Tk does (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end \"xaab\\nab b\\nb\\nqb\"; proc Z args {.t search {*}[lrange $args 0 end-1] -count ::c -regexp -- [lindex $args end] 1.0}; proc S args {list [Z {*}$args] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S (?s)a.*b", "1.1 3" },
+        .{ "S -all (?s)a.*b", "{1.1 2.0} {3 4}" },
+        .{ "S -backwards (?s)a.*b", "2.0 4" },
+        .{ "S -nolinestop a.*b", "1.1 3" },
+        .{ "S (?s)a.*q", "1.1 12" },
+        .{ "S (?s)a.+", "1.1 14" },
+        .{ "S -all -nolinestop {[^z]*b}", "{1.0 1.4} {4 10}" },
+        .{ ".t delete 1.0 end; .t insert end x\\nb\\nb\\nb; S (?s)x.*b", "1.0 7" },
+        .{ ".t delete 1.0 end; .t insert end xq\\nab\\nab\\n\\nab; S (?s)q.*b", "1.1 7" },
+        .{ "S {(ab\\n)+}", "2.0 6" },
+        .{ "S {b\\n\\n?}", "2.1 2" },
+    });
+    // One line more can make the match no longer when the match before
+    // ended at the end of its last line. Two in a row end the search.
+    _ = try h.eval(".t delete 1.0 end; .t insert end a\\nb\\nc\\nd\\ne\\nf\\ng\\nh\\ni\\nj");
+    try expectEvals(&h, &.{
+        .{ "S {a\\n(b\\n)?(c\\nd\\n)?}", "1.0 8" },
+        .{ "S {a\\n(b\\nc\\n)?}", "1.0 6" },
+        .{ "S {a\\n(b\\nc\\nd\\n)?}", "1.0 2" },
+        .{ "S {a\\n(b\\n)?(c\\n)?(d\\n)?(e\\nf\\ng\\nh\\n)?}", "1.0 8" },
+        .{ "S {a\\nb(\\nc\\nd)?}", "1.0 3" },
+        .{ "S {(a\\n|a\\nb\\nc|a\\nb\\nc\\nd\\n)}", "1.0 8" },
+    });
+    // A match over many lines takes doubling steps.
+    _ = try h.eval(".t delete 1.0 end; .t insert end [string repeat ab\\n 3000]z");
+    try expectEvals(&h, &.{
+        .{ "S {(ab\\n)+}", "1.0 9000" },
+        .{ "S {(?s)a.*z}", "1.0 9001" },
+    });
+}
