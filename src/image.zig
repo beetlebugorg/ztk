@@ -15,6 +15,7 @@ const png = @import("base/png.zig");
 const imagefile = @import("imagefile.zig");
 const geom = @import("base/geom.zig");
 const options = @import("options.zig");
+const kinds = @import("kinds.zig");
 const App = @import("app.zig").App;
 const icon_mod = @import("icon.zig");
 const Value = ztcl.Value;
@@ -43,6 +44,11 @@ pub const Photo = struct {
     gamma: f64 = 1.0,
     /// The option -metadata of Tk 9: a dict, owned.
     metadata: []u8 = &.{},
+    /// The kinds of -data, -format, and -metadata (`kinds.zig`): -data can
+    /// be a byte array, and the others a list. Owned.
+    data_kinds: []u8 = &.{},
+    format_kinds: []u8 = &.{},
+    metadata_kinds: []u8 = &.{},
     /// Counts up at each change of the pixels.
     version: u32 = 0,
     /// The size that the widgets of the image last asked for: `changed`
@@ -105,6 +111,20 @@ pub const Photo = struct {
         gpa.free(p.format);
         gpa.free(p.palette);
         gpa.free(p.metadata);
+        gpa.free(p.data_kinds);
+        gpa.free(p.format_kinds);
+        gpa.free(p.metadata_kinds);
+    }
+
+    /// Keeps the text and the kinds of an option.
+    fn keep(gpa: std.mem.Allocator, it: *ztcl.Interp, text: *[]u8, word: *[]u8, v: Value) !void {
+        const t = try gpa.dupe(u8, try it.str(v));
+        errdefer gpa.free(t);
+        const k = try kinds.of(gpa, v);
+        gpa.free(text.*);
+        gpa.free(word.*);
+        text.* = t;
+        word.* = k;
     }
 
     /// Changes the size and keeps the pixels that fit. New pixels are clear.
@@ -403,7 +423,14 @@ const bitmap_defaults = [_][]const u8{ "", "", "", "#000000", "", "" };
 
 fn bitmapRow(a: std.mem.Allocator, b: *const Bitmap, i: usize) ztcl.Error!Value {
     const row = [_]Value{ .{ .str = bitmap_opts[i] }, .{ .str = "" }, .{ .str = "" }, .{ .str = bitmap_defaults[i] }, .{ .str = try a.dupe(u8, b.opts[i]) } };
-    return ztcl.value.newList(a, &row);
+    return textRow(a, &row);
+}
+
+/// A row of `configure` as one text: Tk makes the rows of a bitmap, and
+/// the rows of a photo but -data, -format, and -metadata, with the older
+/// option table (Tk_ConfigureInfo), which gives text (ztk#2515).
+fn textRow(a: std.mem.Allocator, row: []const Value) ztcl.Error!Value {
+    return .{ .str = try ztcl.value.listToString(a, row) };
 }
 
 /// The bits of an XBM text: width, height, and one bit for each pixel,
@@ -626,7 +653,7 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl
         if (argv.len == 2) {
             const items = try a.alloc(Value, bitmap_opts.len);
             for (items, 0..) |*slot, i| slot.* = try bitmapRow(a, b, i);
-            return ztcl.value.wrapList(a, items);
+            return textRow(a, items);
         }
         if (argv.len == 3) return bitmapRow(a, b, try bitmapOption(it, try it.str(argv[2])));
         try configureBitmap(app, it, p, argv[2..]);
@@ -976,9 +1003,7 @@ fn mergeMeta(it: *ztcl.Interp, p: *Photo, m: imagefile.gif.Meta) ztcl.Error!void
     if (words.items.len == 3) return;
     const v = try it.evalWords(words.items);
     const gpa = App.of(it).gpa;
-    const text = try gpa.dupe(u8, try it.str(v));
-    gpa.free(p.metadata);
-    p.metadata = text;
+    try Photo.keep(gpa, it, &p.metadata, &p.metadata_kinds, v);
 }
 
 /// Where the bytes of an image come from, for the messages of Tk: a file
@@ -1153,8 +1178,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             p.file = try gpa.dupe(u8, v);
             file_set = true;
         } else if (std.mem.eql(u8, name, "-data")) {
-            gpa.free(p.data);
-            p.data = try gpa.dupe(u8, v);
+            try Photo.keep(gpa, it, &p.data, &p.data_kinds, args[k + 1]);
             data_set = true;
         } else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) {
             const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
@@ -1168,8 +1192,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             // The decoder finds the format from the data; the options of
             // svg set the size of an SVG image.
             format_set = true;
-            gpa.free(p.format);
-            p.format = try gpa.dupe(u8, v);
+            try Photo.keep(gpa, it, &p.format, &p.format_kinds, args[k + 1]);
         } else if (std.mem.eql(u8, name, "-gamma")) {
             const g = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
             // A gamma that is not positive is 1, as in Tk.
@@ -1179,8 +1202,7 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             p.palette = try gpa.dupe(u8, v);
         } else if (std.mem.eql(u8, name, "-metadata")) {
             try checkMetadata(it, args[k + 1]);
-            gpa.free(p.metadata);
-            p.metadata = try gpa.dupe(u8, v);
+            try Photo.keep(gpa, it, &p.metadata, &p.metadata_kinds, args[k + 1]);
         } else unreachable;
     }
     // The -format of an earlier call applies too.
@@ -1269,24 +1291,35 @@ fn photoOption(it: *ztcl.Interp, given: []const u8) ztcl.Error![]const u8 {
 fn photoInfo(it: *ztcl.Interp, p: *Photo, name: []const u8) ztcl.Error!Value {
     const a = it.alloc();
     const def: []const u8 = if (std.mem.eql(u8, name, "-gamma")) "1" else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) "0" else if (std.mem.eql(u8, name, "-density")) "1" else "";
-    return ztcl.value.newList(a, &.{ .{ .str = name }, Value.empty, Value.empty, .{ .str = def }, try photoCget(it, p, name) });
+    const row = [_]Value{ .{ .str = name }, Value.empty, Value.empty, .{ .str = def }, try photoCget(it, p, name) };
+    // -data, -format, and -metadata are not in the older table.
+    for ([_][]const u8{ "-data", "-format", "-metadata" }) |n| if (std.mem.eql(u8, n, name)) {
+        const kept = if (n[1] == 'd') p.data else if (n[1] == 'f') p.format else p.metadata;
+        if (kept.len > 0) return ztcl.value.newList(a, &row);
+    };
+    return textRow(a, &row);
 }
 
 fn photoCget(it: *ztcl.Interp, p: *Photo, given: []const u8) ztcl.Error!Value {
     const a = it.alloc();
     const name = try photoOption(it, given);
     if (std.mem.eql(u8, name, "-file")) return .{ .str = try a.dupe(u8, p.file) };
-    if (std.mem.eql(u8, name, "-data")) return .{ .str = try a.dupe(u8, p.data) };
-    if (std.mem.eql(u8, name, "-width")) return .{ .int = p.set_w };
-    if (std.mem.eql(u8, name, "-height")) return .{ .int = p.set_h };
+    if (std.mem.eql(u8, name, "-data")) return kinds.restore(it, try a.dupe(u8, p.data), p.data_kinds);
+    if (std.mem.eql(u8, name, "-width")) return .{ .str = try std.fmt.allocPrint(a, "{d}", .{p.set_w}) };
+    if (std.mem.eql(u8, name, "-height")) return .{ .str = try std.fmt.allocPrint(a, "{d}", .{p.set_h}) };
     if (std.mem.eql(u8, name, "-density")) return .{ .int = p.density };
-    if (std.mem.eql(u8, name, "-format")) return .{ .str = try a.dupe(u8, p.format) };
+    if (std.mem.eql(u8, name, "-format")) return blk: {
+        const text = try a.dupe(u8, p.format);
+        // The reader of Tk 9.1 makes a list of the format of an image with
+        // data or a file (ztk#2515).
+        break :blk if (it.tcl9() and (p.data.len > 0 or p.file.len > 0)) kinds.restoreList(it, text, p.format_kinds) else kinds.restore(it, text, p.format_kinds);
+    };
     if (std.mem.eql(u8, name, "-palette")) return .{ .str = try a.dupe(u8, p.palette) };
-    if (std.mem.eql(u8, name, "-metadata")) return .{ .str = try a.dupe(u8, p.metadata) };
+    if (std.mem.eql(u8, name, "-metadata")) return kinds.restoreList(it, try a.dupe(u8, p.metadata), p.metadata_kinds);
     if (std.mem.eql(u8, name, "-gamma")) {
         // Tcl_PrintDouble: a whole number keeps its ".0".
         if (p.gamma == @trunc(p.gamma) and @abs(p.gamma) < 1e15) return .{ .str = try std.fmt.allocPrint(a, "{d}.0", .{p.gamma}) };
-        return .{ .double = p.gamma };
+        return .{ .str = try (Value{ .double = p.gamma }).toStr(a) };
     }
     unreachable;
 }
