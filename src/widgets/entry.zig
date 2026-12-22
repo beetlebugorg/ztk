@@ -1233,6 +1233,52 @@ fn evalGlobalErr(app: *App, script: Value) ztcl.Error![]const u8 {
     return try it.alloc().dupe(u8, try it.str(v));
 }
 
+/// Runs a script of a validation and gives its result, or null after an
+/// error. The error of an edit of a ttk entry is the error of the command
+/// that edits, as in wish: it stays in the result, and `var_failed` is
+/// set. Each other error goes to the background error handler.
+fn runValidation(w: *Widget, script: Value, r: Reason) ?[]const u8 {
+    if (!(w.class.ttk and (r == .insert or r == .delete))) return evalGlobal(w.app, script);
+    const res = evalGlobalErr(w.app, script) catch |e| {
+        if (w.life != .dead and e == error.TclError) dataOf(w).var_failed = true;
+        return null;
+    };
+    // An edit in the script can have failed with the error caught.
+    if (w.life != .dead) dataOf(w).var_failed = false;
+    return res;
+}
+
+/// The error of a `-validatecommand` whose result is not a boolean.
+fn notBoolean(w: *Widget, res: []const u8, r: Reason) void {
+    const e = w.app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res});
+    if (w.class.ttk and (r == .insert or r == .delete)) {
+        if (e == error.TclError) dataOf(w).var_failed = true;
+    } else w.app.backgroundError(e);
+}
+
+/// Gives the error of the last edit: a trace of `-textvariable`, or the
+/// validation of a ttk entry. The message is in the result already.
+pub fn checkEdit(w: *Widget) ztcl.Error!void {
+    if (w.life != .dead and dataOf(w).var_failed) return error.TclError;
+}
+
+/// `checkEdit` after the delete of a selection that new text replaces. A
+/// classic entry inserts the text also after an error of the delete, and
+/// only an error of the insert counts, as in wish.
+fn checkReplace(w: *Widget) ztcl.Error!void {
+    if (w.class.ttk) return checkEdit(w);
+    try dropError(w);
+}
+
+/// Ends the error of the last edit with no report, as `catch` does. In
+/// wish the bindings of a paste, of `<<Clear>>`, and of a cut of a ttk
+/// entry catch the error of their edit.
+fn dropError(w: *Widget) ztcl.Error!void {
+    if (w.life == .dead or !dataOf(w).var_failed) return;
+    dataOf(w).var_failed = false;
+    try w.app.it.finishError();
+}
+
 /// `EntryValidateChange` of Tk: runs `-validatecommand` for a change and
 /// `-invalidcommand` when the change is not valid.
 pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i64, r: Reason) Code {
@@ -1258,27 +1304,11 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
     const a = app.it.alloc();
     var code: Code = .err;
     if (scriptOf(w, a, vcmd, change, new, index, r)) |script| {
-        // An error of the script of a ttk entry is the error of the
-        // command that edits, and turns the validation off, as in wish.
-        if (w.class.ttk and (r == .insert or r == .delete)) {
-            if (evalGlobalErr(app, script)) |res| {
-                if (w.life == .dead) return .err;
-                if (options.parseBool(res)) |ok| {
-                    code = if (ok) .ok else .brk;
-                } else {
-                    app.backgroundError(app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res}));
-                }
-            } else |e| {
-                if (e == error.OutOfMemory) return .err;
-                d.var_failed = true;
-            }
-        } else if (evalGlobal(app, script)) |res| {
+        if (runValidation(w, script, r)) |res| {
             if (w.life == .dead) return .err;
             if (options.parseBool(res)) |ok| {
                 code = if (ok) .ok else .brk;
-            } else {
-                app.backgroundError(app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res}));
-            }
+            } else notBoolean(w, res, r);
         }
     } else |_| {}
     if (w.life == .dead) return .err;
@@ -1290,7 +1320,7 @@ pub fn validateChange(w: *Widget, change: []const u8, new: []const u8, index: i6
             validateOff(w);
         } else if (slot(w, "-invalidcommand")) |inv| if (inv.text.len > 0) {
             if (scriptOf(w, a, inv, change, new, index, r)) |script| {
-                if (evalGlobal(app, script) == null) {
+                if (runValidation(w, script, r) == null) {
                     code = .err;
                     if (w.life != .dead) validateOff(w);
                 }
@@ -1502,7 +1532,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             // it moves it right, as in `wish` (entry-7.9 of Tk).
             if (left > index) keepLeft(w, left + (std.unicode.utf8CountCodepoints(text) catch 0));
         }
-        if (w.life != .dead and d.var_failed) return error.TclError;
+        try checkEdit(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "delete")) {
@@ -1522,7 +1552,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             // the first in view, as in `wish` (entry-8.15 to 8.17 of Tk).
             if (last > first and left > first) keepLeft(w, if (left >= last) left - (last - first) else first);
         }
-        if (w.life != .dead and d.var_failed) return error.TclError;
+        try checkEdit(w);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "icursor")) {
@@ -2016,6 +2046,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const normal = isNormal(w);
     const e = &d.edit;
     const a = it.alloc();
+    d.var_failed = false;
     switch (act) {
         .focusin, .focusout => {
             // The focus shows the caret and keeps the view, as in `wish`.
@@ -2073,6 +2104,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
         if (act == .click and normal and e.len() > 0 and inside(ar.clear, x, y)) {
             record(w, false);
             deleteChars(w, 0, e.len());
+            try checkEdit(w);
             return Value.empty;
         }
         const idx = indexAtX(w, x);
@@ -2155,12 +2187,16 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             record(w, false);
             // One grapheme cluster (UAX #29) before the caret.
             if (e.caret > 0 or e.hasSelection()) deleteSelOr(w, e.prevCluster(e.caret), e.caret);
+            if (w.life == .dead) return Value.empty;
+            try checkEdit(w);
             e.anchor = e.caret;
             return Value.empty;
         },
         .delete => if (normal) {
             record(w, false);
             deleteSelOr(w, e.caret, e.nextCluster(e.caret));
+            if (w.life == .dead) return Value.empty;
+            try checkEdit(w);
             e.anchor = e.caret;
             return Value.empty;
         },
@@ -2174,11 +2210,14 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
                 if (e.hasSelection() and (w.class.ttk or (e.caret >= e.sel_first and e.caret <= e.sel_last))) {
                     deleteSel(w);
                     if (w.life == .dead) return Value.empty;
+                    try checkReplace(w);
                 }
                 if (!e.hasSelection() and spell_mod.isSeparator(text)) autocorrect(w);
                 if (w.life == .dead) return Value.empty;
+                try checkEdit(w);
                 insertChars(w, e.caret, try a.dupe(u8, text));
                 if (w.life == .dead) return Value.empty;
+                try checkEdit(w);
                 e.anchor = e.caret;
                 return Value.empty;
             }
@@ -2189,6 +2228,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (act == .cut and normal) {
                 record(w, false);
                 deleteChars(w, e.sel_first, e.sel_last);
+                if (w.class.ttk) try dropError(w) else try checkEdit(w);
             }
             return Value.empty;
         },
@@ -2199,12 +2239,18 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             // The paste of Tk on a windowing system other than x11 replaces the selection.
             if (e.hasSelection()) deleteSel(w);
             if (w.life == .dead) return Value.empty;
+            // An error of the delete ends the paste of a ttk entry.
+            const stop = w.class.ttk and d.var_failed;
+            try dropError(w);
+            if (stop) return Value.empty;
             insertChars(w, e.caret, text);
+            try dropError(w);
             return Value.empty;
         },
         .clear => if (normal and e.hasSelection()) {
             record(w, false);
             deleteChars(w, e.sel_first, e.sel_last);
+            try dropError(w);
             return Value.empty;
         },
         .undo, .redo => {
@@ -2222,8 +2268,10 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             record(w, false);
             deleteChars(w, first, last);
             if (w.life == .dead) return Value.empty;
+            try checkEdit(w);
             insertChars(w, first, text);
             if (w.life == .dead) return Value.empty;
+            try checkEdit(w);
             e.moveTo(@min(first + (std.unicode.utf8CountCodepoints(text) catch text.len), e.len()), false);
             d.typing = false;
             return Value.empty;

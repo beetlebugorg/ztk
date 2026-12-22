@@ -332,3 +332,65 @@ test "entry2: an edit key replaces the selection of a ttk entry, wherever the in
     // A classic entry keeps a selection that does not hold the cursor.
     try t.expectEqualStrings("helloX 6 1", try h.eval("key entry end <Key-X> {expr 1}"));
 }
+
+test "entry2: an error of the validation of a ttk entry is the error of the edit, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set bg {}; proc bgerror {m} {lappend ::bg $m}
+        \\proc run {c v {i {}}} {
+        \\    set ::bg {}
+        \\    $c .e; pack .e; .e insert 0 abc; focus .e
+        \\    set r {}
+        \\    foreach cmd {{.e insert end d} {.e delete 0} {event generate .e <Key-x>}} {
+        \\        .e configure -validate key -validatecommand $v -invalidcommand $i
+        \\        lappend r [catch $cmd m] $m; update; lappend r [.e get] [.e cget -validate]
+        \\    }
+        \\    destroy .e
+        \\    return "$r / $::bg"
+        \\}
+    );
+    for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c| {
+        var buf: [128]u8 = undefined;
+        const bad = "{expected boolean value but got \"no bool\"}";
+        try t.expectEqualStrings("1 boom abc none 1 boom abc none 0 {} abc none / boom", try h.eval(try std.fmt.bufPrint(&buf, "run {s} {{error boom}}", .{c})));
+        try t.expectEqualStrings("1 " ++ bad ++ " abc none 1 " ++ bad ++ " abc none 0 {} abc none / " ++ bad, try h.eval(try std.fmt.bufPrint(&buf, "run {s} {{set x {{no bool}}}}", .{c})));
+        try t.expectEqualStrings("1 inv abc none 1 inv abc none 0 {} abc none / inv", try h.eval(try std.fmt.bufPrint(&buf, "run {s} {{expr 0}} {{error inv}}", .{c})));
+    }
+    // The error of an edit that the script catches is not the error of
+    // the outer edit.
+    try t.expectEqualStrings("0 {} q", try h.eval("ttk::entry .f -textvariable fv -validate key -validatecommand {catch {.f insert end q}; expr 1}; list [catch {.f insert 0 a} m] $m [.f get]"));
+    // The error of a write trace of -textvariable comes from the key binding too.
+    try t.expectEqualStrings("{can't set \"kv\": kam}", try h.eval("set bg {}; entry .k -textvariable kv; pack .k; trace add variable kv write {error kam; list}; focus .k; update; event generate .k <Key-a>; update; set bg"));
+    // With a selection, a key of a classic entry inserts also when the
+    // delete gives an error, and only the insert reports it. A ttk entry
+    // stops after the delete.
+    _ = try h.eval("proc sel {c ev} {set ::bg {}; set ::sv abcd; clipboard clear; clipboard append PP; $c .s -textvariable sv; pack .s; focus .s; update; trace add variable ::sv write {error nope; list}; .s selection range 0 2; .s icursor 1; event generate .s $ev; update; set r [list [.s get] [.s index insert] $::bg]; destroy .s; unset ::sv; return $r}");
+    for ([_][3][]const u8{
+        .{ "entry <Key-x>", "xcd 1", "sv" },
+        .{ "spinbox <Key-x>", "xcd 1", "sv" },
+        .{ "ttk::entry <Key-x>", "cd 0", "sv" },
+        .{ "ttk::spinbox <Key-x>", "cd 0", "sv" },
+        .{ "ttk::combobox <Key-x>", "cd 0", "sv" },
+    }) |x| {
+        var buf: [64]u8 = undefined;
+        var want: [64]u8 = undefined;
+        try t.expectEqualStrings(try std.fmt.bufPrint(&want, "{s} {{{{can't set \"{s}\": nope}}}}", .{ x[1], x[2] }), try h.eval(try std.fmt.bufPrint(&buf, "sel {s}", .{x[0]})));
+    }
+    // A paste, a clear, and a cut of a ttk entry report no error, and an
+    // error of the delete ends the paste of a ttk entry.
+    for ([_][2][]const u8{
+        .{ "entry <<Paste>>", "PPcd 2 {}" },
+        .{ "entry <<Clear>>", "cd 0 {}" },
+        .{ "entry <<Cut>>", "cd 0 {{can't set \"sv\": nope}}" },
+        .{ "ttk::entry <<Paste>>", "cd 0 {}" },
+        .{ "ttk::entry <<Clear>>", "cd 0 {}" },
+        .{ "ttk::entry <<Cut>>", "cd 0 {}" },
+    }) |x| {
+        var buf: [64]u8 = undefined;
+        try t.expectEqualStrings(x[1], try h.eval(try std.fmt.bufPrint(&buf, "sel {s}", .{x[0]})));
+    }
+    // The error of `validate` is the error of the command, with no bgerror.
+    try t.expectEqualStrings("1 fo3 {}", try h.eval("set bg {}; ttk::entry .v -validate focusout -validatecommand {error fo3}; set r [list [catch {.v validate} m] $m]; update; lappend r $bg"));
+}
