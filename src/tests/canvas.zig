@@ -3034,7 +3034,7 @@ test "canvas fault: a paint with an empty -stops makes no stop" {
     defer h.deinit();
     try expectAll(&h, &.{
         .{ "canvas .c; pack .c; .c paint create p -stops {}; .c paint cget p -stops", "" },
-        .{ ".c create rectangle 0 0 50 50 -fills {p} -strokes {p}; update; .c paint configure p -stops {0 red 1 blue}; update; .c paint configure p -stops {}; update; .c paint cget p -stops", "" },
+        .{ ".c create rectangle 0 0 50 50 -fills {{paint p}} -strokes {{paint p width 2}}; update; .c paint configure p -stops {0 red 1 blue}; update; .c paint configure p -stops {}; update; .c paint cget p -stops", "" },
         .{ "expr {[string length [.c svg]] > 0}", "1" },
     });
 }
@@ -3077,6 +3077,36 @@ test "canvas fault: the -command of the editor turns the editor off or destroys 
             };
             try t.expectEqualStrings("1", try h.eval("set n"));
             try t.expectEqualStrings("0", try h.eval("expr {[winfo exists .c] ? [llength [.c find withtag ztk::marquee]] : 0}"));
+            try h.update();
+        }
+    }
+}
+
+test "canvas fault: a trace turns the editor off during an undo, a redo, or a drag" {
+    for ([_][]const u8{
+        "ztk::canvas select .c off",
+        "ztk::canvas select .c -tag q$::n; .c addtag q$::n all",
+        "ztk::canvas select .c off; ztk::canvas select .c -tag q$::n; .c addtag q$::n all",
+    }) |body| {
+        for ([_][]const u8{
+            ".c history undo",
+            ".c history undo; .c history redo",
+            "ztk::canvas event .c press 20 20 0; ztk::canvas event .c motion 40 40 0; ztk::canvas event .c release 40 40 0",
+        }) |act| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            _ = try h.eval(
+                \\canvas .c; pack .c; update
+                \\for {set k 0} {$k < 10} {incr k} {.c create rectangle $k 0 50 50 -fill red}
+                \\ztk::canvas select .c -tag sel; .c addtag sel all
+                \\.c history on; .c itemconfigure all -fill blue; .c history mark
+            );
+            var buf: [400]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set in 0; set n 0; proc cb args {{if {{$::in}} return; set ::in 1; incr ::n; {s}; set ::in 0}}; trace add execution .c enter cb", .{body}));
+            _ = try h.eval(act);
+            _ = try h.eval("trace remove execution .c enter cb");
+            try t.expectEqualStrings("1", try h.eval("expr {$n > 0}"));
             try h.update();
         }
     }
@@ -3128,6 +3158,8 @@ test "canvas fault: a trace on open deletes the items that get a bitmap file" {
             var h: Harness = undefined;
             try h.init();
             defer h.deinit();
+            try h.it.allow(@backingInt(ztcl.interp.Capability.file) | @backingInt(ztcl.interp.Capability.channels));
+            try ztcl.fsroot.setHost(&h.it);
             _ = try h.it.setVar("dir", .{ .str = try tmp.dir.realPathFileAlloc(t.io, ".", h.it.alloc()) });
             var buf: [400]u8 = undefined;
             _ = try h.eval(try std.fmt.bufPrint(&buf, "set n 0; canvas .c; pack .c; set i [.c create bitmap 5 5 -bitmap gray50]; .c create bitmap 9 9 -bitmap gray50; proc cb args {{incr ::n; {s}}}; trace add execution open enter cb", .{body}));

@@ -133,7 +133,7 @@ pub const History = struct {
         if (was or !h.clear_later) return;
         h.clear_later = false;
         h.clear(w.app.gpa);
-        w.app.historyChanged(w);
+        if (w.alive()) w.app.historyChanged(w);
     }
 
     fn clear(h: *History, gpa: std.mem.Allocator) void {
@@ -318,7 +318,8 @@ fn apply(w: *Widget, it: *ztcl.Interp, id: u32, s: ?Snap) ztcl.Error!void {
     const opts = try it.list(.{ .str = st.opts });
     // The selection of the editor is no part of the drawing: an item
     // keeps its place in it.
-    const sel_tag: ?[]const u8 = if (d.editor) |e| e.tag else null;
+    // A trace on the canvas can end the editor, so the tag is a copy.
+    const sel_tag: ?[]const u8 = if (d.editor) |e| try it.alloc().dupe(u8, e.tag) else null;
     const was_sel = if (sel_tag) |t| here and d.store.get(id).?.hasTag(t) else false;
     defer if (sel_tag) |t| keepSelection(w, it, id, t, was_sel);
     if (!here) {
