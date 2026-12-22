@@ -103,6 +103,9 @@ const Tab = struct {
     sticky: u4 = 0b1111,
     state: TabState = .normal,
     underline: i64 = -1,
+    /// The text of `-underline` at 9.1, where it is an index such as
+    /// `end-1`. Empty with no text of a script.
+    underline_text: []u8 = &.{},
     /// The place of the tab in the row, from the last paint or layout.
     x: i32 = 0,
     y: i32 = 0,
@@ -146,6 +149,7 @@ fn freeTab(app: *App, t: *Tab) void {
     app.gpa.free(t.text);
     app.gpa.free(t.image);
     app.gpa.free(t.compound);
+    app.gpa.free(t.underline_text);
     app.gpa.destroy(t);
 }
 
@@ -734,7 +738,7 @@ fn paintNotebook(w: *Widget, b: *scene.Builder) anyerror!void {
         if (!show.text) {} else if (deg != 0)
             try paint.labelTurned(w, b, text_r, t.text, ts, .center, .center, deg)
         else
-            try paint.labelUnderline(w, b, text_r, t.text, ts, .center, .center, t.underline);
+            try paint.labelUnderline(w, b, text_r, t.text, ts, .center, .center, underlineOf(t));
     }
     if (d.current != null) {
         const ind = app.styles.compute(w, "indicator", &w.style, app.env);
@@ -784,13 +788,14 @@ pub fn indicatorOf(w: *Widget) [2]f32 {
 /// The index of a tab, as FindTabIndex and GetTabIndex of Tk's
 /// generic/ttk/ttkNotebook.c read it: `@x,y`, `current`, an index, or a
 /// page. `end` is the place after the last tab for `insert` and `index`,
-/// and no tab for the other subcommands.
-fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!usize {
+/// and no tab for the other subcommands. At 9.1 each index of that place
+/// is one, such as `end` or the count of the tabs.
+fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_index: bool) ztcl.Error!usize {
     const d = data(w);
     const t = try it.str(v);
     if (std.mem.eql(u8, t, "end")) {
-        if (for_insert) return d.tabs.items.len;
-        return options.badManagedSpec(it, t);
+        if (for_index) return d.tabs.items.len;
+        if (!it.tcl9()) return options.badManagedSpec(it, t);
     }
     if (std.mem.eql(u8, t, "current")) return d.current orelse tabNotFound(it, t);
     if (t.len > 0 and t[0] == '@') {
@@ -803,17 +808,22 @@ fn tabArg(w: *Widget, it: *ztcl.Interp, v: Value, for_insert: bool) ztcl.Error!u
             } else |_| {}
         } else |_| {}
     }
-    return contentIndex(w, it, t);
+    const i = try contentIndex(w, it, t, it.tcl9());
+    if (i == d.tabs.items.len and !for_index) return it.failCode("TTK NOTEBOOK INDEX", "Tab index \"{s}\" out of bounds", .{t});
+    return i;
 }
 
 /// The index of a page, as Ttk_GetContentIndexFromObj of Tk's
 /// generic/ttk/ttkManager.c: an index of a tab, or the name of a page.
-fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
+/// With `past` (9.1), the place after the last tab is an index too, and it
+/// is the `end` of an index such as `end-1`.
+fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8, past: bool) ztcl.Error!usize {
     const d = data(w);
+    const n = d.tabs.items.len + @intFromBool(past);
     // Tk 9.1 reads the empty index as an index out of bounds.
     if (t.len == 0 and it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"\" out of bounds", .{});
     if (std.fmt.parseInt(i64, t, 0)) |i| {
-        if (i < 0 or i >= d.tabs.items.len) {
+        if (i < 0 or i >= n) {
             // Tk 9 names the index as given, in quotes.
             if (it.tcl9()) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
             return it.failCode("TTK SLAVE INDEX", "Slave index {d} out of bounds", .{i});
@@ -824,8 +834,8 @@ fn contentIndex(w: *Widget, it: *ztcl.Interp, t: []const u8) ztcl.Error!usize {
         return indexOf(d, c) orelse it.failCode(if (it.tcl9()) "TTK MANAGED MANAGER" else "TTK SLAVE MANAGER", "{s} is not managed by {s}", .{ t, w.path });
     };
     // Tk 9.1 reads end-1 and a large integer as an index too.
-    if (it.tcl9()) if (options.managedIndex9(t, @as(i64, @intCast(d.tabs.items.len)) - 1)) |i| {
-        if (i < 0 or i >= d.tabs.items.len) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
+    if (it.tcl9()) if (options.managedIndex9(t, @as(i64, @intCast(n)) - 1)) |i| {
+        if (i < 0 or i >= n) return it.failCode("TTK MANAGED INDEX", "Managed window index \"{s}\" out of bounds", .{t});
         return @intCast(i);
     };
     return options.badManagedSpec(it, t);
@@ -889,15 +899,45 @@ fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Ta
         switch (k) {
             0 => o.padding = .{ .insets = try parsePadding(it, w.app, v), .text = v },
             1 => o.sticky = try parseSticky(it, v),
-            2 => o.state = std.meta.stringToEnum(TabState, v) orelse return options.failCode(it, "TCL LOOKUP INDEX state", v, "bad state \"{s}\": must be normal, disabled, or hidden", .{v}),
+            2 => {
+                // The words have the order of the message of each level.
+                const words: [3]TabState = if (it.tcl9()) .{ .disabled, .hidden, .normal } else .{ .normal, .disabled, .hidden };
+                var names: [3][]const u8 = undefined;
+                for (words, &names) |x, *nm| nm.* = @tagName(x);
+                o.state = words[try ttk_style.pick(it, v, &names, "bad state")];
+            },
             3 => o.text = v,
             4 => o.image = v,
-            5 => o.compound = v,
-            6 => o.underline = try it.int(args[i + 1]),
+            // 9.1 keeps the full word of a prefix, and 8.6 keeps the text.
+            5 => if (v.len == 0) {
+                o.compound = v;
+            } else if (it.tcl9()) {
+                const word = compound_words9[try ttk_style.pick(it, v, &compound_words9, "bad compound")];
+                o.compound = if (word[0] == '"') "" else word;
+            } else {
+                _ = try ttk_style.pick(it, v, &compound_words, "bad compound");
+                o.compound = v;
+            },
+            6 => if (it.tcl9()) {
+                o.underline = options.index9(v, -1) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{v});
+                o.underline_text = v;
+            } else {
+                o.underline = try it.int(args[i + 1]);
+            },
             else => unreachable,
         }
     }
     return o;
+}
+
+const compound_words = [_][]const u8{ "none", "text", "image", "center", "top", "bottom", "left", "right" };
+const compound_words9 = compound_words ++ [_][]const u8{"\"\""};
+
+/// The index of the underlined character of a tab, or -1.
+fn underlineOf(t: *const Tab) i64 {
+    if (t.underline_text.len == 0) return t.underline;
+    const n = std.unicode.utf8CountCodepoints(t.text) catch t.text.len;
+    return options.index9(t.underline_text, @as(i64, @intCast(n)) - 1) orelse -1;
 }
 
 /// Sets the fields of `o` that are not null on the tab `t`.
@@ -911,7 +951,10 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
     if (o.text) |v| try setOwned(app, &t.text, v);
     if (o.image) |v| try setOwned(app, &t.image, v);
     if (o.compound) |v| try setOwned(app, &t.compound, v);
-    if (o.underline) |v| t.underline = v;
+    if (o.underline) |v| {
+        try setOwned(app, &t.underline_text, o.underline_text);
+        t.underline = v;
+    }
     if (o.state) |st| {
         if (st != .normal) {
             if (indexOf(data(w), t.w)) |idx| turnOff(w, idx, st) else t.state = st;
@@ -929,7 +972,9 @@ fn tabValue(it: *ztcl.Interp, t: *const Tab, k: usize) ztcl.Error!Value {
         3 => .{ .str = try a.dupe(u8, t.text) },
         4 => .{ .str = try a.dupe(u8, t.image) },
         5 => .{ .str = try a.dupe(u8, t.compound) },
-        6 => .{ .int = t.underline },
+        6 => if (t.underline_text.len > 0)
+            .{ .str = try a.dupe(u8, t.underline_text) }
+        else if (it.tcl9() and t.underline == -1) Value.empty else .{ .int = t.underline },
         else => unreachable,
     };
 }
@@ -995,9 +1040,20 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index {s} ?-option value ...?\"", .{ w.path, if (it.tcl9()) "window" else "slave" });
         // The place is `end` or a tab (NotebookInsertCommand of Tk), and
         // the page is a window or the index of a tab.
-        const at = if (std.mem.eql(u8, try it.str(argv[2]), "end")) d.tabs.items.len else try contentIndex(w, it, try it.str(argv[2]));
+        // Tk 9.1 reads the page first, and the place after the last tab is
+        // an index for a new page.
         const src = try it.str(argv[3]);
-        const c = if (src.len > 0 and src[0] == '.') try pageArg(w, it, argv[3]) else d.tabs.items[try contentIndex(w, it, src)].w;
+        const place = try it.str(argv[2]);
+        const last = std.mem.eql(u8, place, "end");
+        var at = d.tabs.items.len;
+        if (!last and !it.tcl9()) at = try contentIndex(w, it, place, false);
+        const c = if (src.len > 0 and src[0] == '.')
+            try pageArg(w, it, argv[3])
+        else if (it.tcl9() and d.tabs.items.len > 0 and std.mem.eql(u8, src, "end"))
+            d.tabs.items[d.tabs.items.len - 1].w
+        else
+            d.tabs.items[try contentIndex(w, it, src, false)].w;
+        if (!last and it.tcl9()) at = try contentIndex(w, it, place, indexOf(d, c) == null);
         const o = try parseTabOpts(w, it, argv[4..]);
         insert(w, at, c, o) catch |e| return tclError(w, it, c, e);
         return Value.empty;
@@ -1018,7 +1074,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             const y = std.fmt.parseInt(i32, parts.next() orelse "", 10) catch return options.badManagedSpec(it, t);
             return if (tabAt(w, x, y)) |i| .{ .int = @intCast(i) } else Value.empty;
         }
-        return .{ .int = @intCast(try tabArg(w, it, argv[2], std.mem.eql(u8, t, "end"))) };
+        return .{ .int = @intCast(try tabArg(w, it, argv[2], true)) };
     }
     if (std.mem.eql(u8, name, "select")) {
         if (argv.len > 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select ?tab?\"", .{w.path});
@@ -1093,6 +1149,8 @@ pub const TabOptions = struct {
     image: ?[]const u8 = null,
     compound: ?[]const u8 = null,
     underline: ?i64 = null,
+    /// The index of `underline` as a script of 9.1 gives it.
+    underline_text: []const u8 = "",
 };
 
 pub const Error = error{
@@ -1283,8 +1341,9 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             const key = try it.str(argv[3]);
             if (key.len != 1) return Value.empty;
             for (d.tabs.items, 0..) |t, i| {
-                if (t.state != .normal or t.underline < 0 or t.underline >= t.text.len) continue;
-                if (std.ascii.toLower(t.text[@intCast(t.underline)]) == std.ascii.toLower(key[0])) {
+                const under = underlineOf(t);
+                if (t.state != .normal or under < 0 or under >= t.text.len) continue;
+                if (std.ascii.toLower(t.text[@intCast(under)]) == std.ascii.toLower(key[0])) {
                     selectAt(w, i);
                     return .{ .int = 1 };
                 }

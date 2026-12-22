@@ -282,7 +282,7 @@ command ttk::notebook {
             With no OPTION, gives a list of each tab option and its value. With one OPTION, gives its value. With pairs, sets the options. The tab options are these.
 
             - `-text`: the text of the tab.
-            - `-underline`: the index of a character of the text to underline, or -1.
+            - `-underline`: the index of a character of the text to underline. For no underline it is -1 in Tk 8.6 and empty in Tk 9.1.
             - `-state`: `normal`, `disabled` for a tab that the user cannot select, or `hidden`.
             - `-sticky`: the sides of the page area that a smaller page sticks to, from `n`, `s`, `e`, and `w`. The default `nsew` stretches the page.
             - `-padding`: the space around the page in the page area.
@@ -295,7 +295,13 @@ command ttk::notebook {
             ttk::frame .tnbta.a
             .tnbta add .tnbta.a -text First
             .tnbta tab 0
-        } {-padding 0 -sticky nsew -state normal -text First -image {} -compound {} -underline -1}
+        } {-padding 0 -sticky nsew -state normal -text First -image {} -compound {} -underline -1} -tcl 8.6
+        example {
+            ttk::notebook .tnbta
+            ttk::frame .tnbta.a
+            .tnbta add .tnbta.a -text First
+            .tnbta tab 0
+        } {-padding 0 -sticky nsew -state normal -text First -image {} -compound {} -underline {}} -tcl 9.1
         example {
             ttk::notebook .tnbta2
             ttk::frame .tnbta2.a
@@ -303,7 +309,8 @@ command ttk::notebook {
             .tnbta2 tab 0 -text Renamed
             .tnbta2 tab 0 -text
         } Renamed
-        error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be normal, disabled, or hidden} {TCL LOOKUP INDEX state bogus}
+        error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be normal, disabled, or hidden} {TCL LOOKUP INDEX state bogus} -tcl 8.6
+        error {ttk::notebook .tnbta3; ttk::frame .tnbta3.a; .tnbta3 add .tnbta3.a; .tnbta3 tab 0 -state bogus} {bad state "bogus": must be disabled, hidden, or normal} {TCL LOOKUP INDEX state bogus} -tcl 9.1
         error {ttk::notebook .tnbta4; ttk::frame .tnbta4.a; .tnbta4 add .tnbta4.a; .tnbta4 tab 0 -sticky bogus} {Bad -sticky specification bogus} NONE
         error {ttk::notebook .tnbta5; .tnbta5 tab} {wrong # args: should be ".tnbta5 tab tab ?-option ?value??..."} {TCL WRONGARGS}
     }
