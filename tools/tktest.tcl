@@ -76,6 +76,13 @@ namespace eval tcltest {
 
 proc tcltest::testConstraint {name args} {
     variable testConstraints
+    # wish on Windows has no send, so constraints.tcl and winSend.test
+    # set secureserver and winSend to 0 there. ztk keeps send on Windows
+    # (docs/differences.md), and its unit tests cover it; a run with win32
+    # takes the values of wish, and the tests of send skip.
+    if {$name in {secureserver winSend} && [tk windowingsystem] eq "win32" && [llength $args] > 0} {
+        set args {0}
+    }
     if {[llength $args] > 0} {
         set testConstraints($name) [lindex $args 0]
     }
@@ -189,6 +196,9 @@ proc tcltest::test {name desc args} {
         return -code error {wrong # args: should be "test name desc ?options?"}
     }
     set why [tt_blocked $constraints]
+    if {$why in {secureserver winSend} && [tk windowingsystem] eq "win32"} {
+        set why "wish on Windows has no send"
+    }
     if {$why ne ""} { tt_note skip $name $why; return }
     if {![info exists ::tcltest::match($match)]} { tt_note skip $name "match:$match"; return }
     set t [list setup $setup cleanup $cleanup result $result codes $codes ecode $ecode match $match]
