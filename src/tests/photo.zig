@@ -907,3 +907,27 @@ test "options: a boolean takes each number of Tcl (#2502)" {
     try h.it.setTclVersion(.v9_1);
     _ = try h.eval(".c configure -confine 2");
 }
+
+test "photo: image delete and a new image of the name run the delete traces of the command (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc log {args} { lappend ::log $args [image inuse i] }
+        \\proc new {script} { set ::log {}; image create photo i -width 5 -height 5; trace add command i delete $script }
+        \\proc there {} { expr {"i" in [image names]} }
+    );
+    // The answers of wish 8.6.16 and 9.1.0: the image is there in the trace.
+    try expectAll(&h, &.{
+        .{ "new log; image delete i; list $log [there]", "{{::i {} delete} 0} 0" },
+        .{ "new log; image create photo i -width 6; list $log [there] [trace info command i]", "{{::i {} delete} 0} 1 {}" },
+        .{ "new log; image create bitmap i; set log", "{::i {} delete} 0" },
+        .{ "new log; rename i k; image delete i; list $log [info commands k]", "{{::k {} delete} 0} {}" },
+        // A trace that deletes the image, where wish can end with a
+        // memory error, or its command.
+        .{ "new {image delete i; list}; image delete i; there", "0" },
+        .{ "new {rename i {}; list}; image delete i; there", "0" },
+        .{ "new {image delete i; list}; image create photo i -width 7; list [there] [i cget -width]", "1 7" },
+        .{ "new {error foo}; image delete i; there", "0" },
+    });
+}
