@@ -2477,7 +2477,7 @@ pub const App = struct {
                 st.insets = in.safe;
                 st.keyboard = in.keyboard;
                 // The widgets move above the keyboard (lift.zig).
-                top.invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
+                top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
                 app.virtualEvent(top, "Insets");
             },
             .lifecycle => {},

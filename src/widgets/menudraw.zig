@@ -437,23 +437,41 @@ fn barEntryAt(w: *Widget, x: i32) i64 {
     return -1;
 }
 
-/// The top of the row of a menu bar: below the title bar that the core draws.
+/// The top of the row of a menu bar: below the title bar that the core
+/// draws, and below the top of the safe area. On Android and iOS the window
+/// is under the status bar, and its height is the top inset (ztk#726).
+pub fn barRowTop(title_h: i32, safe_top: i32) i32 {
+    return title_h + @max(safe_top, 0);
+}
+
+fn rowTop(top: *Widget) i32 {
+    return barRowTop(titlebar.height(top), top.app.wmOf(top).insets.top);
+}
+
 fn barY(w: *Widget) i32 {
-    return titlebar.height(topWithBar(w.app, w) orelse shownTop(w));
+    return rowTop(topWithBar(w.app, w) orelse shownTop(w));
 }
 
 /// The extra top inset of a toplevel with a drawn menu bar: the height of
-/// the row, and the height of the title bar that the core draws.
+/// the row, the height of the title bar that the core draws, and the top of
+/// the safe area when the toplevel has a bar.
 pub fn barInsets(top: *Widget) geom.Insets {
     const tb = titlebar.height(top) + @import("../titlebar_content.zig").insetHeight(top);
     const m = barOf(top) orelse return .{ .top = tb };
-    return .{ .top = tb + barHeight(m) };
+    return .{ .top = barRowTop(tb, top.app.wmOf(top).insets.top) + barHeight(m) };
+}
+
+test "menudraw: bar row below the top inset" {
+    try std.testing.expectEqual(@as(i32, 0), barRowTop(0, 0));
+    try std.testing.expectEqual(@as(i32, 24), barRowTop(0, 24));
+    try std.testing.expectEqual(@as(i32, 54), barRowTop(30, 24));
+    try std.testing.expectEqual(@as(i32, 30), barRowTop(30, -1));
 }
 
 /// The menu bar at a point of the window of a toplevel, or null.
 pub fn barAt(top: *Widget, x: i32, y: i32) ?*Widget {
     const m = barOf(top) orelse return null;
-    const y0 = titlebar.height(top);
+    const y0 = rowTop(top);
     if (x < 0 or y < y0 or x >= top.geom.w or y >= y0 + barHeight(m)) return null;
     return m;
 }
@@ -463,7 +481,7 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     const w = barOf(top) orelse return;
     const ps = BarParts.of(w);
     const h = barHeight(w);
-    b.pushOffset(0, titlebar.height(top));
+    b.pushOffset(0, rowTop(top));
     defer b.popOffset();
     try paint.styledBox(b, .{ .x = 0, .y = 0, .w = top.geom.w, .h = h }, &ps.row);
     const ins = paint.insets(&ps.row);

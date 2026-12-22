@@ -60,6 +60,28 @@ test "mobile: insets set tk insets and send <<Insets>> at each change" {
     try t.expectEqualStrings("bad window path name \".nosuch\"", try h.evalError("tk insets .nosuch"));
 }
 
+test "mobile: the drawn menu bar starts below the top inset" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    var vt = h.app.platform.vtable.*;
+    vt.setMenuBar = null;
+    h.app.platform.vtable = &vt;
+    _ = try h.eval("wm geometry . 400x300; menu .bar -tearoff 0; .bar add cascade -label File -menu .bar.file; menu .bar.file -tearoff 0 -postcommand {lappend ::log post}; frame .f; pack .f -fill both -expand 1; set log {}; . configure -menu .bar; update");
+    const y0 = try std.fmt.parseInt(i32, try h.eval("winfo y .f"), 10);
+    h.head.insets(h.win, .{ .top = 24 }, 0);
+    try h.update();
+    const y1 = try std.fmt.parseInt(i32, try h.eval("winfo y .f"), 10);
+    try t.expectEqual(y0 + 24, y1);
+    // A tap in the status bar is not on the bar; a tap below it is.
+    h.head.click(h.win, 12, 6);
+    try h.update();
+    try t.expectEqualStrings("", try h.eval("set log"));
+    h.head.click(h.win, 12, 30);
+    try h.update();
+    try t.expectEqualStrings("post", try h.eval("set log"));
+}
+
 test "mobile: the edits of a soft keyboard delete and move in an entry" {
     var h: Harness = undefined;
     try h.init();
