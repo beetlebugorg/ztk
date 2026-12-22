@@ -319,7 +319,9 @@ pub const Gravity = enum { left, right };
 pub const Mark = struct {
     pos: Pos,
     gravity: Gravity = .right,
-    /// The order at one position: the smaller key first.
+    /// The order of the marks with the same gravity at one position: the
+    /// smaller key first. A mark with left gravity comes before each mark
+    /// with right gravity (`markLess`).
     seq: i64 = 0,
 };
 
@@ -715,19 +717,35 @@ pub const Buffer = struct {
         moveLinesDelete(&b.first, &b.stop, a, z);
     }
 
-    /// Gives the marks in `(a, z]`, which a delete of `a` to `z` moves to
-    /// `a`, keys after the marks at `a`, in their order.
+    /// Gives new keys to the marks from `a` to `z`, which a delete of `a`
+    /// to `z` moves to `a`, as Tk does. The marks with left gravity go
+    /// after the others in their order. The marks with right gravity
+    /// before `z` go before those at `z`, and their order turns around.
     fn orderMoved(b: *Buffer, a: Pos, z: Pos) void {
-        const base = b.seq_hi;
+        const lo = b.seq;
+        const hi = b.seq_hi;
         while (true) {
             var best: ?*Mark = null;
             for (b.marks.values()) |*m| {
-                if (!a.lt(m.pos) or z.lt(m.pos) or m.seq > base) continue;
+                if (m.pos.lt(a) or z.lt(m.pos) or m.seq > hi or m.seq < lo) continue;
+                if (m.gravity == .right and m.pos.eql(z)) continue;
                 if (best == null or markLess(m.*, best.?.*)) best = m;
             }
             const m = best orelse return;
+            b.orderSet(m);
+        }
+    }
+
+    /// Gives a mark the key of a mark that is set now: the last of the
+    /// marks with left gravity at its position, or the first of the marks
+    /// with right gravity.
+    fn orderSet(b: *Buffer, m: *Mark) void {
+        if (m.gravity == .left) {
             b.seq_hi += 1;
             m.seq = b.seq_hi;
+        } else {
+            b.seq -= 1;
+            m.seq = b.seq;
         }
     }
 
@@ -747,10 +765,9 @@ pub const Buffer = struct {
             gop.value_ptr.* = .{ .pos = p };
         }
         b.gen +%= 1;
-        b.seq -= 1;
         gop.value_ptr.pos = p;
-        gop.value_ptr.seq = b.seq;
         if (gravity) |g| gop.value_ptr.gravity = g;
+        b.orderSet(gop.value_ptr);
     }
 
     /// Removes a mark. `insert` and `current` stay.
@@ -792,7 +809,9 @@ pub const Buffer = struct {
 
 fn markLess(a: Mark, b: Mark) bool {
     const o = a.pos.order(b.pos);
-    return o == .lt or (o == .eq and a.seq < b.seq);
+    if (o != .eq) return o == .lt;
+    if (a.gravity != b.gravity) return a.gravity == .left;
+    return a.seq < b.seq;
 }
 
 /// The lines of a peer after an insert from `p` to `e`: a line after the

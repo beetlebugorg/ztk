@@ -1563,7 +1563,10 @@ fn cmdMark(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const m = d.buf.marks.getPtr(name) orelse return it.fail("there is no mark named \"{s}\"", .{name});
             if (argv.len == 4) return .{ .str = if (m.gravity == .left) "left" else "right" };
             const g = try it.str(argv[4]);
-            if (prefix(g, "left")) m.gravity = .left else if (prefix(g, "right")) m.gravity = .right else return it.fail("bad mark gravity \"{s}\": must be left or right", .{g});
+            const gravity: buffer.Gravity = if (prefix(g, "left")) .left else if (prefix(g, "right")) .right else return it.fail("bad mark gravity \"{s}\": must be left or right", .{g});
+            // As in Tk, the mark is set again: it goes before the other
+            // marks at its index.
+            d.buf.setMark(name, m.pos, gravity) catch return error.OutOfMemory;
             return Value.empty;
         },
         1 => {
