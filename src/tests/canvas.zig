@@ -3653,6 +3653,28 @@ test "canvas: spans of one font give the box and the quads of a plain item (ztk#
     }
 }
 
+test "canvas: many lines after a tall one with spans pass the range of an i32 (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c");
+    // A first line of 5,000,000 pixels, and 1,000 lines after it.
+    _ = try h.eval(".c create text 0 0 -anchor nw -spans [list a {b baseline 5000000} [list [string repeat \\n 1000]x]]; update");
+    try t.expectEqualStrings("1", try h.eval("lassign [.c bbox all] x y x2 y2; expr {$y2 > 5000000 && $y2 < 5100000}"));
+}
+
+test "canvas: each line finds its own spans, an empty line too (ztk#1259)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c");
+    // Spans that end at, before, and after the end of a line, and an empty
+    // span. The big font is only in the lines 2 and 4.
+    _ = try h.eval(".c create text 0 0 -anchor nw -font {Helvetica -10} -spans {{{a\nb}} {{} fill red} {C font {Helvetica -40}} {{\n\nd}} {E font {Helvetica -40}} {{\nf}}} -tags s");
+    _ = try h.eval(".c create text 0 0 -anchor nw -font {Helvetica -10} -text x -tags lo; .c create text 0 0 -anchor nw -font {Helvetica -40} -text x -tags hi");
+    try t.expectEqualStrings("1", try h.eval("proc ht t {lassign [.c bbox $t] a b c d; expr {$d - $b}}; expr {abs([ht s] - (3 * [ht lo] + 2 * [ht hi])) <= 5}"));
+}
+
 test "canvas: spans of several fonts share a base line, and the caret follows (ztk#1259)" {
     var h: Harness = undefined;
     try h.init();
