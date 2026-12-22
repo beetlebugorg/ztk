@@ -514,6 +514,23 @@ test "notebook: the wheel changes the tab at 9.1 and not at 8.6 (#2503)" {
     });
 }
 
+test "notebook: a tab option can be a prefix (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval("ttk::notebook .n; .n add [frame .n.a] -te abc -pad 1");
+        try expectEvals(&h, &.{
+            .{ ".n tab 0 -te", "abc" },
+            .{ ".n tab 0 -p", "1" },
+            .{ ".n tab 0 -und 1; .n tab 0 -underline", "1" },
+            .{ "list [catch {.n tab 0 -st} m] $m $errorCode", "1 {unknown option \"-st\"} {TK LOOKUP OPTION -st}" },
+            .{ "list [catch {.n tab 0 {}} m] $m $errorCode", "1 {unknown option \"\"} {TK LOOKUP OPTION {}}" },
+            .{ "list [catch {.n tab 0 -underline zz}] $errorCode", if (nine) "1 NONE" else "1 {TCL VALUE INTEGER}" },
+        });
+    }
+}
+
 test "notebook: the small steps of a touchpad and a fine wheel add up to one tab at 9.1 (#2503)" {
     var h: Harness = undefined;
     try h.initTcl9();
