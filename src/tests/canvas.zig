@@ -3691,6 +3691,21 @@ test "canvas: the distance to an oval is that of wish on each side (ztk#2502)" {
     });
 }
 
+test "canvas: find enclosed tests the shape of a line and not its box (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 10 90 50; list [en 9 9 91 51] [en 11 9 91 51]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create line 10 100 100 100 -arrow last -arrowshape {40 50 30}; list [en 9 69 101 131] [en 9 75 101 125]
+            ,
+            "1 0",
+        },
+    });
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{
