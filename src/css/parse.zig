@@ -330,6 +330,12 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "max-height", .max_height },
 };
 
+/// The property of a CSS name in any case, or null. A variable is no property here.
+pub fn propOf(name: []const u8) ?Prop {
+    for (prop_names) |pn| if (std.ascii.eqlIgnoreCase(pn[0], name)) return pn[1];
+    return null;
+}
+
 const pseudo_names = [_]struct { []const u8, Pseudo }{
     .{ "hover", .hover },
     .{ "active", .active },
@@ -897,12 +903,7 @@ const Parser = struct {
         var prop: ?Prop = null;
         if (std.mem.startsWith(u8, name, "--")) {
             prop = .custom;
-        } else for (prop_names) |pn| {
-            if (std.ascii.eqlIgnoreCase(pn[0], name)) {
-                prop = pn[1];
-                break;
-            }
-        }
+        } else prop = propOf(name);
         const pr = prop orelse {
             try p.diag(line, "unknown property {s}", .{name});
             return;

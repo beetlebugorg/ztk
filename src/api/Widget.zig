@@ -645,6 +645,11 @@ pub fn classNames(w: Widget) Error![]const u8 {
 
 /// The old name of `classNames`, for one release.
 pub const classes = classNames;
+/// The value that the style of the widget gives a CSS property, such as
+/// "background-color", or a variable, such as "--accent" (`ztk::style get`).
+pub fn styleGet(w: Widget, property: []const u8) Error![]const u8 {
+    return w.run(calls.style_get, types.Property{ .property = property });
+}
 /// Adds the style class `name`, so the selector `.name` matches the
 /// widget (`ztk::class add`).
 pub fn classAdd(w: Widget, name: []const u8) Error!void {

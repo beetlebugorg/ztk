@@ -634,3 +634,105 @@ test "style: border-style dashed, dotted, double, and none (#2435)" {
         try std.testing.expectEqualStrings(try std.fmt.bufPrint(&want, "{{}} {{{s}}}", .{c[1]}), try h.eval(s));
     }
 }
+
+test "style: ztk::style get gives a variable and a computed property (#624)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\    :root { --ink: #112233; --line: rgba(255, 0, 0, 0.5); --gap: 8px; --copy: var(--ink); --bad: var(--none); }
+        \\    Frame.side { --ink: #445566; }
+        \\    Frame.side Label { color: var(--ink); font-size: 20px; }
+        \\    Label { font-size: 10px; border: 2px dashed var(--line); padding: 1px 2px 3px; border-radius: 50%; }
+        \\    @media (prefers-color-scheme: dark) { :root { --ink: #aabbcc; } }
+        \\}
+        \\frame .f; ztk::class .f add side; label .f.l -text x; label .m -text y
+    );
+    const cases = [_][2][]const u8{
+        .{ ". --ink", "#112233" },
+        // The nearest ancestor with the variable, and the other values.
+        .{ ".f.l --ink", "#445566" },
+        .{ ".m --ink", "#112233" },
+        .{ ".m --copy", "#112233" },
+        .{ ".m --line", "#ff000080" },
+        .{ ".m --gap", "8px" },
+        .{ ".m --bad", "" },
+        .{ ".m --no-such", "" },
+        .{ ".f.l color", "#445566" },
+        .{ ".f.l font-size", "20" },
+        .{ ".m font-size", "10" },
+        .{ ".m border", "2 dashed #ff000080" },
+        .{ ".m BORDER-color", "#ff000080" },
+        .{ ".m padding", "1 2 3 2" },
+        .{ ".m padding-bottom", "3" },
+        .{ ".m border-radius", "50% 50% 50% 50%" },
+        .{ ".m display", "block" },
+        .{ ".m transition", "none" },
+    };
+    // The widgets have no geometry manager, and no `update` ran.
+    for (cases) |c| {
+        var buf: [80]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, "ztk::style get {s}", .{c[0]})));
+    }
+    // An option of the widget wins, and a new class and a new scheme show with no `update`.
+    try t.expectEqualStrings("#ff0000", try h.eval(".m configure -foreground red; ztk::style get .m color"));
+    try t.expectEqualStrings("#112233", try h.eval("ztk::class .f remove side; ztk::style get .f.l --ink"));
+    try t.expectEqualStrings("#aabbcc", try h.eval("ztk::style scheme dark; ztk::style get .f.l --copy"));
+    // A canvas takes the color as it is.
+    try t.expectEqualStrings("#ff000080", try h.eval("canvas .c; .c itemcget [.c create rectangle 0 0 9 9 -fill [ztk::style get .c --line]] -fill"));
+    try t.expectEqualStrings("bad property \"colour\": must be a CSS property or a variable --name", try h.evalError("ztk::style get .m colour"));
+    try t.expectEqualStrings("bad window path name \".zz\"", try h.evalError("ztk::style get .zz color"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::style get pathName property\"", try h.evalError("ztk::style get .m"));
+}
+
+test "style: each property of ztk::style get reads back as the same style (#624)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The value of the sheet, and the value that the command gives.
+    const cases = [_][3][]const u8{
+        .{ "background", "linear-gradient(90deg, #ff0000, #0000ff)", "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)" },
+        .{ "background", "linear-gradient(#ff0000, #00ff00 25%, #0000ff)", "linear-gradient(180deg, #ff0000 0%, #00ff00 25%, #0000ff 100%)" },
+        .{ "border-style", "raised", "outset" },
+        .{ "border-width", "1px 2px 3px 4px", "1 2 3 4" },
+        .{ "corner-shape", "step 3px", "step 3" },
+        .{ "padding", "10% 4px", "10% 4 10% 4" },
+        .{ "margin", "4px -2px", "4 -2 4 -2" },
+        .{ "font-family", "\"Press Start 2P\"", "Press Start 2P" },
+        .{ "font-weight", "bold", "700" },
+        .{ "font-style", "italic", "italic" },
+        .{ "letter-spacing", "0.5px", "0.5" },
+        .{ "line-height", "20px", "20" },
+        .{ "opacity", "40%", "0.4" },
+        .{ "translate", "3px 4px", "3 4" },
+        .{ "scale", "1.5", "1.5 1.5" },
+        .{ "rotate", "0.25turn", "90deg" },
+        .{ "transform", "translate(3px, 4px) rotate(45deg)", "translate(3, 4) rotate(45deg)" },
+        .{ "transform-origin", "left 5px", "0% 5" },
+        .{ "box-shadow", "inset 0 1px 2px #00000040", "inset 0 1 2 0 #00000040" },
+        .{ "outline", "2px solid #010203", "2 solid #010203" },
+        .{ "text-align", "center", "center" },
+        .{ "text-decoration", "line-through underline", "underline line-through" },
+        .{ "width", "50%", "50%" },
+        .{ "max-width", "none", "none" },
+        .{ "min-height", "12px", "12" },
+        .{ "display", "grid", "grid" },
+        .{ "flex", "2", "2 1 0" },
+        .{ "flex-flow", "column-reverse wrap", "column-reverse wrap" },
+        .{ "justify-content", "space-between", "space-between" },
+        .{ "gap", "4px 10%", "4 10%" },
+        .{ "overflow", "auto hidden", "auto hidden" },
+        .{ "grid-template-columns", "10px repeat(2, 1fr) minmax(20px, auto) fit-content(50%)", "10 1fr 1fr minmax(20, auto) fit-content(50%)" },
+        .{ "grid-column", "2 / span 3", "2 / span 3" },
+        .{ "grid-auto-flow", "column dense", "column dense" },
+        .{ "transition", "color 120ms linear", "color 120ms linear" },
+        .{ "backdrop-filter", "blur(4px)", "blur(4px)" },
+    };
+    _ = try h.eval("frame .f; label .f.l -text x");
+    for (cases) |c| {
+        var buf: [400]u8 = undefined;
+        const got = try h.eval(try std.fmt.bufPrint(&buf, "set id [ztk::style add {{#l {{ {s}: {s} }}}}]; set v [ztk::style get .f.l {s}]; ztk::style remove $id; set v", .{ c[0], c[1], c[0] }));
+        try t.expectEqualStrings(c[2], got);
+    }
+}

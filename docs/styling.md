@@ -84,6 +84,8 @@ The border, the corners (`border-radius`), and the children of the widget draw o
 
 The modern theme sets the variables `--bg`, `--fg`, `--muted`, `--accent`, `--accent-fg`, `--accent-hover`, `--border`, `--field-bg`, `--radius`, and `--shadow`. Set them on `:root` to change the colors of each widget at once.
 
+[`ztk::style get`](commands/style.md#the-value-of-a-property) gives a script the value of a property or a variable for a widget, so a canvas can draw with the colors of the stylesheet: `ztk::style get .chart --accent`.
+
 ## The order of the rules
 
 From the lowest to the highest:

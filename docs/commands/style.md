@@ -1,6 +1,6 @@
 # `ztk::style`
 
-Adds and removes the stylesheets of the app, and reads or sets the theme and the color scheme.
+Adds and removes the stylesheets of the app, reads or sets the theme and the color scheme, and gives the CSS values of a widget.
 
 ## Synopsis
 
@@ -9,6 +9,7 @@ ztk::style add CSS
 ztk::style load FILE
 ztk::style remove ID
 ztk::style diagnostics ID
+ztk::style get PATH NAME
 ztk::style theme ?NAME?
 ztk::style themes
 ztk::style cursors ?web|tk?
@@ -24,15 +25,32 @@ ztk::style system
 | `load FILE` | subcommand | | Adds the stylesheet of a file in the folder of the main script. `FILE` is a relative path with no `..`, or a path in that folder, such as `[file join [file dirname [info script]] app.css]`. In a bundled app, also on the web, a path under `//zipfs:/app/` is a file of the app. |
 | `remove ID` | subcommand | | Removes the stylesheet `ID`. |
 | `diagnostics ID` | subcommand | | Gives the problems of stylesheet `ID`: the parts that the parser dropped, and each declaration whose value has no effect, such as `color: nocolor`. |
+| `get PATH NAME` | subcommand | | Gives the computed value that the style of the widget `PATH` has for `NAME`: a CSS property, such as `background-color`, or a variable, such as `--accent`. See [The value of a property](#the-value-of-a-property). |
 | `theme ?NAME?` | subcommand | `ember` | Sets the look to a name of `ztk::style themes`, the same as `ttk::style theme use` of the same name. `modern` is a `ttk` theme of its own; the `ttk` themes `default`, `clam`, and `alt` have the geometry of `classic` with their colors of Tk. Ember is the look of [Ember](../styling.md#ember): warm paper, white controls, a green default button, and a red `danger` class. Ember and the other themes but `modern` and `classic` look the same on each platform. With no name, gives the current look: after `ttk::style theme use clam`, `clam`. |
 | `themes` | subcommand | | Gives the name of each theme, Ember first, then `modern` and `classic`. |
 | `cursors ?NAME?` | subcommand | `web` in the browser, `tk` elsewhere | Sets the default cursors. `web` shows the hand over a button, a checkbutton, a radiobutton, a menubutton, a menu, and a notebook, as a web page does, and the arrow over one that is disabled. `tk` keeps the arrow there, as Tk does. With no name, gives the current setting. The text cursor over a field and the resize cursor over a sash are the same in both. |
 | `scheme ?NAME?` | subcommand | `system` | Sets the color scheme to `light` or `dark`, the same as a change of the system: the styles, the title bars, and `<<SchemeChanged>>` follow it. The scheme stays at a later change of the system. `system` follows the scheme of the system again; a backend that has not given a scheme keeps the scheme in use. With no name, gives the scheme in use: `light` or `dark`. |
 | `system` | subcommand | | Gives the settings of the system that the styles follow, as a dict: `scheme` (`light` or `dark`), `contrast` (`more` or `no-preference`), `transparency` and `motion` (`reduce` or `no-preference`), and `text-scale`, the size of text of the system as a factor. The words are the values of the media features of CSS. |
 
+### The value of a property
+
+`ztk::style get` reads the style after the order of the rules, the inherited values, and the options of the widget, such as `-background`. It needs no `update`, and the widget needs no geometry manager. A state such as `:hover` counts while the widget has it, and a transition that runs gives its end. A rule of `@media (max-width: ...)` uses the width that the window has at that time.
+
+| Value | Form |
+|---|---|
+| A color | `#rrggbb`, or `#rrggbbaa` for a color with an alpha. The items of a canvas take both. |
+| A length | A number of logical pixels with no unit, such as `12`. A length in percent is `50%`. |
+| `padding`, `margin`, `border-width`, `border-radius` | Four lengths. The sides are in the order top, right, bottom, left, and the corners start at the top left. |
+| `border`, `outline` | The width, the style, and the color, such as `1 solid #c0c0c0`. `border` gives the width of the top side. |
+| `box-shadow` | `none`, or the two offsets, the blur, the spread, and the color, with `inset` first for a shadow inside. |
+| Another property | The words of CSS, such as `center` or `flex`. |
+| A variable | The text of the stylesheet with each `var()` replaced, such as `8px`. A variable whose value is a color has the form of a color. |
+
+A variable that has no value for the widget gives an empty string.
+
 ## Return value
 
-`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: table`. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. The other subcommands give an empty string.
+`add` and `load` give the id of the stylesheet, such as `style1`. `diagnostics` gives a list of `{LINE MESSAGE}` pairs, in the order of the lines. A value that the property cannot take gives `bad value VALUE for PROPERTY`. A value with `var()` is not checked, because it depends on the widget. A diagnostic also names a value that ztk does not support, such as `display: table`. The declaration stays in the sheet. `theme` with no name gives the name of the current theme. `themes` gives a list of names. `cursors` with no name gives `web` or `tk`. `scheme` with no name gives `light` or `dark`. `system` gives a dict. `get` gives a value. The other subcommands give an empty string.
 
 ## Errors
 
@@ -42,11 +60,13 @@ ztk::style system
 | `file "FILE" is outside the style folder` | `FILE` is empty, is an absolute path outside the folder, has `..`, or leaves the folder. |
 | `cannot read "FILE": ERROR` | The file does not open. |
 | `bad style id "X"` | `remove` or `diagnostics` of a word that is no style id. |
+| `bad window path name "PATH"` | `get` of a widget that does not exist. |
+| `bad property "X": must be a CSS property or a variable --name` | `get` of a name that is no property of ztk. |
 | `bad theme "X": must be ember, modern, classic, pixel, mono, phosphor, blueprint, or deck` | An unknown theme. The message lists each name of `ztk::style themes`. |
 | `bad cursors "X": must be tk or web` | An unknown setting of `cursors`. |
 | `bad scheme "X": must be dark, light, or system` | An unknown setting of `scheme`. |
 | `wrong # args: should be "ztk::style scheme ?light\|dark\|system?"` | `scheme` with more than one word. |
-| `bad option "X": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes` | An unknown subcommand. |
+| `bad option "X": must be add, cursors, diagnostics, get, load, remove, scheme, system, theme, or themes` | An unknown subcommand. |
 
 ## Platforms
 
@@ -107,6 +127,63 @@ ember modern classic pixel mono phosphor blueprint deck
 dark
 scheme contrast transparency motion text-scale
 ```
+
+### The colors of a stylesheet on a canvas
+
+A canvas draws with the colors of the variables, and draws again when the scheme changes. The value of a color is an option value of a canvas item with no change.
+
+<!-- tabs -->
+
+<!-- tab: Tcl -->
+
+```tcl
+ztk::style add {
+    :root { --bar: #2563eb; }
+    @media (prefers-color-scheme: dark) { :root { --bar: #93c5fd; } }
+}
+canvas .chart -width 120 -height 60
+.chart create rectangle 10 10 40 50 -tags bar
+proc paint {} {
+    .chart itemconfigure bar -fill [ztk::style get .chart --bar]
+}
+bind . <<SchemeChanged>> paint
+paint
+pack .chart
+```
+
+<!-- tab: Zig -->
+
+```zig
+_ = try ui.styleAdd(":root { --bar: #2563eb; }");
+const chart = try ztk.Canvas.create(&ui, ui.root(), .{ .width = 120, .height = 60 });
+// The text of a result is valid until the next call.
+var buf: [16]u8 = undefined;
+const fill = try std.fmt.bufPrint(&buf, "{s}", .{try chart.widget.styleGet("--bar")});
+_ = try chart.widget.canvasCreateItem(.{ .kind = "rectangle", .coords = "10 10 40 50", .fill = fill });
+try chart.widget.pack(.{});
+```
+
+<!-- tab: Go -->
+
+```go
+ztk.StyleAdd(":root { --bar: #2563eb; }")
+chart, _ := ztk.NewCanvas(ztk.Root(), ztk.CanvasOptions{Width: ztk.Ptr(120), Height: ztk.Ptr(60)})
+fill, _ := chart.StyleGet("--bar")
+chart.CanvasCreateItem("rectangle", "10 10 40 50", ztk.CanvasItem{Fill: ztk.Ptr(fill)})
+chart.Pack(ztk.Pack{})
+```
+
+<!-- tab: Rust -->
+
+```rust
+ztk.style_add(":root { --bar: #2563eb; }")?;
+let chart = ztk.canvas(&ztk.root(), CanvasOptions { width: Some(120), height: Some(60), ..Default::default() })?;
+let fill = chart.w.style_get("--bar")?;
+chart.w.canvas_create_item("rectangle", "10 10 40 50", CanvasItem { fill: Some(fill), ..Default::default() })?;
+chart.w.pack(Pack::default())?;
+```
+
+<!-- end tabs -->
 
 ## See also
 

@@ -338,6 +338,9 @@ pub const WasmRun = struct { file: []const u8, in: ?[]const u8 = null, compute: 
 pub const WasmId = struct { id: []const u8, in: ?[]const u8 = null };
 /// A name of a setting, such as a theme, a scheme, or a style class.
 pub const Name = struct { name: []const u8 };
+/// A CSS property, such as "background-color", or a variable, such as
+/// "--accent" (`ztk::style get`).
+pub const Property = struct { property: []const u8 };
 /// An option of a style of ttk and its value, such as "TButton",
 /// "-foreground", and "red" (`ttk::style configure`).
 pub const TtkConfigure = struct { style: []const u8, option: []const u8, value: []const u8 };

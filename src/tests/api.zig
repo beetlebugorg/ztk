@@ -464,6 +464,10 @@ test "api: the stylesheets, the scheme, the style classes, and the styles of ttk
     try t.expectEqualStrings("tk", try ui.styleGetCursors());
     try t.expect(std.mem.indexOf(u8, try ui.styleSystem(), "scheme") != null);
     const b = try api.Button.create(&ui, ui.root(), .{ .text = "Go" });
+    _ = try ui.styleAdd("Button { --ink: #123456; color: var(--ink); padding: 3px 9px; }");
+    try t.expectEqualStrings("#123456", try b.widget.styleGet("--ink"));
+    try t.expectEqualStrings("3 9 3 9", try b.widget.styleGet("padding"));
+    try t.expectError(error.Refused, b.widget.styleGet("colour"));
     try b.widget.classAdd("big");
     try b.widget.classAdd("wide");
     try t.expectEqualStrings("big wide", try b.widget.classNames());

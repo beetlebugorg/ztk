@@ -1009,6 +1009,25 @@ pub const StyleSet = struct {
         return best;
     }
 
+    /// The value of the variable `name` (with its `--`) for `w`, with each
+    /// `var()` replaced. A color is `#rrggbb` or `#rrggbbaa`; another value
+    /// is the text of the sheet. Null when `w` sees no valid value. The
+    /// styles of `w` and its ancestors must be valid.
+    pub fn variable(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, name: []const u8) !?[]const u8 {
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const tokens = c.lookupVar(name) orelse return null;
+        return c.valueText(tokens);
+    }
+
+    /// The text of the declaration of `prop` that wins for `w`, with each
+    /// `var()` replaced, or null with no valid declaration.
+    pub fn declared(s: *StyleSet, a: std.mem.Allocator, w: *const Widget, env: Env, prop: css_parse.Prop) !?[]const u8 {
+        const e = s.explain(w, env, &.{prop}) orelse return null;
+        const c: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = null, .parent_font_size = 0 };
+        const text = try c.valueText(e.decl.value) orelse return null;
+        return if (std.ascii.eqlIgnoreCase(text, "initial")) null else text;
+    }
+
     fn mediaOk(m: css_parse.Media, env: Env) bool {
         if (m.dark) |d| if (d != env.dark) return false;
         if (m.coarse) |c| if (c != env.coarse) return false;
@@ -1465,6 +1484,19 @@ const Ctx = struct {
             if (c.s.vars.get(wd)) |vars| if (vars.get(name)) |v| return v;
         }
         return null;
+    }
+
+    /// The text of a value with each var() replaced, or null when the
+    /// value is invalid. A color has the form of Tk with an alpha.
+    fn valueText(c: Ctx, tokens: []const Token) !?[]const u8 {
+        var out: std.ArrayListUnmanaged(Token) = .empty;
+        c.expand(tokens, 0, &out) orelse return null;
+        const v = trim(out.items);
+        if (css_value.parseColor(v)) |col| {
+            var buf: [9]u8 = undefined;
+            return try c.a.dupe(u8, col.formatTkAlpha(&buf));
+        }
+        return try tokensText(c.a, v);
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
@@ -3286,7 +3318,7 @@ fn stringResult(it: *ztcl.Interp, text: []const u8) ztcl.Error!ztcl.Value {
     return .{ .str = try it.alloc().dupe(u8, text) };
 }
 
-/// `ztk::style add|load|remove|diagnostics|scheme|theme`
+/// `ztk::style add|load|remove|diagnostics|get|scheme|theme`
 pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd) ztcl.Error!ztcl.Value {
     const app = App.of(it);
     app.enter();
@@ -3300,6 +3332,12 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
     if (std.mem.eql(u8, sub, "load")) {
         if (argv.len != 3) return it.wrongArgs("ztk::style load fileName");
         return stringResult(it, try styleLoad(app, try it.str(argv[2])));
+    }
+    if (std.mem.eql(u8, sub, "get")) {
+        if (argv.len != 4) return it.wrongArgs("ztk::style get pathName property");
+        const path = try it.str(argv[2]);
+        const w = app.lookup(path) orelse return options.badWindow(it, path);
+        return stringResult(it, try @import("styleget.zig").styleGet(w, try it.str(argv[3])));
     }
     if (std.mem.eql(u8, sub, "remove") or std.mem.eql(u8, sub, "diagnostics")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"ztk::style {s} id\"", .{sub});
@@ -3334,7 +3372,7 @@ pub fn cmdStyle(it: *ztcl.Interp, argv: []const ztcl.Value, _: ?*ztcl.interp.Cmd
         if (argv.len != 2) return it.wrongArgs("ztk::style system");
         return systemList(app);
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, load, remove, scheme, system, theme, or themes", .{sub});
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be add, cursors, diagnostics, get, load, remove, scheme, system, theme, or themes", .{sub});
 }
 
 /// `ztk::class path ?add|remove|set? ?name ...?`
