@@ -1491,10 +1491,12 @@ command canvas {
             - `crossing`: the crossings of the outlines of two items. `nearest`: the nearest point of an outline.
             - `baseline`: the nearest point of the base line of a line of a text.
             - `grid`: with the canvas option `-grid`, the nearest point of the grid, at any distance. It has an empty `item`.
+            - `guide`: the nearest guide of `guide`, or the crossing of two guides.
+            - `artboard`: the corners, the middles of the edges, the center, and the edges of a visible artboard.
 
-            The best target is the nearest one of a kind other than `nearest` and `grid`; with none of them, a smart guide, then the grid, then the nearest point of an outline. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. Shapes use their `-transform`.
+            The best target is the nearest point of an item or of an artboard. With none, it is a guide or an edge of an artboard, then a smart guide, then the grid, then the nearest point of an outline (`nearest`). A vertical or horizontal guide or edge moves one axis, and the smart guides or the grid move the other one. The result is a dictionary with `x`, `y`, `item`, `kind`, `distance`, and `guides`, or an empty string with no target. For a guide or an artboard, `item` is empty and the dictionary also has `name`. Shapes use their `-transform`.
 
-            `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
+            `-exclude` takes items away, and `-tags` keeps only the items that match. Hidden items and disabled items are no target, unless `-visible 0` or `-unlocked 0`. `-visible 0` also takes the hidden artboards and the guides of a hidden layer. `-exclude` and `-tags` do not change the guides, the artboards, and the grid; `-targets` leaves them out. The handles of `ztk::canvas` are never a target. With `-box`, the corners, the middles of the edges, and the center of a moving box look for the targets, and the result also has `dx` and `dy`, the move that snaps the box. `-all` gives each candidate in the order of the best, as a list of dictionaries.
 
             `-smart` turns on the smart guides, which line up the point or the box with the boxes of the items in the window, on each axis apart. Each axis takes the smallest move within the radius:
 
@@ -1503,10 +1505,12 @@ command canvas {
             - `size`, with `-from`: the distance from the point of `-from` equals the width or the height of an item, as for the corner of a new rectangle.
             - `angle`, with `-from`: the point goes on a line through the point of `-from` at one of the angles of `-angles`, in degrees counterclockwise (default `{0 45 90}`). An angle wins when it is no farther than the move of an axis.
 
-            A target of the kinds of `-targets` other than `nearest` wins over a smart guide, and a smart guide wins over `nearest`. The result of a smart guide has the kind of the smaller move, its item (empty for an angle), and in `guides` the lines to draw for the feedback, each as `x0 y0 x1 y1` in canvas units: the line of an edge or a center through the item and the point, the two equal spaces of a gap, the two sizes, or the line of an angle.
+            With `artboard` in `-targets`, `edge` and `center` line up with the visible artboards too.
+
+            A target of the kinds of `-targets` other than `nearest` and `grid` wins over a smart guide, and a smart guide wins over `nearest`. The result of a smart guide has the kind of the smaller move, its item (empty for an angle and for an artboard), and in `guides` the lines to draw for the feedback, each as `x0 y0 x1 y1` in canvas units: the line of an edge or a center through the item and the point, the two equal spaces of a gap, the two sizes, or the line of an angle.
         }
         returns {A dictionary, a list of dictionaries with `-all`, or an empty string.}
-        see {{canvas pick} {ztk::canvas}}
+        see {{canvas pick} {canvas guide} {canvas artboard} {ztk::canvas}}
         example {
             canvas .sn
             .sn create rectangle 10 10 50 50
@@ -1520,7 +1524,13 @@ command canvas {
             set s [.sg snap 0 0 -box {352 20 402 50} -smart gap]
             list [dict get $s kind] [dict get $s dx] [dict get $s guides]
         } {gap -2.0 {{110.0 35.0 200.0 35.0} {260.0 35.0 350.0 35.0}}}
-        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, or grid} NONE
+        example {
+            canvas .sp
+            .sp artboard create page -box {0 0 300 200}
+            set s [.sp snap 297 77]
+            list [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name]
+        } {300.0 77.0 artboard page}
+        error {canvas .sn2; .sn2 snap 1 1 -targets foo} {bad target "foo": must be point, midpoint, nearest, crossing, center, corner, edgecenter, baseline, grid, guide, or artboard} NONE
         error {canvas .sn3; .sn3 snap 1 1 -size 2} {bad option "-size": must be -all, -angles, -box, -exclude, -from, -radius, -smart, -tags, -targets, -unlocked, or -visible} {TCL LOOKUP INDEX option -size}
         error {canvas .sn4; .sn4 snap 1 1 -smart corner} {bad smart guide "corner": must be edge, center, gap, size, or angle} NONE
         option -radius {
@@ -1606,6 +1616,65 @@ command canvas {
         error {canvas .ab4; .ab4 artboard cget p -box} {artboard "p" does not exist} {TK LOOKUP ARTBOARD p}
         error {canvas .ab5; .ab5 artboard create p -fill nocolor} {unknown color name "nocolor"} {TK LOOKUP COLOR nocolor}
     }
+    subcommand guide {
+        since 1.0.0-beta.28
+        synopsis {PATHNAME guide create -x X}
+        synopsis {PATHNAME guide create -y Y}
+        synopsis {PATHNAME guide create -angle ANGLE -through {X Y}}
+        synopsis {PATHNAME guide configure NAME ?OPTION? ?VALUE OPTION VALUE ...?}
+        synopsis {PATHNAME guide cget NAME OPTION}
+        synopsis {PATHNAME guide names}
+        synopsis {PATHNAME guide delete ?NAME ...?}
+        synopsis {PATHNAME guide layer ?LAYER?}
+        summary {Makes guides, lines that points and boxes snap to.}
+        description {
+            A guide is a line with no end in canvas units. It is no item: it has no id and no tags, and `find` never gives it. `snap` and the drags of `ztk::canvas` with `-snap` take the guides as targets.
+
+            - `create` makes a guide and gives its name, such as `guide1`. `-x` gives a vertical guide, `-y` a horizontal one, and `-angle` with `-through` a guide through a point at an angle in degrees counterclockwise. A canvas has at most 1,000 guides.
+            - `configure` gives the options as a list of pairs, gives one option, or moves the guide. `-x`, `-y`, or `-angle` with `-through` can also change the kind of the guide. `cget` gives one option, which is empty when the kind of the guide does not have it.
+            - `names` gives the guides in the order of their creation. `delete` deletes each guide of the names, and a name with no guide is no error.
+            - `layer` names the layer that the guides draw in, which must have `-space screen`. With no word it gives the name, or an empty string, and with an empty word the guides stop drawing. The guides draw only with such a layer: as thin lines in the text color of the canvas at about a third of its strength, one pixel wide at each zoom, over the items of the canvas and under the items of the layer. While the layer is hidden, the guides are no target. A locked layer changes nothing for them.
+
+            `history` and `changes` do not record the guides, and `image`, `svg`, `pdf`, and `postscript` do not draw them.
+        }
+        returns {The name for `create`; a list for `names` and `configure` with no option; a value for `cget`; the name of the layer for `layer`; else an empty result.}
+        see {{canvas snap} {canvas layer} {canvas artboard} {ztk::canvas}}
+        example {
+            canvas .gu
+            .gu guide create -x 100
+            .gu guide create -y 50
+            set s [.gu snap 103 49]
+            list [.gu guide names] [dict get $s x] [dict get $s y] [dict get $s kind] [dict get $s name]
+        } {{guide1 guide2} 100.0 50.0 guide guide2}
+        example {
+            canvas .gu2
+            .gu2 layer create marks -space screen
+            .gu2 guide layer marks
+            .gu2 guide create -angle 45 -through {0 100}
+            .gu2 guide configure guide1 -angle 30
+            list [.gu2 guide configure guide1] [.gu2 guide layer]
+        } {{{-angle 30.0} {-through {0.0 100.0}} {-x {}} {-y {}}} marks}
+        error {canvas .gu3; .gu3 guide create -angle 45} {a guide needs one of -x, -y, or -angle with -through} {NONE}
+        error {canvas .gu4; .gu4 guide cget g -x} {guide "g" does not exist} {TK LOOKUP GUIDE g}
+        error {canvas .gu5; .gu5 guide layer default} {the layer "default" of the guides needs -space screen} {NONE}
+        option -x {
+            type {number}
+            summary {Puts a vertical guide at this x in canvas units.}
+        }
+        option -y {
+            type {number}
+            summary {Puts a horizontal guide at this y in canvas units.}
+        }
+        option -angle {
+            type {number}
+            summary {Sets the angle of the guide in degrees counterclockwise.}
+        }
+        option -through {
+            type {list}
+            summary {Sets a point of the guide with an angle.}
+        }
+    }
+
     subcommand layer {
         since 1.0.0-beta.17
         synopsis {PATHNAME layer create NAME ?-above LAYER? ?-below LAYER? ?-visible BOOLEAN? ?-locked BOOLEAN? ?-space canvas|screen?}

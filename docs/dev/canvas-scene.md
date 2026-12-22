@@ -487,7 +487,7 @@ Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cach
 |---|---|
 | `-radius PX` | In window pixels at each zoom. Default 8. |
 | `-targets LIST` | `point`, `midpoint`, `nearest`, `crossing`, `center`, `corner`, `edgecenter`, `grid`, `guide`, `artboard`, `baseline`. Default: each of them. |
-| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. Built in ztk#1273 (`src/draw/smartguide.zig`): each axis takes its smallest move, and a target on an item other than `nearest` wins over a smart guide. |
+| `-smart LIST` | `edge`, `center`, `gap`, `size`, `angle`. Default: none. Built in ztk#1273 (`src/draw/smartguide.zig`): each axis takes its smallest move, and a target on an item other than `nearest` wins over a smart guide. `edge` and `center` also use the artboards (ztk#1274). |
 | `-angles LIST` | The angles of `-smart angle`, in degrees counterclockwise. Default `{0 45 90}`. |
 | `-from {X Y}` | The start point of a drag or a segment, for `angle`. |
 | `-box {X0 Y0 X1 Y1}` | Snap a moving box: each corner, each edge center, and the center try each target, and the best one wins. The result has `dx` and `dy`. |
@@ -498,7 +498,9 @@ Cost: none for a canvas with `-zoom 1`, `-yorigin top`, and no layer with `-cach
 
 The query reads the spatial index in the box of the radius divided by the zoom, so its time depends on the items near the point.
 
-**Guides.** `CANVAS guide create -x X` or `-y Y` (or `-angle A -through {X Y}`), `names`, `delete`, and `configure`. A guide draws in a layer with `-space screen` that the script names with `CANVAS guide layer NAME`.
+**Guides.** `CANVAS guide create -x X` or `-y Y` (or `-angle A -through {X Y}`), `names`, `delete`, and `configure`. A guide draws in a layer with `-space screen` that the script names with `CANVAS guide layer NAME`. `create` gives the name, `guide1`, `guide2`, and so on, and `cget` gives one option.
+
+Built in ztk#1274 (`src/canvas/guide.zig`, `src/draw/lineguide.zig`). The rank of the targets of `snap`: the points of items and of artboards by distance (corners, edge centers, the center), then the lines (the guides and the edges of the artboards), then the smart guides, the grid, and `nearest`. The nearest line counts first, and its crossing with another line in the radius wins over a point of one line. A vertical or horizontal line leaves the other axis to the smart guides, or else to the grid. The result has an empty `item` and the key `name`. The look of a guide: one logical pixel at each zoom, in the text color of the widget at 90/256 of its alpha, under the items of its layer. A canvas has at most 1,000 guides.
 
 **Helpers.** The command `ztk::canvas` (`src/canvas/editor.zig`, Zig as each `ztk::` command) has `select` (the selection, the handles, and the marquee, ztk#1277) and `selection`. Ticket F8 adds `rulers` and `drag CANVAS TAGORID ?-snap OPTIONS? ?-nosnapkey Alt?`. They use only the public subcommands, so the app of the issue can use them or replace them.
 
@@ -712,7 +714,7 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 | F1 | `CANVAS pick` with `-group`, `-all`, the lock, the clip, and the true shape. | B4, B5 | 120 |
 | F2 | Snap 1: `CANVAS snap` with the targets on items (points, middles, nearest, crossings, centers, corners, edge centers, base lines). | A8, C5 | 180 |
 | F3 | Snap 2: the smart guides (edges, centers, gaps, sizes, angles) and the `guides` of the result. | F2 | 180 |
-| F4 | Snap 3: `-grid`, `CANVAS guide`, the artboards as targets. | F2, E3 | 90 |
+| F4 | Snap 3: `-grid`, `CANVAS guide`, the artboards as targets. Done (ztk#1274). | F2, E3 | 90 |
 | F5 | `CANVAS history`. | B5 | 180 |
 | F6 | `CANVAS changes` and `<<CanvasChanged>>`. | A4 | 90 |
 | F7 | `src/library/canvas.tcl` 1: selection, handles, marquee. | F1 | 150 |

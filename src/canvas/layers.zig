@@ -131,6 +131,18 @@ pub fn anyScreen(w: *const Widget) bool {
     return s.any_screen;
 }
 
+/// The layer with the name, or null.
+pub fn named(w: *const Widget, name: []const u8) ?*const Layer {
+    const s = canvas.dataOf(w).layers orelse return null;
+    return &s.list.items[s.find(name) orelse return null];
+}
+
+/// The rank of the layer `id` from the bottom.
+pub fn rankOf(w: *const Widget, id: u8) u16 {
+    const s = canvas.dataOf(w).layers orelse return 0;
+    return s.rank.items[id];
+}
+
 /// The set of the canvas, made with the layer `default` at the first need.
 fn setOf(w: *Widget) !*Set {
     const d = canvas.dataOf(w);
@@ -409,6 +421,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         }
         const l = s.list.orderedRemove(i);
         gpa.free(l.name);
+        // A later layer can get the id again.
+        if (d.guides.layer) |g| if (g == id) {
+            d.guides.layer = null;
+        };
         s.index();
         if (s.current == id) s.current = s.list.items[s.list.items.len - 1].id;
         if (into) |j| {

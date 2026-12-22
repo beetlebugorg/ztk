@@ -675,6 +675,10 @@ test "api: the methods of the widgets of calls.zig" {
     try c.canvasArtboardCreate(.{ .name = "page", .size = "Letter", .origin = "10 20", .fill = "red", .visible = false });
     try c.canvasSetArtboard(.{ .name = "page", .orientation = "landscape" });
     try eq("10 20 1066 836 0", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "concat [{0s} artboard cget page -box] [{0s} artboard cget page -visible]", .{c.path}))));
+    const g = try c.canvasGuideCreate(.{ .x = 40 });
+    try eq("guide1", g);
+    try c.canvasSetGuide(.{ .name = g, .y = 7.5 });
+    try eq("7.5", try ui.it.str(try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} guide cget guide1 -y", .{c.path}))));
 
     const tv = (try api.Treeview.create(&ui, ui.root(), .{})).widget;
     _ = try ui.it.eval(try std.fmt.allocPrint(ui.arena.allocator(), "{s} configure -columns size", .{tv.path}));

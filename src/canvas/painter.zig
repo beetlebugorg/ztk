@@ -802,6 +802,20 @@ pub const Painter = struct {
         try p.add(quad(r, p.xf.clip, colorF(c)));
     }
 
+    /// A solid box in device pixels, such as a guide.
+    pub fn deviceBox(p: *Painter, r: [4]f32, c: geom.Color) !void {
+        try p.add(quad(r, p.xf.clip, colorF(c)));
+    }
+
+    /// A line between two points in device pixels, `wd` pixels wide.
+    pub fn deviceLine(p: *Painter, a: [2]f32, b: [2]f32, wd: f32, c: geom.Color) !void {
+        var mesh: draw.Mesh = .{};
+        defer mesh.deinit(p.gpa);
+        const pts = [2]path.Pt{ .{ .x = a[0], .y = a[1] }, .{ .x = b[0], .y = b[1] } };
+        try strokeMesh(p.gpa, &pts, wd, .butt, .miter, false, &mesh);
+        try p.b.meshDevice(&mesh, colorF(c), 1, wd / 2, p.xf.clip);
+    }
+
     pub fn item(p: *Painter, it: *ItemT) !void {
         switch (it.type) {
             .rectangle, .oval, .polygon, .line, .arc, .path => {},

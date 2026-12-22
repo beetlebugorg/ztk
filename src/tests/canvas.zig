@@ -2976,3 +2976,110 @@ test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
 }
+
+test "canvas: snap to guides, with the grid or a smart guide on the free axis (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("guide1 guide2", try h.eval("canvas .c; list [.c guide create -x 100] [.c guide create -y 50]"));
+    // The whole dictionary, with the name at its end.
+    try t.expectEqualStrings("x 100.0 y 80.0 item {} kind guide distance 3.0 guides {} name guide1", try h.eval(".c snap 103 80"));
+    try t.expectEqualStrings("100.0 50.0", try h.eval("set d [.c snap 103 49]; list [dict get $d x] [dict get $d y]"));
+    try t.expectEqualStrings("", try h.eval(".c snap 109 80"));
+    // The free axis goes to the grid, or to a smart guide before it.
+    try t.expectEqualStrings("100.0 90.0 guide", try h.eval(".c configure -grid 30; set d [.c snap 103 82]; list [dict get $d x] [dict get $d y] [dict get $d kind]"));
+    try t.expectEqualStrings("100.0 75.0 {{100.0 75.0 240.0 75.0}}", try h.eval(".c create rectangle 200 75 240 100; set d [.c snap 103 78 -smart edge]; list [dict get $d x] [dict get $d y] [dict get $d guides]"));
+    // A corner wins over a guide, and a guide over an outline.
+    try t.expectEqualStrings("corner guide", try h.eval(".c configure -grid {}; .c guide create -x 198; list [dict get [.c snap 201 76] kind] [dict get [.c snap 199.5 81 -targets {nearest guide}] kind]"));
+    // With -all, the guide is between them.
+    try t.expectEqualStrings("corner guide nearest", try h.eval("lmap d [.c snap 201 76 -targets {corner guide nearest} -all] {dict get $d kind}"));
+    // A moving box meets two guides with two of its edges.
+    try t.expectEqualStrings("3.0 2.0", try h.eval("set d [.c snap 0 0 -box {97 20 117 48}]; list [dict get $d dx] [dict get $d dy]"));
+    // The radius is in window pixels at each zoom.
+    try t.expectEqualStrings("|guide", try h.eval(".c configure -zoom 2; join [list [.c snap 105 200] [dict get [.c snap 103 200] kind]] |"));
+    // An angled guide moves both axes.
+    try t.expectEqualStrings("51.000 49.000", try h.eval(".c configure -zoom 1; .c guide delete guide1 guide2 guide3; .c guide create -angle 45 -through {0 100}; set d [.c snap 52 50]; format {%.3f %.3f} [dict get $d x] [dict get $d y]"));
+    try t.expectEqualStrings("", try h.eval(".c snap 52 50 -targets {point grid}"));
+    // The drag of ztk::canvas moves its box onto a guide.
+    _ = try h.eval(".c delete all; .c guide delete guide4; .c guide create -x 100; .c create rectangle 20 20 40 40 -tags box -fill red; pack .c; ztk::canvas drag .c box -snap {-radius 5}; update");
+    try t.expectEqualStrings("80.0 30.0 100.0 50.0", try h.eval("event generate .c <Motion> -x 30 -y 30; update; foreach {e x y} {dragpress 30 30 dragmotion 88 40 dragrelease 88 40} {ztk::canvas event .c $e $x $y 0}; .c coords box"));
+}
+
+test "canvas: the options of a guide, and errors that change nothing (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c guide create -angle 45 -through {0 100}");
+    try t.expectEqualStrings("{-angle 30.0} {-through {0.0 100.0}} {-x {}} {-y {}}", try h.eval(".c guide configure guide1 -angle 30; .c guide configure guide1"));
+    try t.expectEqualStrings("{} 12.5", try h.eval(".c guide configure guide1 -y 12.5; list [.c guide cget guide1 -angle] [.c guide cget guide1 -y]"));
+    const one = "a guide needs one of -x, -y, or -angle with -through";
+    for ([_][2][]const u8{
+        .{ "configure guide1 -angle 30", one },
+        .{ "configure guide1 -x 1 -y 2", one },
+        .{ "configure guide1 -x 5 -y", "value for \"-y\" missing" },
+        .{ "configure guide1 -x NaN", "expected floating-point number but got \"NaN\"" },
+        .{ "configure guide1 -x Inf", "expected floating-point number but got \"Inf\"" },
+        .{ "configure guide1 -angle 1 -through 5", "bad point \"5\": must be x y" },
+        .{ "configure guide1 -z 1", "bad option \"-z\": must be -angle, -through, -x, or -y" },
+        .{ "create", one },
+        .{ "create -through {1 2}", one },
+        .{ "cget guide2 -x", "guide \"guide2\" does not exist" },
+        .{ "layer nosuch", "layer \"nosuch\" doesn't exist" },
+        .{ "layer default", "the layer \"default\" of the guides needs -space screen" },
+        .{ "flip guide1", "bad guide command \"flip\": must be cget, configure, create, delete, layer, or names" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c guide {s}", .{c[0]})));
+        try t.expectEqualStrings("guide1 12.5 {}", try h.eval("list [.c guide names] [.c guide cget guide1 -y] [.c guide layer]"));
+    }
+    // A name never comes back, and the list outlives the guides.
+    try t.expectEqualStrings("guide1 guide2", try h.eval("set l [.c guide names]; .c guide delete guide1 nosuch; list $l [.c guide create -x 1]"));
+    // Far places draw nothing and give no snap.
+    try t.expectEqualStrings("", try h.eval(".c layer create marks -space screen; .c guide layer marks; .c guide configure guide2 -x 1e308; .c guide create -y -1e308; .c guide create -angle 10 -through {1e300 -1e300}; pack .c; update; .c snap 5 5"));
+    try t.expectEqualStrings("too many guides: a canvas has at most 1000", try h.evalError("while 1 {.c guide create -x 1}"));
+    try t.expectEqualStrings("1000", try h.eval("llength [.c guide names]"));
+}
+
+test "canvas: a guide draws in its screen layer only (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #ffffff; pack .c; .c create rectangle 0 0 80 20 -fill #ff0000 -outline {}");
+    _ = try h.eval("proc look args {update; image create photo s -data [ztk::snapshot .c]; lmap {x y} $args {s get $x $y}}");
+    // With no layer, the pixels are the same as with no guide.
+    try t.expectEqualStrings("1", try h.eval("update; set before [ztk::snapshot .c]; .c guide create -x 20; .c guide create -y 40; update; expr {[ztk::snapshot .c] eq $before}"));
+    _ = try h.eval(".c layer create marks -space screen; .c guide layer marks");
+    // One pixel wide, over the canvas and its items, and a light mix.
+    try t.expectEqualStrings("{255 255 255} {255 255 255}", try h.eval("lassign [look 20 30 19 30 21 30 50 40 20 10] on a b flat item; list $a $b"));
+    try t.expectEqualStrings("1 1 1", try h.eval("list [expr {$on eq $flat}] [expr {[lindex $on 0] > 128 && [lindex $on 0] < 230}] [expr {$item ne {255 0 0} && [lindex $item 0] > 128}]"));
+    // The width stays at a zoom, and the place follows the zoom and a scroll.
+    try t.expectEqualStrings("1 1 1", try h.eval(".c configure -zoom 2; lassign [look 40 55 39 55 41 55] m a b; list [expr {$m eq $on}] [expr {$a eq {255 255 255}}] [expr {$b eq {255 255 255}}]"));
+    try t.expectEqualStrings("1 1", try h.eval(".c scan mark 0 0; .c scan dragto -4 0 1; lassign [look 36 55 40 55] m a; list [expr {$m eq $on}] [expr {$a eq {255 255 255}}]"));
+    // An item of the layer covers the guide, and an angled guide draws.
+    try t.expectEqualStrings("{0 0 255} 1 1", try h.eval(".c create rectangle 30 50 44 58 -fill #0000ff -outline {}; .c guide create -angle 45 -through {0 30}; lassign [look 36 55 50 6 60 6] m a b; list $m [expr {$a ne {255 0 0}}] [expr {$b eq {255 0 0}}]"));
+    // A hidden layer: no paint and no target, unless -visible 0.
+    try t.expectEqualStrings("|guide", try h.eval(".c layer configure marks -visible 0; join [list [.c snap 21 200 -targets guide] [dict get [.c snap 21 200 -targets guide -visible 0] kind]] |"));
+    try t.expectEqualStrings("{255 255 255}", try h.eval("look 36 55"));
+    // The guides lose a layer that is deleted, also when its id comes back.
+    try t.expectEqualStrings("{} {}", try h.eval(".c layer configure marks -visible 1; .c layer delete marks; set a [.c guide layer]; .c layer create other -space screen; list $a [.c guide layer]"));
+    try t.expectEqualStrings("{255 255 255}", try h.eval("look 36 55"));
+}
+
+test "canvas: snap to the points and the edges of an artboard (ztk#1274)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c artboard create page -box {0 0 300 200}; .c artboard create empty; proc at args {set d [.c snap {*}$args]; if {$d eq {}} return; list [dict get $d x] [dict get $d y] [dict get $d kind] [dict get $d name]}");
+    try t.expectEqualStrings("300.0 0.0 artboard page", try h.eval("at 297 4"));
+    try t.expectEqualStrings("150.0 100.0 artboard page", try h.eval("at 152 97"));
+    try t.expectEqualStrings("300.0 77.0 artboard page", try h.eval("at 296 77"));
+    // Inside, past the end of an edge, and with other targets: no snap.
+    try t.expectEqualStrings("{} {} {}", try h.eval("list [at 77 60] [at 303 220] [at 297 4 -targets {corner guide}]"));
+    try t.expectEqualStrings("300.0 77.0 artboard page", try h.eval(".c artboard configure page -visible 0; if {[at 296 77] ne {}} {error {a hidden artboard}}; set r [at 296 77 -visible 0]; .c artboard configure page -visible 1; set r"));
+    // The crossing of an edge and a guide.
+    try t.expectEqualStrings("300.0 80.0 artboard page", try h.eval(".c guide create -y 80; at 298 77"));
+    // The smart guides line up with the page, but it is no part of a gap.
+    try t.expectEqualStrings("x 150.0 y 40.0 item {} kind center distance 2.0 guides {{150.0 0.0 150.0 200.0}} name page", try h.eval(".c snap 152 40 -smart center"));
+    try t.expectEqualStrings("", try h.eval(".c snap 152 40 -smart center -targets {}"));
+    try t.expectEqualStrings("gap -2.0", try h.eval(".c create rectangle 10 10 110 60; .c create rectangle 200 10 260 60; .c artboard create narrow -box {150 0 1000 90}; set d [.c snap 0 0 -box {352 20 402 50} -smart gap]; list [dict get $d kind] [dict get $d dx]"));
+}
