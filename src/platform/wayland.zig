@@ -2264,7 +2264,8 @@ pub const Wayland = struct {
         };
         return switch (w.out_action) {
             1 => .copy,
-            2 => .move,
+            // As on X11: a move that the drag did not offer is a copy.
+            2 => if (d.allow_move) .move else .copy,
             else => .none,
         };
     }

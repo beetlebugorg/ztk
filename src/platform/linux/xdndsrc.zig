@@ -130,6 +130,10 @@ pub const Source = struct {
             if (xdnd.word(e, 1) & 1 == 0) return;
             if (xdnd.word(e, 2) != 0) s.action = xdnd.word(e, 2);
         }
+        // A script deletes its data after a move, so a target cannot claim
+        // a move that the drag did not offer: that is a copy.
+        const moved = s.action == s.atoms.action_move;
+        if (moved and s.wanted != s.atoms.action_move) s.action = s.atoms.action_copy;
         // Another action, such as XdndActionPrivate, is no copy and no move.
         s.result = if (s.action == s.atoms.action_move) .move else if (s.action == s.atoms.action_copy) .copy else .none;
     }
@@ -277,6 +281,16 @@ test "xdndsrc: a drop that fails, and the result of an old version" {
     s.release(2);
     s.finished(&answer(306, .{ 7, 0, 0, 0, 0 }));
     try testing.expectEqual(DragAction.copy, s.result);
+    // A move that the drag did not offer is a copy, in both versions.
+    for ([_]u8{ 4, 5 }) |version| {
+        s = testSource();
+        s.wanted = s.atoms.action_copy;
+        s.motion(.{ .win = 7, .dest = 7, .version = version }, 1, 1, 1, false);
+        s.status(&answer(303, .{ 7, 1, 0, 0, 315 }));
+        s.release(2);
+        s.finished(&answer(306, .{ 7, 1, 315, 0, 0 }));
+        try testing.expectEqual(DragAction.copy, s.result);
+    }
     // An action that is no copy and no move.
     s = testSource();
     s.motion(a, 1, 1, 1, false);
