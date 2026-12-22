@@ -1492,6 +1492,36 @@ test "canvas: the lengths of the dash patterns" {
     });
 }
 
+test "canvas: itemcget gives the full word of an option and the pixels of a distance" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c; .c create line 1 1 5 5 9 1 -tags l; .c create arc 1 1 9 9 -tags a; .c create text 9 9 -text a -tags t
+        \\tk scaling 1.0
+        \\proc back {item option args} {lmap v $args {.c itemconfigure $item $option $v; .c itemcget $item $option}}
+    );
+    // The answers of wish 8.6.14.
+    try expectAll(&h, &.{
+        .{ "back l -arrow f l b n {}", "first last both none none" },
+        .{ "back l -joinstyle m b r", "miter bevel round" },
+        .{ "back l -capstyle p b r", "projecting butt round" },
+        .{ "back a -style c a pie {}", "chord arc pieslice pieslice" },
+        .{ "back t -anchor c nw", "center nw" },
+        .{ "back t -justify c r", "center right" },
+        .{ "back l -state d h {}", "disabled hidden {}" },
+        .{ "back l -arrowshape {1m 2 3} {1.5 2 3} {1.23456789 2 3} {100000 2 3}", "{2.8346 2 3} {1.5 2 3} {1.2346 2 3} {1e+05 2 3}" },
+        .{ "back l -dashoffset 5.5 -2 3.4 -0.4 0.0 1c", "6 -2 3 0 0 28" },
+        .{ ".c itemcget [.c create line 1 1 5 5 -arrow f] -arrow", "first" },
+    });
+    // wish 9.1.0 keeps the text of -dashoffset, and the full words.
+    try h.it.setTclVersion(.v9_1);
+    try expectAll(&h, &.{
+        .{ "back l -dashoffset 5.5 1c", "5.5 1c" },
+        .{ "back l -arrow f l", "first last" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,

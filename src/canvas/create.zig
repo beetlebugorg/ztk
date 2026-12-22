@@ -378,7 +378,9 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
         var one = item.style.attr;
         _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
         const vals = try ownVals(w, item);
-        const keep = try items.canonical(gpa, opts[i].field, &one) orelse try gpa.dupe(u8, text);
+        // Tk 9.1 gives back the text of a -dashoffset, and 8.6 the pixels.
+        const as_given = opts[i].field == .dash_offset and it.tcl9();
+        const keep = (if (as_given) null else try items.canonical(gpa, opts[i].field, &one)) orelse try gpa.dupe(u8, text);
         if (vals[i]) |old| gpa.free(old);
         vals[i] = @constCast(keep);
         // The private style has the parse of its other options: only this

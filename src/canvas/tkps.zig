@@ -25,48 +25,7 @@ const ps = @import("postscript.zig");
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
 
-/// The text of a number as `%.<prec>g` of C gives it: `prec` significant
-/// digits, no zeros at the end, and an exponent only for a very large or
-/// small number. A negative zero is `-0`, as in wish.
-fn fmtG(buf: []u8, v: f64, comptime prec: u8) []const u8 {
-    if (!std.math.isFinite(v)) return "0";
-    if (v == 0) return if (std.math.signbit(v)) "-0" else "0";
-    var tmp: [64]u8 = undefined;
-    const sci = std.fmt.bufPrint(&tmp, std.fmt.comptimePrint("{{e:.{d}}}", .{prec - 1}), .{v}) catch return "0";
-    const e_at = std.mem.indexOfScalar(u8, sci, 'e') orelse return "0";
-    const exp = std.fmt.parseInt(i32, sci[e_at + 1 ..], 10) catch return "0";
-    const neg = sci[0] == '-';
-    var digits: [32]u8 = undefined;
-    var nd: usize = 0;
-    for (sci[0..e_at]) |ch| if (ch >= '0' and ch <= '9') {
-        digits[nd] = ch;
-        nd += 1;
-    };
-    // The digits that matter: no zeros at the end.
-    while (nd > 1 and digits[nd - 1] == '0') nd -= 1;
-    var w = std.Io.Writer.fixed(buf);
-    if (neg) w.writeByte('-') catch {};
-    if (exp < -4 or exp >= prec) {
-        w.writeByte(digits[0]) catch {};
-        if (nd > 1) {
-            w.writeByte('.') catch {};
-            w.writeAll(digits[1..nd]) catch {};
-        }
-        w.print("e{c}{d:0>2}", .{ @as(u8, if (exp < 0) '-' else '+'), @abs(exp) }) catch {};
-    } else if (exp < 0) {
-        w.writeAll("0.") catch {};
-        for (0..@intCast(-exp - 1)) |_| w.writeByte('0') catch {};
-        w.writeAll(digits[0..nd]) catch {};
-    } else {
-        const int_len: usize = @intCast(exp + 1);
-        for (0..int_len) |i| w.writeByte(if (i < nd) digits[i] else '0') catch {};
-        if (nd > int_len) {
-            w.writeByte('.') catch {};
-            w.writeAll(digits[int_len..nd]) catch {};
-        }
-    }
-    return w.buffered();
-}
+const fmtG = items.fmtG;
 
 /// The names of the glyphs of Latin-1 from 160 to 255, as the encoding
 /// of the prolog has them.
