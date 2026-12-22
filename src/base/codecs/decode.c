@@ -32,6 +32,18 @@ static void ztk_error_exit(j_common_ptr cinfo) {
   longjmp(err->jump, 1);
 }
 
+/* The most scans of a JPEG. libjpeg-turbo reads each scan over all blocks
+   of the image, and a scan can be a few bytes, so a small file with
+   thousands of scans blocked the program for minutes. The progressive
+   files of the common encoders have 10 to 20 scans. */
+#define ZTK_MAX_SCANS 100
+
+/* Called for each row of blocks of a file with more than one scan. */
+static void ztk_progress(j_common_ptr cinfo) {
+  if (cinfo->is_decompressor && ((j_decompress_ptr)cinfo)->input_scan_number > ZTK_MAX_SCANS)
+    ztk_error_exit(cinfo);
+}
+
 /* No message of libjpeg-turbo goes to stderr. */
 static void ztk_output_message(j_common_ptr cinfo) { (void)cinfo; }
 
@@ -44,6 +56,7 @@ int ztk_jpeg_decode(const unsigned char *data, size_t len, unsigned long max_pix
                     unsigned char **out, unsigned *width, unsigned *height) {
   struct jpeg_decompress_struct cinfo;
   struct ztk_err err;
+  struct jpeg_progress_mgr progress = {0};
   unsigned char *volatile pixels = NULL;
   *out = NULL;
   if (len == 0 || len > (size_t)0xffffffffu) return -1;
@@ -56,6 +69,8 @@ int ztk_jpeg_decode(const unsigned char *data, size_t len, unsigned long max_pix
     return -1;
   }
   jpeg_create_decompress(&cinfo);
+  progress.progress_monitor = ztk_progress;
+  cinfo.progress = &progress;
   jpeg_mem_src(&cinfo, data, (unsigned long)len);
   if (jpeg_read_header(&cinfo, TRUE) != JPEG_HEADER_OK) {
     jpeg_destroy_decompress(&cinfo);

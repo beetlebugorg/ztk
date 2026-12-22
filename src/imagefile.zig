@@ -170,6 +170,28 @@ test "imagefile: JPEG and WebP decode to RGBA" {
     try std.testing.expect(near(pixel(webp, 0, 0), .{ 202, 225, 251 }));
 }
 
+test "imagefile: a JPEG with more than 100 scans is an error" {
+    if (!codecs_on) return error.SkipZigTest;
+    const gpa = std.testing.allocator;
+    // 16 by 8, gray, with 7 scans. Its first AC scan is at 135..168, with
+    // the Huffman table before it.
+    const jpg = @embedFile("base/codecs/testdata/progressive.jpg");
+    for ([_]usize{ 0, 90, 100 }) |n| {
+        var bytes: std.ArrayList(u8) = .empty;
+        defer bytes.deinit(gpa);
+        try bytes.appendSlice(gpa, jpg[0..168]);
+        for (0..n) |_| try bytes.appendSlice(gpa, jpg[135..168]);
+        try bytes.appendSlice(gpa, jpg[168..]);
+        if (n == 100) {
+            try std.testing.expectError(error.BadImage, decode(gpa, bytes.items));
+            continue;
+        }
+        const img = try decode(gpa, bytes.items);
+        defer gpa.free(img.pixels);
+        try std.testing.expect(near(pixel(img, 8, 4), .{ 128, 128, 128 }));
+    }
+}
+
 test "imagefile: the WebP encoder gives the same pixels to libwebp" {
     if (!codecs_on) return error.SkipZigTest;
     const gpa = std.testing.allocator;
