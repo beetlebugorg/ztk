@@ -198,3 +198,16 @@ test "canvas items: imove at the end of a line appends the point" {
         .{ "l -1", "20.0 21.0 9.0 9.0 5.0 5.0" },
     });
 }
+
+test "canvas items: a scale factor of zero is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    try expectBoth(&h, &.{
+        .{ ".c delete all; .c create line 1 1 9 9 -tags l; err {.c scale l 0 0 0 1}", "{scale factor cannot be zero} {TK CANVAS BAD_SCALE}" },
+        .{ "err {.c scale nosuch 0 0 1 0.0}", "{scale factor cannot be zero} {TK CANVAS BAD_SCALE}" },
+        .{ ".c coords l", "1.0 1.0 9.0 9.0" },
+        .{ "err {.c scale l 0 0 0 x}", "{expected floating-point number but got \"x\"} {TCL VALUE NUMBER}" },
+    });
+}

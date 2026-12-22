@@ -177,6 +177,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         const oy = try dist(w, it, args[2]);
         const sx = try dbl(it, args[3]);
         const sy = try dbl(it, args[4]);
+        if (sx == 0 or sy == 0) return it.failCode("TK CANVAS BAD_SCALE", "scale factor cannot be zero", .{});
         for (try matching(w, it, args[0])) |item| {
             if (item.style.attr.transform != null) {
                 try tcmd.pre(w, it, item, xform.about(xform.scale(sx, sy), ox, oy));
