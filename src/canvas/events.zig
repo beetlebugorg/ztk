@@ -156,6 +156,12 @@ fn bindsPress(w: *Widget, item: *ItemT) bool {
     return d.bindings.match(id, &ev) != null;
 }
 
+/// The box of an item with `-activewidth` changes when the item becomes the
+/// current item, and when it stops being it.
+fn activeBox(w: *Widget, item: *ItemT) void {
+    if (item.style.attr.active_width > 0) @import("extent.zig").markStale(w, item);
+}
+
 /// Picks the current item again, and sends Leave and Enter for a change.
 fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = dataOf(w);
@@ -167,10 +173,14 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
         runItem(w, old, &lv);
         if (!w.alive()) return;
         // The Leave binding can delete the item.
-        if (d.current == old) d.current = null;
+        if (d.current == old) {
+            d.current = null;
+            activeBox(w, old);
+        }
     }
     d.current = new;
     if (new) |n| {
+        activeBox(w, n);
         var en = ev.*;
         en.type = .enter;
         runItem(w, n, &en);

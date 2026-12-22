@@ -3270,6 +3270,18 @@ test "canvas: a raw curve with too few points takes the first ones again (ztk#25
     });
 }
 
+test "canvas: the bbox follows -activewidth of the current item (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update");
+    try expectAll(&h, &.{
+        .{ ".c create rectangle 50 50 150 150 -fill blue -width 1 -activewidth 15; .c bbox 1", "49 49 151 151" },
+        .{ "event generate .c <Motion> -x 100 -y 100; update; .c bbox 1", "42 42 158 158" },
+        .{ "event generate .c <Motion> -x 5 -y 195; update; .c bbox 1", "49 49 151 151" },
+    });
+}
+
 test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
     var h: Harness = undefined;
     try h.init();
