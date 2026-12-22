@@ -295,7 +295,11 @@ pub fn windowFocusAt(app: *App, top: *Widget, focused: bool, queued: bool) void 
 
 fn viewable(w: *const Widget) bool {
     var x: ?*const Widget = w;
-    while (x) |p| : (x = p.parent) if (!p.mapped) return false;
+    while (x) |p| : (x = p.parent) {
+        if (!p.mapped) return false;
+        // The state of the toplevels above does not count.
+        if (p.isToplevel()) return !w.app.wmOf(p).withdrawn and !@import("wm.zig").iconicNow(w.app, @constCast(p));
+    }
     return true;
 }
 
