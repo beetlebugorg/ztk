@@ -2598,21 +2598,32 @@ pub const Wayland = struct {
         var buf: [300]u8 = undefined;
         const c = dbus.Conn.connectWith(w.gpa, w.busAddress(&buf), .{ .deadline_us = end }) catch |e| {
             w.startup.finish(e == error.Timeout);
+            w.watchSettings(false);
             return null;
         };
         c.deadline_us = end;
         return c;
     }
 
-    /// Ends a startup read: closes its connection, and after a read in
-    /// time watches `SettingChanged` on the shared bus.
+    /// Ends a startup read: closes its connection, and watches
+    /// `SettingChanged` on the shared bus, now or when it connects. After
+    /// a read in time it connects the shared bus, which adds the match.
     fn endStartupRead(w: *Wayland, c: *dbus.Conn) void {
         const ok = !c.timed_out;
         w.startup.finish(c.timed_out);
         c.deinit();
-        if (ok and !w.settings_watch) {
-            w.settings_watch = true;
-            if (w.sessionBus()) |bus| bus.addMatch(portal.setting_rule) catch {};
+        w.watchSettings(ok);
+    }
+
+    /// Watches `SettingChanged` once: on the shared bus now, or when it
+    /// connects. `connect` connects it now.
+    fn watchSettings(w: *Wayland, connect: bool) void {
+        if (w.settings_watch) return;
+        w.settings_watch = true;
+        if (w.bus) |bus| {
+            bus.addMatch(portal.setting_rule) catch {};
+        } else if (connect) {
+            _ = w.sessionBus();
         }
     }
 
