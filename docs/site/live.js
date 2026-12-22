@@ -293,8 +293,11 @@ class Demo {
 
   // The window grows to the size that its content requests, as a desktop
   // window of ztk does (wm minsize): a script with more widgets than the
-  // size of data-size shows them all.
+  // size of data-size shows them all. A game keeps the size of data-size:
+  // its frame has the shape of its poster, with no window (.ld-win) around
+  // it to grow.
   fit() {
+    if (!this.fig.querySelector(".ld-win")) return;
     const r = this.h.eval("list [winfo reqwidth .] [winfo reqheight .]");
     if (!r.ok) return;
     const [w, h] = r.result.split(" ").map(Number);
