@@ -150,6 +150,17 @@ pub fn bitmapName(w: *const Widget, item: *const ItemT) []const u8 {
     return a.bitmap;
 }
 
+/// Adds the miter tips of an outside stroke of the width `width` to the
+/// box `b`: those of the closed subpaths, with the points of the paint at
+/// the zoom 1, as a corner of a coarse curve has a longer tip.
+fn sideTips(gpa: std.mem.Allocator, b: *items.Box, item: *ItemT, width: f64) !void {
+    const segs = (try @import("pathitem.zig").segsOf(gpa, item)) orelse return;
+    defer gpa.free(segs);
+    var f = try @import("../draw/pathdata.zig").flatten(gpa, segs, 0.25);
+    defer f.deinit(gpa);
+    for (f.subs) |s| if (s.closed) items.miterTips(b, s.pts, width);
+}
+
 /// The bounding box of an item, from the cache.
 pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     switch (item.box_state) {
@@ -158,6 +169,8 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         .stale => {},
     }
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
+    // True for a path with an open subpath.
+    var open = false;
     const c = item.coords();
     switch (item.type) {
         .text => if (c.len >= 2) {
@@ -175,6 +188,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
             if (f) |*fl| {
                 defer fl.deinit(w.app.gpa);
                 if (@import("pathitem.zig").bounds(fl.*)) |bb| extra = bb;
+                for (fl.subs) |s| if (!s.closed) {
+                    open = true;
+                };
             }
         },
         .picture => if (c.len >= 2) {
@@ -195,7 +211,24 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer, w.app.it.tcl9());
+    // A stroke on the outside is a centered one of twice the width for
+    // the box, and one on the inside does not change it (ztk#1256).
+    const at = &item.style.attr;
+    const width = shownWidth(w, item);
+    const span = items.strokeSpan(item.type, at, width);
+    var a2: items.Attr = undefined;
+    const moved = at.strokes.len > 0 and span.moved;
+    if (moved) {
+        // The layers of `-strokes` draw with no `-outline` too.
+        a2 = at.*;
+        if (a2.outline == null) a2.outline = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
+    }
+    var b0 = items.bbox(item.type, if (moved) &a2 else at, c, span.reach(open) * 2, outer, w.app.it.tcl9());
+    if (b0) |*v| if (span.moved and span.out > 0 and (moved or at.outline != null)) {
+        if (item.type == .arc or (item.type == .path and (at.join == .miter or at.strokes.len > 0))) sideTips(w.app.gpa, v, item, span.out) catch {};
+        // The joins of the curve reach a part of a pixel out of the oval.
+        if (item.type == .oval) v.* = .{ v[0] - 1, v[1] - 1, v[2] + 1, v[3] + 1 };
+    };
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;

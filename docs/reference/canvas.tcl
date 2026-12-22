@@ -759,7 +759,7 @@ command canvas {
             - `path`, a type of ztk: one word of path data of SVG in place of the points, such as `{M 0 0 C 10 20 30 20 40 0 Z}`, with the commands `M L H V C S Q T A Z` and their relative forms. `-fill`, `-outline`, `-width`, `-dash`, `-capstyle`, `-joinstyle`, `-fillrule` (`nonzero` or `evenodd`), `-miterlimit`, and `-d`, the path data. The coordinates of a path are the points of its data: the control points and the end points of its curves, and only the end point of an arc. `itemcget -d` gives the data after a `move`, a `scale`, a `rotate`, or an `insert`. A prefix of `path` that is also a prefix of a type of Tk names the type of Tk.
             - `picture`, a type of ztk: one point. `-picture`, the name of a picture of `ztk::draw`. The picture draws with its point 0 0 at the point of the item. The picture keeps its triangles, so a move, a scroll, or a `-transform` of the item makes no new triangles. The box of the item is the box of the picture. A change of the picture shows at the next frame.
 
-            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
+            Each type but a window has the options of ztk `-transform` (see `transform`). Each shape (`line`, `rectangle`, `oval`, `polygon`, `arc`, and `path`) has the paint options of ztk: `-opacity`, the opacity of the item from 0 to 1; `-fillopacity` and `-strokeopacity`, the opacity of the fill and of the outline (of a line: of its `-fill`); `-fills` and `-strokes`, lists of paint layers (see `paint`); `-miterlimit`; `-strokealign`, the place of the stroke of a closed shape: `center` (the default), `inside`, or `outside`; and `-strokescale`, a boolean, default 1: with 0 the width of the outline stays in window pixels at each zoom of the view, for the marks of an editor, and `bbox` follows the zoom. A text item has `-opacity` and `-fillopacity`. The full list of `itemconfigure` has an option of ztk of a type of Tk only after a script sets it.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.
         }
@@ -1053,7 +1053,9 @@ command canvas {
             - `-transform`: a matrix of six numbers for the space of the paint.
             - `-image` and `-size`: the photo of a pattern, and the size of one tile in the space of the paint.
 
-            The `blend` of a layer and the `align` of a stroke are stored, and each layer draws as `normal` and `center` for now.
+            The `align` of a stroke is `center`, `inside`, or `outside` for a closed shape. With no `align`, the layer has the `-strokealign` of the item. A line, an arc of the style `arc`, and an open subpath have the stroke on the center. The outside of a path is out of its fill rule, so the hole of a path gets the stroke too.
+
+            The `blend` of a layer is stored, and each layer draws as `normal` for now.
         }
         returns {The NAME for `create`, the names for `names`, the option values for `cget` and `configure`, or an empty string.}
         see {{canvas create} {canvas itemconfigure}}

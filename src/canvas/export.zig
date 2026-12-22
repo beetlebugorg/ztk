@@ -103,10 +103,10 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
                     const wd = l.width orelse col.width;
                     if (!(wd > 0)) continue;
                     const pt = (try layerPaint(w, gpa, pic, l.paint, stroke_color, @as(f32, @floatCast(l.opacity)) * so, box)) orelse continue;
-                    try strokeWith(gpa, pic, &p, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse a.join, l.miterlimit orelse a.miter_limit, pt);
+                    try strokeSide(gpa, pic, &p, l.@"align" orelse a.stroke_align, is_line, rule, wd, l.dash orelse col.dash, l.cap orelse a.cap, l.join orelse a.join, l.miterlimit orelse a.miter_limit, pt);
                 }
             } else if (stroke_color) |c| if (col.width > 0) {
-                try strokeWith(gpa, pic, &p, col.width, col.dash, a.cap, a.join, a.miter_limit, .{ .color = rgba(c) });
+                try strokeSide(gpa, pic, &p, a.stroke_align, is_line, rule, col.width, col.dash, a.cap, a.join, a.miter_limit, .{ .color = rgba(c) });
             };
             if (item.type == .line and a.arrow != .none) if (col.fill) |c| try arrows(gpa, pic, item.coords(), a, col.width, c);
         },
@@ -127,10 +127,52 @@ fn one(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture, item: *ItemT) !vo
     }
 }
 
-fn strokeWith(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, width: f64, dash_in: items.Dash, cap: items.Cap, join: items.Join, miter: f64, pt: draw.Paint) !void {
+/// A stroke at its `-strokealign` (ztk#1256). On one side, each closed
+/// subpath has a stroke of twice the width in a clip: the path, or a box
+/// around it with the path as a hole. The hole counts by even-odd, so an
+/// outside stroke of a path that overlaps itself by the nonzero rule also
+/// draws in the overlap. An open subpath has its stroke on the center.
+fn strokeSide(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, al: items.Align, is_line: bool, rule: draw.Rule, width: f64, dash: items.Dash, cap: items.Cap, join: items.Join, miter: f64, pt: draw.Paint) !void {
+    if (al == .center or is_line) return strokeWith(gpa, pic, p, width, width, dash, cap, join, miter, pt, 0);
+    const parts = try @import("pathedit.zig").split(gpa, p.segs.items);
+    defer gpa.free(parts.closed);
+    defer gpa.free(parts.open);
+    if (parts.closed.len > 0) {
+        var region: draw.Path = .{};
+        defer region.deinit(gpa);
+        if (al == .outside) {
+            var f = @import("../draw/pathdata.zig").flatten(gpa, parts.closed, pathitem.tolerance) catch return error.OutOfMemory;
+            defer f.deinit(gpa);
+            const b = pathitem.bounds(f) orelse return;
+            const far = 2 * width * @max(miter, 2);
+            try region.moveTo(gpa, b[0] - far, b[1] - far);
+            try region.lineTo(gpa, b[2] + far, b[1] - far);
+            try region.lineTo(gpa, b[2] + far, b[3] + far);
+            try region.lineTo(gpa, b[0] - far, b[3] + far);
+            try region.close(gpa);
+        }
+        // The inside of the item is that of all its subpaths.
+        try region.segs.appendSlice(gpa, p.segs.items);
+        const clip = try pic.addClip(gpa, 0, &region, if (al == .outside) .evenodd else rule);
+        var c: draw.Path = .{};
+        defer c.deinit(gpa);
+        try c.segs.appendSlice(gpa, parts.closed);
+        try strokeWith(gpa, pic, &c, 2 * width, width, dash, cap, join, miter, pt, clip);
+    }
+    if (parts.open.len > 0) {
+        var c: draw.Path = .{};
+        defer c.deinit(gpa);
+        try c.segs.appendSlice(gpa, parts.open);
+        try strokeWith(gpa, pic, &c, width, width, dash, cap, join, miter, pt, 0);
+    }
+}
+
+/// A stroke in the clip `clip` of the picture, 0 for none. A dash pattern
+/// of characters counts in `dash_width`.
+fn strokeWith(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, width: f64, dash_width: f64, dash_in: items.Dash, cap: items.Cap, join: items.Join, miter: f64, pt: draw.Paint, clip: u32) !void {
     var dash: [16]f32 = undefined;
     const n = dash_in.n;
-    for (dash_in.v[0..n], dash[0..n]) |v, *o| o.* = if (dash_in.chars) v * @as(f32, @floatCast(width)) else v;
+    for (dash_in.v[0..n], dash[0..n]) |v, *o| o.* = if (dash_in.chars) v * @as(f32, @floatCast(dash_width)) else v;
     const st: draw.Stroke = .{
         .width_px = @floatCast(width),
         .dash_width_px = 1,
@@ -147,7 +189,7 @@ fn strokeWith(gpa: std.mem.Allocator, pic: *draw.Picture, p: *const draw.Path, w
         .miter_limit = @floatCast(miter),
         .dasharray = dash[0..n],
     };
-    try pic.stroke(gpa, p, st, pt);
+    if (clip != 0) try pic.strokeIn(gpa, p, st, pt, clip) else try pic.stroke(gpa, p, st, pt);
 }
 
 /// The paint of one layer of `-fills` or `-strokes`: a gradient of
