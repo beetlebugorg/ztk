@@ -1092,6 +1092,9 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     if (pat.type == .key_press or pat.type == .key_release) ev.keysym = pat.detail;
     if (pat.type == .button_press or pat.type == .button_release) ev.button = std.math.cast(u8, pat.detail) orelse 0;
     var state_bits: ?u16 = null;
+    // The place on the screen of -rootx and -rooty, and the axes of -x and -y.
+    var root: [2]?i32 = .{ null, null };
+    var given: [2]bool = .{ false, false };
     var warp = false;
     var when: []const u8 = "now";
     var i: usize = 4;
@@ -1104,12 +1107,14 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (!accepts(opt, pat.type)) return it.fail("<{s}> event doesn't accept \"{s}\" option", .{ if (pat.type == .virtual) pat.virtual else bind.typeName(pat.type), opt });
         if (std.mem.eql(u8, opt, "-x")) {
             ev.x = try distance(app, it, val);
+            given[0] = true;
         } else if (std.mem.eql(u8, opt, "-y")) {
             ev.y = try distance(app, it, val);
+            given[1] = true;
         } else if (std.mem.eql(u8, opt, "-rootx")) {
-            ev.root_x = try distance(app, it, val) -| num.px(@import("wm.zig").rootOffset(app, w).x);
+            root[0] = try distance(app, it, val);
         } else if (std.mem.eql(u8, opt, "-rooty")) {
-            ev.root_y = try distance(app, it, val) -| num.px(@import("wm.zig").rootOffset(app, w).y);
+            root[1] = try distance(app, it, val);
         } else if (std.mem.eql(u8, opt, "-button")) {
             ev.button = @intCast(std.math.clamp(try it.int(argv[i]), 0, 255));
         } else if (std.mem.eql(u8, opt, "-keycode")) {
@@ -1180,6 +1185,13 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
     // symbol in the keyboard map: 38 for `a` on a US keyboard (#699).
     if ((ev.type == .key_press or ev.type == .key_release) and ev.keycode == 0)
         ev.keycode = generatedKeycode(app, ev.keysym);
+    // The place on the screen follows -x and -y when -rootx and -rooty do
+    // not give it. An axis with neither is -1, as in Tk. The core keeps the
+    // place in the coordinates of the toplevel.
+    const top_at = @import("wm.zig").rootOffset(app, w);
+    const at = rootOrigin(w);
+    ev.root_x = if (root[0]) |v| v -| top_at.x else if (given[0]) num.px(@as(i64, at.x) + ev.x) else -1 -| top_at.x;
+    ev.root_y = if (root[1]) |v| v -| top_at.y else if (given[1]) num.px(@as(i64, at.y) + ev.y) else -1 -| top_at.y;
     // `wish` delivers no event to a widget that is being deleted, or to
     // a widget that has no window yet: one never mapped (#1105). It
     // checks the options first.
@@ -1197,8 +1209,8 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         return Value.empty;
     }
     if (state_bits) |s| {
-        const given: event.Mods = @bitCast(s);
-        ev.mods = @bitCast(@as(u16, @bitCast(given)) | @as(u16, @bitCast(ev.mods)));
+        const add: event.Mods = @bitCast(s);
+        ev.mods = @bitCast(@as(u16, @bitCast(add)) | @as(u16, @bitCast(ev.mods)));
     }
     // An upper case letter is on the shifted level of its key: Tk sets
     // Shift in the state of the event, as the key gives it.
@@ -1238,6 +1250,16 @@ pub fn cmdEvent(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const menu: ?*Widget = if (app.menu_root) |m| (if (m.alive()) m else null) else null;
         ev.widget = menu orelse app.focus.current orelse return Value.empty;
         if (!ev.widget.alive()) return Value.empty;
+        // Tk computes %x and %y of a key from its place on the screen, for
+        // the window with the focus.
+        const from = @import("wm.zig").rootOffset(app, ev.widget);
+        const o = rootOrigin(ev.widget);
+        const sx = ev.root_x +| top_at.x;
+        const sy = ev.root_y +| top_at.y;
+        ev.root_x = sx -| from.x;
+        ev.root_y = sy -| from.y;
+        ev.x = ev.root_x -| o.x;
+        ev.y = ev.root_y -| o.y;
     }
     app.synthetic += 1;
     defer app.synthetic -= 1;

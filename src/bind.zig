@@ -1057,6 +1057,8 @@ fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEve
         const wheel = ev.type == .mouse_wheel or ev.type == .touchpad_scroll;
         const has_xy = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .configure or ev.type == .virtual or ev.type == .expose or ev.type == .gravity or ev.type == .reparent or ev.type == .create;
         const has_state = is_button or is_key or wheel or ev.type == .motion or ev.type == .enter or ev.type == .leave or ev.type == .virtual;
+        // Only the events of X with x_root and y_root have a place on the screen.
+        const has_root = has_state;
         const has_size = ev.type == .configure or ev.type == .expose or ev.type == .create;
         const crossing = ev.type == .enter or ev.type == .leave or ev.type == .focus_in or ev.type == .focus_out;
         switch (f) {
@@ -1065,8 +1067,8 @@ fn substituteAs(gpa: std.mem.Allocator, script: []const u8, ev: *const WidgetEve
             'x' => if (has_xy) try out.print(gpa, "{d}", .{ev.x}) else try out.appendSlice(gpa, "??"),
             'y' => if (has_xy) try out.print(gpa, "{d}", .{ev.y}) else try out.appendSlice(gpa, "??"),
             // The core keeps the place in the window; Tcl gets the screen.
-            'X' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_x +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).x}) else try out.appendSlice(gpa, "??"),
-            'Y' => if (has_xy) try out.print(gpa, "{d}", .{ev.root_y +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).y}) else try out.appendSlice(gpa, "??"),
+            'X' => if (has_root) try out.print(gpa, "{d}", .{ev.root_x +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).x}) else try out.appendSlice(gpa, "??"),
+            'Y' => if (has_root) try out.print(gpa, "{d}", .{ev.root_y +| @import("wm.zig").rootOffset(ev.widget.app, ev.widget).y}) else try out.appendSlice(gpa, "??"),
             'b' => if (is_button) try out.print(gpa, "{d}", .{ev.button}) else try out.appendSlice(gpa, "??"),
             'k' => if (is_key) try out.print(gpa, "{d}", .{ev.keycode}) else try out.appendSlice(gpa, "??"),
             // A key with no key symbol, such as one of `-keycode -1`, is "??".
