@@ -138,7 +138,13 @@ pub const class: widget.Class = .{
 pub const Shared = struct {
     buf: buffer.Buffer,
     undo: undo_mod.Stack = .{},
-    modified: bool = false,
+    /// The count of edits since `edit modified 0`: an undo takes its edits
+    /// off. The text is modified when it is not 0.
+    dirty: i64 = 0,
+    /// The text stays modified until `edit modified 0`: after `edit
+    /// modified 1`, and after a new edit of a text that an undo took back
+    /// past the last `edit modified 0`.
+    dirty_fixed: bool = false,
     /// The `-undo` of the peer that set it last: Tk records the edits of
     /// each peer by it, and `cget` gives the option of each peer.
     undo_on: bool = false,
@@ -150,6 +156,10 @@ pub const Shared = struct {
     /// marks and `sel` are in the buffer.
     peers: std.ArrayListUnmanaged(*Widget) = .empty,
     active: ?*Widget = null,
+
+    fn modified(sh: *const Shared) bool {
+        return sh.dirty_fixed or sh.dirty != 0;
+    }
 };
 
 pub const Data = struct {
@@ -184,6 +194,7 @@ pub const Data = struct {
     /// true while an undo or a redo edits the text.
     undo: *undo_mod.Stack,
     replaying: bool = false,
+    replay_redo: bool = false,
     /// True while a typed text replaces the selection, so the delete and
     /// the insert are one compound action.
     compound: bool = false,
@@ -873,7 +884,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     textview.noteTextEdit(w, a.line, z.line - a.line + 1, 1);
     for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
     _ = data(w);
-    setModified(w, true);
+    countEdit(w);
     // The windows go last: a Destroy binding can change the text, or
     // destroy the next window, so each one is found by its path first.
     const paths = app.gpa.alloc([]const u8, gone.items.len) catch return;
@@ -896,7 +907,12 @@ pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
-    return insertRaw(w, p, s);
+    const gen = d.buf.gen;
+    const e = try insertRaw(w, p, s);
+    // As in Tk, the undo of a delete that had only embeds inserts an
+    // empty text, which is no edit.
+    if (d.buf.gen != gen and s.len > 0) countEdit(w);
+    return e;
 }
 
 /// The position after a text at `p`.
@@ -906,7 +922,8 @@ fn textEnd(p: Pos, s: []const u8) Pos {
 }
 
 /// Inserts a text with no undo record: the edit, the move of the embeds,
-/// the heights, and the flag of `edit modified`.
+/// and the heights. As in Tk, the character of an embed does not change
+/// the flag of `edit modified`.
 pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     // A position past the last line inserts before the last newline, as
@@ -957,7 +974,6 @@ pub fn insertRaw(w: *Widget, at: Pos, s: []const u8) ztcl.Error!Pos {
         textview.setTop(v, n);
     };
     _ = data(w);
-    setModified(w, true);
     return e;
 }
 
@@ -986,11 +1002,27 @@ fn maxUndo(w: *Widget) i64 {
 
 /// Sets the flag of `edit modified`. A change sends `<<Modified>>` as
 /// an idle callback.
-pub fn setModified(w: *Widget, on: bool) void {
+fn setModified(w: *Widget, on: bool) void {
+    const sh = data(w).sh;
+    const was = sh.modified();
+    sh.dirty = 0;
+    sh.dirty_fixed = on;
+    if (was != on) idleEvent(w, .modified);
+}
+
+/// Counts one insert or delete of text for `edit modified`.
+fn countEdit(w: *Widget) void {
     const d = data(w);
-    if (d.sh.modified == on) return;
-    d.sh.modified = on;
-    idleEvent(w, .modified);
+    const sh = d.sh;
+    if (sh.dirty_fixed) return;
+    const was = sh.modified();
+    if (d.replaying) {
+        sh.dirty += if (d.replay_redo) 1 else -1;
+    } else if (sh.dirty < 0) {
+        // No undo or redo gives the text of the last save again.
+        sh.dirty_fixed = true;
+    } else sh.dirty += 1;
+    if (was != sh.modified()) idleEvent(w, .modified);
 }
 
 const IdleEvent = enum { modified, undo_stack };
@@ -1089,6 +1121,7 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
     const d = data(w);
     const was = d.replaying;
     d.replaying = true;
+    d.replay_redo = redo;
     const view = viewLines(w);
     var keep: buffer.Parked = .{ .first = view.first, .stop = view.stop };
     d.buf.parked.append(w.app.gpa, &keep) catch {
@@ -1332,7 +1365,7 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         1 => return .{ .int = @intFromBool(recordingOn(w) and d.undo.canRedo()) },
         2 => {
             if (argv.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} edit modified ?boolean?\"", .{w.path});
-            if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified) };
+            if (argv.len == 3) return .{ .int = @intFromBool(d.sh.modified()) };
             const t = try it.str(argv[3]);
             const b = options.parseBool(t) orelse return it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
             // A set sends `<<Modified>>` only when the flag changes.
