@@ -1241,3 +1241,20 @@ test "textw: display lines of a view with no line (ztk#2503)" {
         .{ ".t configure -endline 2; focus -force .t; update; foreach k {Up Down Left Right Home End Prior Next Shift-Up} {event generate .t <$k>; update}; .t index insert", "1.0" },
     });
 }
+
+test "textw: a WidgetViewSync binding that inserts text does not keep update busy (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; set n 0; update; bind .t <<WidgetViewSync>> {if {%d} {if {[incr n] > 50} {error loop}; .t insert end \\n}}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end x; update; expr {$n < 3}", "1" },
+        .{ "set n 0; .t insert end x; after 20 {set go 1}; vwait go; expr {$n > 0}", "1" },
+        .{ ".t pendingsync; bind .t <<WidgetViewSync>> {}; .t sync; .t pendingsync", "0" },
+        // The wait of a script for the sync ends, also after a large insert.
+        .{ "proc W {} {set k 0; while {[.t pendingsync] && [incr k] < 2000} {update; after 1}; .t pendingsync}; set n 0; bind .t <<WidgetViewSync>> {if {[incr n] < 3} {.t insert end x\\n}}; .t insert end x; update; W", "0" },
+        .{ "bind .t <<WidgetViewSync>> {}; .t insert end [string repeat a\\n 5000]; W", "0" },
+        // An `update` in the binding does not run the binding in itself.
+        .{ "set n 0; set in 0; set deep 0; bind .t <<WidgetViewSync>> {if {%d && $n < 30} {incr n; incr in; set deep [expr {max($deep, $in)}]; .t insert end x\\n; after 2; update; incr in -1}}; .t insert end x; update; W; list $n $deep", "30 1" },
+    });
+}
