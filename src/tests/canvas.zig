@@ -3111,3 +3111,33 @@ test "canvas fault: a Leave binding deletes the item that the pointer enters" {
     _ = h.eval("run {destroy .c}") catch {};
     try t.expectEqualStrings("1 leave-a", try h.eval("set log"));
 }
+
+test "canvas fault: a trace on open deletes the items that get a bitmap file" {
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(t.io, .{ .sub_path = "dot.xbm", .data = "#define dot_width 10\n#define dot_height 3\nstatic char dot_bits[] = {\n 0xff, 0x03, 0x01, 0x02, 0xff, 0x03};\n" });
+    for ([_][]const u8{ ".c delete all; for {set k 0} {$k < 40} {incr k} {.c create line 0 0 $k $k 3 $k -tags t$k -fill red}", "destroy .c" }) |body| {
+        for ([_][]const u8{
+            ".c itemconfigure $i -bitmap @$dir/dot.xbm -tags zz",
+            ".c itemconfigure all -bitmap @$dir/dot.xbm -tags zz",
+            ".c bulk configure [list $i 2] -bitmap [list @$dir/dot.xbm error]",
+            ".c create bitmap 5 5 -bitmap @$dir/dot.xbm -tags new",
+            ".c create rectangle 1 2 3 4 -fill red -stipple @$dir/dot.xbm -tags new",
+            ".c bulk create bitmap {1 2 3 4} -bitmap @$dir/dot.xbm -tags new",
+        }) |act| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            _ = try h.it.setVar("dir", .{ .str = try tmp.dir.realPathFileAlloc(t.io, ".", h.it.alloc()) });
+            var buf: [400]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set n 0; canvas .c; pack .c; set i [.c create bitmap 5 5 -bitmap gray50]; .c create bitmap 9 9 -bitmap gray50; proc cb args {{incr ::n; {s}}}; trace add execution open enter cb", .{body}));
+            _ = h.eval(act) catch {};
+            try t.expectEqualStrings("1", try h.eval("trace remove execution open enter cb; set n"));
+            try t.expectEqualStrings("", try h.eval("expr {[winfo exists .c] ? [.c find withtag zz] : {}}"));
+            // The coordinates of a new item are its own.
+            if (std.mem.startsWith(u8, body, ".c") and std.mem.indexOf(u8, act, "create") != null) try t.expect(std.mem.startsWith(u8, try h.eval(".c coords new"), if (std.mem.indexOf(u8, act, "create bitmap 5") != null) "5.0 5.0" else "1.0 2.0"));
+            try h.update();
+            _ = try h.eval("if {[winfo exists .c]} {.c delete all}");
+        }
+    }
+}

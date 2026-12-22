@@ -89,7 +89,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "itemconfigure")) {
         if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} itemconfigure tagOrId ?-option value ...?\"", .{w.path});
-        const list = try matching(w, it, args[0]);
+        var list = try matching(w, it, args[0]);
         if (args.len <= 2) {
             if (list.len == 0) return Value.empty;
             const item = list[0];
@@ -109,6 +109,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 if (height9 and o.field == .fill) vals.appendAssumeCapacity(height_entry);
             };
             return try ztcl.value.wrapList(a, vals.items);
+        }
+        var files: @import("create.zig").BitmapFiles = .{};
+        for (list) |item| try files.add(w, it, item.type, args[1..]);
+        if (files.read(w, it)) {
+            if (!w.alive()) return Value.empty;
+            list = try matching(w, it, args[0]);
         }
         for (list) |item| {
             if (try unchanged(w, it, item, args[1..])) continue;
