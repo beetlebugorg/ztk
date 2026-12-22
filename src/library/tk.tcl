@@ -9,22 +9,25 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: BSD-2-Clause
 
+# tk_version is a string, as Tk sets it: _tkinter of Python compares it
+# with the string TK_VERSION of tk.h, and gives a float for a value of
+# the type double (ztk#884). format gives a string with no number type.
 if {[info tclversion] eq "9.0"} {
-    set ::tk_version 9.0
+    set ::tk_version [format %s 9.0]
     set ::tk_patchLevel 9.0.4
     package provide Tk 9.0.4
     package provide tk 9.0.4
     package provide Ttk 9.0.4
     package provide ttk 9.0.4
 } elseif {[string match 9.* [info tclversion]]} {
-    set ::tk_version 9.1
+    set ::tk_version [format %s 9.1]
     set ::tk_patchLevel 9.1.0
     package provide Tk 9.1.0
     package provide tk 9.1.0
     package provide Ttk 9.1.0
     package provide ttk 9.1.0
 } else {
-    set ::tk_version 8.6
+    set ::tk_version [format %s 8.6]
     set ::tk_patchLevel 8.6.16
     package provide Tk 8.6.16
     package provide Ttk 8.6.16
