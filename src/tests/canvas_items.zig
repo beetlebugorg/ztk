@@ -226,3 +226,18 @@ test "canvas items: a canvas is no window item of itself" {
         .{ ".c itemconfigure w -window .c.b; .c itemconfigure w -window .d; .c itemcget w -window", ".d" },
     });
 }
+
+test "canvas items: select with no text item is an error" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    try expectBoth(&h, &.{
+        .{ ".c delete all; .c create rectangle 0 0 9 9 -tags {r a}; .c create text 5 5 -text hello -tags {t a}; err {.c select from nosuch 0}", "{can't find an indexable and selectable item \"nosuch\"} {TK CANVAS SELECTABLE_ITEM}" },
+        .{ "err {.c select to r 0}", "{can't find an indexable and selectable item \"r\"} {TK CANVAS SELECTABLE_ITEM}" },
+        .{ "err {.c select adjust r bogus}", "{can't find an indexable and selectable item \"r\"} {TK CANVAS SELECTABLE_ITEM}" },
+        .{ "err {.c select clear r}", "{can't find an indexable and selectable item \"r\"} {TK CANVAS SELECTABLE_ITEM}" },
+        .{ "err {.c select clear t}", "{wrong # args: should be \".c select clear\"} {TCL WRONGARGS}" },
+        .{ ".c select from a 1; .c select to a 2; expr {[.c select item] == [.c find withtag t]}", "1" },
+    });
+}
