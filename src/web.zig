@@ -260,6 +260,11 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     if (time_origin_ms != null) {
         it.hosts.clock = .{ .now = clockNow, .zone = clockZone, .local = clockLocal };
         it.allow(@backingInt(ztcl.interp.Capability.clock)) catch return false;
+    } else {
+        // An Interp of ztcl starts with `clock` on. With no clock of the
+        // host, its `clock` and `time` give only an error, and its `time`
+        // takes the place of `cmdTime`.
+        it.deny(@backingInt(ztcl.interp.Capability.clock)) catch return false;
     }
     head = Headless.init(gpa) catch return false;
     @import("imagefile.zig").host_decode = browserDecode;

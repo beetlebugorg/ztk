@@ -112,6 +112,8 @@ const loop = t.eval("while 1 {}");
 check(!loop.ok, "the compute limit stops a loop");
 check(t.eval("expr {2 * 3}").result === "6", "each eval has the limit again");
 check(t.eval("puts hi").output === "hi\n", "the output of puts");
+const timed = t.eval("time {expr 1} 3");
+check(timed.ok && /^[\d.]+ microseconds per iteration$/.test(timed.result), "time measures with the clock of the page: " + timed.result);
 await t.loadFonts();
 const shot = t.eval("ttk::button .b -text Go; pack .b; ztk::snapshot .b");
 check(shot.ok && shot.result.startsWith("iVBOR"), "ztk::snapshot after loadFonts: " + shot.result.slice(0, 80));

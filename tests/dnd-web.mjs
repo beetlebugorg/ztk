@@ -75,6 +75,10 @@ const at = async (w, dx, dy) => {
 const frames = () => wait(150);
 const lists = () => tcl("list [.lists.todo get 0 end] [.lists.done get 0 end]");
 
+// The highlight of a target is var(--ring-soft) of the theme (rgba(37, 99,
+// 235, 0.2) in the light scheme), and cget gives a color with no alpha.
+const highlight = "#2563eb";
+
 // 1. Mouse.
 {
   const [ax, ay] = await at(".lists.todo", 20, 8);
@@ -87,7 +91,7 @@ const lists = () => tcl("list [.lists.todo get 0 end] [.lists.done get 0 end]");
   const lit = await tcl(".lists.done cget -background");
   await mouse("mouseReleased", bx, by, 0);
   await frames();
-  expect("a drag by mouse lights the target list", lit === "lightyellow", lit);
+  expect("a drag by mouse lights the target list", lit === highlight, lit);
   const l = await lists();
   expect("a drag by mouse moves a task to the other list", l === "{{Call the bank} {Water the plants} {Book the tickets}} {{Write the report}}", l);
 }
@@ -122,7 +126,7 @@ const drop = async (data) => {
 };
 {
   const lit = await drop({ items: [{ mimeType: "text/plain", data: "Hello from another page" }], dragOperationsMask: 1 });
-  expect("a drag of text from outside lights the box", lit === "lightyellow", lit);
+  expect("a drag of text from outside lights the box", lit === highlight, lit);
   const t = await tcl(".box cget -text");
   expect("a drop of text from outside gives <<Drop:DND_Text>>", t === "Text: Hello from another page", t);
 }
