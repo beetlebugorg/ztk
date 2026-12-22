@@ -31,9 +31,20 @@ pub const ArcStyle = enum { pieslice, chord, arc };
 
 pub const Dash = struct {
     n: u8 = 0,
-    v: [16]f32 = @splat(0),
+    v: [64]u16 = @splat(0),
     /// A pattern of characters: the lengths are times the line width.
     chars: bool = false,
+
+    /// The length `i` of the pattern for a line of `width`, in canvas
+    /// units. The lengths of the characters follow the width in whole
+    /// pixels, at least 1. A gap is 4 widths, and each space after it adds
+    /// a width and a pixel.
+    pub fn len(d: *const Dash, i: usize, width: f64) f64 {
+        const v: f64 = @floatFromInt(d.v[i]);
+        if (!d.chars) return v;
+        const w = @max(@round(width), 1);
+        return v * w + if (i % 2 == 1) v - 4 else 0;
+    }
 };
 
 pub const Field = enum {
@@ -490,7 +501,7 @@ pub fn parseDash(text: []const u8, d: *Dash) bool {
             if (d.n + 2 > d.v.len) break;
             switch (c) {
                 ' ' => {
-                    if (d.n > 0) d.v[d.n - 1] += 4;
+                    if (d.n > 0) d.v[d.n - 1] +|= 1;
                     continue;
                 },
                 '.' => d.v[d.n] = 2,
@@ -509,7 +520,7 @@ pub fn parseDash(text: []const u8, d: *Dash) bool {
         const v = std.fmt.parseInt(i64, w, 10) catch return false;
         if (v < 1 or v > 255) return false;
         if (d.n == d.v.len) break;
-        d.v[d.n] = @floatFromInt(v);
+        d.v[d.n] = @intCast(v);
         d.n += 1;
     }
     // An odd count repeats once, as X does.
@@ -517,7 +528,7 @@ pub fn parseDash(text: []const u8, d: *Dash) bool {
         const n = d.n;
         for (0..n) |i| d.v[n + i] = d.v[i];
         d.n *= 2;
-    }
+    } else if (d.n % 2 == 1) d.n -= 1;
     return true;
 }
 

@@ -1465,6 +1465,34 @@ test "canvas: postscript of a smooth line that ends at its first point is a clos
     });
 }
 
+test "canvas: the lengths of the dash patterns" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(runs_proc);
+    _ = try h.eval(
+        \\canvas .c -width 120 -height 20 -bd 0 -highlightthickness 0 -background white; pack .c; update
+        \\proc dash {width pattern} {
+        \\    .c delete all
+        \\    .c create line 10 10 110 10 -fill black -width $width -dash $pattern
+        \\    lindex [regexp -all -inline {\[([\d ]*)\] 0 setdash} [.c postscript -dialect tk]] end
+        \\}
+    );
+    // The lengths that `.c postscript` of wish 8.6.14 writes.
+    try expectAll(&h, &.{
+        .{ "lmap p {. , - _ -.} {dash 1 $p}", "{2 4} {4 4} {6 4} {8 4} {6 4 2 4}" },
+        .{ "lmap p {{. } {- - } {-  .} {_  ,}} {dash 1 $p}", "{2 6} {6 6 6 6} {6 8 2 4} {8 8 4 4}" },
+        .{ "lmap w {0 1.4 1.5 2.6 4} {dash $w {. }}", "{2 6} {2 6} {4 11} {6 16} {8 21}" },
+        .{ "dash 1 -.-.-.-.-", "6 4 2 4 6 4 2 4 6 4 2 4 6 4 2 4 6 4" },
+        .{ "dash 2 {1 2 3 4 5 6 7 8 9}", "1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9" },
+        .{ "dash 2 {1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18}", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18" },
+        // The window draws the same lengths.
+        .{ "dash 1 {- - }; runs 10", "10 6 22 6 34 6 46 6 58 6 70 6 82 6 94 6 106 4" },
+        .{ "dash 2 {- - }; runs 10", "10 12 33 12 56 12 79 12 102 8" },
+        .{ "dash 1 {4 6 4 6 4 6 4 6 20}; runs 10", "10 4 20 4 30 4 40 4 50 20 74 6 84 6 94 6 104 6" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,

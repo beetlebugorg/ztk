@@ -470,9 +470,9 @@ const Pen = struct {
             }),
         });
         try p.out.put("[");
-        if (dash.n >= 1) for (dash.v[0..dash.n], 0..) |d, i| {
+        if (dash.n >= 1) for (0..dash.n) |i| {
             if (i > 0) try p.out.put(" ");
-            try p.out.n(if (dash.chars) d * @max(width, 1) else d);
+            try p.out.n(dash.len(i, width));
         };
         try p.out.put("] ");
         try p.out.n(item.style.attr.dash_offset);
