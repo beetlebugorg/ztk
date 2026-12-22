@@ -1000,7 +1000,7 @@ fn finish(w: *Widget) void {
 }
 
 /// The delete of the widget command by a script: the handle forgets it.
-fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
+pub fn commandGone(_: *ztcl.Interp, c: *ztcl.interp.Command) void {
     const h: *Handle = @ptrCast(@alignCast(c.ctx orelse return));
     h.command = null;
     // A delete of the command, such as `rename .b {}`, destroys the

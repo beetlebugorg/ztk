@@ -3428,7 +3428,7 @@ test "canvas fault: a Leave binding deletes the item that the pointer enters" {
         .{ "run {.c move b 500 0}", "1 leave-a enter-b motion-b 2 leave-b enter-u motion-u 3" },
         .{ "run {.c delete b}; .c create rect 200 200 210 210 -tags n; .c gettags n", "n" },
     });
-    _ = h.eval("run {destroy .c}") catch {};
+    _ = h.it.eval("run {destroy .c}") catch {}; // not `h.eval`, which prints the error
     try t.expectEqualStrings("1 leave-a", try h.eval("set log"));
 }
 

@@ -25,6 +25,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("widget.zig");
+const image = @import("image.zig");
 const App = @import("app.zig").App;
 
 /// The operation bits of a write trace and of an unset trace in ztcl.
@@ -139,6 +140,25 @@ fn pinPrecision(it: *ztcl.Interp) bool {
     return true;
 }
 
+/// Gives each widget and each image the new address of its command: a
+/// compact copies the commands and frees the old ones.
+fn repoint(app: *App) void {
+    var h = app.handles;
+    while (h) |x| : (h = x.next) x.command = null;
+    for (app.images.list.items) |p| p.command = null;
+    var iter = app.it.commands.iterator();
+    while (iter.next()) |e| {
+        const c = e.value_ptr.*;
+        const ctx = c.ctx orelse continue;
+        const f = c.on_delete orelse continue;
+        if (f == &widget.commandGone) {
+            @as(*widget.Handle, @ptrCast(@alignCast(ctx))).command = c;
+        } else if (f == &image.commandGone) {
+            @as(*image.Photo, @ptrCast(@alignCast(ctx))).command = c;
+        }
+    }
+}
+
 /// Runs a compact when the arena grew by the threshold and the
 /// interpreter is idle. Returns true when it ran.
 pub fn maybe(app: *App) bool {
@@ -155,6 +175,7 @@ pub fn maybe(app: *App) bool {
     const script_name = app.gpa.dupe(u8, it.script_name) catch return false;
     defer app.gpa.free(script_name);
     it.compact(&.{}, .{}) catch return false;
+    repoint(app);
     it.script_name = it.alloc().dupe(u8, script_name) catch "";
     app.script_gen +%= 1;
     app.retraceAll();
