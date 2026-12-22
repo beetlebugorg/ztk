@@ -1,0 +1,1 @@
+- **`ttk::entry` `-validatecommand`** (ztk#2501): an edit ends when the script changes the text, as in Tk. This also applies to `ttk::spinbox` and `ttk::combobox`.
