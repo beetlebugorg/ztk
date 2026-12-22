@@ -162,7 +162,7 @@ pub fn dropMessage(a: Atoms, source: u32, target: u32, time: u32) [32]u8 {
     return clientMessage(target, a.drop, .{ source, 0, time, 0, 0 });
 }
 
-/// The answer to a position: accept with `action`, or refuse with 0.
+/// The answer to a position: accept with `action`, or 0 for no drop.
 /// Bit 1 asks for each position, as the targets are widgets.
 pub fn status(a: Atoms, target: u32, source: u32, action: u32) [32]u8 {
     return clientMessage(source, a.status, .{ target, if (action != 0) 3 else 2, 0, 0, action });
