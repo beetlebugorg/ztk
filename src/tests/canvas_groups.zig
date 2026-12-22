@@ -267,10 +267,9 @@ test "canvas groups: changes and history of the tree" {
         .{ ".c changes get; .c move n 1 1; .c changes get", "" },
         // A group that fails leaves no step, so a redo deletes no item.
         .{ ".c history clear; catch {.c group add k n}; .c history mark x; .c history steps", "{} 0" },
-        // Changes of one item in a row share a record. With a change of
-        // another item between them, each one has its own.
+        // The changes of an item in a step share a record.
         .{ ".c history clear; .c delete all; .c history mark none; set a [.c create line 0 0 1 1]; .c move $a 1 1; .c raise $a; .c history mark one; llength [.c history get 1]", "1" },
-        .{ "set b [.c create line 0 0 1 1]; .c create line 0 0 1 1; .c history mark two; set was [.c find all]; .c raise $a; .c raise $b; .c raise $a; .c history mark three; set now [.c find all]; .c history undo; set undone [.c find all]; .c history redo; list [llength [.c history get 3]] [expr {$undone eq $was}] [expr {[.c find all] eq $now}]", "3 1 1" },
+        .{ "set b [.c create line 0 0 1 1]; .c create line 0 0 1 1; .c history mark two; set was [.c find all]; .c raise $a; .c raise $b; .c raise $a; .c history mark three; set now [.c find all]; .c history undo; set undone [.c find all]; .c history redo; list [llength [.c history get 3]] [expr {$undone eq $was}] [expr {[.c find all] eq $now}]", "2 1 1" },
     });
 }
 
@@ -606,8 +605,10 @@ test "canvas: undo gives the order of many items back with no group (ztk#2481)" 
         .{ "go {lower {d||c}}", "{c d a b} {a b c d} {c d a b} 1" },
         .{ "go {delete m}", "d {a b c d} d 3" },
         .{ "go {delete all}", "{} {a b c d} {} 4" },
-        .{ "go {raise a} {raise b} {delete a} {lower d}", "{d c b} {a b c d} {d c b} 4" },
-        // One record for the changes of one item, or of the same items.
+        .{ "go {delete c b d}", "a {a b c d} a 3" },
+        .{ "go {delete b a} {raise c} {delete d c}", "{} {a b c d} {} 4" },
+        .{ "go {raise a} {raise b} {delete a} {lower d}", "{d c b} {a b c d} {d c b} 3" },
+        // One record for the changes of one item.
         .{ "go {raise a} {move a 1 0} {raise a} {move a 1 0}", "{b c d a} {a b c d} {b c d a} 2" },
         .{ "mk; for {set k 0} {$k < 50} {incr k} {.c raise a; .c move a 1 0}; .c history mark; list [llength [.c history get 1]] [.c coords a] [.c history undo] [.c coords a] [o]", "2 {50.0 0.0 51.0 1.0} 1 {0.0 0.0 1.0 1.0} {a b c d}" },
         .{ "mk; for {set k 0} {$k < 50} {incr k} {.c raise m; .c move m 1 0}; .c history mark; list [llength [.c history get 1]] [.c history undo] [o]", "4 1 {a b c d}" },
@@ -663,13 +664,14 @@ test "canvas: undo gives the order of many items back with no group (ztk#2481)" 
     try t.expectEqualStrings("1", got);
 }
 
-test "canvas: a compute limit at each place of a command keeps the history exact (ztk#2481)" {
+test "canvas: a limit at each place of a command keeps the history exact (ztk#2481)" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
-    // `sweep PRE CMD` runs CMD with a compute limit of 0, 1, 2, and so on
-    // units, until it passes. After each run, an undo gives the state
-    // before PRE, and a redo the state after CMD.
+    // `sweep LIMIT PRE CMD` runs CMD with a growing compute or memory limit
+    // until it passes. After each run, an undo gives the state before PRE,
+    // and a redo the state after CMD. It gives two flags: a limit stopped
+    // CMD, and a limit stopped it after it changed items.
     _ = try h.eval(
         \\canvas .c
         \\proc mk {} {
@@ -680,42 +682,89 @@ test "canvas: a compute limit at each place of a command keeps the history exact
         \\    .c history on
         \\}
         \\proc st {} {lmap i [.c find all] {list $i [.c group parent $i] [.c coords $i] [.c gettags $i] [expr {[.c type $i] eq "group" ? "" : [.c itemcget $i -width]}]}}
-        \\proc sweep {pre cmd} {
+        \\proc sweep {limit pre cmd} {
         \\    set failed 0
         \\    set changed 0
-        \\    for {set n 0} {$n < 5000} {incr n} {
+        \\    set n 0
+        \\    while 1 {
         \\        mk
         \\        set old [st]
         \\        foreach c $pre {.c {*}$c}
         \\        set mid [st]
         \\        set run [subst $cmd]
-        \\        set e [catch {ztk::limit -compute $n {.c {*}$run}}]
+        \\        set e [catch {ztk::limit $limit $n {.c {*}$run}}]
         \\        set now [st]
         \\        if {$e} {set failed 1; if {$now ne $mid} {set changed 1}}
         \\        .c history mark
         \\        .c history undo
-        \\        if {[st] ne $old} {error "undo of \"$cmd\" with $n units: [st]\nand it was $old"}
+        \\        if {[st] ne $old} {error "undo of \"$cmd\" with $limit $n: [st]\nand it was $old"}
         \\        .c history redo
-        \\        if {[st] ne $now} {error "redo of \"$cmd\" with $n units: [st]\nand it was $now"}
+        \\        if {[st] ne $now} {error "redo of \"$cmd\" with $limit $n: [st]\nand it was $now"}
         \\        if {!$e} break
+        \\        if {$n > 100000000} {error "\"$cmd\" does not pass"}
+        \\        set n [expr {$limit eq "-compute" ? $n + 1 : $n + 1 + $n / 8}]
         \\    }
-        \\    list $failed $changed $e
+        \\    list $failed $changed
+        \\}
+        \\set cmds {
+        \\    {} {raise a||b||c}
+        \\    {} {lower a||c}
+        \\    {} {move a||b||c 5 5}
+        \\    {} {delete a||b}
+        \\    {} {group add g a||b}
+        \\    {} {create line 0 0 5 5 -tags z}
+        \\    {} {bulk create line {0 0 5 5 1 1 6 6 2 2 7 7}}
+        \\    {} {bulk configure {[.c find withtag a||b||c]} -width {2 3 4}}
+        \\    {{lower a||b}} {raise a||b}
+        \\    {{raise a} {move a 1 1}} {raise a||b||c}
+        \\    {{itemconfigure a -width 3} {lower b}} {raise a||c}
+        \\    {{move a 1 1} {raise a}} {delete a||b}
+        \\    {{group add g a}} {group add g a||b}
+        \\    {{create line 1 1 2 2 -tags y} {raise a y}} {raise y||b}
         \\}
     );
-    // The first two results: a limit stopped the command, and a limit
-    // stopped it after it changed items.
+    // A compute limit stops a command only before its first change.
     try expectAll(&h, &.{
-        .{ "sweep {} {raise a||b||c}", "1 1 0" },
-        .{ "sweep {} {move a||b||c 5 5}", "1 1 0" },
-        .{ "sweep {} {group add g a||b}", "1 1 0" },
-        .{ "sweep {} {create line 0 0 5 5 -tags z}", "1 1 0" },
-        .{ "sweep {} {bulk create line {0 0 5 5 1 1 6 6 2 2 7 7}}", "1 1 0" },
-        .{ "sweep {} {bulk configure {[.c find withtag a||b||c]} -width {2 3 4}}", "1 1 0" },
-        // The item b has the item a below it before and after the raise.
-        .{ "sweep {{lower a||b}} {raise a||b}", "1 1 0" },
-        // The snapshot of c can fail after the one of a.
-        .{ "sweep {{itemconfigure a -width 3} {lower b}} {raise a||c}", "1 1 0" },
-        .{ "sweep {{move a 1 1} {raise a}} {delete a||b}", "1 0 0" },
+        .{ "foreach {pre cmd} $cmds {if {[set r [sweep -compute $pre $cmd]] ne {1 0}} {error \"$pre, $cmd: $r\"}}", "" },
+        .{ "foreach {pre cmd} $cmds {sweep -memory $pre $cmd}", "" },
+        // A command that a limit stops keeps the steps to redo.
+        .{ "mk; .c raise a; .c history mark; .c history undo; set e [catch {ztk::limit -compute 2 {.c raise b||c}}]; list $e [.c history redo] [.c gettags [lindex [.c find all] end]]", "1 1 a" },
+    });
+}
+
+test "canvas: a step has one record for each item that it touched (ztk#2481)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c
+        \\for {set i 0} {$i < 100} {incr i} {.c create line 0 0 1 1 -tags t[expr {$i % 2}]}
+        \\.c history on
+        \\set was [.c find all]
+        \\proc turn {n} {for {set k 0} {$k < $n} {incr k} {.c raise t0; .c raise t1}; .c history mark}
+    );
+    // The records and the work are the ones of one turn. The first item
+    // keeps its place.
+    for ([_][]const u8{ "turn 1", "turn 350" }) |script| {
+        _ = try h.eval(script);
+        try expectAll(&h, &.{.{ "llength [.c history get 0]", "99" }});
+        try expectWork(&h, 3_000, ".c history undo; expr {[.c find all] eq $was}", "1");
+        try expectWork(&h, 3_000, ".c history redo; list [lindex [.c find all] 0] [lindex [.c find all] 49] [lindex [.c find all] 50] [lindex [.c find all] end]", "1 99 2 100");
+        _ = try h.eval(".c history undo; .c history clear");
+    }
+    // The same in a group, with other items.
+    _ = try h.eval(".c create group -tags g; .c group add g t0||t1; for {set i 0} {$i < 50} {incr i} {.c create line 0 0 1 1}; .c history clear; set was [.c find all]; turn 350");
+    try expectWork(&h, 4_000, ".c history undo; expr {[.c find all] eq $was}", "1");
+}
+
+test "canvas: dchars leaves a line with one point, and a failed command records what it changed (ztk#2481)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; .c create line 0 0 10 10; .c history on; .c dchars 1 0 1; .c history mark; .c history undo; set x [.c coords 1]; .c history redo; list $x [.c coords 1]", "{0.0 0.0 10.0 10.0} {10.0 10.0}" },
+        .{ ".c delete 1; .c history mark; .c history undo; set x [.c coords 1]; .c history undo; list $x [.c coords 1]", "{10.0 10.0} {0.0 0.0 10.0 10.0}" },
+        .{ ".c create line 0 0 5 5; .c create group; .c create line 0 0 6 6; .c history clear; .c changes on; catch {.c itemconfigure all -fill red}; .c history mark; list [.c changes get] [.c history get 0]", "{{1 config} {2 config}} {{config 1 -fill black red} {config 2 -fill black red}}" },
     });
 }
 

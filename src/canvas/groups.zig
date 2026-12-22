@@ -124,6 +124,14 @@ pub fn childHolding(d: *const Data, parent: ?*const ItemT, item: *ItemT) ?*ItemT
     }
 }
 
+/// The sibling just below `item`, or null for the first one.
+pub fn prevSibling(d: *const Data, item: *ItemT) ?*ItemT {
+    const p = parentOf(d, item);
+    const b = d.order.below(item) orelse return null;
+    if (b == p) return null;
+    return childHolding(d, p, b);
+}
+
 /// `item` and each item under it, in display order.
 pub fn run(d: *const Data, a: std.mem.Allocator, item: *ItemT) ![]*ItemT {
     const last = lastOf(d, item);
@@ -205,7 +213,7 @@ pub fn checkLevels(d: *const Data, it: *ztcl.Interp, item: ?*ItemT, parent: *Ite
 
 /// True when `item`, or a new group for null, can go into the group
 /// `parent` within `max_levels`.
-pub fn fitsLevels(d: *const Data, a: std.mem.Allocator, item: ?*ItemT, parent: *ItemT) !bool {
+fn fitsLevels(d: *const Data, a: std.mem.Allocator, item: ?*ItemT, parent: *ItemT) !bool {
     if (item) |x| if (x.type != .group) return true;
     // Each group of a chain but the first has a parent, and the move gives
     // a parent to one item at most.

@@ -15,6 +15,9 @@
 //! delete of a group records each item under it. `move`, `scale`, and
 //! `rotate` change no coordinates of a group, so they record none. A change of a paint (`CANVAS paint configure`) names no
 //! item.
+//!
+//! A command that fails after it changed some of its items records these
+//! items: `history.differs` finds them.
 // Copyright (c) 2026 Jeremy Collins
 // SPDX-License-Identifier: BSD-2-Clause
 
@@ -202,47 +205,45 @@ pub fn around(
 ) ztcl.Error!?Value {
     const d = canvas.dataOf(w);
     const hist = d.history.records();
-    if (hist) d.history.batch +%= 1;
     if (d.quiet or !(d.changes.on or hist) or argv.len < 2) return inner(w, it, argv);
     const sub = try it.str(argv[1]);
     if (std.mem.eql(u8, sub, "create")) {
-        const r = try inner(w, it, argv);
+        if (hist) try history.reserve(w, it, 1);
+        const end = d.next_id;
+        const r = inner(w, it, argv) catch |e| {
+            created(w, it, end, hist);
+            return e;
+        };
+        // An item that comes back with its old id.
         if (r) |v| if (it.int(v)) |id| {
-            record(w, @intCast(id), .create);
-            if (hist) try history.created(w, it, &.{@intCast(id)});
+            if (id < end) record(w, @intCast(id), .create);
         } else |_| {};
+        created(w, it, end, hist);
         return r;
     }
     if (std.mem.eql(u8, sub, "bulk") and argv.len >= 4) {
         const what = try it.str(argv[2]);
-        const conf = std.mem.eql(u8, what, "configure");
-        const conf_ids: []const Value = if (conf) try it.list(argv[3]) else &.{};
-        const nums = try it.alloc().alloc(u32, if (hist) conf_ids.len else 0);
-        if (hist) for (conf_ids, nums) |v, *n| {
-            n.* = @intCast(try it.int(v));
-        };
-        const from = d.history.open.items.len;
-        if (hist) try history.begin(w, it, nums, false);
+        if (std.mem.eql(u8, what, "create")) {
+            // An item has two coordinates or more.
+            if (hist and argv.len >= 5) try history.reserve(w, it, if (it.list(argv[4])) |l| l.len / 2 else |_| 0);
+            const end = d.next_id;
+            defer created(w, it, end, hist);
+            return inner(w, it, argv);
+        }
+        if (!std.mem.eql(u8, what, "configure")) return inner(w, it, argv);
+        const vals = try it.list(argv[3]);
+        const nums = try it.alloc().alloc(u32, vals.len);
+        for (vals, nums) |v, *n| {
+            // INNER gives the error of a bad id.
+            n.* = if (it.int(v)) |x| std.math.cast(u32, x) orelse 0 else |_| 0;
+        }
+        const list = try history.begin(w, it, nums, false, hist);
         const r = inner(w, it, argv) catch |e| {
-            if (hist) history.settle(w, it, from, nums, false);
+            failed(w, it, list, .config, hist);
             return e;
         };
-        if (std.mem.eql(u8, what, "create")) {
-            if (r) |v| {
-                const ends = try it.list(v);
-                const first: u32 = @intCast(try it.int(ends[0]));
-                const made = try w.app.gpa.alloc(u32, @intCast(try it.int(ends[1]) - first + 1));
-                defer w.app.gpa.free(made);
-                for (made, first..) |*id, n| {
-                    id.* = @intCast(n);
-                    record(w, id.*, .create);
-                }
-                if (hist) try history.created(w, it, made);
-            }
-        } else if (conf) {
-            for (conf_ids) |v| record(w, @intCast(try it.int(v)), .config);
-            if (hist) try history.finish(w, it, from, nums, false);
-        }
+        for (nums) |n| record(w, n, .config);
+        if (hist) history.commit(w, it, list, false);
         return r;
     }
     var p = try plan(w, it, argv);
@@ -277,15 +278,46 @@ pub fn around(
         up = try it.alloc().alloc(u32, pl.items.len);
         for (pl.items, up) |item, *u| u.* = groups.parentId(d, item);
     };
-    const from = d.history.open.items.len;
     const placed = if (p) |pl| pl.kind == .order or pl.kind == .group or pl.kind == .delete else false;
-    if (hist) try history.begin(w, it, ids, placed);
+    const list = try history.begin(w, it, ids, placed, hist);
     const r = inner(w, it, argv) catch |e| {
-        if (hist) history.settle(w, it, from, ids, placed);
+        const any = history.differs(w, list, placed);
+        if (any) {
+            // The ids of `list` are in the order of `ids`, each one once.
+            var n: usize = 0;
+            for (ids, kinds, 0..) |id, k, i| {
+                if (n == list.len or list[n].id != id) continue;
+                if (list[n].changed) recordOne(w, id, k, if (up.len > 0) up[i] else null);
+                n += 1;
+            }
+        }
+        if (hist) if (any) history.commit(w, it, list, placed) else history.drop(w, list);
         return e;
     };
-    for (ids, kinds) |id, k| record(w, id, k);
-    for (up, ids[0..up.len]) |u, id| if (u != d.parents.get(id) orelse 0) record(w, id, .group);
-    if (hist) try history.finish(w, it, from, ids, placed);
+    for (ids, kinds, 0..) |id, k, i| recordOne(w, id, k, if (up.len > 0) up[i] else null);
+    if (hist) history.commit(w, it, list, placed);
     return r;
+}
+
+/// Records a change of ID, and `group` too when `up`, its group before a
+/// raise or a lower, is not the one of now.
+fn recordOne(w: *Widget, id: u32, kind: Kind, up: ?u32) void {
+    record(w, id, kind);
+    if (up) |u| if (u != canvas.dataOf(w).parents.get(id) orelse 0) record(w, id, .group);
+}
+
+/// Records the items that a failed `bulk configure` changed.
+fn failed(w: *Widget, it: *ztcl.Interp, list: []history.Before, kind: Kind, hist: bool) void {
+    const any = history.differs(w, list, false);
+    if (any) for (list) |b| if (b.changed) record(w, b.id, kind);
+    if (hist) if (any) history.commit(w, it, list, false) else history.drop(w, list);
+}
+
+/// Records the new items from the id `first` on.
+fn created(w: *Widget, it: *ztcl.Interp, first: u32, hist: bool) void {
+    const d = canvas.dataOf(w);
+    if (d.changes.on) for (first..d.next_id) |id| {
+        if (d.store.get(@intCast(id)) != null) record(w, @intCast(id), .create);
+    };
+    if (hist) history.created(w, it, first, d.next_id);
 }

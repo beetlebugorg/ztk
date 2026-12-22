@@ -215,16 +215,6 @@ pub fn serialOf(w: *const Widget, id: u8) u32 {
     return s.serial.items[id];
 }
 
-/// True when an item of the layer `id` can be just above `lo` and just
-/// below `hi`: the order goes through the layers from the bottom.
-pub fn fits(w: *const Widget, lo: *const ItemT, hi: ?*const ItemT, id: u8) bool {
-    const s = canvas.dataOf(w).layers orelse return id == 0;
-    if (!exists(w, id)) return false;
-    const r = s.rank.items[id];
-    if (hi) |x| if (r > s.rank.items[x.pos.layer]) return false;
-    return s.rank.items[lo.pos.layer] <= r;
-}
-
 const UpTo = struct {
     rank: []const u16,
     /// One more than the rank of the top layer.
