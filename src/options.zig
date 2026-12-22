@@ -20,6 +20,7 @@ const geom = @import("base/geom.zig");
 const widget_mod = @import("widget.zig");
 const Widget = widget_mod.Widget;
 const debug = @import("debug.zig");
+const kinds = @import("kinds.zig");
 
 pub const Type = enum {
     string,
@@ -220,14 +221,15 @@ pub fn scriptOf(s: *const Slot) Value {
     return commandOf(s) orelse .{ .str = s.text };
 }
 
-/// Keeps a value of a slot. A number has no memory in the interp.
+/// Keeps a value of a slot. A number has no memory in the interp, so it
+/// needs no hold.
 fn holdValue(it: *ztcl.Interp, v: Value) !void {
-    if (v != .double) try it.hold(v);
+    if (v != .double and v != .int) try it.hold(v);
 }
 
 fn releaseHeld(w: *Widget, s: *const Slot) void {
     const v = s.held orelse return;
-    if (v != .double) w.app.it.release(v);
+    if (v != .double and v != .int) w.app.it.release(v);
 }
 
 /// True for an option that Tk reads as a list, so its object is a list,
@@ -244,13 +246,44 @@ fn isList(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
     return matchExact(sp.name, names) != null;
 }
 
-/// `text` as a list, when the list has the same string form. The empty
-/// text is a list only for `-columns` of Tk 9.1, as in `wish`.
+/// The type of the items of a list option that Tk reads as numbers, or
+/// null: screen distances, and the numbers of columns.
+fn numbersOf(sp: Spec) ?Type {
+    if (std.mem.eql(u8, sp.name, "-padding") or std.mem.eql(u8, sp.name, "-tabs")) return .pixels;
+    if (std.mem.eql(u8, sp.name, "-displaycolumns")) return .int;
+    return null;
+}
+
+/// `text` as a list whose items are numbers where they are numbers of
+/// type `t`: `10 2c` is the int 10 and the text `2c`, as in Tk. The empty
+/// text and a text that is no list stay text, but an empty list of
+/// columns is a list in Tk 9.1.
+pub fn numberList(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!Value {
+    if (text.len == 0) return if (t == .int and it.tcl9()) try ztcl.value.newList(it.alloc(), &.{}) else Value.empty;
+    const items = it.list(.{ .str = text }) catch |e| return if (e == error.TclError) .{ .str = text } else e;
+    const out = try it.alloc().alloc(Value, items.len);
+    for (items, out) |x, *o| {
+        const s = try it.str(x);
+        o.* = try typed(it, t, s) orelse .{ .str = s };
+    }
+    return kinds.withText(it, out, text);
+}
+
+/// `text` as a list with the string form `text`. The empty text is a
+/// list only for `-columns` of Tk 9.1, as in `wish`.
 fn listOf(it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!?Value {
-    const a = it.alloc();
-    if (text.len == 0) return if (it.tcl9() and std.mem.eql(u8, sp.name, "-columns")) try ztcl.value.newList(a, &.{}) else null;
-    const v = try ztcl.value.newList(a, it.list(.{ .str = text }) catch |e| return if (e == error.TclError) null else e);
-    return if (std.mem.eql(u8, try v.toStr(a), text)) v else null;
+    if (text.len == 0) return if (it.tcl9() and std.mem.eql(u8, sp.name, "-columns")) try ztcl.value.newList(it.alloc(), &.{}) else null;
+    return kinds.listOf(it, text);
+}
+
+/// True for an option of `keepsValue` that gives an int back for an int.
+/// ztcl reads the literal `3` of a script as an int, and so the string "3"
+/// of a C caller when each word of its command is a string. So `-text`,
+/// `-label`, and the other options of text stay text, because
+/// `widget["text"]` of tkinter must give the string of the program. An
+/// option for a value gives an int, as in Tk (docs/differences.md).
+fn keepsInt(sp: Spec) bool {
+    return matchExact(sp.name, &.{ "-height", "-offvalue", "-onvalue", "-tristatevalue", "-value" }) != null;
 }
 
 /// True for an option where Tk keeps the object of the script, so `cget`
@@ -628,8 +661,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
                 norm.* = "0";
                 return .{ .pixels = 0 };
             }
-            // The option table of these classes keeps the text of the script.
-            if (!spec.keep_text and !optionTable(w)) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
+            // The option table of these classes and of each ttk class keeps
+            // the text of the script: `403.4` and `10c` stay (ztk#2515).
+            if (!spec.keep_text and !optionTable(w) and !w.class.ttk) norm.* = try std.fmt.allocPrint(it.alloc(), "{d}", .{v});
             return .{ .pixels = v };
         },
         .color => {
@@ -645,7 +679,9 @@ pub fn parseValue(w: *const Widget, it: *ztcl.Interp, spec_in: Spec, text: []con
             // That table takes only 0, 1, and the words.
             const old = !it.tcl9() and oldConfig(w);
             const b = (if (old) boolWord(text) else parseBool(text)) orelse return failCode(it, if (old) "TCL VALUE BOOLEAN" else "TCL VALUE NUMBER", null, "expected boolean value{s} but got \"{s}\"", .{ emptyNote(it, w, spec), text });
-            if (!w.class.ttk) norm.* = if (b) "1" else "0";
+            // A ttk widget has 0 or 1 for -exportselection and -striped, and
+            // the text of the script for the -wrap of a spinbox.
+            if (!w.class.ttk or !std.mem.eql(u8, spec.name, "-wrap")) norm.* = if (b) "1" else "0";
             return .{ .boolean = b };
         },
         .anchor => {
@@ -1009,7 +1045,7 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
 /// give it. Its string form is `textOf`, and its type is the type of the
 /// object of Tk, so that an embedder that reads the type (`_tkinter` of
 /// Python) gets a number for a number (ztk#885).
-fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
+pub fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
     const sp = w.class.specs[i];
     if (w.class.cget_value) |f| if (f(w, sp.name)) |v| return v;
     const text = try textOf(w, it, i);
@@ -1025,7 +1061,12 @@ fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
 /// `text` lives as long as the result.
 fn ofText(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
     if (isText(w, it, sp)) return .{ .str = text };
+    if (numbersOf(sp)) |t| if (isList(w, it, sp)) return numberList(it, t, text);
     if (isList(w, it, sp)) return try listOf(it, sp, text) orelse .{ .str = text };
+    // The -width of a ttk button or label is an object that Tk reads as an
+    // integer, so a string of the script becomes a number (ztk#2515).
+    if (w.class.ttk and sp.type == .string and std.mem.eql(u8, sp.name, "-width"))
+        return try typed(it, if (it.tcl9()) .int else .pixels, text) orelse .{ .str = text };
     return try typed(it, sp.type, text) orelse .{ .str = text };
 }
 
@@ -1133,31 +1174,17 @@ fn badWord(text: []const u8, words: []const []const u8) []const u8 {
 /// that the number gives back with no change is a number, so the string
 /// form stays the same: `5` is an int, `1c` and `1.50` stay text. A
 /// boolean is the int 0 or 1, as Tk keeps it.
-fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!?Value {
+pub fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ztcl.Error!?Value {
     switch (t) {
         .boolean => return if (text.len == 1 and (text[0] == '0' or text[0] == '1')) .{ .int = text[0] - '0' } else null,
-        .int => return intOf(text),
+        .int => return kinds.intOf(text),
         // A fractional distance is a double, as `-padx 2.5` in Tk.
-        .pixels => return intOf(text) orelse try doubleOf(it, text),
+        .pixels => return kinds.intOf(text) orelse try kinds.doubleOf(it, text),
         // A `ttk` widget keeps the text of the script, which can be an
         // integer, and so do the defaults of Tk 8.6.
-        .double => return try doubleOf(it, text) orelse intOf(text),
+        .double => return try kinds.doubleOf(it, text) orelse kinds.intOf(text),
         else => return null,
     }
-}
-
-/// `text` as an int, when the int has the same string form.
-fn intOf(text: []const u8) ?Value {
-    const n = std.fmt.parseInt(i64, text, 10) catch return null;
-    var buf: [24]u8 = undefined;
-    const back = std.fmt.bufPrint(&buf, "{d}", .{n}) catch return null;
-    return if (std.mem.eql(u8, back, text)) .{ .int = n } else null;
-}
-
-/// `text` as a double, when the double has the same string form.
-fn doubleOf(it: *ztcl.Interp, text: []const u8) error{OutOfMemory}!?Value {
-    const v: Value = .{ .double = std.fmt.parseFloat(f64, text) catch return null };
-    return if (std.mem.eql(u8, try v.toStr(it.alloc()), text)) v else null;
 }
 
 pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error!void {
@@ -1227,11 +1254,9 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         const given = pairs[k + 1];
         const command = specs[i].type == .script and it.holdsCommandValue(given);
         const keep = command or switch (given) {
-            // An int can be the text of the script: ztcl reads the literal
-            // `3` as an int, and so the string "3" of a C caller, where
-            // `widget["text"]` of tkinter must stay a string.
-            .double => keepsValue(w, it, specs[i]),
-            .list => keepsValue(w, it, specs[i]) or isList(w, it, specs[i]),
+            .int => keepsInt(specs[i]) and keepsValue(w, it, specs[i]),
+            .double, .bytes => keepsValue(w, it, specs[i]),
+            .list => keepsValue(w, it, specs[i]) or (numbersOf(specs[i]) == null and isList(w, it, specs[i])),
             else => false,
         };
         pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = if (keep) given else null, .command = command });
