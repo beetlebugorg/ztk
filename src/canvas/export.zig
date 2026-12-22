@@ -54,7 +54,7 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
     const d = dataOf(w);
     // The artboards first, under the items.
     for (d.artboards.map.values()) |ab| {
-        if (!ab.visible) continue;
+        if (!ab.visible or !ab.hasBox()) continue;
         const c = ab.fill orelse continue;
         try pic.rect(gpa, .{ ab.box[0], ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
     }
