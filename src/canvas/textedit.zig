@@ -36,8 +36,13 @@ pub fn editable(item: *const ItemT) bool {
 }
 
 /// A character index of a text item, or a coordinate index of a line or polygon.
+pub fn itemIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!isize {
+    if (item.type != .text) return coordIndex(it, item, v);
+    return @intCast(try textIndex(w, it, item, v));
+}
+
+/// A character index of a text item.
 pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
-    if (item.type != .text) return coordIndex(w, it, item, v);
     const d = dataOf(w);
     const t = try it.str(v);
     const n = charLen(item.style.attr.text);
@@ -62,15 +67,24 @@ pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Erro
     return @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
 }
 
-pub fn coordIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
-    _ = w;
+/// The index of a coordinate of a line or a polygon: an even number. An
+/// index of a line stays in its coordinates. The indices of a polygon
+/// wrap: Tk 9.1 gives 0 up to the count, where only `end` is the count,
+/// and Tk 8.6 gives 1 to the count for a positive index and keeps the
+/// sign of a negative one.
+pub fn coordIndex(it: *ztcl.Interp, item: *const ItemT, v: Value) ztcl.Error!isize {
     const t = try it.str(v);
-    const n = item.coords().len;
-    if (std.mem.eql(u8, t, "end")) return n;
-    if (t.len > 1 and t[0] == '@') return nearestPoint(item, t) orelse failIndex(it, item, t);
-    const i = std.fmt.parseInt(i64, t, 10) catch return failIndex(it, item, t);
-    const c: usize = @intCast(std.math.clamp(i, 0, @as(i64, @intCast(n))));
-    return c & ~@as(usize, 1);
+    const n: i64 = @intCast(item.coords().len);
+    if (std.mem.eql(u8, t, "end")) return @intCast(n);
+    if (t.len > 1 and t[0] == '@') return @intCast(nearestPoint(item, t) orelse return failIndex(it, item, t));
+    const nine = it.tcl9();
+    const i = (if (nine) options.index9(t, n) else null) orelse
+        std.fmt.parseInt(i64, t, 10) catch return failIndex(it, item, t);
+    const even = i & ~@as(i64, 1);
+    if (item.type != .polygon) return @intCast(std.math.clamp(even, 0, n));
+    if (n == 0) return 0;
+    if (nine) return @intCast(@mod(@max(even, 0), n));
+    return @intCast(if (even <= 0) @rem(even, n) else @rem(even - 2, n) + 2);
 }
 
 /// The index `@x,y` of a line or a polygon: the even index of the point
@@ -143,21 +157,70 @@ fn setText(w: *Widget, item: *ItemT, text: []const u8) !void {
     touch(w, item);
 }
 
+/// Inserts the coordinates of the list `sv` before the index `i` of
+/// `coordIndex` in a line or a polygon.
+pub fn insertPoints(w: *Widget, it: *ztcl.Interp, item: *ItemT, i: isize, sv: Value) ztcl.Error!void {
+    var cs: std.ArrayListUnmanaged(f64) = .empty;
+    try readCoords(w, it, &.{sv}, &cs);
+    if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
+    try spliceIn(w, it, item, i, cs.items);
+}
+
+/// Inserts `new` before the index `i` of `coordIndex`. An index past the
+/// end of a polygon wraps: a delete before the insert can leave it there.
+fn spliceIn(w: *Widget, it: *ztcl.Interp, item: *ItemT, i: isize, new: []const f64) ztcl.Error!void {
+    const old = item.coords();
+    const n: isize = @intCast(old.len);
+    const at: usize = if (n == 0)
+        0
+    else if (item.type != .polygon)
+        @intCast(std.math.clamp(i, 0, n))
+    else
+        @intCast(if (i > 0) @mod(i - 1, n) + 1 else @mod(i, n));
+    try setCoords(w, item, try std.mem.concat(it.alloc(), f64, &.{ old[0..at], new, old[at..] }));
+    touch(w, item);
+}
+
+/// Deletes the points from the index `f` to the index `l`, both in it.
+/// In a polygon the range can pass the end and go on at the start.
+fn deletePoints(w: *Widget, it: *ztcl.Interp, item: *ItemT, f: isize, l: isize) ztcl.Error!void {
+    const old = item.coords();
+    if (old.len == 0) return;
+    const n: isize = @intCast(old.len);
+    const a = it.alloc();
+    var new: []const f64 = &.{};
+    if (item.type != .polygon) {
+        const from: usize = @intCast(f);
+        const to: usize = @min(@as(usize, @intCast(l)) + 2, old.len);
+        if (to <= from) return;
+        new = try std.mem.concat(a, f64, &.{ old[0..from], old[to..] });
+    } else {
+        const from: usize = @intCast(@mod(f, n));
+        const to: usize = @intCast(@mod(l, n));
+        if (to >= from) {
+            new = try std.mem.concat(a, f64, &.{ old[0..from], old[to + 2 ..] });
+        } else if (from > to + 2) {
+            // The count of a range over the end is right, but Tk 8.6.16
+            // and 9.1.0 keep the points from `to`, not after it.
+            new = try a.dupe(f64, old[to..][0 .. from - to - 2]);
+        }
+    }
+    try setCoords(w, item, new);
+    touch(w, item);
+}
+
+/// `CANVAS imove`: a delete of the point at the index and an insert there,
+/// as in Tk. So the `end` of a line, past its last point, appends.
+pub fn movePoint(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value, x: f64, y: f64) ztcl.Error!void {
+    const i = try coordIndex(it, item, v);
+    try deletePoints(w, it, item, i, i);
+    try spliceIn(w, it, item, i, &.{ x, y });
+}
+
 pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Value) ztcl.Error!void {
     const d = dataOf(w);
     if (item.type == .line or item.type == .polygon) {
-        const i = try coordIndex(w, it, item, at);
-        var cs: std.ArrayListUnmanaged(f64) = .empty;
-        try readCoords(w, it, &.{sv}, &cs);
-        if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
-        const old = item.coords();
-        const new = try it.alloc().alloc(f64, old.len + cs.items.len);
-        @memcpy(new[0..i], old[0..i]);
-        @memcpy(new[i..][0..cs.items.len], cs.items);
-        @memcpy(new[i + cs.items.len ..], old[i..]);
-        try setCoords(w, item, new);
-        touch(w, item);
-        return;
+        return insertPoints(w, it, item, try coordIndex(it, item, at), sv);
     }
     if (item.type != .text) return;
     const s = try it.str(sv);
@@ -182,18 +245,7 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
 pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Value) ztcl.Error!void {
     const d = dataOf(w);
     if (item.type == .line or item.type == .polygon) {
-        const f = try coordIndex(w, it, item, fv);
-        const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords().len);
-        if (l <= f) return;
-        const old = item.coords();
-        var new = try it.alloc().alloc(f64, old.len - (l - f));
-        @memcpy(new[0..f], old[0..f]);
-        @memcpy(new[f..], old[l..]);
-        // One point is no polygon: it keeps no coordinates.
-        if (item.type == .polygon and new.len < 4) new = new[0..0];
-        try setCoords(w, item, new);
-        touch(w, item);
-        return;
+        return deletePoints(w, it, item, try coordIndex(it, item, fv), try coordIndex(it, item, lv));
     }
     if (item.type != .text) return;
     const old = item.style.attr.text;
