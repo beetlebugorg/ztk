@@ -1,0 +1,1 @@
+- **Settings at startup in 500 ms at most** (#68): on Wayland and X11 the reads of the desktop settings over the session bus (less motion, the color scheme, the accent, the fonts) share one limit of about 500 ms. A bus that does not answer gives the defaults, and a later change of a watched setting still applies.
