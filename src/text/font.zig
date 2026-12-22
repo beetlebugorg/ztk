@@ -22,6 +22,13 @@
 //! its default family to an unknown name. A Tk face has no line gap: the
 //! linespace of Tk is ascent + descent.
 //! `parseTk` reads the font values of Tk.
+//!
+//! Two tables of `Fonts` serve all the sizes of a face (ztk#1055). The
+//! advances of a variable face at a point on its axes fill one table, a
+//! glyph at its first use, so a new weight costs no delta of `HVAR` for
+//! the glyphs that no text has. The kerning reads the flat tables of
+//! `ttf.KernIndex`, built once for each face, in place of a search of
+//! the coverage and class tables of each subtable for each pair.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -92,11 +99,16 @@ pub const Font = struct {
     fonts: ?*Fonts = null,
     /// The normalized coordinates of a variable face, one for each axis,
     /// and the advance of each glyph at them, in font units. Empty for a
-    /// face with no axes.
+    /// face with no axes. `Fonts` owns the advances, and the fonts of
+    /// one face at the same coordinates share them. A glyph gets its
+    /// advance at its first use: `unread` marks the others.
     coords: [ttf.vary.max_axes]i16 = @splat(0),
-    advances: []const i32 = &.{},
+    advances: []i32 = &.{},
     /// A cache of the glyphs of the ASCII characters. 0xffff is "not read yet".
     ascii: [128]u16 = @splat(0xffff),
+    /// The flat kerning tables of the face (`ttf.KernIndex`), which
+    /// `Fonts` owns, or null for the searches of the tables.
+    kern_index: ?*const ttf.KernIndex = null,
     /// A direct-mapped cache of kerning pairs.
     kern_cache: [256]KernEntry = @splat(.{}),
     /// Each ASCII digit has the width of the widest digit (`shape.tabulate`).
@@ -121,6 +133,7 @@ pub const Font = struct {
     spaced_of: ?*Font = null,
 
     const KernEntry = struct { key: u32 = 0xffff_ffff, value: i16 = 0 };
+    const unread = std.math.minInt(i32);
 
     pub fn glyph(f: *Font, cp: u21) u16 {
         if (cp < 128) {
@@ -135,7 +148,7 @@ pub const Font = struct {
         const key = (@as(u32, left) << 16) | right;
         const slot = &f.kern_cache[(key *% 2654435761) >> 24];
         if (slot.key == key) return slot.value;
-        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else if (f.advances.len > 0) roundI16(f.face.kerningAt(left, right, f.axisCoords())) else f.face.kerning(left, right);
+        const v: i16 = if (f.system) |s| std.math.cast(i16, s.kern(f.sys_face, left, right)) orelse 0 else if (f.kern_index) |ix| roundI16(f.face.kerningIndexed(ix, left, right, if (f.advances.len > 0) f.axisCoords() else &.{})) else if (f.advances.len > 0) roundI16(f.face.kerningAt(left, right, f.axisCoords())) else f.face.kerning(left, right);
         slot.* = .{ .key = key, .value = v };
         return v;
     }
@@ -148,7 +161,11 @@ pub const Font = struct {
     /// The advance of a glyph in font units.
     pub fn advance(f: *const Font, gid: u16) i32 {
         if (f.system) |s| return s.advance(f.sys_face, gid);
-        if (gid < f.advances.len) return f.advances[gid];
+        if (gid < f.advances.len) {
+            const a = &f.advances[gid];
+            if (a.* == unread) a.* = @intFromFloat(@round(f.face.advanceAt(gid, f.axisCoords())));
+            return a.*;
+        }
         return f.face.advance(gid);
     }
 
@@ -178,6 +195,8 @@ pub const Font = struct {
         return f.size * f.scale / @as(f32, @floatFromInt(f.faceMetrics().units_per_em));
     }
 };
+
+const AdvanceKey = struct { face: *const ttf.Face, coords: [ttf.vary.max_axes]i16 };
 
 const FontKey = struct { face: u8, size: u32, scale: u32, sys: u32 = 0, coords: [ttf.vary.max_axes]i16 = @splat(0), slant: bool = false };
 
@@ -214,6 +233,13 @@ pub const Fonts = struct {
     /// Each advance of `shape.layout` is a whole logical pixel, as in
     /// the classic look of Tk on X11. `setWholeAdvances` sets it.
     whole_advances: bool = false,
+    /// The flat kerning tables of each face that a font of `get` uses,
+    /// built at the first such font. A face whose tables are bad has
+    /// null, and its fonts search the tables.
+    kern_index: std.AutoHashMapUnmanaged(*const ttf.Face, ?*ttf.KernIndex) = .empty,
+    /// The advance of each glyph of a variable face at a point on its
+    /// axes, for `Font.advances`: one table for all the sizes.
+    advance_tables: std.AutoHashMapUnmanaged(AdvanceKey, []i32) = .empty,
     /// The cache of `measure`.
     widths: std.StringHashMapUnmanaged(i32) = .empty,
     /// The cache of `shape.cached`: the glyphs of a line for a font, with
@@ -333,12 +359,20 @@ pub const Fonts = struct {
     pub fn deinit(f: *Fonts) void {
         var it = f.cache.valueIterator();
         while (it.next()) |v| {
-            f.gpa.free(v.*.advances);
             f.gpa.destroy(v.*);
         }
         f.cache.deinit(f.gpa);
         for (f.twins.items) |x| f.gpa.destroy(x);
         f.twins.deinit(f.gpa);
+        var kit = f.kern_index.valueIterator();
+        while (kit.next()) |v| if (v.*) |ix| {
+            ix.deinit(f.gpa);
+            f.gpa.destroy(ix);
+        };
+        f.kern_index.deinit(f.gpa);
+        var ait = f.advance_tables.valueIterator();
+        while (ait.next()) |v| f.gpa.free(v.*);
+        f.advance_tables.deinit(f.gpa);
         f.found.deinit(f.gpa);
         // A slot of a built-in face that is not read has the regular face.
         for (f.faces.items, 0..) |face, k| {
@@ -706,12 +740,8 @@ pub const Fonts = struct {
         const font = try f.gpa.create(Font);
         errdefer f.gpa.destroy(font);
         font.* = .{ .face = face, .size = size, .scale = safe_scale, .system = if (sys_face != null) f.system else null, .sys_face = sys_face orelse 0, .coords = coords, .fonts = f, .slant = slant };
-        if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) {
-            const adv = try f.gpa.alloc(i32, face.glyph_count);
-            for (adv, 0..) |*a, g| a.* = @intFromFloat(@round(face.advanceAt(@intCast(g), coords[0..face.axes.count])));
-            font.advances = adv;
-        }
-        errdefer f.gpa.free(font.advances);
+        if (face.hvar != null and !std.mem.allEqual(i16, &coords, 0)) font.advances = try f.advancesAt(face, coords);
+        if (sys_face == null) font.kern_index = f.kernIndexOf(face);
         try f.cache.put(f.gpa, key, font);
         if (sys_face == null) try f.link(font);
         return font;
@@ -749,6 +779,34 @@ pub const Fonts = struct {
         try f.twins.append(f.gpa, font);
         plain.twin = font;
         return font;
+    }
+
+    /// The table of the advances of `face` at `coords`, made at the first
+    /// call for the pair. `Font.advance` fills it, a glyph at a time.
+    fn advancesAt(f: *Fonts, face: *const ttf.Face, coords: [ttf.vary.max_axes]i16) ![]i32 {
+        const key: AdvanceKey = .{ .face = face, .coords = coords };
+        if (f.advance_tables.get(key)) |adv| return adv;
+        const adv = try f.gpa.alloc(i32, face.glyph_count);
+        errdefer f.gpa.free(adv);
+        @memset(adv, Font.unread);
+        try f.advance_tables.put(f.gpa, key, adv);
+        return adv;
+    }
+
+    /// The flat kerning tables of a face, built at the first call. Null
+    /// for a face with no kerning, with bad tables, or with no memory.
+    fn kernIndexOf(f: *Fonts, face: *const ttf.Face) ?*const ttf.KernIndex {
+        if (face.kern_count == 0) return null;
+        const slot = f.kern_index.getOrPut(f.gpa, face) catch return null;
+        if (slot.found_existing) return slot.value_ptr.*;
+        slot.value_ptr.* = null;
+        const ix = f.gpa.create(ttf.KernIndex) catch return null;
+        ix.* = ttf.KernIndex.build(f.gpa, face) catch {
+            f.gpa.destroy(ix);
+            return null;
+        };
+        slot.value_ptr.* = ix;
+        return ix;
     }
 
     /// The coordinates of a variable face for a CSS weight: the axis
