@@ -58,3 +58,67 @@ test "canvas items: a binding of a tag expression runs for each item that matche
     });
     try expectBoth(&h, &.{.{ "err {.c bind {a||} <Button-1> x}", "{missing tag in tag search expression} {TK CANVAS SEARCH NO_TAG}" }});
 }
+
+test "canvas items: a drag out of the current item gives Leave, and Enter when it comes back" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval(
+        \\.c create rectangle 0 0 50 50 -fill red -tags a
+        \\.c create rectangle 100 0 150 50 -fill red -tags c
+        \\foreach {tag} {a c} {foreach {e l} {Enter E Leave L Motion M ButtonPress P ButtonRelease R} {.c bind $tag <$e> "append w $tag$l"}}
+        \\proc g {e x {state 0}} {
+        \\    set ::w {}
+        \\    event generate .c <$e> -x $x -y 20 -state $state
+        \\    update
+        \\    list $::w [.c find withtag current]
+        \\}
+    );
+    try expectBoth(&h, &.{
+        .{ "g Motion 190; g Motion 20", "aEaM 1" },
+        .{ "g ButtonPress-1 20", "aP 1" },
+        .{ "g Motion 80 256", "aLaM 1" },
+        .{ "g Motion 120 256", "aM 1" },
+        .{ "g Motion 21 256", "aEaM 1" },
+        .{ "g Motion 120 256", "aLaM 1" },
+        // The release gives the item its Leave again, as in Tk.
+        .{ "g ButtonRelease-1 120 256", "aRaLcE 2" },
+        // A release over the item, with no motion before it.
+        .{ "g Motion 20; g ButtonPress-1 20; g Motion 80 256", "aLaM 1" },
+        .{ "g ButtonRelease-1 20 256", "aRaE 1" },
+        // A second button in the drag keeps the item.
+        .{ "g ButtonPress-1 20; g Motion 120 256; g ButtonPress-2 120 256", "aP 1" },
+        .{ "g ButtonRelease-2 121 768", "aR 1" },
+        .{ "g Motion 20 256", "aEaM 1" },
+        .{ "g ButtonRelease-1 20 256", "aR 1" },
+        // The pointer leaves the window.
+        .{ "g ButtonPress-1 20; g Leave 300 256", "aL 1" },
+        .{ "g Enter 20 256", "aE 1" },
+        .{ "g ButtonRelease-1 20 256", "aR 1" },
+    });
+}
+
+test "canvas items: a Leave in a drag can destroy the canvas or its item" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval(
+        \\proc drag script {
+        \\    catch {destroy .c}
+        \\    canvas .c -width 200 -height 200; pack .c
+        \\    .c create rectangle 0 0 50 50 -fill red -tags a
+        \\    .c bind a <Leave> $script
+        \\    update
+        \\    event generate .c <Motion> -x 20 -y 20
+        \\    event generate .c <ButtonPress-1> -x 20 -y 20
+        \\    event generate .c <Motion> -x 120 -y 20 -state 256
+        \\    update
+        \\}
+    );
+    try expectNow(&h, &.{
+        .{ "drag {destroy .c}; winfo exists .c", "0" },
+        .{ "drag {.c delete a}; .c find all", "" },
+    });
+}
