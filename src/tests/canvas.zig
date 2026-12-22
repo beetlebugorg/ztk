@@ -3107,3 +3107,98 @@ test "canvas: an artboard follows the zoom and the scroll of the view (ztk#1267)
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -10 -10 1; set pts {7 7 12 12 27 27 32 32}; " ++ look));
     try t.expectEqualStrings("0 255 255 0", try h.eval(".c scan mark 0 0; .c scan dragto -4 -4 1; set pts {3 3 8 8 23 23 28 28}; " ++ look));
 }
+
+test "canvas: the origin, the numbers, and the option names of an artboard (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // -box sets the origin, so a size after it starts at the same corner.
+    _ = try h.eval("canvas .c; .c artboard create p -box {50 60 10 20}");
+    try t.expectEqualStrings("10 20", try h.eval(".c artboard cget p -origin"));
+    try t.expectEqualStrings("10 20 40 60|", try h.eval(".c artboard configure p -size {30 40}; join [list [.c artboard cget p -box] {}] |"));
+    // The later of -box and -origin gives the origin.
+    try t.expectEqualStrings("1 2|5 6 7 8", try h.eval(".c artboard configure p -box {5 6 7 8} -origin {1 2}; join [list [.c artboard cget p -origin] [.c artboard cget p -box]] |"));
+    try t.expectEqualStrings("5 6", try h.eval(".c artboard configure p -origin {1 2} -box {5 6 7 8}; .c artboard cget p -origin"));
+    // A number has each form of Tcl, and a size is a list of Tcl.
+    for ([_][2][]const u8{
+        .{ "-box {0b101 0x10 1e2 { 50 }}", "5 16 100 50" },
+        .{ "-origin {0 0} -size {{100} 0b101}", "0 0 5 100" },
+        .{ "-origin {0b11 0x4} -size [list 10 20]", "3 4 13 24" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, ".c artboard configure p {s}; .c artboard cget p -box", .{c[0]})));
+    }
+    const sizes = "must be A3, A4, A5, Letter, Legal, or a list of a width and a height";
+    for ([_][2][]const u8{
+        .{ "configure p -box {1_0 0 50 50}", "bad box \"1_0 0 50 50\": must be a list of 4 numbers" },
+        .{ "configure p -box {0 0 inf 50}", "bad box \"0 0 inf 50\": must be a list of 4 numbers" },
+        .{ "configure p -origin {nan 0}", "bad origin \"nan 0\": must be a list of 2 numbers" },
+        .{ "configure p -size {1_0 50}", "bad size \"1_0 50\": " ++ sizes },
+        .{ "configure p -size {inf 50}", "bad size \"inf 50\": " ++ sizes },
+        .{ "at 1_0 0", "expected floating-point number but got \"1_0\"" },
+        .{ "at nan 0", "expected floating-point number but got \"nan\"" },
+        .{ "at 0 inf", "expected floating-point number but got \"inf\"" },
+        // -or starts -orientation and -origin.
+        .{ "configure p -or {0 0}", "ambiguous option \"-or\"" },
+        .{ "cget p -o", "ambiguous option \"-o\"" },
+        .{ "cget p -x", "unknown option \"-x\"" },
+        .{ "cget p -", "unknown option \"-\"" },
+        .{ "cget p {}", "unknown option \"\"" },
+    }) |c| {
+        var buf: [160]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.evalError(try std.fmt.bufPrint(&buf, ".c artboard {s}", .{c[0]})));
+    }
+    try t.expectEqualStrings("p", try h.eval(".c artboard at 0b101 0x5"));
+    try t.expectEqualStrings("portrait", try h.eval(".c artboard cget p -orie"));
+}
+
+test "canvas: an artboard far larger than the view paints, with its near edge in place (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #0000ff; pack .c; .c artboard create p -fill #ff0000");
+    const look = "update; image create photo s -data [ztk::snapshot .c]; .c image i; set r {}; foreach p {s i} {foreach {x y} {5 5 40 20 75 55} {lappend r [lindex [$p get $x $y] 0]}}; set r";
+    _ = try h.eval("image create photo i");
+    for ([_][2][]const u8{
+        .{ "-1e300 -1e300 1e300 1e300", "255 255 255 255 255 255" },
+        .{ "-1e30 -1e30 1e30 1e30", "255 255 255 255 255 255" },
+        // An f32 has no room for both of these sides: the near edge moved.
+        .{ "-1e10 -1e10 50 50", "255 255 0 255 255 0" },
+        .{ "20 10 1e300 1e300", "0 255 255 0 255 255" },
+        .{ "1e299 0 1e300 60", "0 0 0 0 0 0" },
+    }) |c| {
+        var buf: [600]u8 = undefined;
+        try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, ".c artboard configure p -box {{{s}}}; {s}", .{ c[0], look })));
+    }
+}
+
+test "canvas: an artboard paints at the scale of the screen (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    h.head.setScale(h.win, 2);
+    _ = try h.eval("canvas .c -width 80 -height 60 -highlightthickness 0 -borderwidth 0 -background #0000ff; pack .c; .c artboard create p -box {10 10 30 20} -fill #ff0000; .c create rectangle 25 5 40 15 -fill #00ff00 -outline {}; update");
+    // The box has the device pixels 20 20 to 60 40, and the item is over it.
+    try t.expectEqualStrings("160 120|0 0 255|255 0 0|255 0 0|0 0 255|0 0 255|0 255 0", try h.eval(
+        \\image create photo s -data [ztk::snapshot .c]
+        \\set r [list "[image width s] [image height s]"]
+        \\foreach {x y} {19 30 20 20 59 39 60 39 30 40 55 25} {lappend r [s get $x $y]}
+        \\join $r |
+    ));
+}
+
+test "canvas: svg -artboard cuts an item that crosses the edge of the box (ztk#1267)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The item starts 20 left of the box and ends 20 in it.
+    _ = try h.eval("canvas .c -scrollregion {0 0 500 500}; .c artboard create p -box {100 50 160 90} -fill #ff0000; .c create rectangle 80 60 120 80 -fill #00ff00 -outline {}; set svg [.c svg -artboard p]");
+    try t.expectEqualStrings("1", try h.eval("regexp {<svg [^>]*width=\"60\" height=\"40\"[^>]*viewBox=\"0 0 60 40\"} $svg"));
+    // The drawing of the document has the part in the box, and no more.
+    try t.expectEqualStrings("60 40|0 255 0|0 255 0|255 0 0|255 0 0", try h.eval(
+        \\image create photo s -data $svg -format svg
+        \\set r [list "[image width s] [image height s]"]
+        \\foreach {x y} {0 20 19 20 20 20 10 5} {lappend r [s get $x $y]}
+        \\join $r |
+    ));
+}

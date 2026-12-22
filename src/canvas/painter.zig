@@ -793,11 +793,21 @@ pub const Painter = struct {
         while (i + 1 < c.len) : (i += 2) try out.append(p.gpa, .{ .x = p.xf.x(c[i] + off), .y = p.xf.y(c[i + 1] + off) });
     }
 
-    /// A solid box in canvas units, such as an artboard.
+    /// A solid box in canvas units, such as an artboard. The corners stay
+    /// within a pixel of the clip before they are f32: a far corner would
+    /// be infinite there, or move the near one, and the pixel keeps the
+    /// soft edge of a cut side out of the clip.
     pub fn solidBox(p: *Painter, box: [4]f64, c: geom.Color) !void {
-        const x0 = p.xf.x(box[0]);
-        const y0 = p.xf.y(box[1]);
-        const r: [4]f32 = .{ x0, y0, p.xf.x(box[2]) - x0, p.xf.y(box[3]) - y0 };
+        const t = p.xf;
+        const x_lo: f64 = t.clip[0] - 1;
+        const y_lo: f64 = t.clip[1] - 1;
+        const x_hi: f64 = @max(t.clip[0] + t.clip[2] + 1, x_lo);
+        const y_hi: f64 = @max(t.clip[1] + t.clip[3] + 1, y_lo);
+        const x0: f32 = @floatCast(std.math.clamp((box[0] + t.ox) * t.s, x_lo, x_hi));
+        const y0: f32 = @floatCast(std.math.clamp((box[1] + t.oy) * t.s, y_lo, y_hi));
+        const x1: f32 = @floatCast(std.math.clamp((box[2] + t.ox) * t.s, x_lo, x_hi));
+        const y1: f32 = @floatCast(std.math.clamp((box[3] + t.oy) * t.s, y_lo, y_hi));
+        const r: [4]f32 = .{ x0, y0, x1 - x0, y1 - y0 };
         if (!visibleClip(r, p.xf.clip)) return;
         try p.add(quad(r, p.xf.clip, colorF(c)));
     }
