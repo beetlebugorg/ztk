@@ -25,8 +25,10 @@ pub const Kind = enum { insert, delete, sep };
 
 pub const Action = struct {
     kind: Kind,
-    /// The start of the text, and its text. The end follows from the text.
+    /// The start and the end of the text when the edit was made, and its
+    /// text. An embed is in the range and not in the text.
     pos: Pos = .{},
+    end: Pos = .{},
     text: []u8 = &.{},
     /// The id of the action: 0 for a separator.
     id: u64 = 0,
@@ -87,13 +89,13 @@ pub const Stack = struct {
     }
 
     /// Records an edit by a script or by the user.
-    pub fn record(s: *Stack, gpa: std.mem.Allocator, kind: Kind, pos: Pos, text: []const u8, auto: bool, max: i64) !void {
+    pub fn record(s: *Stack, gpa: std.mem.Allocator, kind: Kind, pos: Pos, end: Pos, text: []const u8, auto: bool, max: i64) !void {
         clear(&s.redo, gpa);
         if (auto and s.last != kind and s.last != .sep) try s.separator(gpa);
         const copy = try gpa.dupe(u8, text);
         errdefer gpa.free(copy);
         s.serial += 1;
-        try s.undo.append(gpa, .{ .kind = kind, .pos = pos, .text = copy, .id = s.serial });
+        try s.undo.append(gpa, .{ .kind = kind, .pos = pos, .end = end, .text = copy, .id = s.serial });
         s.last = kind;
         if (max > 0) s.trim(gpa, max);
     }
@@ -149,9 +151,9 @@ test "textw undo: groups, separators, and the limit" {
     const gpa = t.allocator;
     var s: Stack = .{};
     defer s.deinit(gpa);
-    try s.record(gpa, .insert, .{}, "abc", true, 0);
-    try s.record(gpa, .insert, .{ .ch = 3 }, "def", true, 0);
-    try s.record(gpa, .delete, .{}, "ab", true, 0);
+    try s.record(gpa, .insert, .{}, .{}, "abc", true, 0);
+    try s.record(gpa, .insert, .{ .ch = 3 }, .{}, "def", true, 0);
+    try s.record(gpa, .delete, .{}, .{}, "ab", true, 0);
     const g = try Stack.pop(&s.undo, gpa);
     defer {
         for (g) |a| gpa.free(a.text);
@@ -162,7 +164,7 @@ test "textw undo: groups, separators, and the limit" {
     try t.expect(s.canUndo());
     s.reset(gpa);
     for (0..4) |_| {
-        try s.record(gpa, .insert, .{}, "x", true, 2);
+        try s.record(gpa, .insert, .{}, .{}, "x", true, 2);
         try s.separator(gpa);
     }
     var n: usize = 0;
@@ -179,10 +181,10 @@ test "textw undo: the position comes back with an undo and changes with an edit"
     var s: Stack = .{};
     defer s.deinit(gpa);
     try t.expectEqual(@as(u64, 0), s.position());
-    try s.record(gpa, .insert, .{}, "a", true, 0);
+    try s.record(gpa, .insert, .{}, .{}, "a", true, 0);
     try s.separator(gpa);
     const saved = s.position();
-    try s.record(gpa, .insert, .{ .ch = 1 }, "b", true, 0);
+    try s.record(gpa, .insert, .{ .ch = 1 }, .{}, "b", true, 0);
     try t.expect(s.position() != saved);
     // An undo moves the group to the redo stack: the position is the save.
     const g = try Stack.pop(&s.undo, gpa);
@@ -190,7 +192,7 @@ test "textw undo: the position comes back with an undo and changes with an edit"
     gpa.free(g);
     try t.expectEqual(saved, s.position());
     // A new edit drops the redo stack and gives a new position.
-    try s.record(gpa, .insert, .{ .ch = 1 }, "c", true, 0);
+    try s.record(gpa, .insert, .{ .ch = 1 }, .{}, "c", true, 0);
     try t.expect(s.position() != saved);
     // A reset keeps the position.
     const now = s.position();

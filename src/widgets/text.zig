@@ -845,7 +845,7 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         var out: std.ArrayList(u8) = .empty;
         defer out.deinit(w.app.gpa);
         textembed.getText(w, a, z, &out, w.app.gpa) catch {};
-        d.undo.record(w.app.gpa, .delete, a, out.items, autoSep(w), maxUndo(w)) catch {};
+        d.undo.record(w.app.gpa, .delete, a, z, out.items, autoSep(w), maxUndo(w)) catch {};
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
@@ -890,11 +890,17 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
 pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
     const d = data(w);
     if (recording(w)) {
-        d.undo.record(w.app.gpa, .insert, p, s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
+        d.undo.record(w.app.gpa, .insert, p, textEnd(p, s), s, autoSep(w), maxUndo(w)) catch return error.OutOfMemory;
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
     return insertRaw(w, p, s);
+}
+
+/// The position after a text at `p`.
+fn textEnd(p: Pos, s: []const u8) Pos {
+    const nl = std.mem.lastIndexOfScalar(u8, s, '\n') orelse return .{ .line = p.line, .ch = p.ch + buffer.countChars(s) };
+    return .{ .line = p.line + @as(u32, @intCast(std.mem.count(u8, s, "\n"))), .ch = buffer.countChars(s[nl + 1 ..]) };
 }
 
 /// Inserts a text with no undo record: the edit, the move of the embeds,
@@ -1068,6 +1074,10 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
 /// Edits the text with the actions of a compound action. Gives the place
 /// after the last edit, or null when a wrapped command destroyed `w`.
 ///
+/// A delete goes from the start to the end that the action had when it
+/// was made, as in Tk, also when an edit with no undo record, such as
+/// `window create`, changed the text after it.
+///
 /// The undo edits the whole text, also out of the view of the peer
 /// (text.test 8.25). The view waits in `keep`, a parked state on the
 /// stack that the edits move, and each way out of the function takes it
@@ -1100,16 +1110,17 @@ fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Po
         if (widget.commandWrapped(w)) {
             // A wrapped command sees each edit of the undo, with the move
             // of the insert cursor and `see`, as in Tk (text.test 8.22).
-            at = try replayVia(w, ins, act.pos, act.text);
+            at = try replayVia(w, ins, act);
             if (!w.live()) return null;
         } else {
             // A wrapped command can make the text shorter and end its
             // own wrapping.
             const p = data(w).buf.clamp(act.pos);
             if (ins) {
-                at = try insertText(w, p, act.text);
+                _ = try insertText(w, p, act.text);
+                at = act.end;
             } else {
-                deleteRange(w, p, data(w).buf.forward(p, buffer.countChars(act.text)));
+                deleteRange(w, p, act.end);
                 at = p;
             }
         }
@@ -1130,21 +1141,10 @@ fn undoMarks(w: *Widget, act: undo_mod.Action) ztcl.Error!void {
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
-    // The end follows from the text, on the lines of the edit.
-    var end = act.pos;
-    var k: usize = 0;
-    while (k < act.text.len) {
-        const len = std.unicode.utf8ByteSequenceLength(act.text[k]) catch 1;
-        if (act.text[k] == '\n') {
-            end.line += 1;
-            end.ch = 0;
-        } else end.ch += 1;
-        k += len;
-    }
     const first: i64 = d.buf.first;
     const idx = [2][]const u8{
         try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.pos.line) - first + 1, act.pos.ch }),
-        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, end.line) - first + 1, end.ch }),
+        try std.fmt.allocPrint(a, "{d}.{d}", .{ @as(i64, act.end.line) - first + 1, act.end.ch }),
     };
     const names = [2][]const u8{
         try std.fmt.allocPrint(a, "tk::undoMarkL{d}", .{act.id}),
@@ -1177,21 +1177,22 @@ fn undoRanges(w: *Widget) ztcl.Error!Value {
 /// Runs one edit of an undo through the command of the widget: `insert`
 /// or `delete`, then `mark set insert` and `see insert`. Gives the place
 /// of the insert cursor.
-fn replayVia(w: *Widget, ins: bool, p: Pos, s: []const u8) ztcl.Error!Pos {
+fn replayVia(w: *Widget, ins: bool, act: undo_mod.Action) ztcl.Error!Pos {
+    const p = act.pos;
+    const s = act.text;
     const it = w.app.it;
     const a = it.alloc();
     const d = data(w);
     var b1: [48]u8 = undefined;
     var b2: [48]u8 = undefined;
     const at = try a.dupe(u8, index.format(&b1, d.buf, p));
-    const e = if (ins) p else d.buf.forward(p, buffer.countChars(s));
     const words: []const Value = if (ins)
         &.{ .{ .str = w.path }, .{ .str = "insert" }, .{ .str = at }, .{ .str = s } }
     else
-        &.{ .{ .str = w.path }, .{ .str = "delete" }, .{ .str = at }, .{ .str = try a.dupe(u8, index.format(&b2, d.buf, e)) } };
+        &.{ .{ .str = w.path }, .{ .str = "delete" }, .{ .str = at }, .{ .str = try a.dupe(u8, index.format(&b2, d.buf, act.end)) } };
     _ = try it.eval(try it.str(try ztcl.value.newList(a, words)));
     if (!w.alive()) return p;
-    const to = if (ins) data(w).buf.forward(p, buffer.countChars(s)) else p;
+    const to = if (ins) act.end else p;
     const mark: []const Value = &.{ .{ .str = w.path }, .{ .str = "mark" }, .{ .str = "set" }, .{ .str = "insert" }, .{ .str = try a.dupe(u8, index.format(&b1, data(w).buf, to)) } };
     _ = try it.eval(try it.str(try ztcl.value.newList(a, mark)));
     if (!w.alive()) return to;
