@@ -916,3 +916,18 @@ test "photo: a -gamma of 0 or less reads as 1.0 (#2502)" {
     // The answers of wish 8.6.16 and 9.1.0.
     try t.expectEqualStrings("1.0 1.0 2.5 1.0", try h.eval("image create photo p; lmap g {0 -1 2.5 0.0} { p configure -gamma $g; p cget -gamma }"));
 }
+
+test "photo: image create photo {} makes an image with an empty name (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "image create photo {} -width 4 -height 4", "" },
+        .{ "list [expr {{} in [image names]}] [image type {}] [image width {}]", "1 photo 4" },
+        .{ "{} configure -width 7; image width {}", "7" },
+        .{ "label .l; pack .l; update; image inuse {}", "0" },
+        .{ "image delete {}; expr {{} in [image names]}", "0" },
+        .{ "string match image* [image create photo -width 3]", "1" },
+    });
+}
