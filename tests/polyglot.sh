@@ -130,6 +130,29 @@ EOF2
         tail -10 "$work/app.log"
         fail=1
     fi
+    # A web bundle has no extensions yet: ztk bundle stops with an error.
+    if (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle --target web -o "$work/bundle/Poly.zip") >"$work/web.log" 2>&1; then
+        echo "FAIL: ztk bundle --target web of the project gave no error"; fail=1
+    elif grep -q 'not in a web bundle yet' "$work/web.log"; then
+        echo "ok: ztk bundle --target web of the project: the error of the extensions"
+    else
+        echo "FAIL: ztk bundle --target web of the project"; tail -n 5 "$work/web.log"; fail=1
+    fi
+    # An APK has the modules in assets/ext.zip, with ext=1 in ztk.conf;
+    # the start of the app runs only on Android, so the test reads the APK.
+    # A runner with no code: the APK is only read here.
+    echo 'export fn ztk_fake() void {}' >"$work/bundle/fake.zig"
+    zig build-lib -dynamic -target aarch64-linux-none -O ReleaseSmall "$work/bundle/fake.zig" -femit-bin="$work/bundle/libfake.so" >"$work/apk.log" 2>&1
+    rm -rf "$work/apk" && mkdir -p "$work/apk"
+    if (cd "$root/examples/polyglot" && timeout 600 "$ztk" bundle -o "$work/bundle/Poly.apk" --target aarch64-linux-android --runner "$work/bundle/libfake.so") >"$work/apk.log" 2>&1 &&
+        (cd "$work/apk" && unzip -q ../bundle/Poly.apk assets/ztk.conf assets/ext.zip && unzip -l assets/ext.zip) >"$work/apk-list" 2>&1 &&
+        grep -qx 'ext=1' "$work/apk/assets/ztk.conf" && grep -q 'ext/load.tcl' "$work/apk-list" && grep -q '\.wasm' "$work/apk-list"; then
+        echo "ok: ztk bundle of the project as an APK: assets/ext.zip and ext=1"
+    else
+        echo "FAIL: ztk bundle of the project as an APK"
+        tail -n 10 "$work/apk.log" "$work/apk-list"
+        fail=1
+    fi
 fi
 if [ "${1:-}" = shots ]; then
     for s in light dark; do
