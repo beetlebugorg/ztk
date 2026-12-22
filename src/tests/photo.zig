@@ -776,3 +776,42 @@ test "photo: a label measures again when an empty photo replaces its photo (#250
     );
     try t.expectEqualStrings("1 1", try h.eval("list [expr {$full ne $empty}] [expr {[sizes] eq $empty}]"));
 }
+
+test "photo: copy and read take option prefixes, a late name, and each form of an integer (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\proc ::ztk::priv::readbinary {f} { binary format a*c12 "P6\n2 2\n255\n" {255 0 0  0 0 255  255 255 255  0 0 0} }
+            \\image create photo j; j put {{blue blue}}
+            \\proc run {args} { image create photo i; i {*}$args; list [image width i] [image height i] }
+        );
+        // The sizes and the errors of wish 8.6.16 and 9.1.0.
+        try expectAll(&h, &.{
+            .{ "run copy j -fr 0 0 1 1", "1 1" },
+            .{ "run copy j -sub 2", "1 1" },
+            .{ "run copy j -zo 2", "4 2" },
+            .{ "run copy j -t 1 -sh", "3 2" },
+            .{ "run copy j -compo o; run copy j -c se", "2 1" },
+            .{ "run copy -to 1 1 j", "3 2" },
+            .{ "run copy j -to 0x1 1", "3 2" },
+            .{ "run read a.ppm -fr 1 1", "1 1" },
+            .{ "run read a.ppm -from 1; list [run read a.ppm -from 0 0 1] [run read a.ppm -from 2 2 0 0]", "{1 1} {2 2}" },
+            .{ "run read -shrink a.ppm", "2 2" },
+            .{ "run read a.ppm -shrink -from 2 1", "0 0" },
+            .{ "run read a.ppm -to 1; list [run read a.ppm -to 1] [run read a.ppm -to 1 1 2 2]", "{3 3} {3 3}" },
+        });
+        try expectErrors(&h, &.{
+            .{ "run copy j j", "wrong # args: should be \"i copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"" },
+            .{ "run copy j -bogus", "unrecognized option \"-bogus\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom" },
+            .{ "run copy j -compo {}", "ambiguous compositing rule \"\": must be overlay or set" },
+            .{ "run copy j -zoom 1.5", "expected integer but got \"1.5\"" },
+            .{ "run read a.ppm b.ppm", "wrong # args: should be \"i read fileName ?-option value ...?\"" },
+            .{ "run read a.ppm -format", "the \"-format\" option requires a value" },
+            .{ "run read a.ppm -to -1 0", "value(s) for the -to option must be non-negative" },
+            .{ "run read a.ppm -from 0 0 3 3", "coordinates for -from option extend outside source image" },
+        });
+    }
+}
