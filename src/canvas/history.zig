@@ -20,6 +20,10 @@
 //! same changes. An item that comes back gets its old id: `create` takes
 //! the id of `Data.reuse_id` once.
 //!
+//! A trace on the canvas can run a script while the history reads a
+//! snapshot or applies a step. A `clear` or an `off` of that script waits
+//! for the end of the work, and `mark`, `undo`, and `redo` do nothing.
+//!
 //! The record pauses while the history reads a snapshot or applies a
 //! step. A new change after an undo drops the steps to redo. With
 //! `-limit N`, the oldest step goes when a mark makes N + 1 steps.
@@ -92,6 +96,8 @@ pub const History = struct {
     on: bool = false,
     /// True while the history reads or applies: no record.
     busy: bool = false,
+    /// A script asked for `clear` while `busy` was true.
+    clear_later: bool = false,
     limit: usize = 0,
     steps: std.ArrayListUnmanaged(Step) = .empty,
     /// The count of the steps that are done; the rest are to redo.
@@ -118,6 +124,16 @@ pub const History = struct {
         h.clear(gpa);
         h.steps.deinit(gpa);
         h.open.deinit(gpa);
+    }
+
+    /// Ends a part of the work that `busy` marks. `was` is the value of
+    /// `busy` before it.
+    fn endWork(h: *History, w: *Widget, was: bool) void {
+        h.busy = was;
+        if (was or !h.clear_later) return;
+        h.clear_later = false;
+        h.clear(w.app.gpa);
+        w.app.historyChanged(w);
     }
 
     fn clear(h: *History, gpa: std.mem.Allocator) void {
@@ -164,7 +180,7 @@ pub fn snap(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!?Snap {
     const h = &d.history;
     const was = h.busy;
     h.busy = true;
-    defer h.busy = was;
+    defer h.endWork(w, was);
     const gpa = w.app.gpa;
     const a = it.alloc();
     const p: Value = .{ .str = w.path };
@@ -207,23 +223,34 @@ pub fn before(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
     for (h.open.items) |r| if (r.id == id) return;
     const s = try snap(w, it, id);
     errdefer if (s) |x| x.deinit(w.app.gpa);
+    if (!h.on) {
+        // A script in the snapshot turned the history off.
+        if (s) |x| x.deinit(w.app.gpa);
+        return;
+    }
     try h.open.append(w.app.gpa, .{ .id = id, .before = s, .after = null });
 }
 
 /// Keeps the state of the item ID after a change. A change after an
-/// undo drops the steps to redo.
-pub fn after(w: *Widget, it: *ztcl.Interp, id: u32) ztcl.Error!void {
+/// undo drops the steps to redo. `new` is true for a create.
+pub fn after(w: *Widget, it: *ztcl.Interp, id: u32, new: bool) ztcl.Error!void {
     const gpa = w.app.gpa;
     const h = &canvas.dataOf(w).history;
+    // The snapshot first: a script in it can clear the history.
+    const s = try snap(w, it, id);
+    errdefer if (s) |x| x.deinit(gpa);
     h.dropRedo(gpa);
     const i = for (h.open.items, 0..) |r, i| {
         if (r.id == id) break i;
     } else blk: {
+        if (!new or !h.on) {
+            if (s) |x| x.deinit(gpa);
+            return;
+        }
         // A create: no item before.
         try h.open.append(gpa, .{ .id = id, .before = null, .after = null });
         break :blk h.open.items.len - 1;
     };
-    const s = try snap(w, it, id);
     const r = &h.open.items[i];
     if (r.after) |old| old.deinit(gpa);
     r.after = s;
@@ -258,7 +285,7 @@ pub fn failed(w: *Widget, it: *ztcl.Interp, ids: []const u32) void {
         // record with none is new, or is of a deleted item, which no
         // subcommand finds.
         if (!same(if (r.after) |x| x else r.before, s)) {
-            after(w, it, id) catch {};
+            after(w, it, id, false) catch {};
         } else if (r.after == null and (s != null or r.before == null)) {
             r.deinit(gpa);
             _ = h.open.orderedRemove(i);
@@ -398,6 +425,10 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     if (eql(u8, op, "off") or eql(u8, op, "clear")) {
         if (args.len != 1) return it.fail(usage, .{w.path});
         if (eql(u8, op, "off")) h.on = false;
+        if (h.busy) {
+            h.clear_later = true;
+            return Value.empty;
+        }
         h.clear(gpa);
         w.app.historyChanged(w);
         return Value.empty;
@@ -412,11 +443,13 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     if (eql(u8, op, "mark")) {
         if (args.len > 2) return it.fail(usage, .{w.path});
+        if (h.busy) return Value.empty;
         try h.mark(gpa, if (args.len == 2) try it.str(args[1]) else "");
         return Value.empty;
     }
     if (eql(u8, op, "undo") or eql(u8, op, "redo")) {
         if (args.len != 1) return it.fail(usage, .{w.path});
+        if (h.busy) return .{ .int = 0 };
         // Changes after the last mark are a step of their own.
         try h.mark(gpa, "");
         const undo = eql(u8, op, "undo");
@@ -424,7 +457,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (!undo and h.done == h.steps.items.len) return .{ .int = 0 };
         const step = h.steps.items[if (undo) h.done - 1 else h.done];
         h.busy = true;
-        defer h.busy = false;
+        defer h.endWork(w, false);
         if (undo) {
             var i = step.recs.len;
             while (i > 0) {
