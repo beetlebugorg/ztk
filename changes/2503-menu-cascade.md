@@ -1,0 +1,1 @@
+- **`menu` with an open submenu** (ztk#2503): `delete` of its cascade entry closes the submenu. After an insert or a delete before that entry, `unpost` closes the submenu too, where before it stayed on the screen.
