@@ -1165,7 +1165,9 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
             gpa.free(p.format);
             p.format = try gpa.dupe(u8, v);
         } else if (std.mem.eql(u8, name, "-gamma")) {
-            p.gamma = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
+            const g = std.fmt.parseFloat(f64, std.mem.trim(u8, v, " ")) catch return it.fail("expected floating-point number but got \"{s}\"", .{v});
+            // A gamma that is not positive is 1, as in Tk.
+            p.gamma = if (g <= 0) 1 else g;
         } else if (std.mem.eql(u8, name, "-palette")) {
             gpa.free(p.palette);
             p.palette = try gpa.dupe(u8, v);

@@ -908,3 +908,11 @@ test "photo: image delete and a new image of the name run the delete traces of t
         .{ "new {error foo}; image delete i; there", "0" },
     });
 }
+
+test "photo: a -gamma of 0 or less reads as 1.0 (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    try t.expectEqualStrings("1.0 1.0 2.5 1.0", try h.eval("image create photo p; lmap g {0 -1 2.5 0.0} { p configure -gamma $g; p cget -gamma }"));
+}
