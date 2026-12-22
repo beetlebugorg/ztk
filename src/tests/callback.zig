@@ -362,6 +362,17 @@ test "callback: a second document that wm makes stays when the first one fails" 
     , "1 stop doctwo 1");
 }
 
+test "callback: a write trace that changes -listvariable during configure" {
+    try expectScript(false,
+        \\listbox .l
+        \\.l insert end a b c
+        \\trace add variable listvarname1 write {.l configure -listvariable otherothername1;#}
+        \\.l configure -listvariable listvarname1
+        \\set otherothername1 {x y}
+        \\list [.l cget -listvariable] [.l get 0 end] $listvarname1
+    , "otherothername1 {x y} {a b c}");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
@@ -413,6 +424,30 @@ test "callback: dump -command that destroys the text or deletes its lines" {
         \\}
         \\set r
     , "1 1 1 1");
+}
+
+// `wish` can crash when the trace destroys the listbox.
+test "callback: a read trace that changes -listvariable or destroys the listbox" {
+    try expectScript(false,
+        \\set u {a b}
+        \\set u2 {p q r}
+        \\listbox .k
+        \\trace add variable u read {
+        \\    trace remove variable u read [lindex [trace info variable u] 0 1]
+        \\    .k configure -listvariable u2
+        \\    #}
+        \\.k configure -listvariable u
+        \\set r [list [.k cget -listvariable]]
+        \\set u2 {1 2}
+        \\lappend r [.k get 0 end]
+        \\set u {9 9 9}
+        \\lappend r [.k get 0 end] [llength [trace info variable u]]
+        \\set v {a b c}
+        \\listbox .l
+        \\trace add variable v read {destroy .l;#}
+        \\catch {.l configure -listvariable v}
+        \\lappend r [winfo exists .l] [llength [trace info variable v]]
+    , "u2 {1 2} {1 2} 0 0 1");
 }
 
 test "callback: menu invoke runs no -command when its trace leaves no entry" {
