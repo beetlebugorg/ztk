@@ -109,6 +109,27 @@ pub fn choose(a: Atoms, types: []const u32, want: DropTypes) ?Choice {
     return null;
 }
 
+/// What a source offers: the type to read for a target of files, and the
+/// type for a target of text.
+pub const Offer = struct {
+    files: ?Choice = null,
+    text: ?Choice = null,
+
+    pub fn of(a: Atoms, types: []const u32) Offer {
+        return .{ .files = choose(a, types, .{ .files = true }), .text = choose(a, types, .{ .text = true }) };
+    }
+
+    pub fn kinds(o: Offer) DropTypes {
+        return .{ .files = o.files != null, .text = o.text != null };
+    }
+
+    /// The type to read for a target of the types `want`, files first.
+    pub fn pick(o: Offer, want: DropTypes) ?Choice {
+        if (want.files) if (o.files) |c| return c;
+        return if (want.text) o.text else null;
+    }
+};
+
 /// A ClientMessage of format 32 to `window`, of the type `typ`.
 pub fn clientMessage(window: u32, typ: u32, l: [5]u32) [32]u8 {
     var e: [32]u8 = @splat(0);
@@ -166,6 +187,17 @@ test "xdnd: the choice of the type" {
     try testing.expectEqual(Choice{ .target = 310, .kind = .urls }, choose(a, &.{310}, .{ .text = true }).?);
     try testing.expectEqual(@as(?Choice, null), choose(a, &.{311}, .{ .files = true }));
     try testing.expectEqual(@as(?Choice, null), choose(a, &.{ 310, 311 }, .{}));
+}
+
+test "xdnd: an offer gives the type for the target under the pointer" {
+    const o = Offer.of(test_atoms, &.{ 312, 310 });
+    try testing.expectEqual(DropTypes{ .files = true, .text = true }, o.kinds());
+    try testing.expectEqual(Choice{ .target = 310, .kind = .files }, o.pick(.{ .files = true, .text = true }).?);
+    try testing.expectEqual(Choice{ .target = 312, .kind = .text }, o.pick(.{ .text = true }).?);
+    try testing.expectEqual(@as(?Choice, null), o.pick(.{}));
+    const t = Offer.of(test_atoms, &.{313});
+    try testing.expectEqual(DropTypes{ .text = true }, t.kinds());
+    try testing.expectEqual(@as(?Choice, null), t.pick(.{ .files = true }));
 }
 
 test "xdnd: the status and the finished messages" {

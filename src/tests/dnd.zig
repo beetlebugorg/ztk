@@ -45,6 +45,42 @@ test "dnd: a drop of files and of text on a target and on its child" {
     try t.expect(!h.head.drop_types.files and !h.head.drop_types.text);
 }
 
+test "dnd: the drop test gives the types of the target under the pointer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 200 -height 100
+        \\pack .f -padx 50 -pady 50
+        \\label .f.l -text in
+        \\place .f.l -x 0 -y 0 -width 50 -height 50
+        \\tkdnd::drop_target register .f DND_Text
+        \\tkdnd::drop_target register .f.l DND_Files
+        \\set ::log {}
+        \\foreach w {.f .f.l} { bind $w <<DropEnter>> {lappend ::log enter %W} }
+    );
+    try h.update();
+    const DropTypes = @import("../platform/platform.zig").DropTypes;
+    const at = struct {
+        fn f(hh: *Harness, x: f32, y: f32, offer: DropTypes) DropTypes {
+            const d = hh.head.drop_test.?;
+            return d.call(d.ctx, hh.win, x, y, offer);
+        }
+    }.f;
+    const both: DropTypes = .{ .files = true, .text = true };
+    // The margin of the window has no target.
+    try t.expectEqual(DropTypes{}, at(&h, 10, 10, both));
+    try t.expectEqual(DropTypes{ .files = true }, at(&h, 60, 60, both));
+    // The label takes no text, so its parent gets it.
+    try t.expectEqual(DropTypes{ .text = true }, at(&h, 60, 60, .{ .text = true }));
+    try t.expectEqual(DropTypes{ .text = true }, at(&h, 150, 120, both));
+    try t.expectEqual(DropTypes{}, at(&h, 150, 120, .{ .files = true }));
+    // The enter goes to the widget that accepts the kind of the source.
+    h.head.push(.{ .drop = .{ .window = h.win, .phase = .enter, .x = 60, .y = 60, .offers_files = false } });
+    try h.update();
+    try t.expectEqualStrings("enter .f", try h.eval("set ::log"));
+}
+
 test "dnd: the errors of the arguments" {
     var h: Harness = undefined;
     try h.init();

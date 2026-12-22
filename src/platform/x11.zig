@@ -58,13 +58,17 @@
 //! The drops of other apps (ztk#62) follow XDND version 5
 //! (`linux/xdnd.zig`). `dropTypes` puts `XdndAware` on a window that
 //! takes drops, and deletes it when no kind is left. An `XdndEnter` gives
-//! the types of the source, and the window keeps the uri-list for files,
-//! else a text type, else the uri-list as text for links. The first
-//! `XdndPosition` gives the `enter` drop event and each next one `over`,
-//! at the point of `TranslateCoordinates` from the root, and each one
-//! gets an `XdndStatus`. `XdndDrop` reads the data with ConvertSelection
-//! of `XdndSelection` (the read of the clipboard, with its `INCR`), gives
-//! the `drop` event, and sends `XdndFinished`. A window does not start
+//! the types of the source. For each `XdndPosition`, `setDropTest` of the
+//! core gives the types of the drop target at the point of
+//! `TranslateCoordinates` from the root. A target of files gets the
+//! uri-list, and a target of text gets a text type, else the uri-list as
+//! text for links. The accept bit of the `XdndStatus` is 1 over such a
+//! target and 0 elsewhere. The first position over a target gives the
+//! `enter` drop event, each next one `over`, and the first one off it
+//! `leave`. The DestroyNotify of the source ends the drag.
+//! `XdndDrop` reads the data with ConvertSelection of `XdndSelection`
+//! (the read of the clipboard, with its `INCR`), gives the `drop` event,
+//! and sends `XdndFinished`. A window does not start
 //! drags of the system: `ztk::dnd drag` is a drag inside the app.
 //!
 //! The source of the protocol is the X Window System Protocol document
@@ -347,12 +351,20 @@ pub const X11 = struct {
     /// The count of the X errors that `reply` read for another request.
     errors: u32 = 0,
     /// The atoms of XDND, and the drag of another app over a window:
-    /// its source, its window, the type to read, and whether the first
-    /// position came. `drop_data` is the data of the last drop.
+    /// its source, its window, the types that it offers, and whether
+    /// the core has an `enter` with no `leave`. `drop_data` is the data
+    /// of the last drop.
     dnd: xdnd.Atoms = .{},
     dnd_source: u32 = 0,
     dnd_win: ?*XWin = null,
+    dnd_offer: xdnd.Offer = .{},
+    /// The drop target under the pointer: the type to read, the types of
+    /// the target, and the last point, in logical pixels. With no type to
+    /// read, the status has the accept bit 0.
     dnd_choice: ?xdnd.Choice = null,
+    dnd_want: plat.DropTypes = .{},
+    dnd_at: [2]f32 = .{ 0, 0 },
+    drop_test: ?plat.DropTest = null,
     dnd_inside: bool = false,
     drop_data: []u8 = &.{},
 
@@ -441,6 +453,7 @@ pub const X11 = struct {
         .setWindowState = vSetWindowState,
         .fontRender = vFontRender,
         .dropTypes = vDropTypes,
+        .setDropTest = vSetDropTest,
     };
 
     /// The size of the screen in logical pixels (ztk#1482).
@@ -1066,10 +1079,15 @@ pub const X11 = struct {
             // KeyPress to LeaveNotify have the time at byte 4.
             2...8 => x.last_time = std.mem.readInt(u32, e[4..8], .little),
             28 => return x.propertyNotify(e),
-            // DestroyNotify: the end of the owner of the XSETTINGS.
+            // DestroyNotify: the end of the owner of the XSETTINGS, or of
+            // the source of a drag.
             17 => if (x.xsettings_owner != 0 and rd32(e, 8) == x.xsettings_owner) {
                 x.xsettings_owner = 0;
                 return x.settingsChanged();
+            } else if (x.dnd_source != 0 and rd32(e, 8) == x.dnd_source) {
+                // The source of a drag ended with no XdndLeave.
+                if (x.dnd_win) |dw| x.dndEnd(dw, true, false);
+                return;
             },
             // ClientMessage MANAGER on the root: a new owner of the XSETTINGS.
             33 => if (rd32(e, 4) == x.root and rd32(e, 8) == x.manager) {
@@ -1363,6 +1381,10 @@ pub const X11 = struct {
         }
     }
 
+    fn vSetDropTest(ptr: *anyopaque, hook: plat.DropTest) void {
+        self(ptr).drop_test = hook;
+    }
+
     /// Handles a ClientMessage of XDND. False for another type.
     fn dndMessage(x: *X11, xw: *XWin, typ: u32, e: *const [32]u8) bool {
         const d = x.dnd;
@@ -1385,7 +1407,11 @@ pub const X11 = struct {
         x.dnd_source = en.source;
         x.dnd_win = xw;
         x.dnd_inside = false;
-        x.dnd_choice = xdnd.choose(x.dnd, &en.types, xw.drop_types);
+        x.dnd_choice = null;
+        // StructureNotify of the source: its DestroyNotify ends the drag.
+        // `sel_win` of this app has its own mask.
+        if (en.source != x.sel_win) _ = x.send(Op.change_window_attributes, 0, &.{ en.source, 0x800, structure_notify }, "") catch {};
+        x.dnd_offer = .of(x.dnd, &en.types);
         if (!en.more) return;
         // More than 3 types: the list XdndTypeList of the source.
         const seq = x.send(Op.get_property, 0, &.{ en.source, x.dnd.type_list, atom_atom, 0, 256 }, "") catch return;
@@ -1396,22 +1422,29 @@ pub const X11 = struct {
         const list = x.gpa.alloc(u32, n) catch return;
         defer x.gpa.free(list);
         for (list, 0..) |*t, i| t.* = std.mem.readInt(u32, r[32 + 4 * i ..][0..4], .little);
-        x.dnd_choice = xdnd.choose(x.dnd, list, xw.drop_types);
+        x.dnd_offer = .of(x.dnd, list);
     }
 
     fn dndPosition(x: *X11, xw: *XWin, e: *const [32]u8) void {
         const source = xdnd.word(e, 0);
         if (source != x.dnd_source or x.dnd_win != xw) return;
+        const rp = xdnd.rootPoint(e);
+        const offer = x.dnd_offer.kinds();
+        x.dnd_want = .{};
+        if (x.translate(xw.xid, rp.x, rp.y)) |at| {
+            x.dnd_at = .{ @as(f32, @floatFromInt(at[0])) / x.scale, @as(f32, @floatFromInt(at[1])) / x.scale };
+            x.dnd_want = if (x.drop_test) |t| t.call(t.ctx, xw.win, x.dnd_at[0], x.dnd_at[1], offer) else xw.drop_types;
+        }
+        x.dnd_choice = x.dnd_offer.pick(x.dnd_want);
         const ok = x.dnd_choice != null;
         const ev = xdnd.status(x.dnd, xw.xid, source, ok);
         _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
-        if (!ok) return;
-        const rp = xdnd.rootPoint(e);
-        const at = x.translate(xw.xid, rp.x, rp.y) orelse return;
-        const px = @as(f32, @floatFromInt(at[0])) / x.scale;
-        const py = @as(f32, @floatFromInt(at[1])) / x.scale;
-        x.push(.{ .drop = .{ .window = xw.win, .phase = if (x.dnd_inside) .over else .enter, .x = px, .y = py } });
-        x.dnd_inside = true;
+        if (ok) {
+            x.push(.{ .drop = .{ .window = xw.win, .phase = if (x.dnd_inside) .over else .enter, .x = x.dnd_at[0], .y = x.dnd_at[1], .offers_files = offer.files, .offers_text = offer.text } });
+        } else if (x.dnd_inside) {
+            x.push(.{ .drop = .{ .window = xw.win, .phase = .leave } });
+        }
+        x.dnd_inside = ok;
     }
 
     /// The point of the root window in the window `xid`, in device pixels.
@@ -1425,16 +1458,22 @@ pub const X11 = struct {
 
     fn dndDrop(x: *X11, xw: *XWin, e: *const [32]u8) void {
         const source = xdnd.word(e, 0);
-        if (source != x.dnd_source or x.dnd_win != xw) return;
+        if (source != x.dnd_source or x.dnd_win != xw) {
+            // No drag of this source is open: the drop fails, and the
+            // source gets its end.
+            const ev = xdnd.finished(x.dnd, xw.xid, source, false);
+            _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
+            return;
+        }
         const choice = x.dnd_choice orelse return x.dndEnd(xw, true, true);
         const raw = (x.convertOf(x.gpa, x.dnd.selection, choice.target, xdnd.word(e, 2)) catch null) orelse return x.dndEnd(xw, true, true);
         defer x.gpa.free(raw);
         x.gpa.free(x.drop_data);
         x.drop_data = &.{};
-        const d = dropData(x.gpa, choice.kind, raw, xw.drop_types) catch return x.dndEnd(xw, true, true);
+        const d = dropData(x.gpa, choice.kind, raw, x.dnd_want) catch return x.dndEnd(xw, true, true);
         x.drop_data = d.data;
         const files = d.files;
-        x.push(.{ .drop = .{ .window = xw.win, .phase = .drop, .files = if (files) x.drop_data else "", .text = if (files) "" else x.drop_data } });
+        x.push(.{ .drop = .{ .window = xw.win, .phase = .drop, .x = x.dnd_at[0], .y = x.dnd_at[1], .files = if (files) x.drop_data else "", .text = if (files) "" else x.drop_data } });
         x.dndEnd(xw, false, true);
     }
 
@@ -1445,6 +1484,7 @@ pub const X11 = struct {
         if (x.dnd_inside and failed) x.push(.{ .drop = .{ .window = xw.win, .phase = .leave } });
         x.dnd_source = 0;
         x.dnd_win = null;
+        x.dnd_offer = .{};
         x.dnd_choice = null;
         x.dnd_inside = false;
         if (source == 0 or !finish) return;
@@ -1888,12 +1928,14 @@ test "x11: the data of a drop, and a uri-list of links that becomes text" {
 }
 
 /// A fake X server on a socket pair, for the drags: the test puts the
-/// replies and the events.
+/// replies and the events, and `next` gives each request of the client.
 const FakeServer = struct {
     x: *X11,
     fd: i32,
     win: Window = .{ .size = .{ .w = 200, .h = 100 }, .scale = 1 },
     xw: XWin = undefined,
+    types: plat.DropTypes = .{ .files = true, .text = true },
+    buf: [4096]u8 = undefined,
 
     fn init(f: *FakeServer) !void {
         var fds: [2]i32 = undefined;
@@ -1917,8 +1959,15 @@ const FakeServer = struct {
             .utf8_string = 313,
         };
         f.* = .{ .x = x, .fd = fds[1] };
-        f.xw = .{ .owner = x, .win = &f.win, .xid = 0x501, .gc = 0, .atlas = Atlas.init(std.testing.allocator), .drop_types = .{ .files = true, .text = true } };
+        f.xw = .{ .owner = x, .win = &f.win, .xid = 0x501, .gc = 0, .atlas = Atlas.init(std.testing.allocator), .drop_types = f.types };
         try x.wins.append(x.gpa, &f.xw);
+        // The target is the left half of the window.
+        x.drop_test = .{ .ctx = f, .call = half };
+    }
+
+    fn half(ctx: *anyopaque, _: *Window, px: f32, _: f32, _: plat.DropTypes) plat.DropTypes {
+        const f: *FakeServer = @ptrCast(@alignCast(ctx));
+        return if (px < 100) f.types else .{};
     }
 
     fn deinit(f: *FakeServer) void {
@@ -1942,8 +1991,60 @@ const FakeServer = struct {
         try f.put(&r);
     }
 
+    /// The next request of the client, or null when none waits.
+    fn next(f: *FakeServer) !?[]const u8 {
+        var pfd = [1]linux.pollfd{.{ .fd = f.fd, .events = linux.POLL.IN, .revents = 0 }};
+        if (linux.poll(&pfd, 1, 0) != 1) return null;
+        try f.get(f.buf[0..4]);
+        const n = @as(usize, std.mem.readInt(u16, f.buf[2..4], .little)) * 4;
+        try f.get(f.buf[4..n]);
+        return f.buf[0..n];
+    }
+
+    fn get(f: *FakeServer, out: []u8) !void {
+        var at: usize = 0;
+        while (at < out.len) {
+            const n = linux.read(f.fd, out[at..].ptr, out.len - at);
+            if (X11.isErr(n) or n == 0) return error.ShortRead;
+            at += n;
+        }
+    }
+
+    /// The event of the next SendEvent of the client, after other requests.
+    fn sent(f: *FakeServer) !?[32]u8 {
+        while (try f.next()) |r| if (r[0] == Op.send_event) return r[12..44].*;
+        return null;
+    }
+
     fn message(f: *FakeServer, typ: u32, l: [5]u32) !void {
         try f.put(&xdnd.clientMessage(f.xw.xid, typ, l));
+    }
+
+    fn position(f: *FakeServer, px: i16, py: i16) !void {
+        try f.message(f.x.dnd.position, .{ 0x600, 0, 0, 0, f.x.dnd.action_copy });
+        try f.point(f.x.seq + 1, px, py);
+    }
+
+    /// The enter of the source 0x600 with two types, or 0 for none.
+    fn enter(f: *FakeServer, t1: u32, t2: u32) !void {
+        try f.message(f.x.dnd.enter, .{ 0x600, 5 << 24, t1, t2, 0 });
+        var none: std.ArrayListUnmanaged(Event) = .empty;
+        defer none.deinit(std.testing.allocator);
+        try f.poll(&none);
+    }
+
+    /// The reply of GetProperty of format 8 to the request `seq`.
+    fn property(f: *FakeServer, seq: u16, typ: u32, data: []const u8) !void {
+        var r: [32 + 64]u8 = @splat(0);
+        const n = X11.pad4(data.len);
+        r[0] = 1;
+        r[1] = 8;
+        std.mem.writeInt(u16, r[2..4], seq, .little);
+        std.mem.writeInt(u32, r[4..8], @intCast(n / 4), .little);
+        std.mem.writeInt(u32, r[8..12], typ, .little);
+        std.mem.writeInt(u32, r[16..20], @intCast(data.len), .little);
+        @memcpy(r[32..][0..data.len], data);
+        try f.put(r[0 .. 32 + n]);
     }
 
     fn poll(f: *FakeServer, out: *std.ArrayListUnmanaged(Event)) !void {
@@ -1984,4 +2085,116 @@ test "x11: the events that come during the handler of a queued event stay in ord
     try t.expectEqual(@as(f32, 11), out.items[2].drop.x);
     for (out.items[3..]) |e| try t.expect(e == .focus);
     try t.expectEqual(@as(usize, 0), f.x.queued.items.len);
+}
+
+test "x11: a drop is accepted only over a drop target" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.enter(d.uri_list, 0);
+    try f.position(150, 20);
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+    try t.expectEqual(@as(u32, 2), xdnd.word(&(try f.sent()).?, 1));
+    // Over the target, and off it again.
+    try f.position(40, 20);
+    try f.poll(&out);
+    try t.expectEqual(event.DropPhase.enter, out.items[0].drop.phase);
+    try t.expectEqual(@as(f32, 40), out.items[0].drop.x);
+    try t.expectEqual(@as(u32, 3), xdnd.word(&(try f.sent()).?, 1));
+    try f.position(150, 20);
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+    try t.expectEqual(event.DropPhase.leave, out.items[0].drop.phase);
+    try t.expectEqual(@as(u32, 2), xdnd.word(&(try f.sent()).?, 1));
+    // A drop off the target fails, with no event.
+    try f.message(d.drop, .{ 0x600, 0, 9, 0, 0 });
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+    const fin = (try f.sent()).?;
+    try t.expectEqual(d.finished, X11.rd32(&fin, 8));
+    try t.expectEqual(@as(u32, 0), xdnd.word(&fin, 1));
+}
+
+test "x11: the type to read is a type of the target under the pointer" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.enter(d.uri_list, d.utf8_string);
+    f.types = .{ .text = true };
+    try f.position(40, 20);
+    try f.poll(&out);
+    try t.expectEqual(d.utf8_string, f.x.dnd_choice.?.target);
+    f.types = .{ .files = true };
+    try f.position(41, 20);
+    try f.poll(&out);
+    try t.expectEqual(d.uri_list, f.x.dnd_choice.?.target);
+    // With no drop test, the types of the window count.
+    f.x.drop_test = null;
+    try f.position(150, 20);
+    try f.poll(&out);
+    try t.expectEqual(event.DropPhase.over, out.items[0].drop.phase);
+    try t.expectEqual(d.uri_list, f.x.dnd_choice.?.target);
+}
+
+test "x11: a drop has the point of the last position, in logical pixels" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    f.x.scale = 2;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.enter(d.utf8_string, 0);
+    // The device pixel 150 is on the target, which ends at 100.
+    try f.position(150, 40);
+    try f.poll(&out);
+    try t.expectEqual(@as(f32, 75), out.items[0].drop.x);
+    try f.message(d.drop, .{ 0x600, 0, 9, 0, 0 });
+    // The requests before GetProperty: DeleteProperty and ConvertSelection.
+    try f.put(&selectionNotify(9, f.x.sel_win, d.selection, d.utf8_string, f.x.sel_prop));
+    try f.property(f.x.seq + 3, d.utf8_string, "hello");
+    try f.poll(&out);
+    try t.expectEqual(event.DropPhase.drop, out.items[0].drop.phase);
+    try t.expectEqual(@as(f32, 75), out.items[0].drop.x);
+    try t.expectEqual(@as(f32, 20), out.items[0].drop.y);
+    try t.expectEqualStrings("hello", out.items[0].drop.text);
+}
+
+test "x11: a drop of an unknown source fails, and a dead source ends its drag" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.message(d.drop, .{ 0x700, 0, 9, 0, 0 });
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), out.items.len);
+    const fin = (try f.sent()).?;
+    try t.expectEqual(@as(u32, 0x700), X11.rd32(&fin, 4));
+    try t.expectEqual(d.finished, X11.rd32(&fin, 8));
+    try t.expectEqual(@as(u32, 0), xdnd.word(&fin, 1));
+    try f.enter(d.uri_list, 0);
+    try f.position(40, 20);
+    try f.poll(&out);
+    var gone: [32]u8 = @splat(0);
+    gone[0] = 17;
+    std.mem.writeInt(u32, gone[4..8], 0x600, .little);
+    std.mem.writeInt(u32, gone[8..12], 0x600, .little);
+    try f.put(&gone);
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+    try t.expectEqual(event.DropPhase.leave, out.items[0].drop.phase);
+    try t.expect(!f.x.dnd_inside and f.x.dnd_source == 0);
 }

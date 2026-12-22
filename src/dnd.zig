@@ -7,11 +7,13 @@
 //!
 //! A widget of the list accepts the types of its entry (`*` is both). The
 //! window of its toplevel accepts the union of the types of its widgets,
-//! through `dropTypes` of the platform. A `drop` event of the backend
-//! goes to the widget at its point, or to the nearest parent on the
-//! list, as virtual events with the data in `%D` and `%d`:
-//! `<<DropEnter>>` and `<<DropLeave>>` when the drag comes to a target
-//! and goes from it, `<<DropPosition>>` as it moves, and at the drop
+//! through `dropTypes` of the platform. X11 calls the function of
+//! `setDropTest` during the drag, for the types of the widget under the
+//! pointer. Elsewhere in the window, the source gets the answer that no
+//! drop is possible. A `drop` event of the backend goes to the widget at
+//! its point, or to the nearest parent on the list, as virtual events
+//! with the data in `%D` and `%d`: `<<DropEnter>>` and `<<DropLeave>>`
+//! when the drag comes to a target and goes from it, `<<DropPosition>>` as it moves, and at the drop
 //! `<<Drop:DND_Files>>` or `<<Drop:DND_Text>>`, then `<<Drop>>`. The data
 //! of files is a list of the full host paths, with `/` between the
 //! parts, and the data of text is the text. `%x` and `%y` are in the
@@ -504,7 +506,12 @@ fn targetOf(app: *App, w: *Widget, want: plat.DropTypes) ?*Widget {
     return null;
 }
 
-const all_types: plat.DropTypes = .{ .files = true, .text = true };
+/// The types of the target at (x, y) of the toplevel for a drag of
+/// `offer`, or none: the answer to a backend that asks during the drag.
+pub fn typesAt(app: *App, top: *Widget, x: f32, y: f32, offer: plat.DropTypes) plat.DropTypes {
+    const w = targetOf(app, dispatch.widgetAt(top, num.pxFloor(x), num.pxFloor(y)), offer) orelse return .{};
+    return app.dnd.targets.items[app.dnd.find(w.path) orelse return .{}].types;
+}
 
 fn fire(app: *App, w: *Widget, name: []const u8, data: []const u8, x: f32, y: f32) void {
     if (!w.alive()) return;
@@ -564,7 +571,7 @@ fn dropAt(app: *App, top: *Widget, x: f32, y: f32, files: []const u8, text: []co
 /// Turns a `drop` event of the backend into the virtual events.
 pub fn handleEvent(app: *App, d: anytype, top: *Widget) void {
     switch (d.phase) {
-        .enter, .over => moveTo(app, top, d.x, d.y, all_types),
+        .enter, .over => moveTo(app, top, d.x, d.y, .{ .files = d.offers_files, .text = d.offers_text }),
         .leave => setOver(app, null, 0, 0),
         .drop => _ = dropAt(app, top, d.x, d.y, d.files, d.text),
     }
