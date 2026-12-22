@@ -351,6 +351,16 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
         var x = x0;
         while (x < x1) : (x += 16) {
             const n: usize = @intCast(@min(16, x1 - x));
+            // A mask of a slanted shape is mostly 0 in its box: a run of
+            // 16 pixels with no coverage keeps its colors, so it is not
+            // blended. A target with no alpha takes an alpha of 255, as
+            // the blend writes it.
+            if (p.kind == .mask and p.m_sx == 1 and clear(mb, p, x, y, n)) {
+                if (!alpha) for (0..n) |l| {
+                    row[(@as(usize, @intCast(x)) + l) * 4 + 3] = 255;
+                };
+                continue;
+            }
             var tile: lanes.V = undefined;
             inline for (0..16) |l| {
                 const lx: usize = @intCast(x + @as(i32, @intCast(@min(l, n - 1))));
@@ -376,6 +386,15 @@ pub fn run(comptime alpha: bool, p: *const Prim, t: Target, region: [4]i32) void
             }
         }
     }
+}
+
+/// Whether the N mask bytes of P from the pixel X, Y are each 0.
+fn clear(mb: [*]const u8, p: *const Prim, x: i32, y: i32, n: usize) bool {
+    const at: usize = @as(usize, @intCast(x - p.x0)) + @as(usize, @intCast(y - p.y0)) * p.m_sy;
+    const m = mb[at..][0..n];
+    if (n == 16) return @reduce(.Or, @as(@Vector(16, u8), m[0..16].*)) == 0;
+    for (m) |b| if (b != 0) return false;
+    return true;
 }
 
 test "the primitives of the shader compiler equal the reference" {
@@ -527,4 +546,25 @@ test "speed of the primitives: the code from the shaders and the reference" {
         }
         std.debug.print("{s}: reference {d} us, shader code {d} us\n", .{ @tagName(p.kind), best[0] / 1000, best[1] / 1000 });
     }
+}
+
+test "a mask with runs of 0 draws as the reference" {
+    // Rows of a slanted shape: 0 up to an edge, a ramp, then 255. Runs of
+    // 16 pixels of 0 are skipped, and the rest must equal the reference.
+    const W = 80;
+    const H = 6;
+    var mask: [W * H]u8 = undefined;
+    for (0..H) |y| for (0..W) |x| {
+        const e: i32 = @as(i32, @intCast(x)) - 17 - @as(i32, @intCast(y)) * 9;
+        mask[y * W + x] = @intCast(std.math.clamp(e * 40, 0, 255));
+    };
+    var prng = std.Random.DefaultPrng.init(2474);
+    var a: [W * H * 4]u8 = undefined;
+    prng.random().bytes(&a);
+    var b = a;
+    const p: Prim = .{ .x0 = 0, .y0 = 0, .x1 = W, .y1 = H, .kind = .mask, .a = 200, .color = .{ 10, 120, 240, 0 }, .m_addr = @intFromPtr(&mask), .m_sx = 1, .m_sy = W };
+    const all: [4]i32 = .{ 0, 0, W, H };
+    refRun(false, &p, .{ .pixels = &a, .width = W, .height = H }, all);
+    run(false, &p, .{ .pixels = &b, .width = W, .height = H }, all);
+    try std.testing.expectEqualSlices(u8, &a, &b);
 }
