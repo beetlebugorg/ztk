@@ -372,41 +372,66 @@ pub fn sort(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value 
         const shown = try tv.shownCols(w, a);
         break :blk if (shown.len > 0) shown[0] else 1;
     };
-    try sortChildren(w, it, parent, k, words.items, ignore_empty, decreasing, recurse);
-    tv.rowsChanged(w);
+    try sortChildren(w, it, try a.dupe(u8, parent.id), k, words.items, ignore_empty, decreasing, recurse);
+    if (w.live()) tv.rowsChanged(w);
     return Value.empty;
 }
 
-fn sortChildren(w: *Widget, it: *ztcl.Interp, item: *Item, col: usize, opts: []const Value, ignore_empty: bool, decreasing: bool, recurse: bool) ztcl.Error!void {
+/// The item with the id `id` now, or null.
+fn itemOf(w: *Widget, id: []const u8) ?*Item {
+    const d = tv.data(w);
+    return if (id.len == 0) d.root else d.items.get(id);
+}
+
+/// Sorts the children of the item `id`. The script of `-command` can
+/// delete and move items, or destroy the treeview, so the sort keeps only
+/// ids and finds each item again after the script.
+fn sortChildren(w: *Widget, it: *ztcl.Interp, id: []const u8, col: usize, opts: []const Value, ignore_empty: bool, decreasing: bool, recurse: bool) ztcl.Error!void {
     const a = it.alloc();
+    const item = itemOf(w, id) orelse return;
     const kids = item.children.items;
     if (kids.len > 1) {
         var pairs: std.ArrayList(Value) = .empty;
-        var empty: std.ArrayList(*Item) = .empty;
+        var empty: std.ArrayList([]const u8) = .empty;
         for (kids) |c| {
-            const t = try cellText(it, c, col);
+            const t = try a.dupe(u8, try cellText(it, c, col));
+            const cid = try a.dupe(u8, c.id);
             if (ignore_empty and t.len == 0) {
-                try empty.append(a, c);
+                try empty.append(a, cid);
                 continue;
             }
-            try pairs.appendSlice(a, &.{ .{ .str = t }, .{ .str = c.id } });
+            try pairs.appendSlice(a, &.{ .{ .str = t }, .{ .str = cid } });
         }
         var cmd: std.ArrayList(Value) = .empty;
         try cmd.appendSlice(a, &.{ .{ .str = "lsort" }, .{ .str = "-stride" }, .{ .str = "2" }, .{ .str = "-index" }, .{ .str = "0" } });
         try cmd.appendSlice(a, opts);
         try cmd.append(a, try ztcl.value.newList(a, pairs.items));
         const sorted = try it.list(try it.eval(try it.str(try ztcl.value.newList(a, cmd.items))));
-        // The command of `-command` can change the tree: find each item again.
-        const d = tv.data(w);
-        var order: std.ArrayList(*Item) = .empty;
-        if (!decreasing) try order.appendSlice(a, empty.items);
+        if (!w.live()) return;
+        const now = itemOf(w, id) orelse return;
+        var ids: std.ArrayList([]const u8) = .empty;
+        if (!decreasing) try ids.appendSlice(a, empty.items);
         var j: usize = 1;
-        while (j < sorted.len) : (j += 2) {
-            const x = d.items.get(try it.str(sorted[j])) orelse continue;
-            if (x.parent == item) try order.append(a, x);
+        while (j < sorted.len) : (j += 2) try ids.append(a, try it.str(sorted[j]));
+        if (decreasing) try ids.appendSlice(a, empty.items);
+        var order: std.ArrayList(*Item) = .empty;
+        for (ids.items) |x| if (itemOf(w, x)) |c| {
+            if (c.parent == now) try order.append(a, c);
+        };
+        // The children that the script added stay after the sorted ones.
+        if (order.items.len != now.children.items.len) {
+            var sorted_set: std.AutoHashMapUnmanaged(*Item, void) = .empty;
+            for (order.items) |c| try sorted_set.put(a, c, {});
+            for (now.children.items) |c| if (!sorted_set.contains(c)) try order.append(a, c);
         }
-        if (decreasing) try order.appendSlice(a, empty.items);
-        if (order.items.len == item.children.items.len) @memcpy(item.children.items, order.items);
+        @memcpy(now.children.items, order.items);
     }
-    if (recurse) for (item.children.items) |c| try sortChildren(w, it, c, col, opts, ignore_empty, decreasing, true);
+    if (!recurse) return;
+    const parent = itemOf(w, id) orelse return;
+    const below = try a.alloc([]const u8, parent.children.items.len);
+    for (below, parent.children.items) |*x, c| x.* = try a.dupe(u8, c.id);
+    for (below) |x| {
+        try sortChildren(w, it, x, col, opts, ignore_empty, decreasing, true);
+        if (!w.live()) return;
+    }
 }
