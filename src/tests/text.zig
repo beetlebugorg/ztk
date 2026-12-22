@@ -377,6 +377,34 @@ test "shape: tabular digits give each number of one length one width" {
     }
 }
 
+test "shape: a tab has the glyph of the space and moves the pen to the next stop" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    for ([_]f32{ 1, 2 }) |scale| {
+        const font = try fonts.get(.{ .size = 18 }, scale);
+        var space = try shape_mod.shape(t.allocator, font, " ");
+        defer space.deinit(t.allocator);
+        // The second text goes from right to left.
+        for ([_][]const u8{ "a\tb\tc", "\u{5d0}\t\u{5d1}", "\t" }) |text| {
+            var run = try shape_mod.shapeTabbed(t.allocator, font, text);
+            defer run.deinit(t.allocator);
+            var tabs: usize = 0;
+            for (run.glyphs) |g| {
+                if (text[g.cluster] != '\t') continue;
+                tabs += 1;
+                try t.expectEqual(space.glyphs[0].id, g.id);
+                try t.expectEqual(space.glyphs[0].face, g.face);
+            }
+            try t.expectEqual(std.mem.count(u8, text, "\t"), tabs);
+        }
+        const stop: f32 = @floatFromInt(8 * shape_mod.measure(&fonts, font, "0"));
+        var run = try shape_mod.shapeTabbed(t.allocator, font, "a\tb\tc");
+        defer run.deinit(t.allocator);
+        try t.expectApproxEqAbs(stop * scale, run.glyphs[2].x, 1);
+        try t.expectApproxEqAbs(2 * stop * scale, run.glyphs[4].x, 1);
+    }
+}
+
 test "shape: caret positions" {
     var fonts = try font_mod.Fonts.init(t.allocator);
     defer fonts.deinit();

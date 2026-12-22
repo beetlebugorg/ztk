@@ -222,8 +222,9 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
 }
 
 /// Shapes a line where a tab moves the pen to the next tab stop: a
-/// multiple of eight times the width of "0", as in Tk. A line with no tab,
-/// and a line with right-to-left text, stay as `shape` gives them.
+/// multiple of eight times the width of "0", as in Tk. A line with no tab
+/// stays as `shape` gives it, and a line with right-to-left text keeps its
+/// places. A tab draws nothing.
 pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
     return shapeTabbedAt(gpa, font, text, font, 0);
 }
@@ -236,6 +237,15 @@ pub fn shapeTabbedAt(gpa: std.mem.Allocator, font: *Font, text: []const u8, tab_
     errdefer r.deinit(gpa);
     if (std.mem.indexOfScalar(u8, text, '\t') == null) return r;
     const gs = r.glyphs;
+    // A font has no glyph for a tab and gives its box for a missing one:
+    // a tab takes the glyph of the space, which draws nothing.
+    var space = try shape(gpa, font, " ");
+    defer space.deinit(gpa);
+    if (space.glyphs.len == 1) for (gs) |*g| if (g.cluster < text.len and text[g.cluster] == '\t') {
+        g.id = space.glyphs[0].id;
+        g.face = space.glyphs[0].face;
+        g.color = space.glyphs[0].color;
+    };
     for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return r;
     var zero = try shape(gpa, tab_font, "0");
     defer zero.deinit(gpa);
