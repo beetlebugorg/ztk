@@ -29,6 +29,16 @@ proc write {name text} {
 
 check steady [land::steady {FAIL: /tmp/tmp.Ab12/smoke.png differ: char 36 in 12 s}] {FAIL: /tmp/X/smoke.png differ: char 36 in T}
 check "steady thread" [land::steady {thread 14440 panic: index out of bounds at 0x1eb0431}] {thread N panic: index out of bounds at A}
+# The two forms of the line of the test counts: a branch with more passes
+# and the same failures has the line of main, and one more failure gives
+# another line.
+foreach {name main more worse} {
+    run {run test 1960 pass, 32 skip, 2 fail (1994 total)} {run test 1964 pass, 33 skip, 2 fail (1999 total)} {run test 1963 pass, 33 skip, 3 fail (1999 total)}
+    summary {1973/2008 tests passed (33 skipped, 2 failed)} {1977/2012 tests passed (33 skipped, 2 failed)} {1976/2012 tests passed (33 skipped, 3 failed)}
+} {
+    check "more passes: $name" [land::steady $more] [land::steady $main]
+    check "one more failure: $name" [string equal [land::steady $worse] [land::steady $main]] 0
+}
 
 # Main fails the check cli with one line.
 set main /w/ztk-land-main-77
