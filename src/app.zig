@@ -3181,6 +3181,11 @@ pub const App = struct {
     pub fn backgroundErrorLater(app: *App, e: ztcl.Error) void {
         if (e != error.TclError) return;
         app.it.finishError() catch return;
+        app.finishedErrorLater();
+    }
+
+    /// `backgroundErrorLater` for an error that `finishError` ended.
+    pub fn finishedErrorLater(app: *App) void {
         // With no memory for the list, the error is reported now.
         app.queueError() catch app.reportBackground();
     }
@@ -3209,7 +3214,11 @@ pub const App = struct {
         // The handler can queue more errors: they get an idle call of their own.
         var list = app.bg_queue;
         app.bg_queue = .empty;
+        const saved_result = it.result;
+        app.enter();
         defer {
+            it.result = saved_result;
+            app.leave();
             for (list.items) |e| e.free(app.gpa);
             list.deinit(app.gpa);
         }
