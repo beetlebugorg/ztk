@@ -509,6 +509,9 @@ pub const Scaling = struct { factor: f64 };
 
 /// A time in milliseconds (`ztk::clock set`).
 pub const Ms = struct { ms: i64 };
+/// The format of the file of `ztk::snapshot -format`.
+pub const SnapshotFormat = enum { png, webp, pdf };
+pub const SnapshotAs = struct { format: SnapshotFormat };
 /// A count, as the badge of `ztk::taskbar badge`.
 pub const Count = struct { count: i64 };
 /// The options of `ztk::lamplight`, the light that follows the focus.
