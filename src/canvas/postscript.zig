@@ -130,6 +130,7 @@ fn parseOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Parse
             }
         }
     }
+    if (o.file != null and o.channel != null) return it.failCode("TK CANVAS PS USAGE", "can't specify both -file and -channel", .{});
     return .{ .opts = o };
 }
 
