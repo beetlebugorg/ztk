@@ -1371,3 +1371,13 @@ test "textw: a word goes on over an embedded window (ztk#2503)" {
         .{ ".t delete 1.0 end; .t insert 1.0 {a.- ef}; foreach {i w} {1.2 .h 1.0 .i} {frame $w; .t window create $i -window $w}; list [W 1.0] [W 1.1] [W 1.2] [W 1.3]", "{1.0 1.2} {1.0 1.2} {1.2 1.3} {1.2 1.5}" },
     });
 }
+
+test "textw: a redo with no step ends the compound action (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t insert 1.0 P; catch {.t edit redo}; .t insert end R");
+    try expectEvals(&h, &.{
+        .{ ".t edit undo; .t get 1.0 end-1c", "P" },
+    });
+}

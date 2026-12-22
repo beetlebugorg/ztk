@@ -1,0 +1,1 @@
+- **`text` `edit redo` with no step to redo** (ztk#2503): the next edit starts a new undo step, as in Tk.
