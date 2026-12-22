@@ -177,8 +177,8 @@ pub const ButtonLayout = struct {
             while (it.next()) |name| {
                 const s = std.meta.stringToEnum(Slot, name) orelse continue;
                 if (s != .spacer) {
-                    if (seen[@intFromEnum(s)]) continue;
-                    seen[@intFromEnum(s)] = true;
+                    if (seen[@backingInt(s)]) continue;
+                    seen[@backingInt(s)] = true;
                 }
                 if (si == 0 and bl.nl < bl.left.len) {
                     bl.left[bl.nl] = s;
@@ -216,9 +216,9 @@ pub fn pangoFont(name: []const u8, base: font.FontDesc) ?font.FontDesc {
     while (std.mem.lastIndexOfScalar(u8, end, ' ')) |sp| {
         const w = end[sp + 1 ..];
         const styles = [_]struct { n: []const u8, weight: u16 = 0, italic: bool = false }{
-            .{ .n = "Bold", .weight = 700 },      .{ .n = "Semi-Bold", .weight = 600 }, .{ .n = "Semibold", .weight = 600 },
-            .{ .n = "Medium", .weight = 500 },    .{ .n = "Light", .weight = 300 },     .{ .n = "Heavy", .weight = 900 },
-            .{ .n = "Italic", .italic = true },   .{ .n = "Oblique", .italic = true },  .{ .n = "Regular" },
+            .{ .n = "Bold", .weight = 700 },    .{ .n = "Semi-Bold", .weight = 600 }, .{ .n = "Semibold", .weight = 600 },
+            .{ .n = "Medium", .weight = 500 },  .{ .n = "Light", .weight = 300 },     .{ .n = "Heavy", .weight = 900 },
+            .{ .n = "Italic", .italic = true }, .{ .n = "Oblique", .italic = true },  .{ .n = "Regular" },
             .{ .n = "Normal" },
         };
         const st = for (styles) |s| {
@@ -760,4 +760,67 @@ test "titlebar: the font of titlebar-font" {
     try t.expect(g.italic);
     try t.expectEqualStrings("Noto Sans", pangoFont("Noto Sans", .{}).?.family);
     try t.expect(pangoFont(" 11", .{}) == null);
+}
+
+/// The inputs of `frameLimits`. `min` and `max` are sizes of the
+/// toplevel; `current` and a `min` from the content already count the bar.
+pub const LimitsIn = struct {
+    min: geom.Size,
+    /// True: `min` is the size of `wm minsize`, with no bar.
+    min_from_script: bool,
+    /// The size of `wm maxsize`, with no bar, or null for no limit.
+    max: ?geom.Size,
+    resizable: [2]bool,
+    current: geom.Size,
+    bar: i32,
+};
+
+/// The least and the largest size of the window geometry, as
+/// `xdg_toplevel.set_min_size` and `set_max_size` take them (0: no limit).
+pub const Limits = struct { min: geom.Size, max: geom.Size };
+
+/// The size limits of the frame, after the design of
+/// `libdecor_frame_apply_limits` of libdecor 0.2.5: the sizes of the
+/// script get the height of the drawn bar, and a dimension that is not
+/// resizable has the current size as its least and largest size. The
+/// window geometry has no shadow margin, so the limits count none.
+pub fn frameLimits(in: LimitsIn) Limits {
+    var min = in.min;
+    if (in.min_from_script) min.h += in.bar;
+    var max: geom.Size = if (in.max) |m| .{ .w = m.w, .h = m.h + in.bar } else .{};
+    if (!in.resizable[0] and in.current.w > 0) {
+        min.w = in.current.w;
+        max.w = in.current.w;
+    }
+    if (!in.resizable[1] and in.current.h > 0) {
+        min.h = in.current.h;
+        max.h = in.current.h;
+    }
+    if (max.w > 0) min.w = @min(min.w, max.w);
+    if (max.h > 0) min.h = @min(min.h, max.h);
+    return .{ .min = min, .max = max };
+}
+
+test "titlebar: the size limits of the frame" {
+    const t = std.testing;
+    const base: LimitsIn = .{ .min = .{ .w = 300, .h = 200 }, .min_from_script = true, .max = null, .resizable = .{ true, true }, .current = .{ .w = 500, .h = 436 }, .bar = 36 };
+    // wm minsize gets the bar; no wm maxsize is no limit.
+    try t.expectEqual(Limits{ .min = .{ .w = 300, .h = 236 }, .max = .{} }, frameLimits(base));
+    var in = base;
+    in.max = .{ .w = 800, .h = 600 };
+    try t.expectEqual(Limits{ .min = .{ .w = 300, .h = 236 }, .max = .{ .w = 800, .h = 636 } }, frameLimits(in));
+    // A least size from the content counts the bar already.
+    in.min_from_script = false;
+    try t.expectEqual(@as(i32, 200), frameLimits(in).min.h);
+    // wm resizable . 0 0: the least and the largest size are the current size.
+    in = base;
+    in.resizable = .{ false, false };
+    try t.expectEqual(Limits{ .min = .{ .w = 500, .h = 436 }, .max = .{ .w = 500, .h = 436 } }, frameLimits(in));
+    // Only the width is fixed.
+    in.resizable = .{ false, true };
+    try t.expectEqual(Limits{ .min = .{ .w = 500, .h = 236 }, .max = .{ .w = 500, .h = 0 } }, frameLimits(in));
+    // With no drawn bar, the sizes stay.
+    in = base;
+    in.bar = 0;
+    try t.expectEqual(@as(i32, 200), frameLimits(in).min.h);
 }
