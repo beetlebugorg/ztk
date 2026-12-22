@@ -213,19 +213,40 @@ pub fn testDisplay(app: *App, p: *const Photo, r: [4]i64) void {
     testLog(app.it, p, ev);
 }
 
-/// True when a widget or a canvas item shows the image `name`: an option
-/// of a widget whose name ends in `image` has it as its value, or an image
-/// item of a canvas has it as `-image`.
+/// True when a widget, a part of a widget, or an element of a ttk style
+/// has the image `name`: an option of a widget whose name ends in `image`,
+/// an item of a canvas, an entry of a menu, an image in a text, an item
+/// of a treeview, or `ttk::style element create`.
 fn inUse(app: *App, name: []const u8) bool {
-    if (canvasUsers(app, name) > 0) return true;
+    if (@import("ttk/style.zig").usesImage(app, name)) return true;
     var wi = app.widgets.valueIterator();
     while (wi.next()) |wp| {
         const w = wp.*;
         if (!w.alive()) continue;
         for (w.class.specs, w.opts) |sp, slot| {
             if (!slot.set or !std.mem.endsWith(u8, sp.name, "image")) continue;
-            if (std.mem.eql(u8, slot.text, name)) return true;
+            if (listHas(app, slot.text, name)) return true;
         }
+        if (comptime @import("features.zig").on("canvas")) if (@import("canvas/canvas.zig").usesImage(w, name)) return true;
+        if (@import("widgets/textembed.zig").usesImage(w, name)) return true;
+        if (@import("widgets/menu.zig").usesImage(w, name)) return true;
+        if (@import("ttk/treeview.zig").usesImage(w, name)) return true;
+    }
+    return false;
+}
+
+/// True when `text` names the image `name`: the text is the name, or it
+/// is an image list of ttk, a base image and then pairs of a state and an
+/// image.
+pub fn listHas(app: *App, text: []const u8, name: []const u8) bool {
+    if (text.len == 0) return false;
+    if (std.mem.eql(u8, text, name)) return true;
+    if (std.mem.indexOfAny(u8, text, " \t\n") == null) return false;
+    const it = app.it;
+    const words = it.list(.{ .str = it.alloc().dupe(u8, text) catch return false }) catch return false;
+    for (words, 0..) |wd, i| {
+        if (i > 0 and i % 2 != 0) continue;
+        if (std.mem.eql(u8, it.str(wd) catch return false, name)) return true;
     }
     return false;
 }

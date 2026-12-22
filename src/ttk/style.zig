@@ -1219,6 +1219,13 @@ fn elementKnown(d: *const Data, name: []const u8) bool {
     return false;
 }
 
+/// True when an element of `ttk::style element create NAME image` has the
+/// image `name`.
+pub fn usesImage(app: *App, name: []const u8) bool {
+    for (data(app).element_images.items) |*e| if (@import("../image.zig").listHas(app, e.spec, name)) return true;
+    return false;
+}
+
 /// The size of the image of the element `name` of `ttk::style element
 /// create NAME image`, or null.
 pub fn elementImageSize(app: *App, name: []const u8) ?geom.Size {

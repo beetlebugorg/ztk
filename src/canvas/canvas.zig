@@ -828,6 +828,19 @@ pub fn imageUsers(app: *App, name: []const u8) usize {
     return n;
 }
 
+/// True when an image item of the canvas `w` has the image `name` for one
+/// of its states.
+pub fn usesImage(w: *Widget, name: []const u8) bool {
+    if (w.class != &class or w.data == null) return false;
+    var oi = dataOf(w).order.iterator();
+    while (oi.next()) |item| {
+        if (item.type != .image) continue;
+        const a = &item.style.attr;
+        for ([_][]const u8{ a.image, a.active_image, a.disabled_image }) |n| if (std.mem.eql(u8, n, name)) return true;
+    }
+    return false;
+}
+
 pub fn imageNameOf(w: *const Widget, item: *const ItemT) []const u8 {
     return imageName(w, item);
 }
