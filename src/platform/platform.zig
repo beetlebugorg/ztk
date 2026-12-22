@@ -429,6 +429,39 @@ pub const WmCaps = packed struct(u4) {
     fullscreen: bool = true,
     minimize: bool = true,
 };
+/// The action of a click on the drawn title bar, from the settings of
+/// the desktop (`action-double-click-titlebar` and the others of GNOME).
+pub const TitlebarAction = enum { none, toggle_maximize, minimize, menu };
+
+/// The title bar settings of the desktop. The defaults are the bar of
+/// ztk with no such settings: the buttons at the right, a double click
+/// that toggles the maximized state, and button 3 for the window menu.
+pub const TitlebarPrefs = struct {
+    /// The `button-layout` text of GNOME (`left:right`); empty: the default.
+    button_layout: Text = .{},
+    /// The `titlebar-font` text of GNOME (a Pango name); empty: the style font.
+    font: Text = .{},
+    double_click: TitlebarAction = .toggle_maximize,
+    middle_click: TitlebarAction = .none,
+    right_click: TitlebarAction = .menu,
+    /// The longest time between the presses of a double click.
+    double_click_ms: u32 = 400,
+
+    /// A short text in place, cut at the size of the buffer.
+    pub const Text = struct {
+        buf: [96]u8 = undefined,
+        len: u8 = 0,
+
+        pub fn get(x: *const Text) []const u8 {
+            return x.buf[0..x.len];
+        }
+        pub fn set(x: *Text, s: []const u8) void {
+            const n = @min(s.len, x.buf.len);
+            @memcpy(x.buf[0..n], s[0..n]);
+            x.len = @intCast(n);
+        }
+    };
+};
 /// The edges of a resize from the frame that the core draws. The bits
 /// are the values of `xdg_toplevel.resize_edge`.
 pub const Edges = packed struct(u4) {
@@ -911,6 +944,8 @@ pub const Platform = struct {
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
+        /// The title bar settings of the desktop. Null: the defaults.
+        titlebarPrefs: ?*const fn (ptr: *anyopaque) ?*const TitlebarPrefs = null,
         /// Sends a request of the drawn title bar to the compositor.
         windowAction: ?*const fn (ptr: *anyopaque, w: *Window, a: WindowAction) void = null,
         reducedMotion: ?*const fn (ptr: *anyopaque) bool = null,
@@ -1318,6 +1353,10 @@ pub const Platform = struct {
     pub fn titlebarArea(p: Platform, w: *Window, area: TitlebarArea) TitlebarSlots {
         const f = p.vtable.titlebarArea orelse return .{};
         return f(p.ptr, w, area);
+    }
+    pub fn titlebarPrefs(p: Platform) TitlebarPrefs {
+        const f = p.vtable.titlebarPrefs orelse return .{};
+        return if (f(p.ptr)) |x| x.* else .{};
     }
     pub fn decorations(p: Platform, w: *Window) Decorations {
         const f = p.vtable.decorations orelse return .{};

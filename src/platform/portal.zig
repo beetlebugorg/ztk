@@ -11,7 +11,9 @@
 //! or `Read` of version 1, which wraps the value in a second variant. The
 //! less-motion keys of GNOME and KDE, the keys `color-scheme`,
 //! `accent-color`, and `contrast` of `org.freedesktop.appearance`, and the
-//! `text-scaling-factor` of GNOME become values of the backend. A `SettingChanged` signal gives the new value of one key.
+//! `text-scaling-factor` of GNOME become values of the backend. The
+//! title bar keys of `org.gnome.desktop.wm.preferences` and the double
+//! click time of the mouse become `plat.TitlebarPrefs`. A `SettingChanged` signal gives the new value of one key.
 //! The font keys of GNOME (`font-antialiasing`, `font-hinting`, and
 //! `font-rgba-order` of `org.gnome.desktop.interface`) give the font render
 //! settings (ztk#2170).
@@ -451,7 +453,112 @@ pub fn appearanceChange(body: []const u8) ?LookChange {
     return null;
 }
 
+/// The namespace of the title bar keys of GNOME, and of the double click time.
+pub const titlebar_ns = "org.gnome.desktop.wm.preferences";
+pub const mouse_ns = "org.gnome.desktop.peripherals.mouse";
+const titlebar_keys = [_][]const u8{ "button-layout", "titlebar-font", "action-double-click-titlebar", "action-middle-click-titlebar", "action-right-click-titlebar" };
+
+/// The action of a click on the title bar of a value of GNOME. `lower`,
+/// `toggle-shade`, and an unknown name do nothing.
+pub fn actionOf(v: []const u8) plat.TitlebarAction {
+    if (std.mem.startsWith(u8, v, "toggle-maximize")) return .toggle_maximize;
+    if (std.mem.eql(u8, v, "minimize")) return .minimize;
+    if (std.mem.eql(u8, v, "menu")) return .menu;
+    return .none;
+}
+
+/// Sets the key `ns key` of `p` from its value at `r`. False: no title bar
+/// key, or a value of another type.
+pub fn titlebarSet(p: *plat.TitlebarPrefs, ns: []const u8, key: []const u8, r: *dbus.Reader) bool {
+    if (std.mem.eql(u8, ns, mouse_ns) and std.mem.eql(u8, key, "double-click")) {
+        if (!std.mem.eql(u8, settingSig(r) catch return false, "i")) return false;
+        const v: i32 = @bitCast(r.uint() catch return false);
+        if (v <= 0 or v > 5000) return false;
+        p.double_click_ms = @intCast(v);
+        return true;
+    }
+    if (!std.mem.eql(u8, ns, titlebar_ns)) return false;
+    const idx = for (titlebar_keys, 0..) |k, i| {
+        if (std.mem.eql(u8, k, key)) break i;
+    } else return false;
+    if (!std.mem.eql(u8, settingSig(r) catch return false, "s")) return false;
+    const v = r.string() catch return false;
+    switch (idx) {
+        0 => p.button_layout.set(v),
+        1 => p.font.set(v),
+        2 => p.double_click = actionOf(v),
+        3 => p.middle_click = actionOf(v),
+        else => p.right_click = actionOf(v),
+    }
+    return true;
+}
+
+/// The title bar settings of the portal; a key that the portal does not
+/// have keeps its default.
+pub fn titlebarPrefs(gpa: std.mem.Allocator, conn: *dbus.Conn) plat.TitlebarPrefs {
+    var p: plat.TitlebarPrefs = .{};
+    for (titlebar_keys) |key| if (readSetting(gpa, conn, titlebar_ns, key)) |m| {
+        defer m.deinit(gpa);
+        var r = m.reader();
+        _ = titlebarSet(&p, titlebar_ns, key, &r);
+    };
+    if (readSetting(gpa, conn, mouse_ns, "double-click")) |m| {
+        defer m.deinit(gpa);
+        var r = m.reader();
+        _ = titlebarSet(&p, mouse_ns, "double-click", &r);
+    }
+    return p;
+}
+
+/// Applies a `SettingChanged` signal to `p`. True: a title bar key changed.
+pub fn titlebarChange(p: *plat.TitlebarPrefs, body: []const u8) bool {
+    var r: dbus.Reader = .{ .data = body };
+    const ns = r.string() catch return false;
+    const key = r.string() catch return false;
+    return titlebarSet(p, ns, key, &r);
+}
+
 const t = std.testing;
+
+test "portal: SettingChanged of the title bar keys" {
+    var p: plat.TitlebarPrefs = .{};
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(titlebar_ns);
+    w.string("button-layout");
+    w.variant("s");
+    w.string("close:");
+    try t.expect(titlebarChange(&p, try w.bytes()));
+    try t.expectEqualStrings("close:", p.button_layout.get());
+    var w2: dbus.Writer = .{ .gpa = t.allocator };
+    defer w2.deinit();
+    w2.string(titlebar_ns);
+    w2.string("action-middle-click-titlebar");
+    w2.variant("v");
+    w2.variant("s");
+    w2.string("minimize");
+    try t.expect(titlebarChange(&p, try w2.bytes()));
+    try t.expectEqual(plat.TitlebarAction.minimize, p.middle_click);
+    var w3: dbus.Writer = .{ .gpa = t.allocator };
+    defer w3.deinit();
+    w3.string(mouse_ns);
+    w3.string("double-click");
+    w3.variant("i");
+    w3.int(250);
+    try t.expect(titlebarChange(&p, try w3.bytes()));
+    try t.expectEqual(@as(u32, 250), p.double_click_ms);
+    // Another key, and a value of the wrong type, change nothing.
+    var w4: dbus.Writer = .{ .gpa = t.allocator };
+    defer w4.deinit();
+    w4.string(titlebar_ns);
+    w4.string("titlebar-font");
+    w4.variant("u");
+    w4.uint(3);
+    try t.expect(!titlebarChange(&p, try w4.bytes()));
+    try t.expectEqual(@as(u8, 0), p.font.len);
+    try t.expectEqual(plat.TitlebarAction.toggle_maximize, actionOf("toggle-maximize-vertically"));
+    try t.expectEqual(plat.TitlebarAction.none, actionOf("lower"));
+}
 
 test "portal: SettingChanged of the animations of GNOME and of KDE" {
     var w: dbus.Writer = .{ .gpa = t.allocator };

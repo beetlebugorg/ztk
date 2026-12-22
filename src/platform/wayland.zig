@@ -344,6 +344,8 @@ pub const Wayland = struct {
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
     look_read: bool = false,
+    /// The title bar settings of the portal.
+    tb_prefs: plat.TitlebarPrefs = .{},
     /// The state of `ztk::taskbar`, and a request for attention that
     /// waits for the focus of the window.
     taskbar: plat.Taskbar = .{},
@@ -617,6 +619,7 @@ pub const Wayland = struct {
         .setWindowState = vSetWindowState,
         .windowZoomed = vWindowZoomed,
         .decorations = vDecorations,
+        .titlebarPrefs = vTitlebarPrefs,
         .windowAction = vWindowAction,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
@@ -2644,6 +2647,11 @@ pub const Wayland = struct {
                 w.less_motion = v;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             };
+            // A title bar key paints the bars again with the new settings.
+            if (portal.titlebarChange(&w.tb_prefs, m.body)) {
+                if (w.window) |win| w.push(.{ .resize = .{ .window = win, .size = win.size } });
+                for (w.pops.items) |p| if (p.top) w.push(.{ .resize = .{ .window = p.win, .size = p.win.size } });
+            }
             if (portal.appearanceChange(m.body)) |c| {
                 var look = w.look orelse portal.Look{};
                 switch (c) {
@@ -2833,8 +2841,16 @@ pub const Wayland = struct {
         w.look_read = true;
         if (w.sessionBus()) |bus| {
             w.look = portal.appearance(w.gpa, bus);
+            w.tb_prefs = portal.titlebarPrefs(w.gpa, bus);
             bus.addMatch(portal.setting_rule) catch {};
         }
+    }
+
+    /// The title bar settings of the portal.
+    fn vTitlebarPrefs(ptr: *anyopaque) ?*const plat.TitlebarPrefs {
+        const w = self(ptr);
+        w.readLook();
+        return &w.tb_prefs;
     }
 
     /// The font render settings of the font keys of GNOME in the portal.

@@ -18,9 +18,16 @@
 //! starts a resize, and a corner zone of `corner` pixels along each edge
 //! starts a resize of two edges. A maximized, full screen, or tiled
 //! window, or a window with `wm resizable` off, has no band. The rest of
-//! the bar starts a move. A double click toggles the maximized state,
-//! button 3 shows the window menu of the compositor, and a button acts at
-//! the release over the same button. `pointer` handles each pointer event
+//! the bar starts a move after a drag of `drag_threshold` pixels, as
+//! GTK does. A double click, button 2, and button 3 do the actions of
+//! the settings of the desktop (`plat.TitlebarPrefs`): by default the
+//! double click toggles the maximized state and button 3 shows the
+//! window menu of the compositor. A button acts at the release over the
+//! same button. The `button-layout` text of the desktop (`left:right`)
+//! places the buttons, and the actions that the compositor lacks
+//! (`plat.WmCaps`) hide theirs. A long title ends with an ellipsis. The
+//! design follows the gtk plugin of libdecor 0.2.5 (MIT); no code is
+//! copied. `pointer` handles each pointer event
 //! of the bar and the band before the widgets see it.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -36,6 +43,7 @@ const widget = @import("widget.zig");
 const App = @import("app.zig").App;
 const Widget = widget.Widget;
 const Style = @import("style.zig").Style;
+const font = @import("text/font.zig");
 
 /// The width of the resize band inside each side, in logical pixels.
 pub const edge: i32 = 4;
@@ -44,8 +52,10 @@ pub const corner: i32 = 14;
 /// The side of a button and the gap between the buttons.
 const button_side: i32 = 24;
 const button_gap: i32 = 8;
-/// The longest time between the presses of a double click.
-const double_ms: u32 = 400;
+/// The distance of a drag on the title before the move starts (GTK).
+pub const drag_threshold: i32 = 8;
+/// The layout of the buttons with no setting of the desktop.
+pub const default_layout = ":minimize,maximize,close";
 
 pub const Button = enum { minimize, maximize, close };
 
@@ -62,6 +72,9 @@ pub const State = struct {
     hover: ?Button = null,
     pressed: ?Button = null,
     last_press_ms: ?u32 = null,
+    /// The point of a press of button 1 on the title, until the drag
+    /// starts the move or the release ends it.
+    drag_from: ?geom.Point = null,
     /// The decorations at the last check, to see a change.
     last: plat.Decorations = .{},
 };
@@ -75,27 +88,173 @@ pub const Layout = struct {
     /// The box of the title text.
     title: geom.Rect,
 
-    /// `caps` are the actions of the compositor: a button with no action is hidden.
-    pub fn of(width: i32, bar_h: i32, maximize: bool, caps: plat.WmCaps) Layout {
+    /// `caps` are the actions of the compositor: a button with no action
+    /// is hidden. `bl` places the buttons at the left and the right.
+    pub fn of(width: i32, bar_h: i32, maximize: bool, caps: plat.WmCaps, bl: ButtonLayout) Layout {
         var l: Layout = .{ .width = width, .height = bar_h, .buttons = .{ null, null, null }, .title = .{} };
         const side = @min(button_side, @max(bar_h - 4, 1));
         const y = @divTrunc(bar_h - side, 2);
-        var x = width - @divTrunc(bar_h - side, 2) - side;
-        var left = width;
-        const order = [_]Button{ .close, .maximize, .minimize };
-        for (order) |b| {
-            if (b == .maximize and !(maximize and caps.maximize)) continue;
-            if (b == .minimize and !caps.minimize) continue;
-            l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
-            left = x;
+        const pad = @divTrunc(bar_h - side, 2);
+        const shown = struct {
+            fn f(s: Slot, mx: bool, c: plat.WmCaps) bool {
+                return switch (s) {
+                    .maximize => mx and c.maximize,
+                    .minimize => c.minimize,
+                    else => true,
+                };
+            }
+        }.f;
+        // The left side from the left edge, in its order.
+        var x = pad;
+        var left_end: i32 = 0;
+        for (bl.left[0..bl.nl]) |s| {
+            if (!shown(s, maximize, caps)) continue;
+            if (s == .spacer) {
+                x += @divTrunc(side, 2);
+                continue;
+            }
+            l.buttons[@backingInt(s.button())] = .{ .x = x, .y = y, .w = side, .h = side };
+            left_end = x + side;
+            x += side + button_gap;
+        }
+        // The right side from the right edge, from its last name.
+        x = width - pad - side;
+        var right_start = width;
+        var i = bl.nr;
+        while (i > 0) {
+            i -= 1;
+            const s = bl.right[i];
+            if (!shown(s, maximize, caps)) continue;
+            if (s == .spacer) {
+                x -= @divTrunc(side, 2);
+                continue;
+            }
+            l.buttons[@backingInt(s.button())] = .{ .x = x, .y = y, .w = side, .h = side };
+            right_start = x;
             x -= side + button_gap;
         }
         // The title is in the middle of the bar, with room for the buttons on each side.
-        const room = width - left + button_gap;
+        const room = @max(left_end, width - right_start) + button_gap;
         l.title = .{ .x = room, .y = 0, .w = @max(width - 2 * room, 0), .h = bar_h };
         return l;
     }
 };
+
+/// A name of `button-layout` that ztk draws: the three buttons and a gap.
+pub const Slot = enum {
+    minimize,
+    maximize,
+    close,
+    spacer,
+
+    fn button(s: Slot) Button {
+        return switch (s) {
+            .minimize => .minimize,
+            .maximize => .maximize,
+            else => .close,
+        };
+    }
+};
+
+/// The buttons of each side of the bar.
+pub const ButtonLayout = struct {
+    left: [8]Slot = undefined,
+    nl: u8 = 0,
+    right: [8]Slot = undefined,
+    nr: u8 = 0,
+
+    /// Reads a `button-layout` text: the names of the left side, a colon,
+    /// and the names of the right side, each list split by commas. A text
+    /// with no colon is all left. A button that comes twice keeps its
+    /// first place; `appmenu`, `icon`, and an unknown name are skipped.
+    pub fn parse(text: []const u8) ButtonLayout {
+        var bl: ButtonLayout = .{};
+        var seen: [3]bool = @splat(false);
+        const colon = std.mem.indexOfScalar(u8, text, ':');
+        const sides = [2][]const u8{ if (colon) |c| text[0..c] else text, if (colon) |c| text[c + 1 ..] else "" };
+        for (sides, 0..) |side, si| {
+            var it = std.mem.tokenizeAny(u8, side, ", ");
+            while (it.next()) |name| {
+                const s = std.meta.stringToEnum(Slot, name) orelse continue;
+                if (s != .spacer) {
+                    if (seen[@intFromEnum(s)]) continue;
+                    seen[@intFromEnum(s)] = true;
+                }
+                if (si == 0 and bl.nl < bl.left.len) {
+                    bl.left[bl.nl] = s;
+                    bl.nl += 1;
+                } else if (si == 1 and bl.nr < bl.right.len) {
+                    bl.right[bl.nr] = s;
+                    bl.nr += 1;
+                }
+            }
+        }
+        return bl;
+    }
+
+    /// The layout of the settings: the default with no setting.
+    pub fn ofPrefs(p: *const plat.TitlebarPrefs) ButtonLayout {
+        const s = p.button_layout.get();
+        return parse(if (s.len == 0) default_layout else s);
+    }
+};
+
+/// The font of a Pango name, as `titlebar-font` gives it: the family,
+/// the style words, and the size in points, such as `Cantarell Bold 11`.
+/// The family is a part of `name`. Null: a name with no family.
+pub fn pangoFont(name: []const u8, base: font.FontDesc) ?font.FontDesc {
+    var f = base;
+    var end = std.mem.trimEnd(u8, name, " ");
+    // The size: the last word, in points.
+    if (std.mem.lastIndexOfScalar(u8, end, ' ')) |sp| {
+        if (std.fmt.parseFloat(f32, end[sp + 1 ..])) |pt| {
+            if (pt > 0 and pt < 200) f.size = pt * 96.0 / 72.0;
+            end = std.mem.trimEnd(u8, end[0..sp], " ");
+        } else |_| {}
+    }
+    // The style words before the size.
+    while (std.mem.lastIndexOfScalar(u8, end, ' ')) |sp| {
+        const w = end[sp + 1 ..];
+        const styles = [_]struct { n: []const u8, weight: u16 = 0, italic: bool = false }{
+            .{ .n = "Bold", .weight = 700 },      .{ .n = "Semi-Bold", .weight = 600 }, .{ .n = "Semibold", .weight = 600 },
+            .{ .n = "Medium", .weight = 500 },    .{ .n = "Light", .weight = 300 },     .{ .n = "Heavy", .weight = 900 },
+            .{ .n = "Italic", .italic = true },   .{ .n = "Oblique", .italic = true },  .{ .n = "Regular" },
+            .{ .n = "Normal" },
+        };
+        const st = for (styles) |s| {
+            if (std.ascii.eqlIgnoreCase(s.n, w)) break s;
+        } else break;
+        if (st.weight != 0) f.weight = st.weight;
+        if (st.italic) f.italic = true;
+        end = std.mem.trimEnd(u8, end[0..sp], " ");
+    }
+    end = std.mem.trimEnd(u8, end, ", ");
+    if (end.len == 0) return null;
+    f.family = end;
+    return f;
+}
+
+/// The length of the longest start of `text`, at a character boundary,
+/// whose width with an ellipsis after it fits in `max_w`. `measure` gives
+/// the width of a text.
+pub fn ellipsisCut(text: []const u8, max_w: i32, ctx: anytype, comptime measure: fn (@TypeOf(ctx), []const u8) i32) usize {
+    var buf: [512]u8 = undefined;
+    var best: usize = 0;
+    var i: usize = 0;
+    while (i < text.len and i + ellipsis.len <= buf.len) {
+        const n = std.unicode.utf8ByteSequenceLength(text[i]) catch 1;
+        const next = @min(i + n, text.len);
+        if (next + ellipsis.len > buf.len) break;
+        @memcpy(buf[0..next], text[0..next]);
+        @memcpy(buf[next..][0..ellipsis.len], ellipsis);
+        if (measure(ctx, buf[0 .. next + ellipsis.len]) > max_w) break;
+        best = next;
+        i = next;
+    }
+    return best;
+}
+
+const ellipsis = "\u{2026}";
 
 /// The part of the frame at a point of the window. `edges` is false for a
 /// window with no resize band.
@@ -157,6 +316,13 @@ fn barStyle(top: *Widget) Style {
     app.ensureStyle(top);
     var bar = app.styles.compute(top, "titlebar", &top.style, app.env);
     if (bar.background.a == 0) bar.background = top.style.background;
+    // The `titlebar-font` of the desktop; the family is in the settings
+    // of the backend, which live as long as the backend.
+    if (app.platform.vtable.titlebarPrefs) |f| if (f(app.platform.ptr)) |p| {
+        if (p.font.len > 0) if (pangoFont(p.font.get(), bar.font)) |ft| {
+            bar.font = ft;
+        };
+    };
     return bar;
 }
 
@@ -230,7 +396,8 @@ fn onContent(top: *Widget, x: i32, y: i32) bool {
 fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     const app = top.app;
     const d = decorations(app, top) orelse return null;
-    return .{ .l = Layout.of(top.geom.w, height(top), resizable(app, top), d.caps), .d = d };
+    const prefs = app.platform.titlebarPrefs();
+    return .{ .l = Layout.of(top.geom.w, height(top), resizable(app, top), d.caps, ButtonLayout.ofPrefs(&prefs)), .d = d };
 }
 
 fn hasEdges(app: *App, top: *Widget, d: plat.Decorations) bool {
@@ -287,6 +454,13 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                 setHover(top, st, if (h == .button and h.button == st.pressed.?) st.pressed else null);
                 return true;
             }
+            if (st.drag_from) |from| {
+                if (dragged(from, floor(m.x), floor(m.y))) {
+                    st.drag_from = null;
+                    app.platform.windowAction(win, .move);
+                }
+                return true;
+            }
             if (h == .none) {
                 setHover(top, st, null);
                 return false;
@@ -305,6 +479,10 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             var h = hit(lo.l, top.geom.h, edges, floor(b.x), floor(b.y));
             if (h == .title and b.pressed and onContent(top, floor(b.x), floor(b.y))) h = .none;
             if (!b.pressed) {
+                if (st.drag_from != null and b.button == 1) {
+                    st.drag_from = null;
+                    return true;
+                }
                 const p = st.pressed orelse return h != .none;
                 st.pressed = null;
                 repaint(top);
@@ -318,17 +496,25 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                     st.pressed = which;
                     repaint(top);
                 },
-                .title => if (b.button == 1) {
-                    const double = if (st.last_press_ms) |last| b.time_ms -% last <= double_ms else false;
-                    if (double and resizable(app, top)) {
-                        st.last_press_ms = null;
-                        app.platform.windowAction(win, if (lo.d.maximized) .unmaximize else .maximize);
-                    } else {
-                        st.last_press_ms = b.time_ms;
-                        app.platform.windowAction(win, .move);
+                .title => {
+                    const prefs = app.platform.titlebarPrefs();
+                    const at: geom.Point = .{ .x = floor(b.x), .y = floor(b.y) };
+                    switch (b.button) {
+                        1 => {
+                            const double = if (st.last_press_ms) |last| b.time_ms -% last <= prefs.double_click_ms else false;
+                            if (double) {
+                                st.last_press_ms = null;
+                                st.drag_from = null;
+                                barAction(app, top, win, lo.d, prefs.double_click, at);
+                            } else {
+                                st.last_press_ms = b.time_ms;
+                                st.drag_from = at;
+                            }
+                        },
+                        2 => barAction(app, top, win, lo.d, prefs.middle_click, at),
+                        3 => barAction(app, top, win, lo.d, prefs.right_click, at),
+                        else => {},
                     }
-                } else if (b.button == 3 and lo.d.caps.window_menu) {
-                    app.platform.windowAction(win, .{ .menu = .{ .x = floor(b.x), .y = floor(b.y) } });
                 },
             }
             return true;
@@ -338,6 +524,25 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             return false;
         },
         else => return false,
+    }
+}
+
+/// True when the pointer went `drag_threshold` pixels or more from the press.
+pub fn dragged(from: geom.Point, x: i32, y: i32) bool {
+    const dx: i64 = x - from.x;
+    const dy: i64 = y - from.y;
+    return dx * dx + dy * dy >= @as(i64, drag_threshold) * drag_threshold;
+}
+
+/// Does an action of a click on the title, when the window and the
+/// compositor have it.
+fn barAction(app: *App, top: *Widget, win: *plat.Window, d: plat.Decorations, a: plat.TitlebarAction, at: geom.Point) void {
+    switch (a) {
+        .none => {},
+        .toggle_maximize => if (resizable(app, top) and d.caps.maximize)
+            app.platform.windowAction(win, if (d.maximized) .unmaximize else .maximize),
+        .minimize => if (d.caps.minimize) app.platform.windowAction(win, .minimize),
+        .menu => if (d.caps.window_menu) app.platform.windowAction(win, .{ .menu = at }),
     }
 }
 
@@ -373,9 +578,23 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     // With widgets in the bar (`ztk::titlebar`) the script has the row,
     // and the bar shows no title.
     if (app.wmOf(top).content.bar == null) {
-        const title = titleOf(app, top);
+        var title = titleOf(app, top);
         const tw = paint.textSize(app, title, text.font).w;
-        // A long title starts at the left of its box, and the box clips it.
+        // A long title ends with an ellipsis, and the box clips it.
+        var buf: [512]u8 = undefined;
+        if (tw > l.title.w) {
+            const Ctx = struct { app: *App, font: font.FontDesc };
+            const cut = ellipsisCut(title, l.title.w, Ctx{ .app = app, .font = text.font }, struct {
+                fn f(c: Ctx, s: []const u8) i32 {
+                    return paint.textSize(c.app, s, c.font).w;
+                }
+            }.f);
+            if (cut + ellipsis.len <= buf.len) {
+                @memcpy(buf[0..cut], title[0..cut]);
+                @memcpy(buf[cut..][0..ellipsis.len], ellipsis);
+                title = buf[0 .. cut + ellipsis.len];
+            }
+        }
         b.pushClip(l.title);
         try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
         b.popClip();
@@ -417,7 +636,7 @@ fn glyph(app: *App, b: *scene.Builder, r: geom.Rect, which: Button, maximized: b
 
 test "titlebar: hit finds the bar, the buttons, and the edges" {
     const t = std.testing;
-    const l = Layout.of(400, 36, true, .{});
+    const l = Layout.of(400, 36, true, .{}, .parse(default_layout));
     const close = l.buttons[@backingInt(Button.close)].?;
     const max = l.buttons[@backingInt(Button.maximize)].?;
     const min = l.buttons[@backingInt(Button.minimize)].?;
@@ -444,7 +663,7 @@ test "titlebar: hit finds the bar, the buttons, and the edges" {
     try t.expectEqual(Hit.title, hit(l, 300, false, 200, 0));
     try t.expectEqual(Hit.none, hit(l, 300, false, 0, 150));
     // A window that is not resizable has no maximize button.
-    const fixed = Layout.of(400, 36, false, .{});
+    const fixed = Layout.of(400, 36, false, .{}, .parse(default_layout));
     try t.expect(fixed.buttons[@backingInt(Button.maximize)] == null);
     try t.expect(fixed.buttons[@backingInt(Button.minimize)] != null);
 }
@@ -460,12 +679,85 @@ test "titlebar: the cursor of each edge" {
 
 test "titlebar: the buttons follow the capabilities of the compositor" {
     const t = std.testing;
-    const none = Layout.of(400, 36, true, .{ .minimize = false, .maximize = false, .window_menu = false });
+    const none = Layout.of(400, 36, true, .{ .minimize = false, .maximize = false, .window_menu = false }, .parse(default_layout));
     try t.expect(none.buttons[@backingInt(Button.minimize)] == null);
     try t.expect(none.buttons[@backingInt(Button.maximize)] == null);
     try t.expect(none.buttons[@backingInt(Button.close)] != null);
-    const all = Layout.of(400, 36, true, .{});
+    const all = Layout.of(400, 36, true, .{}, .parse(default_layout));
     try t.expect(none.title.w > all.title.w);
-    const no_min = Layout.of(400, 36, true, .{ .minimize = false });
+    const no_min = Layout.of(400, 36, true, .{ .minimize = false }, .parse(default_layout));
     try t.expect(no_min.buttons[@backingInt(Button.maximize)] != null and no_min.buttons[@backingInt(Button.minimize)] == null);
+}
+
+test "titlebar: the button-layout text of the desktop" {
+    const t = std.testing;
+    const def = ButtonLayout.parse(default_layout);
+    try t.expectEqual(@as(u8, 0), def.nl);
+    try t.expectEqualSlices(Slot, &.{ .minimize, .maximize, .close }, def.right[0..def.nr]);
+    const c = ButtonLayout.parse(":close");
+    try t.expectEqualSlices(Slot, &.{.close}, c.right[0..c.nr]);
+    const lft = ButtonLayout.parse("close,minimize:");
+    try t.expectEqualSlices(Slot, &.{ .close, .minimize }, lft.left[0..lft.nl]);
+    try t.expectEqual(@as(u8, 0), lft.nr);
+    const app = ButtonLayout.parse("appmenu:minimize,maximize,close");
+    try t.expectEqual(@as(u8, 0), app.nl);
+    try t.expectEqual(@as(u8, 3), app.nr);
+    const empty = ButtonLayout.parse("");
+    try t.expectEqual(@as(u8, 0), empty.nl + empty.nr);
+    const bad = ButtonLayout.parse("icon,frob:close,close,spacer,shade");
+    try t.expectEqual(@as(u8, 0), bad.nl);
+    try t.expectEqualSlices(Slot, &.{ .close, .spacer }, bad.right[0..bad.nr]);
+    // An empty setting is the default.
+    try t.expectEqual(@as(u8, 3), ButtonLayout.ofPrefs(&.{}).nr);
+}
+
+test "titlebar: the boxes of a layout with buttons at the left" {
+    const t = std.testing;
+    const l = Layout.of(400, 36, true, .{}, .parse("close:minimize"));
+    const close = l.buttons[@backingInt(Button.close)].?;
+    const min = l.buttons[@backingInt(Button.minimize)].?;
+    try t.expect(close.x < 50 and min.x > 350);
+    try t.expect(l.buttons[@backingInt(Button.maximize)] == null);
+    try t.expectEqual(Hit{ .button = .close }, hit(l, 300, true, close.x + 1, close.y + 1));
+    // The title stays in the middle, clear of both sides.
+    try t.expect(l.title.x >= close.x + close.w and l.title.x + l.title.w <= min.x);
+    // The capabilities filter the layout.
+    const nomin = Layout.of(400, 36, true, .{ .minimize = false }, .parse("close:minimize"));
+    try t.expect(nomin.buttons[@backingInt(Button.minimize)] == null);
+}
+
+test "titlebar: the drag threshold of the move" {
+    const t = std.testing;
+    const p: geom.Point = .{ .x = 100, .y = 10 };
+    try t.expect(!dragged(p, 105, 14));
+    try t.expect(dragged(p, 108, 10));
+    try t.expect(dragged(p, 94, 4));
+}
+
+test "titlebar: the ellipsis of a long title" {
+    const t = std.testing;
+    // Each byte is 10 pixels wide.
+    const m = struct {
+        fn f(_: void, s: []const u8) i32 {
+            return @intCast(s.len * 10);
+        }
+    }.f;
+    // "…" is 3 bytes: 30 pixels. 100 pixels hold 7 bytes of text.
+    try t.expectEqual(@as(usize, 7), ellipsisCut("a long window title", 100, {}, m));
+    try t.expectEqual(@as(usize, 0), ellipsisCut("abc", 20, {}, m));
+    // The cut stays at a character boundary.
+    try t.expectEqual(@as(usize, 1), ellipsisCut("a\u{e9}b", 55, {}, m));
+}
+
+test "titlebar: the font of titlebar-font" {
+    const t = std.testing;
+    const f = pangoFont("Cantarell Bold 11", .{}).?;
+    try t.expectEqualStrings("Cantarell", f.family);
+    try t.expectEqual(@as(u16, 700), f.weight);
+    try t.expectApproxEqAbs(@as(f32, 14.6667), f.size, 0.01);
+    const g = pangoFont("DejaVu Sans Oblique 10", .{}).?;
+    try t.expectEqualStrings("DejaVu Sans", g.family);
+    try t.expect(g.italic);
+    try t.expectEqualStrings("Noto Sans", pangoFont("Noto Sans", .{}).?.family);
+    try t.expect(pangoFont(" 11", .{}) == null);
 }

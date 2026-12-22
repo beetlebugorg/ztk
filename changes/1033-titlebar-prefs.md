@@ -1,0 +1,2 @@
+<!-- area: Platforms -->
+- **The drawn title bar follows the settings of the desktop** (ztk#1033): on Wayland, ztk reads `button-layout`, `titlebar-font`, and the click actions of `org.gnome.desktop.wm.preferences`, and the double click time of the mouse, through the settings portal, and follows their changes. The buttons go to the left or the right as `button-layout` places them. A drag of 8 pixels on the title starts the move, as in GTK, and a long title ends with an ellipsis.
