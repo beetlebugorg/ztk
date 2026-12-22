@@ -277,12 +277,13 @@ test "tk systray, tk sysnotify, and wm iconbadge of Tk 9 (ztk#1065)" {
     _ = try h.eval("tk systray destroy");
     try t.expectEqualStrings("systray not created", try h.eval("catch {tk systray destroy} e; set e"));
     // On Windows a notification needs the tray icon, as in wish 9.1.
-    _ = try h.eval("set ws [tk windowingsystem]; set ::ztk::priv::windowingsystem win32");
+    _ = try h.eval("set ::ztk::priv::windowingsystem win32");
     try t.expectEqualStrings("must create a system tray icon with the \"tk systray\" command first", try h.eval("catch {tk sysnotify Title Message} e; set e"));
     _ = try h.eval("tk systray create -image book; tk sysnotify Title Message; tk systray destroy");
     _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("", try h.eval("tk sysnotify Title Message"));
-    _ = try h.eval("set ::ztk::priv::windowingsystem $ws");
+    // A variable that is set asks for the base icon of `wm iconbadge`.
+    _ = try h.eval("unset ::ztk::priv::windowingsystem");
     // The badge goes to the taskbar state of ztk::taskbar.
     _ = try h.eval("wm iconbadge . 7");
     try t.expectEqual(@as(u32, 7), h.head.taskbar.badge);
