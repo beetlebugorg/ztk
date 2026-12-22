@@ -944,6 +944,16 @@ pub const StyleSet = struct {
         };
     }
 
+    /// Adds a diagnostic to the sheet of `m` for a declaration whose var()
+    /// reads more than `max_var_tokens`.
+    fn noteVarLimit(s: *StyleSet, m: Match, d: css_parse.Decl) void {
+        const id = s.sheets.items[m.sheet_index].id;
+        var buf: [256]u8 = undefined;
+        const msg = std.fmt.bufPrint(&buf, "{s}: var() reads more than {d} tokens", .{ d.name, max_var_tokens }) catch return;
+        for (s.diagnostics(id)) |dg| if (dg.line == d.line and std.mem.eql(u8, dg.message, msg)) return;
+        s.addDiagnostic(id, d.line, msg) catch {};
+    }
+
     /// True when the sheet `id` has a diagnostic of the property `name` on
     /// `line`.
     fn hasDiagnostic(s: *const StyleSet, id: u32, line: u32, name: []const u8) bool {
@@ -1156,7 +1166,8 @@ pub const StyleSet = struct {
             st.caret_color = p.caret_color;
         }
         const parent_font_size = st.font.size;
-        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size };
+        var past = false;
+        const ctx: Ctx = .{ .s = s, .w = w, .a = a, .env = env, .parent = parent, .parent_font_size = parent_font_size, .over = &past };
 
         // Pass 1: the font. Pass 2: the other properties.
         for ([2]u8{ 0, 1 }) |pass| {
@@ -1165,6 +1176,8 @@ pub const StyleSet = struct {
                 if (d.prop == .custom) continue;
                 if (is_font != (pass == 0)) continue;
                 ctx.apply(&st, d);
+                if (past) s.noteVarLimit(m, d);
+                past = false;
                 if (d.prop == .color) st.color_named = m.origin > @backingInt(Origin.platform);
             };
         }
@@ -1449,6 +1462,11 @@ fn tokensText(a: std.mem.Allocator, tokens: []const Token) ![]const u8 {
     return out.items;
 }
 
+/// The most tokens that the var() of one declaration can read. Each
+/// level of variables can repeat the level below it, so a short sheet
+/// can ask for a value of any size (CSS Variables, section 3.3).
+const max_var_tokens = 65536;
+
 const Ctx = struct {
     s: *StyleSet,
     /// Null for the check of a sheet, which looks up no variable.
@@ -1457,6 +1475,8 @@ const Ctx = struct {
     env: Env,
     parent: ?*const Style,
     parent_font_size: f32,
+    /// Set to true when a declaration reads more than `max_var_tokens`.
+    over: ?*bool = null,
 
     /// The value of a custom property: the widget, then its ancestors.
     fn lookupVar(c: Ctx, name: []const u8) ?[]const Token {
@@ -1468,8 +1488,13 @@ const Ctx = struct {
     }
 
     /// Replaces each var() in the tokens. Null means the value is invalid.
-    fn expand(c: Ctx, tokens: []const Token, depth: u32, out: *std.ArrayListUnmanaged(Token)) ?void {
+    /// `left` is the count of tokens that the declaration can still read.
+    /// At 0 each call fails, also the call for a fallback, so the time has
+    /// the same limit as the size.
+    fn expand(c: Ctx, tokens: []const Token, depth: u32, left: *usize, out: *std.ArrayListUnmanaged(Token)) ?void {
         if (depth > 16) return null;
+        left.* -|= tokens.len + 1;
+        if (left.* == 0) return null;
         var i: usize = 0;
         while (i < tokens.len) : (i += 1) {
             const t = tokens[i];
@@ -1502,7 +1527,7 @@ const Ctx = struct {
                 }
                 if (c.lookupVar(name)) |v| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    if (c.expand(v, depth + 1, &tmp) != null) {
+                    if (c.expand(v, depth + 1, left, &tmp) != null) {
                         for (trim(tmp.items)) |x| out.append(c.a, x) catch return null;
                         i = j;
                         continue;
@@ -1510,7 +1535,7 @@ const Ctx = struct {
                 }
                 if (fallback) |fb| {
                     var tmp: std.ArrayListUnmanaged(Token) = .empty;
-                    c.expand(trim(fb), depth + 1, &tmp) orelse return null;
+                    c.expand(trim(fb), depth + 1, left, &tmp) orelse return null;
                     for (tmp.items) |x| out.append(c.a, x) catch return null;
                     i = j;
                     continue;
@@ -1573,7 +1598,13 @@ const Ctx = struct {
 
     fn apply(c: Ctx, st: *Style, d: css_parse.Decl) void {
         var buf: std.ArrayListUnmanaged(Token) = .empty;
-        if (c.expand(d.value, 0, &buf) == null) return;
+        var left: usize = max_var_tokens;
+        if (c.expand(d.value, 0, &left, &buf) == null) {
+            if (left == 0) if (c.over) |o| {
+                o.* = true;
+            };
+            return;
+        }
         const v = trim(buf.items);
         if (v.len == 0) return;
         const em = st.font.size;

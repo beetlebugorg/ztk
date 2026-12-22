@@ -1,0 +1,1 @@
+- **`var()` in a style sheet has a limit of 65,536 tokens for one declaration**. A declaration past it is not valid, has no effect, and gives a line in `ztk::style diagnostics`. Before, a sheet of 689 bytes with variables in variables used more than 1 GB of memory.
