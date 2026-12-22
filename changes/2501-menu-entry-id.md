@@ -1,0 +1,1 @@
+- **The id of a new `menu` entry** (ztk#2501): `add` and `insert` give the entry its id before a trace of its variable runs. A trace that deleted the entry gave a crash.
