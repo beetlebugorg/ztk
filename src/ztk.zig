@@ -284,6 +284,7 @@ test {
         _ = @import("css/colors.zig");
         _ = @import("tests/css.zig");
         _ = @import("tests/text.zig");
+        _ = @import("tests/cff.zig");
         _ = @import("tests/keyboard.zig");
         _ = @import("osk/layouts.zig");
         _ = @import("osk/hangul.zig");
