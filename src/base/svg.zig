@@ -110,7 +110,16 @@ pub const Style = struct {
     opacity: f32 = 1,
     rule: Rule = .nonzero,
     m: Mat = .{},
+    /// The font of text, in pixels at 96 dpi. The family points into
+    /// the document.
+    font_size: f32 = 16,
+    font_family: []const u8 = "",
+    bold: bool = false,
+    italic: bool = false,
+    text_anchor: TextAnchor = .start,
 };
+
+pub const TextAnchor = enum { start, middle, end };
 
 /// A path in device pixels: its contours and whether each one is closed.
 const Path = struct {
@@ -356,6 +365,9 @@ pub const Attrs = struct {
     names: [64][]const u8 = undefined,
     values: [64][]const u8 = undefined,
     n: usize = 0,
+    /// The bytes inside a `text` element, with its `tspan` tags, for the
+    /// callback of `walk`.
+    body: []const u8 = "",
 
     pub fn get(a: *const Attrs, name: []const u8) ?[]const u8 {
         for (a.names[0..a.n], a.values[0..a.n]) |k, v| if (std.mem.eql(u8, k, name)) return v;
@@ -538,6 +550,18 @@ fn setProp(st: *Style, name: []const u8, value: []const u8) void {
         const n = (number(v) orelse return).v;
         const x = std.math.clamp(n, 0, 1);
         if (name[0] == 'f') st.fill_opacity = x else if (name[0] == 's') st.stroke_opacity = x else st.opacity *= x;
+    } else if (eql(u8, name, "font-size")) {
+        if (length(v, 96)) |z| if (z > 0) {
+            st.font_size = z;
+        };
+    } else if (eql(u8, name, "font-family")) {
+        st.font_family = v;
+    } else if (eql(u8, name, "font-weight")) {
+        st.bold = eql(u8, v, "bold") or eql(u8, v, "bolder") or (if (number(v)) |n| n.v >= 600 else false);
+    } else if (eql(u8, name, "font-style")) {
+        st.italic = eql(u8, v, "italic") or eql(u8, v, "oblique");
+    } else if (eql(u8, name, "text-anchor")) {
+        st.text_anchor = std.meta.stringToEnum(TextAnchor, v) orelse st.text_anchor;
     }
 }
 
@@ -910,6 +934,10 @@ pub fn walk(gpa: std.mem.Allocator, bytes: []const u8, dpi: f32, ctx: anytype, c
         if (std.mem.eql(u8, tag.name, "g") or std.mem.eql(u8, tag.name, "svg")) {
             if (!tag.empty) try p.stack.append(gpa, styleOf(parent, &attrs));
             continue;
+        }
+        attrs.body = "";
+        if (!tag.empty and std.mem.eql(u8, tag.name, "text")) {
+            if (std.mem.indexOfPos(u8, p.text, p.i, "</text")) |end| attrs.body = p.text[p.i..end];
         }
         const used = try take(ctx, tag.name, &attrs, styleOf(parent, &attrs));
         if (!tag.empty and !used) p.skip = 1;
