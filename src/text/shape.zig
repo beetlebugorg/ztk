@@ -51,10 +51,24 @@ pub const Run = struct {
     width: i32,
     /// The end of the last advance, in device pixels.
     end_x: f32,
+    /// For a line of several fonts (the spans of a text item of the
+    /// canvas): a run for each piece, from left to right. The glyphs of
+    /// the pieces have the places of the line. `glyphs` then has a copy of
+    /// each glyph, for the caret and the index of a point: its `face` has
+    /// no meaning for `font`.
+    parts: []Part = &.{},
+
+    /// A piece of a line. `x` is its left edge in device pixels, `start`
+    /// and `len` its bytes in the line, `look` the index of its span, and
+    /// `up` the move of its base line in logical pixels.
+    pub const Part = struct { run: Run, x: f32 = 0, start: usize = 0, len: usize = 0, look: u32 = 0, up: f32 = 0 };
 
     pub fn deinit(r: *Run, gpa: std.mem.Allocator) void {
         gpa.free(r.glyphs);
         r.glyphs = &.{};
+        for (r.parts) |p| gpa.free(p.run.glyphs);
+        gpa.free(r.parts);
+        r.parts = &.{};
     }
 
     fn logical(r: *const Run, dev: f32) i32 {
@@ -196,7 +210,7 @@ fn wholePx(dev: f32, scale: f32) f32 {
     return @round(dev / scale) * scale;
 }
 
-fn ceilWidth(dev: f32, scale: f32) i32 {
+pub fn ceilWidth(dev: f32, scale: f32) i32 {
     return num.pxCeil(dev / scale - 1e-3);
 }
 
@@ -211,12 +225,19 @@ pub fn shape(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
 /// multiple of eight times the width of "0", as in Tk. A line with no tab,
 /// and a line with right-to-left text, stay as `shape` gives them.
 pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
+    return shapeTabbedAt(gpa, font, text, font, 0);
+}
+
+/// `shapeTabbed` for a piece of a line that starts at `at` device pixels
+/// of the line. The tab stops of the line have the width of "0" in
+/// `tab_font`.
+pub fn shapeTabbedAt(gpa: std.mem.Allocator, font: *Font, text: []const u8, tab_font: *Font, at: f32) !Run {
     var r = try shape(gpa, font, text);
     errdefer r.deinit(gpa);
     if (std.mem.indexOfScalar(u8, text, '\t') == null) return r;
     const gs = r.glyphs;
     for (1..gs.len) |k| if (gs[k].x < gs[k - 1].x) return r;
-    var zero = try shape(gpa, font, "0");
+    var zero = try shape(gpa, tab_font, "0");
     defer zero.deinit(gpa);
     const tw: f32 = @floatFromInt(@max(1, 8 * zero.width));
     var shift: f32 = 0;
@@ -224,7 +245,7 @@ pub fn shapeTabbed(gpa: std.mem.Allocator, font: *Font, text: []const u8) !Run {
         const natural = (if (k + 1 < gs.len) gs[k + 1].x else r.end_x) - g.x;
         g.x += shift;
         if (g.cluster < text.len and text[g.cluster] == '\t') {
-            const stop = (@floor(g.x / font.scale / tw) + 1) * tw * font.scale;
+            const stop = (@floor((at + g.x) / font.scale / tw) + 1) * tw * font.scale - at;
             shift += (stop - g.x) - natural;
         }
     }

@@ -2,7 +2,8 @@
 //! of Tk (a number, `end`, `insert`, `sel.first`, `sel.last`, and `@x,y`),
 //! `insert`, `dchars`, `icursor`, `index`, `focus`, and `select`. An index of
 //! a text counts characters; an index of a line or a polygon counts
-//! coordinates. `@x,y` takes the character nearest to the point.
+//! coordinates. `@x,y` takes the character nearest to the point. An edit
+//! of a text with spans moves the spans with it (`spans.zig`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -10,6 +11,7 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const items = @import("items.zig");
+const spans = @import("spans.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -110,8 +112,9 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
     const e = item.ex().extent;
     if (tc.lines.len == 0) return 0;
     // A point below the last line is past the last character.
-    if (y >= e[1] + @as(f64, @floatFromInt(tc.line_h)) * @as(f64, @floatFromInt(tc.lines.len))) return charLen(item.style.attr.text);
-    const li: usize = @intFromFloat(std.math.clamp(@floor((y - e[1]) / @as(f64, @floatFromInt(@max(tc.line_h, 1)))), 0, @as(f64, @floatFromInt(tc.lines.len - 1))));
+    if (y >= e[1] + tc.total()) return charLen(item.style.attr.text);
+    var li: usize = 0;
+    while (li + 1 < tc.lines.len and y >= e[1] + tc.top(li + 1)) li += 1;
     const lx = x - e[0] - lineShift(item, tc, li);
     // The character under the point (shape.Run.charUnder), with the
     // order of the glyphs of a line from right to left.
@@ -129,18 +132,35 @@ pub fn lineShift(item: *const ItemT, tc: *const TextCache, li: usize) f64 {
     };
 }
 
-fn setText(w: *Widget, item: *ItemT, text: []const u8) !void {
+/// Sets the text of an item after an edit, and its spans when it has them.
+fn setText(w: *Widget, item: *ItemT, text: []const u8, list: ?[]spans.Span) !void {
     const gpa = w.app.gpa;
     const i = item.optIndex(.text).?;
+    const a = w.app.it.alloc();
+    const form: ?[]u8 = if (list) |l| try gpa.dupe(u8, try spans.format(a, spans.compact(l))) else null;
+    errdefer if (form) |f| gpa.free(f);
     const copy = try gpa.dupe(u8, text);
-    const vals = ownVals(w, item) catch |e| {
-        gpa.free(copy);
-        return e;
-    };
+    errdefer gpa.free(copy);
+    const vals = try ownVals(w, item);
     if (vals[i]) |old| gpa.free(old);
     vals[i] = copy;
+    if (form) |f| {
+        const k = item.optIndex(.spans).?;
+        if (vals[k]) |old| gpa.free(old);
+        vals[k] = f;
+    }
     reparse(w, item);
     touch(w, item);
+}
+
+/// The spans of a text item for an edit, or null for an item with none.
+fn spansOf(w: *Widget, it: *ztcl.Interp, item: *const ItemT) ztcl.Error!?[]spans.Span {
+    const text = item.style.attr.spans;
+    if (text.len == 0) return null;
+    var msg: []const u8 = "bad spans";
+    var buf: [256]u8 = undefined;
+    // The words can be slices of the text, which the edit frees.
+    return spans.parse(it.alloc(), try it.alloc().dupe(u8, text), w.app.scaling, &msg, &buf) catch return it.fail("{s}", .{msg});
 }
 
 pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Value) ztcl.Error!void {
@@ -165,6 +185,8 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
     const old = item.style.attr.text;
     const b = byteOf(old, i);
     const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..b], s, old[b..] });
+    const list = try spansOf(w, it, item);
+    if (list) |l| try spans.insert(it.alloc(), l, b, s);
     const n = charLen(s);
     if (item.ex().insert >= i) item.exm().insert += n;
     // The selection and the anchor move with the text after the insert
@@ -176,7 +198,7 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
         if (d.sel_last >= ii) d.sel_last += ni;
     }
     if (d.anchor_item == item and d.sel_anchor >= ii) d.sel_anchor += ni;
-    try setText(w, item, text);
+    try setText(w, item, text, list);
 }
 
 pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Value) ztcl.Error!void {
@@ -204,6 +226,8 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
     const bf = byteOf(old, f);
     const bl = byteOf(old, l);
     const text = try std.mem.concat(it.alloc(), u8, &.{ old[0..bf], old[bl..] });
+    const list = try spansOf(w, it, item);
+    if (list) |x| try spans.remove(it.alloc(), x, bf, bl);
     const cnt = l - f;
     const fix = struct {
         fn f2(x: usize, a: usize, b: usize, k: usize) usize {
@@ -224,7 +248,7 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         if (d.sel_first > d.sel_last) d.sel_item = null;
     }
     if (d.anchor_item == item and d.sel_anchor > fi) d.sel_anchor = @max(d.sel_anchor - ci, fi);
-    try setText(w, item, text);
+    try setText(w, item, text, list);
 }
 
 /// `select to`, as CanvasSelectTo of generic/tkCanvas.c: the canvas takes
