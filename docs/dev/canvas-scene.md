@@ -71,7 +71,7 @@ The facts come from ztk `origin/main` at 164c4dc5 (2026-12-05). The paths are in
 | Culling | A test of the box of each item at each paint | The loop of `paintCanvas` visits each item (`canvas.zig:3126`). |
 | Cache of a shape | Yes, for each item | `ShapeCache` keeps the quads of the last paint by a hash of the inputs (`canvas.zig:140`, `Painter.item` at `canvas.zig:2413`). The hash runs for each item at each paint. |
 | Tiles, cache of a layer | Absent | |
-| Level of detail | Absent | |
+| Level of detail | An item under one device pixel is one box quad (ztk#1269). | |
 | Spatial index | Absent | `pick` (`canvas.zig:1910`), `closest` (`canvas.zig:812`), and `overlaps` (`canvas.zig:834`) test each item. |
 | Display order | An array of pointers | `raise` and `lower` rebuild the list (`restack` at `canvas.zig:1479`), or move the items between two places for one item (`restackOne` at `canvas.zig:1519`). `indexOf` is a linear search (`canvas.zig:740`). `delete` removes from the array with a linear search (`canvas.zig:669`). |
 | Tags | A list of strings in each item | `hasTag` compares each string (`canvas.zig:187`). A tag search visits each item (`matching` at `canvas.zig:713`). An id search uses the hash map. |
@@ -463,6 +463,16 @@ The old commands with a zoom: `canvasx` and `canvasy` divide by the zoom. `xview
 7. The width of a stroke of an odd width in logical pixels moves by half a logical pixel, as in Tk: at a zoom, half a pixel of the window.
 
 `bench/canvas-pan.tcl` with 100,000 items (half polylines, half polygons) on a Raspberry Pi 5, ReleaseFast, `ztk --headless` (the CPU renderer), 2026-12-08: a step of 5% of `view zoom` takes a median of 4.9 ms a frame (8.2 ms with a gradient fill), where a step of `scale all` takes 95 ms (99 ms); the frame at rest takes 9.1 ms (12.5 ms).
+
+**Level of detail.** At a zoom below 1, an item whose box (`bbox`) is under one device pixel on both sides paints one box quad, with no mesh and no shaped text (ztk#1269, `Painter.speck` and `src/canvas/lod.zig`):
+
+1. The quad is the whole device pixel at the center of the box. A quad of the size of the item does not work: the renderers give a box under one pixel more coverage than its area (13 times for a side of 1/8 of a pixel).
+2. The color is the fill, or the outline when the item has no fill. The alpha is the alpha of the color times the area that the item covers, at most the area of the box. The box alone gives a thin diagonal line far too much color.
+3. The area of a rectangle and an oval is the shape with its outline, also with no fill, because the paint of their outline is at least one device pixel wide. A polygon, an arc, and a path have the area inside their points. A line, and another shape with no fill, has its length times its width.
+4. A text has a sixth of its box, the share that glyphs cover.
+5. An image, a bitmap, a picture, a window, and an item with a stipple, `-fills`, or `-strokes` paint as at any size.
+
+`bench/canvas-lod.tcl` times the frames of such a view.
 
 **The tile cache.** The paint of a layer with `-cache on` goes through tiles. The default is `off`, so a script turns the cache on for each layer:
 
