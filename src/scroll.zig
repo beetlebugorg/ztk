@@ -421,7 +421,7 @@ pub fn report(w: *Widget, v: *View, comptime opt: []const u8) void {
     // A command value of ztcl (ztcl#2395) has no name to put in the text
     // of the idle script, so the script gets it from `cget`, which gives
     // the value itself (ztk#2247).
-    const cmd = if (slot.held != null) blk: {
+    const cmd = if (options.commandOf(slot) != null) blk: {
         var c: std.ArrayList(u8) = .empty;
         ztcl.value.appendElement(a, &c, w.path, false) catch return;
         break :blk std.fmt.allocPrint(a, "{{*}}[{s} cget {s}]", .{ c.items, opt }) catch return;

@@ -418,3 +418,63 @@ test "options: the default and the value in configure are those of Tk (ztk#885)"
         };
     }
 }
+
+test "options: an option that Tk keeps as an object gives back a double or a list (ztk#885)" {
+    try expectKinds(&.{
+        .{ "checkbutton", "-onvalue", "expr 1+2", "text 3", "text 3" },
+        .{ "checkbutton", "-offvalue", "expr 1+1.5", "double 2.5", "double 2.5" },
+        .{ "radiobutton", "-value", "list a b", "list a b", "list a b" },
+        .{ "ttk::radiobutton", "-value", "expr 1+2", "text 3", "text 3" },
+        .{ "ttk::checkbutton", "-onvalue", "string cat 3", "text 3", "text 3" },
+        // The text of a script that is an integer stays text, as in Tk
+        // (`b["text"]` of tkinter). ztcl gives an int for the literal, so
+        // the int of `expr`, where Tk gives an int, is text too.
+        .{ "button", "-text", "set v 7", "text 7", "text 7" },
+        .{ "checkbutton", "-onvalue", "set v -1", "text -1", "text -1" },
+        .{ "entry", "-show", "expr 1+1.5", "text 2.5", "double 2.5" },
+        .{ "button", "-text", "expr 1+2", "text 3", "text 3" },
+        .{ "button", "-command", "list a b", "list a b", "list a b" },
+        .{ "labelframe", "-text", "expr 1+2", "text 3", "text 3" },
+        .{ "scale", "-takefocus", "expr 0+0", "text 0", "text 0" },
+        .{ "scale", "-label", "expr 1+2", "text 3", "text 3" },
+        .{ "listbox", "-takefocus", "expr 0+0", "text 0", "text 0" },
+        .{ "listbox", "-yscrollcommand", "list a b", "text a b", "list a b" },
+        .{ "entry", "-show", "expr 1+2", "text 3", "text 3" },
+        .{ "ttk::entry", "-show", "expr 1+2", "text 3", "text 3" },
+        .{ "menu", "-title", "expr 1+2", "text 3", "text 3" },
+        .{ "message", "-text", "expr 1+2", "text 3", "text 3" },
+        .{ "canvas", "-takefocus", "expr 0+0", "text 0", "text 0" },
+        .{ "canvas", "-xscrollcommand", "list a b", "text a b", "text a b" },
+    });
+}
+
+test "options: a list that a widget keeps does not change with the variable of the script (ztk#885)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings("{a {b c} d} {a {b c} d} {a {b c} d}", try h.eval(
+        \\proc keep {} {
+        \\    set l [list a [list b c] d]
+        \\    label .l -text $l
+        \\    set out [list [.l cget -text]]
+        \\    lset l 0 X; lset l 1 0 Y; lappend l Z
+        \\    lappend out [.l cget -text]
+        \\    set m [.l cget -text]
+        \\    lset m 1 1 Q; lset m 2 R; lappend m S
+        \\    lappend out [.l cget -text]
+        \\}
+        \\keep
+    ));
+    // The value goes away with a new one, with a failed configure of the
+    // same call, and with the widget.
+    try t.expectEqualStrings("list a b", try kindOf(&h, ".l configure -text [list a b]; .l cget -text"));
+    _ = try h.evalError(".l configure -text [list c d] -bg nocolor");
+    try t.expectEqualStrings("list a b", try kindOf(&h, ".l cget -text"));
+    try t.expectEqualStrings("text new", try kindOf(&h, ".l configure -text new; .l cget -text"));
+    // The value of a -textvariable comes first.
+    try t.expectEqualStrings("text shown", try kindOf(&h, "set v shown; .l configure -text [list a b] -textvariable v; .l cget -text"));
+    const n = h.it.held.list.items.len;
+    _ = try h.eval("label .m -text [list a b]; .m configure -text [list a b]; destroy .m");
+    try t.expectEqual(n, h.it.held.list.items.len);
+}

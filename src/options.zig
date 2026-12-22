@@ -198,19 +198,62 @@ pub const Slot = struct {
     value: Parsed = .none,
     /// The last call that set the option, while `ztk::debug sources` is on.
     src: ?*debug.Source = null,
-    /// A script option set to a command value of ztcl (ztcl#2395), or a
-    /// list whose first item is one, held while the slot keeps it: its
-    /// text alone does not name the command (ztk#2247).
+    /// The value that the script gave, for an option where Tk keeps the
+    /// object: a double, a list, or a command value. The slot
+    /// holds it in the interp until the slot changes. Its string form is
+    /// `text`.
     held: ?Value = null,
+    /// `held` is a command value of ztcl (ztcl#2395), or a list whose
+    /// first item is one: its text alone does not name the command
+    /// (ztk#2247).
+    held_command: bool = false,
 };
 
-/// The script of a slot: its held command value, else its text.
+/// The command value of a script option, or null when the text of the
+/// slot names its command.
+pub fn commandOf(s: *const Slot) ?Value {
+    return if (s.held_command) s.held else null;
+}
+
+/// The script of a slot: its command value, else its text.
 pub fn scriptOf(s: *const Slot) Value {
-    return s.held orelse .{ .str = s.text };
+    return commandOf(s) orelse .{ .str = s.text };
+}
+
+/// Keeps a value of a slot. A number has no memory in the interp.
+fn holdValue(it: *ztcl.Interp, v: Value) !void {
+    if (v != .double) try it.hold(v);
 }
 
 fn releaseHeld(w: *Widget, s: *const Slot) void {
-    if (s.held) |v| w.app.it.release(v);
+    const v = s.held orelse return;
+    if (v != .double) w.app.it.release(v);
+}
+
+/// True for an option where Tk keeps the object of the script, so `cget`
+/// gives back a double or a list. Tk 8.6 keeps only the text of many
+/// options. The name of a variable (`-textvariable`) is always text here;
+/// Tk keeps the object of some, but a name is seldom a number. The table
+/// is the output of `tcl::unsupported::representation` for each option in
+/// `wish` 8.6.16 and 9.1.0.
+fn keepsValue(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
+    if (oldConfig(w) or (sp.type != .string and sp.type != .script)) return false;
+    // These give the text in each release.
+    const has = struct {
+        fn f(name: []const u8, comptime names: []const []const u8) bool {
+            return matchExact(name, names) != null;
+        }
+    }.f;
+    if (has(sp.name, &.{ "-placeholder", "-class", "-labelwidget", "-style" })) return false;
+    const class = w.class.tk_class;
+    if (!w.class.ttk and std.mem.eql(u8, class, "Message") and has(sp.name, &.{"-text"})) return false;
+    if (it.tcl9()) return true;
+    if (w.class.ttk) return !has(sp.name, &.{ "-show", "-validatecommand", "-invalidcommand", "-xscrollcommand", "-yscrollcommand" });
+    if (optionTable(w)) return true;
+    if (std.mem.eql(u8, class, "Menu")) return has(sp.name, &.{ "-postcommand", "-takefocus", "-tearoffcommand", "-title" });
+    if (std.mem.eql(u8, class, "Scale")) return has(sp.name, &.{"-takefocus"});
+    if (std.mem.eql(u8, class, "Labelframe")) return has(sp.name, &.{"-text"});
+    return false;
 }
 
 /// The limit of a screen distance in logical pixels.
@@ -943,10 +986,13 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
 fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
     const sp = w.class.specs[i];
     if (w.class.cget_value) |f| if (f(w, sp.name)) |v| return v;
+    const text = try textOf(w, it, i);
     // A command value keeps its command in the value of `cget`, so that
-    // `{*}[$w cget -command] moveto 0.5` runs it (ztk#2247).
-    if (w.opts[i].held) |v| return v;
-    return numberOr(w, it, sp, try it.alloc().dupe(u8, try textOf(w, it, i)));
+    // `{*}[$w cget -command] moveto 0.5` runs it (ztk#2247). The text of a
+    // -textvariable comes before the value of -text.
+    const slot = &w.opts[i];
+    if (slot.held) |v| if (text.ptr == slot.text.ptr) return v;
+    return numberOr(w, it, sp, try it.alloc().dupe(u8, text));
 }
 
 /// `text` as the number that Tk gives for the option, else as text.
@@ -1091,7 +1137,7 @@ pub fn apply(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value) ztcl.Error
     return applyEx(w, it, pairs, false);
 }
 
-const Pending = struct { index: usize, text: []const u8, parsed: Parsed, held: ?Value = null };
+const Pending = struct { index: usize, text: []const u8, parsed: Parsed, held: ?Value = null, command: bool = false };
 
 /// Gives the first `n` slots back, last first, and frees the new texts.
 /// The record of the source stays, because it frees the old record.
@@ -1151,8 +1197,16 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
             more.appendSliceAssumeCapacity(pending.items);
             pending = more;
         }
-        const held: ?Value = if (specs[i].type == .script and it.holdsCommandValue(pairs[k + 1])) pairs[k + 1] else null;
-        pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = held });
+        const given = pairs[k + 1];
+        const command = specs[i].type == .script and it.holdsCommandValue(given);
+        const keep = command or switch (given) {
+            // An int can be the text of the script: ztcl reads the literal
+            // `3` as an int, and so the string "3" of a C caller, where
+            // `widget["text"]` of tkinter must stay a string.
+            .double, .list => keepsValue(w, it, specs[i]),
+            else => false,
+        };
+        pending.appendAssumeCapacity(.{ .index = i, .text = norm, .parsed = parsed, .held = if (keep) given else null, .command = command });
     }
     if (pending.items.len == 0) return;
     if (optionTable(w)) try checkButtonSize(w, it, pending.items);
@@ -1178,11 +1232,11 @@ pub fn applyEx(w: *Widget, it: *ztcl.Interp, pairs: []const ztcl.Value, creating
         // A text that changes once the widget shows gets tabular digits
         // (`style.autoNumeric`).
         if (!same and w.mapped and std.mem.eql(u8, w.class.specs[p.index].name, "-text")) w.text_changed = true;
-        if (p.held) |v| it.hold(v) catch |e| {
+        if (p.held) |v| holdValue(it, v) catch |e| {
             gpa.free(owned);
             return e;
         };
-        slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src, .held = p.held };
+        slot.* = .{ .set = true, .text = owned, .value = p.parsed, .src = slot.src, .held = p.held, .held_command = p.command };
         // A parsed text value points at the owned copy.
         if (p.parsed == .text) slot.value = .{ .text = owned };
         c.* = p.index;

@@ -1159,7 +1159,7 @@ fn evalValue(it: *ztcl.Interp, script: Value) ztcl.Error!Value {
 /// field word `%X` replaced by the value of the field, so the command
 /// gets its fields as words, and no script text is parsed.
 pub fn scriptOf(w: *Widget, a: std.mem.Allocator, sl: *const options.Slot, change: []const u8, new: []const u8, index: i64, r: Reason) std.mem.Allocator.Error!Value {
-    const held = sl.held orelse return .{ .str = try expand(w, a, sl.text, change, new, index, r) };
+    const held = options.commandOf(sl) orelse return .{ .str = try expand(w, a, sl.text, change, new, index, r) };
     if (held != .list) return held;
     const items = held.list.items();
     const out = try a.alloc(Value, items.len);
