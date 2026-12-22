@@ -17,11 +17,12 @@ const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
 const canvas = @import("canvas.zig");
+const psitem = @import("psitem.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
 
-const Mode = enum { color, gray, mono };
+const Mode = @import("../draw/ps.zig").Mode;
 
 pub const Opts = struct {
     channel: ?[]const u8 = null,
@@ -208,6 +209,8 @@ const Out = struct {
     gpa: std.mem.Allocator,
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// An item has an operator of the level 3 of PostScript.
+    level3: bool = false,
 
     fn print(o: *Out, comptime fmt: []const u8, args: anytype) !void {
         try o.buf.print(o.gpa, fmt, args);
@@ -227,11 +230,6 @@ const Out = struct {
             s = std.mem.trimEnd(u8, s, ".");
         }
         try o.put(s);
-    }
-
-    fn pt1(o: *Out, v: f64) !void {
-        try o.n(v);
-        try o.put(" ");
     }
 
     fn pt(o: *Out, x: f64, y: f64) !void {
@@ -330,6 +328,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     try dateLine(&doc, std.fmt.parseInt(i64, try it.str(now), 10) catch 0);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
+    if (body.level3) try doc.put("%%LanguageLevel: 3\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
     for (body.fonts.items, 0..) |f, i| try doc.print("{s} font {s}\n", .{ if (i == 0) "%%DocumentNeededResources:" else "%%+", f });
     try doc.put("%%EndComments\n");
@@ -415,12 +414,17 @@ fn drawPage(w: *Widget, it: *ztcl.Interp, o: Opts, page: Page, out: *Out) !void 
         const b = canvas.itemBox(w, item) orelse continue;
         const bx: [4]f64 = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
         if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
+        if (psitem.flat(item)) continue;
         try out.print("% item {d}\n", .{item.id});
+        if (psitem.needed(w, item)) {
+            if (try psitem.write(w, it, o, item, area, null, &out.buf)) out.level3 = true;
+            continue;
+        }
         // An item with -transform draws under it (ztk#1282): the page is
         // in canvas units here, so the matrix goes in as it is.
         if (item.style.attr.transform) |t| {
             try out.put("gsave [");
-            for (t) |v| try out.pt1(v);
+            for (t, 0..) |v, i| try out.print("{s}{d}", .{ if (i > 0) " " else "", v });
             try out.put("] concat\n");
         }
         try pen.draw(item);
@@ -624,8 +628,7 @@ const Pen = struct {
                 try p.pixels(o, 1, bm.w, bm.h, .{ .bits = .{ .bits = bm.bits, .w = bm.w, .fg = fgc, .bg = a.background } });
             },
             // A window shows its own pixels on the screen; the page has
-            // no part of it.
-            // The PostScript of a path is ticket C2 (ztk#1249).
+            // no part of it. `psitem.zig` draws the other two.
             .window, .path, .picture => {},
         }
     }

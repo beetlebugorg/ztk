@@ -21,6 +21,7 @@ const widget = @import("../widget.zig");
 const items = @import("items.zig");
 const canvas = @import("canvas.zig");
 const ps = @import("postscript.zig");
+const psitem = @import("psitem.zig");
 
 const Widget = widget.Widget;
 const ItemT = canvas.ItemT;
@@ -90,6 +91,8 @@ const Out = struct {
     gpa: std.mem.Allocator,
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
+    /// An item has an operator of the level 3 of PostScript.
+    level3: bool = false,
 
     fn put(o: *Out, s: []const u8) !void {
         try o.buf.appendSlice(o.gpa, s);
@@ -167,6 +170,7 @@ pub fn write(w: *Widget, it: *ztcl.Interp, o: ps.Opts, page: ps.Page) ![]const u
     try doc.put(date.items);
     try doc.print("%%BoundingBox: {d} {d} {d} {d}\n", .{ page.box[0], page.box[1], page.box[2], page.box[3] });
     try doc.put("%%Pages: 1\n%%DocumentData: Clean7Bit\n");
+    if (body.level3) try doc.put("%%LanguageLevel: 3\n");
     try doc.print("%%Orientation: {s}\n", .{if (o.rotate) "Landscape" else "Portrait"});
     // wish lists the fonts from the last one that an item used.
     const fonts = body.fonts.items;
@@ -237,7 +241,11 @@ const Pen = struct {
             const bb = canvas.itemBox(p.w, item) orelse continue;
             const bx: [4]f64 = .{ @floatFromInt(bb[0]), @floatFromInt(bb[1]), @floatFromInt(bb[2]), @floatFromInt(bb[3]) };
             if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
-            if (item.type == .window or item.type == .path or item.type == .picture) continue;
+            if (item.type == .window or psitem.flat(item)) continue;
+            if (psitem.needed(p.w, item)) {
+                if (try psitem.write(p.w, p.it, p.o, item, area, p.top, &out.buf)) out.level3 = true;
+                continue;
+            }
             try out.put("gsave\n");
             // An item with -transform draws under it (ztk#1282). The page
             // flips y about p.top, so the matrix goes in flipped the same
@@ -540,6 +548,7 @@ const Pen = struct {
             .text => try p.text(item, col.fill orelse return),
             .bitmap => try p.bitmap(item),
             .image => try p.image(item),
+            // `psitem.zig` draws a path and a picture.
             .window, .path, .picture => {},
         }
     }

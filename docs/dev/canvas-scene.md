@@ -651,7 +651,7 @@ A8 (ztk#1238) is a loose quadtree (`src/canvas/spatial.zig`). The canvas builds 
 
 B1 (ztk#1241) keeps the transform as the option `-transform` of the shared style of the item (`src/canvas/xform.zig`, `src/canvas/transformcmd.zig`), so an item with no transform pays nothing. The painter draws a shape with a transform through `path.zig` with its points mapped, and a stroke with the width times the scale of the matrix. B2 (ztk#1242) paints text, image, and bitmap items under the transform. Text goes through the turned text of `-angle`, with one matrix for the angle and the transform: a transform that is a turn alone keeps the glyphs that the atlas turns, and any other transform samples each glyph, bilinear. An image or a bitmap samples its pixels under the matrix, bilinear with the color premultiplied, as runs of box quads of one color.
 
-C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path is C2.
+C1 and C5 (ztk#1252) came together: the path item, the even-odd and nonzero rules in `path.zig` (the rule `union` of a stroke stays the default), and `CANVAS path data`, `flatten`, `reverse`, `point`, and `outline` (`src/canvas/pathdata.zig`, `src/canvas/pathitem.zig`, `src/canvas/pathcmd.zig`). The PostScript of a path came with G5 (ztk#1282).
 
 C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage of `path.zig` as box quads of at most 16 pixels (linear) or 4 pixels (radial, conic), each with the color of its two ends in `fill` and `fill2`. The box quad has that level gradient in each renderer, so no renderer changed. C6 can replace it with the quad kind `paint`. The `blend` of a layer (B7) and the `align` of a stroke (C9) are stored and draw as `normal` and `center`.
 
@@ -729,6 +729,8 @@ C8 (ztk#1255) came before C6: a gradient or a pattern fills each run of coverage
 | G5 | `postscript` of the new functions. | C8, B7 | 120 |
 | G6 | `CANVAS image` with `-box` and `-zoom`. | E1 | 60 |
 | G7 | The design of the SVG DOM view on the web (`docs/dev/`), after ztcl#1272 and ztcl#1278. | G3 | 60 |
+
+G5 (ztk#1282): `src/canvas/psitem.zig` puts an item that Tk does not have into a picture of the drawing API, as `CANVAS svg` does, and `src/draw/ps.zig` writes the operators of that picture for both forms of the page. The CPU renderer draws the items that PostScript has no operators for: an opacity, a pattern, a conic gradient, and a text or an image in a picture item. Left: the opacity and the blend mode of a group and of a layer, which need B3 (ztk#1243) and B7 (ztk#1247), the `align` of a stroke (C9), and `-clip` and `-mask` (D1).
 
 ### H. Checks and the app
 
