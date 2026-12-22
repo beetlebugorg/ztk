@@ -427,3 +427,59 @@ test "notebook: pack takes a page, and add takes it back (#2503)" {
             "cannot use geometry manager grid inside .n which already has slaves managed by pack", try h.evalError("grid .n.b"));
     }
 }
+
+test "notebook: the indexes, the states, -compound, and -underline of wish 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval("ttk::notebook .z; ttk::notebook .n; foreach i {a b} {.n add [frame .n.$i] -text word$i}; frame .z.a; frame .z.b; frame .n.c; frame .n.d");
+    try expectEvals(&h, &.{
+        .{ "lmap i {end end-1 end-2 0+1 2 2+0} {.n index $i}", "2 1 0 1 2 2" },
+        .{ ".n tab end-1 -text", "wordb" },
+        .{ ".n insert end-1 .n.a; .n tabs", ".n.a .n.b" },
+        .{ ".n insert 0 end; .n tabs", ".n.b .n.a" },
+        .{ ".n insert 2 .n.c; .n insert end-1 .n.d; .n tabs", ".n.b .n.a .n.d .n.c" },
+        .{ ".z index 0", "0" },
+        .{ ".z insert 0 .z.a; .z tabs", ".z.a" },
+        .{ ".n tab 0 -underline", "" },
+        .{ ".n tab 0 -underline end-1; .n tab 0 -underline", "end-1" },
+        .{ ".n tab 0 -underline {}; .n tab 0 -underline", "" },
+        .{ ".n tab 0 -underline 1; .n tab 0 -underline", "1" },
+        .{ ".n tab 0 -compound te; .n tab 0 -compound", "text" },
+        .{ ".n tab 0 -compound {}; .n tab 0 -compound", "" },
+        .{ ".n tab 0 -state d; .n tab 0 -state", "disabled" },
+        .{ "destroy .z; ttk::notebook .z; list [catch {.z tab end} m] $m $errorCode", "1 {Tab index \"end\" out of bounds} {TTK NOTEBOOK INDEX}" },
+    });
+    try expectCases(&h, &.{
+        .{ ".n select 4", "Tab index \"4\" out of bounds" },
+        .{ ".n forget 2+2", "Tab index \"2+2\" out of bounds" },
+        .{ ".n hide 5", "Managed window index \"5\" out of bounds" },
+        .{ ".n tab -1", "Managed window index \"-1\" out of bounds" },
+        .{ ".n index 5", "Managed window index \"5\" out of bounds" },
+        .{ ".n insert 4 .n.a", "Managed window index \"4\" out of bounds" },
+        .{ ".n insert 0 4", "Managed window index \"4\" out of bounds" },
+        .{ ".n insert 9 .nope", "bad window path name \".nope\"" },
+        .{ ".n tab 0 -state bad", "bad state \"bad\": must be disabled, hidden, or normal" },
+        .{ ".n tab 0 -state {}", "ambiguous state \"\": must be disabled, hidden, or normal" },
+        .{ ".n tab 0 -compound q", "bad compound \"q\": must be none, text, image, center, top, bottom, left, right, or \"\"" },
+        .{ ".n tab 0 -underline zz", "bad index \"zz\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"" },
+    });
+}
+
+test "notebook: -state and -compound of a tab take the words of wish 8.6 (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::notebook .n; .n add [frame .n.a] -text a");
+    try expectEvals(&h, &.{
+        .{ ".n tab 0 -compound te; .n tab 0 -compound", "te" },
+        .{ ".n tab 0 -state d; .n tab 0 -state", "disabled" },
+        .{ ".n tab 0 -underline", "-1" },
+    });
+    try expectCases(&h, &.{
+        .{ ".n tab 0 -compound q", "bad compound \"q\": must be none, text, image, center, top, bottom, left, or right" },
+        .{ ".n tab 0 -state {}", "ambiguous state \"\": must be normal, disabled, or hidden" },
+        .{ ".n tab 0 -underline end", "expected integer but got \"end\"" },
+    });
+}
