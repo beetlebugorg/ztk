@@ -1,0 +1,1 @@
+- **`PHOTO copy` with a very large `-zoom`, `-to`, or `-subsample` no longer stops the program** (#2502). A value near the largest integer overflowed the size of the copy.
