@@ -354,7 +354,7 @@ command place {
         synopsis {place slaves CONTAINER}
         summary {Gives the widgets that `place` puts in a container.}
         description {
-            Gives the names of the placed widgets whose container is CONTAINER. `place content` is the same command.
+            Gives the names of the placed widgets whose container is CONTAINER, the newest one first. `place content` is the same command.
         }
         returns {A list of widget names.}
         see {{place content}}
