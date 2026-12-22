@@ -580,15 +580,26 @@ pub fn bitmapText(it: *ztcl.Interp, data: []const u8, file: []const u8) ztcl.Err
     return binaryBytes(it, v);
 }
 
+/// The index in `bitmap_opts` of the option that `given` names in full or
+/// by the start of one name.
+fn bitmapOption(it: *ztcl.Interp, given: []const u8) ztcl.Error!usize {
+    var found: ?usize = null;
+    if (given.len > 1) for (bitmap_opts, 0..) |o, i| {
+        if (std.mem.eql(u8, o, given)) return i;
+        if (!std.mem.startsWith(u8, o, given)) continue;
+        if (found != null) return it.fail("ambiguous option \"{s}\"", .{given});
+        found = i;
+    };
+    return found orelse it.fail("unknown option \"{s}\"", .{given});
+}
+
 fn configureBitmap(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) ztcl.Error!void {
     const b = p.bitmap.?;
-    if (args.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(args[args.len - 1])});
     var k: usize = 0;
     while (k < args.len) : (k += 2) {
         const name = try it.str(args[k]);
-        const i = for (bitmap_opts, 0..) |o, i| {
-            if (std.mem.eql(u8, o, name)) break i;
-        } else return it.fail("unknown option \"{s}\"", .{name});
+        const i = try bitmapOption(it, name);
+        if (k + 1 >= args.len) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{name});
         const v = try app.gpa.dupe(u8, try it.str(args[k + 1]));
         app.gpa.free(b.opts[i]);
         b.opts[i] = v;
@@ -609,9 +620,7 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl
     const sub = try pick(it, given, &.{ "cget", "configure" }, "option");
     if (std.mem.eql(u8, sub, "cget")) {
         if (argv.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} cget option\"", .{name});
-        const o = try it.str(argv[2]);
-        for (bitmap_opts, 0..) |n, i| if (std.mem.eql(u8, n, o)) return .{ .str = try a.dupe(u8, b.opts[i]) };
-        return it.fail("unknown option \"{s}\"", .{o});
+        return .{ .str = try a.dupe(u8, b.opts[try bitmapOption(it, try it.str(argv[2]))]) };
     }
     if (std.mem.eql(u8, sub, "configure")) {
         if (argv.len == 2) {
@@ -619,11 +628,7 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl
             for (items, 0..) |*slot, i| slot.* = try bitmapRow(a, b, i);
             return ztcl.value.wrapList(a, items);
         }
-        if (argv.len == 3) {
-            const o = try it.str(argv[2]);
-            for (bitmap_opts, 0..) |n, i| if (std.mem.eql(u8, n, o)) return bitmapRow(a, b, i);
-            return it.fail("unknown option \"{s}\"", .{o});
-        }
+        if (argv.len == 3) return bitmapRow(a, b, try bitmapOption(it, try it.str(argv[2])));
         try configureBitmap(app, it, p, argv[2..]);
         return Value.empty;
     }

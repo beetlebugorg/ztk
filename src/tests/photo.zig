@@ -838,3 +838,22 @@ test "photo: copy and read take option prefixes, a late name, and each form of a
         });
     }
 }
+
+test "bitmap image: the options take a prefix of one name (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create bitmap i -fore red");
+    // The answers of wish 8.6.16 and 9.1.0.
+    try expectAll(&h, &.{
+        .{ "i cget -fore", "red" },
+        .{ "i configure -back blue; i cget -background", "blue" },
+        .{ "i configure -ba", "-background {} {} {} blue" },
+    });
+    try expectErrors(&h, &.{
+        .{ "i cget -f", "ambiguous option \"-f\"" },
+        .{ "i cget -", "unknown option \"-\"" },
+        .{ "i configure -bogus 1 -fore", "unknown option \"-bogus\"" },
+        .{ "i configure -fore red -back", "value for \"-back\" missing" },
+    });
+}
