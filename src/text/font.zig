@@ -258,7 +258,9 @@ pub const Fonts = struct {
     /// symbols, and dingbats of Noto Sans Symbols 2, Noto Sans Symbols,
     /// and Noto Sans Math, which Inter and JetBrains Mono lack. It is the
     /// first fallback face, so these signs come in outlines before a
-    /// face of the system, such as a color emoji face, is asked.
+    /// face of the system, such as a color emoji face, is asked. It has no
+    /// code point with Emoji_Presentation=Yes, which keeps its color form.
+    /// The web build, with no embedded font, does not have it.
     pub const symbols = if (embedded) @embedFile("symbols_font") else "";
     /// The faces of the Tk themes (Liberation 2.1.5): the regular and the
     /// bold face of Mono, Sans, and Serif, in the order of `TkFamily`.

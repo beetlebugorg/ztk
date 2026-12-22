@@ -52,14 +52,14 @@ The license of Liberation was read in `LICENSE` of its release archive 2.1.5, an
 | `LiberationSerif-Regular.ttf` | `058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74` |
 | `LiberationSerif-Bold.ttf` | `d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce` |
 
-The license of the Noto fonts was read in `ofl/notosanssymbols2/OFL.txt` of the repository of Google Fonts (https://github.com/google/fonts), on 2026-12-22, and the file is `assets/fonts/LICENSE-NotoSymbols.txt`. It names no Reserved Font Name. `ztkSymbols-Regular.ttf` (176 KB, 1,291 code points) is a changed font: the glyphs of the blocks Arrows (U+2190 to U+21FF), Miscellaneous Technical (U+2300 to U+23FF), Geometric Shapes (U+25A0 to U+25FF), Miscellaneous Symbols (U+2600 to U+26FF), Dingbats (U+2700 to U+27BF), Supplemental Arrows-A and B (U+27F0 to U+27FF, U+2900 to U+297F), and Miscellaneous Symbols and Arrows (U+2B00 to U+2BFF), from `NotoSansSymbols2-Regular.ttf`, then the ones it lacks from `NotoSansSymbols[wght].ttf` at weight 400, then from `NotoSansMath-Regular.ttf`, all of `ofl/` of the repository of Google Fonts. The glyphs have no hints and no layout tables, and the face has the name "ztk Symbols". fontTools made it with `docs/dev/630/subset.py`; a new run gives the same glyphs with another date in `head`. The authors are the Noto Project Authors.
+The license of the Noto fonts was read in `ofl/notosanssymbols2/OFL.txt` of the repository of Google Fonts (https://github.com/google/fonts) at commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9`, on 2026-12-22, and the file is `assets/fonts/LICENSE-NotoSymbols.txt`. It names no Reserved Font Name. `ztkSymbols-Regular.ttf` (167 KB, 1,246 code points) is a changed font: the glyphs of the blocks Arrows (U+2190 to U+21FF), Miscellaneous Technical (U+2300 to U+23FF), Geometric Shapes (U+25A0 to U+25FF), Miscellaneous Symbols (U+2600 to U+26FF), Dingbats (U+2700 to U+27BF), Supplemental Arrows-A and B (U+27F0 to U+27FF, U+2900 to U+297F), and Miscellaneous Symbols and Arrows (U+2B00 to U+2BFF), with no code point of Emoji_Presentation=Yes (`emoji-data.txt` of Unicode 18.0.0), from `NotoSansSymbols2-Regular.ttf`, then the ones it lacks from `NotoSansSymbols[wght].ttf` at weight 400, then from `NotoSansMath-Regular.ttf`, all of `ofl/` of Google Fonts at that commit. The glyphs have no hints and no layout tables, and the face has the name "ztk Symbols". `docs/dev/630/subset.py` makes it with fontTools 4.69.1: it checks the SHA-256 of each source and their units per em, and it gives the same bytes on each run. The authors are the Noto Project Authors.
 
 | File | SHA-256 |
 |---|---|
 | `NotoSansSymbols2-Regular.ttf` (source) | `7d5fb73b7ca67a6798101741f5d280a3d016a56a197afcd4199dbb57b4b82a21` |
 | `NotoSansSymbols[wght].ttf` (source) | `f7e7e04b4a24b6c78893d50cbfd2b2f6cae49617ab047bfef668d252adb128f7` |
 | `NotoSansMath-Regular.ttf` (source) | `3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d` |
-| `ztkSymbols-Regular.ttf` | `bf7791acae7028209ab4fef69e004d0436961833b9b0eaf5cbb6cfceaa05e1f7` |
+| `ztkSymbols-Regular.ttf` | `85ae63339e7c7d7813437ecac60aed8c69f63a896166273c9dc403aa09455f1d` |
 
 ## The firmware of the Raspberry Pi (downloaded, not shipped)
 

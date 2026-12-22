@@ -1986,4 +1986,15 @@ test "the signs of ztk#630 come from a face of outlines" {
             try t.expect(!hit.?.face.hasColor());
         }
     }
+    // A code point with Emoji_Presentation=Yes is not in the symbol face,
+    // so a color emoji face can draw it with no U+FE0F.
+    const sym = try @import("../text/ttf.zig").Face.initIndex(font_mod.Fonts.symbols, 0);
+    for ([_]u21{ 0x2B50, 0x26BD, 0x231A, 0x2614 }) |cp| try t.expectEqual(@as(u16, 0), sym.glyphIndex(cp));
+    try t.expect(sym.glyphIndex(0x25D0) != 0);
+}
+
+test "fontdir: a search takes a face of outlines first only for a sign with a text form" {
+    const fontdir = @import("../text/fontdir.zig");
+    for ([_]u21{ 0x25D0, 0x2699, 0x2764, 0x2715 }) |cp| try t.expect(fontdir.outlineFirst(cp));
+    for ([_]u21{ 0x1F600, 0x2B50, 0x26BD, 0x231A }) |cp| try t.expect(!fontdir.outlineFirst(cp));
 }

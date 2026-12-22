@@ -949,7 +949,6 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
     wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = zb.path("assets/fonts/InterVariable.ttf") });
     wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = zb.path("assets/fonts/PressStart2P-Regular.ttf") });
     wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = zb.path("assets/fonts/JetBrainsMonoVariable.ttf") });
-    wasm_mod.addAnonymousImport("symbols_font", .{ .root_source_file = zb.path("assets/fonts/ztkSymbols-Regular.ttf") });
     wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(zb) });
     const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
     wasm.entry = .disabled;
