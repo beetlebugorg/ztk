@@ -73,6 +73,10 @@ test "mobile: the drawn menu bar starts below the top inset" {
     try h.update();
     const y1 = try std.fmt.parseInt(i32, try h.eval("winfo y .f"), 10);
     try t.expectEqual(y0 + 24, y1);
+    // A change of the keyboard alone does not move the widgets of the bar.
+    h.head.insets(h.win, .{ .top = 24 }, 300);
+    try h.update();
+    try t.expectEqual(y1, try std.fmt.parseInt(i32, try h.eval("winfo y .f"), 10));
     // A tap in the status bar is not on the bar; a tap below it is.
     h.head.click(h.win, 12, 6);
     try h.update();

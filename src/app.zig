@@ -2474,10 +2474,13 @@ pub const App = struct {
             .insets => |in| {
                 const st = app.wmOf(top);
                 if (std.meta.eql(st.insets, in.safe) and st.keyboard == in.keyboard) return;
+                // A drawn menu bar starts at the top inset (menudraw.zig), so
+                // a change of the top lays out again; the keyboard repaints.
+                const relayout = st.insets.top != in.safe.top;
                 st.insets = in.safe;
                 st.keyboard = in.keyboard;
                 // The widgets move above the keyboard (lift.zig).
-                top.invalidate(.{ .style = false, .measure = false, .layout = true, .paint = true });
+                top.invalidate(.{ .style = false, .measure = false, .layout = relayout, .paint = true });
                 app.virtualEvent(top, "Insets");
             },
             .lifecycle => {},

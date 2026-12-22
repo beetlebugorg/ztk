@@ -103,7 +103,7 @@ The same Tk script runs on a desktop with `ztk main.tcl` and on a phone, so you 
 
 On the phone:
 
-- The window `.` fills the screen, and the widgets stay inside the safe area with `tk insets`.
+- The window `.` fills the screen, and the widgets stay inside the safe area with `tk insets` ([Insets](../phones.md#insets)).
 - A tap is a click, and a drag is a drag of button 1.
 - The soft keyboard opens when an entry or a text widget gets the focus.
 - The theme follows the light and the dark mode of iOS, and the named fonts follow Dynamic Type.

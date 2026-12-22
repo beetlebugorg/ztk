@@ -211,6 +211,8 @@ ztk --headless --touch --size 390x844 app.tcl
 
 A phone draws the app under its status bar, the bar of the home gesture, a notch or a cutout, and the soft keyboard. `tk insets` gives a dict with `top`, `left`, `bottom`, `right`, and `keyboard`, in logical pixels. `keyboard` is the height of the part of the window under the soft keyboard. `<<Insets>>` comes to the toplevel at each change. On a desktop each value is 0.
 
+With a menu bar of `-menu`, the core already places the bar and the widgets below the top inset, so do not also pad the top by `tk insets`; a toplevel with no menu bar is not moved.
+
 This form keeps its widgets inside the insets and above the keyboard:
 
 ```tcl

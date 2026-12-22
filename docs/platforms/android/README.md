@@ -95,7 +95,7 @@ The same Tk script that runs on a desktop with `ztk main.tcl` runs on the phone,
 
 On the phone:
 
-- The window `.` fills the screen, and the widgets stay inside the system bars with `tk insets`.
+- The window `.` fills the screen, and the widgets stay inside the system bars with `tk insets` ([Insets](../phones.md#insets)).
 - A tap is a click, a drag is a drag of button 1, and a long tap opens a context menu.
 - The soft keyboard opens when an entry or a text widget gets the focus.
 - The theme follows the light and the dark mode of Android, and the named fonts follow the font size of the system.
