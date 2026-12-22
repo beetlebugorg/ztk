@@ -3195,6 +3195,31 @@ test "canvas: the bbox of an arc has its ends and the sides that it passes (ztk#
     });
 }
 
+test "canvas: a rectangle or an oval with no outline and no fill has an inside (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create rectangle 20 20 100 100 -width 0; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create rectangle 20 20 100 100 -width 1; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "0 0",
+        },
+        .{
+            \\.c create rectangle 20 20 100 100 -fill {} -outline {}; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create oval 20 20 100 100 -fill {} -outline {}; list [ov 55 55 60 60] [near 60 60 1]
+            ,
+            "1 1",
+        },
+    });
+}
+
 test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
     var h: Harness = undefined;
     try h.init();
