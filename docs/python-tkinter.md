@@ -133,17 +133,17 @@ The tests of `Lib/test/test_tkinter` and `Lib/test/test_ttk` of CPython 3.14.8, 
 | test_tkinter.test_text | 31 | 29 | 31 | 30 | 30 |
 | test_tkinter.test_tkinter_pipe | 2 | 2 | 2 | 2 | 2 |
 | test_tkinter.test_variables | 25 | 22 | 25 | 22 | 22 |
-| test_tkinter.test_widgets | 676 | 421 | 675 | 474 | 487 |
-| test_ttk.test_extensions | 30 | 20 | 29 | 23 | 23 |
+| test_tkinter.test_widgets | 676 | 421 | 675 | 536 | 634 |
+| test_ttk.test_extensions | 30 | 20 | 29 | 25 | 25 |
 | test_ttk.test_style | 20 | 6 | 20 | 13 | 13 |
-| test_ttk.test_widgets | 348 | 204 | 348 | 257 | 261 |
-| Total | 1,412 | 907 | 1,410 | 1,063 | 1,080 |
+| test_ttk.test_widgets | 348 | 204 | 348 | 282 | 286 |
+| Total | 1,412 | 907 | 1,410 | 1,152 | 1,254 |
 
 A test with subtests counts once. The column Pass counts the lines `ok` of the verbose output, from a ReleaseFast build before the last canvas change of this page (the negative `xview moveto` of a canvas). The first run of the day, before the fixes of this work, passed 834.
 
 The columns of 9.0 and 9.1 come from `tools/libztk/cpython-tests.sh 9.0` and `9.1` (ztk#885): the tests of CPython 3.13.18, the Python of the Linux host, on a Debug build of libztk at each level, with the `_tkinter` of `tools/libztk/tkinter9.sh`. That release has 1,410 tests, so the column Tests at 9 differs from the 8.6 column in two files. `tests/libztk/tk9.py` checks the differences of Tcl/Tk 9 that a tkinter program sees: a read with `-profile strict`, `~` and `file home`, `set` in a namespace, the index arithmetic of listbox, text, and entry, `tk windowingsystem`, and a class name out of the BMP.
 
-On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 are skipped. Most failures on ztk are differences of ztk itself, the same with or without Python: an option value that `wish` rejects and ztk accepts, the text of an error, and a value that Tk gives as a list or a number and ztk gives as text.
+On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 are skipped. Most failures on ztk are differences of ztk itself, the same with or without Python: an option value that `wish` rejects and ztk accepts, the text of an error, and a value that Tk gives as a list or a number and ztk gives as text. An integer in an option that takes any value, such as `onvalue=3`, comes back as the string `'3'`, where Tk gives the int 3.
 
 ### Programs
 

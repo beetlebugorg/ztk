@@ -1,6 +1,8 @@
 # A widget-heavy window: 40 rows of label, entry, combobox, check, and
 # scale, a treeview with 500 rows, a text with 200 lines, and a notebook.
 # tools/libztk/bench.tcl runs it with --exit, which prints the time.
+# Then it checks that options of the widgets have the types of Tk
+# (ztk#885).
 import tkinter as tk, sys, time
 from tkinter import ttk
 t0 = time.perf_counter()
@@ -26,6 +28,27 @@ tx.pack(fill="both", expand=True)
 root.update()
 import resource
 print(f"built in {time.perf_counter() - t0:.3f} s rss {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss} KB", file=sys.stderr)
+
+def check(widget, option, want):
+    got = widget[option]
+    assert type(got) is type(want) and got == want, f"{widget.winfo_class()} -{option}: {got!r}, not {want!r}"
+
+check(e, "exportselection", 1)
+check(tx, "undo", 0)
+check(tk.Label(f1, borderwidth=3), "borderwidth", 3)
+check(tk.Scale(f1, from_=2.5, to=4), "from", 2.5)
+check(tk.Scale(f1, to=4), "to", 4.0)
+check(ttk.Scale(f1, to=4), "to", 4)
+check(tk.Button(f1, borderwidth=2.5), "borderwidth", 2.5)
+check(tk.Checkbutton(f1, offvalue=2.5), "offvalue", 2.5)
+# The text of a program stays a str, also when it looks like a number.
+check(tk.Checkbutton(f1, onvalue="3"), "onvalue", "3")
+check(tk.Button(f1, text="7"), "text", "7")
+check(ttk.Label(f1, text="7"), "text", "7")
+check(ttk.Combobox(f1, values=["a", "b", "c"]), "values", ("a", "b", "c"))
+check(tv, "columns", ("a", "b"))
+check(tk.Canvas(f1, width=30), "width", "30")
+print("types ok", file=sys.stderr)
 if "--exit" in sys.argv:
     root.destroy()
 else:

@@ -25,7 +25,8 @@
 #          download of libtommath 1.3.0.
 # For each build: `nm -u` of the module must list no Tcl or Tk name that
 # the libraries do not export, and hello.py, photo.py, version9.py, and tk9.py
-# must give the output of their .want files, with ZTK_HEADLESS=1.
+# must give the output of their .want files, with ZTK_HEADLESS=1. The type
+# checks of widgets.py must pass (ztk#885).
 #
 # TKINTER9_OUT=DIR keeps the plain _tkinter in DIR.
 # A python3 with no tkinter package gets the one of the same tag.
@@ -176,5 +177,10 @@ for build in plain brew; do
             timeout 60 "$py" "$py_file" 2>&1)"
         check "$level $build: $t.py" "$want" "$got"
     done
+    # The first line of widgets.py is a time, so only the last line counts.
+    echo "types ok" >"$tmp/widgets.want"
+    got="$(cd "$tmp" && ZTK_HEADLESS=1 ZTK_NO_ANIMATION=1 PYTHONPATH="$out${pkg:+:$pkg}" \
+        timeout 60 "$py" "$root/tests/libztk/widgets.py" --exit 2>&1 | tail -1)"
+    check "$level $build: the types of widgets.py" "$tmp/widgets.want" "$got"
 done
 exit $fail
