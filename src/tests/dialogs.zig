@@ -362,8 +362,7 @@ test "dialogs: a stub names each proc of the scripts, and loads them at the firs
         \\    foreach c [namespace children $ns] {lappend r {*}[AllProcs $c]}
         \\    return $r
         \\}
-        \\# Configure is a small proc that loads the scripts.
-        \\set before [lsearch -all -inline -not -exact [AllProcs ::] ::tk::fontchooser::Configure]
+        \\set before [AllProcs ::]
     );
     try t.expectEqualStrings("1 1", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
     // The first call of any of them loads all.
@@ -406,10 +405,19 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
         // A wrapper stays when another dialog loads the scripts.
         .{ "rename tk_messageBox orig; proc tk_messageBox args {lappend ::log wrap; orig {*}$args}; catch {tk_chooseColor -foo 1}; list [box tk_messageBox] $log", "ok wrap" },
         .{ "set r {}; foreach c {tk_messageBox tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk_dialog} {lappend r [info procs $c] [info args $c] [expr {[info body $c] ne {}}]}; set r", "tk_messageBox args 1 tk_chooseColor args 1 tk_getOpenFile args 1 tk_getSaveFile args 1 tk_chooseDirectory args 1 tk_dialog {w title text bitmap default args} 1" },
+        // The names of Tk on X11: a rename, and a wrapper that calls the
+        // other name of the same dialog.
+        .{ "rename ::tk::MessageBox orig; proc ::tk::MessageBox args {lappend ::log in; ::orig {*}$args}; list [box ::tk::MessageBox] $log", "ok in" },
+        .{ "proc tk_messageBox args {tailcall ::tk::MessageBox {*}$args}; box tk_messageBox", "ok" },
+        .{ "proc tk_chooseColor args {tailcall ::tk::dialog::color:: {*}$args}; string range [list [catch {tk_chooseColor -foo 1} e] $e] 0 18", "1 {bad option \"-foo" },
+        .{ "rename ::tk::dialog::file:: saved; string range [list [catch {saved open -foo 1} e] $e] 0 18", "1 {bad option \"-foo" },
+        // A part of a dialog under another name is an error, with no loop.
+        .{ "rename ::ztk::dialog::Wait w; list [catch {w} e] $e", "1 {the command \"w\" of the dialogs of ztk has another name}" },
         .{ "list [catch {tk_dialog .d} e] $e", "1 {wrong # args: should be \"tk_dialog w title text bitmap default ?arg ...?\"}" },
         .{ "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]", "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, or -type} tk_messageBox" },
     }) |c| {
         var h: Harness = undefined;
+        @import("../testing.zig").next_drawn_files = true;
         try h.init();
         defer h.deinit();
         _ = try h.eval(press);
@@ -421,4 +429,83 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
             return e;
         };
     }
+}
+
+test "dialogs: a proc of the script stays when another dialog loads the scripts (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    var names: std.ArrayListUnmanaged(u8) = .empty;
+    defer names.deinit(t.allocator);
+    try names.appendSlice(t.allocator, "set names {tk_messageBox tk_dialog tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk::fontchooser::Show tk::MessageBox tk::dialog::color:: tk::dialog::file::");
+    for (@import("../dialogs.zig").procs) |n| {
+        try names.append(t.allocator, ' ');
+        try names.appendSlice(t.allocator, n);
+    }
+    try names.append(t.allocator, '}');
+    _ = try h.eval(names.items);
+    // Each one is a proc that gives its own name. It runs in its
+    // namespace, and the load leaves no other command.
+    try t.expectEqualStrings("", try h.eval(
+        \\foreach n $names {proc ::$n args "list mine $n \[namespace current]"}
+        \\foreach n $names {set was($n) [::$n]}
+        \\::ztk::priv::loaddialogs
+        \\set bad {}
+        \\foreach n $names {if {[catch {::$n} r] || $r ne $was($n)} {lappend bad $n $r}}
+        \\foreach ns {:: ::tk ::tk::dialog::color ::tk::dialog::file ::ztk::dialog} {lappend bad {*}[info commands "${ns}::* kept"]}
+        \\set bad
+    ));
+}
+
+test "dialogs: a proc of the script stays after an error of another dialog (#2510)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("mine", try h.eval("proc tk_messageBox {args} {return mine}; catch {tk_chooseColor -title}; tk_messageBox"));
+    try t.expectEqualStrings("::ztk::dialog::ColorBox", try h.eval("info procs ::ztk::dialog::ColorBox"));
+}
+
+test "dialogs: a limit of the caller does not stop the load half way (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("proc ::ztk::dialog::Wait args {return mine}");
+    // Each limit ends the call at another place.
+    for ([_]u32{ 1, 5, 20, 200, 1000 }) |n| {
+        var buf: [96]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "catch {{ztk::limit -compute {d} {{tk_chooseColor -foo 1}}}}", .{n}));
+        try t.expectEqualStrings("mine", try h.eval("::ztk::dialog::Wait"));
+    }
+    // A memory limit can end the load, and the next call loads again.
+    for ([_]u32{ 1000, 20000, 60000, 200000 }) |n| {
+        var g: Harness = undefined;
+        try g.init();
+        defer g.deinit();
+        _ = try g.eval("proc ::ztk::dialog::Wait args {return mine}");
+        var buf: [96]u8 = undefined;
+        _ = try g.eval(try std.fmt.bufPrint(&buf, "catch {{ztk::limit -memory {d} {{tk_chooseColor -foo 1}}}}", .{n}));
+        try t.expectEqualStrings("mine", try g.eval("::ztk::dialog::Wait"));
+        try t.expectEqualStrings("1 {bad option \"-foo", try g.eval("string range [list [catch {tk_chooseColor -foo 1} e] $e] 0 18"));
+    }
+}
+
+test "dialogs: the file dialog calls the tk_messageBox of the script (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    const root = try std.fmt.allocPrint(t.allocator, "{s}/examples", .{build_options.repo_root});
+    defer t.allocator.free(root);
+    try ztcl.fsroot.setRoot(&h.it, root);
+    // As in the test filebox-7.2 of Tk 9.1, before and after the first use.
+    for (0..2) |_| try t.expectEqualStrings("1 {}", try h.eval(
+        \\set got {}; rename tk_messageBox saved; proc tk_messageBox args {set ::got $args}
+        \\after 10 {set ::ztk::dialog::fd(name) RUBBISH; .__tk_filedialog.bot.ok invoke; .__tk_filedialog.bot.cancel invoke}
+        \\set r [tk_getOpenFile -initialdir /]
+        \\rename tk_messageBox {}; rename saved tk_messageBox
+        \\list [string match *RUBBISH* $got] $r
+    ));
 }
