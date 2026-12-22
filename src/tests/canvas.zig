@@ -2782,7 +2782,7 @@ test "ztk::canvas: selection, move, scale by a handle, marquee, and the history"
     try t.expectEqualStrings("29 19 201 81", try h.eval("foreach {e x y} {press 161 61 motion 201 81 release 201 81} {ztk::canvas event .c $e $x $y 0}; .c bbox selected"));
     try t.expectEqualStrings("3 0", try h.eval("foreach {e x y} {press 290 190 motion 150 90 release 150 90} {ztk::canvas event .c $e $x $y 0}; list [ztk::canvas selection .c] [llength [.c find withtag ztk::marquee]]"));
     // An undo keeps the selection, and the handles follow.
-    try t.expectEqualStrings("10.0 10.0 50.0 50.0 3 194 94 246 146", try h.eval(".c history undo; .c history undo; list {*}[.c coords 1] [ztk::canvas selection .c] {*}[.c bbox ztk::handle]"));
+    try t.expectEqualStrings("10.0 10.0 50.0 50.0 3 195 95 246 146", try h.eval(".c history undo; .c history undo; list {*}[.c coords 1] [ztk::canvas selection .c] {*}[.c bbox ztk::handle]"));
     try t.expectEqualStrings("{Move Scale} 0", try h.eval(".c history steps"));
     try t.expectEqualStrings(".c Canvas . all 0", try h.eval("ztk::canvas select .c off; list {*}[bindtags .c] [llength [.c find withtag ztk::handle]]"));
 }
@@ -3637,6 +3637,51 @@ test "canvas: the bbox of a line has its miters (ztk#2502)" {
             \\.c create line 40 80 60 77 80 80 40 80 -width 10 -joinstyle miter; .c bbox all
             ,
             "29 66 91 91",
+        },
+    });
+}
+
+test "canvas: the bbox of a point polygon and of a flat rectangle (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create polygon 50 50 -outline {}; .c bbox all
+            ,
+            "49 49 51 51",
+        },
+        .{
+            \\.c create polygon 50 50 -outline red -width 4; .c bbox all
+            ,
+            "47 47 53 53",
+        },
+        .{
+            \\.c create rectangle 10 10 10 10; .c bbox all
+            ,
+            "9 9 12 12",
+        },
+        .{
+            \\.c create rectangle 10 10 10 40 -width 0; .c bbox all
+            ,
+            "10 10 11 40",
+        },
+        .{
+            \\.c create oval 108.8 94 141 150.7 -width 2; .c bbox all
+            ,
+            "108 93 142 152",
+        },
+        .{
+            \\.c create rectangle 12 73 124 173.35; .c bbox all
+            ,
+            "11 72 125 174",
+        },
+        .{
+            \\.c create rectangle 182 146 182 199; .c bbox all
+            ,
+            "181 145 184 200",
+        },
+        .{
+            \\set r {}; foreach w {0 0.4 1 1.4 1.6 2 2.4 2.5 2.8 3 3.6 4 4.6} {.c create polygon 50 50 100 50 75 90 -width $w -outline red; lappend r [lindex [.c bbox all] 0]; .c delete all}; set r
+            ,
+            "49 49 48 48 48 48 48 47 47 47 47 47 46",
         },
     });
 }

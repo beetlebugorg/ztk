@@ -1018,7 +1018,8 @@ fn paintCanvas(w: *Widget, b: *scene.Builder) anyerror!void {
         } else oi2.next() orelse break;
         if (effState(w, item) == .hidden or layers_mod.onScreen(w, item)) continue;
         const bx = itemBox(w, item) orelse continue;
-        if (@as(f64, @floatFromInt(bx[2])) < region[0] or @as(f64, @floatFromInt(bx[0])) > region[2] or @as(f64, @floatFromInt(bx[3])) < region[1] or @as(f64, @floatFromInt(bx[1])) > region[3]) continue;
+        // The box rounds to pixels, so the paint can reach past it by less than one.
+        if (@as(f64, @floatFromInt(bx[2])) + 1 < region[0] or @as(f64, @floatFromInt(bx[0])) - 1 > region[2] or @as(f64, @floatFromInt(bx[3])) + 1 < region[1] or @as(f64, @floatFromInt(bx[1])) - 1 > region[3]) continue;
         in_view += 1;
         if (can_anim) if (findItemAnim(app, w, item.id)) |ia| {
             if (try paintAnimated(&pt, item, ia, now)) continue;

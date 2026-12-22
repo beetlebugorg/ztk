@@ -957,6 +957,13 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             if (coords.len < 4) return null;
             const c = corners(coords);
             const bloat: f64 = if (a.outline == null) 0 else @floor((width + 1) / 2);
+            if (a.transform == null) {
+                // Each edge at its nearest pixel. A box with no width or no
+                // height has one pixel, as in wish.
+                const x: [2]f64 = .{ @floor(c[0] + 0.5), @floor(c[2] + 0.5) };
+                const y: [2]f64 = .{ @floor(c[1] + 0.5), @floor(c[3] + 0.5) };
+                return .{ fl(x[0] - bloat), fl(y[0] - bloat), fl(@max(x[1], x[0] + 1) + bloat), fl(@max(y[1], y[0] + 1) + bloat) };
+            }
             return .{ fl(c[0] - bloat), fl(c[1] - bloat), cl(c[2] + bloat), cl(c[3] + bloat) };
         },
         .arc => {
@@ -1012,13 +1019,17 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
-            if (coords.len < 4) return null;
-            var b = boxOfPoints(coords);
-            if (a.outline != null) {
-                const wd: i32 = @intFromFloat(@floor((width + 1) / 2));
+            if (coords.len < 2) return null;
+            // A last point on the first one closes the polygon and is not
+            // a corner of its own.
+            const n = coords.len;
+            const open = if (n > 2 and coords[0] == coords[n - 2] and coords[1] == coords[n - 1]) coords[0 .. n - 2] else coords;
+            var b = boxOfPoints(open);
+            if (a.outline != null and width > 0) {
+                const wd: i32 = @divTrunc(@as(i32, @intFromFloat(@floor(width + 0.5))) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            if (a.outline != null and a.join == .miter) includeMiters(&b, coords, width, true);
+            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
