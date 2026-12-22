@@ -99,6 +99,48 @@ test "ttk2: values of the scale, the scrollbar, the spin box, and the progress b
     });
 }
 
+test "ttk2: a drag after a press that the list used selects no part of the text (ztk#2513)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc sel {} {
+        \\    if {![.c selection present]} {return none}
+        \\    return "[.c index sel.first] [.c index sel.last]"
+        \\}
+        \\proc ev {event x y} {event generate .c $event -x $x -y $y; update}
+        \\ttk::combobox .c -state readonly -width 12 -values {{1 conical (nun, ogival)} {2 can (cylindrical)}}
+        \\pack .c
+        \\update
+        \\set mid [expr {[winfo height .c] / 2}]
+        \\set row [expr {[winfo height .c] + 14}]
+    );
+    // The press on the row picks it, and the drag before the release changes nothing.
+    _ = try h.eval("ev <Button-1> 20 $mid; ev <ButtonRelease-1> 20 $mid; ev <Button-1> 30 $row");
+    try t.expectEqualStrings("1 conical (nun, ogival)", try h.eval(".c get"));
+    try t.expectEqualStrings("0 23", try h.eval("sel"));
+    _ = try h.eval("ev <B1-Motion> 60 $row");
+    try t.expectEqualStrings("0 23", try h.eval("sel"));
+    _ = try h.eval("ev <ButtonRelease-1> 60 $row");
+    try t.expectEqualStrings("0 23", try h.eval("sel"));
+    // A press, a drag, and a release from the field to a row pick it also.
+    _ = try h.eval(".c set {2 can (cylindrical)}; ev <Button-1> 20 $mid; ev <B1-Motion> 60 $row; ev <ButtonRelease-1> 60 $row");
+    try t.expectEqualStrings("0 23", try h.eval("sel"));
+    // The press that closes the list keeps its drag.
+    _ = try h.eval(".c selection clear; ev <Button-1> 20 $mid; ev <ButtonRelease-1> 20 $mid; ev <Button-1> 20 $mid; ev <B1-Motion> 70 $mid; ev <ButtonRelease-1> 70 $mid");
+    try t.expectEqualStrings("none", try h.eval("sel"));
+    // An editable combobox keeps the drag select of its text.
+    _ = try h.eval(".c configure -state normal; ev <Button-1> 12 $mid; ev <B1-Motion> 60 $mid; ev <ButtonRelease-1> 60 $mid");
+    try t.expectEqualStrings("1", try h.eval(".c selection present"));
+    // A callback of the pick destroys the combobox before the release: the
+    // next move with the button up goes to the entry of another combobox.
+    _ = try h.eval("ttk::combobox .d; pack .d; .c configure -state readonly; update; bind .c <<ComboboxSelected>> {destroy .c}");
+    _ = try h.eval("ev <Button-1> 20 $mid; ev <ButtonRelease-1> 20 $mid; ev <Button-1> 30 $row");
+    try t.expectEqualStrings("0", try h.eval("winfo exists .c"));
+    try t.expectEqualStrings("0", try h.eval("::ztk::priv::combo hover .d 5 5"));
+    try t.expectEqualStrings("0", try h.eval("::ztk::priv::combo motion .d 5 5"));
+}
+
 test "ttk2: the combobox, its list with the keys and the pointer, and <<ComboboxSelected>>" {
     var h: Harness = undefined;
     try h.init();

@@ -76,6 +76,10 @@ pub const Popdown = struct {
     timer: ?loop_mod.TimerId = null,
     /// A press opened the list and the button is still down.
     drag: bool = false,
+    /// The list or a readonly field used the last press. The drag and the
+    /// release after it are no drag of the entry, also when the press
+    /// closed the list.
+    held: bool = false,
 };
 
 const move_dur_us: i64 = 150_000;
@@ -420,7 +424,7 @@ fn clear(app: *App) void {
         w.state.pressed = false;
         if (w.alive()) w.toplevel().invalidate(.{ .style = false, .measure = false, .layout = false, .paint = true });
     }
-    pd.* = .{};
+    pd.* = .{ .held = pd.held };
 }
 
 /// Sets the text from a row, closes the list, and sends `<<ComboboxSelected>>`.
@@ -604,7 +608,7 @@ fn paintBody(app: *App, w: *Widget, b: *scene.Builder) !void {
 
 // ---- Input ----
 
-const Action = enum { press, motion, release, wheel, down, up, @"return", escape, pick };
+const Action = enum { press, motion, hover, release, wheel, down, up, @"return", escape, pick };
 
 /// `::ztk::priv::combo action path ?X Y?`. It gives 1 when the list
 /// used the event, so the binding of the entry does not run.
@@ -616,7 +620,27 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     const act = std.meta.stringToEnum(Action, try it.str(argv[1])) orelse return it.fail("bad action", .{});
     const w = app.find(try it.str(argv[2])) orelse return .{ .int = 0 };
     if (w.class != &class) return .{ .int = 0 };
-    if (act != .pick and tkPopdown(w)) return try tkAction(w, act, argv);
+    const used = if (act != .pick and tkPopdown(w)) try tkAction(w, act, argv) else try listAction(w, act, argv);
+    const pd = &app.popdown;
+    switch (act) {
+        .press => pd.held = used.int != 0,
+        .motion => if (pd.held) return .{ .int = 1 },
+        // The button is up. A callback of the press can take the release
+        // in a nested loop, or destroy the widget before the release.
+        .hover => pd.held = false,
+        .release => {
+            defer pd.held = false;
+            if (pd.held) return .{ .int = 1 };
+        },
+        else => {},
+    }
+    return used;
+}
+
+/// The actions of the drawn list, of the sheet, and of the native list.
+fn listAction(w: *Widget, act: Action, argv: []const Value) ztcl.Error!Value {
+    const app = w.app;
+    const it = app.it;
     const pd = &app.popdown;
     const open = pd.widget == w and !pd.closing;
     const count = if (open or act == .press or act == .down) (try values(w)).len else 0;
@@ -628,7 +652,7 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             try select(w, row);
             return .{ .int = 1 };
         },
-        .press, .motion, .release => {
+        .press, .motion, .hover, .release => {
             if (argv.len < 5) return .{ .int = 0 };
             const x: i32 = @intCast(std.math.clamp(try it.int(argv[3]), -1 << 24, 1 << 24));
             const y: i32 = @intCast(std.math.clamp(try it.int(argv[4]), -1 << 24, 1 << 24));
@@ -657,7 +681,7 @@ fn cmdCombo(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             if (!open) return .{ .int = 0 };
             const g = geo(w, count);
             const row = rowAt(g, pd.top, count, x, y);
-            if (act == .motion) {
+            if (act == .motion or act == .hover) {
                 if (row) |r| if (r != pd.active) {
                     pd.active = r;
                     repaint(w);
@@ -762,7 +786,7 @@ pub fn register(app: *App) !void {
     try entry.bindClass(app, "TCombobox");
     // The list goes first: the binding of the entry runs when the list did not use the event.
     _ = try it.eval(
-        \\foreach {ttk_event ttk_act ttk_args} {<Button-1> press {%x %y} <B1-Motion> motion {%x %y} <Motion> motion {%x %y} <ButtonRelease-1> release {%x %y} <MouseWheel> wheel %D} {
+        \\foreach {ttk_event ttk_act ttk_args} {<Button-1> press {%x %y} <Double-Button-1> press {%x %y} <Triple-Button-1> press {%x %y} <Shift-Button-1> press {%x %y} <B1-Motion> motion {%x %y} <Motion> hover {%x %y} <ButtonRelease-1> release {%x %y} <MouseWheel> wheel %D} {
         \\    bind TCombobox $ttk_event "if {!\[::ztk::priv::combo $ttk_act %W $ttk_args\]} {\n[bind TCombobox $ttk_event]\n}"
         \\}
         \\unset ttk_event ttk_act ttk_args
