@@ -2619,7 +2619,7 @@ fn blockHeight(item: *const Item) i32 {
 
 // ---- The class bindings ----
 
-const Action = enum { press, shift, control, double, motion, release, leave, key, toggle };
+const Action = enum { press, shift, control, double, motion, release, leave, key, toggle, space };
 
 /// `::ztk::priv::treeview action path ?args?`
 fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2670,7 +2670,13 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
                     const indent = indentOf(w);
                     const on_arrow = h.region == .tree and h.x_in >= levelPx(h.depth, indent) and h.x_in < levelPx(h.depth + 1, indent) and item.children.items.len > 0;
                     if (act == .double) {
-                        if (item.children.items.len > 0) try toggle(w, item);
+                        if (item.children.items.len > 0) {
+                            try toggle(w, item);
+                        } else if (it.tcl9() and !nav9.cellMode(w)) {
+                            // At 9.1 the item becomes the selection, also
+                            // after a click with Shift.
+                            try choose(w, item, .set);
+                        }
                         return Value.empty;
                     }
                     if (on_arrow and act == .press) {
@@ -2703,7 +2709,24 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         .toggle => {
             if (disabled) return Value.empty;
-            if (d.focus) |f| if (f.children.items.len > 0) try toggle(w, f);
+            const f = d.focus orelse return Value.empty;
+            if (f.children.items.len > 0) {
+                try toggle(w, f);
+            } else if (it.tcl9() and !nav9.cellMode(w)) {
+                // Return on an item with no children selects it at 9.1.
+                _ = see(w, f);
+                if (selectMode(w) != 0) try choose(w, f, .set);
+            }
+        },
+        // The space key. At 9.1 it works with `-selectmode extended` only,
+        // and the item comes into view.
+        .space => {
+            const f = d.focus orelse return Value.empty;
+            const nine = it.tcl9() and !nav9.cellMode(w);
+            if (nine and selectMode(w) != 2) return Value.empty;
+            if (nine) _ = see(w, f);
+            repaint(w);
+            setSel(w, f, !f.sel);
         },
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
@@ -2751,8 +2774,9 @@ pub fn choose(w: *Widget, item: *Item, how: Choose) ztcl.Error!void {
     d.range_end = item;
 }
 
-/// Selects the rows from one item to another. Gives false when one of
-/// them does not show.
+/// Selects the items from one row to another, with the hidden items below
+/// a closed item before the last row, as `wish` does. Gives false when
+/// one of the two does not show.
 pub fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
@@ -2760,8 +2784,20 @@ pub fn selectRange(w: *Widget, a: *Item, b: *Item) ztcl.Error!bool {
     const from = std.mem.indexOfScalar(*Item, rs, a) orelse return false;
     const to = std.mem.indexOfScalar(*Item, rs, b) orelse return false;
     clearSel(w);
-    for (rs[@min(from, to) .. @max(from, to) + 1]) |x| setSel(w, x, true);
+    const last = @max(from, to);
+    for (rs[@min(from, to)..last]) |x| {
+        setSel(w, x, true);
+        if (!x.open) selectBelow(w, x);
+    }
+    setSel(w, rs[last], true);
     return true;
+}
+
+fn selectBelow(w: *Widget, item: *Item) void {
+    for (item.children.items) |c| {
+        setSel(w, c, true);
+        selectBelow(w, c);
+    }
 }
 
 /// Opens or closes an item, with `<<TreeviewOpen>>` before an open and
@@ -2819,6 +2855,16 @@ pub fn dropDetachedFocus(w: *Widget) void {
     };
 }
 
+/// Left and Right that close or open an item select it, unless a script of
+/// `<<TreeviewOpen>>` or `<<TreeviewClose>>` deleted it.
+fn toggleSelect(w: *Widget, item: *Item) ztcl.Error!void {
+    const id = try w.app.it.alloc().dupe(u8, item.id);
+    try toggle(w, item);
+    if (!w.alive()) return;
+    const again = data(w).items.get(id) orelse return;
+    if (selectMode(w) != 0) try choose(w, again, .set);
+}
+
 fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
     const d = data(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -2835,22 +2881,16 @@ fn keynav(w: *Widget, key: []const u8, extend: bool) ztcl.Error!void {
         next = if (at) |k| rs[@min(k + 1, rs.len - 1)] else rs[0];
     } else if (eq(u8, key, "left")) {
         const c = cur orelse return;
-        if (c.open and c.children.items.len > 0) {
-            try toggle(w, c);
-            return;
-        }
+        if (c.open and c.children.items.len > 0) return toggleSelect(w, c);
         if (c.parent) |p| if (p != d.root) {
             next = p;
         };
     } else if (eq(u8, key, "right")) {
         const c = cur orelse return;
         if (c.children.items.len > 0) {
-            if (!c.open) {
-                try toggle(w, c);
-                return;
-            }
+            if (!c.open) return toggleSelect(w, c);
             next = c.children.items[0];
-        }
+        } else next = c;
     } else if (eq(u8, key, "home")) {
         next = rs[0];
     } else if (eq(u8, key, "end")) {
@@ -2889,7 +2929,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
         \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
         \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
-        \\bind Treeview <Key-space> {if {[%W focus] ne ""} {%W selection toggle [list [%W focus]]}}
+        \\bind Treeview <Key-space> {::ztk::priv::treeview space %W}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
         \\bind Treeview <Shift-MouseWheel> {%W xview scroll [expr {-%D / 4.0}] units}
