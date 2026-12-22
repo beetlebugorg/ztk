@@ -255,6 +255,46 @@ test "callback: a tag binding of a treeview that deletes its own item" {
     , "{1 3} {}");
 }
 
+test "callback: a treeview sort whose -command deletes items" {
+    try expectScript(true,
+        \\ttk::treeview .t -columns c
+        \\foreach p {p1 p2 p3} {
+        \\    .t insert {} end -id $p -values $p
+        \\    foreach i {x3 x1 x2} {.t insert $p end -id $p$i -values $i}
+        \\}
+        \\proc cmp {a b} {
+        \\    if {[string match x* $a] && [.t exists p2]} {.t delete {p2 p3}; set ::z [string repeat Q 200]}
+        \\    string compare $a $b
+        \\}
+        \\list [catch {.t sort {} -column c -recurse -command cmp}] [.t children {}] [.t children p1]
+    , "0 p1 {p1x1 p1x2 p1x3}");
+}
+
+// wish 9.1.0 shows the deleted item and ends with a segmentation fault.
+test "callback: a treeview sort whose -command deletes an empty item" {
+    try expectScript(true,
+        \\ttk::treeview .t -columns c
+        \\.t insert {} end -id holder -values h
+        \\.t insert holder end -id other -values other
+        \\.t insert {} end -id e1 -text emptyitem -values {{}}
+        \\foreach i {x3 x1 x2} {.t insert {} end -id $i -values $i}
+        \\proc cmp {a b} {
+        \\    if {[.t exists e1]} {.t delete e1; .t move other {} end; set ::z [string repeat Q 300]}
+        \\    string compare $a $b
+        \\}
+        \\list [catch {.t sort {} -column c -ignoreempty -command cmp}] [.t children {}]
+    , "0 {holder x1 x2 x3 other}");
+}
+
+test "callback: a treeview sort whose -command destroys the treeview" {
+    try expectScript(true,
+        \\ttk::treeview .t -columns c
+        \\foreach i {x3 x1 x2} {.t insert {} end -id $i -values $i}
+        \\proc cmp {a b} {destroy .t; string compare $a $b}
+        \\list [catch {.t sort {} -column c -recurse -command cmp}] [winfo exists .t]
+    , "0 0");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
