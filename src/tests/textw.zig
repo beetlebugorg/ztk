@@ -1227,3 +1227,17 @@ test "textw: undo and redo after an embedded window use the range of the edit (z
         .{ ".t edit redo; .t get 1.0 end", "\n" },
     });
 }
+
+test "textw: display lines of a view with no line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t configure -endline 1; update");
+    try expectEvals(&h, &.{
+        .{ ".t index \"1.0 -6 display lines\"", "1.0" },
+        .{ ".t index \"1.0 +2 display lines\"", "1.0" },
+        .{ ".t configure -endline {}; .t insert end one\\ntwo\\nthree; .t configure -startline 2 -endline 2; .t index \"1.0 -2 display lines\"", "1.0" },
+        .{ ".t configure -endline 3; .t index \"1.0 -2 display lines\"", "1.0" },
+        .{ ".t configure -endline 2; focus -force .t; update; foreach k {Up Down Left Right Home End Prior Next Shift-Up} {event generate .t <$k>; update}; .t index insert", "1.0" },
+    });
+}

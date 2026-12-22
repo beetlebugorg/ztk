@@ -1,0 +1,1 @@
+- **`text` with `-startline` equal to `-endline`** (ztk#2503): an index with `display lines` gives 1.0, as in Tk. It gave a panic or an index before the view.

@@ -757,6 +757,8 @@ fn displayMove(ptr: *anyopaque, op: index.Display, p: Pos, n: i64) Pos {
         .lineend => textview.displayEdge(w, p, true),
         .lines => blk: {
             if (n == 0) break :blk p;
+            // A view with no line has only its start.
+            if (d.buf.lineCount() <= d.buf.first) break :blk d.buf.start();
             const m: i32 = @intCast(std.math.clamp(n, -(1 << 30), 1 << 30));
             // `end` is at x 0 of a display line after the last one.
             if (p.line >= d.buf.lineCount()) {

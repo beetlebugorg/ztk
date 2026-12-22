@@ -1144,6 +1144,7 @@ pub fn displayEdge(w: *Widget, p: Pos, end: bool) Pos {
 /// the x offset `goal`.
 pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
     const d = text.data(w);
+    if (d.buf.lineCount() <= d.buf.first) return d.buf.start();
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
     defer arena.deinit();
     const a = arena.allocator();
@@ -1157,7 +1158,7 @@ pub fn moveLines(w: *Widget, p: Pos, n: i32, goal: i32) Pos {
         if (left < 0) {
             if (k > 0) {
                 k -= 1;
-            } else if (line > 0) {
+            } else if (line > d.buf.first) {
                 line = tl.headOf(w, line - 1);
                 para = layoutLine(w, line, a) catch return p;
                 k = @as(i64, @intCast(para.lines.len)) - 1;
