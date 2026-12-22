@@ -1049,8 +1049,7 @@ pub const X11 = struct {
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const x = self(ptr);
-        for (x.queued.items) |e| x.handle(&e);
-        x.queued.clearRetainingCapacity();
+        x.handleQueued();
         while (true) {
             const got = x.fill(32, 0) catch {
                 x.lost();
@@ -1060,6 +1059,7 @@ pub const X11 = struct {
             const e = x.in.items[0..32].*;
             x.consume(32);
             x.handle(&e);
+            x.handleQueued();
         }
         if (x.frameLeftUs()) |l| if (l == 0) {
             x.last_frame_us = nowUs();
@@ -1070,6 +1070,16 @@ pub const X11 = struct {
         };
         try out.appendSlice(gpa, x.events.items);
         x.events.clearRetainingCapacity();
+    }
+
+    /// Handles the events of `queued` in their order, until none is left.
+    /// A handler that reads a reply (`dndPosition`) adds the events before
+    /// the reply to the list, so each event leaves the list first.
+    fn handleQueued(x: *X11) void {
+        while (x.queued.items.len > 0) {
+            const e = x.queued.orderedRemove(0);
+            x.handle(&e);
+        }
     }
 
     fn mods(state: u16) Mods {
@@ -1911,4 +1921,103 @@ test "x11: the data of a drop, and a uri-list of links that becomes text" {
     const t = try dropData(gpa, .text, "hi", both);
     defer gpa.free(t.data);
     try std.testing.expectEqualStrings("hi", t.data);
+}
+
+/// A fake X server on a socket pair, for the drags: the test puts the
+/// replies and the events.
+const FakeServer = struct {
+    x: *X11,
+    fd: i32,
+    win: Window = .{ .size = .{ .w = 200, .h = 100 }, .scale = 1 },
+    xw: XWin = undefined,
+
+    fn init(f: *FakeServer) !void {
+        var fds: [2]i32 = undefined;
+        if (X11.isErr(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) return error.NoSocket;
+        const x = try std.testing.allocator.create(X11);
+        x.* = .{ .gpa = std.testing.allocator, .fd = fds[0], .opts = .{ .display = ":0" }, .root = 1, .sel_win = 0x500, .sel_prop = 400, .targets = 401, .incr = 402, .utf8_string = 313 };
+        x.dnd = .{
+            .aware = 300,
+            .enter = 301,
+            .position = 302,
+            .status = 303,
+            .leave = 304,
+            .drop = 305,
+            .finished = 306,
+            .selection = 307,
+            .type_list = 308,
+            .action_copy = 309,
+            .uri_list = 310,
+            .text_utf8 = 311,
+            .text_plain = 312,
+            .utf8_string = 313,
+        };
+        f.* = .{ .x = x, .fd = fds[1] };
+        f.xw = .{ .owner = x, .win = &f.win, .xid = 0x501, .gc = 0, .atlas = Atlas.init(std.testing.allocator), .drop_types = .{ .files = true, .text = true } };
+        try x.wins.append(x.gpa, &f.xw);
+    }
+
+    fn deinit(f: *FakeServer) void {
+        _ = linux.close(f.fd);
+        f.x.wins.clearRetainingCapacity();
+        f.xw.atlas.deinit();
+        f.x.deinit();
+    }
+
+    fn put(f: *FakeServer, b: []const u8) !void {
+        if (linux.write(f.fd, b.ptr, b.len) != b.len) return error.ShortWrite;
+    }
+
+    /// The reply of TranslateCoordinates to the request `seq`.
+    fn point(f: *FakeServer, seq: u16, px: i16, py: i16) !void {
+        var r: [32]u8 = @splat(0);
+        r[0] = 1;
+        std.mem.writeInt(u16, r[2..4], seq, .little);
+        std.mem.writeInt(i16, r[12..14], px, .little);
+        std.mem.writeInt(i16, r[14..16], py, .little);
+        try f.put(&r);
+    }
+
+    fn message(f: *FakeServer, typ: u32, l: [5]u32) !void {
+        try f.put(&xdnd.clientMessage(f.xw.xid, typ, l));
+    }
+
+    fn poll(f: *FakeServer, out: *std.ArrayListUnmanaged(Event)) !void {
+        out.clearRetainingCapacity();
+        try X11.vPoll(f.x, std.testing.allocator, out);
+    }
+};
+
+test "x11: the events that come during the handler of a queued event stay in order" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    // An enter, a position, and a LeaveNotify wait in the list. The
+    // position reads a reply, and 41 events are in front of it.
+    var pointer: [32]u8 = @splat(0);
+    pointer[0] = 8;
+    std.mem.writeInt(u32, pointer[12..16], f.xw.xid, .little);
+    const position: [5]u32 = .{ 0x600, 0, 0, 0, d.action_copy };
+    try f.x.queued.append(f.x.gpa, xdnd.clientMessage(f.xw.xid, d.enter, .{ 0x600, 5 << 24, d.uri_list, 0, 0 }));
+    try f.x.queued.append(f.x.gpa, xdnd.clientMessage(f.xw.xid, d.position, position));
+    try f.x.queued.append(f.x.gpa, pointer);
+    try f.message(d.position, position);
+    var focus: [32]u8 = @splat(0);
+    focus[0] = 9;
+    std.mem.writeInt(u32, focus[4..8], f.xw.xid, .little);
+    for (0..40) |_| try f.put(&focus);
+    try f.point(2, 10, 20);
+    try f.point(4, 11, 20);
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 43), out.items.len);
+    try t.expectEqual(event.DropPhase.enter, out.items[0].drop.phase);
+    try t.expect(out.items[1] == .leave);
+    try t.expectEqual(event.DropPhase.over, out.items[2].drop.phase);
+    try t.expectEqual(@as(f32, 11), out.items[2].drop.x);
+    for (out.items[3..]) |e| try t.expect(e == .focus);
+    try t.expectEqual(@as(usize, 0), f.x.queued.items.len);
 }
