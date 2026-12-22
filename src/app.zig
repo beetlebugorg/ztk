@@ -181,6 +181,8 @@ pub const App = struct {
     /// errors of the same pass of the event loop are dropped, as Tcl drops
     /// the errors of its queue.
     bg_drop: bool = false,
+    /// The errors of bindings that wait for the idle time.
+    bg_queue: std.ArrayList(Waiting) = .empty,
     styles: style_mod.StyleSet,
     /// The themes and the settings of `ttk::style`.
     ttk: @import("ttk/style.zig").Data = .{},
@@ -934,6 +936,8 @@ pub const App = struct {
         }
         if (app.it.user == @as(?*anyopaque, app)) app.it.user = null;
         app.loop.deinit();
+        for (app.bg_queue.items) |e| e.free(app.gpa);
+        app.bg_queue.deinit(app.gpa);
         app.styles.deinit();
         app.ttk.deinit(app.gpa);
         app.bindings.deinit();
@@ -3142,6 +3146,71 @@ pub const App = struct {
         app.reportBackground();
     }
 
+    /// An error that waits: its text parts, owned by the App allocator.
+    const Waiting = struct {
+        msg: []u8,
+        opts: []u8,
+        info: []u8,
+        code: []u8,
+
+        fn free(e: Waiting, gpa: std.mem.Allocator) void {
+            for ([_][]u8{ e.msg, e.opts, e.info, e.code }) |s| gpa.free(s);
+        }
+    };
+
+    /// `backgroundError` in the idle time: the script that ran the event
+    /// goes on first, as in Tk.
+    pub fn backgroundErrorLater(app: *App, e: ztcl.Error) void {
+        if (e != error.TclError) return;
+        app.it.finishError() catch return;
+        // With no memory for the list, the error is reported now.
+        app.queueError() catch app.reportBackground();
+    }
+
+    fn queueError(app: *App) !void {
+        const it = app.it;
+        const gpa = app.gpa;
+        const msg = try gpa.dupe(u8, try it.str(it.result));
+        errdefer gpa.free(msg);
+        const opts = try gpa.dupe(u8, try it.str(try errorOptions(it)));
+        errdefer gpa.free(opts);
+        const info = try gpa.dupe(u8, try it.str(it.last_info));
+        errdefer gpa.free(info);
+        const code = try gpa.dupe(u8, try it.str(it.err.code));
+        errdefer gpa.free(code);
+        try app.bg_queue.append(gpa, .{ .msg = msg, .opts = opts, .info = info, .code = code });
+        // One idle call reports all the errors that wait.
+        if (app.bg_queue.items.len > 1) return;
+        errdefer _ = app.bg_queue.pop();
+        _ = try app.loop.addNativeIdle(reportWaiting, app);
+    }
+
+    fn reportWaiting(ctx: ?*anyopaque) void {
+        const app: *App = @ptrCast(@alignCast(ctx.?));
+        const it = app.it;
+        // The handler can queue more errors: they get an idle call of their own.
+        var list = app.bg_queue;
+        app.bg_queue = .empty;
+        defer {
+            for (list.items) |e| e.free(app.gpa);
+            list.deinit(app.gpa);
+        }
+        for (list.items) |e| {
+            if (app.bg_drop) return;
+            const a = it.alloc();
+            const msg = a.dupe(u8, e.msg) catch return;
+            const opts = a.dupe(u8, e.opts) catch return;
+            const info = a.dupe(u8, e.info) catch return;
+            const code = a.dupe(u8, e.code) catch return;
+            // A handler of `interp bgerror` gets them in the options only.
+            if (it.bg_handler == null) {
+                it.setVar("::errorInfo", .{ .str = info }) catch {};
+                it.setVar("::errorCode", .{ .str = code }) catch {};
+            }
+            app.callBackground(.{ .str = msg }, .{ .str = opts });
+        }
+    }
+
     fn finishedBackgroundError(app: *App, e: ztcl.Error) void {
         if (e != error.TclError) return;
         app.reportBackground();
@@ -3150,21 +3219,27 @@ pub const App = struct {
     /// Calls the handler of a finished error: `interp bgerror`, `bgerror`,
     /// or the trace on the error output.
     fn reportBackground(app: *App) void {
+        app.callBackground(app.it.result, errorOptions(app.it) catch return);
+    }
+
+    /// The options of the last error, in the order of `Caught.options` of ztcl.
+    fn errorOptions(it: *ztcl.Interp) !ztcl.Value {
+        return ztcl.value.newList(it.alloc(), &.{
+            .{ .str = "-code" },       .{ .int = 1 },
+            .{ .str = "-level" },      .{ .int = 0 },
+            .{ .str = "-errorstack" }, it.err.last_stack,
+            .{ .str = "-errorcode" },  it.err.code,
+            .{ .str = "-errorinfo" },  it.last_info,
+            .{ .str = "-errorline" },  .{ .int = it.err.line },
+        });
+    }
+
+    fn callBackground(app: *App, msg: ztcl.Value, opts: ztcl.Value) void {
         const it = app.it;
         if (app.bg_drop) return;
         if (it.bg_handler) |handler| {
             const a = it.alloc();
-            // The order of `Caught.options` of ztcl.
-            const opts = ztcl.value.newList(a, &.{
-                .{ .str = "-code" },       .{ .int = 1 },
-                .{ .str = "-level" },      .{ .int = 0 },
-                .{ .str = "-errorstack" }, it.err.last_stack,
-                .{ .str = "-errorcode" },  it.err.code,
-                .{ .str = "-errorinfo" },  it.last_info,
-                .{ .str = "-errorline" },  .{ .int = it.err.line },
-            }) catch return;
             const prefix = it.list(.{ .str = handler }) catch return;
-            const msg = it.result;
             var words: std.ArrayListUnmanaged(ztcl.Value) = .empty;
             words.ensureTotalCapacity(a, prefix.len + 2) catch return;
             words.appendSlice(a, prefix) catch return;
@@ -3190,7 +3265,6 @@ pub const App = struct {
             }
             return;
         }
-        const msg = it.result;
         // The default `bgerror` of ztk writes the trace, as the lines
         // below do, so only a command of the script, or the `tkerror` of
         // the script that the default calls, gets a call.
