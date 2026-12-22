@@ -10,6 +10,7 @@ const std = @import("std");
 const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
+const items = @import("items.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
@@ -86,8 +87,9 @@ fn hitOne(w: *Widget, item: *ItemT, x: f64, y: f64, halo: f64, flags: HitFlags) 
     // A locked layer: no pick and no events, but it draws.
     if (!flags.disabled and @import("layers.zig").locked(w, item)) return false;
     if (item.type == .window) return false;
-    const b = itemBox(w, item) orelse return false;
-    if (x < @as(f64, @floatFromInt(b[0])) - halo or x > @as(f64, @floatFromInt(b[2])) + halo or y < @as(f64, @floatFromInt(b[1])) - halo or y > @as(f64, @floatFromInt(b[3])) + halo) return false;
+    const b = @import("search.zig").hitBox(w, item) orelse return false;
+    // The box rounds to pixels, so the shape can reach past it by less than one.
+    if (items.boxDist(b, x, y) > halo + 1) return false;
     return itemDist(w, item, x, y) <= halo;
 }
 
@@ -154,6 +156,12 @@ fn bindsPress(w: *Widget, item: *ItemT) bool {
     return d.bindings.match(id, &ev) != null;
 }
 
+/// The box of an item with `-activewidth` changes when the item becomes the
+/// current item, and when it stops being it.
+fn activeBox(w: *Widget, item: *ItemT) void {
+    if (item.style.attr.active_width > 0) @import("extent.zig").markStale(w, item);
+}
+
 /// Picks the current item again, and sends Leave and Enter for a change.
 fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = dataOf(w);
@@ -165,10 +173,14 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
         runItem(w, old, &lv);
         if (!w.alive()) return;
         // The Leave binding can delete the item.
-        if (d.current == old) d.current = null;
+        if (d.current == old) {
+            d.current = null;
+            activeBox(w, old);
+        }
     }
     d.current = new;
     if (new) |n| {
+        activeBox(w, n);
         var en = ev.*;
         en.type = .enter;
         runItem(w, n, &en);

@@ -777,6 +777,39 @@ fn boxOfPoints(c: []const f64) Box {
     return b;
 }
 
+/// The tip of the miter of a joint at `p`, with `h` on each side of the
+/// line: it reaches past the corner along the bisector of the angle, `h`
+/// over the sine of half the angle. `u` and `v` are the unit vectors from
+/// `p` along its two segments. Null for a straight line, and for a corner
+/// sharper than 11 degrees, which has a bevel, as in X11.
+pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
+    const ang = std.math.acos(std.math.clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
+    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) return null;
+    const bx = u[0] + v[0];
+    const by = u[1] + v[1];
+    const lb = @sqrt(bx * bx + by * by);
+    if (lb == 0) return null;
+    const len = h / @sin(ang / 2);
+    return .{ p[0] - bx / lb * len, p[1] - by / lb * len };
+}
+
+/// Adds the miter of each joint of a polyline to the box.
+fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
+    const n = c.len / 2;
+    if (n < 3 and !closed) return;
+    for (if (closed) 0 else 1..if (closed) n else n - 1) |k| {
+        const p: [2]f64 = .{ c[2 * k], c[2 * k + 1] };
+        const pk = (k + n - 1) % n;
+        const nk = (k + 1) % n;
+        const u: [2]f64 = .{ c[2 * pk] - p[0], c[2 * pk + 1] - p[1] };
+        const v: [2]f64 = .{ c[2 * nk] - p[0], c[2 * nk + 1] - p[1] };
+        const lu = @sqrt(u[0] * u[0] + u[1] * u[1]);
+        const lv = @sqrt(v[0] * v[0] + v[1] * v[1]);
+        if (lu == 0 or lv == 0) continue;
+        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2)) |t| include(b, t[0], t[1]);
+    }
+}
+
 /// The two corners of a rectangle, oval, or arc in order.
 pub fn corners(c: []const f64) [4]f64 {
     return .{ @min(c[0], c[2]), @min(c[1], c[3]), @max(c[0], c[2]), @max(c[1], c[3]) };
@@ -802,135 +835,83 @@ pub fn arcPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Pt), c: [4
 }
 
 /// The bounding box of an item for `bbox`, with the rules of Tk.
-/// The box of an arc in Tk 9.1: the edges of its stroke, each point of
-/// the curve moved half the width along the normal of the ellipse (so the
-/// ends are butt caps), and the miter of the center of a pieslice. The
-/// box is the pixels that hold it and one more on each side (canvas-8.1).
-fn arcBox9(a: *const Attr, c: [4]f64, curve: []const Pt, width: f64) Box {
-    const cx = (c[0] + c[2]) / 2;
-    const cy = (c[1] + c[3]) / 2;
-    const rx = @max((c[2] - c[0]) / 2, 1e-9);
-    const ry = @max((c[3] - c[1]) / 2, 1e-9);
-    const hw: f64 = if (a.outline == null) 0 else width / 2;
-    var b = [4]f64{ std.math.inf(f64), std.math.inf(f64), -std.math.inf(f64), -std.math.inf(f64) };
-    const add = struct {
-        fn f(bx: *[4]f64, x: f64, y: f64) void {
-            bx.* = .{ @min(bx[0], x), @min(bx[1], y), @max(bx[2], x), @max(bx[3], y) };
-        }
-    }.f;
-    for (curve) |p| {
-        var nx = (p.x - cx) / (rx * rx);
-        var ny = (p.y - cy) / (ry * ry);
-        const len = @sqrt(nx * nx + ny * ny);
-        if (len == 0) {
-            // A point arc has no normal: its stroke is a square.
-            add(&b, p.x - hw, p.y - hw);
-            add(&b, p.x + hw, p.y + hw);
-            continue;
-        }
-        nx /= len;
-        ny /= len;
-        add(&b, p.x + nx * hw, p.y + ny * hw);
-        add(&b, p.x - nx * hw, p.y - ny * hw);
-    }
-    if (a.arc_style == .pieslice) {
-        add(&b, cx, cy);
-        const half = std.math.degreesToRadians(a.extent / 2);
-        const s = @abs(@sin(half));
-        if (hw > 0 and s > 0.1) {
-            const bis = std.math.degreesToRadians(a.start) + half;
-            const m = hw / s;
-            add(&b, cx - @cos(bis) * m, cy + @sin(bis) * m);
-        }
-    }
-    if (curve.len == 0 and a.arc_style != .pieslice) add(&b, cx, cy);
-    return .{ fl(b[0]) - 1, fl(b[1]) - 1, cl(b[2]) + 1, cl(b[3]) + 1 };
-}
-
-pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64, tcl9: bool) ?Box {
+pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]f64) ?Box {
     switch (t) {
         .rectangle, .oval => {
             if (coords.len < 4) return null;
             const c = corners(coords);
             const bloat: f64 = if (a.outline == null) 0 else @floor((width + 1) / 2);
+            if (a.transform == null) {
+                // Each edge at its nearest pixel. A box with no width or no
+                // height has one pixel, as in wish.
+                const x: [2]f64 = .{ @floor(c[0] + 0.5), @floor(c[2] + 0.5) };
+                const y: [2]f64 = .{ @floor(c[1] + 0.5), @floor(c[3] + 0.5) };
+                return .{ fl(x[0] - bloat), fl(y[0] - bloat), fl(@max(x[1], x[0] + 1) + bloat), fl(@max(y[1], y[0] + 1) + bloat) };
+            }
             return .{ fl(c[0] - bloat), fl(c[1] - bloat), cl(c[2] + bloat), cl(c[3] + bloat) };
         },
         .arc => {
             if (coords.len < 4) return null;
             const c = corners(coords);
-            var pts: std.ArrayListUnmanaged(Pt) = .empty;
-            var buf: [8192]u8 = undefined;
-            var fba = std.heap.FixedBufferAllocator.init(&buf);
-            arcPoints(fba.allocator(), &pts, c, a.start, a.extent, 1, 1, 0, 0) catch {};
-            if (tcl9) return arcBox9(a, c, pts.items, width);
-            // Tk 9.1 counts each point at its nearest pixel, and Tk 8.6 at
-            // the pixel below it; the margin covers the width and one more
-            // pixel.
-            const half: f64 = if (tcl9) 0.5 else 0;
-            const nr = struct {
-                fn f(v: f64, h: f64) i32 {
-                    return fl(v + h);
-                }
-            }.f;
-            var b: Box = .{ nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half), nr((c[0] + c[2]) / 2, half), nr((c[1] + c[3]) / 2, half) };
-            if (a.arc_style != .pieslice and pts.items.len > 0) b = .{ nr(pts.items[0].x, half), nr(pts.items[0].y, half), nr(pts.items[0].x, half), nr(pts.items[0].y, half) };
-            for (pts.items) |p| {
-                const px = nr(p.x, half);
-                const py = nr(p.y, half);
-                b = .{ @min(b[0], px), @min(b[1], py), @max(b[2], px), @max(b[3], py) };
+            // The ends of the arc, the center of a pieslice, and each of
+            // the four sides of the oval that the arc passes. wish 8.6.16
+            // and 9.1.0 give the same boxes.
+            const cx = (c[0] + c[2]) / 2;
+            const cy = (c[1] + c[3]) / 2;
+            var b: Box = undefined;
+            for ([_]f64{ a.start, a.start + a.extent }, 0..) |deg, k| {
+                const rad = std.math.degreesToRadians(deg);
+                const x = cx + (c[2] - c[0]) / 2 * @cos(rad);
+                const y = cy - (c[3] - c[1]) / 2 * @sin(rad);
+                if (k == 0) b = .{ fl(x), fl(y), fl(x), fl(y) } else include(&b, x, y);
             }
-            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((width + 1) / 2));
+            if (a.arc_style == .pieslice) include(&b, cx, cy);
+            const sides = [4][2]f64{ .{ c[2], cy }, .{ cx, c[1] }, .{ c[0], cy }, .{ cx, c[3] } };
+            for (sides, 0..) |p, k| {
+                const turn_to = @as(f64, @floatFromInt(k)) * 90 - a.start;
+                if (@mod(if (a.extent < 0) -turn_to else turn_to, 360) < @abs(a.extent)) include(&b, p[0], p[1]);
+            }
+            // The half of the outline, of at least one pixel, and one more.
+            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((@max(width, 1) + 1) / 2));
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
         .line => {
             if (coords.len < 4) return null;
-            var b = boxOfPoints(coords);
+            const n = coords.len;
+            const first = a.arrow == .first or a.arrow == .both;
+            const last = a.arrow == .last or a.arrow == .both;
+            // The ends of a line with arrowheads are their necks. The box
+            // has these, then the tips.
+            var heads: [2]ArrowPoly64 = undefined;
+            if (first) heads[0] = arrowPoly64(coords[0], coords[1], coords[2], coords[3], a.arrow_shape, width);
+            if (last) heads[1] = arrowPoly64(coords[n - 2], coords[n - 1], coords[n - 4], coords[n - 3], a.arrow_shape, width);
+            var b = boxOfPoints(if (first) &heads[0].neck else coords[0..2]);
+            var i: usize = 2;
+            while (i + 1 < n) : (i += 2) {
+                const q: [2]f64 = if (last and i + 2 == n) heads[1].neck else .{ coords[i], coords[i + 1] };
+                include(&b, q[0], q[1]);
+            }
+            if (first) include(&b, coords[0], coords[1]);
+            if (last) include(&b, coords[n - 2], coords[n - 1]);
             const wd: i32 = @max(@as(i32, @intFromFloat(@floor(width + 0.5))), 1);
             b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
-            if (a.arrow != .none and coords.len >= 4) {
-                const n = coords.len;
-                if (a.arrow == .first or a.arrow == .both) for (arrowPoly(coords[0], coords[1], coords[2], coords[3], a.arrow_shape, width).poly) |p| include(&b, p.x, p.y);
-                if (a.arrow == .last or a.arrow == .both) for (arrowPoly(coords[n - 2], coords[n - 1], coords[n - 4], coords[n - 3], a.arrow_shape, width).poly) |p| include(&b, p.x, p.y);
-            }
+            if (first) for (heads[0].poly) |p| include(&b, p[0], p[1]);
+            if (last) for (heads[1].poly) |p| include(&b, p[0], p[1]);
+            if (a.join == .miter) includeMiters(&b, coords, width, false);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
-            if (coords.len < 4) return null;
-            var b = boxOfPoints(coords);
-            if (a.outline != null) {
-                const wd: i32 = @intFromFloat(@floor((width + 1) / 2));
+            if (coords.len < 2) return null;
+            // A last point on the first one closes the polygon and is not
+            // a corner of its own.
+            const n = coords.len;
+            const open = if (n > 2 and coords[0] == coords[n - 2] and coords[1] == coords[n - 1]) coords[0 .. n - 2] else coords;
+            var b = boxOfPoints(open);
+            if (a.outline != null and width > 0) {
+                const wd: i32 = @divTrunc(@max(@as(i32, @intFromFloat(@floor(width + 0.5))), 1) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            // A miter join reaches past the corner, along the bisector of
-            // its angle, half the width over the sine of half the angle.
-            // A corner sharper than 11 degrees has a bevel, as in X11.
-            if (a.outline != null and a.join == .miter) {
-                const n = coords.len / 2;
-                for (0..n) |k| {
-                    const px = coords[2 * k];
-                    const py = coords[2 * k + 1];
-                    const pk = (k + n - 1) % n;
-                    const nk = (k + 1) % n;
-                    const ux = coords[2 * pk] - px;
-                    const uy = coords[2 * pk + 1] - py;
-                    const vx = coords[2 * nk] - px;
-                    const vy = coords[2 * nk + 1] - py;
-                    const lu = @sqrt(ux * ux + uy * uy);
-                    const lv = @sqrt(vx * vx + vy * vy);
-                    if (lu == 0 or lv == 0) continue;
-                    const cosa = std.math.clamp((ux * vx + uy * vy) / (lu * lv), -1, 1);
-                    const ang = std.math.acos(cosa);
-                    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) continue;
-                    var bx = ux / lu + vx / lv;
-                    var by = uy / lu + vy / lv;
-                    const lb = @sqrt(bx * bx + by * by);
-                    if (lb == 0) continue;
-                    bx /= lb;
-                    by /= lb;
-                    const len = (width / 2) / @sin(ang / 2);
-                    include(&b, px - bx * len, py - by * len);
-                }
-            }
+            if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
@@ -1051,8 +1032,16 @@ pub fn smoothPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged([2]f64)
     if (raw) {
         try out.append(gpa, .{ c[0], c[1] });
         var i: usize = 0;
-        while (i + 3 < n) : (i += 3) {
-            const p = [4][2]f64{ .{ c[2 * i], c[2 * i + 1] }, .{ c[2 * i + 2], c[2 * i + 3] }, .{ c[2 * i + 4], c[2 * i + 5] }, .{ c[2 * i + 6], c[2 * i + 7] } };
+        // A last curve with too few points takes the next ones from the
+        // start of the line, as in wish. A polygon ends at its first point.
+        const ends = closed_in and (c[0] != c[2 * n - 2] or c[1] != c[2 * n - 1]);
+        const count = if (ends) n + 1 else n;
+        while (i + 1 < count) : (i += 3) {
+            var p: [4][2]f64 = undefined;
+            for (&p, i..) |*q, k| {
+                const at = if (k < n) k else if (closed_in) 0 else k - n;
+                q.* = .{ c[2 * at], c[2 * at + 1] };
+            }
             for (1..st + 1) |k| try out.append(gpa, cubic(p, @as(f64, @floatFromInt(k)) / @as(f64, @floatFromInt(st))));
         }
         return;
@@ -1142,15 +1131,15 @@ const testing = std.testing;
 
 test "canvas items: bbox follows the rules of wish" {
     var a: Attr = .{ .outline = .{ .r = 0, .g = 0, .b = 0 } };
-    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }, false).?);
-    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ 9, 9, 51, 31 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ 8, 8, 52, 32 }, bbox(.rectangle, &a, &.{ 10, 10, 50, 30 }, 4, .{ 0, 0, 0, 0 }).?);
     var l: Attr = .{};
-    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -4, -4, 104, 4 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 3, .{ 0, 0, 0, 0 }).?);
     l.arrow = .last;
-    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -2, -4, 102, 5 }, bbox(.line, &l, &.{ 0, 0, 100, 0 }, 1, .{ 0, 0, 0, 0 }).?);
     var p: Attr = .{};
-    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }, false).?);
-    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }, false).?);
+    try testing.expectEqual(Box{ -1, -1, 11, 11 }, bbox(.polygon, &p, &.{ 0, 0, 10, 0, 5, 10 }, 1, .{ 0, 0, 0, 0 }).?);
+    try testing.expectEqual(Box{ 48, -2, 102, 52 }, bbox(.arc, &a, &.{ 0, 0, 100, 100 }, 1, .{ 0, 0, 0, 0 }).?);
 }
 
 test "canvas arc: the steps have a limit for a huge and for a non-finite radius" {

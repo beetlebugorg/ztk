@@ -3000,3 +3000,298 @@ test "canvas: a path keeps its own segments when a command reads it after coords
     }
     _ = try h.eval(".c delete 1");
 }
+
+/// Commands of the tests of the shapes: `ov` and `en` give the count of the
+/// items that `find` gives, and `near` is 1 when the item is nearer to a
+/// point than a box at a distance to its right.
+const shape_procs =
+    \\canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update
+    \\proc T s {set r [uplevel #0 $s]; .c delete all; set r}
+    \\proc ov args {llength [.c find overlapping {*}$args]}
+    \\proc en args {llength [.c find enclosed {*}$args]}
+    \\proc near {x y d} {
+    \\    .c create rectangle [expr {$x+$d}] [expr {$y-5}] [expr {$x+$d+10}] [expr {$y+5}] -fill red -outline {} -tags box
+    \\    .c lower box
+    \\    set r [expr {[.c gettags [.c find closest $x $y]] ne "box"}]
+    \\    .c delete box
+    \\    set r
+    \\}
+    \\frame .c.f -width 17 -height 17
+;
+
+/// Runs each script on an empty canvas, at both levels. The values are those
+/// of wish 8.6.16 and 9.1.0.
+fn expectShapes(cases: []const [2][]const u8) !void {
+    for ([_]ztcl.interp.TclVersion{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(shape_procs);
+        for (cases) |c| {
+            var buf: [1024]u8 = undefined;
+            try expectAll(&h, &.{.{ try std.fmt.bufPrint(&buf, "T {{{s}}}", .{c[0]}), c[1] }});
+        }
+    }
+}
+
+test "canvas: the search finds the shape of a line and a polygon: the curve, the joints, the caps, and the arrowhead (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 90 100 0 190 90 -smooth 1 -width 3; list [ov 99 44 101 46] [ov 99 0 101 4]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create polygon 10 90 100 0 190 90 -smooth 1; list [ov 99 30 101 34] [ov 99 0 101 10] [near 100 0 20] [near 100 0 28]
+            ,
+            "1 0 0 1",
+        },
+        .{
+            \\.c create line 0 0 200 200; list [ov 80 0 200 60] [ov 80 0 200 81]
+            ,
+            "0 1",
+        },
+        .{
+            \\.c create polygon 0 0 200 200 0 200; list [ov 80 0 200 60] [ov 80 0 200 90] [ov 20 150 30 160]
+            ,
+            "0 1 1",
+        },
+        .{
+            \\.c create arc 20 20 180 180 -start 0 -extent 90 -style arc; list [ov 60 90 110 140] [ov 90 60 130 140] [ov 170 60 175 95]
+            ,
+            "0 0 1",
+        },
+        .{
+            \\.c create line 10 100 100 100 -arrow last -arrowshape {40 50 30}; list [ov 54 120 56 122] [ov 54 134 56 136]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create line 50 50 150 50 -width 20 -capstyle projecting; .c create line 50 50 150 50 -width 20 -capstyle round;.c create line 50 50 150 50 -width 20; list [ov 151 57 158 59] [ov 155 45 156 46]
+            ,
+            "2 2",
+        },
+        .{
+            \\foreach j {miter round bevel} {.c create line 40 180 100 60 160 180 -width 20 -joinstyle $j}; list [ov 99 38 101 45] [ov 99 48 101 53] [ov 99 48 101 57]
+            ,
+            "1 2 3",
+        },
+    });
+}
+
+test "canvas: find closest finds a polygon with no fill from its inside (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create polygon 20 20 180 20 180 180 20 180 -fill {} -outline red; list [near 100 100 1] [ov 90 90 95 95]
+            ,
+            "1 1",
+        },
+    });
+}
+
+test "canvas: the distance to an oval is that of wish on each side (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create oval 3 17 63 57; list [near 89 0 41] [near 89 0 41.5]
+            ,
+            "0 1",
+        },
+        .{
+            \\.c create oval 28 76 185 86; list [near 106 60 15] [near 106 60 16] [near 10 81 17] [near 10 81 18]
+            ,
+            "0 1 0 1",
+        },
+    });
+}
+
+test "canvas: find enclosed tests the shape of a line and not its box (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 10 90 50; list [en 9 9 91 51] [en 11 9 91 51]
+            ,
+            "1 0",
+        },
+        .{
+            \\.c create line 10 100 100 100 -arrow last -arrowshape {40 50 30}; list [en 9 69 101 131] [en 9 75 101 125]
+            ,
+            "1 0",
+        },
+    });
+}
+
+test "canvas: the bbox of a line has its miters (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 40 80 60 20 80 80 -width 10 -joinstyle miter; .c bbox all
+            ,
+            "29 3 91 91",
+        },
+        .{
+            \\.c create line 40 80 60 20 80 80 -width 10 -joinstyle round; .c bbox all
+            ,
+            "29 9 91 91",
+        },
+        .{
+            \\.c create line 40 80 60 77 80 80 40 80 -width 10 -joinstyle miter; .c bbox all
+            ,
+            "29 66 91 91",
+        },
+    });
+}
+
+test "canvas: the bbox of a point polygon and of a flat rectangle (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create polygon 50 50 -outline {}; .c bbox all
+            ,
+            "49 49 51 51",
+        },
+        .{
+            \\.c create polygon 50 50 -outline red -width 4; .c bbox all
+            ,
+            "47 47 53 53",
+        },
+        .{
+            \\.c create rectangle 10 10 10 10; .c bbox all
+            ,
+            "9 9 12 12",
+        },
+        .{
+            \\.c create rectangle 10 10 10 40 -width 0; .c bbox all
+            ,
+            "10 10 11 40",
+        },
+        .{
+            \\.c create oval 108.8 94 141 150.7 -width 2; .c bbox all
+            ,
+            "108 93 142 152",
+        },
+        .{
+            \\.c create rectangle 12 73 124 173.35; .c bbox all
+            ,
+            "11 72 125 174",
+        },
+        .{
+            \\.c create rectangle 182 146 182 199; .c bbox all
+            ,
+            "181 145 184 200",
+        },
+        .{
+            \\set r {}; foreach w {0 0.4 1 1.4 1.6 2 2.4 2.5 2.8 3 3.6 4 4.6} {.c create polygon 50 50 100 50 75 90 -width $w -outline red; lappend r [lindex [.c bbox all] 0]; .c delete all}; set r
+            ,
+            "49 49 48 48 48 48 48 47 47 47 47 47 46",
+        },
+    });
+}
+
+test "canvas: the bbox of an arc has its ends and the sides that it passes (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create arc 45 -16 109 85 -extent 90; .c bbox all
+            ,
+            "75 -17 111 37",
+        },
+    });
+}
+
+test "canvas: a rectangle or an oval with no outline and no fill has an inside (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create rectangle 20 20 100 100 -width 0; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create rectangle 20 20 100 100 -width 1; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "0 0",
+        },
+        .{
+            \\.c create rectangle 20 20 100 100 -fill {} -outline {}; list [ov 40 40 50 50] [near 60 60 1]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create oval 20 20 100 100 -fill {} -outline {}; list [ov 55 55 60 60] [near 60 60 1]
+            ,
+            "1 1",
+        },
+    });
+}
+
+test "canvas: the search finds an image, a bitmap, and a window with no content (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create image 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create image 10 10 -anchor nw -image [image create photo]; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create bitmap 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create window 10 10 -anchor nw; list [.c bbox all] [near 40 10 25] [near 40 10 31] [near 40 10 35] [ov 0 0 20 20] [ov 30 30 40 40] [en 0 0 20 20]
+            ,
+            "{10 10 11 11} 0 1 1 1 0 1",
+        },
+        .{
+            \\.c create bitmap 10 10 -anchor nw -bitmap error; list [.c bbox all] [ov 27 10 40 20] [ov 26.5 10 40 20] [ov 0 0 10 20] [ov 0 27 40 40] [ov 0 0 40 10]
+            ,
+            "{10 10 27 27} 0 1 0 0 0",
+        },
+        .{
+            \\.c create window 10 10 -anchor nw -window .c.f; list [.c bbox all] [ov 27 10 40 20] [ov 26.5 10 40 20] [ov 0 0 10 20] [ov 0 27 40 40] [ov 0 0 40 10]
+            ,
+            "{10 10 27 27} 0 1 0 0 0",
+        },
+    });
+}
+
+test "canvas: a raw curve with too few points takes the first ones again (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 100 60 10 150 180 -smooth raw; list [ov 60 72 70 80] [ov 74 110 86 120]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create line 10 100 60 10 120 20 150 100 100 180 -smooth raw; list [ov 44 140 48 148] [ov 56 10 62 20]
+            ,
+            "0 1",
+        },
+    });
+}
+
+test "canvas: the bbox follows -activewidth of the current item (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update");
+    try expectAll(&h, &.{
+        .{ ".c create rectangle 50 50 150 150 -fill blue -width 1 -activewidth 15; .c bbox 1", "49 49 151 151" },
+        .{ "event generate .c <Motion> -x 100 -y 100; update; .c bbox 1", "42 42 158 158" },
+        .{ "event generate .c <Motion> -x 5 -y 195; update; .c bbox 1", "49 49 151 151" },
+    });
+}
+
+test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update
+        \\.c create line 10 90 100 0 190 90 -smooth 1 -width 3 -tags l
+        \\.c bind l <Enter> {lappend e in}
+        \\.c bind l <Leave> {lappend e out}
+    );
+    // A corner of the control polygon, the curve, and the chord.
+    try t.expectEqualStrings("5 in 45 out 90", try h.eval("foreach y {5 45 90} {event generate .c <Motion> -x 100 -y $y; update; lappend e $y}; set e"));
+}

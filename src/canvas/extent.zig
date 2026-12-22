@@ -121,7 +121,8 @@ pub fn pixSize(w: *Widget, item: *const ItemT) [2]f64 {
             return .{ @floatFromInt(bm.w), @floatFromInt(bm.h) };
         },
         .window => {
-            const c = item.ex().win orelse return .{ 0, 0 };
+            // An item with no window has one pixel, as in wish.
+            const c = item.ex().win orelse return .{ 1, 1 };
             // The size that the window asks for, also before the first
             // update, as Tk gives in the bbox of a new window item.
             if (a.win_width <= 0 or a.win_height <= 0) {
@@ -185,7 +186,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         },
         .image, .bitmap, .window => if (c.len >= 2) {
             const s = pixSize(w, item);
-            const o = items.anchorPixel(item.style.attr.anchor, c[0], c[1], s[0], s[1]);
+            // The pixel of a window item with no window is at its point.
+            const an = if (item.type == .window and item.ex().win == null) .nw else item.style.attr.anchor;
+            const o = items.anchorPixel(an, c[0], c[1], s[0], s[1]);
             extra = .{ o[0], o[1], o[0] + s[0], o[1] + s[1] };
         },
         else => {},
@@ -195,7 +198,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     };
     // A text at an angle: the box holds the four turned corners.
     const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
-    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer, w.app.it.tcl9());
+    const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
     if (b) |v| item.box = v;
