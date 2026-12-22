@@ -338,6 +338,30 @@ test "callback: a Destroy binding of an embedded window that inserts text" {
     , "Q\nR\naaaa\nbdd\n\n");
 }
 
+test "callback: a second document that wm makes stays when the first one fails" {
+    try expectScript(false,
+        \\rename wm _wm
+        \\set in 0
+        \\proc wm args {
+        \\    if {[lindex $args 0] eq "protocol" && !$::in} {
+        \\        set ::in 1
+        \\        ztk::document create doctwo
+        \\        error stop
+        \\    }
+        \\    uplevel 1 _wm $args
+        \\}
+        \\text .t -undo 1
+        \\set r [list [catch {ztk::document create docone -history .t -window .} m] $m]
+        \\for {set i 0} {$i < 40} {incr i} {set v$i [string repeat Q [expr {$i * 12}]]}
+        \\.t insert end hello
+        \\update
+        \\doctwo configure -history .t
+        \\.t insert end hello
+        \\update
+        \\lappend r [info commands doc*] [doctwo modified]
+    , "1 stop doctwo 1");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0

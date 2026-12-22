@@ -229,9 +229,12 @@ pub fn cmdDocument(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) 
     d.autosave = try gpa.dupe(u8, "0");
     try configure(d, it, argv[3..]);
     try app.documents.list.append(gpa, d);
-    errdefer _ = app.documents.list.pop();
+    // `attach` runs `wm`, which a script can replace: it can make other
+    // documents, also one of this name.
+    errdefer app.documents.remove(d);
     try attach(d, it);
     errdefer detach(d, it);
+    if (it.findCommand(name) != null) return it.fail("command \"{s}\" already exists", .{name});
     // The name of the command is in the memory of the interpreter, as the
     // name of a widget command (widget.zig).
     try it.register(try it.alloc().dupe(u8, name), documentCommand);

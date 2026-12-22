@@ -1,0 +1,1 @@
+- **`ztk::document create`** (ztk#2501): a `create` that fails removes its own document, also when `wm` made another document.
