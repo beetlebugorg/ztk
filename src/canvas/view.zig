@@ -167,6 +167,7 @@ fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
 pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!Value {
     const d = dataOf(w);
     const st = steps(w, y);
+    const before = origin(w);
     if (d.region == null) {
         // No scroll region: the fractions are 0 and 1, and a scroll moves the origin with no limit.
         if (argv.len == 2) return scroll.fractionsValue(it.alloc(), .{ 0, 1 });
@@ -180,11 +181,12 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             o.* += n * try scroll.scrollUnit(it, what, st);
         } else if (std.mem.eql(u8, op, "moveto") and argv.len == 4) {
             _ = try dbl(it, argv[3]);
-            o.* = -@as(f64, @floatFromInt(inset(w))) * 0;
+            // The canvas point 0 goes to the inner edge of the border.
+            o.* = -insetUnits(w);
         } else {
             _ = try scroll.command(w, it, argv, &tmp, st, false);
         }
-        reportViews(w, true);
+        reportViews(w, moved(w, before));
         scrolled(w);
         return Value.empty;
     }
@@ -209,10 +211,18 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
             v.pos = p;
             if (!v.moving) v.glide = 0;
         }
-        reportViews(w, true);
+        reportViews(w, moved(w, before));
         scrolled(w);
     }
     return r orelse Value.empty;
+}
+
+/// True when the origin is not at BEFORE. A command that moves the view to
+/// the place it has calls no scroll command, as in Tk: two canvases that
+/// scroll each other from their scroll commands come to rest.
+fn moved(w: *Widget, before: [2]f64) bool {
+    const o = origin(w);
+    return o[0] != before[0] or o[1] != before[1];
 }
 
 /// Calls the scroll commands with the views, as Tk does: after a change
@@ -240,6 +250,7 @@ pub fn reportViews(w: *Widget, force: bool) void {
 pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     _ = clamp;
     const d = dataOf(w);
+    const before = origin(w);
     if (d.region) |r| {
         syncViews(w);
         const i = insetUnits(w);
@@ -249,7 +260,7 @@ pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
         d.free_x = x;
         d.free_y = y;
     }
-    reportViews(w, true);
+    reportViews(w, moved(w, before));
     scrolled(w);
 }
 
