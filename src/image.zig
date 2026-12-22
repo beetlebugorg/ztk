@@ -64,13 +64,17 @@ pub const Photo = struct {
     density: u8 = 1,
     /// An image of the type `test` or `oldtest` of the Tk test suite.
     tst: ?*TestImage = null,
+    /// The count of the commands that run with this photo (`hold`), and
+    /// whether the image was deleted: the last command then frees it.
+    holds: u32 = 0,
+    deleted: bool = false,
 
-    /// The width in logical pixels.
     /// Whether the image is a photo: not a bitmap and not an icon.
     pub fn isPhoto(p: *const Photo) bool {
         return p.bitmap == null and p.icon == null;
     }
 
+    /// The width in logical pixels.
     pub fn logicalWidth(p: *const Photo) u32 {
         return (p.width + p.density - 1) / p.density;
     }
@@ -120,6 +124,50 @@ pub const Photo = struct {
         p.height = h;
     }
 };
+
+/// Keeps `p` allocated until `release`, for a command that evaluates a
+/// script: the read of a file runs `open`, where a trace of the script can
+/// delete the image. Such an image is out of the list at once, and
+/// `release` frees it.
+fn hold(p: *Photo) void {
+    p.holds += 1;
+}
+
+fn release(app: *App, p: *Photo) void {
+    p.holds -= 1;
+    if (p.deleted and p.holds == 0) destroy(app, p);
+}
+
+fn destroy(app: *App, p: *Photo) void {
+    p.deinit(app.gpa, pixelGpa(app));
+    app.gpa.destroy(p);
+}
+
+/// Takes the image at `i` out of the list, and frees it when no command
+/// runs with it.
+fn removeAt(app: *App, i: usize) void {
+    const p = app.images.list.orderedRemove(i);
+    p.deleted = true;
+    if (p.holds == 0) destroy(app, p);
+    app.images.generation +%= 1;
+}
+
+/// Deletes the image `name` and its command. Gives false for no image.
+fn deleteNamed(app: *App, it: *ztcl.Interp, name: []const u8) bool {
+    const reg = &app.images;
+    const p = reg.find(name) orelse return false;
+    // The log of a test image sets a variable, whose trace can delete the
+    // image too.
+    hold(p);
+    defer release(app, p);
+    if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
+    testLog(it, p, "delete");
+    // The command map keys the command by the name of the photo, so the
+    // command goes before that name is freed.
+    dropCommand(it, p);
+    if (std.mem.indexOfScalar(*Photo, reg.list.items, p)) |i| removeAt(app, i);
+    return true;
+}
 
 /// The options of a bitmap image, in the order of `bitmap_opts`.
 pub const Bitmap = struct {
@@ -171,6 +219,8 @@ pub fn testUse(app: *App, name: []const u8, comptime event: []const u8) void {
     if (name.len == 0) return;
     const p = app.images.find(name) orelse return;
     const t = p.tst orelse return;
+    hold(p);
+    defer release(app, p);
     testLog(app.it, p, event);
     if (comptime std.mem.eql(u8, event, "get")) addPending(t, .{ 0, 0, p.width, p.height });
 }
@@ -534,9 +584,12 @@ fn renderBitmap(app: *App, it: *ztcl.Interp, p: *Photo) ztcl.Error!void {
 }
 
 /// The XBM text of -data, or of the file of -file when -data is empty.
-pub fn bitmapText(it: *ztcl.Interp, data: []const u8, file: []const u8) ztcl.Error![]const u8 {
+pub fn bitmapText(it: *ztcl.Interp, data: []const u8, name: []const u8) ztcl.Error![]const u8 {
     if (data.len > 0) return data;
-    if (file.len == 0) return "";
+    if (name.len == 0) return "";
+    // A copy: a script that the read runs can change the option of the
+    // image that owns the name.
+    const file = try it.alloc().dupe(u8, name);
     const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = file } };
     const v = it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words))) catch |e| {
         if (e != error.TclError) return e;
@@ -573,6 +626,8 @@ fn cmdBitmap(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl
     const app = App.of(it);
     const name = try it.str(argv[0]);
     const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    hold(p);
+    defer release(app, p);
     if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} option ?arg ...?\"", .{name});
     const given = try it.str(argv[1]);
     const a = it.alloc();
@@ -694,11 +749,6 @@ pub const Registry = struct {
         for (r.list.items) |p| if (std.mem.eql(u8, key(p.name), key(name))) return p;
         return null;
     }
-
-    fn index(r: *const Registry, name: []const u8) ?usize {
-        for (r.list.items, 0..) |p, i| if (std.mem.eql(u8, key(p.name), key(name))) return i;
-        return null;
-    }
 };
 
 /// The key of the command of an image in the command table of ztcl,
@@ -782,15 +832,9 @@ fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
     c.ctx = null;
     p.command = null;
     const app = App.of(it);
-    const reg = &app.images;
-    for (reg.list.items, 0..) |q, i| if (q == p) {
-        _ = reg.list.orderedRemove(i);
-        p.deinit(app.gpa, pixelGpa(app));
-        app.gpa.destroy(p);
-        reg.generation +%= 1;
-        app.requestFrame();
-        return;
-    };
+    const i = std.mem.indexOfScalar(*Photo, app.images.list.items, p) orelse return;
+    removeAt(app, i);
+    app.requestFrame();
 }
 
 pub fn changed(app: *App, p: *Photo) void {
@@ -1141,9 +1185,11 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         .file => {
             // The file comes through `open`, so the file capability and
             // --root of the program apply, as for any file of the script.
-            const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = p.file } };
+            // A copy of the name: a trace on `open` can configure -file.
+            const file = try it.alloc().dupe(u8, p.file);
+            const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, .{ .str = file } };
             const v = try it.eval(try it.str(try ztcl.value.newList(it.alloc(), &words)));
-            try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = p.file }, if (tcl9) &meta else null);
+            try loadPng(app, it, p, try binaryBytes(it, v), format, .{ .file = file }, if (tcl9) &meta else null);
         },
     }
     if (tcl9 and load != .none) try mergeMeta(it, p, meta);
@@ -1220,6 +1266,8 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
     const app = App.of(it);
     const name = try it.str(argv[0]);
     const p = commandPhoto(it, argv, cmd) orelse return it.fail("invalid command name \"{s}\"", .{name});
+    hold(p);
+    defer release(app, p);
     if (argv.len < 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} option ?arg ...?\"", .{name});
     const sub = try pick(it, try it.str(argv[1]), &.{ "blank", "cget", "configure", "copy", "data", "get", "put", "read", "redither", "transparency", "write" }, "option");
     const a = it.alloc();
@@ -1989,18 +2037,8 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (@import("widget.zig").isMainWindowCommand(it, name)) return it.fail("images may not be named the same as the main window", .{});
         const gpa = app.gpa;
         if (is_test) try checkTestOptions(it, rest);
-        if (reg.find(name)) |old| {
-            // A new image with the name of an old one replaces it.
-            if (old.tst != null) for (0..canvasUsers(app, old.name)) |_| testLog(it, old, "free");
-            testLog(it, old, "delete");
-            // The command map keys the command by the name of the old
-            // photo, so the command goes before that name is freed.
-            const i = reg.index(name).?;
-            dropCommand(it, old);
-            old.deinit(gpa, pixelGpa(app));
-            gpa.destroy(old);
-            _ = reg.list.orderedRemove(i);
-        }
+        // A new image with the name of an old one replaces it.
+        _ = deleteNamed(app, it, name);
         const p = try gpa.create(Photo);
         reg.serials +%= 1;
         p.* = .{ .name = try gpa.dupe(u8, name), .serial = reg.serials };
@@ -2031,6 +2069,9 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             gpa.destroy(p);
             return e;
         };
+        // The read of -file can run a script that made an image with this
+        // name in the meantime.
+        _ = deleteNamed(app, it, name);
         try reg.list.append(gpa, p);
         // The name is in the memory of the interpreter, as for a widget
         // (`widget.zig`): `image delete` frees `p.name`.
@@ -2041,15 +2082,7 @@ pub fn cmdImage(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         for (argv[2..]) |v| {
             const n = try it.str(v);
             @import("tkicons.zig").ensure(app, n);
-            const i = reg.index(n) orelse return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
-            const p = reg.list.items[i];
-            if (p.tst != null) for (0..canvasUsers(app, p.name)) |_| testLog(it, p, "free");
-            testLog(it, p, "delete");
-            dropCommand(it, p);
-            _ = reg.list.orderedRemove(i);
-            p.deinit(app.gpa, pixelGpa(app));
-            app.gpa.destroy(p);
-            reg.generation +%= 1;
+            if (!deleteNamed(app, it, n)) return options.failCode(it, "TK LOOKUP IMAGE", n, "image \"{s}\" {s}", .{ n, options.notExist(it) });
         }
         app.requestFrame();
         return Value.empty;
