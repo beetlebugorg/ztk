@@ -122,3 +122,21 @@ test "svg photo: the time of a stroke follows its own pixels" {
     );
     try t.expectEqualStrings("{255 0 0} 0 1 {0 0 255} 1", try h.eval("list [a get 1024 1024] [a transparency get 1024 1024] [a transparency get 1024 800] [a get 30 30] [a transparency get 50 30]"));
 }
+
+test "svg photo: a shape of many points decodes in a short time" {
+    var dog: Watchdog = undefined;
+    try dog.start(20_000);
+    defer dog.stop();
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // 200,000 points down a 1024 by 1024 image. With all the edges for each
+    // sample line, this ran for more than 20 seconds in a Debug build.
+    _ = try h.eval(
+        \\set pts {}
+        \\for {set i 0} {$i < 200000} {incr i} {lappend pts [expr {50 + $i%2*40}],[expr {$i/2000.0}]}
+        \\lappend pts 10,100 10,0
+        \\image create photo a -data "<svg width='1024' height='1024' viewBox='0 0 100 100'><polygon fill='red' fill-rule='nonzero' points='$pts'/></svg>"
+    );
+    try t.expectEqualStrings("{255 0 0} 0 1", try h.eval("list [a get 300 500] [a transparency get 300 500] [a transparency get 50 500]"));
+}
