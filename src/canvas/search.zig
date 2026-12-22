@@ -530,25 +530,7 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             const inner = @min(x - (k[0] + h), (k[2] - h) - x, y - (k[1] + h), (k[3] - h) - y);
             return @max(inner, 0);
         },
-        .oval => {
-            const k = items.corners(c);
-            const h = if (a.outline != null) wd / 2 else 0;
-            const cx = (k[0] + k[2]) / 2;
-            const cy = (k[1] + k[3]) / 2;
-            const rx = @max((k[2] - k[0]) / 2, 0.5);
-            const ry = @max((k[3] - k[1]) / 2, 0.5);
-            const nx = (x - cx) / rx;
-            const ny = (y - cy) / ry;
-            const r = @sqrt(nx * nx + ny * ny);
-            const scale_r = @min(rx, ry);
-            const edge = (r - 1) * scale_r;
-            if (edge <= h) {
-                if (a.fill != null or edge >= -h) return 0;
-                return -edge - h;
-            }
-            return edge - h;
-        },
-        .line, .polygon, .arc => return hitshape.dist(w.app.gpa, item, wd, x, y),
+        .line, .polygon, .oval, .arc => return hitshape.dist(w.app.gpa, item, wd, x, y),
         .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
         .text => {
             const q = textFrame(item, x, y);

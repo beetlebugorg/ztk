@@ -3090,6 +3090,21 @@ test "canvas: find closest finds a polygon with no fill from its inside (ztk#250
     });
 }
 
+test "canvas: the distance to an oval is that of wish on each side (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create oval 3 17 63 57; list [near 89 0 41] [near 89 0 41.5]
+            ,
+            "0 1",
+        },
+        .{
+            \\.c create oval 28 76 185 86; list [near 106 60 15] [near 106 60 16] [near 10 81 17] [near 10 81 18]
+            ,
+            "0 1 0 1",
+        },
+    });
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{
