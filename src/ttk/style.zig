@@ -1014,9 +1014,13 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     script = argv[k + 1];
                 } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -parent or -settings", .{o});
             }
+            // The theme owns the name once it is in the list. It stays
+            // there when the -settings script fails, as in Tk.
             const owned = try app.gpa.dupe(u8, name);
-            errdefer app.gpa.free(owned);
-            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin, .made = true });
+            d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin, .made = true }) catch |e| {
+                app.gpa.free(owned);
+                return e;
+            };
             if (script) |s| return settings(app, it, d.themes.items.len - 1, s);
             return Value.empty;
         },
@@ -1082,9 +1086,10 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     return options.failCode(it, "TK LOOKUP IMAGE", first, "image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
-            const owned = try app.gpa.dupe(u8, name);
-            errdefer app.gpa.free(owned);
-            try d.elements.append(app.gpa, owned);
+            // Build the image element in full first, then register the name
+            // and the element last, so a failed option leaves nothing behind.
+            var img_e: ?ImageElement = null;
+            errdefer if (img_e) |*e| e.deinit(app.gpa);
             // The first word of the image spec is the image of each state
             // that the map does not name.
             if (base) |img| {
@@ -1094,7 +1099,19 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                 e.base = try app.gpa.dupe(u8, img);
                 e.spec = try app.gpa.dupe(u8, try it.str(argv[5]));
                 try imageOptions(app, it, argv[6..], &e);
-                try d.element_images.append(app.gpa, e);
+                img_e = e;
+            }
+            const owned = try app.gpa.dupe(u8, name);
+            d.elements.append(app.gpa, owned) catch |err| {
+                app.gpa.free(owned);
+                return err;
+            };
+            if (img_e) |e| {
+                d.element_images.append(app.gpa, e) catch |err| {
+                    app.gpa.free(d.elements.pop().?);
+                    return err;
+                };
+                img_e = null;
             }
             return Value.empty;
         },

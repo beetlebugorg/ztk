@@ -491,3 +491,25 @@ test "ttk: the -border, -padding, and -sticky of an image element" {
         .{ "rows .c", "rrrr rrrr rrrr bbbk bbbk bbbb rrrr rrrr rrrr" },
     });
 }
+
+test "ttk: a theme create whose -settings fail keeps its name (ztk#885)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo p -width 4 -height 4");
+    try std.testing.expectEqualStrings("1", try h.eval("catch {ttk::style theme create t885 -settings {ttk::style element create b2 image p; ttk::style element create b2 image p}}"));
+    try std.testing.expectEqualStrings("1", try h.eval("expr {\"t885\" in [ttk::style theme names]}"));
+    try std.testing.expectEqualStrings("1", try h.eval("catch {ttk::style theme create t885b -settings {error boom}}"));
+    try std.testing.expectEqualStrings("1", try h.eval("expr {\"t885b\" in [ttk::style theme names]}"));
+    _ = try h.eval("ttk::style theme use t885; ttk::style theme use default");
+}
+
+test "ttk: an image element create with a bad option registers nothing (ztk#885)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("image create photo p -width 4 -height 4");
+    try std.testing.expectEqualStrings("1", try h.eval("catch {ttk::style element create x885 image p -border \"\\{\"}"));
+    try std.testing.expectEqualStrings("0", try h.eval("expr {\"x885\" in [ttk::style element names]}"));
+    try std.testing.expectEqualStrings("0", try h.eval("catch {ttk::style element create x885 image p}"));
+}
