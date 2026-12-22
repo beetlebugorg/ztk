@@ -100,6 +100,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - The list of a `ttk::combobox` is rendered by ztk in the window of the combobox, and no `$cb.popdown` toplevel or listbox exists. A combobox with no values does not open its list. `ttk::scale set` gives an empty result, where `wish` gives the result of `-command`.
 - A `listbox` binds the keys of the virtual events (`<<PrevLine>>`, `<<SelectAll>>`, and the others) to `event generate`, so `bind Listbox` has more patterns than in `wish`. The rows have the height of the theme.
 - `xview scroll` and `yview scroll` accept a fraction of a unit, and a scroll eases over 160 ms.
+- `PHOTO copy` with the rule `overlay` blends a pixel with some alpha over another one with the exact "over" of alpha blending. A copy of the pixel 222 49 52 with the alpha 164 over 114 224 86 with the alpha 40 gives 213 63 54 with the alpha 178. The exact values are 213.4 63.0 54.7. `wish` 8.6.16 and 9.1.0 give the darker 148 43 37 with the same alpha. Over a clear pixel, the two rules agree.
 - `<MouseWheel>` and `<Shift-MouseWheel>` follow Tk 8.7. The wheel does not send `<Button-4>` and `<Button-5>`.
 - `<<Paste>>` deletes the selection before it inserts, as Tk does on Windows and macOS.
 - `vwait` of Tcl 9.1 takes the options of TIP 455, such as `-readable` and `-timeout`. `-nofileevents`, `-notimerevents`, `-noidleevents`, and `-nowindowevents` hold back only the events of ztcl: the windows, the timers of `after`, and the idle scripts of ztk still run during the wait.
