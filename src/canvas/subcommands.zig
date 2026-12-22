@@ -565,6 +565,7 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
         const live = if (id == 0) false else if (d.store.get(id)) |item| !item.deleted else false;
         if (!live) return it.failWords(&.{ "TK", "LOOKUP", "CANVAS_ITEM", tag }, "item \"{s}\" doesn't exist", .{tag});
     }
+    const q = (try search(w, it, args[0])).q;
     if (args.len == 1) {
         const pats = try d.bindings.list(tag, a);
         const vals = try a.alloc(Value, pats.len);
@@ -585,5 +586,8 @@ fn bindItem(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value 
         return .{ .str = try a.dupe(u8, try it.str(v)) };
     }
     d.bindings.setValue(it, tag, p, args[2]) catch return error.OutOfMemory;
+    // An event looks up the plain tags of an item. An expression runs for
+    // each item that it matches, so the events need its program.
+    if (q == .expr) try @import("events.zig").keepExpr(w, tag, (try d.bindings.list(tag, a)).len > 0);
     return Value.empty;
 }

@@ -2,7 +2,9 @@
 //! the top item under the pointer that is not hidden or disabled; a change
 //! sends Leave to the old item and Enter to the new one, while no button is
 //! down. The item bindings run before the bindings of the widget, with the
-//! tags `all`, the tags of the item, and the id of the item.
+//! tags `all`, the tags of the item, the id of the item, and each tag
+//! expression with a binding that the item matches. `bind` compiles an
+//! expression once; an event only runs its program.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -11,7 +13,9 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
 const items = @import("items.zig");
+const tags_mod = @import("tags.zig");
 const Widget = widget.Widget;
+const Data = @import("canvas.zig").Data;
 const ItemT = @import("canvas.zig").ItemT;
 const changed = @import("canvas.zig").changed;
 const dataOf = @import("canvas.zig").dataOf;
@@ -22,19 +26,61 @@ const origin = @import("view.zig").origin;
 
 // ---- Events ----
 
-fn itemTags(item: *const ItemT, current: bool, a: std.mem.Allocator) ![]const []const u8 {
+/// A tag expression of `CANVAS bind`, compiled at the bind.
+pub const BindExpr = struct {
+    /// Owns `text` and `prog`.
+    arena: std.heap.ArenaAllocator,
+    /// The expression as the script wrote it: its key in the bindings.
+    text: []const u8,
+    prog: []const tags_mod.Op,
+
+    const Ctx = struct { item: *const ItemT, current: bool };
+
+    /// True when `item` matches. As in Tk, `all` has no meaning of its
+    /// own here: only the tags of the item and `current` count.
+    pub fn matches(e: *const BindExpr, item: *const ItemT, current: bool) bool {
+        return tags_mod.eval(e.prog, Ctx{ .item = item, .current = current }, struct {
+            fn has(c: Ctx, tag: []const u8) bool {
+                return c.item.hasTag(tag) or (c.current and std.mem.eql(u8, tag, "current"));
+            }
+        }.has);
+    }
+};
+
+/// Keeps the program of the expression `text` while it has a binding.
+pub fn keepExpr(w: *Widget, text: []const u8, bound: bool) !void {
+    const d = dataOf(w);
+    const gpa = w.app.gpa;
+    for (d.bind_exprs.items, 0..) |*e, i| if (std.mem.eql(u8, e.text, text)) {
+        if (!bound) {
+            var gone = d.bind_exprs.orderedRemove(i);
+            gone.arena.deinit();
+        }
+        return;
+    };
+    if (!bound) return;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    errdefer arena.deinit();
+    const copy = try arena.allocator().dupe(u8, text);
+    const q = tags_mod.parse(arena.allocator(), copy) catch return error.OutOfMemory;
+    try d.bind_exprs.append(gpa, .{ .arena = arena, .text = copy, .prog = q.expr });
+}
+
+fn itemTags(d: *const Data, item: *const ItemT, a: std.mem.Allocator) ![]const []const u8 {
+    const current = d.current == item;
     var out: std.ArrayListUnmanaged([]const u8) = .empty;
     try out.append(a, "all");
     for (item.tagNames()) |t| try out.append(a, try a.dupe(u8, t));
     if (current) try out.append(a, "current");
     try out.append(a, try std.fmt.allocPrint(a, "{d}", .{item.id}));
+    for (d.bind_exprs.items) |*e| if (e.matches(item, current)) try out.append(a, try a.dupe(u8, e.text));
     return out.items;
 }
 
 fn runItem(w: *Widget, item: *ItemT, ev: *const bind.WidgetEvent) void {
     const d = dataOf(w);
     const a = w.app.it.alloc();
-    const t = itemTags(item, d.current == item, a) catch return;
+    const t = itemTags(d, item, a) catch return;
     bind.runTags(w.app, &d.bindings, t, ev);
 }
 
@@ -151,6 +197,9 @@ fn bindsPress(w: *Widget, item: *ItemT) bool {
     for (item.tagNames()) |t| {
         if (d.bindings.match(t, &ev) != null) return true;
     }
+    for (d.bind_exprs.items) |*e| if (e.matches(item, d.current == item)) {
+        if (d.bindings.match(e.text, &ev) != null) return true;
+    };
     var buf: [24]u8 = undefined;
     const id = std.fmt.bufPrint(&buf, "{d}", .{item.id}) catch return false;
     return d.bindings.match(id, &ev) != null;

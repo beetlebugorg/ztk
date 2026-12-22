@@ -1,0 +1,2 @@
+- **Canvas items follow Tk in more places** (#2502): `bind` takes a tag expression such as `a||b`. A drag sends `<Leave>` and `<Enter>` as the pointer leaves the current item and comes back. `moveto` uses the box of the lowest item. The indices of a polygon wrap, and `imove` at `end` of a line appends the point. `insert` of a bad coordinate changes no item. A scale factor of 0, the canvas as its own window item, and `select` with no text item are errors. The messages, the error codes, and the default color `#000000` of `itemcget` are those of Tk.
+<!-- area: Widgets -->
