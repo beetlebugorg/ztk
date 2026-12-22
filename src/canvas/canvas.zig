@@ -436,6 +436,9 @@ pub const Data = struct {
     bind_exprs: std.ArrayListUnmanaged(@import("events.zig").BindExpr) = .empty,
     /// The current item (`current`), and whether a button holds it.
     current: ?*ItemT = null,
+    /// The pointer left the current item with a button down, and the item
+    /// had its Leave.
+    left: bool = false,
     pointer_in: bool = false,
     last_x: i32 = 0,
     last_y: i32 = 0,
