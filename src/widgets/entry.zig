@@ -162,6 +162,9 @@ pub const Data = struct {
     validating: bool = false,
     validate_var: bool = false,
     validate_abort: bool = false,
+    /// The count of the changes of the text: an edit whose validation
+    /// changed the text ends, as in Tk.
+    edits: u32 = 0,
     /// `scan mark`: the x of the mark and the view at the mark.
     scan_x: i32 = 0,
     scan_pos: f64 = 0,
@@ -378,7 +381,12 @@ fn readVar(w: *Widget) void {
 fn showValue(w: *Widget, v: Value) void {
     const d = dataOf(w);
     const s = w.app.it.str(v) catch return;
-    if (std.mem.eql(u8, s, d.edit.text())) return;
+    if (std.mem.eql(u8, s, d.edit.text())) {
+        // In a ttk entry a write of the same text also ends an edit that
+        // validates. A classic entry goes on with the edit, as in Tk.
+        if (w.class.ttk) d.edits +%= 1;
+        return;
+    }
     forgetHistory(w);
     setValue(w, s);
 }
@@ -1326,6 +1334,7 @@ fn setText(w: *Widget, value: []const u8) void {
     const l = e.sel_last;
     const had = e.hasSelection();
     e.setText(value) catch return;
+    d.edits +%= 1;
     // Tk keeps the part of the selection inside the new text.
     if (had and f < e.len()) e.select(f, @min(l, e.len()));
     syncPlaceholder(w);
@@ -1376,10 +1385,12 @@ pub fn insertChars(w: *Widget, index: usize, text: []const u8) void {
         const a = w.app.it.alloc();
         const b = e.byteOf(at);
         const new = std.mem.concat(a, u8, &.{ e.text()[0..b], text, e.text()[b..] }) catch return;
+        const edits = d.edits;
         if (validateChange(w, text, new, @intCast(at), .insert) != .ok) return;
-        if (w.life == .dead) return;
+        if (w.life == .dead or d.edits != edits) return;
     }
     e.insert(at, text) catch return;
+    d.edits +%= 1;
     rescroll(d);
     syncPlaceholder(w);
     writeVar(w);
@@ -1400,10 +1411,12 @@ pub fn deleteChars(w: *Widget, first: usize, last: usize) void {
         const bb = e.byteOf(b0);
         const gone = a.dupe(u8, e.text()[ba..bb]) catch return;
         const new = std.mem.concat(a, u8, &.{ e.text()[0..ba], e.text()[bb..] }) catch return;
+        const edits = d.edits;
         if (validateChange(w, gone, new, @intCast(a0), .delete) != .ok) return;
-        if (w.life == .dead) return;
+        if (w.life == .dead or d.edits != edits) return;
     }
     e.delete(a0, b0);
+    d.edits +%= 1;
     rescroll(d);
     syncPlaceholder(w);
     writeVar(w);
