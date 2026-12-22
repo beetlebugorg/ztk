@@ -471,6 +471,7 @@ fn addZtk(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin
     ztk.addAnonymousImport("inter_regular", .{ .root_source_file = b.path("assets/fonts/Inter-Regular.ttf") });
     ztk.addAnonymousImport("inter_bold", .{ .root_source_file = b.path("assets/fonts/Inter-Bold.ttf") });
     ztk.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+    ztk.addAnonymousImport("symbols_font", .{ .root_source_file = b.path("assets/fonts/ztkSymbols-Regular.ttf") });
     // Only the tests read the static regular face of JetBrains Mono.
     ztk.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
     // The program has the variable face. Only the tests read the two
@@ -948,6 +949,7 @@ pub fn webWasm(b: *std.Build, web: Web, opts: WasmOptions) *std.Build.Step.Compi
     wasm_mod.addAnonymousImport("inter_variable", .{ .root_source_file = zb.path("assets/fonts/InterVariable.ttf") });
     wasm_mod.addAnonymousImport("pixel_font", .{ .root_source_file = zb.path("assets/fonts/PressStart2P-Regular.ttf") });
     wasm_mod.addAnonymousImport("mono_variable", .{ .root_source_file = zb.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+    wasm_mod.addAnonymousImport("symbols_font", .{ .root_source_file = zb.path("assets/fonts/ztkSymbols-Regular.ttf") });
     wasm_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(zb) });
     const wasm = b.addExecutable(.{ .name = "ztk", .root_module = wasm_mod });
     wasm.entry = .disabled;
@@ -1171,6 +1173,7 @@ pub fn build(b: *std.Build) void {
         pi_mod.addAnonymousImport("inter_variable", .{ .root_source_file = b.path("assets/fonts/InterVariable.ttf") });
         pi_mod.addAnonymousImport("pixel_font", .{ .root_source_file = b.path("assets/fonts/PressStart2P-Regular.ttf") });
         pi_mod.addAnonymousImport("mono_variable", .{ .root_source_file = b.path("assets/fonts/JetBrainsMonoVariable.ttf") });
+        pi_mod.addAnonymousImport("symbols_font", .{ .root_source_file = b.path("assets/fonts/ztkSymbols-Regular.ttf") });
         pi_mod.addAnonymousImport("mono_regular", .{ .root_source_file = b.path("assets/fonts/JetBrainsMono-Regular.ttf") });
         for (tk_font_files) |tf| pi_mod.addAnonymousImport(tf[0], .{ .root_source_file = b.path(b.pathJoin(&.{ "assets/fonts", tf[1] })) });
         pi_mod.addAnonymousImport("emoji_table", .{ .root_source_file = emojiTable(b) });

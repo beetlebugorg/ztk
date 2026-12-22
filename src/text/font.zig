@@ -3,6 +3,7 @@
 //! scale. The package has two faces: the variable fonts of Inter and
 //! JetBrains Mono. A family name of a monospace font (see
 //! `isMono`) selects JetBrains Mono, and each other name selects Inter.
+//! A third face, of symbols, is the first fallback face of each font.
 //! The weight of the description is the value of the axis `wght` of a
 //! variable face (docs/dev/variable-fonts.md): a `Font` keeps its
 //! normalized coordinates, its advances from `HVAR`, and its kerning with
@@ -253,6 +254,12 @@ pub const Fonts = struct {
     pub const embedded = !(@hasDecl(build_options, "fonts_external") and build_options.fonts_external);
     const inter = if (embedded) @embedFile("inter_variable") else "";
     const mono = if (embedded) @embedFile("mono_variable") else "";
+    /// The symbol face (ztk#630): arrows, technical signs, shapes,
+    /// symbols, and dingbats of Noto Sans Symbols 2, Noto Sans Symbols,
+    /// and Noto Sans Math, which Inter and JetBrains Mono lack. It is the
+    /// first fallback face, so these signs come in outlines before a
+    /// face of the system, such as a color emoji face, is asked.
+    pub const symbols = if (embedded) @embedFile("symbols_font") else "";
     /// The faces of the Tk themes (Liberation 2.1.5): the regular and the
     /// bold face of Mono, Sans, and Serif, in the order of `TkFamily`.
     const tk_files = if (embedded) [_][]const u8{
@@ -286,6 +293,7 @@ pub const Fonts = struct {
                 try f.addBuiltin(data);
                 f.loaded[k] = true;
             }
+            try f.addFallback(symbols, 0);
             return f;
         }
         const l = loader orelse return error.NoFont;

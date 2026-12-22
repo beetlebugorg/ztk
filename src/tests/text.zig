@@ -1037,11 +1037,11 @@ test "shape: a code point that the face lacks comes from a fallback face" {
         defer run.deinit(gpa);
         try t.expectEqual(@as(usize, 3), run.glyphs.len);
         try t.expectEqual(@as(u8, 0), run.glyphs[0].face);
-        try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+        try t.expectEqual(@as(u8, 2), run.glyphs[1].face); // Face 1 is the symbol face (ztk#630).
         try t.expectEqual(mono.glyph(0x2500), run.glyphs[1].id);
         try t.expectEqual(@as(u8, 0), run.glyphs[2].face);
         // The advance of the fallback glyph is the advance of its face.
-        const fb = font.fallback.?;
+        const fb = font.fallback.?.fallback.?;
         const adv = @as(f32, @floatFromInt(fb.advance(run.glyphs[1].id))) * fb.unitScale();
         try t.expectApproxEqAbs(adv, run.glyphs[2].x - run.glyphs[1].x, 0.01);
     }
@@ -1220,10 +1220,10 @@ test "ttf: a face with CBDT bitmaps and no outlines opens and gives its color im
     var run = try shape_mod.shape(gpa, font, "a\u{1F600}b");
     defer run.deinit(gpa);
     try t.expectEqual(@as(usize, 3), run.glyphs.len);
-    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expectEqual(@as(u8, 2), run.glyphs[1].face);
     try t.expectEqual(@as(u16, 1), run.glyphs[1].id);
     try t.expectApproxEqAbs(@as(f32, 16), run.glyphs[2].x - run.glyphs[1].x, 0.01);
-    const p = color.place(font.fallback.?, 1).?;
+    const p = color.place(font.fallback.?.fallback.?, 1).?;
     try t.expectEqual(@as(f32, 16), p.w);
     try t.expectEqual(@as(f32, 8), p.h);
     try t.expectEqual(@as(f32, 2), p.x);
@@ -1350,7 +1350,7 @@ test "shape: the ligatures of a color face make an emoji sequence one glyph" {
         try t.expectEqual(c.ids.len, run.glyphs.len);
         for (c.ids, run.glyphs, 0..) |id, g, k| {
             try t.expectEqual(id, g.id);
-            try t.expectEqual(@as(u8, 1), g.face);
+            try t.expectEqual(@as(u8, 2), g.face);
             try t.expectEqual(@as(u32, 0), g.cluster);
             // Each glyph has the advance of one em: 16 pixels.
             try t.expectApproxEqAbs(@as(f32, @floatFromInt(k * 16)), g.x, 0.01);
@@ -1908,7 +1908,7 @@ test "shape: a code point that no face has comes from a face of the finder (ztk#
     var run = try shape_mod.shape(gpa, font, "a\u{2500}\u{2502}b");
     defer run.deinit(gpa);
     try t.expect(run.glyphs[1].id != 0);
-    try t.expectEqual(@as(u8, 1), run.glyphs[1].face);
+    try t.expectEqual(@as(u8, 2), run.glyphs[1].face);
     try t.expect(run.glyphs[2].id != 0);
     // One question for the block of U+2500 to U+257F.
     try t.expectEqual(@as(u32, 1), cf.asked);
@@ -1968,4 +1968,22 @@ test "text: an insert with newlines into a view on the line after the last newli
     try std.testing.expectEqualStrings("{\na\nb\nc\n} {a\nb\nc\n} 4.0 {1.0 4.0}", try h.eval("list [.a.p get 1.0 end] [.a get 1.0 end] [.a index end] [.a tag ranges t1]"));
     try std.testing.expectEqualStrings("{a\n} 2.0", try h.eval("list [.c get 1.0 end] [.c index end]"));
     try std.testing.expectEqualStrings("{} 1.0", try h.eval("list [.h get 1.0 end] [.h index end]"));
+}
+
+test "the signs of ztk#630 come from a face of outlines" {
+    if (!font_mod.Fonts.embedded) return error.SkipZigTest;
+    const gpa = t.allocator;
+    var fonts = try font_mod.Fonts.init(gpa);
+    defer fonts.deinit();
+    for ([_][]const u8{ "Inter", "monospace" }) |family| {
+        const font = try fonts.get(.{ .family = family, .size = 13 }, 1);
+        for ([_]u21{ 0x25D0, 0x275A, 0x21BB, 0x2315, 0x25BE, 0x2715, 0x2699 }) |cp| {
+            var f: ?*font_mod.Font = font;
+            const hit = while (f) |x| : (f = x.fallback) {
+                if (x.system == null and x.face.glyphIndex(cp) != 0) break x;
+            } else null;
+            try t.expect(hit != null);
+            try t.expect(!hit.?.face.hasColor());
+        }
+    }
 }

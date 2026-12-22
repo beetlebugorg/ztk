@@ -83,7 +83,8 @@ pub const SystemFonts = struct {
     /// The first face of the index with a glyph for `cp`: a face of
     /// weight 400, upright, and with no "mono" in its family first (the
     /// text around it is not of fixed width), then a face of weight 400
-    /// and upright, then any face.
+    /// and upright, then any face. The first two passes leave out a face
+    /// of color images, such as a color emoji face.
     fn cover(ctx: *anyopaque, cp: u21) ?fontdir.Found {
         const s: *SystemFonts = @ptrCast(@alignCast(ctx));
         const ix = s.ensureIndex() orelse return null;
@@ -94,6 +95,9 @@ pub const SystemFonts = struct {
                 const data = s.mapped(e.file) orelse continue;
                 const face = ttf.Face.initIndex(data, e.index) catch continue;
                 if (face.glyphIndex(cp) == 0) continue;
+                // A face of outlines goes before a color emoji face, so a
+                // sign such as U+25D0 keeps the color of the text (ztk#630).
+                if (pass < 2 and face.hasColor()) continue;
                 return .{ .id = @intCast(id), .data = data, .index = e.index, .family = e.family };
             }
         }
