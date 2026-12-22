@@ -340,3 +340,120 @@ pub fn cut(gpa: std.mem.Allocator, sc: *scene.Scene, q0: usize, c: *const Clip) 
         q2.uv[0] = @bitCast(scene.Builder.meshHash(sc.mesh_pts.items, sc.mesh_idx.items[first..]));
     }
 }
+
+/// The cut that an item kept from its last paint: the paint of the clip
+/// and of the item with no color (`shapeBytes`), the color words of the
+/// item, and the quads, points, and indices of the cut, from 0.
+pub const Kept = struct {
+    key: []u8,
+    hash: u64,
+    colors: [2]u64,
+    used: u64,
+    /// The box of the clip, which cuts the clip of each quad that is no
+    /// mesh.
+    box: [4]f32,
+    quads: []scene.Quad,
+    pts: [][6]f32,
+    idx: []u32,
+
+    pub fn deinit(k: *Kept, gpa: std.mem.Allocator) void {
+        gpa.free(k.key);
+        gpa.free(k.quads);
+        gpa.free(k.pts);
+        gpa.free(k.idx);
+    }
+
+    /// Whether KEY is the key of the kept cut: the hash, then each byte.
+    pub fn same(k: *const Kept, key: []const u8) bool {
+        return k.hash == std.hash.Wyhash.hash(0, key) and std.mem.eql(u8, k.key, key);
+    }
+};
+
+/// The most cuts that a canvas keeps. A paint with more drops the cut
+/// used longest ago.
+pub const max_kept = 64;
+
+/// Appends to OUT the paint of the scene from Q0, P0, and IX0 on, with no
+/// color and with the indices from 0: the bytes of each quad, each point,
+/// and each index.
+pub fn shapeBytes(gpa: std.mem.Allocator, sc: *const scene.Scene, q0: usize, p0: usize, ix0: usize, out: *std.ArrayListUnmanaged(u8)) !void {
+    const n: u32 = @intCast(sc.quads.items.len - q0);
+    try out.appendSlice(gpa, std.mem.asBytes(&n));
+    for (sc.quads.items[q0..]) |q0v| {
+        var q = q0v;
+        q.fill = .{ 0, 0, 0, 0 };
+        q.fill2 = .{ 0, 0, 0, 0 };
+        q.border_color = .{ 0, 0, 0, 0 };
+        // The clip of a quad is the part of the window that the frame
+        // paints, which `put` gives the kept cut.
+        q.clip = .{ 0, 0, 0, 0 };
+        if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] -%= @intCast(ix0);
+        try out.appendSlice(gpa, std.mem.asBytes(&q));
+    }
+    try out.appendSlice(gpa, std.mem.sliceAsBytes(sc.mesh_pts.items[p0..]));
+    for (sc.mesh_idx.items[ix0..]) |i| {
+        const r: u32 = i -% @as(u32, @intCast(p0));
+        try out.appendSlice(gpa, std.mem.asBytes(&r));
+    }
+}
+
+/// Puts the kept cut K into the scene in place of what it has from Q0,
+/// P0, and IX0 on, with FRAME, the clip of the paint of the item in this
+/// frame: a mesh quad takes it, a quad that the cut left out keeps the
+/// clip 0, and another quad takes it cut by the box of the clip, as `cut`
+/// gives them.
+pub fn put(gpa: std.mem.Allocator, sc: *scene.Scene, q0: usize, p0: usize, ix0: usize, k: *const Kept, frame: [4]f32) !void {
+    sc.quads.shrinkRetainingCapacity(q0);
+    sc.mesh_pts.shrinkRetainingCapacity(p0);
+    sc.mesh_idx.shrinkRetainingCapacity(ix0);
+    try sc.mesh_pts.appendSlice(gpa, k.pts);
+    try sc.mesh_idx.ensureUnusedCapacity(gpa, k.idx.len);
+    for (k.idx) |i| sc.mesh_idx.appendAssumeCapacity(i + @as(u32, @intCast(p0)));
+    try sc.quads.appendSlice(gpa, k.quads);
+    for (sc.quads.items[q0..]) |*q| {
+        if (q.kind == @backingInt(scene.Kind.mesh)) {
+            q.mesh[0] += @intCast(ix0);
+            q.clip = frame;
+            continue;
+        }
+        if (q.clip[2] == 0 and q.clip[3] == 0) continue;
+        const x0 = @max(frame[0], k.box[0]);
+        const y0 = @max(frame[1], k.box[1]);
+        const x1 = @min(frame[0] + frame[2], k.box[2]);
+        const y1 = @min(frame[1] + frame[3], k.box[3]);
+        q.clip = .{ x0, y0, @max(x1 - x0, 0), @max(y1 - y0, 0) };
+    }
+}
+
+/// Keeps the cut of IT, the scene from Q0, P0, and IX0 on, under KEY in
+/// MAP, and drops the cut used longest ago past `max_kept`.
+pub fn keep(gpa: std.mem.Allocator, map: anytype, it: anytype, key: []const u8, colors: [2]u64, clock: u64, box: [4]f32, sc: *const scene.Scene, q0: usize, p0: usize, ix0: usize) !void {
+    const quads = try gpa.dupe(scene.Quad, sc.quads.items[q0..]);
+    errdefer gpa.free(quads);
+    for (quads) |*q| {
+        if (q.kind == @backingInt(scene.Kind.mesh)) q.mesh[0] -= @intCast(ix0);
+    }
+    const pts = try gpa.dupe([6]f32, sc.mesh_pts.items[p0..]);
+    errdefer gpa.free(pts);
+    const idx = try gpa.alloc(u32, sc.mesh_idx.items.len - ix0);
+    errdefer gpa.free(idx);
+    for (sc.mesh_idx.items[ix0..], idx) |i, *o| o.* = i - @as(u32, @intCast(p0));
+    const key_copy = try gpa.dupe(u8, key);
+    errdefer gpa.free(key_copy);
+    const k: Kept = .{ .key = key_copy, .hash = std.hash.Wyhash.hash(0, key), .colors = colors, .used = clock, .box = box, .quads = quads, .pts = pts, .idx = idx };
+    const gop = try map.getOrPut(gpa, it);
+    if (gop.found_existing) gop.value_ptr.deinit(gpa);
+    gop.value_ptr.* = k;
+    if (map.count() <= max_kept) return;
+    var oldest: ?@TypeOf(it) = null;
+    var at: u64 = std.math.maxInt(u64);
+    var vi = map.iterator();
+    while (vi.next()) |e| if (e.value_ptr.used < at) {
+        at = e.value_ptr.used;
+        oldest = e.key_ptr.*;
+    };
+    if (oldest) |o| if (map.fetchRemove(o)) |kv| {
+        var v = kv.value;
+        v.deinit(gpa);
+    };
+}

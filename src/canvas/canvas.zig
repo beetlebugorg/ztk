@@ -431,6 +431,10 @@ pub const Data = struct {
     /// not draw. `clip_dirty` asks the next paint to find them again.
     clip_targets: std.AutoHashMapUnmanaged(*ItemT, void) = .empty,
     clip_dirty: bool = true,
+    /// The cut of each item with a -clip, from the last paint, and the
+    /// clock of the paints, which tells the cut used longest ago.
+    kept_cuts: std.AutoHashMapUnmanaged(*ItemT, @import("clipcut.zig").Kept) = .empty,
+    cut_clock: u64 = 0,
     next_id: u32 = 1,
     bindings: bind.Table,
     /// The current item (`current`), and whether a button holds it.
@@ -608,6 +612,9 @@ pub fn deinit(w: *Widget) void {
     }
     d.order.deinit(gpa);
     d.clip_targets.deinit(gpa);
+    var kc = d.kept_cuts.valueIterator();
+    while (kc.next()) |k| k.deinit(gpa);
+    d.kept_cuts.deinit(gpa);
     d.store.deinit(gpa);
     d.coords.deinit(gpa);
     d.arc_chords.deinit(gpa);
