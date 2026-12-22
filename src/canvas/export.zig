@@ -325,8 +325,66 @@ fn hexColor(a: std.mem.Allocator, c: [4]f32) ![]u8 {
     return std.fmt.allocPrint(a, "#{x:0>2}{x:0>2}{x:0>2}", .{ b(c[0]), b(c[1]), b(c[2]) });
 }
 
-/// `CANVAS svg import DATA ?-tags TAGS?`: a path item for each shape of
-/// the SVG document DATA (`draw/svgread.zig`), from the bottom to the top,
+const Mat = @import("../draw/draw.zig").Mat;
+
+/// `-transform M` for a matrix that is not the identity.
+fn addTransform(a: std.mem.Allocator, words: *std.ArrayListUnmanaged(Value), m: Mat) !void {
+    if (m.a == 1 and m.b == 0 and m.c == 0 and m.d == 1 and m.e == 0 and m.f == 0) return;
+    var mv: [6]Value = undefined;
+    for ([_]f64{ m.a, m.b, m.c, m.d, m.e, m.f }, &mv) |x, *o| o.* = .{ .str = try options.formatDouble(a, x) };
+    try words.appendSlice(a, &.{ .{ .str = "-transform" }, try ztcl.value.newList(a, &mv) });
+}
+
+/// The matrix `m` after a scale by `sx` and `sy` and a move to `x` and `y`.
+fn placed(m: Mat, sx: f64, sy: f64, x: f64, y: f64) Mat {
+    return .{ .a = m.a * sx, .b = m.b * sx, .c = m.c * sy, .d = m.d * sy, .e = m.a * x + m.c * y + m.e, .f = m.b * x + m.d * y + m.f };
+}
+
+/// A text item at the baseline of an SVG `text`: the anchor is the
+/// bottom of the font, so the item moves down by the descent.
+fn importText(w: *Widget, it: *ztcl.Interp, t: @import("../draw/svgread.zig").Text, tags: ?Value) ztcl.Error!Value {
+    const a = it.alloc();
+    var fw: std.ArrayListUnmanaged(Value) = .empty;
+    try fw.appendSlice(a, &.{ .{ .str = if (t.family.len > 0) t.family else "TkDefaultFont" }, .{ .int = -@as(i64, @intFromFloat(@max(1, @round(t.size)))) } });
+    if (t.bold) try fw.append(a, .{ .str = "bold" });
+    if (t.italic) try fw.append(a, .{ .str = "italic" });
+    const font = try ztcl.value.newList(a, fw.items);
+    const descent = try it.int(try it.evalWords(&.{ .{ .str = "font" }, .{ .str = "metrics" }, font, .{ .str = "-descent" } }));
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    const anchor: []const u8 = switch (t.anchor) {
+        .start => "sw",
+        .middle => "s",
+        .end => "se",
+    };
+    try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "text" }, .{ .int = 0 }, .{ .int = 0 }, .{ .str = "-text" }, .{ .str = t.text }, .{ .str = "-anchor" }, .{ .str = anchor }, .{ .str = "-font" }, font });
+    try words.appendSlice(a, &.{ .{ .str = "-fill" }, .{ .str = if (t.fill) |c| try hexColor(a, c) else "" } });
+    try addTransform(a, &words, placed(t.m, 1, 1, t.x, t.y + @as(f64, @floatFromInt(descent))));
+    if (tags) |tg| try words.appendSlice(a, &.{ .{ .str = "-tags" }, tg });
+    return @import("create.zig").createItem(w, it, words.items);
+}
+
+/// An image item of a new photo of the bytes of an SVG `image`, scaled to
+/// the box of the element.
+fn importImage(w: *Widget, it: *ztcl.Interp, im: @import("../draw/svgread.zig").Image, tags: ?Value) ztcl.Error!Value {
+    const a = it.alloc();
+    const enc = std.base64.standard.Encoder;
+    const b64 = try a.alloc(u8, enc.calcSize(im.data.len));
+    _ = enc.encode(b64, im.data);
+    const photo = it.evalWords(&.{ .{ .str = "image" }, .{ .str = "create" }, .{ .str = "photo" }, .{ .str = "-data" }, .{ .str = b64 } }) catch return it.fail("the data of an image of the SVG document is not a picture", .{});
+    const pw = try it.int(try it.evalWords(&.{ .{ .str = "image" }, .{ .str = "width" }, photo }));
+    const ph = try it.int(try it.evalWords(&.{ .{ .str = "image" }, .{ .str = "height" }, photo }));
+    const sx = if (im.width > 0 and pw > 0) im.width / @as(f64, @floatFromInt(pw)) else 1;
+    const sy = if (im.height > 0 and ph > 0) im.height / @as(f64, @floatFromInt(ph)) else 1;
+    var words: std.ArrayListUnmanaged(Value) = .empty;
+    try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "image" }, .{ .int = 0 }, .{ .int = 0 }, .{ .str = "-image" }, photo, .{ .str = "-anchor" }, .{ .str = "nw" } });
+    try addTransform(a, &words, placed(im.m, sx, sy, im.x, im.y));
+    if (tags) |tg| try words.appendSlice(a, &.{ .{ .str = "-tags" }, tg });
+    return @import("create.zig").createItem(w, it, words.items);
+}
+
+/// `CANVAS svg import DATA ?-tags TAGS?`: a path item for each shape, a
+/// text item for each text, and an image item for each image of a data
+/// URI of the SVG document DATA (`draw/svgread.zig`), from the bottom to the top,
 /// at the coordinates of the document in canvas units. Gives the new ids.
 fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     if (args.len != 1 and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} svg import data ?-tags tags?\"", .{w.path});
@@ -344,7 +402,18 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     const a = it.alloc();
     const create = @import("create.zig");
     var ids: std.ArrayListUnmanaged(Value) = .empty;
-    for (doc.shapes) |sh| {
+    for (doc.items) |item| {
+        const sh = switch (item) {
+            .shape => |sh| sh,
+            .text => |t| {
+                try ids.append(a, try importText(w, it, t, tags));
+                continue;
+            },
+            .image => |im| {
+                try ids.append(a, try importImage(w, it, im, tags));
+                continue;
+            },
+        };
         var words: std.ArrayListUnmanaged(Value) = .empty;
         const data = pathdata.format(a, sh.segs) catch return error.OutOfMemory;
         try words.appendSlice(a, &.{ .{ .str = w.path }, .{ .str = "create" }, .{ .str = "path" }, .{ .str = data } });
@@ -360,12 +429,7 @@ fn importCommand(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         if (sh.evenodd) try words.appendSlice(a, &.{ .{ .str = "-fillrule" }, .{ .str = "evenodd" } });
         if (sh.cap != .butt) try words.appendSlice(a, &.{ .{ .str = "-capstyle" }, .{ .str = if (sh.cap == .round) "round" else "projecting" } });
         if (sh.join != .miter) try words.appendSlice(a, &.{ .{ .str = "-joinstyle" }, .{ .str = @tagName(sh.join) } });
-        const m = sh.m;
-        if (!(m.a == 1 and m.b == 0 and m.c == 0 and m.d == 1 and m.e == 0 and m.f == 0)) {
-            var mv: [6]Value = undefined;
-            for ([_]f64{ m.a, m.b, m.c, m.d, m.e, m.f }, &mv) |x, *o| o.* = .{ .str = try options.formatDouble(a, x) };
-            try words.appendSlice(a, &.{ .{ .str = "-transform" }, try ztcl.value.newList(a, &mv) });
-        }
+        try addTransform(a, &words, sh.m);
         if (tags) |t| try words.appendSlice(a, &.{ .{ .str = "-tags" }, t });
         try ids.append(a, try create.createItem(w, it, words.items));
     }
