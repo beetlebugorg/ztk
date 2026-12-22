@@ -31,6 +31,11 @@ command ttk::spinbox {
     binding <Control-Key-Right> {Moves the insert cursor to the end of the word after it.}
     binding <Key-Home> {Moves the insert cursor to the start of the text. With Shift, the selection grows to the start. Control-a does the same as Home.}
     binding <Key-End> {Moves the insert cursor to the end of the text. With Shift, the selection grows to the end. Control-e does the same as End.}
+    binding <Control-Key-b> {Moves the insert cursor one character back, on Linux. A binding of the app for a key of Emacs comes first: the key then does no edit.}
+    binding <Control-Key-f> {Moves the insert cursor one character on, on Linux.}
+    binding <Control-Key-h> {Does the same as BackSpace, on Linux.}
+    binding <Control-Key-d> {Does the same as Delete, on Linux.}
+    binding <Control-Key-k> {Deletes the text from the insert cursor to the end, on Linux.}
     binding <Button-1> {Places the insert cursor at the pointer, clears the selection, and gives the widget the focus.}
     binding <B1-Motion> {Selects the text from the place of the press to the pointer, and scrolls the text when the pointer is past an end.}
     binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}

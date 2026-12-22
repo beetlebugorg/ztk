@@ -975,6 +975,13 @@ fn cmdMenu(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     return Value.empty;
 }
 
+/// True when Alt with the letter `ch` opens a menu of the menu bar of the
+/// toplevel of a widget.
+pub fn hasAltKey(w: *Widget, ch: []const u8) bool {
+    const bar = barOf(w.toplevel()) orelse return false;
+    return underlineIndex(bar, ch) != null;
+}
+
 /// The first usable entry whose `-underline` letter is `ch`, without case, or null.
 fn underlineIndex(w: *Widget, ch: []const u8) ?i64 {
     for (menu.data(w).entries.items, 0..) |*en, i| {
