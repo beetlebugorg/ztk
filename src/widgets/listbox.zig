@@ -138,7 +138,7 @@ pub const Data = struct {
     vy: scroll.View = .{ .elastic = true },
     var_name: []u8 = &.{},
     /// True while the listbox writes its variable.
-    writing: bool = false,
+    writing: ?[]const u8 = null,
     /// The widest text, or null when the rows changed.
     max_w: ?i32 = null,
     max_font: @import("../text/font.zig").FontDesc = .{},
@@ -535,9 +535,13 @@ fn writeTo(w: *Widget, name: []const u8) ztcl.Error!void {
         if (i > 0) try out.append(a, ' ');
         try ztcl.value.appendElement(a, &out, item.text, i == 0);
     }
-    d.writing = true;
+    // A trace of the script can write the variable during this write: that
+    // write calls `cmdListboxvar`, which reads the new value. The write
+    // back of a bad value nests, so the text of this write comes back.
+    const before = d.writing;
+    d.writing = out.items;
     defer if (w.alive()) {
-        data(w).writing = false;
+        data(w).writing = before;
     };
     try varlink.write(w, name, out.items);
 }
@@ -698,6 +702,8 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         const first = try getIndex(w, it, argv[2], false);
         const last = if (argv.len == 4) try getIndex(w, it, argv[3], false) else first;
         if (disabled(w)) return Value.empty;
+        // With no row to delete, Tk does not write the variable.
+        if (@max(first, 0) > @min(last, n - 1)) return Value.empty;
         deleteRows(w, first, last);
         // ListboxDeleteSubCmd (listbox.c) ignores an error of the variable here.
         try writeVarTk(w);
@@ -730,10 +736,11 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (std.mem.eql(u8, sub, "insert")) {
         if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index ?element ...?\"", .{w.path});
         const at = try getIndex(w, it, argv[2], true);
-        if (disabled(w) or argv.len == 3) return Value.empty;
+        if (disabled(w)) return Value.empty;
         var texts: std.ArrayList([]const u8) = .empty;
         for (argv[3..]) |v| try texts.append(a, try it.str(v));
-        try insertRows(w, at, texts.items);
+        // With no element, Tk still writes the variable.
+        if (texts.items.len > 0) try insertRows(w, at, texts.items);
         try writeVarTk(w);
         return Value.empty;
     }
@@ -1359,14 +1366,17 @@ fn cmdListboxvar(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) zt
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     if (w.class.paint != paintListbox) return Value.empty;
     const d = data(w);
-    if (d.writing) return Value.empty;
     if (argv.len > 4 and std.mem.eql(u8, try it.str(argv[4]), "unset")) {
         // A variable that goes away comes back with the rows, and the trace with it.
         retrace(w);
         try writeVarTk(w);
         return Value.empty;
     }
-    const t = varlink.read(w, d.var_name) orelse return Value.empty;
+    // The call for the write of the widget itself has the text of the
+    // rows. A read trace does not run for it, as in Tk.
+    const wrote = d.writing;
+    const t = (if (wrote != null) varlink.readQuiet(w, d.var_name) else varlink.read(w, d.var_name)) orelse return Value.empty;
+    if (wrote) |x| if (std.mem.eql(u8, x, t)) return Value.empty;
     loadVar(w, t) catch |e| {
         if (e != error.TclError) return e;
         // ListboxListVarProc (listbox.c) sets the variable back to the rows

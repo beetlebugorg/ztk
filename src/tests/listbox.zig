@@ -394,3 +394,36 @@ test "listbox: the indexes and error codes of wish 8.6 and 9.1 (#2400)" {
     };
     for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(try std.fmt.bufPrint(&buf, run, .{c[0]})));
 }
+
+test "listbox: a trace that changes the list variable changes the rows, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set v {}; listbox .l -listvariable v; trace add variable v write {set ::v [lsort $::v]; list}; foreach x {c a b} {.l insert end $x}");
+    try t.expectEqualStrings("{a b c} {a b c}", try h.eval("list $v [.l get 0 end]"));
+    try t.expectEqualStrings("{b c} {b c}", try h.eval(".l delete 0; list $v [.l get 0 end]"));
+    // A trace that was there before the listbox runs after the one of the
+    // listbox: the rows stay as they were.
+    try t.expectEqualStrings("{b c} {c b}", try h.eval("set u {}; trace add variable u write {set ::u [lsort $::u]; list}; listbox .u -listvariable u; .u insert end c b; list $u [.u get 0 end]"));
+    // The trace sets a constant, or keeps the last 3 rows.
+    try t.expectEqualStrings("{p q} {p q} 2", try h.eval("set w {}; listbox .m -listvariable w; trace add variable w write {set ::w {p q}; list}; .m insert end z; list $w [.m get 0 end] [.m size]"));
+    try t.expectEqualStrings("{2 3 4} {2 3 4}", try h.eval("set k {b a}; listbox .k -listvariable k; trace add variable k write {if {[llength $::k] > 3} {set ::k [lrange $::k end-2 end]}; list}; foreach x {1 2 3 4} {.k insert end $x}; list $k [.k get 0 end]"));
+    // The trace unsets the variable, sets a text that is not a list, or fails.
+    try t.expectEqualStrings("a a", try h.eval("listbox .n -listvariable n; trace add variable n write {unset ::n; list}; .n insert end a; list $n [.n get 0 end]"));
+    try t.expectEqualStrings("x {x y}", try h.eval("set r [list [set n x]]; lappend r [set n [list x y]]; .n delete 5; list [lindex $r 0] [.n get 0 end]"));
+    try t.expectEqualStrings("a a", try h.eval("listbox .p -listvariable y; trace add variable y write {set ::y \"a \\{b\"; list}; .p insert end a; list $y [.p get 0 end]"));
+    try t.expectEqualStrings("a a", try h.eval("listbox .o -listvariable o; trace add variable o write {error no; list}; .o insert end a; list $o [.o get 0 end]"));
+    _ = try h.eval("listbox .x -listvariable x; trace add variable x write {destroy .x; list}; .x insert end a");
+}
+
+test "listbox: a delete of no row does not write the list variable, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set v {a b}; set log {}; listbox .l -listvariable v; trace add variable v {read write} {apply {{n i op} {lappend ::log $op}}}");
+    try t.expectEqualStrings("", try h.eval(".l delete 9; .l delete 5 9; .l delete 1 0; set log"));
+    // An insert of no element writes it.
+    try t.expectEqualStrings("write", try h.eval(".l insert end; set r $log; set log {}; set r"));
+    // The write of the widget runs no read trace.
+    try t.expectEqualStrings("write write", try h.eval(".l delete 0 0; .l insert 0 z; set log"));
+}
