@@ -1,2 +1,0 @@
-<!-- area: Performance -->
-- **A child interpreter with Tk takes about 12% less memory** (ztk#2449): ztk builds on ztcl 6ae8eceb, with its sub-pages and proc templates. With 10 children in frames of the parent (`safe::loadTk`), each child adds 1078 KB of private dirty memory in place of 1222 KB, and with 30 children 989 KB in place of 1102 KB (ReleaseFast, Linux x86_64 container with 4 CPUs, 2026-12-21).
