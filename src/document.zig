@@ -41,13 +41,16 @@
 //! file, so the old file stays as it was.
 //!
 //! The watch of the file: a document with a path and the file capability
-//! takes the stamp of its file (`file stat`: mtime, size, inode) at each
+//! takes the stamp of its file (`file stat`: mtime, size, inode, and the
+//! mtime in nanoseconds where the program has the host file) at each
 //! open, save, and revert, and watches the folder with `ztcl::watch`
 //! (inotify, FSEvents, ReadDirectoryChangesW). A weak timer of the loop
 //! reads the changes each second; where `ztcl::watch` has no folders
 //! (the web, the phones), it compares the stamp every two seconds. A
 //! change of the stamp is a change by another program: an own save
-//! renews the stamp first, so its events change nothing. A new stamp
+//! renews the stamp first, so its events change nothing. An event with
+//! the same stamp changes nothing at any time: FSEvents can give the
+//! event of a write late, and two times. A new stamp
 //! sends `<<DocumentChanged>>` to the window, and a missing file sends
 //! `<<DocumentDeleted>>`. With no binding of the event on a tag of the
 //! window, ztk asks to reload a changed file; no, and a deleted file,
@@ -102,11 +105,13 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const builtin = @import("builtin");
 const ztcl = @import("ztcl");
 const App = @import("app.zig").App;
 const options = @import("options.zig");
 const documents = @import("documents.zig");
 const recovery = @import("recovery.zig");
+const scriptpaths = @import("scriptpaths.zig");
 const Value = ztcl.Value;
 
 pub const Document = struct {
@@ -146,8 +151,6 @@ pub const Document = struct {
     watch_timer: ?u64 = null,
     watcher: []u8 = &.{},
     stamp: []u8 = &.{},
-    /// The time of the loop clock of the last stamp, in microseconds.
-    stamped_at: i64 = 0,
     modified: bool = false,
     /// The change count and its count at the save point; null when the
     /// save point cannot come back.
@@ -721,7 +724,21 @@ fn fileStamp(d: *Document, it: *ztcl.Interp) []const u8 {
     _ = it.callWords(&.{ .{ .str = "file" }, .{ .str = "stat" }, .{ .str = d.path }, .{ .str = "::ztk::priv::document_stat" } }) catch return "";
     defer _ = it.eval("unset -nocomplain ::ztk::priv::document_stat") catch {};
     const s = it.eval("concat $::ztk::priv::document_stat(mtime) $::ztk::priv::document_stat(size) $::ztk::priv::document_stat(ino)") catch return "";
-    return a.dupe(u8, it.str(s) catch return "") catch "";
+    const text = it.str(s) catch return "";
+    return std.fmt.allocPrint(a, "{s} {d}", .{ text, mtimeNs(d, it) }) catch "";
+}
+
+/// The time of the last write of the file of `d` in nanoseconds, or 0
+/// where the program cannot read it. `file stat` gives whole seconds, and
+/// a write of the same size can come in the second of the stamp.
+fn mtimeNs(d: *Document, it: *ztcl.Interp) i96 {
+    // The web build and an image with no operating system have no file
+    // system of the host.
+    if (comptime (builtin.cpu.arch.isWasm() or builtin.os.tag == .freestanding)) return 0;
+    const io = d.app.io orelse return 0;
+    const host = scriptpaths.toHost(it, d.path) catch return 0;
+    const st = std.Io.Dir.cwd().statFile(io, host, .{}) catch return 0;
+    return st.mtime.nanoseconds;
 }
 
 fn canWatch(it: *ztcl.Interp) bool {
@@ -737,7 +754,6 @@ fn startWatch(d: *Document, it: *ztcl.Interp, moved: bool) void {
     const st = gpa.dupe(u8, fileStamp(d, it)) catch return;
     gpa.free(d.stamp);
     d.stamp = st;
-    d.stamped_at = d.app.loop.clock.now(d.app.loop.clock.ctx);
     if (d.watcher.len > 0) {
         // The events of an own save are in the queue now: drop them.
         _ = watchSaysChanged(d, it) catch {};
@@ -809,17 +825,9 @@ fn watchSaysChanged(d: *Document, it: *ztcl.Interp) ztcl.Error!bool {
 /// Looks at the file, and tells of a change by another program.
 fn checkFile(d: *Document, it: *ztcl.Interp) ztcl.Error!void {
     if (d.path.len == 0) return;
-    const event = d.watcher.len > 0;
-    if (event and !try watchSaysChanged(d, it)) return;
+    if (d.watcher.len > 0 and !try watchSaysChanged(d, it)) return;
     const now = fileStamp(d, it);
-    if (std.mem.eql(u8, now, d.stamp)) {
-        // The stamp has whole seconds: a write of the same size in the
-        // second of the stamp keeps it. An event says a change, unless it
-        // can be a late event of an own save (FSEvents has a latency).
-        if (!event or now.len == 0) return;
-        const age = d.app.loop.clock.now(d.app.loop.clock.ctx) - d.stamped_at;
-        if (age < 3 * std.time.us_per_s) return;
-    }
+    if (std.mem.eql(u8, now, d.stamp)) return;
     const gpa = d.app.gpa;
     const st = try gpa.dupe(u8, now);
     gpa.free(d.stamp);

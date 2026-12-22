@@ -386,6 +386,9 @@ test "document: autosave writes a recovery file, and recover opens it" {
             \\proc files {} { lsort [glob -nocomplain -tails -directory [file join $::dir recovery] *] }
             \\proc make {path} { ztk::document create [incr ::n; set n doc$::n] -window {} -read rd -write wr -autosave 2 }
             \\ztk::documents configure -opencommand make -newcommand make
+            \\# No person answers a dialog here: a question is a failure at the end.
+            \\set ::asked {}
+            \\proc tk_messageBox args { lappend ::asked [dict get $args -message]; return no }
             \\make {}
             \\set ::f [file join $::dir note.txt]
             \\set c [open $::f w]; puts -nonewline $c saved; close $c
@@ -422,6 +425,47 @@ test "document: autosave writes a recovery file, and recover opens it" {
         .{ "set ::text {}; set d [ztk::documents recover [dict get [lindex $l 0] file]]; list $d $::text [expr {[$d path] eq $::f}] [$d modified]", "doc3 crash 1 1" },
         .{ "ztk::documents recover", "" },
         .{ "doc3 save; list [files] [ztk::documents recover]", "{} {}" },
+        // The program wrote each change of the file itself.
+        .{ "set ::asked", "" },
+    });
+}
+
+test "document: a late or a second event of one change asks no question" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.allow(@backingInt(ztcl.interp.Capability.file));
+    try h.it.allow(@backingInt(ztcl.interp.Capability.channels));
+    h.it.fs.host = true;
+    h.app.io = t.io;
+    var tmp = t.tmpDir(.{});
+    defer tmp.cleanup();
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const n = try tmp.dir.realPath(t.io, &buf);
+    const a = t.allocator;
+    const set_file = try std.fmt.allocPrint(a, "set ::f {{{s}/note.txt}}; string length {{}}", .{buf[0..n]});
+    defer a.free(set_file);
+    try expectEvals(&h, &.{
+        .{ set_file, "0" },
+        .{
+            \\# A watch that names the file at each look, as FSEvents does for a late event.
+            \\rename ::ztcl::watch ::real_watch
+            \\namespace eval ::ztcl {}
+            \\proc ::ztcl::watch {sub args} { if {$sub eq "changes"} { return [list [list modified $::f]] }; return w1 }
+            \\proc put {text} { set c [open $::f w]; puts -nonewline $c $text; close $c }
+            \\proc wr {path} { set c [open $path w]; puts -nonewline $c $::text; close $c }
+            \\proc rd {path} { set c [open $path]; set ::text [read $c]; close $c }
+            \\proc wait {ms} { after $ms {set ::tick 1}; vwait ::tick }
+            \\set ::asked 0
+            \\proc tk_messageBox args { incr ::asked; return no }
+            \\put one
+            \\ztk::document create doc -read rd -write wr
+            \\doc open $::f
+            ,
+            "1",
+        },
+        .{ "set ::text two; doc save; wait 10000; list $::asked [doc modified]", "0 0" },
+        .{ "put three; wait 10000; list $::asked [doc modified]", "1 1" },
     });
 }
 
@@ -436,6 +480,7 @@ test "document: a change of the file on disk sends an event, or asks to reload" 
     // the write, where inotify has it at once: the waits of the test use
     // real time there, so the events come before the checks of the file.
     if (@import("builtin").os.tag == .macos) h.head.real_clock = true;
+    h.app.io = t.io;
     var tmp = t.tmpDir(.{});
     defer tmp.cleanup();
     var buf: [std.fs.max_path_bytes]u8 = undefined;
@@ -462,9 +507,8 @@ test "document: a change of the file on disk sends an event, or asks to reload" 
         .{ "set ::text two; doc save; wait 2500; list $::text [doc modified]", "two 0" },
         // No binding: the question; yes reloads.
         .{ "set ::asked {}; proc tk_messageBox args { lappend ::asked [dict get $args -message]; return yes }; put three!; wait 2500; list $::text [doc modified] $::asked", "three! 0 {{The file note.txt changed on disk. Reload it?}}" },
-        // No: the document stays modified.
-        // No: the document stays modified. The same size in the same second
-        // keeps the stamp: the event of the watch tells the change.
+        // No: the document stays modified. A write of the same size in the
+        // same second changes the nanoseconds of the stamp.
         .{ "proc tk_messageBox args { return no }; wait 3500; put four!; wait 2500; list $::text [doc modified]", "three! 1" },
         .{ "set ::text five; doc save; doc modified", "0" },
         // With a binding, the event, with the path as its data.
