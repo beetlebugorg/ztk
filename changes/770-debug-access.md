@@ -1,0 +1,2 @@
+<!-- area: Debugging -->
+- **`ztk::debug access ?PATHNAME?` gives a script the accessibility tree of a window** (ztk#770): the role, the name, the parent, the box, the states, and the value of each widget that a screen reader reads, as a list of dicts. The value of a password field is empty. The MCP tool `ui_access` gives the same nodes as lines, and `debugAccess` of the Zig API and `debug_access` of the C ABI give the list.

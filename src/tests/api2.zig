@@ -552,6 +552,7 @@ test "api: ztk::debug, game, and scene" {
     try t.expect(std.mem.indexOf(u8, try l.widget.debugWhyOption("-text"), "why") != null);
     try t.expect((try l.widget.debugGeometry()).len > 0);
     try t.expect(std.mem.indexOf(u8, try root.debugTree(), l.widget.path) != null);
+    try t.expect(std.mem.indexOf(u8, try root.debugAccess(), "role label name why") != null);
     try ui.debugSetSources(false);
     try ui.debugSetSources(true);
     try ui.debugMark("m1");

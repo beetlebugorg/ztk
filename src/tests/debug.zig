@@ -92,6 +92,72 @@ test "debug: the computed style" {
 /// The center of a widget in its toplevel, as "x y".
 const center = "proc center {w} { lassign [lrange [lsearch -inline -index 0 [ztk::tree .] $w] 2 5] x y ww hh; list [expr {$x + $ww/2}] [expr {$y + $hh/2}] }";
 
+test "debug: access gives the accessible nodes of a window (ztk#770)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc nodes {args} { lmap n [ztk::debug access {*}$args] {dict get $n path} }
+        \\proc node {path args} { lmap k $args {dict get [lindex [ztk::debug access $path] 0] $k} }
+        \\label .l -text Name
+        \\entry .e
+        \\.e insert 0 hello
+        \\frame .f
+        \\button .f.ok -text "Save all" -state disabled
+        \\button .f2 -text Other
+        \\button .gone -text Hidden
+        \\pack .l .e -side left
+        \\pack .f .f2
+        \\pack .f.ok
+        \\toplevel .t
+        \\button .t.b -text Inner
+        \\pack .t.b
+    );
+    // The window first, then its widgets with a role. A widget that is not
+    // mapped and the widgets of another toplevel have no node.
+    try t.expectEqualStrings(". .l .e .f .f.ok .f2", try h.eval("nodes"));
+    try t.expectEqualStrings("1", try h.eval("expr {[ztk::debug access] eq [ztk::debug access .]}"));
+    // A path gives its own part of the tree, and a toplevel its window.
+    try t.expectEqualStrings(".f .f.ok", try h.eval("nodes .f"));
+    try t.expectEqualStrings(".t .t.b", try h.eval("nodes .t"));
+    try t.expectEqualStrings("", try h.eval("nodes .gone"));
+    try t.expectEqualStrings("window {}", try h.eval("node . role parent"));
+    try t.expectEqualStrings("button {Save all} .f 1 0 0 off", try h.eval("node .f.ok role name parent disabled selected focused live"));
+    try t.expectEqualStrings("0", try h.eval("dict exists [lindex [ztk::debug access .f.ok] 0] value"));
+    // An entry has the name of the label next to it and its text.
+    try t.expectEqualStrings("{text field} Name hello 0", try h.eval("node .e role name value password"));
+    // The box is in the coordinates of the window, as in `ztk::tree`.
+    try t.expectEqualStrings("1", try h.eval("expr {[node .f.ok box] eq [list [lrange [lindex [ztk::tree .f.ok] 0] 2 5]]}"));
+    // The states and the texts of `ztk::accessible` are in the next answer.
+    try t.expectEqualStrings("status Saved polite", try h.eval("ztk::accessible .l -role status -name Saved; node .l role name live"));
+    try t.expectEqualStrings("bad window path name \".nope\"", try h.evalError("ztk::debug access .nope"));
+    try t.expectEqualStrings("wrong # args: should be \"ztk::debug access ?pathName?\"", try h.evalError("ztk::debug access . .l"));
+}
+
+test "debug: access gives no text of a password field (ztk#770)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set ::pw hunter2
+        \\entry .a -show *
+        \\.a insert 0 hunter2
+        \\ttk::entry .b -show \u2022 -textvariable ::pw
+        \\ttk::spinbox .c
+        \\.c insert 0 hunter2
+        \\.c configure -show x
+        \\ttk::combobox .d -show *
+        \\.d insert 0 hunter2
+        \\pack .a .b .c .d
+    );
+    inline for (.{ ".a", ".b", ".c", ".d" }) |p| {
+        try t.expectEqualStrings("{} 1", try h.eval("set d [lindex [ztk::debug access " ++ p ++ "] 0]; list [dict get $d value] [dict get $d password]"));
+    }
+    try t.expectEqualStrings("-1", try h.eval("string first hunter2 [ztk::debug access]"));
+    try t.expectEqualStrings("-1", try h.eval("ztk::debug explain .a; string first hunter2 [::ztk::priv::dbg::access .]"));
+    try t.expectEqualStrings("1", try h.eval("string match {text field \"\" .a * password} [::ztk::priv::dbg::access .a]"));
+}
+
 test "debug trace: what ran when a button was clicked" {
     var h: Harness = undefined;
     try h.init();
@@ -213,7 +279,7 @@ test "debug mcp: initialize, tools/list, and a call" {
     _ = try h.eval("button .b -text Hi; pack .b; update");
     try t.expectEqualStrings("", try h.eval("::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}}"));
     try t.expectEqualStrings("ztk", try h.eval("ztcl::json get [::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}}] result serverInfo name"));
-    try t.expectEqualStrings("11", try h.eval("llength [ztcl::json get [::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}}] result tools]"));
+    try t.expectEqualStrings("12", try h.eval("llength [ztcl::json get [::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}}] result tools]"));
     try t.expectEqualStrings("x", try h.eval("set r [::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"id\":\"x\",\"method\":\"tools/call\",\"params\":{\"name\":\"ui_explain\",\"arguments\":{\"path\":\".b\",\"option\":\"-text\"}}}}]; ztcl::json get $r id"));
     try t.expectEqualStrings(".b -text is \"Hi\": a call set it while the record was off.", try h.eval("lindex [split [ztcl::json get $r result content 0 text] \\n] 0"));
     try t.expectEqualStrings("true", try h.eval("ztcl::json get [::ztk::priv::dbg::mcp {{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"ui_explain\",\"arguments\":{\"path\":\".nope\"}}}}] result isError"));

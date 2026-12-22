@@ -671,7 +671,7 @@ pub const App = struct {
     }
 
     /// True for an entry with `-show`: a password field.
-    fn accessPassword(target: *Widget) bool {
+    pub fn accessPassword(target: *Widget) bool {
         for (target.class.specs, target.opts) |sp, slot| {
             if (std.mem.eql(u8, sp.name, "-show")) return slot.set and slot.text.len > 0;
         }

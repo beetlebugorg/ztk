@@ -348,6 +348,24 @@ proc ::ztk::priv::dbg::tree {{path .}} {
     return [lines $out]
 }
 
+# The answer of the MCP tool `ui_access`: one line for each node of
+# `ztk::debug access`. A password field has no value.
+proc ::ztk::priv::dbg::access {{path .}} {
+    update
+    set out {}
+    foreach n [ztk::debug access $path] {
+        lassign [dict get $n box] x y w h
+        set line "[dict get $n role] \"[short [dict get $n name]]\" [dict get $n path] $x,$y ${w}x$h"
+        if {[dict exists $n value]} {
+            append line [expr {[dict get $n password] ? " password" : " value \"[short [dict get $n value]]\""}]
+        }
+        foreach s {disabled selected focused} { if {[dict get $n $s]} { append line " $s" } }
+        if {[dict get $n live] ne "off"} { append line " live [dict get $n live]" }
+        lappend out $line
+    }
+    return [lines $out]
+}
+
 # ---- MCP (ztk --mcp) ----
 #
 # `ztk --mcp script.tcl` runs the script on the headless backend, then
@@ -361,6 +379,7 @@ namespace eval ::ztk::priv::dbg {
     variable tools {
         ui_tree "The widgets: path, class, box in the toplevel, and map state, one line each." {{path string "The root of the walk (default .)"}} {}
         ui_explain "Why a widget is like this: with an option, its value and the call, the line, the stack, or the style that set it; with no option, the box, the geometry notes, and each option that a call set." {{path string "A widget path"} {option string "An option, for example -state"}} {path}
+        ui_access "What a screen reader reads: role, name, path, box in the toplevel, value, and states, one line for each widget with a role. A widget with an empty name needs one." {{path string "The root of the walk (default .)"}} {}
         ui_geometry "The geometry chain of a widget up to its toplevel: requested size, box, manager and its info, propagation, notes." {{path string "A widget path"}} {path}
         ui_click "Click the center of a widget through the hit test, and give what ran: events, bindings, commands, option changes, geometry, frames." {{path string "A widget path"} {button integer "The button (default 1)"}} {path}
         ui_type "Type text into the widget with the focus, or into path after a click on it, and give what ran." {{text string "The text"} {path string "A widget to click first"}} {text}
@@ -416,6 +435,7 @@ proc ::ztk::priv::dbg::call {name a} {
             set opt [arg $a option]
             return [text [explain [arg $a path] {*}[expr {$opt eq "" ? {} : [list $opt]}]]]
         }
+        ui_access { return [text [access [arg $a path .]]] }
         ui_geometry {
             set out {}
             foreach d [ztk::debug geometry [arg $a path]] {

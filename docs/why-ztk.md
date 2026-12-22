@@ -85,7 +85,7 @@ Today the diagnostics name an unknown property. A value that a property cannot t
 
 ### Accessibility as data
 
-ztk draws its own widgets, so it makes the accessibility tree itself: a role, a name, a state, and a box for each widget. The backends give the tree to UI Automation on Windows, AT-SPI on Linux, and the accessibility API of macOS, and the web build gives it as JSON. A Tcl script cannot read the tree yet ([ztk#770](https://github.com/beetlebugorg/ztk/issues/770)). Until it can, a check of names and roles reads `tree` of the [web build](web.md) from JavaScript.
+ztk draws its own widgets, so it makes the accessibility tree itself: a role, a name, a state, and a box for each widget. The backends give the tree to UI Automation on Windows, AT-SPI on Linux, and the accessibility API of macOS, and the web build gives it as JSON. A Tcl script reads the same nodes with [`ztk::debug access`](commands/debug.md#accessible-nodes), and an agent reads them with the MCP tool `ui_access`. So a check in the process of the app can test that each control has a name and a role. `ztk::debug style` gives the colors of a widget for a check of the contrast.
 
 ### One script on each platform
 

@@ -21,6 +21,11 @@
 //! `info`, the propagation of the container, and notes that compare the
 //! requested size with the box.
 //!
+//! `ztk::debug access ?path?` gives the accessible nodes of a window that
+//! `a11y.collect` makes for the screen readers, one dict each. A path
+//! keeps only the nodes of that widget and of the widgets under it. The
+//! value of a password field is empty, as it is for a screen reader.
+//!
 //! `ztk::debug trace` keeps the records of `debugtrace.zig`. The hooks
 //! in the event delivery, the layout, the frame, the focus, the grab,
 //! and `Widget.invalidate` test `trace.mask` first and call the
@@ -42,6 +47,8 @@ const trace_mod = @import("debugtrace.zig");
 const diff_mod = @import("debugdiff.zig");
 const bind = @import("bind.zig");
 const geom = @import("base/geom.zig");
+const a11y = @import("a11y.zig");
+const entry = @import("widgets/entry.zig");
 
 pub const State = struct {
     /// True while an option write calls `note`: the sources or the
@@ -280,7 +287,7 @@ const short_cmds = [_]struct { name: []const u8, usage: []const u8, min: usize, 
     .{ .name = "tree", .usage = "ztk::debug tree ?pathName?", .min = 0, .max = 1 },
 };
 
-const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | style pathName | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
+const usage = "ztk::debug sources ?on|off? | why pathName ?option? ?-all? | geometry pathName | style pathName | access ?pathName? | trace subcommand ?arg ...? | mark name ?pathName? | diff name ?-image? ?-tolerance n? | marks | forget name | explain pathName ?option? | ran ?seq? | click pathName ?button? | type text ?pathName? | changes name | tree ?pathName?";
 
 pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     if (argv.len < 2) return it.wrongArgs(usage);
@@ -333,7 +340,11 @@ pub fn cmdDebug(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len != 3) return it.wrongArgs("ztk::debug style pathName");
         return cmdStyle(it, app, try it.str(argv[2]));
     }
-    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
+    if (std.mem.eql(u8, sub, "access")) {
+        if (argv.len > 3) return it.wrongArgs("ztk::debug access ?pathName?");
+        return cmdAccess(it, app, if (argv.len == 3) try it.str(argv[2]) else ".");
+    }
+    return options.failCode(it, "TCL LOOKUP INDEX option", sub, "bad option \"{s}\": must be access, changes, click, diff, explain, forget, geometry, mark, marks, ran, sources, style, trace, tree, type, or why", .{sub});
 }
 
 fn widgetOf(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!*Widget {
@@ -512,6 +523,50 @@ fn cmdGeometry(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
         if (w.isToplevel()) break;
     }
     return ztcl.value.wrapList(a, levels.items);
+}
+
+/// The accessible nodes of the widget `path` and of the widgets under it
+/// in the same window, in the order of the widget tree. The box is in the
+/// coordinates of the window. `parent` is the path of the nearest widget
+/// above with a node.
+fn cmdAccess(it: *ztcl.Interp, app: *App, path: []const u8) ztcl.Error!Value {
+    _ = try widgetOf(it, app, path);
+    try app.flush();
+    // A script in the flush can delete the widget.
+    const w = try widgetOf(it, app, path);
+    const a = it.alloc();
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    try a11y.collect(a, w.toplevel(), &nodes);
+    var out: std.ArrayList(Value) = .empty;
+    for (nodes.items) |n| {
+        if (!w.isToplevel() and !under(n.path, w.path)) continue;
+        var d: std.ArrayList(Value) = .empty;
+        try d.appendSlice(a, &.{
+            .{ .str = "path" },     .{ .str = try a.dupe(u8, n.path) },
+            .{ .str = "role" },     .{ .str = try a.dupe(u8, n.role) },
+            .{ .str = "name" },     .{ .str = try a.dupe(u8, n.name) },
+            .{ .str = "parent" },   .{ .str = if (n.parent) |p| try a.dupe(u8, nodes.items[p].path) else "" },
+            .{ .str = "box" },      try ztcl.value.newList(a, &.{ .{ .int = n.rect.x }, .{ .int = n.rect.y }, .{ .int = n.rect.w }, .{ .int = n.rect.h } }),
+            .{ .str = "disabled" }, .{ .int = @intFromBool(n.disabled) },
+            .{ .str = "selected" }, .{ .int = @intFromBool(n.selected) },
+            .{ .str = "focused" },  .{ .int = @intFromBool(n.focused) },
+            .{ .str = "live" },     .{ .str = @tagName(n.live) },
+        });
+        if (app.lookup(n.path)) |c| if (entry.isEntry(c)) {
+            const password = App.accessPassword(c);
+            try d.appendSlice(a, &.{
+                .{ .str = "value" },    .{ .str = if (password) "" else try a.dupe(u8, entry.dataOf(c).edit.text()) },
+                .{ .str = "password" }, .{ .int = @intFromBool(password) },
+            });
+        };
+        try out.append(a, try ztcl.value.wrapList(a, d.items));
+    }
+    return ztcl.value.wrapList(a, out.items);
+}
+
+/// True when `path` is `top` or a widget under it.
+fn under(path: []const u8, top: []const u8) bool {
+    return std.mem.startsWith(u8, path, top) and (path.len == top.len or path[top.len] == '.');
 }
 
 /// The style that a widget shows now, after the cascade and the

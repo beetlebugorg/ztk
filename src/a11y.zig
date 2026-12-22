@@ -16,6 +16,7 @@
 //! stays the same while the widget lives. The rectangle is in logical
 //! pixels of the window. The strings of a node point into the widgets:
 //! they are valid until the next change of the widget tree.
+//! `ztk::debug access` gives the list to a script (`debug.zig`, ztk#770).
 //!
 //! A live region (ztk#2466) is a widget with the role `status` or
 //! `alert`, or with `-live polite` or `-live assertive`: when its name
@@ -181,6 +182,7 @@ fn nearLabel(w: *Widget) ?*Widget {
 pub fn collect(gpa: std.mem.Allocator, root: *Widget, out: *std.ArrayListUnmanaged(Node)) !void {
     try out.append(gpa, .{
         .id = idOf(root.path),
+        .path = root.path,
         .role = "window",
         .name = "",
         .rect = .{ .x = 0, .y = 0, .w = root.geom.w, .h = root.geom.h },
@@ -199,6 +201,7 @@ fn walk(gpa: std.mem.Allocator, w: *Widget, ox: i32, oy: i32, parent: u32, out: 
         me = @intCast(out.items.len);
         try out.append(gpa, .{
             .id = idOf(w.path),
+            .path = w.path,
             .role = if (getText(w, .role).len > 0) getText(w, .role) else w.class.role,
             .name = nameOf(w),
             .rect = .{ .x = x, .y = y, .w = w.geom.w, .h = w.geom.h },

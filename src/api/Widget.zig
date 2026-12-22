@@ -520,6 +520,11 @@ pub fn debugGeometry(w: Widget) Error![]const u8 {
 pub fn debugStyle(w: Widget) Error![]const u8 {
     return w.run(calls.debug_style, .{});
 }
+/// What a screen reader reads of the widget and of the widgets under it,
+/// as a list of dicts (`ztk::debug access`).
+pub fn debugAccess(w: Widget) Error![]const u8 {
+    return w.run(calls.debug_access, .{});
+}
 /// The widget and the widgets under it, as lines (`ztk::debug tree`).
 pub fn debugTree(w: Widget) Error![]const u8 {
     return w.run(calls.debug_tree, .{});

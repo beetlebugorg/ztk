@@ -9,6 +9,7 @@ ztk has tools that look into a running window. Each tool gives its answer as Tcl
 | A button does nothing when you click it. | `ztk::tree`, `ztk::inject`, and the trace | [Drive a window](debug/input.md) |
 | A widget has the wrong color, state, or text. | `ztk::debug why` and `ztk::debug explain` | [Option sources and geometry](debug/sources.md) |
 | A widget has the wrong size or place, or it does not show. | `ztk::debug geometry` | [Option sources and geometry](debug/sources.md#the-geometry-chain) |
+| A screen reader says the wrong name, or no name. | `ztk::debug access` | [Accessible nodes](commands/debug.md#accessible-nodes) |
 | You do not know what ran for an event. | `ztk::debug trace` and `ztk::debug click` | [Traces](debug/trace.md) |
 | A resize or a redraw is slow. | `ZTK_FRAME_STATS=1` | [Slow frames](debug/frames.md) |
 | An agent must see and drive the app. | `ztk --mcp app.tcl` | [MCP tools](debug/mcp.md) |

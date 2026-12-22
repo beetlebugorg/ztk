@@ -137,6 +137,8 @@ pub const Politeness = enum { off, polite, assertive };
 pub const AccessNode = struct {
     /// A number that stays the same while the widget lives.
     id: u64,
+    /// The path of the widget, for `ztk::debug access`.
+    path: []const u8 = "",
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,

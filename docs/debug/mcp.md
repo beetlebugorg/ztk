@@ -6,6 +6,7 @@
 |---|---|---|
 | `ui_tree` | `path` | The answer of `ztk::debug tree`. |
 | `ui_explain` | `path`, `option` | The answer of `ztk::debug explain`. |
+| `ui_access` | `path` | The nodes of `ztk::debug access`, one line each: the role, the name, the path, the box, the value, and the states. |
 | `ui_geometry` | `path` | The geometry chain, one line for each level. |
 | `ui_click` | `path`, `button` | The answer of `ztk::debug click`. |
 | `ui_type` | `text`, `path` | The answer of `ztk::debug type`. |
