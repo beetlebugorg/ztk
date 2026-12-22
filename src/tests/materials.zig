@@ -41,6 +41,33 @@ test "materials: a hole erases the pixels of its rounded rect" {
     try t.expect(edge > 0 and edge < 255);
 }
 
+test "materials: an opaque draw over a hole has alpha 255 in the CPU renderer (ztk#1230)" {
+    const red: @import("../base/geom.zig").Color = .{ .r = 200, .g = 40, .b = 30 };
+    const styles = [_]scene_mod.BoxStyle{
+        .{ .fill = red },
+        .{ .fill = red, .radii = .{ 5, 5, 5, 5 } },
+        .{ .fill = red, .fill2 = .{ .r = 10, .g = 90, .b = 200 } },
+        .{ .fill = red, .border = .{ 2, 2, 2, 2 } },
+    };
+    for (styles) |style| {
+        var sc: scene_mod.Scene = .{};
+        defer sc.deinit(t.allocator);
+        sc.reset(40, 40);
+        sc.clear = .{ 1, 1, 1, 1 };
+        var b = scene_mod.Builder.init(t.allocator, &sc, 1);
+        b.materials = true;
+        try b.hole(.{ .x = 5, .y = 5, .w = 30, .h = 30 }, .{ 0, 0, 0, 0 }, .sidebar);
+        try b.box(.{ .x = 12, .y = 12, .w = 16, .h = 16 }, style);
+        var px: [40 * 40 * 4]u8 = undefined;
+        var img: raster.Image = .{ .width = 40, .height = 40, .pixels = &px };
+        @import("../render/cpu.zig").render(&sc, null, &img);
+        for ([_][2]usize{ .{ 20, 20 }, .{ 20, 12 }, .{ 27, 20 } }) |p| try t.expectEqual(@as(u8, 255), pixel(img, p[0], p[1])[3]);
+        // The hole around the box stays clear, and the frame is opaque.
+        try t.expectEqual([4]u8{ 0, 0, 0, 0 }, pixel(img, 8, 20));
+        try t.expectEqual([4]u8{ 255, 255, 255, 255 }, pixel(img, 2, 20));
+    }
+}
+
 test "materials: backdrop in CSS gives a hole only on a backend with materials" {
     var h: Harness = undefined;
     try h.init();
