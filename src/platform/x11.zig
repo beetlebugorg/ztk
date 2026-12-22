@@ -68,10 +68,16 @@
 //! target and 0 elsewhere. The first position over a target gives the
 //! `enter` drop event, each next one `over`, and the first one off it
 //! `leave`. The DestroyNotify of the source ends the drag.
-//! `XdndDrop` reads the data with ConvertSelection of `XdndSelection`
-//! (the read of the clipboard, with its `INCR`), gives the `drop` event,
-//! and sends `XdndFinished`. A window does not start
-//! drags of the system: `ztk::dnd drag` is a drag inside the app.
+//!
+//! `XdndDrop` sends ConvertSelection of `XdndSelection` and returns to the
+//! event loop. The SelectionNotify, and each PropertyNotify of an `INCR`
+//! transfer, read the data from a property of the window (`DropRead`).
+//! The end gives the `drop` event and sends `XdndFinished`. A source with
+//! no answer for five seconds, or with a DestroyNotify, gets a failed
+//! `XdndFinished`, and the core gets `leave`. The target can also be gone
+//! when the data is there, so `setDropTest` runs again before the end.
+//! A window does not start drags of the system: `ztk::dnd drag` is a drag
+//! inside the app.
 //!
 //! The source of the protocol is the X Window System Protocol document
 //! and the ICCCM and EWMH documents (docs/references/x11.md).
@@ -151,8 +157,8 @@ const Op = struct {
 };
 
 /// The event mask of the window: keys, buttons, enter, leave, motion,
-/// exposure, structure, and focus.
-const event_mask: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x20000 | 0x200000;
+/// exposure, structure, focus, and properties (the data of a drop).
+const event_mask: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x20000 | 0x200000 | property_change;
 const frame_us: i64 = 16_000;
 /// The event mask PropertyChange.
 const property_change: u32 = 0x400000;
@@ -162,7 +168,9 @@ const structure_notify: u32 = 0x20000;
 const incr_part: usize = 64 * 1024;
 /// The wait for each event of an answer to `ConvertSelection`.
 const selection_wait_ms: i32 = 1000;
-/// The largest text that a read of the clipboard keeps.
+/// The wait for each part of the data of a drop, before the drop fails.
+const drop_wait_us: i64 = 5_000_000;
+/// The largest data that a read of a selection keeps.
 const max_clipboard: usize = 64 << 20;
 
 /// The predefined atoms of the core protocol.
@@ -253,6 +261,22 @@ const XWin = struct {
     spare: std.ArrayListUnmanaged(u8) = .empty,
     /// The kinds of the drops of other apps, from `dropTypes`.
     drop_types: plat.DropTypes = .{},
+};
+
+/// A drop whose data is on its way: `XdndDrop` came, and `XdndFinished`
+/// is not sent. The events of the poll advance it.
+const DropRead = struct {
+    xw: *XWin,
+    source: u32,
+    choice: xdnd.Choice,
+    want: plat.DropTypes,
+    /// The point of the drop, in logical pixels.
+    at: [2]f32,
+    /// The source sends the data in parts.
+    incr: bool = false,
+    data: std.ArrayListUnmanaged(u8) = .empty,
+    /// The end of the wait for the next part.
+    deadline_us: i64,
 };
 
 /// The window field of an event of the wire, or null for an event with none.
@@ -379,6 +403,7 @@ pub const X11 = struct {
     drop_test: ?plat.DropTest = null,
     dnd_inside: bool = false,
     drop_data: []u8 = &.{},
+    drop_read: ?DropRead = null,
 
     pub fn init(gpa: std.mem.Allocator, opts: Options) !*X11 {
         const fd = try connectDisplay(opts.display);
@@ -433,6 +458,7 @@ pub const X11 = struct {
         for (x.transfers.items) |tr| x.gpa.free(tr.data);
         x.transfers.deinit(x.gpa);
         x.gpa.free(x.drop_data);
+        if (x.drop_read) |*r| r.data.deinit(x.gpa);
         x.gpa.destroy(x);
     }
 
@@ -872,6 +898,7 @@ pub const X11 = struct {
             x.dnd_source = 0;
             x.dnd_win = null;
         }
+        if (x.drop_read) |r| if (r.xw == xw) x.dropDone(false);
         var i: usize = 0;
         while (i < x.events.items.len) {
             if (x.events.items[i].window() == win) _ = x.events.orderedRemove(i) else i += 1;
@@ -1032,6 +1059,10 @@ pub const X11 = struct {
         if (x.events.items.len > 0 or x.queued.items.len > 0 or x.in.items.len >= 32) return;
         var limit = timeout_us;
         if (x.frameLeftUs()) |l| limit = if (limit) |t| @min(t, l) else l;
+        if (x.drop_read) |r| {
+            const l = @max(r.deadline_us - nowUs(), 0);
+            limit = if (limit) |t| @min(t, l) else l;
+        }
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
         const w = x.wake orelse {
             _ = x.fill(32, ms) catch x.lost();
@@ -1074,6 +1105,7 @@ pub const X11 = struct {
             x.handle(&e);
             x.handleQueued();
         }
+        if (x.drop_read) |r| if (nowUs() >= r.deadline_us) x.dropDone(false);
         if (x.frameLeftUs()) |l| if (l == 0) {
             x.last_frame_us = nowUs();
             for (x.wins.items) |xw| if (xw.frame_wanted) {
@@ -1120,9 +1152,11 @@ pub const X11 = struct {
             17 => if (x.xsettings_owner != 0 and rd32(e, 8) == x.xsettings_owner) {
                 x.xsettings_owner = 0;
                 return x.settingsChanged();
-            } else if (x.dnd_source != 0 and rd32(e, 8) == x.dnd_source) {
-                // The source of a drag ended with no XdndLeave.
-                if (x.dnd_win) |dw| x.dndEnd(dw, true, false);
+            } else {
+                // The source of a drag ended with no XdndLeave, or the
+                // source of a drop before the end of its data.
+                if (x.dnd_source != 0 and rd32(e, 8) == x.dnd_source) if (x.dnd_win) |dw| x.dndEnd(dw, true, false);
+                if (x.drop_read) |r| if (r.source == rd32(e, 8)) x.dropDone(false);
                 return;
             },
             // ClientMessage MANAGER on the root: a new owner of the XSETTINGS.
@@ -1132,6 +1166,7 @@ pub const X11 = struct {
             },
             29 => return x.selectionClear(e),
             30 => return x.selectionRequest(e),
+            31 => return x.dropNotify(e),
             else => {},
         }
         const xw = x.winById(eventWindow(e) orelse return) orelse return;
@@ -1303,6 +1338,8 @@ pub const X11 = struct {
         const prop = rd32(e, 8);
         // A new value or the delete of a source of the font settings.
         if ((win == x.root and prop == 23) or (win != 0 and win == x.xsettings_owner and prop == x.xsettings_prop)) return x.settingsChanged();
+        // The next part of the data of a drop: the state 0 is NewValue.
+        if (x.drop_read) |r| if (r.incr and win == r.xw.xid and prop == x.sel_prop and e[16] == 0) return x.dropPart();
         // The state 1 is Deleted.
         if (e[16] != 1) return;
         for (x.transfers.items, 0..) |*tr, i| if (tr.requestor == win and tr.property == prop) {
@@ -1329,18 +1366,14 @@ pub const X11 = struct {
     }
 
     fn convert(x: *X11, gpa: std.mem.Allocator, target: u32) !?[]u8 {
-        return x.convertOf(gpa, x.clipboard, target, x.last_time);
-    }
-
-    /// Reads a selection in the type `target` through `sel_prop`.
-    fn convertOf(x: *X11, gpa: std.mem.Allocator, selection: u32, target: u32, time: u32) !?[]u8 {
+        // The property `sel_prop` of `sel_win` gets the data.
         _ = try x.send(Op.delete_property, 0, &.{ x.sel_win, x.sel_prop }, "");
-        _ = try x.send(Op.convert_selection, 0, &.{ x.sel_win, selection, target, x.sel_prop, time }, "");
+        _ = try x.send(Op.convert_selection, 0, &.{ x.sel_win, x.clipboard, target, x.sel_prop, x.last_time }, "");
         const ev = (try x.waitEvent(31, 8, x.sel_win)) orelse return null;
         if (rd32(&ev, 20) == 0) return null;
         var out: std.ArrayListUnmanaged(u8) = .empty;
         errdefer out.deinit(gpa);
-        const first = try x.getProperty(gpa, &out);
+        const first = try x.getProperty(x.sel_win, gpa, &out);
         if (first == x.incr) {
             // The delete of the INCR property in getProperty asks for the
             // first part. Each part comes as a new value of the property.
@@ -1348,7 +1381,7 @@ pub const X11 = struct {
             while (true) {
                 if (!try x.waitProperty()) return null;
                 const before = out.items.len;
-                _ = try x.getProperty(gpa, &out);
+                _ = try x.getProperty(x.sel_win, gpa, &out);
                 if (out.items.len == before) break;
                 if (out.items.len > max_clipboard) return null;
             }
@@ -1356,10 +1389,11 @@ pub const X11 = struct {
         return try out.toOwnedSlice(gpa);
     }
 
-    /// GetProperty of `sel_prop` with delete, appended to `out`. Gives the type.
-    fn getProperty(x: *X11, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)) !u32 {
+    /// GetProperty of `sel_prop` of the window `win` with delete, appended
+    /// to `out`. Gives the type, or 0 when the window has no such property.
+    fn getProperty(x: *X11, win: u32, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)) !u32 {
         const words: u32 = @intCast(max_clipboard / 4);
-        const seq = try x.send(Op.get_property, 1, &.{ x.sel_win, x.sel_prop, 0, 0, words }, "");
+        const seq = try x.send(Op.get_property, 1, &.{ win, x.sel_prop, 0, 0, words }, "");
         const r = try x.reply(seq);
         defer x.gpa.free(r);
         const format = r[1];
@@ -1492,6 +1526,8 @@ pub const X11 = struct {
         return .{ std.mem.readInt(i16, r[12..14], .little), std.mem.readInt(i16, r[14..16], .little) };
     }
 
+    /// A drop: ask for the data and return. The drop event comes with the
+    /// data (`dropDone`). One read is open at a time.
     fn dndDrop(x: *X11, xw: *XWin, e: *const [32]u8) void {
         const source = xdnd.word(e, 0);
         if (source != x.dnd_source or x.dnd_win != xw) {
@@ -1502,15 +1538,63 @@ pub const X11 = struct {
             return;
         }
         const choice = x.dnd_choice orelse return x.dndEnd(xw, true, true);
-        const raw = (x.convertOf(x.gpa, x.dnd.selection, choice.target, xdnd.word(e, 2)) catch null) orelse return x.dndEnd(xw, true, true);
-        defer x.gpa.free(raw);
-        x.gpa.free(x.drop_data);
-        x.drop_data = &.{};
-        const d = dropData(x.gpa, choice.kind, raw, x.dnd_want) catch return x.dndEnd(xw, true, true);
-        x.drop_data = d.data;
-        const files = d.files;
-        x.push(.{ .drop = .{ .window = xw.win, .phase = .drop, .x = x.dnd_at[0], .y = x.dnd_at[1], .files = if (files) x.drop_data else "", .text = if (files) "" else x.drop_data } });
-        x.dndEnd(xw, false, true);
+        // The data of a drop event that the core does not have yet stays.
+        const busy = x.drop_read != null or for (x.events.items) |ev| {
+            if (ev == .drop and ev.drop.phase == .drop) break true;
+        } else false;
+        if (busy) return x.dndEnd(xw, true, true);
+        _ = x.send(Op.delete_property, 0, &.{ xw.xid, x.sel_prop }, "") catch {};
+        _ = x.send(Op.convert_selection, 0, &.{ xw.xid, x.dnd.selection, choice.target, x.sel_prop, xdnd.word(e, 2) }, "") catch {};
+        x.drop_read = .{ .xw = xw, .source = source, .choice = choice, .want = x.dnd_want, .at = x.dnd_at, .deadline_us = nowUs() + drop_wait_us };
+        x.dndEnd(xw, false, false);
+    }
+
+    /// SelectionNotify: the data is in the property, or the property is
+    /// None when the source has no data of the type.
+    fn dropNotify(x: *X11, e: *const [32]u8) void {
+        const r = x.drop_read orelse return;
+        if (rd32(e, 8) != r.xw.xid or rd32(e, 12) != x.dnd.selection or rd32(e, 16) != r.choice.target) return;
+        if (rd32(e, 20) == 0) return x.dropDone(false);
+        if (!r.incr) x.dropPart();
+    }
+
+    /// Reads the property with the data of a drop: all of it, the start of
+    /// an `INCR` transfer, or its next part. An empty part is the end.
+    fn dropPart(x: *X11) void {
+        const r = &x.drop_read.?;
+        const before = r.data.items.len;
+        const typ = x.getProperty(r.xw.xid, x.gpa, &r.data) catch return x.dropDone(false);
+        r.deadline_us = nowUs() + drop_wait_us;
+        if (r.data.items.len > max_clipboard) return x.dropDone(false);
+        if (!r.incr) {
+            if (typ == 0) return x.dropDone(false);
+            if (typ != x.incr) return x.dropDone(true);
+            // The delete of the property asks for the first part.
+            r.data.clearRetainingCapacity();
+            r.incr = true;
+        } else if (typ != 0 and r.data.items.len == before) x.dropDone(true);
+    }
+
+    /// The end of the read of a drop: the drop event, or `leave` when the
+    /// source gave no data, and the `XdndFinished`.
+    fn dropDone(x: *X11, got: bool) void {
+        var r = x.drop_read orelse return;
+        x.drop_read = null;
+        defer r.data.deinit(x.gpa);
+        var ok = false;
+        if (got) if (dropData(x.gpa, r.choice.kind, r.data.items, r.want)) |d| {
+            x.gpa.free(x.drop_data);
+            x.drop_data = d.data;
+            // The target can be gone since the drop, and a uri-list with
+            // no file has no data for a target of files only.
+            const offer: plat.DropTypes = .{ .files = d.files, .text = !d.files };
+            const now = if (x.drop_test) |t| t.call(t.ctx, r.xw.win, r.at[0], r.at[1], offer) else r.want;
+            ok = if (d.files) now.files and d.data.len > 0 else now.text;
+            if (ok) x.push(.{ .drop = .{ .window = r.xw.win, .phase = .drop, .x = r.at[0], .y = r.at[1], .files = if (d.files) d.data else "", .text = if (d.files) "" else d.data } });
+        } else |_| {};
+        if (!ok) x.push(.{ .drop = .{ .window = r.xw.win, .phase = .leave } });
+        const ev = xdnd.finished(x.dnd, r.xw.xid, r.source, ok);
+        _ = x.send(Op.send_event, 0, &.{ r.source, 0 }, &ev) catch {};
     }
 
     /// The end of a drag: a leave event when it fails after it came
@@ -2083,6 +2167,42 @@ const FakeServer = struct {
         try f.put(r[0 .. 32 + n]);
     }
 
+    /// A PropertyNotify of `sel_prop` of the window with a new value.
+    fn newValue(f: *FakeServer) !void {
+        var e: [32]u8 = @splat(0);
+        e[0] = 28;
+        std.mem.writeInt(u32, e[4..8], f.xw.xid, .little);
+        std.mem.writeInt(u32, e[8..12], f.x.sel_prop, .little);
+        try f.put(&e);
+    }
+
+    /// A drag of text over the target, and its drop. The client asks for
+    /// the data, and the poll returns with no event of the drop.
+    fn dropText(f: *FakeServer, out: *std.ArrayListUnmanaged(Event)) !void {
+        const t = std.testing;
+        const d = f.x.dnd;
+        try f.enter(d.utf8_string, 0);
+        try f.position(40, 20);
+        try f.poll(out);
+        try f.message(d.drop, .{ 0x600, 0, 77, 0, 0 });
+        try f.poll(out);
+        try t.expectEqual(@as(usize, 0), out.items.len);
+        var found = false;
+        while (try f.next()) |r| if (r[0] == Op.convert_selection) {
+            found = true;
+            const w = struct {
+                fn at(b: []const u8, i: usize) u32 {
+                    return std.mem.readInt(u32, b[4 + 4 * i ..][0..4], .little);
+                }
+            }.at;
+            try t.expectEqual(f.xw.xid, w(r, 0));
+            try t.expectEqual(d.selection, w(r, 1));
+            try t.expectEqual(d.utf8_string, w(r, 2));
+            try t.expectEqual(@as(u32, 77), w(r, 4));
+        };
+        try t.expect(found);
+    }
+
     fn poll(f: *FakeServer, out: *std.ArrayListUnmanaged(Event)) !void {
         out.clearRetainingCapacity();
         try X11.vPoll(f.x, std.testing.allocator, out);
@@ -2196,9 +2316,9 @@ test "x11: a drop has the point of the last position, in logical pixels" {
     try f.poll(&out);
     try t.expectEqual(@as(f32, 75), out.items[0].drop.x);
     try f.message(d.drop, .{ 0x600, 0, 9, 0, 0 });
-    // The requests before GetProperty: DeleteProperty and ConvertSelection.
-    try f.put(&selectionNotify(9, f.x.sel_win, d.selection, d.utf8_string, f.x.sel_prop));
-    try f.property(f.x.seq + 3, d.utf8_string, "hello");
+    try f.poll(&out);
+    try f.put(&selectionNotify(9, f.xw.xid, d.selection, d.utf8_string, f.x.sel_prop));
+    try f.property(f.x.seq + 1, d.utf8_string, "hello");
     try f.poll(&out);
     try t.expectEqual(event.DropPhase.drop, out.items[0].drop.phase);
     try t.expectEqual(@as(f32, 75), out.items[0].drop.x);
@@ -2233,4 +2353,96 @@ test "x11: a drop of an unknown source fails, and a dead source ends its drag" {
     try t.expectEqual(@as(usize, 1), out.items.len);
     try t.expectEqual(event.DropPhase.leave, out.items[0].drop.phase);
     try t.expect(!f.x.dnd_inside and f.x.dnd_source == 0);
+}
+
+test "x11: the data of a drop comes with the events, in one property" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.dropText(&out);
+    try f.put(&selectionNotify(77, f.xw.xid, d.selection, d.utf8_string, f.x.sel_prop));
+    try f.property(f.x.seq + 1, d.utf8_string, "hello");
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), out.items.len);
+    try t.expectEqual(event.DropPhase.drop, out.items[0].drop.phase);
+    try t.expectEqualStrings("hello", out.items[0].drop.text);
+    try t.expectEqual(@as(f32, 40), out.items[0].drop.x);
+    const fin = (try f.sent()).?;
+    try t.expectEqual(d.finished, X11.rd32(&fin, 8));
+    try t.expectEqual(@as(u32, 1), xdnd.word(&fin, 1));
+    try t.expect(f.x.drop_read == null);
+}
+
+test "x11: the data of a drop in parts" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.dropText(&out);
+    try f.put(&selectionNotify(77, f.xw.xid, d.selection, d.utf8_string, f.x.sel_prop));
+    try f.property(f.x.seq + 1, f.x.incr, "size");
+    try f.poll(&out);
+    for ([_][]const u8{ "one ", "two" }) |part| {
+        try f.newValue();
+        try f.property(f.x.seq + 1, d.utf8_string, part);
+        try f.poll(&out);
+        try t.expectEqual(@as(usize, 0), out.items.len);
+        try t.expect(try f.sent() == null);
+    }
+    try f.newValue();
+    try f.property(f.x.seq + 1, d.utf8_string, "");
+    try f.poll(&out);
+    try t.expectEqualStrings("one two", out.items[0].drop.text);
+    try t.expectEqual(@as(u32, 1), xdnd.word(&(try f.sent()).?, 1));
+}
+
+test "x11: a drop fails when its target is gone before the data" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    try f.dropText(&out);
+    f.types = .{};
+    try f.put(&selectionNotify(77, f.xw.xid, d.selection, d.utf8_string, f.x.sel_prop));
+    try f.property(f.x.seq + 1, d.utf8_string, "hello");
+    try f.poll(&out);
+    try t.expectEqual(event.DropPhase.leave, out.items[0].drop.phase);
+    try t.expectEqual(@as(u32, 0), xdnd.word(&(try f.sent()).?, 1));
+}
+
+test "x11: a drop fails when the source has no data or gives no answer" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const d = f.x.dnd;
+    for (0..2) |i| {
+        try f.dropText(&out);
+        if (i == 0) {
+            try f.put(&selectionNotify(77, f.xw.xid, d.selection, d.utf8_string, 0));
+        } else {
+            // The wait ends at the deadline of the read.
+            f.x.drop_read.?.deadline_us = X11.nowUs() + 1000;
+            X11.vWait(f.x, null);
+        }
+        try f.poll(&out);
+        try t.expectEqual(@as(usize, 1), out.items.len);
+        try t.expectEqual(event.DropPhase.leave, out.items[0].drop.phase);
+        const fin = (try f.sent()).?;
+        try t.expectEqual(d.finished, X11.rd32(&fin, 8));
+        try t.expectEqual(@as(u32, 0), xdnd.word(&fin, 1));
+        try t.expect(f.x.drop_read == null);
+    }
 }

@@ -552,7 +552,11 @@ fn dropAt(app: *App, top: *Widget, x: f32, y: f32, files: []const u8, text: []co
     }
     setOver(app, null, x, y);
     const w = t orelse return false;
-    var data: []const u8 = text;
+    // A binding can run `update`, and the next poll frees the strings of
+    // the event: the second event below needs a copy.
+    const own = app.gpa.dupe(u8, text) catch return false;
+    defer app.gpa.free(own);
+    var data: []const u8 = own;
     var list: std.ArrayListUnmanaged(u8) = .empty;
     defer list.deinit(app.gpa);
     if (as_files) {
