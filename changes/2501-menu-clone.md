@@ -1,0 +1,1 @@
+- **`menu` `clone` onto the menu of a cascade** (ztk#2501): `. configure -menu` ends. It made clones with no end.
