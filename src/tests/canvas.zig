@@ -3854,3 +3854,30 @@ test "canvas: <Enter> on a smooth line comes on its curve (ztk#2502)" {
     // A corner of the control polygon, the curve, and the chord.
     try t.expectEqualStrings("5 in 45 out 90", try h.eval("foreach y {5 45 90} {event generate .c <Motion> -x 100 -y $y; update; lappend e $y}; set e"));
 }
+
+test "canvas: a raw curve with too few points takes the first ones again (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 10 100 60 10 150 180 -smooth raw; list [ov 60 72 70 80] [ov 74 110 86 120]
+            ,
+            "1 1",
+        },
+        .{
+            \\.c create line 10 100 60 10 120 20 150 100 100 180 -smooth raw; list [ov 44 140 48 148] [ov 56 10 62 20]
+            ,
+            "0 1",
+        },
+    });
+}
+
+test "canvas: the bbox follows -activewidth of the current item (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update");
+    try expectAll(&h, &.{
+        .{ ".c create rectangle 50 50 150 150 -fill blue -width 1 -activewidth 15; .c bbox 1", "49 49 151 151" },
+        .{ "event generate .c <Motion> -x 100 -y 100; update; .c bbox 1", "42 42 158 158" },
+        .{ "event generate .c <Motion> -x 5 -y 195; update; .c bbox 1", "49 49 151 151" },
+    });
+}
