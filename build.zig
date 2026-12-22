@@ -1132,7 +1132,16 @@ pub fn build(b: *std.Build) void {
         wasm.rdynamic = true;
         if (wasm_lto) wasm.lto = .full;
         const wasm_step = b.step("wasm", "Build ztk for the browser into zig-out/web");
-        wasm_step.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
+        // The linker writes most numbers of the code in five bytes. The
+        // tool of ztcl writes their shortest form: 4 % smaller (ztk#845).
+        const wasm_pack = b.addRunArtifact(b.addExecutable(.{ .name = "wasm-pack", .root_module = b.createModule(.{
+            .root_source_file = b.dependency("ztcl", .{}).path("tools/wasm/wasm-pack.zig"),
+            .target = b.graph.host,
+            .optimize = .safe,
+        }) }));
+        wasm_pack.addArtifactArg(wasm);
+        const wasm_file = wasm_pack.addOutputFileArg("ztk.wasm");
+        wasm_step.dependOn(&b.addInstallFileWithDir(wasm_file, .{ .custom = "web" }, "ztk.wasm").step);
         wasm_step.dependOn(&b.addInstallDirectory(.{ .source_dir = b.path("web"), .install_dir = .{ .custom = "web" }, .install_subdir = "" }).step);
         for ([_][]const u8{ "InterVariable.ttf", "JetBrainsMonoVariable.ttf", "LICENSE-Inter.txt", "LICENSE-JetBrainsMono.txt" }) |font| {
             wasm_step.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("assets/fonts/{s}", .{font})), .{ .custom = "web" }, b.fmt("fonts/{s}", .{font})).step);
@@ -1179,7 +1188,7 @@ pub fn build(b: *std.Build) void {
         // the fonts in lib/ztk/runtime/web/.
         if (rt_only) |list| if (std.mem.indexOf(u8, b.fmt(",{s},", .{list}), ",web,") != null) {
             const dir: std.Build.InstallDir = .{ .custom = "lib/ztk/runtime/web" };
-            runtimes.dependOn(&b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = dir } }).step);
+            runtimes.dependOn(&b.addInstallFileWithDir(wasm_file, dir, "ztk.wasm").step);
             for ([_][]const u8{ "ztk.js", "webgpu.js" }) |js| {
                 runtimes.dependOn(&b.addInstallFileWithDir(b.path(b.fmt("web/{s}", .{js})), dir, js).step);
             }

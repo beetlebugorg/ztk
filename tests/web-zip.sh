@@ -27,7 +27,7 @@ got="$(cd "$work/out" && find Hangar -type f | LC_ALL=C sort | tr '\n' ' ')"
 # The runner of `zig build wasm` has the files of the threads of ztcl
 # (ztk#2262) and the modules of ztcl that ztk.js imports (ztk#2465),
 # and the archive takes them.
-want="Hangar/Hangar.wasm Hangar/README.txt Hangar/fonts/InterVariable.ttf Hangar/fonts/JetBrainsMonoVariable.ttf Hangar/fonts/LICENSE-Inter.txt Hangar/fonts/LICENSE-JetBrainsMono.txt Hangar/icon.png Hangar/index.html Hangar/main.js Hangar/webgpu.js Hangar/webidl-table.mjs Hangar/ztcl-async.wasm Hangar/ztcl-thread-worker.mjs Hangar/ztcl-web.mjs Hangar/ztcl.mjs Hangar/ztk.js "
+want="Hangar/Hangar.wasm Hangar/README.txt Hangar/fonts/InterVariable.ttf Hangar/fonts/JetBrainsMonoVariable.ttf Hangar/fonts/LICENSE-Inter.txt Hangar/fonts/LICENSE-JetBrainsMono.txt Hangar/icon.png Hangar/index.html Hangar/main.js Hangar/manifest.webmanifest Hangar/webgpu.js Hangar/webidl-table.mjs Hangar/ztcl-async.wasm Hangar/ztcl-thread-worker.mjs Hangar/ztcl-web.mjs Hangar/ztcl.mjs Hangar/ztk.js "
 [ "$got" = "$want" ] || { printf 'web-zip: the files:\n%s\nwant:\n%s\n' "$got" "$want" >&2; exit 1; }
 grep -q '<title>Hangar</title>' "$work/out/Hangar/index.html"
 grep -q 'wasm: "Hangar.wasm",' "$work/out/Hangar/main.js"

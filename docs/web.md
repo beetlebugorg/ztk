@@ -242,7 +242,9 @@ await mount(document.getElementById("status"), {
 
 ## The size of the build
 
-`ztk.wasm` builds in ReleaseFast: 3.0 MB, or 1.0 MB with `gzip -9`. A ReleaseSmall build is 2.2 MB, or 0.82 MB with gzip. In Node.js, the median time of a frame of the gallery at scale 2 was 5.1 ms with ReleaseFast and 6.6 ms with ReleaseSmall. The build stays in ReleaseFast for the frame time.
+`ztk.wasm` is 10.9 MB: 3.8 MB with `gzip -9` and 2.9 MB with brotli at level 11 (2026-12-21, Zig 0.17.0). It builds in ReleaseSmall with LTO, and its fonts are files that the page fetches. The pixel loops of the CPU renderer stay in ReleaseFast. The tool `wasm-pack` of ztcl then writes the numbers of the code in their shortest form, which takes 0.46 MB off the file and changes no instruction. `tools/wasm-size.tcl report` prints the sizes of a build, and `tools/web-bench.mjs` times its frames.
+
+A build with `-Ddrop` leaves out the features that a page does not use ([Strip a program](https://github.com/beetlebugorg/ztcl/blob/main/docs/strip.md)).
 
 ## Build it yourself
 

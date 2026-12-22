@@ -696,6 +696,11 @@ jobs:
           sh tests/web-bundle.sh
           sh tests/web-zip.sh
           sh tests/web-serve.sh
+      - name: The size of ztk.wasm and its budget (ztk#845)
+        if: hashFiles('tools/wasm-size.tcl') != ''
+        run: |
+          zig-out/bin/ztk --headless --allow file,channels,exec tools/wasm-size.tcl report
+          zig-out/bin/ztk --headless --allow file,channels,exec tools/wasm-size.tcl check
       # The runner has Google Chrome, which has JSPI (ztk#851).
       - name: The decoders of the browser in the web build
         if: hashFiles('tests/web-decode.sh') != ''
