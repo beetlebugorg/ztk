@@ -33,6 +33,7 @@ grid configure .le .lp -sticky e
 - `-placeholder` and `-placeholderforeground` show a hint in an empty entry. They are the names of Tk 8.7. Each theme draws the hint italic and in its muted color, one pixel after the caret, so the hint of a password field looks unlike typed text. The part `::placeholder` reads `color`, `font-style`, and `font-weight`.
 - The style class `search` adds a search icon and a clear button.
 - Undo and redo: Control-z, Control-Shift-z, and Control-y, or `event generate .email <<Undo>>`. A run of typed text is one step.
+- On Linux, an entry has the Emacs keys of Tk: Control-b and Control-f move by a character, Control-h and Control-d delete one, and Control-k deletes to the end. `entry` and `spinbox` also have Control-t and, with the Alt key as Meta, Meta-b, Meta-f, Meta-d, Meta-BackSpace, and Meta-Delete for words. When the app binds one of these keys, for example `bind . <Control-f>`, the entry leaves the key to the app.
 - Cut, copy, and paste use the `clipboard` command. The clipboard is the clipboard of the system on Windows, macOS, and Wayland, and local to the app on X11 and the web.
 - `xview` and `-xscrollcommand` connect an entry to a [scrollbar](range.md).
 - Left, Right, Backspace, and Delete move and delete by grapheme cluster (Unicode UAX #29), and a double click selects a word of UAX #29. The index of an entry still counts characters, as in Tk.
