@@ -3081,3 +3081,33 @@ test "canvas fault: the -command of the editor turns the editor off or destroys 
         }
     }
 }
+
+test "canvas fault: a Leave binding deletes the item that the pointer enters" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc run {script} {
+        \\    catch {destroy .c}; set ::log {}
+        \\    canvas .c -highlightthickness 0; pack .c
+        \\    .c create rect 0 0 50 50 -fill red -tags a; .c create rect 60 0 100 50 -fill red -tags b; .c create rect 55 0 110 55 -fill blue -tags u; .c lower u
+        \\    .c bind a <Leave> "lappend log leave-a; $script"
+        \\    foreach t {b u} {.c bind $t <Enter> "lappend log enter-$t"; .c bind $t <Motion> "lappend log motion-$t"; .c bind $t <Leave> "lappend log leave-$t"}
+        \\    update
+        \\    foreach x {20 80 82} {event generate .c <Motion> -x $x -y 20; if {[winfo exists .c]} {lappend ::log [.c find withtag current]}}
+        \\    return $::log
+        \\}
+    );
+    // The logs of wish 8.6.16.
+    try expectAll(&h, &.{
+        .{ "run {}", "1 leave-a enter-b motion-b 2 motion-b 2" },
+        .{ "run {.c delete b}", "1 leave-a {} enter-u motion-u 3" },
+        .{ "run {.c delete a}", "1 leave-a enter-b motion-b 2 motion-b 2" },
+        .{ "run {.c delete all}", "1 leave-a {} {}" },
+        .{ "run {.c delete b; .c create rect 60 0 100 50 -fill green -tags b}", "1 leave-a {} enter-b motion-b 4" },
+        .{ "run {.c move b 500 0}", "1 leave-a enter-b motion-b 2 leave-b enter-u motion-u 3" },
+        .{ "run {.c delete b}; .c create rect 200 200 210 210 -tags n; .c gettags n", "n" },
+    });
+    _ = h.eval("run {destroy .c}") catch {};
+    try t.expectEqualStrings("1 leave-a", try h.eval("set log"));
+}

@@ -159,16 +159,18 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     const d = dataOf(w);
     const new = if (d.pointer_in) pick(w, d.last_x, d.last_y) else null;
     if (new == d.current) return;
+    // The Leave binding can delete the item that the pointer enters: its id
+    // then finds no item, and no item is current until the next event, as in
+    // Tk.
+    const id: u32 = if (new) |n| n.id else 0;
     if (d.current) |old| {
         var lv = ev.*;
         lv.type = .leave;
         runItem(w, old, &lv);
         if (!w.alive()) return;
-        // The Leave binding can delete the item.
-        if (d.current == old) d.current = null;
     }
-    d.current = new;
-    if (new) |n| {
+    d.current = if (new != null) d.store.get(id) else null;
+    if (d.current) |n| {
         var en = ev.*;
         en.type = .enter;
         runItem(w, n, &en);
@@ -190,6 +192,7 @@ pub fn itemEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             d.last_x = ev.x;
             d.last_y = ev.y;
             if (!buttonsDown(ev.mods)) repick(w, ev);
+            if (!w.alive()) return;
             if (ev.type == .motion) if (d.current) |c| runItem(w, c, ev);
         },
         .leave => {
