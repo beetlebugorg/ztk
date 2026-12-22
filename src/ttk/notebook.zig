@@ -887,8 +887,14 @@ fn stickyText(a: std.mem.Allocator, v: u4) ![]const u8 {
 }
 
 fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
-    for (tab_opts, 0..) |o, i| if (std.mem.eql(u8, o, name)) return i;
-    return it.fail("unknown option \"{s}\"", .{name});
+    var found: ?usize = null;
+    var hits: usize = 0;
+    if (name.len > 0) for (tab_opts, 0..) |o, i| if (std.mem.startsWith(u8, o, name)) {
+        found = i;
+        hits += 1;
+    };
+    if (hits == 1) return found.?;
+    return options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
 /// Reads the pairs of tab options of a script into `TabOptions`. A bad
@@ -927,7 +933,7 @@ fn parseTabOpts(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Ta
                 o.underline = options.index9(v, -1) orelse return it.fail("bad index \"{s}\": must be integer?[+-]integer?, end?[+-]integer?, or \"\"", .{v});
                 o.underline_text = v;
             } else {
-                o.underline = try it.int(args[i + 1]);
+                o.underline = try options.intArg(it, args[i + 1]);
             },
             else => unreachable,
         }
