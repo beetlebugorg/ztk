@@ -124,6 +124,8 @@ pub const Direct = struct {
     /// The quads and the clear color of the image, for the damage of the next frame.
     prev_quads: std.ArrayListUnmanaged(Quad) = .empty,
     prev_clear: [4]f32 = .{ 0, 0, 0, 0 },
+    /// The last frame had a map (CSS `transform`).
+    prev_mapped: bool = false,
     /// The CPU threads for a large damage, at most `cpu.max_bands`.
     threads: u32 = 1,
     /// The picture at the size of the panel, when the scene has another size.
@@ -149,6 +151,9 @@ pub const Direct = struct {
     memory_mode: bool = false,
     /// The Vulkan renderer and its offscreen image, for `Renderer.vulkan`. The render thread uses them.
     gpu: if (vk_on) ?*vulkan.Vulkan else void = if (vk_on) null else {},
+    /// The GPU draws. The UI thread reads it, and the render thread clears
+    /// it when a draw fails, so a frame with a map can still come after.
+    gpu_on: std.atomic.Value(bool) = .init(false),
     gpu_target: if (vk_on) ?*vulkan.Target else void = if (vk_on) null else {},
     /// With KMS: two targets of the GPU that the screen shows in turn, with
     /// no copy, and their framebuffers. The GPU draws into the one that is
@@ -307,6 +312,7 @@ pub const Direct = struct {
         d.dropScan(v);
         v.deinit();
         d.gpu = null;
+        d.gpu_on.store(false, .release);
     }
 
     fn setNote(d: *Direct, comptime fmt: []const u8, args: anytype) void {
@@ -330,6 +336,7 @@ pub const Direct = struct {
         };
         v.destroyTarget(probe);
         d.gpu = v;
+        d.gpu_on.store(true, .release);
     }
 
     /// Stops the GPU path after a failed draw. The next frames use the CPU renderer.
@@ -596,7 +603,11 @@ pub const Direct = struct {
     }
 
     fn vTarget(ptr: *anyopaque, _: *Window) Target {
-        return .{ .ctx = self(ptr), .draw = drawFrame };
+        const d = self(ptr);
+        // The GPU maps the quads of a `transform` (ztk#2508). The CPU
+        // renderer gets pictures of the layers: it then draws only the
+        // damage, and a scene with a map draws each pixel.
+        return .{ .ctx = d, .draw = drawFrame, .maps = d.gpu_on.load(.acquire) };
     }
 
     /// Draws a pointer of 10 by 16 pixels: a white arrow with a black edge.
@@ -662,13 +673,16 @@ pub const Direct = struct {
         var flat_quads: Scene.Flat = .{};
         defer flat_quads.deinit(d.gpa);
         const flat = try frame.scene.flattened(d.gpa, &flat_quads);
+        // The CPU renderer reads the flat list. The GPU gets the scene of the
+        // frame: it maps a quad with the table of the nodes.
         const s = &flat;
         const need = @as(usize, s.width) * s.height * 4;
         const px = d.ptr_x.load(.monotonic);
         // Only the damage draws again: the quads that changed since the last
         // frame and those that read a changed patch of the atlas, and the box
-        // of the pointer of the last frame when it moved. A new size or a new
-        // clear color draws all.
+        // of the pointer of the last frame when it moved. A new size, a new
+        // clear color, or a map, now or in the last frame, draws all.
+        const mapped = s.hasXforms();
         var damage: renderer.Damage = .{};
         const whole: renderer.Rect = .{ 0, 0, @intCast(s.width), @intCast(s.height) };
         if (d.image == null or d.image.?.pixels.len != need or d.image.?.width != s.width) {
@@ -676,7 +690,7 @@ pub const Direct = struct {
             d.image = null;
             d.image = .{ .width = s.width, .height = s.height, .pixels = try d.gpa.alloc(u8, need) };
             damage.add(whole);
-        } else if (!std.mem.eql(f32, &d.prev_clear, &s.clear)) {
+        } else if (mapped or d.prev_mapped or !std.mem.eql(f32, &d.prev_clear, &s.clear)) {
             damage.add(whole);
         } else {
             renderer.sceneDamage(d.prev_quads.items, s.quads.items, s.width, s.height, &damage);
@@ -691,6 +705,7 @@ pub const Direct = struct {
         try d.prev_quads.resize(d.gpa, s.quads.items.len);
         @memcpy(d.prev_quads.items, s.quads.items);
         d.prev_clear = s.clear;
+        d.prev_mapped = mapped;
         const size = d.outSize();
         const t0 = vNowUs(undefined);
         // The GPU draws into the image that the screen shows next: no copy.
@@ -705,7 +720,7 @@ pub const Direct = struct {
             k.waitShown();
             const i = d.scan_back;
             v.setTarget(d.scan[i].?);
-            if (v.draw(s, &d.atlas)) {
+            if (v.draw(&frame.scene, &d.atlas)) {
                 const t1 = vNowUs(undefined);
                 try k.showFb(d.scan_fb[i], frame.input_us);
                 d.ptr_drawn = .{ -1, -1 };
@@ -731,7 +746,7 @@ pub const Direct = struct {
             // The GPU draws the whole scene, and only when something changed.
             if (damage.n == 0) {
                 on_gpu = true;
-            } else if (d.drawGpu(v, s)) {
+            } else if (d.drawGpu(v, &frame.scene)) {
                 on_gpu = true;
             } else |e| {
                 d.stopGpu(e);
@@ -751,7 +766,9 @@ pub const Direct = struct {
                 }
             }
         };
-        if (!on_gpu) {
+        if (!on_gpu and mapped) {
+            cpu.renderLayers(s, &d.atlas, &d.image.?);
+        } else if (!on_gpu) {
             for (damage.items()) |r| {
                 // A large damage draws in bands on several threads.
                 const area: u64 = @as(u64, @intCast(r[2] - r[0])) * @as(u64, @intCast(r[3] - r[1]));

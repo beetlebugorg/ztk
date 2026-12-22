@@ -1849,6 +1849,10 @@ pub const Vulkan = struct {
     /// Records that T holds FLAT. A list that `flattened` made moves to the
     /// history with no copy; the quads of a scene with no nodes are copied.
     fn keep(v: *Vulkan, t: *Target, scene: *const Scene, flat: *const Scene, key: u64) !void {
+        // The history does not know the mapped boxes, so the frame after a
+        // frame with a map draws in full: else a box that loses its
+        // `transform` stays where the map had it (ztk#2508).
+        if (scene.hasXforms()) return t.history.forget();
         try t.history.keepRaw(v.gpa, scene);
         if (flat.quads.items.ptr == v.flat.quads.items.ptr) {
             t.history.take(&v.flat.quads, flat, key);

@@ -555,3 +555,53 @@ test "direct: a wake of another thread ends the wait at once (ztk#2439)" {
     th.join();
     try t.expect(p.nowUs() - t0 < 2 * std.time.us_per_s);
 }
+
+/// The largest difference of a channel, and the count of pixels with a
+/// difference above 8, between two panels.
+fn panelDiff(a: []const u8, b: []const u8) [2]u32 {
+    var out: [2]u32 = .{ 0, 0 };
+    var i: usize = 0;
+    while (i < a.len) : (i += 4) {
+        var most: u32 = 0;
+        for (a[i..][0..3], b[i..][0..3]) |x, y| most = @max(most, if (x > y) x - y else y - x);
+        out[0] = @max(out[0], most);
+        if (most > 8) out[1] += 1;
+    }
+    return out;
+}
+
+test "direct: a transform on the GPU shows what the CPU renderer shows, with no picture of the layer (ztk#2508)" {
+    var g: World = undefined;
+    try g.initWith(.{ .touch_debounce_ms = 0, .renderer = .vulkan });
+    defer g.deinit();
+    if (std.mem.eql(u8, g.be.rendererName(), "cpu")) return error.SkipZigTest;
+    var c: World = undefined;
+    try c.init();
+    defer c.deinit();
+    try t.expect(g.app.platform.target(g.app.window.?).maps);
+    try t.expect(!c.app.platform.target(c.app.window.?).maps);
+    const steps = [_][]const u8{
+        "ztk::style add {Frame.far {transform: translateX(120px)} Frame.turn {transform: rotate(30deg)}}; " ++
+            "frame .z -background #cc2200 -width 60 -height 60; frame .z.in -background #0044cc; place .z.in -x 10 -y 10 -width 20 -height 20; " ++
+            "place .z -x 40 -y 300 -width 60 -height 60; update",
+        "ztk::class .z add far; update",
+        "ztk::class .z remove far; ztk::class .z add turn; update",
+        "ztk::class .z remove turn; ztk::class .z add far; update",
+        "ztk::class .z remove far; update",
+    };
+    for (steps, 0..) |step, i| {
+        _ = try g.eval(step);
+        _ = try c.eval(step);
+        const d = panelDiff(g.mem, c.mem);
+        // The edges of the turned box blend by another rule.
+        const edges: u32 = if (i == 2) 400 else 0;
+        if (d[1] > edges) std.debug.print("step {d}: most {d}, pixels {d}\n", .{ i, d[0], d[1] });
+        try t.expect(d[1] <= edges);
+        const mapped = i >= 1 and i <= 3;
+        try t.expectEqual(mapped, g.app.lastScene().hasXforms());
+        try t.expect(!c.app.lastScene().hasXforms());
+    }
+    // A failed draw of the GPU gives the next frame to the CPU renderer.
+    g.be.gpu_on.store(false, .release);
+    try t.expect(!g.app.platform.target(g.app.window.?).maps);
+}
