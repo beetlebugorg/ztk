@@ -684,3 +684,29 @@ test "photo: -format reads only the data of that format, also after the configur
         });
     }
 }
+
+test "photo: the file comes before the data, and an empty -file or -data reads nothing (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\proc ::ztk::priv::readbinary {f} { binary format a*c6 "P6\n1 2\n255\n" {255 0 0  0 255 0} }
+            \\image create photo src -width 3 -height 1
+            \\set d [src data -format png]
+            \\proc size {} { list [image width i] [image height i] }
+        );
+        // The sizes of wish 8.6.16 and 9.1.0: the file is 1 by 2, and the data 3 by 1.
+        try expectAll(&h, &.{
+            .{ "image create photo i -file a.ppm -file {}; size", "0 0" },
+            .{ "image create photo i -file a.ppm -data $d; size", "1 2" },
+            .{ "i configure -data $d; size", "1 2" },
+            .{ "i configure -file {}; size", "3 1" },
+            .{ "i configure -data {}; list [size] [i cget -data]", "{3 1} {}" },
+            .{ "image create photo i -data $d -file a.ppm; size", "1 2" },
+            .{ "i configure -data {}; size", "1 2" },
+            .{ "i configure -file {}; list [size] [i cget -file]", "{1 2} {}" },
+        });
+    }
+}

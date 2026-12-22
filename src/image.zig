@@ -1111,7 +1111,8 @@ pub fn binaryBytes(it: *ztcl.Interp, v: Value) ztcl.Error![]const u8 {
 fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) ztcl.Error!void {
     const gpa = app.gpa;
     var k: usize = 0;
-    var load: enum { none, file, data } = .none;
+    var file_set = false;
+    var data_set = false;
     var format_set = false;
     while (k < args.len) : (k += 2) {
         const name = try photoOption(it, try it.str(args[k]));
@@ -1120,12 +1121,11 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
         if (std.mem.eql(u8, name, "-file")) {
             gpa.free(p.file);
             p.file = try gpa.dupe(u8, v);
-            // An empty name reads no file, as in Tk (wm.test iconphoto-1.5.2).
-            if (v.len > 0) load = .file;
+            file_set = true;
         } else if (std.mem.eql(u8, name, "-data")) {
             gpa.free(p.data);
             p.data = try gpa.dupe(u8, v);
-            load = .data;
+            data_set = true;
         } else if (std.mem.eql(u8, name, "-width") or std.mem.eql(u8, name, "-height")) {
             const n = std.fmt.parseInt(i64, std.mem.trim(u8, v, " "), 0) catch return options.notInt(it, v);
             const c: u32 = @intCast(std.math.clamp(n, 0, 8192));
@@ -1156,10 +1156,13 @@ fn configurePhoto(app: *App, it: *ztcl.Interp, p: *Photo, args: []const Value) z
     // The options of an svg format are checked also with no data.
     if (format_set) _ = try svgOptions(it, format);
     const tcl9 = it.tcl9();
-    // A new -format reads the -file, else the -data, again.
-    if (load == .none and format_set) {
-        if (p.file.len > 0) load = .file else if (p.data.len > 0) load = .data;
-    }
+    // As runs of wish 8.6 and 9.1 give it: a change of -file, -data, or
+    // -format reads the file, or the data when the photo has no file. An
+    // empty name reads no file (wm.test iconphoto-1.5.2), and empty data
+    // keeps the pixels.
+    const load: enum { none, file, data } = if (p.file.len > 0)
+        (if (file_set or format_set) .file else .none)
+    else if (p.data.len > 0 and (file_set or data_set or format_set)) .data else .none;
     // The metadata of a GIF that Tk 9 adds to -metadata.
     var meta: imagefile.gif.Meta = .{};
     defer if (meta.comment) |c| pixelGpa(app).free(c);
