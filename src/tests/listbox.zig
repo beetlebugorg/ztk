@@ -427,3 +427,32 @@ test "listbox: a delete of no row does not write the list variable, as in wish (
     // The write of the widget runs no read trace.
     try t.expectEqualStrings("write write", try h.eval(".l delete 0 0; .l insert 0 z; set log"));
 }
+
+test "listbox: Shift with a click or with space selects only in extended mode, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc run {m} {
+        \\    listbox .l -selectmode $m; pack .l; .l insert end a b c d e
+        \\    bind .l <<ListboxSelect>> {lappend ::r ev}
+        \\    update; focus .l; update
+        \\    .l selection set 1; .l selection anchor 1; .l activate 1; set ::r {}
+        \\    lassign [.l bbox 3] x y w h
+        \\    event generate .l <Shift-ButtonPress-1> -x [expr {$x + 2}] -y [expr {$y + 4}]
+        \\    event generate .l <Shift-ButtonRelease-1> -x [expr {$x + 2}] -y [expr {$y + 4}]
+        \\    update; lappend ::r [.l curselection] [.l index active]
+        \\    foreach k {<Control-Shift-space> <Shift-Select>} {
+        \\        .l selection clear 0 end; .l selection set 1; .l selection anchor 1; .l activate 2
+        \\        event generate .l $k; update; lappend ::r [.l curselection]
+        \\    }
+        \\    destroy .l
+        \\    return $::r
+        \\}
+    );
+    for ([_][]const u8{ "single", "browse", "multiple" }) |m| {
+        var buf: [32]u8 = undefined;
+        try t.expectEqualStrings("1 3 1 1", try h.eval(try std.fmt.bufPrint(&buf, "run {s}", .{m})));
+    }
+    try t.expectEqualStrings("ev {1 2 3} 3", try h.eval("lrange [run extended] 0 2"));
+}
