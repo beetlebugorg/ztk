@@ -21,7 +21,7 @@ ztk::dnd read PATH
 | `-command` | script | empty | Runs at the end of the drag, with the action of the target appended: `copy`, `move`, or `none`. |
 | `read PATH` | subcommand | | Gives the bytes of a dropped file as a binary string. A file of a drop on the web page comes from the memory of the drop. Another path goes through `open`, with the file capability and `--root` of the program. |
 
-A drag needs `-files` or `-text`. A drag of the system runs until the drag ends. On X11 the timers and the redraws of the app go on in that time, and a script can destroy the widget: the drag goes on, as it has its data. A toplevel that is destroyed or hidden before the release, or the destroy of `.`, ends the drag with `none`. The widget gets its `<ButtonRelease>` before `-command` runs. A `ztk::dnd drag` during an open drag gives an empty string and does not run `-command`. An in-app drag returns at once, follows the pointer until the release of button 1, and ends at Escape.
+A drag needs `-files` or `-text`. A drag of the system runs until the drag ends. On X11 the timers and the redraws of the app go on in that time, and a script can destroy the widget: the drag goes on, as it has its data. A toplevel that is destroyed or hidden before the release, or the destroy of `.`, ends the drag with `none`. The widget gets its `<ButtonRelease>` before `-command` runs. At that time the target may not have read the files yet, so a script that removes dragged files does so in `-command`. A `ztk::dnd drag` during an open drag gives an empty string and does not run `-command`. An in-app drag returns at once, follows the pointer until the release of button 1, and ends at Escape.
 
 ## Return value
 
