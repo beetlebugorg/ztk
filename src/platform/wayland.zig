@@ -295,6 +295,9 @@ const Csd = struct {
 /// `init` fail without the GPU path.
 pub const Renderer = enum { auto, cpu, vulkan };
 
+/// The time limit for the read of the data of a drop.
+const drop_total_us: i64 = 10_000_000;
+
 pub const Wayland = struct {
     gpa: std.mem.Allocator,
     conn: *wire.Conn,
@@ -412,6 +415,7 @@ pub const Wayland = struct {
     drag_inside: bool = false,
     drop_test: ?plat.DropTest = null,
     drop_data: []u8 = &.{},
+    drop_prev: []u8 = &.{},
     /// A drag out of a window (`ztk::dnd drag`): its data source, the
     /// data as a `text/uri-list` and as text, and the answer of the target.
     out_source: u32 = 0,
@@ -593,6 +597,7 @@ pub const Wayland = struct {
         w.conn.deinit();
         w.gpa.free(w.source_text);
         w.gpa.free(w.drop_data);
+        w.gpa.free(w.drop_prev);
         w.offers.deinit(w.gpa);
         w.ime_preedit.deinit(w.gpa);
         w.ime_ctx.deinit(w.gpa);
@@ -1528,11 +1533,6 @@ pub const Wayland = struct {
 
     fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
         const w = self(ptr);
-        // The data of the last drop lived until this poll.
-        if (w.events.items.len == 0) {
-            w.gpa.free(w.drop_data);
-            w.drop_data = &.{};
-        }
         w.flush();
         // A read that does not block gets events that wait on the socket.
         _ = w.readWait(0) catch w.lost();
@@ -2033,15 +2033,15 @@ pub const Wayland = struct {
             },
             // The offer of a drag ends with leave or drop.
             2 => {
-                if (w.drag_inside) if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .leave } });
+                w.leaveDrag();
                 w.drag_offer = 0;
-                w.drag_inside = false;
                 w.dropOffers(null);
             },
             4 => {
-                if (w.drag_offer != 0) w.onDrop();
+                // A drop with no data for the core ends as a leave.
+                if (w.drag_offer != 0 and w.onDrop()) w.drag_inside = false;
+                w.leaveDrag();
                 w.drag_offer = 0;
-                w.drag_inside = false;
                 w.dropOffers(null);
             },
             5 => {
@@ -2079,7 +2079,7 @@ pub const Wayland = struct {
         const id = a.uint();
         w.drag_offer = 0;
         w.drag_mime = null;
-        w.drag_inside = false;
+        w.leaveDrag();
         if (id == 0) return;
         const offer = for (w.offers.items) |o| {
             if (o.id == id) break o;
@@ -2126,20 +2126,35 @@ pub const Wayland = struct {
     }
 
     /// Sends `accept` with the MIME type of the target, or with none, and
-    /// from version 3 the action copy or no action.
+    /// from version 3 the action copy (1) or no action. A drag of this
+    /// app can also move (2), and the compositor gives a copy when the
+    /// source offers no move. Another app deletes its data after a move,
+    /// and a drop script cannot say that it wants that.
     fn acceptDrag(w: *Wayland) void {
         w.req(w.drag_offer, 0, .{ w.drag_serial, wire.Str{ .s = w.drag_mime } });
-        const action: u32 = @intFromBool(w.drag_mime != null);
-        if (w.data_version >= 3) w.req(w.drag_offer, 4, .{ action, action });
+        const own = w.out_source != 0;
+        const actions: u32 = if (w.drag_mime == null) 0 else if (own) 3 else 1;
+        if (w.data_version >= 3) w.req(w.drag_offer, 4, .{ actions, if (actions == 3) 2 else actions });
         w.flush();
     }
 
+    /// The end of a drag over the window: a `leave` when the core has an
+    /// `enter`.
+    fn leaveDrag(w: *Wayland) void {
+        if (w.drag_inside) if (w.window) |win| w.push(.{ .drop = .{ .window = win, .phase = .leave } });
+        w.drag_inside = false;
+    }
+
     /// Reads the data of a drop through a pipe and gives the drop event.
-    fn onDrop(w: *Wayland) void {
-        const win = w.window orelse return;
-        const mime = w.drag_mime orelse return;
+    /// False when the source gave no data, or not all of it in time.
+    fn onDrop(w: *Wayland) bool {
+        const win = w.window orelse return false;
+        const mime = w.drag_mime orelse return false;
+        // One batch can have two drops: the core does not have the data of
+        // the first one yet, so the second one fails.
+        for (w.events.items) |ev| if (ev == .drop and ev.drop.phase == .drop) return false;
         var fds: [2]i32 = .{ -1, -1 };
-        if (@as(isize, @bitCast(linux.pipe2(&fds, .{ .CLOEXEC = true }))) < 0) return;
+        if (@as(isize, @bitCast(linux.pipe2(&fds, .{ .CLOEXEC = true }))) < 0) return false;
         defer _ = linux.close(fds[0]);
         // The send closes the write end after the flush.
         if (w.out_source == 0) {
@@ -2153,26 +2168,45 @@ pub const Wayland = struct {
         // data cannot come through the pipe.
         if (w.out_source != 0) {
             _ = linux.close(fds[1]);
-            data.appendSlice(w.gpa, if (std.mem.eql(u8, mime, "text/uri-list")) w.out_uris else w.out_text) catch return;
-        } else while (data.items.len < 64 << 20) {
-            var pfd = [1]linux.pollfd{.{ .fd = fds[0], .events = linux.POLL.IN, .revents = 0 }};
-            if (@as(isize, @bitCast(linux.poll(&pfd, 1, 2000))) <= 0) break;
-            const rc = linux.read(fds[0], &buf, buf.len);
-            if (@as(isize, @bitCast(rc)) <= 0) break;
-            data.appendSlice(w.gpa, buf[0..rc]) catch break;
+            data.appendSlice(w.gpa, if (std.mem.eql(u8, mime, "text/uri-list")) w.out_uris else w.out_text) catch return false;
+        } else {
+            // The read blocks the event loop, so it has a limit in all.
+            const end = nowUs() + drop_total_us;
+            while (true) {
+                const left = @min(end - nowUs(), 2_000_000);
+                if (left <= 0) return false;
+                var pfd = [1]linux.pollfd{.{ .fd = fds[0], .events = linux.POLL.IN, .revents = 0 }};
+                if (@as(isize, @bitCast(linux.poll(&pfd, 1, @intCast(@divFloor(left + 999, 1000))))) <= 0) return false;
+                const rc = linux.read(fds[0], &buf, buf.len);
+                if (@as(isize, @bitCast(rc)) < 0) return false;
+                if (rc == 0) break;
+                if (data.items.len + rc > 64 << 20) return false;
+                data.appendSlice(w.gpa, buf[0..rc]) catch return false;
+            }
         }
         if (w.data_version >= 3) w.req(w.drag_offer, 3, .{});
-        w.gpa.free(w.drop_data);
-        w.drop_data = &.{};
         var files = std.mem.eql(u8, mime, "text/uri-list");
-        w.drop_data = (if (files) portal.uriListPaths(w.gpa, data.items) else w.gpa.dupe(u8, data.items)) catch return;
+        var got = (if (files) portal.uriListPaths(w.gpa, data.items) else w.gpa.dupe(u8, data.items)) catch return false;
         // Links with no file: the URIs as text, for a target of text.
-        if (files and (w.drop_data.len == 0 or !w.drag_want.files) and w.drag_want.text) {
-            w.gpa.free(w.drop_data);
-            w.drop_data = portal.uriListText(w.gpa, data.items) catch &.{};
+        if (files and (got.len == 0 or !w.drag_want.files) and w.drag_want.text) {
+            w.gpa.free(got);
+            got = portal.uriListText(w.gpa, data.items) catch return false;
             files = false;
         }
-        w.push(.{ .drop = .{ .window = win, .phase = .drop, .x = w.drag_at[0], .y = w.drag_at[1], .files = if (files) w.drop_data else "", .text = if (files) "" else w.drop_data } });
+        // The core can have the event of the last drop in its queue while
+        // a nested poll reads this one: its data stays for one more drop.
+        w.gpa.free(w.drop_prev);
+        w.drop_prev = w.drop_data;
+        w.drop_data = got;
+        w.push(.{ .drop = .{
+            .window = win,
+            .phase = .drop,
+            .x = w.drag_at[0],
+            .y = w.drag_at[1],
+            .files = if (files) got else "",
+            .text = if (files) "" else got,
+        } });
+        return true;
     }
 
     // ---- Drags out of a window ----
@@ -3750,6 +3784,7 @@ test "wayland: a drag is accepted only over a drop target, and the drop has its 
         w.events.deinit(gpa);
         w.offers.deinit(gpa);
         gpa.free(w.drop_data);
+        gpa.free(w.drop_prev);
         conn.deinit();
         gpa.destroy(w);
     }
@@ -3805,6 +3840,9 @@ test "wayland: a drag is accepted only over a drop target, and the drop has its 
     // A drag of this app: the data comes with no pipe.
     w.out_source = 9;
     w.out_text = "hello";
+    // A drag of this app can move (2), else copy (1).
+    w.acceptDrag();
+    try t.expectEqualStrings("13", run.actions(fds[1], &buf));
     run.f(w, 4, &.{});
     w.out_source = 0;
     const want = [_]event.DropPhase{ .enter, .over, .leave, .enter, .drop };
@@ -3814,4 +3852,17 @@ test "wayland: a drag is accepted only over a drop target, and the drop has its 
     try t.expectEqualStrings("hello", d.text);
     try t.expectEqual(@as(f32, 30), d.x);
     try t.expectEqual(@as(f32, 25), d.y);
+    // A second drop in the same batch fails, and the data of the first
+    // one stays.
+    try w.offers.append(gpa, .{ .id = id, .text_type = 0, .uris = false });
+    run.f(w, 1, &.{ 10, 5, 40 << 8, 20 << 8, id });
+    run.f(w, 4, &.{});
+    try t.expectEqual(@as(usize, 7), w.events.items.len);
+    try t.expectEqual(event.DropPhase.leave, w.events.items[6].drop.phase);
+    try t.expectEqualStrings("hello", w.events.items[4].drop.text);
+    // A new drag with no leave before it ends the old one.
+    w.events.clearRetainingCapacity();
+    w.drag_inside = true;
+    run.f(w, 1, &.{ 11, 5, 40 << 8, 20 << 8, 0 });
+    try t.expectEqual(event.DropPhase.leave, w.events.items[0].drop.phase);
 }

@@ -81,9 +81,13 @@
 //! `XdndSelection` and is the source of the messages, and the window
 //! grabs the pointer and the keyboard. Each motion finds the window with
 //! `XdndAware` under the pointer. The state of the drag is in
-//! `linux/xdndsrc.zig`. The loop answers each SelectionRequest, so a
-//! target of the same app gets its data through the server too. The
-//! cursor is a closed hand over a target that accepts the data, else
+//! `linux/xdndsrc.zig`. `dragEvent` takes the events of the drag from
+//! `handle`, and `drain` runs a step of the drag after each poll. The
+//! core runs its event loop until the end (`DragPump`), so timers,
+//! redraws, and the drop events go on, and a script can destroy the
+//! window. The grab ends at the release. A target of the same app gets
+//! its data through the server too, and it answers a move with a move.
+//! The cursor is a closed hand over a target that accepts the data, else
 //! `not-allowed`. Escape ends the drag with no action.
 //!
 //! The source of the protocol is the X Window System Protocol document
@@ -189,6 +193,11 @@ const status_wait_us: i64 = 2_000_000;
 /// The wait for the end of a drop out of a window. Each request for the
 /// data starts it again.
 const finish_wait_us: i64 = 10_000_000;
+/// The time limit from the drop to the end, also when the target goes on
+/// reading the data.
+const finish_total_us: i64 = 60_000_000;
+/// The time that a requestor has for each part of an `INCR` transfer.
+const transfer_wait_us: i64 = 10_000_000;
 /// The largest data that a read of a selection keeps.
 const max_clipboard: usize = 64 << 20;
 
@@ -208,6 +217,10 @@ const Transfer = struct {
     typ: u32,
     data: []u8,
     sent: usize = 0,
+    /// The data of a drag, so that a part that the target took counts as
+    /// progress of the drop.
+    drag: bool = false,
+    deadline_us: i64,
 };
 
 /// The SelectionNotify event (31) of the wire, which the owner sends to
@@ -301,6 +314,35 @@ const DropRead = struct {
     data: std.ArrayListUnmanaged(u8) = .empty,
     /// The end of the wait for the next part.
     deadline_us: i64,
+    /// The action that the source gets.
+    action: u32,
+};
+
+/// The drag out of a window while it runs. The files are a
+/// `text/uri-list`.
+const DragOut = struct {
+    uris: []const u8,
+    text: []const u8,
+    /// The window with the grab, or null when it is gone.
+    xw: ?*XWin = null,
+    allow_move: bool = false,
+    src: xdndsrc.Source = .{ .atoms = .{}, .window = 0, .types = .{ 0, 0, 0 } },
+    /// The button that holds the drag, or 0 before the grab.
+    button: u8 = 0,
+    down: bool = true,
+    /// The last point that the source does not have yet.
+    at: ?struct { x: i16, y: i16, state: u16 } = null,
+    cursor: u32 = 0,
+    /// The release of the button, for the core at the end.
+    release: ?[32]u8 = null,
+    /// The end of the wait for the target, after the release.
+    deadline_us: i64 = 0,
+    limit_us: i64 = 0,
+    /// The buttons that were down at the start, as the bits of the state.
+    held: u16 = 0,
+    over: bool = false,
+    /// The end of the drag ended one wait (`vWait`).
+    woke: bool = false,
 };
 
 /// The window field of an event of the wire, or null for an event with none.
@@ -413,7 +455,7 @@ pub const X11 = struct {
     /// The atoms of XDND, and the drag of another app over a window:
     /// its source, its window, the types that it offers, and whether
     /// the core has an `enter` with no `leave`. `drop_data` is the data
-    /// of the last drop.
+    /// of the last drop. `dnd_action` is the action of the target.
     dnd: xdnd.Atoms = .{},
     dnd_source: u32 = 0,
     dnd_win: ?*XWin = null,
@@ -424,13 +466,14 @@ pub const X11 = struct {
     dnd_choice: ?xdnd.Choice = null,
     dnd_want: plat.DropTypes = .{},
     dnd_at: [2]f32 = .{ 0, 0 },
+    dnd_action: u32 = 0,
     drop_test: ?plat.DropTest = null,
     dnd_inside: bool = false,
     drop_data: []u8 = &.{},
+    drop_prev: []u8 = &.{},
     drop_read: ?DropRead = null,
-    /// The data of the drag out of a window while it runs: the files as a
-    /// `text/uri-list`, and the text.
-    drag_out: ?struct { uris: []const u8, text: []const u8 } = null,
+    /// The drag out of a window while it runs.
+    drag_out: ?DragOut = null,
     /// An X error is expected, as another client can destroy its window:
     /// `reply` prints no line.
     quiet: bool = false,
@@ -488,6 +531,7 @@ pub const X11 = struct {
         for (x.transfers.items) |tr| x.gpa.free(tr.data);
         x.transfers.deinit(x.gpa);
         x.gpa.free(x.drop_data);
+        x.gpa.free(x.drop_prev);
         if (x.drop_read) |*r| r.data.deinit(x.gpa);
         x.gpa.destroy(x);
     }
@@ -925,6 +969,7 @@ pub const X11 = struct {
             _ = x.wins.orderedRemove(i);
             break;
         };
+        if (x.drag_out) |*d| if (d.xw == xw) x.dragWindowGone(d);
         if (x.dnd_win == xw) {
             x.dnd_source = 0;
             x.dnd_win = null;
@@ -1094,6 +1139,19 @@ pub const X11 = struct {
             const l = @max(r.deadline_us - nowUs(), 0);
             limit = if (limit) |t| @min(t, l) else l;
         }
+        for (x.transfers.items) |tr| {
+            const l = @max(tr.deadline_us - nowUs(), 0);
+            limit = if (limit) |t| @min(t, l) else l;
+        }
+        if (x.drag_out) |*d| if (d.over) {
+            // The pass that ended the drag has no event for the core. One
+            // wait returns at once, so that `runDrag` sees the end.
+            if (!d.woke) limit = 0;
+            d.woke = true;
+        } else if (!d.down) {
+            const l = @max(d.deadline_us - nowUs(), 0);
+            limit = if (limit) |t| @min(t, l) else l;
+        };
         const ms: i32 = if (limit) |l| @intCast(@min(@divFloor(l +| 999, 1000), std.math.maxInt(i32))) else -1;
         const w = x.wake orelse {
             _ = x.fill(32, ms) catch x.lost();
@@ -1122,21 +1180,23 @@ pub const X11 = struct {
         for (x.wins.items) |xw| x.push(.{ .close = .{ .window = xw.win } });
     }
 
-    fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
-        const x = self(ptr);
+    /// Handles the events that the connection has, with no wait.
+    fn drain(x: *X11) !void {
         x.handleQueued();
-        while (true) {
-            const got = x.fill(32, 0) catch {
-                x.lost();
-                break;
-            };
-            if (!got) break;
+        while (try x.fill(32, 0)) {
             const e = x.in.items[0..32].*;
             x.consume(32);
             x.handle(&e);
             x.handleQueued();
         }
+        if (x.drag_out != null) x.dragStep();
+    }
+
+    fn vPoll(ptr: *anyopaque, gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(Event)) anyerror!void {
+        const x = self(ptr);
+        x.drain() catch x.lost();
         if (x.drop_read) |r| if (nowUs() >= r.deadline_us) x.dropDone(false);
+        x.dropTransfers(0);
         if (x.frameLeftUs()) |l| if (l == 0) {
             x.last_frame_us = nowUs();
             for (x.wins.items) |xw| if (xw.frame_wanted) {
@@ -1173,6 +1233,7 @@ pub const X11 = struct {
     }
 
     fn handle(x: *X11, e: *const [32]u8) void {
+        if (x.drag_out != null and x.dragEvent(e)) return;
         const code = e[0] & 0x7f;
         switch (code) {
             // KeyPress to LeaveNotify have the time at byte 4.
@@ -1188,6 +1249,7 @@ pub const X11 = struct {
                 // source of a drop before the end of its data.
                 if (x.dnd_source != 0 and rd32(e, 8) == x.dnd_source) if (x.dnd_win) |dw| x.dndEnd(dw, true, false);
                 if (x.drop_read) |r| if (r.source == rd32(e, 8)) x.dropDone(false);
+                x.dropTransfers(rd32(e, 8));
                 return;
             },
             // ClientMessage MANAGER on the root: a new owner of the XSETTINGS.
@@ -1342,7 +1404,7 @@ pub const X11 = struct {
             return true;
         }
         const typ = if (target == x.utf8_string or target == x.text_atom) x.utf8_string else if (target == atom_string) atom_string else return false;
-        try x.giveData(requestor, prop, typ, text);
+        try x.giveData(requestor, prop, typ, text, false);
         return true;
     }
 
@@ -1358,13 +1420,37 @@ pub const X11 = struct {
             return true;
         }
         if (target == 0 or std.mem.indexOfScalar(u32, &types, target) == null) return false;
-        try x.giveData(requestor, prop, target, if (target == x.dnd.uri_list) o.uris else o.text);
+        try x.giveData(requestor, prop, target, if (target == x.dnd.uri_list) o.uris else o.text, true);
+        x.dragProgress();
         return true;
+    }
+
+    /// Asks for the PropertyNotify and the DestroyNotify of a window of
+    /// another client. This client has one event mask for each window, so
+    /// each use sets both. The root and the windows of ztk have their own
+    /// mask, with both events in it.
+    fn watch(x: *X11, w: u32) void {
+        if (w == 0 or w == x.root or w == x.sel_win or x.winById(w) != null) return;
+        _ = x.send(Op.change_window_attributes, 0, &.{ w, 0x800, property_change | structure_notify }, "") catch {};
+    }
+
+    /// Ends the transfers to a window that is gone, and with `win` 0 the
+    /// ones whose requestor stopped.
+    fn dropTransfers(x: *X11, win: u32) void {
+        const now = nowUs();
+        var i: usize = 0;
+        while (i < x.transfers.items.len) {
+            const tr = x.transfers.items[i];
+            if (if (win == 0) now >= tr.deadline_us else tr.requestor == win) {
+                x.gpa.free(tr.data);
+                _ = x.transfers.swapRemove(i);
+            } else i += 1;
+        }
     }
 
     /// Puts `text` into a property of the requestor of a selection, or
     /// starts an `INCR` transfer.
-    fn giveData(x: *X11, requestor: u32, prop: u32, typ: u32, text: []const u8) !void {
+    fn giveData(x: *X11, requestor: u32, prop: u32, typ: u32, text: []const u8, drag: bool) !void {
         // The request has 6 words before the data.
         if (text.len <= (@as(usize, x.max_request) - 6) * 4) {
             try x.propertyOn(requestor, prop, typ, 8, 0, text);
@@ -1373,9 +1459,8 @@ pub const X11 = struct {
         // INCR: the property has the size, and the parts follow the deletes.
         const copy = try x.gpa.dupe(u8, text);
         errdefer x.gpa.free(copy);
-        try x.transfers.append(x.gpa, .{ .requestor = requestor, .property = prop, .typ = typ, .data = copy });
-        // A window of this app has the event in its mask already.
-        if (x.winById(requestor) == null) _ = try x.send(Op.change_window_attributes, 0, &.{ requestor, 0x800, property_change }, "");
+        try x.transfers.append(x.gpa, .{ .requestor = requestor, .property = prop, .typ = typ, .data = copy, .drag = drag, .deadline_us = nowUs() + transfer_wait_us });
+        x.watch(requestor);
         const size: u32 = @intCast(@min(text.len, std.math.maxInt(u32)));
         try x.propertyOn(requestor, prop, x.incr, 32, 0, std.mem.asBytes(&size));
     }
@@ -1398,6 +1483,8 @@ pub const X11 = struct {
         // The state 1 is Deleted.
         if (e[16] != 1) return;
         for (x.transfers.items, 0..) |*tr, i| if (tr.requestor == win and tr.property == prop) {
+            tr.deadline_us = nowUs() + transfer_wait_us;
+            if (tr.drag) x.dragProgress();
             const n = nextPart(tr.data.len, tr.sent);
             x.propertyOn(win, prop, tr.typ, 8, 0, tr.data[tr.sent..][0..n]) catch {};
             tr.sent += n;
@@ -1453,6 +1540,8 @@ pub const X11 = struct {
         defer x.gpa.free(r);
         const format = r[1];
         const typ = std.mem.readInt(u32, r[8..12], .little);
+        // The bytes that did not fit: a cut value is no value.
+        if (std.mem.readInt(u32, r[12..16], .little) != 0) return error.TooLarge;
         const units = std.mem.readInt(u32, r[16..20], .little);
         const n = @as(usize, units) * (format / 8);
         if (32 + n > r.len) return error.BadReply;
@@ -1533,9 +1622,8 @@ pub const X11 = struct {
         x.dnd_win = xw;
         x.dnd_inside = false;
         x.dnd_choice = null;
-        // StructureNotify of the source: its DestroyNotify ends the drag.
-        // `sel_win` of this app has its own mask.
-        if (en.source != x.sel_win) _ = x.send(Op.change_window_attributes, 0, &.{ en.source, 0x800, structure_notify }, "") catch {};
+        // The DestroyNotify of the source ends the drag.
+        x.watch(en.source);
         x.dnd_offer = .of(x.dnd, &en.types);
         if (!en.more) return;
         // More than 3 types: the list XdndTypeList of the source.
@@ -1562,10 +1650,21 @@ pub const X11 = struct {
         }
         x.dnd_choice = x.dnd_offer.pick(x.dnd_want);
         const ok = x.dnd_choice != null;
-        const ev = xdnd.status(x.dnd, xw.xid, source, ok);
+        // A move only for a drag of this app: another app deletes its data
+        // after a move, and a drop script cannot say that it wants that.
+        const move = source == x.sel_win and x.drag_out != null and xdnd.word(e, 4) == x.dnd.action_move;
+        x.dnd_action = if (move) x.dnd.action_move else x.dnd.action_copy;
+        const ev = xdnd.status(x.dnd, xw.xid, source, if (ok) x.dnd_action else 0);
         _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
         if (ok) {
-            x.push(.{ .drop = .{ .window = xw.win, .phase = if (x.dnd_inside) .over else .enter, .x = x.dnd_at[0], .y = x.dnd_at[1], .offers_files = offer.files, .offers_text = offer.text } });
+            x.push(.{ .drop = .{
+                .window = xw.win,
+                .phase = if (x.dnd_inside) .over else .enter,
+                .x = x.dnd_at[0],
+                .y = x.dnd_at[1],
+                .offers_files = offer.files,
+                .offers_text = offer.text,
+            } });
         } else if (x.dnd_inside) {
             x.push(.{ .drop = .{ .window = xw.win, .phase = .leave } });
         }
@@ -1589,7 +1688,7 @@ pub const X11 = struct {
         if (source != x.dnd_source or x.dnd_win != xw) {
             // No drag of this source is open: the drop fails, and the
             // source gets its end.
-            const ev = xdnd.finished(x.dnd, xw.xid, source, false);
+            const ev = xdnd.finished(x.dnd, xw.xid, source, 0);
             _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
             return;
         }
@@ -1601,7 +1700,7 @@ pub const X11 = struct {
         if (busy) return x.dndEnd(xw, true, true);
         _ = x.send(Op.delete_property, 0, &.{ xw.xid, x.sel_prop }, "") catch {};
         _ = x.send(Op.convert_selection, 0, &.{ xw.xid, x.dnd.selection, choice.target, x.sel_prop, xdnd.word(e, 2) }, "") catch {};
-        x.drop_read = .{ .xw = xw, .source = source, .choice = choice, .want = x.dnd_want, .at = x.dnd_at, .deadline_us = nowUs() + drop_wait_us };
+        x.drop_read = .{ .xw = xw, .source = source, .choice = choice, .want = x.dnd_want, .at = x.dnd_at, .action = x.dnd_action, .deadline_us = nowUs() + drop_wait_us };
         x.dndEnd(xw, false, false);
     }
 
@@ -1639,17 +1738,28 @@ pub const X11 = struct {
         defer r.data.deinit(x.gpa);
         var ok = false;
         if (got) if (dropData(x.gpa, r.choice.kind, r.data.items, r.want)) |d| {
-            x.gpa.free(x.drop_data);
+            // The core can have the event of the last drop in its queue
+            // while a nested poll reads this one, so its data stays for
+            // one more drop.
+            x.gpa.free(x.drop_prev);
+            x.drop_prev = x.drop_data;
             x.drop_data = d.data;
             // The target can be gone since the drop, and a uri-list with
             // no file has no data for a target of files only.
             const offer: plat.DropTypes = .{ .files = d.files, .text = !d.files };
             const now = if (x.drop_test) |t| t.call(t.ctx, r.xw.win, r.at[0], r.at[1], offer) else r.want;
             ok = if (d.files) now.files and d.data.len > 0 else now.text;
-            if (ok) x.push(.{ .drop = .{ .window = r.xw.win, .phase = .drop, .x = r.at[0], .y = r.at[1], .files = if (d.files) d.data else "", .text = if (d.files) "" else d.data } });
+            if (ok) x.push(.{ .drop = .{
+                .window = r.xw.win,
+                .phase = .drop,
+                .x = r.at[0],
+                .y = r.at[1],
+                .files = if (d.files) d.data else "",
+                .text = if (d.files) "" else d.data,
+            } });
         } else |_| {};
         if (!ok) x.push(.{ .drop = .{ .window = r.xw.win, .phase = .leave } });
-        const ev = xdnd.finished(x.dnd, r.xw.xid, r.source, ok);
+        const ev = xdnd.finished(x.dnd, r.xw.xid, r.source, if (ok) r.action else 0);
         _ = x.send(Op.send_event, 0, &.{ r.source, 0 }, &ev) catch {};
     }
 
@@ -1664,7 +1774,7 @@ pub const X11 = struct {
         x.dnd_choice = null;
         x.dnd_inside = false;
         if (source == 0 or !finish) return;
-        const ev = xdnd.finished(x.dnd, xw.xid, source, !failed);
+        const ev = xdnd.finished(x.dnd, xw.xid, source, if (failed) 0 else x.dnd_action);
         _ = x.send(Op.send_event, 0, &.{ source, 0 }, &ev) catch {};
     }
 
@@ -1679,10 +1789,13 @@ pub const X11 = struct {
     }
 
     /// Runs a drag of files or text to its end, with a grab of the pointer
-    /// and the keyboard. The drag needs a button that is down, so a script
-    /// starts it from a binding of a button motion.
+    /// and the keyboard until the release. The drag needs a button that is
+    /// down, so a script starts it from a binding of a button motion.
     fn vDragStart(ptr: *anyopaque, win: *Window, d: plat.DragData) plat.DragAction {
-        const x = self(ptr);
+        return dragOut(self(ptr), xwinOf(win), d);
+    }
+
+    fn dragOut(x: *X11, xw: *XWin, d: plat.DragData) plat.DragAction {
         if (x.closed or x.drag_out != null) return .none;
         var uris: std.ArrayListUnmanaged(u8) = .empty;
         defer uris.deinit(x.gpa);
@@ -1690,112 +1803,182 @@ pub const X11 = struct {
             portal.appendFileUri(x.gpa, &uris, f) catch return .none;
             uris.appendSlice(x.gpa, "\r\n") catch return .none;
         }
-        x.drag_out = .{ .uris = uris.items, .text = d.text };
-        defer x.drag_out = null;
-        x.quiet = true;
-        defer x.quiet = false;
-        return x.runDrag(xwinOf(win), d.allow_move) catch |e| {
+        // A script that runs during the drag can free the text.
+        const text = x.gpa.dupe(u8, d.text) catch return .none;
+        defer x.gpa.free(text);
+        x.drag_out = .{ .uris = uris.items, .text = text, .xw = xw, .allow_move = d.allow_move };
+        const action = x.runDrag(d.pump) catch |e| blk: {
             if (e == error.Disconnected) x.lost();
-            return .none;
+            break :blk .none;
         };
+        const release = x.drag_out.?.release;
+        x.drag_out = null;
+        // The core gets the release after the end, so its binding runs
+        // after `-command`.
+        if (release) |e| x.handle(&e);
+        return action;
     }
 
-    fn runDrag(x: *X11, xw: *XWin, allow_move: bool) !plat.DragAction {
+    fn runDrag(x: *X11, pump: ?plat.DragPump) !plat.DragAction {
+        const d = &x.drag_out.?;
         const types = x.dragTypes();
         const count = std.mem.indexOfScalar(u32, &types, 0) orelse types.len;
         try x.property(x.sel_win, x.dnd.type_list, atom_atom, 32, std.mem.sliceAsBytes(types[0..count]));
-        _ = try x.send(Op.set_selection_owner, 0, &.{ x.sel_win, x.dnd.selection, x.last_time }, "");
+        const since = x.last_time;
+        _ = try x.send(Op.set_selection_owner, 0, &.{ x.sel_win, x.dnd.selection, since }, "");
+        if (x.selectionOwner(x.dnd.selection) != x.sel_win) return .none;
+        // The time of the start: the server skips this when another client
+        // became the owner after it.
+        defer _ = x.send(Op.set_selection_owner, 0, &.{ 0, x.dnd.selection, since }, "") catch 0;
         // The grab gives each event relative to the window, asynchronous (1).
-        var cursor = x.cursorOf(.not_allowed);
-        if (!try x.grabbed(try x.send(Op.grab_pointer, 0, &.{ xw.xid, grab_mask | (1 << 16) | (1 << 24), 0, cursor, 0 }, ""))) return .none;
-        defer x.endGrab();
-        _ = try x.grabbed(try x.send(Op.grab_keyboard, 0, &.{ xw.xid, 0, 1 | (1 << 8) }, ""));
+        const xid = d.xw.?.xid;
+        d.cursor = x.cursorOf(.not_allowed);
+        if (!try x.grabbed(try x.send(Op.grab_pointer, 0, &.{ xid, grab_mask | (1 << 16) | (1 << 24), 0, d.cursor, 0 }, ""))) return .none;
+        defer if (d.down) x.endGrab();
+        _ = try x.grabbed(try x.send(Op.grab_keyboard, 0, &.{ xid, 0, 1 | (1 << 8) }, ""));
         // With no button down, the release came before the grab.
         const q = try x.reply(try x.send(Op.query_pointer, 0, &.{x.root}, ""));
         defer x.gpa.free(q);
-        const buttons = std.mem.readInt(u16, q[24..26], .little) & 0x700;
-        if (buttons == 0) return .none;
-        const button: u8 = @intCast(@ctz(buttons) - 7);
-
-        var src: xdndsrc.Source = .{ .atoms = x.dnd, .window = x.sel_win, .types = types };
-        // The last point that the source does not have yet.
-        var at: ?struct { x: i16, y: i16, time: u32, state: u16 } = .{
-            .x = std.mem.readInt(i16, q[16..18], .little),
-            .y = std.mem.readInt(i16, q[18..20], .little),
-            .time = x.last_time,
-            .state = std.mem.readInt(u16, q[24..26], .little),
-        };
-        var down = true;
-        var deadline: i64 = 0;
-        // After Escape, the grab stays until the release, so that the rest
-        // of the motion starts no new drag.
-        while (down or src.phase != .done) {
-            const waits = !down;
-            const idle = x.queued.items.len == 0 and x.in.items.len < 32 and !try x.fill(32, 0);
-            if (idle or !down) if (at) |p| {
-                // The search for the window costs some requests, so only
-                // the last of the motions that wait gets it.
-                at = null;
-                const target = if (src.phase == .drag) x.dragTarget(p.x, p.y) else null;
-                src.motion(target, p.x, p.y, p.time, allow_move and p.state & 4 == 0);
-            };
-            if (!down and src.phase == .drag) {
-                src.release(x.last_time);
-                deadline = nowUs() + (if (src.phase == .dropped) finish_wait_us else status_wait_us);
-            }
-            x.sendDrag(&src);
-            const shape: plat.Cursor = if (src.accepted) .grabbing else .not_allowed;
-            const cid = x.cursorOf(shape);
-            if (cid != cursor) {
-                cursor = cid;
-                _ = try x.send(Op.change_active_pointer_grab, 0, &.{ cid, 0, grab_mask }, "");
-            }
-            if (src.phase == .done and !down) break;
-            // The search above can have read more events.
-            var timeout: i32 = -1;
-            if (waits) {
-                const left = deadline - nowUs();
-                if (left <= 0) {
-                    src.cancel();
-                    x.sendDrag(&src);
-                    break;
-                }
-                timeout = @intCast(@divFloor(left + 999, 1000));
-            }
-            const e = (try x.nextEvent(timeout)) orelse continue;
-            switch (e[0] & 0x7f) {
-                2, 3 => if (x.keysym(e[1], 0) == 0xff1b) {
-                    x.last_time = rd32(&e, 4);
-                    if (down) src.cancel();
-                } else x.handle(&e),
-                4 => {},
-                5 => {
-                    if (e[1] == button) down = false;
-                    // The core gets the release, so it has no held button.
-                    x.handle(&e);
-                },
-                6 => {
-                    x.last_time = rd32(&e, 4);
-                    at = .{ .x = std.mem.readInt(i16, e[20..22], .little), .y = std.mem.readInt(i16, e[22..24], .little), .time = x.last_time, .state = std.mem.readInt(u16, e[28..30], .little) };
-                },
-                7 => {},
-                9, 10 => if (!grabFocus(&e)) x.handle(&e),
-                33 => if (rd32(&e, 4) == x.sel_win) {
-                    const typ = rd32(&e, 8);
-                    const before = src.phase;
-                    if (typ == x.dnd.status) src.status(&e);
-                    if (typ == x.dnd.finished) src.finished(&e);
-                    if (src.phase == .dropped and before != .dropped) deadline = nowUs() + finish_wait_us;
-                } else x.handle(&e),
-                28, 30, 31 => {
-                    x.handle(&e);
-                    // The target reads the data.
-                    if (src.phase == .dropped) deadline = nowUs() + finish_wait_us;
-                },
-                else => x.handle(&e),
-            }
+        const state = std.mem.readInt(u16, q[24..26], .little);
+        if (state & 0x700 == 0) return .none;
+        d.held = state & 0x700;
+        d.button = @intCast(@ctz(d.held) - 7);
+        d.src = .{ .atoms = x.dnd, .window = x.sel_win, .types = types };
+        d.at = .{ .x = std.mem.readInt(i16, q[16..18], .little), .y = std.mem.readInt(i16, q[18..20], .little), .state = state };
+        errdefer {
+            d.src.cancel();
+            x.sendDrag(&d.src);
         }
-        return src.result;
+        while (!d.over and !x.closed) {
+            if (pump) |p| {
+                // The pass of the core calls `vWait` and `vPoll`.
+                if (p.call(p.ctx)) continue;
+                d.src.cancel();
+                x.sendDrag(&d.src);
+                break;
+            }
+            vWait(x, null);
+            try x.drain();
+        }
+        return d.src.result;
+    }
+
+    /// Handles an event of the drag out of a window. False for an event
+    /// that the core gets as usual.
+    fn dragEvent(x: *X11, e: *const [32]u8) bool {
+        const d = &x.drag_out.?;
+        const code = e[0] & 0x7f;
+        switch (code) {
+            // The core gets no key and no other button until the release.
+            // After Escape, the grab stays until then, so that the rest of
+            // the motion starts no new drag.
+            2, 3 => {
+                if (!d.down) return false;
+                x.last_time = rd32(e, 4);
+                if (code == 3) x.held[e[1]] = false;
+                if (code == 2 and x.keysym(e[1], 0) == 0xff1b) d.src.cancel();
+            },
+            4 => {
+                if (d.down) return true;
+                // A new press while the target reads the data: the core
+                // gets the release before it.
+                if (d.release) |rel| {
+                    d.release = null;
+                    x.handle(&rel);
+                }
+                return false;
+            },
+            5 => {
+                if (!d.down) return false;
+                // The core knows of a button from before the drag.
+                if (e[1] != d.button) return e[1] > 3 or d.held & (@as(u16, 0x80) << @intCast(e[1])) == 0;
+                x.last_time = rd32(e, 4);
+                d.release = e.*;
+                x.dragStep();
+                d.down = false;
+                x.endGrab();
+                x.dragStep();
+            },
+            6 => {
+                if (!d.down) return false;
+                x.last_time = rd32(e, 4);
+                d.at = .{ .x = std.mem.readInt(i16, e[20..22], .little), .y = std.mem.readInt(i16, e[22..24], .little), .state = std.mem.readInt(u16, e[28..30], .little) };
+            },
+            7 => return d.down,
+            9, 10 => return grabFocus(e),
+            17 => {
+                d.src.gone(rd32(e, 8));
+                return false;
+            },
+            33 => {
+                if (rd32(e, 4) != x.sel_win) return false;
+                const typ = rd32(e, 8);
+                const before = d.src.phase;
+                if (typ == x.dnd.status) d.src.status(e);
+                if (typ == x.dnd.finished) d.src.finished(e);
+                if (d.src.phase == .dropped and before != .dropped) x.dragDropped();
+            },
+            else => return false,
+        }
+        return true;
+    }
+
+    /// The start of the wait for the end of the drop.
+    fn dragDropped(x: *X11) void {
+        const d = &x.drag_out.?;
+        d.limit_us = nowUs() + finish_total_us;
+        x.dragProgress();
+    }
+
+    /// The target took data of the drag: it gets more time, up to the limit.
+    fn dragProgress(x: *X11) void {
+        const d = if (x.drag_out) |*d| d else return;
+        if (d.src.phase == .dropped) d.deadline_us = @min(nowUs() + finish_wait_us, d.limit_us);
+    }
+
+    /// The step of the drag after the events that the connection has: the
+    /// search for the window under the last point, the drop after the
+    /// release, and the end of the wait for an answer.
+    fn dragStep(x: *X11) void {
+        const d = &x.drag_out.?;
+        if (d.over or d.button == 0) return;
+        const was = x.quiet;
+        x.quiet = true;
+        defer x.quiet = was;
+        const src = &d.src;
+        if (d.at) |p| {
+            // The search costs some requests, so only the last of the
+            // motions that wait gets it.
+            d.at = null;
+            const target = if (src.phase == .drag) x.dragTarget(p.x, p.y) else null;
+            // The DestroyNotify of the target ends the wait for its answers.
+            if (target) |t| if (src.target == null or src.target.?.win != t.win) x.watch(t.win);
+            src.motion(target, p.x, p.y, x.last_time, d.allow_move and p.state & 4 == 0);
+        }
+        if (d.down) {
+            const cid = x.cursorOf(if (src.accepted) .grabbing else .not_allowed);
+            if (cid != d.cursor) {
+                d.cursor = cid;
+                _ = x.send(Op.change_active_pointer_grab, 0, &.{ cid, 0, grab_mask }, "") catch {};
+            }
+        } else if (src.phase == .drag) {
+            src.release(x.last_time);
+            if (src.phase == .dropped) x.dragDropped() else d.deadline_us = nowUs() + status_wait_us;
+        } else if (src.phase != .done and nowUs() >= d.deadline_us) src.cancel();
+        x.sendDrag(src);
+        if (!d.down and src.phase == .done) d.over = true;
+    }
+
+    /// The window of a drag goes away. A drag with the button down ends.
+    /// After the release `sel_win` has the data, so the drop goes on.
+    fn dragWindowGone(x: *X11, d: *DragOut) void {
+        d.xw = null;
+        d.release = null;
+        if (!d.down or d.button == 0) return;
+        d.src.cancel();
+        d.down = false;
+        x.endGrab();
+        x.dragStep();
     }
 
     fn sendDrag(x: *X11, src: *xdndsrc.Source) void {
@@ -1825,21 +2008,6 @@ pub const X11 = struct {
         while (i < x.queued.items.len) {
             if (grabFocus(&x.queued.items[i])) _ = x.queued.orderedRemove(i) else i += 1;
         }
-    }
-
-    /// The next event of the server, or null after the timeout. It skips
-    /// errors, and replies that no request waits for.
-    fn nextEvent(x: *X11, timeout_ms: i32) !?[32]u8 {
-        if (x.queued.items.len > 0) return x.queued.orderedRemove(0);
-        if (!try x.fill(32, timeout_ms)) return null;
-        const e = x.in.items[0..32].*;
-        var n: usize = 32;
-        if (e[0] == 1) {
-            n += @as(usize, std.mem.readInt(u32, e[4..8], .little)) * 4;
-            if (!try x.fill(n, 5000)) return error.Timeout;
-        }
-        x.consume(n);
-        return if (e[0] < 2) null else e;
     }
 
     /// The window at a point of the root that takes drags: from the
@@ -2735,7 +2903,102 @@ test "x11: the data of a drag out of a window, and its types" {
     try t.expect(try f.next() == null);
 }
 
-test "x11: the focus events of a grab do not reach the core" {
+test "x11: a drag of the same app gets the move that it asks for" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const x = f.x;
+    x.dnd.action_move = 315;
+    const d = x.dnd;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    // Another app proposes a move, and gets a copy.
+    try f.enter(d.utf8_string, 0);
+    try f.message(d.position, .{ 0x600, 0, 0, 0, d.action_move });
+    try f.point(x.seq + 1, 40, 20);
+    try f.poll(&out);
+    try t.expectEqual(d.action_copy, xdnd.word(&(try f.sent()).?, 4));
+    try f.message(d.leave, .{ 0x600, 0, 0, 0, 0 });
+    try f.poll(&out);
+    // `button` 0: `dragStep` does no work.
+    x.drag_out = .{ .uris = "", .text = "t", .allow_move = true };
+    defer x.drag_out = null;
+    try f.message(d.enter, .{ x.sel_win, 5 << 24, d.utf8_string, 0, 0 });
+    try f.poll(&out);
+    for ([_]u32{ d.action_copy, d.action_move }) |action| {
+        try f.message(d.position, .{ x.sel_win, 0, 0, 0, action });
+        try f.point(x.seq + 1, 40, 20);
+        try f.poll(&out);
+        try t.expectEqual(action, xdnd.word(&(try f.sent()).?, 4));
+    }
+    try f.message(d.drop, .{ x.sel_win, 0, 77, 0, 0 });
+    try f.poll(&out);
+    try t.expectEqual(d.action_move, x.drop_read.?.action);
+    x.dropDone(false);
+    const e = (try f.sent()).?;
+    try t.expectEqual(@as(u32, 0), xdnd.word(&e, 1));
+    x.drop_read = .{ .xw = &f.xw, .source = x.sel_win, .choice = .{ .target = d.utf8_string, .kind = .text }, .want = .{ .text = true }, .at = .{ 40, 20 }, .deadline_us = 0, .action = d.action_move };
+    try x.drop_read.?.data.appendSlice(x.gpa, "t");
+    x.dropDone(true);
+    const ok = (try f.sent()).?;
+    try t.expectEqual(@as(u32, 1), xdnd.word(&ok, 1));
+    try t.expectEqual(d.action_move, xdnd.word(&ok, 2));
+}
+
+test "x11: a drag waits for a silent target with the event loop free, and ends" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const x = f.x;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    x.drag_out = .{ .uris = "", .text = "t", .xw = &f.xw, .button = 1, .down = false };
+    defer x.drag_out = null;
+    const d = &x.drag_out.?;
+    const target: xdndsrc.Target = .{ .win = 7, .dest = 7, .version = 5 };
+    d.src = .{ .atoms = x.dnd, .window = x.sel_win, .types = x.dragTypes(), .target = target, .phase = .dropped };
+    d.deadline_us = X11.nowUs() + 60_000_000;
+    // The poll returns, and the core gets a motion after the release.
+    var e: [32]u8 = @splat(0);
+    e[0] = 6;
+    std.mem.writeInt(u32, e[12..16], f.xw.xid, .little);
+    try f.put(&e);
+    try f.poll(&out);
+    try t.expect(out.items.len == 1 and out.items[0] == .motion);
+    try t.expect(!d.over);
+    // The window goes away: the target can still read the data.
+    x.dragWindowGone(d);
+    try t.expect(d.src.phase == .dropped);
+    // The end of the wait.
+    d.deadline_us = 0;
+    try f.poll(&out);
+    try t.expect(d.over and d.src.result == .none);
+    // Only the first wait returns at once.
+    X11.vWait(x, null);
+    try t.expect(d.woke);
+}
+
+test "x11: a drag ends when its window goes away before the release" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const x = f.x;
+    x.drag_out = .{ .uris = "", .text = "t", .xw = &f.xw, .button = 1 };
+    defer x.drag_out = null;
+    const d = &x.drag_out.?;
+    d.src = .{ .atoms = x.dnd, .window = x.sel_win, .types = x.dragTypes(), .target = .{ .win = 7, .dest = 7, .version = 5 } };
+    // The reply of the GetInputFocus of `sync`, after two ungrabs.
+    try f.point(x.seq + 3, 0, 0);
+    x.dragWindowGone(d);
+    try t.expect(d.over and d.xw == null and d.src.result == .none);
+    const e = (try f.sent()).?;
+    try t.expectEqual(x.dnd.leave, std.mem.readInt(u32, e[8..12], .little));
+}
+
+test "x11: the mode of a focus event tells of a grab" {
     var e: [32]u8 = @splat(0);
     e[0] = 10;
     try std.testing.expect(!X11.grabFocus(&e));
@@ -2743,4 +3006,410 @@ test "x11: the focus events of a grab do not reach the core" {
     try std.testing.expect(X11.grabFocus(&e));
     e[0] = 6;
     try std.testing.expect(!X11.grabFocus(&e));
+}
+
+/// A thread that answers the requests of the client as an X server does,
+/// for the loop of `runDrag`. The pointer is over the window `child`: the
+/// window of the test, or a target of another client, which `mode` runs.
+const DragServer = struct {
+    f: *FakeServer,
+    seq: u16 = 0,
+    child: u32 = 0x700,
+    mode: enum { finish, silent, refuse, no_status } = .finish,
+    owner: u32 = 0,
+    value: [512]u8 = undefined,
+    value_len: usize = 0,
+    value_type: u32 = 0,
+    /// The requests with no reply that the tests check, with the type of
+    /// a SendEvent.
+    log: [256]u32 = undefined,
+    n: usize = 0,
+
+    const Kind = enum(u32) { ungrab_keyboard = 1, ungrab_pointer = 2, watch = 3, own = 4, give_up = 5 };
+
+    fn run(s: *DragServer) void {
+        while (s.request() catch false) {}
+    }
+
+    fn note(s: *DragServer, v: u32) void {
+        if (s.n < s.log.len) s.log[s.n] = v;
+        s.n += 1;
+    }
+
+    fn w32(b: []const u8, i: usize) u32 {
+        return std.mem.readInt(u32, b[4 + 4 * i ..][0..4], .little);
+    }
+
+    fn reply(s: *DragServer, r: *[32]u8) !void {
+        r[0] = 1;
+        std.mem.writeInt(u16, r[2..4], s.seq, .little);
+        try s.f.put(r);
+    }
+
+    fn notify(s: *DragServer, code: u8, words: []const u32) !void {
+        var e: [32]u8 = @splat(0);
+        e[0] = code;
+        for (words, 0..) |w, i| std.mem.writeInt(u32, e[4 + 4 * i ..][0..4], w, .little);
+        try s.f.put(&e);
+    }
+
+    fn request(s: *DragServer) !bool {
+        const f = s.f;
+        const x = f.x;
+        const d = x.dnd;
+        var b: [4096]u8 = undefined;
+        try f.get(b[0..4]);
+        const len = @as(usize, std.mem.readInt(u16, b[2..4], .little)) * 4;
+        try f.get(b[4..len]);
+        s.seq +%= 1;
+        var r: [32]u8 = @splat(0);
+        switch (b[0]) {
+            Op.grab_pointer, Op.grab_keyboard, Op.get_input_focus => try s.reply(&r),
+            Op.ungrab_keyboard => s.note(@backingInt(Kind.ungrab_keyboard)),
+            Op.ungrab_pointer => s.note(@backingInt(Kind.ungrab_pointer)),
+            Op.change_window_attributes => s.note(@backingInt(Kind.watch)),
+            Op.query_pointer => {
+                std.mem.writeInt(i16, r[16..18], 40, .little);
+                std.mem.writeInt(i16, r[18..20], 20, .little);
+                std.mem.writeInt(u16, r[24..26], 0x100, .little);
+                try s.reply(&r);
+            },
+            Op.translate_coordinates => {
+                if (w32(&b, 1) == x.root) std.mem.writeInt(u32, r[8..12], s.child, .little);
+                std.mem.writeInt(i16, r[12..14], 40, .little);
+                std.mem.writeInt(i16, r[14..16], 20, .little);
+                try s.reply(&r);
+            },
+            Op.get_selection_owner => {
+                std.mem.writeInt(u32, r[8..12], s.owner, .little);
+                try s.reply(&r);
+            },
+            Op.set_selection_owner => {
+                s.owner = w32(&b, 0);
+                s.note(@backingInt(if (s.owner == 0) Kind.give_up else Kind.own));
+            },
+            Op.get_property => {
+                const prop = w32(&b, 1);
+                var big: [32 + 512]u8 = @splat(0);
+                var data: []const u8 = "";
+                var typ: u32 = 0;
+                if (prop == d.aware and w32(&b, 0) == s.child) {
+                    data = &.{ 5, 0, 0, 0 };
+                    typ = atom_atom;
+                } else if (prop == x.sel_prop) {
+                    data = s.value[0..s.value_len];
+                    typ = s.value_type;
+                }
+                const n = X11.pad4(data.len);
+                const format: u8 = if (typ == atom_atom or typ == x.incr) 32 else 8;
+                big[0] = 1;
+                big[1] = if (typ == 0) 0 else format;
+                std.mem.writeInt(u16, big[2..4], s.seq, .little);
+                std.mem.writeInt(u32, big[4..8], @intCast(n / 4), .little);
+                std.mem.writeInt(u32, big[8..12], typ, .little);
+                std.mem.writeInt(u32, big[16..20], @intCast(data.len / (format / 8)), .little);
+                @memcpy(big[32..][0..data.len], data);
+                try f.put(big[0 .. 32 + n]);
+                if (prop == x.sel_prop and typ != 0) {
+                    s.value_type = 0;
+                    s.value_len = 0;
+                    try s.notify(28, &.{ f.xw.xid, prop, 0, 1 });
+                }
+            },
+            Op.change_property => if (w32(&b, 1) == x.sel_prop) {
+                s.value_type = w32(&b, 2);
+                s.value_len = w32(&b, 4) * (w32(&b, 3) / 8);
+                @memcpy(s.value[0..s.value_len], b[24..][0..s.value_len]);
+                try s.notify(28, &.{ w32(&b, 0), x.sel_prop, 0, 0 });
+            },
+            Op.convert_selection => try s.notify(30, &.{ w32(&b, 4), s.owner, w32(&b, 0), w32(&b, 1), w32(&b, 2), w32(&b, 3) }),
+            Op.send_event => {
+                const dest = w32(&b, 0);
+                const e = b[12..44];
+                const typ = std.mem.readInt(u32, e[8..12], .little);
+                if (e[0] == 33) s.note(typ);
+                if (dest == f.xw.xid or dest == x.sel_win) return s.pass(e);
+                if (typ == d.position and s.mode != .no_status) {
+                    try f.put(&xdnd.status(d, dest, x.sel_win, if (s.mode == .refuse) 0 else d.action_copy));
+                } else if (typ == d.drop and s.mode == .finish) {
+                    try f.put(&xdnd.finished(d, dest, x.sel_win, d.action_copy));
+                }
+            },
+            else => {},
+        }
+        return true;
+    }
+
+    fn pass(s: *DragServer, e: *[32]u8) !bool {
+        e[0] |= 0x80;
+        try s.f.put(e);
+        return true;
+    }
+
+    /// The place of a request in the log after `from`, or an error.
+    fn find(s: *DragServer, v: u32, from: usize) !usize {
+        return if (std.mem.indexOfScalarPos(u32, s.log[0..s.n], from, v)) |i| i else error.NoRequest;
+    }
+
+    fn kind(k: Kind) u32 {
+        return @backingInt(k);
+    }
+};
+
+/// One drag through `runDrag` with a `DragServer`. `act` runs before each
+/// pass of the loop, with the number of the pass.
+const DragRun = struct {
+    f: FakeServer = undefined,
+    s: DragServer = undefined,
+    out: std.ArrayListUnmanaged(Event) = .empty,
+    step: usize = 0,
+    act: *const fn (r: *DragRun, step: usize) anyerror!bool = undefined,
+    failed: ?anyerror = null,
+
+    fn init(r: *DragRun) !void {
+        r.* = .{};
+        try r.f.init();
+        const x = r.f.x;
+        x.dnd.action_move = 315;
+        x.dnd.proxy = 316;
+        x.last_time = 5;
+        // No cursor of the theme, which needs more of a server.
+        x.cursors = @splat(77);
+        r.s = .{ .f = &r.f };
+    }
+
+    fn deinit(r: *DragRun) void {
+        r.out.deinit(std.testing.allocator);
+        r.f.deinit();
+    }
+
+    fn drag(r: *DragRun, d: plat.DragData, act: *const fn (r: *DragRun, step: usize) anyerror!bool) !plat.DragAction {
+        r.act = act;
+        const thread = try std.Thread.spawn(.{}, DragServer.run, .{&r.s});
+        var data = d;
+        data.pump = .{ .ctx = r, .call = pump };
+        const action = r.f.x.dragOut(&r.f.xw, data);
+        // The server has each request before its answer to this one.
+        r.f.x.sync() catch {};
+        _ = linux.shutdown(r.f.fd, linux.SHUT.RDWR);
+        thread.join();
+        if (r.failed) |e| return e;
+        return action;
+    }
+
+    fn pump(ctx: *anyopaque) bool {
+        const r: *DragRun = @ptrCast(@alignCast(ctx));
+        defer r.step += 1;
+        const go = r.act(r, r.step) catch |e| {
+            r.failed = e;
+            return false;
+        };
+        if (!go) return false;
+        if (r.step > 300) {
+            r.failed = error.NoEnd;
+            return false;
+        }
+        const x = r.f.x;
+        X11.vWait(x, 10_000);
+        X11.vPoll(x, std.testing.allocator, &r.out) catch return false;
+        return true;
+    }
+
+    /// A key or a button event of the window: KeyPress 2, KeyRelease 3,
+    /// ButtonPress 4, ButtonRelease 5.
+    fn input(r: *DragRun, code: u8, detail: u8) !void {
+        var e: [32]u8 = @splat(0);
+        e[0] = code;
+        e[1] = detail;
+        std.mem.writeInt(u32, e[4..8], 9, .little);
+        std.mem.writeInt(u32, e[12..16], r.f.xw.xid, .little);
+        try r.f.put(&e);
+    }
+
+    fn count(r: *DragRun, tag: std.meta.Tag(Event)) usize {
+        var n: usize = 0;
+        for (r.out.items) |e| if (e == tag) {
+            n += 1;
+        };
+        return n;
+    }
+};
+
+test "x11: a drag to another app ends with its action, and gives up the selection" {
+    const t = std.testing;
+    var r: DragRun = undefined;
+    try r.init();
+    defer r.deinit();
+    const action = try r.drag(.{ .text = "t" }, struct {
+        fn act(q: *DragRun, step: usize) !bool {
+            // A key and another button do not reach the core.
+            if (step == 3) for ([_]u8{ 2, 3, 4, 5 }) |code| try q.input(code, if (code < 4) 40 else 3);
+            if (step == 6) try q.input(5, 1);
+            return true;
+        }
+    }.act);
+    try t.expectEqual(plat.DragAction.copy, action);
+    try t.expectEqual(@as(usize, 0), r.count(.key));
+    try t.expectEqual(@as(usize, 0), r.count(.button));
+    // The release comes after the end of the drag.
+    try X11.vPoll(r.f.x, t.allocator, &r.out);
+    try t.expectEqual(@as(usize, 1), r.count(.button));
+    const at = try r.s.find(DragServer.kind(.ungrab_pointer), 0);
+    _ = try r.s.find(r.f.x.dnd.drop, at);
+    _ = try r.s.find(DragServer.kind(.give_up), at);
+}
+
+test "x11: a target that never finishes blocks no input, and the drag ends at each time limit" {
+    const t = std.testing;
+    // 0: the wait after the drop. 1: the limit in all. 2: no status.
+    for (0..3) |case| {
+        var r: DragRun = undefined;
+        try r.init();
+        defer r.deinit();
+        r.s.mode = if (case == 2) .no_status else .silent;
+        const acts = struct {
+            fn first(q: *DragRun, step: usize) !bool {
+                const d = &q.f.x.drag_out.?;
+                if (step == 3) try q.input(5, 1);
+                // The grab ended at the release: input is free.
+                if (step == 6) try q.input(2, 40);
+                if (step == 8) {
+                    try t.expect(!d.down and !d.over);
+                    try t.expectEqual(@as(usize, 1), q.count(.key));
+                    try t.expect(d.deadline_us > X11.nowUs() and d.deadline_us <= X11.nowUs() + finish_wait_us);
+                    d.deadline_us = 0;
+                }
+                return true;
+            }
+            fn total(q: *DragRun, step: usize) !bool {
+                const x = q.f.x;
+                const d = &x.drag_out.?;
+                if (step == 3) try q.input(5, 1);
+                if (step == 6) {
+                    // Progress moves the first limit, and never past the last.
+                    d.limit_us = X11.nowUs() + 1000;
+                    x.dragProgress();
+                    try t.expectEqual(d.limit_us, d.deadline_us);
+                }
+                return true;
+            }
+        };
+        try t.expectEqual(plat.DragAction.none, try r.drag(.{ .text = "t" }, if (case == 1) acts.total else acts.first));
+        try t.expect(r.step < 100);
+        const free = try r.s.find(DragServer.kind(.ungrab_keyboard), 0);
+        if (case < 2) try t.expect(free < try r.s.find(r.f.x.dnd.drop, 0)) else {
+            _ = try r.s.find(r.f.x.dnd.leave, free);
+            try t.expectError(error.NoRequest, r.s.find(r.f.x.dnd.drop, 0));
+        }
+    }
+}
+
+test "x11: Escape ends a drag, and the release after it drops nothing" {
+    const t = std.testing;
+    var r: DragRun = undefined;
+    try r.init();
+    defer r.deinit();
+    const x = r.f.x;
+    x.keysyms = try t.allocator.dupe(u32, &.{ 0xff1b, 0 });
+    x.min_key = 9;
+    x.max_key = 9;
+    x.per_key = 2;
+    const action = try r.drag(.{ .text = "t" }, struct {
+        fn act(q: *DragRun, step: usize) !bool {
+            if (step == 3) try q.input(2, 9);
+            if (step == 6) {
+                try t.expect(q.f.x.drag_out.?.src.phase == .done and !q.f.x.drag_out.?.over);
+                try q.input(5, 1);
+            }
+            return true;
+        }
+    }.act);
+    try t.expectEqual(plat.DragAction.none, action);
+    _ = try r.s.find(x.dnd.leave, 0);
+    try t.expectError(error.NoRequest, r.s.find(x.dnd.drop, 0));
+}
+
+test "x11: a drag ends with the loop of the core, and sends its leave" {
+    const t = std.testing;
+    var r: DragRun = undefined;
+    try r.init();
+    defer r.deinit();
+    const action = try r.drag(.{ .text = "t" }, struct {
+        fn act(_: *DragRun, step: usize) !bool {
+            return step < 4;
+        }
+    }.act);
+    try t.expectEqual(plat.DragAction.none, action);
+    _ = try r.s.find(r.f.x.dnd.leave, 0);
+}
+
+test "x11: a drag on the own window moves the text, in one part and with INCR" {
+    const t = std.testing;
+    const text: [200]u8 = @splat(0x61);
+    for ([_]u16{ 1000, 20 }) |max| {
+        var r: DragRun = undefined;
+        try r.init();
+        defer r.deinit();
+        r.f.x.max_request = max;
+        r.s.child = r.f.xw.xid;
+        const action = try r.drag(.{ .text = &text, .allow_move = true }, struct {
+            fn act(q: *DragRun, step: usize) !bool {
+                if (step == 3) try q.input(5, 1);
+                return true;
+            }
+        }.act);
+        try t.expectEqual(plat.DragAction.move, action);
+        try X11.vPoll(r.f.x, t.allocator, &r.out);
+        var got: []const u8 = "";
+        for (r.out.items) |e| if (e == .drop and e.drop.phase == .drop) {
+            got = e.drop.text;
+        };
+        try t.expectEqualStrings(&text, got);
+        try t.expectEqual(@as(usize, 0), r.f.x.transfers.items.len);
+        // The own window keeps its event mask.
+        try t.expectError(error.NoRequest, r.s.find(DragServer.kind(.watch), 0));
+    }
+}
+
+test "x11: an INCR transfer ends when its requestor dies or stops" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    const x = f.x;
+    x.max_request = 10;
+    var out: std.ArrayListUnmanaged(Event) = .empty;
+    defer out.deinit(t.allocator);
+    const text: [200]u8 = @splat(0x61);
+    try x.giveData(0x600, 77, 313, &text, false);
+    try x.giveData(0x601, 77, 313, &text, false);
+    // One mask with both events, for each window.
+    const r = (try f.next()).?;
+    try t.expectEqual(property_change | structure_notify, std.mem.readInt(u32, r[12..16], .little));
+    var e: [32]u8 = @splat(0);
+    e[0] = 17;
+    std.mem.writeInt(u32, e[8..12], 0x600, .little);
+    try f.put(&e);
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 1), x.transfers.items.len);
+    x.transfers.items[0].deadline_us = 0;
+    try f.poll(&out);
+    try t.expectEqual(@as(usize, 0), x.transfers.items.len);
+}
+
+test "x11: a cut property is no data of a drop" {
+    const t = std.testing;
+    var f: FakeServer = undefined;
+    try f.init();
+    defer f.deinit();
+    var r: [32]u8 = @splat(0);
+    r[0] = 1;
+    r[1] = 8;
+    std.mem.writeInt(u16, r[2..4], f.x.seq + 1, .little);
+    std.mem.writeInt(u32, r[8..12], 313, .little);
+    std.mem.writeInt(u32, r[12..16], 1, .little);
+    try f.put(&r);
+    var data: std.ArrayListUnmanaged(u8) = .empty;
+    defer data.deinit(t.allocator);
+    try t.expectError(error.TooLarge, f.x.getProperty(f.xw.xid, t.allocator, &data));
 }

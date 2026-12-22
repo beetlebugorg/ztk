@@ -52,10 +52,10 @@ pub const Atoms = struct {
 };
 
 pub const names = [_][]const u8{
-    "XdndAware",    "XdndEnter",     "XdndPosition",   "XdndStatus",
-    "XdndLeave",    "XdndDrop",      "XdndFinished",   "XdndSelection",
-    "XdndTypeList", "XdndActionCopy", "text/uri-list", "text/plain;charset=utf-8",
-    "text/plain",   "UTF8_STRING",   "XdndActionMove", "XdndProxy",
+    "XdndAware",    "XdndEnter",      "XdndPosition",   "XdndStatus",
+    "XdndLeave",    "XdndDrop",       "XdndFinished",   "XdndSelection",
+    "XdndTypeList", "XdndActionCopy", "text/uri-list",  "text/plain;charset=utf-8",
+    "text/plain",   "UTF8_STRING",    "XdndActionMove", "XdndProxy",
 };
 
 comptime {
@@ -162,22 +162,34 @@ pub fn dropMessage(a: Atoms, source: u32, target: u32, time: u32) [32]u8 {
     return clientMessage(target, a.drop, .{ source, 0, time, 0, 0 });
 }
 
-/// The answer to a position: accept with the action copy, or refuse.
+/// The answer to a position: accept with `action`, or refuse with 0.
 /// Bit 1 asks for each position, as the targets are widgets.
-pub fn status(a: Atoms, target: u32, source: u32, accept: bool) [32]u8 {
-    return clientMessage(source, a.status, .{ target, if (accept) 3 else 2, 0, 0, if (accept) a.action_copy else 0 });
+pub fn status(a: Atoms, target: u32, source: u32, action: u32) [32]u8 {
+    return clientMessage(source, a.status, .{ target, if (action != 0) 3 else 2, 0, 0, action });
 }
 
-pub fn finished(a: Atoms, target: u32, source: u32, ok: bool) [32]u8 {
-    return clientMessage(source, a.finished, .{ target, @intFromBool(ok), if (ok) a.action_copy else 0, 0, 0 });
+/// The end of a drop with `action`, or 0 for a drop that failed.
+pub fn finished(a: Atoms, target: u32, source: u32, action: u32) [32]u8 {
+    return clientMessage(source, a.finished, .{ target, @intFromBool(action != 0), action, 0, 0 });
 }
 
 const testing = std.testing;
 
 const test_atoms: Atoms = .{
-    .aware = 300, .enter = 301, .position = 302, .status = 303, .leave = 304, .drop = 305,
-    .finished = 306, .selection = 307, .type_list = 308, .action_copy = 309, .uri_list = 310,
-    .text_utf8 = 311, .text_plain = 312, .utf8_string = 313,
+    .aware = 300,
+    .enter = 301,
+    .position = 302,
+    .status = 303,
+    .leave = 304,
+    .drop = 305,
+    .finished = 306,
+    .selection = 307,
+    .type_list = 308,
+    .action_copy = 309,
+    .uri_list = 310,
+    .text_utf8 = 311,
+    .text_plain = 312,
+    .utf8_string = 313,
 };
 
 test "xdnd: an enter with three types and with a type list" {
@@ -239,7 +251,7 @@ test "xdnd: an offer gives the type for the target under the pointer" {
 
 test "xdnd: the status and the finished messages" {
     const a = test_atoms;
-    const s = status(a, 0x400001, 0x600002, true);
+    const s = status(a, 0x400001, 0x600002, 309);
     try testing.expectEqual(@as(u8, 33), s[0]);
     try testing.expectEqual(@as(u8, 32), s[1]);
     try testing.expectEqual(@as(u32, 0x600002), std.mem.readInt(u32, s[4..8], .little));
@@ -247,12 +259,12 @@ test "xdnd: the status and the finished messages" {
     try testing.expectEqual(@as(u32, 0x400001), word(&s, 0));
     try testing.expectEqual(@as(u32, 3), word(&s, 1));
     try testing.expectEqual(@as(u32, 309), word(&s, 4));
-    const r = status(a, 0x400001, 0x600002, false);
+    const r = status(a, 0x400001, 0x600002, 0);
     try testing.expectEqual(@as(u32, 2), word(&r, 1));
     try testing.expectEqual(@as(u32, 0), word(&r, 4));
-    const f = finished(a, 0x400001, 0x600002, true);
+    const f = finished(a, 0x400001, 0x600002, 309);
     try testing.expectEqual(@as(u32, 306), std.mem.readInt(u32, f[8..12], .little));
     try testing.expectEqual(@as(u32, 1), word(&f, 1));
     try testing.expectEqual(@as(u32, 309), word(&f, 2));
-    try testing.expectEqual(@as(u32, 0), word(&finished(a, 1, 2, false), 1));
+    try testing.expectEqual(@as(u32, 0), word(&finished(a, 1, 2, 0), 1));
 }

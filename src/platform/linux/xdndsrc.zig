@@ -11,6 +11,8 @@
 //!   release   `XdndDrop` to a target that accepts, else `XdndLeave`. A
 //!             release waits for the status of the last point.
 //!   finished  The end of the drop, with the action that the target did.
+//!   gone      The target is destroyed: no message, and after the
+//!             release the end of the drag.
 //!   cancel    `XdndLeave`, and no action. The caller also calls it when
 //!             the target does not answer.
 //!
@@ -128,7 +130,20 @@ pub const Source = struct {
             if (xdnd.word(e, 1) & 1 == 0) return;
             if (xdnd.word(e, 2) != 0) s.action = xdnd.word(e, 2);
         }
-        s.result = if (s.action == s.atoms.action_move) .move else .copy;
+        // Another action, such as XdndActionPrivate, is no copy and no move.
+        s.result = if (s.action == s.atoms.action_move) .move else if (s.action == s.atoms.action_copy) .copy else .none;
+    }
+
+    /// The window `win` is gone: a target of it answers no more. After
+    /// the release, the drag ends with no action.
+    pub fn gone(s: *Source, win: u32) void {
+        const t = s.target orelse return;
+        if (t.win != win and t.dest != win) return;
+        s.target = null;
+        s.waiting = false;
+        s.pending = false;
+        s.accepted = false;
+        if (s.phase != .drag) s.phase = .done;
     }
 
     /// Ends the drag with no action.
@@ -202,7 +217,7 @@ test "xdndsrc: a drag over a target, and its drop" {
     try testing.expectEqual(DragAction.move, s.result);
 }
 
-test "xdndsrc: a refusal, a change of the target, and a cancel" {
+test "xdndsrc: a change of the target and a cancel send a leave, and a late status does not count" {
     const a: Target = .{ .win = 7, .dest = 7, .version = 5 };
     const b: Target = .{ .win = 9, .dest = 9, .version = 4 };
     var s = testSource();
@@ -219,6 +234,24 @@ test "xdndsrc: a refusal, a change of the target, and a cancel" {
     try expectTypes(&s, &.{ 301, 302 });
     s.cancel();
     try expectTypes(&s, &.{304});
+    try testing.expect(s.phase == .done and s.result == .none);
+}
+
+test "xdndsrc: a target that goes away" {
+    const a: Target = .{ .win = 7, .dest = 7, .version = 5 };
+    var s = testSource();
+    s.motion(a, 1, 1, 1, false);
+    s.status(&answer(303, .{ 7, 1, 0, 0, 309 }));
+    s.n = 0;
+    s.gone(8);
+    try testing.expect(s.target != null);
+    s.gone(7);
+    try testing.expect(s.phase == .drag and s.target == null and !s.accepted);
+    s.motion(a, 2, 2, 2, false);
+    s.status(&answer(303, .{ 7, 1, 0, 0, 309 }));
+    s.release(3);
+    try expectTypes(&s, &.{ 301, 302, 305 });
+    s.gone(7);
     try testing.expect(s.phase == .done and s.result == .none);
 }
 
@@ -244,4 +277,11 @@ test "xdndsrc: a drop that fails, and the result of an old version" {
     s.release(2);
     s.finished(&answer(306, .{ 7, 0, 0, 0, 0 }));
     try testing.expectEqual(DragAction.copy, s.result);
+    // An action that is no copy and no move.
+    s = testSource();
+    s.motion(a, 1, 1, 1, false);
+    s.status(&ok);
+    s.release(2);
+    s.finished(&answer(306, .{ 7, 1, 999, 0, 0 }));
+    try testing.expectEqual(DragAction.none, s.result);
 }
