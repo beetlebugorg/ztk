@@ -77,9 +77,10 @@ pub fn cmdGrab(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (argv.len > 3) return it.wrongArgs("grab current ?window?");
             // A window that does not exist is an error, with a grab or
             // without one (grab-1.9).
-            const win: ?*Widget = if (argv.len == 3) try findWidget(it, app, try it.str(argv[2])) else null;
+            // The answer is the grab on the display of the window, and
+            // each window has the same one.
+            if (argv.len == 3) _ = try findWidget(it, app, try it.str(argv[2]));
             const g = app.grab.widget orelse return Value.empty;
-            if (win) |w| if (w.toplevel() != g.toplevel()) return Value.empty;
             return .{ .str = try it.alloc().dupe(u8, g.path) };
         },
         1 => {
