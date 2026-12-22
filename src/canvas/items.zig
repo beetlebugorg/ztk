@@ -1039,7 +1039,7 @@ pub fn arrowPoly64(px: f64, py: f64, qx: f64, qy: f64, shape: [3]f64, width: f64
 /// The points of a smooth line through the coordinates (Tk's
 /// `TkMakeBezierCurve`): each inner point is the control point of a
 /// curve between the middles of its two segments. With `raw`, the
-/// points are the points and control points of cubic curves.
+/// points are the points and control points of cubic curves (`rawCurve`).
 pub fn smoothPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged([2]f64), c: []const f64, steps: u32, raw: bool, closed_in: bool) !void {
     const n = c.len / 2;
     if (n < 3) {
@@ -1051,8 +1051,7 @@ pub fn smoothPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged([2]f64)
     if (raw) {
         try out.append(gpa, .{ c[0], c[1] });
         var i: usize = 0;
-        while (i + 3 < n) : (i += 3) {
-            const p = [4][2]f64{ .{ c[2 * i], c[2 * i + 1] }, .{ c[2 * i + 2], c[2 * i + 3] }, .{ c[2 * i + 4], c[2 * i + 5] }, .{ c[2 * i + 6], c[2 * i + 7] } };
+        while (rawCurve(c, closed_in, i)) |p| : (i += 1) {
             for (1..st + 1) |k| try out.append(gpa, cubic(p, @as(f64, @floatFromInt(k)) / @as(f64, @floatFromInt(st))));
         }
         return;
@@ -1092,6 +1091,25 @@ pub fn smoothPoints(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged([2]f64)
         const ctl = [4][2]f64{ c0, mid(c0, b, 2.0 / 3.0), mid(c3, b, 2.0 / 3.0), c3 };
         for (1..st + 1) |k| try out.append(gpa, cubic(ctl, @as(f64, @floatFromInt(k)) / @as(f64, @floatFromInt(st))));
     }
+}
+
+/// The curve `i` of `-smooth raw`: a point, two control points, and the
+/// end, which starts the next curve; null after the last one. The point 0
+/// follows the last point of a polygon. A last curve with too few points
+/// goes on with the first points of the list, as `.c postscript` of wish
+/// 8.6 gives it.
+pub fn rawCurve(c: []const f64, polygon: bool, i: usize) ?[4][2]f64 {
+    var n = c.len / 2;
+    if (n < 2) return null;
+    if (polygon and (c[0] != c[2 * n - 2] or c[1] != c[2 * n - 1])) n += 1;
+    if (3 * i + 1 >= n) return null;
+    var p: [4][2]f64 = undefined;
+    for (&p, 0..) |*q, j| {
+        // The added point n - 1 of a polygon is the point 0 again.
+        const k = (3 * i + j) % n % (c.len / 2);
+        q.* = .{ c[2 * k], c[2 * k + 1] };
+    }
+    return p;
 }
 
 fn mid(a: [2]f64, b: [2]f64, t: f64) [2]f64 {
