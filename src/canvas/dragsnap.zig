@@ -149,12 +149,18 @@ pub const Dragger = struct {
     start: [2]f64 = .{ 0, 0 },
     box: [4]f64 = .{ 0, 0, 0, 0 },
     applied: [2]f64 = .{ 0, 0 },
-    /// The tag of the items that move: `ztk::dragging`, or the tag of the
-    /// selection of `select`.
-    moving: []const u8 = moving_tag,
+    /// The tag of the items that move: null for `ztk::dragging`, or a copy
+    /// of the tag of the selection of `select`, which can change or go
+    /// away during the drag.
+    selection: ?[]u8 = null,
+
+    fn moving(g: *const Dragger) []const u8 {
+        return g.selection orelse moving_tag;
+    }
 
     pub fn destroy(g: *Dragger, gpa: std.mem.Allocator) void {
         gpa.free(g.tag);
+        if (g.selection) |t| gpa.free(t);
         g.snap.deinit(gpa);
         gpa.destroy(g);
     }
@@ -244,15 +250,17 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
         const cur = try it.list(try run(it, &.{ s(w.path), s("find"), s("withtag"), s("current") }));
         if (cur.len == 0) return;
         // The selection moves when the item is in it.
-        g.moving = moving_tag;
+        if (g.selection) |t| w.app.gpa.free(t);
+        g.selection = null;
         if (d.editor) |e| {
             const tags = try it.list(try run(it, &.{ s(w.path), s("gettags"), cur[0] }));
             for (tags) |t| if (std.mem.eql(u8, try it.str(t), e.tag)) {
-                g.moving = e.tag;
+                g.selection = try w.app.gpa.dupe(u8, e.tag);
+                break;
             };
         }
-        if (std.mem.eql(u8, g.moving, moving_tag)) _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(moving_tag), s("withtag"), cur[0] });
-        g.box = (try boxOf(w, it, g.moving)) orelse return;
+        if (g.selection == null) _ = try quiet(w, it, &.{ s(w.path), s("addtag"), s(moving_tag), s("withtag"), cur[0] });
+        g.box = (try boxOf(w, it, g.moving())) orelse return;
         g.start = p;
         g.applied = .{ 0, 0 };
         g.active = true;
@@ -260,11 +268,11 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
     }
     if (!g.active) return;
     if (std.mem.eql(u8, what, "dragmotion")) {
-        const want = try snapMove(w, it, &g.snap, g.moving, g.box, .{ p[0] - g.start[0], p[1] - g.start[1] }, state);
+        const want = try snapMove(w, it, &g.snap, g.moving(), g.box, .{ p[0] - g.start[0], p[1] - g.start[1] }, state);
         const dx = want[0] - g.applied[0];
         const dy = want[1] - g.applied[1];
         if (dx == 0 and dy == 0) return;
-        _ = try run(it, &.{ s(w.path), s("move"), s(g.moving), try num(it, dx), try num(it, dy) });
+        _ = try run(it, &.{ s(w.path), s("move"), s(g.moving()), try num(it, dx), try num(it, dy) });
         g.applied = want;
         if (d.editor) |e| try ed.refresh(w, it, e);
         return;
@@ -272,7 +280,7 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
     if (std.mem.eql(u8, what, "dragrelease")) {
         g.active = false;
         try clearGuides(w, it);
-        if (std.mem.eql(u8, g.moving, moving_tag)) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(moving_tag), s(moving_tag) });
+        if (g.selection == null) _ = try quiet(w, it, &.{ s(w.path), s("dtag"), s(moving_tag), s(moving_tag) });
         if (g.applied[0] != 0 or g.applied[1] != 0) {
             const on = try it.int(try run(it, &.{ s(w.path), s("history") }));
             if (on == 1) _ = try run(it, &.{ s(w.path), s("history"), s("mark"), s("Move") });
