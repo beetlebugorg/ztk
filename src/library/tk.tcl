@@ -200,13 +200,17 @@ proc ::tk::PreciseScrollDeltas {packed} {
     return [list [expr {$packed >> 16}] $y]
 }
 
-# Moves the focus to a widget, and selects all the text of an entry.
+# Moves the focus to a widget, as the Tab key does. The old widget gets
+# <<TraverseOut>> before the move, and the new one <<TraverseIn>> after
+# it. The class binding of <<TraverseIn>> of an entry selects its text.
+# A readonly combobox shows a choice, not a text to edit, so it gets no
+# selection.
 proc ::tk::TabToWindow {w} {
+    set old [focus]
+    if {$old ne ""} {event generate $old <<TraverseOut>>}
+    if {![winfo exists $w]} return
     focus $w
-    if {[winfo class $w] in {Entry TEntry Spinbox TSpinbox TCombobox}} {
-        $w selection range 0 end
-        $w icursor end
-    }
+    event generate $w <<TraverseIn>>
 }
 
 # Inserts typed text at the insert mark of a text widget, as the class

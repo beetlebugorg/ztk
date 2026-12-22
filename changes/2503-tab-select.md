@@ -1,0 +1,1 @@
+- **Tab into an entry** (ztk#2503): the Tab key selects the text of the entry and moves the insert cursor to its end, as in Tk, for `entry`, `spinbox`, `ttk::entry`, `ttk::spinbox`, and an editable `ttk::combobox`. The old widget gets `<<TraverseOut>>` and the new one gets `<<TraverseIn>>`.

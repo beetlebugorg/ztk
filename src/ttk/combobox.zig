@@ -734,6 +734,7 @@ pub fn register(app: *App) !void {
         \\    bind TCombobox $ttk_event "if {!\[::ztk::priv::combo $ttk_act %W $ttk_args\]} {\n[bind TCombobox $ttk_event]\n}"
         \\}
         \\unset ttk_event ttk_act ttk_args
+        \\bind TCombobox <<TraverseIn>> {if {![%W instate readonly]} {%W selection range 0 end; %W icursor end}}
         \\bind TCombobox <Key-Down> {::ztk::priv::combo down %W}
         \\bind TCombobox <Key-Up> {::ztk::priv::combo up %W}
         \\bind TCombobox <Key-Return> {::ztk::priv::combo return %W}
