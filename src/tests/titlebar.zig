@@ -86,13 +86,23 @@ test "titlebar: a press on each part sends its request" {
     try start(&h);
     defer h.deinit();
     const l = titlebar.Layout.of(400, barH(&h), .{});
-    // A press on the title starts a move, and the widgets do not see it.
+    // A drag of the title starts a move after 8 pixels, and the widgets do not see it.
     _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
+    h.head.pointerMove(h.win, 200, 15);
+    h.head.pointerButton(h.win, 1, true);
+    h.head.pointerMove(h.win, 208, 15);
+    try h.update();
+    try t.expect(lastAction(&h) == null);
+    h.head.pointerMove(h.win, 209, 15);
+    try h.update();
+    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
+    h.head.pointerButton(h.win, 1, false);
+    // A press after a move is the first press of a double click.
     h.head.pointerMove(h.win, 200, 15);
     h.head.pointerButton(h.win, 1, true);
     h.head.pointerButton(h.win, 1, false);
     try h.update();
-    try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
+    try t.expectEqual(@as(usize, 1), h.head.actions.items.len);
     try t.expectEqualStrings("", try h.eval("set got"));
     // A second press in a short time toggles the maximized state.
     h.head.advance(100);
@@ -260,10 +270,11 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     try h.update();
     try t.expectEqual(n, h.head.actions.items.len);
     try t.expectEqualStrings("1", try h.eval("set ran"));
-    // A press on the empty part of the bar moves the window.
+    // A drag of the empty part of the bar moves the window.
     h.head.advance(1000);
     h.head.pointerMove(h.win, 200, 5);
     h.head.pointerButton(h.win, 1, true);
+    h.head.pointerMove(h.win, 220, 5);
     h.head.pointerButton(h.win, 1, false);
     try h.update();
     try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
@@ -358,4 +369,115 @@ test "titlebar: the size limits have the height of the bar" {
     h.head.decor = .{};
     try h.update();
     try t.expectEqual(geom.Size{ .w = 300, .h = 200 }, h.head.minSize(h.win));
+}
+
+// ztk#1033: the settings of the desktop for the title bar.
+test "titlebar: the buttons go to the sides that the desktop sets" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const portal_layout: plat.ButtonLayout = .{ .left = .{ .close, null, null }, .right = .{ .minimize, null, null } };
+    const l = titlebar.Layout.of(400, 36, .{ .places = portal_layout });
+    const std_l = titlebar.Layout.of(400, 36, .{});
+    // The close button is at the left, as far from the edge as it was at the right.
+    const close = l.buttons[@backingInt(titlebar.Button.close)].?;
+    try t.expectEqual(@as(i32, 6), close.x);
+    try t.expectEqual(std_l.buttons[@backingInt(titlebar.Button.close)].?, l.buttons[@backingInt(titlebar.Button.minimize)].?);
+    try t.expect(l.buttons[@backingInt(titlebar.Button.maximize)] == null);
+    try t.expectEqual(@as(i32, 400), l.title.x * 2 + l.title.w);
+    // A bar with no button has the title in its full width.
+    const none = titlebar.Layout.of(400, 36, .{ .places = .{ .right = .{ null, null, null } } });
+    try t.expectEqual(@as(i32, 0), none.left + none.right);
+    try t.expect(none.title.w > l.title.w);
+    // A change of the setting shows at the next frame, and the click works there.
+    _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
+    const n = h.app.frames;
+    h.head.titlebar_prefs.layout = portal_layout;
+    h.app.requestFrame();
+    try h.update();
+    try t.expect(h.app.frames > n);
+    h.head.click(h.win, 18, @floatFromInt(@divTrunc(barH(&h), 2)));
+    try h.update();
+    try t.expectEqualStrings("1", try h.eval("set closed"));
+    // The widgets of ztk::titlebar start after the buttons at the left.
+    _ = try h.eval("set tb [ztk::titlebar .]; pack [label $tb.l -text A]; update");
+    try t.expect(try std.fmt.parseInt(i32, try h.eval("winfo x .titlebar"), 10) >= close.x + close.w);
+}
+
+test "titlebar: the clicks on the title follow the settings of the desktop" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    h.head.titlebar_prefs = .{ .double = .minimize, .middle = .maximize, .right = .none, .double_ms = 100 };
+    h.head.pointerMove(h.win, 200, 15);
+    const press = struct {
+        fn f(x: *Harness, b: u8) !void {
+            x.head.pointerButton(x.win, b, true);
+            x.head.pointerButton(x.win, b, false);
+            try x.update();
+        }
+    }.f;
+    try press(&h, 1);
+    h.head.advance(150);
+    try press(&h, 1);
+    try t.expectEqual(@as(usize, 0), h.head.actions.items.len);
+    h.head.advance(50);
+    try press(&h, 1);
+    try t.expectEqual(plat.WindowAction.minimize, lastAction(&h).?);
+    try press(&h, 2);
+    try t.expectEqual(plat.WindowAction.maximize, lastAction(&h).?);
+    const n = h.head.actions.items.len;
+    try press(&h, 3);
+    try t.expectEqual(n, h.head.actions.items.len);
+}
+
+test "titlebar: a long title ends with an ellipsis" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add { :root::titlebar { background-color: #123456; } }
+        \\wm title . [string repeat W 200]
+        \\update
+    );
+    const bh = barH(&h);
+    const box = titlebar.Layout.of(400, bh, .{}).title;
+    const img = h.head.image(h.win).?;
+    const ink = struct {
+        fn f(x: anytype, x0: i32, x1: i32, y0: i32, y1: i32) bool {
+            var y = y0;
+            while (y < y1) : (y += 1) {
+                var at = x0;
+                while (at < x1) : (at += 1) {
+                    const i = (@as(usize, @intCast(y)) * x.width + @as(usize, @intCast(at))) * 4;
+                    if (!std.mem.eql(u8, x.pixels[i..][0..3], &.{ 0x12, 0x34, 0x56 })) return true;
+                }
+            }
+            return false;
+        }
+    }.f;
+    // The start of the box has the top of a W. The end has only the dots
+    // of the ellipsis, on the base line.
+    const mid = @divTrunc(bh, 2);
+    try t.expect(ink(img, box.x, box.x + 12, mid - 4, mid));
+    try t.expect(!ink(img, box.x + box.w - 6, box.x + box.w, 1, mid));
+    try t.expect(ink(img, box.x + box.w - 30, box.x + box.w, mid, bh - 1));
+}
+
+test "titlebar: a material of ztk::titlebar leaves the drawn buttons" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    h.head.titlebar_prefs.layout = .{ .left = .{ .close, null, null }, .right = .{ .minimize, null, null } };
+    _ = try h.eval(
+        \\ztk::style add { :root::titlebar { background-color: #123456; } Titlebar { backdrop: titlebar; } }
+        \\pack [label [ztk::titlebar .].l -text A]
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    // Beside the button at each side, the bar has its own color.
+    for ([_]usize{ 2, img.width - 3 }) |x| {
+        const at = (4 * @as(usize, img.width) + x) * 4;
+        try t.expectEqualSlices(u8, &.{ 0x12, 0x34, 0x56 }, img.pixels[at..][0..3]);
+    }
 }

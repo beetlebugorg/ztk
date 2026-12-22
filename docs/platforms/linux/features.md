@@ -78,12 +78,22 @@ KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of
 
 <!-- figure: linux-csd | The widget gallery on weston with the title bar of ztk: the title in the middle, and the buttons minimize, maximize, and close on the right | The widget gallery on weston, with the title bar that ztk draws. -->
 
-- The bar shows the text of `wm title` in the middle.
-- Drag the bar to move the window. Double-click the bar to maximize the window, and again to give it its size back.
+- The bar shows the text of `wm title` in the middle. A title that is too long ends with an ellipsis.
+- Drag the bar to move the window. The move starts when the pointer has moved more than 8 pixels. Double-click the bar to maximize the window, and again to give it its size back.
 - The buttons on the right minimize, maximize, and close the window. When the window is maximized, the middle button gives the window its size back.
 - The close button runs the script of `wm protocol . WM_DELETE_WINDOW`, as the close of the desktop does. With no script, it closes the app.
 - Click the bar with mouse button 3 to open the window menu of the compositor.
 - Drag an edge or a corner of the window to change its size. Over an edge, the pointer shows the arrows of a resize.
+
+The bar follows the settings of the desktop that the portal `org.freedesktop.portal.Settings` gives, also when they change:
+
+| Setting | What it does |
+|---|---|
+| `button-layout` of `org.gnome.desktop.wm.preferences` | The buttons at the left and at the right of the bar, such as `close:minimize`. The bar ignores the names `appmenu`, `icon`, and `spacer`. |
+| `action-double-click-titlebar`, `action-middle-click-titlebar`, and `action-right-click-titlebar` of `org.gnome.desktop.wm.preferences` | The action of the click: `toggle-maximize`, `minimize`, `menu`, or `none`. Wayland has no request for the other actions, so they do nothing. |
+| `double-click` of `org.gnome.desktop.peripherals.mouse` | The longest time between the presses of a double click, in milliseconds. |
+
+With no such setting, the bar has the buttons and the actions of the list above.
 
 The compositor tells ztk what it can do with a window (`xdg_wm_base` version 5 or later). The bar has no minimize or maximize button when the compositor cannot do it, and mouse button 3 does nothing when the compositor has no window menu.
 

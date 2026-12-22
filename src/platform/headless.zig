@@ -157,6 +157,8 @@ pub const Headless = struct {
     /// The frame that the core draws for each window (`decorations`), and
     /// the requests of that frame (`windowAction`), for the tests.
     decor: plat.Decorations = .{},
+    /// The settings of `titlebarPrefs`, for the tests.
+    titlebar_prefs: plat.TitlebarPrefs = .{},
     /// The size of `windowBounds`, for the tests.
     bounds: geom.Size = .{},
     /// The last area of `titlebarArea`: the height asked for, or -1 when
@@ -430,6 +432,7 @@ pub const Headless = struct {
         .setWindowDark = vSetWindowDark,
         .decorations = vDecorations,
         .windowBounds = vWindowBounds,
+        .titlebarPrefs = vTitlebarPrefs,
         .windowAction = vWindowAction,
         .setZoom = vSetZoom,
         .appearance = vAppearance,
@@ -875,6 +878,10 @@ pub const Headless = struct {
 
     fn vDecorations(ptr: *anyopaque, _: *Window) plat.Decorations {
         return self(ptr).decor;
+    }
+
+    fn vTitlebarPrefs(ptr: *anyopaque) plat.TitlebarPrefs {
+        return self(ptr).titlebar_prefs;
     }
 
     fn vWindowBounds(ptr: *anyopaque, _: *Window) geom.Size {

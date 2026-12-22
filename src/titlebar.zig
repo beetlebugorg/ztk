@@ -9,20 +9,24 @@
 //! extra insets of the toplevel). The bar paints with the scene of the
 //! toplevel, so the Vulkan and the CPU renderer draw it with the same
 //! quads. It has the `wm title` text in the middle and the buttons
-//! minimize, maximize, and close on the right. The style comes from the
-//! parts `::titlebar`, `::titlebar-button`, `::titlebar-button-hover`,
-//! and `::titlebar-close-hover` of the class `Toplevel` (and `:root` for ".").
+//! minimize, maximize, and close on the right, or at the sides that the
+//! desktop sets (`Platform.titlebarPrefs`). A long title ends with an
+//! ellipsis. The style comes from the parts `::titlebar`,
+//! `::titlebar-button`, `::titlebar-button-hover`, and
+//! `::titlebar-close-hover` of the class `Toplevel` (and `:root` for ".").
 //!
 //! `hit` is a pure function of the window size, the bar height, and the
 //! state. A button that the compositor does not support
-//! (`Decorations.caps`) does not show. A band of `edge` logical pixels inside each side of the window
-//! starts a resize, and a corner zone of `corner` pixels along each edge
-//! starts a resize of two edges. A maximized, full screen, or tiled
-//! window, or a window with `wm resizable` off, has no band. The rest of
-//! the bar starts a move. A double click toggles the maximized state,
-//! button 3 shows the window menu of the compositor, and a button acts at
-//! the release over the same button. `pointer` handles each pointer event
-//! of the bar and the band before the widgets see it.
+//! (`Decorations.caps`) does not show. A band of `edge` logical pixels
+//! inside each side of the window starts a resize, and a corner zone of
+//! `corner` pixels along each edge starts a resize of two edges. A
+//! maximized, full screen, or tiled window, or a window with `wm resizable`
+//! off, has no band. The rest of the bar starts a move after the pointer
+//! went `drag_threshold` pixels with button 1 down. A double click toggles
+//! the maximized state and button 3 shows the window menu of the
+//! compositor, unless the desktop sets another action. A button acts at the
+//! release over the same button. `pointer` handles each pointer event of
+//! the bar and the band before the widgets see it.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -45,10 +49,11 @@ pub const corner: i32 = 14;
 /// The side of a button and the gap between the buttons.
 const button_side: i32 = 24;
 const button_gap: i32 = 8;
-/// The longest time between the presses of a double click.
-const double_ms: u32 = 400;
+/// The way of the pointer from the press on the title to the start of a
+/// move, in logical pixels.
+pub const drag_threshold: i32 = 8;
 
-pub const Button = enum { minimize, maximize, close };
+pub const Button = plat.TitlebarButton;
 
 /// The part of the frame at a point.
 pub const Hit = union(enum) {
@@ -65,6 +70,9 @@ pub const State = struct {
     last_press_ms: ?u32 = null,
     /// The decorations at the last check, to see a change.
     last: plat.Decorations = .{},
+    last_prefs: plat.TitlebarPrefs = .{},
+    /// The place of the press on the title, until the release or the move.
+    drag: ?geom.Point = null,
 };
 
 /// The boxes of the bar of a window of one width.
@@ -75,26 +83,49 @@ pub const Layout = struct {
     buttons: [3]?geom.Rect,
     /// The box of the title text.
     title: geom.Rect,
+    /// The room of the buttons at each side, 0 with no button there.
+    left: i32 = 0,
+    right: i32 = 0,
 
-    /// The buttons that the bar can show.
-    pub const Show = struct { minimize: bool = true, maximize: bool = true };
+    /// The buttons that the bar can show, and their places.
+    pub const Show = struct {
+        minimize: bool = true,
+        maximize: bool = true,
+        places: plat.ButtonLayout = .{},
+
+        fn has(s: Show, b: Button) bool {
+            return switch (b) {
+                .minimize => s.minimize,
+                .maximize => s.maximize,
+                .close => true,
+            };
+        }
+    };
 
     pub fn of(width: i32, bar_h: i32, show: Show) Layout {
         var l: Layout = .{ .width = width, .height = bar_h, .buttons = .{ null, null, null }, .title = .{} };
         const side = @min(button_side, @max(bar_h - 4, 1));
         const y = @divTrunc(bar_h - side, 2);
-        var x = width - @divTrunc(bar_h - side, 2) - side;
-        var left = width;
-        const order = [_]Button{ .close, .maximize, .minimize };
-        for (order) |b| {
-            if (b == .maximize and !show.maximize) continue;
-            if (b == .minimize and !show.minimize) continue;
+        const margin = @divTrunc(bar_h - side, 2);
+        var x = margin;
+        for (show.places.left) |place| if (place) |b| {
+            if (!show.has(b)) continue;
             l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
-            left = x;
+            x += side + button_gap;
+            l.left = x;
+        };
+        x = width - margin - side;
+        var k = show.places.right.len;
+        while (k > 0) {
+            k -= 1;
+            const b = show.places.right[k] orelse continue;
+            if (!show.has(b)) continue;
+            l.buttons[@backingInt(b)] = .{ .x = x, .y = y, .w = side, .h = side };
+            l.right = width - x + button_gap;
             x -= side + button_gap;
         }
         // The title is in the middle of the bar, with room for the buttons on each side.
-        const room = width - left + button_gap;
+        const room = @max(l.left, l.right, button_gap);
         l.title = .{ .x = room, .y = 0, .w = @max(width - 2 * room, 0), .h = bar_h };
         return l;
     }
@@ -204,18 +235,14 @@ pub fn active(top: *Widget) bool {
 }
 
 /// The room of the widgets of `ztk::titlebar` in the bar that the core
-/// draws: the height of the bar, and at the right the buttons.
+/// draws: the height of the bar, and the buttons at each side.
 pub fn slots(top: *Widget) plat.TitlebarSlots {
     const lo = layoutOf(top) orelse return .{};
-    var left = lo.l.width;
-    for (lo.l.buttons) |r| if (r) |b| {
-        left = @min(left, b.x);
-    };
     const bar = barStyle(top);
     return .{
         .height = @floatFromInt(barHeight(top, &bar)),
-        .left = 0,
-        .right = @floatFromInt(lo.l.width - left + button_gap),
+        .left = @floatFromInt(lo.l.left),
+        .right = @floatFromInt(lo.l.right),
     };
 }
 
@@ -236,6 +263,7 @@ fn layoutOf(top: *Widget) ?struct { l: Layout, d: plat.Decorations } {
     return .{ .l = Layout.of(top.geom.w, height(top), .{
         .minimize = d.caps.minimize,
         .maximize = canMaximize(app, top, d),
+        .places = app.platform.titlebarPrefs().layout,
     }), .d = d };
 }
 
@@ -256,9 +284,11 @@ pub fn sync(app: *App, top: *Widget) void {
     // The picture does not depend on this state.
     d.suspended = false;
     const st = &app.wmOf(top).titlebar;
-    if (std.meta.eql(st.last, d)) return;
+    const prefs = if (d.client) app.platform.titlebarPrefs() else st.last_prefs;
+    if (std.meta.eql(st.last, d) and std.meta.eql(st.last_prefs, prefs)) return;
     const bar_changed = (st.last.client and !st.last.fullscreen) != (d.client and !d.fullscreen);
     st.last = d;
+    st.last_prefs = prefs;
     top.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
     if (bar_changed) setGeometry(app, top);
 }
@@ -288,12 +318,25 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
     const lo = layoutOf(top) orelse {
         st.hover = null;
         st.pressed = null;
+        st.drag = null;
         return false;
     };
     const win = app.winOf(top) orelse return false;
     const edges = hasEdges(app, top, lo.d);
     switch (ev) {
         .motion => |m| {
+            if (st.drag) |from| {
+                const dx = @abs(floor(m.x) - from.x);
+                const dy = @abs(floor(m.y) - from.y);
+                if (@max(dx, dy) > drag_threshold) {
+                    // The compositor has the pointer from here on. A move
+                    // is not the first click of a double click.
+                    st.drag = null;
+                    st.last_press_ms = null;
+                    app.platform.windowAction(win, .move);
+                }
+                return true;
+            }
             var h = hit(lo.l, top.geom.h, edges, floor(m.x), floor(m.y));
             if (h == .title and st.pressed == null and onContent(top, floor(m.x), floor(m.y))) h = .none;
             if (st.pressed != null) {
@@ -318,6 +361,10 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
             var h = hit(lo.l, top.geom.h, edges, floor(b.x), floor(b.y));
             if (h == .title and b.pressed and onContent(top, floor(b.x), floor(b.y))) h = .none;
             if (!b.pressed) {
+                if (b.button == 1 and st.drag != null) {
+                    st.drag = null;
+                    return true;
+                }
                 const p = st.pressed orelse return h != .none;
                 st.pressed = null;
                 repaint(top);
@@ -331,27 +378,44 @@ pub fn pointer(app: *App, ev: event.Event, top: *Widget) bool {
                     st.pressed = which;
                     repaint(top);
                 },
-                .title => if (b.button == 1) {
-                    const double = if (st.last_press_ms) |last| b.time_ms -% last <= double_ms else false;
-                    if (double and canMaximize(app, top, lo.d)) {
-                        st.last_press_ms = null;
-                        app.platform.windowAction(win, if (lo.d.maximized) .unmaximize else .maximize);
-                    } else {
-                        st.last_press_ms = b.time_ms;
-                        app.platform.windowAction(win, .move);
+                .title => {
+                    const at: geom.Point = .{ .x = floor(b.x), .y = floor(b.y) };
+                    const prefs = app.platform.titlebarPrefs();
+                    switch (b.button) {
+                        1 => {
+                            const double = if (st.last_press_ms) |last| b.time_ms -% last <= prefs.double_ms else false;
+                            st.last_press_ms = if (double) null else b.time_ms;
+                            if (!double or !titleAction(app, top, win, lo.d, prefs.double, at)) st.drag = at;
+                        },
+                        2 => _ = titleAction(app, top, win, lo.d, prefs.middle, at),
+                        3 => _ = titleAction(app, top, win, lo.d, prefs.right, at),
+                        else => {},
                     }
-                } else if (b.button == 3 and lo.d.caps.menu) {
-                    app.platform.windowAction(win, .{ .menu = .{ .x = floor(b.x), .y = floor(b.y) } });
                 },
             }
             return true;
         },
         .leave => {
+            // The compositor took the pointer: no release comes.
+            st.drag = null;
             setHover(top, st, null);
             return false;
         },
         else => return false,
     }
+}
+
+/// Runs the action of a click on the title at a point. False when the
+/// action is none, or the window or the compositor does not support it.
+fn titleAction(app: *App, top: *Widget, win: *plat.Window, d: plat.Decorations, a: plat.TitlebarAction, at: geom.Point) bool {
+    const request: plat.WindowAction = switch (a) {
+        .none => return false,
+        .maximize => if (!canMaximize(app, top, d)) return false else if (d.maximized) .unmaximize else .maximize,
+        .minimize => if (d.caps.minimize) .minimize else return false,
+        .menu => if (d.caps.menu) .{ .menu = at } else return false,
+    };
+    app.platform.windowAction(win, request);
+    return true;
 }
 
 fn floor(v: f32) i32 {
@@ -388,7 +452,8 @@ pub fn paintBar(app: *App, top: *Widget, b: *scene.Builder) !void {
     if (app.wmOf(top).content.bar == null) {
         const title = titleOf(app, top);
         const tw = paint.textSize(app, title, text.font).w;
-        // A long title starts at the left of its box, and the box clips it.
+        // A long title starts at the left of its box and ends with an ellipsis.
+        text.text_overflow = .ellipsis;
         b.pushClip(l.title);
         try paint.label(top, b, l.title, title, &text, if (tw > l.title.w) .w else .center, .left);
         b.popClip();

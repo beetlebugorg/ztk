@@ -140,10 +140,12 @@ fn area(app: *App, top: *Widget, win: *plat.Window, a: plat.TitlebarArea) plat.T
 /// the buttons of the caption of Windows show there. When the bar shows a
 /// material (`backdrop`), the room of the parts of the system shows the
 /// same material, so the row has one fill: on macOS the window buttons
-/// stand on it too.
+/// stand on it too. When the core draws the title bar, the buttons are its
+/// own picture, and nothing clears their room.
 pub fn paintSlots(top: *Widget, b: anytype) !void {
     const st = &top.app.wmOf(top).content;
     const bar = st.bar orelse return;
+    if (titlebar.active(top)) return;
     const material = bar.style.backdrop;
     if (!st.slots.clear and material == .none) return;
     const m: @import("scene.zig").Material = if (material == .none) .titlebar else material;

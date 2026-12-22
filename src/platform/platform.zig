@@ -430,6 +430,27 @@ pub const WindowCaps = struct {
     fullscreen: bool = true,
     minimize: bool = true,
 };
+/// A button of the title bar that the core draws.
+pub const TitlebarButton = enum { minimize, maximize, close };
+/// The buttons at each side of the title bar that the core draws, from
+/// the left to the right.
+pub const ButtonLayout = struct {
+    left: [3]?TitlebarButton = .{ null, null, null },
+    right: [3]?TitlebarButton = .{ .minimize, .maximize, .close },
+};
+/// What a click on the title of that bar does.
+pub const TitlebarAction = enum { none, maximize, minimize, menu };
+/// The settings of the desktop for the title bar that the core draws.
+/// The defaults are the values with no setting.
+pub const TitlebarPrefs = struct {
+    layout: ButtonLayout = .{},
+    /// A double click of button 1, and a click of button 2 and of button 3.
+    double: TitlebarAction = .maximize,
+    middle: TitlebarAction = .none,
+    right: TitlebarAction = .menu,
+    /// The longest time between the presses of a double click.
+    double_ms: u32 = 400,
+};
 /// The edges of a resize from the frame that the core draws. The bits
 /// are the values of `xdg_toplevel.resize_edge`.
 pub const Edges = packed struct(u4) {
@@ -916,6 +937,9 @@ pub const Platform = struct {
         /// The frame that the core draws for a window. Null: the system
         /// draws the frame of each window.
         decorations: ?*const fn (ptr: *anyopaque, w: *Window) Decorations = null,
+        /// The settings of the desktop for the drawn title bar. The core
+        /// asks at each use, so a backend keeps them.
+        titlebarPrefs: ?*const fn (ptr: *anyopaque) TitlebarPrefs = null,
         /// The largest size that the compositor recommends for a window,
         /// with the drawn title bar, or 0x0 when it gave none.
         windowBounds: ?*const fn (ptr: *anyopaque, w: *Window) geom.Size = null,
@@ -1330,6 +1354,10 @@ pub const Platform = struct {
     pub fn decorations(p: Platform, w: *Window) Decorations {
         const f = p.vtable.decorations orelse return .{};
         return f(p.ptr, w);
+    }
+    pub fn titlebarPrefs(p: Platform) TitlebarPrefs {
+        const f = p.vtable.titlebarPrefs orelse return .{};
+        return f(p.ptr);
     }
     /// The largest size that the compositor recommends for a window, or null.
     pub fn windowBounds(p: Platform, w: *Window) ?geom.Size {

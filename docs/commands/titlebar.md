@@ -41,7 +41,7 @@ The path of the frame, such as `.titlebar`, or `.top.titlebar` for a toplevel `.
 |---|---|
 | Windows | Yes. The client area replaces the caption, as in a custom frame of DWM, and the frame starts at the left edge. The buttons of the caption are the ones of the system, with their hover, and the snap layouts of Windows 11 open over maximize. The top edge of the window still resizes it. A window with a menu bar (`-menu`) keeps its caption, and the frame is a row at the top of the client area. |
 | macOS | Yes |
-| Linux, Wayland | Yes, when ztk draws the title bar (client-side decorations, as on GNOME and weston). The frame takes the row of that bar, up to the buttons minimize, maximize, and close at the right, and the bar shows no title. With a title bar of the compositor the command gives the error `ZTK TITLEBAR UNAVAILABLE`. |
+| Linux, Wayland | Yes, when ztk draws the title bar (client-side decorations, as on GNOME and weston). The frame takes the row of that bar, between the buttons of the window at the left and at the right, and the bar shows no title. With a title bar of the compositor the command gives the error `ZTK TITLEBAR UNAVAILABLE`. |
 | Linux, X11 | Not yet |
 | Web | No |
 | iOS, Android | No |

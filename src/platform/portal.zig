@@ -14,7 +14,10 @@
 //! `text-scaling-factor` of GNOME become values of the backend. A `SettingChanged` signal gives the new value of one key.
 //! The font keys of GNOME (`font-antialiasing`, `font-hinting`, and
 //! `font-rgba-order` of `org.gnome.desktop.interface`) give the font render
-//! settings (ztk#2170).
+//! settings (ztk#2170). The keys of `org.gnome.desktop.wm.preferences` for
+//! the title bar and the time of a double click of
+//! `org.gnome.desktop.peripherals.mouse` give the settings of the title bar
+//! that ztk draws (`titlebarPrefs`, ztk#1033).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -451,7 +454,165 @@ pub fn appearanceChange(body: []const u8) ?LookChange {
     return null;
 }
 
+/// The namespaces and the keys of GNOME for the title bar.
+pub const wm_ns = "org.gnome.desktop.wm.preferences";
+pub const mouse_ns = "org.gnome.desktop.peripherals.mouse";
+pub const titlebar_keys = [_][2][]const u8{
+    .{ wm_ns, "button-layout" },
+    .{ wm_ns, "action-double-click-titlebar" },
+    .{ wm_ns, "action-middle-click-titlebar" },
+    .{ wm_ns, "action-right-click-titlebar" },
+    .{ mouse_ns, "double-click" },
+};
+
+/// The value of `button-layout`: the names of the left side, a colon, and
+/// the names of the right side, with commas between names. A name that is
+/// no button of the title bar of ztk (`appmenu`, `icon`, `spacer`, or an
+/// unknown name) has no effect, and a button shows once. With no colon,
+/// each name is at the left.
+pub fn buttonLayout(text: []const u8) plat.ButtonLayout {
+    const none = [3]?plat.TitlebarButton{ null, null, null };
+    var out: plat.ButtonLayout = .{ .left = none, .right = none };
+    var seen: [3]bool = @splat(false);
+    const colon = std.mem.indexOfScalar(u8, text, ':') orelse text.len;
+    const sides = [2][]const u8{ text[0..colon], text[@min(colon + 1, text.len)..] };
+    for (sides, [2]*[3]?plat.TitlebarButton{ &out.left, &out.right }) |side, slots| {
+        var n: usize = 0;
+        var names = std.mem.splitScalar(u8, side, ',');
+        while (names.next()) |raw| {
+            const b = std.meta.stringToEnum(plat.TitlebarButton, std.mem.trim(u8, raw, " ")) orelse continue;
+            if (seen[@backingInt(b)]) continue;
+            seen[@backingInt(b)] = true;
+            slots[n] = b;
+            n += 1;
+        }
+    }
+    return out;
+}
+
+/// The action of a click on the title. xdg-shell has no request to shade
+/// or to lower a window, or to maximize one direction, so those values and
+/// an unknown one do nothing.
+fn titlebarAction(v: []const u8) plat.TitlebarAction {
+    if (std.mem.eql(u8, v, "toggle-maximize")) return .maximize;
+    if (std.mem.eql(u8, v, "minimize")) return .minimize;
+    if (std.mem.eql(u8, v, "menu")) return .menu;
+    return .none;
+}
+
+/// Puts the value of one key of `titlebar_keys` into `p`. False for
+/// another key or a value of another type.
+fn setTitlebar(p: *plat.TitlebarPrefs, ns: []const u8, key: []const u8, r: *dbus.Reader) !bool {
+    if (std.mem.eql(u8, ns, mouse_ns) and std.mem.eql(u8, key, "double-click")) {
+        if (!std.mem.eql(u8, try settingSig(r), "i")) return false;
+        const ms: i32 = @bitCast(try r.uint());
+        if (ms <= 0) return false;
+        p.double_ms = @intCast(ms);
+        return true;
+    }
+    if (!std.mem.eql(u8, ns, wm_ns)) return false;
+    const k = for (titlebar_keys[0..4], 0..) |k, i| {
+        if (std.mem.eql(u8, k[1], key)) break i;
+    } else return false;
+    if (!std.mem.eql(u8, try settingSig(r), "s")) return false;
+    const v = try r.string();
+    switch (k) {
+        0 => p.layout = buttonLayout(v),
+        1 => p.double = titlebarAction(v),
+        2 => p.middle = titlebarAction(v),
+        else => p.right = titlebarAction(v),
+    }
+    return true;
+}
+
+/// The settings of the title bar from the portal. A key that the portal
+/// does not have keeps its default.
+pub fn titlebarPrefs(gpa: std.mem.Allocator, conn: *dbus.Conn) plat.TitlebarPrefs {
+    var p: plat.TitlebarPrefs = .{};
+    for (titlebar_keys) |k| if (readSetting(gpa, conn, k[0], k[1])) |m| {
+        defer m.deinit(gpa);
+        var r = m.reader();
+        _ = setTitlebar(&p, k[0], k[1], &r) catch false;
+    };
+    return p;
+}
+
+/// Puts the value of a `SettingChanged` signal into `p`. False when the
+/// signal has another setting.
+pub fn titlebarChange(p: *plat.TitlebarPrefs, body: []const u8) bool {
+    var r: dbus.Reader = .{ .data = body };
+    const ns = r.string() catch return false;
+    const key = r.string() catch return false;
+    return setTitlebar(p, ns, key, &r) catch false;
+}
+
 const t = std.testing;
+
+test "portal: the button layout of GNOME" {
+    const B = plat.TitlebarButton;
+    const none = [3]?B{ null, null, null };
+    const cases = [_]struct { text: []const u8, left: [3]?B = none, right: [3]?B = none }{
+        .{ .text = ":close", .right = .{ .close, null, null } },
+        .{ .text = "appmenu:close", .right = .{ .close, null, null } },
+        .{ .text = "close,minimize:", .left = .{ .close, .minimize, null } },
+        .{ .text = "appmenu:minimize,maximize,close", .right = .{ .minimize, .maximize, .close } },
+        .{ .text = "icon, close :spacer,maximize", .left = .{ .close, null, null }, .right = .{ .maximize, null, null } },
+        .{ .text = "" },
+        .{ .text = ":" },
+        .{ .text = "Close,shade:stick,,close", .right = .{ .close, null, null } },
+        // A button shows once, at its first place.
+        .{ .text = "close,close:close,minimize", .left = .{ .close, null, null }, .right = .{ .minimize, null, null } },
+        .{ .text = "maximize", .left = .{ .maximize, null, null } },
+    };
+    for (cases) |c| {
+        errdefer std.debug.print("layout {s}\n", .{c.text});
+        try t.expectEqual(plat.ButtonLayout{ .left = c.left, .right = c.right }, buttonLayout(c.text));
+    }
+}
+
+test "portal: SettingChanged of the title bar" {
+    var p: plat.TitlebarPrefs = .{};
+    const cases = [_]struct { key: []const u8, value: []const u8 }{
+        .{ .key = "button-layout", .value = "close:" },
+        .{ .key = "action-double-click-titlebar", .value = "minimize" },
+        .{ .key = "action-middle-click-titlebar", .value = "menu" },
+        .{ .key = "action-right-click-titlebar", .value = "toggle-shade" },
+    };
+    for (cases) |c| {
+        var w: dbus.Writer = .{ .gpa = t.allocator };
+        defer w.deinit();
+        w.string(wm_ns);
+        w.string(c.key);
+        w.variant("s");
+        w.string(c.value);
+        try t.expect(titlebarChange(&p, try w.bytes()));
+    }
+    var w: dbus.Writer = .{ .gpa = t.allocator };
+    defer w.deinit();
+    w.string(mouse_ns);
+    w.string("double-click");
+    w.variant("i");
+    w.int(650);
+    try t.expect(titlebarChange(&p, try w.bytes()));
+    try t.expectEqual(plat.TitlebarPrefs{ .layout = buttonLayout("close:"), .double = .minimize, .middle = .menu, .right = .none, .double_ms = 650 }, p);
+    // A value of another type and another key change nothing.
+    const was = p;
+    var bad: dbus.Writer = .{ .gpa = t.allocator };
+    defer bad.deinit();
+    bad.string(wm_ns);
+    bad.string("button-layout");
+    bad.variant("u");
+    bad.uint(1);
+    try t.expect(!titlebarChange(&p, try bad.bytes()));
+    var other: dbus.Writer = .{ .gpa = t.allocator };
+    defer other.deinit();
+    other.string(wm_ns);
+    other.string("focus-mode");
+    other.variant("s");
+    other.string("click");
+    try t.expect(!titlebarChange(&p, try other.bytes()));
+    try t.expectEqual(was, p);
+}
 
 test "portal: SettingChanged of the animations of GNOME and of KDE" {
     var w: dbus.Writer = .{ .gpa = t.allocator };
@@ -735,6 +896,9 @@ fn fakeBus(fd: i32) void {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial, .signature = "s", .body = w.bytes() catch return }) catch return;
         } else if (std.mem.eql(u8, m.member, "AddMatch")) {
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial }) catch return;
+        } else if (std.mem.eql(u8, m.member, "Read")) {
+            // The client tries the old call for a key that ReadOne does not have.
+            c.sendError(&m, "org.freedesktop.portal.Error.NotFound");
         } else if (std.mem.eql(u8, m.member, "ReadOne")) {
             var r = m.reader();
             _ = r.string() catch return;
@@ -748,13 +912,23 @@ fn fakeBus(fd: i32) void {
                 w.variant("d");
                 w.alignTo(8);
                 w.raw(&@as([8]u8, @bitCast(@as(f64, 1.25))));
+            } else if (std.mem.eql(u8, key, "button-layout")) {
+                w.variant("s");
+                w.string("close:minimize");
+            } else if (std.mem.eql(u8, key, "double-click")) {
+                w.variant("i");
+                w.int(250);
+            } else if (std.mem.startsWith(u8, key, "action-")) {
+                // The portal does not have these keys.
+                c.sendError(&m, "org.freedesktop.portal.Error.NotFound");
+                continue;
             } else {
                 w.variant("(ddd)");
                 w.alignTo(8);
                 for ([_]f64{ 1.0, 0.5, 0.0 }) |v| w.raw(&@as([8]u8, @bitCast(v)));
             }
             _ = c.send(.{ .type = .method_return, .reply_serial = m.serial, .signature = "v", .body = w.bytes() catch return }) catch return;
-            if (std.mem.eql(u8, key, text_scale_key)) return;
+            if (std.mem.eql(u8, key, text_scale_key) or std.mem.eql(u8, key, "double-click")) return;
         } else if (std.mem.eql(u8, m.member, "OpenFile")) {
             const path = "/org/freedesktop/portal/desktop/request/1_7/ztk" ++ "";
             var pbuf: [128]u8 = undefined;
@@ -804,4 +978,19 @@ test "portal: the appearance over a fake bus has the scheme and the accent" {
     try t.expectEqual(geom.Color{ .r = 255, .g = 128, .b = 0 }, look.accent.?);
     try t.expectEqual(@as(?bool, true), look.contrast);
     try t.expectEqual(@as(?f64, 1.25), look.text_scale);
+}
+
+test "portal: the title bar settings over a fake bus" {
+    const linux = std.os.linux;
+    var fds: [2]i32 = undefined;
+    if (@as(isize, @bitCast(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds))) < 0) return error.SkipZigTest;
+    const th = try std.Thread.spawn(.{}, fakeBus, .{fds[1]});
+    defer {
+        th.join();
+        _ = linux.close(fds[1]);
+    }
+    const conn = try dbus.Conn.fromFd(t.allocator, fds[0]);
+    defer conn.deinit();
+    // The portal has no key of an action: each one keeps its default.
+    try t.expectEqual(plat.TitlebarPrefs{ .layout = buttonLayout("close:minimize"), .double_ms = 250 }, titlebarPrefs(t.allocator, conn));
 }

@@ -348,6 +348,9 @@ pub const Wayland = struct {
     /// The dark scheme and the accent color of the portal, read once, and
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
+    /// The settings of the drawn title bar, read at the first use, and
+    /// then from the `SettingChanged` signals.
+    titlebar_prefs: ?plat.TitlebarPrefs = null,
     look_read: bool = false,
     /// The state of `ztk::taskbar`, and a request for attention that
     /// waits for the focus of the window.
@@ -624,6 +627,7 @@ pub const Wayland = struct {
         .windowZoomed = vWindowZoomed,
         .decorations = vDecorations,
         .windowBounds = vWindowBounds,
+        .titlebarPrefs = vTitlebarPrefs,
         .windowAction = vWindowAction,
         .reducedMotion = vReducedMotion,
         .appearance = vAppearance,
@@ -2654,6 +2658,11 @@ pub const Wayland = struct {
                 w.less_motion = v;
                 if (w.window) |win| w.push(.{ .appearance = .{ .window = win } });
             };
+            if (w.titlebar_prefs) |*p| if (portal.titlebarChange(p, m.body)) {
+                // A resize lets the core look at the title bar again.
+                if (w.window) |win| w.push(.{ .resize = .{ .window = win, .size = win.size } });
+                for (w.pops.items) |x| if (x.top) w.push(.{ .resize = .{ .window = x.win, .size = x.win.size } });
+            };
             if (portal.appearanceChange(m.body)) |c| {
                 var look = w.look orelse portal.Look{};
                 switch (c) {
@@ -2845,6 +2854,19 @@ pub const Wayland = struct {
             w.look = portal.appearance(w.gpa, bus);
             bus.addMatch(portal.setting_rule) catch {};
         }
+    }
+
+    /// The settings of the title bar that the core draws. A portal with no
+    /// appearance, or one that does not answer, gets no more calls.
+    fn vTitlebarPrefs(ptr: *anyopaque) plat.TitlebarPrefs {
+        const w = self(ptr);
+        if (w.titlebar_prefs) |p| return p;
+        w.readLook();
+        w.titlebar_prefs = .{};
+        if (w.look != null) if (w.bus) |bus| {
+            w.titlebar_prefs = portal.titlebarPrefs(w.gpa, bus);
+        };
+        return w.titlebar_prefs.?;
     }
 
     /// The font render settings of the font keys of GNOME in the portal.
