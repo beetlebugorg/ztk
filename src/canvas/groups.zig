@@ -200,16 +200,25 @@ pub fn box(w: *Widget, g: *ItemT) ?items.Box {
 /// Fails when `item`, or a new group for null, has too many levels of
 /// groups to go into the group `parent`.
 pub fn checkLevels(d: *const Data, it: *ztcl.Interp, item: ?*ItemT, parent: *ItemT) ztcl.Error!void {
-    if (item) |x| if (x.type != .group) return;
+    if (!try fitsLevels(d, it.alloc(), item, parent)) return it.fail("too many levels of groups: a canvas has at most {d}", .{max_levels});
+}
+
+/// True when `item`, or a new group for null, can go into the group
+/// `parent` within `max_levels`.
+pub fn fitsLevels(d: *const Data, a: std.mem.Allocator, item: ?*ItemT, parent: *ItemT) !bool {
+    if (item) |x| if (x.type != .group) return true;
+    // Each group of a chain but the first has a parent, and the move gives
+    // a parent to one item at most.
+    if (d.parents.count() + 2 <= max_levels) return true;
     var n: usize = 1;
     var up: *ItemT = parent;
     while (parentOf(d, up)) |p| {
         n += 1;
         up = p;
     }
-    n += if (item) |x| try levelsOf(d, it.alloc(), x) else 1;
+    n += if (item) |x| try levelsOf(d, a, x) else 1;
     count(n);
-    if (n > max_levels) return it.fail("too many levels of groups: a canvas has at most {d}", .{max_levels});
+    return n <= max_levels;
 }
 
 /// The most groups that hold each other in the run of the group `g`.
@@ -350,27 +359,34 @@ fn setOf(a: std.mem.Allocator, list: []const *ItemT) !Set {
     return s;
 }
 
-/// The items of `list` that are not yet at the top (`up`) or the bottom
-/// of their group or layer, with one walk of the order. An item is there
-/// when only items of `list` are between it and that end.
+/// The items of `list` that a move to the top (`up`) or the bottom of
+/// their groups or layers must move, with one walk of the order. When an
+/// item of a group moves, each item of `list` in that group moves too, so
+/// they keep their order. A group whose items of `list` are all at the end
+/// already moves none.
 fn notAtEnd(d: *const Data, a: std.mem.Allocator, list: []*ItemT, up: bool) ![]*ItemT {
-    var left = try setOf(a, list);
+    const set = try setOf(a, list);
     // The groups, and the layers for the items at the top of the tree,
-    // that have an item outside `list` nearer to the end.
-    var closed: std.AutoHashMapUnmanaged(u64, void) = .empty;
+    // that have an item outside `list` nearer to the end; true when an
+    // item of `list` came after it.
+    var seen: std.AutoHashMapUnmanaged(u64, bool) = .empty;
     var back = d.order.reverse();
     var forth = d.order.iterator();
     while (if (up) back.next() else forth.next()) |x| {
         count(1);
-        const p = parentId(d, x);
-        const key: u64 = if (p != 0) p else (@as(u64, 1) << 32) + x.pos.layer;
-        if (!left.contains(x)) {
-            try closed.put(a, key, {});
-        } else if (!closed.contains(key)) _ = left.remove(x);
+        if (!set.contains(x)) {
+            _ = try seen.getOrPutValue(a, endKey(d, x), false);
+        } else if (seen.getPtr(endKey(d, x))) |moves| moves.* = true;
     }
     var out: std.ArrayListUnmanaged(*ItemT) = .empty;
-    for (list) |x| if (left.contains(x)) try out.append(a, x);
+    for (list) |x| if (seen.get(endKey(d, x)) orelse false) try out.append(a, x);
     return out.items;
+}
+
+/// The group of `x`, or its layer for an item at the top of the tree.
+fn endKey(d: *const Data, x: *const ItemT) u64 {
+    const p = parentId(d, x);
+    return if (p != 0) p else (@as(u64, 1) << 32) + x.pos.layer;
 }
 
 /// `raise` and `lower` for a canvas with an item in a group. With no
@@ -384,8 +400,8 @@ pub fn restack(w: *Widget, it: *ztcl.Interp, list: []*ItemT, ref: ?*ItemT, up: b
     const r = ref orelse {
         // Each item in its own group: the order stays as it is.
         if (list.len == d.order.count) return;
-        // The items that have only items of `list` above them (`up`) or
-        // below them in their group stay. For a few items `move` finds it.
+        // The items of `list` stay in a group where they are at the end
+        // already. For a few items `move` finds it.
         const movers = if (list.len * 8 > d.order.count) try notAtEnd(d, a, list, up) else list;
         const dests = try a.alloc(Dest, movers.len);
         for (movers, dests) |x, *to| to.* = .{ .parent = parentOf(d, x), .place = if (up) .top else .bottom };

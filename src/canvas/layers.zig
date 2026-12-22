@@ -62,6 +62,10 @@ pub const Set = struct {
     hidden: std.ArrayListUnmanaged(bool) = .empty,
     lock: std.ArrayListUnmanaged(bool) = .empty,
     screen: std.ArrayListUnmanaged(bool) = .empty,
+    /// By layer id: the count of `layer create` before the layer. An id
+    /// that a new layer uses again has another serial (`history.zig`).
+    serial: std.ArrayListUnmanaged(u32) = .empty,
+    made: u32 = 0,
     /// A layer has `-space screen`.
     any_screen: bool = false,
     current: u8 = 0,
@@ -89,12 +93,24 @@ pub const Set = struct {
     }
 
     fn newId(s: *Set, gpa: std.mem.Allocator) !u8 {
-        for (s.rank.items, 0..) |r, i| if (r == none) return @intCast(i);
+        for (s.rank.items, s.serial.items, 0..) |r, *n, i| if (r == none) {
+            s.made += 1;
+            n.* = s.made;
+            return @intCast(i);
+        };
         if (s.rank.items.len >= max) return error.TooMany;
-        try s.rank.append(gpa, none);
-        try s.hidden.append(gpa, false);
-        try s.lock.append(gpa, false);
-        try s.screen.append(gpa, false);
+        const n = s.rank.items.len + 1;
+        try s.rank.ensureTotalCapacity(gpa, n);
+        try s.hidden.ensureTotalCapacity(gpa, n);
+        try s.lock.ensureTotalCapacity(gpa, n);
+        try s.screen.ensureTotalCapacity(gpa, n);
+        try s.serial.ensureTotalCapacity(gpa, n);
+        s.made += 1;
+        s.rank.appendAssumeCapacity(none);
+        s.hidden.appendAssumeCapacity(false);
+        s.lock.appendAssumeCapacity(false);
+        s.screen.appendAssumeCapacity(false);
+        s.serial.appendAssumeCapacity(s.made);
         return @intCast(s.rank.items.len - 1);
     }
 
@@ -105,6 +121,7 @@ pub const Set = struct {
         s.hidden.deinit(gpa);
         s.lock.deinit(gpa);
         s.screen.deinit(gpa);
+        s.serial.deinit(gpa);
     }
 };
 
@@ -148,6 +165,7 @@ fn setOf(w: *Widget) !*Set {
     try s.hidden.append(gpa, false);
     try s.lock.append(gpa, false);
     try s.screen.append(gpa, false);
+    try s.serial.append(gpa, 0);
     d.layers = s;
     return s;
 }
@@ -189,6 +207,12 @@ pub fn placeNew(w: *Widget, item: *ItemT) !void {
 pub fn exists(w: *const Widget, id: u8) bool {
     const s = canvas.dataOf(w).layers orelse return id == 0;
     return id < s.rank.items.len and s.rank.items[id] != Set.none;
+}
+
+/// The serial of the layer `id`, or 0 for the first layer.
+pub fn serialOf(w: *const Widget, id: u8) u32 {
+    const s = canvas.dataOf(w).layers orelse return 0;
+    return s.serial.items[id];
 }
 
 /// True when an item of the layer `id` can be just above `lo` and just

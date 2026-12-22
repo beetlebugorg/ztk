@@ -53,6 +53,34 @@ test "api: the C ABI runs a widget command from the handle, as Tcl would" {
     try t.expectError(error.Destroyed, c.runWidgetText(h2, &.{ .{ .str = e2.path }, .{ .str = "get" } }));
 }
 
+test "api: the flag group of canvas_pick is a word with true only" {
+    const abi = @import("../abi.zig");
+    const abi_export = @import("../abi_export.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    const w = (try api.Canvas.create(&ui, ui.root(), .{})).widget;
+    var buf: [256]u8 = undefined;
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "pack {s}; {s} create group; {s} create rectangle 10 10 90 90 -fill red -parent 1; update", .{ w.path, w.path, w.path }));
+    const eq = t.expectEqualStrings;
+    // The C ABI runs the widget from its handle. The item 2 is in the
+    // group 1; `-group 0` is an error.
+    const call = abi_export.CallOf(api.call_decls.canvas_pick);
+    const Opts = abi_export.CallOptions(@import("../api/types.zig").CanvasPick);
+    const k = try c.handle(w.path);
+    try eq("1", try call.run(&c, .{ k, 50, 50, &Opts{ .set_group = true, .group = true } }));
+    try eq("2", try call.run(&c, .{ k, 50, 50, &Opts{ .set_group = true, .group = false } }));
+    try eq("2", try call.run(&c, .{ k, 50, 50, &Opts{ .group = true } }));
+
+    // `Widget.run`: a proc gives the words after the path back.
+    _ = try ui.it.eval(try std.fmt.bufPrint(&buf, "rename {s} real; proc {s} args {{return $args}}", .{ w.path, w.path }));
+    try eq("pick 5.0 6.0 -group", try w.canvasPick(.{ .x = 5, .y = 6, .group = true }));
+    try eq("pick 5.0 6.0", try w.canvasPick(.{ .x = 5, .y = 6, .group = false }));
+    try eq("pick 5.0 6.0", try w.canvasPick(.{ .x = 5, .y = 6 }));
+}
+
 /// The typed calls of the entry and the canvas, through the C ABI.
 const fast = struct {
     const abi = @import("../abi.zig");

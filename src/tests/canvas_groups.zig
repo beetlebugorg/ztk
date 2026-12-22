@@ -199,6 +199,13 @@ test "canvas groups: raise and lower stay in the group, or follow the reference"
         .{ "do raise {b||a||c}", "g d:g k:g e:k b:g c:g f a" },
         .{ "do lower {e||f||d}", "f a g d:g b:g c:g k:g e:k" },
         .{ "do raise all", "a g b:g c:g d:g k:g e:k f" },
+        // One of the items is at the end already: they keep their order.
+        .{ "do raise {a||f}", "g b:g c:g d:g k:g e:k a f" },
+        .{ "do lower {a||f}", "a f g b:g c:g d:g k:g e:k" },
+        .{ "do raise {b||k}", "a g c:g d:g b:g k:g e:k f" },
+        .{ "do lower {b||k}", "a g b:g k:g e:k c:g d:g f" },
+        .{ "do raise {a||b||e||f||k}", "g c:g d:g b:g k:g e:k a f" },
+        .{ "do lower {a||b||e||f||k}", "a f g b:g k:g e:k c:g d:g" },
         // The reference is in the same group.
         .{ "do raise b c", "a g c:g b:g d:g k:g e:k f" },
         .{ "do lower d b", "a g d:g b:g c:g k:g e:k f" },
@@ -403,7 +410,8 @@ const model =
     \\            }
     \\        }
     \\        8 - 9 - 10 {
-    \\            set l [some $many]
+    \\            # Most of the items, or a few.
+    \\            set l [some [expr {[r 8] == 0 ? 3 * [llength [flat]] : $many}]]
     \\            set up [r 2]
     \\            set ref [expr {[r 2] ? [lindex [flat] [r [llength [flat]]]] : ""}]
     \\            .c [expr {$up ? "raise" : "lower"}] [tagsof $l] {*}$ref
@@ -653,6 +661,110 @@ test "canvas: undo gives the order of many items back with no group (ztk#2481)" 
         return e;
     };
     try t.expectEqualStrings("1", got);
+}
+
+test "canvas: a compute limit at each place of a command keeps the history exact (ztk#2481)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // `sweep PRE CMD` runs CMD with a compute limit of 0, 1, 2, and so on
+    // units, until it passes. After each run, an undo gives the state
+    // before PRE, and a redo the state after CMD.
+    _ = try h.eval(
+        \\canvas .c
+        \\proc mk {} {
+        \\    .c history off
+        \\    .c delete all
+        \\    foreach t {a b c} {.c create line 0 0 1 1 -tags $t}
+        \\    .c create group -tags g
+        \\    .c history on
+        \\}
+        \\proc st {} {lmap i [.c find all] {list $i [.c group parent $i] [.c coords $i] [.c gettags $i] [expr {[.c type $i] eq "group" ? "" : [.c itemcget $i -width]}]}}
+        \\proc sweep {pre cmd} {
+        \\    set failed 0
+        \\    set changed 0
+        \\    for {set n 0} {$n < 5000} {incr n} {
+        \\        mk
+        \\        set old [st]
+        \\        foreach c $pre {.c {*}$c}
+        \\        set mid [st]
+        \\        set run [subst $cmd]
+        \\        set e [catch {ztk::limit -compute $n {.c {*}$run}}]
+        \\        set now [st]
+        \\        if {$e} {set failed 1; if {$now ne $mid} {set changed 1}}
+        \\        .c history mark
+        \\        .c history undo
+        \\        if {[st] ne $old} {error "undo of \"$cmd\" with $n units: [st]\nand it was $old"}
+        \\        .c history redo
+        \\        if {[st] ne $now} {error "redo of \"$cmd\" with $n units: [st]\nand it was $now"}
+        \\        if {!$e} break
+        \\    }
+        \\    list $failed $changed $e
+        \\}
+    );
+    // The first two results: a limit stopped the command, and a limit
+    // stopped it after it changed items.
+    try expectAll(&h, &.{
+        .{ "sweep {} {raise a||b||c}", "1 1 0" },
+        .{ "sweep {} {move a||b||c 5 5}", "1 1 0" },
+        .{ "sweep {} {group add g a||b}", "1 1 0" },
+        .{ "sweep {} {create line 0 0 5 5 -tags z}", "1 1 0" },
+        .{ "sweep {} {bulk create line {0 0 5 5 1 1 6 6 2 2 7 7}}", "1 1 0" },
+        .{ "sweep {} {bulk configure {[.c find withtag a||b||c]} -width {2 3 4}}", "1 1 0" },
+        // The item b has the item a below it before and after the raise.
+        .{ "sweep {{lower a||b}} {raise a||b}", "1 1 0" },
+        // The snapshot of c can fail after the one of a.
+        .{ "sweep {{itemconfigure a -width 3} {lower b}} {raise a||c}", "1 1 0" },
+        .{ "sweep {{move a 1 1} {raise a}} {delete a||b}", "1 0 0" },
+    });
+}
+
+test "canvas: the history with changes that it does not record" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The handles of a selection are above the items, and the tool makes
+    // them again after an undo.
+    _ = try h.eval(
+        \\canvas .c -closeenough 0; pack .c
+        \\foreach x {10 60 110} {.c create rectangle $x 10 [expr {$x + 30}] 40 -fill red}
+        \\.c history on
+        \\ztk::canvas select .c
+        \\proc o {} {lmap i [.c find all] {if {"ztk::handle" in [.c gettags $i]} continue; set i}}
+        \\update
+        \\ztk::canvas event .c press 20 20 0; ztk::canvas event .c release 20 20 0
+    );
+    try expectAll(&h, &.{
+        .{ "expr {[llength [.c find withtag ztk::handle]] > 0}", "1" },
+        .{ ".c raise 1; .c history mark; list [o] [.c history undo] [o] [.c history redo] [o]", "{2 3 1} 1 {1 2 3} 1 {2 3 1}" },
+        .{ ".c history get 0", "{order 1 0 3}" },
+    });
+    // The item below is gone: the item still goes to its layer.
+    try expectAll(&h, &.{
+        .{ "ztk::canvas select .c off; destroy .c; canvas .c; .c layer create over; .c layer current default; foreach t {a b x} {.c create line 0 0 1 1 -tags $t}; .c layer set x over; .c history on; .c raise x; .c history mark; .c history quiet {.c layer set x default; .c delete b}; .c history undo; .c layer of x", "over" },
+        // A new layer with the id of a deleted layer is another layer.
+        .{ "destroy .c; canvas .c; .c create line 0 0 1 1 -tags a; .c layer create old; .c create line 0 0 1 1 -tags z; .c history on; .c delete z; .c history mark; .c layer delete old; .c layer create new; .c history undo; list [.c layer of z] [.c find all]", "default {1 2}" },
+    });
+    // A group that a quiet change made too deep: the item stays, and the
+    // canvas keeps its limit of levels.
+    try expectAll(&h, &.{.{
+        \\destroy .c; canvas .c
+        \\proc chain {n tag} {set p {}; for {set i 0} {$i < $n} {incr i} {set p [.c create group -parent $p -tags $tag$i]}; return $p}
+        \\.c create group -tags p
+        \\chain 600 c
+        \\set q [chain 500 q]
+        \\.c group add p c0
+        \\.c history on
+        \\.c group remove c0
+        \\.c history mark
+        \\.c history quiet {.c group add $q p}
+        \\.c history undo
+        \\set out [list [.c group parent c0]]
+        \\.c history redo
+        \\lappend out [.c group parent c0] [llength [.c find all]]
+        ,
+        "{} {} 1101",
+    }});
 }
 
 test "canvas groups: layer set out of a group is a change and a record" {

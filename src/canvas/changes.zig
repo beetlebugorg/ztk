@@ -209,7 +209,7 @@ pub fn around(
         const r = try inner(w, it, argv);
         if (r) |v| if (it.int(v)) |id| {
             record(w, @intCast(id), .create);
-            if (hist) try history.after(w, it, @intCast(id), true);
+            if (hist) try history.created(w, it, &.{@intCast(id)});
         } else |_| {};
         return r;
     }
@@ -230,17 +230,18 @@ pub fn around(
         if (std.mem.eql(u8, what, "create")) {
             if (r) |v| {
                 const ends = try it.list(v);
-                var id = try it.int(ends[0]);
-                while (id <= try it.int(ends[1])) : (id += 1) {
-                    record(w, @intCast(id), .create);
-                    if (hist) try history.after(w, it, @intCast(id), true);
+                const first: u32 = @intCast(try it.int(ends[0]));
+                const made = try w.app.gpa.alloc(u32, @intCast(try it.int(ends[1]) - first + 1));
+                defer w.app.gpa.free(made);
+                for (made, first..) |*id, n| {
+                    id.* = @intCast(n);
+                    record(w, id.*, .create);
                 }
+                if (hist) try history.created(w, it, made);
             }
         } else if (conf) {
-            for (conf_ids) |v| {
-                record(w, @intCast(try it.int(v)), .config);
-                if (hist) try history.after(w, it, @intCast(try it.int(v)), false);
-            }
+            for (conf_ids) |v| record(w, @intCast(try it.int(v)), .config);
+            if (hist) try history.finish(w, it, from, nums, false);
         }
         return r;
     }
@@ -285,6 +286,6 @@ pub fn around(
     };
     for (ids, kinds) |id, k| record(w, id, k);
     for (up, ids[0..up.len]) |u, id| if (u != d.parents.get(id) orelse 0) record(w, id, .group);
-    if (hist) for (ids) |id| try history.after(w, it, id, placed);
+    if (hist) try history.finish(w, it, from, ids, placed);
     return r;
 }

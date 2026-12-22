@@ -623,7 +623,7 @@ fn hasOpts(comptime c: type) bool {
 }
 
 /// `ztk_NAME_options` of the options type `O` of a call.
-fn CallOptions(comptime O: type) type {
+pub fn CallOptions(comptime O: type) type {
     comptime {
         @setEvalBranchQuota(1_000_000);
         var names: []const []const u8 = &.{};
