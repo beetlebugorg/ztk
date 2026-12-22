@@ -821,8 +821,10 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
 /// Deletes a range with the rule of `text.n` for the last newline.
 fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     const d = data(w);
-    var a = a0;
-    var z = z0;
+    // The Destroy binding of a window that an earlier range deleted can
+    // make the text shorter.
+    var a = d.buf.clamp(a0);
+    var z = d.buf.clamp(z0);
     if (!a.lt(z)) return;
     if (z.line >= d.buf.lineCount()) {
         z = d.buf.last();
@@ -854,13 +856,27 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
         }
     }
     _ = data(w);
-    textembed.deleteIn(w, a, z);
+    const app = w.app;
+    var gone: std.ArrayList(*Widget) = .empty;
+    defer gone.deinit(app.gpa);
+    textembed.deleteIn(w, a, z, &gone);
     d.buf.delete(a, z);
     textembed.shiftDelete(w, a, z);
     textview.noteTextEdit(w, a.line, z.line - a.line + 1, 1);
     for (tops, ps[0..tops.len]) |t, p| if (t) |tp| textview.setTop(p, tp);
     _ = data(w);
     setModified(w, true);
+    // The windows go last: a Destroy binding can change the text, or
+    // destroy the next window, so each one is found by its path first.
+    const paths = app.gpa.alloc([]const u8, gone.items.len) catch return;
+    defer app.gpa.free(paths);
+    var n: usize = 0;
+    defer for (paths[0..n]) |x| app.gpa.free(x);
+    for (paths, gone.items) |*x, c| {
+        x.* = app.gpa.dupe(u8, c.path) catch return;
+        n += 1;
+    }
+    for (paths, gone.items) |x, c| if (app.find(x) == c) widget.destroy(c);
 }
 
 /// Inserts one text at a position before `end`, with the undo record
@@ -1009,37 +1025,69 @@ pub fn undoStackChanged(w: *Widget) void {
 /// Applies the last compound action of the undo stack (`redo` false) or
 /// of the redo stack, and moves it to the other stack.
 pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
-    const d = data(w);
     const gpa = w.app.gpa;
-    const from = if (redo) &d.undo.redo else &d.undo.undo;
-    const to = if (redo) &d.undo.undo else &d.undo.redo;
-    const has = if (redo) d.undo.canRedo() else d.undo.canUndo();
+    const u = data(w).undo;
+    const from = if (redo) &u.redo else &u.undo;
+    const to = if (redo) &u.undo else &u.redo;
+    const has = if (redo) u.canRedo() else u.canUndo();
     if (!has) return false;
     const group = undo_mod.Stack.pop(from, gpa) catch return error.OutOfMemory;
-    defer gpa.free(group);
+    var moved = false;
+    defer {
+        if (!moved) for (group) |act| gpa.free(act.text);
+        gpa.free(group);
+    }
+    var at = try replay(w, group, redo) orelse return true;
+    // A wrapped command can change the text and run another peer.
+    const d = data(w);
+    // `pop` gives the last action first, and the group goes on the other
+    // stack in that order, so the next `pop` gives it in the order of
+    // its first run: a redo inserts "A\n" before the "B\n" after it.
+    if (to.items.len > 0 and to.items[to.items.len - 1].kind != .sep) to.append(gpa, .{ .kind = .sep }) catch {};
+    moved = true;
+    for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
+    to.append(gpa, .{ .kind = .sep }) catch {};
+    d.undo.last = .sep;
+    if (at.line < d.buf.first) at = d.buf.start();
+    if (at.line >= d.buf.lineCount()) at = d.buf.last();
+    at.ch = @min(at.ch, d.buf.lineChars(at.line));
+    d.buf.setMark("insert", at, null) catch {};
+    changed(w);
+    textview.see(w, at);
+    undoStackChanged(w);
+    w.app.historyChanged(w);
+    return true;
+}
+
+/// Edits the text with the actions of a compound action. Gives the place
+/// after the last edit, or null when a wrapped command destroyed `w`.
+///
+/// The undo edits the whole text, also out of the view of the peer
+/// (text.test 8.25). The view waits in `keep`, a parked state on the
+/// stack that the edits move, and each way out of the function takes it
+/// out of the buffer by its address: a wrapped command can add or remove
+/// peers, so it is not always the last one.
+fn replay(w: *Widget, group: []const undo_mod.Action, redo: bool) ztcl.Error!?Pos {
+    const d = data(w);
+    const was = d.replaying;
     d.replaying = true;
-    defer d.replaying = false;
-    // The undo edits the whole text, also out of the view of the peer
-    // (text.test 8.25): the view waits in a parked state that the edits
-    // move.
-    var keep: buffer.Parked = .{ .first = d.buf.first, .stop = d.buf.stop };
-    d.buf.parked.append(gpa, &keep) catch return error.OutOfMemory;
-    d.buf.first = 0;
-    d.buf.stop = null;
-    var parked = true;
-    const unpark = struct {
-        fn f(dd: *Data, k: *const buffer.Parked, on: *bool) void {
-            if (!on.*) return;
-            dd.buf.first = k.first;
-            dd.buf.stop = k.stop;
-            _ = dd.buf.parked.pop();
-            on.* = false;
-        }
-    }.f;
-    errdefer unpark(d, &keep, &parked);
+    const view = viewLines(w);
+    var keep: buffer.Parked = .{ .first = view.first, .stop = view.stop };
+    d.buf.parked.append(w.app.gpa, &keep) catch {
+        d.replaying = was;
+        return error.OutOfMemory;
+    };
+    // The data of a destroyed widget, and the buffer with it, stay until
+    // the outermost `App.leave`, and the caller is inside it.
+    defer {
+        const parked = &rawData(w).buf.parked;
+        _ = parked.swapRemove(std.mem.indexOfScalar(*buffer.Parked, parked.items, &keep).?);
+        setViewLines(w, .{ .first = keep.first, .stop = keep.stop });
+        rawData(w).replaying = was;
+    }
+    setViewLines(w, .{ .first = 0, .stop = null });
     var at: Pos = .{};
     for (group) |act| {
-        const n = buffer.countChars(act.text);
         // The inverse of an insert is a delete, and the inverse of a
         // delete is an insert. A redo applies the action itself.
         const ins = (act.kind == .delete) != redo;
@@ -1047,36 +1095,24 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
             // A wrapped command sees each edit of the undo, with the move
             // of the insert cursor and `see`, as in Tk (text.test 8.22).
             at = try replayVia(w, ins, act.pos, act.text);
-            if (!w.alive()) return true;
-        } else if (ins) {
-            at = try insertText(w, act.pos, act.text);
+            if (!w.live()) return null;
         } else {
-            deleteRange(w, act.pos, d.buf.forward(act.pos, n));
-            at = act.pos;
+            // A wrapped command can make the text shorter and end its
+            // own wrapping.
+            const p = data(w).buf.clamp(act.pos);
+            if (ins) {
+                at = try insertText(w, p, act.text);
+            } else {
+                deleteRange(w, p, data(w).buf.forward(p, buffer.countChars(act.text)));
+                at = p;
+            }
         }
         if (w.app.it.tcl9()) {
             try undoMarks(w, act);
-            if (!w.alive()) return true;
+            if (!w.live()) return null;
         }
     }
-    // The view of the peer comes back before the marks, the options, and
-    // the scroll use it.
-    unpark(d, &keep, &parked);
-    // `pop` gives the last action first, and the group goes on the other
-    // stack in that order, so the next `pop` gives it in the order of
-    // its first run: a redo inserts "A\n" before the "B\n" after it.
-    if (to.items.len > 0 and to.items[to.items.len - 1].kind != .sep) to.append(gpa, .{ .kind = .sep }) catch {};
-    for (group) |act| to.append(gpa, act) catch gpa.free(act.text);
-    to.append(gpa, .{ .kind = .sep }) catch {};
-    d.undo.last = .sep;
-    if (at.line < d.buf.first) at = d.buf.start();
-    if (at.line >= d.buf.lineCount()) at = d.buf.last();
-    d.buf.setMark("insert", at, null) catch {};
-    changed(w);
-    textview.see(w, at);
-    undoStackChanged(w);
-    w.app.historyChanged(w);
-    return true;
+    return at;
 }
 
 /// Sets the marks tk::undoMarkL<id> and tk::undoMarkR<id> of a step of an

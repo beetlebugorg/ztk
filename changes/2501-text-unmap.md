@@ -1,0 +1,1 @@
+- **`text` `window configure -window`** (ztk#2501): an `<Unmap>` binding of the old window can delete the embedded window.

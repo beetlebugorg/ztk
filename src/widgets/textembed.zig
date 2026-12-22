@@ -198,20 +198,19 @@ pub fn shiftInsert(w: *Widget, p: Pos, e: Pos) void {
     };
 }
 
-/// Removes the embeds from `a` to `z` and deletes their windows, before
-/// the delete of the range.
-pub fn deleteIn(w: *Widget, a: Pos, z: Pos) void {
+/// Removes the embeds from `a` to `z`, before the delete of the range.
+/// Their windows, of each peer, go in `gone`: the caller destroys them
+/// after the delete, because a Destroy binding is a script.
+pub fn deleteIn(w: *Widget, a: Pos, z: Pos, gone: *std.ArrayList(*Widget)) void {
     const d = text.data(w);
     var i: usize = 0;
     while (i < d.embeds.items.len) {
         const e = d.embeds.items[i];
         if (!e.pos.lt(a) and e.pos.lt(z)) {
             _ = d.embeds.orderedRemove(i);
-            // The window of each peer goes away with the embed. The
-            // destroy of one can run a script that destroys another.
-            while (e.clients.pop()) |cl| if (cl.win) |c| {
+            for (e.clients.items) |cl| if (cl.win) |c| {
                 unmanage(c);
-                widget.destroy(c);
+                gone.append(w.app.gpa, c) catch {};
             };
             e.free(w.app.gpa);
             continue;
@@ -456,7 +455,11 @@ fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     }
     if (p.image) |v| setText(gpa, &e.image, v) catch return error.OutOfMemory;
     if (p.name) |v| setText(gpa, &e.name, v) catch return error.OutOfMemory;
-    if (p.window) |v| try setWindow(w, e, v);
+    if (p.window) |v| {
+        try setWindow(w, e, v);
+        // The Unmap binding of the old window can delete the embed.
+        if (!w.live() or std.mem.indexOfScalar(*Embed, text.viewData(w).embeds.items, e) == null) return;
+    }
     // `-create` runs in each peer with no window of the embed.
     if (e.kind == .window and e.create.len > 0) for (text.viewData(w).sh.peers.items) |peer| {
         const cl = clientOf(e, peer);
@@ -665,7 +668,8 @@ fn setWindow(w: *Widget, e: *Embed, name: []const u8) ztcl.Error!void {
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
-    if (child.manager) |m| if (m != &manager) m.forget(child);
+    // A window has one manager, so it leaves another text too.
+    if (child.manager) |m| if (m != &manager or child.manager_data != @as(?*anyopaque, w)) m.forget(child);
     // A window in another embed, or in another peer, leaves it.
     for (text.viewData(w).embeds.items) |x| for (x.clients.items) |*o| if (o.win == child) {
         o.win = null;

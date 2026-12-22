@@ -1,0 +1,1 @@
+- **`event generate -warp`** (ztk#2501): a binding of the event can destroy the widget. The pointer then stays.

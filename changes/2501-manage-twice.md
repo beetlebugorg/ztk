@@ -1,0 +1,1 @@
+- **`wm manage` in a binding of `wm manage`** (ztk#2501): an `<Unmap>` binding that manages the same frame gives one window. It gave two entries, and `destroy` left one of them.
