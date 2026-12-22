@@ -694,6 +694,8 @@ test "treeview: Shift with an arrow goes on from the end of the cell range in 9.
     try expectEvals(&h, &.{
         .{ "c Shift-Down", "{{c x}} {c x}" },
         .{ "c Shift-Down", "{{c x} {d x}} {c x}" },
+        // Return with Control has no effect.
+        .{ "c Control-Return", "{{c x} {d x}} {c x}" },
         .{ "c Shift-Right", "{{c x} {c y} {d x} {d y}} {c x}" },
         .{ "c Down", "{{d x}} {d x}" },
         .{ ".t cellselection anchor {e y}; c Shift-Up", "{{d y} {e y}} {d x}" },
@@ -933,4 +935,63 @@ test "treeview: a double click that closes an item keeps the focus cell in 9.1 (
         \\update
     );
     try expectEvals(&h, &.{.{ "list [.t cellfocus] [.t cellselection] [.t item b -open]", "{b x} {{b x}} 0" }});
+}
+
+test "treeview: the range of Shift starts at the focus item after space in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(click_setup);
+    // The results of wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "click b; click d Shift-; k space", "{c d} b" },
+        .{ "k Shift-Down", "{b c} b" },
+        .{ "click b; click d Shift-; k Control-space Shift-Up", "{c d} b {a b} b" },
+        // Shift with space keeps the end of the range.
+        .{ "click b; click d Shift-; k Shift-space Shift-Down", "b b {b c d e} b" },
+        .{ ".t focus e; .t selection set {}; k space Shift-Down", "e e {e f} e" },
+    });
+}
+
+test "treeview: Left, Right, and Return with Control or Shift in 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(click_setup);
+    _ = try h.eval(
+        \\.t insert a end -id a1; .t insert a end -id a2; .t insert c end -id c1
+        \\foreach {e l} {Select S Open O Close C} {bind .t <<Treeview$e>> [list lappend ev $l]}
+        \\proc n {focus args} {.t item a -open 1; .t item c -open 0; .t focus $focus; .t selection set $focus; update; set o {}
+        \\  foreach i $args {set ::ev {}; event generate .t <$i>; update; lappend o [.t selection] [.t focus] $::ev}
+        \\  lappend o [.t item a -open] [.t item c -open]}
+    );
+    // Each step gives the selection, the focus item, and the events, and
+    // the end gives the open state of a and c, as wish 9.1.0 does.
+    try expectEvals(&h, &.{
+        .{ "n b Shift-Left", "b b S 1 0" },
+        .{ "n a Control-Left", "a a S 1 0" },
+        .{ "n a Control-Right", "a a S 1 0" },
+        .{ "n a2 Control-Left", "a2 a2 S 1 0" },
+        // A closed item hides the focus item: the key shows it.
+        .{ "n c1 Control-Left", "c1 c1 S 1 1" },
+        .{ "n c Control-Right", "c c S 1 0" },
+        .{ "n a Control-Return", "a a {} 1 0" },
+        .{ "n b Control-Return", "b b {} 1 0" },
+        .{ "n b Shift-Return", "b b S 1 0" },
+        .{ "n b Down Shift-Down Shift-Left Shift-Left", "c c S {c c1 d} c S {c c1 d} c S {c c1 d} c S 1 0" },
+        .{ "n b Down Shift-Down Control-Left Shift-Down", "c c S {c c1 d} c S c c S {c c1 d} c S 1 0" },
+        .{ "n b Down Shift-Right Shift-Right Shift-Down", "c c S c c {O S} {c c1} c S {c c1 d} c S 1 1" },
+        .{ "n a1 Up Shift-Right Control-Shift-Right Shift-Down", "a a S {a a1} a S {a a1} a S {a a1 a2} a S 1 0" },
+    });
+}
+
+test "treeview: a script that deletes the item at Shift with Right keeps the program (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(click_setup);
+    _ = try h.eval(".t insert c end -id c1; k Down Down; bind .t <<TreeviewOpen>> {.t delete c}");
+    try expectEvals(&h, &.{.{ "event generate .t <Shift-Right>; update; .t children {}", "a b d e f" }});
+    _ = try h.eval(".t insert d end -id d1; click d; bind .t <<TreeviewOpen>> {destroy .t}; event generate .t <Shift-Right>; update");
+    try expectEvals(&h, &.{.{ "winfo exists .t", "0" }});
 }

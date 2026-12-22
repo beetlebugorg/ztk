@@ -2709,6 +2709,9 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
         },
         .toggle => {
             if (disabled) return Value.empty;
+            // Return with Control has no effect at 9.1.
+            const state: i64 = if (argv.len > 3) try it.int(argv[3]) else 0;
+            if (it.tcl9() and state & nav9.control_mask != 0) return Value.empty;
             if (it.tcl9() and nav9.cellMode(w)) {
                 // Return goes to the cell below at 9.1.
                 _ = try nav9.key(w, it, "down", 0);
@@ -2748,6 +2751,11 @@ fn cmdTreeview(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (nine) _ = see(w, f);
             repaint(w);
             setSel(w, f, !f.sel);
+            // At 9.1 the next range starts at the focus item.
+            if (nine) {
+                d.anchor = f;
+                d.range_end = f;
+            }
         },
         .key => {
             if (argv.len < 4 or disabled) return Value.empty;
@@ -2839,6 +2847,16 @@ pub fn toggle(w: *Widget, item: *Item) ztcl.Error!void {
         setOpen(w, item, false);
         _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewClose>>{s}", .{ path_s, try dataArg(it, id) }));
     }
+}
+
+/// Opens a closed item and keeps the focus item.
+pub fn openAt(w: *Widget, item: *Item) ztcl.Error!void {
+    const it = w.app.it;
+    const id = try it.alloc().dupe(u8, item.id);
+    _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "event generate {{{s}}} <<TreeviewOpen>>{s}", .{ try it.alloc().dupe(u8, w.path), try dataArg(it, id) }));
+    if (!w.alive()) return;
+    const again = data(w).items.get(id) orelse return;
+    setOpen(w, again, true);
 }
 
 /// ` -data ID` for a virtual event of Tk 9.1, as a list word.
@@ -2949,7 +2967,7 @@ pub fn register(app: *App) !void {
         \\bind Treeview <Key-End> {::ztk::priv::treeview key %W end %s}
         \\bind Treeview <Key-Prior> {%W yview scroll -1 pages}
         \\bind Treeview <Key-Next> {%W yview scroll 1 pages}
-        \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W}
+        \\bind Treeview <Key-Return> {::ztk::priv::treeview toggle %W %s}
         \\bind Treeview <Key-space> {::ztk::priv::treeview space %W %s}
         \\bind Treeview <MouseWheel> {%W yview scroll [expr {-%D / 40.0}] units}
         \\bind Treeview <TouchpadScroll> {lassign [tk::PreciseScrollDeltas %D] dx dy; if {$dx != 0} {%W xview scroll [expr {-$dx}] pixels}; if {$dy != 0} {%W yview scroll [expr {-$dy}] pixels}}
