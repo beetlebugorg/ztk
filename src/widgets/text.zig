@@ -1122,7 +1122,11 @@ pub fn undoStep(w: *Widget, redo: bool) ztcl.Error!bool {
     const from = if (redo) &u.redo else &u.undo;
     const to = if (redo) &u.undo else &u.redo;
     const has = if (redo) u.canRedo() else u.canUndo();
-    if (!has) return false;
+    if (!has) {
+        // As in Tk, a redo with no step ends the compound action.
+        if (redo and recordingOn(w)) u.separator(gpa) catch return error.OutOfMemory;
+        return false;
+    }
     const group = undo_mod.Stack.pop(from, gpa) catch return error.OutOfMemory;
     var moved = false;
     defer {
@@ -1421,8 +1425,6 @@ fn cmdEdit(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
         },
         3, 6 => {
             if (!recordingOn(w)) return Value.empty;
-            // As in Tk, a redo with no step ends the compound action.
-            if (which == 3 and !d.undo.canRedo()) d.undo.separator(gpa) catch return error.OutOfMemory;
             if (!try undoStep(w, which == 3)) return it.fail("nothing to {s}", .{if (which == 3) "redo" else "undo"});
             if (it.tcl9() and w.alive()) return undoRanges(w);
             return Value.empty;

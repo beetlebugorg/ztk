@@ -724,6 +724,23 @@ pub const Buffer = struct {
     fn orderMoved(b: *Buffer, a: Pos, z: Pos) void {
         const lo = b.seq;
         const hi = b.seq_hi;
+        var moved: std.ArrayList(*Mark) = .empty;
+        defer moved.deinit(b.gpa);
+        const listed = for (b.marks.values()) |*m| {
+            if (m.pos.lt(a) or z.lt(m.pos)) continue;
+            if (m.gravity == .right and m.pos.eql(z)) continue;
+            moved.append(b.gpa, m) catch break false;
+        } else true;
+        if (listed) {
+            std.mem.sort(*Mark, moved.items, {}, struct {
+                fn less(_: void, x: *Mark, y: *Mark) bool {
+                    return markLess(x.*, y.*);
+                }
+            }.less);
+            for (moved.items) |m| b.orderSet(m);
+            return;
+        }
+        // With no memory for the list, each pass finds the next mark.
         while (true) {
             var best: ?*Mark = null;
             for (b.marks.values()) |*m| {
