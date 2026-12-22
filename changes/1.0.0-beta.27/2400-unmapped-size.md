@@ -1,0 +1,2 @@
+<!-- area: Compatibility -->
+- **The coordinates of a widget before its map** (ztk#2400): A widget that was never mapped is 1 by 1, as in Tk, and its coordinates follow: `coords` of a classic scale, `xcoord` and `get` of a ttk::toggleswitch, and `bbox` of an entry give the values of wish. A path such as `1.5` reports its parent `1` as a missing window; `image types` gives `photo bitmap` in the order of wish; and `-width` of a ttk::toggleswitch has an empty default at 9.1.
