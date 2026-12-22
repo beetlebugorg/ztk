@@ -813,7 +813,7 @@ fn requestAnswer(w: *Widget, fields: []const u8, ans: *engine.Answer) void {
         ztcl.value.appendElement(a, &dict, parts.next() orelse "", false) catch return;
     }
     const arg: Value = .{ .str = dict.items };
-    const words = if (options.get(w, "-request").held) |hv| a.dupe(Value, &.{ hv, arg }) catch return else commandWords(it, cmd, &.{arg}) catch return;
+    const words = if (options.commandOf(options.get(w, "-request"))) |hv| a.dupe(Value, &.{ hv, arg }) catch return else commandWords(it, cmd, &.{arg}) catch return;
     const saved = it.result;
     defer it.result = saved;
     const res = callGlobal(app, words) catch |e| return app.backgroundError(e);
@@ -894,7 +894,7 @@ fn navigate(w: *Widget, target: []const u8) bool {
     const a = it.alloc();
     const where: Value = .{ .str = a.dupe(u8, target) catch return false };
     // A command value of ztcl is the first word as it is (ztk#2247).
-    const words = if (options.get(w, "-navigate").held) |v| a.dupe(Value, &.{ v, where }) catch return false else commandWords(it, cmd, &.{where}) catch return false;
+    const words = if (options.commandOf(options.get(w, "-navigate"))) |v| a.dupe(Value, &.{ v, where }) catch return false else commandWords(it, cmd, &.{where}) catch return false;
     const res = callGlobal(app, words) catch |e| {
         app.backgroundError(e);
         return false;
