@@ -1969,3 +1969,54 @@ test "text: an insert with newlines into a view on the line after the last newli
     try std.testing.expectEqualStrings("{a\n} 2.0", try h.eval("list [.c get 1.0 end] [.c index end]"));
     try std.testing.expectEqualStrings("{} 1.0", try h.eval("list [.h get 1.0 end] [.h index end]"));
 }
+
+test "kerning index: each pair of Latin glyphs kerns as the searches give" {
+    const gpa = t.allocator;
+    // The code points of Basic Latin, Latin-1, and Latin Extended-A.
+    var cps: [0x180 - 0x20]u21 = undefined;
+    for (&cps, 0..) |*c, i| c.* = @intCast(0x20 + i);
+    const v = try ttf.Face.initVariable(variable);
+    var at: [4]i16 = undefined;
+    v.axes.normalize(&.{ std.math.nan(f64), 700 }, &at);
+    const Case = struct { face: ttf.Face, coords: []const i16 };
+    const cases = [_]Case{
+        .{ .face = try ttf.Face.init(regular), .coords = &.{} },
+        .{ .face = try ttf.Face.init(bold), .coords = &.{} },
+        .{ .face = v, .coords = &.{} },
+        .{ .face = v, .coords = at[0..2] },
+    };
+    for (cases) |c| {
+        var ix = try ttf.KernIndex.build(gpa, &c.face);
+        defer ix.deinit(gpa);
+        var kerned: usize = 0;
+        for (cps) |a| {
+            const l = c.face.glyphIndex(a);
+            if (l == 0) continue;
+            for (cps) |b| {
+                const r = c.face.glyphIndex(b);
+                if (r == 0) continue;
+                const want: f32 = if (c.coords.len > 0) c.face.kerningAt(l, r, c.coords) else @floatFromInt(c.face.kerning(l, r));
+                const got = c.face.kerningIndexed(&ix, l, r, c.coords);
+                if (want != got) std.debug.print("{u}{u}: want {d} got {d}\n", .{ a, b, want, got });
+                try t.expectEqual(want, got);
+                if (want != 0) kerned += 1;
+            }
+        }
+        try t.expect(kerned > 1000);
+    }
+}
+
+test "kerning index: a font measures with the index as with the searches" {
+    var fonts = try font_mod.Fonts.init(t.allocator);
+    defer fonts.deinit();
+    for ([_]u16{ 400, 700 }) |w| {
+        const f = try fonts.get(.{ .family = "Inter", .size = 13, .weight = w }, 1);
+        try t.expect(f.kern_index != null);
+        const text = "AVATAR Tyo LT Wa. Fa, y. r, \u{c5}V \u{153}T";
+        const indexed = shape_mod.measure(&fonts, f, text);
+        f.kern_index = null;
+        f.kern_cache = @splat(.{});
+        fonts.clearWidths();
+        try t.expectEqual(shape_mod.measure(&fonts, f, text), indexed);
+    }
+}
