@@ -371,3 +371,33 @@ test "notebook: with Tcl 9.1 a -textangle of the style of the tabs turns their l
     _ = try h.eval("ttk::style configure M.TNotebook.Tab -textangle {}; update");
     try t.expectEqual(flat, try h.app.it.int(try h.app.it.eval("winfo height .nb")));
 }
+
+test "notebook: a disabled tab is not the current tab (#2503)" {
+    // The steps of wish: the next normal tab, then the one before, else none.
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("proc nb args {destroy .n; ttk::notebook .n; pack .n; foreach i {a b c d} {.n add [frame .n.$i -width 50 -height 50] -text $i}; update; foreach s $args {eval .n $s}; .n select}");
+        try expectEvals(&h, &.{
+            .{ "nb {select 1} {tab 1 -state disabled}", ".n.c" },
+            .{ "list [winfo ismapped .n.b] [winfo ismapped .n.c]", "0 1" },
+            .{ "nb {select 3} {tab 3 -state disabled}", ".n.c" },
+            .{ "nb {select 1} {tab 1 -state hidden}", ".n.c" },
+            .{ "nb {select 1} {tab 2 -state disabled} {forget 1}", ".n.d" },
+            .{ "nb {select 1} {tab 2 -state disabled} {hide 1}", ".n.d" },
+            .{ "nb {select 3} {tab 2 -state disabled} {forget 3}", ".n.b" },
+            .{ "nb {tab 1 -state disabled} {tab 2 -state disabled} {tab 3 -state disabled} {tab 0 -state disabled}", "" },
+            .{ "winfo ismapped .n.a", "0" },
+            // A tab that is normal again is not selected.
+            .{ ".n tab 1 -state normal; .n select", "" },
+            .{ "nb {select 1} {tab 1 -state disabled} {tab 1 -state normal}", ".n.c" },
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.a] -state disabled; .n select", "" },
+            .{ ".n add [frame .n.b]; .n select", ".n.b" },
+            // wish selects the first tab here, and its state is normal: a
+            // difference in docs/differences.md.
+            .{ "destroy .n; ttk::notebook .n; .n add [frame .n.a] -state hidden; list [.n select] [.n tab 0 -state]", "{} hidden" },
+        });
+    }
+}

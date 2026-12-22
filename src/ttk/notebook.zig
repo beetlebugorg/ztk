@@ -602,12 +602,12 @@ fn selectAt(w: *Widget, i: ?usize) void {
     queueChanged(w);
 }
 
-/// The nearest tab to `i` that is not hidden: `i` itself, then after, then before.
+/// The nearest normal tab to `i`: `i` itself, then after, then before.
 fn nearest(d: *const Data, i: usize) ?usize {
     var k = i;
-    while (k < d.tabs.items.len) : (k += 1) if (d.tabs.items[k].state != .hidden) return k;
+    while (k < d.tabs.items.len) : (k += 1) if (d.tabs.items[k].state == .normal) return k;
     k = @min(i, d.tabs.items.len);
-    while (k > 0) : (k -= 1) if (d.tabs.items[k - 1].state != .hidden) return k - 1;
+    while (k > 0) : (k -= 1) if (d.tabs.items[k - 1].state == .normal) return k - 1;
     return null;
 }
 
@@ -633,9 +633,11 @@ fn removeTab(w: *Widget, i: usize) void {
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
 }
 
-fn hideTab(w: *Widget, i: usize) void {
+/// Hides or disables a tab. When it is the current tab, the nearest normal
+/// tab is the current one, or none.
+fn turnOff(w: *Widget, i: usize, state: TabState) void {
     const d = data(w);
-    d.tabs.items[i].state = .hidden;
+    d.tabs.items[i].state = state;
     if (d.current != null and d.current.? == i) {
         if (nearest(d, i)) |n| selectAt(w, n) else {
             d.current = null;
@@ -913,8 +915,8 @@ fn applyTab(w: *Widget, t: *Tab, o: TabOptions) error{OutOfMemory}!void {
     if (o.compound) |v| try setOwned(app, &t.compound, v);
     if (o.underline) |v| t.underline = v;
     if (o.state) |st| {
-        if (st == .hidden) {
-            if (indexOf(data(w), t.w)) |idx| hideTab(w, idx) else t.state = .hidden;
+        if (st != .normal) {
+            if (indexOf(data(w), t.w)) |idx| turnOff(w, idx, st) else t.state = st;
         } else t.state = st;
     }
     w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
@@ -1119,7 +1121,7 @@ fn canManage(nb: *Widget, page: *Widget) bool {
 
 /// Adds `page` as the last page, with the tab `opts`. A page of the
 /// notebook keeps its place, takes `opts`, and shows its tab again when
-/// it was hidden. The first page that shows is selected.
+/// it was hidden. The first page with a normal tab is selected.
 pub fn add(nb: *Widget, page: *Widget, opts: TabOptions) Error!void {
     const d = try check(nb);
     if (indexOf(d, page)) |i| {
@@ -1148,7 +1150,7 @@ pub fn insert(nb: *Widget, at: usize, page: *Widget, opts: TabOptions) Error!voi
         else => error.CannotManage,
     };
     try applyTab(nb, t, opts);
-    if (d.current == null and t.state != .hidden) selectAt(nb, indexOf(d, page).?);
+    if (d.current == null and t.state == .normal) selectAt(nb, indexOf(d, page).?);
 }
 
 /// Takes `page` out of the notebook. The widget stays, hidden.
@@ -1160,7 +1162,7 @@ pub fn forget(nb: *Widget, page: *Widget) Error!void {
 /// Hides the tab of `page`. `add` shows it again.
 pub fn hide(nb: *Widget, page: *Widget) Error!void {
     const d = try check(nb);
-    hideTab(nb, indexOf(d, page) orelse return error.NotAPage);
+    turnOff(nb, indexOf(d, page) orelse return error.NotAPage, .hidden);
 }
 
 /// Shows `page`, as a click on its tab does.

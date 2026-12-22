@@ -1,0 +1,1 @@
+- **`ttk::notebook` disabled tab** (ztk#2503): when the current tab gets `-state disabled`, or a tab is added with it, the notebook selects the next normal tab, then the one before it, else none. A disabled tab was the current tab before.
