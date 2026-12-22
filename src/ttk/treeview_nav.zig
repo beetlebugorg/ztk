@@ -6,10 +6,9 @@
 //! Control-Home and Control-End go to the first and the last row. A move
 //! selects the new focus. With Shift the focus stays, the move starts at
 //! the end of the last range, and the selection is the range from the
-//! anchor to the row of the move; Shift-Home and Shift-End reach the first
-//! and the last item of the top level. With no anchor, Shift has no
-//! effect. Up in the first row and Down in the last row change nothing.
-//! With no focus item, a move starts at the first row.
+//! anchor to the row of the move. With no anchor, Shift has no effect. Up
+//! in the first row and Down in the last row change nothing. With no
+//! focus item, a move starts at the first row.
 //!
 //! With `-selecttype cell` the same keys move the focus cell: Left and
 //! Right go one shown column, Home and End go to the first and the last
@@ -63,21 +62,14 @@ fn sibling(item: *Item, last: bool) *Item {
     return pick orelse item;
 }
 
-/// The first or the last item of the top level that shows.
-fn topItem(item: *Item, last: bool) *Item {
-    var top = item;
-    while (top.parent) |p| : (top = p) if (p.parent == null) break;
-    return sibling(top, last);
-}
-
 /// The row of a move from row `at`, or null for a key that does not move.
-fn target(w: *Widget, rs: []const *Item, at: usize, name: []const u8, ctrl: bool, shift: bool) ?usize {
+fn target(w: *Widget, rs: []const *Item, at: usize, name: []const u8, ctrl: bool) ?usize {
     const eq = std.mem.eql;
     const n = rs.len;
     if (eq(u8, name, "up")) return if (ctrl) page(w, n)[0] else if (at > 0) at - 1 else 0;
     if (eq(u8, name, "down")) return if (ctrl) page(w, n)[1] else @min(at + 1, n - 1);
-    if (eq(u8, name, "home")) return if (ctrl) 0 else std.mem.indexOfScalar(*Item, rs, if (shift) topItem(rs[at], false) else sibling(rs[at], false)) orelse at;
-    if (eq(u8, name, "end")) return if (ctrl) n - 1 else std.mem.indexOfScalar(*Item, rs, if (shift) topItem(rs[at], true) else sibling(rs[at], true)) orelse at;
+    if (eq(u8, name, "home")) return if (ctrl) 0 else std.mem.indexOfScalar(*Item, rs, sibling(rs[at], false)) orelse at;
+    if (eq(u8, name, "end")) return if (ctrl) n - 1 else std.mem.indexOfScalar(*Item, rs, sibling(rs[at], true)) orelse at;
     return null;
 }
 
@@ -123,7 +115,7 @@ pub fn key(w: *Widget, it: *ztcl.Interp, name: []const u8, state: i64) ztcl.Erro
     var at = if (d.focus) |f| std.mem.indexOfScalar(*Item, rs, f) orelse return true else 0;
     if (extend) at = std.mem.indexOfScalar(*Item, rs, d.range_end orelse d.anchor.?) orelse
         std.mem.indexOfScalar(*Item, rs, d.anchor.?) orelse at;
-    const to = target(w, rs, at, name, ctrl, extend) orelse return false;
+    const to = target(w, rs, at, name, ctrl) orelse return false;
     if (to == at and updown and !ctrl) return true;
     const item = rs[to];
     _ = tv.see(w, item);
@@ -188,15 +180,28 @@ fn cellKey(w: *Widget, it: *ztcl.Interp, name: []const u8, ctrl: bool, shift: bo
 }
 
 /// Selects the cells of the rectangle from one cell to another, in the
-/// shown rows and columns.
+/// shown columns. The rows are those of `treeview.selectRange`: a closed
+/// item before the last row has the hidden items below it.
 fn selectRect(w: *Widget, a: std.mem.Allocator, rs: []const *Item, cols: []const usize, from: Cell, to: Cell) !void {
     const r1 = std.mem.indexOfScalar(*Item, rs, from.item) orelse return;
     const r2 = std.mem.indexOfScalar(*Item, rs, to.item) orelse return;
     const c1 = std.mem.indexOfScalar(usize, cols, from.col) orelse return;
     const c2 = std.mem.indexOfScalar(usize, cols, to.col) orelse return;
     var out: std.ArrayList(Cell) = .empty;
-    for (rs[@min(r1, r2) .. @max(r1, r2) + 1]) |x| for (cols[@min(c1, c2) .. @max(c1, c2) + 1]) |k| try out.append(a, .{ .item = x, .col = k });
+    const span = cols[@min(c1, c2) .. @max(c1, c2) + 1];
+    const last = @max(r1, r2);
+    for (rs[@min(r1, r2) .. last + 1], @min(r1, r2)..) |x, i| {
+        for (span) |k| try out.append(a, .{ .item = x, .col = k });
+        if (i < last and !x.open) try cellsBelow(a, &out, x, span);
+    }
     try sel9.selectCells(w, out.items);
+}
+
+fn cellsBelow(a: std.mem.Allocator, out: *std.ArrayList(Cell), item: *Item, span: []const usize) !void {
+    for (item.children.items) |c| {
+        for (span) |k| try out.append(a, .{ .item = c, .col = k });
+        try cellsBelow(a, out, c, span);
+    }
 }
 
 pub const Click = enum { set, extend, toggle };

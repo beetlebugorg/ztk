@@ -412,6 +412,9 @@ test "ttk: the keys of the tree view move items and cells as in Tk 9.1" {
     _ = try h.eval(".t selection set a2; .t selection anchor a2; .t focus a2; k down 1");
     try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
     _ = try h.eval("k end 1");
+    // The end of the range is a3, the last sibling, as in wish 9.1.0.
+    try t.expectEqualStrings("a2 {a2 a3}", try h.eval("list [.t focus] [.t selection]"));
+    _ = try h.eval("k end 5");
     try t.expectEqualStrings("a2 {a2 a3 b}", try h.eval("list [.t focus] [.t selection]"));
     // The cells.
     _ = try h.eval(".t configure -selecttype cell; .t cellfocus {a1 x}; k right");
