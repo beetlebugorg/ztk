@@ -84,12 +84,21 @@ test "titlebar: a press on each part sends its request" {
     var h: Harness = undefined;
     try start(&h);
     defer h.deinit();
-    const l = titlebar.Layout.of(400, barH(&h), true, .{});
+    const l = titlebar.Layout.of(400, barH(&h), true, .{}, .parse(titlebar.default_layout));
     // A press on the title starts a move, and the widgets do not see it.
     _ = try h.eval("set got {}; bind . <ButtonPress> {lappend got %W}");
     h.head.pointerMove(h.win, 200, 15);
     h.head.pointerButton(h.win, 1, true);
+    try h.update();
+    // The move starts after a drag of 8 pixels.
+    try t.expectEqual(@as(?plat.WindowAction, null), lastAction(&h));
+    h.head.pointerMove(h.win, 204, 15);
+    try h.update();
+    try t.expectEqual(@as(?plat.WindowAction, null), lastAction(&h));
+    h.head.pointerMove(h.win, 210, 15);
+    try h.update();
     h.head.pointerButton(h.win, 1, false);
+    h.head.pointerMove(h.win, 200, 15);
     try h.update();
     try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
     try t.expectEqualStrings("", try h.eval("set got"));
@@ -173,7 +182,7 @@ test "titlebar: the close button runs WM_DELETE_WINDOW" {
     try start(&h);
     defer h.deinit();
     _ = try h.eval("set closed 0; wm protocol . WM_DELETE_WINDOW {set closed 1}");
-    const l = titlebar.Layout.of(400, barH(&h), true, .{});
+    const l = titlebar.Layout.of(400, barH(&h), true, .{}, .parse(titlebar.default_layout));
     const close = l.buttons[@backingInt(titlebar.Button.close)].?;
     h.head.click(h.win, @floatFromInt(close.x + 12), @floatFromInt(close.y + 12));
     try h.update();
@@ -246,7 +255,7 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     try t.expect(bh >= bh0);
     var buf: [16]u8 = undefined;
     try t.expectEqualStrings(try std.fmt.bufPrint(&buf, "{d}", .{bh}), try h.eval("winfo y .f"));
-    const l = titlebar.Layout.of(400, bh, true, .{});
+    const l = titlebar.Layout.of(400, bh, true, .{}, .parse(titlebar.default_layout));
     const right = try std.fmt.parseInt(i32, try h.eval("expr {[winfo x .titlebar] + [winfo width .titlebar]}"), 10);
     try t.expect(right <= l.buttons[@backingInt(titlebar.Button.minimize)].?.x);
     // A press on the widget reaches it, and the window does not move.
@@ -263,6 +272,7 @@ test "titlebar: widgets of ztk::titlebar go in the drawn bar" {
     h.head.advance(1000);
     h.head.pointerMove(h.win, 200, 5);
     h.head.pointerButton(h.win, 1, true);
+    h.head.pointerMove(h.win, 212, 5);
     h.head.pointerButton(h.win, 1, false);
     try h.update();
     try t.expectEqual(plat.WindowAction.move, lastAction(&h).?);
