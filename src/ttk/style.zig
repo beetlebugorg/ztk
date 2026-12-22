@@ -35,6 +35,7 @@ const std = @import("std");
 const themes = @import("../themes/themes.zig");
 const ztcl = @import("ztcl");
 const geom = @import("../base/geom.zig");
+const num = @import("../base/num.zig");
 const options = @import("../options.zig");
 const style_mod = @import("../style.zig");
 const App = @import("../app.zig").App;
@@ -589,7 +590,8 @@ fn declOf(it: *ztcl.Interp, a: std.mem.Allocator, st: []const u8, opt: []const u
                 bold = true;
             };
         }
-        const px: i32 = if (size < 0) -size else @divTrunc(size * 4 + 1, 3);
+        const size64: i64 = size;
+        const px = num.px(if (size < 0) -size64 else @divTrunc(size64 * 4 + 1, 3));
         if (!validIdent(std.mem.trim(u8, fam, " ")) and std.mem.indexOfAny(u8, fam, "\";{}") != null) return null;
         return .{ .part = "", .text = try std.fmt.allocPrint(a, "font-family: \"{s}\"; font-size: {d}px; font-weight: {s};", .{ fam, px, if (bold) "700" else "400" }) };
     }
@@ -1239,9 +1241,10 @@ fn imageOptions(app: *App, it: *ztcl.Interp, args: []const Value, e: *ImageEleme
     e.sticky = try app.gpa.dupe(u8, sticky);
 }
 
+/// A number in the pixel range, or -1 for a bad number.
 fn intOf(it: *ztcl.Interp, v: Value) i32 {
     const t = it.str(v) catch return -1;
-    return std.fmt.parseInt(i32, std.mem.trim(u8, t, " \t\n"), 0) catch -1;
+    return num.px(std.fmt.parseInt(i32, std.mem.trim(u8, t, " \t\n"), 0) catch return -1);
 }
 
 /// Left, top, right, and bottom from 1 to 4 numbers: a missing bottom is
@@ -1570,7 +1573,7 @@ pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
         st: []const u8,
         fn number(c: @This(), opt: []const u8) i32 {
             const v = (lookup(c.app, c.st, opt, 0) catch null) orelse return 0;
-            return std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch 0;
+            return num.px(std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch return 0);
         }
         pub fn element(c: @This(), name: []const u8) ?layoutsize.ElementSize {
             if (findImage(data(c.app), name)) |e| {
