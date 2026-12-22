@@ -19146,7 +19146,7 @@
 9.1		ttk::treeview .w -yscrollcommand {}	crc:1619565830	same
 9.1	ttk::treeview	.w cget -yscrollcommand	crc:4291182041	same
 9.1	ttk::treeview	.w	crc:1515532442	same
-9.1	ttk::treeview	.w configure	0 crc:739:472386552 {}	differs
+9.1	ttk::treeview	.w configure	0 crc:741:914758099 {}	differs
 9.1	ttk::treeview	.w no_such_subcommand	1 crc:409:2906136602 {TCL LOOKUP INDEX command no_such_subcommand}	extension
 9.1	ttk::treeview	.w insert	crc:2627073521	same
 9.1	ttk::treeview	.w insert {}	crc:2627073521	same

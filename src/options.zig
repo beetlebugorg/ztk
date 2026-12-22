@@ -926,13 +926,34 @@ fn item(it: *ztcl.Interp, w: *Widget, i: usize) ztcl.Error!ztcl.Value {
         const to = if (w.class.synonym_db_name) w.class.specs[try resolve(it, w.class.specs, i)].db_name else sp.target;
         return ztcl.value.newList(a, &.{ .{ .str = sp.name }, .{ .str = to } });
     }
+    const default = sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it);
     return ztcl.value.newList(a, &.{
         .{ .str = sp.name },
         .{ .str = sp.db_name },
         .{ .str = sp.db_class },
-        .{ .str = sp.listed_default orelse classicOf(w, sp) orelse defaultOf(sp, it) },
-        .{ .str = try a.dupe(u8, try textOf(w, it, i)) },
+        if (isTextDefault(w, it, sp)) .{ .str = default } else try numberOr(w, it, sp, default),
+        try valueOf(w, it, i),
     });
+}
+
+/// The value of option `i` (not a synonym), as `cget` and `configure`
+/// give it. Its string form is `textOf`, and its type is the type of the
+/// object of Tk, so that an embedder that reads the type (`_tkinter` of
+/// Python) gets a number for a number (ztk#885).
+fn valueOf(w: *Widget, it: *ztcl.Interp, i: usize) ztcl.Error!Value {
+    const sp = w.class.specs[i];
+    if (w.class.cget_value) |f| if (f(w, sp.name)) |v| return v;
+    // A command value keeps its command in the value of `cget`, so that
+    // `{*}[$w cget -command] moveto 0.5` runs it (ztk#2247).
+    if (w.opts[i].held) |v| return v;
+    return numberOr(w, it, sp, try it.alloc().dupe(u8, try textOf(w, it, i)));
+}
+
+/// `text` as the number that Tk gives for the option, else as text.
+/// `text` lives as long as the result.
+fn numberOr(w: *const Widget, it: *ztcl.Interp, sp: Spec, text: []const u8) ztcl.Error!Value {
+    if (isText(w, it, sp)) return .{ .str = text };
+    return typed(it, sp.type, text) orelse .{ .str = text };
 }
 
 /// True for the word `-all` of `configure -all`, in a class with no
@@ -977,25 +998,38 @@ pub fn configure(w: *Widget, it: *ztcl.Interp, args: []const ztcl.Value) ztcl.Er
 
 /// `path cget option`
 pub fn cget(w: *Widget, it: *ztcl.Interp, name: ztcl.Value) ztcl.Error!ztcl.Value {
-    const specs = w.class.specs;
-    const i = try findFor(w, it, try it.str(name));
-    if (w.class.cget_value) |f| if (f(w, specs[i].name)) |v| return v;
-    // A command value keeps its command in the value of `cget`, so that
-    // `{*}[$w cget -command] moveto 0.5` runs it (ztk#2247).
-    if (w.opts[i].held) |v| return v;
-    const text = try textOf(w, it, i);
-    if (!w.class.ttk and textClass(w.class.tk_class)) return .{ .str = try it.alloc().dupe(u8, text) };
-    return typed(it, specs[i].type, text) orelse .{ .str = try it.alloc().dupe(u8, text) };
+    return valueOf(w, it, try findFor(w, it, try it.str(name)));
 }
 
-/// True for a classic class whose options Tk 8.6 gives as text, not as
-/// numbers: the canvas, the scrollbar, and the menubutton. The tkinter
-/// tests of CPython check this difference.
-fn textClass(class: []const u8) bool {
-    for ([_][]const u8{ "Canvas", "Scrollbar", "Menubutton" }) |c| {
-        if (std.mem.eql(u8, c, class)) return true;
-    }
-    return false;
+/// True for an option that Tk gives as text and not as a number: each
+/// option of the canvas and of the scrollbar, whose older option table
+/// (Tk_ConfigureWidget) makes a new string, and `-width` and `-height` of
+/// the menubutton of Tk 8.6, which are strings there. `wish` 8.6.16 and
+/// 9.1.0 show this with `tcl::unsupported::representation`.
+fn isText(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
+    if (oldConfig(w)) return true;
+    if (it.tcl9() or w.class.ttk or !std.mem.eql(u8, w.class.tk_class, "Menubutton")) return false;
+    return std.mem.eql(u8, sp.name, "-width") or std.mem.eql(u8, sp.name, "-height");
+}
+
+/// True for an option whose default is text in the list of `configure`,
+/// though its value is a number. `wish` 8.6.16 and 9.1.0 show this with
+/// `tcl::unsupported::representation`.
+fn isTextDefault(w: *const Widget, it: *const ztcl.Interp, sp: Spec) bool {
+    const class = w.class.tk_class;
+    const names: []const []const u8 = if (w.class.ttk)
+        (if (it.tcl9() and std.mem.eql(u8, class, "TScale")) &.{"-length"} else return false)
+    else if (std.mem.eql(u8, class, "Text"))
+        &.{ "-autoseparators", "-maxundo", "-undo" }
+    else if (!it.tcl9())
+        return false
+    else if (std.mem.eql(u8, class, "Scale"))
+        &.{ "-length", "-sliderlength", "-width" }
+    else if (std.mem.eql(u8, class, "Panedwindow"))
+        &.{ "-handlepad", "-handlesize", "-sashwidth" }
+    else
+        return false;
+    return matchExact(sp.name, names) != null;
 }
 
 /// "ambiguous" when `text` is the start of two or more of `words`, as
@@ -1020,13 +1054,15 @@ fn badWord(text: []const u8, words: []const []const u8) []const u8 {
     return if (n >= 2) "ambiguous" else "bad";
 }
 
-/// The value of an option of type int, pixels, or double as a number,
+/// The value of an option of type int, pixels, boolean, or double as a number,
 /// as Tk gives the object of the option, so an embedder that reads the
 /// type of the result (Python's `_tkinter`) gets a number. Only a text
 /// that the number gives back with no change is a number, so the string
-/// form stays the same: `5` is an int, `1c` and `1.50` stay text.
+/// form stays the same: `5` is an int, `1c` and `1.50` stay text. A
+/// boolean is the int 0 or 1, as Tk keeps it.
 fn typed(it: *ztcl.Interp, t: Type, text: []const u8) ?ztcl.Value {
     switch (t) {
+        .boolean => return if (text.len == 1 and (text[0] == '0' or text[0] == '1')) .{ .int = text[0] - '0' } else null,
         .int, .pixels => {
             const n = std.fmt.parseInt(i64, text, 10) catch return null;
             var buf: [24]u8 = undefined;

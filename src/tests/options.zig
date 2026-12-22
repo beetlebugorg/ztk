@@ -311,3 +311,93 @@ test "options: the error of a write trace does not reach a scale" {
         \\lappend out [.t cget -value] [catch {.t set 4}] [.t get] $u
     ));
 }
+
+/// The kind of the value of `script`, from the tag of the `Value`, and
+/// its text.
+fn kindOf(h: *Harness, script: []const u8) ![]const u8 {
+    const v = try h.it.eval(script);
+    const kind = switch (v) {
+        .int => "int",
+        .double => "double",
+        .list => "list",
+        else => "text",
+    };
+    return std.fmt.allocPrint(h.it.alloc(), "{s} {s}", .{ kind, try h.it.str(v) });
+}
+
+/// One option: the command of the widget, the option, a script that gives
+/// its value or "" for the default, and the kind and the text of `cget` in
+/// Tcl 8.6 mode and in Tcl 9.1 mode.
+const Kind = struct { []const u8, []const u8, []const u8, []const u8, []const u8 };
+
+fn expectKinds(rows: []const Kind) !void {
+    inline for (.{ .v8_6, .v9_1 }, 0..) |version, k| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(version);
+        for (rows) |r| {
+            const want = if (k == 0) r[3] else r[4];
+            var buf: [400]u8 = undefined;
+            errdefer std.debug.print("{s} {s} {s} at {s}\n", .{ r[0], r[1], r[2], @tagName(version) });
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "destroy .w; {s} .w", .{r[0]}));
+            if (r[2].len > 0) _ = try h.eval(try std.fmt.bufPrint(&buf, ".w configure {s} [{s}]", .{ r[1], r[2] }));
+            try t.expectEqualStrings(want, try kindOf(&h, try std.fmt.bufPrint(&buf, ".w cget {s}", .{r[1]})));
+            // The option alone and the full list give the same value.
+            try t.expectEqualStrings(want, try kindOf(&h, try std.fmt.bufPrint(&buf, "lindex [.w configure {s}] 4", .{r[1]})));
+            try t.expectEqualStrings(want, try kindOf(&h, try std.fmt.bufPrint(&buf, "lindex [lsearch -inline -index 0 [.w configure] {s}] 4", .{r[1]})));
+        }
+    }
+}
+
+// The kinds of the tests below are the types that
+// `tcl::unsupported::representation` gives in `wish` 8.6.16 and 9.1.0.
+test "options: a boolean and an integer are numbers in cget and configure (ztk#885)" {
+    try expectKinds(&.{
+        .{ "listbox", "-exportselection", "", "int 1", "int 1" },
+        .{ "listbox", "-setgrid", "string cat yes", "int 1", "int 1" },
+        .{ "text", "-undo", "string cat true", "int 1", "int 1" },
+        .{ "menu", "-tearoff", "string cat off", "int 0", "int 0" },
+        .{ "scale", "-showvalue", "string cat 0", "int 0", "int 0" },
+        .{ "ttk::entry", "-exportselection", "", "int 1", "int 1" },
+        .{ "label", "-borderwidth", "string cat 3", "int 3", "int 3" },
+        .{ "ttk::frame", "-width", "string cat 30", "int 30", "int 30" },
+        // The older option table of the canvas and the scrollbar gives text.
+        .{ "canvas", "-width", "string cat 30", "text 30", "text 30" },
+        .{ "canvas", "-confine", "", "text 1", "text 1" },
+        .{ "scrollbar", "-jump", "", "text 0", "text 0" },
+        // A menubutton has two options of text in Tk 8.6 alone.
+        .{ "menubutton", "-width", "string cat 7", "text 7", "int 7" },
+        .{ "menubutton", "-height", "string cat 7", "text 7", "int 7" },
+        .{ "menubutton", "-underline", "string cat 2", "int 2", "int 2" },
+        .{ "menubutton", "-indicatoron", "", "int 0", "int 0" },
+    });
+}
+
+test "options: the default and the value in configure are those of Tk (ztk#885)" {
+    inline for (.{ .v8_6, .v9_1 }, .{ "int", "text" }) |version, scale| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(version);
+        inline for (.{
+            .{ "text", "-undo", "text" },
+            .{ "text", "-maxundo", "text" },
+            .{ "scale", "-showvalue", "int" },
+            .{ "listbox", "-exportselection", "int" },
+            .{ "scale", "-width", scale },
+            .{ "panedwindow", "-sashwidth", scale },
+            .{ "ttk::scale", "-length", scale },
+        }) |r| {
+            errdefer std.debug.print("{s} {s} at {s}\n", .{ r[0], r[1], @tagName(version) });
+            const got = try kindOf(&h, "destroy .w; " ++ r[0] ++ " .w; lindex [.w configure " ++ r[1] ++ "] 3");
+            try t.expectEqualStrings(r[2], got[0..std.mem.indexOfScalar(u8, got, ' ').?]);
+        }
+        if (version == .v9_1) inline for (.{ "-rowheight", "-headingheight" }) |o| {
+            // `configure` gives the height in use, as `cget` does, not 0.
+            const height = try kindOf(&h, "destroy .w; ttk::treeview .w; .w cget " ++ o);
+            try t.expect(std.mem.startsWith(u8, height, "int ") and !std.mem.eql(u8, height, "int 0"));
+            try t.expectEqualStrings(height, try kindOf(&h, "lindex [.w configure " ++ o ++ "] 4"));
+        };
+    }
+}
