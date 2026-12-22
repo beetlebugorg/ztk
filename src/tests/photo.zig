@@ -1033,3 +1033,60 @@ test "photo: copy with the largest -zoom, -to, and -subsample stays inside the p
     _ = try h.eval("image create photo a; a copy s -subsample 2147483647; image create photo b; b copy s -subsample -2147483648");
     try t.expectEqualStrings("1 1 {255 0 0} 1 1 {255 255 255}", try h.eval("list [image width a] [image height a] [a get 0 0] [image width b] [image height b] [b get 0 0]"));
 }
+
+test "photo: a photo of more than 8192 pixels on a side keeps its size and its pixels" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const wide =
+        \\set ppm "P6\n10000 2\n255\n[string repeat \x01\x02\x03 20000]"
+        \\proc ::ztk::priv::readbinary args {return $::ppm}
+        \\image create photo dot -width 1 -height 1
+        \\dot put red
+        \\set out {}
+        \\foreach cmd {
+        \\    {p put red -to 0 0 1 1}
+        \\    {p put red -to 0 0 9 3}
+        \\    {p put {{red green} {red green}}}
+        \\    {p put "P6\n1 1\n255\nabc"}
+        \\    {p copy dot}
+        \\    {p copy dot -to 3 3 6 6}
+        \\} {
+        \\    image create photo p -file f
+        \\    eval $cmd
+        \\    lappend out [image width p] [p get 9999 1]
+        \\}
+        \\image delete p
+        \\set out
+    ;
+    const want = "10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3}";
+    try t.expectEqualStrings(want, try h.eval(wide));
+    // The picture fits also in an empty photo, by copy, read, and put.
+    const whole =
+        \\image create photo p -file f
+        \\set out {}
+        \\foreach cmd {{q copy p} {q copy p -shrink} {q read f} {q read f -shrink} {q put $ppm}} {
+        \\    image create photo q
+        \\    eval $cmd
+        \\    lappend out [image width q] [q get 9999 1]
+        \\}
+        \\set out
+    ;
+    const want2 = "10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3} 10000 {1 2 3}";
+    try t.expectEqualStrings(want2, try h.eval(whole));
+    // A part that does not fit is an error, and the photo stays as it is.
+    const full = "not enough free memory for image buffer";
+    _ = try h.eval("image create photo q");
+    for ([_][]const u8{ "q copy p -to 1 0", "q copy p -zoom 2", "q read f -to 1 0", "q put $ppm -to 1 0" }) |c| {
+        try t.expectEqualStrings(full, try h.evalError(c));
+        try t.expectEqualStrings("0 0", try h.eval("list [image width q] [image height q]"));
+    }
+    // A photo of a set size takes the part that is inside it.
+    try t.expectEqualStrings("5 1 {1 2 3}", try h.eval("q configure -width 5 -height 1; q copy p -zoom 2; list [image width q] [image height q] [q get 4 0]"));
+    try h.it.setTclVersion(.v9_1);
+    try t.expectEqualStrings(want, try h.eval(wide));
+    try t.expectEqualStrings(want2, try h.eval(whole));
+    try t.expectEqualStrings(full, try h.evalError("image create photo q; q put $ppm -to 1 0"));
+    // An empty region of -to grows no photo.
+    try t.expectEqualStrings("0", try h.eval("q put red -to 5 5 5 5; image width q"));
+}
