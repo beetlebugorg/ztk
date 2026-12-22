@@ -3666,6 +3666,16 @@ test "canvas: the search finds the shape of a line and a polygon: the curve, the
     });
 }
 
+test "canvas: find closest finds a polygon with no fill from its inside (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create polygon 20 20 180 20 180 180 20 180 -fill {} -outline red; list [near 100 100 1] [ov 90 90 95 95]
+            ,
+            "1 1",
+        },
+    });
+}
+
 test "canvas: the bbox of a line has its miters (ztk#2502)" {
     try expectShapes(&.{
         .{

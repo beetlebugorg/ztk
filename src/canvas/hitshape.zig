@@ -276,9 +276,9 @@ fn walk(gpa: std.mem.Allocator, pr: *Probe, item: *const ItemT, width: f64) void
                 items.smoothPoints(al, &curve, c, a.spline_steps, a.smooth == .raw, true) catch return;
                 pts = curve.items;
             }
-            // The inside is a part of a polygon with no fill too, for an area.
-            if (a.fill != null or pr.goal != .dist) pr.polygon(pts);
-            if ((outlineOf(item, width) > 0 or a.fill == null) and !pr.done()) pr.stroke(pts, width, .butt, a.join, true);
+            // The inside is a part of a polygon with no fill too.
+            pr.polygon(pts);
+            if (outlineOf(item, width) > 0 and !pr.done()) pr.stroke(pts, width, .butt, a.join, true);
         },
         .rectangle => {
             if (c.len < 4) return;
