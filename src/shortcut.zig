@@ -494,12 +494,14 @@ fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     if (argv.len < 4 or argv.len % 2 != 0) return it.wrongArgs("ztk::shortcut add action keys ?-command script? ?-label text?");
     const name = try it.str(argv[2]);
     var command: ?[]const u8 = null;
+    var held: ?Value = null;
     var label: ?[]const u8 = null;
     var o: usize = 4;
     while (o < argv.len) : (o += 2) {
         const opt = try it.str(argv[o]);
         if (eq(opt, "-command")) {
             command = try it.str(argv[o + 1]);
+            held = if (it.holdsCommandValue(argv[o + 1])) argv[o + 1] else null;
         } else if (eq(opt, "-label")) {
             label = try it.str(argv[o + 1]);
         } else return options.failCode(it, "TCL LOOKUP INDEX option", opt, "bad option \"{s}\": must be -command or -label", .{opt});
@@ -528,13 +530,21 @@ fn add(it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
     // The list has the action after its registration, also when a later
     // step fails.
     var listed = false;
-    errdefer if (!listed) act.free(gpa);
+    errdefer if (!listed) {
+        if (act.held) |v| it.release(v);
+        act.free(gpa);
+    };
+    if (held) |v| {
+        try it.hold(v);
+        act.held = v;
+    }
     act.text = try gpa.dupe(u8, try it.str(argv[3]));
     act.keys = try gpa.dupe(Key, keys.items);
     if (command) |c| act.command = try gpa.dupe(u8, c);
     if (label) |l| act.label = try gpa.dupe(u8, l);
     if (s.find(name)) |i| {
         try bindAction(it, &s.list.items[i], false);
+        if (s.list.items[i].held) |v| it.release(v);
         s.list.items[i].free(gpa);
         s.list.items[i] = act;
     } else {

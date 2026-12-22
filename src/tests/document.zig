@@ -541,3 +541,12 @@ test "documents: an app with one window keeps its document after a cancel or an 
         .{ "list [catch {ztk::documents open /w/bad.dat} m] $m [info commands one] [one path]", "1 {bad file} one /w/b.dat" },
     });
 }
+
+test "document: a create whose wm fails gives the close button back" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("rename wm wm0; proc wm args { set r [uplevel 1 wm0 $args]; if {[lindex $args 0] eq {protocol} && [llength $args] == 4} {error boom}; return $r }");
+    try t.expectEqualStrings("1 boom", try h.eval("list [catch {ztk::document create d} m] $m"));
+    try t.expectEqualStrings("", try h.eval("wm0 protocol . WM_DELETE_WINDOW"));
+}

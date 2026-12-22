@@ -1055,6 +1055,33 @@ test "api: each enum of the options of a call is in the bindings and in the root
     }
 }
 
+test "api: shortcut add holds a command value, and frees it when it goes" {
+    const abi = @import("../abi.zig");
+    var ui: api.Ui = undefined;
+    try start(&ui);
+    defer ui.deinit();
+    var c = abi.Ui.init(t.allocator, ui.app);
+    defer c.deinit();
+    const Count = struct {
+        fn press(data: ?*anyopaque, _: u64) callconv(.c) void {
+            const n: *u32 = @ptrCast(@alignCast(data.?));
+            n.* += 1;
+        }
+    };
+    var n: u32 = 0;
+    const h = try c.create("button", 0, &.{});
+    const v = try c.callbackValueOf(api.Press, Count.press, &n, h);
+    const before = ui.it.held.list.items.len;
+    _ = try ui.it.callWords(&.{ .{ .str = "ztk::shortcut" }, .{ .str = "add" }, .{ .str = "a" }, .{ .str = "Control+A" }, .{ .str = "-command" }, v });
+    _ = try ui.it.eval("ztk::shortcut invoke a");
+    try t.expectEqual(@as(u32, 1), n);
+    _ = try ui.it.eval("ztk::shortcut add a Control+B -command {}");
+    try t.expectEqual(before, ui.it.held.list.items.len);
+    _ = try ui.it.callWords(&.{ .{ .str = "ztk::shortcut" }, .{ .str = "command" }, .{ .str = "a" }, v });
+    _ = try ui.it.eval("ztk::shortcut add a Control+C -command {}");
+    try t.expectEqual(before, ui.it.held.list.items.len);
+}
+
 test "api: a callback of the C ABI is a command value with no name (ztk#2247)" {
     const abi = @import("../abi.zig");
     var ui: api.Ui = undefined;
