@@ -125,6 +125,38 @@ pub fn appendFileUri(gpa: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8), p
     }
 }
 
+/// The paths of the `file://` URIs of a `text/uri-list` (RFC 2483), with
+/// a NUL between two paths: the data of a drop of files. A line of `#`
+/// is a comment, and a URI of another scheme or host is left out.
+pub fn uriListPaths(gpa: std.mem.Allocator, list: []const u8) ![]u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var it = std.mem.tokenizeAny(u8, list, "\r\n");
+    while (it.next()) |line| {
+        if (line[0] == '#') continue;
+        const p = try uriPath(gpa, line) orelse continue;
+        defer gpa.free(p);
+        if (out.items.len > 0) try out.append(gpa, 0);
+        try out.appendSlice(gpa, p);
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+/// The URIs of a `text/uri-list` as text, one on each line, with no
+/// comment: the data of a drop of links on a target of text.
+pub fn uriListText(gpa: std.mem.Allocator, list: []const u8) ![]u8 {
+    var out: std.ArrayListUnmanaged(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var it = std.mem.tokenizeAny(u8, list, "\r\n");
+    while (it.next()) |line| {
+        const uri = std.mem.trim(u8, line, " \t");
+        if (uri.len == 0 or uri[0] == '#') continue;
+        if (out.items.len > 0) try out.append(gpa, '\n');
+        try out.appendSlice(gpa, uri);
+    }
+    return out.toOwnedSlice(gpa);
+}
+
 /// Reads the body of a `Response` signal. A response other than 0 (the
 /// user canceled, or the dialog ended in another way) gives null.
 pub fn readResponse(gpa: std.mem.Allocator, body: []const u8, opts: *const plat.FileDialog) !?plat.FileDialogResult {
@@ -603,6 +635,20 @@ test "portal: a file URI gives its decoded path" {
     try t.expectEqualStrings("/data/a/My File.txt", p);
     try t.expect(try uriPath(t.allocator, "https://example.com/x") == null);
     try t.expect(try uriPath(t.allocator, "file://other/x") == null);
+}
+
+test "portal: a uri-list gives the paths of its files and its URIs as text" {
+    const gpa = std.testing.allocator;
+    const list = "# from a file manager\r\nfile:///tmp/a%20b.txt\r\nhttps://example.org/x\r\nfile://localhost/srv/c\r\nfile://other/d\r\n";
+    const paths = try uriListPaths(gpa, list);
+    defer gpa.free(paths);
+    try std.testing.expectEqualStrings("/tmp/a b.txt\x00/srv/c", paths);
+    const text = try uriListText(gpa, list);
+    defer gpa.free(text);
+    try std.testing.expectEqualStrings("file:///tmp/a%20b.txt\nhttps://example.org/x\nfile://localhost/srv/c\nfile://other/d", text);
+    const none = try uriListPaths(gpa, "https://example.org/\n");
+    defer gpa.free(none);
+    try std.testing.expectEqualStrings("", none);
 }
 
 test "portal: a path gives its file URI and back" {

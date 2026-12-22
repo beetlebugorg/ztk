@@ -50,7 +50,7 @@ An empty string.
 | Windows | Yes: drops from the app and from other apps, through OLE. |
 | macOS | Yes: drops from the app, and file URLs and plain text from other apps. |
 | Linux, Wayland | Yes: drops from the app and from other apps, through the data device of the compositor. |
-| Linux, X11 | Yes: drops from the app only. |
+| Linux, X11 | Yes: drops from the app and from other apps, through the XDND protocol. |
 | Web | Yes: drops from the app, and files and text from the desktop and from other pages. |
 | iOS, Android | Yes: drops from the app only. |
 | Headless | Yes: drops from the app and from `event generate`. |

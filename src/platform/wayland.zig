@@ -2053,9 +2053,14 @@ pub const Wayland = struct {
         if (surface == w.surface) {
             if (w.drop_types.files and offer.uris) {
                 w.drag_mime = "text/uri-list";
-            } else if (w.drop_types.text) if (offer.text_type) |rank| {
-                w.drag_mime = text_types[rank];
-            };
+            } else if (w.drop_types.text) {
+                if (offer.text_type) |rank| {
+                    w.drag_mime = text_types[rank];
+                } else if (offer.uris) {
+                    // Links: their URIs become the text.
+                    w.drag_mime = "text/uri-list";
+                }
+            }
         }
         w.req(id, 0, .{ serial, wire.Str{ .s = w.drag_mime } });
         if (w.drag_mime == null) return;
@@ -2096,8 +2101,14 @@ pub const Wayland = struct {
         if (w.data_version >= 3) w.req(w.drag_offer, 3, .{});
         w.gpa.free(w.drop_data);
         w.drop_data = &.{};
-        const files = std.mem.eql(u8, mime, "text/uri-list");
-        w.drop_data = (if (files) uriListPaths(w.gpa, data.items) else w.gpa.dupe(u8, data.items)) catch return;
+        var files = std.mem.eql(u8, mime, "text/uri-list");
+        w.drop_data = (if (files) portal.uriListPaths(w.gpa, data.items) else w.gpa.dupe(u8, data.items)) catch return;
+        // Links with no file: the URIs as text, for a target of text.
+        if (files and (w.drop_data.len == 0 or !w.drop_types.files) and w.drop_types.text) {
+            w.gpa.free(w.drop_data);
+            w.drop_data = portal.uriListText(w.gpa, data.items) catch &.{};
+            files = false;
+        }
         w.push(.{ .drop = .{ .window = win, .phase = .drop, .files = if (files) w.drop_data else "", .text = if (files) "" else w.drop_data } });
     }
 
@@ -2189,22 +2200,6 @@ pub const Wayland = struct {
             5 => w.out_action = a.uint(),
             else => {},
         }
-    }
-
-    /// The paths of the `file://` URIs of a `text/uri-list`, separated by 0.
-    /// The lines end with CR LF, and a line that starts with `#` is a comment.
-    fn uriListPaths(gpa: std.mem.Allocator, list: []const u8) ![]u8 {
-        var out: std.ArrayListUnmanaged(u8) = .empty;
-        errdefer out.deinit(gpa);
-        var it = std.mem.tokenizeAny(u8, list, "\r\n");
-        while (it.next()) |line| {
-            if (line[0] == '#') continue;
-            const p = try portal.uriPath(gpa, line) orelse continue;
-            defer gpa.free(p);
-            if (out.items.len > 0) try out.append(gpa, 0);
-            try out.appendSlice(gpa, p);
-        }
-        return out.toOwnedSlice(gpa);
     }
 
     /// Destroys the offers that wait, except one.
@@ -3442,7 +3437,7 @@ test {
 
 test "wayland: a uri-list gives the paths of its file URIs" {
     const t = std.testing;
-    const got = try Wayland.uriListPaths(t.allocator, "# a comment\r\nfile:///tmp/a%20b.txt\r\nhttps://x.org/y\r\nfile:///srv/c\r\n");
+    const got = try portal.uriListPaths(t.allocator, "# a comment\r\nfile:///tmp/a%20b.txt\r\nhttps://x.org/y\r\nfile:///srv/c\r\n");
     defer t.allocator.free(got);
     try t.expectEqualStrings("/tmp/a b.txt\x00/srv/c", got);
 }
