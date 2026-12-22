@@ -703,7 +703,10 @@ pub fn parse(a: *Attr, field: Field, text: []const u8, scaling: f64, names: Name
                     n = 4;
                     break;
                 }
-                v[n] = parseDist(w, scaling) orelse return std.fmt.bufPrint(buf, "bad screen distance \"{s}\"", .{w}) catch "bad";
+                v[n] = parseDist(w, scaling) orelse {
+                    n = 4;
+                    break;
+                };
                 n += 1;
             }
             if (n != 3) return std.fmt.bufPrint(buf, "bad arrow shape \"{s}\": must be list with three numbers", .{text}) catch "bad arrow shape";

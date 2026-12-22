@@ -334,12 +334,17 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         return .{ .str = try options.formatDouble(a, v) };
     }
     if (std.mem.eql(u8, sub, "scan")) {
-        if (args.len < 3 or args.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark|dragto x y ?dragGain?\"", .{w.path});
-        const op = try it.str(args[0]);
+        if (args.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark|dragto x y ?dragGain?\"", .{w.path});
+        const given = try it.str(args[0]);
+        const op = for ([_][]const u8{ "mark", "dragto" }) |o| {
+            if (given.len > 0 and std.mem.startsWith(u8, o, given)) break o;
+        } else return options.failCode(it, "TCL LOOKUP INDEX {scan option}", given, "{s} scan option \"{s}\": must be {s}", .{ if (given.len == 0) "ambiguous" else "bad", given, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        const mark = op[0] == 'm';
+        if (mark and args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark x y\"", .{w.path});
+        if (args.len > 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan dragto x y ?gain?\"", .{w.path});
         const x: i32 = @intCast(std.math.clamp(try it.int(args[1]), -1 << 30, 1 << 30));
         const y: i32 = @intCast(std.math.clamp(try it.int(args[2]), -1 << 30, 1 << 30));
-        if (std.mem.eql(u8, op, "mark")) {
-            if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} scan mark x y\"", .{w.path});
+        if (mark) {
             d.scan_x = x;
             d.scan_y = y;
             const o = origin(w);
@@ -347,13 +352,12 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             d.scan_oy = o[1];
             return Value.empty;
         }
-        if (std.mem.eql(u8, op, "dragto")) {
-            const gain: f64 = if (args.len == 4) try dbl(it, args[3]) else 10;
-            const g = gain / d.zoom;
-            scanTo(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)));
-            return Value.empty;
-        }
-        return options.failCode(it, "TCL LOOKUP INDEX {scan option}", op, "bad scan option \"{s}\": must be {s}", .{ op, if (it.tcl9()) "dragto or mark" else "mark or dragto" });
+        // The gain can be a fraction, which Tk does not take. The error of
+        // a word that is no number is the one of Tk.
+        const gain: f64 = if (args.len == 4) dbl(it, args[3]) catch @floatFromInt(try it.int(args[3])) else 10;
+        const g = gain / d.zoom;
+        scanTo(w, d.scan_ox - g * @as(f64, @floatFromInt(x - d.scan_x)), d.scan_oy - g * @as(f64, @floatFromInt(y - d.scan_y)));
+        return Value.empty;
     }
     if (std.mem.eql(u8, sub, "focus")) {
         if (args.len > 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} focus ?tagOrId?\"", .{w.path});
