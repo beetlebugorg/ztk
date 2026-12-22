@@ -373,6 +373,46 @@ test "callback: a write trace that changes -listvariable during configure" {
     , "otherothername1 {x y} {a b c}");
 }
 
+test "callback: an edit ends when its -validatecommand edits the entry" {
+    inline for (.{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |cmd| {
+        try expectScript(false, "set c " ++ cmd ++
+            \\
+            \\set r {}
+            \\foreach change {
+            \\    {.e delete 0 end} {.e insert 0 QQ} {set ::v zz} {set ::v abcdefghijkl} {.e insert 0 {}}
+            \\} {
+            \\    foreach edit {{.e insert 10 XYZ} {.e delete 5 8}} {
+            \\        catch {destroy .e}
+            \\        set v abcdefghijkl
+            \\        $c .e -textvariable v
+            \\        .e configure -validate key -validatecommand "$change; expr 1"
+            \\        eval $edit
+            \\        lappend r [.e get]
+            \\    }
+            \\}
+            \\set r
+        , "{} {} QQabcdefghijkl QQabcdefghijkl zz zz abcdefghijkl abcdefghijkl abcdefghijXYZkl abcdeijkl");
+    }
+}
+
+test "callback: a classic entry goes on with an edit after a write of the same text" {
+    inline for (.{ "entry", "spinbox" }) |cmd| {
+        try expectScript(false, "set c " ++ cmd ++
+            \\
+            \\set r {}
+            \\foreach change {{set ::v zz} {set ::v abcdefghijkl} {.e insert 0 Q} {.e insert 0 {}}} {
+            \\    catch {destroy .e}
+            \\    set v abcdefghijkl
+            \\    $c .e -textvariable v
+            \\    .e configure -validate key -validatecommand "$change; expr 1"
+            \\    .e insert 10 XYZ
+            \\    lappend r [.e get] [.e cget -validate]
+            \\}
+            \\set r
+        , "abcdefghijkl none abcdefghijXYZkl key Qabcdefghijkl none abcdefghijXYZkl key");
+    }
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
