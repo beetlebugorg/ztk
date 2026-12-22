@@ -261,3 +261,29 @@ test "canvas items: the messages of a bad option, search, dash, and arrow shape"
         .{ "err {.c itemconfigure r -arrowshape {1 2}}", "{bad arrow shape \"1 2\": must be list with three numbers} {TK CANVAS ARROW_SHAPE}" },
     });
 }
+
+test "canvas items: the error codes of Tk" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval("proc code s {lindex [err $s] 1}; .c create text 5 5 -text a -tags t; .c create polygon 1 1 9 9 5 1 -tags p; .c create line 1 1 9 9 -tags l");
+    try expectBoth(&h, &.{
+        .{ "err {.c index t sel.first}", "{selection isn't in item} {TK CANVAS UNSELECTED}" },
+        .{ "code {.c bind t <Configure> x}", "TK CANVAS BAD_EVENTS" },
+        .{ "err {.c bind t <Configure>}", "{} NONE" },
+        .{ "code {.c find withtag {a&&\"\"}}", "TK CANVAS SEARCH EMPTY" },
+        .{ "code {.c find withtag {a&&\"x}}", "TK CANVAS SEARCH ENDQUOTE" },
+        .{ "code {.c find withtag {a&&\"x y\"z}}", "TK CANVAS SEARCH BAD_OP" },
+        .{ "code {.c find withtag {!!a}}", "TK CANVAS SEARCH COMPLEXITY" },
+        .{ "code {.c find withtag {a&&b&c}}", "TK CANVAS SEARCH INCOMPLETE_OP" },
+        .{ "code {.c find withtag {a||b|c}}", "TK CANVAS SEARCH INCOMPLETE_OP" },
+        .{ "code {.c find withtag {&&c}}", "TK CANVAS SEARCH UNEXPECTED" },
+        .{ "code {.c find withtag {a&&}}", "TK CANVAS SEARCH NO_TAG" },
+        .{ "code {.c index p bogus}", "TK CANVAS ITEM_INDEX POLY" },
+        .{ "code {.c index l bogus}", "TK CANVAS ITEM_INDEX LINE" },
+        .{ "code {.c create polygon 1 2 3}", "TK CANVAS COORDS POLYGON" },
+        .{ "err {.c itemconfigure p -fill #12345}", "{invalid color name \"#12345\"} {TK VALUE COLOR}" },
+        .{ "code {.c itemconfigure p -fill nocolor}", "TK LOOKUP COLOR nocolor" },
+    });
+}
