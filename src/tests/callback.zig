@@ -474,6 +474,16 @@ test "callback: a write trace that deletes the entry during menu insert" {
     , "e001 {}");
 }
 
+test "callback: a menu cascade to a clone of its own menu ends" {
+    try expectScript(true,
+        \\menu .m -tearoff 0
+        \\.m add cascade -label x -menu .m.t
+        \\set r [catch {.m clone .m.t}]
+        \\. configure -menu .m
+        \\lappend r [winfo exists .m.t] [. cget -menu]
+    , "1 1 .m");
+}
+
 test "callback: dump -command runs at the global level" {
     try expectScript(false,
         \\text .t
