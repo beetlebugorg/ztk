@@ -88,14 +88,17 @@ if [ "$out" != "$want" ]; then
     exit 1
 fi
 # --desktop writes the desktop entry with the name of the program file.
-case "$("$ztk" bundle --help 2>&1)" in *--desktop*)
+# It is for a Linux target, and with no --target the target is this system.
+if [ "$(uname -s)" != Linux ]; then
+    echo "SKIP: the part --desktop: it needs a Linux target, and this system is $(uname -s)"
+else case "$("$ztk" bundle --help 2>&1)" in *--desktop*)
     "$ztk" bundle -o "$dir/notes" --desktop --name "My Notes" "$dir/app.tcl" 2>/dev/null
     grep -qx 'Exec=notes' "$dir/notes.desktop" && grep -qx 'Name=My Notes' "$dir/notes.desktop" || {
         echo "bundle-headless: notes.desktop is missing or wrong" >&2
         exit 1
     }
     ;;
-esac
+esac; fi
 # -o in a folder that does not exist: ztk makes it. A folder that is a
 # file gives an error that names it.
 "$ztk" bundle -o "$dir/new/sub/app" "$dir/app.tcl" 2>/dev/null

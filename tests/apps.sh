@@ -17,6 +17,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 ztk="$root/zig-out/bin/ztk"
 [ -x "$ztk" ] || { echo "SKIP: build ztk first: zig build"; exit 77; }
 cap="systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 --"
+# macOS has no systemd, and a container often has no user session of it.
+# The checks then run with no cap, as in tests/cli.sh.
+if ! $cap true >/dev/null 2>&1; then
+    echo "note: systemd-run --user does not run here, so the checks run with no memory cap"
+    cap=
+fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail=0
