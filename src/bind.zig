@@ -757,6 +757,9 @@ const Entry = struct {
     parts: ?[]Value = null,
     /// The state of a pattern with a prefix.
     seq: Seq = .{},
+    /// True for a class binding that works only at the level 9.1 of the
+    /// app, checked at each event (`Table.onlyNine`).
+    nine: bool = false,
 };
 
 pub const Table = struct {
@@ -820,7 +823,7 @@ pub const Table = struct {
         for (src.items) |e| {
             const script = try t.gpa.dupe(u8, e.script);
             errdefer t.gpa.free(script);
-            l.appendAssumeCapacity(.{ .pattern = try e.pattern.dupe(t.gpa), .script = script, .has_percent = e.has_percent });
+            l.appendAssumeCapacity(.{ .pattern = try e.pattern.dupe(t.gpa), .script = script, .has_percent = e.has_percent, .nine = e.nine });
         }
         const key = try t.gpa.dupe(u8, tag);
         errdefer t.gpa.free(key);
@@ -873,9 +876,36 @@ pub const Table = struct {
     fn sameList(a: []const Entry, b: []const Entry) bool {
         if (a.len != b.len) return false;
         for (a, b) |x, y| {
-            if (!x.pattern.eql(y.pattern) or !std.mem.eql(u8, x.script, y.script)) return false;
+            if (x.nine != y.nine or !x.pattern.eql(y.pattern) or !std.mem.eql(u8, x.script, y.script)) return false;
         }
         return true;
+    }
+
+    /// Marks the bindings of `tag` for the event types `types`: they work
+    /// only at the level 9.1.
+    pub fn onlyNine(t: *Table, tag: []const u8, types: []const EventType) void {
+        const l = t.tags.getPtr(tag) orelse return;
+        for (l.items) |*e| {
+            if (std.mem.indexOfScalar(EventType, types, e.pattern.type) != null) e.nine = true;
+        }
+    }
+
+    /// Deletes the bindings of `tag` that work only at the level 9.1: a
+    /// script of the level 8.6 reads or changes the tag.
+    fn dropNine(t: *Table, tag: []const u8) !void {
+        const shown = t.listOf(tag) orelse return;
+        for (shown.items) |e| {
+            if (e.nine) break;
+        } else return;
+        try t.ownTag(tag);
+        const l = t.tags.getPtr(tag).?;
+        var i = l.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (!l.items[i].nine) continue;
+            t.freeEntry(&l.items[i]);
+            _ = l.orderedRemove(i);
+        }
     }
 
     fn entryOf(t: *Table, tag: []const u8, p: Pattern) ?*Entry {
@@ -1045,6 +1075,7 @@ pub const Table = struct {
         var best: ?*Entry = null;
         var best_rank: u64 = 0;
         for (l.items) |*e| {
+            if (e.nine and !ev.widget.app.it.tcl9()) continue;
             if (e.pattern.prefix.len > 0) {
                 var q = e.seq;
                 q.follow(e.pattern, ev.widget.app);
@@ -1472,6 +1503,7 @@ pub fn cmdBind(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
     if (tag.len > 0 and tag[0] == '.' and app.lookup(tag) == null)
         return options.failCode(it, "TK LOOKUP WINDOW", tag, "bad window path name \"{s}\"", .{tag});
     const a = it.alloc();
+    if (!it.tcl9()) app.bindings.dropNine(tag) catch return error.OutOfMemory;
     if (argv.len == 2) {
         const pats = try app.bindings.list(tag, a);
         const items = try a.alloc(Value, pats.len);

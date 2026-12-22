@@ -633,6 +633,43 @@ test "notebook: a page keeps its manager when pack, grid, or add fails (#2503)" 
     });
 }
 
+test "notebook: the wheel follows the level of the app at the time of the event (#2503)" {
+    const setup =
+        \\ztk::style add {#f { display: flex; flex-direction: column; overflow-y: scroll; }}
+        \\frame .f; place .f -x 0 -y 0 -width 200 -height 200
+        \\ttk::notebook .f.n -height 150; .f.n add [frame .f.n.a] -text aaa; .f.n add [frame .f.n.b] -text bbb
+        \\foreach i {1 2 3} {frame .f.c$i -height 150 -width 100}
+        \\update
+        \\proc s args {flex scroll .f 0 0; .f.n select 0; update; ztk::inject . {*}$args; update; list [lindex [flex scroll .f] 1] [string index [.f.n select] end]}
+        \\proc g {ev args} {.f.n select 0; event generate .f.n <$ev> {*}$args; update; string index [.f.n select] end}
+    ;
+    // The program starts at 9.1, and the app sets 8.6, as on the web.
+    {
+        var h: Harness = undefined;
+        try h.initTcl9();
+        defer h.deinit();
+        try h.it.setTclVersion(.v8_6);
+        _ = try h.eval(setup);
+        try expectEvals(&h, &.{
+            .{ "s wheel 8 6 -120", "48 a" },
+            .{ "s pan 8 6 0 20", "20 a" },
+            .{ "list [g MouseWheel -delta -120] [g Shift-MouseWheel -delta -120]", "a a" },
+        });
+        // A script for 8.6 sees no binding of 9.1, and its own works.
+        _ = try h.eval("bind TNotebook <MouseWheel> {+incr n}; set n 0");
+        try expectEvals(&h, &.{
+            .{ "list [bind TNotebook <MouseWheel>] [expr {{<Shift-MouseWheel>} in [bind TNotebook]}]", "{incr n} 0" },
+            .{ "list [g Shift-MouseWheel -delta -120] $n", "a 1" },
+        });
+    }
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    _ = try h.eval(setup);
+    try expectEvals(&h, &.{.{ "s wheel 8 6 -120", "0 b" }});
+}
+
 test "notebook: a wheel with no effect on the tabs scrolls the flex container (#2503)" {
     for ([_]bool{ false, true }) |nine| {
         var h: Harness = undefined;
