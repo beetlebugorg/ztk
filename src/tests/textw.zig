@@ -1377,6 +1377,25 @@ test "textw: an edit sends Selection for the selection of each peer (ztk#2503)" 
     });
 }
 
+test "textw: a text that loses PRIMARY gets Selection with an empty sel (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11; text .u; .u insert end abcdefgh; entry .e; .e insert 0 hello; pack .u .e; bind .u <<Selection>> {lappend o .u}; proc L s {destroy .p .t; text .t; pack .t; .t insert end abcdefgh; bind .t <<Selection>> {lappend o .t}; .t tag add sel 1.1 1.3; .t tag remove sel 1.0 end; update; set ::o {}; uplevel #0 $s; update; list $::o [selection own]}");
+    try expectEvals(&h, &.{
+        .{ "L {.e selection range 0 3}", ".t .e" },
+        .{ "L {selection own .}", ".t ." },
+        .{ "L {selection clear}", ".t {}" },
+        .{ "L {.t configure -state disabled; .e selection range 0 3}", ".t .e" },
+        .{ "L {.t configure -exportselection 0; .e selection range 0 3}", "{} .e" },
+        .{ "L {.t tag add sel 1.0 1.2; .e selection range 0 3}", "{.t .t} .e" },
+        .{ "L {.e selection range 0 3; destroy .t}", "{} .e" },
+        // The new owner gets its event before the text that loses PRIMARY.
+        .{ "L {.u tag add sel 1.0 1.2}", "{.u .t} .u" },
+        .{ "L {.u tag add sel 1.0 1.2; .t tag add sel 1.0 1.2; .u tag add sel 1.0 1.4}", "{.u .t .t .u .u .t} .u" },
+    });
+}
+
 test "textw: replace keeps the insert cursor in the range (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();
