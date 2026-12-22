@@ -198,6 +198,8 @@ pub const Data = struct {
     outside: bool = false,
     repeated: u32 = 0,
     repeat: ?loop_mod.TimerId = null,
+    /// The sum of the parts of a wheel step on a `ttk::spinbox`.
+    wheel: f64 = 0,
     up: paint.PartAnim = .{},
     down: paint.PartAnim = .{},
     /// The last valid `-values` text, owned: a bad list puts it back.

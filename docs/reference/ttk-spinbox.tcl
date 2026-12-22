@@ -41,6 +41,7 @@ command ttk::spinbox {
     binding <Shift-Button-1> {The selection grows or shrinks to the pointer.}
     binding <Double-Button-1> {Selects the word under the pointer.}
     binding <Triple-Button-1> {Selects all of the text.}
+    binding <MouseWheel> {Steps the value up or down in a theme of Tk, such as `clam`. In the modern look the value stays.}
     binding <Shift-MouseWheel> {Scrolls the text to the left or to the right.}
     binding <FocusIn> {The insert cursor shows and blinks.}
     binding <FocusOut> {The insert cursor goes.}

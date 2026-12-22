@@ -101,6 +101,7 @@ Each platform has a native backend of its own, with no toolkit library between z
 - A `listbox` binds the keys of the virtual events (`<<PrevLine>>`, `<<SelectAll>>`, and the others) to `event generate`, so `bind Listbox` has more patterns than in `wish`. The rows have the height of the theme.
 - `xview scroll` and `yview scroll` accept a fraction of a unit, and a scroll eases over 160 ms.
 - `<MouseWheel>` and `<Shift-MouseWheel>` follow Tk 8.7. The wheel does not send `<Button-4>` and `<Button-5>`.
+- The wheel over a closed `ttk::combobox` or a `ttk::spinbox` changes the value only in the themes of Tk, such as `clam`. In the modern look the value stays, so a scroll of a form changes no field. A touchpad steps a `ttk::spinbox` one time for each 120 of its delta.
 - `<<Paste>>` deletes the selection before it inserts, as Tk does on Windows and macOS.
 - `vwait` of Tcl 9.1 takes the options of TIP 455, such as `-readable` and `-timeout`. `-nofileevents`, `-notimerevents`, `-noidleevents`, and `-nowindowevents` hold back only the events of ztcl: the windows, the timers of `after`, and the idle scripts of ztk still run during the wait.
 - `grid` differs by one pixel from `wish` in a few layouts with overlapping spans.
