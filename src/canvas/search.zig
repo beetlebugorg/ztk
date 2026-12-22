@@ -238,6 +238,26 @@ pub fn near(w: *Widget, a: std.mem.Allocator, r: [4]f64, kind: Kind) ?[]*ItemT {
     };
 }
 
+/// True when `item` matches the parsed search `q`.
+pub fn matchesQuery(d: *Data, q: tags_mod.Query, item: *const ItemT) bool {
+    const s: Search = .{ .q = q, .d = d };
+    return s.matches(item);
+}
+
+/// The first match of the search TEXT, bottom first, or null for none and
+/// for a text with an error. It needs no interpreter: the layout of a
+/// text along a path (`along.zig`) looks up its base item. `a` is an arena.
+pub fn firstIn(w: *Widget, a: std.mem.Allocator, text: []const u8) !?*ItemT {
+    const d = dataOf(w);
+    const q = tags_mod.parse(a, text) catch |e| return if (e == error.OutOfMemory) error.OutOfMemory else null;
+    const s: Search = .{ .q = q, .d = d };
+    if (q == .id) return d.store.get(q.id);
+    if (try fromIndex(&s, a)) |list| return if (list.len > 0) list[0] else null;
+    var oi = d.order.iterator();
+    while (oi.next()) |item| if (s.matches(item)) return item;
+    return null;
+}
+
 /// The first item that matches, bottom first.
 pub fn first(w: *Widget, it: *ztcl.Interp, v: Value) ztcl.Error!?*ItemT {
     const m = try matching(w, it, v);

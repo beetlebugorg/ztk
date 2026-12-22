@@ -13,6 +13,7 @@ const widget = @import("../widget.zig");
 const anim = @import("../anim.zig");
 const easing = @import("../base/easing.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -178,12 +179,37 @@ pub fn tickAnims(app: *App, now_us: i64) bool {
     return running;
 }
 
+/// True when an animation changes the place of a text along a path. The
+/// quads of the text then follow the path and not the straight line
+/// between two paints, so the text and its base item paint at each tick
+/// of the animation clock. An animation of colors alone changes no place.
+fn bendsAlong(w: *Widget, item: *const ItemT) bool {
+    const st = &dataOf(w).along;
+    if (!st.any()) return false;
+    if (along.on(item)) {
+        if (places(w, item.id)) return true;
+        const c = item.ex().along orelse return false;
+        return places(w, (c.group.base orelse return false).id);
+    }
+    return st.bases.contains(@constCast(item)) and places(w, item.id);
+}
+
+/// True when a running animation of the item changes more than colors.
+fn places(w: *Widget, id: u32) bool {
+    for (w.app.opt_anims.items.items) |*a| {
+        if (a.canvas != w or a.item != id or a.paused_at != null) continue;
+        for (a.tracks) |tr| if (!tr.color) return true;
+    }
+    return false;
+}
+
 /// Paints an item now and at the end of its animation, and gives the
 /// render thread both sets. Returns false, with no quad added, when the
 /// two paints differ in their count of quads.
 pub fn paintAnimated(p: *Painter, item: *ItemT, a: *ItemAnim, now_us: i64) !bool {
     const app = p.w.app;
     const fr = app.anim_frame orelse return false;
+    if (bendsAlong(p.w, item)) return false;
     const pr = a.progress(app, now_us);
     if (pr.done or !pr.started or @abs(1 - pr.p) < 1e-3) return false;
     const quads = &p.b.scene.quads;

@@ -11,6 +11,7 @@ const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const spans = @import("spans.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -117,6 +118,7 @@ fn plainNumber(text: []const u8) ?f64 {
 
 /// The character of a text item nearest to a canvas point.
 fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
+    if (along.on(item)) return charLen(item.style.attr.text[0..along.byteAt(w, item, x_in, y_in)]);
     const q = textFrame(item, x_in, y_in);
     const x = q[0];
     const y = q[1];

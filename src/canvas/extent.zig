@@ -14,6 +14,7 @@ const shape = @import("../text/shape.zig");
 const font_mod = @import("../text/font.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
+const along = @import("along.zig");
 const Widget = widget.Widget;
 const ItemT = @import("canvas.zig").ItemT;
 const TextCache = @import("canvas.zig").TextCache;
@@ -93,6 +94,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
 /// not a space. A line with no such character has no box. The box holds
 /// pixels, so a point on its right or bottom edge is one pixel away.
 pub fn textDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
+    if (along.on(item)) return along.dist(w, item, x, y);
     _ = itemBox(w, item) orelse return std.math.inf(f64);
     const tc = textLayout(w, item, 1) catch return std.math.inf(f64);
     const e = item.ex().extent;
@@ -167,7 +169,9 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
     var extra: [4]f64 = .{ 0, 0, 0, 0 };
     const c = item.coords();
     switch (item.type) {
-        .text => if (c.len >= 2) {
+        .text => if (along.on(item)) {
+            extra = along.extent(w, item) orelse extra;
+        } else if (c.len >= 2) {
             const tc = textLayout(w, item, 1) catch null;
             if (tc) |t| {
                 const h = t.total();
@@ -203,7 +207,7 @@ pub fn itemBox(w: *Widget, item: *ItemT) ?items.Box {
         e.extent = extra;
     };
     // A text at an angle: the box holds the four turned corners.
-    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
+    const outer = if (item.type == .text and item.style.attr.angle != 0 and c.len >= 2 and !along.on(item)) turnedBounds(extra, c[0], c[1], item.style.attr.angle) else extra;
     const b0 = items.bbox(item.type, &item.style.attr, c, shownWidth(w, item), outer);
     // A transform: the box of the mapped corners (ztk#1241).
     const b = if (b0) |v| (if (item.style.attr.transform) |m| xform.mapBox(m, v) else v) else null;
@@ -240,7 +244,7 @@ fn turnedBounds(e: [4]f64, px: f64, py: f64, deg: f64) [4]f64 {
 /// point turned back around the anchor.
 pub fn textFrame(item: *const ItemT, x: f64, y: f64) [2]f64 {
     const c = item.coords();
-    if (item.style.attr.angle == 0 or c.len < 2) return .{ x, y };
+    if (item.style.attr.angle == 0 or c.len < 2 or along.on(item)) return .{ x, y };
     return turn(x, y, c[0], c[1], -item.style.attr.angle);
 }
 
@@ -294,4 +298,5 @@ pub fn touch(w: *Widget, item: *ItemT) void {
 pub fn markStale(w: *Widget, item: *ItemT) void {
     item.box_state = .stale;
     dataOf(w).spatial.stale(w.app.gpa, item);
+    if (dataOf(w).along.any()) along.moved(w, item);
 }
