@@ -738,3 +738,25 @@ test "photo: put fills, clips, and checks its region at Tk 8.6 (#2502)" {
     // A bad color changes no pixel.
     try t.expectEqualStrings("{#000000 #ffffff #000000} {#000000 #000000 #000000}", try h.eval("i data"));
 }
+
+test "photo: a block past a fixed side does not grow the photo along the other side (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval("proc new {o} { image create photo i {*}$o }; proc size {} { list [image width i] [image height i] }; image create photo j; j put {{blue blue}}");
+        // The sizes of wish 8.6.16 and 9.1.0.
+        try expectAll(&h, &.{
+            .{ "new {-width 3}; i put red -to 8 5; size", "0 0" },
+            .{ "new {-width 3}; i put red -to 3 0; size", "0 0" },
+            .{ "new {-width 3}; i put red -to 2 1; size", "3 2" },
+            .{ "new {-width 3}; i copy j -to 8 5; size", "0 0" },
+            .{ "new {-width 3}; i copy j -to 2 5; size", "3 6" },
+            .{ "new {-width 3}; i copy j -to 8 5 -shrink; size", "3 6" },
+            .{ "new {-height 3}; i put red -to 8 5; size", "0 0" },
+            .{ "new {-height 3}; i copy j -to 5 5 9 9; size", "0 0" },
+            .{ "new {-height 3}; i put green -to 0 0 3 1; i put red -to 8 5; size", "3 3" },
+        });
+    }
+}
