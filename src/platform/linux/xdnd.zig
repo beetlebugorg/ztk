@@ -1,5 +1,5 @@
-//! The XDND protocol of freedesktop.org (version 5), on the side of the
-//! target, for the drops of other apps into an X11 window (ztk#62). A
+//! The XDND protocol of freedesktop.org (version 5), for the drags of an
+//! X11 window with other apps (ztk#62), as a target and as a source. A
 //! window with the property `XdndAware` (an ATOM of the version) takes
 //! drags. The source sends ClientMessages of format 32 to the window:
 //!
@@ -16,7 +16,8 @@
 //! `XdndFinished` (l0 target, l1 bit 0 accepted, l2 the action). The data
 //! of files is a `text/uri-list` (RFC 2483). This file has the parts
 //! with no connection: the messages, the choice of the type, and the
-//! atoms. `x11.zig` sends and reads them.
+//! atoms. `x11.zig` sends and reads them, and `xdndsrc.zig` has the state
+//! of a drag out of a window.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -46,13 +47,15 @@ pub const Atoms = struct {
     text_utf8: u32 = 0,
     text_plain: u32 = 0,
     utf8_string: u32 = 0,
+    action_move: u32 = 0,
+    proxy: u32 = 0,
 };
 
 pub const names = [_][]const u8{
     "XdndAware",    "XdndEnter",     "XdndPosition",   "XdndStatus",
     "XdndLeave",    "XdndDrop",      "XdndFinished",   "XdndSelection",
     "XdndTypeList", "XdndActionCopy", "text/uri-list", "text/plain;charset=utf-8",
-    "text/plain",   "UTF8_STRING",
+    "text/plain",   "UTF8_STRING",   "XdndActionMove", "XdndProxy",
 };
 
 comptime {
@@ -141,6 +144,24 @@ pub fn clientMessage(window: u32, typ: u32, l: [5]u32) [32]u8 {
     return e;
 }
 
+/// The messages of a source, the window `source`, to the window `target`.
+pub fn enterMessage(a: Atoms, source: u32, target: u32, ver: u8, types: [3]u32) [32]u8 {
+    return clientMessage(target, a.enter, .{ source, @as(u32, ver) << 24, types[0], types[1], types[2] });
+}
+
+pub fn positionMessage(a: Atoms, source: u32, target: u32, x: i16, y: i16, time: u32, action: u32) [32]u8 {
+    const at = @as(u32, @as(u16, @bitCast(x))) << 16 | @as(u16, @bitCast(y));
+    return clientMessage(target, a.position, .{ source, 0, at, time, action });
+}
+
+pub fn leaveMessage(a: Atoms, source: u32, target: u32) [32]u8 {
+    return clientMessage(target, a.leave, .{ source, 0, 0, 0, 0 });
+}
+
+pub fn dropMessage(a: Atoms, source: u32, target: u32, time: u32) [32]u8 {
+    return clientMessage(target, a.drop, .{ source, 0, time, 0, 0 });
+}
+
 /// The answer to a position: accept with the action copy, or refuse.
 /// Bit 1 asks for each position, as the targets are widgets.
 pub fn status(a: Atoms, target: u32, source: u32, accept: bool) [32]u8 {
@@ -176,6 +197,22 @@ test "xdnd: the root point of a position, with a negative x" {
     const p = rootPoint(&e);
     try testing.expectEqual(@as(i16, -5), p.x);
     try testing.expectEqual(@as(i16, 700), p.y);
+}
+
+test "xdnd: the messages of a source" {
+    const a = test_atoms;
+    const en = parseEnter(&enterMessage(a, 5, 6, 4, .{ 310, 311, 0 }));
+    try testing.expectEqual(Enter{ .source = 5, .version = 4, .more = false, .types = .{ 310, 311, 0 } }, en);
+    const p = positionMessage(a, 5, 6, -7, 300, 99, 309);
+    try testing.expectEqualSlices(u8, &.{ 33, 32, 0, 0, 6, 0, 0, 0 }, p[0..8]);
+    try testing.expectEqual(@as(i16, -7), rootPoint(&p).x);
+    try testing.expectEqual(@as(i16, 300), rootPoint(&p).y);
+    try testing.expectEqual(@as(u32, 99), word(&p, 3));
+    try testing.expectEqual(@as(u32, 309), word(&p, 4));
+    const d = dropMessage(a, 5, 6, 77);
+    try testing.expectEqual(@as(u32, 305), std.mem.readInt(u32, d[8..12], .little));
+    try testing.expectEqual(@as(u32, 77), word(&d, 2));
+    try testing.expectEqual(@as(u32, 5), word(&leaveMessage(a, 5, 6), 0));
 }
 
 test "xdnd: the choice of the type" {
