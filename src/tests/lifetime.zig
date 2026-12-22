@@ -594,3 +594,23 @@ test "wm: a menu keeps its own title and master" {
     _ = try h.eval("destroy .m; menu .m");
     try t.expectEqualStrings("", try h.eval("wm transient .m"));
 }
+
+test "destroy runs the delete traces of the widget command (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc log {args} { lappend ::log $args [winfo exists .f] [info commands .f] }
+        \\proc new {script} { set ::log {}; frame .f; trace add command .f delete $script }
+    );
+    // The answers of wish 8.6.16 and 9.1.0.
+    const cases = [_][2][]const u8{
+        .{ "new log; bind .f <Destroy> {lappend log D}; destroy .f; set log", "{::.f {} delete} 0 .f D" },
+        .{ "new log; frame .f.a; trace add command .f.a delete log; destroy .f; set log", "{::.f.a {} delete} 0 .f {::.f {} delete} 0 .f" },
+        .{ "new log; rename .f g; destroy .f; list $log [info commands g]", "{{::g {} delete} 0 {}} {}" },
+        .{ "new {destroy .f; list}; destroy .f; winfo exists .f", "0" },
+        .{ "new {rename .f {}; list}; destroy .f; list [winfo exists .f] [info commands .f]", "0 {}" },
+        .{ "new log; rename .f {}; llength $log", "3" },
+    };
+    for (cases) |c| try t.expectEqualStrings(c[1], try h.eval(c[0]));
+}

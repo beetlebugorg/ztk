@@ -1018,6 +1018,10 @@ fn removeCommand(w: *Widget) void {
     const app = w.app;
     const it = app.it;
     const h = w.handle orelse return;
+    // The traces of `trace add command PATH delete` run while the command
+    // is there, as in Tk. `rename PATH {}` ran them already, and then the
+    // handle has no command.
+    if (!app.closing) if (h.command) |c| ztcl.trace.commandEvent(it, c, c.name, "", 2) catch {};
     h.widget = null;
     h.command = null;
     w.handle = null;
