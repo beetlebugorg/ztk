@@ -237,7 +237,7 @@ pub const DWrite = struct {
             .face = ff.?,
             .face1 = f1,
             .kerning = kerning,
-            .metrics = .{ .units_per_em = m.designUnitsPerEm, .ascent = m.ascent, .descent = -@as(i32, m.descent), .line_gap = m.lineGap, .cap_height = m.capHeight },
+            .metrics = .{ .units_per_em = m.designUnitsPerEm, .ascent = m.ascent, .descent = -@as(i32, m.descent), .line_gap = m.lineGap, .cap_height = m.capHeight, .underline = .{ .top = m.underlinePosition, .thickness = m.underlineThickness }, .strikeout = .{ .top = m.strikethroughPosition, .thickness = m.strikethroughThickness } },
         }) catch {
             d.gpa.free(copy);
             d.gpa.free(copy16);

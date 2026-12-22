@@ -427,6 +427,8 @@ fn pointOrPhantom(real: []const Point, phantoms: *const [4]Point, number: usize,
     return map.apply(phantoms[extra]);
 }
 
+pub const DecorationLine = struct { top: i16 = 0, thickness: i16 = 0 };
+
 pub const Face = struct {
     data: []const u8,
     units_per_em: u16,
@@ -435,6 +437,11 @@ pub const Face = struct {
     line_gap: i16,
     /// `sCapHeight` of `OS/2` (version 2 and later), or 0.
     cap_height: i16 = 0,
+    /// The underline of `post` and the strikeout of `OS/2`: the top of
+    /// each line above the baseline and its thickness, or 0 with no such
+    /// table.
+    underline: DecorationLine = .{},
+    strikeout: DecorationLine = .{},
     /// A pixel font (`font-smooth: never` of `@font-face`): each glyph
     /// image has only full and empty pixels, and its origin is a whole
     /// pixel.
@@ -592,9 +599,13 @@ pub const Face = struct {
         if (try table(data, dir, "name")) |n| f.readFamily(n) catch {
             f.family_len = 0;
         };
+        if (try table(data, dir, "post")) |p| if (p.len >= 12) {
+            f.underline = .{ .top = be16s(p, 8) catch 0, .thickness = @max(be16s(p, 10) catch 0, 0) };
+        };
         if (try table(data, dir, "OS/2")) |o| if (o.len >= 64) {
             f.weight = std.math.clamp(be16(o, 4) catch 400, 1, 1000);
             f.italic = ((be16(o, 62) catch 0) & 1) != 0;
+            f.strikeout = .{ .top = be16s(o, 28) catch 0, .thickness = @max(be16s(o, 26) catch 0, 0) };
             if ((be16(o, 0) catch 0) >= 2 and o.len >= 90) f.cap_height = @max(be16s(o, 88) catch 0, 0);
         };
         if (fvar) |fv| {

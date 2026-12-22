@@ -720,9 +720,9 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
             if (charSpan(line, under - first_char)) |sp| {
                 const x0 = shape.measure(&app.fonts, mfont, line[0..sp[0]]);
                 const cw = shape.measure(&app.fonts, mfont, line[sp[0]..sp[1]]);
-                const y = by + i * m.line_height + m.ascent + 1 - @as(i32, @intFromFloat(@round(lift)));
+                const y = by + i * m.line_height + m.ascent + m.underline.y - @as(i32, @intFromFloat(@round(lift)));
                 const ln: Style = .{ .background = style.color, .opacity = style.opacity };
-                try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
+                try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = m.underline.h }, &ln);
             }
         }
         try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
@@ -749,15 +749,14 @@ pub fn labelUnderline(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: [
 
 /// The lines of `text-decoration` across a line of text `w` wide, with
 /// its base line at `base`: one under the base line, and one through
-/// the middle of the lower case letters. Each is as thick as an
-/// underline of the font, one pixel or more (ztk#2411).
+/// the lower case letters, at the places and with the thickness that the
+/// face gives (`Metrics`).
 fn decorate(b: *scene.Builder, style: *const Style, m: font_mod.Metrics, x: i32, base: i32, w: i32) !void {
     const d = style.text_decoration;
     if (!d.underline and !d.line_through) return;
-    const t: i32 = @max(1, @divTrunc(m.line_height + 8, 16));
     const ln: Style = .{ .background = style.color, .opacity = style.opacity };
-    if (d.underline) try styledBox(b, .{ .x = x, .y = base + 1, .w = @max(w, 1), .h = t }, &ln);
-    if (d.line_through) try styledBox(b, .{ .x = x, .y = base - @divTrunc(m.ascent * 3, 10) - @divTrunc(t, 2), .w = @max(w, 1), .h = t }, &ln);
+    if (d.underline) try styledBox(b, .{ .x = x, .y = base + m.underline.y, .w = @max(w, 1), .h = m.underline.h }, &ln);
+    if (d.line_through) try styledBox(b, .{ .x = x, .y = base + m.strikeout.y, .w = @max(w, 1), .h = m.strikeout.h }, &ln);
 }
 
 /// The bytes of the character at index `k` of `line`, or null past its end.
