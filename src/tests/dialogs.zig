@@ -362,8 +362,7 @@ test "dialogs: a stub names each proc of the scripts, and loads them at the firs
         \\    foreach c [namespace children $ns] {lappend r {*}[AllProcs $c]}
         \\    return $r
         \\}
-        \\# Configure is a small proc that loads the scripts.
-        \\set before [lsearch -all -inline -not -exact [AllProcs ::] ::tk::fontchooser::Configure]
+        \\set before [AllProcs ::]
     );
     try t.expectEqualStrings("1 1", try h.eval("list [llength [info commands tk_messageBox]] [llength [info procs tk_messageBox]]"));
     // The first call of any of them loads all.
@@ -410,6 +409,7 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
         .{ "list [catch {tk_messageBox -foo} e] $e [info procs tk_messageBox]", "1 {bad option \"-foo\": must be -default, -detail, -icon, -message, -parent, -title, or -type} tk_messageBox" },
     }) |c| {
         var h: Harness = undefined;
+        @import("../testing.zig").next_drawn_files = true;
         try h.init();
         defer h.deinit();
         _ = try h.eval(press);
@@ -421,4 +421,53 @@ test "dialogs: each command is a proc that a script can rename and wrap (#2510)"
             return e;
         };
     }
+}
+
+test "dialogs: a proc of the script stays when another dialog loads the scripts (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    var names: std.ArrayListUnmanaged(u8) = .empty;
+    defer names.deinit(t.allocator);
+    try names.appendSlice(t.allocator, "set names {tk_messageBox tk_dialog tk_chooseColor tk_getOpenFile tk_getSaveFile tk_chooseDirectory tk::fontchooser::Show");
+    for (@import("../dialogs.zig").procs) |n| {
+        try names.append(t.allocator, ' ');
+        try names.appendSlice(t.allocator, n);
+    }
+    try names.append(t.allocator, '}');
+    _ = try h.eval(names.items);
+    // Each one is a proc that gives its own name. It runs in its
+    // namespace, and the load leaves no other command.
+    try t.expectEqualStrings("", try h.eval(
+        \\foreach n $names {proc ::$n args "list mine $n \[namespace current]"}
+        \\foreach n $names {set was($n) [::$n]}
+        \\::ztk::priv::loaddialogs
+        \\set bad {}
+        \\foreach n $names {if {[catch {::$n} r] || $r ne $was($n)} {lappend bad $n $r}}
+        \\foreach ns {:: ::tk ::tk::dialog::color ::tk::dialog::file ::ztk::dialog} {lappend bad {*}[info commands "${ns}::* kept"]}
+        \\set bad
+    ));
+}
+
+test "dialogs: a proc of the script stays after an error of another dialog (#2510)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try t.expectEqualStrings("mine", try h.eval("proc tk_messageBox {args} {return mine}; catch {tk_chooseDirectory -title}; tk_messageBox"));
+}
+
+test "dialogs: the file dialog calls the tk_messageBox of the script (#2510)" {
+    var h: Harness = undefined;
+    @import("../testing.zig").next_drawn_files = true;
+    try h.init();
+    defer h.deinit();
+    // As in the test filebox-7.2 of Tk 9.1, before and after the first use.
+    for (0..2) |_| try t.expectEqualStrings("1 {}", try h.eval(
+        \\set got {}; rename tk_messageBox saved; proc tk_messageBox args {set ::got $args}
+        \\after 10 {set ::ztk::dialog::fd(name) RUBBISH; .__tk_filedialog.bot.ok invoke; .__tk_filedialog.bot.cancel invoke}
+        \\set r [tk_getOpenFile]
+        \\rename tk_messageBox {}; rename saved tk_messageBox
+        \\list [string match *RUBBISH* $got] $r
+    ));
 }
