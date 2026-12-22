@@ -431,6 +431,9 @@ pub const Data = struct {
     paint_epoch: u32 = 0,
     next_id: u32 = 1,
     bindings: bind.Table,
+    /// The tag expressions that `bind` has a binding for, in the order of
+    /// their first binding.
+    bind_exprs: std.ArrayListUnmanaged(@import("events.zig").BindExpr) = .empty,
     /// The current item (`current`), and whether a button holds it.
     current: ?*ItemT = null,
     pointer_in: bool = false,
@@ -622,6 +625,8 @@ pub fn deinit(w: *Widget) void {
     }
     d.paints.deinit(gpa);
     d.bindings.deinit();
+    for (d.bind_exprs.items) |*e| e.arena.deinit();
+    d.bind_exprs.deinit(gpa);
     gpa.free(d.region_text);
     freePix(gpa, d);
     d.pix_cache.deinit(gpa);
@@ -1126,5 +1131,8 @@ fn pan(w: *Widget, x: i32, y: i32) ?scroll.Pan {
     for (item.tagNames()) |t| {
         if (d.bindings.match(t, &press) != null or gesture.bindsDrag(&d.bindings, t, w)) p.own = true;
     }
+    for (d.bind_exprs.items) |*e| if (e.matches(item, true)) {
+        if (d.bindings.match(e.text, &press) != null or gesture.bindsDrag(&d.bindings, e.text, w)) p.own = true;
+    };
     return p;
 }
