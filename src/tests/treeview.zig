@@ -151,9 +151,9 @@ test "treeview: identify, bbox, the keys, the pointer, the events, and a column 
         .{ "event generate .t <Button-1> -x 80 -y [expr {$qy + 2}]; event generate .t <ButtonRelease-1> -x 80 -y [expr {$qy + 2}]; update; .t selection", "q" },
         .{ "set ev", "select" },
         .{ "focus -force .t; event generate .t <Key-Down>; update; list [.t focus] [.t selection]", "p p" },
-        .{ "event generate .t <Key-Right>; update; list [.t item p -open] $ev", "1 {select select open0}" },
+        .{ "event generate .t <Key-Right>; update; list [.t item p -open] $ev", "1 {select select open0 select}" },
         .{ "event generate .t <Key-Right>; event generate .t <Shift-Key-Down>; update; .t selection", "c1 c2" },
-        .{ "set ev {}; .t focus p; event generate .t <Key-Left>; update; list [.t item p -open] $ev", "0 close0" },
+        .{ "set ev {}; .t focus p; event generate .t <Key-Left>; update; list [.t item p -open] $ev", "0 {close0 select}" },
         .{ ".t configure -selectmode browse; .t selection set q; event generate .t <Control-Button-1> -x 80 -y [expr {$py + 2}]; update; .t selection", "p" },
         .{ ".t column a -width 120 -stretch 0; .t column #0 -stretch 0; .t column b -stretch 0; .t column a -width", "120" },
         .{ "set x0 [lindex [.t bbox q #2] 0]; event generate .t <Button-1> -x $x0 -y $hy; event generate .t <B1-Motion> -x [expr {$x0 + 30}] -y $hy; event generate .t <ButtonRelease-1> -x [expr {$x0 + 30}] -y $hy; update; .t column a -width", "150" },
@@ -773,5 +773,69 @@ test "treeview: the delete of a parent with a selected child sends <<TreeviewSel
         if (nine) try h.it.setTclVersion(.v9_1);
         _ = try h.eval("ttk::treeview .t; pack .t; .t insert {} end -id b -open 1; .t insert b end -id c; .t selection set c; update; set n 0; bind .t <<TreeviewSelect>> {incr n}");
         try expectEvals(&h, &.{.{ ".t delete b; update; list $n [.t selection]", "1 {}" }});
+    }
+}
+
+const tree_2503 =
+    \\ttk::treeview .t; pack .t -fill both -expand 1
+    \\proc mk {mode focus sel} {
+    \\    .t delete [.t children {}]; .t configure -selectmode $mode
+    \\    foreach i {a b c d e} {.t insert {} end -id $i -text $i}
+    \\    foreach i {b1 b2} {.t insert b end -id $i}
+    \\    .t insert d end -id d1; .t item b -open 1
+    \\    .t selection set $sel; .t focus $focus; update; focus -force .t; update
+    \\}
+    \\proc st {} {update; list [lsort [.t selection]] [.t focus] [expr {!![.t item b -open]}] [expr {!![.t item d -open]}]}
+    \\proc k {key mode focus sel} {mk $mode $focus $sel; event generate .t <$key>; st}
+    \\proc ck {i args} {lassign [.t bbox $i] x y w h; event generate .t <Button-1> -x [expr {$x+$w-5}] -y [expr {$y+$h/2}] {*}$args; event generate .t <ButtonRelease-1> -x [expr {$x+$w-5}] -y [expr {$y+$h/2}] {*}$args; update}
+;
+
+test "treeview: Left and Right select the item that they close or open (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(tree_2503);
+        // The results of wish 8.6.16 and 9.1.0.
+        try expectEvals(&h, &.{
+            .{ "k Left extended b {b c}", "b b 0 0" },
+            .{ "k Right extended d {}", "d d 1 1" },
+            .{ "k Right browse a c", "a a 1 0" },
+            .{ "k Right browse d1 {}", "d1 d1 1 1" },
+            .{ "k Right none d c", "c d 1 1" },
+        });
+    }
+}
+
+test "treeview: Return, space, and a double click select the focus item as wish 9.1 does (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(tree_2503);
+    try expectEvals(&h, &.{
+        .{ "k Return extended a c", "a a 1 0" },
+        .{ "k Return browse d1 {}", "d1 d1 1 1" },
+        .{ "k Return extended d c", "c d 1 1" },
+        .{ "k Return none a c", "c a 1 0" },
+        .{ "k space extended d1 c", "{c d1} d1 1 1" },
+        .{ "k space extended a a", "{} a 1 0" },
+        .{ "k space browse a a", "a a 1 0" },
+        .{ "k space browse a c", "c a 1 0" },
+        .{ "mk browse {} {}; ck c; ck a -state 1; ck a -state 1; st", "a a 1 0" },
+        .{ "mk extended {} {}; ck c; ck a -state 1; ck a -state 1; st", "a a 1 0" },
+    });
+}
+
+test "treeview: a range over a closed item has the hidden items below it (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(tree_2503);
+        try expectEvals(&h, &.{
+            .{ "mk extended {} {}; ck c; ck e -state 1; .t selection", "c d d1 e" },
+            .{ "mk extended {} {}; ck c; ck d -state 1; .t selection", "c d" },
+            .{ "mk extended {} {}; ck e; ck d -state 1; .t selection", "d d1 e" },
+        });
     }
 }

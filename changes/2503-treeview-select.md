@@ -1,0 +1,1 @@
+- **`ttk::treeview` keys and ranges** (ztk#2503): Left and Right that close or open an item select it, and Right on an item with no children selects it. A range over a closed item also has the hidden items below it. At 9.1, Return and a double click select an item with no children, and the space key works only with `-selectmode extended`, as in `wish`.
