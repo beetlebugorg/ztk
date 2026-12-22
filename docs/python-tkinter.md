@@ -117,29 +117,31 @@ Checked on 2026-11-27 on x86-64 Arch Linux with Python 3.14.8 (the `_tkinter` of
 
 The tests of `Lib/test/test_tkinter` and `Lib/test/test_ttk` of CPython 3.14.8, run one file at a time with `python3 -m test -u gui -v` (the system Python has no test package, so the files come from the source release):
 
-| Test file | Tests | Pass on ztk |
-|---|---:|---:|
-| test_tkinter.test_colorchooser | 3 | 3 |
-| test_tkinter.test_dnd | 11 | 11 |
-| test_tkinter.test_filedialog | 7 | 7 |
-| test_tkinter.test_font | 18 | 15 |
-| test_tkinter.test_geometry_managers | 59 | 42 |
-| test_tkinter.test_images | 40 | 16 |
-| test_tkinter.test_loadtk | 2 | 0 |
-| test_tkinter.test_messagebox | 1 | 1 |
-| test_tkinter.test_misc | 112 | 87 |
-| test_tkinter.test_scrolledtext | 4 | 4 |
-| test_tkinter.test_simpledialog | 23 | 17 |
-| test_tkinter.test_text | 31 | 29 |
-| test_tkinter.test_tkinter_pipe | 2 | 2 |
-| test_tkinter.test_variables | 25 | 22 |
-| test_tkinter.test_widgets | 676 | 421 |
-| test_ttk.test_extensions | 30 | 20 |
-| test_ttk.test_style | 20 | 6 |
-| test_ttk.test_widgets | 348 | 204 |
-| Total | 1,412 | 907 |
+| Test file | Tests | Pass on ztk (8.6) | Tests at 9 | Pass at 9.0 | Pass at 9.1 |
+|---|---:|---:|---:|---:|---:|
+| test_tkinter.test_colorchooser | 3 | 3 | 3 | 3 | 3 |
+| test_tkinter.test_dnd | 11 | 11 | 11 | 11 | 11 |
+| test_tkinter.test_filedialog | 7 | 7 | 7 | 7 | 7 |
+| test_tkinter.test_font | 18 | 15 | 18 | 17 | 17 |
+| test_tkinter.test_geometry_managers | 59 | 42 | 59 | 50 | 50 |
+| test_tkinter.test_images | 40 | 16 | 40 | 28 | 28 |
+| test_tkinter.test_loadtk | 2 | 0 | 2 | 0 | 0 |
+| test_tkinter.test_messagebox | 1 | 1 | 1 | 1 | 1 |
+| test_tkinter.test_misc | 112 | 87 | 112 | 98 | 98 |
+| test_tkinter.test_scrolledtext | 4 | 4 | 4 | 4 | 4 |
+| test_tkinter.test_simpledialog | 23 | 17 | 23 | 23 | 23 |
+| test_tkinter.test_text | 31 | 29 | 31 | 30 | 30 |
+| test_tkinter.test_tkinter_pipe | 2 | 2 | 2 | 2 | 2 |
+| test_tkinter.test_variables | 25 | 22 | 25 | 22 | 22 |
+| test_tkinter.test_widgets | 676 | 421 | 675 | 474 | 487 |
+| test_ttk.test_extensions | 30 | 20 | 29 | 23 | 23 |
+| test_ttk.test_style | 20 | 6 | 20 | 13 | 13 |
+| test_ttk.test_widgets | 348 | 204 | 348 | 257 | 261 |
+| Total | 1,412 | 907 | 1,410 | 1,063 | 1,080 |
 
 A test with subtests counts once. The column Pass counts the lines `ok` of the verbose output, from a ReleaseFast build before the last canvas change of this page (the negative `xview moveto` of a canvas). The first run of the day, before the fixes of this work, passed 834.
+
+The columns of 9.0 and 9.1 come from `tools/libztk/cpython-tests.sh 9.0` and `9.1` (ztk#885): the tests of CPython 3.13.18, the Python of the Linux host, on a Debug build of libztk at each level, with the `_tkinter` of `tools/libztk/tkinter9.sh`. That release has 1,410 tests, so the column Tests at 9 differs from the 8.6 column in two files. `tests/libztk/tk9.py` checks the differences of Tcl/Tk 9 that a tkinter program sees: a read with `-profile strict`, `~` and `file home`, `set` in a namespace, the index arithmetic of listbox, text, and entry, `tk windowingsystem`, and a class name out of the BMP.
 
 On the Tk 8.6.16 of the system in a private Xvfb, all 1,412 tests pass and 35 are skipped. Most failures on ztk are differences of ztk itself, the same with or without Python: an option value that `wish` rejects and ztk accepts, the text of an error, and a value that Tk gives as a list or a number and ztk gives as text.
 

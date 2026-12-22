@@ -1189,8 +1189,14 @@ proc ::ttk::themes {{all 0}} {
     return [::ttk::style theme names]
 }
 
+# ttk::setTheme records the theme in ::ttk::currentTheme, as ttk.tcl of
+# Tk does: the theme_use of Python's tkinter reads it (ztk#885).
 proc ::ttk::setTheme {theme} {
     ::ttk::style theme use $theme
+    set ::ttk::currentTheme $theme
+}
+namespace eval ::ttk {
+    variable currentTheme [::ttk::style theme use]
 }
 
 # The bytes of a file, for `image create photo -file`.

@@ -592,6 +592,9 @@ test "ttk: the answers of wish 8.6 for #691: stop, step, selection, scale get, u
         .{ "labelframe .l -text Hello -width 30; pack .l; update; list [winfo reqwidth .l] [winfo reqheight .l]", "0 {30 1}" },
         .{ "ttk::notebook .n; .n add [ttk::frame .n.f]; .n tab 0 -state bogus", "1 {bad state \"bogus\": must be normal, disabled, or hidden} {TCL LOOKUP INDEX state bogus}" },
         .{ "ttk::style theme use nosuch", "1 {theme \"nosuch\" doesn't exist} {TTK LOOKUP THEME nosuch}" },
+        // ttk::setTheme records the theme in ttk::currentTheme, which the
+        // theme_use of Python's tkinter reads (ztk#885).
+        .{ "set t0 [ttk::style theme use]; ttk::setTheme clam; set r [list $ttk::currentTheme [ttk::style theme use]]; ttk::setTheme $t0; set r", "0 {clam clam}" },
         .{ "entry .e; .e insert 0 abc; .e xview", "0 {0.0 0.3333333333333333}" },
     };
     for (cases) |c| {
