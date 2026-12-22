@@ -23,7 +23,7 @@ ztk has its own client of each protocol, with no C library. Wayland is the full 
 | Menus | Popup surfaces that can go past the window | Inside the window |
 | Clipboard | Yes | Text (`CLIPBOARD`) |
 | Input methods | Yes (`text-input-v3`) | No |
-| Drags with other apps | Yes | Drops into ztk (XDND); drags out stay inside the app |
+| Drags with other apps | Yes | Yes (XDND) |
 | Tray, portal dialogs | Yes, with a session bus | No |
 | Dark mode and accent color of the desktop | Yes, with the Settings portal | No |
 | `wm iconphoto` | Yes (`xdg-toplevel-icon-v1`) | Yes (`_NET_WM_ICON`) |
@@ -140,7 +140,7 @@ tkdnd::drop_target register .drop {DND_Files DND_Text}
 bind .drop <<Drop>> {.drop configure -text "[llength %D] items"}
 ```
 
-On Wayland `ztk::dnd drag` drags files or text out of a window. On X11 the drag stays inside the app. Call it from a binding of `<B1-Motion>`. It gives `copy`, `move`, or `none`:
+`ztk::dnd drag` drags files or text out of a window, also to another window of the app. On X11 the pointer is a closed hand over a window that accepts the data and `not-allowed` elsewhere, and Escape ends the drag. Call it from a binding of `<B1-Motion>`. It gives `copy`, `move`, or `none`:
 
 ```tcl
 set path [file normalize notes.txt]

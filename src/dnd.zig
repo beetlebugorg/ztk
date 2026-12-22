@@ -21,7 +21,7 @@
 //!
 //! `ztk::dnd drag` on a backend with `dragStart` runs the drag of the
 //! system, which also reaches the targets of the same app. A backend
-//! with no `dragStart` (the web, X11, headless) gets an in-app drag, and
+//! with no `dragStart` (the web, phones, headless) gets an in-app drag, and
 //! so does a drag that starts in an event of `ztk::inject`: the drag of
 //! the system waits for the real mouse, and no button of it is down.
 //! An in-app drag works as follows:
