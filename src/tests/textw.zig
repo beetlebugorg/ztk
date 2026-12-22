@@ -1660,3 +1660,40 @@ test "textw: search -overlap drops an enclosed match before the last line of a m
         .{ "S aa\\nb {(?s)a.*b}", "1.0 4" },
     });
 }
+
+test "textw: a drag after a double click, when the text got shorter (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\text .t -width 20 -height 3; pack .t; .t insert 1.0 "hello world foo"; focus -force .t; update
+        \\proc E {e i} {lassign [.t bbox $i] x y w h; event generate .t $e -x [expr {$x+2}] -y [expr {$y+3}]}
+        \\E <Button-1> 1.13; E <ButtonRelease-1> 1.13; E <Button-1> 1.13
+    );
+    try expectEvals(&h, &.{
+        .{ ".t tag ranges sel", "1.12 1.15" },
+        .{ ".t delete 1.3 end; E <B1-Motion> 1.1; list [.t tag ranges sel] [.t index insert]", "{1.0 2.0} 1.1" },
+        // A part of the word of the click is left.
+        .{ ".t delete 1.0 end; .t insert 1.0 {hello world foo}; event generate .t <ButtonRelease-1>; destroy .u; text .u -width 20 -height 3; pack .u; .u insert 1.0 {hello world foo}; focus -force .u; update; proc E {e i} {lassign [.u bbox $i] x y w h; event generate .u $e -x [expr {$x+2}] -y [expr {$y+3}]}; E <Button-1> 1.1; E <ButtonRelease-1> 1.1; E <Button-1> 1.1; .u delete 1.3 end; E <B1-Motion> 1.1; .u tag ranges sel", "1.0 1.3" },
+    });
+}
+
+test "textw: the Redo key with no step ends the compound action (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; .t insert 1.0 hello; .t edit reset; focus -force .t; update; event generate .t <Key-a>; event generate .t <<Redo>>; event generate .t <Key-b>; set a [.t get 1.0 end-1c]; .t edit undo; set b [.t get 1.0 end-1c]");
+    try expectEvals(&h, &.{
+        .{ "string equal [string map {b {}} $a] $b", "1" },
+    });
+}
+
+test "textw: a delete with many marks at its start (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert 1.0 abcdef; for {set i 0} {$i < 2000} {incr i} {.t mark set m$i 1.2; .t mark gravity m$i left}");
+    try expectEvals(&h, &.{
+        .{ "for {set i 0} {$i < 30} {incr i} {.t delete 1.2 1.4; .t insert 1.2 xy}; set r {}; foreach {k m i} [.t dump -mark 1.0 end] {if {[string index $m 0] eq {m}} {lappend r $m}}; set w {}; for {set i 0} {$i < 2000} {incr i} {lappend w m$i}; expr {$r eq $w}", "1" },
+    });
+}

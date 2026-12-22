@@ -350,14 +350,18 @@ fn cmdText(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
                 // After a double or a triple click, a drag selects whole
                 // words or lines from the first ones, as TextSelectTo of
                 // Tk: the insert cursor follows the pointer.
-                var first = drag.first;
-                var last = drag.last;
+                // The text can be shorter than at the click.
+                var first = d.buf.clamp(drag.first);
+                var last = d.buf.clamp(drag.last);
+                // With no text left of the word, it ends after the line end.
+                const cut = first.eql(last);
+                if (cut) last = d.buf.forward(last, 1);
                 if (p.lt(first)) {
                     first = if (drag.mode == .word) d.buf.wordSegment(p)[0] else .{ .line = p.line, .ch = 0 };
                 } else if (last.lt(p)) {
                     last = if (drag.mode == .word) d.buf.wordSegment(d.buf.backward(p, 1))[1] else lineEnd(d, p.line);
                 }
-                if (drag.mode == .word and last.line >= d.buf.lineCount()) last = d.buf.last();
+                if (drag.mode == .word and !cut and last.line >= d.buf.lineCount()) last = d.buf.last();
                 setSel(w, first, last);
                 setInsert(w, p);
                 textview.see(w, p);
