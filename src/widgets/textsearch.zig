@@ -34,6 +34,7 @@ const buffer = @import("../text_widget/buffer.zig");
 const index = @import("../text_widget/index.zig");
 const text = @import("text.zig");
 const textembed = @import("textembed.zig");
+const textlines = @import("textlines.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const Pos = buffer.Pos;
@@ -99,7 +100,7 @@ const Flat = struct {
     }
 };
 
-const Match = struct { lo: usize, hi: usize };
+const Match = textlines.Match;
 
 const Finder = struct {
     it: *ztcl.Interp,
@@ -107,112 +108,27 @@ const Finder = struct {
     hay: []const u8,
     pat: []const u8,
     re: ?*ztcl.regex.Regex,
+    /// The line rule of `re` (`textlines.zig`).
+    rule: ?*textlines.Rule = null,
 
     /// The first match that starts in `[at, to)`.
     fn next(x: *const Finder, m: *?ztcl.regex.Matcher, at: usize, to: usize) ztcl.Error!?Match {
         if (at >= to) return null;
         if (x.re) |r| {
-            if (m.* == null) m.* = try ztcl.regex.Matcher.init(x.it, r, x.hay);
+            if (m.* == null) {
+                m.* = try ztcl.regex.Matcher.init(x.it, r, x.hay);
+                // The search reads no group.
+                m.*.?.want = 1;
+            }
             if (!try m.*.?.search(at)) return null;
             const lo = m.*.?.caps[0].?;
             if (lo >= to) return null;
-            return try x.byLines(r, .{ .lo = lo, .hi = m.*.?.caps[1].? });
+            return try x.rule.?.match(at, .{ .lo = lo, .hi = m.*.?.caps[1].? });
         }
         const k = std.mem.indexOfPos(u8, x.hay, at, x.pat) orelse return null;
         if (k >= to) return null;
         return .{ .lo = k, .hi = k + x.pat.len };
     }
-
-    /// The count of lines that `byLines` tries one by one.
-    const sure = 64;
-
-    /// The match that Tk gives in place of `full`, the match in the whole
-    /// text. Tk matches a line alone, and adds the next line only when
-    /// nothing matches or when the match ends at the end of the line. Then
-    /// it adds lines until one line more makes the match no longer, and the
-    /// match before did not end at the end of its last line. So
-    /// `(?s)a.*b` stops in the line of its `a` when a `b` is there.
-    ///
-    /// Each line more is one more match from the start, so a match over
-    /// many lines costs their square. After `sure` lines with the same
-    /// result, the steps double: a pattern that takes that many lines one
-    /// by one takes the lines between too.
-    fn byLines(x: *const Finder, r: *ztcl.regex.Regex, full: Match) ztcl.Error!Match {
-        const first = std.mem.indexOfScalarPos(u8, x.hay, full.lo, '\n') orelse return full;
-        if (full.hi <= first + 1) return full;
-        var ends: std.ArrayList(usize) = .empty;
-        const a = x.it.alloc();
-        try ends.append(a, first + 1);
-        while (ends.getLast() < x.hay.len) {
-            const nl = std.mem.indexOfScalarPos(u8, x.hay, ends.getLast(), '\n') orelse x.hay.len - 1;
-            try ends.append(a, nl + 1);
-            // No match is longer than `full`, and one line more shows it.
-            if (nl + 1 > full.hi) break;
-        }
-        const e = ends.items;
-        const start = if (std.mem.lastIndexOfScalar(u8, x.hay[0..full.lo], '\n')) |i| i + 1 else 0;
-        const l: Lines = .{ .x = x, .r = r, .start = start, .at = full.lo, .ends = e };
-        // `k` is the last line of the part, and `m` is its match.
-        var k: usize = 0;
-        var m = try l.match(0) orelse blk: {
-            // The part grows by a line to `sure` lines. After that, a
-            // binary search finds the first part with a match.
-            var lo: usize = 0;
-            var hi: usize = 1;
-            while (hi < e.len and try l.match(hi) == null) {
-                lo = hi;
-                hi += if (hi < sure) 1 else hi;
-            }
-            if (hi >= e.len) hi = e.len - 1;
-            while (lo + 1 < hi) {
-                const mid = (lo + hi) / 2;
-                if (try l.match(mid) == null) lo = mid else hi = mid;
-            }
-            k = hi;
-            break :blk try l.match(hi) orelse return full;
-        };
-        if (k == 0 and m.hi < e[0]) return m;
-        // The lines in a row that the match took to their end.
-        var taken: usize = 0;
-        while (k + 1 < e.len) {
-            var step = if (taken < sure) 1 else @min(taken, e.len - 1 - k);
-            var next_m = try l.match(k + step);
-            if (step > 1 and (next_m == null or next_m.?.lo != m.lo or next_m.?.hi != e[k + step])) {
-                step = 1;
-                taken = 0;
-                next_m = try l.match(k + 1);
-            }
-            const n = next_m orelse break;
-            if (n.lo != m.lo) break;
-            const longer = n.hi > m.hi;
-            const at_end = m.hi == e[k];
-            k += step;
-            m = n;
-            taken = if (longer and n.hi == e[k]) taken + step else 0;
-            if (!longer and !at_end) break;
-        }
-        return m;
-    }
-
-    /// The parts of the text that `byLines` matches: from the start of a
-    /// line to the end of a line in `ends`.
-    const Lines = struct {
-        x: *const Finder,
-        r: *ztcl.regex.Regex,
-        start: usize,
-        at: usize,
-        ends: []const usize,
-
-        /// The match in the part to the line `k`, with its start in the
-        /// first line.
-        fn match(l: Lines, k: usize) ztcl.Error!?Match {
-            var m = try ztcl.regex.Matcher.init(l.x.it, l.r, l.x.hay[l.start..l.ends[k]]);
-            if (!try m.search(l.at - l.start)) return null;
-            const lo = l.start + m.caps[0].?;
-            if (lo >= l.ends[0]) return null;
-            return .{ .lo = lo, .hi = l.start + m.caps[1].? };
-        }
-    };
 
     /// The matches that start in `[from, to)`. With `each`, the match at
     /// each start, so matches overlap. Without it, the next search starts
@@ -340,9 +256,12 @@ pub fn cmdSearch(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!V
     const start = try text.getIndex(w, it, rest[1]);
     const stop: ?Pos = if (rest.len == 3) try text.getIndex(w, it, rest[2]) else null;
     const flat = try Flat.make(w, a, with_elided);
+    var rule: textlines.Rule = undefined;
     var x: Finder = .{ .it = it, .f = flat, .hay = flat.s, .pat = pat0, .re = null };
     if (regexp) {
         x.re = try ztcl.regex.compile(it, pat0, .{ .nocase = nocase, .linestop = !nolinestop, .lineanchor = true });
+        rule = try .init(it, x.re.?, flat.s);
+        x.rule = &rule;
     } else if (nocase) {
         x.hay = try std.ascii.allocLowerString(a, flat.s);
         x.pat = try std.ascii.allocLowerString(a, pat0);

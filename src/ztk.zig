@@ -546,6 +546,7 @@ test {
         _ = @import("tests/listbox.zig");
         _ = @import("text_widget/buffer.zig");
         _ = @import("text_widget/index.zig");
+        _ = @import("widgets/textlines.zig");
         _ = @import("text_widget/tags.zig");
         _ = @import("text_widget/undo.zig");
         _ = @import("tests/textw.zig");
