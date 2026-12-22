@@ -425,7 +425,7 @@ fn syncCascades(c: *Widget) ztcl.Error!void {
         // gets no clone, and no error, as in Tk 9.1.
         const direct = loops(c, m);
         if (direct or loops(c, topOf(m))) {
-            if (direct and app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
+            if (direct and app.it.tcl9()) return recursion(app.it, m.path);
             continue;
         }
         const cn = cloneName(a, c.path, name) catch return error.OutOfMemory;
@@ -731,6 +731,36 @@ fn kindOf(it: *ztcl.Interp, text: []const u8) ztcl.Error!Kind {
     return options.failCode(it, "TCL LOOKUP INDEX {menu entry type}", text, "bad menu entry type \"{s}\": must be cascade, checkbutton, command, radiobutton, or separator", .{text});
 }
 
+/// The error of Tk 9.1 for a cascade that leads back to its own menu.
+fn recursion(it: *ztcl.Interp, path: []const u8) ztcl.Error {
+    return it.failCode("TK MENU RECURSION", "cannot add recursive cascade menu \"{s}\"", .{path});
+}
+
+/// True when the menu `path` is the menu `w`, or has a chain of cascades to
+/// it. A clone counts as its master. The walk visits each menu one time.
+fn leadsTo(w: *Widget, path: []const u8) ztcl.Error!bool {
+    const app = w.app;
+    const a = app.it.alloc();
+    const goal = topOf(w);
+    var seen: std.ArrayListUnmanaged(*Widget) = .empty;
+    const first = app.find(path) orelse return false;
+    if (first.class != &class) return false;
+    try seen.append(a, topOf(first));
+    var k: usize = 0;
+    while (k < seen.items.len) : (k += 1) {
+        const m = seen.items[k];
+        if (m == goal) return true;
+        for (data(m).entries.items) |*en| {
+            if (en.kind != .cascade) continue;
+            const sub = app.find(en.get(.menu)) orelse continue;
+            if (sub.class != &class) continue;
+            const top = topOf(sub);
+            if (std.mem.indexOfScalar(*Widget, seen.items, top) == null) try seen.append(a, top);
+        }
+    }
+    return false;
+}
+
 /// Checks option-value pairs, and then sets them on an entry. A bad pair
 /// gives an error before any change, so the entry stays as it was.
 fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: []const Value) ztcl.Error!void {
@@ -749,6 +779,7 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
         var norm: []const u8 = text;
         _ = try options.parseValue(w, it, sp[i], text, &norm);
         x.* = .{ .o = list[i], .norm = norm };
+        if (it.tcl9() and x.o == .menu and try leadsTo(w, norm)) return recursion(it, norm);
     }
     for (sets, 0..) |x, n| {
         const o = x.o;
