@@ -456,7 +456,11 @@ fn store(w: *Widget, e: *Embed, p: Pending) ztcl.Error!void {
     }
     if (p.image) |v| setText(gpa, &e.image, v) catch return error.OutOfMemory;
     if (p.name) |v| setText(gpa, &e.name, v) catch return error.OutOfMemory;
-    if (p.window) |v| try setWindow(w, e, v);
+    if (p.window) |v| {
+        try setWindow(w, e, v);
+        // The Unmap binding of the old window can delete the embed.
+        if (!w.live() or std.mem.indexOfScalar(*Embed, text.viewData(w).embeds.items, e) == null) return;
+    }
     // `-create` runs in each peer with no window of the embed.
     if (e.kind == .window and e.create.len > 0) for (text.viewData(w).sh.peers.items) |peer| {
         const cl = clientOf(e, peer);
