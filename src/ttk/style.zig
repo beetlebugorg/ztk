@@ -21,6 +21,10 @@
 //! `::heading` and `::item` of a Treeview (`elementOf`, ztk#1091): their
 //! `lookup` of `-padding` gives the space of the heading and of the cells,
 //! and `configure` writes a rule for the part.
+//!
+//! Each theme owns the elements of `element create` (ztk#885). A name of
+//! a layout finds its element in the current theme first, then in each
+//! parent (`findElement`), so two themes can use one name for two images.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -60,6 +64,8 @@ const Theme = struct {
     conf: std.ArrayListUnmanaged(Setting) = .empty,
     map: std.ArrayListUnmanaged(Setting) = .empty,
     layouts: std.ArrayListUnmanaged(Layout) = .empty,
+    /// The elements of `element create` in this theme, in that order.
+    elements: std.ArrayListUnmanaged(ThemeElement) = .empty,
 
     fn deinit(t: *Theme, gpa: std.mem.Allocator) void {
         for ([_]*std.ArrayListUnmanaged(Setting){ &t.conf, &t.map }) |l| {
@@ -75,14 +81,27 @@ const Theme = struct {
             gpa.free(l.spec);
         }
         t.layouts.deinit(gpa);
+        for (t.elements.items) |*e| e.deinit(gpa);
+        t.elements.deinit(gpa);
         gpa.free(t.name);
     }
 };
 
-/// An element of `ttk::style element create NAME image SPEC`, with its
+/// An element of `ttk::style element create NAME TYPE`. The name is
+/// owned. The type `from` has no image.
+const ThemeElement = struct {
+    name: []u8,
+    image: ?ImageElement = null,
+
+    fn deinit(e: *ThemeElement, gpa: std.mem.Allocator) void {
+        if (e.image) |*img| img.deinit(gpa);
+        gpa.free(e.name);
+    }
+};
+
+/// The image of `ttk::style element create NAME image SPEC`, with its
 /// options as ttkImage.c reads them. The strings are owned.
 pub const ImageElement = struct {
-    name: []u8,
     /// The base image: the first word of the spec.
     base: []u8,
     /// The spec: the base image, then pairs of a state spec and an image.
@@ -98,7 +117,7 @@ pub const ImageElement = struct {
     height: i32 = -1,
 
     fn deinit(e: *ImageElement, gpa: std.mem.Allocator) void {
-        for ([_][]u8{ e.name, e.base, e.spec, e.sticky }) |x| gpa.free(x);
+        for ([_][]u8{ e.base, e.spec, e.sticky }) |x| gpa.free(x);
     }
 
     /// The requested size: -width and -height, else the size of the base
@@ -119,10 +138,9 @@ pub const Data = struct {
     target: ?usize = null,
     /// The id of the sheet of the settings, or 0.
     sheet: u32 = 0,
-    /// The names of `element create`.
-    elements: std.ArrayListUnmanaged([]u8) = .empty,
-    /// Each `element create NAME image SPEC ?option value ...?`.
-    element_images: std.ArrayListUnmanaged(ImageElement) = .empty,
+    /// The count of the image elements of all themes. An element is never
+    /// deleted before `deinit`.
+    image_elements: u32 = 0,
     /// The bad settings (style, option, and value) that a background error
     /// reported already, owned, so a frame reports each one only once.
     reported: std.StringHashMapUnmanaged(void) = .empty,
@@ -133,10 +151,6 @@ pub const Data = struct {
         d.reported.deinit(gpa);
         for (d.themes.items) |*t| t.deinit(gpa);
         d.themes.deinit(gpa);
-        for (d.elements.items) |e| gpa.free(e);
-        d.elements.deinit(gpa);
-        for (d.element_images.items) |*e| e.deinit(gpa);
-        d.element_images.deinit(gpa);
     }
 
     fn find(d: *const Data, name: []const u8) ?usize {
@@ -982,6 +996,10 @@ pub fn useTheme(app: *App, name: []const u8) !bool {
     const i = d.find(name) orelse return false;
     d.current = i;
     d.gen +%= 1;
+    // The layouts and the elements differ between two themes, also when
+    // the CSS of a widget is the same.
+    var widgets = app.widgets.valueIterator();
+    while (widgets.next()) |w| if (w.*.class.ttk) w.*.invalidate(.{ .measure = true, .layout = true, .paint = true });
     try rebuild(app);
     return true;
 }
@@ -1014,9 +1032,13 @@ fn theme(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     script = argv[k + 1];
                 } else return options.failCode(it, "TCL LOOKUP INDEX option", o, "bad option \"{s}\": must be -parent or -settings", .{o});
             }
+            // The theme owns the name once it is in the list. It stays
+            // there when the -settings script fails, as in Tk.
             const owned = try app.gpa.dupe(u8, name);
-            errdefer app.gpa.free(owned);
-            try d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin, .made = true });
+            d.themes.append(app.gpa, .{ .name = owned, .parent = parent, .tk = d.themes.items[parent].tk, .skin = d.themes.items[parent].skin, .made = true }) catch |e| {
+                app.gpa.free(owned);
+                return e;
+            };
             if (script) |s| return settings(app, it, d.themes.items.len - 1, s);
             return Value.empty;
         },
@@ -1070,7 +1092,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
-            if (elementKnown(d, name)) return it.fail("Duplicate element {s}", .{name});
+            if (elementKnown(&d.themes.items[target(d)], name)) return options.failCode(it, "TTK REGISTER_ELEMENT DUPE", null, "Duplicate element {s}", .{name});
             // The first image of the spec must exist, as in ttkImage.c of Tk.
             if (std.mem.eql(u8, ty, "image") and argv.len > 5) check: {
                 const spec = try it.list(argv[5]);
@@ -1082,36 +1104,35 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     return options.failCode(it, "TK LOOKUP IMAGE", first, "image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
-            const owned = try app.gpa.dupe(u8, name);
-            errdefer app.gpa.free(owned);
-            try d.elements.append(app.gpa, owned);
+            var e: ThemeElement = .{ .name = try app.gpa.dupe(u8, name) };
+            errdefer e.deinit(app.gpa);
             // The first word of the image spec is the image of each state
             // that the map does not name.
             if (base) |img| {
-                var e: ImageElement = .{ .name = &.{}, .base = &.{}, .spec = &.{}, .sticky = &.{} };
-                errdefer e.deinit(app.gpa);
-                e.name = try app.gpa.dupe(u8, name);
-                e.base = try app.gpa.dupe(u8, img);
-                e.spec = try app.gpa.dupe(u8, try it.str(argv[5]));
-                try imageOptions(app, it, argv[6..], &e);
-                try d.element_images.append(app.gpa, e);
+                e.image = .{ .base = &.{}, .spec = &.{}, .sticky = &.{} };
+                const im = &e.image.?;
+                im.base = try app.gpa.dupe(u8, img);
+                im.spec = try app.gpa.dupe(u8, try it.str(argv[5]));
+                try imageOptions(app, it, argv[6..], im);
             }
+            // The append is the last step that can fail, so an error
+            // registers no element.
+            try d.themes.items[target(d)].elements.append(app.gpa, e);
+            if (e.image != null) d.image_elements += 1;
             return Value.empty;
         },
         1 => {
             if (argv.len != 3) return it.wrongArgs("ttk::style element names");
             var out: std.ArrayListUnmanaged(Value) = .empty;
-            for (elements) |e| if (e[0].len > 0) try out.append(a, .{ .str = e[0] });
-            for (d.elements.items) |e| try out.append(a, .{ .str = try a.dupe(u8, e) });
+            // Only the elements of the theme, without those of its parents.
+            const th = &d.themes.items[target(d)];
+            if (!th.made) for (elements) |e| if (e[0].len > 0) try out.append(a, .{ .str = e[0] });
+            for (th.elements.items) |e| try out.append(a, .{ .str = try a.dupe(u8, e.name) });
             return ztcl.value.newList(a, out.items);
         },
         2 => {
             if (argv.len != 4) return it.wrongArgs("ttk::style element options element");
-            const name = try it.str(argv[3]);
-            for (elements) |e| if (std.mem.eql(u8, e[0], name)) return str(it, e[1]);
-            // Tk finds the element of the last part of a name.
-            if (std.mem.lastIndexOfScalar(u8, name, '.')) |dot| for (elements) |e| if (std.mem.eql(u8, e[0], name[dot + 1 ..])) return str(it, e[1]);
-            return Value.empty;
+            return str(it, elementOptions(d, target(d), try it.str(argv[3])));
         },
         else => unreachable,
     }
@@ -1196,18 +1217,67 @@ fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void
     if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
 }
 
-fn elementKnown(d: *const Data, name: []const u8) bool {
-    for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
-    for (d.elements.items) |e| if (std.mem.eql(u8, e, name)) return true;
-    return false;
+/// True when the theme `th` itself has the element `name`. A built-in
+/// theme has the elements of the table too.
+fn elementKnown(th: *const Theme, name: []const u8) bool {
+    if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
+    return ownElement(th, name) != null;
+}
+
+fn ownElement(th: *const Theme, name: []const u8) ?*const ThemeElement {
+    for (th.elements.items) |*e| if (std.mem.eql(u8, e.name, name)) return e;
+    return null;
+}
+
+/// The name without its first part, or null for a name of one part.
+fn lessPart(name: []const u8) ?[]const u8 {
+    return if (std.mem.indexOfScalar(u8, name, '.')) |dot| name[dot + 1 ..] else null;
+}
+
+/// The element of `element create` for `name` in the theme `start` or its
+/// parents. As in Tk, each theme looks for `A.B.E`, `B.E`, and `E` before
+/// its parent does, so an `E` of a theme hides a `B.E` of its parent. The
+/// pointer is valid until the next `element create` or `theme create`.
+fn findElement(d: *const Data, start: usize, name: []const u8) ?*const ThemeElement {
+    if (d.themes.items.len == 0) return null;
+    var t: ?usize = start;
+    while (t) |i| : (t = d.themes.items[i].parent) {
+        const th = &d.themes.items[i];
+        if (th.elements.items.len == 0) continue;
+        var n: ?[]const u8 = name;
+        while (n) |x| : (n = lessPart(x)) if (ownElement(th, x)) |e| return e;
+    }
+    return null;
+}
+
+/// The image element for `name` in the current theme, or null.
+fn findImage(d: *const Data, name: []const u8) ?*const ImageElement {
+    if (d.image_elements == 0) return null;
+    const e = findElement(d, d.current, name) orelse return null;
+    return if (e.image) |*img| img else null;
+}
+
+/// The options of the element `name`, in the order of `findElement`. An
+/// image element has none. ztk does not store the source of an element of
+/// the type `from`, so the search goes on past it.
+fn elementOptions(d: *const Data, start: usize, name: []const u8) []const u8 {
+    var t: ?usize = start;
+    while (t) |i| : (t = d.themes.items[i].parent) {
+        const th = &d.themes.items[i];
+        var n: ?[]const u8 = name;
+        while (n) |x| : (n = lessPart(x)) {
+            if (ownElement(th, x)) |e| if (e.image != null) return "";
+            if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], x)) return e[1];
+        }
+    }
+    return "";
 }
 
 /// The size of the image of the element `name` of `ttk::style element
 /// create NAME image`, or null.
 pub fn elementImageSize(app: *App, name: []const u8) ?geom.Size {
-    const d = data(app);
-    for (d.element_images.items) |*e| if (std.mem.eql(u8, e.name, name)) return e.size(app);
-    return null;
+    const e = findImage(data(app), name) orelse return null;
+    return e.size(app);
 }
 
 /// The layout of the script for the style of `w` in the current theme or
@@ -1240,8 +1310,7 @@ fn scriptLayout(app: *App, w: *const widget.Widget) ?[]const u8 {
 /// (tests/ttk/nodecache.test).
 pub fn paintElements(w: *widget.Widget, b: *scene.Builder) !void {
     const app = w.app;
-    const d = data(app);
-    if (d.element_images.items.len == 0) return;
+    if (data(app).image_elements == 0) return;
     const spec = scriptLayout(app, w) orelse return;
     const nodes = layoutsize.parse(app.it, .{ .str = spec }, pick) catch return;
     var p: Painter = .{ .w = w, .b = b, .bits = @import("widgets.zig").bits(w) };
@@ -1288,10 +1357,7 @@ const Painter = struct {
     fn node(p: *Painter, n: layoutsize.Node, r: geom.Rect) !geom.Rect {
         const app = p.w.app;
         const it = app.it;
-        const d = data(app);
-        const e = for (d.element_images.items) |*e| {
-            if (std.mem.eql(u8, e.name, n.name) or std.mem.eql(u8, e.name, layoutsize.baseName(n.name))) break e;
-        } else return r;
+        const e = findImage(data(app), n.name) orelse return r;
         const pad = e.padding;
         // A box less its padding keeps at least 1 pixel each way, as
         // Ttk_PadBox does.
@@ -1410,12 +1476,9 @@ fn placed(sticky: []const u8, r: geom.Rect, iw: i32, ih: i32) geom.Rect {
 const SizeCtx = struct {
     app: *App,
     pub fn element(c: SizeCtx, name: []const u8) ?layoutsize.ElementSize {
-        const d = data(c.app);
-        for (d.element_images.items) |*e| if (std.mem.eql(u8, e.name, name) or std.mem.eql(u8, e.name, layoutsize.baseName(name))) {
-            const sz = e.size(c.app) orelse geom.Size{};
-            return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
-        };
-        return .{};
+        const e = findImage(data(c.app), name) orelse return .{};
+        const sz = e.size(c.app) orelse geom.Size{};
+        return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
     }
 };
 
@@ -1435,12 +1498,9 @@ pub fn layoutSize(app: *App, w: *const widget.Widget) ?geom.Size {
             return std.fmt.parseInt(i32, std.mem.trim(u8, v, " "), 10) catch 0;
         }
         pub fn element(c: @This(), name: []const u8) ?layoutsize.ElementSize {
-            const dd = data(c.app);
-            for (dd.element_images.items) |*e| {
-                if (std.mem.eql(u8, e.name, name) or std.mem.eql(u8, e.name, layoutsize.baseName(name))) {
-                    const sz = e.size(c.app) orelse return null;
-                    return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
-                }
+            if (findImage(data(c.app), name)) |e| {
+                const sz = e.size(c.app) orelse return null;
+                return .{ .w = sz.w, .h = sz.h, .pad_w = e.padding[0] + e.padding[2], .pad_h = e.padding[1] + e.padding[3] };
             }
             const base = layoutsize.baseName(name);
             if (std.mem.eql(u8, base, "null")) return .{};
