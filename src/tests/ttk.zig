@@ -514,6 +514,23 @@ test "ttk: an image element create with a bad option registers nothing (ztk#885)
     try std.testing.expectEqualStrings("0", try h.eval("catch {ttk::style element create x885 image p}"));
 }
 
+test "ttk::style: a size past the pixel range is cut to the range" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        // The check of the font reports such a size as a background error.
+        .{ "interp bgerror {} list; ttk::style configure Big.TButton -font {Helvetica 2000000000}; ttk::button .a -text x -style Big.TButton; pack .a; update; expr {[winfo reqheight .a] > 100}", "1" },
+        .{ "ttk::style configure Big.TButton -font {Helvetica -2147483648}; update; expr {[winfo reqheight .a] > 100}", "1" },
+        .{ "destroy .a; ttk::style layout L2.TButton {Button.border -children {Button.padding}}; ttk::style configure L2.TButton -borderwidth 2000000000 -padding 2000000000; " ++
+            "ttk::button .b -text x -style L2.TButton; pack .b; update; winfo reqwidth .b", "16777216" },
+        .{ "destroy .b; image create photo im -width 4 -height 4; ttk::style element create el.p image im -padding {2000000000 0 0 0}; " ++
+            "ttk::style layout L1.TButton {el.p -children {el.p -children {el.p -sticky nswe}}}; ttk::button .b -text x -style L1.TButton; pack .b; update; winfo reqwidth .b", "16777216" },
+        .{ "destroy .b; ttk::style element create el.w image im -width 2000000000 -height 2000000000 -border 2147483647; " ++
+            "ttk::style layout L3.TButton {el.w -side left el.w -side left el.w -side left}; ttk::button .b -text x -style L3.TButton; pack .b; update; winfo reqwidth .b", "16777216" },
+    });
+}
+
 test "ttk::style layout: many elements, and many levels of -children" {
     var h: Harness = undefined;
     try h.init();
