@@ -3685,3 +3685,13 @@ test "canvas: the bbox of a point polygon and of a flat rectangle (ztk#2502)" {
         },
     });
 }
+
+test "canvas: the bbox of an arc has its ends and the sides that it passes (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create arc 45 -16 109 85 -extent 90; .c bbox all
+            ,
+            "75 -17 111 37",
+        },
+    });
+}
