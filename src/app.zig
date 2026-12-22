@@ -1924,10 +1924,11 @@ pub const App = struct {
             _ = layout.run(top);
             return;
         }
-        // A toplevel with no content and a `-width` and `-height` above 1
-        // gets that size, as in Tk, and so does one whose content does not
-        // propagate, when it has a `-width` or a `-height` of its own.
-        const own = top.req.w > 1 and top.req.h > 1 and (!layout.hasContent(top) or ownSize(top));
+        // A toplevel with no content and a request above 1 in one direction
+        // gets that size, as in Tk, with 1 for the other direction. So does
+        // one whose content does not propagate, when it has a `-width` or a
+        // `-height` of its own.
+        const own = if (layout.hasContent(top)) ownSize(top) else top.req.w > 1 or top.req.h > 1;
         if (!layout.propagates(top) and !own) {
             if (app.winOf(top) == null or top.geom.w <= 0) return;
             // A new size of -width or -height sets the window size, as in Tk
