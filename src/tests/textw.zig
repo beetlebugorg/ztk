@@ -1299,3 +1299,21 @@ test "textw: edit modified counts the edits of undo and redo (ztk#2503)" {
         .{ ".t edit reset; frame .f; .t window create 1.0 -window .f; .t edit modified 0; .t delete 1.0; list [M] [.t edit undo; M]", "1 1" },
     });
 }
+
+test "textw: the idle events of an edit come in the order of wish (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; pack .t; update; set o {}; foreach e {Modified UndoStack} {bind .t <<$e>> [list lappend o $e]}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end abc; update; set o", "UndoStack Modified" },
+        .{ "set o {}; .t edit undo; update; set o", "Modified UndoStack" },
+    });
+    // Each change of the flag sends its event, also when a binding sends
+    // more. An event of a dead text does not come.
+    _ = try h.eval("proc C {} {incr ::n; if {$::n % 50 == 0} {.t edit modified [expr {![.t edit modified]}]}}; bind .t <<Modified>> C; bind .t <<UndoStack>> {}");
+    try expectEvals(&h, &.{
+        .{ ".t edit modified 0; update; set n 0; for {set i 0} {$i < 200} {incr i} {.t edit modified 1; .t edit modified 0}; update; update; set n", "408" },
+        .{ "set n 0; bind .t <<Modified>> {if {[incr n] == 3} {destroy .t}}; foreach i {1 0 1 0 1 0} {.t edit modified $i}; after idle {set z 1}; update; list $n $z", "3 1" },
+    });
+}

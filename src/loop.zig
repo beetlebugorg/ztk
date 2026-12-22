@@ -80,7 +80,9 @@ pub const Loop = struct {
     app: *App,
     clock: Clock,
     timers: std.ArrayListUnmanaged(Entry) = .empty,
+    /// The idle entries. Those before `idles_run` already ran.
     idles: std.ArrayListUnmanaged(Entry) = .empty,
+    idles_run: usize = 0,
     next_seq: u64 = 0,
     next_script_id: u64 = 0,
     next_native_id: u64 = 1 << 32,
@@ -101,7 +103,7 @@ pub const Loop = struct {
     pub fn deinit(l: *Loop) void {
         const gpa = l.app.gpa;
         for (l.timers.items) |e| l.drop(e);
-        for (l.idles.items) |e| l.drop(e);
+        for (l.idleItems()) |e| l.drop(e);
         l.clearParked();
         l.timers.deinit(gpa);
         l.idles.deinit(gpa);
@@ -192,7 +194,7 @@ pub const Loop = struct {
     /// Makes the last entry of `id` hold `v`.
     fn holdIn(l: *Loop, id: TimerId, v: Value) !void {
         try l.app.it.hold(v);
-        for ([_][]Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |*e| if (e.id == id) {
                 e.held = v;
                 return;
@@ -207,7 +209,7 @@ pub const Loop = struct {
             _ = l.timers.orderedRemove(i);
             return true;
         };
-        for (l.idles.items, 0..) |e, i| if (e.id == id) {
+        for (l.idleItems(), l.idles_run..) |e, i| if (e.id == id) {
             l.drop(e);
             _ = l.idles.orderedRemove(i);
             return true;
@@ -220,8 +222,8 @@ pub const Loop = struct {
     /// call that a widget queued for itself (`addNativeIdle(f, w)`) must
     /// not run on the freed memory after that.
     pub fn dropCtx(l: *Loop, ctx: *anyopaque) void {
-        inline for (.{ &l.timers, &l.idles }) |list| {
-            var i: usize = 0;
+        inline for (.{ &l.timers, &l.idles }, .{ 0, l.idles_run }) |list, first| {
+            var i: usize = first;
             while (i < list.items.len) {
                 const e = list.items[i];
                 if (e.native != null and e.ctx == ctx) {
@@ -234,14 +236,14 @@ pub const Loop = struct {
     /// True when a native timer or idle call has the context `ctx`.
     pub fn hasCtx(l: *const Loop, ctx: *anyopaque) bool {
         for (l.timers.items) |e| if (e.native != null and e.ctx == ctx) return true;
-        for (l.idles.items) |e| if (e.native != null and e.ctx == ctx) return true;
+        for (l.idleItems()) |e| if (e.native != null and e.ctx == ctx) return true;
         return false;
     }
 
     /// Microseconds to the next timer. 0 when a timer is due or an idle
     /// entry exists. Null when no timer and no idle entry exists.
     pub fn nextTimeoutUs(l: *Loop) ?i64 {
-        if (l.idles.items.len > 0) return 0;
+        if (l.idleItems().len > 0) return 0;
         if (l.timers.items.len == 0) return null;
         return @max(0, l.timers.items[0].due - l.clock.now(l.clock.ctx));
     }
@@ -249,7 +251,7 @@ pub const Loop = struct {
     /// True when the loop has work other than a weak timer: an idle entry
     /// or a timer that is not weak.
     pub fn hasStrongWork(l: *Loop) bool {
-        if (l.idles.items.len > 0) return true;
+        if (l.idleItems().len > 0) return true;
         for (l.timers.items) |e| if (!e.weak) return true;
         return false;
     }
@@ -344,12 +346,24 @@ pub const Loop = struct {
         return ran;
     }
 
+    /// The idle entries that did not run, the first to run first.
+    fn idleItems(l: *const Loop) []Entry {
+        return l.idles.items[l.idles_run..];
+    }
+
     /// Runs the idle entries that existed at the start of the call.
     pub fn runIdle(l: *Loop) ztcl.Error!bool {
         const limit = l.next_seq;
         var ran = false;
-        while (l.idles.items.len > 0 and l.idles.items[0].seq < limit) {
-            const e = l.idles.orderedRemove(0);
+        while (l.idleItems().len > 0 and l.idleItems()[0].seq < limit) {
+            const e = l.idleItems()[0];
+            l.idles_run += 1;
+            // The entries that ran go when they are half of the list, so a
+            // long queue costs no move of the list for each entry.
+            if (l.idles_run * 2 >= l.idles.items.len) {
+                l.idles.replaceRangeAssumeCapacity(0, l.idles_run, &.{});
+                l.idles_run = 0;
+            }
             l.run(e);
             ran = true;
         }
@@ -442,7 +456,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         const script = try joinScripts(it, argv[2..]);
         // Newest first, as the list of `after info`.
         var best: ?u64 = null;
-        for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |e| {
                 if (e.native == null and std.mem.eql(u8, e.script, script) and (best == null or e.id > best.?)) best = e.id;
             }
@@ -456,7 +470,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
         if (argv.len == 3) {
             const name = try it.str(argv[2]);
             const id = parseId(name);
-            for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+            for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
                 for (list) |e| if (e.native == null and id != null and e.id == id.?) {
                     const kind: []const u8 = if (e.idle) "idle" else "timer";
                     const sc: Value = e.held orelse .{ .str = try a.dupe(u8, e.script) };
@@ -466,7 +480,7 @@ pub fn cmdAfter(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztc
             return it.fail("event \"{s}\" doesn't exist", .{name});
         }
         var ids: std.ArrayList(u64) = .empty;
-        for ([_][]const Entry{ l.timers.items, l.idles.items }) |list| {
+        for ([_][]const Entry{ l.timers.items, l.idleItems() }) |list| {
             for (list) |e| if (e.native == null) try ids.append(a, e.id);
         }
         std.mem.sort(u64, ids.items, {}, std.sort.desc(u64));
