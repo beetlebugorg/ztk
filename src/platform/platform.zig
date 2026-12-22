@@ -1142,7 +1142,7 @@ pub const Platform = struct {
         dropTypes: ?*const fn (ptr: *anyopaque, w: *Window, types: DropTypes) void = null,
         /// Gives the backend the function that finds the drop target at a
         /// point of a window, for a system whose source gets an answer
-        /// for each point of the drag (X11).
+        /// for each point of the drag (X11, Wayland).
         setDropTest: ?*const fn (ptr: *anyopaque, hook: DropTest) void = null,
         /// Shows the share sheet of the system with `items` (ztk#903),
         /// next to `anchor`, a box of `w` in logical pixels, or in the
