@@ -295,6 +295,20 @@ test "callback: a treeview sort whose -command destroys the treeview" {
     , "0 0");
 }
 
+// wish 8.6.16 ends with a segmentation fault here.
+test "callback: an Unmap binding that deletes the embed of the window" {
+    try expectScript(false,
+        \\text .t
+        \\pack .t
+        \\frame .t.f -width 20 -height 20
+        \\frame .t.g -width 20 -height 20
+        \\.t window create 1.0 -window .t.f -create {set ::c 1}
+        \\update
+        \\bind .t.f <Unmap> {.t delete 1.0 end}
+        \\list [catch {.t window configure 1.0 -window .t.g -create {set ::c 2}}] [.t window names]
+    , "0 {}");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
