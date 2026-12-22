@@ -673,9 +673,10 @@ fn notePhase(app: *App, phase: event.ScrollPhase) void {
 /// flex container with `overflow` scrolls.
 fn deliverWheel(app: *App, e: *const WidgetEvent, step: flex.Step) void {
     if (!bind.bound(app, e) and flex.wheel(e.widget, step.axis, step.px, step.fine)) return;
-    const saved = app.wheel_step;
+    const saved = .{ app.wheel_step, app.wheel_alone };
     app.wheel_step = step;
-    defer app.wheel_step = saved;
+    app.wheel_alone = !bind.boundBeside(app, e, "TNotebook");
+    defer app.wheel_step, app.wheel_alone = saved;
     bind.deliver(app, e);
 }
 
@@ -845,6 +846,9 @@ pub fn handleIn(app: *App, ev: event.Event, root: *Widget) void {
                     if (px[0] != 0 or px[1] != 0) {
                         app.in_touchpad = true;
                         defer app.in_touchpad = false;
+                        const alone = app.wheel_alone;
+                        app.wheel_alone = !bind.boundBeside(app, &e, "TNotebook");
+                        defer app.wheel_alone = alone;
                         bind.deliver(app, &e);
                     }
                     return;

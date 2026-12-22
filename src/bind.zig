@@ -1350,6 +1350,15 @@ pub fn appBindsKey(app: *App, ev: *const WidgetEvent, classes: []const []const u
     return false;
 }
 
+/// True when a tag of the widget other than `skip` binds the event.
+pub fn boundBeside(app: *App, ev: *const WidgetEvent, skip: []const u8) bool {
+    var buf: [4][]const u8 = undefined;
+    for (tagsOf(ev.widget, &buf)) |tag| {
+        if (!std.mem.eql(u8, tag, skip) and app.bindings.matchEntry(tag, ev) != null) return true;
+    }
+    return false;
+}
+
 /// The form that a scroll of a trackpad takes (ztk#2426): the first tag
 /// of the widget that binds `<TouchpadScroll>` (`touch`) or `<MouseWheel>`
 /// (`wheel`) decides, so a `<MouseWheel>` binding of the widget comes
