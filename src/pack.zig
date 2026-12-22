@@ -673,10 +673,13 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
     if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
     if (!grid.canHold(container, w)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
     if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
-    // The old manager lets go first, so a container that it leaves empty can change its manager.
-    if (w.manager) |m| if (m != &manager) m.forget(w);
+    // The old manager lets go first, so a container that it leaves empty can
+    // change its manager. A page of a notebook leaves it after the checks: a
+    // failed command keeps the page.
+    if (w.manager) |m| if (m != &manager and !m.coexists) m.forget(w);
     const cont = try ensureContainer(container);
     try layout.checkShare(container, &manager, true, cont.propagate);
+    if (w.manager) |m| if (m != &manager) m.forget(w);
     const e = entryOf(w) orelse blk: {
         const ne = try gpa.create(Entry);
         ne.* = .{ .in = container };
