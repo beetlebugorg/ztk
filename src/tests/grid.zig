@@ -320,3 +320,33 @@ test "grid: the words of a row with windows that the grid has already" {
         };
     }
 }
+
+// The places are the results of wish 8.6.16 and 9.1.
+test "grid: remove keeps the span of a window" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc again {how args} {
+        \\    eval destroy [winfo children .]; frame .a; frame .b
+        \\    grid .a -row 2 -column 2 -columnspan 2 -rowspan 2
+        \\    eval $how; grid {*}$args
+        \\    set i [grid info .a]
+        \\    lmap k {-column -row -columnspan -rowspan} {dict get $i $k}
+        \\}
+    );
+    const cases = [_][2][]const u8{
+        .{ "again {grid remove .a} .a", "2 2 2 2" },
+        .{ "again {grid remove .a} .a -row 0 -column 0", "0 0 2 2" },
+        .{ "again {grid remove .a} .a - .b", "2 2 3 2" },
+        .{ "again {grid remove .a} .a -columnspan 3", "2 2 3 2" },
+        .{ "again {grid forget .a} .a", "0 0 1 1" },
+        .{ "again {} .a - .b", "2 2 2 2" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}

@@ -983,7 +983,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 }
                 if (o.column) |v| cell.column = @intCast(v);
                 if (o.row) |v| cell.row = @intCast(v);
-                if (o.columnspan) |v| cell.columnspan = @intCast(v) else if (!was_managed) cell.columnspan = 1;
+                if (o.columnspan) |v| cell.columnspan = @intCast(v);
                 if (o.rowspan) |v| cell.rowspan = @intCast(v);
                 if (o.padx) |v| cell.padx = v;
                 if (o.pady) |v| cell.pady = v;
