@@ -134,6 +134,7 @@ ztk adds these commands and options. [The ztk:: commands](commands/README.md) li
 - The canvas widget command `paint` for linear, radial, and conic gradients and patterns, and the item options `-fills`, `-strokes`, `-opacity`, `-fillopacity`, `-strokeopacity`, and `-miterlimit`.
 - The canvas option `-transform` on each item type but a window, and the widget command `transform`, with `translate`, `rotate`, `scale`, `skew`, `map`, and `unmap`. The full list of `itemconfigure` has `-transform` only after a script sets it.
 - The canvas option `-spans` of a text item: parts of the text with a font, a color, an underline, and a base line of their own. `insert` and `dchars` move the spans with the text. The full list of `itemconfigure` has it only after a script sets it.
+- The canvas options `-along`, `-alongoffset`, `-alongalign`, and `-alongnormal` of a text item: the text, with its `-spans`, follows the path of another item.
 - The canvas widget command `svg`: an SVG document of vectors of the items in an area, by the writer of `ztk::draw svg`.
 - The canvas widget command `artboard`: named boxes, such as the pages of a document, that draw under the items, and `-artboard NAME` of `svg` and `pdf` for the export of one.
 - The canvas widget command `bulk`: `bulk create TYPE COORDS ?-stride N? ?OPTION VALUE ...?` makes one item for each N numbers with the same options, and `bulk configure IDS ?OPTION LIST ...?` gives each item its own value of each option.
