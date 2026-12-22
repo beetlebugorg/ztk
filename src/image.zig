@@ -1346,12 +1346,8 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
         }
         const rw = @max(from[2] - from[0], 0);
         const rh = @max(from[3] - from[1], 0);
-        try growTo(app, p, to[0] +| rw, to[1] +| rh);
-        if (shrink) {
-            const w: u32 = if (p.set_w > 0) p.set_w else @intCast(std.math.clamp(to[0] +| rw, 0, 8192));
-            const h: u32 = if (p.set_h > 0) p.set_h else @intCast(std.math.clamp(to[1] +| rh, 0, 8192));
-            try p.resize(pixelGpa(app), w, h);
-        }
+        try growFor(app, it, p, to[0] +| rw, to[1] +| rh, img.width, img.height);
+        if (shrink) try shrinkTo(app, p, to[0] +| rw, to[1] +| rh);
         var yy: i64 = 0;
         while (yy < rh) : (yy += 1) {
             var xx: i64 = 0;
@@ -1450,7 +1446,7 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
         };
         if (decoded) |img| {
             defer pixelGpa(app).free(img.pixels);
-            try growTo(app, p, to[0] +| img.width, to[1] +| img.height);
+            try growFor(app, it, p, to[0] +| img.width, to[1] +| img.height, img.width, img.height);
             for (0..img.height) |yy| for (0..img.width) |xx| {
                 const o = (yy * img.width + xx) * 4;
                 const px = img.pixels[o..][0..4];
@@ -1608,11 +1604,22 @@ fn put9(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []const 
     if (to[2] < 0) {
         to[2] = to[0] +| img.width;
         to[3] = to[1] +| img.height;
+        try growFor(app, it, p, to[2], to[3], img.width, img.height);
+    } else {
+        if (to[0] == to[2] or to[1] == to[3]) return Value.empty;
+        try growTo(app, p, to[2], to[3]);
     }
-    const w = std.math.clamp(to[2] - to[0], 0, 8192);
-    const h = std.math.clamp(to[3] - to[1], 0, 8192);
+    // The photo has its size, so the region ends at its edge.
+    to[2] = @min(to[2], p.width);
+    to[3] = @min(to[3], p.height);
+    const w = @max(to[2] - to[0], 0);
+    const h = @max(to[3] - to[1], 0);
+    if (w == 0 or h == 0) {
+        changed(app, p);
+        return Value.empty;
+    }
     const b: Block = .{ .pixels = img.pixels.ptr, .width = @intCast(img.width), .height = @intCast(img.height), .pitch = @intCast(img.width * 4), .pixel_size = 4, .offset = .{ 0, 1, 2, 3 } };
-    putBlock(app, p, b, @intCast(std.math.clamp(to[0], -8192, 8192)), @intCast(std.math.clamp(to[1], -8192, 8192)), @intCast(w), @intCast(h), false) catch return error.OutOfMemory;
+    putBlock(app, p, b, @intCast(to[0]), @intCast(to[1]), @intCast(w), @intCast(h), false) catch return error.OutOfMemory;
     return Value.empty;
 }
 
@@ -1869,12 +1876,8 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     // An empty region of -to does not grow the destination, and -shrink
     // still gives it the size x2 y2, as in wish.
     const empty_to = empty_from or d[0] == d[2] or d[1] == d[3];
-    if (!empty_to) try growTo(app, dst, d[2], d[3]);
-    if (shrink) {
-        const w: u32 = if (dst.set_w > 0) dst.set_w else @intCast(std.math.clamp(d[2], 0, 8192));
-        const h: u32 = if (dst.set_h > 0) dst.set_h else @intCast(std.math.clamp(d[3], 0, 8192));
-        try dst.resize(pixelGpa(app), w, h);
-    }
+    if (!empty_to) try growFor(app, it, dst, d[2], d[3], src.width, src.height);
+    if (shrink) try shrinkTo(app, dst, d[2], d[3]);
     if (rows and cw > 0 and ch > 0 and !empty_to) {
         copyRows(src, dst, r[0], r[1], d, overlay);
     } else if (cw > 0 and ch > 0 and !empty_to) {
@@ -1971,9 +1974,40 @@ pub fn expand(app: *App, p: *Photo, w: u32, h: u32) !void {
     changed(app, p);
 }
 
+/// The most pixels of a side that a photo grows to by itself. A photo
+/// from a file can have a longer side, and keeps it.
+const grow_side = 8192;
+
+/// Grows `p` to hold `x2`, `y2`, up to `grow_side` on each side. The
+/// photo never gets smaller. A side that the script set does not change.
 fn growTo(app: *App, p: *Photo, x2: i64, y2: i64) !void {
-    const w: u32 = if (p.set_w > 0) p.set_w else @intCast(std.math.clamp(@max(x2, p.width), 0, 8192));
-    const h: u32 = if (p.set_h > 0) p.set_h else @intCast(std.math.clamp(@max(y2, p.height), 0, 8192));
+    const w: u32 = if (p.set_w > 0) p.set_w else @max(p.width, clampSide(x2, grow_side));
+    const h: u32 = if (p.set_h > 0) p.set_h else @max(p.height, clampSide(y2, grow_side));
+    try p.resize(pixelGpa(app), w, h);
+}
+
+fn clampSide(v: i64, most: u32) u32 {
+    return @intCast(std.math.clamp(v, 0, most));
+}
+
+/// Grows `p` to hold a part of a picture of `pw` by `ph` pixels that ends
+/// at `x2`, `y2`. A side can grow to the side of the picture, also past
+/// `grow_side`. A part that does not fit is an error: the photo shows no
+/// cut picture.
+fn growFor(app: *App, it: *ztcl.Interp, p: *Photo, x2: i64, y2: i64, pw: u32, ph: u32) ztcl.Error!void {
+    const most_w = @max(grow_side, p.width, pw);
+    const most_h = @max(grow_side, p.height, ph);
+    if ((p.set_w == 0 and x2 > most_w) or (p.set_h == 0 and y2 > most_h)) return it.fail("not enough free memory for image buffer", .{});
+    const w: u32 = if (p.set_w > 0) p.set_w else @max(p.width, clampSide(x2, most_w));
+    const h: u32 = if (p.set_h > 0) p.set_h else @max(p.height, clampSide(y2, most_h));
+    try p.resize(pixelGpa(app), w, h);
+}
+
+/// Gives `p` the size `x2` by `y2` for -shrink, after `growFor`. A side
+/// that the script set does not change.
+fn shrinkTo(app: *App, p: *Photo, x2: i64, y2: i64) !void {
+    const w: u32 = if (p.set_w > 0) p.set_w else clampSide(x2, @max(grow_side, p.width));
+    const h: u32 = if (p.set_h > 0) p.set_h else clampSide(y2, @max(grow_side, p.height));
     try p.resize(pixelGpa(app), w, h);
 }
 
