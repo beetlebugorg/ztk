@@ -1420,3 +1420,15 @@ test "textw: tag remove sel with no selected character sends no Selection (ztk#2
         .{ ".t tag remove sel 1.0 end; update; set n", "3" },
     });
 }
+
+test "textw: insert of an empty text makes its tags (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; .t insert 1.0 \"\" z1 \"\" {z2 z3}");
+    try expectEvals(&h, &.{
+        .{ ".t tag names", "sel z1 z2 z3" },
+        .{ "catch {.t insert 1.0 \"\" \"a \\{\"} m; set m", "unmatched open brace in list" },
+        .{ ".t edit modified", "0" },
+    });
+}
