@@ -50,7 +50,8 @@ pub fn setWindow(w: *Widget, item: *ItemT, name: []const u8) ztcl.Error!void {
     const child = w.app.find(name).?;
     try layout.claim(w, &manager);
     w.container_manager = &manager;
-    if (child.manager) |m| if (m != &manager) m.forget(child);
+    // A window has one manager, so it leaves another canvas too.
+    if (child.manager) |m| if (m != &manager or child.manager_data != @as(?*anyopaque, w)) m.forget(child);
     // A window in another item leaves it.
     var oi8 = dataOf(w).order.iterator();
     while (oi8.next()) |x| if (x.ex().win == child) {
