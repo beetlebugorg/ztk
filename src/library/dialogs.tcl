@@ -560,14 +560,6 @@ namespace eval ::ztk::dialog {
     variable fontsizes {8 9 10 11 12 14 16 18 20 22 24 26 28 36 48 72}
     variable fontstyles {Regular Italic Bold {Bold Italic}}
 }
-if {[info commands ::ztk::priv::nativefont] eq "" && [info commands ::ztk::priv::fontpanel] eq ""} {
-    namespace eval ::tk::fontchooser {}
-    proc ::tk::fontchooser::Configure {args} {
-        return [::ztk::priv::tk_fontchooser configure {*}$args]
-    }
-    proc ::tk::fontchooser::Show {} { return [::ztk::priv::tk_fontchooser show] }
-    proc ::tk::fontchooser::Hide {} { return [::ztk::priv::tk_fontchooser hide] }
-}
 
 proc ::ztk::dialog::FontPath {parent} {
     return [expr {$parent eq "." ? ".__tk__fontdialog" : "$parent.__tk__fontdialog"}]

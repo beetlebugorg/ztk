@@ -60,9 +60,6 @@ pub const procs = [_][]const u8{
     "tk::dialog::color::",
     "tk::dialog::color::HandleRGBEntry",
     "tk::dialog::file::",
-    "tk::fontchooser::Configure",
-    "tk::fontchooser::Hide",
-    "tk::fontchooser::Show",
     "ztk::dialog::Buttons",
     "ztk::dialog::ColorBox",
     "ztk::dialog::ColorDone",
@@ -151,14 +148,13 @@ pub fn register(app: *App) !void {
     for (commands) |c| if (it.findCommand(c[0]) == null) {
         _ = try it.eval(try std.fmt.allocPrint(it.alloc(), "proc ::{s} {{{s}}} {{tailcall ::ztk::dialog::{s} {s}}}", .{ c[0], c[1], c[0], c[2] }));
     };
-    // With the font dialog of ztk, Configure is a proc from the start, as
-    // in wish on X11, where the tests of Tk look for it.
+    // With the font dialog of ztk, these are procs from the start, as in
+    // wish on X11, where the tests of Tk look for Configure.
     if (it.findCommand("ztk::priv::nativefont") == null and it.findCommand("ztk::priv::fontpanel") == null) _ = try it.eval(
         \\namespace eval ::tk::fontchooser {}
-        \\proc ::tk::fontchooser::Configure {args} {
-        \\    ::ztk::priv::loaddialogs
-        \\    tailcall ::tk::fontchooser::Configure {*}$args
-        \\}
+        \\proc ::tk::fontchooser::Configure {args} { return [::ztk::priv::tk_fontchooser configure {*}$args] }
+        \\proc ::tk::fontchooser::Show {} { return [::ztk::priv::tk_fontchooser show] }
+        \\proc ::tk::fontchooser::Hide {} { return [::ztk::priv::tk_fontchooser hide] }
     );
 }
 
@@ -175,11 +171,6 @@ const commands = [_][3][]const u8{
     .{ "tk_getSaveFile", "args", "{*}$args" },
     .{ "tk_messageBox", "args", "{*}$args" },
 };
-
-fn isStub(it: *ztcl.Interp, name: []const u8) bool {
-    const c = it.findCommand(name) orelse return false;
-    return c.impl == .native and c.impl.native == &cmdStub;
-}
 
 /// A proc of the dialogs before the scripts are loaded: loads them, then
 /// calls the command again with the same words.
@@ -199,13 +190,25 @@ fn load(it: *ztcl.Interp) ztcl.Error!Value {
     if (app.dialogs_loaded) return Value.empty;
     app.dialogs_loaded = true;
     // A proc that the scripts do not make on this platform is no command.
+    // A command of the script of the user stays, as in Tk: it waits under
+    // another name in its namespace while the scripts run.
+    const a = it.alloc();
+    var kept: std.ArrayListUnmanaged([]const u8) = .empty;
     for (procs) |n| {
-        var buf: [128]u8 = undefined;
-        const cmd = std.fmt.bufPrint(&buf, "rename ::{s} {{}}", .{n}) catch unreachable;
-        if (isStub(it, cmd[7 .. cmd.len - 3])) _ = try it.eval(cmd);
+        const c = it.findCommand(n) orelse continue;
+        if (c.impl == .native and c.impl.native == &cmdStub) {
+            _ = try it.eval(try std.fmt.allocPrint(a, "rename ::{s} {{}}", .{n}));
+        } else {
+            _ = try it.eval(try std.fmt.allocPrint(a, "rename ::{s} {{::{s} kept}}", .{ n, n }));
+            try kept.append(a, n);
+        }
     }
     _ = try it.eval(script);
     _ = try it.eval(motif);
+    for (kept.items) |n| {
+        if (it.findCommand(n) != null) _ = try it.eval(try std.fmt.allocPrint(a, "rename ::{s} {{}}", .{n}));
+        _ = try it.eval(try std.fmt.allocPrint(a, "rename {{::{s} kept}} ::{s}", .{ n, n }));
+    }
     return Value.empty;
 }
 
