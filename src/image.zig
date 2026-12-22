@@ -1848,9 +1848,10 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
             @memcpy(buf[(by * bw + bx) * 4 ..][0..4], src.pixels[o..][0..4]);
         }
     };
-    // The size of the copy, and the region of the destination.
-    const cw = steps[0] * zoom[0];
-    const ch = steps[1] * zoom[1];
+    // The size of the copy, and the region of the destination. The script
+    // gives any integer, so the sums stop at the largest one.
+    const cw = steps[0] *| zoom[0];
+    const ch = steps[1] *| zoom[1];
     var d: [4]i64 = .{ 0, 0, 0, 0 };
     if (nto > 0) {
         d[0] = to[0];
@@ -1862,8 +1863,8 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
         if (d[0] > d[2]) std.mem.swap(i64, &d[0], &d[2]);
         if (d[1] > d[3]) std.mem.swap(i64, &d[1], &d[3]);
     } else {
-        d[2] = d[0] + cw;
-        d[3] = d[1] + ch;
+        d[2] = d[0] +| cw;
+        d[3] = d[1] +| ch;
     }
     // An empty region of -to does not grow the destination, and -shrink
     // still gives it the size x2 y2, as in wish.
@@ -1922,9 +1923,8 @@ fn copyRows(src: *const Photo, dst: *Photo, sx0: i64, sy0: i64, d: [4]i64, overl
 
 /// The count of steps of `step` pixels in `len` pixels: 0 for a step of 0.
 fn ceilDiv(len: i64, step: i64) i64 {
-    if (step == 0) return 0;
-    const s = if (step < 0) -step else step;
-    return @divFloor(len + s - 1, s);
+    if (step == 0 or len <= 0) return 0;
+    return @intCast((@as(u64, @intCast(len)) - 1) / @abs(step) + 1);
 }
 
 /// The pixel of step `i` on an axis from `lo` to `hi`: from `lo` for a
