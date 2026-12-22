@@ -2242,14 +2242,14 @@ fn dropTag(w: *Widget, it: *ztcl.Interp, item: *Item, tn: []const u8) ztcl.Error
 /// widget: the item under the pointer for a pointer event, and the focus
 /// item for a key or a virtual event.
 fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
-    if (!w.alive() or w.data == null) return;
+    if (!w.live()) return;
     const d = data(w);
     switch (ev.type) {
         .motion, .leave => {
-            const hit = if (ev.type == .leave) null else hitTest(w, ev.x, ev.y);
-            const h: ?*Item = if (hit) |x| x.item else null;
+            var hit = if (ev.type == .leave) null else hitTest(w, ev.x, ev.y);
+            var h: ?*Item = if (hit) |x| x.item else null;
             const sep = if (hit) |x| x.region == .separator else false;
-            const col: usize = if (hit) |x| x.col orelse 0 else 0;
+            var col: usize = if (hit) |x| x.col orelse 0 else 0;
             if (sep != d.sep_hot or (sep and col != d.sep_col)) {
                 d.sep_hot = sep;
                 d.sep_col = col;
@@ -2257,27 +2257,31 @@ fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             }
             // Tk 9.1 sends `<Leave>` to the tags of the last cell before
             // `current` changes, and `<Enter>` to the new cell after.
-            const cell: ?Cell = if (h) |x| .{ .item = x, .col = col } else null;
-            const moved = if (d.enter_cell) |o| (cell == null or o.item != cell.?.item or o.col != cell.?.col) else cell != null;
+            var cell: ?Cell = if (h) |x| .{ .item = x, .col = col } else null;
             const tcl9 = w.app.it.tcl9();
-            if (tcl9 and moved) if (d.enter_cell) |o| {
+            if (tcl9) if (d.enter_cell) |o| if (!sameCell(o, cell)) {
                 d.enter_cell = null;
                 var lv = ev.*;
                 lv.type = .leave;
                 runCellTags(w, o.item, o.col, &lv);
-                if (!w.alive() or w.data == null) return;
+                if (!w.live()) return;
+                // The script can delete or move the item under the pointer.
+                if (hit != null) hit = hitTest(w, ev.x, ev.y);
+                h = if (hit) |x| x.item else null;
+                col = if (hit) |x| x.col orelse 0 else 0;
+                cell = if (h) |x| .{ .item = x, .col = col } else null;
             };
             d.hover_col = if (h != null) hit.?.col else null;
             if (h != d.hover) {
                 d.hover = h;
                 repaint(w);
             }
-            if (tcl9 and moved) if (cell) |c| {
+            if (tcl9) if (cell) |c| if (!sameCell(c, d.enter_cell)) {
                 d.enter_cell = c;
                 var en = ev.*;
                 en.type = .enter;
                 runCellTags(w, c.item, c.col, &en);
-                if (!w.alive() or w.data == null) return;
+                if (!w.live()) return;
             };
         },
         else => {},
@@ -2295,18 +2299,23 @@ fn tagEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
     }
 }
 
+fn sameCell(a: Cell, b: ?Cell) bool {
+    return if (b) |x| x.item == a.item and x.col == a.col else false;
+}
+
 /// Runs the bindings of the tags of an item, then those of the tags of
-/// its cell in the column `col`.
+/// its cell in the column `col`. The names are copies: a binding can
+/// delete the item or change its tags.
 fn runCellTags(w: *Widget, item: *Item, col: ?usize, ev: *const bind.WidgetEvent) void {
     const d = data(w);
     const it = w.app.it;
     const a = it.alloc();
     var names: std.ArrayList([]const u8) = .empty;
     const words = it.list(.{ .str = item.tags }) catch return;
-    for (words) |v| names.append(a, it.str(v) catch continue) catch return;
+    for (words) |v| names.append(a, a.dupe(u8, it.str(v) catch continue) catch return) catch return;
     if (col) |k| {
         const cw = it.list(.{ .str = tag9.cellTags(d, .{ .item = item, .col = k }) }) catch return;
-        for (cw) |v| names.append(a, it.str(v) catch continue) catch return;
+        for (cw) |v| names.append(a, a.dupe(u8, it.str(v) catch continue) catch return) catch return;
     }
     if (names.items.len > 0) bind.runTags(w.app, &d.bindings, names.items, ev);
 }
