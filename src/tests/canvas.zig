@@ -3586,3 +3586,57 @@ test "canvas fault: svg and pdf of an area out of range is an error" {
     };
     try t.expectEqualStrings("1", try h.eval("string match {*width=\"1000000\"*} [.c svg -width 1e6]"));
 }
+
+/// Commands of the tests of the shapes: `ov` and `en` give the count of the
+/// items that `find` gives, and `near` is 1 when the item is nearer to a
+/// point than a box at a distance to its right.
+const shape_procs =
+    \\canvas .c -width 200 -height 200 -highlightthickness 0; pack .c; wm geometry . 200x200+0+0; update
+    \\proc T s {set r [uplevel #0 $s]; .c delete all; set r}
+    \\proc ov args {llength [.c find overlapping {*}$args]}
+    \\proc en args {llength [.c find enclosed {*}$args]}
+    \\proc near {x y d} {
+    \\    .c create rectangle [expr {$x+$d}] [expr {$y-5}] [expr {$x+$d+10}] [expr {$y+5}] -fill red -outline {} -tags box
+    \\    .c lower box
+    \\    set r [expr {[.c gettags [.c find closest $x $y]] ne "box"}]
+    \\    .c delete box
+    \\    set r
+    \\}
+    \\frame .c.f -width 17 -height 17
+;
+
+/// Runs each script on an empty canvas, at both levels. The values are those
+/// of wish 8.6.16 and 9.1.0.
+fn expectShapes(cases: []const [2][]const u8) !void {
+    for ([_]ztcl.interp.TclVersion{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(shape_procs);
+        for (cases) |c| {
+            var buf: [1024]u8 = undefined;
+            try expectAll(&h, &.{.{ try std.fmt.bufPrint(&buf, "T {{{s}}}", .{c[0]}), c[1] }});
+        }
+    }
+}
+
+test "canvas: the bbox of a line has its miters (ztk#2502)" {
+    try expectShapes(&.{
+        .{
+            \\.c create line 40 80 60 20 80 80 -width 10 -joinstyle miter; .c bbox all
+            ,
+            "29 3 91 91",
+        },
+        .{
+            \\.c create line 40 80 60 20 80 80 -width 10 -joinstyle round; .c bbox all
+            ,
+            "29 9 91 91",
+        },
+        .{
+            \\.c create line 40 80 60 77 80 80 40 80 -width 10 -joinstyle miter; .c bbox all
+            ,
+            "29 66 91 91",
+        },
+    });
+}

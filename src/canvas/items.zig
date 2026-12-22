@@ -848,6 +848,39 @@ fn boxOfPoints(c: []const f64) Box {
     return b;
 }
 
+/// The tip of the miter of a joint at `p`, with `h` on each side of the
+/// line: it reaches past the corner along the bisector of the angle, `h`
+/// over the sine of half the angle. `u` and `v` are the unit vectors from
+/// `p` along its two segments. Null for a straight line, and for a corner
+/// sharper than 11 degrees, which has a bevel, as in X11.
+pub fn miterTip(p: [2]f64, u: [2]f64, v: [2]f64, h: f64) ?[2]f64 {
+    const ang = std.math.acos(std.math.clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
+    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) return null;
+    const bx = u[0] + v[0];
+    const by = u[1] + v[1];
+    const lb = @sqrt(bx * bx + by * by);
+    if (lb == 0) return null;
+    const len = h / @sin(ang / 2);
+    return .{ p[0] - bx / lb * len, p[1] - by / lb * len };
+}
+
+/// Adds the miter of each joint of a polyline to the box.
+fn includeMiters(b: *Box, c: []const f64, width: f64, closed: bool) void {
+    const n = c.len / 2;
+    if (n < 3 and !closed) return;
+    for (if (closed) 0 else 1..if (closed) n else n - 1) |k| {
+        const p: [2]f64 = .{ c[2 * k], c[2 * k + 1] };
+        const pk = (k + n - 1) % n;
+        const nk = (k + 1) % n;
+        const u: [2]f64 = .{ c[2 * pk] - p[0], c[2 * pk + 1] - p[1] };
+        const v: [2]f64 = .{ c[2 * nk] - p[0], c[2 * nk + 1] - p[1] };
+        const lu = @sqrt(u[0] * u[0] + u[1] * u[1]);
+        const lv = @sqrt(v[0] * v[0] + v[1] * v[1]);
+        if (lu == 0 or lv == 0) continue;
+        if (miterTip(p, .{ u[0] / lu, u[1] / lu }, .{ v[0] / lv, v[1] / lv }, width / 2)) |t| include(b, t[0], t[1]);
+    }
+}
+
 /// The two corners of a rectangle, oval, or arc in order.
 pub fn corners(c: []const f64) [4]f64 {
     return .{ @min(c[0], c[2]), @min(c[1], c[3]), @max(c[0], c[2]), @max(c[1], c[3]) };
@@ -955,14 +988,27 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
         },
         .line => {
             if (coords.len < 4) return null;
-            var b = boxOfPoints(coords);
+            const n = coords.len;
+            const first = a.arrow == .first or a.arrow == .both;
+            const last = a.arrow == .last or a.arrow == .both;
+            // The ends of a line with arrowheads are their necks. The box
+            // has these, then the tips.
+            var heads: [2]ArrowPoly64 = undefined;
+            if (first) heads[0] = arrowPoly64(coords[0], coords[1], coords[2], coords[3], a.arrow_shape, width);
+            if (last) heads[1] = arrowPoly64(coords[n - 2], coords[n - 1], coords[n - 4], coords[n - 3], a.arrow_shape, width);
+            var b = boxOfPoints(if (first) &heads[0].neck else coords[0..2]);
+            var i: usize = 2;
+            while (i + 1 < n) : (i += 2) {
+                const q: [2]f64 = if (last and i + 2 == n) heads[1].neck else .{ coords[i], coords[i + 1] };
+                include(&b, q[0], q[1]);
+            }
+            if (first) include(&b, coords[0], coords[1]);
+            if (last) include(&b, coords[n - 2], coords[n - 1]);
             const wd: i32 = @max(@as(i32, @intFromFloat(@floor(width + 0.5))), 1);
             b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
-            if (a.arrow != .none and coords.len >= 4) {
-                const n = coords.len;
-                if (a.arrow == .first or a.arrow == .both) for (arrowPoly(coords[0], coords[1], coords[2], coords[3], a.arrow_shape, width).poly) |p| include(&b, p.x, p.y);
-                if (a.arrow == .last or a.arrow == .both) for (arrowPoly(coords[n - 2], coords[n - 1], coords[n - 4], coords[n - 3], a.arrow_shape, width).poly) |p| include(&b, p.x, p.y);
-            }
+            if (first) for (heads[0].poly) |p| include(&b, p[0], p[1]);
+            if (last) for (heads[1].poly) |p| include(&b, p[0], p[1]);
+            if (a.join == .miter) includeMiters(&b, coords, width, false);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         .polygon => {
@@ -972,36 +1018,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 const wd: i32 = @intFromFloat(@floor((width + 1) / 2));
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
-            // A miter join reaches past the corner, along the bisector of
-            // its angle, half the width over the sine of half the angle.
-            // A corner sharper than 11 degrees has a bevel, as in X11.
-            if (a.outline != null and a.join == .miter) {
-                const n = coords.len / 2;
-                for (0..n) |k| {
-                    const px = coords[2 * k];
-                    const py = coords[2 * k + 1];
-                    const pk = (k + n - 1) % n;
-                    const nk = (k + 1) % n;
-                    const ux = coords[2 * pk] - px;
-                    const uy = coords[2 * pk + 1] - py;
-                    const vx = coords[2 * nk] - px;
-                    const vy = coords[2 * nk + 1] - py;
-                    const lu = @sqrt(ux * ux + uy * uy);
-                    const lv = @sqrt(vx * vx + vy * vy);
-                    if (lu == 0 or lv == 0) continue;
-                    const cosa = std.math.clamp((ux * vx + uy * vy) / (lu * lv), -1, 1);
-                    const ang = std.math.acos(cosa);
-                    if (ang < 11.0 * std.math.pi / 180.0 or ang >= std.math.pi - 1e-9) continue;
-                    var bx = ux / lu + vx / lv;
-                    var by = uy / lu + vy / lv;
-                    const lb = @sqrt(bx * bx + by * by);
-                    if (lb == 0) continue;
-                    bx /= lb;
-                    by /= lb;
-                    const len = (width / 2) / @sin(ang / 2);
-                    include(&b, px - bx * len, py - by * len);
-                }
-            }
+            if (a.outline != null and a.join == .miter) includeMiters(&b, coords, width, true);
             return .{ b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1 };
         },
         // A path: `extra` is the box of its flattened points (`pathitem.zig`).
