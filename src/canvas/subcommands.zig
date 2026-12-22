@@ -143,23 +143,15 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         var dx: f64 = 0;
         var dy: f64 = 0;
         if (to) {
+            // An empty value keeps the axis. The corner of the box of the
+            // lowest item goes to the point, and the others move with it.
+            const tx: ?f64 = if ((try it.str(args[1])).len > 0) try dist(w, it, args[1]) else null;
+            const ty: ?f64 = if ((try it.str(args[2])).len > 0) try dist(w, it, args[2]) else null;
             if (list.len == 0) return Value.empty;
-            const tx = try it.str(args[1]);
-            const ty = try it.str(args[2]);
-            // An empty value keeps the axis. The first coordinates of the first item go to the point.
-            const c = list[0].coords();
-            if (c.len < 2) return Value.empty;
-            dx = if (tx.len == 0) 0 else (try dist(w, it, args[1])) - c[0];
-            dy = if (ty.len == 0) 0 else (try dist(w, it, args[2])) - c[1];
-            // Tk moves by the bounding box corner of the whole set for `moveto`.
-            var bx: ?f64 = null;
-            var by: ?f64 = null;
-            for (list) |item| if (itemBox(w, item)) |b| {
-                bx = @min(bx orelse @as(f64, @floatFromInt(b[0])), @as(f64, @floatFromInt(b[0])));
-                by = @min(by orelse @as(f64, @floatFromInt(b[1])), @as(f64, @floatFromInt(b[1])));
-            };
-            if (tx.len > 0 and bx != null) dx = (try dist(w, it, args[1])) - bx.?;
-            if (ty.len > 0 and by != null) dy = (try dist(w, it, args[2])) - by.?;
+            // An item with no area has its corner at -1, -1, as in Tk.
+            const b = itemBox(w, list[0]) orelse .{ -1, -1, -1, -1 };
+            if (tx) |x| dx = x - @as(f64, @floatFromInt(b[0]));
+            if (ty) |y| dy = y - @as(f64, @floatFromInt(b[1]));
         } else {
             dx = try dist(w, it, args[1]);
             dy = try dist(w, it, args[2]);
