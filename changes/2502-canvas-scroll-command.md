@@ -1,0 +1,1 @@
+- **Two canvases that scroll each other no longer hang `update`**: `xview`, `yview`, and `scan dragto` of a `canvas` call `-xscrollcommand` and `-yscrollcommand` only when the view moves, as in Tk (#2502).
