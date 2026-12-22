@@ -79,6 +79,25 @@ pub fn read(w: *Widget, name: []const u8) ?[]const u8 {
     return it.alloc().dupe(u8, s) catch null;
 }
 
+/// Like `read`, but it runs no read trace, as Tk reads no variable when
+/// it draws. The name is a name of the global frame.
+pub fn readQuiet(w: *Widget, name: []const u8) ?[]const u8 {
+    const it = w.app.it;
+    if (name.len == 0) return null;
+    const a = it.alloc();
+    const copy = a.dupe(u8, name) catch return null;
+    const frame = it.frame;
+    const ns = it.ns;
+    it.frame = &it.global;
+    it.ns = "";
+    defer {
+        it.frame = frame;
+        it.ns = ns;
+    }
+    const v = (it.getVarQuiet(copy) catch null) orelse return null;
+    return a.dupe(u8, it.str(v) catch return null) catch null;
+}
+
 /// The name of the link as the script gave it, or `global` when no
 /// variable option of the widget has it. A `-textvariable ::x` stays
 /// `::x`, and `x` stays `x`.
