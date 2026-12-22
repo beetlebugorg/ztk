@@ -129,6 +129,8 @@ fn shapeOf(w: *Widget, a: std.mem.Allocator, item: *ItemT) !?snap.Shape {
         },
         .text => {
             const b = extent.itemBox(w, item) orelse return null;
+            // A text along a path has no straight base line.
+            if (@import("along.zig").on(item)) return .{ .lines = &.{}, .box = .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) } };
             const tc = extent.textLayout(w, item, 1) catch return null;
             const e = item.ex().extent;
             const c = item.coords();

@@ -12,6 +12,7 @@ const widget = @import("../widget.zig");
 const options = @import("../options.zig");
 const bind = @import("../bind.zig");
 const items = @import("items.zig");
+const along = @import("along.zig");
 const xform = @import("xform.zig");
 const tcmd = @import("transformcmd.zig");
 const Widget = widget.Widget;
@@ -443,10 +444,33 @@ pub fn coordsOf(w: *Widget, it: *ztcl.Interp, item: *ItemT, words: []const Value
     touch(w, item);
 }
 
+/// The items of one move. The first question about a long list makes the
+/// set, so a move with no text along a path makes none.
+const Among = struct {
+    a: std.mem.Allocator,
+    list: []const *ItemT,
+    set: std.AutoHashMapUnmanaged(*const ItemT, void) = .empty,
+
+    pub fn has(m: *Among, item: *const ItemT) !bool {
+        if (m.list.len <= 8) {
+            for (m.list) |x| if (x == item) return true;
+            return false;
+        }
+        if (m.set.count() == 0) {
+            try m.set.ensureTotalCapacity(m.a, std.math.cast(u32, m.list.len) orelse return error.OutOfMemory);
+            for (m.list) |x| m.set.putAssumeCapacity(x, {});
+        }
+        return m.set.contains(item);
+    }
+};
+
 /// Moves each item of `list` by `dx`, `dy`, as `$w move`. The typed path
 /// of the C ABI calls it too (src/api/edit_calls.zig).
 pub fn moveItems(w: *Widget, it: *ztcl.Interp, list: []const *ItemT, dx: f64, dy: f64) ztcl.Error!void {
+    var among: Among = .{ .a = it.alloc(), .list = list };
     for (list) |item| {
+        // A text along a path slides on it (ztk#1260).
+        if (along.on(item) and try along.slide(w, it, item, dx, dy, &among)) continue;
         // An item with a transform moves by its translation (ztk#1241).
         if (item.style.attr.transform != null) {
             try tcmd.pre(w, it, item, xform.translate(dx, dy));
@@ -505,6 +529,7 @@ fn restack(w: *Widget, ref: ?*ItemT, up: bool) !void {
         }
     }
     d.order.rebuild(gpa, out);
+    if (d.along.any()) for (all) |x| if (x.moving) along.placed(w, x);
 }
 
 /// `restack` for one item: it leaves its place and goes just above or
@@ -521,6 +546,7 @@ fn restackOne(w: *Widget, item: *ItemT, ref: ?*ItemT, up: bool) !void {
     // The memory of a split is there from `reserve`.
     const r = if (ref) |x| d.order.insertNext(gpa, x, item, up) else if (up) d.order.append(gpa, item) else d.order.prepend(gpa, item);
     r catch unreachable;
+    along.placed(w, item);
 }
 
 /// Sets the `moving` flag of each item that matches. Gives the count.
