@@ -1318,6 +1318,17 @@ test "textw: the idle events of an edit come in the order of wish (ztk#2503)" {
     });
 }
 
+test "textw: the newest peer gets the events of an edit first (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -undo 1; .t peer create .p; .p peer create .q; pack .t .p .q; update; set o {}; foreach w {.t .p .q} {foreach e {Modified UndoStack} {bind $w <<$e>> [list lappend o $w$e]}}");
+    try expectEvals(&h, &.{
+        .{ ".t insert end abc; update; set o", ".qUndoStack .pUndoStack .tUndoStack .qModified .pModified .tModified" },
+        .{ "set o {}; destroy .p; .q edit modified 0; update; set o", ".qModified .tModified" },
+    });
+}
+
 test "textw: a delete of selected text sends Selection (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();
