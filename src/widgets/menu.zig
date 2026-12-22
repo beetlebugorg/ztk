@@ -598,12 +598,26 @@ fn globMatch(pat: []const u8, s: []const u8) bool {
     return s.len > 0 and s[0] == pat[0] and globMatch(pat[1..], s[1..]);
 }
 
-/// The number of an index. In wish 8.6 only a digit starts one, so ` 1`
-/// and `+1` go on as label patterns.
+/// The number of an index. In wish 8.6 only a digit starts one, so ` 1`,
+/// `+1`, and `-0` go on as label patterns.
 fn parseNumber(it: *ztcl.Interp, text: []const u8) ?i64 {
-    const s = if (it.tcl9()) std.mem.trim(u8, text, " ") else text;
-    if (!it.tcl9() and s.len > 0 and (s[0] == '+' or s[0] == ' ')) return null;
-    return std.fmt.parseInt(i64, std.mem.trimEnd(u8, s, " "), 0) catch null;
+    if (!it.tcl9() and (text.len == 0 or !std.ascii.isDigit(text[0]))) return null;
+    return std.fmt.parseInt(i64, std.mem.trim(u8, text, " \t\n"), 0) catch null;
+}
+
+/// The number of an index, and at 9.1 the forms of `options.managedIndex9`
+/// too, where `end` is `last`. A result below 0 is -1. Null for text that
+/// goes on as a label pattern: at 9.1 also a space before `end`, a space
+/// after a plain `end`, only spaces, and a result below 0 of text that
+/// starts with a minus sign.
+fn numberOf(it: *ztcl.Interp, text: []const u8, last: i64) ?i64 {
+    if (!it.tcl9()) return parseNumber(it, text);
+    const s = std.mem.trim(u8, text, " \t\n");
+    if (s.len == 0) return null;
+    if (std.mem.startsWith(u8, s, "end") and (text[0] != 'e' or s.len == 3)) return null;
+    const v = parseNumber(it, text) orelse options.managedIndex9(text, last) orelse return null;
+    if (v < 0) return if (text[0] == '-') null else -1;
+    return v;
 }
 
 /// The index of an entry from its Tk form, or -1 for `none`. `end_ok`
@@ -620,13 +634,7 @@ pub fn parseIndex(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!i64
         const ys = if (std.mem.indexOfScalar(u8, rest, ',')) |c| rest[c + 1 ..] else rest;
         if (std.fmt.parseInt(i32, ys, 0)) |y| return entryAtY(w, y) else |_| {}
     }
-    if (parseNumber(it, text)) |i| {
-        if (i < 0) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
-        return @min(i, n - 1);
-    }
-    // Tk 9.1 reads end-1 and an integer past 64 bits as an index
-    // (TkGetIntForIndex in GetMenuIndex of tkMenu.c).
-    if (it.tcl9()) if (options.managedIndex9(text, n - 1)) |i| return @min(i, n - 1);
+    if (numberOf(it, text, n - 1)) |i| return @min(i, n - 1);
     if (it.tcl9()) if (idIndex(w, text)) |i| return @intCast(i);
     for (d.entries.items, 0..) |*en, i| {
         if (!en.has(.label)) continue;
@@ -652,9 +660,7 @@ fn insertPlace(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!usize 
     const n: i64 = @intCast(data(w).entries.items.len);
     if (std.mem.eql(u8, text, "end") or std.mem.eql(u8, text, "last")) return @intCast(n);
     // At 9.1 the `end` of end-1 is the place after the last entry too.
-    const number: ?i64 = parseNumber(it, text) orelse
-        if (it.tcl9() and std.mem.trim(u8, text, " \t\n").len > 0) options.managedIndex9(text, n) else null;
-    if (number) |i| if (i >= 0) return @intCast(@min(i, n));
+    if (numberOf(it, text, n)) |i| if (i >= 0) return @intCast(@min(i, n));
     const i = try parseIndex(w, it, text);
     if (i >= 0) return @intCast(i);
     if (it.tcl9()) return it.failCode("TK MENU INDEX", "bad menu entry index \"{s}\"", .{text});
@@ -1227,7 +1233,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         // A number past the end deletes no entry, as in `wish`.
         const n_entries: i64 = @intCast(d.entries.items.len);
         const first_text = try it.str(argv[2]);
-        if (std.fmt.parseInt(i64, std.mem.trim(u8, first_text, " "), 0)) |v| if (v >= n_entries) return Value.empty else {} else |_| {}
+        if (parseNumber(it, first_text)) |v| if (v >= n_entries) return Value.empty;
         var first = try parseIndex(w, it, first_text);
         const last = if (argv.len == 4) try parseIndex(w, it, try it.str(argv[3])) else first;
         if (first < 0 or last < 0) return Value.empty;

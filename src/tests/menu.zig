@@ -838,7 +838,7 @@ test "menu: insert past the end adds the entry last, and an index of no entry is
         };
         for (cases ++ nines, 0..) |c, k| {
             if (k >= cases.len and !nine) {
-                // A number with a space or a plus sign is no index in 8.6.
+                // A number after a space or a sign is no index in 8.6.
                 _ = try h.eval("menu .m -tearoff 0; .m add command -label a");
                 try expectError(&h, try std.fmt.bufPrint(&buf, ".m insert {{{s}}} command -label X", .{c[1]}), try std.fmt.bufPrint(buf[100..], "bad menu entry index \"{s}\"", .{c[1]}));
                 _ = try h.eval("destroy .m");
@@ -954,6 +954,49 @@ test "menu: at 9.1 a cascade that leads back to its menu is an error (#2503)" {
     // Two entries with the same menu are no cycle.
     try expectEval(&h, ".a add cascade -menu .c; .a index end", "1");
 }
+
+test "menu: an index with a space or a sign (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        if (nine) try h.initTcl9() else try h.init();
+        defer h.deinit();
+        _ = try h.eval(
+            \\menu .m -tearoff 0; foreach l {a b c} {.m add command -label $l}
+            \\proc e {i} {
+            \\    set bad "bad menu entry index \"$i\""
+            \\    set o [list [catch {.m index $i} m] [expr {$m eq $bad ? "bad" : $m}]]
+            \\    if {[catch {.m insert $i command -label X} m]} {lappend o [expr {$m eq $bad ? "bad" : $m}]} else {
+            \\        foreach k {0 1 2 3} {if {[.m entrycget $k -label] eq "X"} {lappend o at$k; .m delete $k; break}}
+            \\    }
+            \\    return $o
+            \\}
+        );
+        // Each index with the results of wish 8.6.16 and of wish 9.1.0:
+        // `index`, and the place of `insert`.
+        const cases = [_][3][]const u8{
+            .{ "{ end}", "1 bad bad", "1 bad bad" },
+            .{ "{end }", "1 bad bad", "1 bad bad" },
+            .{ "{ end-1}", "1 bad bad", "1 bad bad" },
+            .{ "{end-1 }", "1 bad bad", "0 1 at2" },
+            .{ "{ 1}", "1 bad bad", "0 1 at1" },
+            .{ "{1 }", "0 1 at1", "0 1 at1" },
+            .{ "\"1\\t\"", "0 1 at1", "0 1 at1" },
+            .{ "{ 1+1}", "1 bad bad", "0 2 at2" },
+            .{ "{ }", "1 bad bad", "1 bad bad" },
+            .{ "\"\\t\"", "1 bad bad", "1 bad bad" },
+            .{ "-0", "1 bad bad", "0 0 at0" },
+            .{ "+0", "1 bad bad", "0 0 at0" },
+            .{ "-1", "1 bad bad", "1 bad bad" },
+            .{ "-99999999999999999999", "1 bad bad", "1 bad bad" },
+            .{ "{ -1}", "1 bad bad", "0 {} bad" },
+        };
+        var buf: [100]u8 = undefined;
+        for (cases) |c| try expectEval(&h, try std.fmt.bufPrint(&buf, "e {s}", .{c[0]}), if (nine) c[2] else c[1]);
+        // A minus sign can start a label pattern.
+        try expectEval(&h, ".m add command -label -1; .m index -1", "3");
+    }
+}
+
 test "menu: insert at the active entry leaves no active entry (#2503)" {
     for ([_]bool{ false, true }) |nine| {
         var h: Harness = undefined;
