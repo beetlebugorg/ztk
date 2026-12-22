@@ -181,6 +181,9 @@ pub const App = struct {
     /// errors of the same pass of the event loop are dropped, as Tcl drops
     /// the errors of its queue.
     bg_drop: bool = false,
+    /// The background errors that wait for an idle pass of the event loop
+    /// (`laterBackgroundError`), the oldest first.
+    bg_later: std.ArrayListUnmanaged(LaterError) = .empty,
     styles: style_mod.StyleSet,
     /// The themes and the settings of `ttk::style`.
     ttk: @import("ttk/style.zig").Data = .{},
@@ -934,6 +937,8 @@ pub const App = struct {
         }
         if (app.it.user == @as(?*anyopaque, app)) app.it.user = null;
         app.loop.deinit();
+        for (app.bg_later.items) |l| l.deinit(app.gpa);
+        app.bg_later.deinit(app.gpa);
         app.styles.deinit();
         app.ttk.deinit(app.gpa);
         app.bindings.deinit();
@@ -3124,6 +3129,69 @@ pub const App = struct {
     /// as a background error: the bitmap images of `image.zig` give their
     /// errors of color so, as Tcl_BackgroundException of Tk does.
     pub fn reportBackgroundError(app: *App) void {
+        app.reportBackground();
+    }
+
+    /// An error of a script that ran inside a command, kept for the event
+    /// loop. The texts are of the App allocator.
+    const LaterError = struct {
+        msg: []u8,
+        info: []u8,
+        code: []u8,
+        stack: []u8,
+        line: @FieldType(@FieldType(ztcl.Interp, "err"), "line"),
+
+        fn deinit(l: LaterError, gpa: std.mem.Allocator) void {
+            for ([_][]u8{ l.msg, l.info, l.code, l.stack }) |s| gpa.free(s);
+        }
+    };
+
+    /// Reports a finished error in an idle pass of the event loop, in the
+    /// order of the errors, as Tcl_BackgroundException does. For an error
+    /// inside a command of the script, whose rest runs first.
+    pub fn laterBackgroundError(app: *App, e: ztcl.Error) void {
+        if (e != error.TclError) return;
+        app.queueError() catch app.reportBackground();
+    }
+
+    fn queueError(app: *App) !void {
+        const it = app.it;
+        const gpa = app.gpa;
+        var texts: [4][]u8 = undefined;
+        var n: usize = 0;
+        errdefer for (texts[0..n]) |s| gpa.free(s);
+        for ([_]ztcl.Value{ it.result, it.last_info, it.err.code, it.err.last_stack }) |v| {
+            texts[n] = try gpa.dupe(u8, try it.str(v));
+            n += 1;
+        }
+        try app.bg_later.append(gpa, .{ .msg = texts[0], .info = texts[1], .code = texts[2], .stack = texts[3], .line = it.err.line });
+        errdefer _ = app.bg_later.pop();
+        _ = try app.loop.addNativeIdle(reportLater, app);
+    }
+
+    /// Reports the oldest error of `bg_later`. Each one has its idle call.
+    fn reportLater(ctx: ?*anyopaque) void {
+        const app: *App = @ptrCast(@alignCast(ctx.?));
+        if (app.bg_later.items.len == 0) return;
+        const l = app.bg_later.orderedRemove(0);
+        defer l.deinit(app.gpa);
+        const it = app.it;
+        const a = it.alloc();
+        const saved_result = it.result;
+        app.enter();
+        defer {
+            it.result = saved_result;
+            app.leave();
+        }
+        const info: ztcl.Value = .{ .str = a.dupe(u8, l.info) catch return };
+        const code: ztcl.Value = .{ .str = a.dupe(u8, l.code) catch return };
+        it.storeGlobal("errorInfo", info) catch return;
+        it.storeGlobal("errorCode", code) catch return;
+        it.last_info = info;
+        it.err.code = code;
+        it.err.last_stack = .{ .str = a.dupe(u8, l.stack) catch return };
+        it.err.line = l.line;
+        it.result = .{ .str = a.dupe(u8, l.msg) catch return };
         app.reportBackground();
     }
 

@@ -394,3 +394,31 @@ test "entry2: an error of the validation of a ttk entry is the error of the edit
     // The error of `validate` is the error of the command, with no bgerror.
     try t.expectEqualStrings("1 fo3 {}", try h.eval("set bg {}; ttk::entry .v -validate focusout -validatecommand {error fo3}; set r [list [catch {.v validate} m] $m]; update; lappend r $bg"));
 }
+
+test "entry2: an error of a validation goes to bgerror after the edit, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set log {}; proc bgerror {m} {lappend ::log $m $::errorInfo}
+        \\proc run {c} {
+        \\    set ::log {}
+        \\    $c .a -validate key -validatecommand {error boom INFO}
+        \\    $c .b -validate key -validatecommand {expr 0} -invalidcommand {error inv INFO2}
+        \\    $c .c -validate key -validatecommand {set z notbool}
+        \\    foreach w {.a .b .c} {lappend ::log [$w insert 0 x]}
+        \\    lappend ::log idle; update idletasks
+        \\    destroy .a .b .c
+        \\    return [lmap x $::log {lindex [split $x \n] 0}]
+        \\}
+    );
+    // The errors come in their order, each with its own trace.
+    for ([_][]const u8{ "entry", "spinbox" }) |c| {
+        var buf: [64]u8 = undefined;
+        try t.expectEqualStrings("{} {} {} idle boom INFO inv INFO2 {expected boolean value but got \"notbool\"} {expected boolean value but got \"notbool\"}", try h.eval(try std.fmt.bufPrint(&buf, "run {s}", .{c})));
+    }
+    // The options of the handler of `interp bgerror`.
+    try t.expectEqualStrings("0 {boom {A B}}", try h.eval("proc hnd {m o} {lappend ::log [list $m [dict get $o -errorcode]]}; interp bgerror {} hnd; set log {}; entry .d -validate key -validatecommand {error boom {} {A B}}; .d insert 0 x; set n [llength $log]; update; list $n [lindex $log 0]"));
+    // An error that waits at the end of the app leaks no memory.
+    _ = try h.eval(".d configure -validate key; .d insert 0 x");
+}
