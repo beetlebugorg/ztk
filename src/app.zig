@@ -557,11 +557,17 @@ pub const App = struct {
     pub fn init(gpa: std.mem.Allocator, it: *ztcl.Interp, opts: Options) !*App {
         const app = try create(gpa, it, opts);
         // From here `deinit` owns each part, so no other cleanup runs.
+        @import("base/tkcolors.zig").system_names = .{ .ctx = app, .on = systemNamesOn };
         app.start(opts) catch |e| {
             app.deinit();
             return e;
         };
         return app;
+    }
+
+    fn systemNamesOn(ctx: *anyopaque) bool {
+        const app: *App = @ptrCast(@alignCast(ctx));
+        return std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32");
     }
 
     /// Runs the native `trace` command. The name is not used, so a script that
@@ -838,6 +844,10 @@ pub const App = struct {
         app.skin_sheet = 0;
         app.classic_look = classic;
         app.tk_look = tk;
+        if (std.mem.eql(u8, @import("wm.zig").windowingOf(app), "win32")) {
+            var wi = app.widgets.valueIterator();
+            while (wi.next()) |w| @import("options.zig").refreshDefaults(w.*, app.it);
+        }
         app.fonts.setWholeAdvances(classic);
         app.fonts.setTkFaces(classic);
         app.skin = want;
@@ -885,6 +895,10 @@ pub const App = struct {
     }
 
     pub fn deinit(app: *App) void {
+        const names = &@import("base/tkcolors.zig").system_names;
+        if (names.*) |n| if (n.ctx == @as(*anyopaque, app)) {
+            names.* = null;
+        };
         // The apps of child interpreters end before the first app.
         if (app.hub_owned) @import("childapp.zig").endOthers(app);
         app.closing = true;

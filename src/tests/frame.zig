@@ -399,6 +399,8 @@ test "frame: -visual chooses the TrueColor or the DirectColor visual of the scre
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
+    // The values of X11: on Windows Tk differs.
+    _ = try h.eval("set ::ztk::priv::windowingsystem x11");
     try t.expectEqualStrings("{truecolor 24} {directcolor 24} {truecolor 32}", try h.eval("winfo visualsavailable ."));
     try t.expectEqualStrings("{truecolor 24 0x21} {directcolor 24 0x22} {truecolor 32 0x23}", try h.eval("winfo visualsavailable . includeids"));
     _ = try h.eval("toplevel .a -visual {truecolor 32}; frame .a.f; toplevel .a2 -visual 0x23");
