@@ -1,0 +1,1 @@
+- **A JPEG with more than 100 scans is an error.** A file of 240 KB with 4,000 small scans blocked the program for 23 seconds, because the decoder reads each scan over the whole image. The progressive files of the common encoders have 10 to 20 scans.
