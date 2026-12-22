@@ -100,12 +100,14 @@ test "photo: a rectangle far past the photo fills only the photo, in a short tim
     try h.init();
     defer h.deinit();
     // A photo with a set size does not grow. The fill ends at its edge.
-    _ = try h.eval("image create photo p -width 4 -height 3; p put red -to 0 0 9223372036854775807 9223372036854775807");
+    // An integer has 32 bits, as in wish 8.6.16 and 9.1.0.
+    _ = try h.eval("image create photo p -width 4 -height 3; p put red -to 0 0 2147483647 2147483647");
+    try t.expectEqualStrings("integer value too large to represent", try h.evalError("p put red -to 0 0 9223372036854775807 9223372036854775807"));
     try t.expectEqualStrings("4 3 {255 0 0} {255 0 0}", try h.eval("list [image width p] [image height p] [p get 0 0] [p get 3 2]"));
     // A start at the largest integer: no pixel, and no error.
-    _ = try h.eval("p put blue -to 9223372036854775807 9223372036854775807");
-    _ = try h.eval("p put blue -to 9223372036854775806 1 9223372036854775807 2");
-    _ = try h.eval("p put {{green green} {green green}} -to 9223372036854775807 9223372036854775807");
+    _ = try h.eval("p put blue -to 2147483647 2147483647");
+    _ = try h.eval("p put blue -to 2147483646 1 2147483647 2");
+    _ = try h.eval("p put {{green green} {green green}} -to 2147483647 2147483647");
     try t.expectEqualStrings("{255 0 0} {255 0 0}", try h.eval("list [p get 0 0] [p get 3 2]"));
     // A negative start is an error, as in wish 8.6.16 and 9.1.0.
     try t.expectEqualStrings("value(s) for the -to option must be non-negative", try h.evalError("p put blue -to -5 -5 2 1"));
@@ -796,4 +798,43 @@ test "photo: a label measures again when an empty photo replaces its photo (#250
         \\image create photo e
     );
     try t.expectEqualStrings("1 1", try h.eval("list [expr {$full ne $empty}] [expr {[sizes] eq $empty}]"));
+}
+
+test "photo: copy and read take option prefixes, a late name, and each form of an integer (#2502)" {
+    inline for (.{ .v8_6, .v9_1 }) |level| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        try h.it.setTclVersion(level);
+        _ = try h.eval(
+            \\proc ::ztk::priv::readbinary {f} { binary format a*c12 "P6\n2 2\n255\n" {255 0 0  0 0 255  255 255 255  0 0 0} }
+            \\image create photo j; j put {{blue blue}}
+            \\proc run {args} { image create photo i; i {*}$args; list [image width i] [image height i] }
+        );
+        // The sizes and the errors of wish 8.6.16 and 9.1.0.
+        try expectAll(&h, &.{
+            .{ "run copy j -fr 0 0 1 1", "1 1" },
+            .{ "run copy j -sub 2", "1 1" },
+            .{ "run copy j -zo 2", "4 2" },
+            .{ "run copy j -t 1 -sh", "3 2" },
+            .{ "run copy j -compo o; run copy j -c se", "2 1" },
+            .{ "run copy -to 1 1 j", "3 2" },
+            .{ "run copy j -to 0x1 1", "3 2" },
+            .{ "run read a.ppm -fr 1 1", "1 1" },
+            .{ "run read a.ppm -from 1; list [run read a.ppm -from 0 0 1] [run read a.ppm -from 2 2 0 0]", "{1 1} {2 2}" },
+            .{ "run read -shrink a.ppm", "2 2" },
+            .{ "run read a.ppm -shrink -from 2 1", "0 0" },
+            .{ "run read a.ppm -to 1; list [run read a.ppm -to 1] [run read a.ppm -to 1 1 2 2]", "{3 3} {3 3}" },
+        });
+        try expectErrors(&h, &.{
+            .{ "run copy j j", "wrong # args: should be \"i copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"" },
+            .{ "run copy j -bogus", "unrecognized option \"-bogus\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom" },
+            .{ "run copy j -compo {}", "ambiguous compositing rule \"\": must be overlay or set" },
+            .{ "run copy j -zoom 1.5", "expected integer but got \"1.5\"" },
+            .{ "run read a.ppm b.ppm", "wrong # args: should be \"i read fileName ?-option value ...?\"" },
+            .{ "run read a.ppm -format", "the \"-format\" option requires a value" },
+            .{ "run read a.ppm -to -1 0", "value(s) for the -to option must be non-negative" },
+            .{ "run read a.ppm -from 0 0 3 3", "coordinates for -from option extend outside source image" },
+        });
+    }
 }

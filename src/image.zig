@@ -801,7 +801,7 @@ fn dropCommand(it: *ztcl.Interp, p: *Photo) void {
 
 /// A script deleted the command of an image (`rename i {}`): the image
 /// goes too, as ImgBmapCmdDeletedProc of Tk does.
-fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
+pub fn commandGone(it: *ztcl.Interp, c: *ztcl.interp.Command) void {
     // A delete of an import key, such as `rename ::ns::i1 {}` after
     // `namespace import ::i1`, removes only that key: the image stays, as
     // in Tk (widget.zig commandGone has the same rule).
@@ -1301,55 +1301,51 @@ fn cmdPhoto(it: *ztcl.Interp, argv: []const Value, cmd: ?*ztcl.interp.Cmd) ztcl.
         // `read file ?-format f? ?-from x1 y1 ?x2 y2?? ?-to x y? ?-shrink?`:
         // the region of the file goes at -to, and the photo grows to hold
         // it, or takes its size with -shrink (PHOTO_READ of tkImgPhoto.c).
-        if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} read fileName ?-option value ...?\"", .{name});
-        var to: [2]i64 = .{ 0, 0 };
-        var from: [4]i64 = .{ 0, 0, -1, -1 };
+        const wrong = "wrong # args: should be \"{s} read fileName ?-option value ...?\"";
+        const allowed: []const []const u8 = if (it.tcl9()) &.{ "-format", "-from", "-metadata", "-shrink", "-to" } else &.{ "-format", "-from", "-shrink", "-to" };
+        var file: ?Value = null;
+        var to: [4]i64 = .{ 0, 0, 0, 0 };
+        var from: [4]i64 = .{ 0, 0, 0, 0 };
+        var nfrom: usize = 0;
         var shrink = false;
         var format: []const u8 = "";
-        var k: usize = 3;
+        var k: usize = 2;
         while (k < argv.len) : (k += 1) {
-            const o = try it.str(argv[k]);
-            if (std.mem.eql(u8, o, "-format")) {
-                k += 1;
-                if (k < argv.len) format = try it.str(argv[k]);
-            } else if (std.mem.eql(u8, o, "-to")) {
-                if (k + 2 >= argv.len) return it.fail("the \"-to\" option requires two values", .{});
-                to = .{ try it.int(argv[k + 1]), try it.int(argv[k + 2]) };
-                k += 2;
+            const o = (try subWord(it, try it.str(argv[k]), allowed, file != null)) orelse {
+                if (file != null) return it.failCode("TCL WRONGARGS", wrong, .{name});
+                file = argv[k];
+                continue;
+            };
+            if (std.mem.eql(u8, o, "-to")) {
+                _ = try subRegion(it, argv, &k, o, &to);
             } else if (std.mem.eql(u8, o, "-from")) {
-                if (k + 2 >= argv.len) return it.fail("the \"-from\" option requires two or four values", .{});
-                from[0] = try it.int(argv[k + 1]);
-                from[1] = try it.int(argv[k + 2]);
-                k += 2;
-                if (k + 2 < argv.len) if (argv[k + 1].asInt()) |x2| if (argv[k + 2].asInt()) |y2| {
-                    from[2] = x2;
-                    from[3] = y2;
-                    k += 2;
-                };
+                nfrom = try subRegion(it, argv, &k, o, &from);
             } else if (std.mem.eql(u8, o, "-shrink")) {
                 shrink = true;
-            } else if (it.tcl9() and std.mem.eql(u8, o, "-metadata")) {
+            } else {
+                if (k + 1 >= argv.len) return it.fail("the \"{s}\" option requires a value", .{o});
                 k += 1;
-                if (k >= argv.len) return it.fail("the \"-metadata\" option requires a value", .{});
-            } else if (it.tcl9()) {
-                return it.fail("unrecognized option \"{s}\": must be -format, -from, -metadata, -shrink, or -to", .{o});
-            } else return it.fail("unrecognized option \"{s}\": must be -format, -from, -shrink, or -to", .{o});
+                if (std.mem.eql(u8, o, "-format")) format = try it.str(argv[k]);
+            }
         }
+        const path = file orelse return it.failCode("TCL WRONGARGS", wrong, .{name});
         if (it.tcl9() and photo_list.isDefault(format)) return it.fail("-file option isn't supported for default images", .{});
-        try checkFormat(it, format, .{ .file = try it.str(argv[2]) });
-        const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, argv[2] };
+        try checkFormat(it, format, .{ .file = try it.str(path) });
+        const words = [_]Value{ .{ .str = "::ztk::priv::readbinary" }, path };
         const bytes = try binaryBytes(it, try it.eval(try it.str(try ztcl.value.newList(a, &words))));
-        const img = try decodeImage(app, it, bytes, format, .{ .file = try it.str(argv[2]) }, null);
+        const img = try decodeImage(app, it, bytes, format, .{ .file = try it.str(path) }, null);
         defer pixelGpa(app).free(img.pixels);
         const iw: i64 = img.width;
         const ih: i64 = img.height;
-        if (from[0] < 0 or from[1] < 0 or from[0] > iw or from[1] > ih or from[2] > iw or from[3] > ih) return it.fail("coordinates for -from option extend outside source image", .{});
-        if (from[2] < 0) {
+        if (from[0] > iw or from[1] > ih or from[2] > iw or from[3] > ih) return it.fail("coordinates for -from option extend outside source image", .{});
+        if (nfrom < 3) {
             from[2] = iw;
             from[3] = ih;
         }
-        const rw = @max(from[2] - from[0], 0);
-        const rh = @max(from[3] - from[1], 0);
+        const rw = from[2] - from[0];
+        const rh = from[3] - from[1];
+        // An empty region changes nothing, also with -shrink, as in wish.
+        if (rw == 0 or rh == 0) return Value.empty;
         try growTo(app, p, to[0] +| rw, to[1] +| rh);
         if (shrink) {
             const w: u32 = if (p.set_w > 0) p.set_w else @intCast(std.math.clamp(to[0] +| rw, 0, 8192));
@@ -1464,16 +1460,34 @@ fn listImage(app: *App, it: *ztcl.Interp, data: Value, format: ?[]const u8) ztcl
     return .{ .width = r.width, .height = r.height, .pixels = r.pixels };
 }
 
+/// The option that `word` names, or null for a word that is the name of
+/// the image or the file. A word with '-' that names no option is that
+/// name when `named` is false, as in Tk.
+fn subWord(it: *ztcl.Interp, word: []const u8, allowed: []const []const u8, named: bool) ztcl.Error!?[]const u8 {
+    if (word.len == 0 or word[0] != '-') return null;
+    if (subOption(word, allowed)) |o| return o;
+    if (named or word.len == 1) return badSubOption(it, word, allowed);
+    return null;
+}
+
 /// The integers after the option at `argv[k]`, at most `out.len`: each
 /// word that starts with a digit, or with '-' and a digit, must be an
-/// integer. Gives the count and moves `k` to the last integer.
+/// integer of 32 bits, as the `int` of Tcl: a larger one is an error, and
+/// one from 2,147,483,648 to 4,294,967,295 gives the negative number with
+/// the same bits. Gives the count and moves `k` to the last integer.
 fn subInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.Error!usize {
     var n: usize = 0;
     while (n < out.len and k.* + 1 < argv.len) : (n += 1) {
         const t = try it.str(argv[k.* + 1]);
         const digit = t.len > 0 and (std.ascii.isDigit(t[0]) or (t[0] == '-' and t.len > 1 and std.ascii.isDigit(t[1])));
         if (!digit) break;
-        out[n] = try it.int(argv[k.* + 1]);
+        const v = it.int(argv[k.* + 1]) catch |e| {
+            // Digits past 64 bits are an integer too, but too large.
+            _ = std.fmt.parseInt(i64, t, 0) catch |p| if (p == error.Overflow) return options.overflow(it);
+            return e;
+        };
+        if (v < std.math.minInt(i32) or v > std.math.maxInt(u32)) return options.overflow(it);
+        out[n] = @as(i32, @truncate(v));
         k.* += 1;
     }
     return n;
@@ -1509,13 +1523,8 @@ fn putPhoto(app: *App, it: *ztcl.Interp, p: *Photo, name: []const u8, argv: []co
     var k: usize = 2;
     while (k < argv.len) : (k += 1) {
         const word = try it.str(argv[k]);
-        if (word.len == 0 or word[0] != '-') {
+        const opt = (try subWord(it, word, allowed, data != null)) orelse {
             if (data != null) return it.failCode("TCL WRONGARGS", wrong, .{name});
-            data = argv[k];
-            continue;
-        }
-        const opt = subOption(word, allowed) orelse {
-            if (data != null) return badSubOption(it, word, allowed);
             data = argv[k];
             continue;
         };
@@ -1699,25 +1708,6 @@ fn putPx(p: *Photo, x: i64, y: i64, c: [4]u8, overlay: bool) void {
     dst[3] = @intCast(oa);
 }
 
-/// The integers after the option at `argv[k]`, at most `max`: the read
-/// stops at the first word that is not an integer. Gives the count and
-/// moves `k` to the last integer. An integer has 32 bits, as the `int` of
-/// Tcl: a larger one is an error, and one from 2,147,483,648 to
-/// 4,294,967,295 gives the negative number with the same bits.
-fn readInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.Error!usize {
-    var n: usize = 0;
-    while (n < out.len and k.* + 1 < argv.len) : (n += 1) {
-        const v = std.fmt.parseInt(i64, try it.str(argv[k.* + 1]), 10) catch |e| {
-            if (e == error.Overflow) return options.overflow(it);
-            break;
-        };
-        if (v < std.math.minInt(i32) or v > std.math.maxInt(u32)) return options.overflow(it);
-        out[n] = @as(i32, @truncate(v));
-        k.* += 1;
-    }
-    return n;
-}
-
 /// `dst copy src ?-from x1 y1 ?x2 y2?? ?-to x1 y1 ?x2 y2?? ?-zoom x ?y??
 /// ?-subsample x ?y?? ?-shrink? ?-compositingrule overlay|set?` of
 /// photo.n. The pixels of the region of the source go first into a
@@ -1728,10 +1718,9 @@ fn readInts(it: *ztcl.Interp, argv: []const Value, k: *usize, out: []i64) ztcl.E
 /// covers only the part of the region inside the destination.
 fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl.Error!Value {
     const name = try it.str(argv[0]);
-    if (argv.len < 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"", .{name});
-    const src_name = try it.str(argv[2]);
-    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
-    if (!src.isPhoto()) return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
+    const wrong = "wrong # args: should be \"{s} copy source-image ?-compositingrule rule? ?-from x1 y1 x2 y2? ?-to x1 y1 x2 y2? ?-zoom x y? ?-subsample x y?\"";
+    const allowed = [_][]const u8{ "-compositingrule", "-from", "-shrink", "-subsample", "-to", "-zoom" };
+    var source: ?[]const u8 = null;
     var from: [4]i64 = undefined;
     var nfrom: usize = 0;
     var to: [4]i64 = undefined;
@@ -1740,33 +1729,35 @@ fn copyPhoto(app: *App, it: *ztcl.Interp, dst: *Photo, argv: []const Value) ztcl
     var sub: [2]i64 = .{ 1, 1 };
     var shrink = false;
     var overlay = true;
-    var k: usize = 3;
+    var k: usize = 2;
     while (k < argv.len) : (k += 1) {
-        const o = try it.str(argv[k]);
-        if (std.mem.eql(u8, o, "-from") or std.mem.eql(u8, o, "-to")) {
-            const out = if (std.mem.eql(u8, o, "-from")) &from else &to;
-            const n = try readInts(it, argv, &k, out);
-            if (n == 0) return it.fail("the \"{s}\" option requires one to four integer values", .{o});
-            for (out[0..n]) |v| if (v < 0) return it.fail("value(s) for the {s} option must be non-negative", .{o});
-            // One value is x1 x1, and three values are x1 y1 x2 x2, as in Tk.
-            if (n == 1) out[1] = out[0];
-            if (n == 3) out[3] = out[2];
-            if (std.mem.eql(u8, o, "-from")) nfrom = n else nto = n;
+        const word = try it.str(argv[k]);
+        const o = (try subWord(it, word, &allowed, source != null)) orelse {
+            if (source != null) return it.failCode("TCL WRONGARGS", wrong, .{name});
+            source = word;
+            continue;
+        };
+        if (std.mem.eql(u8, o, "-from")) {
+            nfrom = try subRegion(it, argv, &k, o, &from);
+        } else if (std.mem.eql(u8, o, "-to")) {
+            nto = try subRegion(it, argv, &k, o, &to);
         } else if (std.mem.eql(u8, o, "-zoom") or std.mem.eql(u8, o, "-subsample")) {
             const out = if (std.mem.eql(u8, o, "-zoom")) &zoom else &sub;
-            const n = try readInts(it, argv, &k, out);
+            const n = try subInts(it, argv, &k, out);
             if (n == 0) return it.fail("the \"{s}\" option requires one or two integer values", .{o});
             if (n == 1) out[1] = out[0];
             if (std.mem.eql(u8, o, "-zoom") and (zoom[0] <= 0 or zoom[1] <= 0)) return it.fail("value(s) for the -zoom option must be positive", .{});
         } else if (std.mem.eql(u8, o, "-shrink")) {
             shrink = true;
-        } else if (std.mem.eql(u8, o, "-compositingrule")) {
+        } else {
             if (k + 1 >= argv.len) return it.fail("the \"-compositingrule\" option requires a value", .{});
             k += 1;
-            const r = try it.str(argv[k]);
-            if (std.mem.eql(u8, r, "overlay")) overlay = true else if (std.mem.eql(u8, r, "set")) overlay = false else return it.fail("bad compositing rule \"{s}\": must be overlay or set", .{r});
-        } else return it.fail("unrecognized option \"{s}\": must be -compositingrule, -from, -shrink, -subsample, -to, or -zoom", .{o});
+            overlay = (try pick(it, try it.str(argv[k]), &.{ "overlay", "set" }, "compositing rule"))[0] == 'o';
+        }
     }
+    const src_name = source orelse return it.failCode("TCL WRONGARGS", wrong, .{name});
+    const src = app.images.find(src_name) orelse return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
+    if (!src.isPhoto()) return it.fail("image \"{s}\" {s} or is not a photo image", .{ src_name, options.notExist(it) });
     // The region of the source.
     var r: [4]i64 = .{ 0, 0, src.width, src.height };
     if (nfrom > 0) {
