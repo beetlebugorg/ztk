@@ -146,6 +146,9 @@ pub const Entry = struct {
     /// while the entry keeps it: its text alone does not name the
     /// command (ztk#2247).
     held: ?Value = null,
+    /// The key of the entry in its menu, or 0: a script can move or
+    /// delete the entry, so code that ran a script finds it by its key.
+    key: u32 = 0,
 
     /// The value of an option: the set value or the default. The radio
     /// entry has the variable `selectedButton` by default.
@@ -218,6 +221,8 @@ pub const Data = struct {
     post_result: Value = Value.empty,
     /// The count of the ids that `add` and `insert` made.
     serial: u32 = 0,
+    /// The key of the last entry that `addEntry` made.
+    last_key: u32 = 0,
 };
 
 /// The index of the entry with the id `id`, or null.
@@ -239,9 +244,11 @@ fn newId(w: *Widget, it: *ztcl.Interp, others: []const *Widget) ztcl.Error![]con
     }
 }
 
-fn setId(w: *Widget, at: usize, id: []const u8) ztcl.Error!void {
-    const en = &data(w).entries.items[at];
-    en.id = w.app.gpa.dupe(u8, id) catch return error.OutOfMemory;
+/// True while the entry with the key `key` is in the menu.
+fn hasKey(w: *Widget, key: u32) bool {
+    if (!w.live()) return false;
+    for (data(w).entries.items) |en| if (en.key == key) return true;
+    return false;
 }
 
 pub fn data(w: *const Widget) *Data {
@@ -734,8 +741,11 @@ fn configureEntry(w: *Widget, it: *ztcl.Interp, en: *Entry, index: i64, pairs: [
 }
 
 /// Adds one entry to this menu only. The caller runs it for each instance, as
-/// `MenuAddOrInsert` does (tkMenu.c).
-fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const Value) ztcl.Error!void {
+/// `MenuAddOrInsert` does (tkMenu.c). In Tcl 9 mode the entry gets the id
+/// `id`, or with null a new id, which then is in `id`. The entry has its id
+/// before it goes in the menu. `initVariables` runs when each instance has
+/// its entry.
+fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const Value, id: *?[]const u8) ztcl.Error!Added {
     const gpa = w.app.gpa;
     var en: Entry = .{ .kind = kind };
     errdefer en.drop(w);
@@ -744,18 +754,36 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     if (kind == .checkbutton and en.vals[@backingInt(Opt.variable)] == null) en.set(gpa, .variable, en.get(.label)) catch return error.OutOfMemory;
     if (kind == .radiobutton and en.vals[@backingInt(Opt.value)] == null) en.set(gpa, .value, en.get(.label)) catch return error.OutOfMemory;
     const d = data(w);
+    if (it.tcl9()) {
+        if (id.* == null) id.* = try newId(w, it, try linked(w));
+        en.id = gpa.dupe(u8, id.*.?) catch return error.OutOfMemory;
+    }
+    d.last_key +%= 1;
+    en.key = d.last_key;
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
     if (d.active >= @as(i64, @intCast(at))) d.active += 1;
-    try initVariable(w, &d.entries.items[at]);
+    return .{ .menu = w, .key = en.key };
 }
 
-/// A check entry sets an unset variable to its off value.
-fn initVariable(w: *Widget, en: *const Entry) ztcl.Error!void {
+/// A new entry: its menu and its key there.
+const Added = struct { menu: *Widget, key: u32 };
+
+/// A new check entry sets an unset variable to its off value. `added` has
+/// the entry of each instance of the menu. This runs last, because a trace
+/// of the variable can delete the entry or destroy a menu. A read trace
+/// that deletes the entry leaves the variable, as in Tk.
+fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
+    const en = for (data(added[0].menu).entries.items) |*x| {
+        if (x.key == added[0].key) break x;
+    } else return;
     if (en.kind != .checkbutton) return;
-    const name = en.get(.variable);
-    if (name.len == 0 or varlink.read(w, name) != null) return;
-    const a = w.app.it.alloc();
-    try varlink.write(w, try a.dupe(u8, name), try a.dupe(u8, en.get(.offvalue)));
+    const name = try it.alloc().dupe(u8, en.get(.variable));
+    const off = try it.alloc().dupe(u8, en.get(.offvalue));
+    for (added) |x| {
+        if (!hasKey(x.menu, x.key) or varlink.read(x.menu, name) != null) continue;
+        if (!hasKey(x.menu, x.key)) continue;
+        try varlink.write(x.menu, name, off);
+    }
 }
 
 fn entryInfo(it: *ztcl.Interp, en: *const Entry, i: usize) ztcl.Error!Value {
@@ -1074,20 +1102,17 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
     if (eq(u8, sub, "add")) {
         if (argv.len < 3) return wrong(it, w, "add type ?-option value ...?");
         const kind = try kindOf(it, try it.str(argv[2]));
-        const given, const rest = try entryId(w, it, argv[3..]);
-        const at = d.entries.items.len;
-        try addEntry(w, it, at, kind, rest);
+        var id, const rest = try entryId(w, it, argv[3..]);
+        var added: std.ArrayList(Added) = .empty;
+        try added.append(it.alloc(), try addEntry(w, it, d.entries.items.len, kind, rest, &id));
         changed(w);
         const others = try linked(w);
-        const id = if (it.tcl9()) given orelse try newId(w, it, others) else null;
-        if (id) |x| try setId(w, at, x);
         for (others) |o| {
-            const at_o = data(o).entries.items.len;
-            try addEntry(o, it, at_o, kind, rest);
-            if (id) |x| try setId(o, at_o, x);
+            try added.append(it.alloc(), try addEntry(o, it, data(o).entries.items.len, kind, rest, &id));
             changed(o);
         }
         try syncGroup(w, others);
+        try initVariables(it, added.items);
         return if (id) |x| .{ .str = x } else Value.empty;
     }
     if (eq(u8, sub, "insert")) {
@@ -1097,22 +1122,21 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (at < 0) at = @intCast(d.entries.items.len);
         if (hasTearoff(d) and at == 0) at = 1;
         const kind = try kindOf(it, try it.str(argv[3]));
-        const given, const rest = try entryId(w, it, argv[4..]);
+        var id, const rest = try entryId(w, it, argv[4..]);
         const at_w: usize = @intCast(@min(at, @as(i64, @intCast(d.entries.items.len))));
-        try addEntry(w, it, at_w, kind, rest);
+        var added: std.ArrayList(Added) = .empty;
+        try added.append(it.alloc(), try addEntry(w, it, at_w, kind, rest, &id));
         changed(w);
         const others = try linked(w);
-        const id = if (it.tcl9()) given orelse try newId(w, it, others) else null;
-        if (id) |x| try setId(w, at_w, x);
         for (others) |o| {
             const od = data(o);
             const at_o = @max(0, at - tearCount(w) + tearCount(o));
             const at_ou: usize = @intCast(@min(at_o, @as(i64, @intCast(od.entries.items.len))));
-            try addEntry(o, it, at_ou, kind, rest);
-            if (id) |x| try setId(o, at_ou, x);
+            try added.append(it.alloc(), try addEntry(o, it, at_ou, kind, rest, &id));
             changed(o);
         }
-        try syncGroup(w, try linked(w));
+        try syncGroup(w, others);
+        try initVariables(it, added.items);
         return if (id) |x| .{ .str = x } else Value.empty;
     }
     if (eq(u8, sub, "id") and it.tcl9()) {
