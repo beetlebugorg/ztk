@@ -458,11 +458,21 @@ fn step() i32 {
     return @intCast(webScene().quads.items.len);
 }
 
-/// The quads of the last scene with the nodes applied, as the page reads
-/// them (web/webgpu.js has no node table).
+/// The last scene with the nodes applied (web/webgpu.js has no node
+/// table).
 var web_flat: scene.Scene.Flat = .{};
+var web_bands: std.ArrayListUnmanaged(scene.Quad) = .empty;
 
+/// The quads as the page reads them: a gradient of many stops is cut to
+/// its bands (render/gradband.zig).
 fn webScene() scene.Scene {
+    var s = flatScene();
+    const quads = @import("render/gradband.zig").flat(gpa, s.quads.items, &web_bands) catch return s;
+    s.quads = .fromOwnedSlice(@constCast(quads));
+    return s;
+}
+
+fn flatScene() scene.Scene {
     return app.lastScene().flattened(app.gpa, &web_flat) catch app.lastScene().*;
 }
 
@@ -507,7 +517,7 @@ var web_damage: [renderer_mod.Damage.capacity][4]i32 = undefined;
 /// The call records the scene as drawn.
 export fn ztk_damage(version: u32) i32 {
     if (!ready) return -1;
-    const flat = webScene();
+    const flat = flatScene();
     var d: renderer_mod.Damage = .{};
     const key = renderer_mod.History.atlasKey(version, 0);
     const whole = web_history.damage(&flat, key, &d) or renderer_mod.History.mostly(&d, flat.width, flat.height);
