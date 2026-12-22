@@ -377,7 +377,7 @@ pub fn valueWords(s: *const Spec) []const []const u8 {
 }
 
 const relief_words = [_][]const u8{ "flat", "groove", "raised", "ridge", "solid", "sunken" };
-const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
+pub const anchor_words = [_][]const u8{ "n", "ne", "e", "se", "s", "sw", "w", "nw", "center" };
 const justify_words = [_][]const u8{ "left", "right", "center" };
 
 /// A double in the form of Tcl: an integral value gets ".0".
