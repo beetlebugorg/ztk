@@ -37,6 +37,18 @@ mkdir -p "$work/files"
 printf 'set f [open [tk appdata]/x.txt w]; puts $f hi; close $f\nputs "appdata [tk appdata] files [glob -tails -directory [tk appdata] *]"\n' >"$work/files/main.tcl"
 (cd "$work/files" && "$ztk" bundle --target wasm --allow file,channels --runner "$wasm" -o "$work/files.wasm" main.tcl)
 node "$root/tests/web-bundle.mjs" --app "$work/files.wasm" "appdata /appdata files x.txt"
+# A project with an extension (ztk#2351): the loader runs at the mount,
+# in the module, with no capability. It needs cargo and wasm32-wasip1.
+if command -v cargo >/dev/null 2>&1; then
+    mkdir -p "$work/ext"
+    cp -R "$root/examples/polyglot/rust" "$work/ext/rust"
+    printf 'format 1\nkind app\nname ext\nversion 0.1.0\ntcl 8.6\nmain main.tcl\nextensions {{path rust}}\nallow {}\n' >"$work/ext/ztcl.project"
+    printf 'namespace eval app { proc stats args { return $args } }\nputs [rust::stats "# a\\n\\nb"]\n' >"$work/ext/main.tcl"
+    (cd "$work/ext" && "$ztk" bundle --target wasm --runner "$wasm" -o "$work/ext.wasm")
+    node "$root/tests/web-bundle.mjs" --app "$work/ext.wasm" "2 1 0 0 8057b0a88ac396e5"
+else
+    echo "SKIP: the project with an extension: no cargo"
+fi
 # A module that has an app already is no base.
 if "$ztk" bundle --target wasm --runner "$work/one.wasm" -o "$work/two.wasm" "$work/one.tcl" 2>"$work/err"; then
     echo "FAIL: a bundle as the base"; exit 1

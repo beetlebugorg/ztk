@@ -1219,7 +1219,8 @@ export fn ztk_bundle_mount() i32 {
     // The loader of the extensions of the project (ztcl#2379), and each
     // script that the manifest puts before the main script.
     for (m.before) |path| {
-        _ = it.eval(std.fmt.allocPrint(a, "source {s}", .{path}) catch return 1) catch {
+        const cmd = ztcl.value.newList(a, &.{ .{ .str = "source" }, .{ .str = path } }) catch return 1;
+        _ = it.eval(it.str(cmd) catch return 1) catch {
             result_buf.appendSlice(gpa, it.str(it.result) catch "error in the loader") catch {};
             return 1;
         };
