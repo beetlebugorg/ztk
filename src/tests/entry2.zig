@@ -298,3 +298,37 @@ test "entry2: with the windowing system aqua, the loss of PRIMARY keeps the sele
     _ = try h.eval("ttk::entry .g; .g insert end abc; .g selection range 0 2; .f selection range 0 1");
     try t.expectEqualStrings("0", try h.eval(".g selection present"));
 }
+
+test "entry2: an edit key replaces the selection of a ttk entry, wherever the insert cursor is (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc key {c ins ev {v 1}} {
+        \\    clipboard clear; clipboard append ZZ
+        \\    $c .e; pack .e; .e insert 0 hello; focus .e; update
+        \\    .e selection range 1 3; .e icursor $ins
+        \\    .e configure -validate key -validatecommand $v
+        \\    event generate .e $ev; update
+        \\    set r [list [.e get] [.e index insert] [.e selection present]]
+        \\    destroy .e
+        \\    return $r
+        \\}
+    );
+    for ([_][]const u8{ "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c| for ([_][]const u8{ "0", "2", "end" }) |ins| {
+        for ([_][2][]const u8{
+            .{ "<Key-X>", "hXlo 2 0" },
+            .{ "<BackSpace>", "hlo 1 0" },
+            .{ "<Delete>", "hlo 1 0" },
+            .{ "<<Paste>>", "hZZlo 3 0" },
+        }) |x| {
+            var buf: [128]u8 = undefined;
+            try t.expectEqualStrings(x[1], try h.eval(try std.fmt.bufPrint(&buf, "key {s} {s} {s} {{expr 1}}", .{ c, ins, x[0] })));
+        }
+    };
+    // The validation can keep the selected text: the cursor still moves.
+    try t.expectEqualStrings("hello 1 1", try h.eval("key ttk::entry end <BackSpace> {expr 0}"));
+    try t.expectEqualStrings("hXello 2 1", try h.eval("key ttk::entry end <Key-X> {expr {%d != 0}}"));
+    // A classic entry keeps a selection that does not hold the cursor.
+    try t.expectEqualStrings("helloX 6 1", try h.eval("key entry end <Key-X> {expr 1}"));
+}
