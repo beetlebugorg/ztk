@@ -24,9 +24,10 @@
 #          tommath.h of libtommath: TOMMATH_H, /usr/include/tommath.h, or a
 #          download of libtommath 1.3.0.
 # For each build: `nm -u` of the module must list no Tcl or Tk name that
-# the libraries do not export, and hello.py, photo.py, and version9.py
+# the libraries do not export, and hello.py, photo.py, version9.py, and tk9.py
 # must give the output of their .want files, with ZTK_HEADLESS=1.
 #
+# TKINTER9_OUT=DIR keeps the plain _tkinter in DIR.
 # A python3 with no tkinter package gets the one of the same tag.
 # Needs: cc, curl, nm, the network, zig, and the internal headers of
 # python3 (include/python3.X/internal).
@@ -141,6 +142,13 @@ for build in plain brew; do
         fail=1
         continue
     fi
+    # TKINTER9_OUT=DIR keeps the module of the build plain, with the
+    # tkinter package when the script fetched one, for
+    # tools/libztk/cpython-tests.sh.
+    if [ $build = plain ] && [ -n "${TKINTER9_OUT:-}" ]; then
+        mkdir -p "$TKINTER9_OUT" && cp "$mod" "$TKINTER9_OUT/"
+        [ -n "$pkg" ] && cp -r "$pkg/tkinter" "$TKINTER9_OUT/"
+    fi
     # Each Tcl and Tk name that the module imports must be in the libraries.
     nm -u "$mod" | awk '{print $NF}' | grep -E '^(Tcl|Tk|mp_)' | sort -u >"$tmp/imports.txt"
     missing="$(comm -23 "$tmp/imports.txt" "$tmp/exports.txt")"
@@ -151,11 +159,14 @@ for build in plain brew; do
         printf '  %s\n' $missing
         fail=1
     fi
-    for t in hello photo version9; do
+    for t in hello photo version9 tk9; do
         py_file="$root/tests/libztk/$t.py"
         want="$root/tests/libztk/$t.want"
         if [ $t = version9 ]; then
             printf 'TkVersion %s TclVersion %s\npatchlevel %s %s\n' "$level" "$level" "$patch" "$patch" >"$tmp/$t.want"
+            want="$tmp/$t.want"
+        elif [ $t = tk9 ]; then
+            printf '%s ok\n' strict tilde home namespace listbox text entry windowingsystem classname >"$tmp/$t.want"
             want="$tmp/$t.want"
         elif [ $t = hello ]; then
             sed "s/^tk_version 8.6 /tk_version $level /" "$want" >"$tmp/$t.want"

@@ -1,0 +1,1 @@
+- **`ttk::setTheme` sets `ttk::currentTheme`** (ztk#885): as in Tk, so `ttk.Style().theme_use()` of Python's tkinter gives the theme in place of an error. `tools/libztk/cpython-tests.sh LEVEL` runs the tkinter tests of CPython at the 9.0 and 9.1 levels of libztk.
