@@ -147,6 +147,8 @@ label .result -text "Open recent file"
 
 A rule for a class, as `.results::hit`, gives the spans of the labels of that class their own look.
 
+The indexes are code points, as for `-underline`, and follow a wrap of `-wraplength`. The spans stay when the text changes, so a script sets them again with the text. An empty or reversed span draws nothing, and a span past the end of the text stops at its end or at the ellipsis. A label draws its first 64 spans. A part with no rule draws as the rest of the text. A disabled label keeps the colors of its spans; a rule as `Label::hit:disabled` changes them.
+
 ## labelframe and message
 
 ![A labelframe with the title Before you print around a tip of three lines, and a Got it button](../site/shots/widget-labelframe-light.png)

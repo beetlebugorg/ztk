@@ -445,7 +445,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
     const shown_text = wrapped(w, st);
     defer if (shown_text.owned) w.app.gpa.free(shown_text.text);
     var span_buf: [max_spans]paint.TextSpan = undefined;
-    const spans = spansOf(w, st, &span_buf);
+    const spans = spansOf(w, st, shown_text.text, &span_buf);
     if (!cs.show_image) return paint.labelSpans(w, b, rect, shown_text.text, st, anchor, justify, paint.underlineOf(w), spans);
     const blk = anchored(rect, cs.all, anchor);
     const c = compoundOf(w);
@@ -479,17 +479,25 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
 /// The most spans that a label draws; the rest draw as plain text.
 pub const max_spans = 64;
 
-/// Checks a value of `-spans`: groups of three words, a start, an end,
-/// and the name of a part.
-pub fn checkSpans(w: *const Widget, it: *ztcl.Interp, value: []const u8) ztcl.Error!void {
-    _ = w;
-    var words = std.mem.tokenizeAny(u8, value, " \t\n");
-    var n: usize = 0;
-    while (words.next()) |word| : (n += 1) {
-        const ok = if (n % 3 == 2) partName(word) else if (std.fmt.parseInt(i64, word, 10)) |v| v >= 0 else |_| false;
-        if (!ok) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+/// The words of a value of `-spans` as a Tcl list, in `a`, or null when
+/// the value is not a list of groups of a start, an end, and a part.
+fn spanWords(a: std.mem.Allocator, value: []const u8) ?[]const ztcl.Value {
+    const words = ztcl.value.parseList(a, value) catch return null;
+    if (words.len % 3 != 0) return null;
+    for (words, 0..) |v, n| {
+        const word = v.str;
+        const ok = if (n % 3 == 2) partName(word) else if (std.fmt.parseInt(i64, std.mem.trim(u8, word, " \t"), 10)) |x| x >= 0 else |_| false;
+        if (!ok) return null;
     }
-    if (n % 3 != 0) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
+    return words;
+}
+
+/// Checks a value of `-spans`: a list of groups of three words, a start,
+/// an end, and the name of a part.
+pub fn checkSpans(w: *const Widget, it: *ztcl.Interp, value: []const u8) ztcl.Error!void {
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    if (spanWords(arena.allocator(), value) == null) return it.failCode("TK VALUE SPANS", "bad span list \"{s}\": must be start end part ?start end part ...?", .{value});
 }
 
 /// Whether `word` is the name of a CSS part: letters, digits, `-`, and `_`.
@@ -499,20 +507,56 @@ fn partName(word: []const u8) bool {
     return true;
 }
 
-/// The spans of `-spans` of `w`, each with the style of its part on the
-/// style `st` of the label. A class with no `-spans` has none.
-pub fn spansOf(w: *Widget, st: *const style_mod.Style, buf: []paint.TextSpan) []const paint.TextSpan {
+/// The index in `shown` of the code point `k` of `orig`, where `shown` is
+/// `orig` with line breaks put in and the spaces at a break taken out
+/// (`paint.wrapText`). A code point that went away maps to the next one
+/// that stays.
+fn shownIndex(orig: []const u8, shown: []const u8, k: i64) i64 {
+    if (orig.ptr == shown.ptr) return k;
+    var o: usize = 0;
+    var s: usize = 0;
+    var n: i64 = 0;
+    var out: i64 = 0;
+    while (n < k and o < orig.len) {
+        const ol = std.unicode.utf8ByteSequenceLength(orig[o]) catch 1;
+        if (s < shown.len and std.mem.eql(u8, orig[o..@min(o + ol, orig.len)], shown[s..@min(s + ol, shown.len)])) {
+            s += ol;
+            out += 1;
+            o += ol;
+            n += 1;
+        } else if (s < shown.len and shown[s] == '\n') {
+            s += 1;
+            out += 1;
+        } else {
+            o += ol;
+            n += 1;
+        }
+    }
+    // A break that the wrap put in before code point k.
+    while (s < shown.len and shown[s] == '\n' and (o >= orig.len or orig[o] != '\n')) {
+        s += 1;
+        out += 1;
+    }
+    return out + (k - n);
+}
+
+/// The spans of `-spans` of `w` on the text `shown`, each with the style
+/// of its part on the style `st` of the label. A class with no `-spans`
+/// has none.
+pub fn spansOf(w: *Widget, st: *const style_mod.Style, shown: []const u8, buf: []paint.TextSpan) []const paint.TextSpan {
     const slot = options.maybe(w, "-spans") orelse return &.{};
-    var words = std.mem.tokenizeAny(u8, slot.text, " \t\n");
+    if (slot.text.len == 0) return &.{};
+    var arena = std.heap.ArenaAllocator.init(w.app.gpa);
+    defer arena.deinit();
+    const words = spanWords(arena.allocator(), slot.text) orelse return &.{};
+    const orig = text(w);
     var n: usize = 0;
-    while (n < buf.len) {
-        const a = words.next() orelse break;
-        const z = words.next() orelse break;
-        const part = words.next() orelse break;
-        const start = std.fmt.parseInt(i64, a, 10) catch continue;
-        const end = std.fmt.parseInt(i64, z, 10) catch continue;
+    var k: usize = 0;
+    while (k + 3 <= words.len and n < buf.len) : (k += 3) {
+        const start = std.fmt.parseInt(i64, std.mem.trim(u8, words[k].str, " \t"), 10) catch continue;
+        const end = std.fmt.parseInt(i64, std.mem.trim(u8, words[k + 1].str, " \t"), 10) catch continue;
         if (end <= start) continue;
-        buf[n] = .{ .start = start, .end = end, .style = w.app.styles.compute(w, part, st, w.app.env) };
+        buf[n] = .{ .start = shownIndex(orig, shown, start), .end = shownIndex(orig, shown, end), .style = w.app.styles.compute(w, words[k + 2].str, st, w.app.env) };
         n += 1;
     }
     return buf[0..n];

@@ -677,56 +677,106 @@ pub const TextSpan = struct {
     style: Style,
 };
 
-/// The span of `spans` that has the character `k`: the last one, or none.
-fn spanAt(spans: []const TextSpan, k: i64) ?*const TextSpan {
-    var i = spans.len;
-    while (i > 0) {
-        i -= 1;
-        if (k >= spans[i].start and k < spans[i].end) return &spans[i];
+/// The most boxes of spans on one line: a span across runs of both
+/// directions has a box for each piece.
+const max_span_boxes = 128;
+
+/// A box of a span on a line: x from the start of the line, in logical
+/// pixels, and the span.
+const SpanBox = struct { x0: i32, x1: i32, span: *const TextSpan };
+
+/// The byte at code point `k` of `line`, or the length of the line.
+fn byteAt(line: []const u8, k: i64) usize {
+    if (k <= 0) return 0;
+    var view = std.unicode.Utf8View.init(line) catch return @min(@as(usize, @intCast(k)), line.len);
+    var cps = view.iterator();
+    var n: i64 = 0;
+    var at: usize = 0;
+    while (cps.nextCodepointSlice()) |cs| : (n += 1) {
+        if (n == k) return at;
+        at += cs.len;
     }
-    return null;
+    return line.len;
 }
 
-/// Draws a line of text with spans: the backgrounds of the spans, then
-/// each run of characters with one span, or none, in its color. Each run
-/// starts at the width of the text before it, so the line has the same
-/// place and width as a line with no span.
-fn spanLine(app: *App, b: *scene.Builder, pfont: anytype, mfont: anytype, m: font_mod.Metrics, line: []const u8, first: i64, lx: i32, y: i32, lift: f32, style: *const Style, spans: []const TextSpan) !void {
-    var pass: u2 = 0;
-    while (pass < 2) : (pass += 1) {
-        var view = std.unicode.Utf8View.init(line) catch return;
-        var cps = view.iterator();
-        var k: i64 = first;
-        var at: usize = 0;
-        var run_at: usize = 0;
-        var cur = spanAt(spans, first);
-        while (true) {
-            const cs = cps.nextCodepointSlice();
-            const next = if (cs != null) spanAt(spans, k) else null;
-            if (cs == null or next != cur) {
-                if (at > run_at) {
-                    const x0 = lx + shape.measure(&app.fonts, mfont, line[0..run_at]);
-                    const seg = line[run_at..at];
-                    const st: *const Style = if (cur) |c| &c.style else style;
-                    if (pass == 0) {
-                        if (cur != null and st.background.a != 0) {
-                            const bg: Style = .{ .background = st.background, .opacity = st.opacity };
-                            try styledBox(b, .{ .x = x0, .y = y - m.ascent, .w = shape.measure(&app.fonts, mfont, seg), .h = m.line_height }, &bg);
-                        }
-                    } else {
-                        if (cur != null) try decorate(b, st, m, x0, y - @as(i32, @intFromFloat(@round(lift))), shape.measure(&app.fonts, mfont, seg));
-                        var run = try shape.cached(&app.fonts, pfont, seg);
-                        try b.textLifted(&app.atlas, &run, x0, y, lift, ink(st));
-                    }
-                }
-                run_at = at;
-                cur = next;
-            }
-            const c = cs orelse break;
-            at += c.len;
-            k += 1;
+/// The boxes of the spans of a line from the shaped run of the whole
+/// line, so the glyphs keep their shape and place. The start moves back
+/// to the start of its grapheme cluster, and the end on to the end of its
+/// cluster. `keep` is the count of bytes of the
+/// text of the line before an ellipsis: no span covers the ellipsis.
+fn spanBoxes(run: *const shape.Run, line: []const u8, keep: usize, first: i64, spans: []const TextSpan, out: []SpanBox) usize {
+    var n: usize = 0;
+    for (spans) |*sp| {
+        if (sp.end <= sp.start) continue;
+        const lo = clusterStart(run, @min(byteAt(line, sp.start - first), keep));
+        const hi = clusterEnd(run, @min(byteAt(line, sp.end - first), keep), keep);
+        if (hi <= lo) continue;
+        var buf: [8][2]i32 = undefined;
+        const k = run.rangeSpans(line, lo, hi, &buf);
+        for (buf[0..k]) |bx| {
+            if (n == out.len or bx[1] <= bx[0]) break;
+            out[n] = .{ .x0 = bx[0], .x1 = bx[1], .span = sp };
+            n += 1;
         }
     }
+    return n;
+}
+
+/// The start of the grapheme cluster with byte `at`: the largest cluster
+/// of the run at or before it.
+fn clusterStart(run: *const shape.Run, at: usize) usize {
+    var best: usize = 0;
+    var end = true;
+    for (run.glyphs) |g| {
+        if (g.cluster <= at and g.cluster >= best) best = g.cluster;
+        if (g.cluster >= at) end = false;
+    }
+    return if (end) at else best;
+}
+
+/// The end of the grapheme cluster with byte `at`: `at` at the start of
+/// a cluster, else the start of the next cluster, or `limit`.
+fn clusterEnd(run: *const shape.Run, at: usize, limit: usize) usize {
+    var next: usize = limit;
+    for (run.glyphs) |g| {
+        if (g.cluster == at) return at;
+        if (g.cluster > at and g.cluster < next) next = g.cluster;
+    }
+    return @max(next, at);
+}
+
+/// The text of a line with spans: the run of the whole line once in the
+/// color of the label outside the boxes of the spans, and once in the
+/// color of each span inside its box, with its `text-decoration`.
+fn spanText(app: *App, b: *scene.Builder, run: *const shape.Run, m: font_mod.Metrics, boxes: []const SpanBox, lx: i32, y: i32, lw: i32, lift: f32, style: *const Style) !void {
+    const top = y - 2 * m.line_height;
+    const tall = 4 * m.line_height;
+    // The gaps between the boxes, from far left to far right.
+    var xs: [max_span_boxes][2]i32 = undefined;
+    for (boxes, 0..) |bx, k| xs[k] = .{ bx.x0, bx.x1 };
+    std.mem.sort([2]i32, xs[0..boxes.len], {}, struct {
+        fn lt(_: void, p: [2]i32, q: [2]i32) bool {
+            return p[0] < q[0];
+        }
+    }.lt);
+    var from: i32 = -lw - 4 * m.line_height;
+    for (xs[0..boxes.len]) |x| {
+        if (x[0] > from) try clipped(app, b, run, .{ .x = lx + from, .y = top, .w = x[0] - from, .h = tall }, lx, y, lift, ink(style));
+        from = @max(from, x[1]);
+    }
+    try clipped(app, b, run, .{ .x = lx + from, .y = top, .w = 2 * lw + 8 * m.line_height, .h = tall }, lx, y, lift, ink(style));
+    for (boxes) |bx| {
+        const st = &bx.span.style;
+        try decorate(b, st, m, lx + bx.x0, y - @as(i32, @intFromFloat(@round(lift))), bx.x1 - bx.x0);
+        try clipped(app, b, run, .{ .x = lx + bx.x0, .y = top, .w = bx.x1 - bx.x0, .h = tall }, lx, y, lift, ink(st));
+    }
+}
+
+fn clipped(app: *App, b: *scene.Builder, run: *const shape.Run, clip: geom.Rect, x: i32, y: i32, lift: f32, color: geom.Color) !void {
+    if (clip.w <= 0) return;
+    b.pushClip(clip);
+    defer b.popClip();
+    try b.textLifted(&app.atlas, run, x, y, lift, color);
 }
 
 /// `labelUnderline` with the spans of `spans`. A line with a tab, or
@@ -783,23 +833,43 @@ pub fn labelSpans(w: *const Widget, b: *scene.Builder, r: geom.Rect, text: []con
             .center => @divTrunc(size.w - lw, 2),
             .right => size.w - lw,
         };
-        if (under >= first_char and under < first_char + line_chars and std.mem.indexOfScalar(u8, line, '\t') == null) {
+        const tabbed = std.mem.indexOfScalar(u8, line, '\t') != null;
+        const base = by + i * m.line_height + m.ascent;
+        // The spans of the line, from the run of the whole line. Their
+        // backgrounds go under the mark of `-underline` and the lines of
+        // `text-decoration`.
+        var boxes: [max_span_boxes]SpanBox = undefined;
+        var n_boxes: usize = 0;
+        if (!tabbed and spans.len > 0 and hasSpan(spans, first_char, first_char + line_chars)) {
+            const rs = try shape.cached(&app.fonts, pfont, line);
+            const keep = if (line.ptr != whole.ptr) line.len - ellipsis.len else line.len;
+            n_boxes = spanBoxes(&rs, line, keep, first_char, spans, &boxes);
+            for (boxes[0..n_boxes]) |sb| {
+                const st = &sb.span.style;
+                if (st.background.a == 0) continue;
+                const bg: Style = .{ .background = st.background, .opacity = st.opacity };
+                try styledBox(b, .{ .x = lx + sb.x0, .y = base - m.ascent, .w = sb.x1 - sb.x0, .h = m.line_height }, &bg);
+            }
+        }
+        if (under >= first_char and under < first_char + line_chars and !tabbed) {
             if (charSpan(line, under - first_char)) |sp| {
                 const x0 = shape.measure(&app.fonts, mfont, line[0..sp[0]]);
                 const cw = shape.measure(&app.fonts, mfont, line[sp[0]..sp[1]]);
-                const y = by + i * m.line_height + m.ascent + 1 - @as(i32, @intFromFloat(@round(lift)));
+                const y = base + 1 - @as(i32, @intFromFloat(@round(lift)));
                 const ln: Style = .{ .background = style.color, .opacity = style.opacity };
                 try styledBox(b, .{ .x = lx + x0, .y = y, .w = @max(cw, 1), .h = 1 }, &ln);
             }
         }
-        try decorate(b, style, m, lx, by + i * m.line_height + m.ascent - @as(i32, @intFromFloat(@round(lift))), lw);
-        if (std.mem.indexOfScalar(u8, line, '\t') == null) {
-            if (spans.len > 0 and hasSpan(spans, first_char, first_char + line_chars)) {
-                try spanLine(app, b, pfont, mfont, m, line, first_char, lx, by + i * m.line_height + m.ascent, lift, style, spans);
+        try decorate(b, style, m, lx, base - @as(i32, @intFromFloat(@round(lift))), lw);
+        if (!tabbed) {
+            if (n_boxes > 0) {
+                // The run again: a measure since may have dropped it from the cache.
+                var rs = try shape.cached(&app.fonts, pfont, line);
+                try spanText(app, b, &rs, m, boxes[0..n_boxes], lx, base, lw, lift, style);
                 continue;
             }
             var run = try shape.cached(&app.fonts, pfont, line);
-            try b.textLifted(&app.atlas, &run, lx, by + i * m.line_height + m.ascent, lift, ink(style));
+            try b.textLifted(&app.atlas, &run, lx, base, lift, ink(style));
             continue;
         }
         // The parts between tabs start at the tab stops.
