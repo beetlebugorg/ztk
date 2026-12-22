@@ -90,7 +90,7 @@ Each native target has the C library that they need. The WebAssembly build for t
 
 The license texts are in `licenses/`, unchanged from the packages: `libjpeg-turbo-LICENSE.md` and `libjpeg-turbo-README.ijg` (the IJG License), and `libwebp-COPYING` and `libwebp-PATENTS`. The licenses ask that a binary that has the code gives the notices in its documentation: a program of ztk, and each app of `ztk bundle`, has the code of both. The IJG License asks for the line "this software is based in part on the work of the Independent JPEG Group".
 
-The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
+The unit tests of `src/imagefile.zig` decode `src/base/codecs/testdata/red-blue.jpg`, which `sips` of macOS made from a PNG of ztk, `progressive.jpg`, a gray image that Pillow made, and `test.webp`, a copy of `examples/test.webp` of libwebp 1.6.0 (BSD-3-Clause).
 
 ## HEIC with -Dheif (pinned packages, opt-in)
 
