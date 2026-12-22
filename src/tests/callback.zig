@@ -484,6 +484,23 @@ test "callback: a menu cascade to a clone of its own menu ends" {
     , "1 1 .m");
 }
 
+test "callback: wm manage in the Unmap binding of wm manage makes one window" {
+    try expectScript(false,
+        \\frame .c
+        \\pack .c
+        \\update
+        \\bind .c <Unmap> {wm manage .c}
+        \\wm manage .c
+        \\update
+        \\set r [list [wm stackorder .]]
+        \\bind .c <Unmap> {}
+        \\destroy .c
+        \\lappend r [wm stackorder .]
+        \\update
+        \\lappend r [wm stackorder .]
+    , "{. .c} . .");
+}
+
 test "callback: dump -command runs at the global level" {
     try expectScript(false,
         \\text .t

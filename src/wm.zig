@@ -1424,7 +1424,8 @@ fn manage(app: *App, it: *ztcl.Interp, w: *Widget) ztcl.Error!Value {
     // The <Unmap> events go out now: the window maps the widgets again
     // before the next report.
     app.reportGeometry(w);
-    if (!w.alive()) return Value.empty;
+    // An <Unmap> binding can destroy the widget, or manage it itself.
+    if (!w.alive() or w.isToplevel()) return Value.empty;
     w.wm_top = true;
     toplevel.openWindow(w) catch {
         w.wm_top = if (w.class.is_toplevel) false else null;
