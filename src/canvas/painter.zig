@@ -1583,8 +1583,8 @@ pub const Painter = struct {
                     const sb = options.get(w, "-selectbackground");
                     const sel_bg = if (sb.set and sb.value == .color) sb.value.color else app.styles.compute(w, "selection", &w.style, app.env).background;
                     for (spans[0..ns]) |sp| {
-                        const x0 = @as(f64, @floatFromInt(sp[0])) / scale;
-                        const x1 = @as(f64, @floatFromInt(sp[1])) / scale;
+                        const x0 = @as(f64, @floatFromInt(sp[0]));
+                        const x1 = @as(f64, @floatFromInt(sp[1]));
                         try p.turnedBox(t, lx + x0, top, x1 - x0, lh, sel_bg, null);
                     }
                 }
@@ -1618,16 +1618,16 @@ pub const Painter = struct {
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
-                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
+                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
                     try p.turnedBox(t, lx + x0, base + 1, @max(x1 - x0, 1), @max(1, 1 / p.xf.s), color, col.fill_mask);
                 }
             }
             if (d.focus_item == it and w.state.focus) {
                 const ib = byteOf(it.style.attr.text, it.ex().insert);
                 if (ib >= start and ib <= start + line.len) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start)));
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
                     const ib_c = options.get(w, "-insertbackground");
                     const icol = if (ib_c.set and ib_c.value == .color) ib_c.value.color else p.fg;
@@ -1799,8 +1799,8 @@ pub const Painter = struct {
                     const sb = options.get(w, "-selectbackground");
                     const sel_bg = if (sb.set and sb.value == .color) sb.value.color else app.styles.compute(w, "selection", &w.style, app.env).background;
                     for (spans[0..ns]) |sp| {
-                        const x0 = @as(f64, @floatFromInt(sp[0])) / scale;
-                        const x1 = @as(f64, @floatFromInt(sp[1])) / scale;
+                        const x0 = @as(f64, @floatFromInt(sp[0]));
+                        const x1 = @as(f64, @floatFromInt(sp[1]));
                         try p.add(quad(.{ p.xf.x(lx + x0), p.xf.y(top), @floatCast((x1 - x0) * p.xf.s), @floatCast(lh * p.xf.s) }, p.xf.clip, colorF(sel_bg)));
                     }
                 }
@@ -1820,9 +1820,9 @@ pub const Painter = struct {
             if (it.style.attr.underline >= 0) {
                 const ub = byteOf(it.style.attr.text, @intCast(it.style.attr.underline));
                 if (ub >= start and ub < start + line.len) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start))) / scale;
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ub - start)));
                     const nb = byteOf(it.style.attr.text, @as(usize, @intCast(it.style.attr.underline)) + 1);
-                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len)))) / scale;
+                    const x1 = @as(f64, @floatFromInt(run.caretX(line, @min(nb - start, line.len))));
                     const ur: [4]f32 = .{ p.xf.x(lx + x0), p.xf.y(base + 1), @floatCast(@max(x1 - x0, 1) * p.xf.s), @floatCast(@max(p.xf.s, 1)) };
                     if (col.fill_mask != null) {
                         // The underline keeps the stipple of the text, as in Tk.
@@ -1837,7 +1837,7 @@ pub const Painter = struct {
             if (d.focus_item == it and w.state.focus) {
                 const ib = byteOf(it.style.attr.text, it.ex().insert);
                 if (ib >= start and ib <= start + line.len) {
-                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start))) / scale;
+                    const x0 = @as(f64, @floatFromInt(run.caretX(line, ib - start)));
                     const iw: f64 = @floatFromInt(@max(optInt(w, "-insertwidth"), 1));
                     const ib_c = options.get(w, "-insertbackground");
                     const icol = if (ib_c.set and ib_c.value == .color) ib_c.value.color else p.fg;

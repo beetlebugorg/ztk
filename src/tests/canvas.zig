@@ -2869,3 +2869,67 @@ test "canvas: a text item under a transform paints its glyphs mapped" {
     const lw = level[2] - level[0];
     try t.expect(wide[2] - wide[0] > 1.8 * lw and wide[2] - wide[0] < 2.2 * lw);
 }
+
+/// The bounds of the quads with a fill, in logical pixels: x0, y0, x1, y1.
+/// Only the quads that start at `below` or lower count.
+fn fillBounds(h: *Harness, fill: [3]f32, below: f32, scale: f32) [4]f32 {
+    var b: [4]f32 = .{ 1e9, 1e9, -1e9, -1e9 };
+    for (h.app.lastScene().quads.items) |q| {
+        if (q.fill[3] <= 0 or q.fill[0] != fill[0] or q.fill[1] != fill[1] or q.fill[2] != fill[2]) continue;
+        const r: [4]f32 = .{ q.rect[0] / scale, q.rect[1] / scale, (q.rect[0] + q.rect[2]) / scale, (q.rect[1] + q.rect[3]) / scale };
+        if (r[1] < below) continue;
+        b = .{ @min(b[0], r[0]), @min(b[1], r[1]), @max(b[2], r[2]), @max(b[3], r[3]) };
+    }
+    return b;
+}
+
+test "canvas: the selection, the caret, -underline, and -justify of a text item keep their place at each scale (ztk#2482)" {
+    // Upright, and under a transform that moves the item (`turnedText`).
+    for ([_][]const u8{ "", "1 0 0 1 3 0" }) |xf| {
+        var first: [4][4]f32 = undefined;
+        for ([_]f32{ 1, 1.5, 2 }) |scale| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            h.head.setScale(h.win, scale);
+            var buf: [64]u8 = undefined;
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set xf {{{s}}}", .{xf}));
+            _ = try h.eval(
+                \\canvas .c -width 200 -height 200 -highlightthickness 0 -borderwidth 0 -background white -selectbackground #00ff00 -insertbackground #ff00ff -insertwidth 2
+                \\pack .c
+                \\.c create text 20 20 -anchor nw -fill red -text "Hello wide world" -underline 6 -transform $xf
+                \\.c create text 20 60 -anchor nw -fill blue -justify right -text "a wide line\nab" -transform $xf
+                \\.c select from 1 6; .c select to 1 9
+                \\.c focus 1; focus -force .c; .c icursor 1 11
+                \\update
+            );
+            // No character of the red text goes below its base line, so
+            // only the underline is there. The second blue line is "ab".
+            const under = try std.fmt.parseFloat(f32, try h.eval("expr {20.5 + [font metrics TkDefaultFont -ascent]}"));
+            const second = try std.fmt.parseFloat(f32, try h.eval("expr {60.0 + [font metrics TkDefaultFont -linespace]}"));
+            const got: [4][4]f32 = .{
+                fillBounds(&h, .{ 0, 1, 0 }, 0, scale),
+                fillBounds(&h, .{ 1, 0, 1 }, 0, scale),
+                fillBounds(&h, .{ 1, 0, 0 }, under, scale),
+                fillBounds(&h, .{ 0, 0, 1 }, second, scale),
+            };
+            if (scale == 1) first = got;
+            for (got, first, 0..) |g, f, what| {
+                if (g[2] <= g[0]) {
+                    std.debug.print("part {d} is not in the scene at the scale {d} with -transform {{{s}}}\n", .{ what, scale, xf });
+                    return error.NoQuad;
+                }
+                for ([_]usize{ 0, 2 }) |k| try t.expectApproxEqAbs(f[k], g[k], 1.01);
+            }
+            try t.expect(got[2][2] - got[2][0] < 0.5 * (got[0][2] - got[0][0]));
+            // The boxes hold the characters that `index` finds at their place.
+            // `index @x,y` does not follow -transform.
+            if (xf.len > 0) continue;
+            const mid = "expr {{[.c index 1 @{d},30]}}";
+            var b2: [64]u8 = undefined;
+            try t.expectEqualStrings("6", try h.eval(try std.fmt.bufPrint(&b2, mid, .{got[0][0] + 1.5})));
+            try t.expectEqualStrings("9", try h.eval(try std.fmt.bufPrint(&b2, mid, .{got[0][2] - 2})));
+            try t.expectEqualStrings("11", try h.eval(try std.fmt.bufPrint(&b2, mid, .{got[1][2] + 1})));
+        }
+    }
+}

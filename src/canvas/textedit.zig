@@ -121,7 +121,7 @@ fn charAt(w: *Widget, item: *ItemT, x_in: f64, y_in: f64) usize {
 }
 
 pub fn lineShift(item: *const ItemT, tc: *const TextCache, li: usize) f64 {
-    const lw = @as(f64, @floatFromInt(tc.runs[li].width)) / tc.scale;
+    const lw = @as(f64, @floatFromInt(tc.runs[li].width));
     return switch (item.style.attr.justify) {
         .left => 0,
         .center => (tc.width - lw) / 2,

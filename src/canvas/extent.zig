@@ -71,7 +71,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
         c.runs[i] = try shape.shapeTabbed(gpa, font, l);
         n += 1;
         c.starts[i] = @intFromPtr(l.ptr) - @intFromPtr(text.ptr);
-        width = @max(width, @as(f64, @floatFromInt(c.runs[i].width)) / scale);
+        width = @max(width, @as(f64, @floatFromInt(c.runs[i].width)));
     }
     c.lines = try lines.toOwnedSlice(gpa);
     c.width = width;
