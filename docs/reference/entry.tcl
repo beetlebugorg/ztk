@@ -57,6 +57,7 @@ command entry {
     event <<Copy>> {Puts the selected text on the clipboard. With `-show`, the clipboard gets no text.}
     event <<Cut>> {Puts the selected text on the clipboard and deletes it.}
     event <<Paste>> {Inserts the text of the clipboard at the insert cursor, in place of the selection.}
+    event <<TraverseIn>> {Comes after the Tab key moves the focus to the widget. Selects all of the text and moves the insert cursor to the end.}
     event <<Clear>> {Deletes the selected text.}
     event <<Undo>> {Undoes the last edit.}
     event <<Redo>> {Makes the last edit that `<<Undo>>` undid again.}

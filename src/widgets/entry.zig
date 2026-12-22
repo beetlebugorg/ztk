@@ -2242,6 +2242,7 @@ const bindings =
     \\bind TAG <Shift-Key-Right> {::ztk::priv::entry move %W right 1}
     \\bind TAG <Control-Key-Left> {::ztk::priv::entry move %W prev_word 0}
     \\bind TAG <Control-Key-Right> {::ztk::priv::entry move %W next_word 0}
+    \\bind TAG <<TraverseIn>> {%W selection range 0 end; %W icursor end}
     \\bind TAG <<PrevChar>> {::ztk::priv::entry move %W prev_char 0}
     \\bind TAG <<NextChar>> {::ztk::priv::entry move %W next_char 0}
     \\bind TAG <<SelectPrevChar>> {::ztk::priv::entry move %W prev_char 1}
