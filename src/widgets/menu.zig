@@ -782,7 +782,8 @@ fn initVariables(it: *ztcl.Interp, added: []const Added) ztcl.Error!void {
     for (added) |x| {
         if (!hasKey(x.menu, x.key) or varlink.read(x.menu, name) != null) continue;
         if (!hasKey(x.menu, x.key)) continue;
-        try varlink.write(x.menu, name, off);
+        // As in Tk, an error of a trace does not end `add` or `insert`.
+        varlink.write(x.menu, name, off) catch |err| if (err != error.TclError) return err;
     }
 }
 
