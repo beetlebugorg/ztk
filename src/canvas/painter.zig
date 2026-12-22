@@ -219,19 +219,19 @@ fn stippleMask(w: *Widget, item: *const ItemT, name: []const u8, off: items.Offs
 /// Splits a polyline into the pieces of a dash pattern. The line starts
 /// `offset` canvas units into the pattern, which repeats on both sides.
 fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale: f32, width: f32, offset: f32, out: *std.ArrayListUnmanaged([]path.Pt)) !void {
-    var mul = scale;
-    if (d.chars) mul *= @max(width / scale, 1);
+    var lens: [d.v.len]f32 = undefined;
+    for (lens[0..d.n], 0..) |*l, i| l.* = @as(f32, @floatCast(d.len(i, width / scale))) * scale;
     var idx: usize = 0;
-    var left = d.v[0] * mul;
+    var left = lens[0];
     // The offset moves the start of the pattern.
     var total: f32 = 0;
-    for (d.v[0..d.n]) |v| total += v * mul;
+    for (lens[0..d.n]) |v| total += v;
     if (total > 0) {
         var off = @mod(offset * scale, total);
         while (off >= left) {
             off -= left;
             idx = (idx + 1) % d.n;
-            left = d.v[idx] * mul;
+            left = lens[idx];
         }
         left -= off;
     }
@@ -262,7 +262,7 @@ fn dashPieces(gpa: std.mem.Allocator, pts: []const path.Pt, d: items.Dash, scale
                 seg -= left;
                 a = p;
                 idx = (idx + 1) % d.n;
-                left = d.v[idx] * mul;
+                left = lens[idx];
                 if (out.items.len > 20000) return;
             }
         }
