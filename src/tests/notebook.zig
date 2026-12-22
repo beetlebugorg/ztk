@@ -505,13 +505,46 @@ test "notebook: the wheel changes the tab at 9.1 and not at 8.6 (#2503)" {
     _ = try h.eval(setup);
     // The tabs that wish 9.1.0 selects. Tab c is disabled.
     try expectEvals(&h, &.{
-        .{ "lmap x {30 -30 120 -120 -180 240 -240 0} {w 3 $x}", "b e b e f b f d" },
+        .{ "lmap x {-120 120 -30 30 -240 240} {w 3 $x Shift-MouseWheel}", "e b e b f b" },
+        .{ "event generate .n <Enter>; lmap x {30 -30 120 -120 -180 240 -240 0} {w 3 $x}", "b e b e f b f d" },
         .{ "lmap x {120 -120 -240 -30} {w 0 $x}", "g b d b" },
+        // After 10 events, the axis with fewer events has no effect.
         .{ "w 3 -120 Shift-MouseWheel", "d" },
+        .{ "event generate .n <Enter>; w 3 -120 Shift-MouseWheel", "e" },
+        .{ "lmap x {-12 -120} {w 3 $x Alt-Shift-MouseWheel}", "e g" },
         .{ "lmap x {120 -120 30 240} {w 3 $x Alt-MouseWheel}", "a g a e" },
         .{ ".n select 3; .n select", ".n.d" },
         .{ "event generate .n.d <MouseWheel> -delta -120; update; .n select", ".n.d" },
         .{ ".n state disabled; event generate .n <MouseWheel> -delta -120; update; .n select", ".n.d" },
+    });
+}
+
+test "notebook: the wheel axis with the most events changes the tab at 9.1 (#2503)" {
+    var h: Harness = undefined;
+    try h.initTcl9();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ttk::notebook .n; pack .n
+        \\foreach i {a b c d e f g} {.n add [frame .n.$i -width 90 -height 50] -text $i}
+        \\update
+        \\proc s keys {
+        \\    event generate .n <Enter>; set o {}
+        \\    foreach x [split $keys {}] {
+        \\        if {$x eq "E"} {event generate .n <Enter>; append o E; continue}
+        \\        .n select 3; event generate .n [dict get {P <MouseWheel> s <Shift-MouseWheel>} $x] -delta -120; update
+        \\        append o [expr {[.n index current] == 3 ? "." : "T"}]
+        \\    }
+        \\    return $o
+        \\}
+    );
+    // T is a change of the tab in wish 9.1.0.
+    try expectEvals(&h, &.{
+        .{ "s PPPPPPPPPPPPsssssssssssssssss", "TTTTTTTTTTTT...........TTTTTT" },
+        .{ "s PPPPPPPPPsssssssssssssPPP", "TTTTTTTTTT.......TTTTT..." },
+        .{ "s sssssssssssPPPPPPPPPPPPPPPP", "TTTTTTTTTTT..........TTTTTT" },
+        .{ "s PPPPPPPPPPPPPsEssss", "TTTTTTTTTTTTT.ETTTT" },
+        .{ "s PsPsPsPsPsPsPsPsPs", "TTTTTTTTTTTTTTTTTT" },
+        .{ "s PPsPPsPPsPPsPPsPPs", "TTTTTTTTTTT.TT.TT." },
     });
 }
 

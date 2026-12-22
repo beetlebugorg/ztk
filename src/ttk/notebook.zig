@@ -886,6 +886,7 @@ fn stickyText(a: std.mem.Allocator, v: u4) ![]const u8 {
     return out.items;
 }
 
+/// The index of a tab option from its name or a prefix of one name only.
 fn optIndex(it: *ztcl.Interp, name: []const u8) ztcl.Error!usize {
     var found: ?usize = null;
     var hits: usize = 0;
@@ -1326,7 +1327,7 @@ fn turnBy(w: *Widget, part: f64) void {
     turn(w, @intFromFloat(whole));
 }
 
-const Action = enum { press, motion, leave, step, cycle, mnemonic, activate, wheel, touch };
+const Action = enum { press, motion, leave, step, cycle, mnemonic, activate, enter, wheel, touch };
 
 /// `::ztk::priv::notebook action path ?args?`
 fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -1365,6 +1366,7 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             selectAt(w, k);
             if (focus.accepts(w)) focus.set(app, w);
         },
+        .enter => app.notebook_wheel = .{ 0, 0 },
         .leave => {
             if (d.hot != null) {
                 d.hot = null;
@@ -1379,13 +1381,19 @@ fn cmdNotebook(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl
             if (act == .step and focus.accepts(w)) focus.set(app, w);
         },
         // The wheel of Tk 9.1: one tab for each 120 of the delta, or for
-        // each 12 with Alt, and at least one. Shift has no effect. The small steps of a fine
-        // wheel add up to one tab.
+        // each 12 with Alt, and at least one. The small steps of a fine
+        // wheel add up to one tab. Shift, the wheel across, does the same.
+        // After 10 events in the notebook, only the axis with the most
+        // events changes the tab, so a drift to the side has no effect.
         .wheel => {
             if (argv.len < 5) return Value.empty;
             const delta = std.fmt.parseFloat(f64, try it.str(argv[3])) catch return Value.empty;
             const mods: event.Mods = @bitCast(@as(u16, @truncate(@as(u64, @bitCast(try it.int(argv[4]))))));
-            if (mods.shift or !std.math.isFinite(delta) or !turns(w)) {
+            const seen = &app.notebook_wheel;
+            const axis = @intFromBool(mods.shift);
+            seen[axis] +|= 1;
+            const drift = seen[0] +| seen[1] > 10 and seen[axis] < seen[1 - axis];
+            if (drift or !std.math.isFinite(delta) or !turns(w)) {
                 // A step with no effect here scrolls a flex container.
                 if (app.wheel_step) |to| {
                     if (app.wheel_alone) _ = flex.wheel(w, to.axis, to.px, to.fine);
@@ -1431,7 +1439,9 @@ pub fn register(app: *App) !void {
     // Only at 9.1: a binding at 8.6 would keep the wheel from a flex
     // container and from the bindings of the toplevel.
     if (it.tcl9()) _ = try it.eval(
+        \\bind TNotebook <Enter> {::ztk::priv::notebook enter %W}
         \\bind TNotebook <MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
+        \\bind TNotebook <Shift-MouseWheel> {::ztk::priv::notebook wheel %W %D %s}
         \\bind TNotebook <TouchpadScroll> {::ztk::priv::notebook touch %W %D}
     );
     try it.register("ttk::notebook", widget.classCommand(&class));

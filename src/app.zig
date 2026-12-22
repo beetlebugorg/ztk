@@ -423,6 +423,9 @@ pub const App = struct {
     /// class TNotebook binds it, so its binding can scroll a flex container.
     /// Another binding does its own scroll.
     wheel_alone: bool = false,
+    /// The wheel events of the two axes over a notebook since the pointer
+    /// went in (`ttk/notebook.zig`).
+    notebook_wheel: [2]u32 = .{ 0, 0 },
     /// True while the fingers are on the trackpad, from the phases of the
     /// system (`event.ScrollPhase`), and the time of the last event of the
     /// gesture: the elastic edge keeps its band until the fingers lift, as
