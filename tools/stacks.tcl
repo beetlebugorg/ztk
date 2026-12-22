@@ -431,6 +431,9 @@ proc server_stop {vm} {
     gx $vm "p=\$(cat /tmp/server.pid); kill -TERM -\$p \$p 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 \$p 2>/dev/null || exit 0; sleep 0.1; done; kill -KILL -\$p \$p 2>/dev/null; :"
 }
 
+# The limit of one run of the app, in seconds.
+set app_limit 20
+
 # One run of the app. It gives a dict: each check of the app with its
 # state and detail, and `renderer` from the stderr of ztk.
 proc app_run {vm s scale cenv tag extra} {
@@ -438,8 +441,13 @@ proc app_run {vm s scale cenv tag extra} {
     set env [concat $cenv [list STACK_SCALE=$scale STACK_GOLDEN=/mnt/share/golden \
         STACK_OUT=/mnt/share/out STACK_TAG=$tag STACK_NAME=[dict get $s name] \
         STACK_CLIP_GET=$get STACK_CLIP_SET=$set ZTK_RENDER_DEBUG=1] $extra]
-    set r [ztcl::vm exec $vm -env [concat $::baseenv $env] -timeout 60000 -cwd /tmp \
-        /mnt/share/ztk --allow file,exec /mnt/share/app.tcl]
+    # ztk waits as long as the compositor holds the connection, so the run
+    # has a limit of its own, below the limit of the guest. The output of
+    # a stopped run then says how far it came.
+    if {[catch {ztcl::vm exec $vm -env [concat $::baseenv $env] -timeout 60000 -cwd /tmp \
+            timeout -k 5 $::app_limit /mnt/share/ztk --allow file,exec /mnt/share/app.tcl} r]} {
+        return [dict create exit -1 fellback 0 renderer [list cpu ""] error $r]
+    }
     writefile $::share/out/$tag.stderr [dict get $r stderr]
     writefile $::share/out/$tag.stdout [dict get $r stdout]
     set res [dict create exit [dict get $r exit]]
@@ -458,7 +466,9 @@ proc app_run {vm s scale cenv tag extra} {
     }
     dict set res fellback [regexp {a Vulkan draw failed} $err]
     if {[dict get $r exit] != 0 || ![dict exists $res frames]} {
-        dict set res error "ztk exit [dict get $r exit]: [tailtext $err 2]"
+        set how "ztk exit [dict get $r exit]"
+        if {[dict get $r exit] in {124 137}} {set how "ztk stopped after $::app_limit s"}
+        dict set res error "$how: [tailtext $err 2]"
     }
     return $res
 }
@@ -490,7 +500,9 @@ proc stack_test {name} {
         -share [list $share /mnt/share rw]]
     try {
         ztcl::vm start $vm
-        gx $vm {mount -t tmpfs run /run && mount -t tmpfs vtmp /var/tmp && mount -t tmpfs home /root && mkdir -p /tmp/xdg /run/dbus /tmp/.X11-unix && chmod 700 /tmp/xdg && chmod 1777 /tmp/.X11-unix}
+        # /dev of the guest is a devtmpfs with no shm folder. shm_open needs
+        # one: with none, sway has no buffers and refuses its scale.
+        gx $vm {mkdir -p /dev/shm && mount -t tmpfs -o mode=1777 shm /dev/shm && mount -t tmpfs run /run && mount -t tmpfs vtmp /var/tmp && mount -t tmpfs home /root && mkdir -p /tmp/xdg /run/dbus /tmp/.X11-unix && chmod 700 /tmp/xdg && chmod 1777 /tmp/.X11-unix}
         gx $vm {dbus-daemon --session --address=unix:path=/tmp/xdg/bus --fork --nopidfile >/dev/null 2>&1; :}
         dict set row server [string trim [dict get [gx $vm "[dict get $s version] 2>&1"] stdout]]
         set runs {}

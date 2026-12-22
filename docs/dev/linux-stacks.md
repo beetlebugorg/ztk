@@ -58,7 +58,7 @@ The host needs read and write access to `/dev/kvm` and `/dev/vhost-vsock`, `dock
 
 For each stack the tool:
 
-1. Boots the guest with 1 GB and 2 CPUs, and mounts tmpfs at `/run`, `/var/tmp`, and `/root`.
+1. Boots the guest with 1 GB and 2 CPUs, and mounts tmpfs at `/dev/shm`, `/run`, `/var/tmp`, and `/root`. The `/dev` of the guest has no `shm` folder, and wlroots needs one for its buffers and its keymap.
 2. Starts a D-Bus session bus, then the server of each scale, headless. It waits for the socket of the server.
 3. Runs `tests/stacks/app.tcl` in ztk, with `ZTK_RENDER_DEBUG=1`.
 4. When ztk used the GPU path, runs the app again with `ZTK_DMABUF_FAIL=1`. Each dma-buf then fails as a refused import, and the app must draw on the CPU renderer.
@@ -103,7 +103,7 @@ The frames, the golden, the cursor, and scale 1 pass on each stack where ztk sta
 
 The state on 2026-12-22 (ztk#2511), with kwin 6.6 and sway 1.11 of Ubuntu 26.04 in a chroot, from the definitions of `tests/stacks/stacks.tcl`:
 
-- **Scale 2 on kwin and sway** was a fault of the test. KWin gives a virtual output the scale 1, whatever `--scale` says, so the definition writes the config of the output. sway had no buffers without a GPU, refused its config, and ran at scale 1, so it uses the pixman renderer now.
+- **Scale 2 on kwin and sway** was a fault of the test. KWin gives a virtual output the scale 1, whatever `--scale` says, so the definition writes the config of the output. sway had no buffers without a GPU, refused its config, and ran at scale 1, so it uses the pixman renderer now. In the guest it also had no `/dev/shm`, so its buffers failed with pixman too. The same run in the chroot fails in the same way when `/dev/shm` is not writable, with the same lines in the log.
 - **The clipboard on sway** was a fault of ztk: it did not keep the serial of the keyboard focus, so a text before the first key had no serial. The headless seat also has no keyboard, so the definition starts `wtype`.
 - **cosmic-comp** did not answer in 5 s. ztk now waits for it. The surface of cosmic-comp in a sway with no GPU can still fail.
 
