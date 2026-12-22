@@ -3,7 +3,7 @@
 #
 # The differential fuzzer of the Tk commands (ztk#2400).
 #
-#   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,clock \
+#   zig-out/bin/ztk --headless --allow interp,exec,file,channels,event,clock,env \
 #       tools/tk-fuzz.tcl ?-seed N? ?-random N? ?-accept? ?-only NAMES?
 #       ?-wish86 PATH? ?-wish91 PATH? ?-diff FILE?
 #
@@ -27,6 +27,10 @@
 # prints its return code, its result, and its -errorcode. The driver runs
 # the worker in ztk --headless with the classic theme at the levels 8.6 and
 # 9.1, and in wish 8.6 and wish 9.1 under xvfb-run when they are found.
+# On Windows ztk runs as win32, wish runs with no xvfb-run, and the record
+# is tests/tk-fuzz-win.tsv. Give -wish86 and -wish91 there: wish 8.6.16
+# and wish 9.1.0, each built from the tags core-8-6-16 and core-9-1-0
+# of Tcl and Tk with nmake -f makefile.vc release and install.
 #
 # The fixed calls are in the record tests/tk-fuzz.tsv: the level, the
 # setup, the call, the result of ztk, and "same" or "differs" from the
@@ -320,7 +324,7 @@ proc tkfuzz::collect {k ch} {
         if {[catch {llength $line} n] || $n != 3 || ![string is integer -strict [lindex $line 0]]} continue
         if {![string is xdigit [lindex $line 1]] || ![string is xdigit [lindex $line 2]]} continue
         lassign $line code r ec
-        lappend job($k,out) [list $code [unhex $r] [unhex $ec]]
+        lappend job($k,out) [list $code [nohome [unhex $r]] [unhex $ec]]
     }
     file delete $job($k,path)
     set n [llength $job($k,calls)]
@@ -334,6 +338,18 @@ proc tkfuzz::collect {k ch} {
         }
     }
     incr jobs_left -1
+}
+
+# On Windows, a result with the folder of the user has %USERPROFILE% in
+# its place: the record is the same for each user, and has no local path.
+proc tkfuzz::nohome {text} {
+    if {$::tcl_platform(platform) ne "windows"} { return $text }
+    set home [file nativename $::env(USERPROFILE)]
+    set map {}
+    foreach form [list [string map [list \\ \\\\] $home] $home [string map [list \\ /] $home]] {
+        lappend map $form %USERPROFILE%
+    }
+    return [string map -nocase $map $text]
 }
 
 # A result as one field of the record: a result of more than 40
@@ -390,6 +406,11 @@ proc tkfuzz::main {argv} {
         }
     }
     set xvfb [find xvfb-run]
+    # On Windows ztk runs as win32 and wish runs with no X server, with
+    # the record of Windows.
+    set win [expr {$::tcl_platform(platform) eq "windows"}]
+    set ws [expr {$win ? "win32" : "x11"}]
+    if {$win} { set record [file join $::tkfuzz::root tests tk-fuzz-win.tsv] }
     set entries [entries $only]
     set calls [fixed $entries]
     set state $seed
@@ -398,8 +419,10 @@ proc tkfuzz::main {argv} {
     set ztk [info nameofexecutable]
     set jobs {}
     foreach v {8.6 9.1} {
-        lappend jobs [list [list $ztk --headless --windowingsystem x11 --tcl $v --allow interp] $all]
-        if {[dict get $wish $v] ne "" && $xvfb ne ""} {
+        lappend jobs [list [list $ztk --headless --windowingsystem $ws --tcl $v --allow interp] $all]
+        if {[dict get $wish $v] ne "" && $win} {
+            lappend jobs [list [list [dict get $wish $v]] $all]
+        } elseif {[dict get $wish $v] ne "" && $xvfb ne ""} {
             lappend jobs [list [list $xvfb -a [dict get $wish $v]] $all]
         } else {
             dict set wish $v ""
