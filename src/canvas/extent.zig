@@ -7,6 +7,7 @@
 //! SPDX-License-Identifier: BSD-2-Clause
 
 const std = @import("std");
+const num = @import("../base/num.zig");
 const widget = @import("../widget.zig");
 const paint = @import("../paint.zig");
 const shape = @import("../text/shape.zig");
@@ -47,7 +48,7 @@ pub fn textLayout(w: *Widget, item: *ItemT, scale: f32) !*TextCache {
     if (item.style.attr.text_width > 0) {
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
-        const wrapped = try paint.wrapLines(w.app, arena.allocator(), text, desc, @intFromFloat(item.style.attr.text_width));
+        const wrapped = try paint.wrapLines(w.app, arena.allocator(), text, desc, num.pxFloor(item.style.attr.text_width));
         // The lines of `wrapLines` are slices of the text.
         for (wrapped) |l| try lines.append(gpa, l);
     } else {

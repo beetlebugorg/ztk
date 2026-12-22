@@ -824,6 +824,13 @@ pub const Pt = path.Pt;
 /// The integer bounding box of Tk, or null for an item with no area.
 pub const Box = [4]i32;
 
+/// The whole pixels of a pen of the width V. A unit can make a width
+/// larger than each coordinate: with this limit, the size of a box still
+/// has a place in an i32.
+fn penSide(v: f64) i32 {
+    return @intFromFloat(std.math.clamp(@floor(v), 0, 5e7));
+}
+
 fn fl(v: f64) i32 {
     return @intFromFloat(std.math.clamp(@floor(v), -1e9, 1e9));
 }
@@ -944,7 +951,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
                 if (@mod(if (a.extent < 0) -turn_to else turn_to, 360) < @abs(a.extent)) include(&b, p[0], p[1]);
             }
             // The half of the outline, of at least one pixel, and one more.
-            const wd: i32 = if (a.outline == null) 0 else @intFromFloat(@floor((@max(width, 1) + 1) / 2));
+            const wd: i32 = if (a.outline == null) 0 else penSide((@max(width, 1) + 1) / 2);
             return .{ b[0] - wd - 1, b[1] - wd - 1, b[2] + wd + 1, b[3] + wd + 1 };
         },
         .line => {
@@ -965,7 +972,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             }
             if (first) include(&b, coords[0], coords[1]);
             if (last) include(&b, coords[n - 2], coords[n - 1]);
-            const wd: i32 = @max(@as(i32, @intFromFloat(@floor(width + 0.5))), 1);
+            const wd: i32 = @max(penSide(width + 0.5), 1);
             b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             if (first) for (heads[0].poly) |p| include(&b, p[0], p[1]);
             if (last) for (heads[1].poly) |p| include(&b, p[0], p[1]);
@@ -980,7 +987,7 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             const open = if (n > 2 and coords[0] == coords[n - 2] and coords[1] == coords[n - 1]) coords[0 .. n - 2] else coords;
             var b = boxOfPoints(open);
             if (a.outline != null and width > 0) {
-                const wd: i32 = @divTrunc(@as(i32, @intFromFloat(@floor(width + 0.5))) + 1, 2);
+                const wd: i32 = @divTrunc(penSide(width + 0.5) + 1, 2);
                 b = .{ b[0] - wd, b[1] - wd, b[2] + wd, b[3] + wd };
             }
             if (a.outline != null and a.join == .miter) includeMiters(&b, open, width, true);

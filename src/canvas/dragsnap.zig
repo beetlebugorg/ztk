@@ -280,9 +280,11 @@ pub fn event(w: *Widget, it: *ztcl.Interp, what: []const u8, p: [2]f64, state: i
         if (g.selection) |t| w.app.gpa.free(t);
         g.selection = null;
         if (d.editor) |e| {
+            // A trace of `gettags` can end the editor.
+            const tag = try it.alloc().dupe(u8, e.tag);
             const tags = try it.list(try run(it, &.{ s(w.path), s("gettags"), cur[0] }));
-            for (tags) |t| if (std.mem.eql(u8, try it.str(t), e.tag)) {
-                g.selection = try w.app.gpa.dupe(u8, e.tag);
+            for (tags) |t| if (std.mem.eql(u8, try it.str(t), tag)) {
+                g.selection = try w.app.gpa.dupe(u8, tag);
                 break;
             };
         }

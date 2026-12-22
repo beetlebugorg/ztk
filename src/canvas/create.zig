@@ -833,7 +833,6 @@ fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u
         .fill, .active_fill, .disabled_fill, .outline, .active_outline, .disabled_outline, .foreground, .active_foreground, .disabled_foreground, .background, .active_background, .disabled_background => .{ "TK LOOKUP COLOR", text },
         .arc_style => .{ "TK CANVAS ARC_STYLE", null },
         .arrow => .{ "TK CANVAS ARROW", null },
-        .arrow_shape => .{ "TK CANVAS ARROW_SHAPE", null },
         .cap => .{ "TK VALUE CAP", null },
         .join => .{ "TK VALUE JOIN", null },
         .anchor => if (t9) .{ "TCL LOOKUP INDEX anchor", text } else .{ "TK VALUE ANCHOR", null },
