@@ -634,3 +634,24 @@ test "style: border-style dashed, dotted, double, and none (#2435)" {
         try std.testing.expectEqualStrings(try std.fmt.bufPrint(&want, "{{}} {{{s}}}", .{c[1]}), try h.eval(s));
     }
 }
+
+test "style: a selector of many descendant combinators in a deep tree" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // With a search of each choice of ancestors, this is 24 over 12 steps
+    // (2.7 million) for each selector and each widget.
+    _ = try h.eval(
+        \\ztk::style add "Nope [string repeat {* } 12]Label { color: #010203 }"
+        \\ztk::style add "#f0 > #f1 Frame > * #f9 [string repeat {* } 10]Label { background-color: #040506 }"
+        \\ztk::style add "#f0 > #f2 Frame Label { background-color: #070809 }"
+        \\set p {}; for {set i 0} {$i < 24} {incr i} { append p .f$i; frame $p }
+        \\label $p.l; update
+    );
+    try t.expectEqualStrings("#040506", try h.eval("$p.l cget -background"));
+    const sel = @import("../css/select.zig");
+    var s = try @import("../css/parse.zig").parse(t.allocator, "#f1 > #f2 > * * > Label {} #f1 #f3 > #f4 Label {} #f3 #f1 Label {} #f1 > #f3 Label {}");
+    defer s.deinit();
+    const l = h.app.find(try h.eval("set p $p.l")).?;
+    for ([_]bool{ true, true, false, false }, s.rules) |want, r| try t.expectEqual(want, sel.matches(&r.selectors[0], l, null));
+}
