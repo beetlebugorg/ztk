@@ -3202,3 +3202,15 @@ test "canvas fault: a layer create or configure with a bad value changes nothing
         .{ "list [catch {.c layer configure a -visible 1 -locked bogus}] [.c layer cget a -visible]", "1 0" },
     });
 }
+
+test "canvas fault: a failed create of a window item lets go of the window" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; pack .c; button .c.b; list [catch {.c create window 5 5 -window .c.b -tags \"a \\{b\"} m] $m [winfo manager .c.b] [.c find all]", "1 {unmatched open brace in list} {} {}" },
+        .{ "update; winfo ismapped .c.b", "0" },
+        .{ "place .c.b -x 1 -y 1; update; list [winfo manager .c.b] [winfo ismapped .c.b]", "place 1" },
+        .{ ".c create window 9 9 -window .c.b; destroy .c.b; update; .c itemcget all -window", "" },
+    });
+}
