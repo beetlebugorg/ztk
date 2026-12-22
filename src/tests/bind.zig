@@ -418,7 +418,7 @@ test "bind: a sequence of events matches the history, as in wish" {
         .{ "ev x; ev <Control-s>; show", "s" },
         .{ "ev a; ev b; ev c; show", "ab abc" },
         .{ "ev a; ev b; ev b; ev c; show", "ab" },
-        // A sequence does not match when the event before it fits its first pattern.
+        // The second event of a run does not start a new one.
         .{ "ev a; ev a; ev b; ev c; show", "" },
         .{ "ev q; ev a; ev a; ev b; show", "" },
         .{ "ev <1>; ev <1>; ev <2>; show", "" },
@@ -651,6 +651,47 @@ test "bind: event generate computes %X and %Y from -x and -y" {
         .{ "ev <Key-a> -rootx 100 -rooty 70", "50,15 100,70" },
         .{ "ev <Key-a>", "-51,-56 -1,-1" },
         .{ "ev <Configure> -x 3 -y 4", "3,4 ??,??" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
+
+test "bind: a sequence starts over after a match, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 50 -height 50; frame .g -width 9 -height 9; pack .f .g; update; focus -force .f; update
+        \\proc keys {pat word} {
+        \\    bind .f <Key> {}; foreach p [bind .f] { bind .f $p {} }
+        \\    set ::r {}; set ::i 0; event generate .g <Enter>
+        \\    bind .f $pat {lappend ::r $::i}
+        \\    foreach c [split $word {}] { incr ::i; event generate .f <Key-$c>; event generate .f <KeyRelease-$c> }
+        \\    return $::r
+        \\}
+    );
+    // The numbers of the key presses that ran the binding in wish 8.6.16 and 9.1.
+    const cases = [_][2][]const u8{
+        .{ "keys gg gggggg", "2 4 6" },
+        .{ "keys gg gggagg", "2 6" },
+        .{ "keys ggg gggggg", "3 5" },
+        .{ "keys ab aab", "" },
+        .{ "keys ab aaab", "4" },
+        .{ "keys ab ababab", "2 4 6" },
+        .{ "keys aba ababab", "3 5" },
+        .{ "keys <Key><Key> gagaga", "2 4 6" },
+        // The state of a long run, past the events that the history keeps.
+        .{ "keys gg [string repeat g 41]", "2 4 6 8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40" },
+        // A new binding starts with the events after it, and other events do not end a run.
+        .{ "keys x {}; event generate .f <Key-a>; bind .f ab {lappend r AB}; event generate .f <Key-b>; set r", "" },
+        .{ "keys gg g; for {set k 0} {$k < 60} {incr k} { event generate .f <Motion> -x $k }; incr i; event generate .f <Key-g>; set r", "2" },
+        .{ "keys x {}; bind .f <Enter><Button> {lappend r EB}; event generate .f <Enter>; event generate .f <Button-1>; event generate .f <ButtonRelease-1>; event generate .f <Button-1>; set r", "EB" },
+        // A nested event does not hide the state from the later tags.
+        .{ "keys x {}; bind .f g {event generate .f <<V>>; lappend r g}; bind all gg {lappend r all}; for {set k 0} {$k < 5} {incr k} { event generate .f <Key-g> }; bind all gg {}; set r", "g g all g g all g" },
     };
     for (cases) |c| {
         t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
