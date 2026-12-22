@@ -1261,6 +1261,33 @@ test "canvas: the scroll command runs after a resize or a view change and skips 
     try expectAll(&h, &cases);
 }
 
+test "canvas: a view command that keeps the origin calls no scroll command" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // Two canvases that scroll each other. The guard ends a loop.
+    _ = try h.eval(
+        \\set n 0
+        \\proc sync {to f l} {if {[incr ::n] > 500} {error loop}; $to xview moveto $f}
+        \\foreach c {.a .b} {canvas $c -width 100 -height 30 -bd 0 -highlightthickness 0 -scrollregion {0 0 1000 30}; pack $c}
+        \\.a configure -xscrollcommand {sync .b}; .b configure -xscrollcommand {sync .a}
+        \\proc calls {script} { update; set ::log {}; uplevel #0 $script; update; set ::log }
+    );
+    try h.update();
+    try expectAll(&h, &.{
+        .{ "expr {$n < 10}", "1" },
+        .{ "set n 0; .a xview moveto 0.3; update; list $n [.b xview]", "2 {0.3 0.4}" },
+        .{ ".b configure -xscrollcommand {}; .a configure -xscrollcommand {lappend log}; calls {.a xview moveto 0.3}", "" },
+        .{ "calls {.a xview scroll 0 units}", "" },
+        .{ "calls {.a scan mark 0 0; .a scan dragto 0 0}", "" },
+        .{ "calls {.a scan mark 0 0; .a scan dragto 1 0}", "0.29 0.39" },
+        // A configure, a new region, and a new size still call it.
+        .{ "calls {.a configure -background red}", "0.29 0.39" },
+        .{ "calls {.a configure -scrollregion {0 0 500 30}}", "0.58 0.78" },
+        .{ "calls {.a configure -width 120}; lrange $log end-1 end", "0.58 0.82" },
+    });
+}
+
 /// An allocator that counts the bytes in use.
 const Counting = struct {
     child: std.mem.Allocator,
