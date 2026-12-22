@@ -14,6 +14,7 @@ const bind = @import("../bind.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
 const tcmd = @import("transformcmd.zig");
+const groups = @import("groups.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -68,6 +69,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "pdf")) return try @import("export.zig").pdfCommand(w, it, args);
     if (std.mem.eql(u8, sub, "snap")) return try @import("snapcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "pick")) return try @import("pickcmd.zig").command(w, it, args);
+    if (std.mem.eql(u8, sub, "group")) return try groups.command(w, it, args);
     if (std.mem.eql(u8, sub, "path")) return try @import("pathcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "paint")) return try @import("paintcmd.zig").command(w, it, args);
     if (std.mem.eql(u8, sub, "view")) return try @import("viewcmd.zig").command(w, it, args);
@@ -127,7 +129,8 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     }
     if (std.mem.eql(u8, sub, "delete")) {
         for (args) |v| {
-            const list = try matching(w, it, v);
+            // A group goes with each item under it.
+            const list = try groups.expand(d, a, try matching(w, it, v));
             for (list) |item| if (!item.deleted) {
                 item.deleted = true;
                 deleteItem(w, item);
@@ -147,7 +150,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             const tx = try it.str(args[1]);
             const ty = try it.str(args[2]);
             // An empty value keeps the axis. The first coordinates of the first item go to the point.
-            const c = list[0].coords();
+            // A group has no coordinates.
+            const c = for (list) |item| {
+                if (item.type != .group) break item.coords();
+            } else return Value.empty;
             if (c.len < 2) return Value.empty;
             dx = if (tx.len == 0) 0 else (try dist(w, it, args[1])) - c[0];
             dy = if (ty.len == 0) 0 else (try dist(w, it, args[2])) - c[1];
@@ -261,9 +267,10 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (std.mem.eql(u8, sub, "bbox")) {
         if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} bbox tagOrId ?tagOrId ...?\"", .{w.path});
         var r: ?items.Box = null;
-        for (args) |v| for (try matching(w, it, v)) |item| {
-            if (effState(w, item) == .hidden) continue;
-            const b = itemBox(w, item) orelse continue;
+        for (args) |v| for (try groups.tops(d, a, try matching(w, it, v))) |item| {
+            // The state of a group does not go to its items yet.
+            if (item.type != .group and effState(w, item) == .hidden) continue;
+            const b = (if (item.type == .group) groups.box(w, item) else itemBox(w, item)) orelse continue;
             r = if (r) |o| .{ @min(o[0], b[0]), @min(o[1], b[1]), @max(o[2], b[2]), @max(o[3], b[3]) } else b;
         };
         const b = r orelse return Value.empty;
@@ -282,6 +289,11 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 return it.failCode("TK CANVAS ITEM", "tagOrId \"{s}\" doesn't match any items", .{try it.str(args[1])});
             }
             ref = if (up) r[r.len - 1] else r[0];
+        }
+        if (d.parents.count() > 0) {
+            try groups.restack(w, a, try matching(w, it, args[0]), ref, up);
+            changed(w);
+            return Value.empty;
         }
         const layers = @import("layers.zig");
         // One item by its ID moves with no pass over the other items.

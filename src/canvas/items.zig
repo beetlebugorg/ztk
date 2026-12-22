@@ -12,10 +12,10 @@ const geom = @import("../base/geom.zig");
 const options = @import("../options.zig");
 const path = @import("../path.zig");
 
-/// The item types: the types of Tk, then the types of ztk (`path`).
-pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path, picture };
+/// The item types: the types of Tk, then the types of ztk.
+pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path, picture, group };
 
-pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path", "picture" };
+pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path", "picture", "group" };
 
 /// The count of the item types of Tk, at the start of `type_names`.
 pub const tk_types = 9;
@@ -299,6 +299,9 @@ const picture_opts = [_]Opt{
     o("-tags", "", .tags),
 } ++ ext_common;
 
+/// A group (`groups.zig`): it has no coordinates and no box.
+const group_opts = [_]Opt{ o("-state", "", .state), o("-tags", "", .tags) };
+
 pub fn optsOf(t: Type) []const Opt {
     return switch (t) {
         .arc => &arc_opts,
@@ -311,6 +314,7 @@ pub fn optsOf(t: Type) []const Opt {
         .window => &window_opts,
         .path => &path_opts,
         .picture => &picture_opts,
+        .group => &group_opts,
     };
 }
 
@@ -944,6 +948,8 @@ pub fn bbox(t: Type, a: *const Attr, coords: []const f64, width: f64, extra: [4]
             if (coords.len < 2 or extra[2] <= extra[0] or extra[3] <= extra[1]) return null;
             return .{ fl(extra[0]), fl(extra[1]), cl(extra[2]), cl(extra[3]) };
         },
+        // `bbox` of a group is the union of its items (`groups.box`).
+        .group => return null,
     }
 }
 

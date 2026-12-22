@@ -50,6 +50,12 @@ fn matValue(it: *ztcl.Interp, m: xform.Mat) ztcl.Error!Value {
 
 const usage = "transform tagOrId ?matrix?|translate dx dy|rotate angle ?x y?|scale sx ?sy? ?x y?|skew ax ay ?x y?|canvas|map x y ?x y ...?|unmap x y ?x y ...?";
 
+/// Fails when `list` has a group, before an item changes: the transform
+/// of a group is ticket B4 of docs/dev/canvas-scene.md.
+fn noGroup(it: *ztcl.Interp, list: []const *ItemT) ztcl.Error!void {
+    for (list) |item| if (item.type == .group) return it.fail("item {d} is a group: a group has no transform", .{item.id});
+}
+
 /// `CANVAS transform TAGORID ...`.
 pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Value {
     if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s}\"", .{ w.path, usage });
@@ -60,6 +66,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
     }
     const sub = try it.str(args[1]);
     const rest = args[2..];
+    try noGroup(it, list);
     if (std.mem.eql(u8, sub, "translate")) {
         if (rest.len != 2) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} transform tagOrId translate dx dy\"", .{w.path});
         const m = xform.translate(try dist(w, it, rest[0]), try dist(w, it, rest[1]));

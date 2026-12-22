@@ -184,6 +184,24 @@ pub fn placeNew(w: *Widget, item: *ItemT) !void {
     res catch unreachable;
 }
 
+/// The top item of the layer `id` and of the layers below it, or null.
+pub fn topUpTo(w: *Widget, id: u8) ?*ItemT {
+    const d = canvas.dataOf(w);
+    var it = d.order.reverse();
+    const s = d.layers orelse return it.next();
+    while (it.next()) |x| if (s.rank.items[x.pos.layer] <= s.rank.items[id]) return x;
+    return null;
+}
+
+/// The top item of the layers below the layer `id`, or null.
+pub fn underOf(w: *Widget, id: u8) ?*ItemT {
+    const d = canvas.dataOf(w);
+    const s = d.layers orelse return null;
+    var it = d.order.reverse();
+    while (it.next()) |x| if (s.rank.items[x.pos.layer] < s.rank.items[id]) return x;
+    return null;
+}
+
 /// The top item (`up`) or the bottom item of the layer `id`, or null.
 pub fn edgeOf(w: *Widget, id: u8, up: bool) ?*ItemT {
     const d = canvas.dataOf(w);
@@ -437,6 +455,12 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const list = try search.matching(w, it, rest[0]);
         const id = s.list.items[try layerArg(s, it, rest[1])].id;
         if (list.len == 0) return Value.empty;
+        if (d.parents.count() > 0) {
+            // An item leaves its group, and a group moves with its items.
+            try @import("groups.zig").toLayer(w, a, list, id);
+            canvas.changed(w);
+            return Value.empty;
+        }
         // The items leave their places and go to the top of the layer,
         // in their display order.
         try search.sortByOrder(d, a, list);

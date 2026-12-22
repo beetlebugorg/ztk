@@ -216,6 +216,7 @@ pub const CanvasBulkCreate = struct {
     outline: ?[]const u8 = null,
     width: ?f64 = null,
     tags: ?[]const u8 = null,
+    parent: ?[]const u8 = null,
 };
 /// The options of many items (`bulk configure`): item K of the Tcl list
 /// ids gets value K of each list.
@@ -268,7 +269,8 @@ pub const WebviewBind = struct { name: []const u8, command: Callback(Data) };
 pub const WebviewOn = struct { event: []const u8, command: Callback(Data) };
 /// A new item of a canvas: its kind, such as "rectangle", "oval",
 /// "line", "polygon", or "text", its coordinates as a Tcl list, such as
-/// "10 10 80 40", and some options.
+/// "10 10 80 40", and some options. The kind "group" has no coordinates,
+/// and `parent` is the group of the new item.
 pub const CanvasItem = struct {
     kind: []const u8,
     coords: []const u8,
@@ -277,7 +279,11 @@ pub const CanvasItem = struct {
     width: ?i32 = null,
     text: ?[]const u8 = null,
     tags: ?[]const u8 = null,
+    parent: ?[]const u8 = null,
 };
+/// Items that go into a group of a canvas (`group add`), at the top or
+/// next to an item of the group.
+pub const CanvasGroupAdd = struct { group: []const u8, items: []const u8, above: ?[]const u8 = null, below: ?[]const u8 = null };
 /// The coordinates of an item, as a Tcl list.
 pub const ItemCoords = struct { item: []const u8, coords: []const u8 };
 /// An option of an item and its value, such as "-fill" and "red".
