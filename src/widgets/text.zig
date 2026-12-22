@@ -827,9 +827,8 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
     var i: usize = 0;
     while (i < args.len) : (i += 2) {
         const s = try it.str(args[i]);
-        if (s.len == 0) continue;
         const from = p;
-        p = try insertText(w, p, s);
+        if (s.len > 0) p = try insertText(w, p, s);
         // With a tag list, the new text has the tags of the list only.
         if (i + 1 < args.len) {
             const names = try it.list(args[i + 1]);
