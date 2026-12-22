@@ -344,6 +344,19 @@ fn arrangeNode(w: *Widget, changed: *bool, moved_above: bool) void {
         }
     }
     for (w.children.items) |c| arrangeNode(c, changed, moved);
+    // A child whose container after `-in` is a later sibling, or a widget
+    // in one, gets its place after its own visit. The loop visits it again
+    // for its content. Each round settles one level of such a chain, and a
+    // chain has no loop (`wouldLoop`), so the count of children is a bound.
+    // A chain of more than 64 levels goes on in the next pass.
+    for (0..@min(w.children.items.len, 64)) |_| {
+        var again = false;
+        for (w.children.items) |c| if (c.dirty.layout) {
+            again = true;
+            arrangeNode(c, changed, false);
+        };
+        if (!again) break;
+    }
 }
 
 /// Maps a toplevel that is not mapped yet, as MapFrame of generic/

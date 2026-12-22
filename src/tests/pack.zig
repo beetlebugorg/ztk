@@ -461,3 +461,30 @@ test "pack and grid: the results and error codes of wish" {
         try t.expectEqualStrings(c[1], try h.eval(s));
     }
 }
+
+/// Runs each script of CASES and compares its result with the output of wish.
+fn check(h: *Harness, cases: []const [2][]const u8) !void {
+    _ = try h.eval(
+        \\proc g args { lmap w $args {string cat [winfo width $w]x[winfo height $w] , [winfo ismapped $w]} }
+        \\proc box {w wd ht} { frame $w -width $wd -height $ht }
+    );
+    for (cases) |c| {
+        _ = try h.eval("destroy {*}[winfo children .]; pack propagate . 1; update");
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
+
+test "pack and grid: a frame shows its content inside a container made after it" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    try check(&h, &.{
+        .{ "wm geometry . 300x300; frame .a; box .a.x 30 20; frame .b; pack .a.x; pack .a -in .b -fill x; pack .b -fill x; update; g .a .a.x .b", "300x20,1 30x20,1 300x20,1" },
+        .{ "frame .a; box .a.x 30 20; frame .b; frame .b.k; grid .a.x; grid .a -in .b.k; pack .b.k; place .b -x 5 -y 5; update; g .a .a.x .b .b.k", "30x20,1 30x20,1 30x20,1 30x20,1" },
+        // A chain of containers settles in one update.
+        .{ "foreach w {a b c d e} {frame .$w; box .$w.x 30 20; pack .$w.x}; pack .a -in .b; pack .b -in .c; pack .c -in .d; pack .d -in .e; pack .e; update; g .a.x .b.x .c.x .d.x .e.x .e", "30x20,1 30x20,1 30x20,1 30x20,1 30x20,1 30x100,1" },
+    });
+}
