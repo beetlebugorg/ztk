@@ -165,8 +165,17 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         return if (sets) try one(w, it, args[0], .coords) else null;
     }
     if (eql(u8, sub, "path")) {
-        if (args.len < 2 or !eql(u8, try it.str(args[0]), "reverse")) return null;
-        return try one(w, it, args[1], .coords);
+        if (args.len < 2) return null;
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "reverse")) return try one(w, it, args[1], .coords);
+        // A boolean deletes the items that have a path. `around` records
+        // the new item. The top item is first, so an undo, which goes
+        // from the last record to the first, puts the bottom item back
+        // before the item above it.
+        if (!isBoolean(op) or args.len > 2 and eql(u8, try it.str(args[2]), "-keep")) return null;
+        const all = try @import("pathcmd.zig").operandsOf(w, it, args[1]);
+        std.mem.reverse(*ItemT, all);
+        return .{ .items = all, .kind = .delete };
     }
     return null;
 }
@@ -175,6 +184,11 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
 fn pointOf(item: *const ItemT) [3]f64 {
     const c = item.coords();
     return .{ if (c.len > 0) c[0] else 0, if (c.len > 1) c[1] else 0, item.style.attr.along_offset };
+}
+
+/// True for a subcommand of `path` that makes one item of others.
+fn isBoolean(op: []const u8) bool {
+    return std.meta.stringToEnum(@import("../draw/boolean.zig").Op, op) != null;
 }
 
 /// Runs INNER, the subcommands of a canvas, and records what it changed.
@@ -235,8 +249,17 @@ pub fn around(
     if (p) |pl| if (pl.move and d.changes.on) for (pl.items) |item| {
         if (along.on(item)) try points.put(it.alloc(), item.id, pointOf(item));
     };
+    const boolean = std.mem.eql(u8, sub, "path") and argv.len >= 4 and isBoolean(try it.str(argv[2]));
+    const open = d.history.open.items.len;
     if (hist) for (ids) |id| try history.before(w, it, id);
+    // A boolean that fails changed no item, so its records go away.
+    errdefer if (hist and boolean) d.history.drop(w.app.gpa, open);
     const r = try inner(w, it, argv);
+    if (boolean) if (r) |v| if ((try it.str(v)).len > 0) {
+        const id: u32 = @intCast(try it.int(v));
+        record(w, id, .create);
+        if (hist) try history.after(w, it, id);
+    };
     for (ids, kinds) |id, k| {
         if (points.get(id)) |old| {
             const new = pointOf(d.store.get(id) orelse continue);

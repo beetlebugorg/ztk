@@ -338,6 +338,8 @@ The boolean operations keep the curves. The algorithm:
 
 The code is new. `docs/references/` gets the papers that the implementer reads.
 
+The implementation (C3 and C4, ztk#1250 and ztk#1251) finds the crossings on chords of the curves, not on the curves. `src/draw/crossings.zig` puts the chords on a grid of whole numbers and splits them until they meet only at their ends, so each later test is exact and the pieces always join. A chord keeps its curve and its range of the parameter. `src/draw/boolean.zig` finds the winding number of each path at both sides of a piece, joins the pieces with two different answers into contours, and turns the pieces of one curve in a row back into one part of that curve. A step of Newton then gives the exact crossing of two curves. The chords of a curve are within 0.002% of the geometric mean of the size of that curve and the size of the drawing. An item that the grid loses gives an error. A long sliver thinner than that, between two curves with nearly the same course, goes away, and a whole subpath of an item stays. The first winding numbers of each connected part come from one ray, and a walk around each vertex gives the others. The pairs, the cuts, and the sides count for the compute limit. The new item is in the space of the bottom item and keeps its `-transform`. A result with no area gives no item.
+
 Renderer: the path flattens to lines at a tolerance of a quarter of a device pixel after the transform, then goes to `path.fill`. Ticket C1 adds the even-odd rule to `path.zig` (it has nonzero only, `path.zig:4`).
 
 Cost: none for a canvas with no path item. A polygon keeps the nonzero rule of today.
