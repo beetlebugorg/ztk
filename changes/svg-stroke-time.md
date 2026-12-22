@@ -1,0 +1,1 @@
+- **An SVG photo with a long line decodes in a time that follows the pixels of the line.** Each segment and each join of a stroke, and each shape, read the whole image, so a chart of 300 points at 1024 by 1024 blocked the program for seconds.

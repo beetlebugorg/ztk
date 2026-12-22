@@ -23,7 +23,9 @@
 //! span on a line. A stroke is the union of a quad for each segment, a
 //! join at each vertex (round, miter up to a ratio of 4, or bevel), and a
 //! cap at each open end (butt, round, or square): the cover of the union
-//! is the most cover of its pieces at each pixel. The colors mix with
+//! is the most cover of its pieces at each pixel. Each row of the cover
+//! has the columns that the shape touched, so the time of a shape follows
+//! its own pixels, and not the size of the image. The colors mix with
 //! premultiplied alpha, and the result is straight RGBA.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
@@ -168,27 +170,45 @@ const Raster = struct {
     h: usize,
     /// Premultiplied RGBA.
     px: []f32,
-    /// The cover of one shape, and of one piece of a stroke.
+    /// The cover of one shape, clear outside of `spans`. `paint` clears it.
     cov: []f32,
-    piece: []f32,
+    /// The columns of each row of `cov` that the shape touched.
+    spans: []Cols,
+    /// The rows of `cov` that the shape touched.
+    rows: Cols = .{},
+    /// The cover of one row of the polygons of `fill`, clear between rows.
+    row: []f32,
     xs: std.ArrayListUnmanaged(Cross) = .empty,
 
     const Cross = struct { x: f32, dir: i8 };
+
+    /// A range of columns or rows, from lo up to hi, or none.
+    const Cols = struct {
+        lo: usize = std.math.maxInt(usize),
+        hi: usize = 0,
+
+        fn add(c: *Cols, lo: usize, hi: usize) void {
+            c.lo = @min(c.lo, lo);
+            c.hi = @max(c.hi, hi);
+        }
+    };
     const lines = 16;
 
     fn crossLess(_: void, p: Cross, q: Cross) bool {
         return p.x < q.x;
     }
 
-    /// Adds the cover of the span x0..x1 on one sample line of the row y.
-    fn span(r: *Raster, out: []f32, y: usize, x0: f32, x1: f32) void {
+    /// Adds the cover of the span x0..x1 on one sample line to `row`, and
+    /// its columns to `cols`.
+    fn span(r: *Raster, cols: *Cols, x0: f32, x1: f32) void {
         const lo = @max(x0, 0);
         const hi = @min(x1, @as(f32, @floatFromInt(r.w)));
         if (hi <= lo) return;
-        const row = out[y * r.w ..][0..r.w];
+        const row = r.row;
         const w = 1.0 / @as(f32, lines);
         const c0: usize = @intFromFloat(@floor(lo));
         const c1: usize = @intFromFloat(@floor(hi));
+        cols.add(c0, @min(c1 + 1, r.w));
         if (c0 == c1) {
             row[c0] += (hi - lo) * w;
             return;
@@ -198,10 +218,9 @@ const Raster = struct {
         if (c1 < r.w) row[c1] += (hi - @as(f32, @floatFromInt(c1))) * w;
     }
 
-    /// The cover of the polygons of `pts` (each contour closed) in `out`,
-    /// from 0 to 1, with the rule.
-    fn fill(r: *Raster, gpa: std.mem.Allocator, out: []f32, pts: []const Pt, ends: []const u32, rule: Rule) !void {
-        @memset(out, 0);
+    /// Joins the cover of the polygons of `pts` (each contour closed),
+    /// from 0 to 1, with the rule, to `cov` by the most.
+    fn fill(r: *Raster, gpa: std.mem.Allocator, pts: []const Pt, ends: []const u32, rule: Rule) !void {
         var y0: f32 = std.math.inf(f32);
         var y1: f32 = -std.math.inf(f32);
         for (pts) |p| {
@@ -213,6 +232,7 @@ const Raster = struct {
         const yb: usize = @intFromFloat(std.math.clamp(@ceil(y1), 0, @as(f32, @floatFromInt(r.h))));
         var y = ya;
         while (y < yb) : (y += 1) {
+            var cols: Cols = .{};
             for (0..lines) |k| {
                 const sy = @as(f32, @floatFromInt(y)) + (@as(f32, @floatFromInt(k)) + 0.5) / lines;
                 r.xs.clearRetainingCapacity();
@@ -237,23 +257,37 @@ const Raster = struct {
                 for (r.xs.items, 0..) |c, n| {
                     wind += c.dir;
                     const in = if (rule == .nonzero) wind != 0 else @mod(wind, 2) != 0;
-                    if (in and n + 1 < r.xs.items.len) r.span(out, y, c.x, r.xs.items[n + 1].x);
+                    if (in and n + 1 < r.xs.items.len) r.span(&cols, c.x, r.xs.items[n + 1].x);
                 }
             }
+            if (cols.lo >= cols.hi) continue;
+            const part = r.row[cols.lo..cols.hi];
+            for (r.cov[y * r.w + cols.lo ..][0..part.len], part) |*c, v| c.* = @max(c.*, @min(v, 1));
+            @memset(part, 0);
+            r.spans[y].add(cols.lo, cols.hi);
+            r.rows.add(y, y + 1);
         }
-        for (out) |*c| c.* = @min(c.*, 1);
     }
 
-    /// Mixes the color over the image with the cover of `cov`.
-    fn paint(r: *Raster, cov: []const f32, color: [4]f32, alpha: f32) void {
+    /// Mixes the color over the image with the cover of `cov`, and clears
+    /// the cover for the next shape.
+    fn paint(r: *Raster, color: [4]f32, alpha: f32) void {
         const a = color[3] * alpha;
-        if (a <= 0) return;
-        for (cov, 0..) |c, i| {
-            if (c <= 0) continue;
-            const k = c * a;
-            const p = r.px[i * 4 ..][0..4];
-            for (0..3) |j| p[j] = color[j] * k + p[j] * (1 - k);
-            p[3] = k + p[3] * (1 - k);
+        const rows = r.rows;
+        r.rows = .{};
+        if (rows.lo >= rows.hi) return;
+        for (r.spans[rows.lo..rows.hi], rows.lo..) |*s, y| {
+            if (s.lo >= s.hi) continue;
+            const cov = r.cov[y * r.w + s.lo ..][0 .. s.hi - s.lo];
+            if (a > 0) for (cov, y * r.w + s.lo..) |c, i| {
+                if (c <= 0) continue;
+                const k = c * a;
+                const p = r.px[i * 4 ..][0..4];
+                for (0..3) |j| p[j] = color[j] * k + p[j] * (1 - k);
+                p[3] = k + p[3] * (1 - k);
+            };
+            @memset(cov, 0);
+            s.* = .{};
         }
     }
 };
@@ -262,7 +296,6 @@ const Raster = struct {
 
 /// The union of the pieces of the stroke of `path` in `r.cov`.
 fn strokeCover(r: *Raster, gpa: std.mem.Allocator, path: *const Path, wd: f32, cap: Cap, join: Join) !void {
-    @memset(r.cov, 0);
     const h = wd / 2;
     if (!(h > 0)) return;
     var s: usize = 0;
@@ -354,8 +387,7 @@ fn joinPiece(r: *Raster, gpa: std.mem.Allocator, a: Pt, c: Pt, b: Pt, h: f32, jo
 /// Adds one convex piece of a stroke: its cover joins r.cov by the most.
 fn piece(r: *Raster, gpa: std.mem.Allocator, pts: []const Pt) !void {
     const ends = [_]u32{@intCast(pts.len)};
-    try r.fill(gpa, r.piece, pts, &ends, .nonzero);
-    for (r.cov, r.piece) |*c, p| c.* = @max(c.*, p);
+    try r.fill(gpa, pts, &ends, .nonzero);
 }
 
 // ---- Parsing ----
@@ -849,12 +881,12 @@ fn shape(gpa: std.mem.Allocator, out: *Path, name: []const u8, attrs: *const Att
 fn draw(r: *Raster, gpa: std.mem.Allocator, path: *const Path, st: Style) !void {
     if (path.pts.items.len == 0) return;
     if (st.fill == .color) {
-        try r.fill(gpa, r.cov, path.pts.items, path.ends.items, st.rule);
-        r.paint(r.cov, st.fill.color, st.fill_opacity * st.opacity);
+        try r.fill(gpa, path.pts.items, path.ends.items, st.rule);
+        r.paint(st.fill.color, st.fill_opacity * st.opacity);
     }
     if (st.stroke == .color) {
         try strokeCover(r, gpa, path, st.stroke_width * st.m.scale(), st.cap, st.join);
-        r.paint(r.cov, st.stroke.color, st.stroke_opacity * st.opacity);
+        r.paint(st.stroke.color, st.stroke_opacity * st.opacity);
     }
 }
 
@@ -1077,9 +1109,14 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8, opts: Options) Error!Im
     @memset(px, 0);
     const cov = try gpa.alloc(f32, n);
     defer gpa.free(cov);
-    const pc = try gpa.alloc(f32, n);
-    defer gpa.free(pc);
-    var r: Raster = .{ .w = w, .h = h, .px = px, .cov = cov, .piece = pc };
+    @memset(cov, 0);
+    const spans = try gpa.alloc(Raster.Cols, h);
+    defer gpa.free(spans);
+    @memset(spans, .{});
+    const row = try gpa.alloc(f32, w);
+    defer gpa.free(row);
+    @memset(row, 0);
+    var r: Raster = .{ .w = w, .h = h, .px = px, .cov = cov, .spans = spans, .row = row };
     defer r.xs.deinit(gpa);
 
     var top = styleOf(.{}, &attrs);
