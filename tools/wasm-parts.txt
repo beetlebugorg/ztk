@@ -1,0 +1,7 @@
+# The parts of ztk.wasm that load at first use (tools/wasm-split.zig, ztk#845).
+part terminal
+seed terminal.
+seed term.
+seed vt.
+seed kitty.
+keep vt.release
