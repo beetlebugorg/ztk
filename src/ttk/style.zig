@@ -25,6 +25,9 @@
 //! Each theme owns the elements of `element create` (ztk#885). A name of
 //! a layout finds its element in the current theme first, then in each
 //! parent (`findElement`), so two themes can use one name for two images.
+//! A script of Tk starts in `default`, the root of the parents, and ztk
+//! starts in a theme that Tk does not have. An element made in such a
+//! current theme is an element of `default` too (`shared`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -66,6 +69,11 @@ const Theme = struct {
     layouts: std.ArrayListUnmanaged(Layout) = .empty,
     /// The elements of `element create` in this theme, in that order.
     elements: std.ArrayListUnmanaged(ThemeElement) = .empty,
+
+    /// True for a theme of ztk that Tk does not have, such as Ember.
+    fn ztkOnly(t: *const Theme) bool {
+        return t.tk == null and !t.made;
+    }
 
     fn deinit(t: *Theme, gpa: std.mem.Allocator) void {
         for ([_]*std.ArrayListUnmanaged(Setting){ &t.conf, &t.map }) |l| {
@@ -153,6 +161,10 @@ pub const Data = struct {
     /// The count of the image elements of all themes. An element is never
     /// deleted before `deinit`.
     image_elements: u32 = 0,
+    /// The theme and the index of each element made while its theme was the
+    /// current theme and one that Tk does not have, such as Ember. The
+    /// theme `default` has these elements too.
+    shared: std.ArrayListUnmanaged([2]usize) = .empty,
     /// The bad settings (style, option, and value) that a background error
     /// reported already, owned, so a frame reports each one only once.
     reported: std.StringHashMapUnmanaged(void) = .empty,
@@ -163,6 +175,7 @@ pub const Data = struct {
         d.reported.deinit(gpa);
         for (d.themes.items) |*t| t.deinit(gpa);
         d.themes.deinit(gpa);
+        d.shared.deinit(gpa);
     }
 
     fn find(d: *const Data, name: []const u8) ?usize {
@@ -1104,7 +1117,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             if (!std.mem.eql(u8, ty, "from") and !std.mem.eql(u8, ty, "image")) return it.fail("No such element type {s}", .{ty});
             const base = if (std.mem.eql(u8, ty, "image")) try checkImageElement(app, it, argv[5..]) else null;
-            if (elementKnown(&d.themes.items[target(d)], name)) return options.failCode(it, "TTK REGISTER_ELEMENT DUPE", null, "Duplicate element {s}", .{name});
+            if (elementKnown(d, target(d), name)) return options.failCode(it, "TTK REGISTER_ELEMENT DUPE", null, "Duplicate element {s}", .{name});
             // The first image of the spec must exist, as in ttkImage.c of Tk.
             if (std.mem.eql(u8, ty, "image") and argv.len > 5) check: {
                 const spec = try it.list(argv[5]);
@@ -1116,6 +1129,7 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
                     return options.failCode(it, "TK LOOKUP IMAGE", first, "image \"{s}\" {s}", .{ first, options.notExist(it) });
                 }
             }
+            const shared = target(d) == d.current and d.themes.items[d.current].ztkOnly();
             var e: ThemeElement = .{ .name = try app.gpa.dupe(u8, name) };
             errdefer e.deinit(app.gpa);
             // The first word of the image spec is the image of each state
@@ -1139,7 +1153,10 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             }
             // The append is the last step that can fail, so an error
             // registers no element.
-            try d.themes.items[target(d)].elements.append(app.gpa, e);
+            const list = &d.themes.items[target(d)].elements;
+            if (shared) try d.shared.ensureUnusedCapacity(app.gpa, 1);
+            try list.append(app.gpa, e);
+            if (shared) d.shared.appendAssumeCapacity(.{ target(d), list.items.len - 1 });
             if (e.image != null) d.image_elements += 1;
             return Value.empty;
         },
@@ -1150,6 +1167,15 @@ fn element(app: *App, it: *ztcl.Interp, argv: []const Value) ztcl.Error!Value {
             const th = &d.themes.items[target(d)];
             if (!th.made) for (elements) |e| if (e[0].len > 0) try out.append(a, .{ .str = e[0] });
             for (th.elements.items) |e| try out.append(a, .{ .str = try a.dupe(u8, e.name) });
+            if (isDefault(th) and d.shared.items.len > 0) {
+                // Two themes of ztk can share one name.
+                var seen: std.StringHashMapUnmanaged(void) = .empty;
+                for (th.elements.items) |e| try seen.put(a, e.name, {});
+                for (d.shared.items) |x| {
+                    const n = d.themes.items[x[0]].elements.items[x[1]].name;
+                    if (!(try seen.getOrPut(a, n)).found_existing) try out.append(a, .{ .str = try a.dupe(u8, n) });
+                }
+            }
             return ztcl.value.newList(a, out.items);
         },
         2 => {
@@ -1239,11 +1265,27 @@ fn checkImageName(app: *App, it: *ztcl.Interp, name: []const u8) ztcl.Error!void
     if (app.images.find(name) == null) return options.failCode(it, "TK LOOKUP IMAGE", name, "image \"{s}\" {s}", .{ name, options.notExist(it) });
 }
 
-/// True when the theme `th` itself has the element `name`. A built-in
+/// True when the theme `i` itself has the element `name`. A built-in
 /// theme has the elements of the table too.
-fn elementKnown(th: *const Theme, name: []const u8) bool {
-    if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
-    return ownElement(th, name) != null;
+fn elementKnown(d: *const Data, i: usize, name: []const u8) bool {
+    if (!d.themes.items[i].made) for (elements) |e| if (std.mem.eql(u8, e[0], name)) return true;
+    return themeElement(d, i, name) != null;
+}
+
+/// The element `name` of the theme `i`, without its parents. The theme
+/// `default` has the shared elements of the other themes after its own.
+fn themeElement(d: *const Data, i: usize, name: []const u8) ?*const ThemeElement {
+    const th = &d.themes.items[i];
+    if (ownElement(th, name)) |e| return e;
+    if (isDefault(th)) for (d.shared.items) |x| {
+        const e = &d.themes.items[x[0]].elements.items[x[1]];
+        if (std.mem.eql(u8, e.name, name)) return e;
+    };
+    return null;
+}
+
+fn isDefault(th: *const Theme) bool {
+    return th.tk == .default and !th.made;
 }
 
 fn ownElement(th: *const Theme, name: []const u8) ?*const ThemeElement {
@@ -1265,9 +1307,9 @@ fn findElement(d: *const Data, start: usize, name: []const u8) ?*const ThemeElem
     var t: ?usize = start;
     while (t) |i| : (t = d.themes.items[i].parent) {
         const th = &d.themes.items[i];
-        if (th.elements.items.len == 0) continue;
+        if (th.elements.items.len == 0 and !isDefault(th)) continue;
         var n: ?[]const u8 = name;
-        while (n) |x| : (n = lessPart(x)) if (ownElement(th, x)) |e| return e;
+        while (n) |x| : (n = lessPart(x)) if (themeElement(d, i, x)) |e| return e;
     }
     return null;
 }
@@ -1288,7 +1330,7 @@ fn elementOptions(d: *const Data, start: usize, name: []const u8) []const u8 {
         const th = &d.themes.items[i];
         var n: ?[]const u8 = name;
         while (n) |x| : (n = lessPart(x)) {
-            if (ownElement(th, x)) |e| if (e.image != null) return "";
+            if (themeElement(d, i, x)) |e| if (e.image != null) return "";
             if (!th.made) for (elements) |e| if (std.mem.eql(u8, e[0], x)) return e[1];
         }
     }
