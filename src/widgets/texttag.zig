@@ -210,7 +210,8 @@ fn changeRanges(w: *Widget, it: *ztcl.Interp, tag: *Tag, args: []const Value, ad
     while (i < args.len) : (i += 2) {
         const a = try text.getIndex(w, it, args[i]);
         const z = if (i + 1 < args.len) try text.getIndex(w, it, args[i + 1]) else d.buf.forward(a, 1);
-        if (!a.lt(z)) continue;
+        // As in Tk, an empty range ends the command.
+        if (!a.lt(z)) break;
         // Only the characters that get or lose the tag change, as in Tk.
         const span = changedSpan(tag.ranges.items, a, z, add) orelse {
             // No character changes, but Tk redisplays, with nothing to

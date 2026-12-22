@@ -1,0 +1,1 @@
+- **`text` `tag add` and `tag remove`** (ztk#2503): a range with its end at or before its start ends the command, as in Tk.
