@@ -1,0 +1,1 @@
+- **A style sheet can nest `@media` blocks 32 levels deep**. A block past the limit is left out with a line in `ztk::style diagnostics`. Before, a sheet with thousands of levels stopped the program.
