@@ -714,3 +714,51 @@ test "treeview: 8.6 has Home, End, and the range of Shift, as docs/differences.m
         .{ ".t focus {}; .t selection set {}; k Down", "a a" },
     });
 }
+
+test "treeview: -columns that breaks -displaycolumns is an error and changes nothing (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::treeview .t -columns {x y z} -displaycolumns {z x}; .t insert {} end -id q -values {1 2 3}; pack .t; update");
+    try expectErrors(&h, &.{
+        .{ ".t configure -columns {x}", "Invalid column index z" },
+        .{ ".t configure -columns {a b} -displaycolumns {a q}", "Invalid column index q" },
+    });
+    try expectEvals(&h, &.{
+        .{ "list [.t cget -columns] [.t cget -displaycolumns] [.t set q]", "{x y z} {z x} {x 1 y 2 z 3}" },
+        .{ ".t configure -displaycolumns {b} -columns {b c}; list [.t cget -columns] [.t column #1 -id]", "{b c} b" },
+        .{ ".t configure -displaycolumns 1; .t configure -columns {c b}; .t column #1 -id", "b" },
+    });
+    try expectErrors(&h, &.{.{ ".t configure -columns {c}", "Column index 1 out of bounds" }});
+    try expectEvals(&h, &.{.{ "list [.t cget -columns] [.t column #1 -id]", "{c b} b" }});
+}
+
+test "treeview: move in the same parent counts INDEX as each level does (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("proc m {item index} {destroy .t; ttk::treeview .t; foreach i {a b c d e} {.t insert {} end -id $i}; .t move $item {} $index; join [.t children {}] {}}");
+        // The results of wish 8.6.16 and 9.1.0.
+        try expectEvals(&h, &.{
+            .{ "lmap i {0 1 2 3 4 end 9} {m a $i}", if (nine) "abcde abcde bacde bcade bcdae bcdea bcdea" else "abcde bacde bcade bcdae bcdea bcdea bcdea" },
+            .{ "lmap i {0 1 2 3} {m c $i}", if (nine) "cabde acbde abcde abcde" else "cabde acbde abcde abdce" },
+            .{ "lmap i {1 4 5} {m e $i}", "aebcd abcde abcde" },
+        });
+    }
+}
+
+test "treeview: see of an item under a detached item opens no item in 9.1 (#2503)" {
+    for ([_]bool{ false, true }) |nine| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        if (nine) try h.it.setTclVersion(.v9_1);
+        _ = try h.eval("ttk::treeview .t; pack .t; .t insert {} end -id p; .t insert p end -id q; .t insert q end -id r; .t detach p; update; .t see r");
+        try expectEvals(&h, &.{
+            .{ "list [.t item p -open] [.t item q -open]", if (nine) "0 0" else "1 1" },
+            .{ ".t move p {} 0; .t see r; list [.t item p -open] [.t item q -open]", "1 1" },
+        });
+    }
+}

@@ -1,0 +1,1 @@
+- **`ttk::treeview` columns and moves** (ztk#2503): `configure -columns` that leaves out a column of `-displaycolumns` is an error and changes nothing. At 8.6, `move` in the same parent counts INDEX in the list without the item. At 9.1, `see` of an item under a detached item opens no item.

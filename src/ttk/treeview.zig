@@ -438,6 +438,13 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
         if (cols_changed) recomputeSlack(w);
         d.slack_set = true;
     }
+    var new_cols = false;
+    var new_display = false;
+    for (changed) |i| {
+        if (std.mem.eql(u8, specs[i].name, "-columns")) new_cols = true;
+        if (std.mem.eql(u8, specs[i].name, "-displaycolumns")) new_display = true;
+    }
+    if (new_cols or new_display) try checkDisplay(w, it);
     for (changed) |i| {
         const name = specs[i].name;
         if (std.mem.eql(u8, name, "-selectmode")) {
@@ -505,9 +512,10 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
             }
             d.cols.clearRetainingCapacity();
             try d.cols.appendSlice(gpa, next.items);
-            try setDisplay(w, it, optText(w, "-displaycolumns"), false);
+            try setDisplay(w, it, optText(w, "-displaycolumns"));
         } else if (std.mem.eql(u8, name, "-displaycolumns")) {
-            try setDisplay(w, it, optText(w, "-displaycolumns"), true);
+            // With a new -columns, its branch sets the display too.
+            if (!new_cols) try setDisplay(w, it, optText(w, "-displaycolumns"));
         } else if (std.mem.eql(u8, name, "-style")) {
             d.dim_ok = false;
         } else if (std.mem.eql(u8, name, "-xscrollcommand") or std.mem.eql(u8, name, "-yscrollcommand")) {
@@ -521,8 +529,26 @@ fn configured(w: *Widget, changed: []const usize) ztcl.Error!void {
     rowsChanged(w);
 }
 
-/// Sets the data columns that show from the text of `-displaycolumns`.
-fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8, strict: bool) ztcl.Error!void {
+/// Checks that `-columns` has each column of `-displaycolumns`. It runs
+/// before the columns change, so an error keeps them.
+fn checkDisplay(w: *Widget, it: *ztcl.Interp) ztcl.Error!void {
+    const cols = try it.list(.{ .str = optText(w, "-columns") });
+    const words = try it.list(.{ .str = optText(w, "-displaycolumns") });
+    if (words.len == 1 and std.mem.eql(u8, try it.str(words[0]), "#all")) return;
+    for (words) |v| {
+        const t = try it.str(v);
+        for (cols) |c| {
+            if (std.mem.eql(u8, try it.str(c), t)) break;
+        } else {
+            const n = std.fmt.parseInt(usize, t, 10) catch return badColumn(it, t);
+            if (n >= cols.len) return badColumn(it, t);
+        }
+    }
+}
+
+/// Sets the data columns that show from the text of `-displaycolumns`,
+/// which `checkDisplay` checked.
+fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8) ztcl.Error!void {
     const d = data(w);
     const gpa = w.app.gpa;
     var list: std.ArrayListUnmanaged(usize) = .empty;
@@ -532,11 +558,7 @@ fn setDisplay(w: *Widget, it: *ztcl.Interp, text: []const u8, strict: bool) ztcl
         for (1..d.cols.items.len) |k| try list.append(gpa, k);
     } else for (words) |v| {
         const t = try it.str(v);
-        const k = dataColumn(d, t) orelse {
-            if (!strict) continue;
-            return badColumn(it, t);
-        };
-        try list.append(gpa, k);
+        try list.append(gpa, dataColumn(d, t) orelse return badColumn(it, t));
     }
     d.display.deinit(gpa);
     d.display = list;
@@ -1548,7 +1570,10 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         var at = try indexArg(it, argv[4], parent.children.items.len);
         if (item.parent == parent) {
             const old = std.mem.indexOfScalar(*Item, parent.children.items, item).?;
-            if (old < at) at -= 1;
+            // 9.1 counts INDEX with the item in its old place, and 8.6
+            // counts it in the list without the item.
+            if (it.tcl9() and old < at) at -= 1;
+            at = @min(at, parent.children.items.len - 1);
         }
         unlink(item);
         try link(gpa, item, parent, at);
@@ -1852,7 +1877,9 @@ fn itemBox(w: *Widget, item: *Item, col: ?usize) ?geom.Rect {
 /// Gives false when the item has no row: detached, or under a hidden item.
 pub fn see(w: *Widget, item: *Item) bool {
     const d = data(w);
-    // `see` opens the ancestors of the item.
+    // `see` opens the ancestors of the item. In Tk 9.1 a detached item
+    // keeps them as they are.
+    if (w.app.it.tcl9() and tree9.isDetached(d, item)) return false;
     var p = item.parent;
     while (p) |x| : (p = x.parent) {
         setOpen(w, x, true);
