@@ -325,8 +325,8 @@ fn percents(it: *solve.Item, s: *Widget, avail: ?[2]f64, main: u1) void {
     // The product is snapped to 1/1024 of a pixel: 10% in f32 is a bit
     // more than 0.1, and the solver rounds a size up.
     const e = entryOf(s).?;
-    if (e.margin == null) for (p.margin, 0..) |m, k| {
-        if (m >= 0) it.margin[k] = if (avail) |av| snap(@as(f64, m) * av[0]) else 0;
+    if (e.margin == null) for (p.margin, 0..) |pc, k| {
+        if (pc) |m| it.margin[k] = if (avail) |av| snap(@as(f64, m) * av[0]) else 0;
     };
     const av = avail orelse return;
     // A padding in percent of the width of the container: the widget
