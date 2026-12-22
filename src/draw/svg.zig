@@ -403,9 +403,11 @@ fn pts(w: *Writer, cmd: []const u8, ps: []const pathdata.P) Writer.Error!void {
 
 /// A number with at most 3 decimals and no trailing zeros.
 pub fn num(w: *Writer, v: f64) Writer.Error!void {
-    const r = @round(v * 1000) / 1000;
-    if (!std.math.isFinite(r)) return w.writeAll("0");
-    var buf: [64]u8 = undefined;
+    if (!std.math.isFinite(v)) return w.writeAll("0");
+    // A number this large has no decimals, and a product could be infinite.
+    const r = if (@abs(v) < 1e15) @round(v * 1000) / 1000 else v;
+    // The largest f64 has 309 digits.
+    var buf: [320]u8 = undefined;
     const t = std.fmt.bufPrint(&buf, "{d:.3}", .{if (r == 0) 0 else r}) catch return w.writeAll("0");
     var e = t.len;
     if (std.mem.indexOfScalar(u8, t, '.') != null) {
