@@ -706,9 +706,10 @@ pub const X11 = struct {
             x.motion_bus_read = true;
             // At most 500 ms: a bus that never answers gives the default.
             var budget: dbus.Budget = .{};
-            if (x.opts.bus_address) |addr| if (dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = budget.end() })) |bus| {
+            const end = budget.begin().?;
+            if (x.opts.bus_address) |addr| if (dbus.Conn.connectWith(x.gpa, addr, .{ .deadline_us = end })) |bus| {
                 defer bus.deinit();
-                bus.deadline_us = budget.end();
+                bus.deadline_us = end;
                 x.motion_bus = portal.reducedMotion(x.gpa, bus);
             } else |_| {};
         }
