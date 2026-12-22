@@ -1128,6 +1128,25 @@ fn listTris(tris: *[mesh_tris]Tri, idx: []const u32, pts: []const [6]f32, y0: i3
 /// the order of the mesh, so the sums are the same.
 const pool_tris = 2048;
 
+/// The triangles of the mesh that cross the box B, in the order of the
+/// mesh, into BUF. Null when they do not fit.
+fn fillPool(buf: *[pool_tris]Tri, idx: []const u32, pts: []const [6]f32, b: [4]i32) ?[]const Tri {
+    const fx0: f32 = @floatFromInt(b[0]);
+    const fx1: f32 = @floatFromInt(b[2]);
+    const fy0: f32 = @floatFromInt(b[1]);
+    const fy1: f32 = @floatFromInt(b[3]);
+    var k: usize = 0;
+    var t: usize = 0;
+    while (t + 2 < idx.len) : (t += 3) {
+        const tri = triOf(idx, pts, t) orelse continue;
+        if (tri.top >= fy1 or tri.bot <= fy0 or tri.left >= fx1 or tri.right <= fx0) continue;
+        if (k == buf.len) return null;
+        buf[k] = tri;
+        k += 1;
+    }
+    return buf[0..k];
+}
+
 /// `listTris` over the triangles of POOL.
 fn listPool(tris: *[mesh_tris]Tri, pool: []const Tri, y0: i32, y1: i32) ?usize {
     const fy0: f32 = @floatFromInt(y0);
@@ -1223,29 +1242,21 @@ pub fn meshCoverage(q: *const Quad, pages: Pages, b: [4]i32, mask: []u8) ?[4]i32
     const bw: usize = @intCast(b[2] - b[0]);
     var tris: [mesh_tris]Tri = undefined;
     var cells: [mesh_cols + 2]f32 = undefined;
-    // A mesh of more triangles than a band holds: the triangles at the
-    // tile go to a pool once, else each band and row reads the mesh again.
+    // A tile with more triangles than a band holds: the triangles at the
+    // tile go to a pool once, when the first list overflows, else each
+    // band and row reads the mesh again. A tile with few triangles lists
+    // them from the mesh once, with no pool.
     var pool_buf: [pool_tris]Tri = undefined;
-    const pool: ?[]const Tri = if (count / 3 > mesh_tris) blk: {
-        var k: usize = 0;
-        const fx0: f32 = @floatFromInt(b[0]);
-        const fx1: f32 = @floatFromInt(b[2]);
-        const fy0: f32 = @floatFromInt(b[1]);
-        const fy1: f32 = @floatFromInt(b[3]);
-        var t: usize = 0;
-        while (t + 2 < idx.len) : (t += 3) {
-            const tri = triOf(idx, pts, t) orelse continue;
-            if (tri.top >= fy1 or tri.bot <= fy0 or tri.left >= fx1 or tri.right <= fx0) continue;
-            if (k == pool_buf.len) break :blk null;
-            pool_buf[k] = tri;
-            k += 1;
-        }
-        break :blk pool_buf[0..k];
-    } else null;
+    var pool: ?[]const Tri = null;
+    var pooled = false;
     var y0 = b[1];
     while (y0 < b[3]) {
         var y1 = b[3];
         var n: ?usize = if (pool) |pl| listPool(&tris, pl, y0, y1) else listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
+        if (n == null and !pooled) {
+            pooled = true;
+            pool = fillPool(&pool_buf, idx, pts, b);
+        }
         while (n == null and y1 - y0 > 1) {
             y1 = y0 + @divTrunc(y1 - y0 + 1, 2);
             n = if (pool) |pl| listPool(&tris, pl, y0, y1) else listTris(&tris, idx, pts, y0, y1, b[0], b[2]);
