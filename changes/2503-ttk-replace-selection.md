@@ -1,0 +1,1 @@
+- **`ttk::entry`, `ttk::spinbox`, and `ttk::combobox`** (ztk#2503): a typed character replaces the selection also when the insert cursor is outside it, and BackSpace, Delete, and a paste leave the insert cursor at the place of the selection, as in Tk.

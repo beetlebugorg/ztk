@@ -1990,10 +1990,18 @@ fn selectedText(w: *Widget, a: std.mem.Allocator) ?[]const u8 {
     return out.items;
 }
 
+/// Deletes the selection of an edit key. In a ttk entry the insert cursor
+/// goes to the start of the selection first, wherever it is, and it stays
+/// there when the validation keeps the text, as in wish.
+fn deleteSel(w: *Widget) void {
+    const e = &dataOf(w).edit;
+    if (w.class.ttk) e.caret = e.sel_first;
+    deleteChars(w, e.sel_first, e.sel_last);
+}
+
 /// Deletes the selection, or the characters [first, last) when there is none.
 fn deleteSelOr(w: *Widget, first: usize, last: usize) void {
-    const e = &dataOf(w).edit;
-    if (e.hasSelection()) deleteChars(w, e.sel_first, e.sel_last) else deleteChars(w, first, last);
+    if (dataOf(w).edit.hasSelection()) deleteSel(w) else deleteChars(w, first, last);
 }
 
 fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
@@ -2161,9 +2169,10 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             const text = try it.str(argv[3]);
             if (normal and printable(text)) {
                 record(w, true);
-                // `tk::EntryInsert`: typed text replaces a selection that holds the caret.
-                if (e.hasSelection() and e.caret >= e.sel_first and e.caret <= e.sel_last) {
-                    deleteChars(w, e.sel_first, e.sel_last);
+                // `tk::EntryInsert`: typed text replaces a selection that
+                // holds the caret. In a ttk entry it replaces each selection.
+                if (e.hasSelection() and (w.class.ttk or (e.caret >= e.sel_first and e.caret <= e.sel_last))) {
+                    deleteSel(w);
                     if (w.life == .dead) return Value.empty;
                 }
                 if (!e.hasSelection() and spell_mod.isSeparator(text)) autocorrect(w);
@@ -2188,7 +2197,7 @@ fn cmdEntry(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
             const text = (clipboard.read(app, a, "STRING") catch return error.OutOfMemory) orelse return Value.empty;
             record(w, false);
             // The paste of Tk on a windowing system other than x11 replaces the selection.
-            if (e.hasSelection()) deleteChars(w, e.sel_first, e.sel_last);
+            if (e.hasSelection()) deleteSel(w);
             if (w.life == .dead) return Value.empty;
             insertChars(w, e.caret, text);
             return Value.empty;
