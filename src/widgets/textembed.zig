@@ -170,6 +170,13 @@ fn findOpt(it: *ztcl.Interp, k: Kind, s: []const u8) ztcl.Error!Opt {
 
 // ---- The list of embeds ----
 
+/// True when the text `w` has an embed of the image `name`.
+pub fn usesImage(w: *Widget, name: []const u8) bool {
+    if (w.class != &text.class or w.data == null) return false;
+    for (text.data(w).embeds.items) |e| if (e.kind == .image and std.mem.eql(u8, e.image, name)) return true;
+    return false;
+}
+
 /// The embed at a position, or null.
 pub fn at(w: *const Widget, p: Pos) ?*Embed {
     for (text.data(w).embeds.items) |e| if (e.pos.eql(p)) return e;

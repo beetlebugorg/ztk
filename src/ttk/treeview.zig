@@ -292,6 +292,16 @@ pub const Data = struct {
     style_indent: ?i32 = null,
 };
 
+/// True when an item of the treeview `w` has the image `name`. Tk does not
+/// count the image of a heading or a tag.
+pub fn usesImage(w: *Widget, name: []const u8) bool {
+    if (w.class != &class or w.data == null) return false;
+    const listHas = @import("../image.zig").listHas;
+    var vi = data(w).items.valueIterator();
+    while (vi.next()) |item| if (listHas(w.app, item.*.image, name)) return true;
+    return false;
+}
+
 pub fn data(w: *const Widget) *Data {
     return @ptrCast(@alignCast(w.data.?));
 }
