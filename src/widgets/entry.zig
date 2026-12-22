@@ -1132,9 +1132,12 @@ fn field(w: *Widget, ch: []const u8, change: []const u8, new: []const u8, index:
 }
 
 /// Runs a script of `scriptOf`: a text, or a list that holds a command
-/// value.
+/// value. An error is finished: its trace is in `last_info`.
 fn evalValue(it: *ztcl.Interp, script: Value) ztcl.Error!Value {
-    if (it.holdsCommandValue(script)) return it.evalScript(try it.heldScript(script));
+    if (it.holdsCommandValue(script)) return it.evalScript(try it.heldScript(script)) catch |e| {
+        if (e == error.TclError) try it.finishError();
+        return e;
+    };
     return it.eval(try it.str(script));
 }
 
@@ -1157,7 +1160,8 @@ pub fn scriptOf(w: *Widget, a: std.mem.Allocator, sl: *const options.Slot, chang
 }
 
 /// Runs a script at the global level and gives its result. An error goes
-/// to the background error handler and gives null.
+/// to the background error handler from the event loop, after the command
+/// of the script that edits, as in wish, and gives null.
 fn evalGlobal(app: *App, script: Value) ?[]const u8 {
     const it = app.it;
     const saved_frame = it.frame;
@@ -1173,7 +1177,7 @@ fn evalGlobal(app: *App, script: Value) ?[]const u8 {
         app.leave();
     }
     const v = evalValue(it, script) catch |e| {
-        app.backgroundError(e);
+        if (e == error.TclError) app.finishedErrorLater();
         return null;
     };
     const s = it.str(v) catch return null;
@@ -1253,7 +1257,9 @@ fn notBoolean(w: *Widget, res: []const u8, r: Reason) void {
     const e = w.app.it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{res});
     if (w.class.ttk and (r == .insert or r == .delete)) {
         if (e == error.TclError) dataOf(w).var_failed = true;
-    } else w.app.backgroundError(e);
+        return;
+    }
+    w.app.backgroundErrorLater(e);
 }
 
 /// Gives the error of the last edit: a trace of `-textvariable`, or the

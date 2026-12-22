@@ -1,0 +1,1 @@
+- **`entry` and `spinbox` validation** (ztk#2503): an error of `-validatecommand` or `-invalidcommand` goes to `bgerror` from the event loop, after the command that edits, as in Tk. A handler that opens a dialog does not run inside `insert`.
