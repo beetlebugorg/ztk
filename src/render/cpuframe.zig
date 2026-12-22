@@ -100,6 +100,7 @@ pub const Back = struct {
             if (!moved) {
                 renderer.sceneDamage(b.quads.items, scene.quads.items, width, height, &damage);
                 renderer.patchDamage(scene.quads.items, patches, width, height, &damage);
+                damage.join();
                 strips = damage;
             }
             if (damage.n == 0) return .{ .damage = damage, .threads = 0 };
@@ -424,4 +425,59 @@ test "cpuframe: a buffer gets the damage of each later frame, or the whole image
     back.drop(gpa);
     _ = try back.draw(gpa, &s, null, &.{});
     try std.testing.expectEqual(@as(u64, 64 * 48), back.copy(buf, &seq, true).pixels());
+}
+
+test "cpuframe: frames of random changes equal a full draw of each scene" {
+    // From a change of one quad to a change of each one, so that the
+    // damage has from one to many rectangles, joined or not, and so that
+    // some rectangles are large enough for the threads of the bands.
+    const gpa = std.testing.allocator;
+    const w = 640;
+    const h = 420;
+    var prng = std.Random.DefaultPrng.init(0x2385);
+    const rnd = prng.random();
+    var back: Back = .{};
+    defer back.deinit(gpa);
+    var s: Scene = .{ .width = w, .height = h, .clear = .{ 1, 1, 1, 1 } };
+    defer s.quads.deinit(gpa);
+    try s.quads.resize(gpa, 150);
+    for (s.quads.items) |*q| q.* = randomQuad(rnd, w, h);
+    const want = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(want);
+    const buf = try gpa.alloc(u8, w * h * 4);
+    defer gpa.free(buf);
+    var seq: u64 = 0;
+    for ([_]usize{ 0, 1, 1, 3, 10, 40, 150, 150, 2, 25, 80, 5 }) |changes| {
+        for (0..changes) |_| s.quads.items[rnd.uintLessThan(usize, s.quads.items.len)] = randomQuad(rnd, w, h);
+        _ = try back.draw(gpa, &s, null, &.{});
+        raster.renderRegionEach(s.quads.items, s.clear, .{}, .{ .width = w, .height = h, .pixels = want }, .{ 0, 0, w, h });
+        try std.testing.expectEqualSlices(u8, want, back.image.?.pixels);
+        _ = back.copy(buf, &seq, true);
+        try std.testing.expectEqualSlices(u8, want, buf);
+    }
+}
+
+/// A box with a radius, a border, and alpha, or a shadow, also over the
+/// edges of the image.
+fn randomQuad(rnd: std.Random, w: i32, h: i32) Quad {
+    var q: Quad = std.mem.zeroes(Quad);
+    q.rect = .{
+        @floatFromInt(rnd.intRangeLessThan(i32, -30, w)),
+        @floatFromInt(rnd.intRangeLessThan(i32, -30, h)),
+        @floatFromInt(rnd.intRangeLessThan(i32, 4, 60)),
+        @floatFromInt(rnd.intRangeLessThan(i32, 4, 40)),
+    };
+    q.clip = .{ 0, 0, @floatFromInt(w), @floatFromInt(h) };
+    q.radii = @splat(rnd.float(f32) * 4);
+    q.fill = .{ rnd.float(f32), rnd.float(f32), rnd.float(f32), 0.3 + 0.7 * rnd.float(f32) };
+    q.fill2 = q.fill;
+    q.params[3] = 1;
+    if (rnd.uintLessThan(u32, 5) == 0) {
+        q.kind = @backingInt(raster.Kind.shadow);
+        q.params[2] = 4;
+    } else {
+        q.border = @splat(@floatFromInt(rnd.uintLessThan(u32, 3)));
+        q.border_color = .{ 0, 0, 0, 0.7 };
+    }
+    return q;
 }
