@@ -177,7 +177,7 @@ pub fn around(
         const r = try inner(w, it, argv);
         if (r) |v| if (it.int(v)) |id| {
             record(w, @intCast(id), .create);
-            if (hist) try history.after(w, it, @intCast(id));
+            if (hist) try history.after(w, it, @intCast(id), true);
         } else |_| {};
         return r;
     }
@@ -199,13 +199,13 @@ pub fn around(
                 var id = try it.int(ends[0]);
                 while (id <= try it.int(ends[1])) : (id += 1) {
                     record(w, @intCast(id), .create);
-                    if (hist) try history.after(w, it, @intCast(id));
+                    if (hist) try history.after(w, it, @intCast(id), true);
                 }
             }
         } else if (conf) {
             for (conf_ids) |v| {
                 record(w, @intCast(try it.int(v)), .config);
-                if (hist) try history.after(w, it, @intCast(try it.int(v)));
+                if (hist) try history.after(w, it, @intCast(try it.int(v)), false);
             }
         }
         return r;
@@ -224,7 +224,7 @@ pub fn around(
     const r = try recorded(w, it, argv, if (hist) ids else &.{}, inner);
     if (!w.alive()) return r;
     for (ids, kinds) |id, k| record(w, id, k);
-    if (hist) for (ids) |id| try history.after(w, it, id);
+    if (hist) for (ids) |id| try history.after(w, it, id, false);
     return r;
 }
 

@@ -3164,3 +3164,29 @@ test "canvas fault: a failed subcommand leaves the history as it is" {
         .{ "catch {.c itemconfigure all -width 3 -capstyle round}; .c history mark d; .c history undo; list [.c itemcget $i -width] [.c history redo] [.c itemcget $i -width] [.c find all]", "1.0 1 3.0 {1 2}" },
     });
 }
+
+test "canvas fault: a script that runs during an undo clears the history" {
+    for ([_][]const u8{ "clear", "off", "undo", "redo", "mark x", "on -limit 1" }) |op| {
+        for ([_][]const u8{ ".c history undo", ".c history undo; .c history redo", ".c itemconfigure 1 -fill blue", ".c create line 1 1 2 2" }) |act| {
+            var h: Harness = undefined;
+            try h.init();
+            defer h.deinit();
+            var buf: [300]u8 = undefined;
+            _ = try h.eval("canvas .c; .c history on; .c create line 0 0 9 9 -fill green; .c create line 0 0 5 5; .c history mark a; .c itemconfigure all -fill red; .c move all 5 5; .c history mark b");
+            _ = try h.eval(try std.fmt.bufPrint(&buf, "set in 0; proc cb args {{if {{$::in}} return; set ::in 1; .c history {s}; set ::in 0}}; trace add execution .c enterstep cb; trace add execution .c enter cb", .{op}));
+            _ = try h.eval(act);
+            _ = try h.eval("trace remove execution .c enter cb; trace remove execution .c enterstep cb");
+            _ = try h.eval(".c history steps; .c history undo; .c history undo; .c history redo; .c history redo; update");
+            // A clear leaves no step.
+            if (std.mem.eql(u8, op, "clear")) try t.expectEqualStrings("{} 0", try h.eval(".c history clear; .c history steps"));
+        }
+    }
+    // A clear in an undo of two items: both go back, and then no step is left.
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; .c create line 0 0 9 9 -fill green; .c create line 0 0 5 5 -fill green; .c history on; .c itemconfigure all -fill red; .c history mark b");
+    _ = try h.eval("proc cb {cmd op} {if {[lindex $cmd 1] eq {coords}} {.c history clear}}; trace add execution .c enter cb");
+    try t.expectEqualStrings("1 green green", try h.eval("list [.c history undo] [.c itemcget 1 -fill] [.c itemcget 2 -fill]"));
+    try t.expectEqualStrings("{} 0", try h.eval("trace remove execution .c enter cb; .c history steps"));
+}
