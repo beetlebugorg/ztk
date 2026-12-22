@@ -10,9 +10,9 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
-const path = @import("../path.zig");
 const items = @import("items.zig");
 const xform = @import("xform.zig");
+const hitshape = @import("hitshape.zig");
 const tags_mod = @import("tags.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
@@ -313,24 +313,13 @@ pub fn findItems(w: *Widget, it: *ztcl.Interp, argv: []const Value, cmd: []const
                     break :blk cs[ci - 1];
                 } else oi6.next() orelse break;
                 if (effState(w, item) == .hidden) continue;
-                const b = itemBox(w, item) orelse continue;
-                const fb = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+                const fb = hitBox(w, item) orelse continue;
                 if (k == 4) {
-                    // A polygon with no outline is its points alone, as
-                    // PolygonToArea of Tk tests the shape.
-                    if (item.type == .polygon and item.style.attr.transform == null) {
-                        const pad = if (item.style.attr.outline != null) shownWidth(w, item) / 2 else 0;
-                        const rr = [4]f64{ r[0] + pad, r[1] + pad, r[2] - pad, r[3] - pad };
-                        const at = item.style.attr;
-                        if (at.smooth != .none and item.coords().len >= 6) {
-                            var sm: std.ArrayListUnmanaged([2]f64) = .empty;
-                            defer sm.deinit(w.app.gpa);
-                            try items.smoothPoints(w.app.gpa, &sm, item.coords(), at.spline_steps, at.smooth == .raw, true);
-                            if (std.mem.sliceAsBytes(sm.items).len > 0 and pointsIn(@as([*]const f64, @ptrCast(sm.items.ptr))[0 .. sm.items.len * 2], rr)) try out.append(a, item);
-                        } else if (pointsIn(item.coords(), rr)) try out.append(a, item);
-                        continue;
-                    }
-                    if (fb[0] >= r[0] and fb[1] >= r[1] and fb[2] <= r[2] and fb[3] <= r[3]) try out.append(a, item);
+                    const in = if (item.style.attr.transform != null) boxIn(fb, r) else switch (item.type) {
+                        .polygon => hitshape.enclosed(w.app.gpa, item, shownWidth(w, item), r),
+                        else => boxIn(fb, r),
+                    };
+                    if (in) try out.append(a, item);
                 } else if (overlaps(w, item, r)) try out.append(a, item);
             }
         },
@@ -365,6 +354,11 @@ fn closest(w: *Widget, all: []const *ItemT, x: f64, y: f64, halo: f64, before: u
         const i = (before + 2 * n - 1 - k) % n;
         const item = all[i];
         if (effState(w, item) == .hidden) continue;
+        // The shape is in its box, less the rounding of the box: an item with
+        // a farther box needs no exact distance.
+        if (item.style.attr.transform == null) if (hitBox(w, item)) |b| {
+            if (items.boxDist(b, x, y) - 1 > @max(best_d, halo)) continue;
+        };
         const dd = itemDist(w, item, x, y);
         if (dd <= halo and best_d > halo) return item;
         if (dd < best_d) {
@@ -398,37 +392,30 @@ fn closestNear(w: *Widget, cands: []const *ItemT, x: f64, y: f64, halo: f64, sta
     return null;
 }
 
-/// True when each point of `c` is in the area `r`.
-fn pointsIn(c: []const f64, r: [4]f64) bool {
-    var i: usize = 0;
-    while (i + 1 < c.len) : (i += 2) {
-        if (c[i] < r[0] or c[i] > r[2] or c[i + 1] < r[1] or c[i + 1] > r[3]) return false;
-    }
-    return c.len >= 2;
+/// The box of an item for the search.
+pub fn hitBox(w: *Widget, item: *ItemT) ?[4]f64 {
+    const b = itemBox(w, item) orelse return null;
+    return .{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
+}
+
+/// True when the box `b` is in the area `r`.
+fn boxIn(b: [4]f64, r: [4]f64) bool {
+    return b[0] >= r[0] and b[1] >= r[1] and b[2] <= r[2] and b[3] <= r[3];
 }
 
 fn overlaps(w: *Widget, item: *ItemT, r: [4]f64) bool {
     if ((item.type == .rectangle or item.type == .oval) and item.style.attr.transform == null) return rectOvalArea(w, item, r) >= 0;
-    const b = itemBox(w, item) orelse return false;
-    // An image covers its box up to its right and bottom edges alone: an
-    // area that only touches an edge misses it (canvImg-8.29, 8.33, 8.37).
+    const b = hitBox(w, item) orelse return false;
+    // An image covers its box up to its edges alone: an area that only
+    // touches an edge misses it (canvImg-8.29, 8.33, 8.37).
     if (item.type == .image) {
-        const f = [4]f64{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) };
-        return r[2] > f[0] and r[0] < f[2] and r[3] > f[1] and r[1] < f[3];
+        return r[2] > b[0] and r[0] < b[2] and r[3] > b[1] and r[1] < b[3];
     }
-    if (@as(f64, @floatFromInt(b[2])) < r[0] or @as(f64, @floatFromInt(b[0])) > r[2] or @as(f64, @floatFromInt(b[3])) < r[1] or @as(f64, @floatFromInt(b[1])) > r[3]) return false;
-    // An area in a polygon overlaps it with no fill too: the polygon is a
-    // shape, and its fill is only its paint.
-    if (item.type == .polygon and item.style.attr.transform == null) {
-        const c = item.coords();
-        var buf: [512][2]f64 = undefined;
-        const m = @min(c.len / 2, buf.len);
-        for (0..m) |k| buf[k] = .{ c[2 * k], c[2 * k + 1] };
-        if (m >= 3 and items.inPolygon(buf[0..m], (r[0] + r[2]) / 2, (r[1] + r[3]) / 2)) return true;
-    }
-    // A line or a polygon: a sample grid of the area must be near the shape.
+    if (b[2] < r[0] or b[0] > r[2] or b[3] < r[1] or b[1] > r[3]) return false;
     switch (item.type) {
-        .line, .polygon, .arc, .oval, .path, .text => {
+        .line, .polygon, .arc, .rectangle, .oval => return hitshape.overlaps(w.app.gpa, item, shownWidth(w, item), r),
+        // A circle around the area must be near the shape.
+        .path, .text => {
             const cx = std.math.clamp((r[0] + r[2]) / 2, r[0], r[2]);
             const cy = std.math.clamp((r[1] + r[3]) / 2, r[1], r[3]);
             const half = @max(r[2] - r[0], r[3] - r[1]) / 2;
@@ -449,7 +436,7 @@ fn rectOvalArea(w: *const Widget, item: *const ItemT, r: [4]f64) i32 {
     const a = &item.style.attr;
     const k = items.corners(item.coords());
     const h: f64 = if (a.outline != null) shownWidth(w, item) / 2 else 0;
-    const hollow = a.fill == null and a.outline != null;
+    const hollow = hitshape.hollow(item);
     if (item.type == .rectangle) {
         if (r[2] <= k[0] - h or r[0] >= k[2] + h or r[3] <= k[1] - h or r[1] >= k[3] + h) return -1;
         if (hollow and r[0] >= k[0] + h and r[1] >= k[1] + h and r[2] <= k[2] - h and r[3] <= k[3] - h) return -1;
@@ -534,16 +521,18 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
     const a = &item.style.attr;
     const wd = shownWidth(w, item);
     switch (item.type) {
-        .rectangle, .oval => {
+        .rectangle => {
             const k = items.corners(c);
             const h = if (a.outline != null) wd / 2 else 0;
-            if (item.type == .rectangle) {
-                const outer = items.boxDist(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, x, y);
-                if (outer > 0 or a.fill != null) return outer;
-                // An empty rectangle: the distance to the outline.
-                const inner = @min(x - (k[0] + h), (k[2] - h) - x, y - (k[1] + h), (k[3] - h) - y);
-                return @max(inner, 0);
-            }
+            const outer = items.boxDist(.{ k[0] - h, k[1] - h, k[2] + h, k[3] + h }, x, y);
+            if (outer > 0 or a.fill != null) return outer;
+            // An empty rectangle: the distance to the outline.
+            const inner = @min(x - (k[0] + h), (k[2] - h) - x, y - (k[1] + h), (k[3] - h) - y);
+            return @max(inner, 0);
+        },
+        .oval => {
+            const k = items.corners(c);
+            const h = if (a.outline != null) wd / 2 else 0;
             const cx = (k[0] + k[2]) / 2;
             const cy = (k[1] + k[3]) / 2;
             const rx = @max((k[2] - k[0]) / 2, 0.5);
@@ -559,56 +548,15 @@ fn localDist(w: *Widget, item: *ItemT, x: f64, y: f64) f64 {
             }
             return edge - h;
         },
-        .line, .polygon => {
-            var best: f64 = std.math.inf(f64);
-            const n = c.len / 2;
-            if (n == 0) return best;
-            var i: usize = 0;
-            while (i + 1 < n) : (i += 1) best = @min(best, items.segDist(x, y, c[2 * i], c[2 * i + 1], c[2 * i + 2], c[2 * i + 3]));
-            if (item.type == .polygon) {
-                best = @min(best, items.segDist(x, y, c[2 * n - 2], c[2 * n - 1], c[0], c[1]));
-                var buf: [512][2]f64 = undefined;
-                const m = @min(n, buf.len);
-                for (0..m) |k| buf[k] = .{ c[2 * k], c[2 * k + 1] };
-                if (a.fill != null and items.inPolygon(buf[0..m], x, y)) return 0;
-                const h = if (a.outline != null) wd / 2 else 0;
-                return @max(best - h, 0);
-            }
-            return @max(best - @max(wd, 1) / 2, 0);
-        },
-        .arc => {
-            if (c.len < 4) return std.math.inf(f64);
-            const k = items.corners(c);
-            var buf: [16384]u8 = undefined;
-            var fba = std.heap.FixedBufferAllocator.init(&buf);
-            var pts: std.ArrayListUnmanaged(path.Pt) = .empty;
-            items.arcPoints(fba.allocator(), &pts, k, a.start, a.extent, 1, 1, 0, 0) catch return std.math.inf(f64);
-            if (a.arc_style == .pieslice) pts.append(fba.allocator(), .{ .x = @floatCast((k[0] + k[2]) / 2), .y = @floatCast((k[1] + k[3]) / 2) }) catch {};
-            const n = pts.items.len;
-            var best: f64 = std.math.inf(f64);
-            const closed = a.arc_style != .arc;
-            for (0..n) |i| {
-                if (i + 1 == n and !closed) break;
-                const p0 = pts.items[i];
-                const p1 = pts.items[(i + 1) % n];
-                best = @min(best, items.segDist(x, y, p0.x, p0.y, p1.x, p1.y));
-            }
-            if (closed and a.fill != null) {
-                var poly: [1024][2]f64 = undefined;
-                const m = @min(n, poly.len);
-                for (0..m) |i| poly[i] = .{ pts.items[i].x, pts.items[i].y };
-                if (items.inPolygon(poly[0..m], x, y)) return 0;
-            }
-            return @max(best - (if (a.outline != null) wd / 2 else 0), 0);
-        },
+        .line, .polygon, .arc => return hitshape.dist(w.app.gpa, item, wd, x, y),
         .path => return @import("pathitem.zig").dist(w.app.gpa, item, wd, x, y),
         .text => {
             const q = textFrame(item, x, y);
             return @import("extent.zig").textDist(w, item, q[0], q[1]);
         },
         else => {
-            const b = itemBox(w, item) orelse return std.math.inf(f64);
-            return items.boxDist(.{ @floatFromInt(b[0]), @floatFromInt(b[1]), @floatFromInt(b[2]), @floatFromInt(b[3]) }, x, y);
+            const b = hitBox(w, item) orelse return std.math.inf(f64);
+            return items.boxDist(b, x, y);
         },
     }
 }
