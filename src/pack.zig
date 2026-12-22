@@ -668,10 +668,10 @@ fn placeWidget(it: *ztcl.Interp, app: *App, w: *Widget, o: Opts, anchor_widget: 
     const container = o.in orelse if (anchor_widget.*) |aw| entryOf(aw).?.in else if (entryOf(w)) |e| (if (e.managed and w.manager == &manager) e.in else w.parent.?) else w.parent.?;
     if (it.tcl9()) {
         if (container == w) return it.fail("can't pack \"{s}\" inside itself", .{w.path});
-        if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack \"{s}\" inside \"{s}\"", .{ w.path, container.path });
+        if (!grid.canHold(container, w)) return it.fail("can't pack \"{s}\" inside \"{s}\"", .{ w.path, container.path });
     }
     if (container == w) return it.fail("can't pack {s} inside itself", .{w.path});
-    if (!grid.isDescendant(container, w.parent.?)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
+    if (!grid.canHold(container, w)) return it.fail("can't pack {s} inside {s}", .{ w.path, container.path });
     if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
     // The old manager lets go first, so a container that it leaves empty can change its manager.
     if (w.manager) |m| if (m != &manager) m.forget(w);

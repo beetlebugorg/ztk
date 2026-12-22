@@ -787,6 +787,12 @@ fn isRelative(s: []const u8) bool {
     return s.len == 1 and (s[0] == '-' or s[0] == 'x' or s[0] == '^');
 }
 
+/// True when `c` can have the content `w`: it is the parent of `w` or a
+/// widget under the parent, in the same toplevel.
+pub fn canHold(c: *const Widget, w: *const Widget) bool {
+    return isDescendant(c, w.parent orelse return false) and @constCast(c).toplevel() == @constCast(w).toplevel();
+}
+
 pub fn isDescendant(w: *const Widget, of: *const Widget) bool {
     var x: ?*const Widget = w;
     while (x) |p| : (x = p.parent) if (p == of) return true;
@@ -913,7 +919,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         if (s[0] != '.') continue;
         const w = app.find(s).?;
         if (w == container) return it.fail("window can't be managed in itself", .{});
-        if (!isDescendant(container, w.parent.?) or container.toplevel() != w.toplevel()) {
+        if (!canHold(container, w)) {
             if (it.tcl9()) return it.fail("can't put \"{s}\" inside \"{s}\"", .{ w.path, container.path });
             return it.fail("can't put {s} inside {s}", .{ w.path, container.path });
         }

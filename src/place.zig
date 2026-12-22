@@ -326,10 +326,10 @@ fn parseFloat(text: []const u8) ?f64 {
 fn checkIn(it: *ztcl.Interp, w: *Widget, c: *Widget) ztcl.Error!void {
     if (it.tcl9()) {
         if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place \"{s}\" relative to itself", .{w.path});
-        if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place \"{s}\" relative to \"{s}\"", .{ w.path, c.path });
+        if (!grid.canHold(c, w)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place \"{s}\" relative to \"{s}\"", .{ w.path, c.path });
     }
     if (c == w) return options.failCode(it, "TK GEOMETRY LOOP", null, "can't place {s} relative to itself", .{w.path});
-    if (!grid.isDescendant(c, w.parent.?)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
+    if (!grid.canHold(c, w)) return options.failCode(it, "TK GEOMETRY HIERARCHY", null, "can't place {s} relative to {s}", .{ w.path, c.path });
     // A management loop: the container is placed by this widget.
     if (layout.wouldLoop(w, c)) return layout.failLoop(it, w, c);
 }
