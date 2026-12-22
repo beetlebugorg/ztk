@@ -1,0 +1,12 @@
+# The parts of ztk.wasm that load at their first use (tools/wasm-split.zig,
+# ztk#845), in the order of the enum Part of src/parts.zig.
+#
+# terminal: ztk::terminal and ztcl::vt. The end of an interpreter calls
+# vt.release, also with no terminal, so it stays.
+part terminal
+seed terminal.
+seed term.
+seed vt.
+seed kitty.
+keep vt.release
+guard vt.install web.guardInstall

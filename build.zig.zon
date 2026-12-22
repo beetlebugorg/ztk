@@ -41,6 +41,8 @@
         "tools/prim-gen",
         "tools/emoji-gen",
         "tools/api-gen",
+        "tools/wasm-split.zig",
+        "tools/wasm-parts.txt",
         "LICENSE",
         "README.md",
     },

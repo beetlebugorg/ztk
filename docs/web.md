@@ -284,6 +284,25 @@ pub fn build(b: *std.Build) void {
 
 `ztk.wasm` is 10.9 MB: 3.8 MB with `gzip -9` and 2.9 MB with brotli at level 11 (2026-12-21, Zig 0.17.0). It builds in ReleaseSmall with LTO, and its fonts are files that the page fetches. The pixel loops of the CPU renderer stay in ReleaseFast. The tool `wasm-pack` of ztcl then writes the numbers of the code in their shortest form, which takes 0.46 MB off the file and changes no instruction. `tools/wasm-size.tcl report` prints the sizes of a build, and `tools/web-bench.mjs` times its frames.
 
+`zig build wasm-split` builds the same module in parts, into `zig-out/web-split`: a smaller `ztk.wasm`, and `parts/terminal-HASH.wasm` with `ztk::terminal` and `ztcl::vt`. The page fetches the part at its first use, so a page with no terminal downloads less:
+
+| File | Bytes | `gzip -9` | brotli 11 |
+|---|---|---|---|
+| `ztk.wasm`, one file | 10,863,970 | 3,861,834 | 2,866,005 |
+| `ztk.wasm`, in parts | 10,192,023 | 3,640,683 | 2,697,429 |
+| `parts/terminal-HASH.wasm` | 741,525 | 234,001 | 189,680 |
+
+Measured on 2026-12-22 with Zig 0.17.0 on Linux x86_64.
+
+- `ztk bundle --target web` takes the module in parts from the [runtime](runtimes.md) `web`, after `ztk runtime install web`, and its zip has the folder `parts/`. Serve this folder next to the module. With no such runtime, it takes the one file of the release archive. `ztk bundle --target wasm` writes one file, so it takes the whole module.
+- With JSPI, a command that needs the part waits for it. A synchronous `eval` of the page cannot wait: before the part is there, `ztk::terminal` and `package require ztcl::vt` give an error of Tcl. Use `evalAsync`.
+- With no JSPI, and with `loop: false`, the page fetches each part before the start. An `Interp` takes the parts with `await interp.loadParts()`.
+- When the file does not come, the command gives an error of Tcl, and the next use tries again.
+
+`tests/web-split.sh` compares the two forms in Chromium and Firefox. It was not run in Safari.
+
+In the `build.zig` of a package, `ztk.webSplit(b, web, .{ .extensions = ext })` gives the folder of the module in parts (`-Dsplit` of `examples/web-extension`).
+
 A build with `-Ddrop` leaves out the features that a page does not use ([Strip a program](https://github.com/beetlebugorg/ztcl/blob/main/docs/strip.md)).
 
 ## Build it yourself

@@ -2,6 +2,7 @@
 //! build: `zig build` writes zig-out/web/ztk.wasm with `demo::twice`,
 //! and `ztk.js`, `webgpu.js`, and the fonts. `-Dnone` builds the module
 //! with no extensions, the same file as `zig build wasm` of ztk.
+//! `-Dsplit` writes the module in parts, with the folder parts/.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 const std = @import("std");
@@ -17,6 +18,11 @@ pub fn build(b: *std.Build) void {
         .optimize = web.optimize,
         .imports = &.{.{ .name = "ztcl", .module = web.ztcl }},
     });
-    const wasm = ztk.webWasm(b, web, .{ .extensions = if (none) null else ext });
+    const opts: ztk.WasmOptions = .{ .extensions = if (none) null else ext };
+    if (b.option(bool, "split", "Write the module in parts") orelse false) {
+        b.getInstallStep().dependOn(&b.addInstallDirectory(.{ .source_dir = ztk.webSplit(b, web, opts), .install_dir = .prefix, .install_subdir = "web" }).step);
+        return;
+    }
+    const wasm = ztk.webWasm(b, web, opts);
     b.getInstallStep().dependOn(ztk.installWeb(b, web, wasm, "web"));
 }

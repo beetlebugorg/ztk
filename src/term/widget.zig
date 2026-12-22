@@ -1156,7 +1156,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
 }
 
 pub fn register(app: *App) !void {
-    try app.it.register("ztk::terminal", widget.classCommand(&class));
+    try app.it.register("ztk::terminal", @import("../parts.zig").command(.terminal, widget.classCommand(&class)));
     try app.classes.put(app.gpa, "ztk::terminal", &class);
     // The keys that the bindings of `all` take (focus traversal) go to
     // the program. The class binding ends the event.

@@ -2429,8 +2429,8 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
         try err.writeAll("give --force to write the zip with the findings\n");
         return 1;
     }
-    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files) orelse return 1;
-    const dir = std.fs.path.dirname(m.base_path) orelse ".";
+    const m = try wasmModule(io, a, err, o.runner, o.allow, o.tcl, o.limits, files, true) orelse return 1;
+    const dir = m.dir;
     var entries: std.ArrayList(ztcl.zipwrite.Entry) = .empty;
     const at = struct {
         fn f(al: std.mem.Allocator, n: []const u8, file: []const u8) ![]const u8 {
@@ -2466,6 +2466,15 @@ fn webZip(io: Io, a: std.mem.Allocator, env: *const std.process.Environ.Map, err
             else => |x| return x,
         };
         try entries.append(a, .{ .name = try at(a, name, file), .data = bytes });
+    }
+    // The parts of the module, which the page loads at their first use.
+    for (m.parts) |file| {
+        const from = try std.fs.path.join(a, &.{ std.fs.path.dirname(m.base_path) orelse ".", "parts", file });
+        const bytes = Io.Dir.cwd().readFileAlloc(io, from, a, .limited(16 << 20)) catch |e| {
+            try err.print("ztk bundle: {s}: {s}: a part of the module\n", .{ from, @errorName(e) });
+            return 1;
+        };
+        try entries.append(a, .{ .name = try at(a, name, try std.fmt.allocPrint(a, "parts/{s}", .{file})), .data = bytes });
     }
     for (web_fonts) |font| {
         const from = try std.fs.path.join(a, &.{ dir, "fonts", font });
@@ -2517,7 +2526,11 @@ pub const web_optional = [_][]const u8{ "ztcl-thread-worker.mjs", "ztcl-async.wa
 /// page mounts it at `//zipfs:/app` (src/web.zig, web/ztk.js). The base
 /// is `--runner`, or the `ztk.wasm` of the web build next to this
 /// program (`webDirs`).
-const WasmModule = struct { bytes: []u8, base_path: []const u8 };
+///
+/// `dir` has the other files of the web build. With the module in parts
+/// (ztk#845), `parts` has the paths of their files, in `parts/` next to
+/// the module.
+const WasmModule = struct { bytes: []u8, base_path: []const u8, dir: []const u8, parts: []const []const u8 };
 
 /// The folders where the web build of ztk (`ztk.wasm`, `ztk.js`,
 /// `webgpu.js`, and `fonts/`) can be, from the folder of this program:
@@ -2532,20 +2545,48 @@ pub fn webDirs(a: std.mem.Allocator, exe_dir: []const u8) ![3][]const u8 {
     };
 }
 
+/// `ztk.wasm` of the installed runtime `web` that has the module in parts
+/// next to it: lib/ztk/runtime/web/, or the cache of the user. It starts
+/// no download.
+fn splitRuntime(io: Io, a: std.mem.Allocator) !?[]const u8 {
+    const exe = try std.process.executableDirPathAlloc(io, a);
+    var list: [2]?[]const u8 = .{ try std.fs.path.join(a, &.{ exe, "..", "lib", "ztk", "runtime", "web", "ztk.wasm" }), null };
+    if (rt.env) |env| if (runtimes.find("web")) |web| {
+        list[1] = try runtimes.cachedPath(a, env, web);
+    };
+    for (list) |entry| {
+        const p = entry orelse continue;
+        const split = try std.fs.path.join(a, &.{ std.fs.path.dirname(p) orelse ".", "split", "ztk.wasm" });
+        if (runtimes.exists(io, p) and runtimes.exists(io, split)) return p;
+    }
+    return null;
+}
+
 /// `ztk.wasm` of `runner`, of the first folder of `webDirs` that has
 /// one, or of the runtime `web`, with the app of `files` in its bundle
-/// slot. Null after an error.
-fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File) !?WasmModule {
+/// slot. Null after an error. With `in_parts` (a zip of `--target web`),
+/// it takes the module in parts, `split/ztk.wasm`, of the installed
+/// runtime `web` first (ztk#845): a release archive has only the one
+/// file. A module for `--target wasm` is one file, so it is always whole.
+fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, files: []const appbin.File, in_parts: bool) !?WasmModule {
     const wb = ztcl.wasmbundle;
     // The web build next to this program, then the runtime `web`
     // (`runtimePath`): lib/ztk/runtime/web/, the cache of the user, or a
     // download (ztk#1370).
-    const base_path = runner orelse blk: {
+    const whole = runner orelse blk: {
+        if (in_parts) if (try splitRuntime(io, a)) |p| break :blk p;
         for (try webDirs(a, try std.process.executableDirPathAlloc(io, a))) |d| {
             const p = try std.fs.path.join(a, &.{ d, "ztk.wasm" });
             if (Io.Dir.cwd().access(io, p, .{})) |_| break :blk p else |_| {}
         }
         break :blk try runtimePath(io, a, "web", "ztk.wasm", null);
+    };
+    const dir = std.fs.path.dirname(whole) orelse ".";
+    const base_path = blk: {
+        if (runner != null or !in_parts) break :blk whole;
+        const p = try std.fs.path.join(a, &.{ dir, "split", "ztk.wasm" });
+        Io.Dir.cwd().access(io, p, .{}) catch break :blk whole;
+        break :blk p;
     };
     const base = Io.Dir.cwd().readFileAlloc(io, base_path, a, .limited(64 << 20)) catch |e| {
         if (runner == null) {
@@ -2559,6 +2600,11 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         }
         return null;
     };
+    const names = try webzip.partNames(a, base);
+    if (names.len > 0 and !in_parts) {
+        try err.print("ztk bundle: {s}: this module is in parts, and --target wasm writes one file: give the whole ztk.wasm with --runner\n", .{base_path});
+        return null;
+    }
     const zip = appbin.payloadFor(a, files, allow, null, tcl, limits) catch |e| {
         try err.print("ztk bundle: {s}\n", .{appbin.describe(e)});
         return null;
@@ -2574,12 +2620,12 @@ fn wasmModule(io: Io, a: std.mem.Allocator, err: *Io.Writer, runner: ?[]const u8
         } });
         return null;
     };
-    return .{ .bytes = module, .base_path = base_path };
+    return .{ .bytes = module, .base_path = base_path, .dir = dir, .parts = names };
 }
 
 fn wasmBundle(io: Io, a: std.mem.Allocator, err: *Io.Writer, out_path: []const u8, runner: ?[]const u8, allow: []const u8, tcl: TclVersion, limits: []const u8, paths: []const []const u8) !u8 {
     const files = try collect(io, a, paths);
-    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files) orelse return 1;
+    const m = try wasmModule(io, a, err, runner, allow, tcl, limits, files, false) orelse return 1;
     const base_path = m.base_path;
     const module = m.bytes;
     if (!try makeParent(io, err, out_path)) return 1;
