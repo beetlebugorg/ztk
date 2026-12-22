@@ -211,10 +211,11 @@ pub const Data = struct {
     create_idle: ?u64 = null,
     /// The state of `sync` and `pendingsync`.
     sync: textsync.State = .{},
-    /// The counts of `<<Modified>>` and `<<UndoStack>>` that the idle call
-    /// `events_idle` sends.
-    idle_events: [2]u8 = .{ 0, 0 },
-    events_idle: ?u64 = null,
+    /// The idle calls that send `<<Modified>>` and `<<UndoStack>>`, in
+    /// their order.
+    idle_events: std.ArrayListUnmanaged(QueuedEvent) = .empty,
+    /// The index of the first event of `idle_events` that is not sent.
+    idle_sent: usize = 0,
     /// The script gave a line to `-startline` and to `-endline`, and the
     /// lines of the view when the options last showed them.
     lines_set: [2]bool = .{ false, false },
@@ -564,8 +565,10 @@ fn deinit(w: *Widget) void {
     d.trace.deinit(w);
     textembed.deinit(w, sh.peers.items.len == 1);
     textsync.deinit(w);
-    if (d.events_idle) |id| _ = w.app.loop.cancel(id);
-    d.events_idle = null;
+    for (d.idle_events.items[d.idle_sent..]) |q| _ = w.app.loop.cancel(q.id);
+    d.idle_events.deinit(gpa);
+    d.idle_events = .empty;
+    d.idle_sent = 0;
     if (d.pick_idle) |id| _ = w.app.loop.cancel(id);
     d.pick_idle = null;
     if (std.mem.indexOfScalar(*Widget, sh.peers.items, w)) |i| _ = sh.peers.orderedRemove(i);
@@ -1026,6 +1029,7 @@ fn countEdit(w: *Widget) void {
 }
 
 const IdleEvent = enum { modified, undo_stack };
+const QueuedEvent = struct { id: u64, ev: IdleEvent };
 
 /// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w` from an
 /// idle call of the peer, which its destroy cancels.
@@ -1035,22 +1039,28 @@ fn idleEvent(w: *Widget, ev: IdleEvent) void {
         // or <<UndoStack>> (generic/tkText.c of Tk 8.6.16, #1105).
         p.has_window = true;
         const d = rawData(p);
-        d.idle_events[@backingInt(ev)] +|= 1;
-        if (d.events_idle == null) d.events_idle = w.app.loop.addNativeIdle(sendIdleEvents, p) catch null;
+        d.idle_events.ensureUnusedCapacity(w.app.gpa, 1) catch return;
+        const id = w.app.loop.addNativeIdle(sendIdleEvent, p) catch return;
+        d.idle_events.appendAssumeCapacity(.{ .id = id, .ev = ev });
     }
 }
 
-fn sendIdleEvents(ctx: ?*anyopaque) void {
+/// Sends the first event of the queue: the idle calls run in the order
+/// in which they were added.
+fn sendIdleEvent(ctx: ?*anyopaque) void {
     const w: *Widget = @ptrCast(@alignCast(ctx.?));
     const d = rawData(w);
-    d.events_idle = null;
-    const counts = d.idle_events;
-    d.idle_events = .{ 0, 0 };
-    const names = [_][]const u8{ "Modified", "UndoStack" };
-    for (counts, names) |c, name| for (0..c) |_| {
-        if (!w.alive()) return;
-        w.app.virtualEvent(w, name);
-    };
+    const list = &d.idle_events;
+    if (d.idle_sent == list.items.len) return;
+    const q = list.items[d.idle_sent];
+    d.idle_sent += 1;
+    // The sent events go when they are half of the list, so a queue of
+    // many events costs no move of the list for each one.
+    if (d.idle_sent * 2 >= list.items.len) {
+        list.replaceRangeAssumeCapacity(0, d.idle_sent, &.{});
+        d.idle_sent = 0;
+    }
+    w.app.virtualEvent(w, if (q.ev == .modified) "Modified" else "UndoStack");
 }
 
 /// The position of the undo stack of `w`, for a document (undo.zig).
