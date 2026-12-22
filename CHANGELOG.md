@@ -64,6 +64,7 @@ The WebGL 2 and WebGPU renderers of the web build draw only the part of the fram
 - **Trusted people:** `.github/VOUCHED.td` lists the people whom the owner trusts, in the format of vouch. Work on an issue from a vouched person starts with no approval of the owner. `tools/vouch.tcl` reads and writes the list.
 - **A web build of ztk with native commands, from a package by URL:** the package now has `web/ztk.js` and `web/webgpu.js`, which `installWeb` copies. A web build that links a libc no longer compiles the code of the package downloads, which needs threads.
 - **A child interpreter with Tk takes about 12% less memory** (ztk#2449): ztk builds on ztcl 1.0.0-beta.27, with its sub-pages and proc templates. With 10 children in frames of the parent (`safe::loadTk`), each child adds 1078 KB of private dirty memory in place of 1222 KB, and with 30 children 989 KB in place of 1102 KB (ReleaseFast with ztcl 6ae8eceb, Linux x86_64 container with 4 CPUs, 2026-12-21).
+- **A path of a canvas after a change of its points** (ztk#2491): `CANVAS path data`, `itemcget -d`, and `snap` after a `coords` with another count of points no longer damage the memory of the program, which could stop it.
 
 ## v1.0.0-beta.26 (2026-12-21)
 

@@ -209,9 +209,12 @@ pub const Extra = struct {
     /// The segments of a path item (`pathdata.zig`). Their points are
     /// the coordinates of the item: `pathSegs` gives them in step.
     segs: []pathdata.Seg = &.{},
+    /// The allocator of the canvas. It owns the fields above, so that
+    /// `pathSegs` needs none from its caller, which often has an arena.
+    gpa: std.mem.Allocator,
 };
 
-const no_extra: Extra = .{};
+const no_extra: Extra = .{ .gpa = std.mem.Allocator.failing };
 
 pub fn hasExtra(t: items.Type) bool {
     return switch (t) {
@@ -275,18 +278,19 @@ pub const ItemT = struct {
 
     /// The segments of a path item with the points of its coordinates.
     /// After a change of the count of the coordinates (`insert`,
-    /// `dchars`, `coords`), the path becomes the lines through them.
-    pub fn pathSegs(it: *ItemT, gpa: std.mem.Allocator) []pathdata.Seg {
+    /// `dchars`, `coords`), the path becomes the lines through them. The item
+    /// keeps the slice, so the caller does not free it.
+    pub fn pathSegs(it: *ItemT) []pathdata.Seg {
         const e = it.extra orelse return &.{};
         const c = it.coords();
         if (pathdata.pointCount(e.segs) * 2 != c.len) {
             const n = c.len / 2;
-            const segs = gpa.alloc(pathdata.Seg, n) catch return &.{};
+            const segs = e.gpa.alloc(pathdata.Seg, n) catch return &.{};
             for (segs, 0..) |*s, i| {
                 const p: pathdata.P = .{ c[2 * i], c[2 * i + 1] };
                 s.* = if (i == 0) .{ .move = p } else .{ .line = p };
             }
-            gpa.free(e.segs);
+            e.gpa.free(e.segs);
             e.segs = segs;
         }
         pathdata.setPoints(e.segs, c);

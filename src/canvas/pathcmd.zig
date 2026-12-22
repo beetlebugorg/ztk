@@ -129,7 +129,7 @@ fn reverse(w: *Widget, it: *ztcl.Interp, item: *ItemT) ztcl.Error!void {
     const gpa = w.app.gpa;
     switch (item.type) {
         .path => {
-            const r = pathdata.reverse(gpa, item.pathSegs(gpa)) catch return error.OutOfMemory;
+            const r = pathdata.reverse(gpa, item.pathSegs()) catch return error.OutOfMemory;
             errdefer gpa.free(r);
             const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(r));
             pathdata.points(r, pts);

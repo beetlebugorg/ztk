@@ -19,7 +19,7 @@ pub const tolerance = 0.1;
 
 /// The flattened subpaths of a path item. The caller frees them.
 pub fn flat(gpa: std.mem.Allocator, item: *ItemT, tol: f64) !pathdata.Flat {
-    return pathdata.flatten(gpa, item.pathSegs(gpa), tol);
+    return pathdata.flatten(gpa, item.pathSegs(), tol);
 }
 
 /// The box of the points of the flattened subpaths.
@@ -83,7 +83,7 @@ pub fn segsOf(gpa: std.mem.Allocator, item: *ItemT) !?[]pathdata.Seg {
     var out: std.ArrayListUnmanaged(pathdata.Seg) = .empty;
     errdefer out.deinit(gpa);
     switch (item.type) {
-        .path => try out.appendSlice(gpa, item.pathSegs(gpa)),
+        .path => try out.appendSlice(gpa, item.pathSegs()),
         .line, .polygon => {
             if (c.len < 4) return null;
             if (a.smooth != .none and c.len >= 6) {

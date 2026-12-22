@@ -186,7 +186,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
                 c[i + 1] = oy + (c[i + 1] - oy) * sy;
             }
             // The radii of each arc of a path scale with it.
-            if (item.type == .path) for (item.pathSegs(w.app.gpa)) |*sg| if (sg.* == .arc) {
+            if (item.type == .path) for (item.pathSegs()) |*sg| if (sg.* == .arc) {
                 sg.arc.rx *= @abs(sx);
                 sg.arc.ry *= @abs(sy);
                 if (sx * sy < 0) sg.arc.sweep = !sg.arc.sweep;
@@ -208,7 +208,7 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
             }
             spin.item(item, center);
             // The axis of each arc of a path turns with it.
-            if (item.type == .path) for (item.pathSegs(w.app.gpa)) |*sg| if (sg.* == .arc) {
+            if (item.type == .path) for (item.pathSegs()) |*sg| if (sg.* == .arc) {
                 sg.arc.rot -= angle;
             };
             touch(w, item);
