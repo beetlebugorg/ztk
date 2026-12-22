@@ -469,3 +469,16 @@ test "panedwindow: the messages of Tk 9.1 for a bad pane and a bad distance (ztk
     // notebook-1.3 of ttk/notebook.test of Tk 9.1.
     try t.expectEqualStrings("cannot add \".nb.t\" as content of \".nb\"", try h.evalError("ttk::notebook .nb; toplevel .nb.t; .nb add .nb.t"));
 }
+
+test "panedwindow: -proxyrelief takes its empty default back at each level (ztk#2480)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("panedwindow .p");
+    for ([_]bool{ false, true }) |nine| {
+        if (nine) try h.it.setTclVersion(.v9_1);
+        // The body and the cleanup of panedwindow-1.23 of panedwindow.test.
+        try t.expectEqualStrings("groove groove", try h.eval(".p configure -proxyrelief groove; list [lindex [.p configure -proxyrelief] 4] [.p cget -proxyrelief]"));
+        try t.expectEqualStrings("", try h.eval(".p configure -proxyrelief [lindex [.p configure -proxyrelief] 3]; .p cget -proxyrelief"));
+    }
+}

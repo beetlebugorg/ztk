@@ -67,7 +67,7 @@ pub const specs = [_]Spec{
     .{ .name = "-orient", .db_name = "orient", .db_class = "Orient", .type = .word, .default = "horizontal", .words = &orient_words },
     .{ .name = "-proxybackground", .db_name = "proxyBackground", .db_class = "ProxyBackground", .type = .color, .allow_empty = true },
     .{ .name = "-proxyborderwidth", .db_name = "proxyBorderWidth", .db_class = "ProxyBorderWidth", .type = .pixels, .keep_text = true, .default = "2" },
-    .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat", .empty9 = true, .listed_default = "" },
+    .{ .name = "-proxyrelief", .db_name = "proxyRelief", .db_class = "Relief", .type = .relief, .default = "flat", .allow_empty = true, .listed_default = "" },
     .{ .name = "-relief", .db_name = "relief", .db_class = "Relief", .type = .relief, .default = "flat" },
     .{ .name = "-sashcursor", .db_name = "sashCursor", .db_class = "Cursor", .type = .cursor, .allow_empty = true },
     .{ .name = "-sashpad", .db_name = "sashPad", .db_class = "SashPad", .type = .pixels, .default = "0" },
