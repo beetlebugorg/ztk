@@ -197,6 +197,11 @@ proc tcltest::test {name desc args} {
         return -code error {wrong # args: should be "test name desc ?options?"}
     }
     set why [tt_blocked $constraints]
+    # A run with real windows in a locked session (tksuite.tcl): the
+    # system gives no window the focus and keeps no stacking order.
+    if {$why eq "" && [info exists ::env(ZTK_SUITE_LOCKED)] && [regexp -nocase {focus|stackorder} "$desc $body"]} {
+        set why "locked session"
+    }
     if {$why ne ""} { tt_note skip $name $why; return }
     if {![info exists ::tcltest::match($match)]} { tt_note skip $name "match:$match"; return }
     set t [list setup $setup cleanup $cleanup result $result codes $codes ecode $ecode match $match]

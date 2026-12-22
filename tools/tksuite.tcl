@@ -23,6 +23,15 @@
 #   -o  Writes a head with the date and the commit of the run, then one
 #       line for each file: `file<TAB>total<TAB>pass<TAB>fail
 #       <TAB>skip<TAB>blocked<TAB>status`.
+#   With win32 on a Windows host, winWm.test and wm.test run with real
+#       windows, with no --headless: a test that only the headless model
+#       passes tests nothing of Windows. They run one at a time, after
+#       the other files, as they move the focus of the desktop. In a
+#       locked session the tests of the focus and of the stacking order
+#       skip, with the reason. A host with no desktop session (a service,
+#       CI) runs them headless and says so; that run writes no record
+#       (-o, -p). The line of each file and the head of -o name the
+#       files with real windows.
 #   -p  Writes one line for each test: `file<TAB>kind<TAB>name<TAB>detail`.
 #       The kind is pass, fail, or skip. The detail is the constraint of
 #       a skip, or the codes and the start of the results of a failure.
@@ -76,6 +85,29 @@ while {[llength $argv] && [string match -* [lindex $argv 0]]} {
     set argv [lrange $argv 2 end]
 }
 if {[file pathtype $ztk] ne "absolute"} {set ztk [file join [pwd] $ztk]}
+
+# The files that run with real windows (win32 on Windows), and the state
+# of the desktop: open, locked, or none. A service or a CI job runs in a
+# session with no SESSIONNAME.
+set realFiles {}
+set desktop none
+if {$ws eq "win32" && $tcl_platform(platform) eq "windows"} {
+    set realFiles {winWm.test wm.test}
+    if {[info exists env(SESSIONNAME)] && $env(SESSIONNAME) ne ""} {
+        set desktop open
+        # The input desktop of a locked session is the one of the lock
+        # screen: OpenInputDesktop or SwitchDesktop fails.
+        set ps {Add-Type -Name D -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr OpenInputDesktop(uint f, bool i, uint a); [DllImport("user32.dll")] public static extern bool SwitchDesktop(IntPtr h); [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr h);'; $h = [W.D]::OpenInputDesktop(0, $false, 0x100); if ($h -eq [IntPtr]::Zero) { 'locked' } elseif ([W.D]::SwitchDesktop($h)) { 'open' } else { 'locked' }}
+        if {[catch {exec powershell -NoProfile -NonInteractive -Command $ps} l] || [string trim $l] ne "open"} {
+            set desktop locked
+        }
+    }
+}
+# The way each file ran: real or headless.
+array set mode {}
+proc isReal {f} {
+    expr {$f in $::realFiles && $::desktop ne "none"}
+}
 # Each tag: the commit, the git tree of the tests folder, the file of
 # the wish counts, the Tcl release of ztk, and the name of the release.
 set tags {
@@ -170,7 +202,13 @@ proc runFile {f} {
     # The tests of a second app (setupbg of constraints.tcl) start the
     # program `bg` of the run: ztk with the same flags on the same
     # headless display, a folder of ZTK_HEADLESS_DISPLAY.
-    set flags [list --headless --test-commands --clock real --windowingsystem $ws --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
+    set flags [list --test-commands --clock real --windowingsystem $ws --tcl $tclmode --allow package,clock,event,env,interp,exec,socket]
+    if {[isReal $f]} {
+        set ::mode($f) real
+    } else {
+        set flags [linsert $flags 0 --headless]
+        set ::mode($f) headless
+    }
     set disp [file join $::dispdir [incr ::dispn]]
     file mkdir $disp
     set bgenv {}
@@ -184,6 +222,7 @@ proc runFile {f} {
         puts $fd [join [list [file normalize $ztk] {*}$flags] \n]
         close $fd
         set bgenv [list ZTK_TEST_BG_ARGS=$args]
+        if {$::mode($f) eq "real" && $::desktop eq "locked"} {lappend bgenv ZTK_SUITE_LOCKED=1}
     } else {
         set bg [file join $::dispdir $::dispn.sh]
         set fd [open $bg w]
@@ -219,6 +258,7 @@ proc pump {ch out n dir} {
     close $rcf
     file delete -force -- $dir
     incr running -1
+    set ::realRunning 0
     startNext
 }
 
@@ -226,11 +266,23 @@ proc pump {ch out n dir} {
 set null [expr {$tcl_platform(platform) eq "windows" ? "NUL" : "/dev/null"}]
 set queue $argv
 set running 0
+# A file with real windows starts when no other file runs, and no other
+# file starts while it runs: two of them would take the focus from each
+# other.
+set realRunning 0
 proc startNext {} {
-    global queue running jobs
-    while {$running < $jobs && [llength $queue]} {
-        set f [lindex $queue 0]
-        set queue [lrange $queue 1 end]
+    global queue running jobs realRunning
+    while {$running < $jobs && [llength $queue] && !$realRunning} {
+        set k -1
+        foreach f $queue {
+            incr k
+            if {![isReal $f]} break
+        }
+        if {[isReal $f]} {
+            if {$running > 0} break
+            set realRunning 1
+        }
+        set queue [lreplace $queue $k $k]
         incr running
         runFile $f
     }
@@ -240,6 +292,19 @@ set finished 0
 startNext
 if {!$finished} {vwait finished}
 
+# A run that wanted real windows and had no desktop writes no record.
+set fell {}
+foreach f $argv {
+    if {$f in $realFiles && $desktop eq "none"} {lappend fell $f}
+}
+if {[llength $fell]} {
+    puts "no desktop session: [join $fell {, }] ran headless"
+    if {$log ne "" || $plog ne ""} {
+        puts "the record (-o, -p) is not written: it holds the runs with real windows"
+        set log ""
+        set plog ""
+    }
+}
 if {$log ne ""} {
     set lg [open $log w]
     # The head gives the date and the commit of the run, for
@@ -249,6 +314,14 @@ if {$log ne ""} {
     puts $lg "# The result of each test file of $tkname on ztk: file, total, pass,"
     puts $lg "# fail, skip, blocked, status. Made by `tools/tksuite.tcl -o` on"
     puts $lg "# [clock format [clock seconds] -format %Y-%m-%d] at commit $commit, on $::tcl_platform(os) $::tcl_platform(machine)."
+    set real {}
+    foreach f $argv {
+        if {[info exists mode($f)] && $mode($f) eq "real"} {lappend real $f}
+    }
+    if {[llength $real]} {
+        set lock [expr {$desktop eq "locked" ? " in a locked session" : ""}]
+        puts $lg "# With real windows$lock: [join $real {, }]. The other files ran headless."
+    }
 }
 if {$plog ne ""} {
     set pg [open $plog w]
@@ -296,7 +369,9 @@ foreach f $argv {
     } else {
         set status "no end"
     }
-    puts [format {%-28s total %5d pass %5d fail %4d skip %4d blocked %4d  %s} $f $total $p $x $s $b $status]
+    set how ""
+    if {$f in $realFiles} {set how "  $mode($f)"}
+    puts [format {%-28s total %5d pass %5d fail %4d skip %4d blocked %4d  %s%s} $f $total $p $x $s $b $status $how]
     incr tt $total; incr tp $p; incr tf $x; incr ts $s; incr tb $b
     if {$log ne ""} {puts $lg "$f\t$total\t$p\t$x\t$s\t$b\t$status"}
     if {$plog ne ""} {
