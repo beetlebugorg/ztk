@@ -21,7 +21,6 @@ const dataOf = @import("canvas.zig").dataOf;
 const setCoords = @import("create.zig").setCoords;
 const itemBox = @import("extent.zig").itemBox;
 const matching = @import("search.zig").matching;
-const readCoords = @import("create.zig").readCoords;
 const options = @import("../options.zig");
 const reparse = @import("create.zig").reparse;
 const ownVals = @import("create.zig").ownVals;
@@ -160,10 +159,19 @@ fn setText(w: *Widget, item: *ItemT, text: []const u8) !void {
 /// Inserts the coordinates of the list `sv` before the index `i` of
 /// `coordIndex` in a line or a polygon.
 pub fn insertPoints(w: *Widget, it: *ztcl.Interp, item: *ItemT, i: isize, sv: Value) ztcl.Error!void {
-    var cs: std.ArrayListUnmanaged(f64) = .empty;
-    try readCoords(w, it, &.{sv}, &cs);
-    if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
-    try spliceIn(w, it, item, i, cs.items);
+    // Tk ignores a list with a word that is no number (a unit such as
+    // `1c` too), or with an odd count, and gives no error.
+    const words = it.list(sv) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return,
+    };
+    if (words.len % 2 == 1) return;
+    const cs = try it.alloc().alloc(f64, words.len);
+    for (words, cs) |v, *c| {
+        c.* = plainNumber(try it.str(v)) orelse return;
+        if (!std.math.isFinite(c.*)) return;
+    }
+    try spliceIn(w, it, item, i, cs);
 }
 
 /// Inserts `new` before the index `i` of `coordIndex`. An index past the
