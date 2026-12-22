@@ -815,8 +815,9 @@ fn posValue(w: *Widget, it: *ztcl.Interp, p: Pos) ztcl.Error!Value {
 
 // ---- Edits ----
 
-/// Inserts the chars arguments of `insert` and `replace` at a position.
-fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.Error!void {
+/// Inserts the chars arguments of `insert` and `replace` at a position,
+/// and gives the end of the new text.
+fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.Error!Pos {
     const d = data(w);
     var p = at;
     if (p.line >= d.buf.lineCount()) p = d.buf.last();
@@ -838,6 +839,7 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
         }
     }
     changed(w);
+    return p;
 }
 
 /// Deletes a range with the rule of `text.n` for the last newline.
@@ -1615,7 +1617,7 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} insert index chars ?tagList chars tagList ...?\"", .{w.path});
         const p = try getIndex(w, it, argv[2]);
         if (disabled(w)) return Value.empty;
-        try insertChars(w, p, argv[3..], it);
+        _ = try insertChars(w, p, argv[3..], it);
         return Value.empty;
     }
     if (eq(u8, sub, "mark")) return try cmdMark(w, it, argv);
@@ -1636,8 +1638,21 @@ fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Val
             d.compound = false;
             if (sep) d.undo.separator(w.app.gpa) catch {};
         }
+        // An insert cursor inside the range keeps its count of characters
+        // from the start, at most to the end of the new text, as in Tk.
+        const ins = d.buf.getMark("insert").?.pos;
+        // The characters of embeds do not count.
+        const keep: ?u64 = if (p.lt(ins) and ins.lt(z)) @intCast(countOne(w, 0, p, ins)) else null;
         deleteRange(w, p, z);
-        try insertChars(w, d.buf.clamp(p), argv[4..], it);
+        const c = d.buf.clamp(p);
+        const from = if (c.line >= d.buf.lineCount()) d.buf.last() else c;
+        const end = try insertChars(w, from, argv[4..], it);
+        if (keep) |n| {
+            // The count is from the index of the command, also when a
+            // delete up to the end moved the new text one line up.
+            const at = d.buf.forward(p, @min(n, d.buf.charsBetween(from, end)));
+            d.buf.setMark("insert", at, null) catch return error.OutOfMemory;
+        }
         return Value.empty;
     }
     if (eq(u8, sub, "xview") or eq(u8, sub, "yview")) return try textview.cmdView(w, it, argv, if (sub[0] == 'x') 0 else 1);

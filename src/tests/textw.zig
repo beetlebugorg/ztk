@@ -1332,3 +1332,25 @@ test "textw: a delete of selected text sends Selection (ztk#2503)" {
         .{ ".t insert end abcd; .t tag add sel 1.0 1.3; .t edit modified 0; update; set o {}; .t insert 1.2 x; update; set o", "Modified Selection" },
     });
 }
+
+test "textw: replace keeps the insert cursor in the range (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; pack .t; proc R {at a z s} {.t delete 1.0 end; .t insert 1.0 abcdefghij\\nklmnop\\nqrstuv; .t mark set insert $at; .t mark set m $at; .t replace $a $z $s; list [.t index insert] [.t index m]}");
+    try expectEvals(&h, &.{
+        .{ "R 1.3 1.2 1.5 LONGER", "1.3 1.8" },
+        .{ "R 1.4 1.2 1.5 L", "1.3 1.3" },
+        .{ "R 1.4 1.2 2.4 a\\nb", "2.0 2.1" },
+        .{ "R 2.0 1.2 2.4 abcdefghijkl", "1.11 1.14" },
+        .{ "R 1.2 1.2 1.5 LONGER", "1.8 1.8" },
+        .{ "R 2.4 1.2 2.4 X", "1.3 1.3" },
+        // A delete up to the end moves the new text one line up, and the
+        // cursor counts from the index of the command.
+        .{ "R 3.1 3.0 end XYZ", "3.0 2.9" },
+        .{ "R 3.1 3.1 end XYZ", "3.4 3.4" },
+        .{ "R 3.1 3.0 end p\\nq\\n", "3.1 4.0" },
+        // An embed in the range does not count.
+        .{ ".t delete 1.0 end; .t insert end 0123456789; .t window create 1.4 -window [frame .t.f]; .t mark set insert 1.5; .t replace 1.2 1.8 XYZ; .t index insert", "1.4" },
+    });
+}
