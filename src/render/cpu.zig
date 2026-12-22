@@ -38,9 +38,26 @@ pub fn render(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) vo
         defer scratch.deinit(gpa);
         const flat = scene.flattened(gpa, &scratch) catch return;
         if (flat.hasXforms()) return renderLayers(&flat, atlas_ptr, out);
-        return renderFull(&flat, &.{}, atlas_ptr, out);
+        return renderBoxed(&flat, atlas_ptr, out);
     }
-    renderFull(scene, &.{}, atlas_ptr, out);
+    renderBoxed(scene, atlas_ptr, out);
+}
+
+/// The fewest quads of a scene that `renderBoxed` takes the boxes of.
+const min_boxed = 64;
+
+/// `renderFull` with the box of each quad. With no box, the raster cuts a
+/// quad only by its clip: a glyph of a canvas goes to each tile of the
+/// canvas. With no memory for the boxes, it draws with none.
+fn renderBoxed(scene: *const Scene, atlas_ptr: ?*const anyopaque, out: *Image) void {
+    const quads = scene.quads.items;
+    const max = std.math.maxInt(i16);
+    if (quads.len < min_boxed or out.width > max or out.height > max) return renderFull(scene, &.{}, atlas_ptr, out);
+    const gpa = std.heap.page_allocator;
+    const boxes = gpa.alloc(raster.Box, quads.len) catch return renderFull(scene, &.{}, atlas_ptr, out);
+    defer gpa.free(boxes);
+    for (quads, boxes) |*q, *b| b.* = raster.boxOf(q, out.width, out.height);
+    renderFull(scene, boxes, atlas_ptr, out);
 }
 
 fn layerOf(scene: *const Scene, q: *const raster.Quad) u16 {
@@ -829,4 +846,38 @@ test "cpu: the tiles of the areas cover each pixel of them one time" {
         for (t.list[0..i]) |b| try std.testing.expect(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]);
     }
     try std.testing.expectEqual(@as(i64, areas * 4 * 480 + 800 * 470), sum);
+}
+
+test "cpu: a scene drawn with the boxes of its quads equals one drawn with none" {
+    // Small boxes with radii, borders, and alpha, some of them over the
+    // edges, with the clip of the whole image as a canvas gives it.
+    const gpa = std.testing.allocator;
+    var scene: Scene = .{};
+    defer scene.deinit(gpa);
+    scene.reset(300, 200);
+    var b = scene_mod.Builder.init(gpa, &scene, 1);
+    var prng = std.Random.DefaultPrng.init(3);
+    const rnd = prng.random();
+    for (0..400) |i| try b.box(.{
+        .x = rnd.intRangeLessThan(i32, -20, 300),
+        .y = rnd.intRangeLessThan(i32, -20, 200),
+        .w = rnd.intRangeLessThan(i32, 1, 40),
+        .h = rnd.intRangeLessThan(i32, 1, 30),
+    }, .{
+        .fill = .{ .r = @truncate(i), .g = @truncate(i * 7), .b = 90, .a = @truncate(60 + i * 5) },
+        .radii = @splat(@floatFromInt(i % 5)),
+        .border = @splat(@floatFromInt(i % 3)),
+        .border_color = .{ .r = 9, .g = @truncate(i), .b = 200 },
+    });
+    try std.testing.expect(scene.quads.items.len >= min_boxed);
+    const n = 300 * 200 * 4;
+    const p1 = try gpa.alloc(u8, n);
+    defer gpa.free(p1);
+    const p2 = try gpa.alloc(u8, n);
+    defer gpa.free(p2);
+    var one: Image = .{ .width = 300, .height = 200, .pixels = p1 };
+    var two: Image = .{ .width = 300, .height = 200, .pixels = p2 };
+    renderFull(&scene, &.{}, null, &one);
+    render(&scene, null, &two);
+    try std.testing.expectEqualSlices(u8, p1, p2);
 }
