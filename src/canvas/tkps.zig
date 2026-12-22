@@ -94,7 +94,7 @@ const Out = struct {
     buf: std.ArrayListUnmanaged(u8) = .empty,
     fonts: std.ArrayListUnmanaged([]const u8) = .empty,
 
-    fn put(o: *Out, s: []const u8) !void {
+    pub fn put(o: *Out, s: []const u8) !void {
         try o.buf.appendSlice(o.gpa, s);
     }
 
@@ -205,7 +205,7 @@ const Pen = struct {
     top: f64,
 
     /// A point of the canvas on the page.
-    fn pt(p: *Pen, x: f64, y: f64) !void {
+    pub fn pt(p: *Pen, x: f64, y: f64) !void {
         try p.out.g(x);
         try p.out.g(p.top - y);
     }
@@ -240,7 +240,7 @@ const Pen = struct {
             const bb = canvas.itemBox(p.w, item) orelse continue;
             const bx: [4]f64 = .{ @floatFromInt(bb[0]), @floatFromInt(bb[1]), @floatFromInt(bb[2]), @floatFromInt(bb[3]) };
             if (bx[2] < area[0] or bx[0] > area[2] or bx[3] < area[1] or bx[1] > area[3]) continue;
-            if (item.type == .window or item.type == .path or item.type == .picture) continue;
+            if (item.type == .window or item.type == .picture) continue;
             try out.put("gsave\n");
             try p.draw(item);
             try out.put("grestore\n");
@@ -534,7 +534,26 @@ const Pen = struct {
             .text => try p.text(item, col),
             .bitmap => try p.bitmap(item),
             .image => try p.image(item),
-            .window, .path, .picture => {},
+            .path => {
+                const segs = item.pathSegs();
+                if (segs.len == 0) return;
+                if (col.fill) |f| {
+                    try ps.pathOps(p, segs);
+                    try p.color(f, canvas.optionText(item, "-fill"));
+                    try p.out.put(if (a.fill_rule == .evenodd) "eofill\n" else "fill\n");
+                }
+                if (col.outline) |ol| if (col.width > 0) {
+                    try ps.pathOps(p, segs);
+                    try p.out.print("{d} setlinecap {d} setlinejoin ", .{ capNum(a.cap), joinNum(a.join) });
+                    try p.out.g(a.miter_limit);
+                    try p.out.put("setmiterlimit\n");
+                    try p.width(col.width);
+                    try p.dash(item, col.dash, col.width);
+                    try p.color(ol, canvas.optionText(item, "-outline"));
+                    try p.out.put("stroke\n");
+                };
+            },
+            .window, .picture => {},
         }
     }
 

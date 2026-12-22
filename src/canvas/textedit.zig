@@ -1,9 +1,10 @@
 //! The edit of text items and of coordinates (`canvas.zig`): the indices
 //! of Tk (a number, `end`, `insert`, `sel.first`, `sel.last`, and `@x,y`),
 //! `insert`, `dchars`, `icursor`, `index`, `focus`, and `select`. An index of
-//! a text counts characters; an index of a line or a polygon counts
-//! coordinates. `@x,y` takes the character nearest to the point. An edit
-//! of a text with spans moves the spans with it (`spans.zig`).
+//! a text counts characters; an index of a line, a polygon, or a path
+//! counts coordinates. `pathedit.zig` changes the segments of a path.
+//! `@x,y` takes the character nearest to the point. An edit of a text with
+//! spans moves the spans with it (`spans.zig`).
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -13,6 +14,8 @@ const widget = @import("../widget.zig");
 const items = @import("items.zig");
 const along = @import("along.zig");
 const spans = @import("spans.zig");
+const pathdata = @import("../draw/pathdata.zig");
+const pathedit = @import("pathedit.zig");
 const Widget = widget.Widget;
 const Value = ztcl.Value;
 const ItemT = @import("canvas.zig").ItemT;
@@ -35,10 +38,11 @@ const touch = @import("extent.zig").touch;
 // ---- Text editing ----
 
 pub fn editable(item: *const ItemT) bool {
-    return item.type == .text or item.type == .line or item.type == .polygon;
+    return item.type == .text or item.type == .line or item.type == .polygon or item.type == .path;
 }
 
-/// A character index of a text item, or a coordinate index of a line or polygon.
+/// A character index of a text item, or a coordinate index of a line, a
+/// polygon, or a path.
 pub fn textIndex(w: *Widget, it: *ztcl.Interp, item: *ItemT, v: Value) ztcl.Error!usize {
     if (item.type != .text) return coordIndex(w, it, item, v);
     const d = dataOf(w);
@@ -165,6 +169,16 @@ fn spansOf(w: *Widget, it: *ztcl.Interp, item: *const ItemT) ztcl.Error!?[]spans
     return spans.parse(it.alloc(), try it.alloc().dupe(u8, text), w.app.scaling, &msg, &buf) catch return it.fail("{s}", .{msg});
 }
 
+/// Gives a path its new segments, which it owns. They are of the
+/// allocator of the item (`Extra.gpa`).
+fn setSegs(w: *Widget, item: *ItemT, segs: []pathdata.Seg) ztcl.Error!void {
+    pathedit.replace(w, item, segs) catch {
+        item.ex().gpa.free(segs);
+        return error.OutOfMemory;
+    };
+    touch(w, item);
+}
+
 pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Value) ztcl.Error!void {
     const d = dataOf(w);
     if (item.type == .line or item.type == .polygon) {
@@ -180,6 +194,15 @@ pub fn insertInto(w: *Widget, it: *ztcl.Interp, item: *ItemT, at: Value, sv: Val
         try setCoords(w, item, new);
         touch(w, item);
         return;
+    }
+    if (item.type == .path) {
+        const i = try coordIndex(w, it, item, at);
+        var cs: std.ArrayListUnmanaged(f64) = .empty;
+        try readCoords(w, it, &.{sv}, &cs);
+        if (cs.items.len % 2 == 1) return it.fail("odd number of coordinates specified", .{});
+        const pts = try it.alloc().alloc(pathdata.P, cs.items.len / 2);
+        for (pts, 0..) |*p, k| p.* = .{ cs.items[2 * k], cs.items[2 * k + 1] };
+        return setSegs(w, item, pathedit.inserted(item.ex().gpa, item.pathSegs(), i / 2, pts) catch return error.OutOfMemory);
     }
     if (item.type != .text) return;
     const s = try it.str(sv);
@@ -218,6 +241,12 @@ pub fn deleteChars(w: *Widget, it: *ztcl.Interp, item: *ItemT, fv: Value, lv: Va
         try setCoords(w, item, new);
         touch(w, item);
         return;
+    }
+    if (item.type == .path) {
+        const f = try coordIndex(w, it, item, fv);
+        const l = @min(try coordIndex(w, it, item, lv) + 2, item.coords().len);
+        if (l <= f) return;
+        return setSegs(w, item, pathedit.deleted(item.ex().gpa, item.pathSegs(), f / 2, l / 2) catch return error.OutOfMemory);
     }
     if (item.type != .text) return;
     const old = item.style.attr.text;

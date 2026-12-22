@@ -372,7 +372,9 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             // The segments of the item hold the data, not the style.
             const new = try parsePath(gpa, it, text);
             errdefer gpa.free(new);
-            if (new.len == 0) return it.fail("bad path data \"{s}\": no point", .{text});
+            // Only the history gives a path with no point: `dchars` can
+            // leave one, and an undo brings it back (ztk#1249).
+            if (new.len == 0 and !dataOf(w).history.busy) return it.fail("bad path data \"{s}\": no point", .{text});
             const pts = try it.alloc().alloc(f64, 2 * pathdata.pointCount(new));
             pathdata.points(new, pts);
             try setCoords(w, item, pts);
@@ -652,7 +654,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
     if (t == .path) {
         if (argv.len < 4) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} create path pathData ?arg ...?\"", .{w.path});
         segs = try parsePath(gpa, it, try it.str(argv[3]));
-        if (segs.len == 0) return it.fail("bad path data \"\": no point", .{});
+        if (segs.len == 0 and !dataOf(w).history.busy) return it.fail("bad path data \"\": no point", .{});
         end = 4;
         try cs.resize(it.alloc(), 2 * pathdata.pointCount(segs));
         pathdata.points(segs, cs.items);
@@ -660,7 +662,7 @@ pub fn createItem(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!
         try checkCoordWords(it, t, argv[3..end]);
         try readCoords(w, it, argv[3..end], &cs);
     }
-    try expectCoords(it, t, cs.items.len);
+    if (t != .path or segs.len > 0) try expectCoords(it, t, cs.items.len);
     const st = try styles_mod.Table.draft(gpa, t, w.app.scaling, null);
     const item = d.store.add(gpa, .{ .id = id, .type = t, .style = st }) catch |e| {
         d.styles.release(gpa, st);
