@@ -654,8 +654,8 @@ test "canvas along: the marks of a text with spans have the size and the place o
         \\proc caret {tag at} { .c select clear; .c focus $tag; .c icursor $tag $at; update }
         \\proc sel {tag a b} { .c focus {}; .c select from $tag $a; .c select to $tag $b; update }
         \\proc rule {tag} {
-        \\  .c select clear; .c focus {}; .c itemconfigure all -fill {}
-        \\  .c itemconfigure $tag -fill black -spans {{ab} {{   } fill #ff0000 underline 1 baseline 4} {CD font {Helvetica 40}}}; update
+        \\  .c select clear; .c focus {}; .c itemconfigure all -state hidden
+        \\  .c itemconfigure $tag -state normal -fill black -spans {{ab} {{   } fill #ff0000 underline 1 baseline 4} {CD font {Helvetica 40}}}; update
         \\}
     );
     // Each script marks the text on the path, and then the level text.
@@ -667,7 +667,8 @@ test "canvas along: the marks of a text with spans have the size and the place o
         // The end of a span, and a part of two spans.
         .{ "sel on 0 1", "sel level 0 1" },
         .{ "sel on 1 4", "sel level 1 4" },
-        // Only the underline is red: the span has no other glyph.
+        // Only the underline is red: the span has no other glyph. The
+        // other text is hidden, as a frame can paint both.
         .{ "rule on", "rule level" },
     }) |c| {
         _ = try h.eval(c[0]);
@@ -676,12 +677,48 @@ test "canvas along: the marks of a text with spans have the size and the place o
         try t.expect(a[1] < 101 and a[3] < 150);
         _ = try h.eval(c[1]);
         const b = red(&h) orelse return error.NoMark;
-        try t.expect(b[1] > 140);
         errdefer std.debug.print("{s}: {any} and {any}\n", .{ c[0], a, b });
+        try t.expect(b[1] > 140);
         try t.expectApproxEqAbs(b[0], a[0], 2);
         try t.expectApproxEqAbs(b[2], a[2], 2);
         try t.expectApproxEqAbs(b[3] - b[1], a[3] - a[1], 2);
         // The rule is one pixel under its own base line, y = 96.
         if (std.mem.startsWith(u8, c[0], "rule")) try t.expect(a[1] > 95.4 and a[3] < 99.6);
     }
+}
+
+test "canvas along: an underline of a character off the path does not show (ztk#1260)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create line 100 100 150 100 -tags base
+        \\.c create text 0 0 -text WWWWWWWWWWWWWWWW -along base -anchor w -tags on
+        \\image create photo p
+        \\proc shot u { .c itemconfigure on -underline $u; update; .c image p; p data }
+        \\set none [shot -1]
+    );
+    try expectAll(&h, &.{
+        .{ "expr {[shot 1] ne $none}", "1" },
+        .{ "expr {[shot 15] eq $none}", "1" },
+        .{ "expr {[shot 12] eq $none}", "1" },
+    });
+}
+
+test "canvas along: a zoom paints the text at the new size and place (ztk#1260)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create line 20 60 140 60 -tags base
+        \\.c create text 0 0 -text WWWW -along base -alongoffset 50% -fill red -tags on; update
+    );
+    const a = red(&h).?;
+    _ = try h.eval(".c configure -zoom 2; update");
+    const b = red(&h).?;
+    // The view keeps the canvas point at its top-left corner.
+    const o = try std.fmt.parseFloat(f32, try h.eval(".c canvasx 0"));
+    try t.expectApproxEqAbs((a[0] - o) * 2, b[0], 3);
+    try t.expectApproxEqAbs((a[2] - o) * 2, b[2], 3);
+    try t.expectApproxEqAbs((a[3] - a[1]) * 2, b[3] - b[1], 3);
 }
