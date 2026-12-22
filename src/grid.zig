@@ -933,37 +933,13 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
     const gpa = app.gpa;
     var col: i64 = 0;
     const row_default: i64 = o.row orelse nextRow(cont);
-    // A word after a window goes on its row, after its columns.
-    var row_cur: i64 = row_default;
-    var prev: ?*Widget = null;
     var i: usize = 0;
     while (i < words.len) : (i += 1) {
         const s = try strOf(it, words[i]);
         switch (s[0]) {
-            'x' => col += 1,
-            '-' => {
-                const p = prev orelse return it.fail("can't use '-' as the first argument", .{});
-                const cell = cellOf(p).?;
-                if (cell.columnspan < 10000) cell.columnspan += 1;
-                try checkBounds(it, cell);
-                col += 1;
-            },
-            '^' => {
-                // Extend the widget in the row above.
-                const r = row_cur;
-                var above: ?*Widget = null;
-                for (cont.slaves.items) |sl| {
-                    const cell = cellOf(sl).?;
-                    if (cell.column <= col and col < @as(i64, cell.column) + cell.columnspan and
-                        cell.row < r and r - 1 < @as(i64, cell.row) + cell.rowspan) above = sl;
-                }
-                const a = above orelse return it.fail("can't find {s} to extend with \"^\"", .{if (it.tcl9()) "content" else "slave"});
-                const cell = cellOf(a).?;
-                cell.rowspan = @intCast(@min(r - cell.row + 1, 10000));
-                try checkBounds(it, cell);
-                col += 1;
-                container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
-            },
+            'x', '^' => col += 1,
+            // The window before it consumes the "-" words that follow it.
+            '-' => return it.fail("can't use '-' as the first argument", .{}),
             else => {
                 const w = app.find(s).?;
                 if (w.manager) |m| if (m != &manager) m.forget(w);
@@ -987,6 +963,7 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                     fresh = true;
                 }
                 const had_position = !fresh;
+                const was_managed = cell.managed;
                 // Look ahead for the "-" words that extend this widget.
                 var extend: usize = 0;
                 var j = i + 1;
@@ -1000,22 +977,19 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 }
                 if (o.column) |v| cell.column = @intCast(v);
                 if (o.row) |v| cell.row = @intCast(v);
-                if (o.columnspan) |v| cell.columnspan = @intCast(v);
+                if (o.columnspan) |v| cell.columnspan = @intCast(v) else if (!was_managed) cell.columnspan = 1;
                 if (o.rowspan) |v| cell.rowspan = @intCast(v);
                 if (o.padx) |v| cell.padx = v;
                 if (o.pady) |v| cell.pady = v;
                 if (o.ipadx) |v| cell.ipadx = v;
                 if (o.ipady) |v| cell.ipady = v;
                 if (o.sticky) |v| cell.sticky = v;
-                // The "-" words that follow count in the bounds.
-                const full = cell.*;
-                cell.columnspan = @intCast(@min(@as(usize, cell.columnspan) + extend, 10000));
+                // A script can give any count of words. A span stops at 10000.
+                if (!was_managed) cell.columnspan = @intCast(@min(@as(usize, cell.columnspan) + extend, 10000));
                 checkBounds(it, cell) catch |e| {
-                    cell.* = full;
                     if (fresh and !cell.managed) dropCell(w);
                     return e;
                 };
-                cell.columnspan = full.columnspan;
                 cell.in = container;
                 if (!cell.managed) {
                     cell.managed = true;
@@ -1026,21 +1000,58 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
                 w.forgotten = false;
                 // The widget follows the container, so its map state follows.
                 w.dirty.layout = true;
-                col = @as(i64, cell.column) + cell.columnspan;
-                row_cur = cell.row;
-                prev = w;
-                // The "-" words that follow add to the span.
-                if (extend > 0) {
-                    // A script can give any count of words. A span stops at 10000.
-                    cell.columnspan = @intCast(@min(@as(usize, cell.columnspan) + extend, 10000));
-                    col += @intCast(extend);
-                    i += extend;
-                }
+                // A window that was here keeps its place, and the next new
+                // window does not go after it.
+                if (!was_managed) col += cell.columnspan;
+                i += extend;
                 container.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
             },
         }
     }
+    try extendUp(it, app, cont, words, row_default);
     return Value.empty;
+}
+
+/// Gives each run of `^` words one more row of the windows above it. The
+/// words follow the place of the window before them, or start at the first
+/// column of `row_default`. A window fits when it starts in the column of
+/// the word, is no wider than the rest of the run, and ends in the row
+/// above. The newest one goes first.
+fn extendUp(it: *ztcl.Interp, app: *App, cont: *Container, words: []const Value, row_default: i64) ztcl.Error!void {
+    var col: i64 = 0;
+    var before: ?*const Cell = null;
+    var i: usize = 0;
+    while (i < words.len) {
+        const s = try strOf(it, words[i]);
+        if (s[0] != '^') {
+            if (s[0] == 'x') col += 1;
+            if (s[0] == '.') {
+                const cell = cellOf(app.find(s).?).?;
+                before = cell;
+                col = @as(i64, cell.column) + cell.columnspan;
+            }
+            i += 1;
+            continue;
+        }
+        var run: usize = 1;
+        while (i + run < words.len and (try strOf(it, words[i + run]))[0] == '^') run += 1;
+        const row = if (before) |c| @as(i64, c.row) + c.rowspan - 1 else row_default;
+        const a = above: {
+            var k = cont.slaves.items.len;
+            while (k > 0) {
+                k -= 1;
+                const c = cellOf(cont.slaves.items[k]).?;
+                if (c.column == col and c.columnspan <= run and @as(i64, c.row) + c.rowspan == row) break :above cont.slaves.items[k];
+            }
+            return it.fail("can't find {s} to extend with \"^\"", .{if (it.tcl9()) "content" else "slave"});
+        };
+        const cell = cellOf(a).?;
+        if (cell.rowspan < 10000) cell.rowspan += 1;
+        try checkBounds(it, cell);
+        col += cell.columnspan;
+        i += @intCast(cell.columnspan);
+        cell.in.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
+    }
 }
 
 /// The highest end of a span of rows or columns, as in Tk.
