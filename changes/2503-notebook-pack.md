@@ -1,0 +1,1 @@
+- **`ttk::notebook` pages and `pack`** (ztk#2503): `pack` and `grid` can manage a page of a notebook that has other pages, and the page leaves the notebook. Before, the page left the notebook and the command also gave an error. `add` moves a packed page back into the notebook.
