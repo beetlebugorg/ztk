@@ -202,6 +202,22 @@ fn nextPart(total: usize, sent: usize) usize {
     return @min(total - sent, incr_part);
 }
 
+/// The data of a drop of the kind `kind`, from the bytes of the source:
+/// the paths of files, or text. A uri-list with no file path gives its
+/// URIs as text when the window takes text. The caller frees `data`.
+fn dropData(gpa: std.mem.Allocator, kind: xdnd.Kind, raw: []const u8, want: plat.DropTypes) !struct { data: []u8, files: bool } {
+    switch (kind) {
+        .files => {
+            const paths = try portal.uriListPaths(gpa, raw);
+            if (paths.len > 0 or !want.text) return .{ .data = paths, .files = true };
+            gpa.free(paths);
+            return .{ .data = try portal.uriListText(gpa, raw), .files = false };
+        },
+        .urls => return .{ .data = try portal.uriListText(gpa, raw), .files = false },
+        .text => return .{ .data = try gpa.dupe(u8, raw), .files = false },
+    }
+}
+
 /// The X window of one toplevel.
 const XWin = struct {
     owner: *X11,
@@ -1345,7 +1361,7 @@ pub const X11 = struct {
         } else if (typ == d.position) {
             x.dndPosition(xw, e);
         } else if (typ == d.leave) {
-            if (xdnd.word(e, 0) == x.dnd_source) x.dndEnd(xw, true, false);
+            if (xdnd.word(e, 0) == x.dnd_source) x.dndEnd(x.dnd_win orelse xw, true, false);
         } else if (typ == d.drop) {
             x.dndDrop(xw, e);
         } else return false;
@@ -1405,18 +1421,9 @@ pub const X11 = struct {
         defer x.gpa.free(raw);
         x.gpa.free(x.drop_data);
         x.drop_data = &.{};
-        var files = choice.kind == .files;
-        x.drop_data = (switch (choice.kind) {
-            .files => portal.uriListPaths(x.gpa, raw),
-            .urls => portal.uriListText(x.gpa, raw),
-            .text => x.gpa.dupe(u8, raw),
-        }) catch return x.dndEnd(xw, true, true);
-        // Links with no file: the URIs as text, for a target of text.
-        if (files and x.drop_data.len == 0 and xw.drop_types.text) {
-            x.gpa.free(x.drop_data);
-            x.drop_data = portal.uriListText(x.gpa, raw) catch &.{};
-            files = false;
-        }
+        const d = dropData(x.gpa, choice.kind, raw, xw.drop_types) catch return x.dndEnd(xw, true, true);
+        x.drop_data = d.data;
+        const files = d.files;
         x.push(.{ .drop = .{ .window = xw.win, .phase = .drop, .files = if (files) x.drop_data else "", .text = if (files) "" else x.drop_data } });
         x.dndEnd(xw, false, true);
     }
@@ -1848,4 +1855,24 @@ test "x11: the size of the screen in the connection setup" {
     std.mem.writeInt(u16, screen[20..22], 1280, .little);
     std.mem.writeInt(u16, screen[22..24], 800, .little);
     try std.testing.expectEqual(geom.Size{ .w = 1280, .h = 800 }, screenPixels(&screen));
+}
+
+test "x11: the data of a drop, and a uri-list of links that becomes text" {
+    const gpa = std.testing.allocator;
+    const both: plat.DropTypes = .{ .files = true, .text = true };
+    const f = try dropData(gpa, .files, "file:///a\r\nfile:///b\r\n", both);
+    defer gpa.free(f.data);
+    try std.testing.expect(f.files);
+    try std.testing.expectEqualStrings("/a\x00/b", f.data);
+    const l = try dropData(gpa, .files, "https://x.org/\r\n# c\r\nftp://y/\r\n", both);
+    defer gpa.free(l.data);
+    try std.testing.expect(!l.files);
+    try std.testing.expectEqualStrings("https://x.org/\nftp://y/", l.data);
+    const n = try dropData(gpa, .files, "https://x.org/\r\n", .{ .files = true });
+    defer gpa.free(n.data);
+    try std.testing.expect(n.files);
+    try std.testing.expectEqualStrings("", n.data);
+    const t = try dropData(gpa, .text, "hi", both);
+    defer gpa.free(t.data);
+    try std.testing.expectEqualStrings("hi", t.data);
 }
