@@ -403,6 +403,11 @@ export fn ztk_js_reply(ptr: [*]const u8, len: usize) bool {
     return js.setReply(ptr[0..len]);
 }
 
+/// True when the function `id` of the page has a command.
+export fn ztk_js_has(id: u32) bool {
+    return ready and js.has(id);
+}
+
 fn callItems(items: []const u8) i32 {
     if (!ready) return 1;
     defer collectAfterEval();

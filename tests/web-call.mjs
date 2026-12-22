@@ -97,6 +97,51 @@ async function inPage(base) {
   same(names(), "", "the commands end with the widget");
   check(await error(() => app.tcl.button(".c", "-nosuch", () => {})), "a bad option");
   same(names(), "", "a call that fails keeps no command");
+  // The same function has one command, and a timer loop does not grow.
+  const twice = () => {};
+  app.tcl.button(".p", "-command", twice);
+  for (let i = 0; i < 20; i++) app.tcl[".p"].configure("-command", twice);
+  same(names().split(" ").length, 1, "a function has one command");
+  app.tcl.destroy(".p");
+  same(names(), "", "the command of a function that many calls had");
+  let ticks = 0;
+  const tick = () => { if (++ticks < 10) app.tcl.after(1, tick); };
+  tick();
+  await until(() => ticks === 10);
+  same(names().split(" ").length, 1, "the commands of a timer loop");
+  app.tcl.rename(names(), "");
+  // The words of a function are values, also with a field in them.
+  app.eval("proc evil args {set ::bad 1}; frame .f -width 50 -height 50; pack .f; update; focus -force .f");
+  for (const v of ["x\\%d [evil]", "\\%d;evil;", "{x\\%d [evil]"]) for (const d of ["p q", "} [evil] {", "", "a\\", "}"]) {
+    seen = null;
+    app.tcl.bind(".f", "<<Data>>", [(...a) => { seen = a; }, v]);
+    app.tcl.event.generate(".f", "<<Data>>", "-data", d);
+    same(JSON.stringify(seen), JSON.stringify([v.replace("%d", () => d)]), `the field %d of ${JSON.stringify(d)} in ${JSON.stringify(v)}`);
+  }
+  app.tcl.bind(".f", "<Key>", [(...a) => { seen = a; }, "x\\%A [evil]"]);
+  app.tcl.event.generate(".f", "<Key>", "-keysym", "Shift_L");
+  same(seen?.[0], "x\\ [evil]", "the field %A of a key with no text");
+  app.tcl.entry(".e", "-validate", "key", "-validatecommand", [(...a) => { seen = a; return true; }, "%P", "x\\%P [evil]"]);
+  app.tcl[".e"].insert(0, "} [evil] {");
+  same(JSON.stringify(seen), JSON.stringify(["} [evil] {", "x\\} [evil] { [evil]"]), "the fields of -validatecommand");
+  for (const args of [[(...a) => { seen = a; }, "[evil]", "a b"], [[(...a) => { seen = a; }, "[evil]"], "a b"]]) {
+    seen = null;
+    app.tcl.after(0, ...args);
+    await until(() => seen);
+    same(JSON.stringify(seen), JSON.stringify(["[evil]", "a b"]), "the arguments of a function of after");
+  }
+  same(app.tcl.info.exists("::bad"), "0", "no field ran as code");
+  app.tcl.destroy(".f", ".e");
+  // An array with its own iterator, and a sparse one.
+  const odd = ["a", "b"];
+  odd[Symbol.iterator] = function* () { yield "a"; yield "b"; yield "c"; };
+  same(app.tcl.llength(odd), "3", "an array with an iterator");
+  check((await error(() => app.tcl.llength([1, , 2]))) instanceof TypeError, "a sparse array");
+  // Functions that call each other with no end.
+  const forever = () => app.tcl.expr(1) && app.tcl.nest(forever);
+  app.eval("proc nest f {$f}");
+  check(/too many nested/.test((await error(forever))?.message), "the limit of nested functions");
+  same(app.tcl.expr(1, "+", 1), "2", "the app goes on after it");
   // A call in a function counts down from the limit of the call around it.
   app.tcl.set("cb", "");
   app.tcl.proc("loop", ["f"], "while 1 {$f}");
@@ -125,6 +170,35 @@ async function inPage(base) {
     app.eval("set d [grab current]; event generate [focus] <Return>");
     await until(() => answer !== null);
     same(answer, "yes", "the answer of the dialog");
+    // A wait that a function starts inside a synchronous call.
+    answer = null;
+    app.tcl.button(".w", "-command", async () => { answer = await app.tcl.tk_messageBox("-type", "yesno", "-message", "m").catch(String); });
+    app.tcl[".w"].invoke();
+    check(await until(() => app.eval("grab current").result !== ""), "a dialog opens from a synchronous invoke");
+    app.eval("set d [grab current]; event generate [focus] <Return>");
+    await until(() => answer !== null);
+    same(answer, "yes", "the answer of that dialog");
+    app.eval(`proc deep {n f} {if {$n} {set a [string repeat x $n]; deep [expr {$n - 1}] $f; return $a$n}; $f; return done}
+      proc waiter {n} {set l {}; for {set i 0} {$i < $n} {incr i} {lappend l t$i}
+        if {$n > 1} {set r [waiter [expr {$n - 1}]]} else {vwait ::go; set r ok}
+        if {[llength $l] != $n || [lindex $l end] ne "t[expr {$n - 1}]"} {error corrupt:$l}
+        return $r}
+      proc churn n {if {$n} {churn [expr {$n - 1}]}; string length [string repeat y [expr {$n * 10}]]}
+      proc wt {} {set k KEEP; vwait ::go; return $k}
+      proc clock1 {} {incr ::n; after 20 clock1}; set ::n 0; clock1`);
+    for (let i = 0; i < 3; i++) for (const how of ["callAsync", "evalAsync"]) {
+      let state = "pending";
+      app.tcl.deep(20, () => { (how === "callAsync" ? app.callAsync("waiter", 20) : app.evalAsync("wt").then((r) => r.result)).then((v) => { state = v; }, (x) => { state = String(x); }); });
+      await new Promise((res) => setTimeout(res, 60));
+      for (let j = 0; j < 20; j++) app.tcl.churn(60);
+      check(app.waiting, `${how} in a function waits`);
+      app.tcl.set("::go", 1);
+      await until(() => state !== "pending");
+      same(state, how === "callAsync" ? "ok" : "KEEP", `${how} in a function of a synchronous call`);
+      same(app.eval("info level").result, "0", "the level after the wait");
+    }
+    const n = Number(app.tcl.set("::n"));
+    check(await until(() => Number(app.tcl.set("::n")) > n + 2), "the timers go on");
   }
   // destroy in a function of a binding.
   app.tcl.button(".close", "-command", () => app.destroy());

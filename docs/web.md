@@ -72,7 +72,9 @@ app.call(".foo", "configure", "-text", "a [b] $c");
 
 `app.tcl.NAME(...)` runs `NAME`, and `app.tcl.NAME.SUB(...)` runs `NAME SUB`. A name that is not a JavaScript name goes in brackets: `app.tcl["ttk::button"](".b")`. The command runs at the global level.
 
-Each argument is one word of the command, and no argument is script text. A value with spaces, brackets, braces, `$`, or a line feed goes to the command as it is, so a value from a user cannot run a command. A command that takes a script, such as `eval` or `after`, still runs its argument.
+Each argument is one word of the command, and no argument is script text. A value with spaces, brackets, braces, `$`, or a line feed goes to the command as it is.
+
+A command that takes a script still runs its argument, as in Tcl. Such commands are `eval`, `uplevel`, `after`, and `bind`, and the options such as `-command`. Give them a function in place of a text with a value from a user in it.
 
 | Argument | Description |
 |---|---|
@@ -93,7 +95,20 @@ app.tcl.bind(".b", "<Motion>", [(x, y) => console.log(x, y), "%x", "%y"]);
 
 The function gets its arguments as strings. Its result is the result of the command: an array is a list, and `undefined`, `null`, or an object, such as the promise of an `async` function, is an empty string. An error of the function is the error of the command.
 
-The command belongs to the first widget that the call names before the function, such as `.b` above, and `destroy` of that widget deletes it. With no such widget, as in `app.tcl.after(100, f)`, the command stays until the app ends or `rename` deletes it. A call that fails deletes the commands of its functions.
+An array that starts with a function gives the function more arguments. Each item is a value and is not parsed as code. In `bind`, `-validatecommand`, `-invalidcommand`, the `-command` of a `spinbox` and of `ztk::tray`, and the `-create` of a text window, the fields such as `%x` are replaced in each item. Write `%%` for one `%` there. A value that can have a `%` is safer in the function itself: `() => f(value)`.
+
+`after` takes the arguments of a function in both forms:
+
+```js
+app.tcl.after(100, [f, value]);
+app.tcl.after(100, f, value);
+```
+
+The other commands that join their words, such as `eval` and `uplevel`, read the words after the function as code. Give them one array: `app.tcl.eval([f, value])`.
+
+An array that starts with a text, such as `["mycommand", value]`, is a Tcl list. `bind` replaces the fields in its text and then runs the text, as in Tk. Use a function when a value comes from a user.
+
+A function has one command, also when several calls give it. The command belongs to the first widget that each call names before the function, such as `.b` above. When all those widgets are destroyed, the command is deleted. With no such widget, as in `app.tcl.after(100, f)`, the command stays until the app ends or `rename` deletes it. So a loop of timers uses one function, and does not make a new one each time. A call that fails keeps none of its new functions.
 
 ### Commands that wait
 
@@ -104,7 +119,7 @@ await app.tcl.tkwait("window", ".foo");
 const answer = await app.tcl.tk_messageBox("-message", "Save the file?", "-type", "yesno");
 ```
 
-`app.callAsync(NAME, ...)` calls any command in this way. Use it for a proc that waits. In a browser with no JSPI ([Dialogs and waits](#dialogs-and-waits)), the promise rejects with an error that names JSPI. One call of an app can wait at a time: a second one rejects while the first one waits.
+`app.callAsync(NAME, ...)` calls any command in this way. Use it for a proc that waits. In a browser with no JSPI ([Dialogs and waits](#dialogs-and-waits)), the promise rejects with an error that names JSPI. One call of an app can wait at a time: a second one rejects while the first one waits. In a callback, the call starts after the command that called the function ends.
 
 ## Limits
 

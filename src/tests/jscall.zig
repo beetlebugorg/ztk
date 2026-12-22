@@ -124,10 +124,74 @@ test "jscall: a function is a command, and it ends with its widget (ztk#1138)" {
     try t.expectEqualStrings("::ztk::js::4", try h.eval("info commands ::ztk::js::*"));
     _ = try h.eval("rename ::ztk::js::4 {}");
     try t.expectEqual(4, dropped[3]);
+    // A function of two widgets and of the app stays until the last one.
+    _ = try run(&.{ "button", ".p", "-command", "\x016" });
+    _ = try run(&.{ "button", ".q", "-command", "\x016" });
+    _ = try run(&.{ ".q", "configure", "-command", "\x016" });
+    _ = try h.eval("destroy .p");
+    try t.expect(calls.has(6));
+    // A failing call does not end a function that has an owner.
+    try t.expectError(error.TclError, run(&.{ "button", ".x", "-nosuch", "\x016" }));
+    try t.expectEqualStrings("other", try h.eval(".q invoke"));
+    _ = try h.eval("destroy .q");
+    try t.expect(!calls.has(6));
+    dropped_len = 4;
     // A command that fails keeps no function.
     try t.expectError(error.TclError, run(&.{ "button", ".x", "-nosuch", "\x015" }));
     try t.expectEqual(5, dropped[4]);
     try t.expectEqualStrings("", try h.eval("info commands ::ztk::js::*"));
+}
+
+/// Runs `words` and then a list of the function 1 and `value`.
+fn runWith(words: []const []const u8, value: []const u8, tail: []const []const u8) !void {
+    var s: Items = .{};
+    defer s.list.deinit(t.allocator);
+    for (words) |w| try s.text(w);
+    try s.head(2, 2);
+    try s.head(1, 1);
+    try s.text(value);
+    for (tail) |w| try s.text(w);
+    _ = try calls.run(s.list.items);
+}
+
+/// Checks that the function got the one argument `want`.
+fn expectArg(h: *Harness, want: []const u8) !void {
+    try t.expectEqualStrings(want, got[4..got_len]);
+    try t.expectEqualStrings("0", try h.eval("info exists ::bad"));
+}
+
+test "jscall: a % field goes into a word of a function as a value (ztk#1138)" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer calls.deinit();
+    defer h.deinit();
+    _ = try h.eval("proc evil args {set ::bad 1}; frame .f; pack .f; update");
+    for ([_][]const u8{ "p q", "} [evil] {", "", "a\\", "}" }) |d| {
+        try runWith(&.{ "bind", ".f", "<<T>>" }, "x\\%d [evil]", &.{});
+        _ = try run(&.{ "event", "generate", ".f", "<<T>>", "-data", d });
+        const want = try std.fmt.allocPrint(t.allocator, "x\\{s} [evil]", .{d});
+        defer t.allocator.free(want);
+        try expectArg(&h, want);
+        // The validation of an entry.
+        _ = try h.eval("destroy .e; entry .e -validate key");
+        try runWith(&.{ ".e", "configure", "-validatecommand" }, "x\\%P [evil]", &.{});
+        if (d.len > 0) {
+            _ = try run(&.{ ".e", "insert", "0", d });
+            try expectArg(&h, want);
+        }
+    }
+    _ = try h.eval("spinbox .s -from 0 -to 9");
+    try runWith(&.{ ".s", "configure", "-command" }, "x\\%d%% [evil]", &.{});
+    _ = try h.eval(".s invoke buttonup");
+    try expectArg(&h, "x\\up% [evil]");
+    _ = try h.eval("text .t; pack .t");
+    try runWith(&.{ ".t", "window", "create", "1.0", "-create" }, "x\\%W%% [evil]", &.{});
+    _ = try h.eval("update idletasks");
+    try expectArg(&h, "x\\.t% [evil]");
+    // `after` with more words.
+    _ = try run(&.{ "after", "0", "\x011", "$x [evil]" });
+    _ = try h.eval("after 1 {set ::go 1}; vwait ::go");
+    try expectArg(&h, "$x [evil]");
 }
 
 test "jscall: the commands that wait" {

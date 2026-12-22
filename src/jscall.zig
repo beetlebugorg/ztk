@@ -10,13 +10,19 @@
 //! list, and the number of its items comes before the items.
 //!
 //! A function becomes a command with a new name, `::ztk::js::ID`, and
-//! the item has that name. A call of the command gives its arguments to
-//! the page as records (a u32 count of bytes, and the bytes), and the
-//! page gives one item back with `setReply`. The owner of a function is
-//! the widget that the words before the function name, such as `.b` in
-//! `button .b -command`. The delete of the owner deletes the command,
-//! and each delete of the command tells the page to drop the function. A
-//! command that fails keeps none of its functions.
+//! the item is a command value of ztcl with that name. An option or a
+//! binding holds a command value and the words after it as values, so a
+//! `%` field goes into one word, and no text is parsed again. A call of
+//! the command gives its arguments to the page as records (a u32 count of
+//! bytes, and the bytes), and the page gives one item back with
+//! `setReply`.
+//!
+//! The owner of a function is the widget that the words before the
+//! function name, such as `.b` in `button .b -command`. With no such
+//! widget, the owner is the app. A function has one command for all its
+//! owners. The delete of the last owner deletes the command, and each
+//! delete of the command tells the page to drop the function. A command
+//! that fails adds no owner.
 //! Copyright (c) 2026 Jeremy Collins
 //! SPDX-License-Identifier: BSD-2-Clause
 
@@ -51,9 +57,22 @@ const waits = std.StaticStringMap(void).initComptime(.{
 gpa: std.mem.Allocator,
 app: *App,
 host: Host,
-/// The ids of the functions of each widget.
-owned: std.AutoHashMapUnmanaged(*Widget, std.ArrayList(u32)) = .empty,
+funcs: std.AutoHashMapUnmanaged(u32, Func) = .empty,
+/// The ids of the functions of each widget. An id can stay here after a
+/// script deleted its command: the page gives an id one time only.
+owned: std.AutoHashMapUnmanaged(*Widget, std.AutoHashMapUnmanaged(u32, void)) = .empty,
 reply: std.ArrayList(u8) = .empty,
+
+const Func = struct {
+    /// The command value, which the interpreter holds.
+    value: Value,
+    /// The count of the widgets that own the function.
+    widgets: u32 = 0,
+    /// The app owns the function: a call with no widget got it.
+    app: bool = false,
+    /// The count of the calls that run now and have the function.
+    calls: u32 = 0,
+};
 
 /// The registry of the running module, for the hook of `App`.
 var current: ?*Calls = null;
@@ -68,6 +87,7 @@ pub fn init(c: *Calls, gpa: std.mem.Allocator, app: *App, host: Host) void {
 pub fn deinit(c: *Calls) void {
     var lists = c.owned.valueIterator();
     while (lists.next()) |l| l.deinit(c.gpa);
+    c.funcs.deinit(c.gpa);
     c.owned.deinit(c.gpa);
     c.reply.deinit(c.gpa);
     current = null;
@@ -79,6 +99,11 @@ pub fn setReply(c: *Calls, item: []const u8) bool {
     c.reply.clearRetainingCapacity();
     c.reply.appendSlice(c.gpa, item) catch return false;
     return true;
+}
+
+/// True when the function `id` has a command.
+pub fn has(c: *const Calls, id: u32) bool {
+    return c.funcs.contains(id);
 }
 
 /// True when the command of `items` can wait, so the page runs it in a
@@ -95,9 +120,10 @@ pub fn run(c: *Calls, items: []const u8) ztcl.Error!Value {
     const it = c.app.it;
     var ids: std.ArrayList(u32) = .empty;
     defer ids.deinit(c.gpa);
-    // The command runs after the last function has its command, so a
-    // failure before that deletes the commands too.
-    errdefer for (ids.items) |id| c.delete(id);
+    defer for (ids.items) |id| if (c.funcs.getPtr(id)) |f| {
+        f.calls -= 1;
+        c.dropUnowned(id);
+    };
     var words: std.ArrayList(Value) = .empty;
     var r: Reader = .{ .bytes = items };
     // The count of words before the first function.
@@ -107,6 +133,7 @@ pub fn run(c: *Calls, items: []const u8) ztcl.Error!Value {
         if (ids.items.len == 0) before = words.items.len;
     }
     if (words.items.len == 0) return it.fail("call: no command name", .{});
+    try joinAfter(it, &words);
 
     const frame = it.frame;
     const ns = it.ns;
@@ -126,18 +153,49 @@ pub fn run(c: *Calls, items: []const u8) ztcl.Error!Value {
     if (ids.items.len > 0) for (words.items[0..before]) |w| {
         const text = try it.str(w);
         if (text.len == 0 or text[0] != '.') continue;
-        const own = try c.gpa.dupe(u8, text);
-        errdefer c.gpa.free(own);
-        try paths.append(c.gpa, own);
+        const path = try c.gpa.dupe(u8, text);
+        errdefer c.gpa.free(path);
+        try paths.append(c.gpa, path);
     };
     const result = try it.evalTopWords(words.items);
-    for (paths.items) |p| if (c.app.find(p)) |w| {
-        const got = try c.owned.getOrPut(c.gpa, w);
-        if (!got.found_existing) got.value_ptr.* = .empty;
-        try got.value_ptr.appendSlice(c.gpa, ids.items);
-        break;
-    };
+    const owner: ?*Widget = for (paths.items) |p| {
+        if (c.app.find(p)) |w| break w;
+    } else null;
+    for (ids.items) |id| try c.own(id, owner);
     return result;
+}
+
+/// `after MS f ARG ...` joins its words to the text of a script, so the
+/// words after a function become the words of its list.
+fn joinAfter(it: *ztcl.Interp, words: *std.ArrayList(Value)) ztcl.Error!void {
+    const w = words.items;
+    if (w.len < 4 or !it.holdsCommandValue(w[2])) return;
+    if (!std.mem.eql(u8, std.mem.trimStart(u8, try it.str(w[0]), ":"), "after")) return;
+    const a = it.alloc();
+    var out: std.ArrayList(Value) = .empty;
+    if (w[2] == .list) try out.appendSlice(a, w[2].list.items()) else try out.append(a, w[2]);
+    try out.appendSlice(a, w[3..]);
+    w[2] = try ztcl.value.newList(a, out.items);
+    words.items.len = 3;
+}
+
+/// Adds the owner `w`, or the app, to the function `id`.
+fn own(c: *Calls, id: u32, w: ?*Widget) std.mem.Allocator.Error!void {
+    // The command deleted the function.
+    const f = c.funcs.getPtr(id) orelse return;
+    const owner = w orelse {
+        f.app = true;
+        return;
+    };
+    const got = try c.owned.getOrPut(c.gpa, owner);
+    if (!got.found_existing) got.value_ptr.* = .empty;
+    if (!(try got.value_ptr.getOrPut(c.gpa, id)).found_existing) f.widgets += 1;
+}
+
+/// Deletes the function `id` when it has no owner and no call has it.
+fn dropUnowned(c: *Calls, id: u32) void {
+    const f = c.funcs.get(id) orelse return;
+    if (!f.app and f.widgets == 0 and f.calls == 0) c.delete(id);
 }
 
 /// Reads one item. A function gets its command, and its id goes to `ids`.
@@ -153,13 +211,10 @@ fn value(c: *Calls, r: *Reader, ids: ?*std.ArrayList(u32), depth: u32) ztcl.Erro
             if (n == 0) return it.fail(bad, .{});
             const list = ids orelse return it.fail(bad, .{});
             try list.ensureUnusedCapacity(c.gpa, 1);
-            const name = try std.fmt.allocPrint(a, "::ztk::js::{d}", .{n});
-            try it.register(name, command);
-            const cmd = it.findCommand(name).?;
-            cmd.ctx = @ptrFromInt(n);
-            cmd.on_delete = commandGone;
+            const f = c.funcs.getPtr(n) orelse try c.add(n);
+            f.calls += 1;
             list.appendAssumeCapacity(n);
-            return .{ .str = name };
+            return f.value;
         },
         2 => {
             if (depth == max_depth) return it.fail("call: more than {d} arrays in an array", .{@as(u32, max_depth)});
@@ -171,12 +226,29 @@ fn value(c: *Calls, r: *Reader, ids: ?*std.ArrayList(u32), depth: u32) ztcl.Erro
     }
 }
 
+/// Makes the command of the function `id` and its command value.
+fn add(c: *Calls, id: u32) ztcl.Error!*Func {
+    const it = c.app.it;
+    try c.funcs.ensureUnusedCapacity(c.gpa, 1);
+    const name = try std.fmt.allocPrint(it.alloc(), "::ztk::js::{d}", .{id});
+    const v = try it.commandValue(name, command, @ptrFromInt(id));
+    try it.hold(v);
+    errdefer it.release(v);
+    try it.register(name, command);
+    const cmd = it.commands.get(name[2..]).?;
+    cmd.ctx = @ptrFromInt(id);
+    cmd.on_delete = commandGone;
+    c.funcs.putAssumeCapacity(id, .{ .value = v });
+    return c.funcs.getPtr(id).?;
+}
+
 /// The command of a function: it calls the page.
 fn command(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
     const c = current orelse return it.fail("the page has no functions", .{});
     const self = try it.selfCommand(argv);
-    if (self == null or self.?.on_delete != &commandGone) return it.fail("the function of the page is gone", .{});
-    const id: u32 = @intCast(@intFromPtr(self.?.ctx));
+    const id: u32 = if (self) |s| (if (s.impl == .native and s.impl.native == &command) @intCast(@intFromPtr(s.ctx)) else 0) else 0;
+    // An option can hold the value of a function with a deleted command.
+    if (!c.has(id)) return it.fail("the function of the page is gone", .{});
     var args: std.ArrayList(u8) = .empty;
     defer args.deinit(c.gpa);
     for (argv[1..]) |v| try putRecord(c.gpa, &args, try it.str(v));
@@ -198,12 +270,19 @@ pub fn putRecord(gpa: std.mem.Allocator, out: *std.ArrayList(u8), text: []const 
 fn commandGone(_: *ztcl.Interp, cmd: *ztcl.interp.Command) void {
     if (cmd.imported) return;
     const c = current orelse return;
-    c.host.drop(@intCast(@intFromPtr(cmd.ctx)));
+    c.forget(@intCast(@intFromPtr(cmd.ctx)));
 }
 
-/// Deletes the command of the function `id`, when a script did not
-/// delete or rename it.
+fn forget(c: *Calls, id: u32) void {
+    const kv = c.funcs.fetchRemove(id) orelse return;
+    c.app.it.release(kv.value.value);
+    c.host.drop(id);
+}
+
+/// Deletes the function `id` and its command. A command that a script
+/// renamed stays, and a call of it is an error.
 fn delete(c: *Calls, id: u32) void {
+    defer c.forget(id);
     const it = c.app.it;
     var buf: [32]u8 = undefined;
     const key = std.fmt.bufPrint(&buf, "ztk::js::{d}", .{id}) catch return;
@@ -211,7 +290,6 @@ fn delete(c: *Calls, id: u32) void {
     if (cmd.on_delete != &commandGone or cmd.ctx != @as(?*anyopaque, @ptrFromInt(id))) return;
     _ = it.commands.remove(key);
     it.epoch += 1;
-    commandGone(it, cmd);
 }
 
 /// The hook of `App` for a widget that is deleted.
@@ -219,8 +297,12 @@ fn widgetGone(app: *App, w: *Widget) void {
     const c = current orelse return;
     if (c.app != app) return;
     var kv = c.owned.fetchRemove(w) orelse return;
-    for (kv.value.items) |id| c.delete(id);
-    kv.value.deinit(c.gpa);
+    defer kv.value.deinit(c.gpa);
+    var ids = kv.value.keyIterator();
+    while (ids.next()) |id| if (c.funcs.getPtr(id.*)) |f| {
+        f.widgets -= 1;
+        c.dropUnowned(id.*);
+    };
 }
 
 const Reader = struct {

@@ -74,10 +74,12 @@ export interface StartOptions {
  */
 export type Word = string | number | bigint | boolean | ((...args: string[]) => unknown) | Word[];
 
-/** The commands that wait for an event or for an answer. A call of one gives a promise. */
-export type WaitCommand =
+type WaitName =
   | "tkwait" | "vwait" | "tk_messageBox" | "tk_dialog" | "tk_chooseColor"
   | "tk_getOpenFile" | "tk_getSaveFile" | "tk_chooseDirectory";
+
+/** The commands that wait for an event or for an answer. A call of one gives a promise. */
+export type WaitCommand = WaitName | `::${WaitName}`;
 
 /** Commands of Tcl as methods, and their subcommands as properties. */
 export interface Commands<R> {
