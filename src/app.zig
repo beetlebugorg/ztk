@@ -1941,7 +1941,7 @@ pub const App = struct {
                 if (opt.w > 0 and opt.h > 0) {
                     // The least size of the window follows the propagation, so
                     // it must be current before the window gets smaller.
-                    if (app.winOf(top)) |win| app.syncMinSize(top, wms, win);
+                    if (app.winOf(top)) |win| app.syncLimits(top, wms, win);
                     app.setTopSize(top, wm_mod.clampSize(opt, lim));
                     _ = layout.run(top);
                     return;
@@ -1956,7 +1956,10 @@ pub const App = struct {
             return;
         }
         wms.last_opt = optionSize(top);
-        const want = app.boundSize(top, wms, wm_mod.clampSize(top.req, lim), lim[0]);
+        // The request of the toplevel has the row of the drawn title bar.
+        const bar = @import("titlebar.zig").height(top);
+        const full = [2]geom.Size{ .{ .w = lim[0].w, .h = lim[0].h +| bar }, .{ .w = lim[1].w, .h = lim[1].h +| bar } };
+        const want = app.boundSize(top, wms, wm_mod.clampSize(top.req, full), full[0]);
         if (want.w == wms.last_req.w and want.h == wms.last_req.h) return;
         wms.last_req = want;
         app.setTopSize(top, want);
@@ -2004,20 +2007,54 @@ pub const App = struct {
         };
     }
 
-    /// The least size of a toplevel: the size of `wm minsize`, or, with no
-    /// `wm minsize`, the size that its content requests, so that a user
-    /// who makes the window smaller does not cut the content off. A
-    /// toplevel whose geometry does not propagate (`pack propagate . 0`)
-    /// keeps the least size of Tk, 1x1. The backend gets the size when it
-    /// changes, also a size of `wm minsize` from before the window.
-    fn syncMinSize(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
-        const want: geom.Size = if (wms.minsize_set) wms.minsize else if (layout.propagates(top)) app.boundSize(top, wms, .{
-            .w = std.math.clamp(top.req.w, 1, wm_mod.sizeLimits(app, top)[1].w),
-            .h = std.math.clamp(top.req.h, 1, wm_mod.sizeLimits(app, top)[1].h),
-        }, .{ .w = 1, .h = 1 }) else .{ .w = 1, .h = 1 };
-        if (wms.min_sent) |old| if (old.w == want.w and old.h == want.h) return;
-        wms.min_sent = want;
-        app.platform.vtable.setMinSize(app.platform.ptr, win, want);
+    /// The least and the largest size of the window of a toplevel, with
+    /// the title bar that the core draws. The least size is that of `wm
+    /// minsize`, or, with no `wm minsize`, the size that its content
+    /// requests, so that a user who makes the window smaller does not cut
+    /// the content off. A toplevel whose geometry does not propagate
+    /// (`pack propagate . 0`) keeps the least size of Tk, 1x1. The largest
+    /// size is that of `wm maxsize`, or 0x0 for none. The backend gets the
+    /// sizes when they change, also a size of `wm minsize` from before the
+    /// window. With `wm resizable` off for the width or the height, both
+    /// sizes are the size of the window now. A backend with only
+    /// `setMinSize` gets the least size with no such rule.
+    fn syncLimits(app: *App, top: *widget.Widget, wms: anytype, win: *platform_mod.Window) void {
+        const lim = wm_mod.sizeLimits(app, top);
+        const bar = @import("titlebar.zig").height(top);
+        var lo: geom.Size = if (wms.minsize_set)
+            .{ .w = lim[0].w, .h = lim[0].h +| bar }
+        else if (layout.propagates(top)) app.boundSize(top, wms, .{
+            .w = std.math.clamp(top.req.w, 1, lim[1].w),
+            .h = std.math.clamp(top.req.h, 1, lim[1].h +| bar),
+        }, .{ .w = 1, .h = 1 }) else .{ .w = 1, .h = 1 +| bar };
+        const set = app.platform.vtable.setSizeLimits orelse {
+            if (wms.limits_sent) |old| if (std.meta.eql(old[0], lo)) return;
+            wms.limits_sent = .{ lo, .{} };
+            app.platform.vtable.setMinSize(app.platform.ptr, win, lo);
+            return;
+        };
+        var hi: geom.Size = if (wms.maxsize_set) .{ .w = lim[1].w, .h = lim[1].h +| bar } else .{};
+        const fixed = [2]bool{ !wms.resizable[0], !wms.resizable[1] };
+        if (fixed[0] or fixed[1]) {
+            const d = app.platform.decorations(win);
+            // The compositor gave the window this size: the limits of the
+            // normal size stay until the window has it again.
+            if (d.maximized or d.fullscreen or d.tiled) {
+                if (wms.limits_sent != null) return;
+            } else {
+                if (fixed[0]) {
+                    lo.w = @max(top.geom.w, 1);
+                    hi.w = lo.w;
+                }
+                if (fixed[1]) {
+                    lo.h = @max(top.geom.h, 1);
+                    hi.h = lo.h;
+                }
+            }
+        }
+        if (wms.limits_sent) |old| if (std.meta.eql(old, .{ lo, hi })) return;
+        wms.limits_sent = .{ lo, hi };
+        set(app.platform.ptr, win, lo, hi);
     }
 
     /// Restyles a toplevel when its width crossed a `min-width` or
@@ -2103,7 +2140,7 @@ pub const App = struct {
         app.mediaCheck(top, wms);
         // A live region whose text changed is spoken (ztk#2466).
         if (app.a11y_log.live_widgets > 0) @import("a11y.zig").checkLive(app, top, win);
-        app.syncMinSize(top, wms, win);
+        app.syncLimits(top, wms, win);
         top.dirty.style = false;
         top.dirty.measure = false;
         top.dirty.layout = false;
@@ -2121,7 +2158,7 @@ pub const App = struct {
             _ = layout.run(top);
             app.fitTop(top, wms);
             app.mediaCheck(top, wms);
-            app.syncMinSize(top, wms, win);
+            app.syncLimits(top, wms, win);
             top.dirty.measure = false;
             top.dirty.layout = false;
             app.reportGeometry(top);

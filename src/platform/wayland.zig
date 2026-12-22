@@ -607,6 +607,7 @@ pub const Wayland = struct {
         .setIcon = vSetIcon,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .setSizeLimits = vSetSizeLimits,
         .requestFrame = vRequestFrame,
         .wait = vWait,
         .wake = vWake,
@@ -1432,9 +1433,21 @@ pub const Wayland = struct {
     }
 
     fn vSetMinSize(ptr: *anyopaque, win: *Window, size: geom.Size) void {
+        vSetSizeLimits(ptr, win, size, .{});
+    }
+
+    /// `set_min_size` and `set_max_size`. A least size over the largest is
+    /// a protocol error, so the old largest size goes away first: each
+    /// step of the change is valid. The limits apply at a commit, and the
+    /// first buffer of a toplevel is one.
+    fn vSetSizeLimits(ptr: *anyopaque, win: *Window, min: geom.Size, max: geom.Size) void {
         const w = self(ptr);
-        const top = if (popOf(win)) |p| (if (p.top) p.popup else return) else w.toplevel;
-        w.req(top, 8, .{ size.w, size.h });
+        const x = w.csdOf(win) orelse return;
+        w.req(x.toplevel, decor.op.set_max_size, .{ @as(i32, 0), @as(i32, 0) });
+        w.req(x.toplevel, decor.op.set_min_size, .{ @max(min.w, 0), @max(min.h, 0) });
+        if (max.w > 0 or max.h > 0) w.req(x.toplevel, decor.op.set_max_size, .{ @max(max.w, 0), @max(max.h, 0) });
+        if (@atomicLoad(bool, &x.c.shown, .acquire)) w.req(if (popOf(win)) |p| p.surface else w.surface, 6, .{});
+        w.flush();
     }
 
     fn vNowUs(_: *anyopaque) i64 {

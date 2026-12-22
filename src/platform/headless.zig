@@ -69,8 +69,9 @@ const Surface = struct {
 };
 
 /// A window of the backend. `min` is the least size of the last
-/// `setMinSize`, for the tests; the backend does not enforce it.
-const WinRec = struct { win: *Window, frame_wanted: bool = false, now: bool = false, last_frame_us: ?i64 = null, quick: u8 = 0, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{} };
+/// `setSizeLimits`, and `max` the largest, for the tests; the backend
+/// does not enforce them.
+const WinRec = struct { win: *Window, frame_wanted: bool = false, now: bool = false, last_frame_us: ?i64 = null, quick: u8 = 0, surface: *Surface, popup: ?plat.Popup = null, visible: bool = true, min: geom.Size = .{}, max: geom.Size = .{} };
 
 /// A share sheet of `shareShow`.
 pub const ShareRec = struct {
@@ -406,6 +407,7 @@ pub const Headless = struct {
         .setVisible = vSetVisible,
         .requestSize = vRequestSize,
         .setMinSize = vSetMinSize,
+        .setSizeLimits = vSetSizeLimits,
         .requestFrame = vRequestFrame,
         .framesNow = vFramesNow,
         .wait = vWait,
@@ -1005,7 +1007,20 @@ pub const Headless = struct {
         };
     }
 
-    /// The least size of the last `setMinSize` of a window.
+    fn vSetSizeLimits(ptr: *anyopaque, w: *Window, min: geom.Size, max: geom.Size) void {
+        for (self(ptr).windows.items) |*r| if (r.win == w) {
+            r.min = min;
+            r.max = max;
+        };
+    }
+
+    /// The largest size of the last `setSizeLimits` of a window, 0 for no limit.
+    pub fn maxSize(h: *Headless, w: *const Window) geom.Size {
+        for (h.windows.items) |r| if (r.win == w) return r.max;
+        return .{};
+    }
+
+    /// The least size of the last `setSizeLimits` of a window.
     pub fn minSize(h: *Headless, w: *const Window) geom.Size {
         for (h.windows.items) |r| if (r.win == w) return r.min;
         return .{};

@@ -9,6 +9,9 @@
 #    size of configure_bounds, and a suspended window sends no buffer and
 #    asks for no frame callback until the server shows it again.
 # 2. xdg_wm_base version 2: ztk binds it and draws as before.
+# 3. wm minsize, wm maxsize, and wm resizable: the size limits have the
+#    height of the drawn title bar, each step of a change is valid, and
+#    a change reaches the server with no other change of the window.
 # Use: tests/wayland-xdg.sh [ztk]
 # Exit status: 0 passed, 1 failed, 77 when ztk is not built.
 set -u
@@ -89,4 +92,41 @@ assert "error" not in x, x
 assert x["first"][0] == 500, x
 assert x["before"]["buffers"] >= 2, x
 print("PASS: xdg_wm_base 2: the window draws as before")
+PY
+
+cat >"$rt/limits.tcl" <<'EOF2'
+wm geometry . 400x300
+frame .f
+place .f -x 0 -y 0
+wm minsize . 300 200
+update
+puts [winfo y .f]
+after 300 {wm maxsize . 600 450}
+after 600 {wm minsize . 350 250; wm maxsize . 380 280}
+after 900 {wm resizable . 0 0}
+after 1200 {wm geometry . 360x260}
+after 1500 {wm resizable . 1 1; wm maxsize . 900 900}
+after 1900 exit
+EOF2
+run 2 300x200 "$rt/limits.tcl"
+python3 -I - "$rt/out.json" "$(grep -m1 '^[0-9]*$' "$rt/ztk.log")" <<'PY' || exit 1
+import json, sys
+x = json.load(open(sys.argv[1]))["xdg"]
+bar = int(sys.argv[2])
+assert bar > 20, bar
+assert "error" not in x, x
+got = [(tuple(v["min"]), tuple(v["max"])) for v in x["limits"]]
+h = lambda w, v: (w, v + bar)
+if got[0] == ((0, 0), (0, 0)):
+    got = got[1:]  # a commit before the first frame
+want = [
+    (h(300, 200), (0, 0)),
+    (h(300, 200), h(600, 450)),
+    (h(350, 250), h(380, 280)),
+    (h(380, 280), h(380, 280)),
+    (h(360, 260), h(360, 260)),
+    (h(350, 250), h(900, 900)),
+]
+assert got == want, ("limits", got, want)
+print("PASS: the size limits with the title bar")
 PY

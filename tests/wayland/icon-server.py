@@ -226,11 +226,6 @@ class Server:
     def xdg_commit(self):
         """Records a commit of the toplevel, and answers its frame callbacks."""
         now = {k: list(v) for k, v in self.limits.items()}
-        for i in range(2):
-            lo, hi = now["min"][i], now["max"][i]
-            if lo < 0 or hi < 0 or (hi != 0 and lo > hi):
-                self.xdg["error"] = now
-                return False
         if not self.xdg["limits"] or self.xdg["limits"][-1] != now:
             self.xdg["limits"].append(now)
         self.xdg["geometry"] = self.geometry
@@ -248,7 +243,13 @@ class Server:
             self.send(cb, 0, struct.pack("<I", 0))
             self.send(1, 1, struct.pack("<I", cb))
         self.callbacks = []
-        return True
+
+    def limits_ok(self):
+        """The rule of xdg-shell: no negative limit, and no minimum over a maximum."""
+        ok = all(lo >= 0 and hi >= 0 and (hi == 0 or lo <= hi) for lo, hi in zip(self.limits["min"], self.limits["max"]))
+        if not ok:
+            self.xdg["error"] = self.limits
+        return ok
 
     @staticmethod
     def string(s):
@@ -331,6 +332,10 @@ class Server:
                 self.configure([4])
         elif iface == "xdg_toplevel" and op in (7, 8):
             self.limits["max" if op == 7 else "min"] = [i32(0), i32(1)]
+            if not self.limits_ok():
+                # As a compositor does: the error invalid_size (2) of the toplevel.
+                self.send(1, 0, struct.pack("<II", obj, 2) + self.string("bad size limits"))
+                return False
         elif iface == "wl_compositor" and op == 0:
             self.objects[u(0)] = "wl_surface"
         elif iface == "wl_surface" and op == 3:
@@ -358,10 +363,7 @@ class Server:
             elif obj == self.toplevel_surface and RESIZE:
                 self.resized()
             elif obj == self.toplevel_surface and XDG:
-                if not self.xdg_commit():
-                    # As a compositor does: the error invalid_size (2) of the toplevel.
-                    self.send(1, 0, struct.pack("<II", self.xdg_surface_of[obj][0], 2) + self.string("bad size limits"))
-                    return False
+                self.xdg_commit()
         elif iface == "xdg_wm_base" and op == 2:
             self.objects[u(0)] = "xdg_surface"
             self.xdg_surface_of[u(0)] = u(1)

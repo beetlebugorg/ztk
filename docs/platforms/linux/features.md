@@ -87,7 +87,7 @@ KDE Plasma, sway, Hyprland, and most other Wayland compositors draw the frame of
 
 The compositor tells ztk what it can do with a window (`xdg_wm_base` version 5 or later). The bar has no minimize or maximize button when the compositor cannot do it, and mouse button 3 does nothing when the compositor has no window menu.
 
-The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. A full screen window and a window with `wm overrideredirect . 1` have no bar.
+The bar follows the scheme of the app, which `ztk::style scheme` gives, so `ztk --dark` gives a dark bar. The size of `wm geometry` does not include the bar, as it does not include the frame of a compositor. `wm resizable . 0 0` removes the maximize button and the resize edges. The compositor gets the sizes of `wm minsize` and `wm maxsize` with the height of the bar, and with `wm resizable . 0 0` the compositor does not change the size of the window. A full screen window and a window with `wm overrideredirect . 1` have no bar.
 
 Set `ZTK_WAYLAND_CSD=1` to get the title bar of ztk on a compositor that draws frames.
 

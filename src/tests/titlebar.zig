@@ -325,3 +325,37 @@ test "titlebar: a suspended window paints at its next frame" {
     try t.expectEqual(n2 + 1, h.app.frames);
     try t.expect(!h.app.root.?.dirty.paint);
 }
+
+// ztk#1031: the limits of the window have the row of the title bar.
+test "titlebar: the size limits have the height of the bar" {
+    var h: Harness = undefined;
+    try start(&h);
+    defer h.deinit();
+    const bh = barH(&h);
+    try t.expectEqual(geom.Size{}, h.head.maxSize(h.win));
+    _ = try h.eval("wm minsize . 300 200; wm maxsize . 600 450; update");
+    try t.expectEqual(geom.Size{ .w = 300, .h = 200 + bh }, h.head.minSize(h.win));
+    try t.expectEqual(geom.Size{ .w = 600, .h = 450 + bh }, h.head.maxSize(h.win));
+    // A window with a fixed height keeps the limits of its width.
+    _ = try h.eval("wm resizable . 1 0; update");
+    try t.expectEqual(geom.Size{ .w = 300, .h = 300 + bh }, h.head.minSize(h.win));
+    try t.expectEqual(geom.Size{ .w = 600, .h = 300 + bh }, h.head.maxSize(h.win));
+    // With both fixed, the limits follow a size of the script.
+    _ = try h.eval("wm resizable . 0 0; update; wm geometry . 500x320; update");
+    try t.expectEqual(geom.Size{ .w = 500, .h = 320 + bh }, h.head.minSize(h.win));
+    try t.expectEqual(geom.Size{ .w = 500, .h = 320 + bh }, h.head.maxSize(h.win));
+    // The size of a maximized window is no limit.
+    h.head.decor.maximized = true;
+    h.head.resize(h.win, .{ .w = 900, .h = 700 });
+    try h.update();
+    try t.expectEqual(geom.Size{ .w = 500, .h = 320 + bh }, h.head.maxSize(h.win));
+    h.head.decor.maximized = false;
+    h.head.resize(h.win, .{ .w = 500, .h = 320 + bh });
+    _ = try h.eval("update; wm resizable . 1 1; update");
+    try t.expectEqual(geom.Size{ .w = 300, .h = 200 + bh }, h.head.minSize(h.win));
+    try t.expectEqual(geom.Size{ .w = 600, .h = 450 + bh }, h.head.maxSize(h.win));
+    // With a frame of the compositor, the limits are those of the script.
+    h.head.decor = .{};
+    try h.update();
+    try t.expectEqual(geom.Size{ .w = 300, .h = 200 }, h.head.minSize(h.win));
+}

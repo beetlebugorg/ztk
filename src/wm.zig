@@ -35,10 +35,10 @@ pub const State = struct {
     minsize: geom.Size = .{ .w = 1, .h = 1 },
     /// True after `wm minsize` with a size: the script chose the least
     /// size. Else the least size is the requested size of the content
-    /// (`App.syncMinSize`), so a smaller window never cuts it off.
+    /// (`App.syncLimits`), so a smaller window never cuts it off.
     minsize_set: bool = false,
-    /// The least size that the backend has, or null before the first.
-    min_sent: ?geom.Size = null,
+    /// The least and the largest size that the backend has, or null before the first.
+    limits_sent: ?[2]geom.Size = null,
     /// The size that the compositor recommended for the window at its first
     /// layout, or 0x0 for none (`Platform.windowBounds`): the window does
     /// not follow its content past it.
@@ -427,7 +427,7 @@ pub fn wmOn(w: *Widget, name: []const u8, args: []const Value) ztcl.Error!Value 
         const wd = options.parsePixels(try it.str(args[0]), app.scaling) orelse return it.fail("expected {s} but got \"{s}\"", .{ what, try it.str(args[0]) });
         const ht = options.parsePixels(try it.str(args[1]), app.scaling) orelse return it.fail("expected {s} but got \"{s}\"", .{ what, try it.str(args[1]) });
         cur.* = .{ .w = wd, .h = ht };
-        // The next frame gives the backend the least size (App.syncMinSize).
+        // The next frame gives the backend the size limits (App.syncLimits).
         if (is_min) st.minsize_set = true else st.maxsize_set = true;
         w.invalidate(.{ .style = false, .measure = true, .layout = true, .paint = true });
         return Value.empty;
