@@ -635,6 +635,14 @@ test "style: border-style dashed, dotted, double, and none (#2435)" {
     }
 }
 
+test "style: a negative letter-spacing in percent of the font size" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ztk::style add {Label { font-size: 20px } #a { letter-spacing: -10% } #b { letter-spacing: -2px }}");
+    try t.expectEqualStrings("1 1", try h.eval("foreach w {.a .b .c} {label $w -text AAAAAAAA}; pack .a .b .c; update; list [expr {[winfo reqwidth .a] == [winfo reqwidth .b]}] [expr {[winfo reqwidth .a] < [winfo reqwidth .c]}]"));
+}
+
 test "style: a var() that expands past the limit is invalid" {
     var h: Harness = undefined;
     try h.init();
