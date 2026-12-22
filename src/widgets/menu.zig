@@ -421,8 +421,11 @@ fn syncCascades(c: *Widget) ztcl.Error!void {
         if (m.class != &class) continue;
         // A cascade to a menu that has a clone above c would clone
         // without end. Tk 9.1 refuses it; Tk 8.6 gets no clone.
-        if (loops(c, m)) {
-            if (app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
+        // The menu can also be a clone itself, of a menu above c: that one
+        // gets no clone, and no error, as in Tk 9.1.
+        const direct = loops(c, m);
+        if (direct or loops(c, topOf(m))) {
+            if (direct and app.it.tcl9()) return app.it.fail("cannot add recursive cascade menu \"{s}\"", .{m.path});
             continue;
         }
         const cn = cloneName(a, c.path, name) catch return error.OutOfMemory;
