@@ -700,3 +700,48 @@ test "bind: a sequence starts over after a match, as in wish" {
         };
     }
 }
+
+test "bind: the counts of Double and Triple, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 60 -height 60; pack .f; update; focus -force .f; update
+        \\set t 10000
+        \\proc ev {pat args} {
+        \\    foreach p [bind .f] { bind .f $p {} }
+        \\    set ::r {}; set ::i 0; incr ::t 5000
+        \\    bind .f $pat {lappend ::r $::i}
+        \\    foreach e $args { incr ::i; incr ::t 20; set x 5; regexp {(.*)@(.*)} $e -> e x; event generate .f <$e> -time $::t -x $x -y 5 }
+        \\    return $::r
+        \\}
+    );
+    // The numbers of the events that ran the binding in wish 8.6.16 and 9.1.
+    const cases = [_][2][]const u8{
+        // Double of any key needs the same key.
+        .{ "ev <Double-Key> Key-h Key-i", "" },
+        .{ "ev <Double-Key> Key-a Key-b Key-b Key-a Key-a", "3 5" },
+        .{ "ev <Triple-Key> Key-a Key-b Key-a Key-b", "" },
+        .{ "ev <Double-Key> Key-a Key-Shift_L Key-a", "" },
+        .{ "ev <Double-KeyRelease> Key-a KeyRelease-a Key-b KeyRelease-b Key-b KeyRelease-b", "6" },
+        .{ "ev <Double-KeyRelease-a> KeyRelease-a Key-b KeyRelease-a", "3" },
+        // Double of any button counts each button, near the last press.
+        .{ "ev <Double-Button> Button-1 Button-3 Button-1", "2 3" },
+        .{ "ev <Double-Button> Button-1 Button-1@30 Button-1@30", "3" },
+        // A release counts the releases before it.
+        .{ "ev <Double-ButtonRelease-1> ButtonRelease-1 ButtonRelease-1 ButtonRelease-1", "2 3" },
+        .{ "ev <Triple-ButtonRelease-1> Button-1 Button-1 Button-1 ButtonRelease-1", "" },
+        .{ "ev <Triple-ButtonRelease-1> Button-1 ButtonRelease-1 Button-1 ButtonRelease-1 Button-1 ButtonRelease-1", "6" },
+        .{ "ev <Double-ButtonRelease-1> ButtonRelease-1 Button-3 ButtonRelease-1", "3" },
+        // An event of a key ends the counts of the buttons, and the reverse.
+        .{ "ev <Double-Button-1> Button-1 KeyRelease-a Button-1", "" },
+        .{ "ev <Double-Button-1> Button-1 Key-Shift_L Button-1", "3" },
+        .{ "ev <Double-Key-a> Key-a ButtonRelease-1 Key-a", "" },
+    };
+    for (cases) |c| {
+        t.expectEqualStrings(c[1], try h.eval(c[0])) catch |e| {
+            std.debug.print("script {s}\n", .{c[0]});
+            return e;
+        };
+    }
+}
