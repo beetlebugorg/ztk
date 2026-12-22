@@ -3131,3 +3131,36 @@ test "canvas fault: the rulers end at a view far from 0" {
         for ([_][]const u8{ "expr {abs([.c canvasx 0]) < 1e10}", "expr {abs([.c canvasy 0]) < 1e10}" }) |q| try t.expectEqualStrings("1", try h.eval(q));
     }
 }
+
+test "canvas fault: a failed subcommand leaves the history as it is" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; .c history on; set i [.c create line 0 0 9 9 -fill green]; .c create text 5 5; .c history mark a");
+    for ([_][]const u8{
+        ".c itemconfigure $i -fill nocolor",
+        ".c bulk configure [list $i] -fill nocolor",
+        ".c bulk configure -1 -fill red",
+        ".c bulk configure 5000 -fill red",
+        ".c bulk configure 99999999999 -fill red",
+        ".c bulk configure x -fill red",
+        ".c move $i a b",
+        ".c coords $i 1 2 3",
+        ".c raise $i nothing",
+    }) |act| {
+        var buf: [300]u8 = undefined;
+        // The error stays the error of the subcommand.
+        try t.expectEqualStrings("1 1", try h.eval(try std.fmt.bufPrint(&buf, "set e [catch {{{s}}} m o]; list $e [string equal $m [lindex [split [dict get $o -errorinfo] \\n] 0]]", .{act})));
+        try t.expectEqualStrings("a 1", try h.eval(".c history mark b; .c history steps"));
+        try t.expectEqualStrings("1 {} 1 {1 2}", try h.eval("list [.c history undo] [.c find all] [.c history redo] [.c find all]"));
+    }
+    try t.expectEqualStrings("unknown color name \"nocolor\"", try h.eval("catch {.c itemconfigure $i -fill nocolor} m; set m"));
+    try t.expectEqualStrings("TK LOOKUP COLOR nocolor", try h.eval("set errorCode"));
+    // A step that a failed subcommand comes after keeps its changes, and a
+    // subcommand that fails on its second item is a change of the first.
+    try expectAll(&h, &.{
+        .{ ".c itemconfigure $i -fill red; catch {.c itemconfigure $i -fill nocolor}; .c history mark c; .c history undo; .c itemcget $i -fill", "green" },
+        .{ ".c history redo; .c itemcget $i -fill", "red" },
+        .{ "catch {.c itemconfigure all -width 3 -capstyle round}; .c history mark d; .c history undo; list [.c itemcget $i -width] [.c history redo] [.c itemcget $i -width] [.c find all]", "1.0 1 3.0 {1 2}" },
+    });
+}
