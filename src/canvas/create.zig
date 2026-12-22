@@ -72,7 +72,7 @@ const NameCheck = struct {
         // As in Tk, the window is a child of the canvas or of one of its
         // ancestors.
         var ok = false;
-        if (!child.isToplevel()) {
+        if (child != c.w and !child.isToplevel()) {
             var x: ?*Widget = c.w;
             while (x) |p| : (x = p.parent) {
                 if (child.parent == p) ok = true;
@@ -820,7 +820,7 @@ fn failAttr(it: *ztcl.Interp, field: items.Field, text: []const u8, m: []const u
         .stipple, .active_stipple, .disabled_stipple, .outline_stipple, .active_outline_stipple, .disabled_outline_stipple, .bitmap, .active_bitmap, .disabled_bitmap => .{ "TK LOOKUP BITMAP", text },
         .image, .active_image, .disabled_image => .{ "TK LOOKUP IMAGE", text },
         .font => .{ "TK LOOKUP FONT", text },
-        .window => .{ "TK LOOKUP WINDOW", text },
+        .window => if (std.mem.startsWith(u8, m, "can't use ")) .{ "TK GEOMETRY HIERARCHY", null } else .{ "TK LOOKUP WINDOW", text },
         .start, .extent, .angle, .opacity, .fill_opacity, .stroke_opacity, .miter_limit => .{ "TCL VALUE NUMBER", null },
         .smooth, .stroke_scale => .{ "TCL VALUE BOOLEAN", null },
         .spline_steps => .{ if (t9) "TCL VALUE NUMBER" else "TCL VALUE INTEGER", null },
