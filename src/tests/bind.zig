@@ -765,3 +765,57 @@ test "bind: an error of a binding goes to bgerror in the idle time, as in wish" 
     // A later error is reported, also with no `update` in between.
     try t.expectEqualStrings("one two one", try h.eval("set log {}; foreach e {A B A} {event generate .f <<$e>>; update idletasks}; set log"));
 }
+
+// The numbers are the results of wish 8.6.16 and 9.1.
+test "bind: a Double pattern inside a sequence takes two events at any time and place" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\frame .f -width 200 -height 60; pack .f; update; focus -force .f; update
+        \\set t 10000
+        \\proc ev {pat args} {
+        \\    foreach p [bind .f] { bind .f $p {} }
+        \\    set ::r {}; set ::i 0; incr ::t 5000; event generate .f <FocusOut>
+        \\    bind .f $pat {lappend ::r $::i}
+        \\    foreach e $args {
+        \\        lassign [split $e @] c x late
+        \\        if {$x eq {}} {set x 5}
+        \\        incr ::i; incr ::t [expr {$late eq {} ? 20 : 900}]
+        \\        event generate .f <[expr {[string is digit $c] ? "Button" : "Key"}]-$c> -time $::t -x $x -y 5 -rootx $x -rooty 5
+        \\    }
+        \\    return $::r
+        \\}
+    );
+    const mid = "ev <Key-a><Double-Button-1><Key-a> ";
+    const first = "ev <Double-Button-1><Key-a> ";
+    const cases = [_]struct { []const u8, []const u8, []const u8 }{
+        .{ mid, "a 1 1 a", "4" },
+        .{ mid, "a 1 a", "" },
+        // The second press comes late, or in another place.
+        .{ mid, "a 1 1@5@late a", "4" },
+        .{ mid, "a 1 1@90 a", "4" },
+        .{ mid, "a 1 1 1 a", "" },
+        .{ first, "1 1 a", "3" },
+        // Other events between the presses do not start the count again.
+        .{ first, "1 b 1 a", "4" },
+        .{ first, "1 b 1@90@late a", "4" },
+        .{ first, "1 2 1 a", "4" },
+        // The last pattern takes one event with the count.
+        .{ "ev <Key-a><Double-Button-1> ", "a 1 1@5@late", "" },
+        .{ "ev <Key-a><Double-Button-1> ", "a 1 1", "3" },
+        .{ "ev <Key-b><Quadruple-Button-1><Key-a> ", "b 1 1 1 1 a", "6" },
+        // bind-32.8 of the Tk suite.
+        .{ "ev <Key-a><Button-1><Double-Button-1><Button-1><Key-a> ", "a 1 1 1 1 a", "6" },
+        .{ "ev <Button-1><Double-Button-1><Double-Button-1> ", "1 1 1 1 1 1 1 1 1 1 1 1", "4 7 10" },
+        .{ "ev <Double-Button-1><Button-1><Double-Button-1><Button-1> ", "1 1 1 1 1 1 1 1 1 1 1 1", "6 9 12" },
+    };
+    for (cases) |c| {
+        const script = try std.mem.concat(t.allocator, u8, &.{ c[0], c[1] });
+        defer t.allocator.free(script);
+        t.expectEqualStrings(c[2], try h.eval(script)) catch |e| {
+            std.debug.print("script {s}\n", .{script});
+            return e;
+        };
+    }
+}

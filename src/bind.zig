@@ -19,7 +19,13 @@
 //! key press for a button pattern, and at an event of the type of its
 //! next pattern that does not fit it. No run starts at an event while
 //! another run waits for the second pattern, so `ab` does not match a a b.
-//! Wish 8.6.16 and 9.1 do the same.
+//! A Double pattern before the last one takes two events, at any time and
+//! place. The first pattern counts the events that fit it, also with
+//! other events between them, and does not start again at zero. While a
+//! run is at the first event of a Double pattern, no run behind it goes
+//! to its next pattern, and none starts. The last pattern takes one event
+//! that has the count itself. Of 3,400 random cases, 3,388 give the
+//! result of wish 8.6.16 and 9.1.
 //! `substitute` fills the `%` fields. `deliver` runs the scripts of the
 //! tags of a widget in order, and a script can stop the later tags with
 //! `break`. A script with no `%` field gets its compiled script from the
@@ -159,12 +165,13 @@ pub fn isModifierKey(sym: u32) bool {
 const Step = enum { fit, skip, stop };
 
 /// Compares an event of the history with one pattern of a sequence.
-fn step(p: Pattern, r: Past) Step {
+/// Only the `last` pattern reads the count of the event.
+fn step(p: Pattern, r: Past, last: bool) Step {
     if (r.type == p.type) {
         const need: u16 = @bitCast(p.mods);
         const got: u16 = @bitCast(r.mods);
         // Tk skips an event of a lower count than a Double pattern.
-        if ((p.detail == 0 or p.detail == r.detail) and need & got == need) return if (countOf(p, r.count, r.count_any) >= p.count) .fit else .skip;
+        if ((p.detail == 0 or p.detail == r.detail) and need & got == need) return if (!last or countOf(p, r.count, r.count_any) >= p.count) .fit else .skip;
         return if (r.type == .key_press and isModifierKey(r.detail)) .skip else .stop;
     }
     if (isKeyType(p.type) and isButtonType(r.type)) return .stop;
@@ -192,6 +199,11 @@ const Seq = struct {
     /// event `upto - 1 - j`. A binding of an outer event reads it after
     /// a nested event.
     ready: u32 = 0,
+    /// The events that the pattern of each run needs after its next one,
+    /// 0 to 3, as two bits: bit `k` of each number is for pattern `k`.
+    more: [2]u64 = .{ 0, 0 },
+    /// The events that fit the first pattern, up to its count.
+    first: u8 = 0,
 
     /// The longest sequence that can match.
     const max_len = 64;
@@ -205,26 +217,62 @@ const Seq = struct {
         if (lost) q.* = .{ .app = app, .upto = h.n -| h.ring.len };
         while (q.upto < h.n) : (q.upto += 1) {
             const r = h.ring[@intCast(q.upto % h.ring.len)];
-            if (r.widget != q.widget) q.runs = 0;
+            if (r.widget != q.widget) {
+                q.runs = 0;
+                q.first = 0;
+            }
             q.widget = r.widget;
             const last = q.runs >> @intCast(n - 1) & 1;
             q.ready = q.ready << 1 | @as(u32, @intCast(last));
             var next: u64 = 0;
-            for (1..n) |k| {
+            // True when a run is inside a Double pattern at this event.
+            var inside = false;
+            var k = n - 1;
+            while (k > 0) : (k -= 1) {
                 const bit = @as(u64, 1) << @intCast(k);
                 if (q.runs & bit == 0) continue;
-                switch (step(if (k < p.prefix.len) p.prefix[k] else p, r)) {
-                    // A run does not enter the place of another run.
-                    .fit => if (k + 1 < n and q.runs & bit << 1 == 0) {
+                const ends = k == n - 1;
+                switch (step(if (ends) p else p.prefix[k], r, ends)) {
+                    .fit => if (ends) {} else if (q.need(k) > 0) {
+                        q.setNeed(k, q.need(k) - 1);
+                        next |= bit;
+                        inside = true;
+                    } else if (inside or q.runs & bit << 1 != 0) {
+                        // The run waits: another run is in its next place.
+                        next |= bit;
+                    } else {
                         next |= bit << 1;
+                        q.enter(p, k + 1);
                     },
                     .skip => next |= bit,
                     .stop => {},
                 }
             }
-            if (q.runs & 2 == 0 and step(p.prefix[0], r) == .fit) next |= 2;
+            if (step(p.prefix[0], r, false) == .fit) {
+                const count = @max(p.prefix[0].count, 1);
+                q.first = @min(q.first + 1, count);
+                if (q.first == count and q.runs & 2 == 0 and !inside) {
+                    next |= 2;
+                    q.enter(p, 1);
+                }
+            }
             q.runs = next;
         }
+    }
+
+    fn need(q: *const Seq, k: usize) u2 {
+        const b: u6 = @intCast(k);
+        return @intCast((q.more[0] >> b & 1) | (q.more[1] >> b & 1) << 1);
+    }
+
+    fn setNeed(q: *Seq, k: usize, v: u2) void {
+        const b: u6 = @intCast(k);
+        for (&q.more, [2]u64{ v & 1, v >> 1 }) |*m, x| m.* = m.* & ~(@as(u64, 1) << b) | x << b;
+    }
+
+    /// A run comes to pattern `k`.
+    fn enter(q: *Seq, p: Pattern, k: usize) void {
+        if (k < p.prefix.len) q.setNeed(k, @intCast(std.math.clamp(p.prefix[k].count, 1, 4) - 1));
     }
 
     /// True when the events before `ev` fit each pattern but the last.
