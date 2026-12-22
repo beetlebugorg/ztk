@@ -153,8 +153,9 @@ pub const Event = union(enum) {
     /// A drag of another app over a window that accepts drops. `x` and `y`
     /// are in the window, and 0 for `leave`. A `drop` has the files,
     /// separated by 0, with `/` between the parts, or the text. The
-    /// strings live until the next poll.
-    drop: struct { window: *Window, phase: DropPhase, x: f32 = 0, y: f32 = 0, files: []const u8 = "", text: []const u8 = "" },
+    /// strings live until the next poll. `offers_files` and `offers_text`
+    /// are the kinds of the source, for the target of `enter` and `over`.
+    drop: struct { window: *Window, phase: DropPhase, x: f32 = 0, y: f32 = 0, files: []const u8 = "", text: []const u8 = "", offers_files: bool = true, offers_text: bool = true },
     /// A command of the application menu. It can come with no window open.
     app_command: struct { window: ?*Window = null, command: AppCommand },
     /// An event of a native view of `Platform.native` (`ztk::ios`): the
