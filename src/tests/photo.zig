@@ -931,3 +931,16 @@ test "photo: image create photo {} makes an image with an empty name (#2502)" {
         .{ "string match image* [image create photo -width 3]", "1" },
     });
 }
+
+test "photo: an overlay copy of two half-clear pixels is the exact over (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try h.it.setTclVersion(.v9_1);
+    // The exact values are 213.4 63.0 54.7 with the alpha 178. Tk 8.6 and
+    // 9.1 give 148 43 37: docs/differences.md has the difference.
+    try expectAll(&h, &.{
+        .{ "image create photo s -data {{{222 49 52 164}}}; image create photo d -data {{{114 224 86 40}}}; d copy s; d get 0 0 -withalpha", "213 63 54 178" },
+        .{ "d copy s -compositingrule set; d get 0 0 -withalpha", "222 49 52 164" },
+    });
+}
