@@ -316,6 +316,10 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
     const d = dataOf(w);
     if (args.len < 1) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select option ?tagOrId? ?arg?\"", .{w.path});
     const op = try it.str(args[0]);
+    // The search of the item comes before the check of the option, as in Tk.
+    const target: ?*ItemT = if (args.len < 2) null else for (try matching(w, it, args[1])) |item| {
+        if (item.type == .text) break item;
+    } else return it.failCode("TK CANVAS SELECTABLE_ITEM", "can't find an indexable and selectable item \"{s}\"", .{try it.str(args[1])});
     const words = [_][]const u8{ "adjust", "clear", "from", "item", "to" };
     var k: ?usize = null;
     for (words, 0..) |x, i| if (op.len > 0 and std.mem.startsWith(u8, x, op)) {
@@ -333,12 +337,7 @@ pub fn selectCmd(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!V
         },
         else => {
             if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} select {s} tagOrId index\"", .{ w.path, words[which] });
-            var target: ?*ItemT = null;
-            for (try matching(w, it, args[1])) |item| if (item.type == .text) {
-                target = item;
-                break;
-            };
-            const item = target orelse return Value.empty;
+            const item = target.?;
             const i: isize = @intCast(try textIndex(w, it, item, args[2]));
             switch (which) {
                 2 => {
