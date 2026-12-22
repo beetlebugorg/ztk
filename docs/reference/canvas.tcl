@@ -22,7 +22,7 @@ command canvas {
 
         ### Tag expressions
 
-        A TAGORID is an ID, a tag, or an expression of tags. In an expression, `&&` is and, `||` is or, `^` is exclusive or, `!` is not, and parentheses group the parts. A word in double quotes is a tag even when it looks like an operator. An item matches the expression when its tags make the expression true. A command that acts on one item takes the lowest matching item of the display list.
+        A TAGORID is an ID, a tag, or an expression of tags. In an expression, `&&` is and, `||` is or, `^` is exclusive or, `!` is not, and parentheses group the parts. ztk reads an expression from left to right, as Tk does: `&&` does not go before `||`. When the part before `&&` is false, or the part before `||` is true, that is the result, and the rest up to the closing parenthesis does not count. So `{a&&b||c}` is `{a&&(b||c)}`. Use parentheses to group an expression with more than one kind of operator. A word in double quotes is a tag even when it looks like an operator. An item matches the expression when its tags make the expression true. A command that acts on one item takes the lowest matching item of the display list.
 
         ### The display list
 
