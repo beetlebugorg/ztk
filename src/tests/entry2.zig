@@ -395,6 +395,18 @@ test "entry2: an error of the validation of a ttk entry is the error of the edit
     try t.expectEqualStrings("1 fo3 {}", try h.eval("set bg {}; ttk::entry .v -validate focusout -validatecommand {error fo3}; set r [list [catch {.v validate} m] $m]; update; lappend r $bg"));
 }
 
+test "entry2: an error of validate of a ttk entry turns -validate off and keeps the state, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::entry .e; proc run {v i} {.e configure -validate focusout -validatecommand $v -invalidcommand $i; .e state !invalid; list [catch {.e validate} m] $m [.e cget -validate] [.e state]}");
+    try t.expectEqualStrings("1 a none {}", try h.eval("run {error a} {}"));
+    try t.expectEqualStrings("1 {expected boolean value but got \"no bool\"} none {}", try h.eval("run {set x {no bool}} {}"));
+    try t.expectEqualStrings("1 iv none {}", try h.eval("run {expr 0} {error iv}"));
+    // The state changes after -invalidcommand.
+    try t.expectEqualStrings("0 0 focusout invalid {}", try h.eval("set r [run {expr 0} {set ::seen [.e state]}]; lappend r $seen"));
+}
+
 test "entry2: an error of a validation goes to bgerror after the edit, as in wish (#2503)" {
     var h: Harness = undefined;
     try h.init();
