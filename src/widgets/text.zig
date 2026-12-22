@@ -1042,10 +1042,13 @@ fn countEdit(w: *Widget) void {
 const IdleEvent = enum { modified, undo_stack };
 const QueuedEvent = struct { id: u64, ev: IdleEvent };
 
-/// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w` from an
-/// idle call of the peer, which its destroy cancels.
+/// Sends `<<Modified>>` or `<<UndoStack>>` to each peer of `w`, the
+/// newest first as in Tk, from an idle call of the peer, which its destroy
+/// cancels.
 fn idleEvent(w: *Widget, ev: IdleEvent) void {
-    for (peers(w)) |p| {
+    const ps = peers(w);
+    for (0..ps.len) |i| {
+        const p = ps[ps.len - 1 - i];
         // Tk makes the window of each peer before it sends <<Modified>>
         // or <<UndoStack>> (generic/tkText.c of Tk 8.6.16, #1105).
         p.has_window = true;
