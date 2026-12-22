@@ -22,6 +22,10 @@ const getcmd = @import("getcmd.zig");
 const Value = ztcl.Value;
 const Io = std.Io;
 
+/// A web build has no thread and no key of the packages, also when a
+/// package of native commands links a libc into it.
+const has_packages = builtin.link_libc and !builtin.cpu.arch.isWasm();
+
 const State = enum { running, ok, failed };
 
 const Job = struct {
@@ -129,7 +133,7 @@ fn cmdStart(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Er
     if (!app.chromium_allowed) return fail(it, "ZTK GET GRANT", "ztk::get: a download of a package needs a grant of the embedder (ztk --allow chromium)", .{});
     const spec = packages.parseSpec(name);
     if (packages.find(spec.name) == null) return fail(it, "ZTK GET UNKNOWN", "ztk::get: no package \"{s}\"", .{spec.name});
-    if (comptime !builtin.link_libc) return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
+    if (comptime !has_packages) return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
     const io = app.io orelse return fail(it, "ZTK GET UNSUPPORTED", "ztk::get: this system has no packages", .{});
     const job = start(io, name, false, false) orelse return error.OutOfMemory;
     return .{ .int = job.id };
@@ -193,7 +197,7 @@ pub const update_every: i64 = 24 * 3600;
 /// start; the old one stays in the cache, so a failed download changes
 /// no start. Never in CI, and only with the grant `chromium`.
 pub fn autoUpdate(app: *App) void {
-    if (comptime !builtin.link_libc) return;
+    if (comptime !has_packages) return;
     if (!updates_on or !app.chromium_allowed) return;
     if (std.c.getenv("CI")) |v| if (std.mem.span(v).len > 0) return;
     if (update_checked.swap(true, .acq_rel)) return;
@@ -251,7 +255,7 @@ fn run(job: *Job, io: std.Io, name: []const u8) void {
 /// 1 when the variable CI of the environment is set,
 /// as in a run of CI, where the offers of a download show no dialog.
 fn cmdCi(_: *ztcl.Interp, _: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Error!Value {
-    if (comptime !builtin.link_libc) return .{ .int = 0 };
+    if (comptime !has_packages) return .{ .int = 0 };
     const v = std.c.getenv("CI") orelse return .{ .int = 0 };
     return .{ .int = @intFromBool(std.mem.span(v).len > 0) };
 }
@@ -339,7 +343,7 @@ fn offer(it: *ztcl.Interp, parent: []const u8, o: Offer) ztcl.Error!Value {
 /// target, and polls it with `after`. False when no check runs: with no
 /// grant, or on a system with no packages, the offer goes on at once.
 fn startCheck(it: *ztcl.Interp, parent: []const u8, o: Offer) bool {
-    if (comptime !builtin.link_libc) return false;
+    if (comptime !has_packages) return false;
     const app = App.of(it);
     if (!app.chromium_allowed or packages.hostTarget() == null) return false;
     const io = app.io orelse return false;
