@@ -361,3 +361,37 @@ test "focus: a click on a button keeps the focus of an entry, as in Tk (ztk#2442
     // -takefocus does not change it.
     try t.expectEqualStrings(".e", try h.eval("destroy .b; button .b -text Show -takefocus 1; pack .b; update; focus -force .e; update; click .b; focus"));
 }
+
+test "focus: Tab into an entry selects its text and sends the traversal events, as in wish (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\proc run {c {opts {}}} {
+        \\    button .b; $c .e {*}$opts; button .z
+        \\    if {$opts eq {}} {.e insert 0 hello} else {.e set hello}
+        \\    pack .b .e .z; .e icursor 2; focus .b; update
+        \\    set r {}
+        \\    foreach {w ev} {.b <Tab> .z <Shift-Tab>} {
+        \\        event generate $w $ev; update
+        \\        lappend r [focus] [.e selection present] [.e index insert]
+        \\        .e selection clear; .e icursor 2; focus .z; update
+        \\    }
+        \\    focus .e; update; lappend r [.e selection present]
+        \\    destroy .b .e .z
+        \\    return $r
+        \\}
+    );
+    for ([_][]const u8{ "entry", "spinbox", "ttk::entry", "ttk::spinbox", "ttk::combobox" }) |c| {
+        var buf: [64]u8 = undefined;
+        try t.expectEqualStrings(".e 1 5 .e 1 5 0", try h.eval(try std.fmt.bufPrint(&buf, "run {s}", .{c})));
+    }
+    // A readonly combobox gets no selection.
+    try t.expectEqualStrings(".e 0 2 .e 0 2 0", try h.eval("run ttk::combobox {-state readonly}"));
+    _ = try h.eval("button .b; ttk::entry .e; pack .b .e; set log {}; foreach w {.b .e} {bind $w <<TraverseIn>> {lappend log in%W [focus]}; bind $w <<TraverseOut>> {lappend log out%W [focus]}}; focus .b; update; event generate .b <Tab>; update");
+    try t.expectEqualStrings("out.b .b in.e .e", try h.eval("set log"));
+    // `break` in a binding of <<TraverseIn>> keeps the class binding away.
+    try t.expectEqualStrings("0 1 2", try h.eval("focus .b; update; .e insert 0 ab; set old [bind .e <<TraverseIn>>]; bind .e <<TraverseIn>> break; event generate .b <Tab>; update; set r [.e selection present]; bind .e <<TraverseIn>> $old; focus .b; update; event generate .b <Tab>; update; lappend r [.e selection present] [.e index insert]"));
+    // A handler can destroy the target.
+    _ = try h.eval("focus .b; update; bind .b <<TraverseOut>> {destroy .e}; event generate .b <Tab>; update");
+}

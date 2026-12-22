@@ -489,7 +489,8 @@ fn cmdMove(it: *ztcl.Interp, argv: []const Value, _: ?*ztcl.interp.Cmd) ztcl.Err
     const w = app.find(try it.str(argv[1])) orelse return Value.empty;
     const dir = try it.str(argv[2]);
     const target = if (std.mem.eql(u8, dir, "next")) next(app, w) else prev(app, w);
-    set(app, target);
+    // The move of a Tab key is a command of Tk, so a script can replace it.
+    _ = try it.callWords(&.{ .{ .str = "::tk::TabToWindow" }, .{ .str = try it.alloc().dupe(u8, target.path) } });
     return Value.empty;
 }
 
