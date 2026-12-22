@@ -49,7 +49,7 @@ The output names the line that set the option. [Debugging](../../debugging.md) h
 ztk --headless --scale 2 --exit-after-frames 2 --screenshot app.png app.tcl
 ```
 
-A headless picture has the look of ztk on Linux. The headless program has no AppKit theme and no Core Text. Use it for tests and for a check of the layout.
+A headless picture has the look of ztk on Linux, or the look of macOS with `--look macos`. The headless program has no Core Text, so it draws with the fonts of ztk. Use it for tests and for a check of the layout.
 
 ## Test the window
 

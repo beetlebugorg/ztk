@@ -345,4 +345,4 @@ On a touch screen, the host sets the orientation of the game with `-orientation`
 - A finger gives no button 2. Button 3 comes only from a long press ([A long press](#a-long-press)).
 - ztk has no zoom of its own for a pinch: a script zooms with the pinch events ([Two fingers](#two-fingers)).
 - On iOS and Android, the composition of an input method (Chinese, Japanese, and Korean), a word from a swipe on the keyboard, and the corrections of the keyboard go to the widget: the keyboard reads the text around the insert cursor of the widget, and edits it with the keys BackSpace, Left, and Right and with typed text, so the bindings of the widget run. On Android this needs the `classes.dex` that `ztk bundle` writes; an APK with no dex gets key events only.
-- Native APIs of the phone, such as the location and the sensors, are not available yet.
+- `ztcl::notify` does not show a notification on a phone, and ztk has no command for the camera.

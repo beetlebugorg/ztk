@@ -16,13 +16,9 @@ The theme follows the light and the dark mode of Android while the app runs. `ad
 
 ## The soft keyboard
 
-The keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus, and it closes when the focus goes to a widget of another kind. It sends key events. These keys type into the widget:
+The keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus, and it closes when the focus goes to a widget of another kind. It types its text into the widget, also accented letters, the letters of other scripts, the composition of an input method (Chinese, Japanese, Korean), a word from a swipe, and its corrections. Backspace is the key `BackSpace`, and Enter is the key `Return`.
 
-- the Latin letters, the digits, the space, the comma, and the period,
-- Backspace, as the key `BackSpace`,
-- Enter, as the key `Return`.
-
-A hardware keyboard, such as the keyboard of the emulator, gives the same keys, and also Tab, Escape, Delete, Home, End, and the arrows.
+A hardware keyboard, such as the keyboard of the emulator, gives key events: the Latin letters, the digits, the space, the comma, the period, Backspace, Enter, Tab, Escape, Delete, Home, End, and the arrows.
 
 ```tcl
 ttk::entry .e

@@ -14,7 +14,7 @@ A tap is a click: it invokes a button, toggles a check button, selects a row, an
 
 ## The soft keyboard
 
-The keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus, and it closes when the focus goes to a widget of another kind. It types its text into the widget, also accented letters and the letters of other scripts. Its Delete key is the key `BackSpace`, and Return is the key `Return`.
+The keyboard opens when an entry, a spinbox, a combobox, or a text widget gets the focus, and it closes when the focus goes to a widget of another kind. It types its text into the widget, also accented letters, the letters of other scripts, the composition of an input method (Chinese, Japanese, Korean), a word from a swipe, and its corrections. Its Delete key is the key `BackSpace`, and Return is the key `Return`.
 
 ```tcl
 ttk::entry .e
@@ -34,7 +34,7 @@ wm attributes . -orientation landscape
 
 <!-- figure: ios-gallery-landscape | The gallery on an iPhone in landscape, with its two groups of widgets side by side | The gallery in landscape, with `wm attributes . -orientation landscape` at the end of the script. -->
 
-The size of text of Dynamic Type scales the named fonts, such as `TkDefaultFont` ([The size of text](../phones.md#the-size-of-text)). The text is in the fonts of ztk: `TkDefaultFont` is Inter, and `TkFixedFont` is JetBrains Mono.
+The size of text of Dynamic Type scales the named fonts, such as `TkDefaultFont` ([The size of text](../phones.md#the-size-of-text)). The text is in the fonts of iOS: `TkDefaultFont` is SF Pro, and `TkFixedFont` is SF Mono.
 
 ## The iPad
 

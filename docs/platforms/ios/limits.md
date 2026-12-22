@@ -5,12 +5,7 @@ These parts of Tk and ztk do not work on iOS, or work in a smaller form.
 ## The app
 
 - `ztk bundle` writes a development app. An app for TestFlight or the App Store needs a distribution certificate and a distribution profile.
-- Native APIs of iOS, such as the location, the motion sensors, and notifications, are not available.
-
-## Text and input
-
-- The marked text of an input method (Chinese, Japanese, Korean), a swipe on the keyboard, and the corrections of the keyboard do not work.
-- The text system of iOS does not draw the text, so the fonts of the system are not available.
+- `ztcl::notify` does not show a notification on iOS, and ztk has no command for the camera. The location, the motion sensors, the battery, the network state, and the haptics work ([Location and motion](features.md#location-and-motion)).
 
 ## Touch
 

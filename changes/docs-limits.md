@@ -1,0 +1,2 @@
+<!-- area: Docs -->
+- **The limits pages of macOS, Windows, Linux, iOS, and Android match the program again.** They listed parts that work now: the input methods and the corrections of the phone keyboards, the fonts of iOS, the font fallback and the right-to-left text on Windows, the Command keys and the font panel on macOS, and `ztcl::notify` on the desktops. `docs/differences.md` links to the open issues of the fonts.

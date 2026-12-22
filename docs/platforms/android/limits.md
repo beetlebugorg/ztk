@@ -6,12 +6,12 @@ These parts of Tk and ztk do not work on Android, or work in a smaller form.
 
 - `ztk bundle` writes an APK. Google Play accepts only an Android App Bundle (AAB) for a new app, and `ztk bundle` does not write one.
 - Android sends no `<<AppTerminate>>`.
-- Native APIs of Android, such as the location and the sensors, are not available.
+- `ztcl::notify` does not show a notification on Android, and ztk has no command for the camera. The location, the motion sensors, the battery, the network state, and the haptics work ([The manifest and permissions](features.md#the-manifest-and-permissions)).
 
 ## Text and input
 
-- The soft keyboard types only the keys of [The soft keyboard](widgets.md#the-soft-keyboard). Accented letters, the other signs, and the letters of other scripts do not type.
-- The composition of an input method (Chinese, Japanese, Korean), a word from a swipe, and the corrections of the keyboard do not work.
+- An APK with no `classes.dex` gets only the key events of the soft keyboard: the Latin letters, the digits, the space, the comma, the period, Backspace, and Enter. `ztk bundle` writes the `classes.dex`.
+- The text is in the fonts of ztk, Inter and JetBrains Mono, and ztk does not use the fonts of Android. A character that these fonts do not have, such as a Chinese character or an emoji, shows as the missing glyph.
 
 ## Touch
 
