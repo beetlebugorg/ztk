@@ -767,7 +767,7 @@ fn spinWheel(w: *Widget, it: *ztcl.Interp, delta: f64) ztcl.Error!void {
     if (w.app.tk_look == null or w.state.disabled or std.math.isNan(delta)) return;
     const n = wheelSteps(entry.dataOf(w), delta, it.tcl9());
     const p: Value = .{ .str = try it.alloc().dupe(u8, w.path) };
-    for (0..@abs(n)) |_| {
+    for (0..@as(usize, @intCast(@abs(n)))) |_| {
         if (!w.alive()) return;
         // Tk 8.6 sends the virtual event, and 9.1 calls the proc.
         if (it.tcl9()) {
