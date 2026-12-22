@@ -7,9 +7,9 @@
 //!
 //! A widget of the list accepts the types of its entry (`*` is both). The
 //! window of its toplevel accepts the union of the types of its widgets,
-//! through `dropTypes` of the platform. X11 calls the function of
-//! `setDropTest` during the drag, for the types of the widget under the
-//! pointer. Elsewhere in the window, the source gets the answer that no
+//! through `dropTypes` of the platform. X11 and Wayland call the
+//! function of `setDropTest` during the drag, for the types of the widget
+//! under the pointer. Elsewhere in the window, the source gets the answer that no
 //! drop is possible. A `drop` event of the backend goes to the widget at
 //! its point, or to the nearest parent on the list, as virtual events
 //! with the data in `%D` and `%d`: `<<DropEnter>>` and `<<DropLeave>>`
