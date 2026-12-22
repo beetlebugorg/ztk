@@ -771,6 +771,8 @@ command canvas {
             - `-alongalign tangent` turns each glyph to the direction of the path, the default. `-alongalign none` keeps each glyph upright.
             - `-alongnormal D` moves the base line of the text off the path, to the side of the tops of the glyphs, or to the other side with a negative D.
 
+            `move` slides the text on its path. `moveto` slides it by the distance from the corner of its box to the point, so the text does not end at the point.
+
             A glyph shows when its middle is on the path. On a closed path, such as an oval, the text goes on past the end, for at most one turn. An item of several subpaths is one path with the sum of their lengths, and the text does not go on past its end. The text reads in the direction of the path, and `path reverse` turns a path the other way. Each next line of a text is one line height under the line before it. The item keeps its coordinates, and `-angle` has no effect. `bbox`, `find`, `index @x,y`, the selection, and the insert cursor follow the glyphs. A text with `-spans` keeps the font, the fill, the underline, and the base line of each span on the path. `svg` writes a `textPath` for each line, or for each span of a line, and `pdf` and `postscript` write each glyph at its place.
 
             Each type has `-tags` and `-state` (`normal`, `disabled`, or `hidden`). The types with colors also have `-active` and `-disabled` forms of their options, such as `-activefill`, for the active and the disabled states. `itemconfigure` lists the full options of an item.

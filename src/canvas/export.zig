@@ -281,7 +281,8 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
             const n = try it.str(args[k + 1]);
             const ab = dataOf(w).artboards.get(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ARTBOARD", n }, "artboard \"{s}\" does not exist", .{n});
             // Items and a scroll region keep the limit of a screen distance,
-            // but the box of an artboard can be of any size.
+            // but the box of an artboard can be of any size: one past the
+            // limit has no export, also when the options give an area.
             for (ab.box) |v| if (!(@abs(v) <= max_area)) return it.fail("bad area: the box of the artboard \"{s}\" must be from -1000000000 to 1000000000", .{n});
             board = ab.box;
             continue;

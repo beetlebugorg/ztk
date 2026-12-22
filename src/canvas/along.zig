@@ -482,6 +482,14 @@ pub fn sorted(w: *Widget) void {
     if (hit) canvas.changed(w);
 }
 
+/// Notes a new current item: `-along current` and an expression with the
+/// tag `current` can find another item now.
+pub fn picked(w: *Widget) void {
+    const st = &dataOf(w).along;
+    if (!st.any()) return;
+    for (st.broad.items) |g| _ = mark(w, g);
+}
+
 /// Marks each group whose first match is now `item`.
 fn offer(w: *Widget, item: *ItemT) bool {
     const st = &dataOf(w).along;

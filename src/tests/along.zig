@@ -742,3 +742,24 @@ test "canvas along: a zoom paints the text at the new size and place (ztk#1260)"
     try t.expectApproxEqAbs((a[2] - o) * 2, b[2], 3);
     try t.expectApproxEqAbs((a[3] - a[1]) * 2, b[3] - b[1], 3);
 }
+
+test "canvas along: the tag current follows the pointer (ztk#1260)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(setup ++
+        \\.c create line 0 100 400 100 -width 9
+        \\.c create line 0 200 400 200 -width 9
+        \\.c create text 0 0 -text W -along current -alongoffset 50% -state disabled -tags on
+        \\.c create text 0 0 -text W -along {current && !x} -alongoffset 50% -state disabled -tags too
+        \\proc at {x y} { event generate .c <Motion> -x $x -y $y; update; list [llength [.c bbox on]] [lindex [.c bbox on] 1] [expr {[.c bbox on] eq [.c bbox too]}] }
+        \\proc by {x y} { lassign [at $x $y] n top same; expr {$n == 4 && $same && $top < $y && $top > $y-30} }
+        \\update
+    );
+    try expectAll(&h, &.{
+        .{ "by 20 100", "1" },
+        .{ "by 20 200", "1" },
+        .{ "at 20 280", "0 {} 1" },
+        .{ "by 30 100", "1" },
+    });
+}

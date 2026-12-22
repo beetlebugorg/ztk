@@ -170,6 +170,7 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
         if (!w.alive()) return;
     }
     d.current = if (new != null) d.store.get(id) else null;
+    @import("along.zig").picked(w);
     if (d.current) |n| {
         var en = ev.*;
         en.type = .enter;
