@@ -53,6 +53,10 @@ fn insetUnits(w: *Widget) f64 {
 /// Gives the views the sizes of the region and of the window, in canvas
 /// units: the window shows its size divided by the zoom.
 pub fn syncViews(w: *Widget) void {
+    if (!std.meta.eql(dataOf(w).settled, Settled.of(w))) settle(w) else setSizes(w);
+}
+
+fn setSizes(w: *Widget) void {
     const d = dataOf(w);
     const r = d.region orelse return;
     const s = winSize(w);
@@ -60,20 +64,81 @@ pub fn syncViews(w: *Widget) void {
     const z = zoom(w);
     // Tk keeps the origin on a multiple of the scroll increment, so the
     // view can stay a part of an increment past an end of the region.
-    d.vx.slack = @floatFromInt(@max(optInt(w, "-xscrollincrement"), 1) - 1);
-    d.vy.slack = @floatFromInt(@max(optInt(w, "-yscrollincrement"), 1) - 1);
-    d.vx.setSize(r[2] - r[0], (s[0] - 2 * i) / z);
-    d.vy.setSize(r[3] - r[1], (s[1] - 2 * i) / z);
+    // With `-confine 0` the region does not hold the view.
+    const free: f64 = if (confined(w)) 0 else 1e9;
+    d.vx.slack = free + @as(f64, @floatFromInt(@max(optInt(w, "-xscrollincrement"), 1) - 1));
+    d.vy.slack = free + @as(f64, @floatFromInt(@max(optInt(w, "-yscrollincrement"), 1) - 1));
+    d.vx.total = @max(r[2] - r[0], 0);
+    d.vy.total = @max(r[3] - r[1], 0);
+    d.vx.visible = @max((s[0] - 2 * i) / z, 0);
+    d.vy.visible = @max((s[1] - 2 * i) / z, 0);
+}
+
+fn confined(w: *Widget) bool {
+    return options.get(w, "-confine").value.boolean;
+}
+
+/// What the place of the origin follows, with the region, at the last
+/// `settle`. The size is that of the window, 1 by 1 before its first
+/// layout, as in Tk.
+pub const Settled = struct {
+    size: [2]f64 = .{ 1, 1 },
+    /// The inset in canvas units.
+    inset: f64 = 0,
+    zoom: f64 = 1,
+    inc: [2]i32 = .{ 0, 0 },
+    confine: bool = true,
+
+    fn of(w: *Widget) Settled {
+        return .{
+            .size = if (w.mapped or w.geom.w > 1) .{ @floatFromInt(w.geom.w), @floatFromInt(w.geom.h) } else .{ 1, 1 },
+            .inset = insetUnits(w),
+            .zoom = zoom(w),
+            .inc = .{ optInt(w, "-xscrollincrement"), optInt(w, "-yscrollincrement") },
+            .confine = confined(w),
+        };
+    }
+};
+
+/// The origin as the last `settle` or scroll left it: a new border or
+/// size does not move it.
+pub fn keptOrigin(w: *Widget) [2]f64 {
+    const d = dataOf(w);
+    const r = d.region orelse return .{ d.free_x, d.free_y };
+    return .{ r[0] - d.settled.inset + d.vx.pos, r[1] - d.settled.inset + d.vy.pos };
+}
+
+/// Sets the origin that `keptOrigin` gives.
+pub fn keepOrigin(w: *Widget, o: [2]f64) void {
+    const d = dataOf(w);
+    const r = d.region orelse {
+        d.free_x = o[0];
+        d.free_y = o[1];
+        return;
+    };
+    for ([_]*scroll.View{ &d.vx, &d.vy }, 0..) |v, k| {
+        const pos = o[k] - r[k] + d.settled.inset;
+        if (pos == v.pos) continue;
+        v.pos = pos;
+        v.moving = false;
+        v.glide = 0;
+    }
+}
+
+/// Puts the origin on a multiple of the scroll increment and into the
+/// region, as Tk does at each configure and each new size.
+pub fn settle(w: *Widget) void {
+    const o = keptOrigin(w);
+    dataOf(w).settled = .of(w);
+    setSizes(w);
+    keepOrigin(w, .{ place(w, false, o[0]), place(w, true, o[1]) });
 }
 
 /// The canvas point at the top-left corner of the window: the target of
 /// the view. A window point x is the canvas point origin + x / zoom.
 pub fn origin(w: *Widget) [2]f64 {
-    const d = dataOf(w);
-    const r = d.region orelse return .{ d.free_x, d.free_y };
     syncViews(w);
-    const i = insetUnits(w);
-    return .{ r[0] - i + d.vx.pos, r[1] - i + d.vy.pos };
+    return keptOrigin(w);
 }
 
 /// The origin that the paint shows, during a smooth scroll.
@@ -103,11 +168,6 @@ pub fn toWindow(w: *Widget, x: f64, y: f64) [2]f64 {
 /// still has its own place in an `f64`.
 const max_origin: f64 = std.math.maxInt(i32);
 
-/// The largest offset of a view in a region: a region has at most 1e9
-/// units of a screen distance, and the sums of `tkPos` stay far from the
-/// ends of an `i64`.
-const max_pos: f64 = 1e12;
-
 /// An origin in the range of `max_origin`, from a sum that a script can
 /// make as large as it likes. NaN, from an infinite gain, gives 0.
 fn inRange(v: f64) f64 {
@@ -136,49 +196,49 @@ fn snap(w: *Widget, y: bool, pos: f64) f64 {
     return inc * @round((lo + pos) / inc) - lo;
 }
 
-/// The offset of the view after a command of the script, as
-/// CanvasSetOrigin of generic/tkCanvas.c: the canvas point at the inner
+/// The place of the origin O on an axis: the canvas point at the inner
 /// edge of the window goes to the nearest multiple of the scroll
 /// increment, and then, with `-confine`, the view moves back into the
 /// region by whole increments, so that it can stay a part of an increment
-/// past the edge.
-fn tkPos(w: *Widget, y: bool, pos: f64) f64 {
+/// past the edge. The size is that of the last `settle`.
+fn place(w: *Widget, y: bool, to: f64) f64 {
     const d = dataOf(w);
-    const r = d.region orelse return pos;
-    const inc: i64 = @max(if (y) optInt(w, "-yscrollincrement") else optInt(w, "-xscrollincrement"), 0);
-    const in: i64 = @intFromFloat(@round(insetUnits(w)));
-    const lo: i64 = @intFromFloat(@round(r[if (y) 1 else 0]));
-    const hi: i64 = @intFromFloat(@round(r[if (y) 3 else 2]));
-    const size: i64 = @intFromFloat(@round((if (y) winSize(w)[1] else winSize(w)[0]) / zoom(w)));
-    var o: i64 = lo - in + @as(i64, @intFromFloat(@round(std.math.clamp(pos, -max_pos, max_pos))));
+    const k: usize = if (y) 1 else 0;
+    const st = d.settled;
+    const inc: f64 = @floatFromInt(@max(st.inc[k], 0));
+    const in = st.inset;
+    var o = std.math.clamp(to, -2e9, 2e9);
     if (inc > 0) {
+        o = @round(o);
+        const half = @trunc(inc / 2);
         if (o >= 0) {
-            o += @divTrunc(inc, 2);
-            o -= @rem(o + in, inc);
+            o += half;
+            o -= @rem(o + @round(in), inc);
         } else {
-            o = -o + @divTrunc(inc, 2);
-            o = -(o - @rem(o - in, inc));
+            o = -o + half;
+            o = -(o - @rem(o - @round(in), inc));
         }
     }
-    if (options.get(w, "-confine").value.boolean) {
-        const left = o + in - lo;
-        const right = hi - (o + size - in);
-        if (w.app.it.tcl9() and hi - lo <= size - 2 * in) {
-            // Tk 9.1: a region that fits in the window stays at its left
-            // or top edge, and a scroll does not move it (canvas.test
-            // 32.1, bug 2148529).
-            o = lo - in;
-        } else if (left < 0 and right > 0) {
-            var delta = if (right > -left) -left else right;
-            if (inc > 0) delta -= @rem(delta, inc);
-            o += delta;
-        } else if (right < 0 and left > 0) {
-            var delta = if (left > -right) -right else left;
-            if (inc > 0) delta -= @rem(delta, inc);
-            o -= delta;
-        }
+    const r = d.region orelse return o;
+    if (!st.confine) return o;
+    const lo = r[k];
+    const hi = r[k + 2];
+    const size = st.size[k] / st.zoom;
+    const left = o + in - lo;
+    const right = hi - (o + size - in);
+    if (w.app.it.tcl9() and hi - lo <= size - 2 * in) {
+        // Tk 9.1: a region that fits in the window stays at its left or
+        // top edge, and a scroll does not move it (canvas.test 32.1, bug
+        // 2148529).
+        o = lo - in;
+    } else if (left < 0 and right > 0) {
+        const by = @min(right, -left);
+        o += if (inc > 0) by - @rem(by, inc) else by;
+    } else if (right < 0 and left > 0) {
+        const by = @min(-right, left);
+        o -= if (inc > 0) by - @rem(by, inc) else by;
     }
-    return @floatFromInt(o - lo + in);
+    return o;
 }
 
 pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Error!Value {
@@ -202,6 +262,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
         } else {
             _ = try scroll.command(w, it, argv, &tmp, st, false);
         }
+        o.* = place(w, y, o.*);
         reportViews(w, moved(w, before));
         scrolled(w);
         return Value.empty;
@@ -223,7 +284,7 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
     }
     if (argv.len == 4 and std.mem.eql(u8, try it.str(argv[2]), "moveto")) {
         if (std.fmt.parseFloat(f64, std.mem.trim(u8, try it.str(argv[3]), " ")) catch null) |f| {
-            if (std.math.isFinite(f)) raw = f * v.total;
+            if (std.math.isFinite(f)) raw = whole(w, f * v.total + @as(f64, if (zoom(w) == 1) 0.5 else 0));
         }
     }
     const r = try scroll.command(w, it, argv, v, st, false);
@@ -232,7 +293,8 @@ pub fn view(w: *Widget, it: *ztcl.Interp, argv: []const Value, y: bool) ztcl.Err
     // place right after `update`.
     if (d.windows > 0 and v.moving) v.jump(v.pos);
     if (argv.len > 2) {
-        const p = tkPos(w, y, raw orelse v.pos);
+        const start = d.region.?[if (y) 1 else 0] - insetUnits(w);
+        const p = place(w, y, start + (raw orelse if (zoom(w) == 1) @round(v.pos) else v.pos)) - start;
         if (p != v.pos) {
             v.pos = p;
             if (!v.moving) v.glide = 0;
@@ -278,8 +340,19 @@ pub fn reportViews(w: *Widget, force: bool) void {
     @import("rulers.zig").viewMoved(w);
 }
 
-/// Moves the origin at once, for `scan dragto`. NaN, from an infinite
-/// gain with no move, leaves the view as it is.
+/// Moves the origin at once, for `scan dragto`, with the increments and
+/// the region as `xview` keeps them. NaN, from an infinite gain with no
+/// move, leaves the view as it is.
+pub fn scanTo(w: *Widget, x: f64, y: f64) void {
+    if (std.math.isNan(x) or std.math.isNan(y)) return;
+    const before = origin(w);
+    keepOrigin(w, .{ place(w, false, x), place(w, true, y) });
+    reportViews(w, moved(w, before));
+    scrolled(w);
+}
+
+/// Moves the origin at once, for the zoom and `view center`. NaN leaves
+/// the view as it is.
 pub fn setOrigin(w: *Widget, x: f64, y: f64, clamp: bool) void {
     _ = clamp;
     if (std.math.isNan(x) or std.math.isNan(y)) return;
