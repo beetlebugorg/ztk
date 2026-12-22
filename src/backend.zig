@@ -104,7 +104,7 @@ pub fn open(gpa: std.mem.Allocator, env: Env, real_clock: bool) Error!Backend {
         if (env.display) |d| {
             var auth_buf: [4096]u8 = undefined;
             const authority = env.xauthority orelse if (env.home) |h| std.fmt.bufPrint(&auth_buf, "{s}/.Xauthority", .{h}) catch null else null;
-            return .{ .x11 = ztk.x11.X11.init(gpa, .{ .display = d, .authority = authority }) catch return error.BackendFailed };
+            return .{ .x11 = ztk.x11.X11.init(gpa, .{ .display = d, .authority = authority, .bus_address = env.bus_address }) catch return error.BackendFailed };
         }
     }
     return error.NoDisplay;

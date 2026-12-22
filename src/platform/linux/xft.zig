@@ -17,7 +17,7 @@
 //! padded to 4 bytes, a serial, and the value. An integer is 4 bytes. A
 //! string is its length and its bytes padded to 4 bytes. A color is 8
 //! bytes. `Xft/DPI` is the dpi times 1024; -1 is the default of the
-//! desktop.
+//! desktop. `Gtk/EnableAnimations` 0 asks for less motion.
 //!
 //! The source of the formats is the XSETTINGS specification of
 //! freedesktop.org and the documentation of Xft (docs/references/x11.md).
@@ -95,43 +95,96 @@ fn boolean(value: []const u8) ?bool {
 /// Bad bytes end the read with the settings before them.
 pub fn fromXsettings(b: []const u8) Settings {
     var s: Settings = .{};
-    if (b.len < 12) return s;
-    const order: std.builtin.Endian = if (b[0] == 1) .big else .little;
-    const count = std.mem.readInt(u32, b[8..12], order);
-    var at: usize = 12;
-    var i: u32 = 0;
-    while (i < count) : (i += 1) {
-        if (at + 4 > b.len) break;
+    var it: Iter = .init(b);
+    while (it.next()) |e| switch (e.value) {
+        .int => |v| integer(&s, e.name, v),
+        .string => |v| if (prefixed(e.name)) |k| set(&s, k, v),
+        .color => {},
+    };
+    return s;
+}
+
+/// The integer setting `name` of the bytes of XSETTINGS, or null.
+pub fn xsettingsInt(b: []const u8, name: []const u8) ?i32 {
+    var it: Iter = .init(b);
+    while (it.next()) |e| if (std.mem.eql(u8, e.name, name)) switch (e.value) {
+        .int => |v| return v,
+        else => return null,
+    };
+    return null;
+}
+
+/// Less motion from the bytes of XSETTINGS: `Gtk/EnableAnimations` 0
+/// (GNOME writes it from `enable-animations`). Null: no such setting.
+pub fn reducedMotion(b: []const u8) ?bool {
+    const v = xsettingsInt(b, "Gtk/EnableAnimations") orelse return null;
+    return v == 0;
+}
+
+/// One setting of XSETTINGS.
+const Entry = struct {
+    name: []const u8,
+    value: union(enum) { int: i32, string: []const u8, color },
+};
+
+/// The settings of the bytes of XSETTINGS, in order. Bad bytes end it.
+const Iter = struct {
+    b: []const u8,
+    order: std.builtin.Endian,
+    left: u32,
+    at: usize = 12,
+
+    fn init(b: []const u8) Iter {
+        if (b.len < 12) return .{ .b = b, .order = .little, .left = 0 };
+        const order: std.builtin.Endian = if (b[0] == 1) .big else .little;
+        return .{ .b = b, .order = order, .left = std.mem.readInt(u32, b[8..12], order) };
+    }
+
+    fn next(it: *Iter) ?Entry {
+        if (it.left == 0) return null;
+        it.left -= 1;
+        const e = it.read();
+        if (e == null) it.left = 0;
+        return e;
+    }
+
+    fn read(it: *Iter) ?Entry {
+        const b = it.b;
+        var at = it.at;
+        if (at + 4 > b.len) return null;
         const typ = b[at];
-        const name_len: usize = std.mem.readInt(u16, b[at + 2 ..][0..2], order);
+        const name_len: usize = std.mem.readInt(u16, b[at + 2 ..][0..2], it.order);
         at += 4;
-        if (at + name_len > b.len) break;
+        if (at + name_len > b.len) return null;
         const name = b[at..][0..name_len];
         // The name padded to 4 bytes, and the serial.
         at += pad4(name_len) + 4;
-        if (at > b.len) break;
+        if (at > b.len) return null;
+        var e: Entry = .{ .name = name, .value = .color };
         switch (typ) {
             0 => {
-                if (at + 4 > b.len) break;
-                const v = std.mem.readInt(i32, b[at..][0..4], order);
+                if (at + 4 > b.len) return null;
+                e.value = .{ .int = std.mem.readInt(i32, b[at..][0..4], it.order) };
                 at += 4;
-                integer(&s, name, v);
             },
             1 => {
-                if (at + 4 > b.len) break;
-                const n: usize = std.mem.readInt(u32, b[at..][0..4], order);
+                if (at + 4 > b.len) return null;
+                const n: usize = std.mem.readInt(u32, b[at..][0..4], it.order);
                 at += 4;
-                if (n > b.len or at + n > b.len) break;
-                const v = b[at..][0..n];
+                if (n > b.len or at + n > b.len) return null;
+                e.value = .{ .string = b[at..][0..n] };
                 at += pad4(n);
-                if (prefixed(name)) |k| set(&s, k, v);
             },
-            2 => at += 8,
-            else => break,
+            2 => {
+                if (at + 8 > b.len) return null;
+                at += 8;
+            },
+            else => return null,
         }
+        it.at = at;
+        return e;
     }
-    return s;
-}
+};
 
 fn pad4(n: usize) usize {
     return (n + 3) & ~@as(usize, 3);
@@ -257,4 +310,32 @@ test "xft: XSETTINGS with cut bytes keeps the settings before the cut" {
         if (s.dpi) |d| try std.testing.expectEqual(@as(f32, 144), d);
     }
     try std.testing.expectEqual(Settings{}, fromXsettings(&.{ 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff }));
+}
+
+test "xft: less motion from Gtk/EnableAnimations of XSETTINGS" {
+    var buf: [256]u8 = undefined;
+    for ([_]std.builtin.Endian{ .little, .big }) |o| {
+        for ([_]i32{ 0, 1 }) |v| {
+            var w: usize = 0;
+            const b = buf[0..];
+            b[0] = if (o == .big) 1 else 0;
+            @memset(b[1..4], 0);
+            std.mem.writeInt(u32, b[4..8], 1, o);
+            std.mem.writeInt(u32, b[8..12], 1, o);
+            w = 12;
+            b[w] = 0;
+            b[w + 1] = 0;
+            std.mem.writeInt(u16, b[w + 2 ..][0..2], 20, o);
+            w += 4;
+            @memcpy(b[w..][0..20], "Gtk/EnableAnimations");
+            w += 20;
+            std.mem.writeInt(u32, b[w..][0..4], 0, o);
+            w += 4;
+            std.mem.writeInt(i32, b[w..][0..4], v, o);
+            w += 4;
+            try std.testing.expectEqual(@as(?bool, v == 0), reducedMotion(b[0..w]));
+            try std.testing.expectEqual(@as(?bool, null), reducedMotion(b[0 .. w - 1]));
+        }
+    }
+    try std.testing.expectEqual(@as(?bool, null), reducedMotion(testXsettings(&buf, .little)));
 }
