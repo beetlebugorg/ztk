@@ -3257,3 +3257,27 @@ test "canvas fault: -tag of the editor changes during a drag of the selection" {
         try t.expectEqualStrings("25.0 25.0 75.0 75.0", try h.eval("ztk::canvas event .c dragpress 40 40 0; ztk::canvas event .c dragmotion 45 45 0; ztk::canvas event .c dragrelease 45 45 0; .c coords 1"));
     }
 }
+
+test "canvas fault: a scroll by nan or inf is an error, and a huge number stays in range" {
+    for ([_][]const u8{ "", "-scrollregion {0 0 1000 1000}", "-scrollregion {0 0 1000 1000} -confine 0", "-scrollregion {0 0 1000 1000} -xscrollincrement 7 -confine 0", "-scrollregion {0 0 1e9 1e9}", "-scrollregion {0 0 1e9 1e9} -zoom 0.015625 -confine 0" }) |opts| {
+        var h: Harness = undefined;
+        try h.init();
+        defer h.deinit();
+        var buf: [300]u8 = undefined;
+        _ = try h.eval(try std.fmt.bufPrint(&buf, "canvas .c -width 200 -height 100 -highlightthickness 0 {s}; pack .c; update", .{opts}));
+        for ([_][]const u8{ "nan", "inf", "-inf", "NaN" }) |v| {
+            for ([_][]const u8{ "units", "pages", "pixels" }) |u| {
+                try t.expectEqualStrings("1 0.0", try h.eval(try std.fmt.bufPrint(&buf, "list [catch {{.c xview scroll {s} {s}}}] [.c canvasx 0]", .{ v, u })));
+                try t.expectEqualStrings("1 0.0", try h.eval(try std.fmt.bufPrint(&buf, "list [catch {{.c yview scroll {s} {s}}}] [.c canvasy 0]", .{ v, u })));
+            }
+            try t.expectEqualStrings("1 0.0", try h.eval(try std.fmt.bufPrint(&buf, "list [catch {{.c xview moveto {s}}}] [.c canvasx 0]", .{v})));
+            try t.expectEqualStrings("1 0.0", try h.eval(try std.fmt.bufPrint(&buf, "list [catch {{.c scan dragto 10 0 {s}}}] [.c canvasx 0]", .{v})));
+            try t.expectEqualStrings("1", try h.eval(try std.fmt.bufPrint(&buf, "catch {{.c configure -scrollregion {{0 0 {s} 100}}}}", .{v})));
+        }
+        for ([_][]const u8{ "xview scroll 1e19 units", "xview moveto 1e19", "xview moveto -1e308", "xview scroll -1e308 pages", "xview scroll 1e308 pixels", "yview moveto 1e308", "scan dragto 0 0 1e308", "scan dragto 9 -9 1e308", "view center 1e308 1e308", "view box 1e307 0 1e308 1", "xview scroll 1 units" }) |act| {
+            _ = try h.eval(try std.fmt.bufPrint(&buf, ".c {s}; update", .{act}));
+            try t.expectEqualStrings("1 1", try h.eval("list [expr {abs([.c canvasx 0]) < 1e13}] [expr {abs([.c canvasy 0]) < 1e13}]"));
+        }
+        try t.expectEqualStrings("0", try h.eval("catch {.c xview; .c yview; .c view box; update}"));
+    }
+}
