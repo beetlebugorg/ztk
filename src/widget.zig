@@ -974,6 +974,7 @@ fn release(w: *Widget) void {
     focus.forget(app, w);
     @import("testcmds.zig").destroyed(w);
     anim.forget(app, w);
+    @import("animate.zig").forget(app, w);
     if (w.isToplevel()) @import("layers.zig").release(app.gpa, &app.atlas, &app.layer_cache, @intFromPtr(w));
     @import("grab.zig").forget(app, w);
     layout.destroyed(w);
