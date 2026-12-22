@@ -9,15 +9,17 @@
 //! modifiers, then a physical pattern before a virtual one, and the
 //! newest pattern for equal rank.
 //!
-//! `History` has the last 32 events that `deliver` got. A sequence fits
-//! when its last pattern fits the event and a walk back through the
-//! history finds an event for each pattern of the prefix, as in wish
-//! 8.6.16. The walk skips an event of another type and the press of a
-//! modifier key. It stops with no match at an event of another widget,
-//! at a button event for a key pattern or a key event for a button
-//! pattern, and at an event of the type of the pattern that does not
-//! fit it. A sequence does not fit when the event before its first
-//! event also fits its first pattern.
+//! `History` has the last 32 events that `deliver` got. Each binding of
+//! a sequence follows them (`Seq`): a run through the patterns starts at
+//! an event that fits the first one, goes on at an event that fits the
+//! next one, and ends at the event that fits the last one, which starts
+//! over. So `gg` runs at each second press of g. A run skips an event of
+//! another type and the press of a modifier key. It ends with no match at
+//! an event of another widget, at a button event for a key pattern or a
+//! key press for a button pattern, and at an event of the type of its
+//! next pattern that does not fit it. No run starts at an event while
+//! another run waits for the second pattern, so `ab` does not match a a b.
+//! Wish 8.6.16 and 9.1 do the same.
 //! `substitute` fills the `%` fields. `deliver` runs the scripts of the
 //! tags of a widget in order, and a script can stop the later tags with
 //! `break`. A script with no `%` field gets its compiled script from the
@@ -123,6 +125,7 @@ const Past = struct {
     detail: u32,
     mods: event.Mods,
     count: u8,
+    count_any: u8,
     /// The serial of the widget (`Widget.serial`): a new widget can get
     /// the memory of a destroyed one, but never its serial.
     widget: u64,
@@ -138,15 +141,9 @@ pub const History = struct {
     cur: ?u64 = null,
 
     fn push(h: *History, ev: *const WidgetEvent) u64 {
-        h.ring[@intCast(h.n % h.ring.len)] = .{ .type = ev.type, .detail = detailOf(ev), .mods = ev.mods, .count = ev.count, .widget = ev.widget.serial };
+        h.ring[@intCast(h.n % h.ring.len)] = .{ .type = ev.type, .detail = detailOf(ev), .mods = ev.mods, .count = ev.count, .count_any = ev.count_any, .widget = ev.widget.serial };
         h.n += 1;
         return h.n - 1;
-    }
-
-    /// The event before event `i`, or null when the ring does not have it.
-    fn before(h: *const History, i: u64) ?struct { u64, Past } {
-        if (i == 0 or h.n - (i - 1) > h.ring.len) return null;
-        return .{ i - 1, h.ring[@intCast((i - 1) % h.ring.len)] };
     }
 };
 
@@ -161,62 +158,85 @@ pub fn isModifierKey(sym: u32) bool {
 
 const Step = enum { fit, skip, stop };
 
-/// Compares an event of the history with a pattern of a prefix.
-fn step(p: Pattern, r: Past, w: *const Widget) Step {
-    if (r.widget != w.serial) return .stop;
-    if (r.type != p.type) {
-        if (isKeyType(p.type) and isButtonType(r.type)) return .stop;
-        if (isButtonType(p.type) and isKeyType(r.type)) return .stop;
-        return .skip;
+/// Compares an event of the history with one pattern of a sequence.
+fn step(p: Pattern, r: Past) Step {
+    if (r.type == p.type) {
+        const need: u16 = @bitCast(p.mods);
+        const got: u16 = @bitCast(r.mods);
+        // Tk skips an event of a lower count than a Double pattern.
+        if ((p.detail == 0 or p.detail == r.detail) and need & got == need) return if (countOf(p, r.count, r.count_any) >= p.count) .fit else .skip;
+        return if (r.type == .key_press and isModifierKey(r.detail)) .skip else .stop;
     }
-    const need: u16 = @bitCast(p.mods);
-    const got: u16 = @bitCast(r.mods);
-    if ((p.detail == 0 or p.detail == r.detail) and need & got == need and (p.count <= 1 or r.count >= p.count)) return .fit;
-    if (r.type == .key_press and isModifierKey(r.detail)) return .skip;
-    return .stop;
+    if (isKeyType(p.type) and isButtonType(r.type)) return .stop;
+    if (isButtonType(p.type) and r.type == .key_press and !isModifierKey(r.detail)) return .stop;
+    return .skip;
 }
 
-/// True when the events before the event `ev` fit the prefix.
-/// A pattern with a count, such as Double, fits that many events: the
-/// newest needs the count, and the others fit the pattern with no count.
-fn prefixFits(p: Pattern, ev: *const WidgetEvent) bool {
-    const prefix = p.prefix;
-    const h = &ev.widget.app.history;
-    var i = h.cur orelse h.n;
-    // The earlier events of the count of the last pattern.
-    var own: u8 = if (p.count > 1) p.count - 1 else 0;
-    var k = prefix.len;
-    var left: u8 = @max(prefix[k - 1].count, 1);
-    while (own > 0 or k > 0) {
-        const b = h.before(i) orelse return false;
-        i = b[0];
-        var q = if (own > 0) p else prefix[k - 1];
-        if (own > 0 or left < @max(q.count, 1)) q.count = 1;
-        switch (step(q, b[1], ev.widget)) {
-            .fit => if (own > 0) {
-                own -= 1;
-            } else {
-                left -= 1;
-                if (left == 0) {
-                    k -= 1;
-                    if (k > 0) left = @max(prefix[k - 1].count, 1);
-                }
-            },
-            .skip => {},
-            .stop => return false,
-        }
-    }
-    // The event before the sequence must not fit the first pattern.
-    while (h.before(i)) |b| {
-        i = b[0];
-        switch (step(prefix[0], b[1], ev.widget)) {
-            .fit => return false,
-            .skip => {},
-            .stop => break,
-        }
-    }
-    return true;
+/// The count of an event for a pattern: a pattern with no button or key
+/// counts the events of each one.
+fn countOf(p: Pattern, count: u8, any: u8) u8 {
+    return if (p.detail == 0 and any > 0) any else count;
 }
+
+/// The runs of the events through the patterns of one sequence binding.
+const Seq = struct {
+    /// The app of the events. The bindings of a class can serve each app of a hub.
+    app: ?*const App = null,
+    /// The number of the first event that the runs have not seen.
+    upto: u64 = 0,
+    /// The widget of the last event.
+    widget: u64 = 0,
+    /// Bit `k` is a run that waits for pattern `k`.
+    runs: u64 = 0,
+    /// Bit `j` is 1 when a run waited for the last pattern before the
+    /// event `upto - 1 - j`. A binding of an outer event reads it after
+    /// a nested event.
+    ready: u32 = 0,
+
+    /// The longest sequence that can match.
+    const max_len = 64;
+
+    /// Moves the runs through the events since the last call.
+    fn follow(q: *Seq, p: Pattern, app: *const App) void {
+        const n = p.prefix.len + 1;
+        const h = &app.history;
+        if (n > max_len) return;
+        const lost = q.app != app or h.n < q.upto or h.n - q.upto > h.ring.len;
+        if (lost) q.* = .{ .app = app, .upto = h.n -| h.ring.len };
+        while (q.upto < h.n) : (q.upto += 1) {
+            const r = h.ring[@intCast(q.upto % h.ring.len)];
+            if (r.widget != q.widget) q.runs = 0;
+            q.widget = r.widget;
+            const last = q.runs >> @intCast(n - 1) & 1;
+            q.ready = q.ready << 1 | @as(u32, @intCast(last));
+            var next: u64 = 0;
+            for (1..n) |k| {
+                const bit = @as(u64, 1) << @intCast(k);
+                if (q.runs & bit == 0) continue;
+                switch (step(if (k < p.prefix.len) p.prefix[k] else p, r)) {
+                    // A run does not enter the place of another run.
+                    .fit => if (k + 1 < n and q.runs & bit << 1 == 0) {
+                        next |= bit << 1;
+                    },
+                    .skip => next |= bit,
+                    .stop => {},
+                }
+            }
+            if (q.runs & 2 == 0 and step(p.prefix[0], r) == .fit) next |= 2;
+            q.runs = next;
+        }
+    }
+
+    /// True when the events before `ev` fit each pattern but the last.
+    fn before(q: *const Seq, p: Pattern, ev: *const WidgetEvent) bool {
+        const n = p.prefix.len + 1;
+        if (n > max_len) return false;
+        const cur = ev.widget.app.history.cur orelse
+            return q.widget == ev.widget.serial and q.runs >> @intCast(n - 1) & 1 != 0;
+        const back = q.upto - 1 - cur;
+        return back < 32 and q.ready >> @intCast(back) & 1 != 0;
+    }
+};
 
 /// One event for a widget, with the data of the `%` fields.
 pub const WidgetEvent = struct {
@@ -687,6 +707,8 @@ const Entry = struct {
     /// with the field words of its event. Owned, each part held. Null
     /// for a binding of text alone.
     parts: ?[]Value = null,
+    /// The state of a pattern with a prefix.
+    seq: Seq = .{},
 };
 
 pub const Table = struct {
@@ -823,6 +845,11 @@ pub const Table = struct {
         const append = text.len > 0 and text[0] == '+';
         const held = !append and it.holdsCommandValue(v);
         const prev = t.entryOf(tag, p);
+        // A new sequence matches only events after it, as in Tk.
+        const app = App.of(it);
+        defer if (prev == null) if (t.entryOf(tag, p)) |e| {
+            e.seq = .{ .app = app, .upto = app.history.n };
+        };
         const prev_parts = if (prev) |e| e.parts else null;
         if (!held and prev_parts == null) return t.set(tag, p, text);
         const a = it.alloc();
@@ -912,9 +939,7 @@ pub const Table = struct {
         const need: u16 = @bitCast(p.mods);
         const got: u16 = @bitCast(ev.mods);
         if (need & got != need) return false;
-        const have = if (p.detail == 0 and ev.count_any > 0) ev.count_any else ev.count;
-        if (p.count > 1 and have < p.count) return false;
-        return p.prefix.len == 0 or prefixFits(p, ev);
+        return p.count <= 1 or countOf(p, ev.count, ev.count_any) >= p.count;
     }
 
     fn virtualRank(p: Pattern, ev: *const WidgetEvent) ?u64 {
@@ -967,9 +992,17 @@ pub const Table = struct {
 
     fn matchEntry(t: *Table, tag: []const u8, ev: *const WidgetEvent) ?*Entry {
         const l = t.listOf(tag) orelse return null;
+        // The base is read only, so a sequence in it has no state.
+        const own = t.base == null or t.tags.contains(tag);
         var best: ?*Entry = null;
         var best_rank: u64 = 0;
         for (l.items) |*e| {
+            if (e.pattern.prefix.len > 0) {
+                var q = e.seq;
+                q.follow(e.pattern, ev.widget.app);
+                if (own) e.seq = q;
+                if (!q.before(e.pattern, ev)) continue;
+            }
             // A binding of a virtual event that `event add` defined matches
             // a physical event of one of its sequences, with the rank of
             // that sequence below a physical binding of equal rank.
