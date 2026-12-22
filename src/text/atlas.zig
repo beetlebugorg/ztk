@@ -193,6 +193,13 @@ pub const Atlas = struct {
         return a.images.map.get(key);
     }
 
+    /// Keeps `key` as an image with no texels (`imageAt` gives a width of
+    /// 0), for an image that cannot be decoded, so that the next frame does
+    /// not read its bytes again.
+    pub fn noImage(a: *Atlas, key: u64) error{OutOfMemory}!void {
+        try a.images.map.put(a.gpa, key, .{ 0, 0, 0, 0 });
+    }
+
     /// 1024 by 1024 texels of RGBA, 4 bytes each, or empty with no image.
     pub fn imagePage(a: *const Atlas) []const u8 {
         return a.images.pixels;
@@ -205,10 +212,30 @@ pub const Atlas = struct {
         return glyphBitmapWith(gpa, font, glyph, sub_x, .{});
     }
 
+    /// The outline of a glyph. A glyph that the face cannot give, such as
+    /// one with bad data, has no contours: the atlas keeps it as an empty
+    /// image, and the other glyphs of the frame draw.
+    fn glyphOutline(gpa: std.mem.Allocator, font: *const Font, glyph: u16) error{OutOfMemory}!ttf.Outline {
+        const none: ttf.Outline = .{ .points = &.{}, .contour_ends = &.{} };
+        const o = font.face.outlineAt(gpa, glyph, font.axisCoords()) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return none,
+        };
+        var start: usize = 0;
+        for (o.contour_ends) |end| {
+            if (end < start or end >= o.points.len) {
+                o.deinit(gpa);
+                return none;
+            }
+            start = @as(usize, end) + 1;
+        }
+        return o;
+    }
+
     /// `glyphBitmap` with the options `g` of the rasterizer.
     pub fn glyphBitmapWith(gpa: std.mem.Allocator, font: *Font, glyph: u16, sub_x: f32, g: fontrender.Glyphs) !raster.Bitmap {
         const bm = if (font.system) |s| try s.raster(gpa, font.sys_face, glyph, font.size * font.scale, sub_x) else bm: {
-            const o = try font.face.outlineAt(gpa, glyph, font.axisCoords());
+            const o = try glyphOutline(gpa, font, glyph);
             defer o.deinit(gpa);
             const us = font.unitScale();
             const shear: f32 = if (font.slant) font_mod.slant_shear else 0;
@@ -236,11 +263,11 @@ pub const Atlas = struct {
     /// hint each axis of each glyph on its own, and put the origin on a
     /// whole pixel, except for a slanted glyph, which has no vertical
     /// edges. The caller frees the points.
-    fn devicePoints(gpa: std.mem.Allocator, o: @import("ttf.zig").Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]@import("ttf.zig").Point {
+    fn devicePoints(gpa: std.mem.Allocator, o: ttf.Outline, xf0: raster.Xf, style: fontrender.HintStyle, slant: bool, blues: ?*const hint.Blues, scale: f32) ![]ttf.Point {
         var xf = xf0;
         const both = (style == .medium or style == .full) and !slant;
         if (both) xf.e = @round(xf.e);
-        const pts = try gpa.alloc(@import("ttf.zig").Point, o.points.len);
+        const pts = try gpa.alloc(ttf.Point, o.points.len);
         errdefer gpa.free(pts);
         for (o.points, pts) |p, *q| q.* = .{ .x = xf.a * p.x + xf.c * p.y + xf.e, .y = xf.b * p.x + xf.d * p.y + xf.f, .on_curve = p.on_curve };
         if (style == .slight) {
@@ -281,7 +308,7 @@ pub const Atlas = struct {
         const key: Key = .{ .font = font.base orelse font, .glyph = glyph, .sub = sub_x, .sub_y = sub_y, .turn = turn % turn_steps };
         if (a.map.get(key)) |g| return a.touch(g);
         if (font.system != null) return error.NoOutline;
-        const o = try font.face.outlineAt(a.gpa, glyph, font.axisCoords());
+        const o = try glyphOutline(a.gpa, font, glyph);
         defer o.deinit(a.gpa);
         const r = @as(f32, @floatFromInt(key.turn)) * (2 * std.math.pi / @as(f32, turn_steps));
         const s = font.unitScale();
