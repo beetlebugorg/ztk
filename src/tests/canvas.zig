@@ -3217,3 +3217,15 @@ test "canvas fault: a script that runs during an undo clears the history" {
     try t.expectEqualStrings("1 green green", try h.eval("list [.c history undo] [.c itemcget 1 -fill] [.c itemcget 2 -fill]"));
     try t.expectEqualStrings("{} 0", try h.eval("trace remove execution .c enter cb; .c history steps"));
 }
+
+test "canvas fault: a layer create or configure with a bad value changes nothing" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; list [catch {.c layer create a -visible bogus} m] $m [.c layer names] [.c layer current]", "1 {expected boolean value but got \"bogus\"} default default" },
+        .{ "list [catch {.c layer create a -locked 1 -space bogus} m] $m [.c layer names] [.c layer current]", "1 {bad space \"bogus\": must be canvas or screen} default default" },
+        .{ ".c layer create a -visible 0; list [.c layer names] [.c layer current] [.c layer cget a -visible]", "{default a} a 0" },
+        .{ "list [catch {.c layer configure a -visible 1 -locked bogus}] [.c layer cget a -visible]", "1 0" },
+    });
+}

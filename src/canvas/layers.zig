@@ -244,33 +244,39 @@ fn boolArg(it: *ztcl.Interp, v: Value) ztcl.Error!bool {
     return options.parseBool(t) orelse it.failCode("TCL VALUE NUMBER", "expected boolean value but got \"{s}\"", .{t});
 }
 
-/// Sets the options of the layer at `i` from `pairs`.
-fn configure(w: *Widget, s: *Set, it: *ztcl.Interp, i: usize, pairs: []const Value) ztcl.Error!void {
+/// The values of the options of a layer. A null keeps the value.
+const Opts = struct { visible: ?bool = null, locked: ?bool = null, screen: ?bool = null };
+
+/// Reads the options of a layer from `pairs`. It changes no layer, so an
+/// error leaves each one as it is.
+fn readOpts(it: *ztcl.Interp, pairs: []const Value) ztcl.Error!Opts {
     if (pairs.len % 2 != 0) return it.failCode("TK VALUE_MISSING", "value for \"{s}\" missing", .{try it.str(pairs[pairs.len - 1])});
+    var o: Opts = .{};
     var k: usize = 0;
     while (k < pairs.len) : (k += 2) {
         const opt = try it.str(pairs[k]);
-        const l = &s.list.items[i];
         if (std.mem.eql(u8, opt, "-visible")) {
-            const v = try boolArg(it, pairs[k + 1]);
-            if (v != l.visible) {
-                l.visible = v;
-                s.index();
-                touchLayer(w, l.id);
-            }
+            o.visible = try boolArg(it, pairs[k + 1]);
         } else if (std.mem.eql(u8, opt, "-locked")) {
-            l.locked = try boolArg(it, pairs[k + 1]);
-            s.index();
+            o.locked = try boolArg(it, pairs[k + 1]);
         } else if (std.mem.eql(u8, opt, "-space")) {
             const t = try it.str(pairs[k + 1]);
-            const v = if (std.mem.eql(u8, t, "screen")) true else if (std.mem.eql(u8, t, "canvas")) false else return it.fail("bad space \"{s}\": must be canvas or screen", .{t});
-            if (v != l.screen) {
-                l.screen = v;
-                s.index();
-                touchLayer(w, l.id);
-            }
+            o.screen = if (std.mem.eql(u8, t, "screen")) true else if (std.mem.eql(u8, t, "canvas")) false else return it.fail("bad space \"{s}\": must be canvas or screen", .{t});
         } else return it.fail("bad option \"{s}\": must be " ++ opt_names, .{opt});
     }
+    return o;
+}
+
+/// Sets the options of the layer at `i`.
+fn setOpts(w: *Widget, s: *Set, i: usize, o: Opts) void {
+    const l = &s.list.items[i];
+    const id = l.id;
+    const paints = (o.visible orelse l.visible) != l.visible or (o.screen orelse l.screen) != l.screen;
+    if (o.visible) |v| l.visible = v;
+    if (o.locked) |v| l.locked = v;
+    if (o.screen) |v| l.screen = v;
+    s.index();
+    if (paints) touchLayer(w, id);
 }
 
 fn optValue(it: *ztcl.Interp, l: Layer, opt: []const u8) ztcl.Error!Value {
@@ -317,6 +323,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
                 try pairs.appendSlice(a, rest[k .. k + 2]);
             }
         }
+        const set = try readOpts(it, pairs.items);
         const id = s.newId(gpa) catch |e| return if (e == error.TooMany) it.fail("too many layers: a canvas has at most 256", .{}) else error.OutOfMemory;
         const own = try gpa.dupe(u8, name);
         s.list.insert(gpa, at, .{ .id = id, .name = own }) catch {
@@ -327,7 +334,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         // The ranks of the layers above moved; the order stays sorted.
         // The new layer takes the new items.
         s.current = id;
-        try configure(w, s, it, at, pairs.items);
+        setOpts(w, s, at, set);
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "configure")) {
@@ -336,7 +343,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         const l = s.list.items[i];
         if (rest.len == 1) return ztcl.value.wrapList(a, try a.dupe(Value, &.{ .{ .str = "-locked" }, try optValue(it, l, "-locked"), .{ .str = "-space" }, try optValue(it, l, "-space"), .{ .str = "-visible" }, try optValue(it, l, "-visible") }));
         if (rest.len == 2) return optValue(it, l, try it.str(rest[1]));
-        try configure(w, s, it, i, rest[1..]);
+        setOpts(w, s, i, try readOpts(it, rest[1..]));
         return Value.empty;
     }
     if (std.mem.eql(u8, sub, "cget")) {
