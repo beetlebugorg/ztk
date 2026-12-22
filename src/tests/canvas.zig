@@ -4034,3 +4034,14 @@ test "canvas: a text in a zoomed view keeps its layouts at both scales (#2385)" 
     try t.expectEqualStrings("six", box.lines[0]);
     try t.expectEqualStrings("six", box.device.?.lines[0]);
 }
+
+test "canvas: a text takes the new size of its named font at once, as in wish" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("font create F -family Helvetica -size 10; canvas .c; pack .c; .c create text 100 100 -text {hello there} -font F; .c create text 100 100 -text {hello there} -font {Helvetica 30}; update");
+    try t.expectEqualStrings("0", try h.eval("expr {[.c bbox 1] eq [.c bbox 2]}"));
+    try t.expectEqualStrings("1", try h.eval("font configure F -size 30; expr {[.c bbox 1] eq [.c bbox 2]}"));
+    // With no change of the item, the paint and the search follow too.
+    try t.expectEqualStrings("2 1", try h.eval("update; .c lower 2; list [llength [.c find overlapping 20 98 22 102]] [.c find closest 100 100]"));
+}

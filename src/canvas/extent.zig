@@ -297,6 +297,23 @@ pub fn touch(w: *Widget, item: *ItemT) void {
     changed(w);
 }
 
+/// Drops the shaped lines of each text item of each canvas after a change
+/// of a named font or of the loaded fonts, so the text takes the new font
+/// at once, as in Tk.
+pub fn fontChanged(app: *@import("../app.zig").App) void {
+    var wi = app.widgets.valueIterator();
+    while (wi.next()) |w| {
+        if (!std.mem.eql(u8, w.*.class.command, "canvas")) continue;
+        var it = dataOf(w.*).order.iterator();
+        while (it.next()) |item| {
+            const c = item.ex().text_cache orelse continue;
+            c.free(app.gpa);
+            markStale(w.*, item);
+        }
+        changed(w.*);
+    }
+}
+
 /// Notes that the box of `item` changed, for `itemBox` and for the
 /// spatial index (`spatial.zig`).
 pub fn markStale(w: *Widget, item: *ItemT) void {
