@@ -1565,3 +1565,15 @@ test "textw: search -regexp matches by lines as Tk does (ztk#2503)" {
         .{ "S {(?s)a.*z}", "1.0 9001" },
     });
 }
+
+test "textw: search -all counts an empty match at the start of a line (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t; .t insert end ab\\nc; proc S args {list [.t search -regexp -count ::c {*}$args 1.0] $::c}");
+    try expectEvals(&h, &.{
+        .{ "S -all {\\n*}", "{1.0 1.1 1.2 2.0 2.1} {0 0 1 0 1}" },
+        .{ "S -all {(ab\\n)*}", "{1.0 2.0 2.1} {3 0 0}" },
+        .{ "S -all b*", "{1.0 1.1 2.0 2.1} {0 1 0 0}" },
+    });
+}
