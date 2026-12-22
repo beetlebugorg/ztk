@@ -487,7 +487,14 @@ pub fn itemOptText(item: *const ItemT, it: *ztcl.Interp, i: usize) ztcl.Error![]
     if (o.field == .start or o.field == .extent) {
         if (try items.canonical(it.alloc(), o.field, &item.style.attr)) |t| return t;
     }
-    return items.defaultOf(item.type, o, it.tcl9());
+    return defaultText(item.type, o, it.tcl9());
+}
+
+/// The default of an option as `itemcget` and `itemconfigure` give it. The
+/// default color of an item reads `#000000`, as in Tk.
+pub fn defaultText(t: items.Type, o: items.Opt, tcl9: bool) []const u8 {
+    const text = items.defaultOf(t, o, tcl9);
+    return if (std.mem.eql(u8, text, item_color)) "#000000" else text;
 }
 
 fn listText(it: *ztcl.Interp, item: *const ItemT) ztcl.Error![]const u8 {

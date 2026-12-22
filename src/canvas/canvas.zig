@@ -128,7 +128,8 @@ pub const specs = [_]Spec{
 
 const subcommand_list = "addtag, bbox, bind, canvasx, canvasy, cget, configure, coords, create, dchars, delete, dtag, find, focus, gettags, icursor, imove, index, insert, itemcget, itemconfigure, lower, move, moveto, postscript, raise, rchars, scale, scan, select, type, xview, or yview";
 
-/// The default color of the items (`items.zig`), as Tk on X11 gives it.
+/// The default color of the items (`items.zig`). `itemcget` gives it as
+/// `#000000`, as Tk does (`defaultText` of `create.zig`).
 /// An item with this default gets the color of the theme.
 pub const item_color = "black";
 
