@@ -1195,9 +1195,11 @@ fn motion(w: *Widget, el: i64) !void {
     }
 }
 
-/// Shift with a press: extends the selection from the anchor.
+/// Shift with a press: extends the selection from the anchor. The other
+/// modes keep the selection, as in wish.
 fn beginExtend(w: *Widget, el: i64) !void {
-    if (mode(w) == .extended and includes(w, data(w).anchor)) return motion(w, el);
+    if (mode(w) != .extended) return;
+    if (includes(w, data(w).anchor)) return motion(w, el);
     try beginSelect(w, el, true);
 }
 

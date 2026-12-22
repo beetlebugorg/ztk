@@ -1,0 +1,1 @@
+- **`listbox` with Shift** (ztk#2503): a click with Shift, Control-Shift-space, and Shift-Select change the selection only with `-selectmode extended`, as in Tk.
