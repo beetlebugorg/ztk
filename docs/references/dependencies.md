@@ -2,6 +2,8 @@
 
 The rule of the plan: ztk needs only the interfaces of the platform, ztcl, and the Zig standard library. Section 6 of [the plan](../dev/plan.md) has the table for each platform. The owner approved one exception on 2026-11-29: the decoders of JPEG and WebP, libjpeg-turbo and libwebp, compiled from source into each native build and linked statically ([Image decoders](#image-decoders-pinned-packages)). A program of ztk opens no library of them at run time. On 2026-11-29 the owner also allowed libheif and libde265, the decoders of HEIC, as an opt-in that is off by default: only a build with `-Dheif` has them ([HEIC with -Dheif](#heic-with--dheif-pinned-packages-opt-in)). The license names of the system libraries are from the package data of the development machine on 2026-11-23. A task that first links a library checks the license file and adds its text to `licenses/`.
 
+`ci/bloat.txt` has a row for each package of `build.zig.zon` with its license, and a row for each dynamic library that a program of a release loads or names. `tools/bloat.tcl` fails when one is not there (ztk#180).
+
 ## Linked into ztk
 
 | Library | Use | License | Stage |
