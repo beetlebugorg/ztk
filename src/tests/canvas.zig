@@ -2949,3 +2949,51 @@ test "canvas: -clip cuts an item to the shape of another, which does not draw" {
     _ = try h.eval(".c delete c2; update");
     try t.expectEqual([3]u8{ 255, 0, 0 }, canvasPixel(&h, 15, 100));
 }
+
+test "canvas: a -clip with a gradient fill draws the same after a recolor" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c paint create g -type linear -from {0 0} -to {1 0} -stops {0 #ff9966 1 #6a3093}
+        \\.c create polygon 100 5 190 60 100 115 10 60 -fill black -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\.c create rectangle 20 20 180 100 -fills {{paint g}} -outline {} -clip c1 -tags gr
+        \\update
+    );
+    const img = h.head.image(h.win).?;
+    const first = try t.allocator.dupe(u8, img.pixels);
+    defer t.allocator.free(first);
+    // Two new fills, then the first again.
+    _ = try h.eval(".c itemconfigure r -fill blue; update; .c itemconfigure r -fill red; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // The gradient is under the clip, and changes from left to right.
+    const left = canvasPixel(&h, 60, 60);
+    const right = canvasPixel(&h, 140, 60);
+    try t.expect(!std.mem.eql(u8, &left, &right));
+    try t.expectEqual([3]u8{ 255, 255, 255 }, canvasPixel(&h, 15, 15));
+}
+
+test "canvas: a -clip drawn in a part of the canvas, then in all of it, has the pixels of the first paint" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c -width 200 -height 120 -bg white -highlightthickness 0 -bd 0; pack .c
+        \\.c create oval 20 10 180 110 -fill black -outline {} -tags c1
+        \\.c create polygon 10 10 190 10 190 110 10 110 -fill red -outline black -width 3 -clip c1 -tags r
+        \\update
+    );
+    const first = try t.allocator.dupe(u8, h.head.image(h.win).?.pixels);
+    defer t.allocator.free(first);
+    // A small item over the clipped one, then its delete: each frame
+    // paints only the box of the small item.
+    _ = try h.eval(".c create rectangle 90 50 110 70 -fill green -tags s; update");
+    try t.expectEqual([3]u8{ 0, 128, 0 }, canvasPixel(&h, 100, 60));
+    _ = try h.eval(".c delete s; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+    // A paint of the whole canvas.
+    _ = try h.eval(".c configure -bg #fefefe; update; .c configure -bg white; update");
+    try t.expectEqualSlices(u8, first, h.head.image(h.win).?.pixels);
+}
