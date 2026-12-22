@@ -278,7 +278,10 @@ fn measureNode(w: *Widget) void {
     // As in Tk, the last content that went away does not change the
     // request. A new own size does: a configure requests it at once in Tk.
     const own_new = w.own_due or size.w != w.own.w or size.h != w.own.h;
-    if ((own_new or !w.keep_req) and (size.w > 0 or size.h > 0 or !content or propagates(w))) setReq(w, size);
+    // `pack propagate` or `grid propagate` with 0 makes no request either:
+    // the container keeps the size that its content gave it.
+    const keeps = w.keep_req or (content and !propagates(w));
+    if ((own_new or !keeps) and (size.w > 0 or size.h > 0 or !content or propagates(w))) setReq(w, size);
     if (own_new) w.keep_req = false;
     w.own = size;
     w.own_due = false;

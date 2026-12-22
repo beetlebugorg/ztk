@@ -504,3 +504,17 @@ test "pack and grid: a forget before the first layout keeps the size of the cont
         .{ "box .f 100 50; box .f.a 9 9; pack .f.a; pack .f; update; pack forget .f.a; update; .f configure -bg red; update; g .f", "100x50,1" },
     });
 }
+
+test "pack and grid: propagate 0 after a layout keeps the size of the content" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    try check(&h, &.{
+        .{ "box .f 40 40; box .f.a 90 70; pack .f.a; pack .f; update; pack propagate .f 0; update; g .f", "90x70,1" },
+        .{ "box .f 40 40; box .f.a 90 70; grid .f.a; pack .f; update; grid propagate .f 0; update; .f.a configure -width 200; update; g .f", "90x70,1" },
+        .{ "toplevel .t -width 40 -height 40; box .t.a 90 70; pack .t.a; update; pack propagate .t 0; update; g .t", "90x70,1" },
+        // Before the first layout, and after a configure, its own size counts.
+        .{ "box .f 40 40; box .f.a 90 70; pack .f.a; pack .f; pack propagate .f 0; update; g .f", "40x40,1" },
+        .{ "box .f 40 40; box .f.a 90 70; pack .f.a; pack .f; update; pack propagate .f 0; .f configure -bg red; update; g .f", "40x40,1" },
+    });
+}
