@@ -340,6 +340,8 @@ pub const Wayland = struct {
     /// from its `SettingChanged` signals.
     less_motion: ?bool = null,
     motion_read: bool = false,
+    /// The one limit of time of the startup reads of settings (ztk#68).
+    startup: dbus.Budget = .{},
     /// The dark scheme and the accent color of the portal, read once, and
     /// then from its `SettingChanged` signals. Null: the portal has none.
     look: ?portal.Look = null,
@@ -2581,6 +2583,32 @@ pub const Wayland = struct {
         return w.bus;
     }
 
+    /// The session bus for a startup read of settings, with the end of
+    /// the shared budget on each wait; null after the budget. A failed
+    /// connect here leaves the bus to a later dialog.
+    fn startupBus(w: *Wayland) ?*dbus.Conn {
+        if (w.startup.spent()) return null;
+        const end = w.startup.end();
+        if (w.bus == null) {
+            if (w.bus_failed) return null;
+            var buf: [300]u8 = undefined;
+            w.bus = dbus.Conn.connectWith(w.gpa, w.busAddress(&buf), .{ .deadline_us = end }) catch return null;
+        }
+        w.bus.?.deadline_us = end;
+        return w.bus;
+    }
+
+    /// Ends a startup read: the bus waits with no budget again. A read
+    /// cut by the budget can leave part of a message, so the bus closes.
+    fn endStartupRead(w: *Wayland) void {
+        const bus = w.bus orelse return;
+        bus.deadline_us = null;
+        if (w.startup.spent()) {
+            bus.deinit();
+            w.bus = null;
+        }
+    }
+
     /// Whether the session bus has the desktop portal, running or activatable.
     fn portalFiles(w: *Wayland) bool {
         const bus = w.sessionBus() orelse return false;
@@ -2831,9 +2859,10 @@ pub const Wayland = struct {
     fn readLook(w: *Wayland) void {
         if (w.look_read) return;
         w.look_read = true;
-        if (w.sessionBus()) |bus| {
+        if (w.startupBus()) |bus| {
             w.look = portal.appearance(w.gpa, bus);
             bus.addMatch(portal.setting_rule) catch {};
+            w.endStartupRead();
         }
     }
 
@@ -2889,9 +2918,10 @@ pub const Wayland = struct {
         const w = self(ptr);
         if (!w.motion_read) {
             w.motion_read = true;
-            if (w.sessionBus()) |bus| {
+            if (w.startupBus()) |bus| {
                 w.less_motion = portal.reducedMotion(w.gpa, bus);
                 bus.addMatch(portal.setting_rule) catch {};
+                w.endStartupRead();
             }
         }
         return w.less_motion orelse false;

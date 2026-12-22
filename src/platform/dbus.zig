@@ -454,6 +454,9 @@ pub const Conn = struct {
     unix_fds: bool = false,
     /// The descriptors that came with the messages, oldest first.
     fds: std.ArrayListUnmanaged(i32) = .empty,
+    /// While set, each wait ends at this time (monotonic microseconds),
+    /// with `error.Timeout`: the shared limit of the startup reads.
+    deadline_us: ?i64 = null,
 
     pub const Objects = struct {
         ctx: *anyopaque,
@@ -501,7 +504,12 @@ pub const Conn = struct {
         return fd;
     }
 
-    pub const Options = struct { unix_fds: bool = false };
+    pub const Options = struct {
+        unix_fds: bool = false,
+        /// The end of each wait of the connect, the auth, and `Hello`, in
+        /// the monotonic microseconds of `nowUs`. Null: no end.
+        deadline_us: ?i64 = null,
+    };
 
     /// Authenticates on a connected socket and sends `Hello`.
     pub fn fromFd(gpa: std.mem.Allocator, fd: i32) Error!*Conn {
@@ -510,7 +518,7 @@ pub const Conn = struct {
 
     pub fn fromFdWith(gpa: std.mem.Allocator, fd: i32, o: Options) Error!*Conn {
         const c = try gpa.create(Conn);
-        c.* = .{ .gpa = gpa, .fd = fd, .unix_fds = o.unix_fds };
+        c.* = .{ .gpa = gpa, .fd = fd, .unix_fds = o.unix_fds, .deadline_us = o.deadline_us };
         errdefer {
             _ = linux.close(fd);
             gpa.destroy(c);
@@ -520,6 +528,7 @@ pub const Conn = struct {
         defer reply.deinit(gpa);
         var r = reply.reader();
         c.unique = try gpa.dupe(u8, try r.string());
+        c.deadline_us = null;
         return c;
     }
 
@@ -598,7 +607,15 @@ pub const Conn = struct {
         return rc;
     }
 
-    pub fn readable(c: *Conn, timeout_ms: i32) Error!bool {
+    pub fn readable(c: *Conn, timeout_ms_in: i32) Error!bool {
+        var timeout_ms = timeout_ms_in;
+        if (c.deadline_us) |end| {
+            // Rounded up, so a wait ends at or after the deadline.
+            const left = @divTrunc(end - nowUs() + 999, 1000);
+            if (left <= 0) return false;
+            const l: i32 = @intCast(@min(left, std.math.maxInt(i32)));
+            timeout_ms = if (timeout_ms < 0) l else @min(timeout_ms, l);
+        }
         var pfd = [1]linux.pollfd{.{ .fd = c.fd, .events = linux.POLL.IN, .revents = 0 }};
         while (true) {
             const rc = linux.poll(&pfd, 1, timeout_ms);
@@ -827,4 +844,66 @@ test "dbus: Hello and GetId on the bus of DBUS_SESSION_BUS_ADDRESS" {
     try t.expectEqual(@as(usize, 32), (try r.string()).len);
     try c.addMatch("type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged'");
     try t.expectError(error.CallFailed, c.call(.{ .destination = "org.freedesktop.DBus", .path = "/org/freedesktop/DBus", .interface = "org.freedesktop.DBus", .member = "NoSuchMethod" }, 5000));
+}
+
+/// The monotonic clock in microseconds.
+pub fn nowUs() i64 {
+    var ts: linux.timespec = undefined;
+    _ = linux.clock_gettime(.MONOTONIC, &ts);
+    return @as(i64, ts.sec) * std.time.us_per_s + @divTrunc(@as(i64, ts.nsec), 1000);
+}
+
+/// One limit of time for all the reads of settings at startup
+/// (ztk#68): the first read starts it, and after its end the reads give
+/// up and the caller keeps its defaults.
+pub const Budget = struct {
+    ms: i64 = 500,
+    end_us: ?i64 = null,
+
+    /// The end of the budget, started by the first call.
+    pub fn end(b: *Budget) i64 {
+        if (b.end_us == null) b.end_us = nowUs() + b.ms * 1000;
+        return b.end_us.?;
+    }
+
+    /// True when the budget started and its time is over.
+    pub fn spent(b: *const Budget) bool {
+        return if (b.end_us) |e| nowUs() >= e else false;
+    }
+};
+
+/// A bus that accepts and never answers, for the tests of the limit.
+fn silentBus(path: []const u8) !i32 {
+    const rc = linux.socket(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0);
+    if (isErr(rc)) return error.Socket;
+    const fd: i32 = @intCast(rc);
+    var addr: linux.sockaddr.un = .{ .path = @splat(0) };
+    @memcpy(addr.path[0..path.len], path);
+    if (isErr(linux.bind(fd, @ptrCast(&addr), @sizeOf(linux.sockaddr.un)))) return error.Bind;
+    if (isErr(linux.listen(fd, 4))) return error.Listen;
+    return fd;
+}
+
+test "dbus: the startup budget ends a bus that never answers" {
+    var name: [64]u8 = undefined;
+    const path = try std.fmt.bufPrint(&name, "/tmp/ztk-silent-{d}.sock", .{nowUs()});
+    const srv = try silentBus(path);
+    defer {
+        _ = linux.close(srv);
+        var z: [65]u8 = @splat(0);
+        @memcpy(z[0..path.len], path);
+        _ = linux.unlink(@ptrCast(&z));
+    }
+    var addr_buf: [96]u8 = undefined;
+    const addr = try std.fmt.bufPrint(&addr_buf, "unix:path={s}", .{path});
+    var b: Budget = .{ .ms = 200 };
+    const t0 = nowUs();
+    try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = b.end() }));
+    const took = nowUs() - t0;
+    try t.expect(took >= 150 * 1000 and took < 1500 * 1000);
+    try t.expect(b.spent());
+    // The second read does not wait again.
+    const t1 = nowUs();
+    try t.expectError(error.Timeout, Conn.connectWith(t.allocator, addr, .{ .deadline_us = b.end() }));
+    try t.expect(nowUs() - t1 < 100 * 1000);
 }
