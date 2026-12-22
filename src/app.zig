@@ -49,6 +49,8 @@ pub const Options = struct {
     /// With no embedded fonts (the web build): gives the bytes of the
     /// built-in faces (`font.Fonts.Loader`).
     font_loader: ?font_mod.Fonts.Loader = null,
+    /// Loads a part of the web build at its first use (`parts.zig`).
+    part_loader: ?@import("parts.zig").Loader = null,
     /// The last fallback of the built-in faces, for a character that no
     /// face has: the fonts of the browser in the web build
     /// (`platform/webtext.zig`).
@@ -363,6 +365,8 @@ pub const App = struct {
     /// shortcuts take Command for Primary and the names of the Mac, as
     /// a native app there does.
     host_mac: bool = false,
+    /// Loads a part of the web build at its first use (`parts.zig`).
+    part_loader: ?@import("parts.zig").Loader = null,
     /// The light that follows the focus (`lamplight.zig`).
     lamp: @import("lamplight.zig").State = .{},
     /// True after `ztk::animate reduce` with a value: the script chose, and
@@ -591,6 +595,7 @@ pub const App = struct {
         app.* = .{ .gpa = gpa, .it = it, .root_class = rc, .app_name = an, .platform = opts.platform, .loop = undefined, .err_output = opts.err_output, .styles = style_mod.StyleSet.init(gpa), .io = opts.io, .on_exit = opts.on_exit, .hotkeys_allowed = opts.hotkeys, .webview_allowed = opts.webview, .chromium_allowed = opts.chromium, .animations = opts.animations, .record = opts.record, .start_us = opts.start_us, .compact_threshold = opts.compact_threshold, .fonts = fonts, .atlas = atlas_mod.Atlas.init(gpa), .bindings = bind.Table.init(gpa), .hub = hub, .hub_owned = opts.hub == null };
         app.env.dark = opts.dark;
         app.host_mac = opts.host_mac;
+        app.part_loader = opts.part_loader;
         app.env.coarse = opts.platform.touch;
         // With no --dark, the scheme follows the system when the backend gives it.
         if (!opts.dark) app.followSystem();

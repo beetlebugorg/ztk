@@ -726,7 +726,7 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
                 try c.uleb(slots);
             },
             7 => {
-                try c.uleb(m.exports_n + out_functions.count() + out_globals.count() + 1);
+                try c.uleb(m.exports_n + out_functions.count() + out_globals.count() + @intFromBool(parts.len > 0));
                 try c.bytes(m.exports_raw);
                 var it = out_functions.iterator(.{});
                 while (it.next()) |i| {
@@ -740,9 +740,11 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
                     try c.byte(3);
                     try c.uleb(i);
                 }
-                try c.name("T");
-                try c.byte(1);
-                try c.uleb(0);
+                if (parts.len > 0) {
+                    try c.name("T");
+                    try c.byte(1);
+                    try c.uleb(0);
+                }
             },
             10 => {
                 try c.uleb(m.bodies.items.len);
@@ -756,14 +758,16 @@ pub fn split(a: Allocator, in: []const u8, wait: []const u8, parts: []Part) Erro
                     if (entry[f] == 0) {
                         try t.byte(0x00);
                     } else {
-                        // table.get SLOT; ref.is_null; if; WAIT(part); end
+                        // table.get SLOT; ref.is_null; if; WAIT(part); drop; end
                         try t.byte(0x41);
                         try t.sleb(entry[f]);
                         try t.bytes(&.{ 0x25, 0, 0xd1, 0x04, 0x40, 0x41 });
                         try t.sleb(where[f] - 1);
                         try t.byte(0x10);
                         try t.uleb(wait_index);
-                        try t.byte(0x0b);
+                        // The result, false for a load that failed: the
+                        // call of the empty slot then stops the module.
+                        try t.bytes(&.{ 0x1a, 0x0b });
                         for (0..m.params.items[m.ftype.items[f]]) |i| {
                             try t.byte(0x20);
                             try t.uleb(i);

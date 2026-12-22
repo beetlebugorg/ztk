@@ -180,6 +180,27 @@ fn fontLoader(slot: u8) error{FontNotLoaded}![]const u8 {
     return font_bytes[slot] orelse error.FontNotLoaded;
 }
 
+/// Waits for the page to load the part `id` (src/parts.zig), and gives
+/// false when its file did not come. The stubs of tools/wasm-split.zig
+/// call it too. A `WebAssembly.Suspending` function.
+extern "env" fn ztk_part_wait(id: u32) bool;
+
+var parts_loaded: u32 = 0;
+
+/// The page tells that it loaded the part `id`.
+export fn ztk_part_set(id: u32) void {
+    parts_loaded |= @as(u32, 1) << @intCast(id);
+}
+
+fn partLoader(part: @import("parts.zig").Part) error{PartNotLoaded}!void {
+    if (parts_loaded >> @intCast(@backingInt(part)) & 1 != 0) return;
+    if (!can_suspend) return error.PartNotLoaded;
+    can_suspend = false;
+    const ok = ztk_part_wait(@backingInt(part));
+    can_suspend = true;
+    if (!ok) return error.PartNotLoaded;
+}
+
 /// True when the page can show a badge (`navigator.setAppBadge`): then
 /// `ztk::has taskbar` gives 1, and the page shows the count of
 /// `ztk::taskbar badge` (`ztk_badge`). A browser has no progress and
@@ -281,7 +302,7 @@ export fn ztk_init(w: i32, h: i32, scale: f32, dark: bool, reduce_motion: bool, 
     // the files in memory; tk_chooseDirectory is the picker of the browser.
     var pl = head.platform();
     pl.file_dialogs = .{ .open = false, .save = false };
-    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
+    app = ztk.App.init(gpa, &it, .{ .platform = pl, .dark = dark, .err_output = .{ .ctx = null, .write = write }, .font_loader = fontLoader, .part_loader = partLoader, .font_last_resort = @import("platform/webtext.zig").backend(), .host_mac = host_mac }) catch return false;
     app.reduce_motion = reduce_motion;
     app.virtual_file = virtualFile;
     app.style_root = gpa.dupe(u8, "web") catch null;
