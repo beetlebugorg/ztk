@@ -119,7 +119,14 @@ pub const Span = struct {
 
 /// The start track and the span of an item on an axis with `count`
 /// tracks in its template.
+/// An item that ends past `max_lines` is cut there.
 pub fn resolve(p: Place, count: usize) Span {
+    const r = resolveLines(p, count);
+    const start = @min(r.start orelse return .{ .n = @min(r.n, max_lines) }, max_lines - 1);
+    return .{ .start = start, .n = @min(r.n, max_lines - start) };
+}
+
+fn resolveLines(p: Place, count: usize) Span {
     const ln = struct {
         fn f(l: i16, c: usize) usize {
             const lines: i32 = @intCast(c + 1);
@@ -425,7 +432,6 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
         ncol = @max(ncol, (cs[0].start orelse 0) + cs[0].n);
         if (cs[1].start) |r| nrow = @max(nrow, r + cs[1].n);
     }
-    ncol = @min(ncol, max_lines);
     s.used.clearRetainingCapacity();
     const g: Cells = .{ .used = &s.used, .cols = ncol };
     // Each item goes in one of the three steps.
@@ -435,8 +441,8 @@ fn place(gpa: std.mem.Allocator, s: *Scratch, c: Container, items: []const Item)
             const it = items[i];
             const col = resolve(it.place[ax], across);
             const row = resolve(it.place[1 - ax], along);
-            const w = @min(col.n, ncol);
-            const h = @min(row.n, max_lines);
+            const w = col.n;
+            const h = row.n;
             const fixed_col = col.start != null;
             const fixed_row = row.start != null;
             const want: usize = if (fixed_col and fixed_row) 0 else if (fixed_row) 1 else 2;
@@ -742,4 +748,20 @@ test "grid solve: justify-items and justify-self place an item across its cell" 
     try tt.expectEqual(Rect{ .x = 40, .y = 0, .w = 20, .h = 10 }, out[0]);
     try tt.expectEqual(Rect{ .x = 80, .y = 10, .w = 20, .h = 10 }, out[1]);
     try tt.expectEqual(Rect{ .x = 0, .y = 20, .w = 100, .h = 10 }, out[2]);
+}
+
+test "grid solve: an item past the last line is cut at the limit" {
+    var s: Scratch = .{};
+    defer s.deinit(tt.allocator);
+    const far: Edge = .{ .line = max_lines };
+    try tt.expectEqual(Span{ .start = max_lines - 1, .n = 1 }, resolve(.{ .start = far, .end = .{ .span = 2 } }, 1));
+    var items = [_]Item{
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = far, .end = .{ .span = 2 } }, .{ .start = .{ .line = 1 } } } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{ .start = far, .end = .{ .span = 1000 } }, .{} } },
+        .{ .content = .{ 10, 10 }, .place = .{ .{}, .{ .start = far, .end = .{ .span = 1000 } } } },
+    };
+    try tt.expectEqual([2]f64{ 20, 30 }, try measure(tt.allocator, &s, .{}, &items));
+    // In the column flow, the third item goes to column 1, and the second
+    // one to the free row of its column.
+    try tt.expectEqual([2]f64{ 20, 30 }, try measure(tt.allocator, &s, .{ .flow_column = true }, &items));
 }
