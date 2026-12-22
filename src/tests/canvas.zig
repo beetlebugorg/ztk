@@ -3910,3 +3910,13 @@ test "canvas: the bbox of a bitmap item follows the -state of the canvas (#2502)
     try t.expectEqualStrings("40 36 60 58", try h.eval(".c configure -state disabled; .c bbox all"));
     try t.expectEqualStrings("42 39 58 55", try h.eval(".c configure -state normal; .c bbox all"));
 }
+
+test "canvas: -anchor of an item reads as the full word (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The answers of wish 8.6.16 and 9.1.0.
+    _ = try h.eval("canvas .c; .c create image 5 5 -anchor c; .c create text 5 5 -anchor ce; .c create window 5 5 -anchor cent; .c create bitmap 5 5 -anchor sw");
+    try t.expectEqualStrings("center center center sw", try h.eval("lmap i {1 2 3 4} { .c itemcget $i -anchor }"));
+    try t.expectEqualStrings("-foreground {} {} #000000 #000000", try h.eval(".c itemconfigure 4 -foreground"));
+}
