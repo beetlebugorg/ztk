@@ -163,8 +163,17 @@ pub const TextCache = struct {
     width: f64 = 0,
     ascent: i32 = 0,
     line_h: i32 = 0,
+    /// The layout at the scale of the paint, when that is not 1. The box
+    /// of an item needs the layout at 1, so a text in a zoomed view or on
+    /// a dense screen has both, and a change of one does not drop the
+    /// other (#2385).
+    device: ?*TextCache = null,
 
     pub fn free(c: *TextCache, gpa: std.mem.Allocator) void {
+        if (c.device) |n| {
+            n.free(gpa);
+            gpa.destroy(n);
+        }
         for (c.runs) |*r| r.deinit(gpa);
         gpa.free(c.runs);
         gpa.free(c.lines);
@@ -177,6 +186,7 @@ pub const TextCache = struct {
     pub fn retext(c: *TextCache, text: []const u8) void {
         // A layout that failed can have starts and no lines.
         for (c.lines, 0..) |*l, i| l.* = text[c.starts[i]..][0..l.len];
+        if (c.device) |n| n.retext(text);
     }
 };
 
