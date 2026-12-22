@@ -9,6 +9,8 @@ zig build libztk -Dtcl-api=8.6 --prefix /tmp/libztk
 LIBZTK=/tmp/libztk/lib tclsh tools/tkapi-check.tcl
 ```
 
+With `TK9` and `TCL9`, a built source tree or an installed prefix of Tk and Tcl 9, it also builds each example for Tk 9.1. An example with the tag `tk9` uses functions that only Tk 9 has, and it builds only for Tk 9.1.
+
 A function has one of these tags when libztk is not the same as Tk:
 
 - **ztk extension**: a function or a flag that only libztk has.
@@ -38,6 +40,7 @@ The pages:
 - [PostScript of images](postscript.md): the `Tk_Postscript` functions of the postscript proc of an image type.
 - [Configuration specs](configspec.md): `Tk_ConfigureWidget`, `Tk_ConfigureInfo`, `Tk_ConfigureValue`, and `Tk_FreeOptions` of the old `Tk_ConfigSpec` tables.
 - [More values](values-more.md): the object forms of anchors and justifications, cap and join styles, dashes, screen distances, and scroll words.
+- [Functions of Tk 9](tk9.md): the functions that Tk 9.0 added, such as `Tk_NewWindowObj`, `Tk_SendVirtualEvent`, the menubars, text in context, and photo formats with metadata.
 - [Option database](optiondb.md): `Tk_AddOption`, `Tk_GetOption`, `Tk_DeleteOptionTable`, and the restore and free of saved options.
 - [Events](events.md): `Tk_BindEvent`, `Tk_HandleEvent`, `Tk_QueueWindowEvent`, `Tk_RestrictEvents`, and the rest of the bindings and handlers.
 - [More window functions](windows-more.md): make, find, stack, and move windows, the grid, the X error handlers, and the inactive time.

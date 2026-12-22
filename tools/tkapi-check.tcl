@@ -11,7 +11,9 @@
 # An example is the C block after a line <!-- tkapi example -->, and its
 # output is the next text block. The line
 # <!-- tkapi example: not-in-libztk --> marks a function that libztk does
-# not have yet: the example runs only against Tk. Each program is built
+# not have yet: the example runs only against Tk. The tag tk9 marks an
+# example of functions that only Tk 9 has: it is not built for Tk 8.6.
+# A line can have both tags: <!-- tkapi example: not-in-libztk tk9 -->. Each program is built
 # with cc and the headers of Tcl and Tk 8.6 (TK_INCLUDE,
 # /usr/include/tcl8.6 by default), linked with -ltk8.6 -ltcl8.6, and run
 # twice: on Tk in a private Xvfb (xvfb-run -a), and with
@@ -21,7 +23,8 @@
 # With TK9, the folder of a built Tk 9 source tree, and TCL9, the folder
 # of a built Tcl 9 source tree, each program is also built with their
 # headers, linked with their libraries, and run on them and on the
-# libraries of libztk of Tcl 9.1 (LIBZTK9).
+# libraries of libztk of Tcl 9.1 (LIBZTK9). TK9 and TCL9 can also be
+# one installed prefix of Tcl and Tk 9, with include and lib folders.
 
 set root [file dirname [file dirname [file normalize [info script]]]]
 proc envOr {name default} {
@@ -44,7 +47,7 @@ proc examples {path} {
     set out {}
     set n [llength $lines]
     for {set i 0} {$i < $n} {incr i} {
-        if {![regexp {^<!-- tkapi example(?:: ([a-z-]+))? -->$} [lindex $lines $i] - tag]} continue
+        if {![regexp {^<!-- tkapi example(?:: ([a-z0-9 -]+))? -->$} [lindex $lines $i] - tag]} continue
         set at [expr {$i + 1}]
         set blocks {}
         set j [expr {$i + 1}]
@@ -83,12 +86,20 @@ foreach page $pages {
         set c [file join $tmp $name.c]
         set exe [file join $tmp $name]
         set f [open $c w]; puts $f $code; close $f
-        set builds [list 8.6 $exe [list -I$inc $c -ltk8.6 -ltcl8.6] $lib]
-        if {$tk9 ne "" && $tcl9 ne ""} {
+        set builds {}
+        if {"tk9" ni $tag} {
+            set builds [list 8.6 $exe [list -I$inc $c -ltk8.6 -ltcl8.6] $lib]
+        }
+        if {$tk9 ne "" && $tcl9 ne "" && [file exists $tk9/include/tk.h]} {
+            lappend builds 9.1 $exe-9 [list -I$tk9/include -I$tcl9/include $c \
+                -L$tk9/lib -L$tcl9/lib -ltcl9tk9.1 -ltcl9.1 \
+                -Wl,--enable-new-dtags,-rpath,$tk9/lib:$tcl9/lib] $lib9
+        } elseif {$tk9 ne "" && $tcl9 ne ""} {
             lappend builds 9.1 $exe-9 [list -I$tk9/generic -I$tcl9/generic $c \
                 -L$tk9/unix -L$tcl9/unix -ltcl9tk9.1 -ltcl9.1 \
                 -Wl,--enable-new-dtags,-rpath,$tk9/unix:$tcl9/unix] $lib9
         }
+        if {![llength $builds]} {puts "SKIP $page:$at: needs TK9 and TCL9"}
         foreach {ver out flags zlib} $builds {
             if {[catch {exec cc -o $out -DTCL_THREADS=1 {*}$flags 2>@1} msg]} {
                 puts "FAIL $page:$at: build for Tk $ver: $msg"
@@ -96,7 +107,7 @@ foreach page $pages {
                 continue
             }
             set runs [list "Tk $ver" [list xvfb-run -a $out]]
-            if {$tag ne "not-in-libztk"} {
+            if {"not-in-libztk" ni $tag} {
                 lappend runs "libztk $ver" [list env LD_LIBRARY_PATH=$zlib ZTK_HEADLESS=1 $out]
             }
             foreach {who cmd} $runs {
