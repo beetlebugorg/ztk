@@ -642,6 +642,23 @@ fn restack(it: *ztcl.Interp, argv: []const Value, up: bool) ztcl.Error!Value {
     // A toplevel goes to the top or the bottom of the stacking order of
     // the display.
     if (w.isToplevel()) {
+        // Tk on Windows makes the window of the system to move it, so a
+        // new toplevel maps at once (wm-attributes-1.5.2); its Map event
+        // waits for the event loop, as in `update idletasks`.
+        if (std.mem.eql(u8, wm.windowingOf(app), "win32") and !w.mapped and !app.wmOf(w).withdrawn and app.wmOf(w).embed == null and app.wmOf(w).embed_remote == null) {
+            @import("layout.zig").mapTop(w);
+            const held = app.hold_maps;
+            app.hold_maps = true;
+            _ = app.frame(w) catch |e| app.frameError(e);
+            app.hold_maps = held;
+            // A binding of <Configure> or <Map> can destroy the window.
+            if (!w.alive()) return Value.empty;
+            if (app.maps_held) {
+                app.maps_held = false;
+                w.dirty.layout = true;
+                app.requestFrame();
+            }
+        }
         // A reference in another toplevel stands for that toplevel.
         if (ref) |r| if (r.toplevel() != w) {
             wm.restackNextTo(app, w, r.toplevel(), up) catch return it.memError();
