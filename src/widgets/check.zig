@@ -508,6 +508,9 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
     var anchor: options.Anchor = if (hasClass(w, "segmented")) .center else if (an == .anchor) an.anchor else .center;
     const justify: options.Justify = if (ju == .justify) ju.justify else .center;
     const photo = shownPhoto(w);
+    // The lines of `-wraplength`, as `measure` counts them.
+    const shown_text = label.wrapped(w, &st);
+    defer if (shown_text.owned) app.gpa.free(shown_text.text);
     if (indicatorOn(w)) {
         const ind = indicatorSize(w);
         if (photo) |ph| {
@@ -532,8 +535,8 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
             };
             try label.paintContent(w, b, content, &st, anchor, justify, ph);
         } else {
-            const has_text = label.text(w).len > 0;
-            const text_w = paint.textSize(app, label.text(w), st.font).w;
+            const has_text = shown_text.text.len > 0;
+            const text_w = paint.textSize(app, shown_text.text, st.font).w;
             const total = ind.w + if (has_text) gap(w) + text_w else 0;
             // The indicator and the text are one block at the anchor.
             var x0 = content.x;
@@ -548,7 +551,7 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 const r = switchRect(w);
                 try paintIndicator(w, b, r);
                 content.w = @max(r.x - content.x, 0);
-                try paint.labelUnderline(w, b, content, label.text(w), &st, .w, justify, paint.underlineOf(w));
+                try paint.labelUnderline(w, b, content, shown_text.text, &st, .w, justify, paint.underlineOf(w));
                 return;
             }
             try paintIndicator(w, b, .{ .x = x0, .y = iy, .w = ind.w, .h = ind.h });
@@ -559,12 +562,12 @@ fn paintCheck(w: *Widget, b: *scene.Builder) anyerror!void {
                 .n, .center, .s, .ne, .e, .se => .w,
                 else => anchor,
             };
-            try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+            try paint.labelUnderline(w, b, content, shown_text.text, &st, anchor, justify, paint.underlineOf(w));
         }
     } else if (photo) |ph| {
         try label.paintContent(w, b, content, &st, anchor, justify, ph);
     } else {
-        try paint.labelUnderline(w, b, content, label.text(w), &st, anchor, justify, paint.underlineOf(w));
+        try paint.labelUnderline(w, b, content, shown_text.text, &st, anchor, justify, paint.underlineOf(w));
     }
 }
 

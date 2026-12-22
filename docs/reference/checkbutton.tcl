@@ -21,7 +21,6 @@ command checkbutton {
     difference {`-highlightbackground`, `-highlightcolor`, `-offrelief`, `-overrelief`, and `-selectcolor` are stored with no effect. The theme gives the look of the indicator.}
     difference {`flash` gives an empty result and shows no change in ztk.}
     difference {The theme gives the border and the padding, so `-borderwidth`, `-padx`, and `-pady` default to 0. In Tk 8.6.16 the defaults are 1.}
-    difference {`-wraplength` does not wrap the text yet: the text shows on one line, cut at both sides (ztk#744).}
     see {button label {checkbutton invoke} {checkbutton configure}}
     binding <Enter> {The pointer is over the button: it shows the active colors.}
     binding <Leave> {The pointer leaves the button, and the active colors go.}
@@ -689,6 +688,7 @@ command checkbutton {
         error {checkbutton .width2 -width x} {expected integer but got "x"} {TCL VALUE NUMBER} -tcl 9.1
     }
     option -wraplength {
+        look {0 60} -with {-text {A text that is long enough to wrap}}
         value DISTANCE
         type {screen distance}
         default 0
@@ -699,9 +699,10 @@ command checkbutton {
             A text longer than this distance breaks at a space into more lines. 0 breaks no line.
         }
         example {
-            checkbutton .wraplength -wraplength 4
-            .wraplength cget -wraplength
-        } 4
+            checkbutton .wr -text "one two three four five six"
+            checkbutton .wr60 -text "one two three four five six" -wraplength 60
+            expr {[winfo reqheight .wr60] > [winfo reqheight .wr] && [winfo reqwidth .wr60] < [winfo reqwidth .wr]}
+        } 1
         error {checkbutton .wraplength2 -wraplength x} {bad screen distance "x"} {TK VALUE PIXELS} -tcl 8.6
         error {checkbutton .wraplength2 -wraplength x} {expected screen distance but got "x"} {TK VALUE PIXELS} -tcl 9.1
     }

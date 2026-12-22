@@ -475,7 +475,7 @@ pub fn paintContent(w: *Widget, b: *scene.Builder, rect: geom.Rect, st: *const s
 /// The text of the widget with a line break where a line gets longer
 /// than `-wraplength`. With no `-wraplength`, the text is the text of
 /// the widget and is not owned.
-fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
+pub fn wrapped(w: *const Widget, st: *const style_mod.Style) struct { text: []const u8, owned: bool } {
     const t = text(w);
     const slot = options.maybe(w, "-wraplength") orelse return .{ .text = t, .owned = false };
     const limit: i32 = switch (slot.value) {
