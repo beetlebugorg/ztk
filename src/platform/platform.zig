@@ -135,6 +135,8 @@ pub const AccessNode = struct {
     /// The role of the widget class, such as `button` or `check box`.
     role: []const u8,
     name: []const u8,
+    /// The text that a screen reader reads after the name.
+    description: []const u8 = "",
     /// The rectangle in logical pixels of the window.
     rect: geom.Rect,
     /// The index of the parent in the list, or null for the window.

@@ -332,3 +332,24 @@ test "a11y: a widget with no name takes the text of the label next to it (ztk#23
     try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".f").?));
     try t.expectEqualStrings("", a11y_mod.nameOf(h.app.find(".tf").?));
 }
+
+test "a11y: a chart is an image with its title and its summary (ztk#2377)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::chart .c -title Tickets -summary "Open tickets, 2 to 6"
+        \\ztk::chart .d
+        \\pack .c .d
+        \\ztk::accessible .d -description Commits
+        \\update
+    );
+    var nodes: std.ArrayListUnmanaged(a11y.Node) = .empty;
+    defer nodes.deinit(t.allocator);
+    try a11y.collect(t.allocator, h.app.root.?, &nodes);
+    const c = find(nodes.items, "Tickets").?;
+    try t.expectEqualStrings("image", nodes.items[c].role);
+    try t.expectEqualStrings("Open tickets, 2 to 6", nodes.items[c].description);
+    for (nodes.items) |n| if (n.id == a11y.idOf(".d")) try t.expectEqualStrings("Commits", n.description);
+    try t.expectEqual(@as(u32, 27), @import("../platform/atspi.zig").roleNumber("image", false));
+}
