@@ -344,6 +344,37 @@ pub fn parseGridArea(v: []const Token) ?u64 {
     return out;
 }
 
+/// The width and the height of `aspect-ratio`: `auto`, a ratio `W / H` or
+/// `W`, or both in any order (CSS Sizing Level 4, section 4.1). A widget
+/// has no ratio of its own, so `auto` beside a ratio changes nothing.
+/// Two zeros are `auto`, also for a ratio with a 0, which acts as `auto`.
+pub fn parseRatio(v: []const Token) ?[2]f32 {
+    var n: [2]f32 = .{ 0, 1 };
+    var auto = false;
+    // The parts of the ratio that came: 1 the width, 2 the slash, 3 both.
+    var got: u8 = 0;
+    for (v) |t| switch (t) {
+        .whitespace => {},
+        .ident => |w| {
+            if (auto or got == 2 or !std.ascii.eqlIgnoreCase(w, "auto")) return null;
+            auto = true;
+        },
+        .number => |x| {
+            if (!(x >= 0) or !std.math.isFinite(x) or got == 1 or got == 3) return null;
+            // The word `auto` cannot be inside the ratio.
+            n[if (got == 0) 0 else 1] = x;
+            got += 1;
+        },
+        .delim => |d| {
+            if (d != '/' or got != 1) return null;
+            got = 2;
+        },
+        else => return null,
+    };
+    if (got == 2 or (got == 0 and !auto)) return null;
+    return if (got == 0 or n[0] == 0 or n[1] == 0) .{ 0, 0 } else n;
+}
+
 /// The start and the end edge of `grid-column` or `grid-row`: one or
 /// two parts with a `/` between them. Null for a value outside the
 /// subset of `parseGridEdge`.
@@ -384,6 +415,19 @@ test "value: grid edges and places" {
     const p = parseGridPlace(tokenizeInto("1 / span 2", &buf)).?;
     try std.testing.expectEqual(GridEdge{ .line = 1 }, p[0]);
     try std.testing.expectEqual(GridEdge{ .span = 2 }, p[1]);
+}
+
+test "value: aspect-ratio" {
+    var buf: [16]Token = undefined;
+    const cases = .{
+        .{ "16 / 9", [2]f32{ 16, 9 } }, .{ "16/9", [2]f32{ 16, 9 } },      .{ "1.5", [2]f32{ 1.5, 1 } },
+        .{ "auto", [2]f32{ 0, 0 } },    .{ "auto 2 / 1", [2]f32{ 2, 1 } }, .{ "2 / 1 auto", [2]f32{ 2, 1 } },
+        .{ "0 / 1", [2]f32{ 0, 0 } },   .{ "1 / 0", [2]f32{ 0, 0 } },
+    };
+    inline for (cases) |cs| try std.testing.expectEqual(@as(?[2]f32, cs[1]), parseRatio(tokenizeInto(cs[0], &buf)));
+    for ([_][]const u8{ "", "16 /", "/ 9", "1 2", "1 / 2 / 3", "none", "10px / 5px", "auto auto", "1 / auto" }) |bad| {
+        try std.testing.expectEqual(@as(?[2]f32, null), parseRatio(tokenizeInto(bad, &buf)));
+    }
 }
 
 test "grid-template-areas: the lines of each name, and the bad rows" {

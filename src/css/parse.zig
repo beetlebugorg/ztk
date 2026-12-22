@@ -155,6 +155,7 @@ pub const Prop = enum {
     grid_auto_flow,
     justify_items,
     justify_self,
+    aspect_ratio,
     custom,
 };
 
@@ -336,6 +337,7 @@ const prop_names = [_]struct { []const u8, Prop }{
     .{ "height", .height },
     .{ "max-width", .max_width },
     .{ "max-height", .max_height },
+    .{ "aspect-ratio", .aspect_ratio },
 };
 
 /// The property of a CSS name in any case, or null. A variable is no property here.

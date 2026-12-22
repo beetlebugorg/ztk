@@ -108,10 +108,25 @@ label .page.foot -text Footer
 | `padding`, `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | lengths or percents | the item |
 | `width`, `height` | `auto`, a length, or a percent | the item |
 | `min-width`, `min-height`, `max-width`, `max-height` | a length or a percent, or `none` for a max | the item |
+| `aspect-ratio` | `auto`, or `WIDTH / HEIGHT` such as `16 / 9` ([The ratio of an item](#the-ratio-of-an-item)) | the item |
 
 `start` is the same as `flex-start`, and `end` is the same as `flex-end`. No property of the table inherits. The lengths are `px`, `pt`, `em`, and `rem`. `width` and `height` apply only in a flex or a grid layout.
 
 A percent is a part of the content box of the container: its size less its border, its padding, and the `-padding` of `flex container`. `width`, `min-width`, `max-width`, each margin, each padding of an item, and `column-gap` take the width. `height`, `min-height`, `max-height`, and `row-gap` take the height. `flex-basis` takes the size on the main axis. The requested size of the container counts a size in percent as `auto`, and a margin or a gap in percent as 0, as CSS does when the size of the box is not known yet. It counts a padding in percent at its size of the last layout, 0 before the first. A padding in percent applies only to an item of a flex or a grid container.
+
+### The ratio of an item
+
+`aspect-ratio` gives an item its size on one axis from its size on the other axis. It works in a flex and in a grid layout, as `width` and `height` do.
+
+```css
+Frame.video { aspect-ratio: 16 / 9; }
+```
+
+- In a column, a stretched item has the width of the column, and its height follows. In a row of one line, a stretched item has the height of the row, and its width follows. In a grid, the item has the width of its cell, and its height follows.
+- With a `width` or a `height`, the other side follows it. With both, the ratio has no effect. An item that grows gets its other side from its new size, unless `align-self` stretches it.
+- The container asks for the height of its items at its own width, so a picture in a column gets a higher container when the window gets wider.
+- `min-width`, `min-height`, `max-width`, and `max-height` win over the ratio.
+- The ratio is that of the box of the widget, with its border and its padding. The content of the item gives no minimum, as for the other sizes of ztk. Use `min-height` for an item with text.
 
 ### Precedence
 

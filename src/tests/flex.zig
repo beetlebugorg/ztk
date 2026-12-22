@@ -871,3 +871,49 @@ test "flex: the diagnostics of grid values" {
     try t.expectEqualStrings("{1 {grid-row-start: this value is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { grid-row-start: 0; }}]"));
     try t.expectEqualStrings("{1 {display: inline-grid is not supported}}", try h.eval("ztk::style diagnostics [ztk::style add {#g { display: inline-grid; }}]"));
 }
+
+test "flex: aspect-ratio gives a size from the other one (#835)" {
+    var h: Harness = undefined;
+    try setup(&h);
+    defer h.deinit();
+    _ = try h.eval(
+        \\ztk::style add {
+        \\  #c { display: flex; flex-direction: column; }
+        \\  #film { aspect-ratio: 16 / 9; }
+        \\  #half { width: 50%; aspect-ratio: 2; align-self: flex-start; }
+        \\  #r { display: flex; }
+        \\  #dot { aspect-ratio: 1 / 1; }
+        \\  #g { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        \\  #g > Frame { aspect-ratio: 1; }
+        \\}
+        \\frame .p; place .p -x 0 -y 0 -width 320 -height 700
+        \\frame .p.c; pack .p.c -fill x
+        \\frame .p.c.film -width 10 -height 10; frame .p.c.half -width 10 -height 10
+        \\frame .p.r; pack .p.r -fill x
+        \\frame .p.r.dot -width 10 -height 30; frame .p.r.b -width 50 -height 40
+        \\frame .p.g; pack .p.g -fill x
+        \\foreach i {1 2 3} { frame .p.g.f$i -width 10 -height 10 }
+    );
+    // A column: the width is the width of the column, and the height
+    // follows it. The container asks for that height, so pack gives it.
+    try t.expectEqualStrings("0 0 320 180", try geo(&h, ".p.c.film"));
+    try t.expectEqualStrings("0 180 160 80", try geo(&h, ".p.c.half"));
+    try t.expectEqualStrings("0 0 320 260", try geo(&h, ".p.c"));
+    // A row: the stretched height gives the width.
+    try t.expectEqualStrings("0 0 40 40", try geo(&h, ".p.r.dot"));
+    // Squares in a grid give the height of its rows.
+    try t.expectEqualStrings("165 0 155 155", try geo(&h, ".p.g.f2"));
+    try t.expectEqualStrings("0 165 155 155", try geo(&h, ".p.g.f3"));
+    try t.expectEqualStrings("0 300 320 320", try geo(&h, ".p.g"));
+    // A narrower box asks again, and so does a new ratio.
+    try t.expectEqualStrings("0 0 160 90", try h.eval("place .p -width 160; update; list [winfo x .p.c.film] [winfo y .p.c.film] [winfo width .p.c.film] [winfo height .p.c.film]"));
+    try t.expectEqualStrings("0 0 160 130", try geo(&h, ".p.c"));
+    try t.expectEqualStrings("0 0 160 160", try h.eval("ztk::style add {#film { aspect-ratio: 1; }}; update; list [winfo x .p.c.film] [winfo y .p.c.film] [winfo width .p.c.film] [winfo height .p.c.film]"));
+    // The layout is settled: one more update makes no solve.
+    const before = solves(&h, ".p.c");
+    _ = try h.eval("update");
+    try t.expectEqual(before, solves(&h, ".p.c"));
+    try t.expectEqualStrings("16 / 9", try h.eval("frame .z; ztk::style add {#z { aspect-ratio: auto 16/9; }}; ztk::style get .z aspect-ratio"));
+    try t.expectEqualStrings("{1 {aspect-ratio: must be auto, or a ratio such as 16 / 9}}", try h.eval("ztk::style diagnostics [ztk::style add {#q { aspect-ratio: 16px / 9px; }}]"));
+    try t.expectEqualStrings("", try h.eval("ztk::style diagnostics [ztk::style add {#q { aspect-ratio: var(--r); }}]"));
+}

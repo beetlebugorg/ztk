@@ -345,10 +345,11 @@ test "css: unsupported values give a diagnostic and keep the declaration" {
 
 test "css: supported values give no diagnostic" {
     const rows = [_][]const u8{
-        "display: flex",      "display: block",      "display: none",   "width: 50px",     "width: auto",             "width: 2em",       "max-width: none",
-        "font-size: 120%",    "border-radius: 50%",  "opacity: 50%",    "width: var(--w)", "width: inherit",          "margin: 0 auto",   "row-gap: normal",
-        "padding: calc(4px)", "min-height: initial", "display: grid",   "width: 50%",      "height: 10%",             "max-width: 80%",   "min-width: 50%",
-        "margin-left: 5%",    "gap: 5%",             "flex-basis: 30%", "overflow: auto",  "overflow: hidden scroll", "overflow-y: clip", "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
+        "display: flex",        "display: block",      "display: none",         "width: 50px",     "width: auto",             "width: 2em",       "max-width: none",
+        "font-size: 120%",      "border-radius: 50%",  "opacity: 50%",          "width: var(--w)", "width: inherit",          "margin: 0 auto",   "row-gap: normal",
+        "padding: calc(4px)",   "min-height: initial", "display: grid",         "width: 50%",      "height: 10%",             "max-width: 80%",   "min-width: 50%",
+        "margin-left: 5%",      "gap: 5%",             "flex-basis: 30%",       "overflow: auto",  "overflow: hidden scroll", "overflow-y: clip", "grid-template-columns: repeat(2, 1fr) 30% 20px auto",
+        "aspect-ratio: 16 / 9", "aspect-ratio: auto",  "aspect-ratio: inherit",
     };
     for (rows) |r| {
         const src = try std.fmt.allocPrint(t.allocator, "Frame {{ {s} }}", .{r});

@@ -143,6 +143,8 @@ pub const Flex = struct {
     height: i32 = -1,
     max_width: i32 = -1,
     max_height: i32 = -1,
+    /// `aspect-ratio`: the width and the height. Two zeros are `auto`.
+    ratio: [2]f32 = .{ 0, 0 },
     /// `overflow-x` and `overflow-y` (docs/flex.md). A flex container
     /// with `scroll` or `auto` on an axis scrolls its items on it.
     overflow: [2]Overflow = .{ .visible, .visible },
@@ -536,6 +538,7 @@ fn copyFlex(f: *Flex, src: *const Flex, prop: css_parse.Prop) void {
             f.pct.basis = src.pct.basis;
         },
         .order => f.order = src.order,
+        .aspect_ratio => f.ratio = src.ratio,
         .margin => {
             f.margin = src.margin;
             f.pct.margin = src.pct.margin;
@@ -1711,7 +1714,7 @@ const Ctx = struct {
                 .backdrop_filter => st.backdrop = src.backdrop,
                 .letter_spacing => st.font.tracking = src.font.tracking,
                 .line_height => st.font.leading = src.font.leading,
-                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self => copyFlex(&st.flex, &src.flex, d.prop),
+                .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self, .aspect_ratio => copyFlex(&st.flex, &src.flex, d.prop),
                 .custom => {},
             }
             return;
@@ -1987,7 +1990,7 @@ const Ctx = struct {
                     },
                 }
             },
-            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self => c.applyFlex(&st.flex, d.prop, v, em),
+            .display, .flex_direction, .flex_wrap, .flex_flow, .justify_content, .align_items, .align_content, .align_self, .gap, .row_gap, .column_gap, .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left, .width, .height, .max_width, .max_height, .overflow, .overflow_x, .overflow_y, .grid_template_columns, .grid_template_rows, .grid_auto_columns, .grid_auto_rows, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_template_areas, .grid_area, .grid_auto_flow, .justify_items, .justify_self, .aspect_ratio => c.applyFlex(&st.flex, d.prop, v, em),
             .custom => {},
         }
     }
@@ -2060,6 +2063,9 @@ const Ctx = struct {
             },
             .grid_area => if (css_value.parseGridArea(v)) |h| {
                 f.area = h;
+            },
+            .aspect_ratio => if (css_value.parseRatio(v)) |r| {
+                f.ratio = r;
             },
             .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end => if (css_value.parseGridEdge(v)) |e| {
                 const a: usize = if (prop == .grid_column_start or prop == .grid_column_end) 0 else 1;
@@ -3052,7 +3058,7 @@ const Ctx = struct {
 /// a property of an item.
 fn noEffectWhat(d: css_parse.Decl) ?[]const u8 {
     switch (d.prop) {
-        .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .align_self, .justify_self, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_area => return "the value",
+        .flex, .flex_grow, .flex_shrink, .flex_basis, .order, .align_self, .justify_self, .grid_column, .grid_row, .grid_column_start, .grid_column_end, .grid_row_start, .grid_row_end, .grid_area, .aspect_ratio => return "the value",
         .width, .height, .min_width, .min_height, .max_width, .max_height, .margin, .margin_top, .margin_right, .margin_bottom, .margin_left => {
             for (d.value) |tk| if (tk == .percentage) return "a percent";
             return null;

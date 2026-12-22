@@ -328,6 +328,11 @@ const Text = struct {
             .flex_grow => try t.num(f.grow),
             .flex_shrink => try t.num(f.shrink),
             .flex_basis => try t.lengthOr(f.basis, f.pct.basis, "auto"),
+            .aspect_ratio => if (f.ratio[1] == 0) try t.put("auto") else {
+                try t.num(f.ratio[0]);
+                try t.put(" / ");
+                try t.num(f.ratio[1]);
+            },
             .order => try t.num(@floatFromInt(f.order)),
             .overflow => {
                 try t.word(f.overflow[0]);
