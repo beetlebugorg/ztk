@@ -348,10 +348,7 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
         const t9 = it.tcl9();
         if (argv.len != 5) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} scroll number {s}\"", .{ w.path, try it.str(argv[1]), if (t9) "pages|units" else "units|pages" });
         const t = try it.str(argv[3]);
-        // ztk accepts a fraction of a unit, for a touchpad. Tk 8.6 accepts an integer.
-        const kind = if (t9) "floating-point number" else "integer";
-        const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("expected {s} but got \"{s}\"", .{ kind, t });
-        if (!std.math.isFinite(n)) return it.fail("expected {s} but got \"{s}\"", .{ kind, t });
+        const n = try scrollCount(it, t);
         const what = try it.str(argv[4]);
         const d = (try scrollUnit(it, what, steps)) * n;
         const pixels = what.len > 1 and std.mem.startsWith(u8, "pixels", what);
@@ -370,6 +367,15 @@ pub fn command(w: *Widget, it: *ztcl.Interp, argv: []const Value, v: *View, step
     // usage error.
     if (it.tcl9() and argv.len == 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} {s} moveto|scroll args\"", .{ w.path, try it.str(argv[1]) });
     return options.failCode(it, "TCL LOOKUP INDEX option", op, "unknown option \"{s}\": must be moveto or scroll", .{op});
+}
+
+/// The number of `xview scroll` and `yview scroll`. ztk accepts a fraction
+/// of a unit, for a touchpad. Tk 8.6 accepts an integer.
+pub fn scrollCount(it: *ztcl.Interp, t: []const u8) ztcl.Error!f64 {
+    const n = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch std.math.nan(f64);
+    if (std.math.isFinite(n)) return n;
+    if (it.tcl9()) return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
+    return options.notInt(it, t);
 }
 
 /// The pixels of one unit of `xview scroll` and `yview scroll`: units,
