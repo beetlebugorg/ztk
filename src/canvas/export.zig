@@ -56,7 +56,10 @@ pub fn picture(w: *Widget, gpa: std.mem.Allocator, pic: *draw.Picture) !void {
     for (d.artboards.map.values()) |ab| {
         if (!ab.visible or !ab.hasBox()) continue;
         const c = ab.fill orelse continue;
-        try pic.rect(gpa, .{ ab.box[0], ab.box[1], ab.box[2] - ab.box[0], ab.box[3] - ab.box[1] }, .{ .color = rgba(c) });
+        // Cut to the largest area, past which an export shows nothing.
+        var b = ab.box;
+        for (&b) |*v| v.* = std.math.clamp(v.*, -2 * max_area, 2 * max_area);
+        try pic.rect(gpa, .{ b[0], b[1], b[2] - b[0], b[3] - b[1] }, .{ .color = rgba(c) });
     }
     var iter = d.order.iterator();
     while (iter.next()) |item| {
@@ -259,6 +262,9 @@ fn readArea(w: *Widget, it: *ztcl.Interp, args: []const Value, with_file: bool) 
         if (std.mem.eql(u8, opt, "-artboard")) {
             const n = try it.str(args[k + 1]);
             const ab = dataOf(w).artboards.get(n) orelse return it.failWords(&.{ "TK", "LOOKUP", "ARTBOARD", n }, "artboard \"{s}\" does not exist", .{n});
+            // Items and a scroll region keep the limit of a screen distance,
+            // but the box of an artboard can be of any size.
+            for (ab.box) |v| if (!(@abs(v) <= max_area)) return it.fail("bad area: the box of the artboard \"{s}\" must be from -1000000000 to 1000000000", .{n});
             board = ab.box;
             continue;
         }

@@ -16,6 +16,7 @@
 const std = @import("std");
 const ztcl = @import("ztcl");
 const geom = @import("../base/geom.zig");
+const findPrefix = @import("../grid.zig").findPrefix;
 const options = @import("../options.zig");
 const widget = @import("../widget.zig");
 const Widget = widget.Widget;
@@ -44,6 +45,10 @@ pub const Artboard = struct {
     box: [4]f64 = .{ 0, 0, 0, 0 },
     /// The size as given (a paper name or "W H"), or empty with -box.
     size: []const u8 = "",
+    /// The width and the height of `size`, before the orientation.
+    dims: [2]f64 = .{ 0, 0 },
+    /// Where the box of a size starts. `-box` sets it to the corner of the
+    /// box, so a size after a box starts there.
     origin: [2]f64 = .{ 0, 0 },
     orientation: Orientation = .portrait,
     /// The fill, or null for none; `fill_text` is the text as given.
@@ -65,16 +70,11 @@ pub const Artboard = struct {
 pub const option_names = [_][]const u8{ "-box", "-fill", "-orientation", "-origin", "-size", "-visible" };
 
 /// The size of a paper name or of a list {W H}, portrait or as given.
-pub fn paperSize(text: []const u8) ?[2]f64 {
+fn paperSize(it: *ztcl.Interp, v: Value) ztcl.Error![2]f64 {
+    const text = try it.str(v);
     for (papers) |p| if (std.ascii.eqlIgnoreCase(p.name, text)) return .{ p.w, p.h };
-    var t = std.mem.tokenizeAny(u8, text, " \t");
-    const a = t.next() orelse return null;
-    const b = t.next() orelse return null;
-    if (t.next() != null) return null;
-    const w = std.fmt.parseFloat(f64, a) catch return null;
-    const h = std.fmt.parseFloat(f64, b) catch return null;
-    if (!(w > 0 and h > 0 and std.math.isFinite(w) and std.math.isFinite(h))) return null;
-    return .{ w, h };
+    if (finiteList(it, v, 2)) |s| if (s[0] > 0 and s[1] > 0) return s;
+    return it.fail("bad size \"{s}\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", .{text});
 }
 
 /// The box of a size at an origin in an orientation.
@@ -158,34 +158,36 @@ pub fn optionText(a: std.mem.Allocator, ab: *const Artboard, name: []const u8) !
     return if (ab.visible) "1" else "0";
 }
 
+/// The full name of an option, or of the one option that starts with `name`.
 fn optionName(it: *ztcl.Interp, name: []const u8) ztcl.Error![]const u8 {
-    var hit: ?[]const u8 = null;
-    for (option_names) |n| {
-        if (std.mem.eql(u8, n, name)) return n;
-        if (name.len > 1 and std.mem.startsWith(u8, n, name)) {
-            if (hit != null) hit = "";
-            if (hit == null) hit = n;
-        }
-    }
-    if (hit) |h| if (h.len > 0) return h;
+    if (name.len > 1) if (findPrefix(void, &option_names, name)) |f| {
+        if (f.ambiguous) return options.failCode(it, "TK LOOKUP OPTION", name, "ambiguous option \"{s}\"", .{name});
+        return option_names[f.idx];
+    };
     return options.failCode(it, "TK LOOKUP OPTION", name, "unknown option \"{s}\"", .{name});
 }
 
-fn numbers(it: *ztcl.Interp, v: Value, comptime n: usize, what: []const u8) ztcl.Error![n]f64 {
-    const words = try it.list(v);
-    if (words.len != n) return it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
+/// The `n` finite numbers of a list, or null for any other value. The
+/// caller gives the message.
+fn finiteList(it: *ztcl.Interp, v: Value, comptime n: usize) ?[n]f64 {
+    const words = it.list(v) catch return null;
+    if (words.len != n) return null;
     var out: [n]f64 = undefined;
     for (words, &out) |x, *o| {
-        const t = try it.str(x);
-        o.* = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
-        if (!std.math.isFinite(o.*)) return it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
+        o.* = it.real(x) catch return null;
+        if (!std.math.isFinite(o.*)) return null;
     }
     return out;
 }
 
+fn numbers(it: *ztcl.Interp, v: Value, comptime n: usize, what: []const u8) ztcl.Error![n]f64 {
+    return finiteList(it, v, n) orelse it.fail("bad {s} \"{s}\": must be a list of {d} numbers", .{ what, try it.str(v), n });
+}
+
 /// Sets the option pairs on `ab`. Each value and the new box are checked
-/// first, so an error changes nothing. `-box` sets the box and clears `-size`; a
-/// `-size`, `-origin`, or `-orientation` with a size makes the box again.
+/// first, so an error changes nothing. `-box` sets the box and `-origin`, and
+/// clears `-size`; a `-size`, `-origin`, or `-orientation` with a size makes the box again.
+/// An `-origin` with no size moves the box.
 pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs: []const Value) ztcl.Error!void {
     var next = ab.*;
     var box: ?[4]f64 = null;
@@ -200,9 +202,10 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
         if (std.mem.eql(u8, name, "-box")) {
             const b = try numbers(it, v, 4, "box");
             box = .{ @min(b[0], b[2]), @min(b[1], b[3]), @max(b[0], b[2]), @max(b[1], b[3]) };
+            next.origin = .{ box.?[0], box.?[1] };
             size = null;
         } else if (std.mem.eql(u8, name, "-size")) {
-            _ = paperSize(t) orelse return it.fail("bad size \"{s}\": must be A3, A4, A5, Letter, Legal, or a list of a width and a height", .{t});
+            next.dims = try paperSize(it, v);
             size = t;
             box = null;
         } else if (std.mem.eql(u8, name, "-origin")) {
@@ -222,7 +225,14 @@ pub fn configure(gpa: std.mem.Allocator, it: *ztcl.Interp, ab: *Artboard, pairs:
     // The new box, from -box or from the size at the origin.
     const size_text: []const u8 = size orelse if (box != null) "" else ab.size;
     if (box) |b| next.box = b;
-    if (size_text.len > 0) next.box = boxOf(paperSize(size_text).?, next.origin, next.orientation);
+    if (size_text.len > 0) {
+        next.box = boxOf(next.dims, next.origin, next.orientation);
+    } else if (next.hasBox() and (next.origin[0] != next.box[0] or next.origin[1] != next.box[1])) {
+        const o = next.origin;
+        const size_of = [2]f64{ next.box[2] - next.box[0], next.box[3] - next.box[1] };
+        next.box = .{ o[0], o[1], o[0] + size_of[0], o[1] + size_of[1] };
+        if (!validBox(next.box)) return it.fail("the box of an artboard needs a finite width and height above 0", .{});
+    }
     if ((box != null or size_text.len > 0) and !validBox(next.box))
         return it.fail("the box of an artboard needs a finite width and height above 0", .{});
     // The texts that the artboard keeps, after each check.
@@ -265,8 +275,8 @@ pub fn command(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Val
         if (args.len != 3) return it.failCode("TCL WRONGARGS", "wrong # args: should be \"{s} artboard at x y\"", .{w.path});
         var xy: [2]f64 = undefined;
         for (args[1..3], &xy) |v, *o| {
-            const t = try it.str(v);
-            o.* = std.fmt.parseFloat(f64, std.mem.trim(u8, t, " ")) catch return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{t});
+            o.* = try it.real(v);
+            if (!std.math.isFinite(o.*)) return it.failCode("TCL VALUE NUMBER", "expected floating-point number but got \"{s}\"", .{try it.str(v)});
         }
         return if (set.at(xy[0], xy[1])) |n| .{ .str = try a.dupe(u8, n) } else Value.empty;
     }
