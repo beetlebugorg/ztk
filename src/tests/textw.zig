@@ -1358,6 +1358,25 @@ test "textw: a delete of selected text sends Selection (ztk#2503)" {
     });
 }
 
+test "textw: an edit sends Selection for the selection of each peer (ztk#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("text .t -exportselection 0; .t peer create .q -exportselection 0; pack .t .q; foreach w {.t .q} {bind $w <<Selection>> [list lappend o $w]}; proc E s {.t delete 1.0 end; .t insert end abcdefgh; .q tag remove sel 1.0 end; .q tag add sel 1.1 1.4; update; set ::o {}; uplevel #0 $s; update; list $::o [.t tag ranges sel] [.q tag ranges sel]}");
+    try expectEvals(&h, &.{
+        .{ "E {.t insert 1.3 x}", ".q {} {1.1 1.5}" },
+        .{ "E {.t insert 1.1 x}", "{} {} {1.2 1.5}" },
+        .{ "E {.t insert 1.1 {}}", ".q {} {1.1 1.4}" },
+        .{ "E {.q insert 1.1 {}}", ".q {} {1.1 1.4}" },
+        .{ "E {.t insert 1.4 {}}", "{} {} {1.1 1.4}" },
+        .{ "E {.t delete 1.3}", ".t {} {1.1 1.3}" },
+        .{ "E {.t delete 1.7}", "{} {} {1.1 1.4}" },
+        // The text of an insert with a tag list has only these tags.
+        .{ "E {.t insert 1.3 x foo}", ".q {} {1.1 1.3 1.4 1.5}" },
+        .{ "E {.t insert 1.3 x sel}", ".q {1.3 1.4} {1.1 1.3 1.4 1.5}" },
+    });
+}
+
 test "textw: replace keeps the insert cursor in the range (ztk#2503)" {
     var h: Harness = undefined;
     try h.init();
