@@ -990,7 +990,8 @@ command canvas {
         synopsis {PATHNAME path point TAGORID FRACTION ?-canvas?}
         synopsis {PATHNAME path outline TAGORID}
         synopsis {PATHNAME path fromtext TAGORID}
-        summary {Gives the path data of an item, a point along it, or a new path of its outline or of its text.}
+        synopsis {PATHNAME path unite|subtract|intersect|exclude TAGORID ?-keep? ?OPTION VALUE ...?}
+        summary {Gives the path data of an item, a point along it, a new path of its outline or of its text, or a new path of the regions of several items.}
         description {
             Works on the path data of a `path` item, and on the outline of a `line`, `polygon`, `rectangle`, `oval`, or `arc` item as path data.
 
@@ -1000,6 +1001,9 @@ command canvas {
             - `point` gives the point and the direction, in degrees from the x axis, at the FRACTION of the length of the first item: 0 is its start and 1 its end. With `-canvas`, the point is in canvas space.
             - `outline` makes a new path item for each item of TAGORID with a stroke: the shape of the stroke, filled with its color, and gives the new IDs. The dashes of the stroke are not in it.
             - `fromtext` makes a new path item for each text item of TAGORID: the outlines of its glyphs in canvas space, at the places of the paint, turned by `-angle` and by `-transform`, filled with the `-fill` of the text. It gives the new IDs. The text item stays. A text with no fill, and a glyph of a font of the system, which has no outline, give no path.
+            - `unite`, `subtract`, `intersect`, and `exclude` make one new path item from the regions of the items of TAGORID, give its ID, and delete the items. `unite` has the points in any item, `subtract` the points of the bottom item that are in no other item, `intersect` the points in each item, and `exclude` the points in an odd count of items. With `-keep`, the items stay.
+
+            The regions of a boolean operation follow the `-fillrule` and the `-transform` of each item. An open path, a line, and an arc have the region that a line from the end to the start closes. The width of an outline is not in the region: use `outline` first. The curves stay curves. The new item is at the top of the display order. It has the options of the bottom item that a path has, with its `-tags` and its `-transform`, and then each OPTION. When the result has no area, there is no new item and the command gives an empty string. A text, an image, a bitmap, and a window stay out of the operation and are not deleted.
 
             A text, an image, a bitmap, or a window item has no path data: `data`, `flatten`, and `point` give an empty string.
         }
@@ -1021,11 +1025,29 @@ command canvas {
             set id [.pd5 path fromtext 1]
             list [.pd5 type $id] [.pd5 itemcget $id -fill]
         } {path blue}
+        example {
+            canvas .pd6
+            .pd6 create rectangle 0 0 10 10 -fill red
+            .pd6 create rectangle 5 5 15 15 -fill blue
+            set id [.pd6 path subtract all -keep -outline {}]
+            list [.pd6 path data $id] [.pd6 itemcget $id -fill]
+        } {{M 0 0 L 10 0 L 10 5 L 5 5 L 5 10 L 0 10 Z} red}
+        example {
+            canvas .pd7
+            .pd7 create oval 0 0 20 20
+            .pd7 create rectangle 0 10 20 20
+            .pd7 path data [.pd7 path intersect all]
+        } {M 20 10 A 10 10 0 0 1 0 10 Z}
         error {canvas .pd3; .pd3 create path {L 1 1}} {bad path data "L 1 1"} {NONE}
-        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, flatten, fromtext, outline, point, or reverse} {NONE}
+        error {canvas .pd4; .pd4 path spin 1} {bad path command "spin": must be data, exclude, flatten, fromtext, intersect, outline, point, reverse, subtract, or unite} {NONE}
         option -canvas {
             type {flag}
             summary {Gives the data in canvas space.}
+        }
+        option -keep {
+            since 1.0.0-beta.27
+            type {flag}
+            summary {Keeps the items of a boolean operation.}
         }
     }
 

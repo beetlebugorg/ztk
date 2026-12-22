@@ -13,7 +13,27 @@ const options = @import("../options.zig");
 const path = @import("../path.zig");
 
 /// The item types: the types of Tk, then the types of ztk (`path`).
-pub const Type = enum { arc, bitmap, image, line, oval, polygon, rectangle, text, window, path, picture };
+pub const Type = enum {
+    arc,
+    bitmap,
+    image,
+    line,
+    oval,
+    polygon,
+    rectangle,
+    text,
+    window,
+    path,
+    picture,
+
+    /// True for a type whose outline is path data (`pathitem.segsOf`).
+    pub fn hasPath(t: Type) bool {
+        return switch (t) {
+            .arc, .line, .oval, .polygon, .rectangle, .path => true,
+            .bitmap, .image, .text, .window, .picture => false,
+        };
+    }
+};
 
 pub const type_names = [_][]const u8{ "arc", "bitmap", "image", "line", "oval", "polygon", "rectangle", "text", "window", "path", "picture" };
 

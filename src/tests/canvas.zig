@@ -1669,7 +1669,7 @@ test "canvas: a path item and the path subcommands" {
         .{ ".c create path {L 1 1}", "bad path data \"L 1 1\"" },
         .{ ".c create path {}", "bad path data \"\": no point" },
         .{ ".c itemconfigure 1 -fillrule odd", "bad fill rule \"odd\": must be nonzero or evenodd" },
-        .{ ".c path spin 1", "bad path command \"spin\": must be data, flatten, fromtext, outline, point, or reverse" },
+        .{ ".c path spin 1", "bad path command \"spin\": must be data, exclude, flatten, fromtext, intersect, outline, point, reverse, subtract, or unite" },
         .{ ".c path data 1 -world", "bad option \"-world\": must be -canvas" },
     });
 }
@@ -2325,6 +2325,49 @@ test "canvas: history undoes and redoes steps, and a deleted item keeps its id" 
     // The options of ztk come back too.
     try t.expectEqualStrings("{} 1", try h.eval(".c history on; .c transform 1 translate 5 5; .c itemconfigure 1 -opacity 0.5; .c history mark t; .c history undo; list [.c itemcget 1 -transform] [.c itemcget 1 -opacity]"));
     try t.expectEqualStrings("{1 0 0 1 5 5} 0.5", try h.eval(".c history redo; list [.c itemcget 1 -transform] [.c itemcget 1 -opacity]"));
+}
+
+test "canvas: the boolean operations of paths" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\canvas .c
+        \\proc two {args} {
+        \\    .c delete all
+        \\    set a [.c create rectangle 0 0 10 10 -fill red -width 3 -tags {low x}]
+        \\    set b [.c create rectangle 5 5 15 15 -fill blue]
+        \\    return [list $a $b]
+        \\}
+    );
+    try expectAll(&h, &.{
+        // The options of the bottom item, and its tags.
+        .{ "two; set u [.c path unite all]; list [.c find all] [.c type $u] [.c itemcget $u -fill] [.c itemcget $u -width] [.c gettags $u]", "3 path red 3 {low x}" },
+        .{ ".c path data $u", "M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z" },
+        // The bottom item in the display order, not in the order of the IDs.
+        .{ "lassign [two] a b; .c lower $b; set u [.c path subtract all -keep -fill green -tags new]; list [.c path data $u] [.c itemcget $u -fill] [.c gettags $u] [llength [.c find all]]", "{M 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 10 10 Z} green new 3" },
+        .{ "two; .c path data [.c path intersect all]", "M 10 5 L 10 10 L 5 10 L 5 5 Z" },
+        .{ "two; .c create rectangle 5 5 10 10; .c path data [.c path exclude all]", "M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z" },
+        // No area: no item.
+        .{ "two; .c create text 0 0 -text x -tags t; .c create rectangle 90 90 95 95; set t [.c find withtag t]; list [.c path intersect all] [expr {[.c find all] eq $t}]", "{} 1" },
+        .{ ".c path unite nosuch", "" },
+        // The result is in the space of the bottom item.
+        .{ ".c delete all; .c create rectangle 0 0 10 10 -transform {2 0 0 2 100 0}; .c create rectangle 110 10 130 30; set u [.c path unite all]; list [.c path data $u] [.c itemcget $u -transform]", "{M 0 0 L 10 0 L 10 5 L 15 5 L 15 15 L 5 15 L 5 10 L 0 10 Z} {2 0 0 2 100 0}" },
+        // The fill rule of an operand.
+        .{ ".c delete all; .c create path {M 0 0 H 9 V 9 H 0 Z M 3 3 H 6 V 6 H 3 Z} -fillrule evenodd; set u [.c path unite all]; .c itemconfigure $u -fillrule nonzero -fill red; .c find overlapping 4 4 5 5", "" },
+        .{ ".c delete all; .c create oval 0 0 20 20; .c create rectangle 0 10 20 20; .c path data [.c path intersect all]", "M 20 10 A 10 10 0 0 1 0 10 Z" },
+        // The history and the changes.
+        .{ "two; .c create rectangle 80 80 90 90 -tags top; set all [.c find all]; .c history on; .c changes on; .c changes get; set u [.c path unite x||blue||[lindex $all 1]]; llength [.c changes get]", "3" },
+        .{ ".c history mark U; .c history undo; expr {[.c find all] eq $all}", "1" },
+        .{ ".c history redo; expr {[.c find all] eq [list [lindex $all 2] $u]}", "1" },
+        // An error changes no item.
+        .{ ".c history off; two; catch {.c path unite all -fill nocolor}; llength [.c find all]", "2" },
+    });
+    try expectErrors(&h, &.{
+        .{ ".c path unite", "wrong # args: should be \".c path data|exclude|flatten|fromtext|intersect|outline|point|reverse|subtract|unite tagOrId ?arg ...?\"" },
+        .{ ".c path unite all -fill", "value for \"-fill\" missing" },
+        .{ ".c path unite all -nosuch 1", "unknown option \"-nosuch\"" },
+    });
 }
 
 test "canvas: path fromtext makes the glyph outlines of a text" {

@@ -156,10 +156,25 @@ fn plan(w: *Widget, it: *ztcl.Interp, argv: []const Value) ztcl.Error!?Plan {
         return if (sets) try one(w, it, args[0], .coords) else null;
     }
     if (eql(u8, sub, "path")) {
-        if (args.len < 2 or !eql(u8, try it.str(args[0]), "reverse")) return null;
-        return try one(w, it, args[1], .coords);
+        if (args.len < 2) return null;
+        const op = try it.str(args[0]);
+        if (eql(u8, op, "reverse")) return try one(w, it, args[1], .coords);
+        // A boolean deletes the items that have a path. `around` records
+        // the new item. The top item is first, so an undo, which goes
+        // from the last record to the first, puts the bottom item back
+        // before the item above it.
+        if (!isBoolean(op) or args.len > 2 and eql(u8, try it.str(args[2]), "-keep")) return null;
+        var all: std.ArrayList(*ItemT) = .empty;
+        for (try search.matching(w, it, args[1])) |item| if (item.type.hasPath()) try all.append(it.alloc(), item);
+        std.mem.reverse(*ItemT, all.items);
+        return .{ .items = all.items, .kind = .delete };
     }
     return null;
+}
+
+/// True for a subcommand of `path` that makes one item of others.
+fn isBoolean(op: []const u8) bool {
+    return std.meta.stringToEnum(@import("../draw/boolean.zig").Op, op) != null;
 }
 
 /// Runs INNER, the subcommands of a canvas, and records what it changed.
@@ -217,6 +232,11 @@ pub fn around(
     }
     if (hist) for (ids) |id| try history.before(w, it, id);
     const r = try inner(w, it, argv);
+    if (std.mem.eql(u8, sub, "path") and argv.len >= 4 and isBoolean(try it.str(argv[2]))) if (r) |v| if ((try it.str(v)).len > 0) {
+        const id: u32 = @intCast(try it.int(v));
+        record(w, id, .create);
+        if (hist) try history.after(w, it, id);
+    };
     for (ids, kinds) |id, k| record(w, id, k);
     if (hist) for (ids) |id| try history.after(w, it, id);
     return r;
