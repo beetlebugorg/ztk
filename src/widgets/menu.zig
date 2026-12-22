@@ -825,7 +825,9 @@ fn addEntry(w: *Widget, it: *ztcl.Interp, at: usize, kind: Kind, pairs: []const 
     d.last_key +%= 1;
     en.key = d.last_key;
     d.entries.insert(gpa, at, en) catch return error.OutOfMemory;
-    if (d.active >= @as(i64, @intCast(at))) d.active += 1;
+    // A new entry at the place of the active one leaves no active entry, as
+    // in wish. An active entry after the new one stays active.
+    if (d.active == @as(i64, @intCast(at))) d.active = -1 else if (d.active > @as(i64, @intCast(at))) d.active += 1;
     if (d.cascade >= @as(i64, @intCast(at))) d.cascade += 1;
     return .{ .menu = w, .key = en.key };
 }
