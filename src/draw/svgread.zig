@@ -679,3 +679,12 @@ test "svgread: the layers of Inkscape" {
     try std.testing.expectEqualStrings("Sky", doc.items[2].shape.layer);
     try std.testing.expectEqualStrings("layer2", doc.items[3].text.layer);
 }
+
+test "svgread: a shape with an end tag keeps the style of its group for the next shapes" {
+    const gpa = std.testing.allocator;
+    const doc = try read(gpa, "<svg width='20' height='20'><g fill='red' transform='translate(5 5)'><rect width='5' height='5'></rect><rect x='6' width='5' height='5'></rect></g></svg>");
+    defer doc.deinit(gpa);
+    try std.testing.expectEqual(@as(usize, 2), doc.items.len);
+    try std.testing.expectEqual([4]f32{ 1, 0, 0, 1 }, doc.items[1].shape.fill.?);
+    try std.testing.expectEqual(@as(f64, 5), doc.items[1].shape.m.e);
+}
