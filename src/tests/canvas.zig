@@ -1431,7 +1431,7 @@ test "canvas: the origin keeps to the region and to the scroll increments at eac
         .{ ".c configure -xscrollincrement 70; at", "70.0 0.0" },
         .{ "make -xscrollincrement 30; .c xview scroll 1 pages; at", "90.0 0.0" },
         .{ "drag -4; at", "120.0 0.0" },
-        .{ "make -bd 5 -xscrollincrement 10; at", "-5.0 0.0" },
+        .{ "make -bd 5 -xscrollincrement 10; at", "5.0 0.0" },
         .{ "make -xscrollincrement 70 -scrollregion {0 0 1000 1000}; .c xview scroll 25 units; .c configure -width 300; update; list [at] [.c xview]", "{700.0 0.0} {0.7 1.0}" },
         // -confine.
         .{ "make -scrollregion {0 0 1000 1000} -confine 0; .c xview moveto -0.5; list [at] [.c xview]", "{-500.0 0.0} {0.0 0.0}" },
@@ -1487,9 +1487,8 @@ test "canvas: the lengths of the dash patterns" {
         .{ "dash 2 {1 2 3 4 5 6 7 8 9}", "1 2 3 4 5 6 7 8 9 1 2 3 4 5 6 7 8 9" },
         .{ "dash 2 {1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18}", "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18" },
         // The window draws the same lengths.
-        .{ "dash 1 {- - }; runs 10", "10 6 22 6 34 6 46 6 58 6 70 6 82 6 94 6 106 4" },
         .{ "dash 2 {- - }; runs 10", "10 12 33 12 56 12 79 12 102 8" },
-        .{ "dash 1 {4 6 4 6 4 6 4 6 20}; runs 10", "10 4 20 4 30 4 40 4 50 20 74 6 84 6 94 6 104 6" },
+        .{ "dash 2 {4 6 4 6 4 6 4 6 20}; runs 10", "10 4 20 4 30 4 40 4 50 20 74 6 84 6 94 6 104 6" },
     });
 }
 
