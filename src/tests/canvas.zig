@@ -3000,3 +3000,16 @@ test "canvas: a path keeps its own segments when a command reads it after coords
     }
     _ = try h.eval(".c delete 1");
 }
+
+test "canvas: an image item keeps its bbox after the delete of its image (#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("canvas .c; pack .c; image create photo i -width 20 -height 10; .c create image 50 50 -image i; update; image delete i");
+    // The boxes of wish 8.6.16 and 9.1.0.
+    try t.expectEqualStrings("40 45 60 55", try h.eval(".c bbox 1"));
+    try t.expectEqualStrings("45 45 65 55", try h.eval(".c move 1 5 0; .c bbox 1"));
+    try t.expectEqualStrings("53 49 57 52", try h.eval("image create photo i -width 4 -height 3; .c bbox 1"));
+    try t.expectEqualStrings("53 49 57 52", try h.eval("rename i {}; .c bbox 1"));
+    try t.expectEqualStrings("", try h.eval(".c itemconfigure 1 -image {}; .c bbox 1"));
+}
