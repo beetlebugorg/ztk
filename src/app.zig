@@ -1874,7 +1874,8 @@ pub const App = struct {
         }
         if (moved or g.x != c.x or g.y != c.y or g.w != c.w or g.h != c.h) {
             w.cfg_geom = g;
-            var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = g.x, .y = g.y, .width = g.w, .height = g.h };
+            const at: geom.Point = if (w.isToplevel()) wm_mod.placeOnScreen(app, w) else .{ .x = g.x, .y = g.y };
+            var ev: bind.WidgetEvent = .{ .type = .configure, .widget = w, .x = at.x, .y = at.y, .width = g.w, .height = g.h };
             bind.deliver(app, &ev);
         }
         var i: usize = 0;

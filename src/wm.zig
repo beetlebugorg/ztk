@@ -1124,6 +1124,15 @@ pub fn screenOrigin(app: *App, top: *Widget, client: bool) geom.Point {
     return p;
 }
 
+/// The place of a toplevel that `winfo x`, `winfo geometry`, and
+/// `<Configure>` give. A toplevel is a child of the root window: its place
+/// is on the screen, as in Tk with no reparenting window manager. On
+/// Windows, it is the place of the frame.
+pub fn placeOnScreen(app: *App, top: *Widget) geom.Point {
+    if (app.wmOf(top).embed != null) return .{ .x = top.geom.x, .y = top.geom.y };
+    return screenOrigin(app, top, !std.mem.eql(u8, windowingOf(app), "win32"));
+}
+
 /// The core keeps each place in the coordinates of the window of a
 /// toplevel. A root coordinate of Tcl (`winfo rootx`, `%X`, `menu post`,
 /// `winfo containing`) is on the screen: it is a place of the window plus

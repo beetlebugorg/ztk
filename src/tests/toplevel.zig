@@ -369,3 +369,20 @@ test "toplevel: with aqua, the frame of a window has a title bar and no border f
     _ = try h.eval("set ::ztk::priv::windowingsystem aqua");
     try t.expectEqualStrings(".t {} .t", try h.eval(probe));
 }
+
+test "toplevel: winfo geometry and Configure give the place on the screen" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("toplevel .t; wm geometry .t 60x50+600+10; bind .t <Configure> {lappend log %W %x %y}");
+    // A toplevel that was never on the screen has no place yet.
+    try t.expectEqualStrings("+0+0", try h.eval("regexp -inline {[+-].*} [winfo geometry .t]"));
+    _ = try h.eval("update");
+    try t.expectEqualStrings("60x50+600+10 600 10", try h.eval("list [winfo geometry .t] [winfo x .t] [winfo y .t]"));
+    try t.expectEqualStrings(".t 600 10", try h.eval("set log"));
+    _ = try h.eval("set log {}; wm geometry .t +70+80; update");
+    try t.expectEqualStrings("60x50+70+80", try h.eval("winfo geometry .t"));
+    try t.expectEqualStrings(".t 70 80", try h.eval("set log"));
+    // A widget in it still counts from its parent.
+    try t.expectEqualStrings("20x10+5+6", try h.eval("frame .t.f -width 20 -height 10; place .t.f -x 5 -y 6; update; winfo geometry .t.f"));
+}
