@@ -141,3 +141,43 @@ test "canvas items: moveto puts the box of the lowest item at the point" {
         .{ "err {.c moveto nosuch {} x}", "{expected screen distance but got \"x\"} {TK VALUE PIXELS}" },
     });
 }
+
+test "canvas items: the indices of a polygon wrap" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    _ = try h.eval("proc p args {.c delete all; .c create polygon 1 1 9 9 9 1 5 5 -tags p; set r [.c {*}$args]; if {[lindex $args 0] eq {index}} {return $r}; .c coords p}");
+    try expectBoth(&h, &.{
+        .{ "p index p 10", "2" },
+        .{ "p index p 15", "6" },
+        .{ "p index p end", "8" },
+        .{ "p dchars p end", "9.0 9.0 9.0 1.0 5.0 5.0" },
+        .{ "p dchars p 0 end", "9.0 9.0 9.0 1.0 5.0 5.0" },
+        .{ "p dchars p end 2", "9.0 1.0 5.0 5.0" },
+        .{ "p dchars p 2 6", "1.0 1.0" },
+        .{ "p dchars p 2 0", "" },
+        // Tk takes out two points here, but not the two of the range.
+        .{ "p dchars p 6 0", "1.0 1.0 9.0 9.0" },
+        .{ "p insert p 10 {20 21}", "1.0 1.0 20.0 21.0 9.0 9.0 9.0 1.0 5.0 5.0" },
+        .{ "p insert p end {20 21}", "1.0 1.0 9.0 9.0 9.0 1.0 5.0 5.0 20.0 21.0" },
+        .{ "p imove p 10 20 21", "1.0 1.0 20.0 21.0 9.0 1.0 5.0 5.0" },
+        .{ "p imove p end 20 21", "9.0 9.0 20.0 21.0 9.0 1.0 5.0 5.0" },
+        .{ ".c delete all; .c create polygon {} -tags p; list [.c index p 4] [.c dchars p 0] [.c insert p 2 {1 2}] [.c coords p]", "0 {} {} {1.0 2.0}" },
+    });
+    try expectNow(&h, &.{
+        .{ "p index p 8", "0" },
+        .{ "p index p -3", "0" },
+        .{ "p index p end-1", "6" },
+        .{ "p insert p 8 {20 21}", "20.0 21.0 1.0 1.0 9.0 9.0 9.0 1.0 5.0 5.0" },
+        .{ "p dchars p -2", "9.0 9.0 9.0 1.0 5.0 5.0" },
+    });
+    try h.it.setTclVersion(.v8_6);
+    try expectNow(&h, &.{
+        .{ "p index p 8", "8" },
+        .{ "p index p -3", "-4" },
+        .{ "p insert p 8 {20 21}", "1.0 1.0 9.0 9.0 9.0 1.0 5.0 5.0 20.0 21.0" },
+        .{ "p insert p -1 {20 21}", "1.0 1.0 9.0 9.0 9.0 1.0 20.0 21.0 5.0 5.0" },
+        .{ "p dchars p -2", "1.0 1.0 9.0 9.0 9.0 1.0" },
+    });
+}
