@@ -162,8 +162,14 @@ fn handlePoint(b: [4]f64, k: u8) [2]f64 {
     };
 }
 
-/// Draws the handles again around the selection, or takes them away.
-pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!void {
+/// Draws the handles again around the selection, or takes them away. A
+/// trace on the canvas can turn the editor off or give it another tag, so
+/// this keeps the editor, and reads its tag again for each command.
+pub fn refresh(w: *Widget, it: *ztcl.Interp, e: *Editor) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    e.hold();
+    defer e.letGo(gpa);
+    if (e.off) return;
     _ = try quiet(w, it, &.{ s(w.path), s("delete"), s(handle_tag) });
     if (!e.handles) return;
     const b = (try selBox(w, it, e)) orelse return;
@@ -211,7 +217,7 @@ fn withGroups(w: *Widget, it: *ztcl.Interp, e: *const Editor, id: Value, remove:
 
 /// Draws the handles again and runs `-command`. False when the script
 /// turned the editor off or destroyed the canvas: the caller then stops.
-fn notify(w: *Widget, it: *ztcl.Interp, e: *const Editor) ztcl.Error!bool {
+fn notify(w: *Widget, it: *ztcl.Interp, e: *Editor) ztcl.Error!bool {
     try refresh(w, it, e);
     if (e.command.len == 0) return true;
     // The script can set another `-command`.

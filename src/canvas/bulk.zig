@@ -73,8 +73,15 @@ fn bulkCreate(w: *Widget, it: *ztcl.Interp, args: []const Value) ztcl.Error!Valu
     // options.
     const n_each = stride orelse defaultStride(t);
     if (cs.items.len % n_each != 0) return it.fail("{d} coordinates are not a whole count of items of {d}", .{ cs.items.len, n_each });
+    // The bitmap files first, as `create` reads them: a trace on `open` can
+    // delete items or destroy the canvas, and no item exists yet.
+    var files: create.BitmapFiles = .{};
+    try files.add(w, it, t, opts.items);
+    if (files.read(w, it) and !w.alive()) return Value.empty;
     const first_id = try createOne(w, it, args[0], cs.items[0..n_each], opts.items);
-    const first = d.store.get(@intCast(first_id)).?;
+    // A file that did not read runs the trace again in `createOne`.
+    if (!w.alive()) return Value.empty;
+    const first = d.store.get(@intCast(first_id)) orelse return Value.empty;
     const count = cs.items.len / n_each;
     var last_id = first_id;
     const fast = !canvas.hasExtra(t) and first.style.interned;
