@@ -1,7 +1,8 @@
 //! The events of the items of a canvas (`canvas.zig`). The current item is
 //! the top item under the pointer that is not hidden or disabled; a change
 //! sends Leave to the old item and Enter to the new one, while no button is
-//! down. The item bindings run before the bindings of the widget, with the
+//! down. With a button down the current item stays, and gets Leave and Enter
+//! as the pointer leaves it and comes back. The item bindings run before the bindings of the widget, with the
 //! tags `all`, the tags of the item, the id of the item, and each tag
 //! expression with a binding that the item matches. `bind` compiles an
 //! expression once; an event only runs its program.
@@ -241,6 +242,49 @@ fn repick(w: *Widget, ev: *const bind.WidgetEvent) void {
     if (w.alive()) changed(w);
 }
 
+/// Follows the pointer. With no button down it picks the current item
+/// again. With a button down the item stays current: it gets Leave when
+/// the pointer goes off it, and Enter when the pointer comes back.
+fn track(w: *Widget, ev: *const bind.WidgetEvent) void {
+    const d = dataOf(w);
+    if (buttonsDown(ev.mods)) {
+        const cur = d.current orelse return;
+        const on = d.pointer_in and pick(w, d.last_x, d.last_y) == cur;
+        if (on != d.left) return;
+        d.left = !on;
+        var cross = ev.*;
+        cross.type = if (on) .enter else .leave;
+        runItem(w, cur, &cross);
+        return;
+    }
+    const back = d.left;
+    d.left = false;
+    const old = d.current;
+    repick(w, ev);
+    if (!back or !w.alive()) return;
+    // The button went up over the item that had its Leave.
+    const cur = d.current orelse return;
+    if (cur != old) return;
+    var en = ev.*;
+    en.type = .enter;
+    runItem(w, cur, &en);
+}
+
+/// `ev` with the button of the event itself up: the other buttons tell
+/// if a drag goes on.
+fn others(ev: *const bind.WidgetEvent) bind.WidgetEvent {
+    var m = ev.*;
+    switch (ev.button) {
+        1 => m.mods.button1 = false,
+        2 => m.mods.button2 = false,
+        3 => m.mods.button3 = false,
+        4 => m.mods.button4 = false,
+        5 => m.mods.button5 = false,
+        else => {},
+    }
+    return m;
+}
+
 fn buttonsDown(m: anytype) bool {
     return m.button1 or m.button2 or m.button3 or m.button4 or m.button5;
 }
@@ -254,13 +298,13 @@ pub fn itemEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             d.pointer_in = true;
             d.last_x = ev.x;
             d.last_y = ev.y;
-            if (!buttonsDown(ev.mods)) repick(w, ev);
+            track(w, ev);
             if (!w.alive()) return;
             if (ev.type == .motion) if (d.current) |c| runItem(w, c, ev);
         },
         .leave => {
             d.pointer_in = false;
-            if (!buttonsDown(ev.mods)) repick(w, ev);
+            track(w, ev);
         },
         .button_press => {
             // A press finds the item under it first: a press with no motion
@@ -268,9 +312,8 @@ pub fn itemEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             d.pointer_in = true;
             d.last_x = ev.x;
             d.last_y = ev.y;
-            var m = ev.*;
-            m.mods = .{};
-            repick(w, &m);
+            const m = others(ev);
+            track(w, &m);
             if (!w.alive()) return;
             if (d.current) |c| runItem(w, c, ev);
         },
@@ -280,9 +323,8 @@ pub fn itemEvent(w: *Widget, ev: *const bind.WidgetEvent) void {
             if (ev.type == .button_release) {
                 d.last_x = ev.x;
                 d.last_y = ev.y;
-                var m = ev.*;
-                m.mods = .{};
-                repick(w, &m);
+                const m = others(ev);
+                track(w, &m);
             }
         },
         .key_press, .key_release => if (d.focus_item) |f| runItem(w, f, ev),
