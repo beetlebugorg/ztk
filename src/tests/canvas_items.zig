@@ -241,3 +241,23 @@ test "canvas items: select with no text item is an error" {
         .{ ".c select from a 1; .c select to a 2; expr {[.c select item] == [.c find withtag t]}", "1" },
     });
 }
+
+test "canvas items: the messages of a bad option, search, dash, and arrow shape" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(err_proc);
+    try expectBoth(&h, &.{
+        .{ ".c delete all; .c create line 1 1 9 9 -tags r; err {.c itemconfigure r -s red}", "{ambiguous option \"-s\"} {TK LOOKUP OPTION -s}" },
+        .{ "err {.c itemcget r -s}", "{ambiguous option \"-s\"} {TK LOOKUP OPTION -s}" },
+        .{ "err {.c itemcget r -zz}", "{unknown option \"-zz\"} {TK LOOKUP OPTION -zz}" },
+        .{ "err {.c itemcget r -}", "{unknown option \"-\"} {TK LOOKUP OPTION -}" },
+        .{ "err {.c addtag q above a b}", "{wrong # args: should be \".c addtag q above tagOrId\"} {TCL WRONGARGS}" },
+        .{ "err {.c find above a b}", "{wrong # args: should be \".c find above tagOrId\"} {TCL WRONGARGS}" },
+        .{ "err {.c itemconfigure r -dash -1}", "{bad dash list \"-1\": must be a list of integers or a format like \"-..\"} {TK VALUE DASH}" },
+        .{ "err {.c itemconfigure r -dash {. x}}", "{bad dash list \". x\": must be a list of integers or a format like \"-..\"} {TK VALUE DASH}" },
+        .{ "err {.c itemconfigure r -dash {1 -1}}", "{expected integer in the range 1..255 but got \"-1\"} {TK VALUE DASH}" },
+        .{ "err {.c itemconfigure r -arrowshape {1 2 x}}", "{bad arrow shape \"1 2 x\": must be list with three numbers} {TK CANVAS ARROW_SHAPE}" },
+        .{ "err {.c itemconfigure r -arrowshape {1 2}}", "{bad arrow shape \"1 2\": must be list with three numbers} {TK CANVAS ARROW_SHAPE}" },
+    });
+}
