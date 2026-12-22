@@ -49,7 +49,9 @@ pub fn entryInsert(w: *Widget, index: []const u8, text: []const u8) Error!void {
     entry.forgetHistory(w);
     // The text goes in the heap of the interpreter, as in the path of
     // Tcl: a validation script can keep it.
+    entry.dataOf(w).var_failed = false;
     entry.insertChars(w, at, try it.alloc().dupe(u8, text));
+    try entry.checkEdit(w);
 }
 
 /// `$w delete first last`.
@@ -63,7 +65,9 @@ pub fn entryDelete(w: *Widget, first: []const u8, last: []const u8) Error!void {
     const b = try entry.parseIndex(w, it, s(last));
     if (!entry.isNormal(w)) return;
     entry.forgetHistory(w);
+    entry.dataOf(w).var_failed = false;
     entry.deleteChars(w, a, b);
+    try entry.checkEdit(w);
 }
 
 /// `$w icursor index`.

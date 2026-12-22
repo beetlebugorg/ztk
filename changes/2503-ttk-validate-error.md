@@ -1,0 +1,1 @@
+- **`ttk::entry`, `ttk::spinbox`, and `ttk::combobox`** (ztk#2503): an error of `-invalidcommand`, and a result of `-validatecommand` that is not a boolean, are the error of `insert` and `delete`, as in Tk. An error of `-validatecommand` for a typed key goes to `bgerror`.
