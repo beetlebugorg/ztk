@@ -3027,3 +3027,14 @@ test "canvas: a path keeps its own segments when a command reads it after coords
     }
     _ = try h.eval(".c delete 1");
 }
+
+test "canvas fault: a paint with an empty -stops makes no stop" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    try expectAll(&h, &.{
+        .{ "canvas .c; pack .c; .c paint create p -stops {}; .c paint cget p -stops", "" },
+        .{ ".c create rectangle 0 0 50 50 -fills {p} -strokes {p}; update; .c paint configure p -stops {0 red 1 blue}; update; .c paint configure p -stops {}; update; .c paint cget p -stops", "" },
+        .{ "expr {[string length [.c svg]] > 0}", "1" },
+    });
+}

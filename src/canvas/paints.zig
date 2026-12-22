@@ -198,7 +198,9 @@ pub fn setOption(gpa: std.mem.Allocator, p: *Paint, i: usize, text: []const u8, 
                 } };
             }
             // The offsets go up: a smaller offset takes the one before it.
-            for (st[1..], 1..) |*s, j| s.offset = @max(s.offset, st[j - 1].offset);
+            if (st.len > 1) for (st[1..], 1..) |*s, j| {
+                s.offset = @max(s.offset, st[j - 1].offset);
+            };
             gpa.free(p.stops);
             p.stops = st;
         },
