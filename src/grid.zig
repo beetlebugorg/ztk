@@ -927,12 +927,14 @@ pub fn place(it: *ztcl.Interp, app: *App, words: []const Value, first_window: *W
         if (layout.wouldLoop(w, container)) return layout.failLoop(it, w, container);
     }
 
-    // The old manager of each window lets go first, so a container that it leaves empty can change its manager.
+    // The old manager of each window lets go first, so a container that it
+    // leaves empty can change its manager. A page of a notebook leaves it
+    // below, after the checks: a failed command keeps the page.
     for (words) |wd| {
         const s = try strOf(it, wd);
         if (s[0] != '.') continue;
         const w = app.find(s).?;
-        if (w.manager) |m| if (m != &manager) m.forget(w);
+        if (w.manager) |m| if (m != &manager and !m.coexists) m.forget(w);
     }
     const cont = try ensureContainer(container);
     try layout.checkShare(container, &manager, true, cont.propagate);

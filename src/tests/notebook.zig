@@ -413,9 +413,9 @@ test "notebook: pack takes a page, and add takes it back (#2503)" {
         try expectEvals(&h, &.{
             .{ "pack .n.a; list [.n tabs] [winfo manager .n.a] [.n select]", ".n.b pack .n.b" },
             .{ "update; winfo ismapped .n.a", "1" },
-            // The page leaves the notebook before the error of grid.
-            .{ "list [catch {grid .n.b}] [.n tabs]", "1 {}" },
-            .{ ".n add .n.b; pack forget .n.a; .n add .n.a; list [.n tabs] [winfo manager .n.a]", "{.n.b .n.a} notebook" },
+            // An error of grid keeps the page in the notebook.
+            .{ "list [catch {grid .n.b}] [.n tabs] [winfo manager .n.b] [.n select]", "1 .n.b notebook .n.b" },
+            .{ "pack forget .n.a; .n add .n.a; list [.n tabs] [winfo manager .n.a]", "{.n.b .n.a} notebook" },
             .{ "grid .n.a; update; list [.n tabs] [winfo manager .n.a] [winfo ismapped .n.a]", ".n.b grid 1" },
             .{ "update; destroy .n; ttk::notebook .z; .z add [frame .z.a]; pack .z.a; .z add .z.a; list [.z tabs] [winfo manager .z.a]", ".z.a notebook" },
             .{ "frame .z.f; pack .z.f; .z forget 0; .z add .z.a; pack forget .z.f; grid .z.f; update; list [.z tabs] [grid slaves .z]", ".z.a .z.f" },
@@ -616,6 +616,20 @@ test "notebook: the small steps of a touchpad and a fine wheel add up to one tab
         .{ "bind .n <MouseWheel> {lappend ::d %D}; .n select 0; s 3 pan 8 6 0 4", "aaa" },
         .{ "lindex $::d 0", "-4.8" },
         .{ "set ::bg", "" },
+    });
+}
+
+test "notebook: a page keeps its manager when pack, grid, or add fails (#2503)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval("ttk::notebook .n; pack .n; .n add [frame .n.a] -text a; .n add [frame .n.b] -text b; grid [frame .n.g]");
+    try expectEvals(&h, &.{
+        .{ "list [catch {pack .n.a}] [.n tabs] [winfo manager .n.a]", "1 {.n.a .n.b} notebook" },
+        // The first window of grid is fine, and the page is the second one.
+        .{ "destroy .n.g; pack [frame .n.p]; list [catch {grid .n.b}] [catch {grid .n.a .n.b}] [.n tabs]", "1 1 {.n.a .n.b}" },
+        // Pack and grid both have content, so the notebook has no place.
+        .{ "destroy .n; ttk::notebook .m; pack [frame .m.p]; pack propagate .m 0; grid [frame .m.g]; pack [frame .q]; list [catch {.m add .q}] [winfo manager .q] [.m tabs]", "1 pack {}" },
     });
 }
 

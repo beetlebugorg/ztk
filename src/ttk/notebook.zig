@@ -1013,13 +1013,13 @@ fn tclError(w: *Widget, it: *ztcl.Interp, c: *Widget, e: Error) ztcl.Error {
 
 /// Makes `c` the page of a new tab at `at`.
 fn manage(w: *Widget, c: *Widget, at: usize) ztcl.Error!*Tab {
-    // A page has one manager, so it leaves another notebook too. It leaves
-    // first: the old manager can be the one of the content of `w`.
-    if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
+    // The claim can fail, and the page then keeps its old manager.
     if (layout.dataOf(w, &manager) == null) {
         try layout.claim(w, &manager);
         layout.setData(w, &manager, w.data.?);
     }
+    // A page has one manager, so it leaves another notebook too.
+    if (c.manager) |m| if (m != &manager or c.manager_data != @as(?*anyopaque, w)) m.forget(c);
     const d = data(w);
     const t = try w.app.gpa.create(Tab);
     t.* = .{ .w = c };
