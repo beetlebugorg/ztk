@@ -129,7 +129,7 @@ namespace eval land {
     variable checks {
         build      {{} {zig build}}
         unit       {{} {zig build test}}
-        repo       {{} {tclsh tools/check-repo.tcl && tclsh tests/land-fails.tcl}}
+        repo       {{} {tclsh tools/check-repo.tcl && tclsh tools/changelog.tcl --self-test && tclsh tests/land-fails.tcl}}
         cli        {{} {sh tests/cli.sh && zig-out/bin/ztk --headless --allow exec,file,channels tests/cli-table.tcl}}
         cli-doc    {{} {sh tools/cli-doc.sh zig-out/bin/ztk > /dev/null}}
         refcheck   {{} {sh tools/ref-check.sh}}

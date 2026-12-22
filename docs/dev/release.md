@@ -12,7 +12,7 @@ ztk has no release yet. The first release needs a `build.zig` on `main`.
 
 ## Steps
 
-1. Run `tclsh tools/changelog.tcl --release VERSION` to copy the entries of `changes/` into `CHANGELOG.md` and move their files into `changes/VERSION/`, then name the section and give it a summary.
+1. Run `tclsh tools/changelog.tcl --release VERSION` to copy the entries of `changes/` into `CHANGELOG.md` and move their files into `changes/VERSION/`. It names the section `## vVERSION (DATE)`, with the date in UTC, and leaves an empty section `## Unreleased` above it, which the docs site needs. Then give the new section a summary.
 2. Set the version in `build.zig.zon` to the tag with no `v`. The workflow stops if the two differ. Set the version of the facts line of `docs/site/index.html` too: the main check (`tools/check-repo.tcl`) fails when it differs from `build.zig.zon`.
 3. Run `zig build test`.
 4. Land the release commit, then run a dry run on main: `gh workflow run release.yml --ref main -f tag=main -f dry_run=true`. It builds and checks each archive and each runtime, and publishes nothing. Tag only when it passes. The release of ztcl 1.0.0-beta.19 stopped twice on checks that only the release workflow runs.
