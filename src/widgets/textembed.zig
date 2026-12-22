@@ -205,20 +205,19 @@ pub fn shiftInsert(w: *Widget, p: Pos, e: Pos) void {
     };
 }
 
-/// Removes the embeds from `a` to `z` and deletes their windows, before
-/// the delete of the range.
-pub fn deleteIn(w: *Widget, a: Pos, z: Pos) void {
+/// Removes the embeds from `a` to `z`, before the delete of the range.
+/// Their windows, of each peer, go in `gone`: the caller destroys them
+/// after the delete, because a Destroy binding is a script.
+pub fn deleteIn(w: *Widget, a: Pos, z: Pos, gone: *std.ArrayList(*Widget)) void {
     const d = text.data(w);
     var i: usize = 0;
     while (i < d.embeds.items.len) {
         const e = d.embeds.items[i];
         if (!e.pos.lt(a) and e.pos.lt(z)) {
             _ = d.embeds.orderedRemove(i);
-            // The window of each peer goes away with the embed. The
-            // destroy of one can run a script that destroys another.
-            while (e.clients.pop()) |cl| if (cl.win) |c| {
+            for (e.clients.items) |cl| if (cl.win) |c| {
                 unmanage(c);
-                widget.destroy(c);
+                gone.append(w.app.gpa, c) catch {};
             };
             e.free(w.app.gpa);
             continue;

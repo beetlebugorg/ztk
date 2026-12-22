@@ -1,0 +1,1 @@
+- **`text` `delete` with an embedded window** (ztk#2501): a `<Destroy>` binding of the window can change the text.
