@@ -3038,3 +3038,18 @@ test "canvas fault: a paint with an empty -stops makes no stop" {
         .{ "expr {[string length [.c svg]] > 0}", "1" },
     });
 }
+
+test "canvas fault: a window that another window item takes leaves its old item" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The values of wish 8.6.16.
+    try expectAll(&h, &.{
+        .{ "canvas .a; canvas .b; pack .a .b; button .x; .a create window 5 5 -window .x -tags w; .b create window 5 5 -window .x; update; list [.a itemcget w -window] [.b itemcget 1 -window]", "{} .x" },
+        .{ ".b create window 9 9 -window .x -tags z; list [.b itemcget 1 -window] [.b itemcget z -window]", "{} .x" },
+        .{ ".b itemconfigure z -window .x; .b itemcget z -window", ".x" },
+        .{ ".b delete 1; update; list [winfo manager .x] [winfo ismapped .x]", "canvas 1" },
+        .{ ".a itemconfigure w -window .x; .b delete z; update; list [winfo manager .x] [winfo ismapped .x]", "canvas 1" },
+        .{ ".b create window 5 5 -window .x; destroy .x; update; for {set k 0} {$k < 50} {incr k} {frame .f$k}; .a create window 9 9; .b create window 9 9; update; list [.a itemcget w -window] [.b find all]", "{} {3 4}" },
+    });
+}
