@@ -1,0 +1,1 @@
+- **A variable trace that deletes entries of a `menu`** (ztk#2501): `invoke` runs the `-command` that the entry had before the trace. A paint of a menu runs no read trace, as in Tk.

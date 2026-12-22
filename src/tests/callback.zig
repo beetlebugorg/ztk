@@ -41,12 +41,65 @@ test "callback: a read trace that deletes the entry during menu add writes no va
     , "{} 0");
 }
 
+test "callback: menu invoke runs no read trace" {
+    try expectScript(false,
+        \\menu .m -tearoff 0
+        \\set v 1
+        \\.m add checkbutton -label one -variable v -onvalue onononon -offvalue offoffof
+        \\trace add variable v read {.m delete 0 end;#}
+        \\set r [.m invoke 0]
+        \\trace remove variable v read {.m delete 0 end;#}
+        \\list $r [.m index end] $v
+    , "{} 0 onononon");
+}
+
+test "callback: menu invoke runs the -command of the entry whose variable has the trace" {
+    try expectScript(false,
+        \\menu .m -tearoff 0
+        \\set log {}
+        \\.m add checkbutton -label one -variable v -command {lappend log one}
+        \\.m add command -label two -command {lappend log two}
+        \\trace add variable v write {.m insert 0 command -label zero -command {lappend log zero};#}
+        \\.m invoke 0
+        \\set log
+    , "one");
+}
+
+test "callback: the paint of a posted menu runs no read trace" {
+    try expectScript(false,
+        \\menu .m -tearoff 0
+        \\set v 1
+        \\.m add checkbutton -label one -variable v -onvalue onononon -offvalue offoffof
+        \\.m add checkbutton -label two -variable v -onvalue onononon -offvalue offoffof
+        \\trace add variable v read {.m delete 0 end;#}
+        \\.m post 10 10
+        \\update
+        \\.m index end
+    , "1");
+}
+
 test "callback: a write trace that deletes the entry during menu insert" {
     try expectScript(true,
         \\menu .m -tearoff 0
         \\trace add variable v write {.m delete 0 end;#}
         \\list [.m insert 0 checkbutton -label one -variable v] [.m index end]
     , "e001 {}");
+}
+
+test "callback: menu invoke runs no -command when its trace leaves no entry" {
+    try expectScript(false,
+        \\set log {}
+        \\menu .m -tearoff 0
+        \\.m add checkbutton -label a -variable v -command {lappend log a}
+        \\.m add command -label z
+        \\trace add variable v write {.m delete 0;#}
+        \\.m invoke 0
+        \\menu .n -tearoff 0
+        \\.n add checkbutton -label b -variable w -command {lappend log b}
+        \\trace add variable w write {.n delete 0;#}
+        \\.n invoke 0
+        \\set log
+    , "a");
 }
 
 // `wish` stops with a segmentation fault here.
