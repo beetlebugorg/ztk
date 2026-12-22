@@ -967,3 +967,50 @@ test "photo: an overlay copy of two half-clear pixels is the exact over (#2502)"
         .{ "d copy s -compositingrule set; d get 0 0 -withalpha", "222 49 52 164" },
     });
 }
+
+test "photo: an image that the read of its file deletes stays allocated until the command ends (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    // The read deletes the image and makes another one, as a trace on
+    // `open` can. The new image keeps its size of 0 by 0.
+    _ = try h.eval(
+        \\set ppm "P6\n9 9\n255\n[string repeat x 243]"
+        \\proc ::ztk::priv::readbinary args {image delete i; image create photo z; return $::ppm}
+        \\image create photo i -width 4 -height 4
+    );
+    _ = try h.eval("i configure -file f");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{i} in [image names]}]"));
+    _ = try h.eval("image create photo i; i read f");
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{i} in [image names]}]"));
+    // The same for a bitmap, for `rename`, and for a read that sets -file
+    // of its image.
+    _ = try h.eval(
+        \\set xbm "#define a_width 8\n#define a_height 1\nstatic char a_bits\[\] = {0xff};"
+        \\proc ::ztk::priv::readbinary args {rename b {}; image create photo z; return $::xbm}
+        \\image create bitmap b
+        \\b configure -file f
+    );
+    try t.expectEqualStrings("0 0 0", try h.eval("list [image width z] [image height z] [expr {{b} in [image names]}]"));
+    try t.expectEqualStrings("couldn't recognize data in image file \"first\"", try h.evalError(
+        \\proc ::ztk::priv::readbinary args {
+        \\    proc ::ztk::priv::readbinary args {return $::ppm}
+        \\    i configure -file [string repeat other 40]
+        \\    return bad
+        \\}
+        \\image create photo i
+        \\i configure -file first
+    ));
+}
+
+test "photo: a read that makes an image with the name of the new one leaves one image (ztk#2502)" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.eval(
+        \\set ppm "P6\n9 9\n255\n[string repeat x 243]"
+        \\proc ::ztk::priv::readbinary args {image create photo zz -width 2 -height 2; return $::ppm}
+        \\image create photo zz -file f
+    );
+    try t.expectEqualStrings("zz 9 9", try h.eval("list [lsearch -all -inline [image names] zz] [image width zz] [image height zz]"));
+}
