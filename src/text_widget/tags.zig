@@ -150,19 +150,7 @@ pub const Tag = struct {
     }
 
     pub fn remove(t: *Tag, gpa: std.mem.Allocator, a: Pos, z: Pos) !void {
-        if (!a.lt(z)) return;
-        var out: std.ArrayListUnmanaged(Range) = .empty;
-        errdefer out.deinit(gpa);
-        for (t.ranges.items) |r| {
-            if (!a.lt(r.z) or !r.a.lt(z)) {
-                try out.append(gpa, r);
-                continue;
-            }
-            if (r.a.lt(a)) try out.append(gpa, .{ .a = r.a, .z = a });
-            if (z.lt(r.z)) try out.append(gpa, .{ .a = z, .z = r.z });
-        }
-        t.ranges.deinit(gpa);
-        t.ranges = out;
+        return rangesRemove(&t.ranges, gpa, a, z);
     }
 
     fn deinit(t: *Tag, gpa: std.mem.Allocator) void {
@@ -250,6 +238,23 @@ pub const TagSet = struct {
         for (s.order.items) |t| rangesDelete(&t.ranges, a, z);
     }
 };
+
+/// Takes the text from `a` to `z` out of the ranges.
+pub fn rangesRemove(list: *std.ArrayListUnmanaged(Range), gpa: std.mem.Allocator, a: Pos, z: Pos) !void {
+    if (!a.lt(z)) return;
+    var out: std.ArrayListUnmanaged(Range) = .empty;
+    errdefer out.deinit(gpa);
+    for (list.items) |r| {
+        if (!a.lt(r.z) or !r.a.lt(z)) {
+            try out.append(gpa, r);
+            continue;
+        }
+        if (r.a.lt(a)) try out.append(gpa, .{ .a = r.a, .z = a });
+        if (z.lt(r.z)) try out.append(gpa, .{ .a = z, .z = r.z });
+    }
+    list.deinit(gpa);
+    list.* = out;
+}
 
 /// Moves a list of ranges for an insert from `p` to `e`.
 pub fn rangesInsert(list: *std.ArrayListUnmanaged(Range), p: Pos, e: Pos) void {

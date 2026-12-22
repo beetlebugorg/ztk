@@ -1,0 +1,2 @@
+- **`text` `<<Selection>>`** (ztk#2503): an insert into the selection of another peer sends the event to that peer, a delete of its text sends the event, and an insert of an empty text in a selection sends it too, as in Tk.
+- **`text` `insert`** (ztk#2503): the text of an insert with a tag list is not in the selection of another peer, as in Tk.

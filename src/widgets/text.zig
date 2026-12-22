@@ -828,11 +828,14 @@ fn insertChars(w: *Widget, at: Pos, args: []const Value, it: *ztcl.Interp) ztcl.
     while (i < args.len) : (i += 2) {
         const s = try it.str(args[i]);
         const from = p;
-        if (s.len > 0) p = try insertText(w, p, s);
-        // With a tag list, the new text has the tags of the list only.
+        // An empty text in a selection sends `<<Selection>>` too, as in Tk.
+        if (s.len > 0) p = try insertText(w, p, s) else insertedInSel(w, p);
+        // With a tag list, the new text has the tags of the list only: it
+        // is in the selection of no other peer.
         if (i + 1 < args.len) {
             const names = try it.list(args[i + 1]);
             for (d.buf.tags.order.items) |tag| try tag.remove(gpa, from, p);
+            for (peers(w)) |o| if (o != w) try tags_mod.rangesRemove(&rawData(o).parked.sel, gpa, from, p);
             for (names) |n| {
                 const tag = try d.buf.tags.ensure(gpa, try it.str(n));
                 try tag.add(gpa, from, p);
@@ -861,8 +864,8 @@ fn deleteRange(w: *Widget, a0: Pos, z0: Pos) void {
     }
     if (!a.lt(z)) return;
     // Tk also sends the event when the selection starts at the end of the
-    // range.
-    for (d.buf.tags.find("sel").?.ranges.items) |r| if (!z.lt(r.a) and a.lt(r.z)) {
+    // range. The event goes to `w`, also for the selection of another peer.
+    for (peers(w)) |o| if (selAt(o, a, z)) {
         textbind.selectionEvent(w);
         break;
     };
@@ -919,16 +922,35 @@ pub fn insertText(w: *Widget, p: Pos, s: []const u8) ztcl.Error!Pos {
         w.app.historyChanged(w);
         undoStackChanged(w);
     }
-    // A text inside the selection makes the selection longer.
-    const in_sel = if (d.buf.tags.find("sel")) |t| t.has(p) and !p.eql(d.buf.start()) and t.has(d.buf.backward(p, 1)) else false;
     const gen = d.buf.gen;
     const e = try insertRaw(w, p, s);
     if (d.buf.gen == gen) return e;
     // As in Tk, the undo of a delete that had only embeds inserts an
     // empty text, which is no edit.
     if (s.len > 0) countEdit(w);
-    if (in_sel) textbind.selectionChanged(w);
+    insertedInSel(w, p);
     return e;
+}
+
+/// Sends `<<Selection>>` to each peer, the newest first, whose selection
+/// has the text that an insert at `p` made: the selection is longer.
+fn insertedInSel(w: *Widget, p: Pos) void {
+    const ps = peers(w);
+    for (0..ps.len) |i| {
+        const o = ps[ps.len - 1 - i];
+        if (o == w) {
+            if (selAt(o, p, p)) textbind.selectionChanged(w);
+        } else if (selAt(o, p, p)) textbind.selectionEvent(o);
+    }
+}
+
+/// True when the selection of a peer has a character from `a` to `z`, with
+/// the one at `z`.
+fn selAt(o: *Widget, a: Pos, z: Pos) bool {
+    const d = rawData(o);
+    const sel = if (d.sh.active == o) d.buf.tags.find("sel").?.ranges.items else d.parked.sel.items;
+    for (sel) |r| if (!z.lt(r.a) and a.lt(r.z)) return true;
+    return false;
 }
 
 /// The position after a text at `p`.
