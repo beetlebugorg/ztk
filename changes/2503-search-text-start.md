@@ -1,0 +1,1 @@
+- **`text` `search -regexp` with `\A`** (ztk#2503): `\A`, and `^` after `(?s)`, match at the start of each line, as in Tk. They matched only where the search starts.
