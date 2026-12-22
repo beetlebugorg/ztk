@@ -217,14 +217,14 @@ const Finder = struct {
     /// The matches that start in `[from, to)`. With `each`, the match at
     /// each start, so matches overlap. Without it, the next search starts
     /// at the end of a match, and an empty match at the end of the last
-    /// match does not count.
+    /// match does not count, but at the start of a line it does.
     fn scan(x: *const Finder, from: usize, to: usize, each: bool, out: *std.ArrayList(Match)) ztcl.Error!void {
         const a = x.it.alloc();
         var m: ?ztcl.regex.Matcher = null;
         var at = from;
         var prev_hi: ?usize = null;
         while (try x.next(&m, at, to)) |r| {
-            if (!each and r.hi == r.lo and prev_hi != null and prev_hi.? == r.lo) {
+            if (!each and r.hi == r.lo and prev_hi != null and prev_hi.? == r.lo and x.hay[r.lo - 1] != '\n') {
                 at = r.lo + x.f.charLen(r.lo);
                 continue;
             }
