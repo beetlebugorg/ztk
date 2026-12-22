@@ -83,7 +83,7 @@ fn spellItems(h: *Harness) ![]const u8 {
 }
 
 test "spell: -spellcheck is 0 by default, and the option database turns it on" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();
@@ -97,7 +97,7 @@ test "spell: -spellcheck is 0 by default, and the option database turns it on" {
 }
 
 test "spell: a disabled or readonly field has no spell check" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();
@@ -110,7 +110,7 @@ test "spell: a disabled or readonly field has no spell check" {
 }
 
 test "spell: the menu of a misspelled word replaces it in one undo step" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();
@@ -135,7 +135,7 @@ test "spell: the menu of a misspelled word replaces it in one undo step" {
 }
 
 test "spell: Ignore and Add to dictionary make the word right" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();
@@ -161,7 +161,7 @@ fn redQuads(h: *Harness) usize {
 }
 
 test "spell: a misspelled word has a wavy underline after the pause, and none with -spellcheck 0" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();
@@ -176,7 +176,7 @@ test "spell: a misspelled word has a wavy underline after the pause, and none wi
 }
 
 test "spell: the menu of the macOS look puts the guesses, Ignore Spelling, and Learn Spelling before Look Up (ztk#1075)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try h.initFull(null, "macos", null);
     defer h.deinit();
@@ -201,7 +201,7 @@ test "spell: the menu of the macOS look puts the guesses, Ignore Spelling, and L
 }
 
 test "spell: -autocorrect replaces a word when a separator ends it (ztk#1075)" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     var vt: plat.Platform.VTable = undefined;
     try start(&h, &vt);
     defer h.deinit();

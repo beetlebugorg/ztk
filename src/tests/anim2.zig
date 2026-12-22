@@ -392,7 +392,7 @@ test "anim2: ztk::clock" {
 }
 
 test "anim2: the render thread moves a transition while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .threaded;
     h.animations = true;
     h.dark = false;

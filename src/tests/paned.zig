@@ -285,7 +285,7 @@ fn dragQuad(h: *Harness) ?scene.Quad {
 }
 
 test "paned: the render thread moves a sash with the pointer while the script is busy" {
-    var h: Harness = undefined;
+    var h: Harness = .unset;
     h.render_mode = .threaded;
     h.animations = true;
     h.dark = false;

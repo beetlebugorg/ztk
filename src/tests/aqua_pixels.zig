@@ -232,7 +232,7 @@ test "pixel harness: the controls of the macOS look against AppKit" {
             const ref = try png.decode(gpa, rbytes);
             defer gpa.free(ref.pixels);
 
-            var h: Harness = undefined;
+            var h: Harness = .unset;
             h.render_mode = .inline_draw;
             h.animations = false;
             h.dark = dark;
