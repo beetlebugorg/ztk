@@ -14,6 +14,7 @@ const ztcl = @import("ztcl");
 const widget = @import("../widget.zig");
 const image_mod = @import("../image.zig");
 const items = @import("items.zig");
+const spans = @import("spans.zig");
 const bitmaps = @import("bitmaps.zig");
 const App = @import("../app.zig").App;
 const Widget = widget.Widget;
@@ -375,6 +376,13 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
             item.exm().segs = new;
             continue;
         }
+        if (opts[i].field == .spans) {
+            try setSpans(w, it, item, text);
+            styled = true;
+            continue;
+        }
+        // A new text has no spans.
+        if (opts[i].field == .text) try dropSpans(w, item);
         var one = item.style.attr;
         _ = items.parse(&one, opts[i].field, text, w.app.scaling, nc.names(), &buf);
         const vals = try ownVals(w, item);
@@ -388,6 +396,39 @@ fn configureOpts(w: *Widget, it: *ztcl.Interp, item: *ItemT, pairs: []const Valu
     }
     if (styled) restyle(w, item) else reparse(w, item);
     if (item.type == .text) item.exm().insert = @min(item.ex().insert, charLen(item.style.attr.text));
+}
+
+/// Sets `-spans` of a text item, and `-text` to the joined text. An empty
+/// list drops the spans and keeps the text.
+fn setSpans(w: *Widget, it: *ztcl.Interp, item: *ItemT, text: []const u8) ztcl.Error!void {
+    const gpa = w.app.gpa;
+    var msg: []const u8 = "bad spans";
+    var buf: [256]u8 = undefined;
+    // `configureItem` checked the list.
+    const list = spans.compact(spans.parse(it.alloc(), text, w.app.scaling, &msg, &buf) catch return it.fail("{s}", .{msg}));
+    if (list.len == 0) return dropSpans(w, item);
+    const form = try gpa.dupe(u8, try spans.format(it.alloc(), list));
+    errdefer gpa.free(form);
+    const all = try spans.join(gpa, list);
+    errdefer gpa.free(all);
+    const vals = try ownVals(w, item);
+    inline for (.{ .text, .spans }, .{ all, form }) |field, new| {
+        const i = item.optIndex(field).?;
+        if (vals[i]) |old| gpa.free(old);
+        vals[i] = new;
+    }
+    item.style.attr.text = all;
+    item.style.attr.spans = form;
+}
+
+/// Drops the spans of a text item: the option is then not set.
+fn dropSpans(w: *Widget, item: *ItemT) !void {
+    if (item.style.attr.spans.len == 0) return;
+    const vals = try ownVals(w, item);
+    const i = item.optIndex(.spans).?;
+    if (vals[i]) |old| w.app.gpa.free(old);
+    vals[i] = null;
+    item.style.attr.spans = "";
 }
 
 /// Gives `item` the tags of `names`. A name can be in the list twice.

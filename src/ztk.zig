@@ -593,6 +593,7 @@ test {
         _ = @import("render/meshgpu.zig");
         _ = @import("canvas/paints.zig");
         _ = @import("canvas/paintlist.zig");
+        _ = @import("canvas/spans.zig");
         _ = @import("canvas/order.zig");
         _ = @import("path.zig");
         _ = @import("base/easing.zig");
