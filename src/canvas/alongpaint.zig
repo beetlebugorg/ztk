@@ -125,6 +125,11 @@ pub fn text(p: *Painter, it: *ItemT, col: painter.Colors) !void {
 
     if (ruled) |q| try flush(p, it, col, wk0.tc, q, &rule);
 
+    // The character of `-underline` can be off the path: `under` is then
+    // the last one before it that shows, and gets no line.
+    if (under) |u| for (wk0.tc.runs[u.line].glyphs) |g| {
+        if (g.cluster > u.cluster and wk0.tc.starts[u.line] + g.cluster <= ub.?) under = null;
+    };
     if (under) |u| if (ink(p, it, col, wk0.tc, u.part)) |color| {
         // One line of the canvas, and of the device at a small zoom.
         const y = u.base() + 1;
