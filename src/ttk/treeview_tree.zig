@@ -250,7 +250,9 @@ pub fn subcommand(w: *Widget, it: *ztcl.Interp, argv: []const Value, name: []con
         // An empty list is the root item.
         const empty = (try it.str(args[args.len - 1])).len == 0;
         const list = if (empty) &[_]*Item{d.root} else try tv.findList(w, it, args[args.len - 1]);
-        for (list) |item| setTree(w, item, name, f.recurse, item != d.root);
+        // `hide` and `unhide` leave the root item as it is.
+        const with_root = name[0] == 'e' or name[0] == 'c';
+        for (list) |item| setTree(w, item, name, f.recurse, with_root or item != d.root);
         tv.rowsChanged(w);
         return Value.empty;
     }

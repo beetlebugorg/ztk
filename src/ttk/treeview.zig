@@ -224,6 +224,9 @@ pub const Cell = struct { item: *Item, col: usize };
 
 pub const Data = struct {
     root: *Item,
+    /// The root item counts as open for `see` and `expand`: a tree that was
+    /// on the screen has an open root, also when its `-open` is 0.
+    root_open: bool = false,
     /// The width of the tree area less the sum of the widths of the shown
     /// columns, as the slack of ttkTreeview.c: a change of the width of
     /// the widget fills or takes the slack first, and the columns change
@@ -1115,7 +1118,10 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
         } else if (eq(u8, n, "-values")) {
             setOwned(gpa, &item.values, v) catch return error.OutOfMemory;
         } else if (eq(u8, n, "-open")) {
-            setOpen(w, item, options.parseBool(v).?);
+            const on = options.parseBool(v).?;
+            // A value that a script gives always goes to the root item.
+            if (item == data(w).root) data(w).root_open = !on;
+            setOpen(w, item, on);
         } else if (eq(u8, n, "-hidden")) {
             item.hidden = options.parseBool(v).?;
         } else if (eq(u8, n, "-height")) {
@@ -1135,6 +1141,12 @@ fn applyItem(w: *Widget, it: *ztcl.Interp, item: *Item, args: []const Value) ztc
 
 /// Opens or closes an item, with the move of the rows below it.
 pub fn setOpen(w: *Widget, item: *Item, open: bool) void {
+    const d = data(w);
+    if (item == d.root) {
+        if (d.root_open != open) item.open = open;
+        d.root_open = open;
+        return;
+    }
     if (item.open == open) return;
     const shown = openShown(w, item);
     item.open = open;
@@ -1834,7 +1846,7 @@ pub fn see(w: *Widget, item: *Item) bool {
     // `see` opens the ancestors of the item.
     var p = item.parent;
     while (p) |x| : (p = x.parent) {
-        if (x != d.root) setOpen(w, x, true);
+        setOpen(w, x, true);
     }
     sync(w);
     var arena = std.heap.ArenaAllocator.init(w.app.gpa);
@@ -2323,6 +2335,7 @@ fn runCellTags(w: *Widget, item: *Item, col: ?usize, ev: *const bind.WidgetEvent
 // ---- Paint ----
 
 fn paintTree(w: *Widget, b: *scene.Builder) anyerror!void {
+    data(w).root_open = true;
     checkStyles(w);
     const app = w.app;
     const st = anim.shown(app, w);
